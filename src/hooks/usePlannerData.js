@@ -1,0 +1,98 @@
+// The app's "memory": holds all tasks and settings, and saves every change
+// to browser storage automatically.
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { loadData, saveData } from '../lib/storage'
+import { createTask } from '../lib/tasks'
+
+export function usePlannerData() {
+  const [initial] = useState(() => loadData())
+  const [data, setData] = useState(initial.data)
+  const [loadProblem, setLoadProblem] = useState(initial.problem)
+  const [saveFailed, setSaveFailed] = useState(false)
+  const firstRun = useRef(true)
+
+  // Save after every change (skip the very first render — nothing changed yet).
+  useEffect(() => {
+    if (firstRun.current) {
+      firstRun.current = false
+      return
+    }
+    setSaveFailed(!saveData(data))
+  }, [data])
+
+  const updateTasks = useCallback((fn) => {
+    setData((d) => ({ ...d, tasks: fn(d.tasks) }))
+  }, [])
+
+  const addTask = useCallback(
+    (fields) => {
+      const task = createTask(fields)
+      updateTasks((tasks) => [...tasks, task])
+      return task
+    },
+    [updateTasks],
+  )
+
+  const editTask = useCallback(
+    (id, fields) => {
+      updateTasks((tasks) =>
+        tasks.map((t) =>
+          t.id === id
+            ? {
+                ...t,
+                title: fields.title.trim(),
+                notes: (fields.notes ?? '').trim(),
+                dueDate: fields.dueDate || null,
+                priority: fields.priority,
+                category: fields.category,
+                updatedAt: new Date().toISOString(),
+              }
+            : t,
+        ),
+      )
+    },
+    [updateTasks],
+  )
+
+  const toggleComplete = useCallback(
+    (id) => {
+      const now = new Date().toISOString()
+      updateTasks((tasks) =>
+        tasks.map((t) =>
+          t.id === id
+            ? { ...t, completed: !t.completed, completedAt: t.completed ? null : now, updatedAt: now }
+            : t,
+        ),
+      )
+    },
+    [updateTasks],
+  )
+
+  const deleteTask = useCallback(
+    (id) => updateTasks((tasks) => tasks.filter((t) => t.id !== id)),
+    [updateTasks],
+  )
+
+  const updateSettings = useCallback((changes) => {
+    setData((d) => ({ ...d, settings: { ...d.settings, ...changes } }))
+  }, [])
+
+  /** Replace everything with data from a backup file. */
+  const replaceAll = useCallback((newData) => {
+    setData(newData)
+  }, [])
+
+  return {
+    data,
+    loadProblem,
+    dismissLoadProblem: () => setLoadProblem(null),
+    saveFailed,
+    addTask,
+    editTask,
+    toggleComplete,
+    deleteTask,
+    updateSettings,
+    replaceAll,
+  }
+}

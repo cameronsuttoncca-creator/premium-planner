@@ -1,0 +1,175 @@
+# Premium Planner: Project Document
+
+_Last updated: December 2, 2026 (Session 1)_
+
+This is the living record of the project. It is updated at the end of every development session.
+
+---
+
+## 1. Vision
+
+A personal productivity and life-management app: **one place to manage the important areas of life**. It starts small and grows one module at a time. It is inspired by the existing *Premium Planner* Google Sheet, which stays untouched and keeps handling finances for now.
+
+**Guiding priorities:** reliability, simplicity, good organization, expandability, data integrity, ease of use, good design. A small app that works perfectly beats a big app full of broken features.
+
+**Who it's for:** personal use only (one user). There are no accounts or multi-user features.
+
+---
+
+## 2. Decisions made
+
+| # | Decision | Choice | Why |
+|---|---|---|---|
+| D1 | Type of app | **Web app** (runs in the browser) | Smooth, works on any device, simplest to build and update, free to host |
+| D2 | Main device | **Desktop/computer first** | That's where the app will mostly be used; phone layout is basic for now |
+| D3 | First module | **Tasks** | Tasks are the foundation for daily planning, goals and routines |
+| D4 | Data storage | **Option A: browser storage** (localStorage) | Simple, free, private, no accounts. Can move to an online database later |
+| D5 | Look & feel | **Dark navy**, slightly darker than the spreadsheet; one blue accent; status colors from the spreadsheet | Matches the "Command Center" feel of the existing planner |
+| D6 | Code storage & history | **GitHub** repository `cameronsuttoncca-creator/premium-planner` (public) | Free backups and full version history of the code. **No personal data is in the code** |
+| D7 | Hosting | **GitHub Pages** | Free; publishes automatically when code is saved |
+| D8 | Technology | **React** (screens) + **Vite** (build tool) + **Vitest** (automatic tests) | Popular, well-documented, free, and easy to expand |
+| D9 | Build order for Version 1 | **1A → 1B → 1C** | Ship a working app sooner; isolate the risky parts |
+| D10 | Starting categories | Personal, Finance, Air Force Prep, School, Health | Chosen by Cameron |
+| D11 | Project document location | `PROJECT.md` in the GitHub repo | Versioned together with the code |
+
+**Small decisions Claude made (please review; easy to change):**
+- Tasks with **no due date** appear in **Upcoming → "No due date"**.
+- **Add task** on the Today page pre-fills **today's date**; on Upcoming it pre-fills **tomorrow**.
+- Today shows **Overdue** (red) at the top, then **Today**, then **Completed today**, plus a progress bar.
+- Within a group, tasks sort by **priority** (High → Low), then by date.
+- Upcoming groups: **Tomorrow**, **Next 7 days**, **Later**, **No due date**. Completed tasks are hidden there.
+- Completed tasks are kept (not deleted). They currently show only on the day they were completed.
+
+---
+
+## 3. Approved features
+
+### Version 1: Tasks
+| Step | Feature | Status |
+|---|---|---|
+| 1A | Sidebar layout (Today, Upcoming, Settings & Backup) | ✅ Built & tested |
+| 1A | Opens on Today with a personal greeting and today's date | ✅ Built & tested |
+| 1A | Add / edit / complete / un-complete tasks | ✅ Built & tested |
+| 1A | Delete with "Are you sure?" confirmation | ✅ Built & tested |
+| 1A | Task details: title, due date, priority, category, notes | ✅ Built & tested |
+| 1A | Today view: Overdue, Today, Completed today, progress bar | ✅ Built & tested |
+| 1A | Upcoming view: Tomorrow / Next 7 days / Later / No due date | ✅ Built & tested |
+| 1A | Auto-save in the browser | ✅ Built & tested |
+| 1A | Download backup / Restore from backup | ✅ Built & tested |
+| 1B | Subtasks (checklist inside a task) | ⏳ Next |
+| 1C | Repeating tasks (daily / weekly / monthly) | ⏳ Planned |
+
+---
+
+## 4. Project structure (where things live)
+
+```
+premium-planner/
+├── PROJECT.md              ← this document
+├── README.md               ← short intro + commands
+├── index.html              ← the single web page the app runs inside
+├── package.json            ← list of building blocks the app uses
+├── vite.config.js          ← build settings
+├── .github/workflows/
+│   └── deploy.yml          ← automatic test + publish on every save
+├── public/favicon.svg      ← browser tab icon
+├── tests/e2e.mjs           ← browser click-through test (21 checks)
+└── src/
+    ├── main.jsx            ← starting point
+    ├── App.jsx             ← puts the sidebar, screens and pop-ups together
+    ├── index.css           ← the whole design system (colors, spacing, layout)
+    ├── components/         ← visual pieces
+    │   ├── Sidebar.jsx     ← left navigation
+    │   ├── Views.jsx       ← Today, Upcoming, Settings & Backup screens
+    │   ├── TaskItem.jsx    ← one task row + a section of tasks
+    │   ├── TaskForm.jsx    ← add / edit pop-up
+    │   ├── Modal.jsx       ← pop-up window + "Are you sure?" dialog
+    │   └── Icons.jsx       ← small icons
+    ├── hooks/
+    │   ├── usePlannerData.js ← the app's memory; auto-saves every change
+    │   └── useNow.js       ← keeps "today" correct (rolls over at midnight)
+    └── lib/                ← rules (no visuals)
+        ├── constants.js    ← categories & priorities (edit here to add one)
+        ├── dates.js        ← date helpers
+        ├── tasks.js        ← sorting & grouping rules
+        ├── storage.js      ← saving, loading, backups
+        └── tasks.test.js   ← automatic tests (14 checks)
+```
+
+### How a task is stored
+Each task is saved as a small record like this:
+
+```json
+{
+  "id": "unique-id",
+  "title": "Run 2 miles",
+  "notes": "Track pace",
+  "dueDate": "2026-12-02",
+  "priority": "high",
+  "category": "air-force",
+  "completed": false,
+  "completedAt": null,
+  "createdAt": "2026-12-02T14:00:00.000Z",
+  "updatedAt": "2026-12-02T14:00:00.000Z",
+  "subtasks": [],
+  "repeat": null
+}
+```
+`subtasks` and `repeat` are reserved now so Steps 1B and 1C can be added without changing existing data. All data carries a `version` number so future upgrades can convert old data safely.
+
+---
+
+## 5. Safety protections
+
+- **Version history:** every change to the code is saved in GitHub and can be rolled back.
+- **Tests before publishing:** the app is only published if the automatic tests pass. Otherwise the last working version stays online.
+- **Your data is never silently thrown away:** if saved data is ever damaged, the app keeps a copy aside and shows a warning.
+- **Backups:** Download / Restore in Settings. Restoring asks for confirmation first, and invalid files are rejected without changing anything.
+- **The original spreadsheet is never modified.**
+
+---
+
+## 6. Completed development stages
+
+| Stage | Date | Summary |
+|---|---|---|
+| 1 Discovery | Dec 2, 2026 | Reviewed vision; reviewed the Premium Planner spreadsheet (read-only) |
+| 2 Planning | Dec 2, 2026 | Version 1 plan approved (decisions D1–D11) |
+| 3 Initial app (Step 1A) | Dec 2, 2026 | Tasks with Today/Upcoming, backup, dark navy design |
+| 4 Testing (Step 1A) | Dec 2, 2026 | 14 logic tests + 21 browser click-through tests, all passing |
+
+---
+
+## 7. Outstanding issues & limitations
+
+- **Data lives in one browser.** Clearing browser data or switching computers/browsers will not carry tasks over. Use Download backup regularly.
+- Opening the app in **two browser tabs at once** can cause one tab to overwrite the other's changes. Use one tab.
+- Phone layout works but is basic (desktop is the priority).
+- Completed tasks from previous days are kept but not yet viewable anywhere (a "Completed" history view could be added later).
+- Categories can't yet be edited inside the app; they're edited in `src/lib/constants.js`.
+
+---
+
+## 8. Spreadsheet review summary (Premium Planner)
+
+The existing Google Sheet ("My_Finances - 2026 Premium Planner") is a **finance-only system** with 17 tabs:
+Main Dashboard, Financial Overview, Transactions (800+ entries), Income/Expense Trackers, Monthly Budget, Bills & Subscriptions, Account Balances, Savings Tracker, Debt Payoff Planner, Investment Tracker, Net Worth Tracker, Monthly Reports, Financial Goals, Annual Summary, Settings & Categories, Guide.
+
+- **Stays in the spreadsheet for now:** all finances.
+- **Good future app modules:** Bills due soon, Financial Goals, Budget, Debt payoff, dashboard "insights."
+- **Design carried over:** "Command Center" feel, card-style dashboard, status colors (green/amber/red/blue).
+
+---
+
+## 9. Future feature ideas (not approved yet; discuss first)
+
+Subtasks (1B) and repeating tasks (1C) are approved. Everything below needs discussion first:
+- Dashboard / home overview
+- Completed-task history; search; filter by category
+- Editable categories in Settings
+- Habit tracker, routines, goals
+- Weekly & monthly planner, calendar (possibly Google Calendar)
+- Finance modules (bills, budget, goals), possibly reading from the Google Sheet
+- Fitness, reading, travel, bucket list, meal planning, studying, Air Force prep tracker
+- Online database for multi-device sync
+- Better phone layout / install to home screen

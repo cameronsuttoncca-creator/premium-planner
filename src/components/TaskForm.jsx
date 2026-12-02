@@ -1,0 +1,116 @@
+// The pop-up form used for both "Add task" and "Edit task".
+
+import { useState } from 'react'
+import { CATEGORIES, PRIORITIES, DEFAULT_CATEGORY, DEFAULT_PRIORITY } from '../lib/constants'
+import { Modal } from './Modal'
+
+export function TaskForm({ task, defaultDueDate, onSave, onDelete, onClose }) {
+  const editing = Boolean(task)
+  const [title, setTitle] = useState(task?.title ?? '')
+  const [dueDate, setDueDate] = useState(task ? (task.dueDate ?? '') : (defaultDueDate ?? ''))
+  const [priority, setPriority] = useState(task?.priority ?? DEFAULT_PRIORITY)
+  const [category, setCategory] = useState(task?.category ?? DEFAULT_CATEGORY)
+  const [notes, setNotes] = useState(task?.notes ?? '')
+  const [error, setError] = useState('')
+
+  const submit = (e) => {
+    e.preventDefault()
+    if (!title.trim()) {
+      setError('Please give the task a title.')
+      return
+    }
+    onSave({ title, dueDate, priority, category, notes })
+  }
+
+  return (
+    <Modal title={editing ? 'Edit task' : 'New task'} onClose={onClose}>
+      <form onSubmit={submit} className="task-form" noValidate>
+        <label className="field">
+          <span className="field-label">Title</span>
+          <input
+            type="text"
+            value={title}
+            onChange={(e) => {
+              setTitle(e.target.value)
+              if (error) setError('')
+            }}
+            placeholder="What needs to get done?"
+            maxLength={200}
+            autoFocus
+            aria-invalid={Boolean(error)}
+          />
+          {error && <span className="field-error">{error}</span>}
+        </label>
+
+        <div className="field-row">
+          <label className="field">
+            <span className="field-label">Due date</span>
+            <div className="date-input">
+              <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+              {dueDate && (
+                <button type="button" className="text-button" onClick={() => setDueDate('')}>
+                  Clear
+                </button>
+              )}
+            </div>
+          </label>
+
+          <label className="field">
+            <span className="field-label">Category</span>
+            <select value={category} onChange={(e) => setCategory(e.target.value)}>
+              {CATEGORIES.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        <fieldset className="field">
+          <legend className="field-label">Priority</legend>
+          <div className="segmented">
+            {PRIORITIES.map((p) => (
+              <label key={p.id} className={`segment ${priority === p.id ? 'is-selected' : ''}`}>
+                <input
+                  type="radio"
+                  name="priority"
+                  value={p.id}
+                  checked={priority === p.id}
+                  onChange={() => setPriority(p.id)}
+                />
+                <span className="dot" style={{ background: p.color }} />
+                {p.label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <label className="field">
+          <span className="field-label">Notes</span>
+          <textarea
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Optional details"
+            rows={4}
+            maxLength={5000}
+          />
+        </label>
+
+        <div className="modal-actions">
+          {editing && (
+            <button type="button" className="button button-danger-ghost push-left" onClick={onDelete}>
+              Delete
+            </button>
+          )}
+          <button type="button" className="button button-ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="button button-primary">
+            {editing ? 'Save changes' : 'Add task'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}

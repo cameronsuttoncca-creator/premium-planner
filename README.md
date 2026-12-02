@@ -1,0 +1,25 @@
+# Premium Planner
+
+A personal productivity and life-management web app, built step by step.
+
+**Current version:** 0.1.0, which is Step 1A (Tasks: Today and Upcoming).
+
+See **[PROJECT.md](PROJECT.md)** for the full project document: vision, approved features, decisions, progress and next steps.
+
+## Using the app
+
+Open the app's web address (GitHub Pages). Your tasks are saved **only in your browser** on that computer. Use **Settings & Backup → Download backup** regularly.
+
+## For development
+
+These commands need [Node.js](https://nodejs.org) installed.
+
+| Command | What it does |
+|---|---|
+| `npm install` | Downloads the building blocks the app needs (one time) |
+| `npm run dev` | Runs the app locally for development |
+| `npm test` | Runs the automatic logic tests |
+| `npm run build` | Builds the final version of the app into the `dist` folder |
+| `npm run test:e2e` | Clicks through the built app in a real browser (needs Playwright) |
+
+Every push to `main` automatically runs the tests and, if they pass, publishes the app to GitHub Pages (see `.github/workflows/deploy.yml`).

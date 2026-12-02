@@ -1,0 +1,264 @@
+// End-to-end test: opens the real app in a browser and clicks through it
+// like a person would. Run with: npm run build && npm run test:e2e
+// (Needs Playwright installed; used during development.)
+
+import { spawn } from 'node:child_process'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import assert from 'node:assert/strict'
+
+const require = createRequire(import.meta.url)
+const { chromium } = require('playwright')
+
+const PORT = 4179
+const URL = `http://localhost:${PORT}/`
+const OUT = process.env.SCREENSHOT_DIR || 'test-results'
+mkdirSync(OUT, { recursive: true })
+
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'pipe' })
+await new Promise((resolve, reject) => {
+  server.stdout.on('data', (d) => d.toString().includes(String(PORT)) && resolve())
+  server.on('exit', () => reject(new Error('preview server failed')))
+  setTimeout(() => reject(new Error('preview server timeout')), 20000)
+})
+
+const pad = (n) => String(n).padStart(2, '0')
+const key = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+const plus = (n) => {
+  const d = new Date()
+  d.setDate(d.getDate() + n)
+  return key(d)
+}
+
+const results = []
+async function step(name, fn) {
+  try {
+    await fn()
+    results.push(`PASS  ${name}`)
+  } catch (e) {
+    results.push(`FAIL  ${name}\n      ${e.message.split('\n')[0]}`)
+  }
+}
+
+const browser = await chromium.launch()
+const context = await browser.newContext({ viewport: { width: 1280, height: 820 }, acceptDownloads: true, reducedMotion: 'reduce', deviceScaleFactor: 2 })
+const page = await context.newPage()
+const errors = []
+page.on('pageerror', (e) => errors.push(e.message))
+page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+
+const tasks = () => page.getByTestId('task')
+const taskByTitle = (t) => tasks().filter({ hasText: t })
+
+async function addTask({ title, due, priority, category, notes }) {
+  await page.getByRole('button', { name: 'Add task' }).first().click()
+  await page.getByPlaceholder('What needs to get done?').fill(title)
+  if (due !== undefined) {
+    if (due === '') await page.getByRole('button', { name: 'Clear' }).click()
+    else await page.locator('input[type=date]').fill(due)
+  }
+  if (priority) await page.locator('.segment', { hasText: priority }).click()
+  if (category) await page.locator('select').selectOption({ label: category })
+  if (notes) await page.getByPlaceholder('Optional details').fill(notes)
+  await page.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
+}
+
+await page.goto(URL)
+
+await step('App opens on Today with a greeting', async () => {
+  await page.getByRole('heading', { level: 1 }).waitFor()
+  const h1 = await page.getByRole('heading', { level: 1 }).textContent()
+  assert.match(h1, /^Good (morning|afternoon|evening)$/)
+  assert.equal(await page.locator('.nav-item.is-active').textContent(), 'Today')
+  await page.screenshot({ path: `${OUT}/01-empty-today.png` })
+})
+
+await step('Empty title is rejected with a message', async () => {
+  await page.getByRole('button', { name: 'Add task' }).first().click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
+  await page.getByText('Please give the task a title.').waitFor()
+  await page.keyboard.press('Escape')
+  assert.equal(await page.getByRole('dialog').count(), 0)
+})
+
+await step('Add tasks with all details (today defaults to today)', async () => {
+  await addTask({ title: 'Run 2 miles', priority: 'High', category: 'Air Force Prep', notes: 'Track pace' })
+  await addTask({ title: 'Pay Apple Music', category: 'Finance' })
+  await addTask({ title: 'Read chapter 4', priority: 'Low', category: 'School' })
+  assert.equal(await tasks().count(), 3)
+  // high priority sorts first
+  assert.match(await tasks().first().textContent(), /Run 2 miles/)
+  assert.match(await taskByTitle('Run 2 miles').textContent(), /Air Force Prep/)
+})
+
+await step('Overdue, upcoming and undated tasks go to the right place', async () => {
+  await addTask({ title: 'Renew registration', due: plus(-3), priority: 'High' })
+  await addTask({ title: 'Call recruiter', due: plus(1) })
+  await addTask({ title: 'Book dentist', due: plus(4), category: 'Health' })
+  await addTask({ title: 'Plan summer trip', due: plus(30) })
+  await addTask({ title: 'Someday idea', due: '' })
+  const overdue = page.locator('.task-section', { has: page.getByRole('heading', { name: /Overdue/ }) })
+  assert.match(await overdue.textContent(), /Renew registration/)
+  assert.match(await overdue.textContent(), /3 days overdue/)
+  assert.equal(await tasks().count(), 4) // 3 today + 1 overdue
+  assert.match(await page.locator('.nav-item', { hasText: 'Today' }).textContent(), /4/)
+})
+
+await step('Complete a task: moves to Completed today and updates progress', async () => {
+  await page.getByRole('button', { name: 'Mark "Pay Apple Music" as done' }).click()
+  const done = page.locator('.task-section', { has: page.getByRole('heading', { name: /Completed today/ }) })
+  assert.match(await done.textContent(), /Pay Apple Music/)
+  assert.match(await page.locator('.progress-card').textContent(), /1 of 4 done/)
+  await page.screenshot({ path: `${OUT}/02-today-with-tasks.png` })
+})
+
+await step('Un-complete a task', async () => {
+  await page.getByRole('button', { name: 'Mark "Pay Apple Music" as not done' }).click()
+  assert.match(await page.locator('.progress-card').textContent(), /0 of 4 done/)
+  await page.getByRole('button', { name: 'Mark "Pay Apple Music" as done' }).click()
+})
+
+await step('Edit a task (click title, change fields, save)', async () => {
+  await taskByTitle('Read chapter 4').locator('.task-body').click()
+  const dialog = page.getByRole('dialog')
+  assert.equal(await dialog.getByPlaceholder('What needs to get done?').inputValue(), 'Read chapter 4')
+  await dialog.getByPlaceholder('What needs to get done?').fill('Read chapter 5')
+  await dialog.locator('.segment', { hasText: 'Medium' }).click()
+  await dialog.getByRole('button', { name: 'Save changes' }).click()
+  assert.equal(await taskByTitle('Read chapter 5').count(), 1)
+  assert.equal(await taskByTitle('Read chapter 4').count(), 0)
+  assert.match(await taskByTitle('Read chapter 5').textContent(), /Medium/)
+})
+
+await step('Edit: moving a due date to the future moves it to Upcoming', async () => {
+  await page.getByRole('button', { name: 'Edit "Read chapter 5"' }).click({ force: true })
+  await page.getByRole('dialog').locator('input[type=date]').fill(plus(2))
+  await page.getByRole('dialog').getByRole('button', { name: 'Save changes' }).click()
+  assert.equal(await taskByTitle('Read chapter 5').count(), 0)
+})
+
+await step('Cancel edit discards changes', async () => {
+  await taskByTitle('Run 2 miles').locator('.task-body').click()
+  await page.getByPlaceholder('What needs to get done?').fill('CHANGED')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  assert.equal(await taskByTitle('Run 2 miles').count(), 1)
+})
+
+await step('Upcoming shows Tomorrow / Next 7 days / Later / No due date', async () => {
+  await page.locator('.nav-item', { hasText: 'Upcoming' }).click()
+  await page.getByRole('heading', { level: 1, name: 'Upcoming' }).waitFor()
+  const text = async (name) =>
+    page.locator('.task-section', { has: page.getByRole('heading', { name: new RegExp(name) }) }).textContent()
+  assert.match(await text('Tomorrow'), /Call recruiter/)
+  assert.match(await text('Next 7 days'), /Book dentist/)
+  assert.match(await text('Next 7 days'), /Read chapter 5/)
+  assert.match(await text('Later'), /Plan summer trip/)
+  assert.match(await text('No due date'), /Someday idea/)
+  await page.screenshot({ path: `${OUT}/03-upcoming.png` })
+})
+
+await step('Add from Upcoming defaults to tomorrow', async () => {
+  await page.getByRole('button', { name: 'Add task' }).first().click()
+  assert.equal(await page.locator('input[type=date]').inputValue(), plus(1))
+  await page.screenshot({ path: `${OUT}/04-add-task-form.png` })
+  await page.keyboard.press('Escape')
+})
+
+await step('Delete asks for confirmation; Cancel keeps the task', async () => {
+  await page.getByRole('button', { name: 'Delete "Someday idea"' }).click({ force: true })
+  await page.getByText('"Someday idea" will be permanently deleted.').waitFor()
+  await page.screenshot({ path: `${OUT}/05-delete-confirm.png` })
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  assert.equal(await taskByTitle('Someday idea').count(), 1)
+})
+
+await step('Delete after confirming removes the task', async () => {
+  await page.getByRole('button', { name: 'Delete "Someday idea"' }).click({ force: true })
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  assert.equal(await taskByTitle('Someday idea').count(), 0)
+})
+
+await step('Delete from inside the edit form', async () => {
+  await taskByTitle('Plan summer trip').locator('.task-body').click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  assert.equal(await taskByTitle('Plan summer trip').count(), 0)
+})
+
+await step('Settings: save name and it appears in the greeting', async () => {
+  await page.locator('.nav-item', { hasText: 'Settings' }).click()
+  await page.getByLabel('Your name').fill('Cameron')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  assert.match(await page.getByRole('heading', { level: 1 }).textContent(), /, Cameron$/)
+})
+
+let backupPath
+await step('Data is still there after closing and reopening (page reload)', async () => {
+  await page.reload()
+  assert.match(await page.getByRole('heading', { level: 1 }).textContent(), /, Cameron$/)
+  assert.equal(await taskByTitle('Run 2 miles').count(), 1)
+  assert.match(await taskByTitle('Run 2 miles').textContent(), /Air Force Prep/)
+  assert.equal(await page.locator('.task.is-done').count(), 1)
+  await page.screenshot({ path: `${OUT}/06-today-named.png` })
+})
+
+await step('Download backup creates a valid file', async () => {
+  await page.locator('.nav-item', { hasText: 'Settings' }).click()
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Download backup' }).click(),
+  ])
+  assert.match(download.suggestedFilename(), /^premium-planner-backup-\d{4}-\d{2}-\d{2}\.json$/)
+  backupPath = `${OUT}/backup.json`
+  await download.saveAs(backupPath)
+  const json = JSON.parse(readFileSync(backupPath, 'utf8'))
+  assert.equal(json.tasks.length, 6)
+  assert.doesNotMatch(await page.locator('.card').nth(1).textContent(), /Last backup: Never/)
+  await page.screenshot({ path: `${OUT}/07-settings.png` })
+})
+
+await step('Restore from backup (with confirmation) brings tasks back', async () => {
+  // wipe everything, then restore
+  await page.evaluate(() => localStorage.clear())
+  await page.reload()
+  assert.equal(await tasks().count(), 0)
+  await page.locator('.nav-item', { hasText: 'Settings' }).click()
+  await page.getByTestId('import-input').setInputFiles(backupPath)
+  await page.getByText(/replace your current 0 task\(s\) with the 6 task\(s\)/).waitFor()
+  await page.getByRole('button', { name: 'Replace my tasks' }).click()
+  await page.getByText('Restored 6 task(s) from backup.').waitFor()
+  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  assert.equal(await taskByTitle('Run 2 miles').count(), 1)
+  await page.reload()
+  assert.equal(await taskByTitle('Run 2 miles').count(), 1)
+})
+
+await step('Restoring a non-backup file shows an error and changes nothing', async () => {
+  const bad = `${OUT}/not-a-backup.json`
+  writeFileSync(bad, '{"hello": "world"}')
+  await page.locator('.nav-item', { hasText: 'Settings' }).click()
+  await page.getByTestId('import-input').setInputFiles(bad)
+  await page.getByText('This does not look like Premium Planner data.').waitFor()
+  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  assert.equal(await taskByTitle('Run 2 miles').count(), 1)
+})
+
+await step('Damaged saved data does not crash the app', async () => {
+  await page.evaluate(() => localStorage.setItem('premium-planner:data', '{broken'))
+  await page.reload()
+  await page.getByText(/could not be read/).waitFor()
+  assert.equal(await page.evaluate(() => localStorage.getItem('premium-planner:unreadable-copy')), '{broken')
+})
+
+await step('No errors in the browser console', async () => {
+  assert.deepEqual(errors, [])
+})
+
+await browser.close()
+server.kill()
+
+console.log(results.join('\n'))
+const failed = results.filter((r) => r.startsWith('FAIL')).length
+console.log(`\n${results.length - failed} passed, ${failed} failed`)
+process.exit(failed ? 1 : 0)
