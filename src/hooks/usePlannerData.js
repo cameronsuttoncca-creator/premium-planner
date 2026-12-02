@@ -3,7 +3,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { loadData, saveData } from '../lib/storage'
-import { createTask, normalizeSubtasks } from '../lib/tasks'
+import { todayKey } from '../lib/dates'
+import { normalizeRepeat, withAnchor } from '../lib/repeat'
+import { createTask, normalizeSubtasks, toggleTaskCompletion } from '../lib/tasks'
 
 export function usePlannerData() {
   const [initial] = useState(() => loadData())
@@ -37,36 +39,32 @@ export function usePlannerData() {
   const editTask = useCallback(
     (id, fields) => {
       updateTasks((tasks) =>
-        tasks.map((t) =>
-          t.id === id
-            ? {
-                ...t,
-                title: fields.title.trim(),
-                notes: (fields.notes ?? '').trim(),
-                dueDate: fields.dueDate || null,
-                priority: fields.priority,
-                category: fields.category,
-                subtasks: normalizeSubtasks(fields.subtasks),
-                updatedAt: new Date().toISOString(),
-              }
-            : t,
-        ),
+        tasks.map((t) => {
+          if (t.id !== id) return t
+          const repeat = normalizeRepeat(fields.repeat)
+          const dueDate = fields.dueDate || (repeat ? todayKey() : null)
+          // Keep the original "anchor day" (e.g. the 31st) unless the date or repeat was changed.
+          const sameSchedule =
+            t.repeat && repeat && dueDate === t.dueDate && t.repeat.unit === repeat.unit && t.repeat.interval === repeat.interval
+          return {
+            ...t,
+            title: fields.title.trim(),
+            notes: (fields.notes ?? '').trim(),
+            dueDate,
+            priority: fields.priority,
+            category: fields.category,
+            subtasks: normalizeSubtasks(fields.subtasks),
+            repeat: sameSchedule ? t.repeat : withAnchor(repeat, dueDate),
+            updatedAt: new Date().toISOString(),
+          }
+        }),
       )
     },
     [updateTasks],
   )
 
   const toggleComplete = useCallback(
-    (id) => {
-      const now = new Date().toISOString()
-      updateTasks((tasks) =>
-        tasks.map((t) =>
-          t.id === id
-            ? { ...t, completed: !t.completed, completedAt: t.completed ? null : now, updatedAt: now }
-            : t,
-        ),
-      )
-    },
+    (id) => updateTasks((tasks) => toggleTaskCompletion(tasks, id, todayKey())),
     [updateTasks],
   )
 

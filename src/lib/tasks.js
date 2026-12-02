@@ -4,6 +4,7 @@
 
 import { CATEGORIES, PRIORITIES, DEFAULT_CATEGORY, DEFAULT_PRIORITY, getPriority } from './constants'
 import { addDays, isValidDateKey, toDateKey } from './dates'
+import { nextDueDate, normalizeRepeat, withAnchor } from './repeat'
 
 export function makeId() {
   if (globalThis.crypto?.randomUUID) return crypto.randomUUID()
@@ -13,11 +14,14 @@ export function makeId() {
 /** Build a complete new task from the form fields. */
 export function createTask(fields, now = new Date()) {
   const stamp = now.toISOString()
+  const repeat = normalizeRepeat(fields.repeat)
+  // A repeating task needs a due date; if none was given, it starts today.
+  const dueDate = fields.dueDate || (repeat ? toDateKey(now) : null)
   return {
     id: makeId(),
     title: fields.title.trim(),
     notes: (fields.notes ?? '').trim(),
-    dueDate: fields.dueDate || null,
+    dueDate,
     priority: fields.priority ?? DEFAULT_PRIORITY,
     category: fields.category ?? DEFAULT_CATEGORY,
     completed: false,
@@ -25,9 +29,60 @@ export function createTask(fields, now = new Date()) {
     createdAt: stamp,
     updatedAt: stamp,
     subtasks: normalizeSubtasks(fields.subtasks),
-    // Reserved for Step 1C (repeating tasks).
-    repeat: null,
+    repeat: withAnchor(repeat, dueDate),
+    nextTaskId: null, // set when completing a repeating task creates the next copy
   }
+}
+
+/**
+ * The next copy of a repeating task: same details, new due date,
+ * all steps unticked. Returns null if the task doesn't repeat.
+ */
+export function createNextOccurrence(task, today, now = new Date()) {
+  if (!task.repeat || !task.dueDate) return null
+  const stamp = now.toISOString()
+  return {
+    ...task,
+    id: makeId(),
+    dueDate: nextDueDate(task.dueDate, task.repeat, today),
+    completed: false,
+    completedAt: null,
+    createdAt: stamp,
+    updatedAt: stamp,
+    subtasks: task.subtasks.map((s) => ({ id: makeId(), title: s.title, done: false })),
+    nextTaskId: null,
+  }
+}
+
+/**
+ * Tick or untick a task. Ticking a repeating task adds its next copy;
+ * unticking removes that copy again if it hasn't been touched since.
+ */
+export function toggleTaskCompletion(tasks, id, today, now = new Date()) {
+  const task = tasks.find((t) => t.id === id)
+  if (!task) return tasks
+  const stamp = now.toISOString()
+
+  if (!task.completed) {
+    const existingCopy = task.nextTaskId && tasks.some((t) => t.id === task.nextTaskId)
+    const copy = existingCopy ? null : createNextOccurrence(task, today, now)
+    const updated = tasks.map((t) =>
+      t.id === id
+        ? { ...t, completed: true, completedAt: stamp, updatedAt: stamp, nextTaskId: copy ? copy.id : t.nextTaskId }
+        : t,
+    )
+    return copy ? [...updated, copy] : updated
+  }
+
+  const copy = task.nextTaskId && tasks.find((t) => t.id === task.nextTaskId)
+  const untouched = copy && !copy.completed && copy.updatedAt === copy.createdAt
+  return tasks
+    .filter((t) => !(untouched && t.id === copy.id))
+    .map((t) =>
+      t.id === id
+        ? { ...t, completed: false, completedAt: null, updatedAt: stamp, nextTaskId: untouched ? null : t.nextTaskId }
+        : t,
+    )
 }
 
 /**
@@ -76,7 +131,8 @@ export function normalizeTask(raw) {
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date().toISOString(),
     subtasks: normalizeSubtasks(raw.subtasks),
-    repeat: raw.repeat ?? null,
+    repeat: normalizeRepeat(raw.repeat),
+    nextTaskId: typeof raw.nextTaskId === 'string' ? raw.nextTaskId : null,
   }
 }
 

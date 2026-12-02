@@ -87,3 +87,9 @@ export const ChevronIcon = (p) => (
     <path d="M6 9l6 6 6-6" />
   </Icon>
 )
+
+export const RepeatIcon = (p) => (
+  <Icon {...p}>
+    <path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3" />
+  </Icon>
+)

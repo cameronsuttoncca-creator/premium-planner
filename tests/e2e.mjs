@@ -32,17 +32,27 @@ const plus = (n) => {
 
 const results = []
 async function step(name, fn) {
+  let timer
   try {
-    await fn()
+    await Promise.race([
+      fn(),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Step took longer than 30 seconds')), 30000)
+      }),
+    ])
     results.push(`PASS  ${name}`)
   } catch (e) {
     results.push(`FAIL  ${name}\n      ${e.message.split('\n')[0]}`)
+  } finally {
+    clearTimeout(timer)
   }
+  if (process.env.VERBOSE) console.log(results.at(-1))
 }
 
 const browser = await chromium.launch()
 const context = await browser.newContext({ viewport: { width: 1280, height: 820 }, acceptDownloads: true, reducedMotion: 'reduce', deviceScaleFactor: 2 })
 const page = await context.newPage()
+page.setDefaultTimeout(8000)
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
@@ -58,7 +68,7 @@ async function addTask({ title, due, priority, category, notes }) {
     else await page.locator('input[type=date]').fill(due)
   }
   if (priority) await page.locator('.segment', { hasText: priority }).click()
-  if (category) await page.locator('select').selectOption({ label: category })
+  if (category) await page.getByLabel('Category').selectOption({ label: category })
   if (notes) await page.getByPlaceholder('Optional details').fill(notes)
   await page.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
 }
@@ -195,7 +205,7 @@ await step('Subtasks: rename and remove steps, then save', async () => {
 
 await step('Categories: all 11 are offered', async () => {
   await page.getByRole('button', { name: 'Add task' }).first().click()
-  const labels = await page.locator('select option').allTextContents()
+  const labels = await page.getByLabel('Category').locator('option').allTextContents()
   assert.deepEqual(labels, ['Personal', 'Work', 'Education', 'Health & Fitness', 'Finance', 'Household', 'Errands', 'Travel', 'Administrative', 'Air Force Prep', 'Other'])
   await page.keyboard.press('Escape')
 })
@@ -239,6 +249,115 @@ await step('Delete from inside the edit form', async () => {
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   assert.equal(await taskByTitle('Plan summer trip').count(), 0)
+})
+
+
+const goTo = (name) => page.locator('.nav-item', { hasText: name }).click()
+const section = (name) => page.locator('.task-section', { has: page.getByRole('heading', { name: new RegExp(`^${name}`) }) })
+
+async function deleteAll(title) {
+  for (const view of ['Today', 'Upcoming']) {
+    await goTo(view)
+    for (let i = 0; i < 20 && (await taskByTitle(title).count()) > 0; i++) {
+      await page.getByRole('button', { name: `Delete "${title}"` }).first().click({ force: true })
+      await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+    }
+  }
+}
+
+await step('Repeat: add a monthly task (overdue) and it shows "Monthly"', async () => {
+  await goTo('Today')
+  await page.getByRole('button', { name: 'Add task' }).first().click()
+  await page.getByPlaceholder('What needs to get done?').fill('Pay rent')
+  await page.locator('input[type=date]').fill(plus(-3))
+  await page.getByLabel('Repeat', { exact: true }).selectOption({ label: 'Monthly' })
+  await page.getByText('When you complete this task, the next one is added right away.').waitFor()
+  await page.screenshot({ path: `${OUT}/10-repeat-form.png` })
+  await page.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
+  assert.match(await section('Overdue').textContent(), /Pay rent/)
+  assert.match(await taskByTitle('Pay rent').textContent(), /Monthly/)
+})
+
+await step('Repeat: completing it adds next month\'s copy right away', async () => {
+  await page.getByRole('button', { name: 'Mark "Pay rent" as done' }).click()
+  assert.match(await section('Completed today').textContent(), /Pay rent/)
+  await goTo('Upcoming')
+  assert.equal(await taskByTitle('Pay rent').count(), 1)
+  assert.match(await taskByTitle('Pay rent').textContent(), /Monthly/)
+  await page.screenshot({ path: `${OUT}/11-repeat-next-copy.png` })
+  // The copy's date should be one month after the original due date
+  const raw = await page.evaluate(() => JSON.parse(localStorage.getItem('premium-planner:data')).tasks)
+  const copy = raw.find((t) => t.title === 'Pay rent' && !t.completed)
+  const orig = new Date(plus(-3) + 'T00:00')
+  const expected = new Date(orig.getFullYear(), orig.getMonth() + 1, 1)
+  const last = new Date(expected.getFullYear(), expected.getMonth() + 1, 0).getDate()
+  expected.setDate(Math.min(orig.getDate(), last))
+  assert.equal(copy.dueDate, key(expected))
+})
+
+await step('Repeat: unticking by mistake removes the copy again', async () => {
+  await goTo('Today')
+  await page.getByRole('button', { name: 'Mark "Pay rent" as not done' }).click()
+  assert.match(await section('Overdue').textContent(), /Pay rent/)
+  await goTo('Upcoming')
+  assert.equal(await taskByTitle('Pay rent').count(), 0)
+})
+
+await step('Repeat: custom "every 2 weeks" fills in today when there is no date', async () => {
+  await goTo('Upcoming')
+  await page.getByRole('button', { name: 'Add task' }).first().click()
+  await page.getByPlaceholder('What needs to get done?').fill('Water plants')
+  await page.getByRole('button', { name: 'Clear' }).click()
+  await page.getByLabel('Repeat', { exact: true }).selectOption({ label: 'Custom…' })
+  assert.equal(await page.locator('input[type=date]').inputValue(), plus(0))
+  await page.getByLabel('Repeat every (number)').fill('0')
+  await page.getByLabel('Repeat unit').selectOption('week')
+  await page.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
+  await page.getByText('Repeat every must be a whole number from 1 to 365.').waitFor()
+  await page.getByLabel('Repeat every (number)').fill('2')
+  await page.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
+  await goTo('Today')
+  assert.match(await taskByTitle('Water plants').textContent(), /Every 2 weeks/)
+})
+
+await step('Repeat: completing "every 2 weeks" puts the next one 14 days out', async () => {
+  await page.getByRole('button', { name: 'Mark "Water plants" as done' }).click()
+  const raw = await page.evaluate(() => JSON.parse(localStorage.getItem('premium-planner:data')).tasks)
+  const copy = raw.find((t) => t.title === 'Water plants' && !t.completed)
+  assert.equal(copy.dueDate, plus(14))
+  await goTo('Upcoming')
+  assert.match(await section('Later').textContent(), /Water plants/)
+})
+
+await step('Repeat: editing shows the saved repeat, and "Doesn\'t repeat" stops it', async () => {
+  await taskByTitle('Water plants').locator('.task-body').click()
+  assert.equal(await page.getByLabel('Repeat', { exact: true }).inputValue(), 'custom')
+  assert.equal(await page.getByLabel('Repeat every (number)').inputValue(), '2')
+  await page.getByLabel('Repeat', { exact: true }).selectOption({ label: "Doesn't repeat" })
+  await page.getByRole('dialog').getByRole('button', { name: 'Save changes' }).click()
+  assert.doesNotMatch(await taskByTitle('Water plants').textContent(), /Every/)
+  await page.getByRole('button', { name: 'Mark "Water plants" as done' }).click()
+  const raw = await page.evaluate(() => JSON.parse(localStorage.getItem('premium-planner:data')).tasks)
+  assert.equal(raw.filter((t) => t.title === 'Water plants' && !t.completed).length, 0)
+})
+
+await step('Repeat: steps are copied unticked to the next one', async () => {
+  await goTo('Today')
+  await taskByTitle('Pay rent').locator('.task-body').click()
+  await page.getByLabel('New step').fill('Transfer money')
+  await page.getByLabel('New step').press('Enter')
+  await page.getByRole('dialog').getByRole('button', { name: 'Save changes' }).click()
+  await page.getByRole('button', { name: 'Show steps for "Pay rent"' }).click()
+  await page.getByRole('button', { name: 'Mark step "Transfer money" as done' }).click()
+  await page.getByRole('button', { name: 'Mark "Pay rent" as done' }).click()
+  await goTo('Upcoming')
+  assert.match(await taskByTitle('Pay rent').textContent(), /0\/1/)
+})
+
+await step('Repeat: clean up test tasks', async () => {
+  await deleteAll('Pay rent')
+  await deleteAll('Water plants')
+  await goTo('Today')
 })
 
 await step('Settings: save name and it appears in the greeting', async () => {

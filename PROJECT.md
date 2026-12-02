@@ -1,6 +1,6 @@
 # Premium Planner: Project Document
 
-_Last updated: December 2, 2026 (Session 1, after Step 1B)_
+_Last updated: December 2, 2026 (Session 1, after Step 1C)_
 
 This is the living record of the project. It is updated at the end of every development session.
 
@@ -33,6 +33,8 @@ A personal productivity and life-management app: **one place to manage the impor
 | D11 | Project document location | `PROJECT.md` in the GitHub repo | Versioned together with the code |
 | D12 | Source of truth for tasks | **The app.** The TASK & TO-DO spreadsheet becomes a read-only record | Avoid two task lists drifting apart |
 | D14 | Feature order | Categories → 1B Subtasks → 1C Repeating → Completed history / Critical priority / statuses → Projects → Weekly & Monthly planner → Times & duration | Approved by Cameron |
+| D15 | How repeating tasks work | Next copy appears **right away** when completed; next date **sticks to the schedule** (skips past dates); options Daily / Weekly / Monthly / Yearly / Custom "every N days/weeks/months/years" | Approved by Cameron |
+| D16 | Imported bills | Each bill is now **one repeating task** (import file v2: 17 tasks: 10 repeating, 5 one-off, 2 completed) | Approved by Cameron |
 | D13 | Spreadsheet task import | One-time import of all 25 tasks (Scheduled Date → due date, Description → notes, Task ID + repeat info noted in notes). The import file is kept **out of** the public repo | Personal financial details must never be in public code |
 
 **Small decisions Claude made (please review; easy to change):**
@@ -44,6 +46,11 @@ A personal productivity and life-management app: **one place to manage the impor
 - Completed tasks are kept (not deleted). They currently show only on the day they were completed.
 - **Subtasks:** ticking every step does **not** automatically complete the task, and completing a task does not tick its steps. You stay in control.
 - **Subtasks:** steps can be ticked straight from the task list (click the ▾ arrow). Adding, renaming and removing steps happens in the Edit form and is only saved when you press Save.
+- **Repeating:** a repeating task needs a due date; if none is set, it starts today.
+- **Repeating:** the next copy keeps the title, notes, priority, category and steps (steps unticked).
+- **Repeating:** monthly on the 31st uses the last day of shorter months, then returns to the 31st.
+- **Repeating:** unticking by mistake removes the copy it created, unless you've already changed that copy.
+- **Repeating:** to stop, edit the task and choose "Doesn't repeat."
 - **Subtasks:** in the form, pressing Enter adds a step. A step typed but not yet added is still saved when you press Save.
 
 ---
@@ -64,7 +71,8 @@ A personal productivity and life-management app: **one place to manage the impor
 | 1A | Download backup / Restore from backup | ✅ Built & tested |
 | — | 11 categories matching the spreadsheet | ✅ Built & tested |
 | 1B | Subtasks (checklist inside a task) | ✅ Built & tested |
-| 1C | Repeating tasks (daily / weekly / monthly) | ⏳ Next |
+| 1C | Repeating tasks (daily / weekly / monthly / yearly / custom) | ✅ Built & tested |
+| — | Completed history, Critical priority, statuses | ⏳ Next (discuss first) |
 
 ---
 
@@ -80,7 +88,7 @@ premium-planner/
 ├── .github/workflows/
 │   └── deploy.yml          ← automatic test + publish on every save
 ├── public/favicon.svg      ← browser tab icon
-├── tests/e2e.mjs           ← browser click-through test (26 checks)
+├── tests/e2e.mjs           ← browser click-through test (34 checks)
 └── src/
     ├── main.jsx            ← starting point
     ├── App.jsx             ← puts the sidebar, screens and pop-ups together
@@ -100,9 +108,11 @@ premium-planner/
     └── lib/                ← rules (no visuals)
         ├── constants.js    ← categories & priorities (edit here to add one)
         ├── dates.js        ← date helpers
-        ├── tasks.js        ← sorting & grouping rules
+        ├── tasks.js        ← sorting, grouping & completing rules
+        ├── repeat.js       ← repeating-task date rules
+        ├── repeat.test.js  ← automatic tests for repeats (18 checks)
         ├── storage.js      ← saving, loading, backups
-        └── tasks.test.js   ← automatic tests (18 checks)
+        └── tasks.test.js   ← automatic tests for tasks (18 checks)
 ```
 
 ### How a task is stored
@@ -121,10 +131,11 @@ Each task is saved as a small record like this:
   "createdAt": "2026-12-02T14:00:00.000Z",
   "updatedAt": "2026-12-02T14:00:00.000Z",
   "subtasks": [{ "id": "…", "title": "Stretch", "done": true }],
-  "repeat": null
+  "repeat": { "unit": "month", "interval": 1, "anchorDay": 10 },
+  "nextTaskId": null
 }
 ```
-`repeat` is reserved now so Step 1C can be added without changing existing data. All data carries a `version` number so future upgrades can convert old data safely.
+`repeat` is `null` for one-off tasks. `nextTaskId` remembers the copy created when a repeating task was completed (so unticking can undo it). All data carries a `version` number so future upgrades can convert old data safely.
 
 ---
 
@@ -147,6 +158,7 @@ Each task is saved as a small record like this:
 | 3 Initial app (Step 1A) | Dec 2, 2026 | Tasks with Today/Upcoming, backup, dark navy design |
 | 4 Testing (Step 1A) | Dec 2, 2026 | 14 logic tests + 21 browser click-through tests, all passing |
 | Step 1B + categories | Dec 2, 2026 | Subtasks and 11 categories; 18 logic tests + 26 browser tests, all passing |
+| Step 1C | Dec 2, 2026 | Repeating tasks; 36 logic tests + 34 browser tests, all passing. Import file v2 (bills as repeating tasks) verified in the app |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
@@ -183,7 +195,7 @@ Main Dashboard, Financial Overview, Transactions (800+ entries), Income/Expense 
 - Completed-task history
 
 
-Subtasks (1B) and repeating tasks (1C) are approved. Everything below needs discussion first:
+The items under "Requested" are approved in principle (order in D14). Everything else needs discussion first:
 - Dashboard / home overview
 - Completed-task history; search; filter by category
 - Editable categories in Settings

@@ -4,7 +4,8 @@ import { useState } from 'react'
 import { getCategory, getPriority } from '../lib/constants'
 import { formatDueLabel } from '../lib/dates'
 import { subtaskProgress } from '../lib/tasks'
-import { CheckIcon, ChecklistIcon, ChevronIcon, NoteIcon, PencilIcon, TrashIcon } from './Icons'
+import { describeRepeat } from '../lib/repeat'
+import { CheckIcon, ChecklistIcon, RepeatIcon, ChevronIcon, NoteIcon, PencilIcon, TrashIcon } from './Icons'
 import { SubtaskList } from './Subtasks'
 
 export function TaskItem({ task, today, showDate = true, onToggle, onToggleSubtask, onEdit, onDelete }) {
@@ -40,6 +41,12 @@ export function TaskItem({ task, today, showDate = true, onToggle, onToggleSubta
             </span>
             {showDate && task.dueDate && (
               <span className={`meta-item ${overdue ? 'is-overdue' : ''}`}>{formatDueLabel(task.dueDate, today)}</span>
+            )}
+            {task.repeat && (
+              <span className="meta-item" title="Repeating task">
+                <RepeatIcon size={14} />
+                {describeRepeat(task.repeat)}
+              </span>
             )}
             {steps && (
               <span className={`meta-item ${steps.done === steps.total ? 'is-complete' : ''}`}>

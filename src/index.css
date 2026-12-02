@@ -755,6 +755,26 @@ input[aria-invalid='true'] {
   gap: 16px;
 }
 
+.field-hint {
+  margin: -8px 0 0;
+  font-size: 13px;
+  color: var(--text-faint);
+}
+
+.every-row {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  gap: 10px;
+}
+
+input[type='number'] {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+}
+
 .date-input {
   display: flex;
   align-items: center;
