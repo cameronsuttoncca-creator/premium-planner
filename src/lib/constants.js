@@ -1,12 +1,20 @@
 // Fixed lists used throughout the app.
 // To add a category later, add one line here (and it will appear everywhere).
 
+// "id" is how a task remembers its category — never change an existing id,
+// only the label or color, or saved tasks would lose their category.
 export const CATEGORIES = [
-  { id: 'personal', label: 'Personal', color: '#8b9cff' },
-  { id: 'finance', label: 'Finance', color: '#4fd1a5' },
-  { id: 'air-force', label: 'Air Force Prep', color: '#6cb6ff' },
-  { id: 'school', label: 'School', color: '#e0a7ff' },
-  { id: 'health', label: 'Health', color: '#ffb86b' },
+  { id: 'personal', label: 'Personal', color: '#6fa0f0' },
+  { id: 'work', label: 'Work', color: '#a78bfa' },
+  { id: 'school', label: 'Education', color: '#4fc4b8' },
+  { id: 'health', label: 'Health & Fitness', color: '#ffa25e' },
+  { id: 'finance', label: 'Finance', color: '#5fd47f' },
+  { id: 'household', label: 'Household', color: '#aab4c0' },
+  { id: 'errands', label: 'Errands', color: '#e6c14a' },
+  { id: 'travel', label: 'Travel', color: '#f07fa6' },
+  { id: 'admin', label: 'Administrative', color: '#c9a08e' },
+  { id: 'air-force', label: 'Air Force Prep', color: '#7db8ff' },
+  { id: 'other', label: 'Other', color: '#8f9bb3' },
 ]
 
 export const PRIORITIES = [

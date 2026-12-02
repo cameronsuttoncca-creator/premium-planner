@@ -423,14 +423,17 @@ h3 {
 }
 
 .task {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 12px 12px 16px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   transition: background 0.12s, border-color 0.12s;
+}
+
+.task-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 12px 12px 16px;
 }
 
 .task:hover {
@@ -535,6 +538,126 @@ h3 {
 .task:hover .task-actions,
 .task:focus-within .task-actions {
   opacity: 1;
+}
+
+.meta-item.is-complete {
+  color: var(--success);
+}
+
+.icon-button.expand svg {
+  transition: transform 0.15s;
+}
+
+.icon-button.expand.is-open svg {
+  transform: rotate(180deg);
+}
+
+/* ---------- Subtasks ---------- */
+.mini-check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border-radius: 5px;
+  border: 1.5px solid var(--text-faint);
+  background: transparent;
+  color: transparent;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.mini-check:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.mini-check[aria-pressed='true'] {
+  background: var(--success);
+  border-color: var(--success);
+  color: var(--bg);
+}
+
+.subtask-list {
+  list-style: none;
+  margin: 0;
+  padding: 2px 16px 12px 52px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+.subtask-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.subtask-row.is-done .subtask-title,
+.subtask-edit-row.is-done .subtask-input {
+  color: var(--text-faint);
+  text-decoration: line-through;
+}
+
+.subtask-editor {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  padding: 4px 6px 4px 12px;
+}
+
+.subtask-edit-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.subtask-edit-row,
+.subtask-add {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+}
+
+.subtask-edit-row {
+  border-bottom: 1px solid var(--border);
+}
+
+.subtask-add {
+  color: var(--text-faint);
+  padding-right: 6px;
+}
+
+.subtask-editor input.subtask-input {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  padding: 6px 0;
+  font-size: 14px;
+  box-shadow: none;
+}
+
+.subtask-add input.subtask-input {
+  color: var(--text);
+}
+
+.subtask-editor input.subtask-input:focus {
+  box-shadow: none;
+  border: 0;
+}
+
+.subtask-editor:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.icon-button.small {
+  width: 26px;
+  height: 26px;
 }
 
 /* ---------- Cards (Settings) ---------- */

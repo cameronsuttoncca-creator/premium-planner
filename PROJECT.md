@@ -1,6 +1,6 @@
 # Premium Planner: Project Document
 
-_Last updated: December 2, 2026 (Session 1)_
+_Last updated: December 2, 2026 (Session 1, after Step 1B)_
 
 This is the living record of the project. It is updated at the end of every development session.
 
@@ -29,9 +29,10 @@ A personal productivity and life-management app: **one place to manage the impor
 | D7 | Hosting | **GitHub Pages** | Free; publishes automatically when code is saved |
 | D8 | Technology | **React** (screens) + **Vite** (build tool) + **Vitest** (automatic tests) | Popular, well-documented, free, and easy to expand |
 | D9 | Build order for Version 1 | **1A → 1B → 1C** | Ship a working app sooner; isolate the risky parts |
-| D10 | Starting categories | Personal, Finance, Air Force Prep, School, Health | Chosen by Cameron |
+| D10 | Categories | Personal, Work, Education, Health & Fitness, Finance, Household, Errands, Travel, Administrative, Air Force Prep, Other | Matches the TASK & TO-DO spreadsheet ("Air Force Prep" kept short) |
 | D11 | Project document location | `PROJECT.md` in the GitHub repo | Versioned together with the code |
 | D12 | Source of truth for tasks | **The app.** The TASK & TO-DO spreadsheet becomes a read-only record | Avoid two task lists drifting apart |
+| D14 | Feature order | Categories → 1B Subtasks → 1C Repeating → Completed history / Critical priority / statuses → Projects → Weekly & Monthly planner → Times & duration | Approved by Cameron |
 | D13 | Spreadsheet task import | One-time import of all 25 tasks (Scheduled Date → due date, Description → notes, Task ID + repeat info noted in notes). The import file is kept **out of** the public repo | Personal financial details must never be in public code |
 
 **Small decisions Claude made (please review; easy to change):**
@@ -41,6 +42,9 @@ A personal productivity and life-management app: **one place to manage the impor
 - Within a group, tasks sort by **priority** (High → Low), then by date.
 - Upcoming groups: **Tomorrow**, **Next 7 days**, **Later**, **No due date**. Completed tasks are hidden there.
 - Completed tasks are kept (not deleted). They currently show only on the day they were completed.
+- **Subtasks:** ticking every step does **not** automatically complete the task, and completing a task does not tick its steps. You stay in control.
+- **Subtasks:** steps can be ticked straight from the task list (click the ▾ arrow). Adding, renaming and removing steps happens in the Edit form and is only saved when you press Save.
+- **Subtasks:** in the form, pressing Enter adds a step. A step typed but not yet added is still saved when you press Save.
 
 ---
 
@@ -58,8 +62,9 @@ A personal productivity and life-management app: **one place to manage the impor
 | 1A | Upcoming view: Tomorrow / Next 7 days / Later / No due date | ✅ Built & tested |
 | 1A | Auto-save in the browser | ✅ Built & tested |
 | 1A | Download backup / Restore from backup | ✅ Built & tested |
-| 1B | Subtasks (checklist inside a task) | ⏳ Next |
-| 1C | Repeating tasks (daily / weekly / monthly) | ⏳ Planned |
+| — | 11 categories matching the spreadsheet | ✅ Built & tested |
+| 1B | Subtasks (checklist inside a task) | ✅ Built & tested |
+| 1C | Repeating tasks (daily / weekly / monthly) | ⏳ Next |
 
 ---
 
@@ -75,7 +80,7 @@ premium-planner/
 ├── .github/workflows/
 │   └── deploy.yml          ← automatic test + publish on every save
 ├── public/favicon.svg      ← browser tab icon
-├── tests/e2e.mjs           ← browser click-through test (21 checks)
+├── tests/e2e.mjs           ← browser click-through test (26 checks)
 └── src/
     ├── main.jsx            ← starting point
     ├── App.jsx             ← puts the sidebar, screens and pop-ups together
@@ -85,17 +90,19 @@ premium-planner/
     │   ├── Views.jsx       ← Today, Upcoming, Settings & Backup screens
     │   ├── TaskItem.jsx    ← one task row + a section of tasks
     │   ├── TaskForm.jsx    ← add / edit pop-up
+    │   ├── Subtasks.jsx    ← subtask editor (in the form) + tick-off list
     │   ├── Modal.jsx       ← pop-up window + "Are you sure?" dialog
     │   └── Icons.jsx       ← small icons
     ├── hooks/
     │   ├── usePlannerData.js ← the app's memory; auto-saves every change
-    │   └── useNow.js       ← keeps "today" correct (rolls over at midnight)
+    │   ├── useNow.js       ← keeps "today" correct (rolls over at midnight)
+    │   └── useSubtaskDraft.js ← holds subtask edits until you press Save
     └── lib/                ← rules (no visuals)
         ├── constants.js    ← categories & priorities (edit here to add one)
         ├── dates.js        ← date helpers
         ├── tasks.js        ← sorting & grouping rules
         ├── storage.js      ← saving, loading, backups
-        └── tasks.test.js   ← automatic tests (14 checks)
+        └── tasks.test.js   ← automatic tests (18 checks)
 ```
 
 ### How a task is stored
@@ -113,11 +120,11 @@ Each task is saved as a small record like this:
   "completedAt": null,
   "createdAt": "2026-12-02T14:00:00.000Z",
   "updatedAt": "2026-12-02T14:00:00.000Z",
-  "subtasks": [],
+  "subtasks": [{ "id": "…", "title": "Stretch", "done": true }],
   "repeat": null
 }
 ```
-`subtasks` and `repeat` are reserved now so Steps 1B and 1C can be added without changing existing data. All data carries a `version` number so future upgrades can convert old data safely.
+`repeat` is reserved now so Step 1C can be added without changing existing data. All data carries a `version` number so future upgrades can convert old data safely.
 
 ---
 
@@ -139,6 +146,7 @@ Each task is saved as a small record like this:
 | 2 Planning | Dec 2, 2026 | Version 1 plan approved (decisions D1–D11) |
 | 3 Initial app (Step 1A) | Dec 2, 2026 | Tasks with Today/Upcoming, backup, dark navy design |
 | 4 Testing (Step 1A) | Dec 2, 2026 | 14 logic tests + 21 browser click-through tests, all passing |
+| Step 1B + categories | Dec 2, 2026 | Subtasks and 11 categories; 18 logic tests + 26 browser tests, all passing |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
@@ -167,7 +175,6 @@ Main Dashboard, Financial Overview, Transactions (800+ entries), Income/Expense 
 ## 9. Future feature ideas (not approved yet; discuss first)
 
 **Requested from the TASK & TO-DO spreadsheet (Cameron wants these; order and details to be agreed):**
-- More categories: Work, Household, Errands, Travel, Administrative, Other (spreadsheet also uses "Education", "Health & Fitness", "Air Force Preparation")
 - Statuses beyond done/not done: Not Started, In Progress, Scheduled, Waiting, Deferred, Cancelled
 - Projects (e.g., Personal Finances, Air Force Preparation, Home Organization)
 - Scheduled start/end times and estimated duration

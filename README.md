@@ -2,7 +2,7 @@
 
 A personal productivity and life-management web app, built step by step.
 
-**Current version:** 0.1.0, which is Step 1A (Tasks: Today and Upcoming).
+**Current version:** 0.2.0, which is Step 1B (Tasks with subtasks; Today and Upcoming).
 
 See **[PROJECT.md](PROJECT.md)** for the full project document: vision, approved features, decisions, progress and next steps.
 

@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { loadData, saveData } from '../lib/storage'
-import { createTask } from '../lib/tasks'
+import { createTask, normalizeSubtasks } from '../lib/tasks'
 
 export function usePlannerData() {
   const [initial] = useState(() => loadData())
@@ -46,6 +46,7 @@ export function usePlannerData() {
                 dueDate: fields.dueDate || null,
                 priority: fields.priority,
                 category: fields.category,
+                subtasks: normalizeSubtasks(fields.subtasks),
                 updatedAt: new Date().toISOString(),
               }
             : t,
@@ -62,6 +63,24 @@ export function usePlannerData() {
         tasks.map((t) =>
           t.id === id
             ? { ...t, completed: !t.completed, completedAt: t.completed ? null : now, updatedAt: now }
+            : t,
+        ),
+      )
+    },
+    [updateTasks],
+  )
+
+  /** Tick or untick one subtask straight from the task list. */
+  const toggleSubtask = useCallback(
+    (taskId, subtaskId) => {
+      updateTasks((tasks) =>
+        tasks.map((t) =>
+          t.id === taskId
+            ? {
+                ...t,
+                subtasks: t.subtasks.map((s) => (s.id === subtaskId ? { ...s, done: !s.done } : s)),
+                updatedAt: new Date().toISOString(),
+              }
             : t,
         ),
       )
@@ -91,6 +110,7 @@ export function usePlannerData() {
     addTask,
     editTask,
     toggleComplete,
+    toggleSubtask,
     deleteTask,
     updateSettings,
     replaceAll,

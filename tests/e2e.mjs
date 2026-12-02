@@ -84,7 +84,7 @@ await step('Empty title is rejected with a message', async () => {
 await step('Add tasks with all details (today defaults to today)', async () => {
   await addTask({ title: 'Run 2 miles', priority: 'High', category: 'Air Force Prep', notes: 'Track pace' })
   await addTask({ title: 'Pay Apple Music', category: 'Finance' })
-  await addTask({ title: 'Read chapter 4', priority: 'Low', category: 'School' })
+  await addTask({ title: 'Read chapter 4', priority: 'Low', category: 'Education' })
   assert.equal(await tasks().count(), 3)
   // high priority sorts first
   assert.match(await tasks().first().textContent(), /Run 2 miles/)
@@ -94,7 +94,7 @@ await step('Add tasks with all details (today defaults to today)', async () => {
 await step('Overdue, upcoming and undated tasks go to the right place', async () => {
   await addTask({ title: 'Renew registration', due: plus(-3), priority: 'High' })
   await addTask({ title: 'Call recruiter', due: plus(1) })
-  await addTask({ title: 'Book dentist', due: plus(4), category: 'Health' })
+  await addTask({ title: 'Book dentist', due: plus(4), category: 'Health & Fitness' })
   await addTask({ title: 'Plan summer trip', due: plus(30) })
   await addTask({ title: 'Someday idea', due: '' })
   const overdue = page.locator('.task-section', { has: page.getByRole('heading', { name: /Overdue/ }) })
@@ -142,6 +142,62 @@ await step('Cancel edit discards changes', async () => {
   await page.getByPlaceholder('What needs to get done?').fill('CHANGED')
   await page.getByRole('button', { name: 'Cancel' }).click()
   assert.equal(await taskByTitle('Run 2 miles').count(), 1)
+})
+
+await step('Subtasks: add steps in the form (Enter adds a step, does not save the form)', async () => {
+  await taskByTitle('Run 2 miles').locator('.task-body').click()
+  const dialog = page.getByRole('dialog')
+  const newStep = dialog.getByLabel('New step')
+  await newStep.fill('Stretch')
+  await newStep.press('Enter')
+  assert.equal(await dialog.count(), 1, 'form should stay open after Enter')
+  await newStep.fill('Warm up')
+  await newStep.press('Enter')
+  await newStep.fill('Cool down') // typed but not added with Enter: should still be saved
+  await page.screenshot({ path: `${OUT}/08-subtask-form.png` })
+  await dialog.getByRole('button', { name: 'Save changes' }).click()
+  assert.match(await taskByTitle('Run 2 miles').textContent(), /0\/3/)
+})
+
+await step('Subtasks: expand and tick a step right from the list', async () => {
+  await page.getByRole('button', { name: 'Show steps for "Run 2 miles"' }).click()
+  await page.getByRole('button', { name: 'Mark step "Stretch" as done' }).click()
+  assert.match(await taskByTitle('Run 2 miles').textContent(), /1\/3/)
+  await page.screenshot({ path: `${OUT}/09-subtasks-expanded.png` })
+  await page.getByRole('button', { name: 'Mark step "Stretch" as not done' }).click()
+  assert.match(await taskByTitle('Run 2 miles').textContent(), /0\/3/)
+  await page.getByRole('button', { name: 'Mark step "Stretch" as done' }).click()
+})
+
+await step('Subtasks: Cancel discards step edits', async () => {
+  await taskByTitle('Run 2 miles').locator('.task-body').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Remove step "Cool down"' }).click()
+  await dialog.getByLabel('Step 2').fill('CHANGED')
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  const text = await taskByTitle('Run 2 miles').textContent()
+  assert.match(text, /1\/3/)
+  assert.match(text, /Warm up/)
+})
+
+await step('Subtasks: rename and remove steps, then save', async () => {
+  await taskByTitle('Run 2 miles').locator('.task-body').click()
+  const dialog = page.getByRole('dialog')
+  assert.equal(await dialog.getByLabel('Step 1').inputValue(), 'Stretch')
+  await dialog.getByRole('button', { name: 'Remove step "Cool down"' }).click()
+  await dialog.getByLabel('Step 2').fill('Warm up 5 min')
+  await dialog.getByRole('button', { name: 'Save changes' }).click()
+  const text = await taskByTitle('Run 2 miles').textContent()
+  assert.match(text, /1\/2/)
+  assert.match(text, /Warm up 5 min/)
+  assert.doesNotMatch(text, /Cool down/)
+})
+
+await step('Categories: all 11 are offered', async () => {
+  await page.getByRole('button', { name: 'Add task' }).first().click()
+  const labels = await page.locator('select option').allTextContents()
+  assert.deepEqual(labels, ['Personal', 'Work', 'Education', 'Health & Fitness', 'Finance', 'Household', 'Errands', 'Travel', 'Administrative', 'Air Force Prep', 'Other'])
+  await page.keyboard.press('Escape')
 })
 
 await step('Upcoming shows Tomorrow / Next 7 days / Later / No due date', async () => {
@@ -200,6 +256,7 @@ await step('Data is still there after closing and reopening (page reload)', asyn
   assert.equal(await taskByTitle('Run 2 miles').count(), 1)
   assert.match(await taskByTitle('Run 2 miles').textContent(), /Air Force Prep/)
   assert.equal(await page.locator('.task.is-done').count(), 1)
+  assert.match(await taskByTitle('Run 2 miles').textContent(), /1\/2/) // subtask progress survived
   await page.screenshot({ path: `${OUT}/06-today-named.png` })
 })
 
@@ -214,6 +271,8 @@ await step('Download backup creates a valid file', async () => {
   await download.saveAs(backupPath)
   const json = JSON.parse(readFileSync(backupPath, 'utf8'))
   assert.equal(json.tasks.length, 6)
+  const run = json.tasks.find((t) => t.title === 'Run 2 miles')
+  assert.deepEqual(run.subtasks.map((x) => [x.title, x.done]), [['Stretch', true], ['Warm up 5 min', false]])
   assert.doesNotMatch(await page.locator('.card').nth(1).textContent(), /Last backup: Never/)
   await page.screenshot({ path: `${OUT}/07-settings.png` })
 })
@@ -230,6 +289,7 @@ await step('Restore from backup (with confirmation) brings tasks back', async ()
   await page.getByText('Restored 6 task(s) from backup.').waitFor()
   await page.locator('.nav-item', { hasText: 'Today' }).click()
   assert.equal(await taskByTitle('Run 2 miles').count(), 1)
+  assert.match(await taskByTitle('Run 2 miles').textContent(), /1\/2/)
   await page.reload()
   assert.equal(await taskByTitle('Run 2 miles').count(), 1)
 })

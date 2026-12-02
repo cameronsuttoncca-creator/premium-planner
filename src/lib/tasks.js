@@ -5,7 +5,7 @@
 import { CATEGORIES, PRIORITIES, DEFAULT_CATEGORY, DEFAULT_PRIORITY, getPriority } from './constants'
 import { addDays, isValidDateKey, toDateKey } from './dates'
 
-function makeId() {
+export function makeId() {
   if (globalThis.crypto?.randomUUID) return crypto.randomUUID()
   return `t-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
 }
@@ -24,10 +24,34 @@ export function createTask(fields, now = new Date()) {
     completedAt: null,
     createdAt: stamp,
     updatedAt: stamp,
-    // Reserved for Step 1B (subtasks) and Step 1C (repeating tasks).
-    subtasks: [],
+    subtasks: normalizeSubtasks(fields.subtasks),
+    // Reserved for Step 1C (repeating tasks).
     repeat: null,
   }
+}
+
+/**
+ * Clean a list of subtasks: each is { id, title, done }.
+ * Blank or broken entries are dropped; titles are trimmed.
+ */
+export function normalizeSubtasks(list) {
+  if (!Array.isArray(list)) return []
+  const seen = new Set()
+  const out = []
+  for (const s of list) {
+    if (!s || typeof s !== 'object' || typeof s.title !== 'string' || !s.title.trim()) continue
+    const id = typeof s.id === 'string' && s.id && !seen.has(s.id) ? s.id : makeId()
+    seen.add(id)
+    out.push({ id, title: s.title.trim(), done: s.done === true })
+  }
+  return out
+}
+
+/** e.g. { done: 2, total: 5 }, or null if the task has no subtasks. */
+export function subtaskProgress(task) {
+  const total = task.subtasks?.length ?? 0
+  if (!total) return null
+  return { done: task.subtasks.filter((s) => s.done).length, total }
 }
 
 /**
@@ -51,7 +75,7 @@ export function normalizeTask(raw) {
     completedAt: raw.completed === true && typeof raw.completedAt === 'string' ? raw.completedAt : null,
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date().toISOString(),
-    subtasks: Array.isArray(raw.subtasks) ? raw.subtasks : [],
+    subtasks: normalizeSubtasks(raw.subtasks),
     repeat: raw.repeat ?? null,
   }
 }

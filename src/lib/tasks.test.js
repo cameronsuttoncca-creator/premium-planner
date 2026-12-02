@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { addDays, daysBetween, formatDueLabel, isValidDateKey, toDateKey } from './dates'
-import { countTodayRemaining, createTask, getTodayGroups, getUpcomingGroups } from './tasks'
+import { countTodayRemaining, createTask, getTodayGroups, getUpcomingGroups, normalizeSubtasks, subtaskProgress } from './tasks'
 import { emptyData, loadData, normalizeData, parseBackupText, saveData, STORAGE_KEY, toBackupText } from './storage'
 
 const TODAY = '2026-12-02'
@@ -141,5 +141,35 @@ describe('storage and backups', () => {
     })
     expect(d.tasks).toHaveLength(1)
     expect(d.tasks[0]).toMatchObject({ priority: 'medium', category: 'personal', dueDate: null })
+  })
+})
+
+describe('subtasks', () => {
+  it('cleans subtasks: trims, drops blanks, fixes missing or duplicate ids', () => {
+    const out = normalizeSubtasks([
+      { id: 'a', title: '  Bring ID ', done: true },
+      { id: 'a', title: 'Duplicate id' },
+      { title: 'No id' },
+      { id: 'c', title: '   ' },
+      null,
+      'text',
+    ])
+    expect(out.map((s) => s.title)).toEqual(['Bring ID', 'Duplicate id', 'No id'])
+    expect(out[0]).toEqual({ id: 'a', title: 'Bring ID', done: true })
+    expect(new Set(out.map((s) => s.id)).size).toBe(3)
+    expect(out[1].done).toBe(false)
+    expect(normalizeSubtasks(undefined)).toEqual([])
+  })
+  it('createTask keeps subtasks from the form', () => {
+    const t = createTask({ title: 'Trip', subtasks: [{ id: 's1', title: 'Pack', done: false }] })
+    expect(t.subtasks).toEqual([{ id: 's1', title: 'Pack', done: false }])
+  })
+  it('reports progress', () => {
+    expect(subtaskProgress({ subtasks: [] })).toBeNull()
+    expect(subtaskProgress({ subtasks: [{ done: true }, { done: false }] })).toEqual({ done: 1, total: 2 })
+  })
+  it('old saved tasks without subtasks still load', () => {
+    const d = normalizeData({ tasks: [{ id: 'old', title: 'Old task' }] })
+    expect(d.tasks[0].subtasks).toEqual([])
   })
 })

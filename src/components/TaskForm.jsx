@@ -3,6 +3,8 @@
 import { useState } from 'react'
 import { CATEGORIES, PRIORITIES, DEFAULT_CATEGORY, DEFAULT_PRIORITY } from '../lib/constants'
 import { Modal } from './Modal'
+import { SubtaskEditor } from './Subtasks'
+import { useSubtaskDraft } from '../hooks/useSubtaskDraft'
 
 export function TaskForm({ task, defaultDueDate, onSave, onDelete, onClose }) {
   const editing = Boolean(task)
@@ -11,6 +13,7 @@ export function TaskForm({ task, defaultDueDate, onSave, onDelete, onClose }) {
   const [priority, setPriority] = useState(task?.priority ?? DEFAULT_PRIORITY)
   const [category, setCategory] = useState(task?.category ?? DEFAULT_CATEGORY)
   const [notes, setNotes] = useState(task?.notes ?? '')
+  const steps = useSubtaskDraft(task?.subtasks ?? [])
   const [error, setError] = useState('')
 
   const submit = (e) => {
@@ -19,7 +22,7 @@ export function TaskForm({ task, defaultDueDate, onSave, onDelete, onClose }) {
       setError('Please give the task a title.')
       return
     }
-    onSave({ title, dueDate, priority, category, notes })
+    onSave({ title, dueDate, priority, category, notes, subtasks: steps.finalList() })
   }
 
   return (
@@ -86,13 +89,27 @@ export function TaskForm({ task, defaultDueDate, onSave, onDelete, onClose }) {
           </div>
         </fieldset>
 
+        <div className="field">
+          <span className="field-label" id="steps-label">
+            Subtasks
+          </span>
+          <div role="group" aria-labelledby="steps-label">
+            <SubtaskEditor
+              subtasks={steps.subtasks}
+              onChange={steps.setSubtasks}
+              draft={steps.draft}
+              onDraftChange={steps.setDraft}
+            />
+          </div>
+        </div>
+
         <label className="field">
           <span className="field-label">Notes</span>
           <textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Optional details"
-            rows={4}
+            rows={3}
             maxLength={5000}
           />
         </label>

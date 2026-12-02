@@ -27,6 +27,7 @@ export default function App() {
 
   const itemProps = {
     onToggle: planner.toggleComplete,
+    onToggleSubtask: planner.toggleSubtask,
     onEdit: (task) => setForm({ task }),
     onDelete: (task) => setToDelete(task),
   }
