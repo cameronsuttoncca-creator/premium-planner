@@ -31,6 +31,8 @@ A personal productivity and life-management app: **one place to manage the impor
 | D9 | Build order for Version 1 | **1A → 1B → 1C** | Ship a working app sooner; isolate the risky parts |
 | D10 | Starting categories | Personal, Finance, Air Force Prep, School, Health | Chosen by Cameron |
 | D11 | Project document location | `PROJECT.md` in the GitHub repo | Versioned together with the code |
+| D12 | Source of truth for tasks | **The app.** The TASK & TO-DO spreadsheet becomes a read-only record | Avoid two task lists drifting apart |
+| D13 | Spreadsheet task import | One-time import of all 25 tasks (Scheduled Date → due date, Description → notes, Task ID + repeat info noted in notes). The import file is kept **out of** the public repo | Personal financial details must never be in public code |
 
 **Small decisions Claude made (please review; easy to change):**
 - Tasks with **no due date** appear in **Upcoming → "No due date"**.
@@ -137,6 +139,7 @@ Each task is saved as a small record like this:
 | 2 Planning | Dec 2, 2026 | Version 1 plan approved (decisions D1–D11) |
 | 3 Initial app (Step 1A) | Dec 2, 2026 | Tasks with Today/Upcoming, backup, dark navy design |
 | 4 Testing (Step 1A) | Dec 2, 2026 | 14 logic tests + 21 browser click-through tests, all passing |
+| Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
 
@@ -162,6 +165,16 @@ Main Dashboard, Financial Overview, Transactions (800+ entries), Income/Expense 
 ---
 
 ## 9. Future feature ideas (not approved yet; discuss first)
+
+**Requested from the TASK & TO-DO spreadsheet (Cameron wants these; order and details to be agreed):**
+- More categories: Work, Household, Errands, Travel, Administrative, Other (spreadsheet also uses "Education", "Health & Fitness", "Air Force Preparation")
+- Statuses beyond done/not done: Not Started, In Progress, Scheduled, Waiting, Deferred, Cancelled
+- Projects (e.g., Personal Finances, Air Force Preparation, Home Organization)
+- Scheduled start/end times and estimated duration
+- Weekly planner and monthly planner views
+- "Critical" priority level
+- Completed-task history
+
 
 Subtasks (1B) and repeating tasks (1C) are approved. Everything below needs discussion first:
 - Dashboard / home overview
