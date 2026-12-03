@@ -167,7 +167,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | 13 | Sync across devices (your own Google Drive, automatic, asks on conflicts) | ✅ Built & tested |
 | 14 | Live Google Sheets connection for the budget (read-only, auto-refresh) | ✅ Built & tested |
 | 15 | Install on your phone (home-screen icon, works offline, new-version Reload bar) | ✅ Built & tested |
-| 16 | To be decided (see Future ideas) | ⏳ Next (discuss first) |
+| 16 | Debt payoff & Savings pages from the spreadsheet | ⏳ Next (chosen by Cameron; discuss details first) |
 
 ---
 
@@ -366,7 +366,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 13 | Dec 3, 2026 | Sync across devices through your own Google Drive (Google Cloud project set up by Cameron); 168 logic tests + 144 browser tests, all passing. Tested with a pretend Google; **real sign-in still to be tried by Cameron** |
 | Fix: Completed on | Dec 3, 2026 | Completed tasks can have their completion day corrected in the edit form; 170 logic tests + 145 browser tests, all passing |
 | Step 14 | Dec 3, 2026 | Live budget from the spreadsheet (read-only, auto-refresh, Refresh now, Disconnect), one shared Google sign-in; 174 logic tests + 150 browser tests, all passing. Tested with a pretend Google; **real connection still to be tried by Cameron** |
-| Step 15 | Dec 3, 2026 | Install on your phone: home-screen icon "Planner", works offline, new-version Reload bar, Install card in Settings; 174 logic tests + 155 browser tests, all passing. **Installing on a real Android phone still to be tried by Cameron** |
+| Step 15 | Dec 3, 2026 | Install on your phone: home-screen icon "Planner", works offline, new-version Reload bar, Install card in Settings; 174 logic tests + 155 browser tests, all passing. Installed on Cameron's Android phone and confirmed working |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
@@ -406,4 +406,4 @@ All features requested from the TASK & TO-DO spreadsheet (order in D14) are now 
 - Google Calendar connection
 - More finance modules (goals, debt payoff, savings)
 - Fitness, reading, travel, bucket list, meal planning, studying, Air Force prep tracker
-- Better phone layout (installing to the home screen is done: Step 15)
+- **Phone-first redesign (Cameron wants this later):** make the installed app look and feel more like a native app, with much less scrolling (the layout was designed for desktop first). Ideas to discuss: a bottom tab bar instead of the top menu, compact cards, collapsible sections, full-screen forms.
