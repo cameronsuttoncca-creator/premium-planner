@@ -1858,6 +1858,156 @@ await step('Budget: everything is saved after reload; phone layout fits', async 
   await page.setViewportSize({ width: 1280, height: 820 })
 })
 
+// ---------- Sync across devices (with a pretend Google sign-in and Google Drive) ----------
+const fakeDrive = { file: null, writes: 0 }
+let driveClock = 0
+const driveStamp = () => new Date(Date.UTC(2026, 11, 3, 12, 0, ++driveClock)).toISOString()
+const FAKE_GSI = `window.google = { accounts: { oauth2: {
+  initTokenClient: (c) => ({ requestAccessToken: () => setTimeout(() => c.callback({ access_token: 'fake-token', expires_in: 3600 }), 10) }),
+  revoke: (t, cb) => cb && cb(),
+} } }`
+async function useFakeGoogle(ctx) {
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, PATCH, OPTIONS' }
+  const json = (route, body) => route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(body) })
+  await ctx.route('https://accounts.google.com/gsi/client', (route) => route.fulfill({ contentType: 'text/javascript', body: FAKE_GSI }))
+  await ctx.route('https://www.googleapis.com/**', (route) => {
+    const req = route.request()
+    const path = new globalThis.URL(req.url()).pathname
+    const f = fakeDrive.file
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+    if (req.method() === 'GET' && path === '/drive/v3/files') return json(route, { files: f ? [{ id: f.id, modifiedTime: f.modifiedTime }] : [] })
+    if (req.method() === 'GET') return route.fulfill({ status: 200, headers: cors, body: f.content })
+    if (req.method() === 'POST') {
+      fakeDrive.file = { id: 'file-1', modifiedTime: driveStamp(), content: '' }
+      return json(route, { id: 'file-1' })
+    }
+    if (req.method() === 'PATCH') {
+      fakeDrive.file = { ...fakeDrive.file, content: req.postData(), modifiedTime: driveStamp() }
+      fakeDrive.writes++
+      return json(route, { id: fakeDrive.file.id, modifiedTime: fakeDrive.file.modifiedTime })
+    }
+    return route.fulfill({ status: 404, headers: cors })
+  })
+}
+const driveTitles = () => (fakeDrive.file?.content ? JSON.parse(fakeDrive.file.content).tasks.map((t) => t.title) : [])
+async function waitForDrive(check, what) {
+  for (let i = 0; i < 60; i++) {
+    if (check()) return
+    await new Promise((r) => setTimeout(r, 250))
+  }
+  throw new Error(`Google Drive never got: ${what}`)
+}
+const syncStatusOf = (p) => p.getByTestId('sync-status')
+const comeBack = (p) => p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+let phoneContext
+let phone
+
+await step('Sync: off at first; turning it on uploads everything to Google Drive', async () => {
+  await useFakeGoogle(context)
+  await goSettings()
+  const card = page.getByTestId('sync-card')
+  await card.getByRole('button', { name: 'Turn on sync (sign in with Google)' }).waitFor()
+  assert.equal(await syncStatusOf(page).count(), 0)
+  await page.screenshot({ path: `${OUT}/45-sync-off.png` })
+  await card.getByRole('button', { name: 'Turn on sync (sign in with Google)' }).click()
+  await syncStatusOf(page).getByText('Synced just now').waitFor()
+  const local = await stored()
+  assert.equal(driveTitles().length, local.tasks.length)
+  assert.ok(JSON.parse(fakeDrive.file.content).budget.transactions.length > 0, 'budget is synced too')
+  await card.getByText('Sync is on').waitFor()
+  await page.screenshot({ path: `${OUT}/46-sync-on.png` })
+})
+
+await step('Sync: a change uploads by itself a few seconds later', async () => {
+  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  await addTask({ title: 'Synced task' })
+  await waitForDrive(() => driveTitles().includes('Synced task'), 'Synced task')
+})
+
+await step('Sync: a second device asks which copy to use, then gets everything from Drive', async () => {
+  phoneContext = await browser.newContext({ viewport: { width: 1280, height: 820 }, acceptDownloads: true, reducedMotion: 'reduce', deviceScaleFactor: 2 })
+  await useFakeGoogle(phoneContext)
+  phone = await phoneContext.newPage()
+  phone.setDefaultTimeout(8000)
+  phone.on('pageerror', (e) => errors.push(`second device: ${e.message}`))
+  await phone.goto(URL)
+  await phone.locator('.nav-item', { hasText: 'Settings' }).click()
+  await phone.getByRole('button', { name: 'Turn on sync (sign in with Google)' }).click()
+  const dialog = phone.getByRole('dialog')
+  await dialog.getByRole('heading', { name: 'Use your Google Drive copy?' }).waitFor()
+  const copies = await dialog.getByTestId('sync-copies').textContent()
+  assert.match(copies, new RegExp(`Google Drive \\(saved .*\\)${driveTitles().length} tasks`))
+  assert.match(copies, /This device0 tasks \(0 open\)/)
+  await phone.screenshot({ path: `${OUT}/47-sync-first-choice.png` })
+  await dialog.getByRole('button', { name: 'Use the Google Drive copy' }).click()
+  await syncStatusOf(phone).getByText('Synced just now').waitFor()
+  await phone.locator('.nav-item', { hasText: 'Today' }).click()
+  await phone.getByTestId('task').filter({ hasText: 'Synced task' }).waitFor()
+})
+
+await step('Sync: a change on one device shows on the other when you come back to it', async () => {
+  const writes = fakeDrive.writes
+  await phone.getByRole('button', { name: 'Add task' }).first().click()
+  await phone.getByPlaceholder('What needs to get done?').fill('Task from phone')
+  await phone.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
+  await waitForDrive(() => fakeDrive.writes > writes && driveTitles().includes('Task from phone'), 'Task from phone')
+  await comeBack(page)
+  await taskByTitle('Task from phone').waitFor()
+  await syncStatusOf(page).getByText('Synced just now').waitFor()
+})
+
+await step('Sync: offline edits on both devices → asks which copy to keep, and saves the other as a backup file', async () => {
+  await context.setOffline(true)
+  await syncStatusOf(page).getByText('Offline: will sync later').waitFor()
+  await addTask({ title: 'Edited while offline' })
+  await phone.getByRole('button', { name: 'Add task' }).first().click()
+  await phone.getByPlaceholder('What needs to get done?').fill('Edited on phone')
+  await phone.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
+  await waitForDrive(() => driveTitles().includes('Edited on phone'), 'Edited on phone')
+  await context.setOffline(false)
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('heading', { name: 'Both copies changed' }).waitFor()
+  await page.screenshot({ path: `${OUT}/48-sync-conflict.png` })
+  const [download] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: "Keep this device's copy" }).click()])
+  assert.match(download.suggestedFilename(), /^premium-planner-google-drive-copy-\d{4}-\d{2}-\d{2}\.json$/)
+  const saved = JSON.parse(readFileSync(await download.path(), 'utf8'))
+  assert.ok(saved.tasks.some((t) => t.title === 'Edited on phone'), 'the backup file holds the copy that was not kept')
+  await waitForDrive(() => driveTitles().includes('Edited while offline') && !driveTitles().includes('Edited on phone'), "this device's copy")
+  await comeBack(phone)
+  await phone.getByTestId('task').filter({ hasText: 'Edited while offline' }).waitFor()
+  assert.equal(await phone.getByTestId('task').filter({ hasText: 'Edited on phone' }).count(), 0)
+})
+
+await step('Sync: when the Google sign-in runs out, the sidebar asks to sign in again', async () => {
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('premium-planner:sync'))
+    localStorage.setItem('premium-planner:sync', JSON.stringify({ ...s, tokenExpiresAt: Date.now() - 1000 }))
+  })
+  await page.reload()
+  const status = syncStatusOf(page)
+  await status.getByText('Sync paused').waitFor()
+  assert.match(await page.getByTestId('sync-status').getAttribute('class'), /is-sign-in/)
+  await page.screenshot({ path: `${OUT}/49-sync-sign-in.png` })
+  assert.equal(await page.getByTestId('sync-phone-notice').isVisible(), false) // desktop uses the sidebar
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByTestId('sync-phone-notice').getByText('Sync is paused until you sign in with Google again.').waitFor()
+  await page.screenshot({ path: `${OUT}/50-sync-phone.png` })
+  await page.setViewportSize({ width: 1280, height: 820 })
+  await status.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await status.getByText('Synced just now').waitFor()
+})
+
+await step('Sync: turning it off keeps everything on this device', async () => {
+  await goSettings()
+  const before = (await stored()).tasks.length
+  await page.getByRole('button', { name: 'Turn off sync & sign out' }).click()
+  await page.getByRole('button', { name: 'Turn on sync (sign in with Google)' }).waitFor()
+  assert.equal(await syncStatusOf(page).count(), 0)
+  assert.equal((await stored()).tasks.length, before)
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('premium-planner:sync')).enabled), false)
+  await phoneContext.close()
+})
+
 await step('No errors in the browser console', async () => {
   assert.deepEqual(errors, [])
 })

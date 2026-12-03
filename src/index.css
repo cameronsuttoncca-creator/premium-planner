@@ -330,6 +330,11 @@ h3 {
   border-color: rgba(79, 209, 165, 0.35);
 }
 
+.notice.tone-warning {
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+  border-color: color-mix(in srgb, var(--warning) 40%, transparent);
+}
+
 /* ---------- Progress ---------- */
 .progress-card {
   background: var(--surface);
@@ -2892,6 +2897,80 @@ button.bill-name:hover {
 
   .budget-progress-col {
     width: auto;
+  }
+}
+
+/* ---------- Sync across devices ---------- */
+.sync-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 8px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.sync-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--success);
+}
+
+.sync-status.is-syncing .sync-dot {
+  background: var(--accent);
+}
+
+.sync-status.is-offline .sync-dot,
+.sync-status.is-choice .sync-dot,
+.sync-status.is-sign-in .sync-dot {
+  background: var(--warning);
+}
+
+.sync-status.is-error .sync-dot {
+  background: var(--danger);
+}
+
+.sync-text {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sync-text:hover {
+  color: var(--text);
+}
+
+.sync-action {
+  flex: none;
+  margin-left: auto;
+  font-size: 12.5px;
+}
+
+.sync-copies {
+  margin-bottom: 4px;
+}
+
+.sync-actions {
+  flex-wrap: wrap;
+}
+
+.sync-phone-notice {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .sync-phone-notice {
+    display: block;
   }
 }
 

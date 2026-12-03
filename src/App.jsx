@@ -21,11 +21,14 @@ import { BILLS_CATEGORY_ID } from './lib/categories'
 import { CategoryFilter } from './components/Filters'
 import { matchesCategory } from './lib/search'
 import { CategoriesContext } from './hooks/useCategories'
+import { useSync } from './hooks/useSync'
+import { SyncCard, SyncChoiceDialog, SyncPhoneNotice, SyncStatus } from './components/Sync'
 
 export default function App() {
   const planner = usePlannerData()
   const { data } = planner
   const now = useNow()
+  const sync = useSync(data, planner.replaceAll)
   const today = todayKey(now)
 
   const [view, setView] = useState('dashboard') // the app always opens on the Dashboard
@@ -100,6 +103,7 @@ export default function App() {
           projects={projects}
           projectCounts={projectCounts}
           onNewProject={() => setProjectForm({})}
+          syncStatus={<SyncStatus sync={sync} now={now} onOpenSettings={() => setView('settings')} />}
           search={<SearchBox ref={searchRef} query={query} onChange={setQuery} onSubmit={() => setView('search')} />}
         />
 
@@ -112,6 +116,7 @@ export default function App() {
               </button>
             </div>
           )}
+          <SyncPhoneNotice sync={sync} />
           {planner.saveFailed && (
             <div className="notice tone-danger" role="alert">
               Your latest change could not be saved in this browser. Download a backup from Settings to be safe.
@@ -238,6 +243,7 @@ export default function App() {
               onUpdateSettings={planner.updateSettings}
               onReplaceAll={planner.replaceAll}
               onImportBills={planner.importBills}
+              syncCard={<SyncCard sync={sync} now={now} />}
               categoryActions={{
                 add: planner.addCategory,
                 edit: planner.editCategory,
@@ -268,6 +274,10 @@ export default function App() {
               setForm(null)
             }}
           />
+        )}
+
+        {sync.choice && (
+          <SyncChoiceDialog choice={sync.choice} localData={data} onChoose={sync.resolveChoice} onLater={sync.decideLater} />
         )}
 
         {toDelete && (

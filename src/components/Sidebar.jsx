@@ -91,7 +91,7 @@ export const SearchBox = forwardRef(function SearchBox({ query, onChange, onSubm
   )
 })
 
-export function Sidebar({ view, onSelect, counts, projects, projectCounts, onNewProject, search }) {
+export function Sidebar({ view, onSelect, counts, projects, projectCounts, onNewProject, search, syncStatus }) {
   const [showDone, setShowDone] = useState(false)
   return (
     <aside className="sidebar">
@@ -140,6 +140,7 @@ export function Sidebar({ view, onSelect, counts, projects, projectCounts, onNew
       </div>
 
       <div className="nav nav-bottom">
+        {syncStatus}
         <NavButton
           item={{ id: 'settings', label: 'Settings & Backup', Icon: GearIcon }}
           active={view === 'settings'}

@@ -11,6 +11,7 @@ import { ConfirmDialog } from './Modal'
 import { CategorySettings } from './CategorySettings'
 import { BillsImportDialog } from './Bills'
 import { parseBillsFile, planBillsImport } from '../lib/bills'
+import { downloadFile } from '../lib/download'
 
 function AddButton({ onClick }) {
   return (
@@ -152,19 +153,8 @@ export function CompletedView({ tasks, now, toolbar, ...itemProps }) {
   )
 }
 
-function downloadFile(filename, text) {
-  const blob = new Blob([text], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
 
-export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, categoryActions }) {
+export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, categoryActions, syncCard }) {
   const [nameDraft, setNameDraft] = useState(data.settings.name)
   const [message, setMessage] = useState(null)
   const [pendingImport, setPendingImport] = useState(null)
@@ -255,11 +245,13 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
         onMessage={(text) => setMessage({ tone: 'success', text })}
       />
 
+      {syncCard}
+
       <section className="card">
         <h3 className="card-title">Backup</h3>
         <p className="card-text">
-          Your tasks are saved only in this browser on this computer. Download a backup file regularly and keep it
-          somewhere safe (for example, Google Drive).
+          Your data is saved in this browser{syncCard ? ' (and in your Google Drive when sync is on)' : ''}. A backup
+          file is still a good idea now and then: keep it somewhere safe.
         </p>
         <p className="card-text muted">Last backup: {lastBackup}</p>
         <div className="button-row">

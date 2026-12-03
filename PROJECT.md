@@ -49,6 +49,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D28 | Hour-by-hour view | The Planner switch becomes **Week · Hours · Month**. **Hours** shows the week as a time grid (full day; opens around 6 AM, or near the current time this week, with a red **now** line). Each timed task is a block as tall as its duration; tasks with **no duration** are drawn **30 minutes** (task unchanged, labelled "no duration set"). Untimed tasks sit in an **Anytime** strip at the top of each day. Overlaps sit **side by side**. **Drag** a block to another day/time (15-minute steps); **drag its bottom edge** to change the duration; **click an empty slot** to add a task with that day and time; click a block to open it. Repeat previews are faded and can't be dragged; completed tasks are dimmed; routines don't appear. On a **phone**, Hours shows **one day at a time** with day arrows | Approved by Cameron |
 | D29 | Bills | Bills stay **Finance tasks** (so Today, Planner, repeats and the Dashboard keep working) with an optional **Amount ($)** and **Autopay** in the task form (shown only for Finance). Ticking a bill = paid; a repeating bill's next copy keeps its amount. New sidebar page **Bills**: this month's **due / paid / still to pay**, **coming up (next 30 days)** with repeat previews, **recurring bills** with an estimated monthly cost, and **paid in the last 3 months**. Dashboard "Bills & payments" shows amounts and a 14-day total. **Import bills** in Settings adds amounts to matching tasks and adds missing bills, after showing a preview. Budget is a separate step (Step 12, discuss first). Amounts are US dollars | Approved by Cameron |
 | D30 | Budget | New sidebar page **Budget** (after Bills): pick a month with arrows; totals for **planned, spent, remaining**, plus **income and net**; each budget category shows planned (typed straight into the table), spent, remaining, a progress bar, **last month's spending** and a status (**On track / Near limit (85%+) / Over / Unbudgeted**), grouped **Variable** then **Fixed**. Spending comes from the spreadsheet's **Transactions tab, downloaded as CSV** and brought in with **Import transactions** (each import replaces the last; saved only in this browser). **Expense + Bill** entries count as spending (refunds reduce it), **Income** is income, **transfers are ignored**; app bills are **not** added on top (no double counting). Budget categories are the spreadsheet's **19**, separate from task categories, editable on the page; spending in an unknown category shows as **Unbudgeted**. A month with no plan of its own **copies the month before**. **Import plan** loads planned amounts from a private file. Dashboard gets a **Budget** card. Data version 5 | Approved by Cameron |
+| D31 | Sync across devices | Sync through **your own Google Drive**, in a hidden app folder only this app can see (Google permission `drive.appdata` only). **Free**; uses a Google Cloud project Cameron created (Testing mode, Cameron as the only test user). Turned on per device in **Settings → Sync across devices**. Syncs **automatically**: uploads a few seconds after each change; checks Drive when the app opens, when you come back to it, and when the internet returns; works offline and catches up later. If **both** copies changed, or the first time on a device when Drive already has data, it **asks which copy to keep** and downloads the other as a backup file. **Everything** syncs (tasks, projects, categories, habits, routines, bills, budget and transactions). Status line in the sidebar; Sync now / Turn off sync & sign out in Settings. Considered and not chosen: Supabase or Firebase (another company holds the data), backup files only (manual) | Approved by Cameron |
 | D13 | Spreadsheet task import | One-time import of all 25 tasks (Scheduled Date → due date, Description → notes, Task ID + repeat info noted in notes). The import file is kept **out of** the public repo | Personal financial details must never be in public code |
 
 **Small decisions Claude made (please review; easy to change):**
@@ -116,6 +117,10 @@ A personal productivity and life-management app: **one place to manage the impor
 - **Budget:** the import preview shows how many transactions and which dates before anything is replaced; rows with no valid date, amount or type are skipped and counted. Transaction notes and accounts aren't kept.
 - **Tests use only made-up names and amounts.** (Step 12 found that a few earlier tests used real subscription names and prices; they were replaced.)
 - **Budget:** the Dashboard card lists up to 5 categories needing attention: Over first, then Unbudgeted, then Near limit.
+- **Sync:** the whole data file syncs at once (not each change separately). The Google sign-in lasts about an hour; it's remembered on this device for that hour (even after closing the app), then the sidebar shows "Sync paused" with a **Sign in** button. Changes made meanwhile are kept and sync after signing in. On phones a notice at the top of the page shows instead.
+- **Sync:** if the device's own copy is empty (a new phone), choosing the Drive copy downloads no backup file, since there is nothing to keep.
+- **Sync:** "Decide later" closes the which-copy question; sync stays paused until you choose (sidebar **Choose** button or Settings).
+- **Sync:** turning sync off keeps everything on the device and in Drive. Turning it on again asks which copy to keep, like a new device.
 - **Planner:** "Add task" pre-fills today (or the week's Monday when viewing another week); in Month view, the selected day. Each day column has its own "+".
 
 ---
@@ -150,7 +155,8 @@ A personal productivity and life-management app: **one place to manage the impor
 | 10 | Hour-by-hour view (Planner → Hours) | ✅ Built & tested |
 | 11 | Bills (amounts, Bills page, Dashboard totals, Import bills) | ✅ Built & tested |
 | 12 | Budget (plan vs spent per month, Import transactions, Dashboard card) | ✅ Built & tested |
-| 13 | Sync across devices | ⏳ Next (discuss first: needs an online service; options and any cost explained first) |
+| 13 | Sync across devices (your own Google Drive, automatic, asks on conflicts) | ✅ Built & tested |
+| 14 | Live Google Sheets connection for the budget (reuses the Google sign-in) | ⏳ Next (discuss first) |
 
 ---
 
@@ -166,7 +172,7 @@ premium-planner/
 ├── .github/workflows/
 │   └── deploy.yml          ← automatic test + publish on every save
 ├── public/favicon.svg      ← browser tab icon
-├── tests/e2e.mjs           ← browser click-through test (137 checks)
+├── tests/e2e.mjs           ← browser click-through test (144 checks, including two pretend devices sharing a pretend Google Drive)
 └── src/
     ├── main.jsx            ← starting point
     ├── App.jsx             ← puts the sidebar, screens and pop-ups together
@@ -187,11 +193,13 @@ premium-planner/
     │   ├── Search.jsx      ← Search results page (search box is in Sidebar.jsx)
     │   ├── Bills.jsx       ← Bills page + the "Import bills" preview pop-up
     │   ├── Budget.jsx      ← Budget page, import pop-ups, Dashboard budget summary
+    │   ├── Sync.jsx        ← sync status line, Settings card, phone notice, "which copy?" pop-up
     │   ├── Habits.jsx      ← Habits & Routines page, habit/routine forms, Dashboard summary card
     │   ├── Dashboard.jsx   ← the Dashboard (opening page) and its cards + chart
     │   └── Icons.jsx       ← small icons
     ├── hooks/
     │   ├── usePlannerData.js ← the app's memory; auto-saves every change
+    │   ├── useSync.js      ← keeps this device and your Google Drive copy in step
     │   ├── useCategories.js ← gives every screen your category list
     │   ├── useNow.js       ← keeps "today" correct (rolls over at midnight)
     │   └── useSubtaskDraft.js ← holds subtask edits until you press Save
@@ -204,6 +212,10 @@ premium-planner/
         ├── money.js        ← reading and showing dollar amounts
         ├── budget.js       ← budget rules (plans, month totals, statuses, CSV + plan import)
         ├── budget.test.js  ← tests for the budget & the version 5 upgrade (13 checks)
+        ├── sync.js         ← sync rules (fingerprint, upload / download / ask, status text)
+        ├── sync.test.js    ← tests for sync (7 checks)
+        ├── drive.js        ← Google sign-in and reading/writing the Drive file
+        ├── download.js     ← saves a file to your Downloads folder
         ├── habits.js       ← habit rules (targets, periods, progress, streaks, history)
         ├── routines.js     ← routine rules (schedules, daily ticks, history)
         ├── habits.test.js  ← tests for habits, routines & the version 4 upgrade (18 checks)
@@ -327,14 +339,18 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 10 | Dec 3, 2026 | Planner Hours view (time grid, drag to move/resize, click to add, phone single-day); 138 logic tests + 121 browser tests, all passing |
 | Step 11 | Dec 3, 2026 | Bills (amount + autopay, Bills page, Dashboard totals, Import bills); 148 logic tests + 129 browser tests, all passing. Private bills import file made from the spreadsheet's Bills and Subscriptions tab (11 bills; kept out of the repo) |
 | Step 12 | Dec 3, 2026 | Budget page, Import transactions (CSV) and Import plan, Dashboard Budget card (data version 5 with automatic upgrade); 161 logic tests + 137 browser tests, all passing. Private 2026 plan file made from the spreadsheet's Monthly Budget tab (kept out of the repo) |
+| Step 13 | Dec 3, 2026 | Sync across devices through your own Google Drive (Google Cloud project set up by Cameron); 168 logic tests + 144 browser tests, all passing. Tested with a pretend Google; **real sign-in still to be tried by Cameron** |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
 
 ## 7. Outstanding issues & limitations
 
-- **Data lives in one browser.** Clearing browser data or switching computers/browsers will not carry tasks over. Use Download backup regularly.
+- **Without sync, data lives in one browser.** With sync on, a copy is kept in your Google Drive. Backup files are still a good extra safety net.
 - Opening the app in **two browser tabs at once** can cause one tab to overwrite the other's changes. Use one tab.
+- **Sync sign-in:** Google shows "Google hasn't verified this app" when signing in (normal for a personal app in Testing mode: choose Advanced → Continue). The sign-in lasts about an hour, then needs a click to renew. The sign-in pass is stored in this browser for that hour.
+- **Sync is whole-file:** edits on two devices while one is offline can't be merged; you choose one copy (the other is downloaded as a backup file).
+- Changes made in the last few seconds before closing the app sync the next time it opens.
 - Phone layout works but is basic (desktop is the priority). In the Hours view on a touch screen, starting a swipe on a task block drags the task instead of scrolling; scroll by swiping on the hour labels or empty space.
 - **Budget spending is only as current as your last import.** Download the Transactions tab again and re-import to update it. Transactions are saved only in this browser (and in backup files).
 - The private 2026 budget plan uses the whole-dollar amounts the spreadsheet shows, so a month can be off by about $1 from the spreadsheet's total. Edit any amount on the Budget page.
@@ -359,8 +375,7 @@ All features requested from the TASK & TO-DO spreadsheet (order in D14) are now 
 - Reminders / notifications
 - Goals
 - Google Calendar connection
-- **Live connection to the Google Sheet** for budget spending, so no CSV download is needed (Cameron is interested; it needs an online service, so it fits with the sync step)
+- **Live connection to the Google Sheet** for budget spending, so no CSV download is needed: planned as Step 14 (reuses the Google sign-in from sync; discuss first)
 - More finance modules (goals, debt payoff, savings)
 - Fitness, reading, travel, bucket list, meal planning, studying, Air Force prep tracker
-- Online database for multi-device sync
 - Better phone layout / install to home screen

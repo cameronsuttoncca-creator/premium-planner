@@ -1,0 +1,201 @@
+// Keeps this device and your Google Drive copy in step.
+// Uploads a few seconds after each change; checks Drive when the app opens, when you
+// come back to it, and when the internet comes back. Rules are in lib/sync.js.
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { parseBackupText, toBackupText } from '../lib/storage'
+import { todayKey } from '../lib/dates'
+import { downloadFile } from '../lib/download'
+import * as drive from '../lib/drive'
+import {
+  UPLOAD_DELAY_MS,
+  decideSync,
+  fingerprint,
+  hasValidToken,
+  isEmptyData,
+  loadSyncState,
+  saveSyncState,
+} from '../lib/sync'
+
+const OFF_STATE = { enabled: false, fileId: null, lastPrint: null, remoteModified: null, lastSyncedAt: null, token: null, tokenExpiresAt: 0 }
+const isOnline = () => globalThis.navigator?.onLine !== false
+
+export function useSync(data, replaceAll) {
+  const stateRef = useRef(null)
+  if (stateRef.current === null) stateRef.current = loadSyncState()
+  const dataRef = useRef(data)
+  dataRef.current = data
+  const busy = useRef(false)
+  const again = useRef(false)
+
+  const initialStatus = () => {
+    const s = stateRef.current
+    if (!s.enabled) return 'off'
+    return hasValidToken(s) ? 'syncing' : 'sign-in'
+  }
+  const [status, setStatus] = useState(initialStatus)
+  const [lastSyncedAt, setLastSyncedAt] = useState(stateRef.current.lastSyncedAt)
+  const [error, setError] = useState(null)
+  const [choice, setChoice] = useState(null) // { kind: 'first' | 'conflict', remoteData, remote }
+  const [choiceOpen, setChoiceOpen] = useState(false)
+
+  const update = useCallback((changes) => {
+    stateRef.current = { ...stateRef.current, ...changes }
+    saveSyncState(stateRef.current)
+    if ('lastSyncedAt' in changes) setLastSyncedAt(changes.lastSyncedAt)
+  }, [])
+
+  const recordSynced = useCallback(
+    (print, remote) => {
+      update({ lastPrint: print, remoteModified: remote.modifiedTime, fileId: remote.id, lastSyncedAt: new Date().toISOString() })
+      setError(null)
+      setStatus('synced')
+    },
+    [update],
+  )
+
+  const runSync = useCallback(async () => {
+    const s = stateRef.current
+    if (!s.enabled) return
+    if (!isOnline()) return setStatus('offline')
+    if (!hasValidToken(s)) return setStatus('sign-in')
+    if (busy.current) {
+      again.current = true
+      return
+    }
+    busy.current = true
+    setStatus('syncing')
+    try {
+      const token = s.token
+      const remote = await drive.findFile(token)
+      const local = dataRef.current
+      const localPrint = fingerprint(local)
+      const action = decideSync({ localPrint, remote, state: s })
+      let remoteData = null
+      if (action === 'download' || action === 'conflict' || action === 'first') {
+        remoteData = parseBackupText(await drive.readFile(token, remote.id))
+        if (fingerprint(remoteData) === localPrint) return recordSynced(localPrint, remote) // already the same
+      }
+      if (action === 'upload') {
+        const written = await drive.writeFile(token, remote?.id ?? null, toBackupText(local))
+        recordSynced(localPrint, written)
+      } else if (action === 'download') {
+        replaceAll(remoteData)
+        recordSynced(fingerprint(remoteData), remote)
+      } else if (action === 'first' || action === 'conflict') {
+        setChoice({ kind: action, remoteData, remote })
+        setChoiceOpen(true)
+        setStatus('choice')
+      } else {
+        recordSynced(localPrint, remote)
+      }
+    } catch (e) {
+      if (e instanceof drive.SignInNeeded) {
+        update({ token: null, tokenExpiresAt: 0 })
+        setStatus('sign-in')
+      } else {
+        setError(e.message)
+        setStatus(isOnline() ? 'error' : 'offline')
+      }
+    } finally {
+      busy.current = false
+      if (again.current) {
+        again.current = false
+        setTimeout(runSync, 0)
+      }
+    }
+  }, [recordSynced, replaceAll, update])
+
+  // Check Drive when the app opens.
+  useEffect(() => {
+    runSync()
+  }, [runSync])
+
+  // Upload a few seconds after a change (if anything actually changed since the last sync).
+  useEffect(() => {
+    const s = stateRef.current
+    if (!s.enabled || choice) return
+    const timer = setTimeout(() => {
+      if (fingerprint(dataRef.current) !== stateRef.current.lastPrint) runSync()
+    }, UPLOAD_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [data, choice, runSync])
+
+  // Check again when you come back to the app, or when the internet comes back.
+  useEffect(() => {
+    const onVisible = () => document.visibilityState === 'visible' && runSync()
+    const onOffline = () => stateRef.current.enabled && setStatus('offline')
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('online', runSync)
+    window.addEventListener('offline', onOffline)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('online', runSync)
+      window.removeEventListener('offline', onOffline)
+    }
+  }, [runSync])
+
+  /** Turn sync on (or sign in again). Must be started by a click: Google opens a window. */
+  const signIn = useCallback(async () => {
+    setError(null)
+    try {
+      const { token, expiresAt } = await drive.signIn()
+      update({ enabled: true, token, tokenExpiresAt: expiresAt })
+      await runSync()
+    } catch (e) {
+      setError(e.message)
+      if (!stateRef.current.enabled) setStatus('off')
+    }
+  }, [runSync, update])
+
+  /** Turn sync off on this device. Data on this device and in Drive is kept. */
+  const turnOff = useCallback(async () => {
+    const { token } = stateRef.current
+    stateRef.current = { ...OFF_STATE }
+    saveSyncState(stateRef.current)
+    setChoice(null)
+    setChoiceOpen(false)
+    setStatus('off')
+    setLastSyncedAt(null)
+    setError(null)
+    if (token) await drive.signOut(token)
+  }, [])
+
+  /** Answer the "which copy?" question. The copy not chosen is downloaded as a backup file. */
+  const resolveChoice = useCallback(
+    (useDrive) => {
+      if (!choice) return
+      const { remoteData, remote } = choice
+      const local = dataRef.current
+      const day = todayKey()
+      if (useDrive) {
+        if (!isEmptyData(local)) downloadFile(`premium-planner-this-device-${day}.json`, toBackupText(local))
+        replaceAll(remoteData)
+        recordSynced(fingerprint(remoteData), remote)
+      } else {
+        if (!isEmptyData(remoteData)) downloadFile(`premium-planner-google-drive-copy-${day}.json`, toBackupText(remoteData))
+        // Treat the Drive copy as seen, so this device's copy uploads over it.
+        update({ lastPrint: fingerprint(remoteData), remoteModified: remote.modifiedTime, fileId: remote.id })
+        setTimeout(runSync, 0)
+      }
+      setChoice(null)
+      setChoiceOpen(false)
+    },
+    [choice, recordSynced, replaceAll, runSync, update],
+  )
+
+  return {
+    status,
+    enabled: stateRef.current.enabled,
+    lastSyncedAt,
+    error,
+    choice: choiceOpen ? choice : null,
+    hasPendingChoice: Boolean(choice),
+    openChoice: () => setChoiceOpen(true),
+    decideLater: () => setChoiceOpen(false),
+    resolveChoice,
+    signIn,
+    turnOff,
+    syncNow: runSync,
+  }
+}
