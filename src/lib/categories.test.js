@@ -33,7 +33,7 @@ describe('upgrading saved data (version 2 → 3)', () => {
   }
   it('adds the original 11 categories and Personal as the default; tasks keep their category', () => {
     const d = normalizeData(v2)
-    expect(d.version).toBe(3)
+    expect(d.version).toBeGreaterThanOrEqual(3)
     expect(d.categories.map((c) => c.label)).toEqual(DEFAULT_CATEGORIES.map((c) => c.label))
     expect(d.settings.defaultCategory).toBe('personal')
     expect(d.tasks.map((t) => t.category)).toEqual(['finance', 'air-force'])

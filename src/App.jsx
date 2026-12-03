@@ -14,6 +14,7 @@ import { ProjectForm, ProjectView } from './components/Projects'
 import { PlannerView } from './components/Planner'
 import { DashboardView } from './components/Dashboard'
 import { SearchView } from './components/Search'
+import { HabitsView } from './components/Habits'
 import { CategoryFilter } from './components/Filters'
 import { matchesCategory } from './lib/search'
 import { CategoriesContext } from './hooks/useCategories'
@@ -118,6 +119,9 @@ export default function App() {
             <DashboardView
               tasks={data.tasks}
               projects={data.projects}
+              habits={data.habits}
+              routines={data.routines}
+              onLogHabit={planner.logHabit}
               name={data.settings.name}
               now={now}
               onAdd={onAdd}
@@ -162,6 +166,25 @@ export default function App() {
               onAdd={onAdd}
               onMove={planner.moveTask}
               {...itemProps}
+            />
+          )}
+          {shownView === 'habits' && (
+            <HabitsView
+              habits={data.habits}
+              routines={data.routines}
+              now={now}
+              actions={{
+                add: planner.addHabit,
+                edit: planner.editHabit,
+                log: planner.logHabit,
+                archive: planner.toggleHabitArchived,
+                move: planner.moveHabit,
+                remove: planner.deleteHabit,
+                addRoutine: planner.addRoutine,
+                editRoutine: planner.editRoutine,
+                toggleStep: planner.toggleRoutineStep,
+                removeRoutine: planner.deleteRoutine,
+              }}
             />
           )}
           {shownView === 'completed' && (

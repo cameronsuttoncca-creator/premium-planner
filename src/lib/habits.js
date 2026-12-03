@@ -1,0 +1,175 @@
+// Rules for habits: things you track against a target, e.g. "Run 3 times per week".
+//
+// A habit is stored like:
+// { id, name, target: 3, unit: 'times', period: 'week', category: 'health' | null,
+//   archived: false, createdAt, log: { '2026-12-03': 1, '2026-12-05': 2 } }
+// The log holds how much was done on each day; periods add the days up.
+
+import { addDays, isValidDateKey, todayKey } from './dates'
+import { addMonthsToKey, startOfMonth, startOfWeek } from './planner'
+
+export const HABIT_PERIODS = [
+  { id: 'day', label: 'per day', noun: 'day' },
+  { id: 'week', label: 'per week', noun: 'week' },
+  { id: 'month', label: 'per month', noun: 'month' },
+]
+export const MAX_TARGET = 10000
+export const MAX_HABIT_NAME = 80
+export const MAX_UNIT = 20
+
+function makeId() {
+  if (globalThis.crypto?.randomUUID) return `habit-${crypto.randomUUID()}`
+  return `habit-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+}
+
+const validPeriod = (p) => HABIT_PERIODS.some((x) => x.id === p)
+const cleanTarget = (n) => {
+  const v = Number(n)
+  return Number.isInteger(v) && v >= 1 && v <= MAX_TARGET ? v : null
+}
+
+export function createHabit(fields, now = new Date()) {
+  return {
+    id: makeId(),
+    name: fields.name.trim().slice(0, MAX_HABIT_NAME),
+    target: cleanTarget(fields.target) ?? 1,
+    unit: (fields.unit ?? '').trim().slice(0, MAX_UNIT),
+    period: validPeriod(fields.period) ? fields.period : 'week',
+    category: typeof fields.category === 'string' && fields.category ? fields.category : null,
+    archived: false,
+    createdAt: now.toISOString(),
+    log: {},
+  }
+}
+
+/** Check one habit read from storage or a backup. Returns a clean habit or null. */
+export function normalizeHabit(raw) {
+  if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || !raw.id) return null
+  if (typeof raw.name !== 'string' || !raw.name.trim()) return null
+  const log = {}
+  if (raw.log && typeof raw.log === 'object') {
+    for (const [k, v] of Object.entries(raw.log)) {
+      const n = Number(v)
+      if (isValidDateKey(k) && Number.isFinite(n) && n > 0) log[k] = Math.min(n, MAX_TARGET * 10)
+    }
+  }
+  return {
+    id: raw.id,
+    name: raw.name.trim().slice(0, MAX_HABIT_NAME),
+    target: cleanTarget(raw.target) ?? 1,
+    unit: typeof raw.unit === 'string' ? raw.unit.trim().slice(0, MAX_UNIT) : '',
+    period: validPeriod(raw.period) ? raw.period : 'week',
+    category: typeof raw.category === 'string' && raw.category ? raw.category : null,
+    archived: raw.archived === true,
+    createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
+    log,
+  }
+}
+
+/** "3 times per week", "8 glasses per day", "1 time per month" */
+export function describeTarget(habit) {
+  const unit = habit.unit || (habit.target === 1 ? 'time' : 'times')
+  return `${habit.target} ${unit} ${HABIT_PERIODS.find((p) => p.id === habit.period).label}`
+}
+
+/** First and last day of the period that contains `key`. */
+export function periodRange(period, key) {
+  if (period === 'day') return { start: key, end: key }
+  if (period === 'week') {
+    const start = startOfWeek(key)
+    return { start, end: addDays(start, 6) }
+  }
+  const start = startOfMonth(key)
+  return { start, end: addDays(addMonthsToKey(start, 1), -1) }
+}
+
+/** The period just before the one that contains `key`. */
+function previousPeriod(period, key) {
+  const { start } = periodRange(period, key)
+  return periodRange(period, addDays(start, -1))
+}
+
+/** Amount logged between two days (inclusive). */
+export function totalBetween(habit, start, end) {
+  let sum = 0
+  for (const [k, v] of Object.entries(habit.log)) if (k >= start && k <= end) sum += v
+  return sum
+}
+
+/** This period's progress: { done, target, met, pct, start, end }. */
+export function habitProgress(habit, today) {
+  const { start, end } = periodRange(habit.period, today)
+  const done = totalBetween(habit, start, end)
+  return { done, target: habit.target, met: done >= habit.target, pct: Math.min(100, Math.round((done / habit.target) * 100)), start, end }
+}
+
+/**
+ * The last `n` finished periods before this one, oldest first:
+ * [{ start, end, done, state: 'hit' | 'missed' | 'before' }] — 'before' = before the habit existed.
+ */
+export function habitHistory(habit, today, n = 8) {
+  const created = todayKey(new Date(habit.createdAt))
+  const out = []
+  let range = previousPeriod(habit.period, today)
+  for (let i = 0; i < n; i++) {
+    const done = totalBetween(habit, range.start, range.end)
+    const state = range.end < created && done === 0 ? 'before' : done >= habit.target ? 'hit' : 'missed'
+    out.unshift({ ...range, done, state })
+    range = previousPeriod(habit.period, range.start)
+  }
+  return out
+}
+
+/**
+ * Streak: periods in a row where the target was hit. The current period adds to it
+ * once hit, but doesn't break it until it's over.
+ */
+export function habitStreak(habit, today) {
+  let n = habitProgress(habit, today).met ? 1 : 0
+  let range = previousPeriod(habit.period, today)
+  let guard = 0
+  while (totalBetween(habit, range.start, range.end) >= habit.target && guard++ < 5000) {
+    n++
+    range = previousPeriod(habit.period, range.start)
+  }
+  return n
+}
+
+/** "4 weeks", "1 day" */
+export function describeStreak(habit, n) {
+  const noun = HABIT_PERIODS.find((p) => p.id === habit.period).noun
+  return `${n} ${noun}${n === 1 ? '' : 's'}`
+}
+
+/** Add (or with a negative number, remove) an amount on one day. Never goes below 0; future days are ignored. */
+export function logHabit(habit, dateKey, amount, today) {
+  if (!isValidDateKey(dateKey) || dateKey > today || !Number.isFinite(amount)) return habit
+  const next = Math.max(0, Math.round(((habit.log[dateKey] ?? 0) + amount) * 100) / 100)
+  const log = { ...habit.log }
+  if (next === 0) delete log[dateKey]
+  else log[dateKey] = Math.min(next, MAX_TARGET * 10)
+  return { ...habit, log }
+}
+
+/** Is a day-period habit's target hit on a given day? (Used for the week dots.) */
+export function dayMet(habit, key) {
+  return (habit.log[key] ?? 0) >= habit.target
+}
+
+/** Active habits on track this period, e.g. { onTrack: 3, total: 5 }. */
+export function habitsSummary(habits, today) {
+  const active = habits.filter((h) => !h.archived)
+  return { onTrack: active.filter((h) => habitProgress(h, today).met).length, total: active.length }
+}
+
+/** Move a habit up (-1) or down (+1), past the next habit in the same list (active or archived). */
+export function moveHabit(habits, id, direction) {
+  const i = habits.findIndex((h) => h.id === id)
+  if (i < 0) return habits
+  let j = i + direction
+  while (j >= 0 && j < habits.length && habits[j].archived !== habits[i].archived) j += direction
+  if (j < 0 || j >= habits.length) return habits
+  const next = [...habits]
+  ;[next[i], next[j]] = [next[j], next[i]]
+  return next
+}

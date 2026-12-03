@@ -8,6 +8,7 @@ import { billsComingUp, clockKey, completedPerDay, streak, upNext, waitingTasks,
 import { formatDuration, formatTime, formatTimeRange, plannedTime } from '../lib/time'
 import { projectProgress, splitProjects } from '../lib/projects'
 import { TaskItem } from './TaskItem'
+import { HabitsSummaryCard } from './Habits'
 import { ArrowIcon, ClockIcon, PlusIcon, RepeatIcon } from './Icons'
 
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
@@ -89,6 +90,9 @@ function CompletionChart({ days, today }) {
 export function DashboardView({
   tasks,
   projects,
+  habits = [],
+  routines = [],
+  onLogHabit,
   name,
   now,
   onAdd,
@@ -280,6 +284,14 @@ export function DashboardView({
             </button>
           ))}
         </div>
+      </Card>
+
+      <Card
+        title="Habits & routines"
+        label="Habits and routines"
+        action={<LinkButton onClick={() => onNavigate('habits')}>Open Habits &amp; Routines</LinkButton>}
+      >
+        <HabitsSummaryCard habits={habits} routines={routines} today={today} onLog={onLogHabit} onOpen={() => onNavigate('habits')} />
       </Card>
 
       <div className="dash-bottom">

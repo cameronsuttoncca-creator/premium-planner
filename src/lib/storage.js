@@ -4,12 +4,15 @@
 import { normalizeTask } from './tasks'
 import { migrateToProjects, normalizeProject, starterProjects } from './projects'
 import { normalizeCategories, resolveDefaultCategory } from './categories'
+import { normalizeHabit } from './habits'
+import { normalizeRoutine } from './routines'
 
 export const STORAGE_KEY = 'premium-planner:data'
 const RESCUE_KEY = 'premium-planner:unreadable-copy'
 const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
-// Version history: 1 = tasks only; 2 = adds projects; 3 = categories editable in Settings.
-export const SCHEMA_VERSION = 3
+// Version history: 1 = tasks only; 2 = adds projects; 3 = categories editable in Settings;
+// 4 = habits & routines.
+export const SCHEMA_VERSION = 4
 
 export function emptyData() {
   return {
@@ -18,6 +21,8 @@ export function emptyData() {
     categories: normalizeCategories(null),
     projects: starterProjects(),
     tasks: [],
+    habits: [],
+    routines: [],
   }
 }
 
@@ -66,6 +71,24 @@ export function normalizeData(raw) {
   const categoryIds = new Set(categories.map((c) => c.id))
   finalTasks = finalTasks.map((t) => (categoryIds.has(t.category) ? t : { ...t, category: defaultCategory }))
 
+  // Habits & routines (version 4; older data starts with none).
+  const cleanList = (rawList, normalize) => {
+    const seen = new Set()
+    const out = []
+    for (const x of Array.isArray(rawList) ? rawList : []) {
+      const clean = normalize(x)
+      if (clean && !seen.has(clean.id)) {
+        seen.add(clean.id)
+        out.push(clean)
+      }
+    }
+    return out
+  }
+  const habits = cleanList(raw.habits, normalizeHabit).map((h) =>
+    h.category && !categoryIds.has(h.category) ? { ...h, category: null } : h,
+  )
+  const routines = cleanList(raw.routines, normalizeRoutine)
+
   return {
     version: SCHEMA_VERSION,
     settings: {
@@ -76,6 +99,8 @@ export function normalizeData(raw) {
     categories,
     projects,
     tasks: finalTasks,
+    habits,
+    routines,
   }
 }
 

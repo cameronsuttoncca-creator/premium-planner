@@ -45,6 +45,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D24 | Dashboard | **The app opens on the Dashboard** (greeting + today's tasks at the top; Today stays as its own page). Cards: overdue alert, Today (up next, progress, planned time, tick-off list), Your stats (done in the last 7 days, streak, 14-day chart), Bills & payments (Finance tasks, next 14 days, incl. repeat previews), This week (click a day → Planner), Projects (progress + target), Waiting on others. **Fixed layout** | Approved by Cameron |
 | D25 | Search + category filter | **Search box at the top of the sidebar**; Enter opens a Search results page that updates as you type. Searches **titles, notes and subtask steps**; results grouped **Open** then **Completed & cancelled**. Press **"/"** to jump to search, Esc clears it. **One shared category filter** on Today, Upcoming, Planner, Completed, project pages and Search, with a **"Showing: X ✕" chip**; resets when the app reopens. The Dashboard and sidebar counts are never filtered | Approved by Cameron |
 | D26 | Editable categories | New **Categories** section in Settings: **add, rename, recolor (12 colors), reorder (↑/↓), delete**. Deleting a category with tasks asks **where to move them**. **Finance** can be renamed/recolored but **not deleted** (feeds Bills & payments). **"Default for new tasks"** choice (the default can't be deleted). At least one category always remains. Categories now live in your saved data (data version 3, automatic upgrade) | Approved by Cameron |
+| D27 | Habits & routines | New sidebar page **Habits & Routines** + a Dashboard card. **Habits** have a target **per day, week or month** with an optional unit ("8 glasses per day"); log with **+1 / −1** or a typed amount, for today or **any past day this week**; each shows this period's progress bar, a **streak** (periods in a row hit) and **hit/missed for the last 8 periods**; optional category; **archive** (keeps history) and reorder. **Routines** are a named checklist on **every day or chosen weekdays**, grouped **Morning / Afternoon / Evening / Any time**; steps **reset each day**; a missed day simply passes (never overdue); history "done X of the last 7 days". Routines are **not** counted in Today's tasks or shown in the Planner. Saved data version 4 (automatic upgrade) | Approved by Cameron |
 | D13 | Spreadsheet task import | One-time import of all 25 tasks (Scheduled Date → due date, Description → notes, Task ID + repeat info noted in notes). The import file is kept **out of** the public repo | Personal financial details must never be in public code |
 
 **Small decisions Claude made (please review; easy to change):**
@@ -90,6 +91,12 @@ A personal productivity and life-management app: **one place to manage the impor
 - **Categories:** new categories get the first color no other category uses. Names must be unique (ignoring capitals), up to 40 characters.
 - **Categories:** when deleting, "Other" is pre-selected as the place to move tasks (if it exists).
 - **Categories:** if the category you're filtering by is deleted, the filter switches off.
+- **Habits:** a week runs Monday–Sunday; a month is the calendar month. The current period adds to the streak once its target is hit, but doesn't break it until the period is over.
+- **Habits:** the history squares show the 8 periods **before** this one; dashed squares are periods before the habit existed. Future days can't be logged.
+- **Habits:** typed amounts can be decimals (e.g. 2.5 miles) and can be negative to correct a mistake; a day never goes below 0. The target itself is a whole number (1–10,000).
+- **Habits:** deleting asks first and removes the history; archiving keeps it (restore any time from "Show archived habits"). If a habit's category is deleted, the habit moves along with the tasks.
+- **Habits:** the Dashboard's +1 always logs for **today**.
+- **Routines:** a routine needs at least one step. Editing keeps today's ticks for steps that still exist. Routines not scheduled today are listed under "Not scheduled today" with their next day. History doesn't count today until it's complete, or days before the routine was created.
 - **Planner:** "Add task" pre-fills today (or the week's Monday when viewing another week); in Month view, the selected day. Each day column has its own "+".
 
 ---
@@ -120,7 +127,8 @@ A personal productivity and life-management app: **one place to manage the impor
 | 6 | Dashboard (opens first; overview cards, stats chart) | ✅ Built & tested |
 | 7 | Search + category filter | ✅ Built & tested |
 | 8 | Editable categories | ✅ Built & tested |
-| 9 | Habits & routines | ⏳ Next (discuss first) |
+| 9 | Habits & routines (own page + Dashboard card) | ✅ Built & tested |
+| 10 | Hour-by-hour Week view | ⏳ Next (discuss first) |
 
 ---
 
@@ -136,7 +144,7 @@ premium-planner/
 ├── .github/workflows/
 │   └── deploy.yml          ← automatic test + publish on every save
 ├── public/favicon.svg      ← browser tab icon
-├── tests/e2e.mjs           ← browser click-through test (99 checks)
+├── tests/e2e.mjs           ← browser click-through test (111 checks)
 └── src/
     ├── main.jsx            ← starting point
     ├── App.jsx             ← puts the sidebar, screens and pop-ups together
@@ -154,6 +162,7 @@ premium-planner/
     │   ├── CategorySettings.jsx ← Categories section in Settings
     │   ├── Filters.jsx     ← the shared category filter + "Showing" chip
     │   ├── Search.jsx      ← Search results page (search box is in Sidebar.jsx)
+    │   ├── Habits.jsx      ← Habits & Routines page, habit/routine forms, Dashboard summary card
     │   ├── Dashboard.jsx   ← the Dashboard (opening page) and its cards + chart
     │   └── Icons.jsx       ← small icons
     ├── hooks/
@@ -165,6 +174,9 @@ premium-planner/
         ├── constants.js    ← priorities & statuses
         ├── categories.js   ← category rules (starting 11, add/edit/reorder/delete)
         ├── categories.test.js ← tests for categories & the version 3 upgrade (12 checks)
+        ├── habits.js       ← habit rules (targets, periods, progress, streaks, history)
+        ├── routines.js     ← routine rules (schedules, daily ticks, history)
+        ├── habits.test.js  ← tests for habits, routines & the version 4 upgrade (18 checks)
         ├── dates.js        ← date helpers
         ├── tasks.js        ← sorting, grouping & completing rules
         ├── dashboard.js    ← numbers behind the Dashboard cards (up next, streak, bills…)
@@ -226,7 +238,19 @@ Each task is saved as a small record like this:
 }
 ```
 
-All data carries a `version` number so future upgrades can convert old data safely. **Version 3** (Step 8) added `categories` (list of `{ id, label, color }`) and `settings.defaultCategory`; older data gets the original 11 automatically, with an untouched copy kept (`premium-planner:copy-before-upgrade-v2`). **Version 2** (Step 3) added projects. When the app first opens data saved as version 1, it upgrades it automatically: it adds the two starter projects, moves tasks imported from the spreadsheet's finance list (category Finance, notes containing "From spreadsheet:") into Personal Finances, and first stores an untouched copy of the old data in the browser (`premium-planner:copy-before-upgrade-v1`).
+### How a habit and a routine are stored
+```json
+{ "id": "habit-…", "name": "Run", "target": 3, "unit": "", "period": "week",
+  "category": "health", "archived": false, "createdAt": "…",
+  "log": { "2026-12-01": 1, "2026-12-03": 2 } }
+
+{ "id": "routine-…", "name": "Morning routine", "timeOfDay": "morning",
+  "days": [0, 1, 2, 3, 4, 5, 6], "steps": [{ "id": "step-…", "title": "Make bed" }],
+  "createdAt": "…", "checks": { "2026-12-03": ["step-…"] } }
+```
+A habit's `log` holds how much was done each day; periods add the days up. A routine's `days` uses Monday = 0 … Sunday = 6, and `checks` lists the steps ticked on each day.
+
+All data carries a `version` number so future upgrades can convert old data safely. **Version 4** (Step 9) added `habits` and `routines` lists; older data starts with empty lists, with an untouched copy kept (`premium-planner:copy-before-upgrade-v3`). **Version 3** (Step 8) added `categories` (list of `{ id, label, color }`) and `settings.defaultCategory`; older data gets the original 11 automatically, with an untouched copy kept (`premium-planner:copy-before-upgrade-v2`). **Version 2** (Step 3) added projects. When the app first opens data saved as version 1, it upgrades it automatically: it adds the two starter projects, moves tasks imported from the spreadsheet's finance list (category Finance, notes containing "From spreadsheet:") into Personal Finances, and first stores an untouched copy of the old data in the browser (`premium-planner:copy-before-upgrade-v1`).
 
 ---
 
@@ -257,6 +281,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 6 | Dec 3, 2026 | Dashboard; 93 logic tests + 81 browser tests, all passing |
 | Step 7 | Dec 3, 2026 | Search + category filter; 99 logic tests + 90 browser tests, all passing |
 | Step 8 | Dec 3, 2026 | Editable categories (data version 3 with automatic upgrade); 111 logic tests + 99 browser tests, all passing |
+| Step 9 | Dec 3, 2026 | Habits & routines page + Dashboard card (data version 4 with automatic upgrade); 129 logic tests + 111 browser tests, all passing |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
@@ -285,7 +310,7 @@ Main Dashboard, Financial Overview, Transactions (800+ entries), Income/Expense 
 All features requested from the TASK & TO-DO spreadsheet (order in D14) are now built. Everything below needs discussion first:
 - Hour-by-hour Week view (tasks as time blocks)
 - Reminders / notifications
-- Habit tracker, routines, goals
+- Goals
 - Google Calendar connection
 - Finance modules (bills, budget, goals), possibly reading from the Google Sheet
 - Fitness, reading, travel, bucket list, meal planning, studying, Air Force prep tracker

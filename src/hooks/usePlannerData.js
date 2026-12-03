@@ -16,6 +16,8 @@ import {
 } from '../lib/categories'
 import { normalizeDuration, normalizeTime } from '../lib/time'
 import { isValidDateKey } from '../lib/dates'
+import { createHabit, logHabit as logHabitOn, moveHabit as moveHabitIn, normalizeHabit } from '../lib/habits'
+import { createRoutine, editRoutine as editRoutineIn, toggleRoutineStep as toggleStepOn } from '../lib/routines'
 
 export function usePlannerData() {
   const [initial] = useState(() => loadData())
@@ -179,8 +181,59 @@ export function usePlannerData() {
 
   /** Delete a category; its tasks move to `moveTo`. */
   const deleteCategory = useCallback((id, moveTo) => {
-    setData((d) => ({ ...d, ...deleteCategoryFrom(d.categories, d.tasks, id, moveTo, d.settings.defaultCategory) }))
+    setData((d) => {
+      const result = deleteCategoryFrom(d.categories, d.tasks, id, moveTo, d.settings.defaultCategory)
+      if (result.categories === d.categories) return d
+      // Habits using the deleted category move too.
+      const habits = d.habits.map((h) => (h.category === id ? { ...h, category: moveTo } : h))
+      return { ...d, ...result, habits }
+    })
   }, [])
+
+  // ---------- Habits ----------
+  const updateHabits = useCallback((fn) => setData((d) => ({ ...d, habits: fn(d.habits) })), [])
+
+  const addHabit = useCallback((fields) => updateHabits((hs) => [...hs, createHabit(fields)]), [updateHabits])
+
+  const editHabit = useCallback(
+    (id, fields) =>
+      updateHabits((hs) =>
+        hs.map((h) => (h.id === id ? normalizeHabit({ ...h, ...fields, id: h.id, log: h.log, createdAt: h.createdAt }) ?? h : h)),
+      ),
+    [updateHabits],
+  )
+
+  /** Add an amount (negative to take away) to a habit on a day. */
+  const logHabit = useCallback(
+    (id, dateKey, amount) => updateHabits((hs) => hs.map((h) => (h.id === id ? logHabitOn(h, dateKey, amount, todayKey()) : h))),
+    [updateHabits],
+  )
+
+  const toggleHabitArchived = useCallback(
+    (id) => updateHabits((hs) => hs.map((h) => (h.id === id ? { ...h, archived: !h.archived } : h))),
+    [updateHabits],
+  )
+
+  const moveHabit = useCallback((id, direction) => updateHabits((hs) => moveHabitIn(hs, id, direction)), [updateHabits])
+
+  const deleteHabit = useCallback((id) => updateHabits((hs) => hs.filter((h) => h.id !== id)), [updateHabits])
+
+  // ---------- Routines ----------
+  const updateRoutines = useCallback((fn) => setData((d) => ({ ...d, routines: fn(d.routines) })), [])
+
+  const addRoutine = useCallback((fields) => updateRoutines((rs) => [...rs, createRoutine(fields)]), [updateRoutines])
+
+  const editRoutine = useCallback(
+    (id, fields) => updateRoutines((rs) => rs.map((r) => (r.id === id ? editRoutineIn(r, fields) : r))),
+    [updateRoutines],
+  )
+
+  const toggleRoutineStep = useCallback(
+    (id, dateKey, stepId) => updateRoutines((rs) => rs.map((r) => (r.id === id ? toggleStepOn(r, dateKey, stepId) : r))),
+    [updateRoutines],
+  )
+
+  const deleteRoutine = useCallback((id) => updateRoutines((rs) => rs.filter((r) => r.id !== id)), [updateRoutines])
 
   const updateSettings = useCallback((changes) => {
     setData((d) => ({ ...d, settings: { ...d.settings, ...changes } }))
@@ -211,6 +264,16 @@ export function usePlannerData() {
     editCategory,
     moveCategory,
     deleteCategory,
+    addHabit,
+    editHabit,
+    logHabit,
+    toggleHabitArchived,
+    moveHabit,
+    deleteHabit,
+    addRoutine,
+    editRoutine,
+    toggleRoutineStep,
+    deleteRoutine,
     updateSettings,
     replaceAll,
   }

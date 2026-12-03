@@ -53,6 +53,14 @@ export const ClockIcon = (p) => (
   </Icon>
 )
 
+export const TargetIcon = (p) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <circle cx="12" cy="12" r="5" />
+    <circle cx="12" cy="12" r="1.2" />
+  </Icon>
+)
+
 export const HomeIcon = (p) => (
   <Icon {...p}>
     <path d="M4 11l8-7 8 7" />
