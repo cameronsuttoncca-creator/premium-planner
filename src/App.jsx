@@ -77,7 +77,7 @@ export default function App() {
     projectsById,
     currentProjectId: currentProject?.id,
   }
-  const onAdd = (defaultDueDate) => setForm({ defaultDueDate })
+  const onAdd = (defaultDueDate, defaultTime) => setForm({ defaultDueDate, defaultTime })
   const selectView = (id) => {
     if (id === 'planner') setPlannerDate(null) // the sidebar always opens the Planner on this week
     setView(id)
@@ -165,6 +165,7 @@ export default function App() {
               now={now}
               onAdd={onAdd}
               onMove={planner.moveTask}
+              onReschedule={planner.rescheduleTask}
               {...itemProps}
             />
           )}
@@ -224,6 +225,7 @@ export default function App() {
             key={form.task?.id ?? 'new'}
             task={form.task}
             defaultDueDate={form.defaultDueDate}
+            defaultTime={form.defaultTime}
             defaultProjectId={form.defaultProjectId}
             projects={data.projects}
             onClose={() => setForm(null)}

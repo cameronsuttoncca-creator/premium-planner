@@ -10,7 +10,7 @@ import { Modal } from './Modal'
 import { SubtaskEditor } from './Subtasks'
 import { useSubtaskDraft } from '../hooks/useSubtaskDraft'
 
-export function TaskForm({ task, defaultDueDate, defaultProjectId, projects = [], onSave, onDelete, onClose }) {
+export function TaskForm({ task, defaultDueDate, defaultTime, defaultProjectId, projects = [], onSave, onDelete, onClose }) {
   const editing = Boolean(task)
   const [title, setTitle] = useState(task?.title ?? '')
   const [dueDate, setDueDate] = useState(task ? (task.dueDate ?? '') : (defaultDueDate ?? ''))
@@ -26,7 +26,7 @@ export function TaskForm({ task, defaultDueDate, defaultProjectId, projects = []
   const [repeatPreset, setRepeatPreset] = useState(presetFor(task?.repeat))
   const [customInterval, setCustomInterval] = useState(String(task?.repeat?.interval ?? 2))
   const [customUnit, setCustomUnit] = useState(task?.repeat?.unit ?? 'week')
-  const [time, setTime] = useState(task?.time ?? '')
+  const [time, setTime] = useState(task ? (task.time ?? '') : (defaultTime ?? ''))
   const initialDuration = task?.duration ?? null
   const [durationChoice, setDurationChoice] = useState(
     !initialDuration ? 'none' : DURATION_PRESETS.includes(initialDuration) ? String(initialDuration) : 'custom',

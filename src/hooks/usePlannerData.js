@@ -8,6 +8,7 @@ import { normalizeRepeat, withAnchor } from '../lib/repeat'
 import { createTask, normalizeSubtasks, setTaskStatus, toggleTaskCompletion } from '../lib/tasks'
 import { createProject, PROJECT_COLORS } from '../lib/projects'
 import { moveTaskTo } from '../lib/planner'
+import { rescheduleTask as rescheduleTaskIn } from '../lib/timegrid'
 import {
   addCategory as addCategoryTo,
   deleteCategory as deleteCategoryFrom,
@@ -113,6 +114,12 @@ export function usePlannerData() {
   /** Move a task to another day (drag and drop in the Planner). */
   const moveTask = useCallback(
     (id, dateKey) => updateTasks((tasks) => moveTaskTo(tasks, id, dateKey)),
+    [updateTasks],
+  )
+
+  /** Move a task to a day/time or change its duration (dragging in the Planner's Hours view). */
+  const rescheduleTask = useCallback(
+    (id, dateKey, changes) => updateTasks((tasks) => rescheduleTaskIn(tasks, id, dateKey, changes)),
     [updateTasks],
   )
 
@@ -256,6 +263,7 @@ export function usePlannerData() {
     setStatus,
     deleteTask,
     moveTask,
+    rescheduleTask,
     addProject,
     editProject,
     toggleProjectComplete,

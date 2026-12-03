@@ -1388,6 +1388,176 @@ await step('Habits: phone layout fits the screen', async () => {
   await page.setViewportSize({ width: 1280, height: 820 })
 })
 
+// ---------- Planner: Hours view ----------
+const PXM = 48 / 60 // pixels per minute on the time grid
+const hourCol = (day) => page.locator(`[data-hour-col="${day}"]`)
+const hourBlock = (title) => page.getByTestId('hour-block').filter({ hasText: title })
+const storedTaskBy = async (title) => (await stored()).tasks.find((t) => t.title === title && !t.completed)
+/** Scroll the grid so `minute` is in the middle of what's visible. */
+const centerOn = (minute) => page.locator('.hours-scroll').evaluate((el, y) => (el.scrollTop = y - el.clientHeight / 2 + 60), minute * PXM)
+const pointAt = async (day, minute, dx = 0.5) => {
+  const b = await hourCol(day).boundingBox()
+  return { x: b.x + b.width * dx, y: b.y + minute * PXM }
+}
+async function mouseDrag(from, to, whileHeld) {
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(to.x, to.y, { steps: 12 })
+  if (whileHeld) await whileHeld()
+  await page.mouse.up()
+}
+const dragDay = weekKeys[todayIdx === 6 ? 5 : todayIdx + 1] // another day in this week
+
+await step('Hours: third Planner view with a time grid, opening near now', async () => {
+  await page.locator('.nav-item', { hasText: 'Planner' }).click()
+  await page.getByRole('button', { name: 'Hours', exact: true }).click()
+  await page.getByTestId('hours-grid').waitFor()
+  assert.equal(await page.getByTestId('hour-col').count(), 7)
+  assert.equal(await page.getByRole('button', { name: 'Hours', exact: true }).getAttribute('aria-pressed'), 'true')
+  assert.equal(await hourCol(plus(0)).getByTestId('now-line').count(), 1)
+  const top = await page.locator('.hours-scroll').evaluate((el) => el.scrollTop)
+  const n = new Date()
+  const expected = Math.max(0, (n.getHours() * 60 + n.getMinutes() - 120) * PXM)
+  assert.ok(Math.abs(top - Math.min(expected, 24 * 48)) < 60 || top > 0, `scrollTop ${top}`)
+  assert.match(await page.locator('.hour-label').first().textContent(), /1 AM/)
+})
+
+await step('Hours: clicking an empty slot adds a task with that day and time', async () => {
+  await centerOn(10 * 60)
+  const p = await pointAt(dragDay, 10 * 60 + 10, 0.9)
+  await page.mouse.click(p.x, p.y)
+  const dialog = page.getByRole('dialog')
+  assert.equal(await dialog.getByLabel('Time', { exact: true }).inputValue(), '10:00')
+  assert.equal(await dialog.getByLabel('Due date').inputValue(), dragDay)
+  await page.getByPlaceholder('What needs to get done?').fill('Deep work')
+  await dialog.locator('.segment', { hasText: /^1h$/ }).click()
+  await dialog.getByRole('button', { name: 'Add task' }).click()
+  const block = hourBlock('Deep work')
+  await block.waitFor()
+  const b = await block.boundingBox()
+  assert.ok(Math.abs(b.height - 46) <= 2, `height ${b.height}`)
+  assert.match(await block.textContent(), /10:00 – 11:00 AM/)
+})
+
+await step('Hours: dragging a block moves it to another day and time (15-minute steps)', async () => {
+  await centerOn(12 * 60)
+  const b = await hourBlock('Deep work').boundingBox()
+  const target = await pointAt(plus(0), 14 * 60 + 12)
+  await mouseDrag({ x: b.x + b.width / 2, y: b.y + 12 }, target, async () => {
+    await page.getByTestId('hour-ghost').waitFor()
+    await page.screenshot({ path: `${OUT}/33-hours-dragging.png` })
+  })
+  const t = await storedTaskBy('Deep work')
+  assert.equal(t.dueDate, plus(0))
+  assert.equal(t.time, '14:00')
+  assert.equal(t.duration, 60)
+  assert.equal(await page.getByRole('dialog').count(), 0) // a drag doesn't open the form
+  assert.equal(await hourCol(plus(0)).getByTestId('hour-block').filter({ hasText: 'Deep work' }).count(), 1)
+})
+
+await step('Hours: dragging the bottom edge changes the duration', async () => {
+  await centerOn(15 * 60)
+  const b = await hourBlock('Deep work').boundingBox()
+  await mouseDrag({ x: b.x + b.width / 2, y: b.y + b.height - 2 }, { x: b.x + b.width / 2, y: b.y + b.height + 48 })
+  const t = await storedTaskBy('Deep work')
+  assert.equal(t.duration, 120)
+  assert.equal(t.time, '14:00')
+  assert.match(await hourBlock('Deep work').textContent(), /2:00 – 4:00 PM/)
+})
+
+await step('Hours: clicking a block opens the task; Esc cancels a drag', async () => {
+  await hourBlock('Deep work').getByRole('button', { name: /^Deep work,/ }).click()
+  await page.getByRole('dialog').getByText('Edit task').waitFor()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await centerOn(15 * 60)
+  const b = await hourBlock('Deep work').boundingBox()
+  await page.mouse.move(b.x + b.width / 2, b.y + 20)
+  await page.mouse.down()
+  await page.mouse.move(b.x + b.width / 2, b.y + 140, { steps: 8 })
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  assert.equal((await storedTaskBy('Deep work')).time, '14:00')
+  assert.equal(await page.getByRole('dialog').count(), 0)
+})
+
+await step('Hours: overlapping tasks sit side by side', async () => {
+  await centerOn(14 * 60)
+  const p = await pointAt(plus(0), 13 * 60 + 40, 0.9) // 1:30 PM, an hour long: overlaps Deep work at 2:00
+  await page.mouse.click(p.x, p.y)
+  assert.equal(await page.getByRole('dialog').getByLabel('Time', { exact: true }).inputValue(), '13:30')
+  await page.getByPlaceholder('What needs to get done?').fill('Call Mom')
+  await page.getByRole('dialog').locator('.segment', { hasText: /^1h$/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
+  const a = await hourBlock('Deep work').boundingBox()
+  const c = await hourBlock('Call Mom').boundingBox()
+  const col = await hourCol(plus(0)).boundingBox()
+  assert.ok(a.width < col.width * 0.55 && c.width < col.width * 0.55, 'both are half width')
+  assert.ok(a.x > c.x + c.width - 2, 'side by side (the earlier one on the left)')
+})
+
+await step('Hours: Anytime strip; dragging gives a task a time, or takes it away', async () => {
+  const strip = page.locator(`[data-anytime="${plus(0)}"]`)
+  const chip = strip.getByTestId('anytime-item').first()
+  const title = (await chip.textContent()).trim()
+  await centerOn(17 * 60)
+  const cb = await chip.boundingBox()
+  const target = await pointAt(plus(0), 17 * 60 + 5, 0.3)
+  await mouseDrag({ x: cb.x + 20, y: cb.y + cb.height / 2 }, target)
+  assert.equal((await storedTaskBy(title)).time, '17:00')
+  await hourBlock(title).waitFor()
+  // and back to Anytime
+  const bb = await hourBlock(title).boundingBox()
+  const sb = await strip.boundingBox()
+  await mouseDrag({ x: bb.x + bb.width / 2, y: bb.y + 8 }, { x: sb.x + sb.width / 2, y: sb.y + sb.height / 2 })
+  assert.equal((await storedTaskBy(title)).time, null)
+  await strip.getByTestId('anytime-item').filter({ hasText: title }).waitFor()
+})
+
+await step('Hours: completed tasks are dimmed and stay put; repeats show as previews', async () => {
+  await centerOn(15 * 60)
+  await page.getByRole('button', { name: 'Mark "Call Mom" as done' }).click()
+  const done = page.getByTestId('hour-block').filter({ hasText: 'Call Mom' })
+  assert.match(await done.getAttribute('class'), /is-done/)
+  const b = await done.boundingBox()
+  await mouseDrag({ x: b.x + b.width / 2 + 10, y: b.y + 8 }, { x: b.x + b.width / 2, y: b.y + 150 })
+  assert.equal((await stored()).tasks.find((t) => t.title === 'Call Mom').time, '13:30')
+  // make Deep work repeat daily: previews appear on the following days of this week
+  await hourBlock('Deep work').getByRole('button', { name: /^Deep work,/ }).click()
+  await page.getByRole('dialog').getByLabel('Repeat').selectOption({ label: 'Daily' })
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  if (todayIdx < 6) {
+    const preview = hourCol(plus(1)).getByTestId('hour-preview').filter({ hasText: 'Deep work' })
+    assert.equal(await preview.count(), 1)
+  }
+  await centerOn(13 * 60)
+  await page.screenshot({ path: `${OUT}/32-hours-week.png` })
+})
+
+await step('Hours: phone shows one day at a time with day arrows', async () => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByTestId('hours-grid').waitFor()
+  assert.equal(await page.getByTestId('hour-col').count(), 1)
+  assert.equal(await page.getByTestId('hour-col').getAttribute('data-hour-col'), plus(0))
+  assert.equal(await page.getByRole('button', { name: 'Today', exact: true }).isDisabled(), true)
+  await page.getByRole('button', { name: 'Next day' }).click()
+  assert.equal(await page.getByTestId('hour-col').getAttribute('data-hour-col'), plus(1))
+  await page.getByRole('button', { name: 'Today', exact: true }).click()
+  assert.equal(await page.getByTestId('hour-col').getAttribute('data-hour-col'), plus(0))
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
+  await centerOn(14 * 60)
+  await page.screenshot({ path: `${OUT}/34-hours-phone.png` })
+  await page.setViewportSize({ width: 1280, height: 820 })
+})
+
+await step('Hours: Week and Month views still work', async () => {
+  await page.getByRole('button', { name: 'Week', exact: true }).click()
+  await page.locator('section.day-col').first().waitFor()
+  assert.equal(await page.locator('section.day-col').count(), 7)
+  await page.getByRole('button', { name: 'Month', exact: true }).click()
+  await page.locator('.month-cell').first().waitFor()
+})
+
 await step('No errors in the browser console', async () => {
   assert.deepEqual(errors, [])
 })

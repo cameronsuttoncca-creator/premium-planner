@@ -1,8 +1,9 @@
-// The Planner page: a Week view (7 columns) and a Month view (calendar grid).
-// Tasks can be dragged to another day in both views. Repeating tasks also show
+// The Planner page: a Week view (7 columns), an Hours view (time grid, in
+// HoursGrid.jsx) and a Month view (calendar grid).
+// Tasks can be dragged to another day in every view. Repeating tasks also show
 // faint "preview" copies on the days they will come back.
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { getPriority, getStatus } from '../lib/constants'
 import { addDays, fromDateKey, todayKey } from '../lib/dates'
 import { addMonthsToKey, getPlannerDays, monthGrid, startOfMonth, weekDays } from '../lib/planner'
@@ -12,6 +13,7 @@ import { isOpen } from '../lib/tasks'
 import { splitProjects } from '../lib/projects'
 import { TaskSection } from './TaskItem'
 import { ArrowIcon, CheckIcon, PlusIcon, RepeatIcon } from './Icons'
+import { HoursGrid } from './HoursGrid'
 
 const DRAG_TYPE = 'application/x-premium-planner-task'
 const MONTH_CELL_LIMIT = 3
@@ -132,12 +134,37 @@ function PreviewCard({ preview, chip = false }) {
   )
 }
 
+/** True on phone-sized screens (the Hours view then shows one day at a time). */
+function useNarrowScreen(query = '(max-width: 760px)') {
+  const [narrow, setNarrow] = useState(() => window.matchMedia?.(query).matches ?? false)
+  useEffect(() => {
+    const mq = window.matchMedia?.(query)
+    if (!mq) return
+    const onChange = () => setNarrow(mq.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [query])
+  return narrow
+}
+
+const MODES = [
+  { id: 'week', label: 'Week' },
+  { id: 'hours', label: 'Hours' },
+  { id: 'month', label: 'Month' },
+]
+
+const SUBTITLES = {
+  week: 'Drag a task to another day to move it. Faint cards are repeats coming up.',
+  hours: 'Drag a block to move it; drag its bottom edge to change how long it takes. Click an empty slot to add a task.',
+  month: 'Drag a task to another day to move it. Faint cards are repeats coming up.',
+}
+
 /** Planned minutes on a day, counting repeat previews (they're coming up for real). */
 function dayPlanned(day) {
   return plannedTime([...day.tasks, ...day.previews.map((p) => p.task)]).planned
 }
 
-export function PlannerView({ tasks, projects, now, initialDate, onAdd, onMove, toolbar, ...itemProps }) {
+export function PlannerView({ tasks, projects, now, initialDate, onAdd, onMove, onReschedule, toolbar, ...itemProps }) {
   const today = todayKey(now)
   const [mode, setMode] = useState('week')
   const [anchor, setAnchor] = useState(initialDate ?? today)
@@ -145,6 +172,9 @@ export function PlannerView({ tasks, projects, now, initialDate, onAdd, onMove, 
   const [selected, setSelected] = useState(null)
   const [dragId, setDragId] = useState(null)
   const [dropKey, setDropKey] = useState(null)
+  const narrow = useNarrowScreen()
+  const oneDay = mode === 'hours' && narrow // phones: the Hours view shows one day at a time
+  const isMonth = mode === 'month'
 
   const { projectsById } = itemProps
   const { active, done } = splitProjects(projects)
@@ -153,7 +183,7 @@ export function PlannerView({ tasks, projects, now, initialDate, onAdd, onMove, 
   const week = weekDays(anchor)
   const grid = monthGrid(anchor)
   const month = startOfMonth(anchor).slice(0, 7)
-  const [from, to] = mode === 'week' ? [week[0], week[6]] : [grid[0][0], grid.at(-1)[6]]
+  const [from, to] = isMonth ? [grid[0][0], grid.at(-1)[6]] : [week[0], week[6]]
   const days = getPlannerDays(tasks, from, to, today, shownFilter)
 
   // Month view: the day shown in the panel below the calendar.
@@ -183,9 +213,11 @@ export function PlannerView({ tasks, projects, now, initialDate, onAdd, onMove, 
     },
   })
 
-  const step = (n) => setAnchor((a) => (mode === 'week' ? addDays(a, 7 * n) : addMonthsToKey(a, n)))
-  const isThisPeriod = mode === 'week' ? week.includes(today) : today.slice(0, 7) === month
-  const addDefault = mode === 'week' ? (week.includes(today) ? today : week[0]) : selectedDay
+  const step = (n) => setAnchor((a) => (isMonth ? addMonthsToKey(a, n) : addDays(a, (oneDay ? 1 : 7) * n)))
+  const isThisPeriod = isMonth ? today.slice(0, 7) === month : oneDay ? anchor === today : week.includes(today)
+  const addDefault = isMonth ? selectedDay : oneDay ? anchor : week.includes(today) ? today : week[0]
+  const unit = isMonth ? 'month' : oneDay ? 'day' : 'week'
+  const thisLabel = isMonth ? 'This month' : oneDay ? 'Today' : 'This week'
   const cardProps = { today, projectsById, onToggle: itemProps.onToggle, onEdit: itemProps.onEdit, drag }
 
   return (
@@ -193,8 +225,8 @@ export function PlannerView({ tasks, projects, now, initialDate, onAdd, onMove, 
       <header className="view-header">
         <div>
           <p className="eyebrow">Planner</p>
-          <h1>{mode === 'week' ? weekTitle(week) : fmt(`${month}-01`, { month: 'long', year: 'numeric' })}</h1>
-          <p className="subtitle small">Drag a task to another day to move it. Faint cards are repeats coming up.</p>
+          <h1>{isMonth ? fmt(`${month}-01`, { month: 'long', year: 'numeric' }) : oneDay ? longDay(anchor) : weekTitle(week)}</h1>
+          <p className="subtitle small">{SUBTITLES[mode]}</p>
         </div>
         <button type="button" className="button button-primary" onClick={() => onAdd(addDefault)}>
           <PlusIcon size={16} /> Add task
@@ -203,9 +235,9 @@ export function PlannerView({ tasks, projects, now, initialDate, onAdd, onMove, 
 
       <div className="planner-toolbar">
         <div className="view-switch" role="group" aria-label="Planner view">
-          {['week', 'month'].map((m) => (
-            <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>
-              {m === 'week' ? 'Week' : 'Month'}
+          {MODES.map((m) => (
+            <button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => setMode(m.id)}>
+              {m.label}
             </button>
           ))}
         </div>
@@ -214,7 +246,7 @@ export function PlannerView({ tasks, projects, now, initialDate, onAdd, onMove, 
             type="button"
             className="icon-button"
             onClick={() => step(-1)}
-            aria-label={mode === 'week' ? 'Previous week' : 'Previous month'}
+            aria-label={`Previous ${unit}`}
           >
             <ArrowIcon dir="left" size={18} />
           </button>
@@ -227,13 +259,13 @@ export function PlannerView({ tasks, projects, now, initialDate, onAdd, onMove, 
             }}
             disabled={isThisPeriod}
           >
-            {mode === 'week' ? 'This week' : 'This month'}
+            {thisLabel}
           </button>
           <button
             type="button"
             className="icon-button"
             onClick={() => step(1)}
-            aria-label={mode === 'week' ? 'Next week' : 'Next month'}
+            aria-label={`Next ${unit}`}
           >
             <ArrowIcon size={18} />
           </button>
@@ -256,7 +288,18 @@ export function PlannerView({ tasks, projects, now, initialDate, onAdd, onMove, 
         {toolbar}
       </div>
 
-      {mode === 'week' ? (
+      {mode === 'hours' ? (
+        <HoursGrid
+          dayKeys={oneDay ? [anchor] : week}
+          days={days}
+          today={today}
+          now={now}
+          onToggle={itemProps.onToggle}
+          onEdit={itemProps.onEdit}
+          onAdd={onAdd}
+          onReschedule={onReschedule}
+        />
+      ) : mode === 'week' ? (
         <div className="week-grid">
           {week.map((key) => {
             const day = days[key]

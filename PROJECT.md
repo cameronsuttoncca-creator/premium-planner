@@ -46,6 +46,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D25 | Search + category filter | **Search box at the top of the sidebar**; Enter opens a Search results page that updates as you type. Searches **titles, notes and subtask steps**; results grouped **Open** then **Completed & cancelled**. Press **"/"** to jump to search, Esc clears it. **One shared category filter** on Today, Upcoming, Planner, Completed, project pages and Search, with a **"Showing: X ✕" chip**; resets when the app reopens. The Dashboard and sidebar counts are never filtered | Approved by Cameron |
 | D26 | Editable categories | New **Categories** section in Settings: **add, rename, recolor (12 colors), reorder (↑/↓), delete**. Deleting a category with tasks asks **where to move them**. **Finance** can be renamed/recolored but **not deleted** (feeds Bills & payments). **"Default for new tasks"** choice (the default can't be deleted). At least one category always remains. Categories now live in your saved data (data version 3, automatic upgrade) | Approved by Cameron |
 | D27 | Habits & routines | New sidebar page **Habits & Routines** + a Dashboard card. **Habits** have a target **per day, week or month** with an optional unit ("8 glasses per day"); log with **+1 / −1** or a typed amount, for today or **any past day this week**; each shows this period's progress bar, a **streak** (periods in a row hit) and **hit/missed for the last 8 periods**; optional category; **archive** (keeps history) and reorder. **Routines** are a named checklist on **every day or chosen weekdays**, grouped **Morning / Afternoon / Evening / Any time**; steps **reset each day**; a missed day simply passes (never overdue); history "done X of the last 7 days". Routines are **not** counted in Today's tasks or shown in the Planner. Saved data version 4 (automatic upgrade) | Approved by Cameron |
+| D28 | Hour-by-hour view | The Planner switch becomes **Week · Hours · Month**. **Hours** shows the week as a time grid (full day; opens around 6 AM, or near the current time this week, with a red **now** line). Each timed task is a block as tall as its duration; tasks with **no duration** are drawn **30 minutes** (task unchanged, labelled "no duration set"). Untimed tasks sit in an **Anytime** strip at the top of each day. Overlaps sit **side by side**. **Drag** a block to another day/time (15-minute steps); **drag its bottom edge** to change the duration; **click an empty slot** to add a task with that day and time; click a block to open it. Repeat previews are faded and can't be dragged; completed tasks are dimmed; routines don't appear. On a **phone**, Hours shows **one day at a time** with day arrows | Approved by Cameron |
 | D13 | Spreadsheet task import | One-time import of all 25 tasks (Scheduled Date → due date, Description → notes, Task ID + repeat info noted in notes). The import file is kept **out of** the public repo | Personal financial details must never be in public code |
 
 **Small decisions Claude made (please review; easy to change):**
@@ -91,6 +92,11 @@ A personal productivity and life-management app: **one place to manage the impor
 - **Categories:** new categories get the first color no other category uses. Names must be unique (ignoring capitals), up to 40 characters.
 - **Categories:** when deleting, "Other" is pre-selected as the place to move tasks (if it exists).
 - **Categories:** if the category you're filtering by is deleted, the filter switches off.
+- **Hours view:** dragging a task from the **Anytime** strip onto the grid gives it a time; dragging a block onto the Anytime strip removes its time (its duration is kept). Moving works like editing the date: a repeating task's schedule follows the new day.
+- **Hours view:** clicking an empty slot picks the half hour you clicked (e.g. 10:00 or 10:30). Press **Esc** during a drag to cancel it.
+- **Hours view:** a block never runs past midnight on the grid (a 11:30 PM task of 2 hours is drawn to midnight; the task itself is unchanged).
+- **Hours view:** completed tasks can be unticked from the block but not dragged (same as the Week view).
+- **Hours view:** the Planner still opens on the Week view each time.
 - **Habits:** a week runs Monday–Sunday; a month is the calendar month. The current period adds to the streak once its target is hit, but doesn't break it until the period is over.
 - **Habits:** the history squares show the 8 periods **before** this one; dashed squares are periods before the habit existed. Future days can't be logged.
 - **Habits:** typed amounts can be decimals (e.g. 2.5 miles) and can be negative to correct a mistake; a day never goes below 0. The target itself is a whole number (1–10,000).
@@ -128,7 +134,8 @@ A personal productivity and life-management app: **one place to manage the impor
 | 7 | Search + category filter | ✅ Built & tested |
 | 8 | Editable categories | ✅ Built & tested |
 | 9 | Habits & routines (own page + Dashboard card) | ✅ Built & tested |
-| 10 | Hour-by-hour Week view | ⏳ Next (discuss first) |
+| 10 | Hour-by-hour view (Planner → Hours) | ✅ Built & tested |
+| 11 | Finance modules (bills, budget) | ⏳ Next (discuss first) |
 
 ---
 
@@ -144,7 +151,7 @@ premium-planner/
 ├── .github/workflows/
 │   └── deploy.yml          ← automatic test + publish on every save
 ├── public/favicon.svg      ← browser tab icon
-├── tests/e2e.mjs           ← browser click-through test (111 checks)
+├── tests/e2e.mjs           ← browser click-through test (121 checks)
 └── src/
     ├── main.jsx            ← starting point
     ├── App.jsx             ← puts the sidebar, screens and pop-ups together
@@ -155,6 +162,7 @@ premium-planner/
     │   ├── TaskItem.jsx    ← one task row + a section of tasks
     │   ├── TaskForm.jsx    ← add / edit pop-up
     │   ├── Planner.jsx     ← Planner page: Week and Month views, drag to move
+    │   ├── HoursGrid.jsx   ← Planner's Hours view: time grid, drag to move / resize, click to add
     │   ├── Projects.jsx    ← project page + new/edit project pop-up
     │   ├── StatusMenu.jsx  ← quick status pop-up menu on a task
     │   ├── Subtasks.jsx    ← subtask editor (in the form) + tick-off list
@@ -183,6 +191,8 @@ premium-planner/
         ├── dashboard.test.js ← tests for the Dashboard (9 checks)
         ├── planner.js      ← week/month dates, repeat previews, moving tasks
         ├── planner.test.js ← tests for the planner (13 checks)
+        ├── timegrid.js     ← Hours view rules (block positions, side-by-side layout, moving & resizing)
+        ├── timegrid.test.js ← tests for the Hours view (9 checks)
         ├── projects.js     ← project rules + the one-time upgrade that added projects
         ├── projects.test.js ← tests for projects & the upgrade (13 checks)
         ├── repeat.js       ← repeating-task date rules
@@ -282,6 +292,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 7 | Dec 3, 2026 | Search + category filter; 99 logic tests + 90 browser tests, all passing |
 | Step 8 | Dec 3, 2026 | Editable categories (data version 3 with automatic upgrade); 111 logic tests + 99 browser tests, all passing |
 | Step 9 | Dec 3, 2026 | Habits & routines page + Dashboard card (data version 4 with automatic upgrade); 129 logic tests + 111 browser tests, all passing |
+| Step 10 | Dec 3, 2026 | Planner Hours view (time grid, drag to move/resize, click to add, phone single-day); 138 logic tests + 121 browser tests, all passing |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
@@ -290,7 +301,8 @@ All data carries a `version` number so future upgrades can convert old data safe
 
 - **Data lives in one browser.** Clearing browser data or switching computers/browsers will not carry tasks over. Use Download backup regularly.
 - Opening the app in **two browser tabs at once** can cause one tab to overwrite the other's changes. Use one tab.
-- Phone layout works but is basic (desktop is the priority).
+- Phone layout works but is basic (desktop is the priority). In the Hours view on a touch screen, starting a swipe on a task block drags the task instead of scrolling; scroll by swiping on the hour labels or empty space.
+- Moving and resizing in the Hours view needs a mouse or touch; with a keyboard, change the time in the task's form instead.
 
 ---
 
@@ -308,7 +320,6 @@ Main Dashboard, Financial Overview, Transactions (800+ entries), Income/Expense 
 ## 9. Future feature ideas (not approved yet; discuss first)
 
 All features requested from the TASK & TO-DO spreadsheet (order in D14) are now built. Everything below needs discussion first:
-- Hour-by-hour Week view (tasks as time blocks)
 - Reminders / notifications
 - Goals
 - Google Calendar connection
