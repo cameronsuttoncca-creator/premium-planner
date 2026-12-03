@@ -111,7 +111,7 @@ function targetText(targetDate, today) {
   return `Target: ${date} · ${formatDueLabel(targetDate, today).replace('days overdue', 'days past target')}`
 }
 
-export function ProjectView({ project, tasks, now, onAdd, onEditProject, onToggleProjectComplete, onDeleteProject, ...itemProps }) {
+export function ProjectView({ project, tasks, now, onAdd, onEditProject, onToggleProjectComplete, onDeleteProject, toolbar, ...itemProps }) {
   const today = todayKey(now)
   const groups = getProjectGroups(tasks, project.id, today)
   const { done, total, open } = projectProgress(tasks, project.id)
@@ -160,6 +160,7 @@ export function ProjectView({ project, tasks, now, onAdd, onEditProject, onToggl
           )}
         </div>
       </header>
+      {toolbar}
 
       <div className="progress-card" aria-label={`${pct}% of project tasks done`}>
         <div className="progress-text">

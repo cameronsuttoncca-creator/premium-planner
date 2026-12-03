@@ -137,7 +137,7 @@ function dayPlanned(day) {
   return plannedTime([...day.tasks, ...day.previews.map((p) => p.task)]).planned
 }
 
-export function PlannerView({ tasks, projects, now, initialDate, onAdd, onMove, ...itemProps }) {
+export function PlannerView({ tasks, projects, now, initialDate, onAdd, onMove, toolbar, ...itemProps }) {
   const today = todayKey(now)
   const [mode, setMode] = useState('week')
   const [anchor, setAnchor] = useState(initialDate ?? today)
@@ -253,6 +253,7 @@ export function PlannerView({ tasks, projects, now, initialDate, onAdd, onMove, 
           ))}
           <option value="none">No project</option>
         </select>
+        {toolbar}
       </div>
 
       {mode === 'week' ? (

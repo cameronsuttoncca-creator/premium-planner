@@ -1,7 +1,7 @@
 // The navigation bar on the left side of the screen.
 
-import { useState } from 'react'
-import { ArchiveIcon, CalendarIcon, GearIcon, GridIcon, HomeIcon, PlusIcon, SunIcon } from './Icons'
+import { forwardRef, useState } from 'react'
+import { ArchiveIcon, CalendarIcon, CloseIcon, GearIcon, GridIcon, HomeIcon, PlusIcon, SearchIcon, SunIcon } from './Icons'
 
 const MAIN_ITEMS = [
   { id: 'dashboard', label: 'Dashboard', Icon: HomeIcon },
@@ -47,7 +47,48 @@ function ProjectButton({ project, view, count, onSelect, done }) {
   )
 }
 
-export function Sidebar({ view, onSelect, counts, projects, projectCounts, onNewProject }) {
+/** The search box. Press Enter to see results; Esc clears it. "/" anywhere jumps here. */
+export const SearchBox = forwardRef(function SearchBox({ query, onChange, onSubmit }, ref) {
+  return (
+    <form
+      className="search-box"
+      role="search"
+      onSubmit={(e) => {
+        e.preventDefault()
+        onSubmit()
+      }}
+    >
+      <SearchIcon size={16} />
+      <input
+        ref={ref}
+        type="search"
+        value={query}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault()
+            onChange('')
+            e.currentTarget.blur()
+          }
+        }}
+        placeholder="Search tasks"
+        aria-label="Search tasks"
+        maxLength={200}
+      />
+      {query ? (
+        <button type="button" className="search-clear" onClick={() => onChange('')} aria-label="Clear search">
+          <CloseIcon size={12} />
+        </button>
+      ) : (
+        <kbd className="search-key" title='Press "/" to search'>
+          /
+        </kbd>
+      )}
+    </form>
+  )
+})
+
+export function Sidebar({ view, onSelect, counts, projects, projectCounts, onNewProject, search }) {
   const [showDone, setShowDone] = useState(false)
   return (
     <aside className="sidebar">
@@ -58,6 +99,8 @@ export function Sidebar({ view, onSelect, counts, projects, projectCounts, onNew
         </svg>
         <span>Premium Planner</span>
       </div>
+
+      {search}
 
       <nav className="nav" aria-label="Main">
         <p className="nav-heading">Tasks</p>

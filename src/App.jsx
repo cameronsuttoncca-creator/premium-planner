@@ -1,18 +1,21 @@
 // The top-level app: puts the sidebar, the current screen, and pop-ups together.
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { usePlannerData } from './hooks/usePlannerData'
 import { useNow } from './hooks/useNow'
 import { todayKey } from './lib/dates'
 import { countTodayRemaining, getUpcomingGroups } from './lib/tasks'
 import { countOpenInProject, splitProjects } from './lib/projects'
-import { Sidebar } from './components/Sidebar'
+import { SearchBox, Sidebar } from './components/Sidebar'
 import { CompletedView, TodayView, UpcomingView, SettingsView } from './components/Views'
 import { TaskForm } from './components/TaskForm'
 import { ConfirmDialog } from './components/Modal'
 import { ProjectForm, ProjectView } from './components/Projects'
 import { PlannerView } from './components/Planner'
 import { DashboardView } from './components/Dashboard'
+import { SearchView } from './components/Search'
+import { CategoryFilter } from './components/Filters'
+import { matchesCategory } from './lib/search'
 
 export default function App() {
   const planner = usePlannerData()
@@ -26,6 +29,27 @@ export default function App() {
   const [toDelete, setToDelete] = useState(null)
   const [projectForm, setProjectForm] = useState(null) // null | { project } | {} for new
   const [projectToDelete, setProjectToDelete] = useState(null)
+  const [query, setQuery] = useState('')
+  const [categoryFilter, setCategoryFilter] = useState('all') // shared by all task pages; resets when the app reopens
+  const searchRef = useRef(null)
+
+  // Press "/" anywhere (except while typing) to jump to the search box.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return
+      const el = e.target
+      const typing = el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)
+      if (typing || document.querySelector('[role="dialog"]')) return
+      e.preventDefault()
+      searchRef.current?.focus()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  // Task pages show only the chosen category; the Dashboard and sidebar counts always show everything.
+  const visibleTasks = categoryFilter === 'all' ? data.tasks : data.tasks.filter((t) => matchesCategory(t, categoryFilter))
+  const toolbar = <CategoryFilter value={categoryFilter} onChange={setCategoryFilter} />
 
   const projects = splitProjects(data.projects)
   const projectsById = Object.fromEntries(data.projects.map((p) => [p.id, p]))
@@ -67,6 +91,7 @@ export default function App() {
         projects={projects}
         projectCounts={projectCounts}
         onNewProject={() => setProjectForm({})}
+        search={<SearchBox ref={searchRef} query={query} onChange={setQuery} onSubmit={() => setView('search')} />}
       />
 
       <main className="main">
@@ -97,9 +122,20 @@ export default function App() {
             {...itemProps}
           />
         )}
+        {shownView === 'search' && (
+          <SearchView
+            tasks={data.tasks}
+            query={query}
+            categoryFilter={categoryFilter}
+            now={now}
+            toolbar={toolbar}
+            {...itemProps}
+          />
+        )}
         {shownView === 'today' && (
           <TodayView
-            tasks={data.tasks}
+            tasks={visibleTasks}
+            toolbar={toolbar}
             name={data.settings.name}
             now={now}
             onAdd={onAdd}
@@ -107,12 +143,15 @@ export default function App() {
             {...itemProps}
           />
         )}
-        {shownView === 'upcoming' && <UpcomingView tasks={data.tasks} now={now} onAdd={onAdd} {...itemProps} />}
+        {shownView === 'upcoming' && (
+          <UpcomingView tasks={visibleTasks} now={now} onAdd={onAdd} toolbar={toolbar} {...itemProps} />
+        )}
         {shownView === 'planner' && (
           <PlannerView
             key={plannerDate ?? 'this-week'}
             initialDate={plannerDate}
-            tasks={data.tasks}
+            tasks={visibleTasks}
+            toolbar={toolbar}
             projects={data.projects}
             now={now}
             onAdd={onAdd}
@@ -120,12 +159,15 @@ export default function App() {
             {...itemProps}
           />
         )}
-        {shownView === 'completed' && <CompletedView tasks={data.tasks} now={now} {...itemProps} />}
+        {shownView === 'completed' && (
+          <CompletedView tasks={visibleTasks} now={now} toolbar={toolbar} {...itemProps} />
+        )}
         {currentProject && (
           <ProjectView
             key={currentProject.id}
             project={currentProject}
-            tasks={data.tasks}
+            tasks={visibleTasks}
+            toolbar={toolbar}
             now={now}
             onAdd={() => setForm({ defaultProjectId: currentProject.id })}
             onEditProject={() => setProjectForm({ project: currentProject })}

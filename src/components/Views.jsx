@@ -17,7 +17,7 @@ function AddButton({ onClick }) {
   )
 }
 
-export function TodayView({ tasks, name, now, onAdd, onGoToSettings, ...itemProps }) {
+export function TodayView({ tasks, name, now, onAdd, onGoToSettings, toolbar, ...itemProps }) {
   const today = todayKey(now)
   const { overdue, dueToday, waiting, doneToday } = getTodayGroups(tasks, today)
   const remaining = overdue.length + dueToday.length
@@ -45,6 +45,7 @@ export function TodayView({ tasks, name, now, onAdd, onGoToSettings, ...itemProp
         </div>
         <AddButton onClick={() => onAdd(today)} />
       </header>
+      {toolbar}
 
       {!name && (
         <div className="notice">
@@ -85,7 +86,7 @@ export function TodayView({ tasks, name, now, onAdd, onGoToSettings, ...itemProp
   )
 }
 
-export function UpcomingView({ tasks, now, onAdd, ...itemProps }) {
+export function UpcomingView({ tasks, now, onAdd, toolbar, ...itemProps }) {
   const today = todayKey(now)
   const groups = getUpcomingGroups(tasks, today)
   const total = groups.reduce((n, g) => n + g.tasks.length, 0)
@@ -104,6 +105,7 @@ export function UpcomingView({ tasks, now, onAdd, ...itemProps }) {
         </div>
         <AddButton onClick={() => onAdd(todayKey(tomorrow))} />
       </header>
+      {toolbar}
 
       {total === 0 && <p className="empty-state">Tasks with a future due date will show up here.</p>}
       {groups.map((g) => (
@@ -120,7 +122,7 @@ export function UpcomingView({ tasks, now, onAdd, ...itemProps }) {
   )
 }
 
-export function CompletedView({ tasks, now, ...itemProps }) {
+export function CompletedView({ tasks, now, toolbar, ...itemProps }) {
   const today = todayKey(now)
   const groups = getHistoryGroups(tasks, today)
   const total = groups.reduce((n, g) => n + g.tasks.length, 0)
@@ -137,6 +139,7 @@ export function CompletedView({ tasks, now, ...itemProps }) {
           </p>
         </div>
       </header>
+      {toolbar}
 
       {total === 0 && <p className="empty-state">Tasks you complete or cancel will be listed here.</p>}
       {groups.map((g) => (

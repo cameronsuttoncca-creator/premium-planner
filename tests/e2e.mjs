@@ -68,7 +68,7 @@ async function addTask({ title, due, priority, category, notes }) {
     else await page.locator('input[type=date]').fill(due)
   }
   if (priority) await page.locator('.segment', { hasText: priority }).click()
-  if (category) await page.getByLabel('Category').selectOption({ label: category })
+  if (category) await page.getByLabel('Category', { exact: true }).selectOption({ label: category })
   if (notes) await page.getByPlaceholder('Optional details').fill(notes)
   await page.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
 }
@@ -207,7 +207,7 @@ await step('Subtasks: rename and remove steps, then save', async () => {
 
 await step('Categories: all 11 are offered', async () => {
   await page.getByRole('button', { name: 'Add task' }).first().click()
-  const labels = await page.getByLabel('Category').locator('option').allTextContents()
+  const labels = await page.getByLabel('Category', { exact: true }).locator('option').allTextContents()
   assert.deepEqual(labels, ['Personal', 'Work', 'Education', 'Health & Fitness', 'Finance', 'Household', 'Errands', 'Travel', 'Administrative', 'Air Force Prep', 'Other'])
   await page.keyboard.press('Escape')
 })
@@ -954,6 +954,105 @@ await step('Dashboard: a day in "This week" opens the Planner on that week', asy
 await step('Dashboard: "Review in Today" goes to Today', async () => {
   await page.getByRole('button', { name: 'Review in Today' }).click()
   assert.match(await page.locator('.nav-item.is-active').textContent(), /^Today/)
+})
+
+// ---------- Search & category filter ----------
+const searchBox = () => page.getByRole('searchbox', { name: 'Search tasks' })
+const resultSection = (name) => page.locator('.task-section', { has: page.locator('h3', { hasText: new RegExp(`^${name}`) }) })
+
+await step('Search: "/" jumps to the search box; Enter shows results from titles, notes and steps', async () => {
+  const t = (id, title, o = {}) => ({ id, title, dueDate: TODAY, createdAt: '2026-12-01T12:00:00', ...o })
+  const data = {
+    version: 2,
+    settings: { name: 'Cameron', lastBackupAt: null },
+    projects: [],
+    tasks: [
+      t('a', 'Pay off AMEX', { category: 'finance' }),
+      t('b', 'Card bill', { category: 'finance', dueDate: plus(2), notes: 'AMEX statement arrives' }),
+      t('c', 'Bank stuff', { category: 'admin', subtasks: [{ id: 's1', title: 'Call AMEX', done: false }] }),
+      t('d', 'Paid AMEX October', { category: 'finance', completed: true, completedAt: new Date().toISOString() }),
+      t('e', 'Run 2 miles', { category: 'air-force' }),
+      t('f', 'Grocery run', { category: 'errands', dueDate: plus(1) }),
+    ],
+  }
+  await page.evaluate((d) => localStorage.setItem('premium-planner:data', JSON.stringify(d)), data)
+  await page.reload()
+  await page.locator('main').click({ position: { x: 5, y: 5 } })
+  await page.keyboard.press('/')
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Search tasks')
+  await page.keyboard.type('amex')
+  await page.keyboard.press('Enter')
+  assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Results for “amex”')
+  assert.match(await page.locator('.subtitle').first().textContent(), /4 tasks match/)
+  assert.deepEqual(await resultSection('Open').locator('.task-title').allTextContents(), ['Pay off AMEX', 'Bank stuff', 'Card bill'])
+  assert.deepEqual(await resultSection('Completed').locator('.task-title').allTextContents(), ['Paid AMEX October'])
+  await page.screenshot({ path: `${OUT}/24-search.png` })
+})
+
+await step('Search: results update as you type; no-match message', async () => {
+  await searchBox().fill('amex statement')
+  assert.deepEqual(await page.locator('.task-title').allTextContents(), ['Card bill'])
+  await searchBox().fill('zzzz')
+  await page.getByText('No tasks match.').waitFor()
+})
+
+await step('Search: tick a task from the results', async () => {
+  await searchBox().fill('amex')
+  await page.getByRole('button', { name: 'Mark "Pay off AMEX" as done' }).click()
+  assert.ok((await resultSection('Completed').locator('.task-title').allTextContents()).includes('Pay off AMEX'))
+  await page.getByRole('button', { name: 'Mark "Pay off AMEX" as not done' }).click()
+})
+
+await step('Search: Esc clears the box', async () => {
+  await searchBox().focus()
+  await page.keyboard.press('Escape')
+  assert.equal(await searchBox().inputValue(), '')
+})
+
+await step('Search: "/" types normally inside the task form', async () => {
+  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  await page.getByRole('button', { name: 'Add task' }).first().click()
+  await page.getByPlaceholder('What needs to get done?').pressSequentially('a/b')
+  assert.equal(await page.getByPlaceholder('What needs to get done?').inputValue(), 'a/b')
+  await page.keyboard.press('Escape')
+})
+
+await step('Filter: choosing a category filters Today and shows a chip', async () => {
+  assert.equal(await tasks().count(), 4) // 3 due today + 1 completed today
+  await page.getByLabel('Category filter').selectOption({ label: 'Finance' })
+  assert.match(await page.getByTestId('filter-chip').textContent(), /Showing: Finance/)
+  assert.deepEqual(await page.locator('.task-title').allTextContents(), ['Pay off AMEX', 'Paid AMEX October'])
+  assert.match(await page.locator('.nav-item', { hasText: 'Today' }).textContent(), /3/, 'sidebar count unfiltered')
+  await page.screenshot({ path: `${OUT}/25-filter-today.png` })
+})
+
+await step('Filter: stays on across Upcoming, Planner and Search', async () => {
+  await page.locator('.nav-item', { hasText: 'Upcoming' }).click()
+  await page.getByTestId('filter-chip').waitFor()
+  assert.deepEqual(await page.locator('.task-title').allTextContents(), ['Card bill'])
+  await page.locator('.nav-item', { hasText: 'Planner' }).click()
+  await page.getByTestId('filter-chip').waitFor()
+  assert.equal(await card('Grocery run').count(), 0)
+  assert.equal(await card('Pay off AMEX').count(), 1)
+  await searchBox().fill('amex')
+  await searchBox().press('Enter')
+  assert.equal(await page.locator('.task-title').filter({ hasText: 'Bank stuff' }).count(), 0, 'admin task filtered out')
+})
+
+await step('Filter: the Dashboard always shows everything', async () => {
+  await page.locator('.nav-item', { hasText: 'Dashboard' }).click()
+  assert.equal(await page.getByTestId('filter-chip').count(), 0)
+  assert.ok((await page.locator('.dash-today .task-title').allTextContents()).includes('Run 2 miles'))
+})
+
+await step('Filter: the chip clears it; reopening the app resets it', async () => {
+  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  await page.getByRole('button', { name: 'Clear category filter' }).click()
+  assert.equal(await tasks().count(), 4)
+  await page.getByLabel('Category filter').selectOption({ label: 'Errands' })
+  await page.reload()
+  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  assert.equal(await page.getByLabel('Category filter').inputValue(), 'all')
 })
 
 await step('No errors in the browser console', async () => {

@@ -60,6 +60,13 @@ export const HomeIcon = (p) => (
   </Icon>
 )
 
+export const SearchIcon = (p) => (
+  <Icon {...p}>
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="M20 20l-4.2-4.2" />
+  </Icon>
+)
+
 export const GearIcon = (p) => (
   <Icon {...p}>
     <circle cx="12" cy="12" r="3" />
