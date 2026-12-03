@@ -11,6 +11,7 @@ import {
   getUpcomingGroups,
   isOpen,
   normalizeTask,
+  setTaskStatus,
   toggleTaskCompletion,
 } from './tasks'
 
@@ -98,5 +99,35 @@ describe('Completed history', () => {
   })
   it('counts completed (not cancelled) in the last 7 days', () => {
     expect(countCompletedThisWeek(tasks, TODAY)).toBe(4)
+  })
+})
+
+describe('cancelling one occurrence of a repeating task', () => {
+  const rep = () => task({ id: 'bill', dueDate: '2026-12-10', repeat: { unit: 'month', interval: 1, anchorDay: 10 } })
+
+  it('skips just this one: the next copy is still created', () => {
+    const after = setTaskStatus([rep()], 'bill', 'cancelled', TODAY, now)
+    expect(after).toHaveLength(2)
+    expect(after[0]).toMatchObject({ status: 'cancelled', completed: false })
+    expect(after[0].nextTaskId).toBe(after[1].id)
+    expect(after[1]).toMatchObject({ dueDate: '2027-01-10', status: 'not-started', completed: false })
+  })
+  it('restoring removes the untouched copy', () => {
+    const cancelled = setTaskStatus([rep()], 'bill', 'cancelled', TODAY, now)
+    const restored = setTaskStatus(cancelled, 'bill', 'not-started', TODAY, now)
+    expect(restored).toHaveLength(1)
+    expect(restored[0]).toMatchObject({ status: 'not-started', nextTaskId: null })
+  })
+  it('cancelling then completing does not create a second copy', () => {
+    const cancelled = setTaskStatus([rep()], 'bill', 'cancelled', TODAY, now)
+    const restored = setTaskStatus(cancelled.map((t, i) => (i === 1 ? { ...t, notes: 'edited', updatedAt: 'later' } : t)), 'bill', 'in-progress', TODAY, now)
+    expect(restored).toHaveLength(2) // edited copy is kept
+    const done = toggleTaskCompletion(restored, 'bill', TODAY, now)
+    expect(done).toHaveLength(2) // no duplicate copy
+  })
+  it('switching between other statuses never creates copies', () => {
+    const a = setTaskStatus([rep()], 'bill', 'waiting', TODAY, now)
+    const b = setTaskStatus(a, 'bill', 'in-progress', TODAY, now)
+    expect(b).toHaveLength(1)
   })
 })

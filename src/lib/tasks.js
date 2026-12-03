@@ -75,6 +75,28 @@ export function createNextOccurrence(task, today, now = new Date()) {
 }
 
 /**
+ * "Close" a task (complete or cancel it): apply the change and, if it repeats,
+ * add the next copy (unless one was already added).
+ */
+function closeTask(tasks, id, change, today, now) {
+  const task = tasks.find((t) => t.id === id)
+  const existingCopy = task.nextTaskId && tasks.some((t) => t.id === task.nextTaskId)
+  const copy = existingCopy ? null : createNextOccurrence(task, today, now)
+  const updated = tasks.map((t) => (t.id === id ? { ...change(t), nextTaskId: copy ? copy.id : t.nextTaskId } : t))
+  return copy ? [...updated, copy] : updated
+}
+
+/** "Re-open" a task (un-tick or un-cancel): undo the change and remove the copy if untouched. */
+function reopenTask(tasks, id, change) {
+  const task = tasks.find((t) => t.id === id)
+  const copy = task.nextTaskId && tasks.find((t) => t.id === task.nextTaskId)
+  const untouched = copy && !copy.completed && copy.status !== 'cancelled' && copy.updatedAt === copy.createdAt
+  return tasks
+    .filter((t) => !(untouched && t.id === copy.id))
+    .map((t) => (t.id === id ? { ...change(t), nextTaskId: untouched ? null : t.nextTaskId } : t))
+}
+
+/**
  * Tick or untick a task. Ticking a repeating task adds its next copy;
  * unticking removes that copy again if it hasn't been touched since.
  */
@@ -82,27 +104,28 @@ export function toggleTaskCompletion(tasks, id, today, now = new Date()) {
   const task = tasks.find((t) => t.id === id)
   if (!task) return tasks
   const stamp = now.toISOString()
-
   if (!task.completed) {
-    const existingCopy = task.nextTaskId && tasks.some((t) => t.id === task.nextTaskId)
-    const copy = existingCopy ? null : createNextOccurrence(task, today, now)
-    const updated = tasks.map((t) =>
-      t.id === id
-        ? { ...t, completed: true, completedAt: stamp, updatedAt: stamp, nextTaskId: copy ? copy.id : t.nextTaskId }
-        : t,
-    )
-    return copy ? [...updated, copy] : updated
+    return closeTask(tasks, id, (t) => ({ ...t, completed: true, completedAt: stamp, updatedAt: stamp }), today, now)
   }
+  // Un-ticking a task that is also cancelled keeps the copy (it still counts as closed).
+  if (task.status === 'cancelled') {
+    return tasks.map((t) => (t.id === id ? { ...t, completed: false, completedAt: null, updatedAt: stamp } : t))
+  }
+  return reopenTask(tasks, id, (t) => ({ ...t, completed: false, completedAt: null, updatedAt: stamp }))
+}
 
-  const copy = task.nextTaskId && tasks.find((t) => t.id === task.nextTaskId)
-  const untouched = copy && !copy.completed && copy.updatedAt === copy.createdAt
-  return tasks
-    .filter((t) => !(untouched && t.id === copy.id))
-    .map((t) =>
-      t.id === id
-        ? { ...t, completed: false, completedAt: null, updatedAt: stamp, nextTaskId: untouched ? null : t.nextTaskId }
-        : t,
-    )
+/**
+ * Change a task's status in the list. Cancelling one occurrence of a repeating
+ * task still adds the next copy (it skips just this one); restoring a cancelled
+ * task removes that copy again if it hasn't been touched.
+ */
+export function setTaskStatus(tasks, id, status, today, now = new Date()) {
+  const task = tasks.find((t) => t.id === id)
+  if (!task || task.status === status) return tasks
+  const change = (t) => applyStatus(t, status, now)
+  if (status === 'cancelled' && !task.completed) return closeTask(tasks, id, change, today, now)
+  if (task.status === 'cancelled' && !task.completed) return reopenTask(tasks, id, change)
+  return tasks.map((t) => (t.id === id ? change(t) : t))
 }
 
 /**

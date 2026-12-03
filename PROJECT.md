@@ -55,7 +55,7 @@ A personal productivity and life-management app: **one place to manage the impor
 - **Repeating:** unticking by mistake removes the copy it created, unless you've already changed that copy.
 - **Repeating:** to stop, edit the task and choose "Doesn't repeat."
 - **Statuses:** completing a task doesn't change its status; the next copy of a repeating task always starts as Not started.
-- **Statuses:** cancelling a repeating task does **not** create the next copy (it stops the series). To skip just one occurrence, tick it as done instead.
+- **Statuses:** cancelling one occurrence of a repeating task **skips just that one**: the next copy is still created (changed Dec 3 at Cameron's request). Restoring it removes that copy again if untouched. To stop a series, edit the task and choose "Doesn't repeat."
 - **Statuses:** Waiting tasks that are due later stay in Upcoming with a Waiting label; only those due today or earlier go in Today's Waiting group.
 - **Completed page:** "completed this week" counts the last 7 days including today, and doesn't count cancelled tasks.
 - **Subtasks:** in the form, pressing Enter adds a step. A step typed but not yet added is still saved when you press Save.
@@ -98,7 +98,7 @@ premium-planner/
 ├── .github/workflows/
 │   └── deploy.yml          ← automatic test + publish on every save
 ├── public/favicon.svg      ← browser tab icon
-├── tests/e2e.mjs           ← browser click-through test (44 checks)
+├── tests/e2e.mjs           ← browser click-through test (45 checks)
 └── src/
     ├── main.jsx            ← starting point
     ├── App.jsx             ← puts the sidebar, screens and pop-ups together
@@ -122,7 +122,7 @@ premium-planner/
         ├── tasks.js        ← sorting, grouping & completing rules
         ├── repeat.js       ← repeating-task date rules
         ├── repeat.test.js  ← automatic tests for repeats (18 checks)
-        ├── status.test.js  ← tests for Critical, statuses, history (9 checks)
+        ├── status.test.js  ← tests for Critical, statuses, history (13 checks)
         ├── storage.js      ← saving, loading, backups
         └── tasks.test.js   ← automatic tests for tasks (18 checks)
 ```

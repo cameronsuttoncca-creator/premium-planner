@@ -354,9 +354,29 @@ await step('Repeat: steps are copied unticked to the next one', async () => {
   assert.match(await taskByTitle('Pay rent').textContent(), /0\/1/)
 })
 
+await step('Repeat: cancelling one occurrence still creates the next copy; restoring removes it', async () => {
+  await goTo('Today')
+  await page.getByRole('button', { name: 'Add task' }).first().click()
+  await page.getByPlaceholder('What needs to get done?').fill('Pay phone bill')
+  await page.getByLabel('Repeat', { exact: true }).selectOption({ label: 'Monthly' })
+  await page.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
+  await page.getByRole('button', { name: 'Change status of "Pay phone bill"' }).click({ force: true })
+  await page.getByRole('menuitemradio', { name: 'Cancelled' }).click()
+  assert.equal(await taskByTitle('Pay phone bill').count(), 0)
+  await goTo('Upcoming')
+  assert.equal(await taskByTitle('Pay phone bill').count(), 1, 'next copy should exist')
+  await goTo('Completed')
+  await page.getByRole('button', { name: 'Restore "Pay phone bill"' }).click({ force: true })
+  await goTo('Upcoming')
+  assert.equal(await taskByTitle('Pay phone bill').count(), 0, 'copy should be removed on restore')
+  await goTo('Today')
+  assert.equal(await taskByTitle('Pay phone bill').count(), 1)
+})
+
 await step('Repeat: clean up test tasks', async () => {
   await deleteAll('Pay rent')
   await deleteAll('Water plants')
+  await deleteAll('Pay phone bill')
   await goTo('Today')
 })
 

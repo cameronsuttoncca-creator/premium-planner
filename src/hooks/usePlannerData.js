@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { loadData, saveData } from '../lib/storage'
 import { todayKey } from '../lib/dates'
 import { normalizeRepeat, withAnchor } from '../lib/repeat'
-import { applyStatus, createTask, normalizeSubtasks, toggleTaskCompletion } from '../lib/tasks'
+import { createTask, normalizeSubtasks, setTaskStatus, toggleTaskCompletion } from '../lib/tasks'
 
 export function usePlannerData() {
   const [initial] = useState(() => loadData())
@@ -38,8 +38,8 @@ export function usePlannerData() {
 
   const editTask = useCallback(
     (id, fields) => {
-      updateTasks((tasks) =>
-        tasks.map((t) => {
+      updateTasks((tasks) => {
+        const edited = tasks.map((t) => {
           if (t.id !== id) return t
           const repeat = normalizeRepeat(fields.repeat)
           const dueDate = fields.dueDate || (repeat ? todayKey() : null)
@@ -57,9 +57,11 @@ export function usePlannerData() {
             repeat: sameSchedule ? t.repeat : withAnchor(repeat, dueDate),
             updatedAt: new Date().toISOString(),
           }
-          return fields.status ? applyStatus(updated, fields.status) : updated
-        }),
-      )
+          return updated
+        })
+        // Status changes go through the same rules as the quick menu (e.g. cancelling a repeating task).
+        return fields.status ? setTaskStatus(edited, id, fields.status, todayKey()) : edited
+      })
     },
     [updateTasks],
   )
@@ -71,7 +73,7 @@ export function usePlannerData() {
 
   /** Change a task's status (In progress, Waiting, Cancelled, ...). */
   const setStatus = useCallback(
-    (id, status) => updateTasks((tasks) => tasks.map((t) => (t.id === id ? applyStatus(t, status) : t))),
+    (id, status) => updateTasks((tasks) => setTaskStatus(tasks, id, status, todayKey())),
     [updateTasks],
   )
 
