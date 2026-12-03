@@ -2840,6 +2840,12 @@ button.bill-name:hover {
   margin: 4px 0 12px;
 }
 
+.budget-sheet-line {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
 .budget-howto ol {
   margin: 0 0 8px;
   padding-left: 20px;

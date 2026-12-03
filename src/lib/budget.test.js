@@ -8,6 +8,8 @@ import {
   applyPlanFile,
   budgetAlerts,
   budgetMonth,
+  connectSheet,
+  disconnectSheet,
   deleteBudgetCategory,
   editBudgetCategory,
   emptyBudget,
@@ -15,9 +17,12 @@ import {
   parseCsv,
   parseDate,
   parsePlanFile,
+  parseSheetLink,
   parseSignedAmount,
+  parseTransactionRows,
   parseTransactionsCsv,
   planFor,
+  sameTransactions,
   setPlanned,
   statusOf,
 } from './budget'
@@ -183,5 +188,33 @@ describe('saved data (version 5)', () => {
     expect(d.budget.transactions).toEqual([])
     const withPlan = { ...d, budget: setPlanned(d.budget, '2026-12', 'gas', 100) }
     expect(parseBackupText(toBackupText(withPlan)).budget.plans).toEqual({ '2026-12': { gas: 100 } })
+  })
+})
+
+describe('the live spreadsheet connection', () => {
+  const ID = '1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-xyz'
+  it('finds the spreadsheet ID in a pasted link', () => {
+    expect(parseSheetLink(`https://docs.google.com/spreadsheets/d/${ID}/edit#gid=0`)).toBe(ID)
+    expect(parseSheetLink(` ${ID} `)).toBe(ID)
+    expect(parseSheetLink('https://example.com/not-a-sheet')).toBeNull()
+    expect(parseSheetLink('')).toBeNull()
+  })
+  it('reads rows straight from the sheet with the same rules as the CSV file', () => {
+    const rows = parseCsv(CSV)
+    expect(parseTransactionRows(rows, 'sheet').transactions).toEqual(parseTransactionsCsv(CSV).transactions)
+    expect(parseTransactionRows([['Name', 'Value']], 'sheet').error).toMatch(/The Transactions tab has no Date, Category and Amount/)
+  })
+  it('linking replaces the transactions; unlinking keeps them; the link survives saving', () => {
+    const tx = parseTransactionsCsv(CSV).transactions
+    let b = connectSheet(emptyBudget(), { id: ID, title: 'My finances' }, tx)
+    expect(b.sheet).toEqual({ id: ID, title: 'My finances' })
+    expect(b.transactions).toHaveLength(tx.length)
+    expect(normalizeBudget(JSON.parse(JSON.stringify(b))).sheet).toEqual(b.sheet)
+    expect(normalizeBudget({ sheet: { id: 'bad id!' } }).sheet).toBeNull()
+    expect(sameTransactions(tx, [...tx])).toBe(true)
+    expect(sameTransactions(tx, tx.slice(1))).toBe(false)
+    b = disconnectSheet(b)
+    expect(b.sheet).toBeNull()
+    expect(b.transactions).toHaveLength(tx.length)
   })
 })

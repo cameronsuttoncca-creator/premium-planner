@@ -279,6 +279,13 @@ export function usePlannerData() {
     [updateBudget],
   )
 
+  /** The live spreadsheet: link it, update its transactions, or unlink it. */
+  const connectSheet = useCallback(
+    (sheet, transactions) => updateBudget((b) => budgetRules.connectSheet(b, sheet, transactions)),
+    [updateBudget],
+  )
+  const disconnectSheet = useCallback(() => updateBudget((b) => budgetRules.disconnectSheet(b)), [updateBudget])
+
   const importBudgetPlan = useCallback((file) => updateBudget((b) => budgetRules.applyPlanFile(b, file)), [updateBudget])
 
   const updateSettings = useCallback((changes) => {
@@ -328,6 +335,8 @@ export function usePlannerData() {
     deleteBudgetCategory,
     importTransactions,
     importBudgetPlan,
+    connectSheet,
+    disconnectSheet,
     updateSettings,
     replaceAll,
   }

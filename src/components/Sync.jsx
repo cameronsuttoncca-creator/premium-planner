@@ -85,7 +85,7 @@ export function SyncCard({ sync, now }) {
               </button>
             )}
             <button type="button" className="button button-ghost" onClick={sync.turnOff}>
-              Turn off sync &amp; sign out
+              {sync.keepsSignIn ? 'Turn off sync' : 'Turn off sync & sign out'}
             </button>
           </div>
         </>

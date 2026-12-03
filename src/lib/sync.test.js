@@ -1,7 +1,7 @@
 // Automatic checks for syncing across devices. Run with: npm test
 
 import { describe, expect, it } from 'vitest'
-import { decideSync, describeCopy, fingerprint, hasValidToken, isEmptyData, loadSyncState, saveSyncState, stableStringify, statusText } from './sync'
+import { decideSync, describeCopy, fingerprint, isEmptyData, loadSyncState, saveSyncState, stableStringify, statusText } from './sync'
 import { emptyData, parseBackupText, toBackupText } from './storage'
 import { createTask } from './tasks'
 
@@ -41,14 +41,9 @@ describe('sync settings on this device', () => {
     const storage = memory()
     expect(loadSyncState(storage).enabled).toBe(false)
     saveSyncState({ enabled: true, fileId: 'f', lastPrint: 'p', remoteModified: 'm', lastSyncedAt: null, token: 't', tokenExpiresAt: 5 }, storage)
-    expect(loadSyncState(storage)).toMatchObject({ enabled: true, fileId: 'f', token: 't', tokenExpiresAt: 5 })
+    expect(loadSyncState(storage)).toMatchObject({ enabled: true, fileId: 'f', lastPrint: 'p' })
     storage.setItem('premium-planner:sync', '{oops')
     expect(loadSyncState(storage).enabled).toBe(false)
-  })
-  it('a sign-in counts as expired a minute early', () => {
-    expect(hasValidToken({ token: 't', tokenExpiresAt: 200_000 }, 100_000)).toBe(true)
-    expect(hasValidToken({ token: 't', tokenExpiresAt: 150_000 }, 100_000)).toBe(false)
-    expect(hasValidToken({ token: null, tokenExpiresAt: 999_999 }, 0)).toBe(false)
   })
 })
 

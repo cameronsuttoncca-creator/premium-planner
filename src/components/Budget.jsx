@@ -239,10 +239,11 @@ function BudgetTable({ title, rows, month, onSetPlanned, testId }) {
 }
 
 /** Shows what an "Import transactions" file contains before anything is replaced. */
-function TransactionsImportDialog({ result, current, onCancel, onConfirm }) {
+function TransactionsImportDialog({ result, current, onCancel, onConfirm, title = 'Import transactions?', confirmLabel = 'Import transactions', children }) {
   const months = new Set(result.transactions.map((t) => monthOf(t.date))).size
   return (
-    <Modal title="Import transactions?" onClose={onCancel} width={520} labelledBy="tx-import-title">
+    <Modal title={title} onClose={onCancel} width={520} labelledBy="tx-import-title">
+      {children}
       <ul className="import-list" data-testid="tx-import-summary">
         <li>
           <span>Transactions found</span>
@@ -265,18 +266,106 @@ function TransactionsImportDialog({ result, current, onCancel, onConfirm }) {
         {current > 0
           ? `This replaces the ${current.toLocaleString()} transactions from your last import. Your plans and categories don't change.`
           : "Your plans and categories don't change."}{' '}
-        Transactions are saved only in this browser.
+        Transactions are saved with the rest of your data (in this browser, and in your Google Drive if sync is on).
       </p>
       <div className="modal-actions">
         <button type="button" className="button button-ghost" onClick={onCancel}>
           Cancel
         </button>
         <button type="button" className="button button-primary" onClick={onConfirm}>
-          Import transactions
+          {confirmLabel}
         </button>
       </div>
     </Modal>
   )
+}
+
+/** Paste the spreadsheet's link, then see what it holds before linking it. */
+function ConnectSheetDialog({ sheets, current, onClose, onConnected }) {
+  const [link, setLink] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const [found, setFound] = useState(null) // { sheet, result }
+
+  if (found) {
+    return (
+      <TransactionsImportDialog
+        title="Connect this spreadsheet?"
+        confirmLabel="Connect and import"
+        result={found.result}
+        current={current}
+        onCancel={onClose}
+        onConfirm={() => {
+          sheets.connect(found)
+          onConnected(found)
+        }}
+      >
+        <p className="modal-message">
+          Found <strong>{found.sheet.title || 'your spreadsheet'}</strong>. From now on, the Budget page reads its Transactions tab
+          automatically. The app can only read it, never change it.
+        </p>
+      </TransactionsImportDialog>
+    )
+  }
+  return (
+    <Modal title="Connect your spreadsheet" onClose={onClose} width={560} labelledBy="connect-sheet-title">
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault()
+          setBusy(true)
+          setError(null)
+          try {
+            setFound(await sheets.preview(link))
+          } catch (err) {
+            setError(err.message)
+          } finally {
+            setBusy(false)
+          }
+        }}
+      >
+        <p className="modal-message">
+          Open your finance spreadsheet in Google Sheets, copy the link from the address bar, and paste it here. The app reads its
+          <strong> Transactions</strong> tab (read-only) and never changes the spreadsheet.
+        </p>
+        <label className="field">
+          <span className="field-label">Spreadsheet link</span>
+          <input
+            type="text"
+            value={link}
+            onChange={(e) => {
+              setLink(e.target.value)
+              setError(null)
+            }}
+            placeholder="https://docs.google.com/spreadsheets/d/…"
+            aria-invalid={Boolean(error)}
+            autoFocus
+          />
+          {error && (
+            <span className="field-error" role="alert">
+              {error}
+            </span>
+          )}
+        </label>
+        <div className="modal-actions">
+          <button type="button" className="button button-ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="button button-primary" disabled={busy || !link.trim()}>
+            {busy ? 'Reading…' : 'Connect'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+/** "just now", "5 min ago", "2 h ago", or a date. */
+function ago(iso, now) {
+  const mins = Math.floor((now - new Date(iso)) / 60000)
+  if (mins < 1) return 'just now'
+  if (mins < 60) return `${mins} min ago`
+  if (mins < 24 * 60) return `${Math.floor(mins / 60)} h ago`
+  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 }
 
 function PlanImportDialog({ file, onCancel, onConfirm }) {
@@ -294,7 +383,7 @@ function PlanImportDialog({ file, onCancel, onConfirm }) {
   )
 }
 
-export function BudgetView({ budget, now, actions }) {
+export function BudgetView({ budget, now, actions, sheets }) {
   const thisMonth = todayKey(now).slice(0, 7)
   const [month, setMonth] = useState(thisMonth)
   const [editing, setEditing] = useState(false)
@@ -302,6 +391,7 @@ export function BudgetView({ budget, now, actions }) {
   const [txImport, setTxImport] = useState(null)
   const [planImport, setPlanImport] = useState(null)
   const [toDelete, setToDelete] = useState(null)
+  const [connecting, setConnecting] = useState(false)
   const csvInput = useRef(null)
   const planInput = useRef(null)
   const m = budgetMonth(budget, month)
@@ -315,7 +405,11 @@ export function BudgetView({ budget, now, actions }) {
     else onOk(result)
   }
 
-  const imported = budget.importedAt
+  const imported = sheets.connected
+    ? `Live from "${sheets.sheet.title || 'your spreadsheet'}" · ${
+        sheets.status === 'refreshing' ? 'Updating…' : sheets.checkedAt ? `Updated ${ago(sheets.checkedAt, now)}` : 'Not updated yet'
+      } · ${budget.transactions.length.toLocaleString()} transactions`
+    : budget.importedAt
     ? `Last imported ${new Date(budget.importedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })} · ${budget.transactions.length.toLocaleString()} transactions`
     : 'No transactions imported yet'
   const hasPlans = Object.keys(budget.plans).length > 0
@@ -334,9 +428,25 @@ export function BudgetView({ budget, now, actions }) {
           <button type="button" className="button button-ghost" onClick={() => planInput.current?.click()}>
             Import plan…
           </button>
-          <button type="button" className="button button-primary" onClick={() => csvInput.current?.click()}>
-            Import transactions…
-          </button>
+          {sheets.connected ? (
+            <button
+              type="button"
+              className="button button-primary"
+              onClick={() => (sheets.status === 'sign-in' ? sheets.signIn() : sheets.refresh({ force: true }))}
+              disabled={sheets.status === 'refreshing'}
+            >
+              Refresh now
+            </button>
+          ) : (
+            <>
+              <button type="button" className="button button-ghost" onClick={() => csvInput.current?.click()}>
+                Import transactions…
+              </button>
+              <button type="button" className="button button-primary" onClick={() => setConnecting(true)}>
+                Connect spreadsheet
+              </button>
+            </>
+          )}
           <input
             ref={csvInput}
             type="file"
@@ -362,9 +472,36 @@ export function BudgetView({ budget, now, actions }) {
         </div>
       )}
 
-      {!budget.importedAt && (
+      {sheets.connected && sheets.status === 'sign-in' && (
+        <div className="notice tone-warning" data-testid="sheet-sign-in">
+          Sign in with Google to keep your spending up to date from your spreadsheet.{' '}
+          <button type="button" className="text-button" onClick={sheets.signIn}>
+            Sign in
+          </button>
+        </div>
+      )}
+      {sheets.connected && sheets.error && (
+        <div className="notice tone-danger" role="alert" data-testid="sheet-error">
+          {sheets.error}
+        </div>
+      )}
+      {sheets.connected && (
+        <p className="budget-sheet-line">
+          Spending comes straight from your spreadsheet&apos;s Transactions tab (read-only). It updates when you open the app or come back
+          to it, at most every 10 minutes.{' '}
+          <button type="button" className="text-button" onClick={sheets.disconnect}>
+            Disconnect spreadsheet
+          </button>
+        </p>
+      )}
+
+      {!budget.importedAt && !sheets.connected && (
         <div className="card budget-howto">
           <h3 className="card-title">Bring in your spending</h3>
+          <p className="card-text">
+            <strong>Easiest:</strong> click <strong>Connect spreadsheet</strong> and paste your finance spreadsheet&apos;s link. Spending
+            then updates by itself. Or import a file instead:
+          </p>
           <ol className="card-text">
             <li>Open your finance spreadsheet and go to the Transactions tab.</li>
             <li>Choose File → Download → Comma-separated values (.csv).</li>
@@ -456,6 +593,17 @@ export function BudgetView({ budget, now, actions }) {
             actions.importTransactions(txImport.transactions)
             setMessage({ tone: 'success', text: `Imported ${txImport.transactions.length.toLocaleString()} transactions.` })
             setTxImport(null)
+          }}
+        />
+      )}
+      {connecting && (
+        <ConnectSheetDialog
+          sheets={sheets}
+          current={budget.transactions.length}
+          onClose={() => setConnecting(false)}
+          onConnected={(found) => {
+            setConnecting(false)
+            setMessage({ tone: 'success', text: `Connected. ${found.result.transactions.length.toLocaleString()} transactions brought in.` })
           }}
         />
       )}

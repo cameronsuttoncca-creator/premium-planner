@@ -65,14 +65,12 @@ export function loadSyncState(storage = globalThis.localStorage) {
         lastPrint: typeof raw.lastPrint === 'string' ? raw.lastPrint : null,
         remoteModified: typeof raw.remoteModified === 'string' ? raw.remoteModified : null,
         lastSyncedAt: typeof raw.lastSyncedAt === 'string' ? raw.lastSyncedAt : null,
-        token: typeof raw.token === 'string' ? raw.token : null,
-        tokenExpiresAt: typeof raw.tokenExpiresAt === 'number' ? raw.tokenExpiresAt : 0,
       }
     }
   } catch {
     /* fall through to the default */
   }
-  return { enabled: false, fileId: null, lastPrint: null, remoteModified: null, lastSyncedAt: null, token: null, tokenExpiresAt: 0 }
+  return { enabled: false, fileId: null, lastPrint: null, remoteModified: null, lastSyncedAt: null }
 }
 
 export function saveSyncState(state, storage = globalThis.localStorage) {
@@ -82,9 +80,6 @@ export function saveSyncState(state, storage = globalThis.localStorage) {
     /* not critical: the next sync will ask again */
   }
 }
-
-/** Is the Google sign-in still usable (with a minute to spare)? */
-export const hasValidToken = (state, now = Date.now()) => Boolean(state.token) && state.tokenExpiresAt - 60_000 > now
 
 /** A one-line summary of a copy of the data, for the "which copy?" question. */
 export function describeCopy(data) {

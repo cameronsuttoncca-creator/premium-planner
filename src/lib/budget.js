@@ -38,7 +38,7 @@ export function defaultBudgetCategories() {
 }
 
 export function emptyBudget() {
-  return { categories: defaultBudgetCategories(), plans: {}, transactions: [], importedAt: null }
+  return { categories: defaultBudgetCategories(), plans: {}, transactions: [], importedAt: null, sheet: null }
 }
 
 const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
@@ -95,6 +95,11 @@ export function normalizeBudget(raw) {
     plans,
     transactions: (Array.isArray(raw.transactions) ? raw.transactions : []).map(normalizeTransaction).filter(Boolean),
     importedAt: typeof raw.importedAt === 'string' ? raw.importedAt : null,
+    // The linked Google spreadsheet ({ id, title }), or null.
+    sheet:
+      raw.sheet && typeof raw.sheet.id === 'string' && SHEET_ID.test(raw.sheet.id)
+        ? { id: raw.sheet.id, title: typeof raw.sheet.title === 'string' ? raw.sheet.title : '' }
+        : null,
   }
 }
 
@@ -325,14 +330,26 @@ export function parseDate(text) {
  * column holds those words (your spreadsheet heads it "Income").
  */
 export function parseTransactionsCsv(text) {
-  const rows = parseCsv(String(text ?? ''))
+  return parseTransactionRows(parseCsv(String(text ?? '')), 'csv')
+}
+
+/**
+ * Read transactions from rows of cells (a CSV file, or the Transactions tab read
+ * straight from Google Sheets). Returns { transactions, skipped, from, to } or { error }.
+ */
+export function parseTransactionRows(rows, source = 'csv') {
   const norm = (c) => String(c ?? '').trim().toLowerCase()
   const headerAt = rows.findIndex((r) => {
     const cells = r.map(norm)
     return cells.includes('date') && cells.includes('category') && cells.includes('amount')
   })
   if (headerAt === -1) {
-    return { error: 'This file has no Date, Category and Amount columns. Download the Transactions tab as a CSV file and try again.' }
+    return {
+      error:
+        source === 'sheet'
+          ? 'The Transactions tab has no Date, Category and Amount columns. Check the column headings in your spreadsheet.'
+          : 'This file has no Date, Category and Amount columns. Download the Transactions tab as a CSV file and try again.',
+    }
   }
   const header = rows[headerAt].map(norm)
   const body = rows.slice(headerAt + 1)
@@ -348,7 +365,7 @@ export function parseTransactionsCsv(text) {
     })
     typeCol = best === -1 ? -1 : best.i
   }
-  if (typeCol === -1) return { error: 'This file has no column saying Income, Expense, Bill or Transfer.' }
+  if (typeCol === -1) return { error: `${source === 'sheet' ? 'The Transactions tab' : 'This file'} has no column saying Income, Expense, Bill or Transfer.` }
 
   const transactions = []
   let skipped = 0
@@ -369,7 +386,7 @@ export function parseTransactionsCsv(text) {
       amount,
     })
   }
-  if (transactions.length === 0) return { error: 'No transactions were found in this file.' }
+  if (transactions.length === 0) return { error: `No transactions were found in ${source === 'sheet' ? 'the Transactions tab' : 'this file'}.` }
   const dates = transactions.map((t) => t.date).sort()
   return { transactions, skipped, from: dates[0], to: dates[dates.length - 1] }
 }
@@ -378,6 +395,30 @@ export function parseTransactionsCsv(text) {
 export function replaceTransactions(budget, transactions, now = new Date()) {
   return { ...budget, transactions, importedAt: now.toISOString() }
 }
+
+// ---------- The live Google Sheets connection ----------
+
+const SHEET_ID = /^[A-Za-z0-9_-]{20,100}$/
+export const SHEET_TAB = 'Transactions'
+
+/** The spreadsheet ID from a pasted link (…/spreadsheets/d/<id>/edit…) or a bare ID; null if neither. */
+export function parseSheetLink(text) {
+  const s = String(text ?? '').trim()
+  const m = s.match(/\/spreadsheets\/d\/([A-Za-z0-9_-]+)/)
+  const id = m ? m[1] : s
+  return SHEET_ID.test(id) ? id : null
+}
+
+/** True if two transaction lists are exactly the same. */
+export const sameTransactions = (a, b) => a.length === b.length && JSON.stringify(a) === JSON.stringify(b)
+
+/** Link a spreadsheet and bring in its transactions. */
+export function connectSheet(budget, sheet, transactions, now = new Date()) {
+  return { ...replaceTransactions(budget, transactions, now), sheet: { id: sheet.id, title: sheet.title ?? '' } }
+}
+
+/** Unlink the spreadsheet. The transactions already brought in are kept. */
+export const disconnectSheet = (budget) => ({ ...budget, sheet: null })
 
 // ---------- Importing a budget plan (a private file made from the Monthly Budget tab) ----------
 //

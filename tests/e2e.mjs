@@ -55,7 +55,8 @@ const page = await context.newPage()
 page.setDefaultTimeout(8000)
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
-page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+// (The pretend Google Sheets answers "not found" on purpose in some tests; the browser logs those.)
+page.on('console', (m) => m.type() === 'error' && !m.location().url.includes('sheets.googleapis.com') && errors.push(m.text()))
 
 const tasks = () => page.getByTestId('task')
 const taskByTitle = (t) => tasks().filter({ hasText: t })
@@ -1894,10 +1895,26 @@ await step('A completed task\'s "Completed on" day can be corrected (e.g. a bill
 
 // ---------- Sync across devices (with a pretend Google sign-in and Google Drive) ----------
 const fakeDrive = { file: null, writes: 0 }
+// A pretend spreadsheet (made-up numbers), laid out like the Transactions tab.
+const fakeSheet = {
+  id: '1FakeSheetIdForTestsOnly_abcdefghijklmnop',
+  title: 'Test finances',
+  missingTab: false,
+  reads: 0,
+  rows: [
+    ['  TRANSACTIONS'],
+    [],
+    ['Date', 'Description', 'Category', 'Account', 'Income', 'Amount', 'Notes'],
+    [inMonth(0, 1), 'Paycheck', 'Paycheck', 'Checking', 'Income', '$2,000.00'],
+    [inMonth(0, 2), 'Supermarket', 'Groceries', 'Card', 'Expense', '-$150.00'],
+    [inMonth(0, 2), 'Storage unit', 'Storage', 'Card', 'Bill', '-$130.00'],
+    [inMonth(0, 3), 'Card payment', 'Credit Card Payment', 'Checking', 'Transfer', '-$400.00'],
+  ],
+}
 let driveClock = 0
 const driveStamp = () => new Date(Date.UTC(2026, 11, 3, 12, 0, ++driveClock)).toISOString()
 const FAKE_GSI = `window.google = { accounts: { oauth2: {
-  initTokenClient: (c) => ({ requestAccessToken: () => setTimeout(() => c.callback({ access_token: 'fake-token', expires_in: 3600 }), 10) }),
+  initTokenClient: (c) => ({ requestAccessToken: () => setTimeout(() => c.callback({ access_token: 'fake-token', expires_in: 3600, scope: 'https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/spreadsheets.readonly' }), 10) }),
   revoke: (t, cb) => cb && cb(),
 } } }`
 async function useFakeGoogle(ctx) {
@@ -1921,6 +1938,17 @@ async function useFakeGoogle(ctx) {
       return json(route, { id: fakeDrive.file.id, modifiedTime: fakeDrive.file.modifiedTime })
     }
     return route.fulfill({ status: 404, headers: cors })
+  })
+  await ctx.route('https://sheets.googleapis.com/**', (route) => {
+    const req = route.request()
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+    const path = decodeURIComponent(new globalThis.URL(req.url()).pathname)
+    const [, id, rest] = path.match(/^\/v4\/spreadsheets\/([^/]+)(.*)$/) ?? []
+    if (id !== fakeSheet.id) return route.fulfill({ status: 404, headers: cors, body: '{"error":{"code":404}}' })
+    if (!rest) return json(route, { properties: { title: fakeSheet.title } })
+    if (fakeSheet.missingTab) return route.fulfill({ status: 400, headers: cors, body: '{"error":{"code":400,"message":"Unable to parse range"}}' })
+    fakeSheet.reads++
+    return json(route, { range: "'Transactions'!A1:Z", values: fakeSheet.rows })
   })
 }
 const driveTitles = () => (fakeDrive.file?.content ? JSON.parse(fakeDrive.file.content).tasks.map((t) => t.title) : [])
@@ -2014,8 +2042,8 @@ await step('Sync: offline edits on both devices → asks which copy to keep, and
 
 await step('Sync: when the Google sign-in runs out, the sidebar asks to sign in again', async () => {
   await page.evaluate(() => {
-    const s = JSON.parse(localStorage.getItem('premium-planner:sync'))
-    localStorage.setItem('premium-planner:sync', JSON.stringify({ ...s, tokenExpiresAt: Date.now() - 1000 }))
+    const a = JSON.parse(localStorage.getItem('premium-planner:google'))
+    localStorage.setItem('premium-planner:google', JSON.stringify({ ...a, expiresAt: Date.now() - 1000 }))
   })
   await page.reload()
   const status = syncStatusOf(page)
@@ -2040,6 +2068,79 @@ await step('Sync: turning it off keeps everything on this device', async () => {
   assert.equal((await stored()).tasks.length, before)
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('premium-planner:sync')).enabled), false)
   await phoneContext.close()
+})
+
+// ---------- Live spreadsheet (pretend Google Sheets) ----------
+const sheetLink = `https://docs.google.com/spreadsheets/d/${fakeSheet.id}/edit#gid=0`
+
+await step('Budget: connect the spreadsheet by pasting its link (bad links explained, preview first)', async () => {
+  await goBudget()
+  await page.getByRole('button', { name: 'Connect spreadsheet' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Spreadsheet link').fill('my finances')
+  await dialog.getByRole('button', { name: 'Connect' }).click()
+  await dialog.getByText(/doesn’t look like a Google Sheets link/).waitFor()
+  await dialog.getByLabel('Spreadsheet link').fill('https://docs.google.com/spreadsheets/d/1SomeoneElsesSheetIdThatDoesNotExist/edit')
+  await dialog.getByRole('button', { name: 'Connect' }).click()
+  await dialog.getByText(/couldn't be opened/).waitFor()
+  await page.screenshot({ path: `${OUT}/52-sheet-connect.png` })
+  await dialog.getByLabel('Spreadsheet link').fill(sheetLink)
+  await dialog.getByRole('button', { name: 'Connect' }).click()
+  await dialog.getByRole('heading', { name: 'Connect this spreadsheet?' }).waitFor()
+  await dialog.getByText('Test finances').waitFor()
+  assert.match(await dialog.getByTestId('tx-import-summary').textContent(), /Transactions found4/)
+  await page.screenshot({ path: `${OUT}/53-sheet-preview.png` })
+  await dialog.getByRole('button', { name: 'Connect and import' }).click()
+  await page.getByText('Connected. 4 transactions brought in.').waitFor()
+  assert.match(await page.getByTestId('budget-imported').textContent(), /Live from "Test finances" · Updated just now · 4 transactions/)
+  assert.equal(await page.getByRole('button', { name: 'Import transactions…' }).count(), 0)
+  assert.match(await budgetRow('Groceries').textContent(), /\$150\.00/)
+  assert.match(await page.getByTestId('budget-income').textContent(), /Income \$2,000\.00/)
+  assert.equal((await stored()).budget.sheet.id, fakeSheet.id)
+  await page.screenshot({ path: `${OUT}/54-sheet-connected.png`, fullPage: true })
+})
+
+await step('Budget: "Refresh now" reads the latest from the spreadsheet', async () => {
+  fakeSheet.rows.push([inMonth(0, 4), 'Bakery', 'Groceries', 'Card', 'Expense', '-$25.00'])
+  await page.getByRole('button', { name: 'Refresh now' }).click()
+  await page.getByTestId('budget-imported').getByText(/5 transactions/).waitFor()
+  assert.match(await budgetRow('Groceries').textContent(), /\$175\.00/)
+})
+
+await step('Budget: if the Transactions tab goes missing, the last transactions are kept with a clear message', async () => {
+  fakeSheet.missingTab = true
+  await page.getByRole('button', { name: 'Refresh now' }).click()
+  await page.getByTestId('sheet-error').getByText(/no tab named "Transactions".*Your last transactions are kept/).waitFor()
+  assert.equal((await stored()).budget.transactions.length, 5)
+  fakeSheet.missingTab = false
+  await page.getByRole('button', { name: 'Refresh now' }).click()
+  await page.getByTestId('sheet-error').waitFor({ state: 'detached' })
+})
+
+await step('Budget: a sign-in without the Sheets permission (or one that ran out) asks to sign in, then updates', async () => {
+  await page.evaluate(() => {
+    const a = JSON.parse(localStorage.getItem('premium-planner:google'))
+    localStorage.setItem('premium-planner:google', JSON.stringify({ ...a, scopes: ['https://www.googleapis.com/auth/drive.appdata'] }))
+  })
+  fakeSheet.rows.push([inMonth(0, 5), 'Cinema', 'Entertainment', 'Card', 'Expense', '-$12.00'])
+  await page.reload()
+  await goBudget()
+  const notice = page.getByTestId('sheet-sign-in')
+  await notice.waitFor()
+  await page.screenshot({ path: `${OUT}/55-sheet-sign-in.png` })
+  const reads = fakeSheet.reads
+  await notice.getByRole('button', { name: 'Sign in' }).click()
+  await notice.waitFor({ state: 'detached' })
+  await page.getByTestId('budget-imported').getByText(/6 transactions/).waitFor()
+  assert.ok(fakeSheet.reads > reads)
+})
+
+await step('Budget: disconnecting keeps the transactions and brings back file import', async () => {
+  await page.getByRole('button', { name: 'Disconnect spreadsheet' }).click()
+  await page.getByRole('button', { name: 'Import transactions…' }).waitFor()
+  const saved = await stored()
+  assert.equal(saved.budget.sheet, null)
+  assert.equal(saved.budget.transactions.length, 6)
 })
 
 await step('No errors in the browser console', async () => {

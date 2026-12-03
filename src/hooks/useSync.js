@@ -7,20 +7,24 @@ import { parseBackupText, toBackupText } from '../lib/storage'
 import { todayKey } from '../lib/dates'
 import { downloadFile } from '../lib/download'
 import * as drive from '../lib/drive'
+import { DRIVE_SCOPE, SignInNeeded } from '../lib/googleApi'
 import {
   UPLOAD_DELAY_MS,
   decideSync,
   fingerprint,
-  hasValidToken,
   isEmptyData,
   loadSyncState,
   saveSyncState,
 } from '../lib/sync'
 
-const OFF_STATE = { enabled: false, fileId: null, lastPrint: null, remoteModified: null, lastSyncedAt: null, token: null, tokenExpiresAt: 0 }
+const OFF_STATE = { enabled: false, fileId: null, lastPrint: null, remoteModified: null, lastSyncedAt: null }
 const isOnline = () => globalThis.navigator?.onLine !== false
 
-export function useSync(data, replaceAll) {
+/**
+ * `google` is the shared sign-in (useGoogleAuth). `keepSignIn`: true while something else
+ * (the live spreadsheet) still needs the Google sign-in, so turning sync off doesn't sign out.
+ */
+export function useSync(data, replaceAll, google, keepSignIn = false) {
   const stateRef = useRef(null)
   if (stateRef.current === null) stateRef.current = loadSyncState()
   const dataRef = useRef(data)
@@ -31,7 +35,7 @@ export function useSync(data, replaceAll) {
   const initialStatus = () => {
     const s = stateRef.current
     if (!s.enabled) return 'off'
-    return hasValidToken(s) ? 'syncing' : 'sign-in'
+    return google.getToken(DRIVE_SCOPE) ? 'syncing' : 'sign-in'
   }
   const [status, setStatus] = useState(initialStatus)
   const [lastSyncedAt, setLastSyncedAt] = useState(stateRef.current.lastSyncedAt)
@@ -58,7 +62,8 @@ export function useSync(data, replaceAll) {
     const s = stateRef.current
     if (!s.enabled) return
     if (!isOnline()) return setStatus('offline')
-    if (!hasValidToken(s)) return setStatus('sign-in')
+    const token = google.getToken(DRIVE_SCOPE)
+    if (!token) return setStatus('sign-in')
     if (busy.current) {
       again.current = true
       return
@@ -66,7 +71,6 @@ export function useSync(data, replaceAll) {
     busy.current = true
     setStatus('syncing')
     try {
-      const token = s.token
       const remote = await drive.findFile(token)
       const local = dataRef.current
       const localPrint = fingerprint(local)
@@ -90,8 +94,8 @@ export function useSync(data, replaceAll) {
         recordSynced(localPrint, remote)
       }
     } catch (e) {
-      if (e instanceof drive.SignInNeeded) {
-        update({ token: null, tokenExpiresAt: 0 })
+      if (e instanceof SignInNeeded) {
+        google.expire()
         setStatus('sign-in')
       } else {
         setError(e.message)
@@ -104,12 +108,12 @@ export function useSync(data, replaceAll) {
         setTimeout(runSync, 0)
       }
     }
-  }, [recordSynced, replaceAll, update])
+  }, [google, recordSynced, replaceAll])
 
-  // Check Drive when the app opens.
+  // Check Drive when the app opens, and after signing in (here or on the Budget page).
   useEffect(() => {
     runSync()
-  }, [runSync])
+  }, [runSync, google.auth.token])
 
   // Upload a few seconds after a change (if anything actually changed since the last sync).
   useEffect(() => {
@@ -139,18 +143,17 @@ export function useSync(data, replaceAll) {
   const signIn = useCallback(async () => {
     setError(null)
     try {
-      const { token, expiresAt } = await drive.signIn()
-      update({ enabled: true, token, tokenExpiresAt: expiresAt })
+      await google.signIn()
+      update({ enabled: true })
       await runSync()
     } catch (e) {
       setError(e.message)
       if (!stateRef.current.enabled) setStatus('off')
     }
-  }, [runSync, update])
+  }, [google, runSync, update])
 
   /** Turn sync off on this device. Data on this device and in Drive is kept. */
   const turnOff = useCallback(async () => {
-    const { token } = stateRef.current
     stateRef.current = { ...OFF_STATE }
     saveSyncState(stateRef.current)
     setChoice(null)
@@ -158,8 +161,8 @@ export function useSync(data, replaceAll) {
     setStatus('off')
     setLastSyncedAt(null)
     setError(null)
-    if (token) await drive.signOut(token)
-  }, [])
+    if (!keepSignIn) await google.signOut()
+  }, [google, keepSignIn])
 
   /** Answer the "which copy?" question. The copy not chosen is downloaded as a backup file. */
   const resolveChoice = useCallback(
@@ -196,6 +199,7 @@ export function useSync(data, replaceAll) {
     resolveChoice,
     signIn,
     turnOff,
+    keepsSignIn: keepSignIn,
     syncNow: runSync,
   }
 }

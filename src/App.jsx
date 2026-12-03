@@ -1,6 +1,6 @@
 // The top-level app: puts the sidebar, the current screen, and pop-ups together.
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { usePlannerData } from './hooks/usePlannerData'
 import { useNow } from './hooks/useNow'
 import { todayKey } from './lib/dates'
@@ -22,13 +22,22 @@ import { CategoryFilter } from './components/Filters'
 import { matchesCategory } from './lib/search'
 import { CategoriesContext } from './hooks/useCategories'
 import { useSync } from './hooks/useSync'
+import { useGoogleAuth } from './hooks/useGoogleAuth'
+import { useSheets } from './hooks/useSheets'
 import { SyncCard, SyncChoiceDialog, SyncPhoneNotice, SyncStatus } from './components/Sync'
 
 export default function App() {
   const planner = usePlannerData()
   const { data } = planner
   const now = useNow()
-  const sync = useSync(data, planner.replaceAll)
+  const google = useGoogleAuth()
+  const sync = useSync(data, planner.replaceAll, google, Boolean(data.budget.sheet))
+  const { connectSheet, importTransactions, disconnectSheet } = planner
+  const sheetActions = useMemo(
+    () => ({ connect: connectSheet, replace: importTransactions, disconnect: disconnectSheet }),
+    [connectSheet, importTransactions, disconnectSheet],
+  )
+  const sheets = useSheets(data.budget, sheetActions, google)
   const today = todayKey(now)
 
   const [view, setView] = useState('dashboard') // the app always opens on the Dashboard
@@ -210,6 +219,7 @@ export default function App() {
             <BudgetView
               budget={data.budget}
               now={now}
+              sheets={sheets}
               actions={{
                 setPlanned: planner.setPlanned,
                 addCategory: planner.addBudgetCategory,
