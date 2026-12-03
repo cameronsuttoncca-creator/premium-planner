@@ -9,6 +9,8 @@ import { TaskSection } from './TaskItem'
 import { PlusIcon } from './Icons'
 import { ConfirmDialog } from './Modal'
 import { CategorySettings } from './CategorySettings'
+import { BillsImportDialog } from './Bills'
+import { parseBillsFile, planBillsImport } from '../lib/bills'
 
 function AddButton({ onClick }) {
   return (
@@ -162,11 +164,22 @@ function downloadFile(filename, text) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export function SettingsView({ data, onUpdateSettings, onReplaceAll, categoryActions }) {
+export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, categoryActions }) {
   const [nameDraft, setNameDraft] = useState(data.settings.name)
   const [message, setMessage] = useState(null)
   const [pendingImport, setPendingImport] = useState(null)
   const fileInput = useRef(null)
+  const billsInput = useRef(null)
+  const [billsImport, setBillsImport] = useState(null) // { bills, plan }
+
+  const chooseBillsFile = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    const result = parseBillsFile(await file.text())
+    if (result.error) return setMessage({ tone: 'danger', text: result.error })
+    setBillsImport({ bills: result.bills, plan: planBillsImport(data.tasks, result.bills) })
+  }
 
   const saveName = (e) => {
     e.preventDefault()
@@ -266,6 +279,41 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, categoryAct
           />
         </div>
       </section>
+
+      <section className="card">
+        <h3 className="card-title">Import bills</h3>
+        <p className="card-text">
+          Add amounts to your bills from a bills import file. You'll see exactly what changes before anything is
+          saved; nothing is removed.
+        </p>
+        <button type="button" className="button button-ghost" onClick={() => billsInput.current?.click()}>
+          Import bills…
+        </button>
+        <input
+          ref={billsInput}
+          type="file"
+          accept="application/json,.json"
+          onChange={chooseBillsFile}
+          hidden
+          data-testid="bills-import-input"
+        />
+      </section>
+
+      {billsImport && (
+        <BillsImportDialog
+          plan={billsImport.plan}
+          onCancel={() => setBillsImport(null)}
+          onConfirm={() => {
+            const { updates, additions } = billsImport.plan
+            onImportBills(billsImport.bills)
+            setBillsImport(null)
+            setMessage({
+              tone: 'success',
+              text: `Bills imported: ${updates.length} updated, ${additions.length} added.`,
+            })
+          }}
+        />
+      )}
 
       {pendingImport && (
         <ConfirmDialog

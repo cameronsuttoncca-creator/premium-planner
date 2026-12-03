@@ -15,6 +15,8 @@ import { PlannerView } from './components/Planner'
 import { DashboardView } from './components/Dashboard'
 import { SearchView } from './components/Search'
 import { HabitsView } from './components/Habits'
+import { BillsView } from './components/Bills'
+import { BILLS_CATEGORY_ID } from './lib/categories'
 import { CategoryFilter } from './components/Filters'
 import { matchesCategory } from './lib/search'
 import { CategoriesContext } from './hooks/useCategories'
@@ -188,6 +190,15 @@ export default function App() {
               }}
             />
           )}
+          {shownView === 'bills' && (
+            <BillsView
+              tasks={data.tasks}
+              now={now}
+              onAddBill={() => setForm({ defaultDueDate: today, defaultCategory: BILLS_CATEGORY_ID })}
+              onToggle={planner.toggleComplete}
+              onEdit={(task) => setForm({ task })}
+            />
+          )}
           {shownView === 'completed' && (
             <CompletedView tasks={visibleTasks} now={now} toolbar={toolbar} {...itemProps} />
           )}
@@ -210,6 +221,7 @@ export default function App() {
               data={data}
               onUpdateSettings={planner.updateSettings}
               onReplaceAll={planner.replaceAll}
+              onImportBills={planner.importBills}
               categoryActions={{
                 add: planner.addCategory,
                 edit: planner.editCategory,
@@ -226,6 +238,7 @@ export default function App() {
             task={form.task}
             defaultDueDate={form.defaultDueDate}
             defaultTime={form.defaultTime}
+            defaultCategory={form.defaultCategory}
             defaultProjectId={form.defaultProjectId}
             projects={data.projects}
             onClose={() => setForm(null)}

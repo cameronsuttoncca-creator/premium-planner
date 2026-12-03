@@ -8,6 +8,7 @@ const DEFAULT_CATEGORY = 'personal' // fallback only; the real default is chosen
 import { addDays, daysBetween, isValidDateKey, toDateKey } from './dates'
 import { nextDueDate, normalizeRepeat, withAnchor } from './repeat'
 import { compareByTime, normalizeDuration, normalizeTime } from './time'
+import { normalizeAmount } from './money'
 
 function validStatus(s) {
   return STATUSES.some((x) => x.id === s)
@@ -48,6 +49,8 @@ export function createTask(fields, now = new Date()) {
     projectId: typeof fields.projectId === 'string' && fields.projectId ? fields.projectId : null,
     time: normalizeTime(fields.time),
     duration: normalizeDuration(fields.duration),
+    amount: normalizeAmount(fields.amount), // bills only (US dollars)
+    autopay: fields.autopay === true,
     completed: false,
     completedAt: null,
     createdAt: stamp,
@@ -180,6 +183,8 @@ export function normalizeTask(raw) {
     projectId: typeof raw.projectId === 'string' && raw.projectId ? raw.projectId : null,
     time: normalizeTime(raw.time),
     duration: normalizeDuration(raw.duration),
+    amount: normalizeAmount(raw.amount),
+    autopay: raw.autopay === true,
     cancelledAt: raw.status === 'cancelled' && typeof raw.cancelledAt === 'string' ? raw.cancelledAt : raw.status === 'cancelled' ? (typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date().toISOString()) : null,
     completed: raw.completed === true,
     completedAt: raw.completed === true && typeof raw.completedAt === 'string' ? raw.completedAt : null,

@@ -9,6 +9,8 @@ import { formatDuration, formatTime, formatTimeRange, plannedTime } from '../lib
 import { projectProgress, splitProjects } from '../lib/projects'
 import { TaskItem } from './TaskItem'
 import { HabitsSummaryCard } from './Habits'
+import { formatMoney } from '../lib/money'
+import { totalOf } from '../lib/bills'
 import { ArrowIcon, ClockIcon, PlusIcon, RepeatIcon } from './Icons'
 
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
@@ -228,8 +230,17 @@ export function DashboardView({
             <CompletionChart days={perDay} today={today} />
           </Card>
 
-          <Card title="Bills & payments" label="Bills and payments, next 14 days">
-            <p className="dash-sub">Finance tasks in the next 14 days</p>
+          <Card
+            title="Bills & payments"
+            label="Bills and payments, next 14 days"
+            action={<LinkButton onClick={() => onNavigate('bills')}>Open Bills</LinkButton>}
+          >
+            <p className="dash-sub" data-testid="bills-total">
+              {bills.length === 0
+                ? 'Finance tasks in the next 14 days'
+                : `${formatMoney(totalOf(bills))} due in the next 14 days`}
+              {bills.some((b) => b.amount == null) && bills.some((b) => b.amount != null) && ' (some have no amount)'}
+            </p>
             {bills.length === 0 ? (
               <p className="dash-empty">No bills due in the next 14 days.</p>
             ) : (
@@ -248,6 +259,7 @@ export function DashboardView({
                         {b.task.title}
                       </button>
                     )}
+                    {b.amount != null && <span className="dash-amount">{formatMoney(b.amount)}</span>}
                   </li>
                 ))}
                 {bills.length > 6 && <li className="dash-more">+{bills.length - 6} more</li>}

@@ -54,9 +54,9 @@ export function billsComingUp(tasks, today, days = 14) {
   const items = []
   for (const t of tasks) {
     if (t.category !== 'finance' || !isOpen(t) || !t.dueDate) continue
-    if (t.dueDate <= end) items.push({ id: t.id, task: t, date: t.dueDate, preview: false })
+    if (t.dueDate <= end) items.push({ id: t.id, task: t, date: t.dueDate, preview: false, amount: t.amount ?? null })
     for (const date of previewDates(t, today, end, today)) {
-      items.push({ id: `${t.id}@${date}`, task: t, date, preview: true })
+      items.push({ id: `${t.id}@${date}`, task: t, date, preview: true, amount: t.amount ?? null })
     }
   }
   return items.sort((a, b) => (a.date === b.date ? compareTasks(a.task, b.task) : a.date < b.date ? -1 : 1))

@@ -16,6 +16,8 @@ import {
   moveCategory as moveCategoryIn,
 } from '../lib/categories'
 import { normalizeDuration, normalizeTime } from '../lib/time'
+import { normalizeAmount } from '../lib/money'
+import { applyBillsImport, planBillsImport } from '../lib/bills'
 import { isValidDateKey } from '../lib/dates'
 import { createHabit, logHabit as logHabitOn, moveHabit as moveHabitIn, normalizeHabit } from '../lib/habits'
 import { createRoutine, editRoutine as editRoutineIn, toggleRoutineStep as toggleStepOn } from '../lib/routines'
@@ -69,6 +71,8 @@ export function usePlannerData() {
             projectId: fields.projectId || null,
             time: normalizeTime(fields.time),
             duration: normalizeDuration(fields.duration),
+            amount: normalizeAmount(fields.amount),
+            autopay: fields.autopay === true,
             subtasks: normalizeSubtasks(fields.subtasks),
             repeat: sameSchedule ? t.repeat : withAnchor(repeat, dueDate),
             updatedAt: new Date().toISOString(),
@@ -120,6 +124,12 @@ export function usePlannerData() {
   /** Move a task to a day/time or change its duration (dragging in the Planner's Hours view). */
   const rescheduleTask = useCallback(
     (id, dateKey, changes) => updateTasks((tasks) => rescheduleTaskIn(tasks, id, dateKey, changes)),
+    [updateTasks],
+  )
+
+  /** Import bills: add amounts to matching tasks and add the rest as new bills. */
+  const importBills = useCallback(
+    (bills) => updateTasks((tasks) => applyBillsImport(tasks, planBillsImport(tasks, bills), createTask)),
     [updateTasks],
   )
 
@@ -264,6 +274,7 @@ export function usePlannerData() {
     deleteTask,
     moveTask,
     rescheduleTask,
+    importBills,
     addProject,
     editProject,
     toggleProjectComplete,

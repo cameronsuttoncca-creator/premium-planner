@@ -7,16 +7,18 @@ import { todayKey } from '../lib/dates'
 import { MAX_INTERVAL, REPEAT_PRESETS, REPEAT_UNITS, presetFor } from '../lib/repeat'
 import { DURATION_PRESETS, MAX_DURATION, formatDuration, formatTimeRange } from '../lib/time'
 import { Modal } from './Modal'
+import { BILLS_CATEGORY_ID } from '../lib/categories'
+import { parseAmount } from '../lib/money'
 import { SubtaskEditor } from './Subtasks'
 import { useSubtaskDraft } from '../hooks/useSubtaskDraft'
 
-export function TaskForm({ task, defaultDueDate, defaultTime, defaultProjectId, projects = [], onSave, onDelete, onClose }) {
+export function TaskForm({ task, defaultDueDate, defaultTime, defaultCategory, defaultProjectId, projects = [], onSave, onDelete, onClose }) {
   const editing = Boolean(task)
   const [title, setTitle] = useState(task?.title ?? '')
   const [dueDate, setDueDate] = useState(task ? (task.dueDate ?? '') : (defaultDueDate ?? ''))
   const [priority, setPriority] = useState(task?.priority ?? DEFAULT_PRIORITY)
   const categories = useCategories()
-  const [category, setCategory] = useState(task?.category ?? categories.defaultId)
+  const [category, setCategory] = useState(task?.category ?? defaultCategory ?? categories.defaultId)
   const [notes, setNotes] = useState(task?.notes ?? '')
   const [status, setStatus] = useState(task?.status ?? DEFAULT_STATUS)
   const [projectId, setProjectId] = useState(task ? (task.projectId ?? '') : (defaultProjectId ?? ''))
@@ -34,6 +36,9 @@ export function TaskForm({ task, defaultDueDate, defaultTime, defaultProjectId, 
   const [customHours, setCustomHours] = useState(initialDuration ? String(Math.floor(initialDuration / 60)) : '0')
   const [customMinutes, setCustomMinutes] = useState(initialDuration ? String(initialDuration % 60) : '30')
   const [error, setError] = useState('')
+  const [amount, setAmount] = useState(task?.amount != null ? task.amount.toFixed(2) : '')
+  const [autopay, setAutopay] = useState(task?.autopay ?? false)
+  const isBillCategory = category === BILLS_CATEGORY_ID
 
   // The duration in minutes from the form, or null; undefined means "not valid".
   const durationValue = (() => {
@@ -67,6 +72,11 @@ export function TaskForm({ task, defaultDueDate, defaultTime, defaultProjectId, 
       setError('Custom duration must be between 1 minute and 24 hours (minutes 0–59).')
       return
     }
+    const amountValue = isBillCategory ? parseAmount(amount) : null
+    if (Number.isNaN(amountValue)) {
+      setError('Enter the amount in dollars, like 12.50 (or leave it empty).')
+      return
+    }
     onSave({
       title,
       dueDate,
@@ -79,6 +89,9 @@ export function TaskForm({ task, defaultDueDate, defaultTime, defaultProjectId, 
       projectId: projectId || null,
       subtasks: steps.finalList(),
       repeat,
+      // Only bills (Finance) keep an amount and autopay.
+      amount: amountValue,
+      autopay: isBillCategory && autopay,
     })
   }
 
@@ -269,6 +282,40 @@ export function TaskForm({ task, defaultDueDate, defaultTime, defaultProjectId, 
                 </select>
               </div>
             </div>
+          </div>
+        )}
+        {isBillCategory && (
+          <div className="field-row bill-fields">
+            <label className="field">
+              <span className="field-label">Amount (optional)</span>
+              <div className="money-input">
+                <span aria-hidden="true">$</span>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={amount}
+                  onChange={(e) => {
+                    setAmount(e.target.value)
+                    if (error) setError('')
+                  }}
+                  onBlur={() => {
+                    const n = parseAmount(amount)
+                    if (n !== null && !Number.isNaN(n)) setAmount(n.toFixed(2))
+                  }}
+                  placeholder="0.00"
+                  aria-label="Amount"
+                  aria-invalid={Number.isNaN(parseAmount(amount))}
+                />
+              </div>
+              {Number.isNaN(parseAmount(amount)) && <span className="field-error">Use dollars and cents, like 12.50</span>}
+            </label>
+            <label className="field checkbox-field">
+              <input type="checkbox" checked={autopay} onChange={(e) => setAutopay(e.target.checked)} />
+              <span>
+                Autopay
+                <span className="field-hint">Paid automatically; you still tick it to confirm.</span>
+              </span>
+            </label>
           </div>
         )}
         {repeats && (

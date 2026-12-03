@@ -1535,8 +1535,7 @@ await step('Hours: completed tasks are dimmed and stay put; repeats show as prev
 
 await step('Hours: phone shows one day at a time with day arrows', async () => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.getByTestId('hours-grid').waitFor()
-  assert.equal(await page.getByTestId('hour-col').count(), 1)
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="hour-col"]').length === 1)
   assert.equal(await page.getByTestId('hour-col').getAttribute('data-hour-col'), plus(0))
   assert.equal(await page.getByRole('button', { name: 'Today', exact: true }).isDisabled(), true)
   await page.getByRole('button', { name: 'Next day' }).click()
@@ -1556,6 +1555,137 @@ await step('Hours: Week and Month views still work', async () => {
   assert.equal(await page.locator('section.day-col').count(), 7)
   await page.getByRole('button', { name: 'Month', exact: true }).click()
   await page.locator('.month-cell').first().waitFor()
+})
+
+// ---------- Bills ----------
+const goBills = () => page.locator('.nav-item', { hasText: 'Bills' }).click()
+const billRow = (title) => page.getByTestId('bill-row').filter({ hasText: title })
+
+await step('Bills: page opens from the sidebar', async () => {
+  await goBills()
+  await page.getByRole('heading', { name: 'Bills', level: 1 }).waitFor()
+  await page.getByTestId('stat-total').waitFor()
+  assert.equal(await page.locator('.nav-item.is-active').textContent(), 'Bills')
+})
+
+await step('Bills: "Add bill" starts in Finance with Amount and Autopay; bad amounts are caught', async () => {
+  await page.getByRole('button', { name: 'Add bill' }).click()
+  const dialog = page.getByRole('dialog')
+  assert.equal(await dialog.getByLabel('Category', { exact: true }).inputValue(), 'finance')
+  assert.equal(await dialog.getByLabel('Due date').inputValue(), plus(0))
+  await dialog.getByPlaceholder('What needs to get done?').fill('Apartment lease')
+  await dialog.getByLabel('Amount', { exact: true }).fill('12.345')
+  await dialog.getByText('Use dollars and cents, like 12.50').waitFor()
+  await dialog.getByRole('button', { name: 'Add task' }).click()
+  await dialog.getByText('Enter the amount in dollars').waitFor()
+  await dialog.getByLabel('Amount', { exact: true }).fill('1,200')
+  await dialog.getByLabel('Amount', { exact: true }).blur()
+  assert.equal(await dialog.getByLabel('Amount', { exact: true }).inputValue(), '1200.00')
+  await dialog.getByRole('checkbox', { name: /Autopay/ }).check()
+  await dialog.getByLabel('Repeat').selectOption({ label: 'Monthly' })
+  await page.screenshot({ path: `${OUT}/36-bill-form.png` })
+  // Amount only shows for Finance
+  await dialog.getByLabel('Category', { exact: true }).selectOption({ label: 'Work' })
+  assert.equal(await dialog.getByLabel('Amount', { exact: true }).count(), 0)
+  await dialog.getByLabel('Category', { exact: true }).selectOption({ label: 'Finance' })
+  assert.equal(await dialog.getByLabel('Amount', { exact: true }).inputValue(), '1200.00')
+  await dialog.getByRole('button', { name: 'Add task' }).click()
+  const row = billRow('Apartment lease').filter({ hasNot: page.locator('.visually-hidden') })
+  await row.first().waitFor()
+  assert.match(await row.first().textContent(), /Today.*Apartment lease.*Autopay.*\$1,200\.00/)
+  const t = (await stored()).tasks.find((x) => x.title === 'Apartment lease')
+  assert.equal(t.amount, 1200)
+  assert.equal(t.autopay, true)
+  const rec = page.getByTestId('recurring-row').filter({ hasText: 'Apartment lease' })
+  assert.match(await rec.textContent(), /Monthly.*\$1,200\.00.*≈ \$1,200\.00/)
+})
+
+await step('Bills: amounts show on task rows', async () => {
+  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  const row = taskByTitle('Apartment lease')
+  assert.match(await row.getByTestId('task-amount').textContent(), /\$1,200\.00/)
+  assert.match(await row.textContent(), /Autopay/)
+})
+
+await step('Bills: weekly bills show upcoming copies and a monthly estimate', async () => {
+  await goBills()
+  await page.getByRole('button', { name: 'Add bill' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByPlaceholder('What needs to get done?').fill('Laundry card')
+  await dialog.locator('input[type=date]').fill(plus(2))
+  await dialog.getByLabel('Amount', { exact: true }).fill('20')
+  await dialog.getByLabel('Repeat').selectOption({ label: 'Weekly' })
+  await dialog.getByRole('button', { name: 'Add task' }).click()
+  await billRow('Laundry card').first().waitFor()
+  assert.ok((await billRow('Laundry card').count()) >= 4, 'this week plus the next 3 weeks')
+  assert.ok((await billRow('Laundry card').filter({ has: page.locator('.visually-hidden') }).count()) >= 3, 'later copies are previews')
+  assert.match(await page.getByTestId('recurring-row').filter({ hasText: 'Laundry card' }).textContent(), /Weekly.*\$20\.00.*≈ \$86\.67/)
+  assert.match(await page.getByTestId('monthly-total').textContent(), /\$1,286\.67/)
+})
+
+await step('Bills: ticking a bill marks it paid and moves it to "Paid"', async () => {
+  const paidBefore = await page.getByTestId('stat-paid').textContent()
+  assert.match(paidBefore, /\$0\.00/)
+  await page.getByRole('button', { name: 'Mark "Apartment lease" as paid' }).first().click()
+  await page.getByTestId('paid-row').filter({ hasText: 'Apartment lease' }).waitFor()
+  assert.match(await page.getByTestId('stat-paid').textContent(), /\$1,200\.00/)
+  assert.match(await page.getByTestId('paid-row').filter({ hasText: 'Apartment lease' }).textContent(), /Paid .*Apartment lease.*\$1,200\.00/)
+  const copies = (await stored()).tasks.filter((x) => x.title === 'Apartment lease')
+  assert.equal(copies.length, 2)
+  assert.equal(copies.find((x) => !x.completed).amount, 1200) // next month's copy keeps the amount
+  await page.screenshot({ path: `${OUT}/35-bills-page.png`, fullPage: true })
+})
+
+await step('Dashboard: bills card shows amounts and a 14-day total', async () => {
+  await page.locator('.nav-item', { hasText: 'Dashboard' }).click()
+  const card = page.getByRole('region', { name: 'Bills and payments, next 14 days' })
+  assert.match(await card.getByTestId('bills-total').textContent(), /\$\d[\d,]*\.\d\d due in the next 14 days/)
+  assert.match(await card.getByTestId('bill').filter({ hasText: 'Laundry card' }).first().textContent(), /\$20\.00/)
+  await card.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: `${OUT}/38-dashboard-bills.png` })
+  await card.getByRole('button', { name: 'Open Bills' }).click()
+  await page.getByRole('heading', { name: 'Bills', level: 1 }).waitFor()
+})
+
+await step('Import bills: wrong files are refused; a preview shows before anything changes', async () => {
+  await goSettings()
+  await page.getByTestId('bills-import-input').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"tasks":[]}') })
+  await page.getByText('This is not a Premium Planner bills import file.').waitFor()
+  const file = {
+    app: 'premium-planner',
+    kind: 'bills',
+    bills: [
+      { title: 'Pay rent', amount: 950, autopay: false },
+      { title: 'Streaming service', amount: 9.99, autopay: true, dueDate: plus(20), repeat: { unit: 'month', interval: 1 } },
+    ],
+  }
+  await page.getByTestId('bills-import-input').setInputFiles({ name: 'bills.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) })
+  const dialog = page.getByRole('dialog')
+  assert.match(await dialog.getByTestId('import-updates').textContent(), /Add amounts to 1 existing task.*Pay rent.*\$950\.00/)
+  assert.match(await dialog.getByTestId('import-additions').textContent(), /Add 1 new bill.*Streaming service.*\$9\.99 · Monthly · next .* · Autopay/)
+  await page.screenshot({ path: `${OUT}/37-bills-import.png` })
+  const before = (await stored()).tasks.length
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  assert.equal((await stored()).tasks.length, before)
+  await page.getByTestId('bills-import-input').setInputFiles({ name: 'bills.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) })
+  await page.getByRole('dialog').getByRole('button', { name: 'Import bills' }).click()
+  await page.getByText('Bills imported: 1 updated, 1 added.').waitFor()
+  const after = await stored()
+  assert.equal(after.tasks.length, before + 1)
+  assert.equal(after.tasks.find((t) => t.title === 'Pay rent' && !t.completed).amount, 950)
+  assert.equal(after.tasks.find((t) => t.title === 'Streaming service').category, 'finance')
+})
+
+await step('Bills: everything is saved after reload; phone layout fits', async () => {
+  await page.reload()
+  await goBills()
+  assert.match(await billRow('Pay rent').first().textContent(), /\$950\.00/)
+  assert.match(await billRow('Streaming service').first().textContent(), /Autopay.*\$9\.99/)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
+  await page.screenshot({ path: `${OUT}/39-bills-phone.png`, fullPage: true })
+  await page.setViewportSize({ width: 1280, height: 820 })
 })
 
 await step('No errors in the browser console', async () => {
