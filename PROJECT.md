@@ -1,6 +1,6 @@
 # Premium Planner: Project Document
 
-_Last updated: December 3, 2026 (after Step 7: Search + category filter)_
+_Last updated: December 3, 2026 (after Step 8: Editable categories)_
 
 This is the living record of the project. It is updated at the end of every development session.
 
@@ -29,7 +29,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D7 | Hosting | **GitHub Pages** | Free; publishes automatically when code is saved |
 | D8 | Technology | **React** (screens) + **Vite** (build tool) + **Vitest** (automatic tests) | Popular, well-documented, free, and easy to expand |
 | D9 | Build order for Version 1 | **1A → 1B → 1C** | Ship a working app sooner; isolate the risky parts |
-| D10 | Categories | Personal, Work, Education, Health & Fitness, Finance, Household, Errands, Travel, Administrative, Air Force Prep, Other | Matches the TASK & TO-DO spreadsheet ("Air Force Prep" kept short) |
+| D10 | Categories (starting set; editable since Step 8) | Personal, Work, Education, Health & Fitness, Finance, Household, Errands, Travel, Administrative, Air Force Prep, Other | Matches the TASK & TO-DO spreadsheet ("Air Force Prep" kept short) |
 | D11 | Project document location | `PROJECT.md` in the GitHub repo | Versioned together with the code |
 | D12 | Source of truth for tasks | **The app.** The TASK & TO-DO spreadsheet becomes a read-only record | Avoid two task lists drifting apart |
 | D14 | Feature order | Categories → 1B Subtasks → 1C Repeating → Completed history / Critical priority / statuses → Projects → Weekly & Monthly planner → Times & duration | Approved by Cameron |
@@ -44,6 +44,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D23 | Next features & order | 1 Dashboard → 2 Search + category filter → 3 Editable categories → 4 Habits & routines → 5 Hour-by-hour Week view → 6 Finance modules (bills, budget) → 7 Sync across devices (needs an online service: options and any cost explained and approved first). Each step is discussed before building | Approved by Cameron |
 | D24 | Dashboard | **The app opens on the Dashboard** (greeting + today's tasks at the top; Today stays as its own page). Cards: overdue alert, Today (up next, progress, planned time, tick-off list), Your stats (done in the last 7 days, streak, 14-day chart), Bills & payments (Finance tasks, next 14 days, incl. repeat previews), This week (click a day → Planner), Projects (progress + target), Waiting on others. **Fixed layout** | Approved by Cameron |
 | D25 | Search + category filter | **Search box at the top of the sidebar**; Enter opens a Search results page that updates as you type. Searches **titles, notes and subtask steps**; results grouped **Open** then **Completed & cancelled**. Press **"/"** to jump to search, Esc clears it. **One shared category filter** on Today, Upcoming, Planner, Completed, project pages and Search, with a **"Showing: X ✕" chip**; resets when the app reopens. The Dashboard and sidebar counts are never filtered | Approved by Cameron |
+| D26 | Editable categories | New **Categories** section in Settings: **add, rename, recolor (12 colors), reorder (↑/↓), delete**. Deleting a category with tasks asks **where to move them**. **Finance** can be renamed/recolored but **not deleted** (feeds Bills & payments). **"Default for new tasks"** choice (the default can't be deleted). At least one category always remains. Categories now live in your saved data (data version 3, automatic upgrade) | Approved by Cameron |
 | D13 | Spreadsheet task import | One-time import of all 25 tasks (Scheduled Date → due date, Description → notes, Task ID + repeat info noted in notes). The import file is kept **out of** the public repo | Personal financial details must never be in public code |
 
 **Small decisions Claude made (please review; easy to change):**
@@ -86,6 +87,9 @@ A personal productivity and life-management app: **one place to manage the impor
 - **Dashboard:** clicking a day in "This week" opens the Planner on that week; the sidebar's Planner always opens on this week.
 - **Search:** every word you type must appear (in any order); capitals and accents are ignored, and parts of words match ("am" finds "AMEX"). Open results are sorted by due date (undated last); completed & cancelled by most recently closed.
 - **Filter:** while a category filter is on, page totals (e.g. Today's progress, project progress) count only that category.
+- **Categories:** new categories get the first color no other category uses. Names must be unique (ignoring capitals), up to 40 characters.
+- **Categories:** when deleting, "Other" is pre-selected as the place to move tasks (if it exists).
+- **Categories:** if the category you're filtering by is deleted, the filter switches off.
 - **Planner:** "Add task" pre-fills today (or the week's Monday when viewing another week); in Month view, the selected day. Each day column has its own "+".
 
 ---
@@ -115,7 +119,8 @@ A personal productivity and life-management app: **one place to manage the impor
 | 5 | Times & duration (start time, duration, time order, planned totals) | ✅ Built & tested |
 | 6 | Dashboard (opens first; overview cards, stats chart) | ✅ Built & tested |
 | 7 | Search + category filter | ✅ Built & tested |
-| 8 | Editable categories | ⏳ Next (discuss first) |
+| 8 | Editable categories | ✅ Built & tested |
+| 9 | Habits & routines | ⏳ Next (discuss first) |
 
 ---
 
@@ -131,7 +136,7 @@ premium-planner/
 ├── .github/workflows/
 │   └── deploy.yml          ← automatic test + publish on every save
 ├── public/favicon.svg      ← browser tab icon
-├── tests/e2e.mjs           ← browser click-through test (90 checks)
+├── tests/e2e.mjs           ← browser click-through test (99 checks)
 └── src/
     ├── main.jsx            ← starting point
     ├── App.jsx             ← puts the sidebar, screens and pop-ups together
@@ -146,16 +151,20 @@ premium-planner/
     │   ├── StatusMenu.jsx  ← quick status pop-up menu on a task
     │   ├── Subtasks.jsx    ← subtask editor (in the form) + tick-off list
     │   ├── Modal.jsx       ← pop-up window + "Are you sure?" dialog
+    │   ├── CategorySettings.jsx ← Categories section in Settings
     │   ├── Filters.jsx     ← the shared category filter + "Showing" chip
     │   ├── Search.jsx      ← Search results page (search box is in Sidebar.jsx)
     │   ├── Dashboard.jsx   ← the Dashboard (opening page) and its cards + chart
     │   └── Icons.jsx       ← small icons
     ├── hooks/
     │   ├── usePlannerData.js ← the app's memory; auto-saves every change
+    │   ├── useCategories.js ← gives every screen your category list
     │   ├── useNow.js       ← keeps "today" correct (rolls over at midnight)
     │   └── useSubtaskDraft.js ← holds subtask edits until you press Save
     └── lib/                ← rules (no visuals)
-        ├── constants.js    ← categories, priorities & statuses (edit here to add one)
+        ├── constants.js    ← priorities & statuses
+        ├── categories.js   ← category rules (starting 11, add/edit/reorder/delete)
+        ├── categories.test.js ← tests for categories & the version 3 upgrade (12 checks)
         ├── dates.js        ← date helpers
         ├── tasks.js        ← sorting, grouping & completing rules
         ├── dashboard.js    ← numbers behind the Dashboard cards (up next, streak, bills…)
@@ -217,7 +226,7 @@ Each task is saved as a small record like this:
 }
 ```
 
-All data carries a `version` number so future upgrades can convert old data safely. **Version 2** (Step 3) added projects. When the app first opens data saved as version 1, it upgrades it automatically: it adds the two starter projects, moves tasks imported from the spreadsheet's finance list (category Finance, notes containing "From spreadsheet:") into Personal Finances, and first stores an untouched copy of the old data in the browser (`premium-planner:copy-before-upgrade-v1`).
+All data carries a `version` number so future upgrades can convert old data safely. **Version 3** (Step 8) added `categories` (list of `{ id, label, color }`) and `settings.defaultCategory`; older data gets the original 11 automatically, with an untouched copy kept (`premium-planner:copy-before-upgrade-v2`). **Version 2** (Step 3) added projects. When the app first opens data saved as version 1, it upgrades it automatically: it adds the two starter projects, moves tasks imported from the spreadsheet's finance list (category Finance, notes containing "From spreadsheet:") into Personal Finances, and first stores an untouched copy of the old data in the browser (`premium-planner:copy-before-upgrade-v1`).
 
 ---
 
@@ -247,6 +256,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 5 | Dec 3, 2026 | Times & duration; 84 logic tests + 73 browser tests, all passing. Also fixed a style clash from Step 4 that put an extra box around the Priority buttons |
 | Step 6 | Dec 3, 2026 | Dashboard; 93 logic tests + 81 browser tests, all passing |
 | Step 7 | Dec 3, 2026 | Search + category filter; 99 logic tests + 90 browser tests, all passing |
+| Step 8 | Dec 3, 2026 | Editable categories (data version 3 with automatic upgrade); 111 logic tests + 99 browser tests, all passing |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
@@ -256,7 +266,6 @@ All data carries a `version` number so future upgrades can convert old data safe
 - **Data lives in one browser.** Clearing browser data or switching computers/browsers will not carry tasks over. Use Download backup regularly.
 - Opening the app in **two browser tabs at once** can cause one tab to overwrite the other's changes. Use one tab.
 - Phone layout works but is basic (desktop is the priority).
-- Categories can't yet be edited inside the app; they're edited in `src/lib/constants.js`.
 
 ---
 
@@ -276,7 +285,6 @@ Main Dashboard, Financial Overview, Transactions (800+ entries), Income/Expense 
 All features requested from the TASK & TO-DO spreadsheet (order in D14) are now built. Everything below needs discussion first:
 - Hour-by-hour Week view (tasks as time blocks)
 - Reminders / notifications
-- Editable categories in Settings
 - Habit tracker, routines, goals
 - Google Calendar connection
 - Finance modules (bills, budget, goals), possibly reading from the Google Sheet

@@ -1055,6 +1055,130 @@ await step('Filter: the chip clears it; reopening the app resets it', async () =
   assert.equal(await page.getByLabel('Category filter').inputValue(), 'all')
 })
 
+// ---------- Editable categories ----------
+const catRow = (name) => page.getByTestId('category-row').filter({ hasText: name })
+const goSettings = () => page.locator('.nav-item', { hasText: 'Settings' }).click()
+const formCategoryOptions = async () => {
+  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  await page.getByRole('button', { name: 'Add task' }).first().click()
+  const options = await page.getByRole('dialog').getByLabel('Category', { exact: true }).locator('option').allTextContents()
+  const selected = await page.getByRole('dialog').getByLabel('Category', { exact: true }).inputValue()
+  await page.keyboard.press('Escape')
+  return { options, selected }
+}
+
+await step('Categories: old data is upgraded with the 11 categories (copy kept)', async () => {
+  const t = (id, title, o = {}) => ({ id, title, dueDate: TODAY, createdAt: '2026-12-01T12:00:00', ...o })
+  const v2 = {
+    version: 2,
+    settings: { name: 'Cameron', lastBackupAt: null },
+    projects: [],
+    tasks: [
+      t('g', 'Buy groceries', { category: 'errands' }),
+      t('p', 'Pick up dry cleaning', { category: 'errands' }),
+      t('r', 'Pay rent', { category: 'finance' }),
+    ],
+  }
+  await page.evaluate((d) => localStorage.setItem('premium-planner:data', JSON.stringify(d)), v2)
+  await page.reload()
+  await goSettings()
+  assert.equal(await page.getByTestId('category-row').count(), 11)
+  assert.match(await catRow('Finance').textContent(), /Bills & payments.*1 task/)
+  assert.match(await catRow('Personal').textContent(), /Default/)
+  assert.match(await catRow('Errands').textContent(), /2 tasks/)
+  const kept = await page.evaluate(() => localStorage.getItem('premium-planner:copy-before-upgrade-v2'))
+  assert.ok(kept && JSON.parse(kept).version === 2)
+})
+
+await step('Categories: rename and recolor shows everywhere', async () => {
+  await page.getByRole('button', { name: 'Edit "Errands"' }).click()
+  await page.getByLabel('Category name').fill('Shopping & errands')
+  await page.getByRole('group', { name: 'Color' }).getByRole('button', { name: 'Color 10' }).click()
+  await page.locator('.category-editor').getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByText('Saved "Shopping & errands".').waitFor()
+  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  assert.match(await taskByTitle('Buy groceries').textContent(), /Shopping & errands/)
+  const color = await taskByTitle('Buy groceries').locator('.chip').evaluate((el) => getComputedStyle(el).color)
+  assert.equal(color, 'rgb(217, 140, 240)')
+})
+
+await step('Categories: add one (name required, no duplicates); it appears in the form and filter', async () => {
+  await goSettings()
+  await page.getByRole('button', { name: 'Add category' }).click()
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await page.getByText('Please give the category a name.').waitFor()
+  await page.getByLabel('Category name').fill('work')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await page.getByText('You already have a category with this name.').waitFor()
+  await page.getByLabel('Category name').fill('Fitness goals')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  assert.equal(await page.getByTestId('category-row').count(), 12)
+  const { options } = await formCategoryOptions()
+  assert.equal(options.at(-1), 'Fitness goals')
+  const filterOptions = await page.getByLabel('Category filter').locator('option').allTextContents()
+  assert.ok(filterOptions.includes('Fitness goals'))
+})
+
+await step('Categories: reorder changes the order in every list', async () => {
+  await goSettings()
+  await page.getByRole('button', { name: 'Move "Fitness goals" up' }).click()
+  await page.getByRole('button', { name: 'Move "Fitness goals" up' }).click()
+  const names = await page.getByTestId('category-row').locator('.category-name').allTextContents()
+  assert.deepEqual(names.slice(-3), ['Fitness goals', 'Air Force Prep', 'Other'])
+  assert.equal(await page.getByRole('button', { name: 'Move "Personal" up' }).isDisabled(), true)
+  const { options } = await formCategoryOptions()
+  assert.deepEqual(options.slice(-3), ['Fitness goals', 'Air Force Prep', 'Other'])
+})
+
+await step('Categories: choose the default for new tasks', async () => {
+  await goSettings()
+  await page.getByLabel('Default category for new tasks').selectOption({ label: 'Work' })
+  assert.match(await catRow('Work').textContent(), /Default/)
+  const { selected } = await formCategoryOptions()
+  assert.equal(selected, 'work')
+})
+
+await step('Categories: Finance and the default cannot be deleted', async () => {
+  await goSettings()
+  assert.equal(await page.getByRole('button', { name: 'Delete "Finance"' }).isDisabled(), true)
+  assert.equal(await page.getByRole('button', { name: 'Delete "Work"' }).isDisabled(), true)
+  assert.equal(await page.getByRole('button', { name: 'Delete "Personal"' }).isDisabled(), false)
+  await page.setViewportSize({ width: 1280, height: 1300 })
+  await page.screenshot({ path: `${OUT}/26-categories.png` })
+  await page.setViewportSize({ width: 1280, height: 820 })
+})
+
+await step('Categories: deleting one moves its tasks to the category you choose', async () => {
+  await page.getByRole('button', { name: 'Delete "Shopping & errands"' }).click()
+  await page.getByText('2 tasks use "Shopping & errands"').waitFor()
+  await page.getByLabel('Move tasks to').selectOption({ label: 'Household' })
+  await page.getByRole('button', { name: 'Move tasks & delete' }).click()
+  await page.getByText('moved 2 tasks to Household').waitFor()
+  assert.equal(await catRow('Shopping & errands').count(), 0)
+  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  assert.match(await taskByTitle('Buy groceries').textContent(), /Household/)
+  assert.match(await taskByTitle('Pick up dry cleaning').textContent(), /Household/)
+})
+
+await step('Categories: deleting the filtered category switches the filter off', async () => {
+  await page.getByLabel('Category filter').selectOption({ label: 'Travel' })
+  await goSettings()
+  await page.getByRole('button', { name: 'Delete "Travel"' }).click()
+  await page.getByRole('button', { name: 'Delete category' }).click()
+  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  assert.equal(await page.getByLabel('Category filter').inputValue(), 'all')
+  assert.equal(await page.getByTestId('filter-chip').count(), 0)
+})
+
+await step('Categories: changes are saved after reload', async () => {
+  await page.reload()
+  await goSettings()
+  const names = await page.getByTestId('category-row').locator('.category-name').allTextContents()
+  assert.equal(names.length, 10)
+  assert.ok(names.includes('Fitness goals') && !names.includes('Travel'))
+  assert.match(await catRow('Work').textContent(), /Default/)
+})
+
 await step('No errors in the browser console', async () => {
   assert.deepEqual(errors, [])
 })

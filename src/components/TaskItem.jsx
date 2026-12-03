@@ -1,7 +1,8 @@
 // One task row: checkbox, title, details, and edit/delete buttons.
 
 import { useState } from 'react'
-import { getCategory, getPriority, getStatus } from '../lib/constants'
+import { getPriority, getStatus } from '../lib/constants'
+import { useCategories } from '../hooks/useCategories'
 import { formatDueLabel } from '../lib/dates'
 import { isOpen, subtaskProgress } from '../lib/tasks'
 import { describeRepeat } from '../lib/repeat'
@@ -22,7 +23,7 @@ export function TaskItem({
   onEdit,
   onDelete,
 }) {
-  const category = getCategory(task.category)
+  const category = useCategories().get(task.category)
   const priority = getPriority(task.priority)
   const status = getStatus(task.status)
   const cancelled = task.status === 'cancelled'

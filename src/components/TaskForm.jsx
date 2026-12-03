@@ -1,7 +1,8 @@
 // The pop-up form used for both "Add task" and "Edit task".
 
 import { useState } from 'react'
-import { CATEGORIES, PRIORITIES, STATUSES, DEFAULT_CATEGORY, DEFAULT_PRIORITY, DEFAULT_STATUS } from '../lib/constants'
+import { PRIORITIES, STATUSES, DEFAULT_PRIORITY, DEFAULT_STATUS } from '../lib/constants'
+import { useCategories } from '../hooks/useCategories'
 import { todayKey } from '../lib/dates'
 import { MAX_INTERVAL, REPEAT_PRESETS, REPEAT_UNITS, presetFor } from '../lib/repeat'
 import { DURATION_PRESETS, MAX_DURATION, formatDuration, formatTimeRange } from '../lib/time'
@@ -14,7 +15,8 @@ export function TaskForm({ task, defaultDueDate, defaultProjectId, projects = []
   const [title, setTitle] = useState(task?.title ?? '')
   const [dueDate, setDueDate] = useState(task ? (task.dueDate ?? '') : (defaultDueDate ?? ''))
   const [priority, setPriority] = useState(task?.priority ?? DEFAULT_PRIORITY)
-  const [category, setCategory] = useState(task?.category ?? DEFAULT_CATEGORY)
+  const categories = useCategories()
+  const [category, setCategory] = useState(task?.category ?? categories.defaultId)
   const [notes, setNotes] = useState(task?.notes ?? '')
   const [status, setStatus] = useState(task?.status ?? DEFAULT_STATUS)
   const [projectId, setProjectId] = useState(task ? (task.projectId ?? '') : (defaultProjectId ?? ''))
@@ -219,7 +221,7 @@ export function TaskForm({ task, defaultDueDate, defaultProjectId, projects = []
           <label className="field">
             <span className="field-label">Category</span>
             <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Category">
-              {CATEGORIES.map((c) => (
+              {categories.list.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.label}
                 </option>

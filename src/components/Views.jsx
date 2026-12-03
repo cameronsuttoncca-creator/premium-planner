@@ -8,6 +8,7 @@ import { formatDuration, plannedTime } from '../lib/time'
 import { TaskSection } from './TaskItem'
 import { PlusIcon } from './Icons'
 import { ConfirmDialog } from './Modal'
+import { CategorySettings } from './CategorySettings'
 
 function AddButton({ onClick }) {
   return (
@@ -161,7 +162,7 @@ function downloadFile(filename, text) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export function SettingsView({ data, onUpdateSettings, onReplaceAll }) {
+export function SettingsView({ data, onUpdateSettings, onReplaceAll, categoryActions }) {
   const [nameDraft, setNameDraft] = useState(data.settings.name)
   const [message, setMessage] = useState(null)
   const [pendingImport, setPendingImport] = useState(null)
@@ -213,7 +214,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll }) {
 
       <section className="card">
         <h3 className="card-title">Your name</h3>
-        <p className="card-text">Used for the greeting on your Today page.</p>
+        <p className="card-text">Used for the greeting on your Dashboard and Today page.</p>
         <form className="inline-form" onSubmit={saveName}>
           <input
             type="text"
@@ -228,6 +229,18 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll }) {
           </button>
         </form>
       </section>
+
+      <CategorySettings
+        categories={data.categories}
+        tasks={data.tasks}
+        defaultId={data.settings.defaultCategory}
+        onSetDefault={(id) => {
+          onUpdateSettings({ defaultCategory: id })
+          setMessage({ tone: 'success', text: 'Default category saved.' })
+        }}
+        actions={categoryActions}
+        onMessage={(text) => setMessage({ tone: 'success', text })}
+      />
 
       <section className="card">
         <h3 className="card-title">Backup</h3>

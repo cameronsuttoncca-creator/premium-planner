@@ -3,15 +3,22 @@
 
 import { normalizeTask } from './tasks'
 import { migrateToProjects, normalizeProject, starterProjects } from './projects'
+import { normalizeCategories, resolveDefaultCategory } from './categories'
 
 export const STORAGE_KEY = 'premium-planner:data'
 const RESCUE_KEY = 'premium-planner:unreadable-copy'
 const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
-// Version history: 1 = tasks only; 2 = adds projects.
-export const SCHEMA_VERSION = 2
+// Version history: 1 = tasks only; 2 = adds projects; 3 = categories editable in Settings.
+export const SCHEMA_VERSION = 3
 
 export function emptyData() {
-  return { version: SCHEMA_VERSION, settings: { name: '', lastBackupAt: null }, projects: starterProjects(), tasks: [] }
+  return {
+    version: SCHEMA_VERSION,
+    settings: { name: '', lastBackupAt: null, defaultCategory: 'personal' },
+    categories: normalizeCategories(null),
+    projects: starterProjects(),
+    tasks: [],
+  }
 }
 
 /** Check and clean a whole data object (from storage or a backup file). */
@@ -51,12 +58,22 @@ export function normalizeData(raw) {
   finalTasks = finalTasks.map((t) => (t.projectId && !projectIds.has(t.projectId) ? { ...t, projectId: null } : t))
 
   const s = raw.settings && typeof raw.settings === 'object' ? raw.settings : {}
+
+  // Categories: data from before version 3 gets the original 11.
+  const categories = normalizeCategories(raw.categories)
+  const defaultCategory = resolveDefaultCategory(categories, s.defaultCategory)
+  // A task pointing to a category that no longer exists moves to the default category.
+  const categoryIds = new Set(categories.map((c) => c.id))
+  finalTasks = finalTasks.map((t) => (categoryIds.has(t.category) ? t : { ...t, category: defaultCategory }))
+
   return {
     version: SCHEMA_VERSION,
     settings: {
       name: typeof s.name === 'string' ? s.name : '',
       lastBackupAt: typeof s.lastBackupAt === 'string' ? s.lastBackupAt : null,
+      defaultCategory,
     },
+    categories,
     projects,
     tasks: finalTasks,
   }

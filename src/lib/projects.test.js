@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { countOpenInProject, createProject, getProjectGroups, normalizeProject, projectProgress, splitProjects } from './projects'
 import { createTask } from './tasks'
-import { STORAGE_KEY, emptyData, loadData, normalizeData, parseBackupText, toBackupText } from './storage'
+import { SCHEMA_VERSION, STORAGE_KEY, emptyData, loadData, normalizeData, parseBackupText, toBackupText } from './storage'
 
 const TODAY = '2026-12-03'
 const task = (o) => ({ ...createTask({ title: o.title ?? o.id, ...o }), ...o })
@@ -28,7 +28,7 @@ const v1 = {
 describe('upgrading saved data to include projects', () => {
   it('adds the two starter projects', () => {
     const d = normalizeData(v1)
-    expect(d.version).toBe(2)
+    expect(d.version).toBe(SCHEMA_VERSION)
     expect(d.projects.map((p) => p.name)).toEqual(['Air Force Preparation', 'Personal Finances'])
   })
   it('puts imported spreadsheet finance tasks into Personal Finances, and nothing else', () => {

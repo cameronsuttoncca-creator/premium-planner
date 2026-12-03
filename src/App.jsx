@@ -16,6 +16,7 @@ import { DashboardView } from './components/Dashboard'
 import { SearchView } from './components/Search'
 import { CategoryFilter } from './components/Filters'
 import { matchesCategory } from './lib/search'
+import { CategoriesContext } from './hooks/useCategories'
 
 export default function App() {
   const planner = usePlannerData()
@@ -48,8 +49,11 @@ export default function App() {
   }, [])
 
   // Task pages show only the chosen category; the Dashboard and sidebar counts always show everything.
-  const visibleTasks = categoryFilter === 'all' ? data.tasks : data.tasks.filter((t) => matchesCategory(t, categoryFilter))
-  const toolbar = <CategoryFilter value={categoryFilter} onChange={setCategoryFilter} />
+  // (If the filtered category was deleted, the filter switches off.)
+  const activeFilter = data.categories.some((c) => c.id === categoryFilter) ? categoryFilter : 'all'
+  const visibleTasks = activeFilter === 'all' ? data.tasks : data.tasks.filter((t) => matchesCategory(t, activeFilter))
+  const toolbar = <CategoryFilter value={activeFilter} onChange={setCategoryFilter} />
+  const categoriesValue = { list: data.categories, defaultId: data.settings.defaultCategory }
 
   const projects = splitProjects(data.projects)
   const projectsById = Object.fromEntries(data.projects.map((p) => [p.id, p]))
@@ -83,174 +87,186 @@ export default function App() {
   }
 
   return (
-    <div className="app">
-      <Sidebar
-        view={shownView}
-        onSelect={selectView}
-        counts={counts}
-        projects={projects}
-        projectCounts={projectCounts}
-        onNewProject={() => setProjectForm({})}
-        search={<SearchBox ref={searchRef} query={query} onChange={setQuery} onSubmit={() => setView('search')} />}
-      />
+    <CategoriesContext.Provider value={categoriesValue}>
+      <div className="app">
+        <Sidebar
+          view={shownView}
+          onSelect={selectView}
+          counts={counts}
+          projects={projects}
+          projectCounts={projectCounts}
+          onNewProject={() => setProjectForm({})}
+          search={<SearchBox ref={searchRef} query={query} onChange={setQuery} onSubmit={() => setView('search')} />}
+        />
 
-      <main className="main">
-        {planner.loadProblem && (
-          <div className="notice tone-danger" role="alert">
-            {planner.loadProblem}{' '}
-            <button type="button" className="text-button" onClick={planner.dismissLoadProblem}>
-              Dismiss
-            </button>
-          </div>
-        )}
-        {planner.saveFailed && (
-          <div className="notice tone-danger" role="alert">
-            Your latest change could not be saved in this browser. Download a backup from Settings to be safe.
-          </div>
-        )}
+        <main className="main">
+          {planner.loadProblem && (
+            <div className="notice tone-danger" role="alert">
+              {planner.loadProblem}{' '}
+              <button type="button" className="text-button" onClick={planner.dismissLoadProblem}>
+                Dismiss
+              </button>
+            </div>
+          )}
+          {planner.saveFailed && (
+            <div className="notice tone-danger" role="alert">
+              Your latest change could not be saved in this browser. Download a backup from Settings to be safe.
+            </div>
+          )}
 
-        {shownView === 'dashboard' && (
-          <DashboardView
-            tasks={data.tasks}
+          {shownView === 'dashboard' && (
+            <DashboardView
+              tasks={data.tasks}
+              projects={data.projects}
+              name={data.settings.name}
+              now={now}
+              onAdd={onAdd}
+              onNavigate={selectView}
+              onOpenDay={openDay}
+              onGoToSettings={() => setView('settings')}
+              {...itemProps}
+            />
+          )}
+          {shownView === 'search' && (
+            <SearchView
+              tasks={data.tasks}
+              query={query}
+              categoryFilter={activeFilter}
+              now={now}
+              toolbar={toolbar}
+              {...itemProps}
+            />
+          )}
+          {shownView === 'today' && (
+            <TodayView
+              tasks={visibleTasks}
+              toolbar={toolbar}
+              name={data.settings.name}
+              now={now}
+              onAdd={onAdd}
+              onGoToSettings={() => setView('settings')}
+              {...itemProps}
+            />
+          )}
+          {shownView === 'upcoming' && (
+            <UpcomingView tasks={visibleTasks} now={now} onAdd={onAdd} toolbar={toolbar} {...itemProps} />
+          )}
+          {shownView === 'planner' && (
+            <PlannerView
+              key={plannerDate ?? 'this-week'}
+              initialDate={plannerDate}
+              tasks={visibleTasks}
+              toolbar={toolbar}
+              projects={data.projects}
+              now={now}
+              onAdd={onAdd}
+              onMove={planner.moveTask}
+              {...itemProps}
+            />
+          )}
+          {shownView === 'completed' && (
+            <CompletedView tasks={visibleTasks} now={now} toolbar={toolbar} {...itemProps} />
+          )}
+          {currentProject && (
+            <ProjectView
+              key={currentProject.id}
+              project={currentProject}
+              tasks={visibleTasks}
+              toolbar={toolbar}
+              now={now}
+              onAdd={() => setForm({ defaultProjectId: currentProject.id })}
+              onEditProject={() => setProjectForm({ project: currentProject })}
+              onToggleProjectComplete={() => planner.toggleProjectComplete(currentProject.id)}
+              onDeleteProject={() => setProjectToDelete(currentProject)}
+              {...itemProps}
+            />
+          )}
+          {shownView === 'settings' && (
+            <SettingsView
+              data={data}
+              onUpdateSettings={planner.updateSettings}
+              onReplaceAll={planner.replaceAll}
+              categoryActions={{
+                add: planner.addCategory,
+                edit: planner.editCategory,
+                move: planner.moveCategory,
+                remove: planner.deleteCategory,
+              }}
+            />
+          )}
+        </main>
+
+        {form && (
+          <TaskForm
+            key={form.task?.id ?? 'new'}
+            task={form.task}
+            defaultDueDate={form.defaultDueDate}
+            defaultProjectId={form.defaultProjectId}
             projects={data.projects}
-            name={data.settings.name}
-            now={now}
-            onAdd={onAdd}
-            onNavigate={selectView}
-            onOpenDay={openDay}
-            onGoToSettings={() => setView('settings')}
-            {...itemProps}
+            onClose={() => setForm(null)}
+            onSave={(fields) => {
+              if (form.task) planner.editTask(form.task.id, fields)
+              else planner.addTask(fields)
+              setForm(null)
+            }}
+            onDelete={() => {
+              setToDelete(form.task)
+              setForm(null)
+            }}
           />
         )}
-        {shownView === 'search' && (
-          <SearchView
-            tasks={data.tasks}
-            query={query}
-            categoryFilter={categoryFilter}
-            now={now}
-            toolbar={toolbar}
-            {...itemProps}
-          />
-        )}
-        {shownView === 'today' && (
-          <TodayView
-            tasks={visibleTasks}
-            toolbar={toolbar}
-            name={data.settings.name}
-            now={now}
-            onAdd={onAdd}
-            onGoToSettings={() => setView('settings')}
-            {...itemProps}
-          />
-        )}
-        {shownView === 'upcoming' && (
-          <UpcomingView tasks={visibleTasks} now={now} onAdd={onAdd} toolbar={toolbar} {...itemProps} />
-        )}
-        {shownView === 'planner' && (
-          <PlannerView
-            key={plannerDate ?? 'this-week'}
-            initialDate={plannerDate}
-            tasks={visibleTasks}
-            toolbar={toolbar}
-            projects={data.projects}
-            now={now}
-            onAdd={onAdd}
-            onMove={planner.moveTask}
-            {...itemProps}
-          />
-        )}
-        {shownView === 'completed' && (
-          <CompletedView tasks={visibleTasks} now={now} toolbar={toolbar} {...itemProps} />
-        )}
-        {currentProject && (
-          <ProjectView
-            key={currentProject.id}
-            project={currentProject}
-            tasks={visibleTasks}
-            toolbar={toolbar}
-            now={now}
-            onAdd={() => setForm({ defaultProjectId: currentProject.id })}
-            onEditProject={() => setProjectForm({ project: currentProject })}
-            onToggleProjectComplete={() => planner.toggleProjectComplete(currentProject.id)}
-            onDeleteProject={() => setProjectToDelete(currentProject)}
-            {...itemProps}
-          />
-        )}
-        {shownView === 'settings' && (
-          <SettingsView data={data} onUpdateSettings={planner.updateSettings} onReplaceAll={planner.replaceAll} />
-        )}
-      </main>
 
-      {form && (
-        <TaskForm
-          key={form.task?.id ?? 'new'}
-          task={form.task}
-          defaultDueDate={form.defaultDueDate}
-          defaultProjectId={form.defaultProjectId}
-          projects={data.projects}
-          onClose={() => setForm(null)}
-          onSave={(fields) => {
-            if (form.task) planner.editTask(form.task.id, fields)
-            else planner.addTask(fields)
-            setForm(null)
-          }}
-          onDelete={() => {
-            setToDelete(form.task)
-            setForm(null)
-          }}
-        />
-      )}
+        {toDelete && (
+          <ConfirmDialog
+            title="Delete task?"
+            message={`"${toDelete.title}" will be permanently deleted.`}
+            onCancel={() => setToDelete(null)}
+            onConfirm={() => {
+              planner.deleteTask(toDelete.id)
+              setToDelete(null)
+            }}
+          />
+        )}
 
-      {toDelete && (
-        <ConfirmDialog
-          title="Delete task?"
-          message={`"${toDelete.title}" will be permanently deleted.`}
-          onCancel={() => setToDelete(null)}
-          onConfirm={() => {
-            planner.deleteTask(toDelete.id)
-            setToDelete(null)
-          }}
-        />
-      )}
+        {projectForm && (
+          <ProjectForm
+            project={projectForm.project}
+            existingNames={data.projects.map((p) => p.name)}
+            onClose={() => setProjectForm(null)}
+            onSave={(fields) => {
+              if (projectForm.project) planner.editProject(projectForm.project.id, fields)
+              else {
+                const created = planner.addProject(fields)
+                setView(`project:${created.id}`)
+              }
+              setProjectForm(null)
+            }}
+            onDelete={() => {
+              setProjectToDelete(projectForm.project)
+              setProjectForm(null)
+            }}
+          />
+        )}
 
-      {projectForm && (
-        <ProjectForm
-          project={projectForm.project}
-          existingNames={data.projects.map((p) => p.name)}
-          onClose={() => setProjectForm(null)}
-          onSave={(fields) => {
-            if (projectForm.project) planner.editProject(projectForm.project.id, fields)
-            else {
-              const created = planner.addProject(fields)
-              setView(`project:${created.id}`)
-            }
-            setProjectForm(null)
-          }}
-          onDelete={() => {
-            setProjectToDelete(projectForm.project)
-            setProjectForm(null)
-          }}
-        />
-      )}
-
-      {projectToDelete && (
-        <ConfirmDialog
-          title="Delete project?"
-          message={(() => {
-            const n = data.tasks.filter((t) => t.projectId === projectToDelete.id).length
-            return `"${projectToDelete.name}" will be deleted. ${
-              n === 0 ? 'It has no tasks.' : `Its ${n} ${n === 1 ? 'task' : 'tasks'} will be kept and moved to "No project".`
-            }`
-          })()}
-          confirmLabel="Delete project"
-          onCancel={() => setProjectToDelete(null)}
-          onConfirm={() => {
-            planner.deleteProject(projectToDelete.id)
-            setProjectToDelete(null)
-            setView('dashboard')
-          }}
-        />
-      )}
-    </div>
+        {projectToDelete && (
+          <ConfirmDialog
+            title="Delete project?"
+            message={(() => {
+              const n = data.tasks.filter((t) => t.projectId === projectToDelete.id).length
+              return `"${projectToDelete.name}" will be deleted. ${
+                n === 0 ? 'It has no tasks.' : `Its ${n} ${n === 1 ? 'task' : 'tasks'} will be kept and moved to "No project".`
+              }`
+            })()}
+            confirmLabel="Delete project"
+            onCancel={() => setProjectToDelete(null)}
+            onConfirm={() => {
+              planner.deleteProject(projectToDelete.id)
+              setProjectToDelete(null)
+              setView('dashboard')
+            }}
+          />
+        )}
+      </div>
+    </CategoriesContext.Provider>
   )
 }

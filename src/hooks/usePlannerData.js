@@ -8,6 +8,12 @@ import { normalizeRepeat, withAnchor } from '../lib/repeat'
 import { createTask, normalizeSubtasks, setTaskStatus, toggleTaskCompletion } from '../lib/tasks'
 import { createProject, PROJECT_COLORS } from '../lib/projects'
 import { moveTaskTo } from '../lib/planner'
+import {
+  addCategory as addCategoryTo,
+  deleteCategory as deleteCategoryFrom,
+  editCategory as editCategoryIn,
+  moveCategory as moveCategoryIn,
+} from '../lib/categories'
 import { normalizeDuration, normalizeTime } from '../lib/time'
 import { isValidDateKey } from '../lib/dates'
 
@@ -158,6 +164,24 @@ export function usePlannerData() {
     }))
   }, [])
 
+  // ---------- Categories ----------
+  const addCategory = useCallback((fields) => {
+    setData((d) => ({ ...d, categories: addCategoryTo(d.categories, fields) }))
+  }, [])
+
+  const editCategory = useCallback((id, fields) => {
+    setData((d) => ({ ...d, categories: editCategoryIn(d.categories, id, fields) }))
+  }, [])
+
+  const moveCategory = useCallback((id, direction) => {
+    setData((d) => ({ ...d, categories: moveCategoryIn(d.categories, id, direction) }))
+  }, [])
+
+  /** Delete a category; its tasks move to `moveTo`. */
+  const deleteCategory = useCallback((id, moveTo) => {
+    setData((d) => ({ ...d, ...deleteCategoryFrom(d.categories, d.tasks, id, moveTo, d.settings.defaultCategory) }))
+  }, [])
+
   const updateSettings = useCallback((changes) => {
     setData((d) => ({ ...d, settings: { ...d.settings, ...changes } }))
   }, [])
@@ -183,6 +207,10 @@ export function usePlannerData() {
     editProject,
     toggleProjectComplete,
     deleteProject,
+    addCategory,
+    editCategory,
+    moveCategory,
+    deleteCategory,
     updateSettings,
     replaceAll,
   }

@@ -2,7 +2,9 @@
 // These are "pure" functions: give them tasks and a date, they return a result.
 // That makes them easy to test (see tasks.test.js).
 
-import { CATEGORIES, PRIORITIES, STATUSES, DEFAULT_CATEGORY, DEFAULT_PRIORITY, DEFAULT_STATUS, getPriority } from './constants'
+import { PRIORITIES, STATUSES, DEFAULT_PRIORITY, DEFAULT_STATUS, getPriority } from './constants'
+
+const DEFAULT_CATEGORY = 'personal' // fallback only; the real default is chosen in Settings
 import { addDays, daysBetween, isValidDateKey, toDateKey } from './dates'
 import { nextDueDate, normalizeRepeat, withAnchor } from './repeat'
 import { compareByTime, normalizeDuration, normalizeTime } from './time'
@@ -164,7 +166,8 @@ export function normalizeTask(raw) {
   if (!raw || typeof raw !== 'object') return null
   if (typeof raw.id !== 'string' || !raw.id) return null
   if (typeof raw.title !== 'string' || !raw.title.trim()) return null
-  const validCategory = CATEGORIES.some((c) => c.id === raw.category)
+  // The category is checked against your category list when the whole planner is loaded.
+  const validCategory = typeof raw.category === 'string' && raw.category !== ''
   const validPriority = PRIORITIES.some((p) => p.id === raw.priority)
   return {
     id: raw.id,
