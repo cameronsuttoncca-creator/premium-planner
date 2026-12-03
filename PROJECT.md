@@ -406,4 +406,5 @@ All features requested from the TASK & TO-DO spreadsheet (order in D14) are now 
 - Google Calendar connection
 - More finance modules (goals, debt payoff, savings)
 - Fitness, reading, travel, bucket list, meal planning, studying, Air Force prep tracker
+- **Separate bills from tasks (Cameron wants this later):** today a bill is a task with an amount, so bills also show on Today, Upcoming, the Planner and in task counts. Make bills their own thing that appears only on the Bills page (and the Dashboard bills card). To discuss: whether bills still show anywhere in the Planner, how paying a bill works without a checkbox task, and moving existing bills over safely (with a backup copy, like earlier upgrades).
 - **Phone-first redesign (Cameron wants this later):** make the installed app look and feel more like a native app, with much less scrolling (the layout was designed for desktop first). Ideas to discuss: a bottom tab bar instead of the top menu, compact cards, collapsible sections, full-screen forms.
