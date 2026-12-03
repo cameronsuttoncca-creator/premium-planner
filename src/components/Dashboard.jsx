@@ -1,0 +1,334 @@
+// The Dashboard: the page the app opens on. Greeting + today's tasks at the top,
+// then an overview: overdue alert, stats, bills, this week, projects, waiting.
+
+import { useState } from 'react'
+import { formatDueLabel, formatLongDate, fromDateKey, greetingFor, todayKey } from '../lib/dates'
+import { countCompletedThisWeek, getTodayGroups } from '../lib/tasks'
+import { billsComingUp, clockKey, completedPerDay, streak, upNext, waitingTasks, weekSummary } from '../lib/dashboard'
+import { formatDuration, formatTime, formatTimeRange, plannedTime } from '../lib/time'
+import { projectProgress, splitProjects } from '../lib/projects'
+import { TaskItem } from './TaskItem'
+import { ArrowIcon, ClockIcon, PlusIcon, RepeatIcon } from './Icons'
+
+const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+function Card({ title, action, className = '', children, label }) {
+  return (
+    <section className={`dash-card ${className}`} aria-label={label ?? title}>
+      {(title || action) && (
+        <header className="dash-card-head">
+          {title && <h2>{title}</h2>}
+          {action}
+        </header>
+      )}
+      {children}
+    </section>
+  )
+}
+
+function LinkButton({ onClick, children }) {
+  return (
+    <button type="button" className="dash-link" onClick={onClick}>
+      {children} <ArrowIcon size={14} />
+    </button>
+  )
+}
+
+/** Small column chart: tasks completed per day. One series, so no legend; hover or focus a day for its value. */
+function CompletionChart({ days, today }) {
+  const [active, setActive] = useState(null)
+  const max = Math.max(1, ...days.map((d) => d.count))
+  const total = days.reduce((n, d) => n + d.count, 0)
+  const label = (d) => `${d.key === today ? 'Today' : fmt(d.key, { weekday: 'short', month: 'short', day: 'numeric' })}: ${plural(d.count, 'task')} done`
+  return (
+    <figure className="chart">
+      <figcaption className="chart-title">
+        Completed per day, last 14 days <span className="chart-total">{total} total</span>
+      </figcaption>
+      <div className="chart-plot" onMouseLeave={() => setActive(null)}>
+        <span className="chart-max" aria-hidden="true">
+          {max}
+        </span>
+        <div className="chart-gridline" aria-hidden="true" />
+        <div className="chart-cols" aria-hidden="true">
+          {days.map((d, i) => (
+            <div
+              key={d.key}
+              className={`chart-col ${active === i ? 'is-active' : ''}`}
+              onMouseEnter={() => setActive(i)}
+            >
+              <div
+                className={`chart-bar ${d.count === 0 ? 'is-zero' : ''} ${d.key === today ? 'is-today' : ''}`}
+                style={{ height: d.count === 0 ? '2px' : `${(d.count / max) * 100}%` }}
+              />
+              {active === i && <div className="chart-tip">{label(d)}</div>}
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="chart-axis" aria-hidden="true">
+        <span>{fmt(days[0].key, { month: 'short', day: 'numeric' })}</span>
+        <span>Today</span>
+      </div>
+      <table className="visually-hidden">
+        <caption>Tasks completed per day, last 14 days</caption>
+        <tbody>
+          {days.map((d) => (
+            <tr key={d.key}>
+              <th scope="row">{d.key === today ? 'Today' : fmt(d.key, { weekday: 'short', month: 'short', day: 'numeric' })}</th>
+              <td>{d.count}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </figure>
+  )
+}
+
+export function DashboardView({
+  tasks,
+  projects,
+  name,
+  now,
+  onAdd,
+  onNavigate,
+  onOpenDay,
+  onGoToSettings,
+  ...itemProps
+}) {
+  const today = todayKey(now)
+  const { overdue, dueToday, waiting, doneToday } = getTodayGroups(tasks, today)
+  const remaining = overdue.length + dueToday.length
+  const total = remaining + doneToday.length
+  const pct = total === 0 ? 0 : Math.round((doneToday.length / total) * 100)
+  const time = plannedTime([...overdue, ...dueToday, ...waiting, ...doneToday])
+  const next = upNext(tasks, today, clockKey(now))
+  const week = weekSummary(tasks, today)
+  const bills = billsComingUp(tasks, today)
+  const waitingList = waitingTasks(tasks)
+  const perDay = completedPerDay(tasks, today)
+  const streakDays = streak(tasks, today)
+  const doneThisWeek = countCompletedThisWeek(tasks, today)
+  const activeProjects = splitProjects(projects).active
+  const { onEdit } = itemProps
+
+  return (
+    <div className="view is-wide dashboard">
+      <header className="view-header">
+        <div>
+          <p className="eyebrow">{formatLongDate(now)}</p>
+          <h1>
+            {greetingFor(now)}
+            {name ? `, ${name}` : ''}
+          </h1>
+          <p className="subtitle">
+            {remaining === 0
+              ? total === 0
+                ? 'Nothing scheduled for today.'
+                : 'Everything for today is done. Nice work.'
+              : `You have ${plural(remaining, 'task')} left today.`}
+            {time.planned > 0 && ` ${formatDuration(time.planned)} planned.`}
+          </p>
+        </div>
+        <button type="button" className="button button-primary" onClick={() => onAdd(today)}>
+          <PlusIcon size={16} /> Add task
+        </button>
+      </header>
+
+      {!name && (
+        <div className="notice">
+          Want a personal greeting?{' '}
+          <button type="button" className="text-button" onClick={onGoToSettings}>
+            Add your name in Settings
+          </button>
+        </div>
+      )}
+
+      {overdue.length > 0 && (
+        <section className="dash-alert" aria-label="Overdue">
+          <div>
+            <strong>
+              {plural(overdue.length, 'overdue task')}
+            </strong>
+            <span className="dash-alert-list">
+              {overdue
+                .slice(0, 3)
+                .map((t) => t.title)
+                .join(' · ')}
+              {overdue.length > 3 ? ` · +${overdue.length - 3} more` : ''}
+            </span>
+          </div>
+          <button type="button" className="button button-ghost button-small" onClick={() => onNavigate('today')}>
+            Review in Today
+          </button>
+        </section>
+      )}
+
+      <div className="dash-top">
+        <Card title="Today" action={<LinkButton onClick={() => onNavigate('today')}>Open Today</LinkButton>} className="dash-today">
+          {next && (
+            <p className="up-next">
+              <ClockIcon size={16} />
+              <span className="up-next-label">{next.now ? 'Now' : 'Up next'}</span>
+              <span className="up-next-time">
+                {next.now ? formatTimeRange(next.task.time, next.task.duration) : formatTime(next.task.time)}
+              </span>
+              <button type="button" className="up-next-title" onClick={() => onEdit(next.task)}>
+                {next.task.title}
+              </button>
+            </p>
+          )}
+          {total > 0 && (
+            <div className="dash-progress" aria-label={`${pct}% of today's tasks done`}>
+              <div className="progress-text">
+                <span>
+                  {doneToday.length} of {total} done
+                </span>
+                {time.planned > 0 && (
+                  <span>
+                    {formatDuration(time.planned)} planned · {formatDuration(time.done)} done
+                  </span>
+                )}
+              </div>
+              <div className="progress-track">
+                <div className="progress-fill" style={{ width: `${pct}%` }} />
+              </div>
+            </div>
+          )}
+          {dueToday.length + doneToday.length > 0 ? (
+            <ul className="task-list">
+              {[...dueToday, ...doneToday].map((t) => (
+                <TaskItem key={t.id} task={t} today={today} showDate={false} {...itemProps} />
+              ))}
+            </ul>
+          ) : (
+            <p className="dash-empty">
+              {remaining > 0 ? 'Nothing else due today, just the overdue tasks above.' : 'No tasks due today.'}
+            </p>
+          )}
+        </Card>
+
+        <div className="dash-side">
+          <Card title="Your stats" className="dash-stats">
+            <div className="stat-row">
+              <div className="stat">
+                <span className="stat-value">{doneThisWeek}</span>
+                <span className="stat-label">done in the last 7 days</span>
+              </div>
+              <div className="stat">
+                <span className="stat-value">{streakDays}</span>
+                <span className="stat-label">{streakDays === 1 ? 'day streak' : 'days streak'}</span>
+              </div>
+            </div>
+            <CompletionChart days={perDay} today={today} />
+          </Card>
+
+          <Card title="Bills & payments" label="Bills and payments, next 14 days">
+            <p className="dash-sub">Finance tasks in the next 14 days</p>
+            {bills.length === 0 ? (
+              <p className="dash-empty">No bills due in the next 14 days.</p>
+            ) : (
+              <ul className="dash-list">
+                {bills.slice(0, 6).map((b) => (
+                  <li key={b.id} className={`dash-row ${b.preview ? 'is-preview' : ''}`} data-testid="bill">
+                    <span className={`dash-date ${!b.preview && b.date < today ? 'is-overdue' : ''}`}>
+                      {formatDueLabel(b.date, today)}
+                    </span>
+                    {b.preview ? (
+                      <span className="dash-title" title="Preview of a repeating task">
+                        <RepeatIcon size={12} /> {b.task.title}
+                      </span>
+                    ) : (
+                      <button type="button" className="dash-title" onClick={() => onEdit(b.task)}>
+                        {b.task.title}
+                      </button>
+                    )}
+                  </li>
+                ))}
+                {bills.length > 6 && <li className="dash-more">+{bills.length - 6} more</li>}
+              </ul>
+            )}
+          </Card>
+        </div>
+      </div>
+
+      <Card title="This week" action={<LinkButton onClick={() => onOpenDay(today)}>Open Planner</LinkButton>}>
+        <div className="week-strip">
+          {week.map((d) => (
+            <button
+              key={d.key}
+              type="button"
+              className={`strip-day ${d.key === today ? 'is-today' : ''} ${d.key < today ? 'is-past' : ''}`}
+              onClick={() => onOpenDay(d.key)}
+              aria-label={`${fmt(d.key, { weekday: 'long', month: 'long', day: 'numeric' })}: ${plural(d.open, 'open task')}, ${d.done} done${d.planned ? `, ${formatDuration(d.planned)} planned` : ''}. Open in Planner`}
+              data-day={d.key}
+            >
+              <span className="strip-name">{fmt(d.key, { weekday: 'short' })}</span>
+              <span className="strip-num">{Number(d.key.slice(8))}</span>
+              <span className="strip-count">
+                {d.open === 0 && d.done === 0 && 'Free'}
+                {d.open > 0 && plural(d.open, 'task')}
+                {d.done > 0 && (
+                  <span className="strip-done">
+                    {d.open > 0 ? ' · ' : ''}
+                    {d.done} done
+                  </span>
+                )}
+              </span>
+              <span className="strip-planned">{d.planned ? formatDuration(d.planned) : ' '}</span>
+            </button>
+          ))}
+        </div>
+      </Card>
+
+      <div className="dash-bottom">
+        <Card title="Projects">
+          {activeProjects.length === 0 ? (
+            <p className="dash-empty">No active projects.</p>
+          ) : (
+            <ul className="dash-list">
+              {activeProjects.map((p) => {
+                const prog = projectProgress(tasks, p.id)
+                const pctP = prog.total === 0 ? 0 : Math.round((prog.done / prog.total) * 100)
+                return (
+                  <li key={p.id} className="dash-project" data-testid="dash-project">
+                    <button type="button" className="dash-project-name" onClick={() => onNavigate(`project:${p.id}`)}>
+                      <span className="diamond" style={{ '--project': p.color }} />
+                      {p.name}
+                    </button>
+                    <span className="dash-project-meta">
+                      {prog.total === 0 ? 'No tasks yet' : `${prog.done}/${prog.total} done`}
+                      {p.targetDate && ` · target ${fmt(p.targetDate, { month: 'short', day: 'numeric' })}`}
+                    </span>
+                    <div className="progress-track small" aria-label={`${pctP}% done`}>
+                      <div className="progress-fill" style={{ width: `${pctP}%`, background: p.color }} />
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </Card>
+
+        <Card title="Waiting on others">
+          {waitingList.length === 0 ? (
+            <p className="dash-empty">Nothing waiting on others.</p>
+          ) : (
+            <ul className="dash-list">
+              {waitingList.slice(0, 6).map((t) => (
+                <li key={t.id} className="dash-row" data-testid="waiting">
+                  <span className="dash-date">{t.dueDate ? formatDueLabel(t.dueDate, today) : 'No date'}</span>
+                  <button type="button" className="dash-title" onClick={() => onEdit(t)}>
+                    {t.title}
+                  </button>
+                </li>
+              ))}
+              {waitingList.length > 6 && <li className="dash-more">+{waitingList.length - 6} more</li>}
+            </ul>
+          )}
+        </Card>
+      </div>
+    </div>
+  )
+}

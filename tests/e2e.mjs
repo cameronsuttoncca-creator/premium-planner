@@ -42,7 +42,7 @@ async function step(name, fn) {
     ])
     results.push(`PASS  ${name}`)
   } catch (e) {
-    results.push(`FAIL  ${name}\n      ${e.message.split('\n')[0]}`)
+    results.push(`FAIL  ${name}\n      ${process.env.VERBOSE ? e.message.split('\n').slice(0, 8).join(' | ') : e.message.split('\n')[0]}`)
   } finally {
     clearTimeout(timer)
   }
@@ -75,11 +75,13 @@ async function addTask({ title, due, priority, category, notes }) {
 
 await page.goto(URL)
 
-await step('App opens on Today with a greeting', async () => {
+await step('App opens on the Dashboard with a greeting', async () => {
   await page.getByRole('heading', { level: 1 }).waitFor()
   const h1 = await page.getByRole('heading', { level: 1 }).textContent()
   assert.match(h1, /^Good (morning|afternoon|evening)$/)
-  assert.equal(await page.locator('.nav-item.is-active').textContent(), 'Today')
+  assert.equal(await page.locator('.nav-item.is-active').textContent(), 'Dashboard')
+  await page.screenshot({ path: `${OUT}/01-empty-dashboard.png` })
+  await page.locator('.nav-item', { hasText: 'Today' }).click()
   await page.screenshot({ path: `${OUT}/01-empty-today.png` })
 })
 
@@ -252,6 +254,10 @@ await step('Delete from inside the edit form', async () => {
 })
 
 
+async function reloadToToday() {
+  await page.reload()
+  await page.locator('.nav-item', { hasText: 'Today' }).click()
+}
 const goTo = (name) => page.locator('.nav-item', { hasText: name }).click()
 const section = (name) => page.locator('.task-section', { has: page.getByRole('heading', { name: new RegExp(`^${name}`) }) })
 
@@ -568,7 +574,7 @@ await step('Settings: save name and it appears in the greeting', async () => {
 
 let backupPath
 await step('Data is still there after closing and reopening (page reload)', async () => {
-  await page.reload()
+  await reloadToToday()
   assert.match(await page.getByRole('heading', { level: 1 }).textContent(), /, Cameron$/)
   assert.equal(await taskByTitle('Run 2 miles').count(), 1)
   assert.match(await taskByTitle('Run 2 miles').textContent(), /Air Force Prep/)
@@ -597,7 +603,7 @@ await step('Download backup creates a valid file', async () => {
 await step('Restore from backup (with confirmation) brings tasks back', async () => {
   // wipe everything, then restore
   await page.evaluate(() => localStorage.clear())
-  await page.reload()
+  await reloadToToday()
   assert.equal(await tasks().count(), 0)
   await page.locator('.nav-item', { hasText: 'Settings' }).click()
   await page.getByTestId('import-input').setInputFiles(backupPath)
@@ -607,7 +613,7 @@ await step('Restore from backup (with confirmation) brings tasks back', async ()
   await page.locator('.nav-item', { hasText: 'Today' }).click()
   assert.equal(await taskByTitle('Run 2 miles').count(), 1)
   assert.match(await taskByTitle('Run 2 miles').textContent(), /1\/2/)
-  await page.reload()
+  await reloadToToday()
   assert.equal(await taskByTitle('Run 2 miles').count(), 1)
 })
 
@@ -638,7 +644,7 @@ await step('Upgrade: data saved by the old version gets projects automatically',
     ],
   }
   await page.evaluate((d) => localStorage.setItem('premium-planner:data', JSON.stringify(d)), v1)
-  await page.reload()
+  await reloadToToday()
   assert.match(await taskByTitle('Log Apple Music payment').textContent(), /Personal Finances/)
   assert.doesNotMatch(await taskByTitle('Something else').textContent(), /Personal Finances|Air Force/)
   assert.match(await projectNav('Personal Finances').textContent(), /1/)
@@ -856,6 +862,98 @@ await step('Times: saved after reload', async () => {
   await page.reload()
   await page.locator('.nav-item', { hasText: 'Today' }).click()
   assert.match(await taskByTitle('Evening study').textContent(), /7:30 – 8:45 PM · 1h 15m/)
+})
+
+// ---------- Dashboard ----------
+const dashCard = (name) => page.locator('section.dash-card', { has: page.locator('h2', { hasText: name }) })
+
+await step('Dashboard: opens first, with greeting, overdue alert and today\'s tasks', async () => {
+  const at = (daysAgo) => new Date(Date.now() - daysAgo * 86400000).toISOString()
+  const t = (id, title, o = {}) => ({ id, title, dueDate: TODAY, createdAt: '2026-12-01T12:00:00', ...o })
+  const data = {
+    version: 2,
+    settings: { name: 'Cameron', lastBackupAt: null },
+    projects: [
+      { id: 'proj-air-force', name: 'Air Force Preparation', color: '#7db8ff', targetDate: plus(40) },
+      { id: 'proj-finances', name: 'Personal Finances', color: '#5fd47f' },
+    ],
+    tasks: [
+      t('o', 'Old chore', { dueDate: plus(-2) }),
+      t('late', 'Timed later', { time: '23:59', duration: 1 }),
+      t('run', 'Run 2 miles', { projectId: 'proj-air-force', duration: 30 }),
+      t('done', 'Done today', { completed: true, completedAt: at(0), projectId: 'proj-air-force' }),
+      t('y', 'Did yesterday', { dueDate: plus(-1), completed: true, completedAt: at(1) }),
+      t('rent', 'Pay rent', { category: 'finance', dueDate: plus(3), repeat: { unit: 'week', interval: 1 } }),
+      t('wait', 'Hear back from recruiter', { status: 'waiting', dueDate: plus(2) }),
+    ],
+  }
+  await page.evaluate((d) => localStorage.setItem('premium-planner:data', JSON.stringify(d)), data)
+  await page.reload()
+  assert.equal(await page.locator('.nav-item.is-active').textContent(), 'Dashboard')
+  assert.match(await page.getByRole('heading', { level: 1 }).textContent(), /, Cameron$/)
+  const alert = page.getByRole('region', { name: 'Overdue' })
+  assert.match(await alert.textContent(), /1 overdue task.*Old chore/)
+  const today = dashCard('Today')
+  assert.deepEqual(await today.locator('.task-title').allTextContents(), ['Timed later', 'Run 2 miles', 'Done today'])
+  assert.match(await today.getByTestId('task').last().getAttribute('class'), /is-done/)
+  assert.match(await today.textContent(), /1 of 4 done/)
+  await page.setViewportSize({ width: 1280, height: 1500 })
+  await page.screenshot({ path: `${OUT}/23-dashboard.png` })
+  await page.setViewportSize({ width: 1280, height: 820 })
+})
+
+await step('Dashboard: "Up next" shows the next timed task', async () => {
+  const d = new Date()
+  if (d.getHours() === 23 && d.getMinutes() >= 58) return // too close to midnight to check
+  assert.match(await page.locator('.up-next').textContent(), /Up next.*11:59 PM.*Timed later/)
+})
+
+await step('Dashboard: ticking a task here works and updates stats', async () => {
+  const stat = page.locator('.stat').first().locator('.stat-value')
+  const before = Number(await stat.textContent())
+  await page.getByRole('button', { name: 'Mark "Run 2 miles" as done' }).click()
+  assert.equal(Number(await stat.textContent()), before + 1)
+  assert.match(await dashCard('Today').textContent(), /2 of 4 done/)
+  await page.getByRole('button', { name: 'Mark "Run 2 miles" as not done' }).click()
+  assert.equal(Number(await stat.textContent()), before)
+})
+
+await step('Dashboard: streak and 14-day chart', async () => {
+  assert.equal(await page.locator('.stat').nth(1).textContent(), '2days streak')
+  assert.equal(await page.locator('.chart-col').count(), 14)
+  await page.locator('.chart-col').last().hover()
+  assert.equal(await page.locator('.chart-tip').textContent(), 'Today: 1 task done')
+  assert.equal(await page.locator('.chart table tr').count(), 14, 'table version for screen readers')
+})
+
+await step('Dashboard: bills (with repeat preview), waiting and projects cards', async () => {
+  const bills = await page.getByTestId('bill').allTextContents()
+  assert.equal(bills.length, 2)
+  assert.ok(bills.every((b) => b.includes('Pay rent')))
+  assert.match(await page.getByTestId('bill').nth(1).getAttribute('class'), /is-preview/)
+  assert.match(await page.getByTestId('waiting').textContent(), /Hear back from recruiter/)
+  const af = page.getByTestId('dash-project').filter({ hasText: 'Air Force Preparation' })
+  assert.match(await af.textContent(), /1\/2 done · target/)
+})
+
+await step('Dashboard: project name opens the project page', async () => {
+  await page.getByTestId('dash-project').filter({ hasText: 'Air Force Preparation' }).getByRole('button').click()
+  assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Air Force Preparation')
+  await page.locator('.nav-item', { hasText: 'Dashboard' }).click()
+})
+
+await step('Dashboard: a day in "This week" opens the Planner on that week', async () => {
+  const strip = page.locator(`.strip-day[data-day="${TODAY}"]`)
+  assert.match(await strip.getAttribute('class'), /is-today/)
+  await strip.click()
+  assert.equal(await page.locator('.nav-item.is-active').textContent(), 'Planner')
+  await col(TODAY).waitFor()
+  await page.locator('.nav-item', { hasText: 'Dashboard' }).click()
+})
+
+await step('Dashboard: "Review in Today" goes to Today', async () => {
+  await page.getByRole('button', { name: 'Review in Today' }).click()
+  assert.match(await page.locator('.nav-item.is-active').textContent(), /^Today/)
 })
 
 await step('No errors in the browser console', async () => {

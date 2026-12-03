@@ -12,6 +12,7 @@ import { TaskForm } from './components/TaskForm'
 import { ConfirmDialog } from './components/Modal'
 import { ProjectForm, ProjectView } from './components/Projects'
 import { PlannerView } from './components/Planner'
+import { DashboardView } from './components/Dashboard'
 
 export default function App() {
   const planner = usePlannerData()
@@ -19,7 +20,8 @@ export default function App() {
   const now = useNow()
   const today = todayKey(now)
 
-  const [view, setView] = useState('today') // the app always opens on Today
+  const [view, setView] = useState('dashboard') // the app always opens on the Dashboard
+  const [plannerDate, setPlannerDate] = useState(null) // a day to open the Planner on (from the Dashboard)
   const [form, setForm] = useState(null) // null | { task } | { defaultDueDate }
   const [toDelete, setToDelete] = useState(null)
   const [projectForm, setProjectForm] = useState(null) // null | { project } | {} for new
@@ -29,8 +31,8 @@ export default function App() {
   const projectsById = Object.fromEntries(data.projects.map((p) => [p.id, p]))
   const projectCounts = Object.fromEntries(data.projects.map((p) => [p.id, countOpenInProject(data.tasks, p.id)]))
   const currentProject = view.startsWith('project:') ? projectsById[view.slice(8)] : null
-  // If the open project was deleted, fall back to Today.
-  const shownView = view.startsWith('project:') && !currentProject ? 'today' : view
+  // If the open project was deleted, fall back to the Dashboard.
+  const shownView = view.startsWith('project:') && !currentProject ? 'dashboard' : view
 
   const counts = {
     today: countTodayRemaining(data.tasks, today),
@@ -47,12 +49,20 @@ export default function App() {
     currentProjectId: currentProject?.id,
   }
   const onAdd = (defaultDueDate) => setForm({ defaultDueDate })
+  const selectView = (id) => {
+    if (id === 'planner') setPlannerDate(null) // the sidebar always opens the Planner on this week
+    setView(id)
+  }
+  const openDay = (key) => {
+    setPlannerDate(key)
+    setView('planner')
+  }
 
   return (
     <div className="app">
       <Sidebar
         view={shownView}
-        onSelect={setView}
+        onSelect={selectView}
         counts={counts}
         projects={projects}
         projectCounts={projectCounts}
@@ -74,6 +84,19 @@ export default function App() {
           </div>
         )}
 
+        {shownView === 'dashboard' && (
+          <DashboardView
+            tasks={data.tasks}
+            projects={data.projects}
+            name={data.settings.name}
+            now={now}
+            onAdd={onAdd}
+            onNavigate={selectView}
+            onOpenDay={openDay}
+            onGoToSettings={() => setView('settings')}
+            {...itemProps}
+          />
+        )}
         {shownView === 'today' && (
           <TodayView
             tasks={data.tasks}
@@ -87,6 +110,8 @@ export default function App() {
         {shownView === 'upcoming' && <UpcomingView tasks={data.tasks} now={now} onAdd={onAdd} {...itemProps} />}
         {shownView === 'planner' && (
           <PlannerView
+            key={plannerDate ?? 'this-week'}
+            initialDate={plannerDate}
             tasks={data.tasks}
             projects={data.projects}
             now={now}
@@ -180,7 +205,7 @@ export default function App() {
           onConfirm={() => {
             planner.deleteProject(projectToDelete.id)
             setProjectToDelete(null)
-            setView('today')
+            setView('dashboard')
           }}
         />
       )}
