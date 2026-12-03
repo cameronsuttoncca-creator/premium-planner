@@ -868,6 +868,7 @@ h3 {
 /* ---------- Form fields ---------- */
 input[type='text'],
 input[type='date'],
+input[type='time'],
 select,
 textarea {
   width: 100%;
@@ -1094,7 +1095,7 @@ input[type='number'] {
   flex-wrap: wrap;
 }
 
-.segmented {
+.view-switch {
   display: inline-flex;
   padding: 3px;
   border-radius: var(--radius-sm);
@@ -1102,7 +1103,7 @@ input[type='number'] {
   border: 1px solid var(--border);
 }
 
-.segmented button {
+.view-switch button {
   border: 0;
   background: transparent;
   color: var(--text-muted);
@@ -1112,7 +1113,7 @@ input[type='number'] {
   border-radius: 6px;
 }
 
-.segmented button[aria-pressed='true'] {
+.view-switch button[aria-pressed='true'] {
   background: var(--accent-soft);
   color: var(--text);
 }
@@ -1499,6 +1500,66 @@ input[type='number'] {
 
 .preview-list {
   max-width: 520px;
+}
+
+/* ---------- Times & duration ---------- */
+.segmented.wrap {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.segmented.wrap .segment {
+  flex: 1 0 auto;
+  padding: 7px 9px;
+  font-size: 13px;
+}
+
+.duration-custom {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  align-items: center;
+  max-width: 260px;
+}
+
+.duration-custom input {
+  width: 80px;
+}
+
+.duration-custom span {
+  color: var(--text-muted);
+}
+
+.day-total {
+  margin: -6px 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.day-panel-total {
+  margin-left: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.plan-time {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.plan-meta {
+  flex-wrap: wrap;
+  row-gap: 1px;
+}
+
+.chip-time {
+  flex: none;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
 }
 
 /* ---------- Smaller screens (basic support; desktop is the priority) ---------- */

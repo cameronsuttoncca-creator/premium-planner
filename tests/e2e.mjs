@@ -786,6 +786,78 @@ await step('Planner: next month shows a preview of a monthly bill', async () => 
   await page.getByRole('button', { name: 'This month' }).click()
 })
 
+// ---------- Times & duration ----------
+const durationButton = (label) => page.getByRole('dialog').locator('label.segment').filter({ hasText: new RegExp(`^${label}$`) })
+const todaySection = () => page.locator('.task-section').filter({ has: page.locator('h3', { hasText: /^Today\d/ }) })
+
+await step('Times: add a task with a time and a quick duration', async () => {
+  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  await page.getByRole('button', { name: 'Add task' }).first().click()
+  await page.getByPlaceholder('What needs to get done?').fill('Morning workout')
+  await page.getByLabel('Time', { exact: true }).fill('07:00')
+  await durationButton('1h').click()
+  await page.getByRole('dialog').getByText('7:00 – 8:00 AM').waitFor()
+  await page.screenshot({ path: `${OUT}/21-time-form.png` })
+  await page.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
+  assert.match(await taskByTitle('Morning workout').textContent(), /7:00 – 8:00 AM · 1h/)
+})
+
+await step('Times: custom duration (and a bad one is rejected)', async () => {
+  await page.getByRole('button', { name: 'Add task' }).first().click()
+  await page.getByPlaceholder('What needs to get done?').fill('Evening study')
+  await page.getByLabel('Time', { exact: true }).fill('19:30')
+  await durationButton('Custom').click()
+  await page.getByLabel('Duration hours').fill('0')
+  await page.getByLabel('Duration minutes').fill('0')
+  await page.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
+  await page.getByText(/Custom duration must be/).waitFor()
+  await page.getByLabel('Duration hours').fill('1')
+  await page.getByLabel('Duration minutes').fill('15')
+  await page.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
+  assert.match(await taskByTitle('Evening study').textContent(), /7:30 – 8:45 PM · 1h 15m/)
+})
+
+await step('Times: timed tasks come first in time order', async () => {
+  const titles = await todaySection().getByTestId('task').locator('.task-title').allTextContents()
+  assert.deepEqual(titles.slice(0, 2), ['Morning workout', 'Evening study'])
+})
+
+await step('Times: Today shows planned time', async () => {
+  assert.match(await page.locator('.progress-card').textContent(), /2h 15m planned · 0m done/)
+  await page.getByRole('button', { name: 'Mark "Morning workout" as done' }).click()
+  assert.match(await page.locator('.progress-card').textContent(), /2h 15m planned · 1h done/)
+  await page.getByRole('button', { name: 'Mark "Morning workout" as not done' }).click()
+})
+
+await step('Times: editing shows saved values; clearing the time keeps the duration', async () => {
+  await page.getByRole('button', { name: 'Edit "Morning workout"' }).click()
+  assert.equal(await page.getByLabel('Time', { exact: true }).inputValue(), '07:00')
+  assert.match(await durationButton('1h').getAttribute('class'), /is-selected/)
+  await page.getByRole('button', { name: 'Clear time' }).click()
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  const text = await taskByTitle('Morning workout').textContent()
+  assert.match(text, /1h/)
+  assert.doesNotMatch(text, /AM/)
+  const saved = await storedTask('Morning workout')
+  assert.equal(saved.time, null)
+  assert.equal(saved.duration, 60)
+})
+
+await step('Times: Planner shows times and each day\'s planned total', async () => {
+  await page.locator('.nav-item', { hasText: 'Planner' }).click()
+  assert.match(await col(TODAY).getByTestId('plan-card').filter({ hasText: 'Evening study' }).textContent(), /7:30p1h 15m/)
+  assert.equal(await col(TODAY).locator('.day-total').textContent(), '2h 15m planned')
+  const first = await col(TODAY).getByTestId('plan-card').first().textContent()
+  assert.ok(first.startsWith('Evening study'), `timed task first, got ${first}`)
+  await page.screenshot({ path: `${OUT}/22-planner-times.png` })
+})
+
+await step('Times: saved after reload', async () => {
+  await page.reload()
+  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  assert.match(await taskByTitle('Evening study').textContent(), /7:30 – 8:45 PM · 1h 15m/)
+})
+
 await step('No errors in the browser console', async () => {
   assert.deepEqual(errors, [])
 })

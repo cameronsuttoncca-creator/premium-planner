@@ -5,7 +5,8 @@ import { getCategory, getPriority, getStatus } from '../lib/constants'
 import { formatDueLabel } from '../lib/dates'
 import { isOpen, subtaskProgress } from '../lib/tasks'
 import { describeRepeat } from '../lib/repeat'
-import { CheckIcon, ChecklistIcon, CloseIcon, RepeatIcon, ChevronIcon, NoteIcon, PencilIcon, RestoreIcon, TrashIcon } from './Icons'
+import { describeTime } from '../lib/time'
+import { CheckIcon, ChecklistIcon, ClockIcon, CloseIcon, RepeatIcon, ChevronIcon, NoteIcon, PencilIcon, RestoreIcon, TrashIcon } from './Icons'
 import { StatusMenu } from './StatusMenu'
 import { SubtaskList } from './Subtasks'
 
@@ -31,6 +32,7 @@ export function TaskItem({
   const steps = subtaskProgress(task)
   const project = task.projectId && task.projectId !== currentProjectId ? projectsById?.[task.projectId] : null
   const [open, setOpen] = useState(false)
+  const timeText = describeTime(task)
 
   return (
     <li
@@ -69,6 +71,12 @@ export function TaskItem({
             </span>
             {showDate && task.dueDate && (
               <span className={`meta-item ${overdue ? 'is-overdue' : ''}`}>{formatDueLabel(task.dueDate, today)}</span>
+            )}
+            {timeText && (
+              <span className="meta-item" title="Time and duration">
+                <ClockIcon size={14} />
+                {timeText}
+              </span>
             )}
             {project && (
               <span className="meta-item project-tag" style={{ '--project': project.color }}>

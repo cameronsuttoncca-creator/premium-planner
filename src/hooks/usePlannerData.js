@@ -8,6 +8,7 @@ import { normalizeRepeat, withAnchor } from '../lib/repeat'
 import { createTask, normalizeSubtasks, setTaskStatus, toggleTaskCompletion } from '../lib/tasks'
 import { createProject, PROJECT_COLORS } from '../lib/projects'
 import { moveTaskTo } from '../lib/planner'
+import { normalizeDuration, normalizeTime } from '../lib/time'
 import { isValidDateKey } from '../lib/dates'
 
 export function usePlannerData() {
@@ -57,6 +58,8 @@ export function usePlannerData() {
             priority: fields.priority,
             category: fields.category,
             projectId: fields.projectId || null,
+            time: normalizeTime(fields.time),
+            duration: normalizeDuration(fields.duration),
             subtasks: normalizeSubtasks(fields.subtasks),
             repeat: sameSchedule ? t.repeat : withAnchor(repeat, dueDate),
             updatedAt: new Date().toISOString(),

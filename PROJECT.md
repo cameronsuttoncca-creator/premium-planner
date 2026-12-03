@@ -1,6 +1,6 @@
 # Premium Planner: Project Document
 
-_Last updated: December 3, 2026 (after Step 4: Weekly & Monthly planner)_
+_Last updated: December 3, 2026 (after Step 5: Times & duration)_
 
 This is the living record of the project. It is updated at the end of every development session.
 
@@ -40,6 +40,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D19 | Completed page | New sidebar page; finished + cancelled tasks grouped Today / Yesterday / This week / This month / Earlier; kept forever unless deleted | Approved by Cameron |
 | D20 | Projects | Each project has a name, color, optional description and target date, and a progress bar. Its page groups tasks Overdue / Today / Upcoming / No due date / Completed. Sidebar "Projects" section with open counts, "+ New project", and completed projects behind a toggle. A task belongs to **at most one** project (chosen in the task form) and shows a project tag. Deleting a project **keeps its tasks** (they become "No project") after a confirmation. Starts with only **Air Force Preparation** and **Personal Finances**; imported spreadsheet finance tasks moved into Personal Finances | Approved by Cameron |
 | D21 | Weekly & Monthly planner | One **Planner** page with a Week / Month switch. Weeks start **Monday**. **Drag tasks to another day** in both views. Repeating tasks show **faint preview copies** on future dates (not real tasks; can't be ticked). Completed tasks stay on their day, dimmed and crossed out; overdue tasks stay on their date in red; cancelled tasks are hidden. **Project filter** dropdown | Approved by Cameron |
+| D22 | Times & duration | Optional **start time** + optional **duration** (end time worked out, e.g. "9:00 – 10:30 AM · 1h 30m"). Duration quick buttons 15m / 30m / 45m / 1h / 1h 30m / 2h + Custom. Within a day, **timed tasks come first in time order**, then the rest by priority. **Planned time** shown on Today ("2h 15m planned · 1h done") and per day in the Planner. No hour-by-hour grid and no reminders for now | Approved by Cameron |
 | D13 | Spreadsheet task import | One-time import of all 25 tasks (Scheduled Date → due date, Description → notes, Task ID + repeat info noted in notes). The import file is kept **out of** the public repo | Personal financial details must never be in public code |
 
 **Small decisions Claude made (please review; easy to change):**
@@ -71,6 +72,10 @@ A personal productivity and life-management app: **one place to manage the impor
 - **Planner:** previews follow the same rule as completing the task: an overdue repeating task previews from today onward.
 - **Planner:** opens on **this week** each time. Month view shows up to 3 items per day, then "+N more"; click a day to see all of it below the calendar.
 - **Planner:** tasks with no due date don't appear (they stay in Upcoming → No due date). The filter also offers "No project".
+- **Times:** times show in 12-hour format (AM/PM); the Planner uses a short form ("7:30p"). A duration can be set without a time ("about 30 minutes, whenever").
+- **Times:** because timed tasks come first on a day, an untimed Critical task now appears below timed ones (it still leads the untimed tasks and keeps its red edge).
+- **Times:** planned time counts tasks with a duration; cancelled tasks don't count. Today's total covers overdue, today, waiting and completed-today tasks. Planner day totals also count repeat previews (they're coming up for real).
+- **Times:** repeating copies keep the same time and duration. Older tasks simply have no time or duration (no data upgrade needed).
 - **Planner:** "Add task" pre-fills today (or the week's Monday when viewing another week); in Month view, the selected day. Each day column has its own "+".
 
 ---
@@ -97,7 +102,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | 2 | Statuses + quick status menu + Waiting group | ✅ Built & tested |
 | 3 | Projects (pages, progress, sidebar section, task tag) | ✅ Built & tested |
 | 4 | Weekly & Monthly planner (drag to move, repeat previews, project filter) | ✅ Built & tested |
-| 5 | Times & duration | ⏳ Next (discuss first) |
+| 5 | Times & duration (start time, duration, time order, planned totals) | ✅ Built & tested |
 
 ---
 
@@ -113,7 +118,7 @@ premium-planner/
 ├── .github/workflows/
 │   └── deploy.yml          ← automatic test + publish on every save
 ├── public/favicon.svg      ← browser tab icon
-├── tests/e2e.mjs           ← browser click-through test (66 checks)
+├── tests/e2e.mjs           ← browser click-through test (73 checks)
 └── src/
     ├── main.jsx            ← starting point
     ├── App.jsx             ← puts the sidebar, screens and pop-ups together
@@ -144,6 +149,8 @@ premium-planner/
         ├── repeat.js       ← repeating-task date rules
         ├── repeat.test.js  ← automatic tests for repeats (18 checks)
         ├── status.test.js  ← tests for Critical, statuses, history (13 checks)
+        ├── time.js         ← time & duration formatting, ordering, planned totals
+        ├── time.test.js    ← tests for times & durations (9 checks)
         ├── storage.js      ← saving, loading, backups
         └── tasks.test.js   ← automatic tests for tasks (18 checks)
 ```
@@ -160,6 +167,8 @@ Each task is saved as a small record like this:
   "priority": "high",
   "category": "air-force",
   "projectId": "proj-air-force",
+  "time": "07:00",
+  "duration": 45,
   "status": "not-started",
   "cancelledAt": null,
   "completed": false,
@@ -171,7 +180,7 @@ Each task is saved as a small record like this:
   "nextTaskId": null
 }
 ```
-`repeat` is `null` for one-off tasks. `nextTaskId` remembers the copy created when a repeating task was completed (so unticking can undo it). `projectId` is `null` for "No project".
+`repeat` is `null` for one-off tasks. `nextTaskId` remembers the copy created when a repeating task was completed (so unticking can undo it). `projectId` is `null` for "No project". `time` (24-hour "HH:MM") and `duration` (minutes) are `null` when not set.
 
 ### How a project is stored
 ```json
@@ -215,6 +224,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 2 | Dec 3, 2026 | Completed page, Critical priority, statuses; 45 logic tests + 44 browser tests, all passing |
 | Step 3 | Dec 3, 2026 | Projects (data version 2 with automatic upgrade); 62 logic tests + 54 browser tests, all passing |
 | Step 4 | Dec 3, 2026 | Weekly & Monthly planner; 75 logic tests + 66 browser tests, all passing |
+| Step 5 | Dec 3, 2026 | Times & duration; 84 logic tests + 73 browser tests, all passing. Also fixed a style clash from Step 4 that put an extra box around the Priority buttons |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
@@ -241,11 +251,9 @@ Main Dashboard, Financial Overview, Transactions (800+ entries), Income/Expense 
 
 ## 9. Future feature ideas (not approved yet; discuss first)
 
-**Requested from the TASK & TO-DO spreadsheet (Cameron wants these; order and details to be agreed):**
-- Scheduled start/end times and estimated duration
-
-
-The items under "Requested" are approved in principle (order in D14). Everything else needs discussion first:
+All features requested from the TASK & TO-DO spreadsheet (order in D14) are now built. Everything below needs discussion first:
+- Hour-by-hour Week view (tasks as time blocks)
+- Reminders / notifications
 - Dashboard / home overview
 - Search; filter by category
 - Editable categories in Settings

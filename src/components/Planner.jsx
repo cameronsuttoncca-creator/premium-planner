@@ -7,6 +7,7 @@ import { getPriority, getStatus } from '../lib/constants'
 import { addDays, fromDateKey, todayKey } from '../lib/dates'
 import { addMonthsToKey, getPlannerDays, monthGrid, startOfMonth, weekDays } from '../lib/planner'
 import { describeRepeat } from '../lib/repeat'
+import { formatDuration, formatTimeShort, plannedTime } from '../lib/time'
 import { isOpen } from '../lib/tasks'
 import { splitProjects } from '../lib/projects'
 import { TaskSection } from './TaskItem'
@@ -68,6 +69,7 @@ function PlanCard({ task, today, projectsById, onToggle, onEdit, drag, chip = fa
           title={task.title}
         >
           <span className="chip-dot" />
+          {task.time && <span className="chip-time">{formatTimeShort(task.time)}</span>}
           <span className="plan-text">{task.title}</span>
         </button>
       </li>
@@ -89,6 +91,8 @@ function PlanCard({ task, today, projectsById, onToggle, onEdit, drag, chip = fa
       <button type="button" className="plan-body" onClick={() => onEdit(task)} title={task.title}>
         <span className="plan-text">{task.title}</span>
         <span className="plan-meta">
+          {task.time && <span className="plan-time">{formatTimeShort(task.time)}</span>}
+          {task.duration && <span className="plan-time">{formatDuration(task.duration)}</span>}
           {overdue && <span className="is-overdue">Overdue</span>}
           {open && status.showLabel && <span style={{ color: status.color }}>{status.label}</span>}
           {project && (
@@ -119,12 +123,18 @@ function PreviewCard({ preview, chip = false }) {
       title={`Preview: "${task.title}" repeats ${describeRepeat(task.repeat).toLowerCase()}. It becomes a real task when the current one is done.`}
     >
       {chip ? <span className="chip-dot" /> : <RepeatIcon size={12} />}
+      {task.time && <span className="chip-time">{formatTimeShort(task.time)}</span>}
       <span className="plan-text">
         <span className="visually-hidden">Preview: </span>
         {task.title}
       </span>
     </li>
   )
+}
+
+/** Planned minutes on a day, counting repeat previews (they're coming up for real). */
+function dayPlanned(day) {
+  return plannedTime([...day.tasks, ...day.previews.map((p) => p.task)]).planned
 }
 
 export function PlannerView({ tasks, projects, now, onAdd, onMove, ...itemProps }) {
@@ -192,7 +202,7 @@ export function PlannerView({ tasks, projects, now, onAdd, onMove, ...itemProps 
       </header>
 
       <div className="planner-toolbar">
-        <div className="segmented" role="group" aria-label="Planner view">
+        <div className="view-switch" role="group" aria-label="Planner view">
           {['week', 'month'].map((m) => (
             <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>
               {m === 'week' ? 'Week' : 'Month'}
@@ -273,6 +283,11 @@ export function PlannerView({ tasks, projects, now, onAdd, onMove, ...itemProps 
                     <PlusIcon size={14} />
                   </button>
                 </header>
+                {dayPlanned(day) > 0 && (
+                  <p className="day-total" title="Time planned">
+                    {formatDuration(dayPlanned(day))} planned
+                  </p>
+                )}
                 <ul className="plan-list">
                   {day.tasks.map((t) => (
                     <PlanCard key={t.id} task={t} {...cardProps} />
@@ -347,7 +362,12 @@ export function PlannerView({ tasks, projects, now, onAdd, onMove, ...itemProps 
 
           <section className="day-panel" aria-label={`Tasks on ${longDay(selectedDay)}`}>
             <header className="day-panel-head">
-              <h2>{longDay(selectedDay)}</h2>
+              <h2>
+                {longDay(selectedDay)}
+                {dayPlanned(days[selectedDay]) > 0 && (
+                  <span className="day-panel-total">{formatDuration(dayPlanned(days[selectedDay]))} planned</span>
+                )}
+              </h2>
               <button type="button" className="button button-ghost button-small" onClick={() => onAdd(selectedDay)}>
                 <PlusIcon size={14} /> Add task on this day
               </button>

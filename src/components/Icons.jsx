@@ -46,6 +46,13 @@ export const ArrowIcon = ({ dir = 'right', ...p }) => (
   </Icon>
 )
 
+export const ClockIcon = (p) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3 2" />
+  </Icon>
+)
+
 export const GearIcon = (p) => (
   <Icon {...p}>
     <circle cx="12" cy="12" r="3" />

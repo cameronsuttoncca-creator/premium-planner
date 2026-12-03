@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { CATEGORIES, PRIORITIES, STATUSES, DEFAULT_CATEGORY, DEFAULT_PRIORITY, DEFAULT_STATUS } from '../lib/constants'
 import { todayKey } from '../lib/dates'
 import { MAX_INTERVAL, REPEAT_PRESETS, REPEAT_UNITS, presetFor } from '../lib/repeat'
+import { DURATION_PRESETS, MAX_DURATION, formatDuration, formatTimeRange } from '../lib/time'
 import { Modal } from './Modal'
 import { SubtaskEditor } from './Subtasks'
 import { useSubtaskDraft } from '../hooks/useSubtaskDraft'
@@ -23,7 +24,25 @@ export function TaskForm({ task, defaultDueDate, defaultProjectId, projects = []
   const [repeatPreset, setRepeatPreset] = useState(presetFor(task?.repeat))
   const [customInterval, setCustomInterval] = useState(String(task?.repeat?.interval ?? 2))
   const [customUnit, setCustomUnit] = useState(task?.repeat?.unit ?? 'week')
+  const [time, setTime] = useState(task?.time ?? '')
+  const initialDuration = task?.duration ?? null
+  const [durationChoice, setDurationChoice] = useState(
+    !initialDuration ? 'none' : DURATION_PRESETS.includes(initialDuration) ? String(initialDuration) : 'custom',
+  )
+  const [customHours, setCustomHours] = useState(initialDuration ? String(Math.floor(initialDuration / 60)) : '0')
+  const [customMinutes, setCustomMinutes] = useState(initialDuration ? String(initialDuration % 60) : '30')
   const [error, setError] = useState('')
+
+  // The duration in minutes from the form, or null; undefined means "not valid".
+  const durationValue = (() => {
+    if (durationChoice === 'none') return null
+    if (durationChoice !== 'custom') return Number(durationChoice)
+    const h = customHours === '' ? 0 : Number(customHours)
+    const m = customMinutes === '' ? 0 : Number(customMinutes)
+    if (!Number.isInteger(h) || !Number.isInteger(m) || h < 0 || m < 0 || m > 59) return undefined
+    const total = h * 60 + m
+    return total >= 1 && total <= MAX_DURATION ? total : undefined
+  })()
 
   const submit = (e) => {
     e.preventDefault()
@@ -42,7 +61,23 @@ export function TaskForm({ task, defaultDueDate, defaultProjectId, projects = []
     } else if (repeatPreset !== 'none') {
       repeat = REPEAT_PRESETS.find((p) => p.id === repeatPreset).repeat
     }
-    onSave({ title, dueDate, priority, category, notes, status, projectId: projectId || null, subtasks: steps.finalList(), repeat })
+    if (durationValue === undefined) {
+      setError('Custom duration must be between 1 minute and 24 hours (minutes 0–59).')
+      return
+    }
+    onSave({
+      title,
+      dueDate,
+      time: time || null,
+      duration: durationValue,
+      priority,
+      category,
+      notes,
+      status,
+      projectId: projectId || null,
+      subtasks: steps.finalList(),
+      repeat,
+    })
   }
 
   const changeRepeat = (id) => {
@@ -87,16 +122,72 @@ export function TaskForm({ task, defaultDueDate, defaultProjectId, projects = []
           </label>
 
           <label className="field">
-            <span className="field-label">Category</span>
-            <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Category">
-              {CATEGORIES.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
+            <span className="field-label">Time (optional)</span>
+            <div className="date-input">
+              <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Time" step={300} />
+              {time && (
+                <button type="button" className="text-button" onClick={() => setTime('')} aria-label="Clear time">
+                  Clear
+                </button>
+              )}
+            </div>
           </label>
         </div>
+
+        <fieldset className="field">
+          <legend className="field-label">Duration (optional)</legend>
+          <div className="segmented wrap">
+            {[
+              { id: 'none', label: 'None' },
+              ...DURATION_PRESETS.map((m) => ({ id: String(m), label: formatDuration(m) })),
+              { id: 'custom', label: 'Custom' },
+            ].map((d) => (
+              <label key={d.id} className={`segment ${durationChoice === d.id ? 'is-selected' : ''}`}>
+                <input
+                  type="radio"
+                  name="duration"
+                  value={d.id}
+                  checked={durationChoice === d.id}
+                  onChange={() => {
+                    setDurationChoice(d.id)
+                    if (error) setError('')
+                  }}
+                />
+                {d.label}
+              </label>
+            ))}
+          </div>
+          {durationChoice === 'custom' && (
+            <div className="every-row duration-custom">
+              <input
+                type="number"
+                min={0}
+                max={24}
+                value={customHours}
+                onChange={(e) => {
+                  setCustomHours(e.target.value)
+                  if (error) setError('')
+                }}
+                aria-label="Duration hours"
+              />
+              <span>h</span>
+              <input
+                type="number"
+                min={0}
+                max={59}
+                step={5}
+                value={customMinutes}
+                onChange={(e) => {
+                  setCustomMinutes(e.target.value)
+                  if (error) setError('')
+                }}
+                aria-label="Duration minutes"
+              />
+              <span>m</span>
+            </div>
+          )}
+          {time && durationValue && <p className="field-hint">{formatTimeRange(time, durationValue)}</p>}
+        </fieldset>
 
         <div className="field-row">
           <label className="field">
@@ -126,6 +217,17 @@ export function TaskForm({ task, defaultDueDate, defaultProjectId, projects = []
 
         <div className="field-row">
           <label className="field">
+            <span className="field-label">Category</span>
+            <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Category">
+              {CATEGORIES.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="field">
             <span className="field-label">Repeat</span>
             <select value={repeatPreset} onChange={(e) => changeRepeat(e.target.value)} aria-label="Repeat">
               {REPEAT_PRESETS.map((p) => (
@@ -135,8 +237,11 @@ export function TaskForm({ task, defaultDueDate, defaultProjectId, projects = []
               ))}
             </select>
           </label>
+        </div>
 
-          {repeatPreset === 'custom' && (
+        {repeatPreset === 'custom' && (
+          <div className="field-row">
+            <span />
             <div className="field">
               <span className="field-label" id="every-label">
                 Every
@@ -162,8 +267,8 @@ export function TaskForm({ task, defaultDueDate, defaultProjectId, projects = []
                 </select>
               </div>
             </div>
-          )}
-        </div>
+          </div>
+        )}
         {repeats && (
           <p className="field-hint">
             {dueDate

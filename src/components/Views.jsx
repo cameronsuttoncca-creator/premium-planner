@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import { formatLongDate, greetingFor, todayKey } from '../lib/dates'
 import { countCompletedThisWeek, getHistoryGroups, getTodayGroups, getUpcomingGroups } from '../lib/tasks'
 import { parseBackupText, toBackupText } from '../lib/storage'
+import { formatDuration, plannedTime } from '../lib/time'
 import { TaskSection } from './TaskItem'
 import { PlusIcon } from './Icons'
 import { ConfirmDialog } from './Modal'
@@ -22,6 +23,7 @@ export function TodayView({ tasks, name, now, onAdd, onGoToSettings, ...itemProp
   const remaining = overdue.length + dueToday.length
   const total = remaining + doneToday.length
   const pct = total === 0 ? 0 : Math.round((doneToday.length / total) * 100)
+  const time = plannedTime([...overdue, ...dueToday, ...waiting, ...doneToday])
 
   return (
     <div className="view">
@@ -59,6 +61,7 @@ export function TodayView({ tasks, name, now, onAdd, onGoToSettings, ...itemProp
             <span>Today&apos;s progress</span>
             <strong>
               {doneToday.length} of {total} done
+              {time.planned > 0 && ` · ${formatDuration(time.planned)} planned · ${formatDuration(time.done)} done`}
             </strong>
           </div>
           <div className="progress-track">

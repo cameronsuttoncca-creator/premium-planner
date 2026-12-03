@@ -5,6 +5,7 @@
 import { CATEGORIES, PRIORITIES, STATUSES, DEFAULT_CATEGORY, DEFAULT_PRIORITY, DEFAULT_STATUS, getPriority } from './constants'
 import { addDays, daysBetween, isValidDateKey, toDateKey } from './dates'
 import { nextDueDate, normalizeRepeat, withAnchor } from './repeat'
+import { compareByTime, normalizeDuration, normalizeTime } from './time'
 
 function validStatus(s) {
   return STATUSES.some((x) => x.id === s)
@@ -43,6 +44,8 @@ export function createTask(fields, now = new Date()) {
     status: validStatus(fields.status) ? fields.status : DEFAULT_STATUS,
     cancelledAt: fields.status === 'cancelled' ? stamp : null,
     projectId: typeof fields.projectId === 'string' && fields.projectId ? fields.projectId : null,
+    time: normalizeTime(fields.time),
+    duration: normalizeDuration(fields.duration),
     completed: false,
     completedAt: null,
     createdAt: stamp,
@@ -172,6 +175,8 @@ export function normalizeTask(raw) {
     category: validCategory ? raw.category : DEFAULT_CATEGORY,
     status: validStatus(raw.status) ? raw.status : DEFAULT_STATUS,
     projectId: typeof raw.projectId === 'string' && raw.projectId ? raw.projectId : null,
+    time: normalizeTime(raw.time),
+    duration: normalizeDuration(raw.duration),
     cancelledAt: raw.status === 'cancelled' && typeof raw.cancelledAt === 'string' ? raw.cancelledAt : raw.status === 'cancelled' ? (typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date().toISOString()) : null,
     completed: raw.completed === true,
     completedAt: raw.completed === true && typeof raw.completedAt === 'string' ? raw.completedAt : null,
@@ -183,8 +188,15 @@ export function normalizeTask(raw) {
   }
 }
 
-/** Sort: high priority first, then earliest due date, then oldest created. */
+/**
+ * Sort: on the same day, tasks with a time come first (earliest first).
+ * Then high priority first, then earliest due date, then oldest created.
+ */
 export function compareTasks(a, b) {
+  if (a.dueDate === b.dueDate) {
+    const byTime = compareByTime(a, b)
+    if (byTime !== 0) return byTime
+  }
   const p = getPriority(a.priority).rank - getPriority(b.priority).rank
   if (p !== 0) return p
   if (a.dueDate !== b.dueDate) {
