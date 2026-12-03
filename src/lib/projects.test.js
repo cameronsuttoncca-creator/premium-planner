@@ -18,7 +18,7 @@ const v1 = {
   version: 1,
   settings: { name: 'Cameron', lastBackupAt: null },
   tasks: [
-    { id: 'a', title: 'Log Apple Music payment', category: 'finance', notes: '$12.98\n\nFrom spreadsheet: T-0009, T-0017' },
+    { id: 'a', title: 'Log music streaming payment', category: 'finance', notes: '$11.49\n\nFrom spreadsheet: T-0009, T-0017' },
     { id: 'b', title: 'Pay off AMEX', category: 'finance', notes: 'From spreadsheet: T-0006' },
     { id: 'c', title: 'My own finance task', category: 'finance', notes: '' },
     { id: 'd', title: 'Run 2 miles', category: 'air-force', notes: '' },

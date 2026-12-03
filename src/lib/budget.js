@@ -288,7 +288,7 @@ export function parseCsv(text) {
   return rows
 }
 
-/** "-$549.17" → -549.17; "(12.00)" → -12; "$1,240" → 1240. NaN if not money. */
+/** "-$80.25" → -80.25; "(12.00)" → -12; "$1,240" → 1240. NaN if not money. */
 export function parseSignedAmount(text) {
   let s = String(text ?? '').trim()
   let sign = 1
@@ -383,7 +383,7 @@ export function replaceTransactions(budget, transactions, now = new Date()) {
 //
 // { "app": "premium-planner", "kind": "budget-plan",
 //   "categories": [{ "name": "Gas", "group": "variable" }],      (optional: added if missing)
-//   "plans": { "2026-12": { "Gas": 100, "Storage": 144 } } }    (by category name)
+//   "plans": { "2026-12": { "Gas": 100, "Storage": 120 } } }    (by category name)
 
 /** Returns { months, categories, plans } or { error }. */
 export function parsePlanFile(text) {

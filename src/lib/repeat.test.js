@@ -26,7 +26,7 @@ describe('stepping dates forward', () => {
     expect(stepDate('2028-02-29', r)).toBe('2029-02-28')
     expect(stepDate('2031-02-28', r)).toBe('2032-02-29')
   })
-  it('every 6 months (Real Debrid)', () => {
+  it('every 6 months (a half-yearly bill)', () => {
     expect(stepDate('2027-01-23', { unit: 'month', interval: 6, anchorDay: 23 })).toBe('2027-07-23')
   })
 })
@@ -88,11 +88,11 @@ describe('completing a repeating task', () => {
   const base = () => ({
     ...createTask(
       {
-        title: 'Log Apple Music payment',
+        title: 'Log music streaming payment',
         dueDate: '2026-12-10',
         priority: 'low',
         category: 'finance',
-        notes: '$12.98',
+        notes: '$11.49',
         subtasks: [{ id: 's1', title: 'Open app', done: true }],
         repeat: { unit: 'month', interval: 1 },
       },
@@ -108,11 +108,11 @@ describe('completing a repeating task', () => {
     expect(orig.completed).toBe(true)
     expect(orig.nextTaskId).toBe(copy.id)
     expect(copy).toMatchObject({
-      title: 'Log Apple Music payment',
+      title: 'Log music streaming payment',
       dueDate: '2027-01-10',
       priority: 'low',
       category: 'finance',
-      notes: '$12.98',
+      notes: '$11.49',
       completed: false,
       repeat: { unit: 'month', interval: 1, anchorDay: 10 },
     })

@@ -95,7 +95,7 @@ await step('Empty title is rejected with a message', async () => {
 
 await step('Add tasks with all details (today defaults to today)', async () => {
   await addTask({ title: 'Run 2 miles', priority: 'High', category: 'Air Force Prep', notes: 'Track pace' })
-  await addTask({ title: 'Pay Apple Music', category: 'Finance' })
+  await addTask({ title: 'Pay music streaming', category: 'Finance' })
   await addTask({ title: 'Read chapter 4', priority: 'Low', category: 'Education' })
   assert.equal(await tasks().count(), 3)
   // high priority sorts first
@@ -117,17 +117,17 @@ await step('Overdue, upcoming and undated tasks go to the right place', async ()
 })
 
 await step('Complete a task: moves to Completed today and updates progress', async () => {
-  await page.getByRole('button', { name: 'Mark "Pay Apple Music" as done' }).click()
+  await page.getByRole('button', { name: 'Mark "Pay music streaming" as done' }).click()
   const done = page.locator('.task-section', { has: page.getByRole('heading', { name: /Completed today/ }) })
-  assert.match(await done.textContent(), /Pay Apple Music/)
+  assert.match(await done.textContent(), /Pay music streaming/)
   assert.match(await page.locator('.progress-card').textContent(), /1 of 4 done/)
   await page.screenshot({ path: `${OUT}/02-today-with-tasks.png` })
 })
 
 await step('Un-complete a task', async () => {
-  await page.getByRole('button', { name: 'Mark "Pay Apple Music" as not done' }).click()
+  await page.getByRole('button', { name: 'Mark "Pay music streaming" as not done' }).click()
   assert.match(await page.locator('.progress-card').textContent(), /0 of 4 done/)
-  await page.getByRole('button', { name: 'Mark "Pay Apple Music" as done' }).click()
+  await page.getByRole('button', { name: 'Mark "Pay music streaming" as done' }).click()
 })
 
 await step('Edit a task (click title, change fields, save)', async () => {
@@ -447,7 +447,7 @@ await step('Cancel: task leaves Today and appears on Completed marked Cancelled'
   const today = section('Today')
   assert.match(await today.textContent(), /Bring documents to MEPS/)
   assert.match(await taskByTitle('Bring documents to MEPS').textContent(), /Cancelled/)
-  assert.match(await today.textContent(), /Pay Apple Music/)
+  assert.match(await today.textContent(), /Pay music streaming/)
   assert.match(await page.locator('.subtitle').textContent(), /^1 task completed this week/)
   await page.screenshot({ path: `${OUT}/14-completed-page.png` })
 })
@@ -461,11 +461,11 @@ await step('Completed: Restore brings a cancelled task back', async () => {
 
 await step('Completed: un-completing from the Completed page puts it back on Today', async () => {
   await goTo('Completed')
-  await page.getByRole('button', { name: 'Mark "Pay Apple Music" as not done' }).click()
-  assert.equal(await taskByTitle('Pay Apple Music').count(), 0)
+  await page.getByRole('button', { name: 'Mark "Pay music streaming" as not done' }).click()
+  assert.equal(await taskByTitle('Pay music streaming').count(), 0)
   await goTo('Today')
-  assert.match(await section('Today').textContent(), /Pay Apple Music/)
-  await page.getByRole('button', { name: 'Mark "Pay Apple Music" as done' }).click()
+  assert.match(await section('Today').textContent(), /Pay music streaming/)
+  await page.getByRole('button', { name: 'Mark "Pay music streaming" as done' }).click()
 })
 
 await step('Clean up Critical/status test task', async () => {
@@ -639,13 +639,13 @@ await step('Upgrade: data saved by the old version gets projects automatically',
     version: 1,
     settings: { name: 'Cameron', lastBackupAt: null },
     tasks: [
-      { id: 'a', title: 'Log Apple Music payment', category: 'finance', dueDate: plus(0), notes: 'From spreadsheet: T-0009, T-0017', priority: 'low', completed: false, createdAt: '2026-12-01T12:00:00', updatedAt: '2026-12-01T12:00:00', subtasks: [], repeat: { unit: 'month', interval: 1, anchorDay: 10 } },
+      { id: 'a', title: 'Log music streaming payment', category: 'finance', dueDate: plus(0), notes: 'From spreadsheet: T-0009, T-0017', priority: 'low', completed: false, createdAt: '2026-12-01T12:00:00', updatedAt: '2026-12-01T12:00:00', subtasks: [], repeat: { unit: 'month', interval: 1, anchorDay: 10 } },
       { id: 'b', title: 'Something else', category: 'personal', dueDate: plus(0), notes: '', priority: 'medium', completed: false, createdAt: '2026-12-01T12:00:00', updatedAt: '2026-12-01T12:00:00', subtasks: [], repeat: null },
     ],
   }
   await page.evaluate((d) => localStorage.setItem('premium-planner:data', JSON.stringify(d)), v1)
   await reloadToToday()
-  assert.match(await taskByTitle('Log Apple Music payment').textContent(), /Personal Finances/)
+  assert.match(await taskByTitle('Log music streaming payment').textContent(), /Personal Finances/)
   assert.doesNotMatch(await taskByTitle('Something else').textContent(), /Personal Finances|Air Force/)
   assert.match(await projectNav('Personal Finances').textContent(), /1/)
   const kept = await page.evaluate(() => localStorage.getItem('premium-planner:copy-before-upgrade-v1'))
@@ -1704,7 +1704,7 @@ const CSV = [
   'Date,Description,Category,Account,Income,Amount,Notes,Period,Check',
   `${inMonth(0, 1)},Card payment,Credit Card Payment,Checking,Transfer,-$500.00,,`,
   `${inMonth(0, 1)},Paycheck,Paycheck,Checking,Income,"$1,200.00",,`,
-  `${inMonth(0, 1)},Storage unit,Storage,Card,Bill,-$144.00,,`,
+  `${inMonth(0, 1)},Storage unit,Storage,Card,Bill,-$130.00,,`,
   `${inMonth(0, 2)},Supermarket,Groceries,Card,Expense,-$280.00,,`,
   `${inMonth(0, 2)},Returned item,Groceries,Card,Expense,$10.00,,`,
   `${inMonth(0, 2)},Gas station,Gas,Card,Expense,-$110.00,,`,
@@ -1729,14 +1729,14 @@ await step('Budget: typing planned amounts saves them; a bad amount is not saved
   await planned('Groceries').press('Enter')
   await planned('Gas').fill('$100')
   await planned('Gas').press('Tab')
-  await planned('Storage').fill('144')
+  await planned('Storage').fill('130')
   await planned('Storage').press('Enter')
   await planned('Haircuts').fill('abc')
   await planned('Haircuts').press('Enter')
   assert.equal(await planned('Haircuts').getAttribute('aria-invalid'), 'true')
-  assert.match(await page.getByTestId('stat-planned').textContent(), /\$544\.00/)
+  assert.match(await page.getByTestId('stat-planned').textContent(), /\$530\.00/)
   const plan = (await stored()).budget.plans[thisMonthKey]
-  assert.deepEqual(plan, { groceries: 300, gas: 100, storage: 144 })
+  assert.deepEqual(plan, { groceries: 300, gas: 100, storage: 130 })
   await planned('Haircuts').fill('')
   await planned('Haircuts').press('Enter')
 })
@@ -1763,10 +1763,10 @@ await step('Budget: import transactions — wrong files refused, preview first, 
   assert.match(await budgetRow('Gas').textContent(), /-\$10\.00/)
   assert.equal(await budgetRow('Storage').getAttribute('data-status'), 'ok') // fixed costs used in full are on track
   assert.match(await page.getByTestId('budget-group-unbudgeted').textContent(), /Pet Care\s*—\$60\.00.*Unbudgeted/)
-  // Spent 270 + 110 + 144 + 60 = 584 (the card payment transfer is ignored)
-  assert.match(await page.getByTestId('stat-spent').textContent(), /Spent · 107%\$584\.00/)
+  // Spent 270 + 110 + 130 + 60 = 570 (the card payment transfer is ignored)
+  assert.match(await page.getByTestId('stat-spent').textContent(), /Spent · 108%\$570\.00/)
   assert.match(await page.getByTestId('stat-remaining').textContent(), /-\$40\.00/)
-  assert.match(await page.getByTestId('budget-income').textContent(), /Income \$1,200\.00.*Net \$616\.00/)
+  assert.match(await page.getByTestId('budget-income').textContent(), /Income \$1,200\.00.*Net \$630\.00/)
   await page.screenshot({ path: `${OUT}/41-budget.png`, fullPage: true })
 })
 
@@ -1824,7 +1824,7 @@ await step('Budget: importing again replaces the transactions; a plan file sets 
 
   await page.getByTestId('plan-import-input').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"premium-planner","kind":"bills"}') })
   await page.getByText('This is not a Premium Planner budget plan file.').waitFor()
-  const planFile = { app: 'premium-planner', kind: 'budget-plan', plans: { [thisMonthKey]: { Groceries: 300, Gas: 100, Storage: 144, 'Pet Care': 50, Haircuts: 45 } } }
+  const planFile = { app: 'premium-planner', kind: 'budget-plan', plans: { [thisMonthKey]: { Groceries: 300, Gas: 100, Storage: 130, 'Pet Care': 50, Haircuts: 45 } } }
   await page.getByTestId('plan-import-input').setInputFiles({ name: 'plan.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(planFile)) })
   await page.getByRole('dialog').getByRole('button', { name: 'Import plan' }).click()
   await page.getByText('Budget plan imported for 1 months.').waitFor()
@@ -1836,7 +1836,7 @@ await step('Dashboard: Budget card shows spending against the plan and categorie
   await page.locator('.nav-item', { hasText: 'Dashboard' }).click()
   const card = page.getByRole('region', { name: 'Budget' })
   const short = new Date().toLocaleDateString(undefined, { month: 'long' })
-  assert.match(await card.getByTestId('budget-summary').textContent(), new RegExp(`${short}: \\$584 of \\$639 spent \\(91%\\)`))
+  assert.match(await card.getByTestId('budget-summary').textContent(), new RegExp(`${short}: \\$570 of \\$625 spent \\(91%\\)`))
   const alerts = await card.getByTestId('budget-alert').allTextContents()
   assert.match(alerts[0], /Gas.*Over/)
   assert.match(alerts.join('|'), /Groceries.*Near limit/)

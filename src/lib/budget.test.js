@@ -28,10 +28,10 @@ const CSV = [
   '',
   'Records,"3 transactions · latest Dec 2, 2026"',
   'Date,Description,Category,Account,Income,Amount,Notes,Period,Check',
-  '12/02/2026,Card payment,Credit Card Payment,Checking,Transfer,-$549.17,,2026-12',
-  '12/02/2026,Paycheck,Paycheck,Checking,Income,"$1,641.94",,2026-12',
-  '12/02/2026,Storage unit,Storage,Card,Bill,-$144.00,"Rent, monthly",2026-12',
-  '12/01/2026,"Snacks, ""big"" bag",Miscellaneous,Card,Expense,-$17.62,,2026-12',
+  '12/02/2026,Card payment,Credit Card Payment,Checking,Transfer,-$432.10,,2026-12',
+  '12/02/2026,Paycheck,Paycheck,Checking,Income,"$1,500.00",,2026-12',
+  '12/02/2026,Storage unit,Storage,Card,Bill,-$130.00,"Rent, monthly",2026-12',
+  '12/01/2026,"Snacks, ""big"" bag",Miscellaneous,Card,Expense,-$18.10,,2026-12',
   '12/01/2026,Refund,Miscellaneous,Card,Expense,$5.00,,2026-12',
   '11/20/2026,Groceries run,Groceries,Card,Expense,-$90.00,,2026-11',
   '11/21/2026,Mystery,Pet Care,Card,Expense,-$40.00,,2026-11',
@@ -47,8 +47,8 @@ describe('reading the Transactions CSV', () => {
     ])
   })
   it('reads money and dates the way the spreadsheet writes them', () => {
-    expect(parseSignedAmount('-$549.17')).toBe(-549.17)
-    expect(parseSignedAmount('$1,641.94')).toBe(1641.94)
+    expect(parseSignedAmount('-$432.10')).toBe(-432.10)
+    expect(parseSignedAmount('$1,500.00')).toBe(1500)
     expect(parseSignedAmount('($12.00)')).toBe(-12)
     expect(parseSignedAmount('abc')).toBeNaN()
     expect(parseDate('12/02/2026')).toBe('2026-12-02')
@@ -61,7 +61,7 @@ describe('reading the Transactions CSV', () => {
     expect(r.transactions).toHaveLength(7)
     expect(r.skipped).toBe(1)
     expect(r).toMatchObject({ from: '2026-11-20', to: '2026-12-02' })
-    expect(r.transactions[0]).toEqual({ date: '2026-12-02', description: 'Card payment', category: 'Credit Card Payment', type: 'transfer', amount: -549.17 })
+    expect(r.transactions[0]).toEqual({ date: '2026-12-02', description: 'Card payment', category: 'Credit Card Payment', type: 'transfer', amount: -432.10 })
     expect(r.transactions[3].description).toBe('Snacks, "big" bag')
   })
   it('explains files it cannot use', () => {
@@ -74,13 +74,13 @@ describe('plans', () => {
   it('a month with no plan copies the closest earlier month', () => {
     let b = emptyBudget()
     b = setPlanned(b, '2026-11', 'gas', 100)
-    b = setPlanned(b, '2026-11', 'storage', 144)
+    b = setPlanned(b, '2026-11', 'storage', 130)
     expect(planFor(b, '2026-10')).toEqual({})
-    expect(planFor(b, '2027-02')).toEqual({ gas: 100, storage: 144 })
+    expect(planFor(b, '2027-02')).toEqual({ gas: 100, storage: 130 })
     b = setPlanned(b, '2026-12', 'gas', 120) // December starts as a copy of November
-    expect(b.plans['2026-12']).toEqual({ gas: 120, storage: 144 })
+    expect(b.plans['2026-12']).toEqual({ gas: 120, storage: 130 })
     expect(b.plans['2026-11'].gas).toBe(100)
-    expect(setPlanned(b, '2026-12', 'gas', null).plans['2026-12']).toEqual({ storage: 144 })
+    expect(setPlanned(b, '2026-12', 'gas', null).plans['2026-12']).toEqual({ storage: 130 })
     expect(addMonths('2026-12', 1)).toBe('2027-01')
     expect(addMonths('2026-01', -1)).toBe('2025-12')
   })
@@ -89,7 +89,7 @@ describe('plans', () => {
 describe('the month at a glance', () => {
   const base = () => {
     let b = { ...emptyBudget(), transactions: parseTransactionsCsv(CSV).transactions }
-    b = setPlanned(b, '2026-12', 'storage', 144)
+    b = setPlanned(b, '2026-12', 'storage', 130)
     b = setPlanned(b, '2026-12', 'miscellaneous', 14)
     b = setPlanned(b, '2026-12', 'gas', 100)
     return b
@@ -97,11 +97,11 @@ describe('the month at a glance', () => {
   it('spending = Expense + Bill (refunds reduce it); transfers ignored; income and net', () => {
     const m = budgetMonth(base(), '2026-12')
     const row = (name) => m.groups.flatMap((g) => g.rows).find((r) => r.name === name)
-    expect(row('Storage')).toMatchObject({ planned: 144, spent: 144, remaining: 0, status: 'ok' }) // fixed: never "near"
-    expect(row('Miscellaneous')).toMatchObject({ spent: 12.62, status: 'near', percent: 90 })
+    expect(row('Storage')).toMatchObject({ planned: 130, spent: 130, remaining: 0, status: 'ok' }) // fixed: never "near"
+    expect(row('Miscellaneous')).toMatchObject({ spent: 13.1, status: 'near', percent: 94 })
     expect(row('Gas')).toMatchObject({ spent: 0, status: 'ok' })
     expect(row('Groceries')).toMatchObject({ planned: null, spent: 0, lastMonth: 90, status: null })
-    expect(m).toMatchObject({ planned: 258, spent: 156.62, remaining: 101.38, income: 1641.94, net: 1485.32, hasData: true })
+    expect(m).toMatchObject({ planned: 244, spent: 143.1, remaining: 100.9, income: 1500, net: 1356.9, hasData: true })
   })
   it('spending in a category the budget lacks shows as Unbudgeted', () => {
     const m = budgetMonth(base(), '2026-11')

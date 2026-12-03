@@ -114,6 +114,7 @@ A personal productivity and life-management app: **one place to manage the impor
 - **Budget:** spending is matched to budget categories **by name** (capitals ignored), as your spreadsheet spells them. Renaming or deleting a category makes its spending show as Unbudgeted until the names match again.
 - **Budget:** changing one month's plan only changes that month (and later months that have no plan of their own, since they copy it). Clearing an amount means $0 planned.
 - **Budget:** the import preview shows how many transactions and which dates before anything is replaced; rows with no valid date, amount or type are skipped and counted. Transaction notes and accounts aren't kept.
+- **Tests use only made-up names and amounts.** (Step 12 found that a few earlier tests used real subscription names and prices; they were replaced.)
 - **Budget:** the Dashboard card lists up to 5 categories needing attention: Over first, then Unbudgeted, then Near limit.
 - **Planner:** "Add task" pre-fills today (or the week's Monday when viewing another week); in Month view, the selected day. Each day column has its own "+".
 
@@ -336,7 +337,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 - Opening the app in **two browser tabs at once** can cause one tab to overwrite the other's changes. Use one tab.
 - Phone layout works but is basic (desktop is the priority). In the Hours view on a touch screen, starting a swipe on a task block drags the task instead of scrolling; scroll by swiping on the hour labels or empty space.
 - **Budget spending is only as current as your last import.** Download the Transactions tab again and re-import to update it. Transactions are saved only in this browser (and in backup files).
-- The private 2026 budget plan uses the whole-dollar amounts the spreadsheet shows, so a month can be off by about $1 from the spreadsheet's total (December: $1,288 vs $1,289). Edit any amount on the Budget page.
+- The private 2026 budget plan uses the whole-dollar amounts the spreadsheet shows, so a month can be off by about $1 from the spreadsheet's total. Edit any amount on the Budget page.
 - Moving and resizing in the Hours view needs a mouse or touch; with a keyboard, change the time in the task's form instead.
 
 ---

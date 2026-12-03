@@ -93,8 +93,8 @@ export const totalOf = (items) => sum(items.map((b) => b.amount))
 //
 // The file looks like:
 // { "app": "premium-planner", "kind": "bills", "bills": [
-//     { "title": "Log Apple Music payment", "matchTitles": ["Log Apple Music payment"],
-//       "amount": 12.98, "autopay": true, "dueDate": "2026-12-10",
+//     { "title": "Log music streaming payment", "matchTitles": ["Log music streaming payment"],
+//       "amount": 11.49, "autopay": true, "dueDate": "2026-12-10",
 //       "repeat": { "unit": "month", "interval": 1 }, "notes": "…" } ] }
 
 const sameTitle = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
