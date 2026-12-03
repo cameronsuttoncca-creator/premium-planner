@@ -93,3 +93,22 @@ export const RepeatIcon = (p) => (
     <path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3" />
   </Icon>
 )
+
+export const FlagIcon = (p) => (
+  <Icon {...p}>
+    <path d="M5 21V4M5 4h11l-2 4 2 4H5" />
+  </Icon>
+)
+
+export const RestoreIcon = (p) => (
+  <Icon {...p}>
+    <path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" />
+  </Icon>
+)
+
+export const ArchiveIcon = (p) => (
+  <Icon {...p}>
+    <path d="M9 12l2 2 4-4" />
+    <circle cx="12" cy="12" r="9" />
+  </Icon>
+)

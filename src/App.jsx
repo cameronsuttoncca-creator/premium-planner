@@ -6,7 +6,7 @@ import { useNow } from './hooks/useNow'
 import { todayKey } from './lib/dates'
 import { countTodayRemaining, getUpcomingGroups } from './lib/tasks'
 import { Sidebar } from './components/Sidebar'
-import { TodayView, UpcomingView, SettingsView } from './components/Views'
+import { CompletedView, TodayView, UpcomingView, SettingsView } from './components/Views'
 import { TaskForm } from './components/TaskForm'
 import { ConfirmDialog } from './components/Modal'
 
@@ -28,6 +28,7 @@ export default function App() {
   const itemProps = {
     onToggle: planner.toggleComplete,
     onToggleSubtask: planner.toggleSubtask,
+    onSetStatus: planner.setStatus,
     onEdit: (task) => setForm({ task }),
     onDelete: (task) => setToDelete(task),
   }
@@ -63,6 +64,7 @@ export default function App() {
           />
         )}
         {view === 'upcoming' && <UpcomingView tasks={data.tasks} now={now} onAdd={onAdd} {...itemProps} />}
+        {view === 'completed' && <CompletedView tasks={data.tasks} now={now} {...itemProps} />}
         {view === 'settings' && (
           <SettingsView data={data} onUpdateSettings={planner.updateSettings} onReplaceAll={planner.replaceAll} />
         )}

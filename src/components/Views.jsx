@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { formatLongDate, greetingFor, todayKey } from '../lib/dates'
-import { getTodayGroups, getUpcomingGroups } from '../lib/tasks'
+import { countCompletedThisWeek, getHistoryGroups, getTodayGroups, getUpcomingGroups } from '../lib/tasks'
 import { parseBackupText, toBackupText } from '../lib/storage'
 import { TaskSection } from './TaskItem'
 import { PlusIcon } from './Icons'
@@ -18,7 +18,7 @@ function AddButton({ onClick }) {
 
 export function TodayView({ tasks, name, now, onAdd, onGoToSettings, ...itemProps }) {
   const today = todayKey(now)
-  const { overdue, dueToday, doneToday } = getTodayGroups(tasks, today)
+  const { overdue, dueToday, waiting, doneToday } = getTodayGroups(tasks, today)
   const remaining = overdue.length + dueToday.length
   const total = remaining + doneToday.length
   const pct = total === 0 ? 0 : Math.round((doneToday.length / total) * 100)
@@ -38,6 +38,7 @@ export function TodayView({ tasks, name, now, onAdd, onGoToSettings, ...itemProp
                 ? 'Nothing scheduled for today.'
                 : 'Everything for today is done. Nice work.'
               : `You have ${remaining} ${remaining === 1 ? 'task' : 'tasks'} left today.`}
+            {waiting.length > 0 && ` ${waiting.length} waiting on someone else.`}
           </p>
         </div>
         <AddButton onClick={() => onAdd(today)} />
@@ -75,6 +76,7 @@ export function TodayView({ tasks, name, now, onAdd, onGoToSettings, ...itemProp
         emptyText={overdue.length ? 'Nothing else due today.' : 'No tasks due today. Add one to get started.'}
         {...itemProps}
       />
+      <TaskSection title="Waiting" tone="waiting" tasks={waiting} today={today} {...itemProps} />
       <TaskSection title="Completed today" tone="success" tasks={doneToday} today={today} {...itemProps} />
     </div>
   )
@@ -110,6 +112,32 @@ export function UpcomingView({ tasks, now, onAdd, ...itemProps }) {
           showDate={g.id !== 'tomorrow' && g.id !== 'nodate'}
           {...itemProps}
         />
+      ))}
+    </div>
+  )
+}
+
+export function CompletedView({ tasks, now, ...itemProps }) {
+  const today = todayKey(now)
+  const groups = getHistoryGroups(tasks, today)
+  const total = groups.reduce((n, g) => n + g.tasks.length, 0)
+  const thisWeek = countCompletedThisWeek(tasks, today)
+
+  return (
+    <div className="view">
+      <header className="view-header">
+        <div>
+          <p className="eyebrow">History</p>
+          <h1>Completed</h1>
+          <p className="subtitle">
+            {thisWeek} {thisWeek === 1 ? 'task' : 'tasks'} completed this week.
+          </p>
+        </div>
+      </header>
+
+      {total === 0 && <p className="empty-state">Tasks you complete or cancel will be listed here.</p>}
+      {groups.map((g) => (
+        <TaskSection key={g.id} title={g.label} tasks={g.tasks} today={today} {...itemProps} />
       ))}
     </div>
   )

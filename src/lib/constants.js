@@ -18,10 +18,25 @@ export const CATEGORIES = [
 ]
 
 export const PRIORITIES = [
-  { id: 'high', label: 'High', color: '#ff6b7a', rank: 0 },
-  { id: 'medium', label: 'Medium', color: '#f5b544', rank: 1 },
-  { id: 'low', label: 'Low', color: '#7f8ba6', rank: 2 },
+  { id: 'critical', label: 'Critical', color: '#ff4d5e', rank: 0 },
+  { id: 'high', label: 'High', color: '#ff9354', rank: 1 },
+  { id: 'medium', label: 'Medium', color: '#f2c14e', rank: 2 },
+  { id: 'low', label: 'Low', color: '#7f8ba6', rank: 3 },
 ]
+
+// Task statuses. "Done" is the checkbox, not a status.
+// Not started shows no label, to keep task rows uncluttered.
+export const STATUSES = [
+  { id: 'not-started', label: 'Not started', color: '#9aa8c7', showLabel: false },
+  { id: 'in-progress', label: 'In progress', color: '#6cb6ff', showLabel: true },
+  { id: 'waiting', label: 'Waiting', color: '#b794f6', showLabel: true },
+  { id: 'cancelled', label: 'Cancelled', color: '#8f9bb3', showLabel: true },
+]
+export const DEFAULT_STATUS = 'not-started'
+
+export function getStatus(id) {
+  return STATUSES.find((s) => s.id === id) ?? STATUSES[0]
+}
 
 export const DEFAULT_CATEGORY = 'personal'
 export const DEFAULT_PRIORITY = 'medium'
@@ -31,5 +46,5 @@ export function getCategory(id) {
 }
 
 export function getPriority(id) {
-  return PRIORITIES.find((p) => p.id === id) ?? PRIORITIES[1]
+  return PRIORITIES.find((p) => p.id === id) ?? PRIORITIES[2]
 }

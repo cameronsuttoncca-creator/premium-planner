@@ -1,7 +1,7 @@
 // The pop-up form used for both "Add task" and "Edit task".
 
 import { useState } from 'react'
-import { CATEGORIES, PRIORITIES, DEFAULT_CATEGORY, DEFAULT_PRIORITY } from '../lib/constants'
+import { CATEGORIES, PRIORITIES, STATUSES, DEFAULT_CATEGORY, DEFAULT_PRIORITY, DEFAULT_STATUS } from '../lib/constants'
 import { todayKey } from '../lib/dates'
 import { MAX_INTERVAL, REPEAT_PRESETS, REPEAT_UNITS, presetFor } from '../lib/repeat'
 import { Modal } from './Modal'
@@ -15,6 +15,7 @@ export function TaskForm({ task, defaultDueDate, onSave, onDelete, onClose }) {
   const [priority, setPriority] = useState(task?.priority ?? DEFAULT_PRIORITY)
   const [category, setCategory] = useState(task?.category ?? DEFAULT_CATEGORY)
   const [notes, setNotes] = useState(task?.notes ?? '')
+  const [status, setStatus] = useState(task?.status ?? DEFAULT_STATUS)
   const steps = useSubtaskDraft(task?.subtasks ?? [])
   const [repeatPreset, setRepeatPreset] = useState(presetFor(task?.repeat))
   const [customInterval, setCustomInterval] = useState(String(task?.repeat?.interval ?? 2))
@@ -38,7 +39,7 @@ export function TaskForm({ task, defaultDueDate, onSave, onDelete, onClose }) {
     } else if (repeatPreset !== 'none') {
       repeat = REPEAT_PRESETS.find((p) => p.id === repeatPreset).repeat
     }
-    onSave({ title, dueDate, priority, category, notes, subtasks: steps.finalList(), repeat })
+    onSave({ title, dueDate, priority, category, notes, status, subtasks: steps.finalList(), repeat })
   }
 
   const changeRepeat = (id) => {
@@ -106,7 +107,20 @@ export function TaskForm({ task, defaultDueDate, onSave, onDelete, onClose }) {
             </select>
           </label>
 
-          {repeatPreset === 'custom' && (
+          <label className="field">
+            <span className="field-label">Status</span>
+            <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
+              {STATUSES.map((st) => (
+                <option key={st.id} value={st.id}>
+                  {st.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        {repeatPreset === 'custom' && (
+          <div className="field-row">
             <div className="field">
               <span className="field-label" id="every-label">
                 Every
@@ -132,8 +146,8 @@ export function TaskForm({ task, defaultDueDate, onSave, onDelete, onClose }) {
                 </select>
               </div>
             </div>
-          )}
-        </div>
+          </div>
+        )}
         {repeats && (
           <p className="field-hint">
             {dueDate

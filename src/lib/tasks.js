@@ -2,9 +2,25 @@
 // These are "pure" functions: give them tasks and a date, they return a result.
 // That makes them easy to test (see tasks.test.js).
 
-import { CATEGORIES, PRIORITIES, DEFAULT_CATEGORY, DEFAULT_PRIORITY, getPriority } from './constants'
-import { addDays, isValidDateKey, toDateKey } from './dates'
+import { CATEGORIES, PRIORITIES, STATUSES, DEFAULT_CATEGORY, DEFAULT_PRIORITY, DEFAULT_STATUS, getPriority } from './constants'
+import { addDays, daysBetween, isValidDateKey, toDateKey } from './dates'
 import { nextDueDate, normalizeRepeat, withAnchor } from './repeat'
+
+function validStatus(s) {
+  return STATUSES.some((x) => x.id === s)
+}
+
+/** Open = still on your lists (not done and not cancelled). */
+export function isOpen(task) {
+  return !task.completed && task.status !== 'cancelled'
+}
+
+/** When a task was finished or cancelled (for the Completed page), or null. */
+export function closedAt(task) {
+  if (task.completed) return task.completedAt
+  if (task.status === 'cancelled') return task.cancelledAt
+  return null
+}
 
 export function makeId() {
   if (globalThis.crypto?.randomUUID) return crypto.randomUUID()
@@ -24,6 +40,8 @@ export function createTask(fields, now = new Date()) {
     dueDate,
     priority: fields.priority ?? DEFAULT_PRIORITY,
     category: fields.category ?? DEFAULT_CATEGORY,
+    status: validStatus(fields.status) ? fields.status : DEFAULT_STATUS,
+    cancelledAt: fields.status === 'cancelled' ? stamp : null,
     completed: false,
     completedAt: null,
     createdAt: stamp,
@@ -45,6 +63,8 @@ export function createNextOccurrence(task, today, now = new Date()) {
     ...task,
     id: makeId(),
     dueDate: nextDueDate(task.dueDate, task.repeat, today),
+    status: DEFAULT_STATUS,
+    cancelledAt: null,
     completed: false,
     completedAt: null,
     createdAt: stamp,
@@ -126,6 +146,8 @@ export function normalizeTask(raw) {
     dueDate: isValidDateKey(raw.dueDate) ? raw.dueDate : null,
     priority: validPriority ? raw.priority : DEFAULT_PRIORITY,
     category: validCategory ? raw.category : DEFAULT_CATEGORY,
+    status: validStatus(raw.status) ? raw.status : DEFAULT_STATUS,
+    cancelledAt: raw.status === 'cancelled' && typeof raw.cancelledAt === 'string' ? raw.cancelledAt : raw.status === 'cancelled' ? (typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date().toISOString()) : null,
     completed: raw.completed === true,
     completedAt: raw.completed === true && typeof raw.completedAt === 'string' ? raw.completedAt : null,
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
@@ -152,29 +174,86 @@ function completedOn(task, today) {
   return task.completed && task.completedAt && toDateKey(new Date(task.completedAt)) === today
 }
 
-/** Everything the Today screen needs. */
+/**
+ * Everything the Today screen needs:
+ * overdue, due today, waiting (due today or earlier), and completed today.
+ */
 export function getTodayGroups(tasks, today) {
   const overdue = []
   const dueToday = []
+  const waiting = []
   const doneToday = []
   for (const t of tasks) {
     if (t.completed) {
       if (completedOn(t, today)) doneToday.push(t)
-    } else if (t.dueDate && t.dueDate < today) {
+    } else if (!isOpen(t) || !t.dueDate || t.dueDate > today) {
+      continue
+    } else if (t.status === 'waiting') {
+      waiting.push(t)
+    } else if (t.dueDate < today) {
       overdue.push(t)
-    } else if (t.dueDate === today) {
+    } else {
       dueToday.push(t)
     }
   }
-  overdue.sort((a, b) => (a.dueDate === b.dueDate ? compareTasks(a, b) : a.dueDate < b.dueDate ? -1 : 1))
+  const byDate = (a, b) => (a.dueDate === b.dueDate ? compareTasks(a, b) : a.dueDate < b.dueDate ? -1 : 1)
+  overdue.sort(byDate)
   dueToday.sort(compareTasks)
+  waiting.sort(byDate)
   doneToday.sort((a, b) => (a.completedAt < b.completedAt ? 1 : -1))
-  return { overdue, dueToday, doneToday }
+  return { overdue, dueToday, waiting, doneToday }
 }
 
-/** Number shown next to "Today" in the sidebar: tasks still to do today (incl. overdue). */
+/**
+ * Number shown next to "Today" in the sidebar: open tasks due today or overdue
+ * that you can act on (Waiting tasks are not counted).
+ */
 export function countTodayRemaining(tasks, today) {
-  return tasks.filter((t) => !t.completed && t.dueDate && t.dueDate <= today).length
+  return tasks.filter((t) => isOpen(t) && t.status !== 'waiting' && t.dueDate && t.dueDate <= today).length
+}
+
+/** Set a task's status. Cancelling records when; un-cancelling clears it. */
+export function applyStatus(task, status, now = new Date()) {
+  if (task.status === status) return task
+  const stamp = now.toISOString()
+  return {
+    ...task,
+    status,
+    cancelledAt: status === 'cancelled' ? stamp : null,
+    updatedAt: stamp,
+  }
+}
+
+/**
+ * Groups for the Completed page: finished and cancelled tasks,
+ * newest first, by how long ago they were closed.
+ */
+export function getHistoryGroups(tasks, today) {
+  const groups = [
+    { id: 'today', label: 'Today', tasks: [] },
+    { id: 'yesterday', label: 'Yesterday', tasks: [] },
+    { id: 'week', label: 'This week', tasks: [] },
+    { id: 'month', label: 'This month', tasks: [] },
+    { id: 'earlier', label: 'Earlier', tasks: [] },
+  ]
+  const [gToday, gYesterday, gWeek, gMonth, gEarlier] = groups
+  for (const t of tasks) {
+    const at = closedAt(t)
+    if (!at) continue
+    const ago = daysBetween(toDateKey(new Date(at)), today)
+    if (ago <= 0) gToday.tasks.push(t)
+    else if (ago === 1) gYesterday.tasks.push(t)
+    else if (ago < 7) gWeek.tasks.push(t)
+    else if (ago < 31) gMonth.tasks.push(t)
+    else gEarlier.tasks.push(t)
+  }
+  for (const g of groups) g.tasks.sort((a, b) => (closedAt(a) < closedAt(b) ? 1 : -1))
+  return groups
+}
+
+/** How many tasks were completed (not cancelled) in the last 7 days, including today. */
+export function countCompletedThisWeek(tasks, today) {
+  return tasks.filter((t) => t.completed && t.completedAt && daysBetween(toDateKey(new Date(t.completedAt)), today) < 7).length
 }
 
 /**
@@ -192,7 +271,7 @@ export function getUpcomingGroups(tasks, today) {
   ]
   const [gTomorrow, gWeek, gLater, gNoDate] = groups
   for (const t of tasks) {
-    if (t.completed) continue
+    if (!isOpen(t)) continue
     if (!t.dueDate) gNoDate.tasks.push(t)
     else if (t.dueDate === tomorrow) gTomorrow.tasks.push(t)
     else if (t.dueDate > tomorrow && t.dueDate <= weekEnd) gWeek.tasks.push(t)

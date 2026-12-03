@@ -1,33 +1,49 @@
 // One task row: checkbox, title, details, and edit/delete buttons.
 
 import { useState } from 'react'
-import { getCategory, getPriority } from '../lib/constants'
+import { getCategory, getPriority, getStatus } from '../lib/constants'
 import { formatDueLabel } from '../lib/dates'
-import { subtaskProgress } from '../lib/tasks'
+import { isOpen, subtaskProgress } from '../lib/tasks'
 import { describeRepeat } from '../lib/repeat'
-import { CheckIcon, ChecklistIcon, RepeatIcon, ChevronIcon, NoteIcon, PencilIcon, TrashIcon } from './Icons'
+import { CheckIcon, ChecklistIcon, CloseIcon, RepeatIcon, ChevronIcon, NoteIcon, PencilIcon, RestoreIcon, TrashIcon } from './Icons'
+import { StatusMenu } from './StatusMenu'
 import { SubtaskList } from './Subtasks'
 
-export function TaskItem({ task, today, showDate = true, onToggle, onToggleSubtask, onEdit, onDelete }) {
+export function TaskItem({ task, today, showDate = true, onToggle, onToggleSubtask, onSetStatus, onEdit, onDelete }) {
   const category = getCategory(task.category)
   const priority = getPriority(task.priority)
-  const overdue = !task.completed && task.dueDate && task.dueDate < today
+  const status = getStatus(task.status)
+  const cancelled = task.status === 'cancelled'
+  const active = isOpen(task)
+  const overdue = active && task.dueDate && task.dueDate < today
+  const showStatusLabel = status.showLabel && (cancelled || !task.completed)
   const steps = subtaskProgress(task)
   const [open, setOpen] = useState(false)
 
   return (
-    <li className={`task ${task.completed ? 'is-done' : ''}`} data-testid="task">
+    <li
+      className={`task ${task.completed ? 'is-done' : ''} ${cancelled ? 'is-cancelled' : ''} ${
+        active && task.priority === 'critical' ? 'is-critical' : ''
+      }`}
+      data-testid="task"
+    >
       <div className="task-row">
-        <button
-          type="button"
-          className="check"
-          style={{ '--ring': priority.color }}
-          onClick={() => onToggle(task.id)}
-          aria-label={task.completed ? `Mark "${task.title}" as not done` : `Mark "${task.title}" as done`}
-          aria-pressed={task.completed}
-        >
-          <CheckIcon size={14} />
-        </button>
+        {cancelled ? (
+          <span className="check is-cancelled-mark" title="Cancelled" aria-hidden="true">
+            <CloseIcon size={12} />
+          </span>
+        ) : (
+          <button
+            type="button"
+            className="check"
+            style={{ '--ring': priority.color }}
+            onClick={() => onToggle(task.id)}
+            aria-label={task.completed ? `Mark "${task.title}" as not done` : `Mark "${task.title}" as done`}
+            aria-pressed={task.completed}
+          >
+            <CheckIcon size={14} />
+          </button>
+        )}
 
         <button type="button" className="task-body" onClick={() => onEdit(task)}>
           <span className="task-title">{task.title}</span>
@@ -62,6 +78,7 @@ export function TaskItem({ task, today, showDate = true, onToggle, onToggleSubta
           </span>
         </button>
 
+        {showStatusLabel && onSetStatus && <StatusMenu task={task} onSetStatus={onSetStatus} showLabel />}
         {steps && (
           <button
             type="button"
@@ -74,6 +91,18 @@ export function TaskItem({ task, today, showDate = true, onToggle, onToggleSubta
           </button>
         )}
         <div className="task-actions">
+          {cancelled && onSetStatus && (
+            <button
+              type="button"
+              className="icon-button"
+              onClick={() => onSetStatus(task.id, 'not-started')}
+              aria-label={`Restore "${task.title}"`}
+              title="Restore (un-cancel)"
+            >
+              <RestoreIcon size={16} />
+            </button>
+          )}
+          {active && !showStatusLabel && onSetStatus && <StatusMenu task={task} onSetStatus={onSetStatus} />}
           <button type="button" className="icon-button" onClick={() => onEdit(task)} aria-label={`Edit "${task.title}"`}>
             <PencilIcon size={16} />
           </button>

@@ -360,6 +360,93 @@ await step('Repeat: clean up test tasks', async () => {
   await goTo('Today')
 })
 
+await step('Critical: shows first with a red edge', async () => {
+  await goTo('Today')
+  await addTask({ title: 'Bring documents to MEPS', priority: 'Critical', category: 'Air Force Prep' })
+  assert.match(await section('Today').locator('[data-testid=task]').first().textContent(), /Bring documents to MEPS/)
+  assert.match(await taskByTitle('Bring documents to MEPS').getAttribute('class'), /is-critical/)
+  assert.match(await taskByTitle('Bring documents to MEPS').textContent(), /Critical/)
+})
+
+await step('Status: quick menu sets In progress (label appears)', async () => {
+  const before = await page.locator('.nav-item', { hasText: 'Today' }).textContent()
+  await page.getByRole('button', { name: 'Change status of "Run 2 miles"' }).click({ force: true })
+  await page.getByRole('menuitemradio', { name: 'In progress' }).click()
+  assert.match(await taskByTitle('Run 2 miles').textContent(), /In progress/)
+  assert.equal(await page.locator('.nav-item', { hasText: 'Today' }).textContent(), before)
+})
+
+await step('Status: clicking the label changes it to Waiting (moves to Waiting group, not counted)', async () => {
+  const countOf = async () => Number((await page.locator('.nav-item', { hasText: 'Today' }).locator('.nav-count').textContent()) || 0)
+  const before = await countOf()
+  await page.getByRole('button', { name: 'Status of "Run 2 miles": In progress. Change status' }).click()
+  await page.getByRole('menuitemradio', { name: 'Waiting' }).click()
+  assert.match(await section('Waiting').textContent(), /Run 2 miles/)
+  assert.doesNotMatch(await section('Today').textContent(), /Run 2 miles/)
+  assert.equal(await countOf(), before - 1)
+  assert.match(await page.locator('.subtitle').textContent(), /1 waiting on someone else/)
+  await page.screenshot({ path: `${OUT}/12-critical-status-waiting.png` })
+})
+
+await step('Status: Escape closes the menu without changing anything', async () => {
+  await page.getByRole('button', { name: 'Status of "Run 2 miles": Waiting. Change status' }).click()
+  await page.getByRole('menu').waitFor()
+  await page.screenshot({ path: `${OUT}/13-status-menu.png` })
+  await page.keyboard.press('Escape')
+  assert.equal(await page.getByRole('menu').count(), 0)
+  assert.match(await taskByTitle('Run 2 miles').textContent(), /Waiting/)
+})
+
+await step('Status: back to Not started removes the label', async () => {
+  await page.getByRole('button', { name: 'Status of "Run 2 miles": Waiting. Change status' }).click()
+  await page.getByRole('menuitemradio', { name: 'Not started' }).click()
+  assert.doesNotMatch(await taskByTitle('Run 2 miles').textContent(), /Waiting|In progress|Not started/)
+  assert.match(await section('Today').textContent(), /Run 2 miles/)
+})
+
+await step('Status: can be set in the Edit form', async () => {
+  await taskByTitle('Bring documents to MEPS').locator('.task-body').click()
+  assert.equal(await page.getByLabel('Status', { exact: true }).inputValue(), 'not-started')
+  await page.getByLabel('Status', { exact: true }).selectOption({ label: 'Waiting' })
+  await page.getByRole('dialog').getByRole('button', { name: 'Save changes' }).click()
+  assert.match(await section('Waiting').textContent(), /Bring documents to MEPS/)
+})
+
+await step('Cancel: task leaves Today and appears on Completed marked Cancelled', async () => {
+  await page.getByRole('button', { name: 'Status of "Bring documents to MEPS": Waiting. Change status' }).click()
+  await page.getByRole('menuitemradio', { name: 'Cancelled' }).click()
+  assert.equal(await taskByTitle('Bring documents to MEPS').count(), 0)
+  await goTo('Completed')
+  await page.getByRole('heading', { level: 1, name: 'Completed' }).waitFor()
+  const today = section('Today')
+  assert.match(await today.textContent(), /Bring documents to MEPS/)
+  assert.match(await taskByTitle('Bring documents to MEPS').textContent(), /Cancelled/)
+  assert.match(await today.textContent(), /Pay Apple Music/)
+  assert.match(await page.locator('.subtitle').textContent(), /^1 task completed this week/)
+  await page.screenshot({ path: `${OUT}/14-completed-page.png` })
+})
+
+await step('Completed: Restore brings a cancelled task back', async () => {
+  await page.getByRole('button', { name: 'Restore "Bring documents to MEPS"' }).click({ force: true })
+  assert.equal(await taskByTitle('Bring documents to MEPS').count(), 0)
+  await goTo('Today')
+  assert.match(await section('Today').textContent(), /Bring documents to MEPS/)
+})
+
+await step('Completed: un-completing from the Completed page puts it back on Today', async () => {
+  await goTo('Completed')
+  await page.getByRole('button', { name: 'Mark "Pay Apple Music" as not done' }).click()
+  assert.equal(await taskByTitle('Pay Apple Music').count(), 0)
+  await goTo('Today')
+  assert.match(await section('Today').textContent(), /Pay Apple Music/)
+  await page.getByRole('button', { name: 'Mark "Pay Apple Music" as done' }).click()
+})
+
+await step('Clean up Critical/status test task', async () => {
+  await deleteAll('Bring documents to MEPS')
+  await goTo('Today')
+})
+
 await step('Settings: save name and it appears in the greeting', async () => {
   await page.locator('.nav-item', { hasText: 'Settings' }).click()
   await page.getByLabel('Your name').fill('Cameron')

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { loadData, saveData } from '../lib/storage'
 import { todayKey } from '../lib/dates'
 import { normalizeRepeat, withAnchor } from '../lib/repeat'
-import { createTask, normalizeSubtasks, toggleTaskCompletion } from '../lib/tasks'
+import { applyStatus, createTask, normalizeSubtasks, toggleTaskCompletion } from '../lib/tasks'
 
 export function usePlannerData() {
   const [initial] = useState(() => loadData())
@@ -46,7 +46,7 @@ export function usePlannerData() {
           // Keep the original "anchor day" (e.g. the 31st) unless the date or repeat was changed.
           const sameSchedule =
             t.repeat && repeat && dueDate === t.dueDate && t.repeat.unit === repeat.unit && t.repeat.interval === repeat.interval
-          return {
+          const updated = {
             ...t,
             title: fields.title.trim(),
             notes: (fields.notes ?? '').trim(),
@@ -57,6 +57,7 @@ export function usePlannerData() {
             repeat: sameSchedule ? t.repeat : withAnchor(repeat, dueDate),
             updatedAt: new Date().toISOString(),
           }
+          return fields.status ? applyStatus(updated, fields.status) : updated
         }),
       )
     },
@@ -65,6 +66,12 @@ export function usePlannerData() {
 
   const toggleComplete = useCallback(
     (id) => updateTasks((tasks) => toggleTaskCompletion(tasks, id, todayKey())),
+    [updateTasks],
+  )
+
+  /** Change a task's status (In progress, Waiting, Cancelled, ...). */
+  const setStatus = useCallback(
+    (id, status) => updateTasks((tasks) => tasks.map((t) => (t.id === id ? applyStatus(t, status) : t))),
     [updateTasks],
   )
 
@@ -109,6 +116,7 @@ export function usePlannerData() {
     editTask,
     toggleComplete,
     toggleSubtask,
+    setStatus,
     deleteTask,
     updateSettings,
     replaceAll,
