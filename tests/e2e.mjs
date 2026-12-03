@@ -646,6 +646,146 @@ await step('Upgrade: data saved by the old version gets projects automatically',
   assert.ok(kept && JSON.parse(kept).version === 1, 'old copy kept')
 })
 
+// ---------- Planner (Week & Month) ----------
+const TODAY = plus(0)
+const todayIdx = (new Date().getDay() + 6) % 7 // Monday = 0
+const weekKeys = Array.from({ length: 7 }, (_, i) => plus(i - todayIdx))
+const otherDay = weekKeys[todayIdx === 6 ? 0 : todayIdx + 1]
+const col = (k) => page.locator(`section.day-col[data-day="${k}"]`)
+const cell = (k) => page.locator(`.month-cell[data-day="${k}"]`)
+const card = (t) => page.getByTestId('plan-card').filter({ hasText: t })
+const storedTask = (title) =>
+  page.evaluate((t) => JSON.parse(localStorage.getItem('premium-planner:data')).tasks.find((x) => x.title === t), title)
+const nextMonthSameDay = (() => {
+  const d = new Date()
+  const last = new Date(d.getFullYear(), d.getMonth() + 2, 0).getDate()
+  return key(new Date(d.getFullYear(), d.getMonth() + 1, Math.min(d.getDate(), last)))
+})()
+
+await step('Planner: opens on this week with tasks on their days', async () => {
+  const t = (id, title, o = {}) => ({ id, title, dueDate: TODAY, createdAt: '2026-12-01T12:00:00', ...o })
+  const data = {
+    version: 2,
+    settings: { name: 'Cameron', lastBackupAt: null },
+    projects: [
+      { id: 'proj-air-force', name: 'Air Force Preparation', color: '#7db8ff' },
+      { id: 'proj-finances', name: 'Personal Finances', color: '#5fd47f' },
+    ],
+    tasks: [
+      t('m', 'Move me', { priority: 'high' }),
+      t('c', 'Critical thing', { priority: 'critical' }),
+      t('d', 'Done thing', { completed: true, completedAt: new Date().toISOString() }),
+      t('x', 'Cancelled thing', { status: 'cancelled', cancelledAt: new Date().toISOString() }),
+      t('w', 'Weekly run', { repeat: { unit: 'week', interval: 1 }, projectId: 'proj-air-force' }),
+      t('b', 'Monthly bill', { repeat: { unit: 'month', interval: 1, anchorDay: new Date().getDate() }, projectId: 'proj-finances' }),
+      t('l', 'Late task', { dueDate: plus(-1) }),
+      t('n', 'No date task', { dueDate: null }),
+    ],
+  }
+  await page.evaluate((d) => localStorage.setItem('premium-planner:data', JSON.stringify(d)), data)
+  await page.reload()
+  await page.locator('.nav-item', { hasText: 'Planner' }).click()
+  assert.equal(await page.locator('section.day-col').count(), 7)
+  assert.match(await col(TODAY).getAttribute('class'), /is-today/)
+  const titles = await col(TODAY).getByTestId('plan-card').allTextContents()
+  assert.ok(titles[0].startsWith('Critical thing'), `critical first, got ${titles[0]}`)
+  assert.ok(titles.at(-1).startsWith('Done thing'), 'completed last')
+  assert.match(await card('Done thing').getAttribute('class'), /is-done/)
+  assert.equal(await card('Cancelled thing').count(), 0, 'cancelled hidden')
+  assert.equal(await card('No date task').count(), 0, 'undated not shown')
+  await page.screenshot({ path: `${OUT}/18-planner-week.png` })
+})
+
+await step('Planner: overdue tasks stay on their date, marked red', async () => {
+  if (todayIdx === 0) await page.getByRole('button', { name: 'Previous week' }).click()
+  assert.match(await col(plus(-1)).getByTestId('plan-card').filter({ hasText: 'Late task' }).getAttribute('class'), /is-overdue/)
+  assert.match(await card('Late task').textContent(), /Overdue/)
+  if (todayIdx === 0) await page.getByRole('button', { name: 'This week' }).click()
+  assert.equal(await page.getByRole('button', { name: 'This week' }).isDisabled(), true, 'already on this week')
+})
+
+await step('Planner: drag a task to another day moves it', async () => {
+  await card('Move me').dragTo(col(otherDay))
+  await col(otherDay).getByTestId('plan-card').filter({ hasText: 'Move me' }).waitFor()
+  assert.equal((await storedTask('Move me')).dueDate, otherDay)
+  assert.equal(await col(TODAY).getByTestId('plan-card').filter({ hasText: 'Move me' }).count(), 0)
+})
+
+await step('Planner: completed tasks cannot be dragged; ticking works from the card', async () => {
+  assert.equal(await card('Done thing').getAttribute('draggable'), null)
+  await page.getByRole('button', { name: 'Mark "Critical thing" as done' }).click()
+  assert.match(await card('Critical thing').getAttribute('class'), /is-done/)
+  await page.getByRole('button', { name: 'Mark "Critical thing" as not done' }).click()
+})
+
+await step('Planner: next week shows a faint preview of a weekly task', async () => {
+  await page.getByRole('button', { name: 'Next week' }).click()
+  const preview = col(plus(7)).getByTestId('preview').filter({ hasText: 'Weekly run' })
+  await preview.waitFor()
+  assert.equal(await preview.getByRole('button').count(), 0, 'previews cannot be ticked')
+  assert.equal(await page.getByTestId('plan-card').filter({ hasText: 'Weekly run' }).count(), 0, 'not a real task')
+  await page.getByRole('button', { name: 'This week' }).click()
+})
+
+await step('Planner: "+" on a day adds a task on that day', async () => {
+  await col(otherDay).locator('.day-add').click()
+  assert.equal(await page.getByRole('dialog').locator('input[type=date]').inputValue(), otherDay)
+  await page.getByPlaceholder('What needs to get done?').fill('Added from planner')
+  await page.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
+  await col(otherDay).getByTestId('plan-card').filter({ hasText: 'Added from planner' }).waitFor()
+})
+
+await step('Planner: clicking a card opens the task to edit', async () => {
+  await card('Late task').or(card('Move me')).first().locator('.plan-body').click()
+  await page.getByRole('dialog').getByText('Edit task').waitFor()
+  await page.keyboard.press('Escape')
+})
+
+await step('Planner: filter by project', async () => {
+  await page.getByLabel('Show project').selectOption({ label: 'Air Force Preparation' })
+  const shown = await page.getByTestId('plan-card').allTextContents()
+  assert.deepEqual(shown.map((x) => x.replace(/Overdue|In progress|Waiting/g, '').trim()), ['Weekly run'])
+  await page.getByLabel('Show project').selectOption({ label: 'No project' })
+  assert.equal(await card('Weekly run').count(), 0)
+  assert.ok((await card('Move me').count()) === 1)
+  await page.getByLabel('Show project').selectOption({ label: 'All projects' })
+})
+
+await step('Planner: month view shows the calendar with today highlighted', async () => {
+  await page.getByRole('button', { name: 'Month', exact: true }).click()
+  assert.match(await cell(TODAY).getAttribute('class'), /is-today/)
+  assert.ok((await cell(TODAY).getByTestId('plan-card').count()) >= 1)
+  assert.match(await page.locator('.day-panel h2').textContent(), new RegExp(String(new Date().getDate())))
+  await page.screenshot({ path: `${OUT}/19-planner-month.png` })
+})
+
+await step('Planner: clicking a day shows its tasks below the calendar', async () => {
+  await cell(otherDay).locator('.month-date').click()
+  assert.match(await cell(otherDay).getAttribute('class'), /is-selected/)
+  const panel = page.locator('.day-panel')
+  assert.ok((await panel.getByTestId('task').filter({ hasText: 'Move me' }).count()) === 1 || otherDay.slice(0, 7) !== TODAY.slice(0, 7))
+})
+
+await step('Planner: drag in month view moves the task', async () => {
+  const target = plus(14) // two weeks out, may be next month
+  if (target.slice(0, 7) !== TODAY.slice(0, 7)) {
+    // keep the test inside this month's grid: the grid includes some days of next month
+    if ((await cell(target).count()) === 0) return
+  }
+  await cell(TODAY).getByTestId('plan-card').filter({ hasText: 'Critical thing' }).dragTo(cell(target))
+  await cell(target).getByTestId('plan-card').filter({ hasText: 'Critical thing' }).waitFor()
+  assert.equal((await storedTask('Critical thing')).dueDate, target)
+})
+
+await step('Planner: next month shows a preview of a monthly bill', async () => {
+  await page.getByRole('button', { name: 'Next month' }).click()
+  await cell(nextMonthSameDay).getByTestId('preview').filter({ hasText: 'Monthly bill' }).waitFor()
+  await cell(nextMonthSameDay).locator('.month-date').click()
+  await page.locator('.day-panel').getByText('Repeats coming up').waitFor()
+  await page.screenshot({ path: `${OUT}/20-planner-next-month.png` })
+  await page.getByRole('button', { name: 'This month' }).click()
+})
+
 await step('No errors in the browser console', async () => {
   assert.deepEqual(errors, [])
 })

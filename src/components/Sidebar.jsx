@@ -1,11 +1,12 @@
 // The navigation bar on the left side of the screen.
 
 import { useState } from 'react'
-import { ArchiveIcon, CalendarIcon, GearIcon, PlusIcon, SunIcon } from './Icons'
+import { ArchiveIcon, CalendarIcon, GearIcon, GridIcon, PlusIcon, SunIcon } from './Icons'
 
 const MAIN_ITEMS = [
   { id: 'today', label: 'Today', Icon: SunIcon },
   { id: 'upcoming', label: 'Upcoming', Icon: CalendarIcon },
+  { id: 'planner', label: 'Planner', Icon: GridIcon },
   { id: 'completed', label: 'Completed', Icon: ArchiveIcon },
 ]
 

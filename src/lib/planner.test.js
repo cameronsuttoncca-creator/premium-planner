@@ -1,0 +1,110 @@
+// Automatic checks for the Planner (Week and Month views). Run with: npm test
+
+import { describe, expect, it } from 'vitest'
+import {
+  addMonthsToKey,
+  getPlannerDays,
+  matchesProject,
+  monthGrid,
+  moveTaskTo,
+  previewDates,
+  startOfWeek,
+  weekDays,
+} from './planner'
+import { createTask } from './tasks'
+
+const TODAY = '2026-12-03' // a Thursday
+const task = (o) => ({ ...createTask({ title: o.title ?? o.id, ...o }), ...o })
+
+describe('weeks and months', () => {
+  it('weeks start on Monday', () => {
+    expect(startOfWeek(TODAY)).toBe('2026-11-30')
+    expect(startOfWeek('2026-11-30')).toBe('2026-11-30') // Monday stays
+    expect(startOfWeek('2026-12-06')).toBe('2026-11-30') // Sunday belongs to the week before
+    expect(weekDays(TODAY)).toEqual([
+      '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06',
+    ])
+  })
+  it('the month grid covers the whole month in full weeks', () => {
+    const dec = monthGrid(TODAY)
+    expect(dec).toHaveLength(5)
+    expect(dec[0][0]).toBe('2026-11-30')
+    expect(dec.at(-1).at(-1)).toBe('2027-01-03')
+    expect(monthGrid('2027-02-10')).toHaveLength(4) // Feb 2027 starts on a Monday
+    expect(monthGrid('2026-08-01')).toHaveLength(6) // Aug 2026 needs six rows
+  })
+  it('month arrows land on the 1st and cross years', () => {
+    expect(addMonthsToKey('2026-12-31', 1)).toBe('2027-01-01')
+    expect(addMonthsToKey('2026-01-15', -1)).toBe('2025-12-01')
+  })
+})
+
+describe('repeat previews', () => {
+  it('shows every future date of a monthly bill', () => {
+    const t = task({ id: 'rent', dueDate: '2026-12-01', repeat: { unit: 'month', interval: 1, anchorDay: 1 } })
+    expect(previewDates(t, '2026-12-01', '2027-03-31', TODAY)).toEqual(['2027-01-01', '2027-02-01', '2027-03-01'])
+  })
+  it('an overdue repeating task previews from today onward (like completing it would)', () => {
+    const t = task({ id: 'd', dueDate: '2026-11-25', repeat: { unit: 'week', interval: 1 } })
+    expect(previewDates(t, '2026-11-01', '2026-12-31', TODAY)).toEqual(['2026-12-09', '2026-12-16', '2026-12-23', '2026-12-30'])
+  })
+  it('completed, cancelled and one-off tasks have no previews', () => {
+    const r = { unit: 'day', interval: 1 }
+    expect(previewDates(task({ id: 'a', dueDate: TODAY, repeat: r, completed: true }), TODAY, '2026-12-10', TODAY)).toEqual([])
+    expect(previewDates(task({ id: 'b', dueDate: TODAY, repeat: r, status: 'cancelled' }), TODAY, '2026-12-10', TODAY)).toEqual([])
+    expect(previewDates(task({ id: 'c', dueDate: TODAY }), TODAY, '2026-12-10', TODAY)).toEqual([])
+  })
+  it('month-end bills keep their day', () => {
+    const t = task({ id: 'e', dueDate: '2026-12-31', repeat: { unit: 'month', interval: 1, anchorDay: 31 } })
+    expect(previewDates(t, '2027-01-01', '2027-03-31', TODAY)).toEqual(['2027-01-31', '2027-02-28', '2027-03-31'])
+  })
+})
+
+describe('planner days', () => {
+  const tasks = [
+    task({ id: 'low', dueDate: TODAY, priority: 'low' }),
+    task({ id: 'crit', dueDate: TODAY, priority: 'critical' }),
+    task({ id: 'done', dueDate: TODAY, priority: 'critical', completed: true, completedAt: '2026-12-03T09:00:00' }),
+    task({ id: 'cancel', dueDate: TODAY, status: 'cancelled' }),
+    task({ id: 'nodate' }),
+    task({ id: 'weekly', dueDate: '2026-12-01', repeat: { unit: 'week', interval: 1 }, projectId: 'p' }),
+  ]
+  it('places tasks on their day: open first by priority, then completed; cancelled hidden', () => {
+    const days = getPlannerDays(tasks, '2026-11-30', '2026-12-06', TODAY)
+    expect(days[TODAY].tasks.map((t) => t.id)).toEqual(['crit', 'low', 'done'])
+    expect(days['2026-12-01'].tasks.map((t) => t.id)).toEqual(['weekly'])
+    expect(Object.values(days).flatMap((d) => d.tasks).map((t) => t.id)).not.toContain('nodate')
+  })
+  it('adds previews for repeating tasks', () => {
+    const days = getPlannerDays(tasks, '2026-12-01', '2026-12-31', TODAY)
+    const withPreviews = Object.entries(days).filter(([, d]) => d.previews.length).map(([k]) => k)
+    expect(withPreviews).toEqual(['2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29'])
+    expect(days['2026-12-08'].previews[0]).toMatchObject({ id: 'weekly@2026-12-08', date: '2026-12-08' })
+  })
+  it('filters by project', () => {
+    expect(matchesProject({ projectId: null }, 'none')).toBe(true)
+    expect(matchesProject({ projectId: 'p' }, 'none')).toBe(false)
+    const days = getPlannerDays(tasks, '2026-11-30', '2026-12-06', TODAY, 'p')
+    expect(Object.values(days).flatMap((d) => d.tasks).map((t) => t.id)).toEqual(['weekly'])
+    const none = getPlannerDays(tasks, '2026-11-30', '2026-12-06', TODAY, 'none')
+    expect(none[TODAY].tasks.map((t) => t.id)).toEqual(['crit', 'low', 'done'])
+  })
+})
+
+describe('moving a task by drag and drop', () => {
+  it('changes only the due date of that task', () => {
+    const tasks = [task({ id: 'a', dueDate: TODAY }), task({ id: 'b', dueDate: TODAY })]
+    const moved = moveTaskTo(tasks, 'a', '2026-12-05')
+    expect(moved.map((t) => t.dueDate)).toEqual(['2026-12-05', TODAY])
+    expect(moved[1]).toBe(tasks[1])
+  })
+  it('a moved monthly task follows its new day, like editing the date', () => {
+    const t = task({ id: 'bill', dueDate: '2026-12-10', repeat: { unit: 'month', interval: 1, anchorDay: 10 } })
+    const [m] = moveTaskTo([t], 'bill', '2026-12-12')
+    expect(m.repeat).toEqual({ unit: 'month', interval: 1, anchorDay: 12 })
+  })
+  it('completed tasks are not moved', () => {
+    const t = task({ id: 'x', dueDate: TODAY, completed: true, completedAt: '2026-12-03T09:00:00' })
+    expect(moveTaskTo([t], 'x', '2026-12-05')[0].dueDate).toBe(TODAY)
+  })
+})

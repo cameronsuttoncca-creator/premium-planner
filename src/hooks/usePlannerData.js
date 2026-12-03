@@ -7,6 +7,7 @@ import { todayKey } from '../lib/dates'
 import { normalizeRepeat, withAnchor } from '../lib/repeat'
 import { createTask, normalizeSubtasks, setTaskStatus, toggleTaskCompletion } from '../lib/tasks'
 import { createProject, PROJECT_COLORS } from '../lib/projects'
+import { moveTaskTo } from '../lib/planner'
 import { isValidDateKey } from '../lib/dates'
 
 export function usePlannerData() {
@@ -98,6 +99,12 @@ export function usePlannerData() {
     [updateTasks],
   )
 
+  /** Move a task to another day (drag and drop in the Planner). */
+  const moveTask = useCallback(
+    (id, dateKey) => updateTasks((tasks) => moveTaskTo(tasks, id, dateKey)),
+    [updateTasks],
+  )
+
   const deleteTask = useCallback(
     (id) => updateTasks((tasks) => tasks.filter((t) => t.id !== id)),
     [updateTasks],
@@ -168,6 +175,7 @@ export function usePlannerData() {
     toggleSubtask,
     setStatus,
     deleteTask,
+    moveTask,
     addProject,
     editProject,
     toggleProjectComplete,

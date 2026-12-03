@@ -1,6 +1,6 @@
 # Premium Planner: Project Document
 
-_Last updated: December 3, 2026 (after Step 3: Projects)_
+_Last updated: December 3, 2026 (after Step 4: Weekly & Monthly planner)_
 
 This is the living record of the project. It is updated at the end of every development session.
 
@@ -39,6 +39,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D18 | Statuses | **Not started** (default, no label), **In progress** (blue), **Waiting** (purple, own group at the bottom of Today, not counted as "left"), **Cancelled** (leaves lists, kept on Completed page, can be restored). Spreadsheet's Scheduled/Deferred/Completed are covered by due date / moving the date / the checkbox | Approved by Cameron |
 | D19 | Completed page | New sidebar page; finished + cancelled tasks grouped Today / Yesterday / This week / This month / Earlier; kept forever unless deleted | Approved by Cameron |
 | D20 | Projects | Each project has a name, color, optional description and target date, and a progress bar. Its page groups tasks Overdue / Today / Upcoming / No due date / Completed. Sidebar "Projects" section with open counts, "+ New project", and completed projects behind a toggle. A task belongs to **at most one** project (chosen in the task form) and shows a project tag. Deleting a project **keeps its tasks** (they become "No project") after a confirmation. Starts with only **Air Force Preparation** and **Personal Finances**; imported spreadsheet finance tasks moved into Personal Finances | Approved by Cameron |
+| D21 | Weekly & Monthly planner | One **Planner** page with a Week / Month switch. Weeks start **Monday**. **Drag tasks to another day** in both views. Repeating tasks show **faint preview copies** on future dates (not real tasks; can't be ticked). Completed tasks stay on their day, dimmed and crossed out; overdue tasks stay on their date in red; cancelled tasks are hidden. **Project filter** dropdown | Approved by Cameron |
 | D13 | Spreadsheet task import | One-time import of all 25 tasks (Scheduled Date → due date, Description → notes, Task ID + repeat info noted in notes). The import file is kept **out of** the public repo | Personal financial details must never be in public code |
 
 **Small decisions Claude made (please review; easy to change):**
@@ -66,6 +67,11 @@ A personal productivity and life-management app: **one place to manage the impor
 - **Projects:** the project tag is hidden on the project's own page (it would repeat on every row).
 - **Projects:** the next copy of a repeating task stays in the same project.
 - **Projects:** names must be unique (ignoring capital letters).
+- **Planner:** dragging a task works exactly like changing its date in the form: for a repeating task, the schedule follows the new day (e.g. a monthly bill moved from the 10th to the 12th repeats on the 12th). Completed tasks and previews can't be dragged.
+- **Planner:** previews follow the same rule as completing the task: an overdue repeating task previews from today onward.
+- **Planner:** opens on **this week** each time. Month view shows up to 3 items per day, then "+N more"; click a day to see all of it below the calendar.
+- **Planner:** tasks with no due date don't appear (they stay in Upcoming → No due date). The filter also offers "No project".
+- **Planner:** "Add task" pre-fills today (or the week's Monday when viewing another week); in Month view, the selected day. Each day column has its own "+".
 
 ---
 
@@ -90,7 +96,8 @@ A personal productivity and life-management app: **one place to manage the impor
 | 2 | Critical priority | ✅ Built & tested |
 | 2 | Statuses + quick status menu + Waiting group | ✅ Built & tested |
 | 3 | Projects (pages, progress, sidebar section, task tag) | ✅ Built & tested |
-| 4 | Weekly & Monthly planner | ⏳ Next (discuss first) |
+| 4 | Weekly & Monthly planner (drag to move, repeat previews, project filter) | ✅ Built & tested |
+| 5 | Times & duration | ⏳ Next (discuss first) |
 
 ---
 
@@ -106,7 +113,7 @@ premium-planner/
 ├── .github/workflows/
 │   └── deploy.yml          ← automatic test + publish on every save
 ├── public/favicon.svg      ← browser tab icon
-├── tests/e2e.mjs           ← browser click-through test (54 checks)
+├── tests/e2e.mjs           ← browser click-through test (66 checks)
 └── src/
     ├── main.jsx            ← starting point
     ├── App.jsx             ← puts the sidebar, screens and pop-ups together
@@ -116,6 +123,7 @@ premium-planner/
     │   ├── Views.jsx       ← Today, Upcoming, Completed, Settings & Backup screens
     │   ├── TaskItem.jsx    ← one task row + a section of tasks
     │   ├── TaskForm.jsx    ← add / edit pop-up
+    │   ├── Planner.jsx     ← Planner page: Week and Month views, drag to move
     │   ├── Projects.jsx    ← project page + new/edit project pop-up
     │   ├── StatusMenu.jsx  ← quick status pop-up menu on a task
     │   ├── Subtasks.jsx    ← subtask editor (in the form) + tick-off list
@@ -129,6 +137,8 @@ premium-planner/
         ├── constants.js    ← categories, priorities & statuses (edit here to add one)
         ├── dates.js        ← date helpers
         ├── tasks.js        ← sorting, grouping & completing rules
+        ├── planner.js      ← week/month dates, repeat previews, moving tasks
+        ├── planner.test.js ← tests for the planner (13 checks)
         ├── projects.js     ← project rules + the one-time upgrade that added projects
         ├── projects.test.js ← tests for projects & the upgrade (13 checks)
         ├── repeat.js       ← repeating-task date rules
@@ -204,6 +214,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 1C | Dec 2, 2026 | Repeating tasks; 36 logic tests + 34 browser tests, all passing. Import file v2 (bills as repeating tasks) verified in the app |
 | Step 2 | Dec 3, 2026 | Completed page, Critical priority, statuses; 45 logic tests + 44 browser tests, all passing |
 | Step 3 | Dec 3, 2026 | Projects (data version 2 with automatic upgrade); 62 logic tests + 54 browser tests, all passing |
+| Step 4 | Dec 3, 2026 | Weekly & Monthly planner; 75 logic tests + 66 browser tests, all passing |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
@@ -232,7 +243,6 @@ Main Dashboard, Financial Overview, Transactions (800+ entries), Income/Expense 
 
 **Requested from the TASK & TO-DO spreadsheet (Cameron wants these; order and details to be agreed):**
 - Scheduled start/end times and estimated duration
-- Weekly planner and monthly planner views
 
 
 The items under "Requested" are approved in principle (order in D14). Everything else needs discussion first:
@@ -240,7 +250,7 @@ The items under "Requested" are approved in principle (order in D14). Everything
 - Search; filter by category
 - Editable categories in Settings
 - Habit tracker, routines, goals
-- Weekly & monthly planner, calendar (possibly Google Calendar)
+- Google Calendar connection
 - Finance modules (bills, budget, goals), possibly reading from the Google Sheet
 - Fitness, reading, travel, bucket list, meal planning, studying, Air Force prep tracker
 - Online database for multi-device sync

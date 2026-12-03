@@ -33,6 +33,19 @@ export const CalendarIcon = (p) => (
   </Icon>
 )
 
+export const GridIcon = (p) => (
+  <Icon {...p}>
+    <rect x="3" y="4" width="18" height="17" rx="2" />
+    <path d="M3 9.5h18M9 9.5V21M15 9.5V21M3 15.25h18" />
+  </Icon>
+)
+
+export const ArrowIcon = ({ dir = 'right', ...p }) => (
+  <Icon {...p}>
+    <path d={dir === 'left' ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'} />
+  </Icon>
+)
+
 export const GearIcon = (p) => (
   <Icon {...p}>
     <circle cx="12" cy="12" r="3" />

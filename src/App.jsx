@@ -11,6 +11,7 @@ import { CompletedView, TodayView, UpcomingView, SettingsView } from './componen
 import { TaskForm } from './components/TaskForm'
 import { ConfirmDialog } from './components/Modal'
 import { ProjectForm, ProjectView } from './components/Projects'
+import { PlannerView } from './components/Planner'
 
 export default function App() {
   const planner = usePlannerData()
@@ -84,6 +85,16 @@ export default function App() {
           />
         )}
         {shownView === 'upcoming' && <UpcomingView tasks={data.tasks} now={now} onAdd={onAdd} {...itemProps} />}
+        {shownView === 'planner' && (
+          <PlannerView
+            tasks={data.tasks}
+            projects={data.projects}
+            now={now}
+            onAdd={onAdd}
+            onMove={planner.moveTask}
+            {...itemProps}
+          />
+        )}
         {shownView === 'completed' && <CompletedView tasks={data.tasks} now={now} {...itemProps} />}
         {currentProject && (
           <ProjectView

@@ -1,0 +1,99 @@
+// Rules for the Planner (Week and Month views).
+// Weeks start on Monday (approved by Cameron).
+
+import { addDays, fromDateKey, toDateKey } from './dates'
+import { compareTasks, isOpen } from './tasks'
+import { stepDate, nextDueDate, withAnchor } from './repeat'
+
+/** The Monday on or before a date. */
+export function startOfWeek(key) {
+  const day = fromDateKey(key).getDay() // 0 = Sunday … 6 = Saturday
+  return addDays(key, -((day + 6) % 7))
+}
+
+/** The 7 dates (Monday → Sunday) of the week containing `key`. */
+export function weekDays(key) {
+  const monday = startOfWeek(key)
+  return Array.from({ length: 7 }, (_, i) => addDays(monday, i))
+}
+
+/** The first day of the month containing `key`. */
+export function startOfMonth(key) {
+  return `${key.slice(0, 7)}-01`
+}
+
+/** Move by whole months, landing on the 1st (used by the month arrows). */
+export function addMonthsToKey(key, months) {
+  const d = fromDateKey(startOfMonth(key))
+  return toDateKey(new Date(d.getFullYear(), d.getMonth() + months, 1))
+}
+
+/** The calendar grid for a month: full weeks (Monday → Sunday) covering the whole month. */
+export function monthGrid(key) {
+  const first = startOfMonth(key)
+  const month = first.slice(0, 7)
+  const weeks = []
+  let monday = startOfWeek(first)
+  while (weeks.length === 0 || monday.slice(0, 7) === month) {
+    weeks.push(weekDays(monday))
+    monday = addDays(monday, 7)
+  }
+  return weeks
+}
+
+/** Does a task pass the project filter? 'all', 'none' (no project) or a project id. */
+export function matchesProject(task, filter) {
+  if (!filter || filter === 'all') return true
+  if (filter === 'none') return !task.projectId
+  return task.projectId === filter
+}
+
+/**
+ * Future dates a repeating task will land on, between `from` and `to` (inclusive).
+ * Only open tasks have previews; they follow exactly the rule used when the
+ * task is completed (next date sticks to the schedule, skipping past dates).
+ */
+export function previewDates(task, from, to, today) {
+  if (!task.repeat || !task.dueDate || !isOpen(task)) return []
+  const dates = []
+  let next = nextDueDate(task.dueDate, task.repeat, today)
+  let guard = 0
+  while (next <= to && guard++ < 1000) {
+    if (next >= from) dates.push(next)
+    next = stepDate(next, task.repeat)
+  }
+  return dates
+}
+
+/**
+ * Everything to show for each day between `from` and `to`:
+ * { 'YYYY-MM-DD': { tasks: [...], previews: [{ id, task, date }] } }
+ * Cancelled tasks are hidden. Open tasks come first, completed ones after.
+ */
+export function getPlannerDays(tasks, from, to, today, projectFilter = 'all') {
+  const days = {}
+  for (let k = from; k <= to; k = addDays(k, 1)) days[k] = { tasks: [], previews: [] }
+  for (const t of tasks) {
+    if (t.status === 'cancelled' || !matchesProject(t, projectFilter)) continue
+    if (t.dueDate && days[t.dueDate]) days[t.dueDate].tasks.push(t)
+    for (const date of previewDates(t, from, to, today)) {
+      days[date].previews.push({ id: `${t.id}@${date}`, task: t, date })
+    }
+  }
+  for (const day of Object.values(days)) {
+    day.tasks.sort((a, b) => (a.completed !== b.completed ? (a.completed ? 1 : -1) : compareTasks(a, b)))
+    day.previews.sort((a, b) => compareTasks(a.task, b.task))
+  }
+  return days
+}
+
+/**
+ * Move a task to another day (drag and drop). Works exactly like changing the
+ * date in the task's form: a repeating task's schedule follows the new date.
+ */
+export function moveTaskTo(tasks, id, dateKey, now = new Date()) {
+  return tasks.map((t) => {
+    if (t.id !== id || t.dueDate === dateKey || !isOpen(t)) return t
+    return { ...t, dueDate: dateKey, repeat: withAnchor(t.repeat, dateKey), updatedAt: now.toISOString() }
+  })
+}
