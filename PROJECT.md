@@ -117,6 +117,7 @@ A personal productivity and life-management app: **one place to manage the impor
 - **Budget:** the import preview shows how many transactions and which dates before anything is replaced; rows with no valid date, amount or type are skipped and counted. Transaction notes and accounts aren't kept.
 - **Tests use only made-up names and amounts.** (Step 12 found that a few earlier tests used real subscription names and prices; they were replaced.)
 - **Budget:** the Dashboard card lists up to 5 categories needing attention: Over first, then Unbudgeted, then Near limit.
+- **Completed on (added after Step 13, approved by Cameron):** a completed task's edit form shows a **Completed on** date, so a task ticked off on the wrong day can be corrected (it can't be in the future; the time of day is kept). Open tasks don't show it.
 - **Sync:** the whole data file syncs at once (not each change separately). The Google sign-in lasts about an hour; it's remembered on this device for that hour (even after closing the app), then the sidebar shows "Sync paused" with a **Sign in** button. Changes made meanwhile are kept and sync after signing in. On phones a notice at the top of the page shows instead.
 - **Sync:** if the device's own copy is empty (a new phone), choosing the Drive copy downloads no backup file, since there is nothing to keep.
 - **Sync:** "Decide later" closes the which-copy question; sync stays paused until you choose (sidebar **Choose** button or Settings).
@@ -172,7 +173,7 @@ premium-planner/
 ├── .github/workflows/
 │   └── deploy.yml          ← automatic test + publish on every save
 ├── public/favicon.svg      ← browser tab icon
-├── tests/e2e.mjs           ← browser click-through test (144 checks, including two pretend devices sharing a pretend Google Drive)
+├── tests/e2e.mjs           ← browser click-through test (145 checks, including two pretend devices sharing a pretend Google Drive)
 └── src/
     ├── main.jsx            ← starting point
     ├── App.jsx             ← puts the sidebar, screens and pop-ups together
@@ -237,7 +238,7 @@ premium-planner/
         ├── search.js       ← search matching + category filter rules
         ├── search.test.js  ← tests for search & filter (6 checks)
         ├── storage.js      ← saving, loading, backups
-        └── tasks.test.js   ← automatic tests for tasks (18 checks)
+        └── tasks.test.js   ← automatic tests for tasks (20 checks)
 ```
 
 ### How a task is stored
@@ -340,6 +341,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 11 | Dec 3, 2026 | Bills (amount + autopay, Bills page, Dashboard totals, Import bills); 148 logic tests + 129 browser tests, all passing. Private bills import file made from the spreadsheet's Bills and Subscriptions tab (11 bills; kept out of the repo) |
 | Step 12 | Dec 3, 2026 | Budget page, Import transactions (CSV) and Import plan, Dashboard Budget card (data version 5 with automatic upgrade); 161 logic tests + 137 browser tests, all passing. Private 2026 plan file made from the spreadsheet's Monthly Budget tab (kept out of the repo) |
 | Step 13 | Dec 3, 2026 | Sync across devices through your own Google Drive (Google Cloud project set up by Cameron); 168 logic tests + 144 browser tests, all passing. Tested with a pretend Google; **real sign-in still to be tried by Cameron** |
+| Fix: Completed on | Dec 3, 2026 | Completed tasks can have their completion day corrected in the edit form; 170 logic tests + 145 browser tests, all passing |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---

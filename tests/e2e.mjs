@@ -1858,6 +1858,40 @@ await step('Budget: everything is saved after reload; phone layout fits', async 
   await page.setViewportSize({ width: 1280, height: 820 })
 })
 
+await step('A completed task\'s "Completed on" day can be corrected (e.g. a bill ticked off a day late)', async () => {
+  await goBills()
+  await page.getByRole('button', { name: 'Add bill' }).click()
+  const form = page.getByRole('dialog')
+  await form.getByPlaceholder('What needs to get done?').fill('Storage unit payment')
+  await form.getByLabel('Amount', { exact: true }).fill('130')
+  await form.getByRole('button', { name: 'Add task' }).click()
+  await page.getByRole('button', { name: 'Mark "Storage unit payment" as paid' }).first().click()
+  const todayLabel = new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  const y = new Date()
+  y.setDate(y.getDate() - 1)
+  const yesterdayLabel = y.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  const paidRow = () => page.getByTestId('paid-row').filter({ hasText: 'Storage unit payment' })
+  assert.match(await paidRow().textContent(), new RegExp(`Paid ${todayLabel}`))
+  await paidRow().getByRole('button', { name: 'Storage unit payment', exact: true }).click()
+  const edit = page.getByRole('dialog')
+  assert.equal(await edit.getByLabel('Completed on', { exact: true }).inputValue(), plus(0))
+  await page.screenshot({ path: `${OUT}/51-completed-on.png` })
+  await edit.getByLabel('Completed on', { exact: true }).fill(plus(1))
+  await edit.getByRole('button', { name: 'Save changes' }).click()
+  await edit.getByText("Completed on can't be in the future.").waitFor()
+  await edit.getByLabel('Completed on', { exact: true }).fill(plus(-1))
+  await edit.getByRole('button', { name: 'Save changes' }).click()
+  await edit.waitFor({ state: 'detached' })
+  const saved = (await stored()).tasks.find((t) => t.title === 'Storage unit payment')
+  assert.equal(key(new Date(saved.completedAt)), plus(-1))
+  assert.equal(saved.amount, 130)
+  if (y.getMonth() === new Date().getMonth()) assert.match(await paidRow().textContent(), new RegExp(`Paid ${yesterdayLabel}`))
+  // Open tasks don't show the field.
+  await page.getByRole('button', { name: 'Add bill' }).click()
+  assert.equal(await page.getByRole('dialog').getByLabel('Completed on', { exact: true }).count(), 0)
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+})
+
 // ---------- Sync across devices (with a pretend Google sign-in and Google Drive) ----------
 const fakeDrive = { file: null, writes: 0 }
 let driveClock = 0

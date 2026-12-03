@@ -2,7 +2,7 @@
 
 A personal productivity and life-management web app, built step by step.
 
-**Current version:** 0.15.0, which is Step 13 (Sync across devices via your Google Drive; Budget; Bills; Planner Hours view; Habits & routines; Dashboard; search & category filter; editable categories; tasks with subtasks, repeating tasks, statuses, Critical priority, times & duration; Today, Upcoming, Completed; Projects; Weekly & Monthly planner).
+**Current version:** 0.15.1, which is Step 13 plus a fix (Completed on date for finished tasks; Sync across devices via your Google Drive; Budget; Bills; Planner Hours view; Habits & routines; Dashboard; search & category filter; editable categories; tasks with subtasks, repeating tasks, statuses, Critical priority, times & duration; Today, Upcoming, Completed; Projects; Weekly & Monthly planner).
 
 See **[PROJECT.md](PROJECT.md)** for the full project document: vision, approved features, decisions, progress and next steps.
 

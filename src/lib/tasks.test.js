@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { addDays, daysBetween, formatDueLabel, isValidDateKey, toDateKey } from './dates'
-import { countTodayRemaining, createTask, getTodayGroups, getUpcomingGroups, normalizeSubtasks, subtaskProgress } from './tasks'
+import { countTodayRemaining, createTask, getTodayGroups, getUpcomingGroups, normalizeSubtasks, subtaskProgress, withCompletedOn } from './tasks'
 import { emptyData, loadData, normalizeData, parseBackupText, saveData, STORAGE_KEY, toBackupText } from './storage'
 
 const TODAY = '2026-12-02'
@@ -171,5 +171,19 @@ describe('subtasks', () => {
   it('old saved tasks without subtasks still load', () => {
     const d = normalizeData({ tasks: [{ id: 'old', title: 'Old task' }] })
     expect(d.tasks[0].subtasks).toEqual([])
+  })
+})
+
+describe('fixing the day a task was completed', () => {
+  it('moves the stamp to another day, keeping the time of day', () => {
+    const stamp = new Date(2026, 11, 3, 9, 15).toISOString()
+    const moved = new Date(withCompletedOn(stamp, '2026-12-02'))
+    expect([moved.getFullYear(), moved.getMonth(), moved.getDate(), moved.getHours(), moved.getMinutes()]).toEqual([2026, 11, 2, 9, 15])
+  })
+  it('leaves the stamp alone for the same day or a bad date', () => {
+    const stamp = new Date(2026, 11, 3, 9, 15).toISOString()
+    expect(withCompletedOn(stamp, '2026-12-03')).toBe(stamp)
+    expect(withCompletedOn(stamp, 'oops')).toBe(stamp)
+    expect(withCompletedOn(null, '2026-12-02')).toBeNull()
   })
 })

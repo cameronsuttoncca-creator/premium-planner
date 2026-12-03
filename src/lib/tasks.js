@@ -5,7 +5,7 @@
 import { PRIORITIES, STATUSES, DEFAULT_PRIORITY, DEFAULT_STATUS, getPriority } from './constants'
 
 const DEFAULT_CATEGORY = 'personal' // fallback only; the real default is chosen in Settings
-import { addDays, daysBetween, isValidDateKey, toDateKey } from './dates'
+import { addDays, daysBetween, fromDateKey, isValidDateKey, toDateKey } from './dates'
 import { nextDueDate, normalizeRepeat, withAnchor } from './repeat'
 import { compareByTime, normalizeDuration, normalizeTime } from './time'
 import { normalizeAmount } from './money'
@@ -17,6 +17,19 @@ function validStatus(s) {
 /** Open = still on your lists (not done and not cancelled). */
 export function isOpen(task) {
   return !task.completed && task.status !== 'cancelled'
+}
+
+/**
+ * Move a completion stamp to another day (fixing a task ticked off on the wrong day).
+ * Keeps the time of day; returns the stamp unchanged if the day is the same or not valid.
+ */
+export function withCompletedOn(completedAt, dateKey) {
+  if (!completedAt || !isValidDateKey(dateKey)) return completedAt
+  const old = new Date(completedAt)
+  if (toDateKey(old) === dateKey) return completedAt
+  const moved = fromDateKey(dateKey)
+  moved.setHours(old.getHours(), old.getMinutes(), old.getSeconds(), old.getMilliseconds())
+  return moved.toISOString()
 }
 
 /** When a task was finished or cancelled (for the Completed page), or null. */

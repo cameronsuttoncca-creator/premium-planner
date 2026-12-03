@@ -39,6 +39,9 @@ export function TaskForm({ task, defaultDueDate, defaultTime, defaultCategory, d
   const [amount, setAmount] = useState(task?.amount != null ? task.amount.toFixed(2) : '')
   const [autopay, setAutopay] = useState(task?.autopay ?? false)
   const isBillCategory = category === BILLS_CATEGORY_ID
+  // Completed tasks can have the day they were completed corrected.
+  const canFixCompletedOn = Boolean(task?.completed && task.completedAt)
+  const [completedOn, setCompletedOn] = useState(canFixCompletedOn ? todayKey(new Date(task.completedAt)) : '')
 
   // The duration in minutes from the form, or null; undefined means "not valid".
   const durationValue = (() => {
@@ -72,6 +75,10 @@ export function TaskForm({ task, defaultDueDate, defaultTime, defaultCategory, d
       setError('Custom duration must be between 1 minute and 24 hours (minutes 0–59).')
       return
     }
+    if (canFixCompletedOn && (!completedOn || completedOn > todayKey())) {
+      setError(completedOn ? "Completed on can't be in the future." : 'Choose the day the task was completed.')
+      return
+    }
     const amountValue = isBillCategory ? parseAmount(amount) : null
     if (Number.isNaN(amountValue)) {
       setError('Enter the amount in dollars, like 12.50 (or leave it empty).')
@@ -92,6 +99,7 @@ export function TaskForm({ task, defaultDueDate, defaultTime, defaultCategory, d
       // Only bills (Finance) keep an amount and autopay.
       amount: amountValue,
       autopay: isBillCategory && autopay,
+      completedOn: canFixCompletedOn ? completedOn : null,
     })
   }
 
@@ -148,6 +156,25 @@ export function TaskForm({ task, defaultDueDate, defaultTime, defaultCategory, d
             </div>
           </label>
         </div>
+
+        {canFixCompletedOn && (
+          <div className="field-row">
+            <label className="field">
+              <span className="field-label">Completed on</span>
+              <input
+                type="date"
+                value={completedOn}
+                max={todayKey()}
+                onChange={(e) => {
+                  setCompletedOn(e.target.value)
+                  if (error) setError('')
+                }}
+                aria-label="Completed on"
+              />
+            </label>
+            <p className="field-hint completed-on-hint">Change this if you ticked the task off on the wrong day.</p>
+          </div>
+        )}
 
         <fieldset className="field">
           <legend className="field-label">Duration (optional)</legend>

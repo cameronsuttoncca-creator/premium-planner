@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { loadData, saveData } from '../lib/storage'
 import { todayKey } from '../lib/dates'
 import { normalizeRepeat, withAnchor } from '../lib/repeat'
-import { createTask, normalizeSubtasks, setTaskStatus, toggleTaskCompletion } from '../lib/tasks'
+import { createTask, normalizeSubtasks, setTaskStatus, toggleTaskCompletion, withCompletedOn } from '../lib/tasks'
 import { createProject, PROJECT_COLORS } from '../lib/projects'
 import { moveTaskTo } from '../lib/planner'
 import { rescheduleTask as rescheduleTaskIn } from '../lib/timegrid'
@@ -76,6 +76,8 @@ export function usePlannerData() {
             autopay: fields.autopay === true,
             subtasks: normalizeSubtasks(fields.subtasks),
             repeat: sameSchedule ? t.repeat : withAnchor(repeat, dueDate),
+            // A completed task's "Completed on" day can be corrected.
+            completedAt: t.completed && fields.completedOn ? withCompletedOn(t.completedAt, fields.completedOn) : t.completedAt,
             updatedAt: new Date().toISOString(),
           }
           return updated
