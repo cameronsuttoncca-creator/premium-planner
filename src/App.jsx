@@ -25,12 +25,15 @@ import { useSync } from './hooks/useSync'
 import { useGoogleAuth } from './hooks/useGoogleAuth'
 import { useSheets } from './hooks/useSheets'
 import { SyncCard, SyncChoiceDialog, SyncPhoneNotice, SyncStatus } from './components/Sync'
+import { InstallCard, UpdateNotice } from './components/Install'
+import { useAppInstall } from './hooks/useAppInstall'
 
 export default function App() {
   const planner = usePlannerData()
   const { data } = planner
   const now = useNow()
   const google = useGoogleAuth()
+  const app = useAppInstall()
   const sync = useSync(data, planner.replaceAll, google, Boolean(data.budget.sheet))
   const { connectSheet, importTransactions, disconnectSheet } = planner
   const sheetActions = useMemo(
@@ -125,6 +128,7 @@ export default function App() {
               </button>
             </div>
           )}
+          <UpdateNotice app={app} />
           <SyncPhoneNotice sync={sync} />
           {planner.saveFailed && (
             <div className="notice tone-danger" role="alert">
@@ -254,6 +258,7 @@ export default function App() {
               onReplaceAll={planner.replaceAll}
               onImportBills={planner.importBills}
               syncCard={<SyncCard sync={sync} now={now} />}
+              installCard={<InstallCard app={app} />}
               categoryActions={{
                 add: planner.addCategory,
                 edit: planner.editCategory,

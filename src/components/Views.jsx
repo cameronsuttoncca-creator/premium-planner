@@ -154,7 +154,7 @@ export function CompletedView({ tasks, now, toolbar, ...itemProps }) {
 }
 
 
-export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, categoryActions, syncCard }) {
+export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, categoryActions, syncCard, installCard }) {
   const [nameDraft, setNameDraft] = useState(data.settings.name)
   const [message, setMessage] = useState(null)
   const [pendingImport, setPendingImport] = useState(null)
@@ -246,6 +246,8 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
       />
 
       {syncCard}
+
+      {installCard}
 
       <section className="card">
         <h3 className="card-title">Backup</h3>

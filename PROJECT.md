@@ -51,6 +51,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D30 | Budget | New sidebar page **Budget** (after Bills): pick a month with arrows; totals for **planned, spent, remaining**, plus **income and net**; each budget category shows planned (typed straight into the table), spent, remaining, a progress bar, **last month's spending** and a status (**On track / Near limit (85%+) / Over / Unbudgeted**), grouped **Variable** then **Fixed**. Spending comes from the spreadsheet's **Transactions tab, downloaded as CSV** and brought in with **Import transactions** (each import replaces the last; saved only in this browser). **Expense + Bill** entries count as spending (refunds reduce it), **Income** is income, **transfers are ignored**; app bills are **not** added on top (no double counting). Budget categories are the spreadsheet's **19**, separate from task categories, editable on the page; spending in an unknown category shows as **Unbudgeted**. A month with no plan of its own **copies the month before**. **Import plan** loads planned amounts from a private file. Dashboard gets a **Budget** card. Data version 5 | Approved by Cameron |
 | D31 | Sync across devices | Sync through **your own Google Drive**, in a hidden app folder only this app can see (Google permission `drive.appdata` only). **Free**; uses a Google Cloud project Cameron created (Testing mode, Cameron as the only test user). Turned on per device in **Settings → Sync across devices**. Syncs **automatically**: uploads a few seconds after each change; checks Drive when the app opens, when you come back to it, and when the internet returns; works offline and catches up later. If **both** copies changed, or the first time on a device when Drive already has data, it **asks which copy to keep** and downloads the other as a backup file. **Everything** syncs (tasks, projects, categories, habits, routines, bills, budget and transactions). Status line in the sidebar; Sync now / Turn off sync & sign out in Settings. Considered and not chosen: Supabase or Firebase (another company holds the data), backup files only (manual) | Approved by Cameron |
 | D32 | Live budget from the spreadsheet | The Budget page reads the spreadsheet's **Transactions tab straight from Google Sheets**, read-only (Google permission `spreadsheets.readonly`; the app can't change any spreadsheet). You **paste the spreadsheet's link once** ("Connect spreadsheet"); the link is saved with your data and syncs, never in the code. Same rules as the CSV import; each refresh replaces the transactions. Refreshes **when the app opens or you come back to it (at most every 10 minutes)** and with **Refresh now**. **Plans stay in the app** (not read live). **One Google sign-in** covers sync and Sheets (works with sync off). CSV import stays as a fallback when no spreadsheet is connected; **Disconnect spreadsheet** keeps the transactions. If reading fails, the **last good transactions are kept** with a message saying what to fix. Free | Approved by Cameron |
+| D33 | Install on your phone | The app can be **installed** (home-screen icon named **Planner**, opens full screen, navy colors) and **opens with no internet** after the first visit. Built **without new software**: a small offline helper (`src/service-worker.js`) that build settings fill in with the list of files. A new published version downloads quietly and **waits**: a bar at the bottom says **A new version is ready → Reload**. Settings has an **Install on this device** card: an **Install app** button when Chrome offers it, otherwise **Android steps** (⋮ menu → Add to home screen). Free | Approved by Cameron |
 | D13 | Spreadsheet task import | One-time import of all 25 tasks (Scheduled Date → due date, Description → notes, Task ID + repeat info noted in notes). The import file is kept **out of** the public repo | Personal financial details must never be in public code |
 
 **Small decisions Claude made (please review; easy to change):**
@@ -126,6 +127,9 @@ A personal productivity and life-management app: **one place to manage the impor
 - **Sync:** if the device's own copy is empty (a new phone), choosing the Drive copy downloads no backup file, since there is nothing to keep.
 - **Sync:** "Decide later" closes the which-copy question; sync stays paused until you choose (sidebar **Choose** button or Settings).
 - **Sync:** turning sync off keeps everything on the device and in Drive. Turning it on again asks which copy to keep, like a new device.
+- **Install:** only the app's own files are kept for offline use; Google sign-in, Drive and Sheets always need the internet (sync and spreadsheet refresh catch up when you're back online). Your data was already stored on the device.
+- **Install:** the app checks for a new version when it opens and whenever you come back to it.
+- **Install:** the icons are drawn from the navy diamond logo by `scripts/make-icons.mjs` (rerun only if the logo changes).
 - **Planner:** "Add task" pre-fills today (or the week's Monday when viewing another week); in Month view, the selected day. Each day column has its own "+".
 
 ---
@@ -162,7 +166,8 @@ A personal productivity and life-management app: **one place to manage the impor
 | 12 | Budget (plan vs spent per month, Import transactions, Dashboard card) | ✅ Built & tested |
 | 13 | Sync across devices (your own Google Drive, automatic, asks on conflicts) | ✅ Built & tested |
 | 14 | Live Google Sheets connection for the budget (read-only, auto-refresh) | ✅ Built & tested |
-| 15 | To be decided (see Future ideas) | ⏳ Next (discuss first) |
+| 15 | Install on your phone (home-screen icon, works offline, new-version Reload bar) | ✅ Built & tested |
+| 16 | To be decided (see Future ideas) | ⏳ Next (discuss first) |
 
 ---
 
@@ -173,14 +178,19 @@ premium-planner/
 ├── PROJECT.md              ← this document
 ├── README.md               ← short intro + commands
 ├── index.html              ← the single web page the app runs inside
+├── scripts/make-icons.mjs  ← draws the home-screen icons from the logo
 ├── package.json            ← list of building blocks the app uses
-├── vite.config.js          ← build settings
+├── vite.config.js          ← build settings (also builds the offline helper sw.js)
 ├── .github/workflows/
 │   └── deploy.yml          ← automatic test + publish on every save
-├── public/favicon.svg      ← browser tab icon
-├── tests/e2e.mjs           ← browser click-through test (150 checks, including two pretend devices sharing a pretend Google Drive, and a pretend Google Sheets)
+├── public/
+│   ├── favicon.svg         ← browser tab icon
+│   ├── manifest.webmanifest ← tells phones the app's name (Planner), icon and colors
+│   └── icons/              ← home-screen icons
+├── tests/e2e.mjs           ← browser click-through test (155 checks, including two pretend devices sharing a pretend Google Drive, a pretend Google Sheets, and opening with no internet)
 └── src/
     ├── main.jsx            ← starting point
+    ├── service-worker.js   ← the offline helper (keeps the app's files so it opens with no internet)
     ├── App.jsx             ← puts the sidebar, screens and pop-ups together
     ├── index.css           ← the whole design system (colors, spacing, layout)
     ├── components/         ← visual pieces
@@ -200,6 +210,7 @@ premium-planner/
     │   ├── Bills.jsx       ← Bills page + the "Import bills" preview pop-up
     │   ├── Budget.jsx      ← Budget page, import pop-ups, Dashboard budget summary
     │   ├── Sync.jsx        ← sync status line, Settings card, phone notice, "which copy?" pop-up
+    │   ├── Install.jsx     ← "Install on this device" card + "new version is ready" bar
     │   ├── Habits.jsx      ← Habits & Routines page, habit/routine forms, Dashboard summary card
     │   ├── Dashboard.jsx   ← the Dashboard (opening page) and its cards + chart
     │   └── Icons.jsx       ← small icons
@@ -208,6 +219,7 @@ premium-planner/
     │   ├── useSync.js      ← keeps this device and your Google Drive copy in step
     │   ├── useGoogleAuth.js ← the one Google sign-in shared by sync and the spreadsheet
     │   ├── useSheets.js    ← reads the spreadsheet's Transactions tab (auto + Refresh now)
+    │   ├── useAppInstall.js ← gives screens the install / new-version state
     │   ├── useCategories.js ← gives every screen your category list
     │   ├── useNow.js       ← keeps "today" correct (rolls over at midnight)
     │   └── useSubtaskDraft.js ← holds subtask edits until you press Save
@@ -227,6 +239,7 @@ premium-planner/
         ├── drive.js        ← reading/writing the sync file in Drive
         ├── sheets.js       ← reading the Transactions tab from Google Sheets
         ├── download.js     ← saves a file to your Downloads folder
+        ├── appInstall.js   ← starts the offline helper, spots new versions, the Install button
         ├── habits.js       ← habit rules (targets, periods, progress, streaks, history)
         ├── routines.js     ← routine rules (schedules, daily ticks, history)
         ├── habits.test.js  ← tests for habits, routines & the version 4 upgrade (18 checks)
@@ -353,6 +366,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 13 | Dec 3, 2026 | Sync across devices through your own Google Drive (Google Cloud project set up by Cameron); 168 logic tests + 144 browser tests, all passing. Tested with a pretend Google; **real sign-in still to be tried by Cameron** |
 | Fix: Completed on | Dec 3, 2026 | Completed tasks can have their completion day corrected in the edit form; 170 logic tests + 145 browser tests, all passing |
 | Step 14 | Dec 3, 2026 | Live budget from the spreadsheet (read-only, auto-refresh, Refresh now, Disconnect), one shared Google sign-in; 174 logic tests + 150 browser tests, all passing. Tested with a pretend Google; **real connection still to be tried by Cameron** |
+| Step 15 | Dec 3, 2026 | Install on your phone: home-screen icon "Planner", works offline, new-version Reload bar, Install card in Settings; 174 logic tests + 155 browser tests, all passing. **Installing on a real Android phone still to be tried by Cameron** |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
@@ -364,6 +378,8 @@ All data carries a `version` number so future upgrades can convert old data safe
 - **Sync sign-in:** Google shows "Google hasn't verified this app" when signing in (normal for a personal app in Testing mode: choose Advanced → Continue). The sign-in lasts about an hour, then needs a click to renew. The sign-in pass is stored in this browser for that hour.
 - **Sync is whole-file:** edits on two devices while one is offline can't be merged; you choose one copy (the other is downloaded as a backup file).
 - Changes made in the last few seconds before closing the app sync the next time it opens.
+- **Offline:** the app must be opened once with internet on each device before it works offline. Signing in to Google, syncing and refreshing the spreadsheet need the internet.
+- **New versions** show up the next time the app checks (when you open it or come back to it); press **Reload** on the bar to switch.
 - Phone layout works but is basic (desktop is the priority). In the Hours view on a touch screen, starting a swipe on a task block drags the task instead of scrolling; scroll by swiping on the hour labels or empty space.
 - **Budget spending is as current as the last refresh** (when the app opens or you come back to it, at most every 10 minutes, or Refresh now). Without a connected spreadsheet, it's as current as your last CSV import.
 - The private 2026 budget plan uses the whole-dollar amounts the spreadsheet shows, so a month can be off by about $1 from the spreadsheet's total. Edit any amount on the Budget page.
@@ -390,4 +406,4 @@ All features requested from the TASK & TO-DO spreadsheet (order in D14) are now 
 - Google Calendar connection
 - More finance modules (goals, debt payoff, savings)
 - Fitness, reading, travel, bucket list, meal planning, studying, Air Force prep tracker
-- Better phone layout / install to home screen
+- Better phone layout (installing to the home screen is done: Step 15)

@@ -50,7 +50,7 @@ async function step(name, fn) {
 }
 
 const browser = await chromium.launch()
-const context = await browser.newContext({ viewport: { width: 1280, height: 820 }, acceptDownloads: true, reducedMotion: 'reduce', deviceScaleFactor: 2 })
+const context = await browser.newContext({ viewport: { width: 1280, height: 820 }, acceptDownloads: true, reducedMotion: 'reduce', deviceScaleFactor: 2, serviceWorkers: 'block' })
 const page = await context.newPage()
 page.setDefaultTimeout(8000)
 const errors = []
@@ -1987,7 +1987,7 @@ await step('Sync: a change uploads by itself a few seconds later', async () => {
 })
 
 await step('Sync: a second device asks which copy to use, then gets everything from Drive', async () => {
-  phoneContext = await browser.newContext({ viewport: { width: 1280, height: 820 }, acceptDownloads: true, reducedMotion: 'reduce', deviceScaleFactor: 2 })
+  phoneContext = await browser.newContext({ viewport: { width: 1280, height: 820 }, acceptDownloads: true, reducedMotion: 'reduce', deviceScaleFactor: 2, serviceWorkers: 'block' })
   await useFakeGoogle(phoneContext)
   phone = await phoneContext.newPage()
   phone.setDefaultTimeout(8000)
@@ -2142,6 +2142,89 @@ await step('Budget: disconnecting keeps the transactions and brings back file im
   assert.equal(saved.budget.sheet, null)
   assert.equal(saved.budget.transactions.length, 6)
 })
+
+// ---------- Install on this device (Step 15) ----------
+// A fresh browser with the offline helper allowed (the tests above block it).
+const appContext = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', deviceScaleFactor: 2 })
+const appPage = await appContext.newPage()
+appPage.on('console', (m) => m.type() === 'error' && errors.push(`[installed app] ${m.text()}`))
+appPage.on('pageerror', (e) => errors.push(`[installed app] ${e.message}`))
+
+await step('Install: the app describes itself for home screens (name "Planner", icons)', async () => {
+  await appPage.goto(URL)
+  const href = await appPage.locator('link[rel="manifest"]').getAttribute('href')
+  const manifest = await (await appPage.request.get(new globalThis.URL(href, URL).href)).json()
+  assert.equal(manifest.short_name, 'Planner')
+  assert.equal(manifest.display, 'standalone')
+  assert.ok(manifest.icons.some((i) => i.purpose === 'maskable'))
+  for (const icon of manifest.icons) {
+    const res = await appPage.request.get(new globalThis.URL(icon.src, URL).href)
+    assert.equal(res.status(), 200, icon.src)
+    assert.equal(res.headers()['content-type'], 'image/png')
+  }
+})
+
+await step('Install: after the first visit, the app opens with no internet and its pages work', async () => {
+  await appPage.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 15000 })
+  await appContext.setOffline(true)
+  await appPage.reload()
+  await appPage.getByRole('heading', { name: /Good (morning|afternoon|evening)/ }).waitFor()
+  await appPage.screenshot({ path: `${OUT}/56-offline-phone.png` })
+  // Pages still work offline.
+  await appPage.locator('.nav-item', { hasText: 'Today' }).click()
+  await appPage.locator('.nav-item.is-active', { hasText: 'Today' }).waitFor()
+  await appContext.setOffline(false)
+})
+
+await step('Install: Settings explains how to install on Android when there is no Install button', async () => {
+  await appPage.locator('.nav-item', { hasText: 'Settings' }).click()
+  const card = appPage.getByTestId('install-card')
+  await card.getByTestId('install-steps').getByText(/Add to home screen/).waitFor()
+  await card.scrollIntoViewIfNeeded()
+  await appPage.screenshot({ path: `${OUT}/57-install-steps.png` })
+})
+
+await step('Install: when Chrome offers it, an "Install app" button shows; after installing it says Installed', async () => {
+  await appPage.evaluate(() => {
+    const e = new Event('beforeinstallprompt')
+    e.prompt = async () => {}
+    e.userChoice = Promise.resolve({ outcome: 'accepted' })
+    window.dispatchEvent(e)
+  })
+  const card = appPage.getByTestId('install-card')
+  const button = card.getByRole('button', { name: 'Install app' })
+  await button.waitFor()
+  await appPage.screenshot({ path: `${OUT}/58-install-button.png` })
+  await button.click()
+  await button.waitFor({ state: 'detached' })
+  await appPage.evaluate(() => window.dispatchEvent(new Event('appinstalled')))
+  await card.getByTestId('install-done').getByText('Installed ✓').waitFor()
+})
+
+await step('Install: a newly published version waits, shows "Reload", and switches when pressed', async () => {
+  // Pretend a new version was published: change the version inside the built helper file
+  // (same length, so the test server keeps serving it correctly), then put it back.
+  const swFile = 'dist/sw.js'
+  const original = readFileSync(swFile, 'utf8')
+  writeFileSync(swFile, original.replace(/const VERSION = '(\w+)'/, (_, v) => `const VERSION = '${'f'.repeat(v.length)}'`))
+  try {
+    await appPage.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update()))
+  } finally {
+    writeFileSync(swFile, original)
+  }
+  const notice = appPage.getByTestId('update-notice')
+  await notice.waitFor({ timeout: 15000 })
+  await appPage.screenshot({ path: `${OUT}/59-update-ready.png` })
+  const box = await notice.boundingBox()
+  assert.ok(box.y + box.height <= 844, 'the notice is on screen')
+  const before = await appPage.evaluate(() => navigator.serviceWorker.controller.scriptURL)
+  assert.ok(before)
+  await Promise.all([appPage.waitForEvent('load'), notice.getByRole('button', { name: 'Reload' }).click()])
+  await appPage.getByRole('heading', { name: /Good (morning|afternoon|evening)/ }).waitFor()
+  assert.equal(await appPage.getByTestId('update-notice').count(), 0)
+})
+
+await appContext.close()
 
 await step('No errors in the browser console', async () => {
   assert.deepEqual(errors, [])
