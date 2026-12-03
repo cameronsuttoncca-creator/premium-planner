@@ -467,6 +467,97 @@ await step('Clean up Critical/status test task', async () => {
   await goTo('Today')
 })
 
+const projectNav = (name) => page.getByRole('navigation', { name: 'Projects' }).locator('.nav-item', { hasText: name })
+
+await step('Projects: the two starter projects are in the sidebar', async () => {
+  await goTo('Today')
+  assert.equal(await projectNav('Air Force Preparation').count(), 1)
+  assert.equal(await projectNav('Personal Finances').count(), 1)
+})
+
+await step('Projects: create a project (name required, no duplicates)', async () => {
+  await page.getByRole('button', { name: 'New project' }).click()
+  await page.getByRole('button', { name: 'Create project' }).click()
+  await page.getByText('Please give the project a name.').waitFor()
+  await page.getByPlaceholder('e.g. Air Force Enlistment').fill('personal finances')
+  await page.getByRole('button', { name: 'Create project' }).click()
+  await page.getByText('You already have a project with this name.').waitFor()
+  await page.getByPlaceholder('e.g. Air Force Enlistment').fill('Organize garage')
+  await page.getByRole('button', { name: 'Color 4' }).click()
+  await page.getByLabel('Target date').fill(plus(30))
+  await page.getByPlaceholder('What is this project about?').fill('Clear out and add shelves')
+  await page.screenshot({ path: `${OUT}/15-new-project-form.png` })
+  await page.getByRole('button', { name: 'Create project' }).click()
+  await page.getByRole('heading', { level: 1, name: 'Organize garage' }).waitFor()
+  assert.match(await page.locator('.view-header').textContent(), /Clear out and add shelves/)
+  assert.match(await page.locator('.view-header').textContent(), /30 days left/)
+})
+
+await step('Projects: Add task from the project page joins that project', async () => {
+  await page.getByRole('button', { name: 'Add task' }).click()
+  assert.equal(await page.getByLabel('Project', { exact: true }).inputValue() !== '', true)
+  await page.getByPlaceholder('What needs to get done?').fill('Buy shelves')
+  await page.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
+  assert.match(await section('No due date').textContent(), /Buy shelves/)
+  assert.doesNotMatch(await taskByTitle('Buy shelves').textContent(), /Organize garage/, 'no project tag on its own page')
+  assert.match(await page.locator('.progress-card').textContent(), /0 of 1 task done · 1 open/)
+  assert.match(await projectNav('Organize garage').textContent(), /1/)
+})
+
+await step('Projects: assigning a task in the form shows a project tag on Today', async () => {
+  await goTo('Today')
+  await taskByTitle('Run 2 miles').locator('.task-body').click()
+  await page.getByLabel('Project', { exact: true }).selectOption({ label: 'Air Force Preparation' })
+  await page.getByRole('dialog').getByRole('button', { name: 'Save changes' }).click()
+  assert.match(await taskByTitle('Run 2 miles').textContent(), /Air Force Preparation/)
+  await page.screenshot({ path: `${OUT}/16-today-project-tags.png` })
+  await projectNav('Air Force Preparation').click()
+  assert.match(await page.locator('.view').textContent(), /Run 2 miles/)
+})
+
+await step('Projects: completing a task updates progress', async () => {
+  await projectNav('Organize garage').click()
+  await page.getByRole('button', { name: 'Mark "Buy shelves" as done' }).click()
+  assert.match(await page.locator('.progress-card').textContent(), /1 of 1 task done/)
+  assert.match(await section('Completed').textContent(), /Buy shelves/)
+  await page.screenshot({ path: `${OUT}/17-project-page.png` })
+})
+
+await step('Projects: edit project name', async () => {
+  await page.getByRole('button', { name: 'Edit project' }).click()
+  await page.getByPlaceholder('e.g. Air Force Enlistment').fill('Garage cleanup')
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await page.getByRole('heading', { level: 1, name: 'Garage cleanup' }).waitFor()
+  assert.equal(await projectNav('Garage cleanup').count(), 1)
+})
+
+await step('Projects: mark complete hides it; "Show completed projects" reveals it; reopen', async () => {
+  await page.getByRole('button', { name: 'Mark project complete' }).click()
+  assert.equal(await projectNav('Garage cleanup').count(), 0)
+  await page.getByRole('button', { name: /Show completed projects \(1\)/ }).click()
+  assert.equal(await projectNav('Garage cleanup').count(), 1)
+  await page.getByRole('button', { name: 'Reopen project' }).click()
+  await page.getByRole('button', { name: /Hide completed projects/ }).waitFor({ state: 'detached' })
+  assert.equal(await projectNav('Garage cleanup').count(), 1)
+})
+
+await step('Projects: deleting asks first and keeps its tasks', async () => {
+  await page.getByRole('button', { name: 'Delete project' }).click()
+  await page.getByText('"Garage cleanup" will be deleted. Its 1 task will be kept and moved to "No project".').waitFor()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  assert.equal(await projectNav('Garage cleanup').count(), 1)
+  await page.getByRole('button', { name: 'Delete project' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete project' }).click()
+  assert.equal(await projectNav('Garage cleanup').count(), 0)
+  await page.getByRole('heading', { level: 1, name: /Good (morning|afternoon|evening)/ }).waitFor()
+  await goTo('Completed')
+  assert.equal(await taskByTitle('Buy shelves').count(), 1)
+  assert.doesNotMatch(await taskByTitle('Buy shelves').textContent(), /Garage/)
+  await page.getByRole('button', { name: 'Delete "Buy shelves"' }).click({ force: true })
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await goTo('Today')
+})
+
 await step('Settings: save name and it appears in the greeting', async () => {
   await page.locator('.nav-item', { hasText: 'Settings' }).click()
   await page.getByLabel('Your name').fill('Cameron')
@@ -535,6 +626,24 @@ await step('Damaged saved data does not crash the app', async () => {
   await page.reload()
   await page.getByText(/could not be read/).waitFor()
   assert.equal(await page.evaluate(() => localStorage.getItem('premium-planner:unreadable-copy')), '{broken')
+})
+
+await step('Upgrade: data saved by the old version gets projects automatically', async () => {
+  const v1 = {
+    version: 1,
+    settings: { name: 'Cameron', lastBackupAt: null },
+    tasks: [
+      { id: 'a', title: 'Log Apple Music payment', category: 'finance', dueDate: plus(0), notes: 'From spreadsheet: T-0009, T-0017', priority: 'low', completed: false, createdAt: '2026-12-01T12:00:00', updatedAt: '2026-12-01T12:00:00', subtasks: [], repeat: { unit: 'month', interval: 1, anchorDay: 10 } },
+      { id: 'b', title: 'Something else', category: 'personal', dueDate: plus(0), notes: '', priority: 'medium', completed: false, createdAt: '2026-12-01T12:00:00', updatedAt: '2026-12-01T12:00:00', subtasks: [], repeat: null },
+    ],
+  }
+  await page.evaluate((d) => localStorage.setItem('premium-planner:data', JSON.stringify(d)), v1)
+  await page.reload()
+  assert.match(await taskByTitle('Log Apple Music payment').textContent(), /Personal Finances/)
+  assert.doesNotMatch(await taskByTitle('Something else').textContent(), /Personal Finances|Air Force/)
+  assert.match(await projectNav('Personal Finances').textContent(), /1/)
+  const kept = await page.evaluate(() => localStorage.getItem('premium-planner:copy-before-upgrade-v1'))
+  assert.ok(kept && JSON.parse(kept).version === 1, 'old copy kept')
 })
 
 await step('No errors in the browser console', async () => {

@@ -8,7 +8,7 @@ import { Modal } from './Modal'
 import { SubtaskEditor } from './Subtasks'
 import { useSubtaskDraft } from '../hooks/useSubtaskDraft'
 
-export function TaskForm({ task, defaultDueDate, onSave, onDelete, onClose }) {
+export function TaskForm({ task, defaultDueDate, defaultProjectId, projects = [], onSave, onDelete, onClose }) {
   const editing = Boolean(task)
   const [title, setTitle] = useState(task?.title ?? '')
   const [dueDate, setDueDate] = useState(task ? (task.dueDate ?? '') : (defaultDueDate ?? ''))
@@ -16,6 +16,9 @@ export function TaskForm({ task, defaultDueDate, onSave, onDelete, onClose }) {
   const [category, setCategory] = useState(task?.category ?? DEFAULT_CATEGORY)
   const [notes, setNotes] = useState(task?.notes ?? '')
   const [status, setStatus] = useState(task?.status ?? DEFAULT_STATUS)
+  const [projectId, setProjectId] = useState(task ? (task.projectId ?? '') : (defaultProjectId ?? ''))
+  // Offer active projects, plus the task's current project even if it's completed.
+  const projectChoices = projects.filter((p) => !p.completed || p.id === projectId)
   const steps = useSubtaskDraft(task?.subtasks ?? [])
   const [repeatPreset, setRepeatPreset] = useState(presetFor(task?.repeat))
   const [customInterval, setCustomInterval] = useState(String(task?.repeat?.interval ?? 2))
@@ -39,7 +42,7 @@ export function TaskForm({ task, defaultDueDate, onSave, onDelete, onClose }) {
     } else if (repeatPreset !== 'none') {
       repeat = REPEAT_PRESETS.find((p) => p.id === repeatPreset).repeat
     }
-    onSave({ title, dueDate, priority, category, notes, status, subtasks: steps.finalList(), repeat })
+    onSave({ title, dueDate, priority, category, notes, status, projectId: projectId || null, subtasks: steps.finalList(), repeat })
   }
 
   const changeRepeat = (id) => {
@@ -97,11 +100,13 @@ export function TaskForm({ task, defaultDueDate, onSave, onDelete, onClose }) {
 
         <div className="field-row">
           <label className="field">
-            <span className="field-label">Repeat</span>
-            <select value={repeatPreset} onChange={(e) => changeRepeat(e.target.value)} aria-label="Repeat">
-              {REPEAT_PRESETS.map((p) => (
+            <span className="field-label">Project</span>
+            <select value={projectId} onChange={(e) => setProjectId(e.target.value)} aria-label="Project">
+              <option value="">No project</option>
+              {projectChoices.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.label}
+                  {p.name}
+                  {p.completed ? ' (completed)' : ''}
                 </option>
               ))}
             </select>
@@ -119,8 +124,19 @@ export function TaskForm({ task, defaultDueDate, onSave, onDelete, onClose }) {
           </label>
         </div>
 
-        {repeatPreset === 'custom' && (
-          <div className="field-row">
+        <div className="field-row">
+          <label className="field">
+            <span className="field-label">Repeat</span>
+            <select value={repeatPreset} onChange={(e) => changeRepeat(e.target.value)} aria-label="Repeat">
+              {REPEAT_PRESETS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {repeatPreset === 'custom' && (
             <div className="field">
               <span className="field-label" id="every-label">
                 Every
@@ -146,8 +162,8 @@ export function TaskForm({ task, defaultDueDate, onSave, onDelete, onClose }) {
                 </select>
               </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
         {repeats && (
           <p className="field-hint">
             {dueDate

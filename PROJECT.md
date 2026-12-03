@@ -1,6 +1,6 @@
 # Premium Planner: Project Document
 
-_Last updated: December 3, 2026 (Session 1, after Step 2: history, Critical, statuses)_
+_Last updated: December 3, 2026 (after Step 3: Projects)_
 
 This is the living record of the project. It is updated at the end of every development session.
 
@@ -38,6 +38,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D17 | Priorities | **Critical** (bright red + red left edge, always on top), High (orange), Medium (amber), Low (gray) | Approved by Cameron |
 | D18 | Statuses | **Not started** (default, no label), **In progress** (blue), **Waiting** (purple, own group at the bottom of Today, not counted as "left"), **Cancelled** (leaves lists, kept on Completed page, can be restored). Spreadsheet's Scheduled/Deferred/Completed are covered by due date / moving the date / the checkbox | Approved by Cameron |
 | D19 | Completed page | New sidebar page; finished + cancelled tasks grouped Today / Yesterday / This week / This month / Earlier; kept forever unless deleted | Approved by Cameron |
+| D20 | Projects | Each project has a name, color, optional description and target date, and a progress bar. Its page groups tasks Overdue / Today / Upcoming / No due date / Completed. Sidebar "Projects" section with open counts, "+ New project", and completed projects behind a toggle. A task belongs to **at most one** project (chosen in the task form) and shows a project tag. Deleting a project **keeps its tasks** (they become "No project") after a confirmation. Starts with only **Air Force Preparation** and **Personal Finances**; imported spreadsheet finance tasks moved into Personal Finances | Approved by Cameron |
 | D13 | Spreadsheet task import | One-time import of all 25 tasks (Scheduled Date → due date, Description → notes, Task ID + repeat info noted in notes). The import file is kept **out of** the public repo | Personal financial details must never be in public code |
 
 **Small decisions Claude made (please review; easy to change):**
@@ -59,6 +60,12 @@ A personal productivity and life-management app: **one place to manage the impor
 - **Statuses:** Waiting tasks that are due later stay in Upcoming with a Waiting label; only those due today or earlier go in Today's Waiting group.
 - **Completed page:** "completed this week" counts the last 7 days including today, and doesn't count cancelled tasks.
 - **Subtasks:** in the form, pressing Enter adds a step. A step typed but not yet added is still saved when you press Save.
+- **Projects:** progress = completed tasks ÷ all tasks in the project; cancelled tasks don't count.
+- **Projects:** **Add task** on a project page pre-fills that project (and no due date).
+- **Projects:** a completed project hides its Add task button; it can be reopened at any time. Its tasks are not changed.
+- **Projects:** the project tag is hidden on the project's own page (it would repeat on every row).
+- **Projects:** the next copy of a repeating task stays in the same project.
+- **Projects:** names must be unique (ignoring capital letters).
 
 ---
 
@@ -82,7 +89,8 @@ A personal productivity and life-management app: **one place to manage the impor
 | 2 | Completed page (history) | ✅ Built & tested |
 | 2 | Critical priority | ✅ Built & tested |
 | 2 | Statuses + quick status menu + Waiting group | ✅ Built & tested |
-| 3 | Projects | ⏳ Next (discuss first) |
+| 3 | Projects (pages, progress, sidebar section, task tag) | ✅ Built & tested |
+| 4 | Weekly & Monthly planner | ⏳ Next (discuss first) |
 
 ---
 
@@ -98,16 +106,17 @@ premium-planner/
 ├── .github/workflows/
 │   └── deploy.yml          ← automatic test + publish on every save
 ├── public/favicon.svg      ← browser tab icon
-├── tests/e2e.mjs           ← browser click-through test (45 checks)
+├── tests/e2e.mjs           ← browser click-through test (54 checks)
 └── src/
     ├── main.jsx            ← starting point
     ├── App.jsx             ← puts the sidebar, screens and pop-ups together
     ├── index.css           ← the whole design system (colors, spacing, layout)
     ├── components/         ← visual pieces
-    │   ├── Sidebar.jsx     ← left navigation
+    │   ├── Sidebar.jsx     ← left navigation (pages + Projects)
     │   ├── Views.jsx       ← Today, Upcoming, Completed, Settings & Backup screens
     │   ├── TaskItem.jsx    ← one task row + a section of tasks
     │   ├── TaskForm.jsx    ← add / edit pop-up
+    │   ├── Projects.jsx    ← project page + new/edit project pop-up
     │   ├── StatusMenu.jsx  ← quick status pop-up menu on a task
     │   ├── Subtasks.jsx    ← subtask editor (in the form) + tick-off list
     │   ├── Modal.jsx       ← pop-up window + "Are you sure?" dialog
@@ -120,6 +129,8 @@ premium-planner/
         ├── constants.js    ← categories, priorities & statuses (edit here to add one)
         ├── dates.js        ← date helpers
         ├── tasks.js        ← sorting, grouping & completing rules
+        ├── projects.js     ← project rules + the one-time upgrade that added projects
+        ├── projects.test.js ← tests for projects & the upgrade (13 checks)
         ├── repeat.js       ← repeating-task date rules
         ├── repeat.test.js  ← automatic tests for repeats (18 checks)
         ├── status.test.js  ← tests for Critical, statuses, history (13 checks)
@@ -138,6 +149,7 @@ Each task is saved as a small record like this:
   "dueDate": "2026-12-02",
   "priority": "high",
   "category": "air-force",
+  "projectId": "proj-air-force",
   "status": "not-started",
   "cancelledAt": null,
   "completed": false,
@@ -149,7 +161,24 @@ Each task is saved as a small record like this:
   "nextTaskId": null
 }
 ```
-`repeat` is `null` for one-off tasks. `nextTaskId` remembers the copy created when a repeating task was completed (so unticking can undo it). All data carries a `version` number so future upgrades can convert old data safely.
+`repeat` is `null` for one-off tasks. `nextTaskId` remembers the copy created when a repeating task was completed (so unticking can undo it). `projectId` is `null` for "No project".
+
+### How a project is stored
+```json
+{
+  "id": "proj-air-force",
+  "name": "Air Force Preparation",
+  "color": "#7db8ff",
+  "description": "",
+  "targetDate": null,
+  "completed": false,
+  "completedAt": null,
+  "createdAt": "…",
+  "updatedAt": "…"
+}
+```
+
+All data carries a `version` number so future upgrades can convert old data safely. **Version 2** (Step 3) added projects. When the app first opens data saved as version 1, it upgrades it automatically: it adds the two starter projects, moves tasks imported from the spreadsheet's finance list (category Finance, notes containing "From spreadsheet:") into Personal Finances, and first stores an untouched copy of the old data in the browser (`premium-planner:copy-before-upgrade-v1`).
 
 ---
 
@@ -174,6 +203,7 @@ Each task is saved as a small record like this:
 | Step 1B + categories | Dec 2, 2026 | Subtasks and 11 categories; 18 logic tests + 26 browser tests, all passing |
 | Step 1C | Dec 2, 2026 | Repeating tasks; 36 logic tests + 34 browser tests, all passing. Import file v2 (bills as repeating tasks) verified in the app |
 | Step 2 | Dec 3, 2026 | Completed page, Critical priority, statuses; 45 logic tests + 44 browser tests, all passing |
+| Step 3 | Dec 3, 2026 | Projects (data version 2 with automatic upgrade); 62 logic tests + 54 browser tests, all passing |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
@@ -201,7 +231,6 @@ Main Dashboard, Financial Overview, Transactions (800+ entries), Income/Expense 
 ## 9. Future feature ideas (not approved yet; discuss first)
 
 **Requested from the TASK & TO-DO spreadsheet (Cameron wants these; order and details to be agreed):**
-- Projects (e.g., Personal Finances, Air Force Preparation, Home Organization)
 - Scheduled start/end times and estimated duration
 - Weekly planner and monthly planner views
 

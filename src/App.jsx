@@ -5,10 +5,12 @@ import { usePlannerData } from './hooks/usePlannerData'
 import { useNow } from './hooks/useNow'
 import { todayKey } from './lib/dates'
 import { countTodayRemaining, getUpcomingGroups } from './lib/tasks'
+import { countOpenInProject, splitProjects } from './lib/projects'
 import { Sidebar } from './components/Sidebar'
 import { CompletedView, TodayView, UpcomingView, SettingsView } from './components/Views'
 import { TaskForm } from './components/TaskForm'
 import { ConfirmDialog } from './components/Modal'
+import { ProjectForm, ProjectView } from './components/Projects'
 
 export default function App() {
   const planner = usePlannerData()
@@ -19,6 +21,15 @@ export default function App() {
   const [view, setView] = useState('today') // the app always opens on Today
   const [form, setForm] = useState(null) // null | { task } | { defaultDueDate }
   const [toDelete, setToDelete] = useState(null)
+  const [projectForm, setProjectForm] = useState(null) // null | { project } | {} for new
+  const [projectToDelete, setProjectToDelete] = useState(null)
+
+  const projects = splitProjects(data.projects)
+  const projectsById = Object.fromEntries(data.projects.map((p) => [p.id, p]))
+  const projectCounts = Object.fromEntries(data.projects.map((p) => [p.id, countOpenInProject(data.tasks, p.id)]))
+  const currentProject = view.startsWith('project:') ? projectsById[view.slice(8)] : null
+  // If the open project was deleted, fall back to Today.
+  const shownView = view.startsWith('project:') && !currentProject ? 'today' : view
 
   const counts = {
     today: countTodayRemaining(data.tasks, today),
@@ -31,12 +42,21 @@ export default function App() {
     onSetStatus: planner.setStatus,
     onEdit: (task) => setForm({ task }),
     onDelete: (task) => setToDelete(task),
+    projectsById,
+    currentProjectId: currentProject?.id,
   }
   const onAdd = (defaultDueDate) => setForm({ defaultDueDate })
 
   return (
     <div className="app">
-      <Sidebar view={view} onSelect={setView} counts={counts} />
+      <Sidebar
+        view={shownView}
+        onSelect={setView}
+        counts={counts}
+        projects={projects}
+        projectCounts={projectCounts}
+        onNewProject={() => setProjectForm({})}
+      />
 
       <main className="main">
         {planner.loadProblem && (
@@ -53,7 +73,7 @@ export default function App() {
           </div>
         )}
 
-        {view === 'today' && (
+        {shownView === 'today' && (
           <TodayView
             tasks={data.tasks}
             name={data.settings.name}
@@ -63,9 +83,22 @@ export default function App() {
             {...itemProps}
           />
         )}
-        {view === 'upcoming' && <UpcomingView tasks={data.tasks} now={now} onAdd={onAdd} {...itemProps} />}
-        {view === 'completed' && <CompletedView tasks={data.tasks} now={now} {...itemProps} />}
-        {view === 'settings' && (
+        {shownView === 'upcoming' && <UpcomingView tasks={data.tasks} now={now} onAdd={onAdd} {...itemProps} />}
+        {shownView === 'completed' && <CompletedView tasks={data.tasks} now={now} {...itemProps} />}
+        {currentProject && (
+          <ProjectView
+            key={currentProject.id}
+            project={currentProject}
+            tasks={data.tasks}
+            now={now}
+            onAdd={() => setForm({ defaultProjectId: currentProject.id })}
+            onEditProject={() => setProjectForm({ project: currentProject })}
+            onToggleProjectComplete={() => planner.toggleProjectComplete(currentProject.id)}
+            onDeleteProject={() => setProjectToDelete(currentProject)}
+            {...itemProps}
+          />
+        )}
+        {shownView === 'settings' && (
           <SettingsView data={data} onUpdateSettings={planner.updateSettings} onReplaceAll={planner.replaceAll} />
         )}
       </main>
@@ -75,6 +108,8 @@ export default function App() {
           key={form.task?.id ?? 'new'}
           task={form.task}
           defaultDueDate={form.defaultDueDate}
+          defaultProjectId={form.defaultProjectId}
+          projects={data.projects}
           onClose={() => setForm(null)}
           onSave={(fields) => {
             if (form.task) planner.editTask(form.task.id, fields)
@@ -96,6 +131,45 @@ export default function App() {
           onConfirm={() => {
             planner.deleteTask(toDelete.id)
             setToDelete(null)
+          }}
+        />
+      )}
+
+      {projectForm && (
+        <ProjectForm
+          project={projectForm.project}
+          existingNames={data.projects.map((p) => p.name)}
+          onClose={() => setProjectForm(null)}
+          onSave={(fields) => {
+            if (projectForm.project) planner.editProject(projectForm.project.id, fields)
+            else {
+              const created = planner.addProject(fields)
+              setView(`project:${created.id}`)
+            }
+            setProjectForm(null)
+          }}
+          onDelete={() => {
+            setProjectToDelete(projectForm.project)
+            setProjectForm(null)
+          }}
+        />
+      )}
+
+      {projectToDelete && (
+        <ConfirmDialog
+          title="Delete project?"
+          message={(() => {
+            const n = data.tasks.filter((t) => t.projectId === projectToDelete.id).length
+            return `"${projectToDelete.name}" will be deleted. ${
+              n === 0 ? 'It has no tasks.' : `Its ${n} ${n === 1 ? 'task' : 'tasks'} will be kept and moved to "No project".`
+            }`
+          })()}
+          confirmLabel="Delete project"
+          onCancel={() => setProjectToDelete(null)}
+          onConfirm={() => {
+            planner.deleteProject(projectToDelete.id)
+            setProjectToDelete(null)
+            setView('today')
           }}
         />
       )}

@@ -6,6 +6,8 @@ import { loadData, saveData } from '../lib/storage'
 import { todayKey } from '../lib/dates'
 import { normalizeRepeat, withAnchor } from '../lib/repeat'
 import { createTask, normalizeSubtasks, setTaskStatus, toggleTaskCompletion } from '../lib/tasks'
+import { createProject, PROJECT_COLORS } from '../lib/projects'
+import { isValidDateKey } from '../lib/dates'
 
 export function usePlannerData() {
   const [initial] = useState(() => loadData())
@@ -53,6 +55,7 @@ export function usePlannerData() {
             dueDate,
             priority: fields.priority,
             category: fields.category,
+            projectId: fields.projectId || null,
             subtasks: normalizeSubtasks(fields.subtasks),
             repeat: sameSchedule ? t.repeat : withAnchor(repeat, dueDate),
             updatedAt: new Date().toISOString(),
@@ -100,6 +103,51 @@ export function usePlannerData() {
     [updateTasks],
   )
 
+  // ---------- Projects ----------
+  const addProject = useCallback((fields) => {
+    const project = createProject(fields)
+    setData((d) => ({ ...d, projects: [...d.projects, project] }))
+    return project
+  }, [])
+
+  const editProject = useCallback((id, fields) => {
+    setData((d) => ({
+      ...d,
+      projects: d.projects.map((p) =>
+        p.id === id
+          ? {
+              ...p,
+              name: fields.name.trim(),
+              color: PROJECT_COLORS.includes(fields.color) ? fields.color : p.color,
+              description: (fields.description ?? '').trim(),
+              targetDate: isValidDateKey(fields.targetDate) ? fields.targetDate : null,
+              updatedAt: new Date().toISOString(),
+            }
+          : p,
+      ),
+    }))
+  }, [])
+
+  /** Mark a project complete, or reopen it. */
+  const toggleProjectComplete = useCallback((id) => {
+    const stamp = new Date().toISOString()
+    setData((d) => ({
+      ...d,
+      projects: d.projects.map((p) =>
+        p.id === id ? { ...p, completed: !p.completed, completedAt: p.completed ? null : stamp, updatedAt: stamp } : p,
+      ),
+    }))
+  }, [])
+
+  /** Delete a project. Its tasks are kept and become "No project". */
+  const deleteProject = useCallback((id) => {
+    setData((d) => ({
+      ...d,
+      projects: d.projects.filter((p) => p.id !== id),
+      tasks: d.tasks.map((t) => (t.projectId === id ? { ...t, projectId: null } : t)),
+    }))
+  }, [])
+
   const updateSettings = useCallback((changes) => {
     setData((d) => ({ ...d, settings: { ...d.settings, ...changes } }))
   }, [])
@@ -120,6 +168,10 @@ export function usePlannerData() {
     toggleSubtask,
     setStatus,
     deleteTask,
+    addProject,
+    editProject,
+    toggleProjectComplete,
+    deleteProject,
     updateSettings,
     replaceAll,
   }

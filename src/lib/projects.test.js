@@ -1,0 +1,113 @@
+// Automatic checks for projects and the data upgrade. Run with: npm test
+
+import { describe, expect, it } from 'vitest'
+import { countOpenInProject, createProject, getProjectGroups, normalizeProject, projectProgress, splitProjects } from './projects'
+import { createTask } from './tasks'
+import { STORAGE_KEY, emptyData, loadData, normalizeData, parseBackupText, toBackupText } from './storage'
+
+const TODAY = '2026-12-03'
+const task = (o) => ({ ...createTask({ title: o.title ?? o.id, ...o }), ...o })
+
+function memoryStorage(initial = {}) {
+  const store = { ...initial }
+  return { store, getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => (store[k] = String(v)) }
+}
+
+// What Cameron's saved data looked like before projects existed (version 1).
+const v1 = {
+  version: 1,
+  settings: { name: 'Cameron', lastBackupAt: null },
+  tasks: [
+    { id: 'a', title: 'Log Apple Music payment', category: 'finance', notes: '$12.98\n\nFrom spreadsheet: T-0009, T-0017' },
+    { id: 'b', title: 'Pay off AMEX', category: 'finance', notes: 'From spreadsheet: T-0006' },
+    { id: 'c', title: 'My own finance task', category: 'finance', notes: '' },
+    { id: 'd', title: 'Run 2 miles', category: 'air-force', notes: '' },
+  ],
+}
+
+describe('upgrading saved data to include projects', () => {
+  it('adds the two starter projects', () => {
+    const d = normalizeData(v1)
+    expect(d.version).toBe(2)
+    expect(d.projects.map((p) => p.name)).toEqual(['Air Force Preparation', 'Personal Finances'])
+  })
+  it('puts imported spreadsheet finance tasks into Personal Finances, and nothing else', () => {
+    const d = normalizeData(v1)
+    const byId = Object.fromEntries(d.tasks.map((t) => [t.id, t.projectId]))
+    expect(byId).toEqual({ a: 'proj-finances', b: 'proj-finances', c: null, d: null })
+  })
+  it('keeps all tasks and settings', () => {
+    const d = normalizeData(v1)
+    expect(d.tasks).toHaveLength(4)
+    expect(d.settings.name).toBe('Cameron')
+  })
+  it('keeps an untouched copy of the old data before upgrading', () => {
+    const s = memoryStorage({ [STORAGE_KEY]: JSON.stringify(v1) })
+    const { data, problem } = loadData(s)
+    expect(problem).toBeNull()
+    expect(data.projects).toHaveLength(2)
+    expect(JSON.parse(s.store['premium-planner:copy-before-upgrade-v1'])).toEqual(v1)
+  })
+  it('does not re-add projects you deleted (only upgrades old data)', () => {
+    const d = normalizeData({ version: 2, projects: [], tasks: [] })
+    expect(d.projects).toEqual([])
+  })
+  it('a brand-new planner starts with the two projects', () => {
+    expect(emptyData().projects).toHaveLength(2)
+  })
+  it('backups round-trip projects and task links', () => {
+    const d = normalizeData(v1)
+    const back = parseBackupText(toBackupText(d))
+    expect(back.projects).toEqual(d.projects)
+    expect(back.tasks.find((t) => t.id === 'a').projectId).toBe('proj-finances')
+  })
+  it('a task linked to a missing project becomes "No project"', () => {
+    const d = normalizeData({ version: 2, projects: [], tasks: [{ id: 'x', title: 'X', projectId: 'gone' }] })
+    expect(d.tasks[0].projectId).toBeNull()
+  })
+})
+
+describe('projects', () => {
+  it('creates and validates projects', () => {
+    const p = createProject({ name: '  Organize garage ', color: '#f07fa6', targetDate: '2027-02-30' })
+    expect(p).toMatchObject({ name: 'Organize garage', color: '#f07fa6', targetDate: null, completed: false })
+    expect(normalizeProject({ id: 'p', name: '  ' })).toBeNull()
+    expect(normalizeProject({ id: 'p', name: 'X', color: 'purple' }).color).toBe('#7db8ff')
+  })
+  it('sorts active and completed projects by name', () => {
+    const r = splitProjects([
+      { id: '1', name: 'Zeta', completed: false },
+      { id: '2', name: 'Alpha', completed: false },
+      { id: '3', name: 'Done one', completed: true },
+    ])
+    expect(r.active.map((p) => p.name)).toEqual(['Alpha', 'Zeta'])
+    expect(r.done.map((p) => p.name)).toEqual(['Done one'])
+  })
+  it('progress counts done out of all tasks, ignoring cancelled', () => {
+    const tasks = [
+      task({ id: '1', projectId: 'p', completed: true, completedAt: '2026-12-01T12:00:00' }),
+      task({ id: '2', projectId: 'p' }),
+      task({ id: '3', projectId: 'p', status: 'cancelled', cancelledAt: '2026-12-01T12:00:00' }),
+      task({ id: '4', projectId: 'other' }),
+    ]
+    expect(projectProgress(tasks, 'p')).toEqual({ done: 1, total: 2, open: 1 })
+    expect(countOpenInProject(tasks, 'p')).toBe(1)
+  })
+  it('groups a project page into Overdue / Today / Upcoming / No due date / Completed', () => {
+    const tasks = [
+      task({ id: 'over', projectId: 'p', dueDate: '2026-12-01' }),
+      task({ id: 'today', projectId: 'p', dueDate: TODAY }),
+      task({ id: 'soon', projectId: 'p', dueDate: '2026-12-20' }),
+      task({ id: 'soonest', projectId: 'p', dueDate: '2026-12-05' }),
+      task({ id: 'none', projectId: 'p' }),
+      task({ id: 'done', projectId: 'p', completed: true, completedAt: '2026-12-02T12:00:00' }),
+      task({ id: 'elsewhere', projectId: 'q', dueDate: TODAY }),
+    ]
+    const g = Object.fromEntries(getProjectGroups(tasks, 'p', TODAY).map((x) => [x.id, x.tasks.map((t) => t.id)]))
+    expect(g).toEqual({ overdue: ['over'], today: ['today'], upcoming: ['soonest', 'soon'], nodate: ['none'], closed: ['done'] })
+  })
+  it('new tasks remember their project', () => {
+    expect(createTask({ title: 'x', projectId: 'proj-air-force' }).projectId).toBe('proj-air-force')
+    expect(createTask({ title: 'x', projectId: '' }).projectId).toBeNull()
+  })
+})

@@ -557,6 +557,92 @@ h3 {
   transform: rotate(180deg);
 }
 
+/* ---------- Projects ---------- */
+.project-tag {
+  color: var(--text-muted);
+}
+
+.diamond {
+  width: 8px;
+  height: 8px;
+  background: var(--project);
+  transform: rotate(45deg);
+  border-radius: 1px;
+}
+
+.nav-project .diamond {
+  flex: none;
+  margin: 0 5px;
+}
+
+.nav-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-item.nav-project.is-done span:not(.nav-count) {
+  text-decoration: line-through;
+  color: var(--text-faint);
+}
+
+.nav-add {
+  color: var(--text-faint);
+  font-size: 14px;
+}
+
+.nav-toggle {
+  font-size: 13px;
+  color: var(--text-faint);
+  padding: 6px 12px;
+}
+
+.nav-scroll {
+  overflow-y: auto;
+  min-height: 0;
+  flex: 1;
+  margin-top: 18px;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.header-actions .button {
+  margin-left: 8px;
+}
+
+.subtitle.small {
+  font-size: 13.5px;
+  color: var(--text-faint);
+}
+
+.subtitle.is-overdue {
+  color: var(--danger);
+}
+
+.swatches {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  box-shadow: inset 0 0 0 2px var(--surface);
+}
+
+.swatch.is-selected {
+  border-color: var(--text);
+}
+
 /* ---------- Critical, cancelled ---------- */
 .task.is-critical {
   border-color: rgba(255, 77, 94, 0.45);

@@ -9,7 +9,18 @@ import { CheckIcon, ChecklistIcon, CloseIcon, RepeatIcon, ChevronIcon, NoteIcon,
 import { StatusMenu } from './StatusMenu'
 import { SubtaskList } from './Subtasks'
 
-export function TaskItem({ task, today, showDate = true, onToggle, onToggleSubtask, onSetStatus, onEdit, onDelete }) {
+export function TaskItem({
+  task,
+  today,
+  showDate = true,
+  projectsById,
+  currentProjectId,
+  onToggle,
+  onToggleSubtask,
+  onSetStatus,
+  onEdit,
+  onDelete,
+}) {
   const category = getCategory(task.category)
   const priority = getPriority(task.priority)
   const status = getStatus(task.status)
@@ -18,6 +29,7 @@ export function TaskItem({ task, today, showDate = true, onToggle, onToggleSubta
   const overdue = active && task.dueDate && task.dueDate < today
   const showStatusLabel = status.showLabel && (cancelled || !task.completed)
   const steps = subtaskProgress(task)
+  const project = task.projectId && task.projectId !== currentProjectId ? projectsById?.[task.projectId] : null
   const [open, setOpen] = useState(false)
 
   return (
@@ -57,6 +69,12 @@ export function TaskItem({ task, today, showDate = true, onToggle, onToggleSubta
             </span>
             {showDate && task.dueDate && (
               <span className={`meta-item ${overdue ? 'is-overdue' : ''}`}>{formatDueLabel(task.dueDate, today)}</span>
+            )}
+            {project && (
+              <span className="meta-item project-tag" style={{ '--project': project.color }}>
+                <span className="diamond" />
+                {project.name}
+              </span>
             )}
             {task.repeat && (
               <span className="meta-item" title="Repeating task">

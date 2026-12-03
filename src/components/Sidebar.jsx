@@ -1,6 +1,7 @@
 // The navigation bar on the left side of the screen.
 
-import { ArchiveIcon, CalendarIcon, GearIcon, SunIcon } from './Icons'
+import { useState } from 'react'
+import { ArchiveIcon, CalendarIcon, GearIcon, PlusIcon, SunIcon } from './Icons'
 
 const MAIN_ITEMS = [
   { id: 'today', label: 'Today', Icon: SunIcon },
@@ -24,7 +25,28 @@ function NavButton({ item, active, count, onSelect }) {
   )
 }
 
-export function Sidebar({ view, onSelect, counts }) {
+function ProjectButton({ project, view, count, onSelect, done }) {
+  const id = `project:${project.id}`
+  const active = view === id
+  return (
+    <button
+      type="button"
+      className={`nav-item nav-project ${active ? 'is-active' : ''} ${done ? 'is-done' : ''}`}
+      onClick={() => onSelect(id)}
+      aria-current={active ? 'page' : undefined}
+      style={{ '--project': project.color }}
+    >
+      <span className="diamond" aria-hidden="true" />
+      <span className="nav-label" title={project.name}>
+        {project.name}
+      </span>
+      {count > 0 && <span className="nav-count">{count}</span>}
+    </button>
+  )
+}
+
+export function Sidebar({ view, onSelect, counts, projects, projectCounts, onNewProject }) {
+  const [showDone, setShowDone] = useState(false)
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -41,6 +63,33 @@ export function Sidebar({ view, onSelect, counts }) {
           <NavButton key={item.id} item={item} active={view === item.id} count={counts[item.id]} onSelect={onSelect} />
         ))}
       </nav>
+
+      <div className="nav-scroll">
+        <nav className="nav" aria-label="Projects">
+          <p className="nav-heading">Projects</p>
+          {projects.active.map((p) => (
+            <ProjectButton key={p.id} project={p} view={view} count={projectCounts[p.id]} onSelect={onSelect} />
+          ))}
+          <button type="button" className="nav-item nav-add" onClick={onNewProject}>
+            <PlusIcon size={16} />
+            <span>New project</span>
+          </button>
+          {projects.done.length > 0 && (
+            <>
+              <button
+                type="button"
+                className="nav-item nav-toggle"
+                onClick={() => setShowDone((v) => !v)}
+                aria-expanded={showDone}
+              >
+                {showDone ? 'Hide' : 'Show'} completed projects ({projects.done.length})
+              </button>
+              {showDone &&
+                projects.done.map((p) => <ProjectButton key={p.id} project={p} view={view} onSelect={onSelect} done />)}
+            </>
+          )}
+        </nav>
+      </div>
 
       <div className="nav nav-bottom">
         <NavButton

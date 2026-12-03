@@ -2,13 +2,16 @@
 // plus turning data into a backup file and back.
 
 import { normalizeTask } from './tasks'
+import { migrateToProjects, normalizeProject, starterProjects } from './projects'
 
 export const STORAGE_KEY = 'premium-planner:data'
 const RESCUE_KEY = 'premium-planner:unreadable-copy'
-export const SCHEMA_VERSION = 1
+const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
+// Version history: 1 = tasks only; 2 = adds projects.
+export const SCHEMA_VERSION = 2
 
 export function emptyData() {
-  return { version: SCHEMA_VERSION, settings: { name: '', lastBackupAt: null }, tasks: [] }
+  return { version: SCHEMA_VERSION, settings: { name: '', lastBackupAt: null }, projects: starterProjects(), tasks: [] }
 }
 
 /** Check and clean a whole data object (from storage or a backup file). */
@@ -28,6 +31,25 @@ export function normalizeData(raw) {
       tasks.push(clean)
     }
   }
+  let projects = []
+  let finalTasks = tasks
+  if (!Array.isArray(raw.projects) && (raw.version ?? 1) < 2) {
+    // Data from before projects existed: add the starter projects.
+    ;({ projects, tasks: finalTasks } = migrateToProjects(tasks))
+  } else if (Array.isArray(raw.projects)) {
+    const seenP = new Set()
+    for (const p of raw.projects) {
+      const clean = normalizeProject(p)
+      if (clean && !seenP.has(clean.id)) {
+        seenP.add(clean.id)
+        projects.push(clean)
+      }
+    }
+  }
+  // A task pointing to a project that no longer exists becomes "No project".
+  const projectIds = new Set(projects.map((p) => p.id))
+  finalTasks = finalTasks.map((t) => (t.projectId && !projectIds.has(t.projectId) ? { ...t, projectId: null } : t))
+
   const s = raw.settings && typeof raw.settings === 'object' ? raw.settings : {}
   return {
     version: SCHEMA_VERSION,
@@ -35,7 +57,8 @@ export function normalizeData(raw) {
       name: typeof s.name === 'string' ? s.name : '',
       lastBackupAt: typeof s.lastBackupAt === 'string' ? s.lastBackupAt : null,
     },
-    tasks,
+    projects,
+    tasks: finalTasks,
   }
 }
 
@@ -52,7 +75,17 @@ export function loadData(storage = globalThis.localStorage) {
   }
   if (!text) return { data: emptyData(), problem: null }
   try {
-    return { data: normalizeData(JSON.parse(text)), problem: null }
+    const raw = JSON.parse(text)
+    const oldVersion = typeof raw?.version === 'number' ? raw.version : 1
+    if (oldVersion < SCHEMA_VERSION) {
+      // Before upgrading saved data, keep an untouched copy aside, just in case.
+      try {
+        storage.setItem(PRE_UPGRADE_KEY + oldVersion, text)
+      } catch {
+        /* not critical */
+      }
+    }
+    return { data: normalizeData(raw), problem: null }
   } catch {
     try {
       storage.setItem(RESCUE_KEY, text)
