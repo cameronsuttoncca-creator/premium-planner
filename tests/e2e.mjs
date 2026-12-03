@@ -1190,7 +1190,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByRole('heading', { name: 'Habits & Routines', level: 1 }).waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 4)
+  assert.equal((await stored()).version, 5)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -1685,6 +1685,176 @@ await step('Bills: everything is saved after reload; phone layout fits', async (
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
   await page.screenshot({ path: `${OUT}/39-bills-phone.png`, fullPage: true })
+  await page.setViewportSize({ width: 1280, height: 820 })
+})
+
+// ---------- Budget ----------
+const goBudget = () => page.locator('.nav-item', { hasText: 'Budget' }).click()
+const budgetRow = (name) => page.getByTestId('budget-row').filter({ has: page.getByRole('rowheader', { name, exact: true }) })
+const planned = (name) => page.getByLabel(`Planned for ${name}`, { exact: true })
+const thisMonthKey = key(new Date()).slice(0, 7)
+const csvDate = (d) => `${pad(d.getMonth() + 1)}/${pad(d.getDate())}/${d.getFullYear()}`
+const inMonth = (offset, day) => csvDate(new Date(new Date().getFullYear(), new Date().getMonth() + offset, day))
+const monthName = (offset) => new Date(new Date().getFullYear(), new Date().getMonth() + offset, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+// Made-up transactions, laid out like the spreadsheet's Transactions tab.
+const CSV = [
+  '  TRANSACTIONS',
+  '  One ledger for every dollar in or out.',
+  '',
+  'Date,Description,Category,Account,Income,Amount,Notes,Period,Check',
+  `${inMonth(0, 1)},Card payment,Credit Card Payment,Checking,Transfer,-$500.00,,`,
+  `${inMonth(0, 1)},Paycheck,Paycheck,Checking,Income,"$1,200.00",,`,
+  `${inMonth(0, 1)},Storage unit,Storage,Card,Bill,-$144.00,,`,
+  `${inMonth(0, 2)},Supermarket,Groceries,Card,Expense,-$280.00,,`,
+  `${inMonth(0, 2)},Returned item,Groceries,Card,Expense,$10.00,,`,
+  `${inMonth(0, 2)},Gas station,Gas,Card,Expense,-$110.00,,`,
+  `${inMonth(0, 3)},Vet,Pet Care,Card,Expense,-$60.00,,`,
+  `${inMonth(-1, 15)},Supermarket,Groceries,Card,Expense,-$95.50,,`,
+  'oops,Broken row,Gas,Card,Expense,-$1.00,,',
+].join('\n')
+const csvFile = (text) => ({ name: 'Transactions.csv', mimeType: 'text/csv', buffer: Buffer.from(text) })
+
+await step('Budget: opens from the sidebar with the 19 spreadsheet categories', async () => {
+  await goBudget()
+  await page.getByRole('heading', { name: 'Budget', level: 1 }).waitFor()
+  assert.equal(await page.getByTestId('budget-month').textContent(), monthName(0))
+  assert.equal(await page.getByTestId('budget-group-variable').getByTestId('budget-row').count(), 13)
+  assert.equal(await page.getByTestId('budget-group-fixed').getByTestId('budget-row').count(), 6)
+  await page.getByText('Bring in your spending').waitFor()
+  assert.match(await page.getByTestId('budget-imported').textContent(), /No transactions imported yet/)
+})
+
+await step('Budget: typing planned amounts saves them; a bad amount is not saved', async () => {
+  await planned('Groceries').fill('300')
+  await planned('Groceries').press('Enter')
+  await planned('Gas').fill('$100')
+  await planned('Gas').press('Tab')
+  await planned('Storage').fill('144')
+  await planned('Storage').press('Enter')
+  await planned('Haircuts').fill('abc')
+  await planned('Haircuts').press('Enter')
+  assert.equal(await planned('Haircuts').getAttribute('aria-invalid'), 'true')
+  assert.match(await page.getByTestId('stat-planned').textContent(), /\$544\.00/)
+  const plan = (await stored()).budget.plans[thisMonthKey]
+  assert.deepEqual(plan, { groceries: 300, gas: 100, storage: 144 })
+  await planned('Haircuts').fill('')
+  await planned('Haircuts').press('Enter')
+})
+
+await step('Budget: import transactions — wrong files refused, preview first, then totals and statuses', async () => {
+  await page.getByTestId('tx-import-input').setInputFiles(csvFile('hello,world\n1,2'))
+  await page.getByText(/This file has no Date, Category and Amount columns/).waitFor()
+  await page.getByTestId('tx-import-input').setInputFiles(csvFile(CSV))
+  const dialog = page.getByRole('dialog')
+  const summary = await dialog.getByTestId('tx-import-summary').textContent()
+  assert.match(summary, /Transactions found8/)
+  assert.match(summary, /Rows skipped.*1/)
+  await page.screenshot({ path: `${OUT}/40-budget-import.png` })
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  assert.equal((await stored()).budget.transactions.length, 0)
+  await page.getByTestId('tx-import-input').setInputFiles(csvFile(CSV))
+  await page.getByRole('dialog').getByRole('button', { name: 'Import transactions' }).click()
+  await page.getByText('Imported 8 transactions.').waitFor()
+  assert.match(await page.getByTestId('budget-imported').textContent(), /Last imported .* · 8 transactions/)
+  // Groceries: 280 − 10 refund = 270 of 300 → 90% → Near limit; last month $95.50
+  const groceries = await budgetRow('Groceries').textContent()
+  assert.match(groceries, /\$270\.00\$30\.00.*90%\$95\.50Near limit/)
+  assert.equal(await budgetRow('Gas').getAttribute('data-status'), 'over')
+  assert.match(await budgetRow('Gas').textContent(), /-\$10\.00/)
+  assert.equal(await budgetRow('Storage').getAttribute('data-status'), 'ok') // fixed costs used in full are on track
+  assert.match(await page.getByTestId('budget-group-unbudgeted').textContent(), /Pet Care\s*—\$60\.00.*Unbudgeted/)
+  // Spent 270 + 110 + 144 + 60 = 584 (the card payment transfer is ignored)
+  assert.match(await page.getByTestId('stat-spent').textContent(), /Spent · 107%\$584\.00/)
+  assert.match(await page.getByTestId('stat-remaining').textContent(), /-\$40\.00/)
+  assert.match(await page.getByTestId('budget-income').textContent(), /Income \$1,200\.00.*Net \$616\.00/)
+  await page.screenshot({ path: `${OUT}/41-budget.png`, fullPage: true })
+})
+
+await step('Budget: month arrows; a new month starts as a copy of the month before', async () => {
+  await page.getByRole('button', { name: 'Previous month' }).click()
+  assert.equal(await page.getByTestId('budget-month').textContent(), monthName(-1))
+  assert.match(await budgetRow('Groceries').textContent(), /\$95\.50/)
+  assert.equal(await planned('Groceries').inputValue(), '') // no plan before the first one
+  await page.getByRole('button', { name: 'Next month' }).click()
+  await page.getByRole('button', { name: 'Next month' }).click()
+  assert.equal(await page.getByTestId('budget-month').textContent(), monthName(1))
+  assert.equal(await planned('Groceries').inputValue(), '300')
+  await page.getByText(`No transactions for ${monthName(1)} in your last import.`).waitFor()
+  await planned('Groceries').fill('350')
+  await planned('Groceries').press('Enter')
+  await page.getByRole('button', { name: 'This month' }).click()
+  assert.equal(await planned('Groceries').inputValue(), '300') // changing next month left this month alone
+})
+
+await step('Budget: edit categories — add, duplicate name refused, rename, delete', async () => {
+  await page.getByRole('button', { name: 'Edit categories' }).click()
+  const edit = page.getByRole('region', { name: 'Edit budget categories' })
+  await edit.getByLabel('New category name').fill('gas')
+  await edit.getByRole('button', { name: 'Add' }).click()
+  await edit.getByText('There is already a category with that name.').waitFor()
+  await edit.getByLabel('New category name').fill('Pet Care')
+  await edit.getByLabel('New category group').selectOption('fixed')
+  await edit.getByRole('button', { name: 'Add' }).click()
+  await edit.getByLabel('Name of Pet Care').waitFor()
+  await edit.getByLabel('Name of Gifts').fill('Presents')
+  await edit.getByLabel('Name of Gifts').press('Enter')
+  await edit.getByLabel('Name of Presents').waitFor()
+  await page.screenshot({ path: `${OUT}/42-budget-edit.png`, fullPage: true })
+  await edit.getByRole('button', { name: 'Delete Tolls & Parking' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete category' }).click()
+  await page.getByRole('button', { name: 'Done editing' }).click()
+  assert.equal(await page.getByTestId('budget-group-unbudgeted').count(), 0) // Pet Care now has a category
+  assert.equal(await budgetRow('Pet Care').getAttribute('data-status'), 'unbudgeted') // spending, nothing planned
+  assert.equal(await budgetRow('Tolls & Parking').count(), 0)
+  assert.equal(await budgetRow('Presents').count(), 1)
+})
+
+await step('Budget: importing again replaces the transactions; a plan file sets planned amounts', async () => {
+  const smaller = [CSV.split('\n').slice(0, 4).join('\n'), `${inMonth(0, 5)},Supermarket,Groceries,Card,Expense,-$40.00,,`].join('\n')
+  await page.getByTestId('tx-import-input').setInputFiles(csvFile(smaller))
+  await page.getByRole('dialog').getByText('This replaces the 8 transactions from your last import.').waitFor()
+  await page.getByRole('dialog').getByRole('button', { name: 'Import transactions' }).click()
+  await page.getByText('Imported 1 transactions.').waitFor()
+  assert.equal((await stored()).budget.transactions.length, 1)
+  assert.match(await budgetRow('Groceries').textContent(), /\$40\.00/)
+  // Put the full set back for the Dashboard check.
+  await page.getByTestId('tx-import-input').setInputFiles(csvFile(CSV))
+  await page.getByRole('dialog').getByRole('button', { name: 'Import transactions' }).click()
+  await page.getByText('Imported 8 transactions.').waitFor()
+
+  await page.getByTestId('plan-import-input').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"premium-planner","kind":"bills"}') })
+  await page.getByText('This is not a Premium Planner budget plan file.').waitFor()
+  const planFile = { app: 'premium-planner', kind: 'budget-plan', plans: { [thisMonthKey]: { Groceries: 300, Gas: 100, Storage: 144, 'Pet Care': 50, Haircuts: 45 } } }
+  await page.getByTestId('plan-import-input').setInputFiles({ name: 'plan.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(planFile)) })
+  await page.getByRole('dialog').getByRole('button', { name: 'Import plan' }).click()
+  await page.getByText('Budget plan imported for 1 months.').waitFor()
+  assert.equal(await planned('Haircuts').inputValue(), '45')
+  assert.equal(await budgetRow('Pet Care').getAttribute('data-status'), 'over') // $60 spent of $50
+})
+
+await step('Dashboard: Budget card shows spending against the plan and categories needing attention', async () => {
+  await page.locator('.nav-item', { hasText: 'Dashboard' }).click()
+  const card = page.getByRole('region', { name: 'Budget' })
+  const short = new Date().toLocaleDateString(undefined, { month: 'long' })
+  assert.match(await card.getByTestId('budget-summary').textContent(), new RegExp(`${short}: \\$584 of \\$639 spent \\(91%\\)`))
+  const alerts = await card.getByTestId('budget-alert').allTextContents()
+  assert.match(alerts[0], /Gas.*Over/)
+  assert.match(alerts.join('|'), /Groceries.*Near limit/)
+  await card.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: `${OUT}/43-dashboard-budget.png` })
+  await card.getByRole('button', { name: 'Open Budget' }).click()
+  await page.getByRole('heading', { name: 'Budget', level: 1 }).waitFor()
+})
+
+await step('Budget: everything is saved after reload; phone layout fits', async () => {
+  await page.reload()
+  await goBudget()
+  assert.equal(await planned('Groceries').inputValue(), '300')
+  assert.match(await page.getByTestId('budget-imported').textContent(), /8 transactions/)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
+  await page.screenshot({ path: `${OUT}/44-budget-phone.png`, fullPage: true })
   await page.setViewportSize({ width: 1280, height: 820 })
 })
 

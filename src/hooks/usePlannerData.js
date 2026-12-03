@@ -20,6 +20,7 @@ import { normalizeAmount } from '../lib/money'
 import { applyBillsImport, planBillsImport } from '../lib/bills'
 import { isValidDateKey } from '../lib/dates'
 import { createHabit, logHabit as logHabitOn, moveHabit as moveHabitIn, normalizeHabit } from '../lib/habits'
+import * as budgetRules from '../lib/budget'
 import { createRoutine, editRoutine as editRoutineIn, toggleRoutineStep as toggleStepOn } from '../lib/routines'
 
 export function usePlannerData() {
@@ -252,6 +253,32 @@ export function usePlannerData() {
 
   const deleteRoutine = useCallback((id) => updateRoutines((rs) => rs.filter((r) => r.id !== id)), [updateRoutines])
 
+  // ---------- Budget ----------
+  const updateBudget = useCallback((fn) => setData((d) => ({ ...d, budget: fn(d.budget) })), [])
+
+  const setPlanned = useCallback(
+    (month, categoryId, amount) => updateBudget((b) => budgetRules.setPlanned(b, month, categoryId, amount)),
+    [updateBudget],
+  )
+
+  /** Category changes return an error message (e.g. a duplicate name), or null when saved. */
+  const applyCategoryChange = (result) => {
+    if (result.budget) updateBudget(() => result.budget)
+    return result.error ?? null
+  }
+  const addBudgetCategory = (fields) => applyCategoryChange(budgetRules.addBudgetCategory(data.budget, fields))
+  const editBudgetCategory = (id, fields) => applyCategoryChange(budgetRules.editBudgetCategory(data.budget, id, fields))
+
+  const deleteBudgetCategory = useCallback((id) => updateBudget((b) => budgetRules.deleteBudgetCategory(b, id)), [updateBudget])
+
+  /** Replace all transactions with a new import (the CSV is the whole ledger). */
+  const importTransactions = useCallback(
+    (transactions) => updateBudget((b) => budgetRules.replaceTransactions(b, transactions)),
+    [updateBudget],
+  )
+
+  const importBudgetPlan = useCallback((file) => updateBudget((b) => budgetRules.applyPlanFile(b, file)), [updateBudget])
+
   const updateSettings = useCallback((changes) => {
     setData((d) => ({ ...d, settings: { ...d.settings, ...changes } }))
   }, [])
@@ -293,6 +320,12 @@ export function usePlannerData() {
     editRoutine,
     toggleRoutineStep,
     deleteRoutine,
+    setPlanned,
+    addBudgetCategory,
+    editBudgetCategory,
+    deleteBudgetCategory,
+    importTransactions,
+    importBudgetPlan,
     updateSettings,
     replaceAll,
   }

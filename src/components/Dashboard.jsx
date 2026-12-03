@@ -9,6 +9,7 @@ import { formatDuration, formatTime, formatTimeRange, plannedTime } from '../lib
 import { projectProgress, splitProjects } from '../lib/projects'
 import { TaskItem } from './TaskItem'
 import { HabitsSummaryCard } from './Habits'
+import { BudgetSummary } from './Budget'
 import { formatMoney } from '../lib/money'
 import { totalOf } from '../lib/bills'
 import { ArrowIcon, ClockIcon, PlusIcon, RepeatIcon } from './Icons'
@@ -93,6 +94,7 @@ export function DashboardView({
   tasks,
   projects,
   habits = [],
+  budget,
   routines = [],
   onLogHabit,
   name,
@@ -265,6 +267,10 @@ export function DashboardView({
                 {bills.length > 6 && <li className="dash-more">+{bills.length - 6} more</li>}
               </ul>
             )}
+          </Card>
+
+          <Card title="Budget" action={<LinkButton onClick={() => onNavigate('budget')}>Open Budget</LinkButton>}>
+            <BudgetSummary budget={budget} now={now} />
           </Card>
         </div>
       </div>

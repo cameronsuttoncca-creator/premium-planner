@@ -25,7 +25,7 @@ import {
   routinesForDay,
   toggleRoutineStep,
 } from './routines'
-import { normalizeData } from './storage'
+import { SCHEMA_VERSION, normalizeData } from './storage'
 
 const TODAY = '2026-12-03' // Thursday
 const LONG_AGO = new Date(2026, 0, 1)
@@ -166,7 +166,7 @@ describe('routines', () => {
 describe('saved data (version 4)', () => {
   it('older data gets empty habit and routine lists; habits with deleted categories lose them', () => {
     const d = normalizeData({ version: 3, tasks: [], projects: [], habits: [{ id: 'h', name: 'Run', category: 'gone' }] })
-    expect(d.version).toBe(4)
+    expect(d.version).toBe(SCHEMA_VERSION)
     expect(d.routines).toEqual([])
     expect(d.habits[0].category).toBeNull()
     expect(normalizeData({ version: 2, tasks: [] }).habits).toEqual([])

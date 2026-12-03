@@ -16,6 +16,7 @@ import { DashboardView } from './components/Dashboard'
 import { SearchView } from './components/Search'
 import { HabitsView } from './components/Habits'
 import { BillsView } from './components/Bills'
+import { BudgetView } from './components/Budget'
 import { BILLS_CATEGORY_ID } from './lib/categories'
 import { CategoryFilter } from './components/Filters'
 import { matchesCategory } from './lib/search'
@@ -123,6 +124,7 @@ export default function App() {
               projects={data.projects}
               habits={data.habits}
               routines={data.routines}
+              budget={data.budget}
               onLogHabit={planner.logHabit}
               name={data.settings.name}
               now={now}
@@ -197,6 +199,20 @@ export default function App() {
               onAddBill={() => setForm({ defaultDueDate: today, defaultCategory: BILLS_CATEGORY_ID })}
               onToggle={planner.toggleComplete}
               onEdit={(task) => setForm({ task })}
+            />
+          )}
+          {shownView === 'budget' && (
+            <BudgetView
+              budget={data.budget}
+              now={now}
+              actions={{
+                setPlanned: planner.setPlanned,
+                addCategory: planner.addBudgetCategory,
+                editCategory: planner.editBudgetCategory,
+                deleteCategory: planner.deleteBudgetCategory,
+                importTransactions: planner.importTransactions,
+                importPlan: planner.importBudgetPlan,
+              }}
             />
           )}
           {shownView === 'completed' && (

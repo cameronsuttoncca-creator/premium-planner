@@ -1,0 +1,428 @@
+// Rules for the monthly budget.
+//
+// - Budget categories (Groceries, Storage, ...) are separate from task categories.
+//   Each is in the "variable" or "fixed" group.
+// - Plans: a planned amount per category per month ("2026-12"). A month with no plan
+//   of its own uses the closest earlier month's plan, so a new month starts as a copy.
+// - Transactions come from the spreadsheet's Transactions tab (a CSV download).
+//   Expense and Bill entries are spending (money out is negative; a refund is positive
+//   and reduces the total). Income entries are income. Transfers are ignored.
+//   Each import replaces the previous one.
+
+import { normalizeAmount } from './money'
+import { isValidDateKey } from './dates'
+
+export const NEAR_LIMIT = 0.85
+export const GROUPS = [
+  { id: 'variable', name: 'Variable' },
+  { id: 'fixed', name: 'Fixed' },
+]
+export const TYPES = ['income', 'expense', 'bill', 'transfer']
+const MAX_NAME = 40
+
+const slug = (name) =>
+  name
+    .toLowerCase()
+    .replace(/&/g, 'and')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+
+const DEFAULTS = [
+  ['variable', ['Online Shopping', 'Eating Out', 'Groceries', 'Gas', 'Tolls & Parking', 'Rideshare', 'Haircuts', 'Personal Care', 'Household Supplies', 'Entertainment', 'Travel', 'Gifts', 'Miscellaneous']],
+  ['fixed', ['Housing & Phone', 'Storage', 'Utilities', 'Insurance', 'Subscriptions', 'Debt Payments']],
+]
+
+/** The starting budget categories (the same 19 as the spreadsheet). */
+export function defaultBudgetCategories() {
+  return DEFAULTS.flatMap(([group, names]) => names.map((name) => ({ id: slug(name), name, group })))
+}
+
+export function emptyBudget() {
+  return { categories: defaultBudgetCategories(), plans: {}, transactions: [], importedAt: null }
+}
+
+const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
+const isMonthKey = (m) => typeof m === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(m)
+
+/** Add up amounts in cents (avoids 0.1 + 0.2 rounding errors). */
+const sum = (list) => list.reduce((cents, a) => cents + Math.round((a ?? 0) * 100), 0) / 100
+
+/** "2026-12" plus 1 → "2027-01". */
+export function addMonths(month, n) {
+  const [y, m] = month.split('-').map(Number)
+  const d = new Date(y, m - 1 + n, 1)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+}
+
+export const monthOf = (dateKey) => dateKey.slice(0, 7)
+
+// ---------- Cleaning saved data ----------
+
+function normalizeTransaction(t) {
+  if (!t || typeof t !== 'object' || !isValidDateKey(t.date) || !TYPES.includes(t.type)) return null
+  const amount = Number(t.amount)
+  if (!Number.isFinite(amount)) return null
+  return {
+    date: t.date,
+    description: typeof t.description === 'string' ? t.description : '',
+    category: typeof t.category === 'string' ? t.category.trim() : '',
+    type: t.type,
+    amount: Math.round(amount * 100) / 100,
+  }
+}
+
+/** Check and clean saved budget data. Data from before budgets existed gets the defaults. */
+export function normalizeBudget(raw) {
+  if (!raw || typeof raw !== 'object') return emptyBudget()
+  const categories = []
+  const ids = new Set()
+  for (const c of Array.isArray(raw.categories) ? raw.categories : []) {
+    if (!c || typeof c.id !== 'string' || typeof c.name !== 'string' || !c.name.trim() || ids.has(c.id)) continue
+    ids.add(c.id)
+    categories.push({ id: c.id, name: c.name.trim().slice(0, MAX_NAME), group: c.group === 'fixed' ? 'fixed' : 'variable' })
+  }
+  const plans = {}
+  for (const [month, plan] of Object.entries(raw.plans && typeof raw.plans === 'object' ? raw.plans : {})) {
+    if (!isMonthKey(month) || !plan || typeof plan !== 'object') continue
+    plans[month] = {}
+    for (const [id, amount] of Object.entries(plan)) {
+      const clean = normalizeAmount(amount)
+      if (ids.has(id) && clean != null) plans[month][id] = clean
+    }
+  }
+  return {
+    categories: Array.isArray(raw.categories) ? categories : defaultBudgetCategories(),
+    plans,
+    transactions: (Array.isArray(raw.transactions) ? raw.transactions : []).map(normalizeTransaction).filter(Boolean),
+    importedAt: typeof raw.importedAt === 'string' ? raw.importedAt : null,
+  }
+}
+
+// ---------- Plans ----------
+
+/** The plan used for a month: its own, or a copy of the closest earlier month's. */
+export function planFor(budget, month) {
+  if (budget.plans[month]) return budget.plans[month]
+  const earlier = Object.keys(budget.plans)
+    .filter((m) => m < month)
+    .sort()
+  return earlier.length ? budget.plans[earlier[earlier.length - 1]] : {}
+}
+
+/** Set one category's planned amount for a month (null clears it). */
+export function setPlanned(budget, month, categoryId, amount) {
+  const plan = { ...planFor(budget, month) }
+  const clean = normalizeAmount(amount)
+  if (clean == null) delete plan[categoryId]
+  else plan[categoryId] = clean
+  return { ...budget, plans: { ...budget.plans, [month]: plan } }
+}
+
+// ---------- Categories ----------
+
+/** Returns { budget } or { error }. */
+export function addBudgetCategory(budget, { name, group }) {
+  const clean = (name ?? '').trim().slice(0, MAX_NAME)
+  if (!clean) return { error: 'Type a name for the category.' }
+  if (budget.categories.some((c) => sameName(c.name, clean))) return { error: 'There is already a category with that name.' }
+  let id = slug(clean) || 'category'
+  while (budget.categories.some((c) => c.id === id)) id += '-2'
+  const category = { id, name: clean, group: group === 'fixed' ? 'fixed' : 'variable' }
+  return { budget: { ...budget, categories: [...budget.categories, category] } }
+}
+
+/** Returns { budget } or { error }. */
+export function editBudgetCategory(budget, id, { name, group }) {
+  const clean = (name ?? '').trim().slice(0, MAX_NAME)
+  if (!clean) return { error: 'Type a name for the category.' }
+  if (budget.categories.some((c) => c.id !== id && sameName(c.name, clean))) {
+    return { error: 'There is already a category with that name.' }
+  }
+  return {
+    budget: {
+      ...budget,
+      categories: budget.categories.map((c) => (c.id === id ? { ...c, name: clean, group: group === 'fixed' ? 'fixed' : 'variable' } : c)),
+    },
+  }
+}
+
+/** Remove a category and its planned amounts. Its spending then shows as "Unbudgeted". */
+export function deleteBudgetCategory(budget, id) {
+  const plans = {}
+  for (const [month, plan] of Object.entries(budget.plans)) {
+    const { [id]: _removed, ...rest } = plan
+    plans[month] = rest
+  }
+  return { ...budget, categories: budget.categories.filter((c) => c.id !== id), plans }
+}
+
+// ---------- The month at a glance ----------
+
+const isSpending = (t) => t.type === 'expense' || t.type === 'bill'
+
+/** Spending per category name (lower case) in a month: { name: dollars }. */
+function spendingByName(transactions, month) {
+  const cents = new Map()
+  for (const t of transactions) {
+    if (!isSpending(t) || monthOf(t.date) !== month) continue
+    const key = t.category.toLowerCase()
+    cents.set(key, (cents.get(key) ?? 0) - Math.round(t.amount * 100))
+  }
+  return cents
+}
+
+/**
+ * On track / Near limit (85%+) / Over / Unbudgeted (spending with nothing planned).
+ * Fixed costs are expected to be used in full, so they are never "Near limit".
+ */
+export function statusOf(planned, spent, group) {
+  if (!planned) return spent > 0 ? 'unbudgeted' : null
+  if (spent > planned) return 'over'
+  if (group !== 'fixed' && spent >= planned * NEAR_LIMIT) return 'near'
+  return 'ok'
+}
+
+export const STATUS_LABELS = { ok: 'On track', near: 'Near limit', over: 'Over', unbudgeted: 'Unbudgeted' }
+
+/**
+ * Everything the Budget page shows for a month:
+ * { month, groups: [{ id, name, rows }], unbudgeted: rows, planned, spent, remaining, income, net, hasData }
+ * Each row: { id, name, group, planned, spent, remaining, lastMonth, status, percent }
+ */
+export function budgetMonth(budget, month) {
+  const plan = planFor(budget, month)
+  const now = spendingByName(budget.transactions, month)
+  const before = spendingByName(budget.transactions, addMonths(month, -1))
+  const known = new Set()
+
+  const makeRow = ({ id, name, group }, planned) => {
+    const key = name.toLowerCase()
+    known.add(key)
+    const spent = (now.get(key) ?? 0) / 100
+    return {
+      id,
+      name,
+      group,
+      planned,
+      spent,
+      remaining: sum([planned ?? 0, -spent]),
+      lastMonth: (before.get(key) ?? 0) / 100,
+      status: statusOf(planned, spent, group),
+      percent: planned ? Math.round((spent / planned) * 100) : null,
+    }
+  }
+
+  const groups = GROUPS.map((g) => ({
+    ...g,
+    rows: budget.categories.filter((c) => c.group === g.id).map((c) => makeRow(c, plan[c.id] ?? null)),
+  }))
+
+  // Spending in categories the budget doesn't have (keeps the spreadsheet's spelling).
+  const names = new Map()
+  for (const t of budget.transactions) {
+    if (isSpending(t) && monthOf(t.date) === month && !names.has(t.category.toLowerCase())) names.set(t.category.toLowerCase(), t.category)
+  }
+  const unbudgeted = [...names.entries()]
+    .filter(([key]) => !known.has(key) && (now.get(key) ?? 0) !== 0)
+    .map(([key, name]) => makeRow({ id: `unbudgeted:${key}`, name: name || 'No category', group: null }, null))
+    .sort((a, b) => b.spent - a.spent)
+
+  const allRows = [...groups.flatMap((g) => g.rows), ...unbudgeted]
+  const planned = sum(allRows.map((r) => r.planned))
+  const spent = sum(allRows.map((r) => r.spent))
+  const income = sum(budget.transactions.filter((t) => t.type === 'income' && monthOf(t.date) === month).map((t) => t.amount))
+  return {
+    month,
+    groups,
+    unbudgeted,
+    planned,
+    spent,
+    remaining: sum([planned, -spent]),
+    income,
+    net: sum([income, -spent]),
+    percent: planned ? Math.round((spent / planned) * 100) : null,
+    hasData: budget.transactions.some((t) => monthOf(t.date) === month),
+  }
+}
+
+/** Categories needing attention this month (Over first, then Near limit). */
+export function budgetAlerts(summary) {
+  const rows = [...summary.groups.flatMap((g) => g.rows), ...summary.unbudgeted]
+  const rank = { over: 0, unbudgeted: 1, near: 2 }
+  return rows.filter((r) => r.status in rank).sort((a, b) => rank[a.status] - rank[b.status] || b.spent - a.spent)
+}
+
+// ---------- Importing the Transactions tab (CSV) ----------
+
+/** Split CSV text into rows of cells (handles quotes, commas and line breaks inside quotes). */
+export function parseCsv(text) {
+  const rows = []
+  let row = []
+  let cell = ''
+  let quoted = false
+  const src = text.replace(/^\uFEFF/, '')
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i]
+    if (quoted) {
+      if (ch === '"' && src[i + 1] === '"') {
+        cell += '"'
+        i++
+      } else if (ch === '"') quoted = false
+      else cell += ch
+    } else if (ch === '"') quoted = true
+    else if (ch === ',') {
+      row.push(cell)
+      cell = ''
+    } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && src[i + 1] === '\n') i++
+      row.push(cell)
+      rows.push(row)
+      row = []
+      cell = ''
+    } else cell += ch
+  }
+  if (cell !== '' || row.length) {
+    row.push(cell)
+    rows.push(row)
+  }
+  return rows
+}
+
+/** "-$549.17" → -549.17; "(12.00)" → -12; "$1,240" → 1240. NaN if not money. */
+export function parseSignedAmount(text) {
+  let s = String(text ?? '').trim()
+  let sign = 1
+  if (/^\(.*\)$/.test(s)) {
+    sign = -1
+    s = s.slice(1, -1)
+  }
+  s = s.replace(/[$,\s]/g, '')
+  if (s.startsWith('-')) {
+    sign = -sign
+    s = s.slice(1)
+  } else if (s.startsWith('+')) s = s.slice(1)
+  if (!/^\d+(\.\d+)?$|^\.\d+$/.test(s)) return NaN
+  return sign * Math.round(Number(s) * 100) / 100
+}
+
+/** "12/02/2026" or "2026-12-02" → "2026-12-02"; null if not a date. */
+export function parseDate(text) {
+  const s = String(text ?? '').trim()
+  let y, m, d
+  let match = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/)
+  if (match) [, m, d, y] = match
+  else if ((match = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) [, y, m, d] = match
+  else return null
+  const key = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+  return isValidDateKey(key) ? key : null
+}
+
+/**
+ * Read a CSV download of the Transactions tab.
+ * Returns { transactions, skipped, from, to } or { error }.
+ * The header row (Date, Category, Amount, ...) can be anywhere near the top.
+ * The type (Income / Expense / Bill / Transfer) is the "Type" column, or whichever
+ * column holds those words (your spreadsheet heads it "Income").
+ */
+export function parseTransactionsCsv(text) {
+  const rows = parseCsv(String(text ?? ''))
+  const norm = (c) => String(c ?? '').trim().toLowerCase()
+  const headerAt = rows.findIndex((r) => {
+    const cells = r.map(norm)
+    return cells.includes('date') && cells.includes('category') && cells.includes('amount')
+  })
+  if (headerAt === -1) {
+    return { error: 'This file has no Date, Category and Amount columns. Download the Transactions tab as a CSV file and try again.' }
+  }
+  const header = rows[headerAt].map(norm)
+  const body = rows.slice(headerAt + 1)
+  const col = (name) => header.indexOf(name)
+  let typeCol = col('type')
+  if (typeCol === -1) {
+    // The column where most filled-in cells are Income / Expense / Bill / Transfer.
+    let best = -1
+    header.forEach((_, i) => {
+      const filled = body.map((r) => norm(r[i])).filter(Boolean)
+      const hits = filled.filter((v) => TYPES.includes(v)).length
+      if (filled.length && hits / filled.length > 0.5 && (best === -1 || hits > best.hits)) best = { i, hits }
+    })
+    typeCol = best === -1 ? -1 : best.i
+  }
+  if (typeCol === -1) return { error: 'This file has no column saying Income, Expense, Bill or Transfer.' }
+
+  const transactions = []
+  let skipped = 0
+  for (const r of body) {
+    if (r.every((c) => !String(c).trim())) continue
+    const date = parseDate(r[col('date')])
+    const amount = parseSignedAmount(r[col('amount')])
+    const type = norm(r[typeCol])
+    if (!date || !Number.isFinite(amount) || !TYPES.includes(type)) {
+      skipped++
+      continue
+    }
+    transactions.push({
+      date,
+      description: col('description') === -1 ? '' : String(r[col('description')] ?? '').trim(),
+      category: String(r[col('category')] ?? '').trim(),
+      type,
+      amount,
+    })
+  }
+  if (transactions.length === 0) return { error: 'No transactions were found in this file.' }
+  const dates = transactions.map((t) => t.date).sort()
+  return { transactions, skipped, from: dates[0], to: dates[dates.length - 1] }
+}
+
+/** Replace all transactions with a new import. */
+export function replaceTransactions(budget, transactions, now = new Date()) {
+  return { ...budget, transactions, importedAt: now.toISOString() }
+}
+
+// ---------- Importing a budget plan (a private file made from the Monthly Budget tab) ----------
+//
+// { "app": "premium-planner", "kind": "budget-plan",
+//   "categories": [{ "name": "Gas", "group": "variable" }],      (optional: added if missing)
+//   "plans": { "2026-12": { "Gas": 100, "Storage": 144 } } }    (by category name)
+
+/** Returns { months, categories, plans } or { error }. */
+export function parsePlanFile(text) {
+  let raw
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    return { error: 'This file could not be read. Choose a budget plan (.json) file.' }
+  }
+  if (!raw || raw.app !== 'premium-planner' || raw.kind !== 'budget-plan' || !raw.plans || typeof raw.plans !== 'object') {
+    return { error: 'This is not a Premium Planner budget plan file.' }
+  }
+  const months = Object.keys(raw.plans).filter(isMonthKey).sort()
+  if (months.length === 0) return { error: 'This file has no monthly plans in it.' }
+  const categories = (Array.isArray(raw.categories) ? raw.categories : [])
+    .filter((c) => c && typeof c.name === 'string' && c.name.trim())
+    .map((c) => ({ name: c.name.trim(), group: c.group === 'fixed' ? 'fixed' : 'variable' }))
+  return { months, categories, plans: raw.plans }
+}
+
+/** Apply a plan file: adds missing categories, then replaces the plans for the months in the file. */
+export function applyPlanFile(budget, file) {
+  let next = budget
+  const names = new Set([...file.categories.map((c) => c.name), ...file.months.flatMap((m) => Object.keys(file.plans[m] ?? {}))])
+  for (const name of names) {
+    if (!next.categories.some((c) => sameName(c.name, name))) {
+      const group = file.categories.find((c) => sameName(c.name, name))?.group ?? 'variable'
+      next = addBudgetCategory(next, { name, group }).budget ?? next
+    }
+  }
+  const plans = { ...next.plans }
+  for (const month of file.months) {
+    const plan = {}
+    for (const [name, amount] of Object.entries(file.plans[month] ?? {})) {
+      const cat = next.categories.find((c) => sameName(c.name, name))
+      const clean = normalizeAmount(amount)
+      if (cat && clean != null && clean > 0) plan[cat.id] = clean
+    }
+    plans[month] = plan
+  }
+  return { ...next, plans }
+}

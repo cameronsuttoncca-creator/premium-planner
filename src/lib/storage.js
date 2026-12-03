@@ -6,13 +6,14 @@ import { migrateToProjects, normalizeProject, starterProjects } from './projects
 import { normalizeCategories, resolveDefaultCategory } from './categories'
 import { normalizeHabit } from './habits'
 import { normalizeRoutine } from './routines'
+import { normalizeBudget } from './budget'
 
 export const STORAGE_KEY = 'premium-planner:data'
 const RESCUE_KEY = 'premium-planner:unreadable-copy'
 const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // Version history: 1 = tasks only; 2 = adds projects; 3 = categories editable in Settings;
-// 4 = habits & routines.
-export const SCHEMA_VERSION = 4
+// 4 = habits & routines; 5 = budget.
+export const SCHEMA_VERSION = 5
 
 export function emptyData() {
   return {
@@ -23,6 +24,7 @@ export function emptyData() {
     tasks: [],
     habits: [],
     routines: [],
+    budget: normalizeBudget(null),
   }
 }
 
@@ -101,6 +103,8 @@ export function normalizeData(raw) {
     tasks: finalTasks,
     habits,
     routines,
+    // Budget (version 5; older data starts with the default budget categories).
+    budget: normalizeBudget(raw.budget),
   }
 }
 

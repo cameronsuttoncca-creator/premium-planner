@@ -1,0 +1,528 @@
+// The Budget page: planned vs spent for each budget category in a month, using
+// transactions imported from the spreadsheet (a CSV download of the Transactions tab).
+// Also the import pop-ups and the small Budget card on the Dashboard.
+
+import { useRef, useState } from 'react'
+import { formatLongDate, fromDateKey, todayKey } from '../lib/dates'
+import {
+  GROUPS,
+  STATUS_LABELS,
+  addMonths,
+  budgetAlerts,
+  budgetMonth,
+  monthOf,
+  parsePlanFile,
+  parseTransactionsCsv,
+} from '../lib/budget'
+import { formatMoney, parseAmount } from '../lib/money'
+import { ArrowIcon, PencilIcon, PlusIcon, TrashIcon } from './Icons'
+import { ConfirmDialog, Modal } from './Modal'
+
+const monthLabel = (month, options = { month: 'long', year: 'numeric' }) => fromDateKey(`${month}-01`).toLocaleDateString(undefined, options)
+const dayLabel = (key) => fromDateKey(key).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+const money = (n) => (n ? formatMoney(n) : '—')
+
+function Stat({ label, value, tone, testId }) {
+  return (
+    <div className={`bill-stat ${tone ? `tone-${tone}` : ''}`} data-testid={testId}>
+      <span className="bill-stat-label">{label}</span>
+      <span className="bill-stat-value">{value}</span>
+    </div>
+  )
+}
+
+export function StatusLabel({ status }) {
+  if (!status) return <span className="budget-status is-none">—</span>
+  return <span className={`budget-status is-${status}`}>{STATUS_LABELS[status]}</span>
+}
+
+function Meter({ spent, planned, status }) {
+  const pct = planned ? Math.min(100, Math.max(0, (spent / planned) * 100)) : spent > 0 ? 100 : 0
+  return (
+    <span className={`budget-meter is-${status ?? 'none'}`} aria-hidden="true">
+      <span style={{ width: `${pct}%` }} />
+    </span>
+  )
+}
+
+/** The planned amount, typed straight into the table. Saved on Enter or when leaving the box. */
+function PlannedInput({ row, onSave }) {
+  const shown = row.planned == null ? '' : String(row.planned)
+  const [draft, setDraft] = useState(shown)
+  const [error, setError] = useState(false)
+  const commit = () => {
+    const value = parseAmount(draft)
+    if (Number.isNaN(value)) return setError(true)
+    setError(false)
+    if ((value || null) !== row.planned) onSave(value || null)
+    setDraft(value ? String(value) : '')
+  }
+  return (
+    <span className="money-input budget-planned">
+      <span aria-hidden="true">$</span>
+      <input
+        type="text"
+        inputMode="decimal"
+        value={draft}
+        placeholder="0"
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur()
+          if (e.key === 'Escape') {
+            setDraft(shown)
+            setError(false)
+          }
+        }}
+        aria-label={`Planned for ${row.name}`}
+        aria-invalid={error || undefined}
+        title={error ? 'Use dollars and cents, like 12.50' : undefined}
+        maxLength={14}
+      />
+    </span>
+  )
+}
+
+function CategoryEditRow({ category, onSave, onDelete }) {
+  const [name, setName] = useState(category.name)
+  const [group, setGroup] = useState(category.group)
+  const [error, setError] = useState(null)
+  const save = (next) => {
+    const err = onSave(category.id, { name, group, ...next })
+    setError(err)
+    if (err) setName(category.name)
+  }
+  return (
+    <div className="budget-edit-row">
+      <input
+        type="text"
+        value={name}
+        maxLength={40}
+        onChange={(e) => setName(e.target.value)}
+        onBlur={() => name.trim() !== category.name && save()}
+        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+        aria-label={`Name of ${category.name}`}
+      />
+      <select
+        value={group}
+        onChange={(e) => {
+          setGroup(e.target.value)
+          save({ group: e.target.value })
+        }}
+        aria-label={`Group of ${category.name}`}
+      >
+        {GROUPS.map((g) => (
+          <option key={g.id} value={g.id}>
+            {g.name}
+          </option>
+        ))}
+      </select>
+      <button type="button" className="icon-button" onClick={() => onDelete(category)} aria-label={`Delete ${category.name}`}>
+        <TrashIcon size={16} />
+      </button>
+      {error && (
+        <span className="field-error" role="alert">
+          {error}
+        </span>
+      )}
+    </div>
+  )
+}
+
+function AddCategory({ onAdd }) {
+  const [name, setName] = useState('')
+  const [group, setGroup] = useState('variable')
+  const [error, setError] = useState(null)
+  return (
+    <form
+      className="budget-edit-row budget-add"
+      onSubmit={(e) => {
+        e.preventDefault()
+        const err = onAdd({ name, group })
+        setError(err)
+        if (!err) setName('')
+      }}
+    >
+      <input type="text" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="New category" aria-label="New category name" />
+      <select value={group} onChange={(e) => setGroup(e.target.value)} aria-label="New category group">
+        {GROUPS.map((g) => (
+          <option key={g.id} value={g.id}>
+            {g.name}
+          </option>
+        ))}
+      </select>
+      <button type="submit" className="button button-ghost button-small">
+        <PlusIcon size={14} /> Add
+      </button>
+      {error && (
+        <span className="field-error" role="alert">
+          {error}
+        </span>
+      )}
+    </form>
+  )
+}
+
+function BudgetTable({ title, rows, month, onSetPlanned, testId }) {
+  const total = (key) => rows.reduce((cents, r) => cents + Math.round((r[key] ?? 0) * 100), 0) / 100
+  return (
+    <section className="task-section" aria-label={title} data-testid={testId}>
+      <h2 className="section-title">
+        {title} <span className="section-count">{rows.length}</span>
+      </h2>
+      <div className="bill-table-wrap">
+        <table className="bill-table budget-table">
+          <thead>
+            <tr>
+              <th scope="col">Category</th>
+              <th scope="col" className="num">
+                Planned
+              </th>
+              <th scope="col" className="num">
+                Spent
+              </th>
+              <th scope="col" className="num">
+                Remaining
+              </th>
+              <th scope="col" className="budget-progress-col">
+                <span className="visually-hidden">Progress</span>
+              </th>
+              <th scope="col" className="num">
+                Last month
+              </th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id} data-testid="budget-row" data-status={r.status ?? 'none'}>
+                <th scope="row">{r.name}</th>
+                <td className="num">
+                  {onSetPlanned ? (
+                    <PlannedInput key={`${month}:${r.id}:${r.planned}`} row={r} onSave={(v) => onSetPlanned(r.id, v)} />
+                  ) : (
+                    '—'
+                  )}
+                </td>
+                <td className="num">{money(r.spent)}</td>
+                <td className={`num ${r.remaining < 0 ? 'is-negative' : ''}`}>{r.planned || r.spent ? formatMoney(r.remaining) : '—'}</td>
+                <td className="budget-progress-col">
+                  <span className="budget-progress">
+                    <Meter spent={r.spent} planned={r.planned} status={r.status} />
+                    <span className="budget-pct">{r.percent != null ? `${r.percent}%` : ''}</span>
+                  </span>
+                </td>
+                <td className="num muted">{money(r.lastMonth)}</td>
+                <td>
+                  <StatusLabel status={r.status} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">Total</th>
+              <td className="num">
+                <strong>{formatMoney(total('planned'))}</strong>
+              </td>
+              <td className="num">
+                <strong>{formatMoney(total('spent'))}</strong>
+              </td>
+              <td className="num">{formatMoney(total('remaining'))}</td>
+              <td colSpan={3} />
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+  )
+}
+
+/** Shows what an "Import transactions" file contains before anything is replaced. */
+function TransactionsImportDialog({ result, current, onCancel, onConfirm }) {
+  const months = new Set(result.transactions.map((t) => monthOf(t.date))).size
+  return (
+    <Modal title="Import transactions?" onClose={onCancel} width={520} labelledBy="tx-import-title">
+      <ul className="import-list" data-testid="tx-import-summary">
+        <li>
+          <span>Transactions found</span>
+          <span className="import-detail">{result.transactions.length.toLocaleString()}</span>
+        </li>
+        <li>
+          <span>Dates</span>
+          <span className="import-detail">
+            {dayLabel(result.from)} – {dayLabel(result.to)} ({months} {months === 1 ? 'month' : 'months'})
+          </span>
+        </li>
+        {result.skipped > 0 && (
+          <li>
+            <span>Rows skipped (no date, amount or type)</span>
+            <span className="import-detail">{result.skipped}</span>
+          </li>
+        )}
+      </ul>
+      <p className="modal-message">
+        {current > 0
+          ? `This replaces the ${current.toLocaleString()} transactions from your last import. Your plans and categories don't change.`
+          : "Your plans and categories don't change."}{' '}
+        Transactions are saved only in this browser.
+      </p>
+      <div className="modal-actions">
+        <button type="button" className="button button-ghost" onClick={onCancel}>
+          Cancel
+        </button>
+        <button type="button" className="button button-primary" onClick={onConfirm}>
+          Import transactions
+        </button>
+      </div>
+    </Modal>
+  )
+}
+
+function PlanImportDialog({ file, onCancel, onConfirm }) {
+  const first = file.months[0]
+  const last = file.months[file.months.length - 1]
+  return (
+    <ConfirmDialog
+      title="Import budget plan?"
+      message={`This sets the planned amounts for ${file.months.length} ${file.months.length === 1 ? 'month' : 'months'} (${monthLabel(first)}${first === last ? '' : ` – ${monthLabel(last)}`}), replacing any you typed for those months. Categories in the file that you don't have yet are added. Transactions don't change.`}
+      confirmLabel="Import plan"
+      danger={false}
+      onCancel={onCancel}
+      onConfirm={onConfirm}
+    />
+  )
+}
+
+export function BudgetView({ budget, now, actions }) {
+  const thisMonth = todayKey(now).slice(0, 7)
+  const [month, setMonth] = useState(thisMonth)
+  const [editing, setEditing] = useState(false)
+  const [message, setMessage] = useState(null)
+  const [txImport, setTxImport] = useState(null)
+  const [planImport, setPlanImport] = useState(null)
+  const [toDelete, setToDelete] = useState(null)
+  const csvInput = useRef(null)
+  const planInput = useRef(null)
+  const m = budgetMonth(budget, month)
+
+  const readFile = async (e, parse, onOk) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    const result = parse(await file.text())
+    if (result.error) setMessage({ tone: 'danger', text: result.error })
+    else onOk(result)
+  }
+
+  const imported = budget.importedAt
+    ? `Last imported ${new Date(budget.importedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })} · ${budget.transactions.length.toLocaleString()} transactions`
+    : 'No transactions imported yet'
+  const hasPlans = Object.keys(budget.plans).length > 0
+
+  return (
+    <div className="view budget-view">
+      <header className="view-header">
+        <div>
+          <p className="eyebrow">{formatLongDate(now)}</p>
+          <h1>Budget</h1>
+          <p className="subtitle" data-testid="budget-imported">
+            {imported}
+          </p>
+        </div>
+        <div className="button-row">
+          <button type="button" className="button button-ghost" onClick={() => planInput.current?.click()}>
+            Import plan…
+          </button>
+          <button type="button" className="button button-primary" onClick={() => csvInput.current?.click()}>
+            Import transactions…
+          </button>
+          <input
+            ref={csvInput}
+            type="file"
+            accept=".csv,text/csv"
+            hidden
+            data-testid="tx-import-input"
+            onChange={(e) => readFile(e, parseTransactionsCsv, setTxImport)}
+          />
+          <input
+            ref={planInput}
+            type="file"
+            accept="application/json,.json"
+            hidden
+            data-testid="plan-import-input"
+            onChange={(e) => readFile(e, parsePlanFile, setPlanImport)}
+          />
+        </div>
+      </header>
+
+      {message && (
+        <div className={`notice tone-${message.tone}`} role="status">
+          {message.text}
+        </div>
+      )}
+
+      {!budget.importedAt && (
+        <div className="card budget-howto">
+          <h3 className="card-title">Bring in your spending</h3>
+          <ol className="card-text">
+            <li>Open your finance spreadsheet and go to the Transactions tab.</li>
+            <li>Choose File → Download → Comma-separated values (.csv).</li>
+            <li>Click "Import transactions…" here and pick the downloaded file.</li>
+          </ol>
+          <p className="card-text muted">Do this again whenever you want the Budget page brought up to date. Each import replaces the last one.</p>
+        </div>
+      )}
+
+      <div className="planner-toolbar budget-toolbar">
+        <div className="planner-nav">
+          <button type="button" className="icon-button" onClick={() => setMonth(addMonths(month, -1))} aria-label="Previous month">
+            <ArrowIcon dir="left" size={18} />
+          </button>
+          <h2 className="budget-month" data-testid="budget-month">
+            {monthLabel(month)}
+          </h2>
+          <button type="button" className="icon-button" onClick={() => setMonth(addMonths(month, 1))} aria-label="Next month">
+            <ArrowIcon size={18} />
+          </button>
+          <button type="button" className="button button-ghost button-small" onClick={() => setMonth(thisMonth)} disabled={month === thisMonth}>
+            This month
+          </button>
+        </div>
+        <button type="button" className="button button-ghost button-small" onClick={() => setEditing(!editing)} aria-pressed={editing}>
+          <PencilIcon size={14} /> {editing ? 'Done editing' : 'Edit categories'}
+        </button>
+      </div>
+
+      <section className="bill-stats budget-stats" aria-label={`${monthLabel(month)} at a glance`}>
+        <Stat label="Planned" value={formatMoney(m.planned)} testId="stat-planned" />
+        <Stat label={m.percent == null ? 'Spent' : `Spent · ${m.percent}%`} value={formatMoney(m.spent)} testId="stat-spent" />
+        <Stat label="Remaining" value={formatMoney(m.remaining)} tone={m.remaining < 0 ? 'danger' : 'success'} testId="stat-remaining" />
+      </section>
+      <p className="budget-income" data-testid="budget-income">
+        Income <strong>{formatMoney(m.income)}</strong>
+        <span aria-hidden="true">·</span>
+        Net <strong className={m.net < 0 ? 'is-negative' : ''}>{formatMoney(m.net)}</strong>
+        <span className="muted">(income minus spending; transfers aren't counted)</span>
+      </p>
+      {!hasPlans && (
+        <p className="field-hint">Type a planned amount next to each category, or use "Import plan…". Each new month starts as a copy of the month before.</p>
+      )}
+      {budget.importedAt && !m.hasData && <p className="field-hint">No transactions for {monthLabel(month)} in your last import.</p>}
+
+      {editing ? (
+        <section className="card budget-edit" aria-label="Edit budget categories">
+          <h3 className="card-title">Budget categories</h3>
+          <p className="card-text muted">
+            Spending is matched to these by name, exactly as your spreadsheet spells them (capitals ignored). Renaming one here
+            means its spending shows as Unbudgeted until the spreadsheet uses the same name.
+          </p>
+          {GROUPS.map((g) => (
+            <div key={g.id} className="budget-edit-group">
+              <h4 className="routine-group-title">{g.name}</h4>
+              {budget.categories
+                .filter((c) => c.group === g.id)
+                .map((c) => (
+                  <CategoryEditRow key={`${c.id}:${c.name}:${c.group}`} category={c} onSave={actions.editCategory} onDelete={setToDelete} />
+                ))}
+            </div>
+          ))}
+          <AddCategory onAdd={actions.addCategory} />
+        </section>
+      ) : (
+        <>
+          {m.groups.map((g) => (
+            <BudgetTable
+              key={g.id}
+              title={g.name}
+              rows={g.rows}
+              month={month}
+              testId={`budget-group-${g.id}`}
+              onSetPlanned={(id, value) => actions.setPlanned(month, id, value)}
+            />
+          ))}
+          {m.unbudgeted.length > 0 && (
+            <BudgetTable title="Unbudgeted" rows={m.unbudgeted} month={month} testId="budget-group-unbudgeted" />
+          )}
+        </>
+      )}
+
+      {txImport && (
+        <TransactionsImportDialog
+          result={txImport}
+          current={budget.transactions.length}
+          onCancel={() => setTxImport(null)}
+          onConfirm={() => {
+            actions.importTransactions(txImport.transactions)
+            setMessage({ tone: 'success', text: `Imported ${txImport.transactions.length.toLocaleString()} transactions.` })
+            setTxImport(null)
+          }}
+        />
+      )}
+      {planImport && (
+        <PlanImportDialog
+          file={planImport}
+          onCancel={() => setPlanImport(null)}
+          onConfirm={() => {
+            actions.importPlan(planImport)
+            setMessage({ tone: 'success', text: `Budget plan imported for ${planImport.months.length} months.` })
+            setPlanImport(null)
+          }}
+        />
+      )}
+      {toDelete && (
+        <ConfirmDialog
+          title="Delete budget category?"
+          message={`"${toDelete.name}" and its planned amounts will be deleted. Any spending in it will show as Unbudgeted.`}
+          confirmLabel="Delete category"
+          onCancel={() => setToDelete(null)}
+          onConfirm={() => {
+            actions.deleteCategory(toDelete.id)
+            setToDelete(null)
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+/** What this month's spending against the plan looks like, for the Dashboard's Budget card. */
+export function BudgetSummary({ budget, now }) {
+  const month = todayKey(now).slice(0, 7)
+  const m = budgetMonth(budget, month)
+  const alerts = budgetAlerts(m)
+  const name = monthLabel(month, { month: 'long' })
+  return (
+    <>
+      <p className="dash-sub" data-testid="budget-summary">
+        {m.planned > 0
+          ? `${name}: ${formatMoney(m.spent, { whole: true })} of ${formatMoney(m.planned, { whole: true })} spent (${m.percent}%)`
+          : budget.importedAt
+            ? `${name}: ${formatMoney(m.spent, { whole: true })} spent. No plan yet.`
+            : 'Import your transactions on the Budget page to see spending here.'}
+      </p>
+      {m.planned > 0 && (
+        <div className="progress-track">
+          <div className={`progress-fill ${m.spent > m.planned ? 'is-over' : ''}`} style={{ width: `${Math.min(100, m.percent)}%` }} />
+        </div>
+      )}
+      {alerts.length > 0 ? (
+        <ul className="dash-list budget-alerts">
+          {alerts.slice(0, 5).map((r) => (
+            <li key={r.id} className="dash-row" data-testid="budget-alert">
+              <span className="dash-title">{r.name}</span>
+              <StatusLabel status={r.status} />
+              <span className="dash-amount">
+                {formatMoney(r.spent, { whole: true })}
+                {r.planned ? ` / ${formatMoney(r.planned, { whole: true })}` : ''}
+              </span>
+            </li>
+          ))}
+          {alerts.length > 5 && <li className="dash-more">+{alerts.length - 5} more</li>}
+        </ul>
+      ) : (
+        m.planned > 0 && <p className="dash-empty">Every category is on track.</p>
+      )}
+    </>
+  )
+}

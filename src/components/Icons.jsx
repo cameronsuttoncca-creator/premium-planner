@@ -60,6 +60,14 @@ export const ReceiptIcon = (p) => (
   </Icon>
 )
 
+export const WalletIcon = (p) => (
+  <Icon {...p}>
+    <path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3" />
+    <rect x="4" y="8" width="16" height="12" rx="2" />
+    <path d="M15.5 14h1.5" />
+  </Icon>
+)
+
 export const TargetIcon = (p) => (
   <Icon {...p}>
     <circle cx="12" cy="12" r="9" />
