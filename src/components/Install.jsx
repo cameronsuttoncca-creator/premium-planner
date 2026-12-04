@@ -1,6 +1,7 @@
 // Installing the app: the "new version is ready" notice and the Settings card.
 
 import { useState } from 'react'
+import { SettingsCard } from './SettingsCard'
 
 /** Shows at the top of every page once a new version has downloaded. */
 export function UpdateNotice({ app }) {
@@ -24,10 +25,7 @@ export function InstallCard({ app }) {
   }
 
   return (
-    <section className="card" aria-labelledby="install-title" data-testid="install-card">
-      <h3 className="card-title" id="install-title">
-        Install on this device
-      </h3>
+    <SettingsCard title="Install on this device" id="install-title" testId="install-card">
       {app.installed ? (
         <p className="card-text" data-testid="install-done">
           <strong>Installed ✓</strong> Open it from the <strong>Planner</strong> icon on your home screen. It works
@@ -59,6 +57,6 @@ export function InstallCard({ app }) {
           {declined && <p className="card-text muted">No problem: you can install it any time from here.</p>}
         </>
       )}
-    </section>
+    </SettingsCard>
   )
 }

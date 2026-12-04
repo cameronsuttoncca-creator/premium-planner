@@ -4696,3 +4696,67 @@ input.habit-amount {
     color: var(--danger);
   }
 }
+
+/* Settings on a phone: cards fold to one line; category rows open a full-screen form. */
+@media (max-width: 760px) {
+  .card.is-foldable {
+    padding: 14px 16px;
+    margin-bottom: 12px;
+  }
+
+  .card.is-folded .card-title {
+    margin-bottom: 0;
+  }
+
+  .category-row.is-tappable {
+    padding: 0;
+  }
+
+  .category-open {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 48px;
+    padding: 6px 12px 6px 14px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+  }
+
+  .category-open .category-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .category-chevron {
+    flex: none;
+    color: var(--text-faint);
+    transform: rotate(-90deg);
+  }
+
+  .inline-field select {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .category-sheet {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .category-sheet .swatches.small {
+    gap: 12px;
+    padding-left: 0;
+  }
+
+  .category-sheet .swatches.small .swatch {
+    width: 36px;
+    height: 36px;
+  }
+}

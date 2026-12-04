@@ -3,6 +3,7 @@
 
 import { describeCopy, statusText } from '../lib/sync'
 import { Modal } from './Modal'
+import { SettingsCard } from './SettingsCard'
 
 /** The small status line at the bottom of the sidebar. */
 export function SyncStatus({ sync, now, onOpenSettings }) {
@@ -46,10 +47,7 @@ export function SyncPhoneNotice({ sync }) {
 /** The "Sync across devices" card in Settings. */
 export function SyncCard({ sync, now }) {
   return (
-    <section className="card" aria-labelledby="sync-title" data-testid="sync-card">
-      <h3 className="card-title" id="sync-title">
-        Sync across devices
-      </h3>
+    <SettingsCard title="Sync across devices" id="sync-title" testId="sync-card">
       {!sync.enabled ? (
         <>
           <p className="card-text">
@@ -95,7 +93,7 @@ export function SyncCard({ sync, now }) {
           {sync.error}
         </p>
       )}
-    </section>
+    </SettingsCard>
   )
 }
 

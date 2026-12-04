@@ -2455,6 +2455,8 @@ await step('Install: after the first visit, the app opens with no internet and i
 await step('Install: Settings explains how to install on Android when there is no Install button', async () => {
   await appPage.getByRole('button', { name: 'More pages' }).click()
   await appPage.locator('.nav-item', { hasText: 'Settings' }).click()
+  // On a phone the card starts folded: open it like a person would.
+  await appPage.getByRole('button', { name: 'Install on this device', exact: true }).click()
   const card = appPage.getByTestId('install-card')
   await card.getByTestId('install-steps').getByText(/Add to home screen/).waitFor()
   await card.scrollIntoViewIfNeeded()
@@ -2675,6 +2677,59 @@ await step('Phone: Budget numbers sit side by side and its table fits without si
   assert.match(await groceries.locator('.budget-left').textContent(), /-\$934\.56, Over/)
   assert.equal(await groceries.getByText('Over', { exact: true }).isVisible(), false, 'the Status column is left out on a phone')
   await mobile.screenshot({ path: `${OUT}/75-phone-budget.png` })
+})
+
+await step('Phone: Settings cards start folded so the whole page fits on one screen; the choice is remembered', async () => {
+  await mobile.getByRole('button', { name: 'More pages' }).click()
+  await mobile.locator('.sidebar .nav-item', { hasText: 'Settings' }).click()
+  assert.equal(await mobile.getByLabel('Your name').isVisible(), true, 'Your name stays open')
+  for (const name of ['Categories', 'Sync across devices', 'Install on this device', 'Backup', 'Import bills']) {
+    assert.equal(await mobile.getByRole('button', { name, exact: true }).getAttribute('aria-expanded'), 'false', `${name} starts folded`)
+  }
+  assert.equal(await mobile.locator('.category-list').count(), 0)
+  const last = await mobile.getByRole('button', { name: 'Import bills', exact: true }).boundingBox()
+  assert.ok(last.y + last.height < 844 - 60, 'every card title is on the first screen')
+  await mobile.getByRole('button', { name: 'Categories', exact: true }).click()
+  await mobile.reload()
+  await mobile.getByRole('button', { name: 'More pages' }).click()
+  await mobile.locator('.sidebar .nav-item', { hasText: 'Settings' }).click()
+  assert.equal(await mobile.getByRole('button', { name: 'Categories', exact: true }).getAttribute('aria-expanded'), 'true', 'remembered after reload')
+})
+
+await step('Phone: category rows fit the screen; tapping one opens a full-screen form to rename, recolour, move and delete', async () => {
+  const overflow = await mobile.evaluate(() => {
+    const l = document.querySelector('.category-list')
+    return l.scrollWidth - l.clientWidth
+  })
+  assert.ok(overflow <= 0, `the list is ${overflow}px too wide`)
+  assert.equal(await mobile.getByRole('button', { name: 'Delete "Work"' }).count(), 0, 'no small buttons on each row')
+  const rows = mobile.getByTestId('category-row')
+  const before = await rows.allTextContents()
+  const workAt = before.findIndex((t) => t.startsWith('Work'))
+
+  await mobile.getByRole('button', { name: 'Edit "Work"' }).click()
+  const sheet = mobile.getByRole('dialog', { name: 'Edit category' })
+  assert.equal(await sheet.evaluate((el) => el.classList.contains('is-sheet')), true)
+  await sheet.getByLabel('Name').fill('Job')
+  await sheet.getByRole('button', { name: 'Color 3' }).click()
+  await sheet.getByRole('button', { name: 'Move down' }).click()
+  assert.match(await sheet.textContent(), new RegExp(`Position: ${workAt + 2} of ${before.length}`))
+  await sheet.getByRole('button', { name: 'Save' }).click()
+  assert.equal(await sheet.count(), 0)
+  assert.match(await rows.nth(workAt + 1).textContent(), /^Job/)
+  assert.match(await mobile.locator('.notice').textContent(), /Saved "Job"/)
+
+  await mobile.getByRole('button', { name: 'Edit "Job"' }).click()
+  await mobile.getByRole('dialog', { name: 'Edit category' }).getByRole('button', { name: 'Delete category' }).click()
+  await mobile.getByRole('dialog', { name: 'Delete category?' }).getByRole('button', { name: /Delete category|Move tasks & delete/ }).click()
+  assert.equal(await mobile.getByRole('button', { name: 'Edit "Job"' }).count(), 0)
+
+  await mobile.getByRole('button', { name: 'Add category' }).click()
+  const add = mobile.getByRole('dialog', { name: 'New category' })
+  await add.getByLabel('Name').fill('Hobbies')
+  await add.getByRole('button', { name: 'Add' }).click()
+  assert.equal(await mobile.getByRole('button', { name: 'Edit "Hobbies"' }).count(), 1)
+  assert.equal(await rows.count(), before.length)
 })
 
 await step('Desktop is unchanged: no tabs, no top bar, the sidebar shows', async () => {

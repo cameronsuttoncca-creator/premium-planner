@@ -14,7 +14,7 @@ import { FinanceSummary } from './Finance'
 import { formatMoney } from '../lib/money'
 import { billsComingUp, totalOf } from '../lib/bills'
 import { ArrowIcon, ChevronIcon, ClockIcon, PlusIcon, RepeatIcon } from './Icons'
-import { useNarrowScreen } from '../hooks/useNarrowScreen'
+import { useFolds } from '../hooks/useFolds'
 
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
@@ -24,30 +24,6 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 const FOLD_KEY = 'premium-planner:dashboard-folded'
 const FOLDED_AT_FIRST = ['Your stats', 'Budget', 'Other Financials', 'Habits & routines', 'Projects', 'Waiting on others']
 const FoldContext = createContext(null)
-
-function useFolds() {
-  const narrow = useNarrowScreen()
-  const [folded, setFolded] = useState(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(FOLD_KEY))
-      if (Array.isArray(saved)) return saved
-    } catch {
-      /* nothing saved yet */
-    }
-    return FOLDED_AT_FIRST
-  })
-  const toggle = (title) =>
-    setFolded((list) => {
-      const next = list.includes(title) ? list.filter((t) => t !== title) : [...list, title]
-      try {
-        localStorage.setItem(FOLD_KEY, JSON.stringify(next))
-      } catch {
-        /* not saved; still works until the app is closed */
-      }
-      return next
-    })
-  return { narrow, isFolded: (title) => narrow && folded.includes(title), toggle }
-}
 
 function Card({ title, action, className = '', children, label }) {
   const folds = useContext(FoldContext)
@@ -166,7 +142,7 @@ export function DashboardView({
   const doneThisWeek = countCompletedThisWeek(tasks, today)
   const activeProjects = splitProjects(projects).active
   const { onEdit } = itemProps
-  const folds = useFolds()
+  const folds = useFolds(FOLD_KEY, FOLDED_AT_FIRST)
 
   return (
     <FoldContext.Provider value={folds}>

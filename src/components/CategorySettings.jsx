@@ -8,8 +8,10 @@ import {
   categoryNameProblem,
   deleteProblem,
 } from '../lib/categories'
-import { ArrowIcon, PencilIcon, PlusIcon, TrashIcon } from './Icons'
+import { ArrowIcon, ChevronIcon, PencilIcon, PlusIcon, TrashIcon } from './Icons'
 import { Modal } from './Modal'
+import { SettingsCard } from './SettingsCard'
+import { useNarrowScreen } from '../hooks/useNarrowScreen'
 
 function ColorPicker({ value, onChange }) {
   return (
@@ -108,17 +110,96 @@ function DeleteCategoryDialog({ category, list, taskCount, onCancel, onConfirm }
   )
 }
 
+/**
+ * Phone only: the full-screen form you get by tapping a category row (or Add category).
+ * Name, colour, Move up / Move down and Delete are all here as big buttons.
+ */
+function CategorySheet({ list, category, defaultId, onSave, onMove, onDelete, onClose }) {
+  const [label, setLabel] = useState(category?.label ?? '')
+  const [color, setColor] = useState(
+    category?.color ?? CATEGORY_COLORS.find((c) => !list.some((x) => x.color === c)) ?? CATEGORY_COLORS[0],
+  )
+  const [error, setError] = useState('')
+  const index = category ? list.findIndex((c) => c.id === category.id) : -1
+  const cantDelete = category ? deleteProblem(list, category.id, defaultId) : null
+  const submit = (e) => {
+    e.preventDefault()
+    const problem = categoryNameProblem(list, label, category?.id)
+    if (problem) return setError(problem)
+    onSave({ label, color })
+  }
+  return (
+    <Modal title={category ? 'Edit category' : 'New category'} onClose={onClose} labelledBy="category-sheet-title">
+      <form className="category-sheet" onSubmit={submit} noValidate>
+        <label className="field">
+          <span className="field-label">Name</span>
+          <input
+            type="text"
+            value={label}
+            onChange={(e) => {
+              setLabel(e.target.value)
+              if (error) setError('')
+            }}
+            placeholder="Category name"
+            maxLength={MAX_CATEGORY_NAME}
+            aria-invalid={Boolean(error)}
+          />
+          {error && <span className="field-error">{error}</span>}
+        </label>
+        <div className="field">
+          <span className="field-label">Colour</span>
+          <ColorPicker value={color} onChange={setColor} />
+        </div>
+        {category && (
+          <div className="field">
+            <span className="field-label">
+              Position: {index + 1} of {list.length}
+            </span>
+            <div className="button-row">
+              <button type="button" className="button button-ghost" onClick={() => onMove(-1)} disabled={index === 0}>
+                <ArrowIcon dir="left" size={16} className="rotate-90" /> Move up
+              </button>
+              <button
+                type="button"
+                className="button button-ghost"
+                onClick={() => onMove(1)}
+                disabled={index === list.length - 1}
+              >
+                <ArrowIcon size={16} className="rotate-90" /> Move down
+              </button>
+            </div>
+          </div>
+        )}
+        {category && (
+          <div className="field">
+            <button type="button" className="button button-danger-ghost" onClick={onDelete} disabled={Boolean(cantDelete)}>
+              <TrashIcon size={16} /> Delete category
+            </button>
+            {cantDelete && <span className="field-hint">{cantDelete}</span>}
+          </div>
+        )}
+        <div className="modal-actions">
+          <button type="button" className="button button-ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="button button-primary">
+            {category ? 'Save' : 'Add'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
 export function CategorySettings({ categories, tasks, defaultId, onSetDefault, actions, onMessage }) {
   const [editing, setEditing] = useState(null) // category id, 'new', or null
   const [toDelete, setToDelete] = useState(null)
+  const narrow = useNarrowScreen()
   const counts = {}
   for (const t of tasks) counts[t.category] = (counts[t.category] ?? 0) + 1
 
   return (
-    <section className="card" aria-labelledby="categories-title">
-      <h3 className="card-title" id="categories-title">
-        Categories
-      </h3>
+    <SettingsCard title="Categories" id="categories-title">
       <p className="card-text">Rename, recolor, reorder or add categories. The order here is the order in every list.</p>
 
       <label className="field inline-field">
@@ -134,7 +215,19 @@ export function CategorySettings({ categories, tasks, defaultId, onSetDefault, a
 
       <ul className="category-list">
         {categories.map((c, i) =>
-          editing === c.id ? (
+          narrow ? (
+            <li key={c.id} className="category-row is-tappable" data-testid="category-row">
+              <button type="button" className="category-open" onClick={() => setEditing(c.id)} aria-label={`Edit "${c.label}"`}>
+                <span className="dot big" style={{ background: c.color }} />
+                <span className="category-name">{c.label}</span>
+                {c.id === defaultId && <span className="badge">Default</span>}
+                <span className="category-count">
+                  {counts[c.id] ?? 0} {(counts[c.id] ?? 0) === 1 ? 'task' : 'tasks'}
+                </span>
+                <ChevronIcon size={16} className="category-chevron" />
+              </button>
+            </li>
+          ) : editing === c.id ? (
             <li key={c.id} className="category-row is-editing">
               <CategoryEditor
                 list={categories}
@@ -196,7 +289,7 @@ export function CategorySettings({ categories, tasks, defaultId, onSetDefault, a
             </li>
           ),
         )}
-        {editing === 'new' && (
+        {editing === 'new' && !narrow && (
           <li className="category-row is-editing">
             <CategoryEditor
               list={categories}
@@ -217,6 +310,26 @@ export function CategorySettings({ categories, tasks, defaultId, onSetDefault, a
         </button>
       )}
 
+      {narrow && editing && (
+        <CategorySheet
+          list={categories}
+          category={categories.find((c) => c.id === editing)}
+          defaultId={defaultId}
+          onClose={() => setEditing(null)}
+          onMove={(dir) => actions.move(editing, dir)}
+          onDelete={() => {
+            setToDelete(categories.find((c) => c.id === editing))
+            setEditing(null)
+          }}
+          onSave={(fields) => {
+            if (editing === 'new') actions.add(fields)
+            else actions.edit(editing, fields)
+            setEditing(null)
+            onMessage(`${editing === 'new' ? 'Added' : 'Saved'} "${fields.label.trim()}".`)
+          }}
+        />
+      )}
+
       {toDelete && (
         <DeleteCategoryDialog
           category={toDelete}
@@ -232,6 +345,6 @@ export function CategorySettings({ categories, tasks, defaultId, onSetDefault, a
           }}
         />
       )}
-    </section>
+    </SettingsCard>
   )
 }

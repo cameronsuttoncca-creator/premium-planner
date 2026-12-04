@@ -12,6 +12,9 @@ import { CategorySettings } from './CategorySettings'
 import { BillsImportDialog } from './Bills'
 import { parseBillsFile, planBillsImport } from '../lib/bills'
 import { downloadFile } from '../lib/download'
+import { SettingsCard } from './SettingsCard'
+import { SETTINGS_FOLDED_AT_FIRST, SETTINGS_FOLD_KEY, SettingsFoldContext } from '../hooks/settingsFolds'
+import { useFolds } from '../hooks/useFolds'
 
 function AddButton({ onClick }) {
   return (
@@ -161,6 +164,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
   const fileInput = useRef(null)
   const billsInput = useRef(null)
   const [billsImport, setBillsImport] = useState(null) // { bills, plan }
+  const folds = useFolds(SETTINGS_FOLD_KEY, SETTINGS_FOLDED_AT_FIRST)
 
   const chooseBillsFile = async (e) => {
     const file = e.target.files?.[0]
@@ -201,6 +205,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
     : 'Never'
 
   return (
+    <SettingsFoldContext.Provider value={folds}>
     <div className="view">
       <header className="view-header">
         <div>
@@ -215,8 +220,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
         </div>
       )}
 
-      <section className="card">
-        <h3 className="card-title">Your name</h3>
+      <SettingsCard title="Your name">
         <p className="card-text">Used for the greeting on your Dashboard and Today page.</p>
         <form className="inline-form" onSubmit={saveName}>
           <input
@@ -231,7 +235,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
             Save
           </button>
         </form>
-      </section>
+      </SettingsCard>
 
       <CategorySettings
         categories={data.categories}
@@ -249,8 +253,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
 
       {installCard}
 
-      <section className="card">
-        <h3 className="card-title">Backup</h3>
+      <SettingsCard title="Backup">
         <p className="card-text">
           Your data is saved in this browser{syncCard ? ' (and in your Google Drive when sync is on)' : ''}. A backup
           file is still a good idea now and then: keep it somewhere safe.
@@ -272,10 +275,9 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
             data-testid="import-input"
           />
         </div>
-      </section>
+      </SettingsCard>
 
-      <section className="card">
-        <h3 className="card-title">Import bills</h3>
+      <SettingsCard title="Import bills">
         <p className="card-text">
           Add bills, or fill in amounts and autopay for ones you have, from a bills import file. You'll see exactly
           what changes before anything is saved; nothing is removed.
@@ -291,7 +293,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
           hidden
           data-testid="bills-import-input"
         />
-      </section>
+      </SettingsCard>
 
       {billsImport && (
         <BillsImportDialog
@@ -324,5 +326,6 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
         />
       )}
     </div>
+    </SettingsFoldContext.Provider>
   )
 }
