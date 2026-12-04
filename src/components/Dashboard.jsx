@@ -221,7 +221,9 @@ export function DashboardView({
         </section>
       )}
 
+      {/* Two columns: Today and Your stats on the left; bills and money on the right. */}
       <div className="dash-top">
+        <div className="dash-main">
         <Card title="Today" action={<LinkButton onClick={() => onNavigate('today')}>Open Today</LinkButton>} className="dash-today">
           {next && (
             <p className="up-next">
@@ -265,7 +267,6 @@ export function DashboardView({
           )}
         </Card>
 
-        <div className="dash-side">
           <Card title="Your stats" className="dash-stats">
             <div className="stat-row">
               <div className="stat">
@@ -279,6 +280,9 @@ export function DashboardView({
             </div>
             <CompletionChart days={perDay} today={today} />
           </Card>
+        </div>
+
+        <div className="dash-side">
 
           <Card
             title="Bills & payments"

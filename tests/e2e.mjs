@@ -2683,6 +2683,18 @@ await step('Desktop is unchanged: no tabs, no top bar, the sidebar shows', async
   assert.equal(await page.locator('.sidebar').isVisible(), true)
 })
 
+await step('Desktop Dashboard: Your stats sits under Today in the left column; bills and money on the right', async () => {
+  await page.locator('.nav-item', { hasText: 'Dashboard' }).first().click()
+  const main = page.locator('.dash-main')
+  const side = page.locator('.dash-side')
+  assert.equal(await main.locator('.dash-card', { hasText: 'Your stats' }).count(), 1)
+  assert.equal(await side.locator('.dash-card', { hasText: 'Your stats' }).count(), 0)
+  assert.equal(await side.locator('.dash-card', { hasText: 'Bills & payments' }).count(), 1)
+  const mainBox = await main.boundingBox()
+  const sideBox = await side.boundingBox()
+  assert.ok(mainBox.x < sideBox.x, 'the stats column is on the left')
+})
+
 await mobileContext.close()
 
 await step('No errors in the browser console', async () => {
