@@ -2,7 +2,7 @@
 
 A personal productivity and life-management web app, built step by step.
 
-**Current version:** 0.20.1, which is Step 18 (Planner opens on Month; Bills separate from tasks: bill form, Paid & Undo, move review list; Other Financials: net worth, debt, savings and goals from your spreadsheet; Install on your phone, works offline; Live budget from your spreadsheet; Completed on date for finished tasks; Sync across devices via your Google Drive; Budget; Planner Hours view; Habits & routines; Dashboard; search & category filter; editable categories; tasks with subtasks, repeating tasks, statuses, Critical priority, times & duration; Today, Upcoming, Completed; Projects; Weekly & Monthly planner).
+**Current version:** 0.20.2, which is Step 18 (fix for a blank screen after updates; Planner opens on Month; Bills separate from tasks: bill form, Paid & Undo, move review list; Other Financials: net worth, debt, savings and goals from your spreadsheet; Install on your phone, works offline; Live budget from your spreadsheet; Completed on date for finished tasks; Sync across devices via your Google Drive; Budget; Planner Hours view; Habits & routines; Dashboard; search & category filter; editable categories; tasks with subtasks, repeating tasks, statuses, Critical priority, times & duration; Today, Upcoming, Completed; Projects; Weekly & Monthly planner).
 
 See **[PROJECT.md](PROJECT.md)** for the full project document: vision, approved features, decisions, progress and next steps.
 

@@ -15,8 +15,42 @@ const FILES = [] // filled in when the app is built
 const CACHE = `premium-planner-${VERSION}`
 const PREFIX = 'premium-planner-'
 
+const inScope = (file) => new URL(file, self.registration.scope).href
+let repairing = false
+
+// Is an older saved copy broken? (Its page needs a file that copy doesn't have, and the
+// website no longer has it either, so the app would open to a blank screen.)
+async function olderCopyIsBroken() {
+  for (const key of await caches.keys()) {
+    if (!key.startsWith(PREFIX) || key === CACHE) continue
+    const cache = await caches.open(key)
+    const page = await cache.match(inScope('index.html'), { ignoreVary: true })
+    if (!page) continue
+    const html = await page.text()
+    for (const [, file] of html.matchAll(/(?:src|href)="(?:\.\/)?(assets\/[^"]+)"/g)) {
+      if (!(await cache.match(inScope(file), { ignoreVary: true }))) return true
+    }
+  }
+  return false
+}
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)))
+  event.waitUntil(
+    caches
+      .open(CACHE)
+      // cache: 'reload' = always download fresh from the website, never reuse the
+      // browser's short-term copy (that could mix an old page with new files).
+      .then((cache) => cache.addAll(FILES.map((file) => new Request(file, { cache: 'reload' }))))
+      .then(olderCopyIsBroken)
+      .then((broken) => {
+        // Normally a new version waits for you to press Reload. If the running copy is
+        // broken there's no Reload button to press, so take over straight away.
+        if (broken) {
+          repairing = true
+          return self.skipWaiting()
+        }
+      }),
+  )
 })
 
 // The app sends this when you press Reload on the "new version" notice.
@@ -30,7 +64,10 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX) && k !== CACHE).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim()),
+      .then(() => self.clients.claim())
+      // After repairing a broken copy, reopen the app's open windows on the new version.
+      .then(() => repairing && self.clients.matchAll({ type: 'window' }))
+      .then((windows) => windows && windows.forEach((w) => w.navigate(w.url).catch(() => {}))),
   )
 })
 

@@ -396,6 +396,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 17 | Dec 4, 2026 | Other Financials: Net worth tab (chart, breakdown) and Goals tab read live from the spreadsheet; Dashboard shows net worth; 184 logic tests + 165 browser tests, all passing. Tested with made-up data; **real tabs to be checked by Cameron** |
 | Step 18 | Dec 4, 2026 | Bills separate from tasks: own list, bill form, Paid/Undo, one-time move review list (with a safety copy), Dashboard card reads bills, Finance is a normal category; 189 logic tests + 167 browser tests, all passing (made-up data only) |
 | v0.20.1 | Dec 4, 2026 | The Planner opens on the Month view from the sidebar (the Dashboard's day links still open Week); 167 browser tests passing |
+| v0.20.2 | Dec 4, 2026 | **Fix: blank screen after an update.** The offline helper could save the old page together with the new version (the browser reused its 10-minute copy of the page), so about 10 minutes after an update the app opened to a blank screen. It now always downloads fresh files, and a broken saved copy is detected and repaired automatically the next time the app opens. Tested by reproducing the blank screen, then the repair, with a test server that sends GitHub's cache settings |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
@@ -410,7 +411,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 - **Other Financials is read-only** (all four tabs). The tab names must stay **Net Worth Tracker**, **Debt Payoff Planner**, **Savings Tracker** and **Financial Goals**. The net worth chart only shows month-ends recorded in the spreadsheet.
 - **Debt & Savings is read-only:** change balances, the strategy or the extra payment in the spreadsheet; the app shows the result at the next refresh. It needs the tab names **Debt Payoff Planner** and **Savings Tracker**.
 - **Offline:** the app must be opened once with internet on each device before it works offline. Signing in to Google, syncing and refreshing the spreadsheet need the internet.
-- **New versions** show up the next time the app checks (when you open it or come back to it); press **Reload** on the bar to switch.
+- **New versions** show up the next time the app checks (a broken saved copy, as in the v0.20.2 fix, is replaced automatically without pressing Reload) (when you open it or come back to it); press **Reload** on the bar to switch.
 - Phone layout works but is basic (desktop is the priority). In the Hours view on a touch screen, starting a swipe on a task block drags the task instead of scrolling; scroll by swiping on the hour labels or empty space.
 - **Budget spending is as current as the last refresh** (when the app opens or you come back to it, at most every 10 minutes, or Refresh now). Without a connected spreadsheet, it's as current as your last CSV import.
 - The private 2026 budget plan uses the whole-dollar amounts the spreadsheet shows, so a month can be off by about $1 from the spreadsheet's total. Edit any amount on the Budget page.
