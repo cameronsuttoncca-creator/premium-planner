@@ -168,7 +168,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
     if (!file) return
     const result = parseBillsFile(await file.text())
     if (result.error) return setMessage({ tone: 'danger', text: result.error })
-    setBillsImport({ bills: result.bills, plan: planBillsImport(data.tasks, result.bills) })
+    setBillsImport({ bills: result.bills, plan: planBillsImport(data.bills, result.bills) })
   }
 
   const saveName = (e) => {
@@ -277,8 +277,8 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
       <section className="card">
         <h3 className="card-title">Import bills</h3>
         <p className="card-text">
-          Add amounts to your bills from a bills import file. You'll see exactly what changes before anything is
-          saved; nothing is removed.
+          Add bills, or fill in amounts and autopay for ones you have, from a bills import file. You'll see exactly
+          what changes before anything is saved; nothing is removed.
         </p>
         <button type="button" className="button button-ghost" onClick={() => billsInput.current?.click()}>
           Import bills…

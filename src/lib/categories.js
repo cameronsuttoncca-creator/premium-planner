@@ -95,7 +95,6 @@ export function moveCategory(list, id, direction) {
 
 /** Why a category can't be deleted, or null if it can. */
 export function deleteProblem(list, id, defaultId) {
-  if (id === BILLS_CATEGORY_ID) return 'Finance is used for Bills & payments on the Dashboard, so it can’t be deleted.'
   if (id === defaultId) return 'This is the default for new tasks. Choose another default first.'
   if (list.length <= 1) return 'You need at least one category.'
   return null

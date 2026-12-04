@@ -16,8 +16,7 @@ import {
   moveCategory as moveCategoryIn,
 } from '../lib/categories'
 import { normalizeDuration, normalizeTime } from '../lib/time'
-import { normalizeAmount } from '../lib/money'
-import { applyBillsImport, planBillsImport } from '../lib/bills'
+import * as billRules from '../lib/bills'
 import { isValidDateKey } from '../lib/dates'
 import { createHabit, logHabit as logHabitOn, moveHabit as moveHabitIn, normalizeHabit } from '../lib/habits'
 import * as budgetRules from '../lib/budget'
@@ -72,8 +71,6 @@ export function usePlannerData() {
             projectId: fields.projectId || null,
             time: normalizeTime(fields.time),
             duration: normalizeDuration(fields.duration),
-            amount: normalizeAmount(fields.amount),
-            autopay: fields.autopay === true,
             subtasks: normalizeSubtasks(fields.subtasks),
             repeat: sameSchedule ? t.repeat : withAnchor(repeat, dueDate),
             // A completed task's "Completed on" day can be corrected.
@@ -130,10 +127,35 @@ export function usePlannerData() {
     [updateTasks],
   )
 
-  /** Import bills: add amounts to matching tasks and add the rest as new bills. */
+  // ---------- Bills (their own list, separate from tasks) ----------
+  const updateBills = useCallback((fn) => setData((d) => ({ ...d, bills: fn(d.bills) })), [])
+  const changeBill = useCallback(
+    (id, fn) => updateBills((bs) => bs.map((b) => (b.id === id ? fn(b) : b))),
+    [updateBills],
+  )
+  const addBill = useCallback((fields) => updateBills((bs) => [...bs, billRules.createBill(fields)]), [updateBills])
+  const editBill = useCallback((id, fields) => changeBill(id, (b) => billRules.updateBill(b, fields)), [changeBill])
+  const deleteBill = useCallback((id) => updateBills((bs) => bs.filter((b) => b.id !== id)), [updateBills])
+  const payBill = useCallback((id) => changeBill(id, (b) => billRules.payBill(b, todayKey())), [changeBill])
+  const undoBillPayment = useCallback((id) => changeBill(id, (b) => billRules.undoLastPayment(b)), [changeBill])
+
+  /** Move the chosen Finance tasks into bills (one time). Keeps an untouched copy of the data first. */
+  const moveBills = useCallback((taskIds) => {
+    setData((d) => {
+      try {
+        localStorage.setItem('premium-planner:copy-before-bills-move', JSON.stringify(d))
+      } catch {
+        /* not critical */
+      }
+      const moved = billRules.applyBillMove(d.tasks, d.bills, taskIds)
+      return { ...d, tasks: moved.tasks, bills: moved.bills, settings: { ...d.settings, billsMoved: true } }
+    })
+  }, [])
+
+  /** Import bills: add amounts to matching bills and add the rest as new bills. */
   const importBills = useCallback(
-    (bills) => updateTasks((tasks) => applyBillsImport(tasks, planBillsImport(tasks, bills), createTask)),
-    [updateTasks],
+    (entries) => updateBills((bs) => billRules.applyBillsImport(bs, billRules.planBillsImport(bs, entries))),
+    [updateBills],
   )
 
   const deleteTask = useCallback(
@@ -312,6 +334,12 @@ export function usePlannerData() {
     moveTask,
     rescheduleTask,
     importBills,
+    addBill,
+    editBill,
+    deleteBill,
+    payBill,
+    undoBillPayment,
+    moveBills,
     addProject,
     editProject,
     toggleProjectComplete,

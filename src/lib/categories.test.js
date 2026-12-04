@@ -93,11 +93,11 @@ describe('deleting categories', () => {
     expect(r.categories.some((c) => c.id === 'errands')).toBe(false)
     expect(r.tasks.map((t) => t.category)).toEqual(['household', 'household', 'work'])
   })
-  it('Finance, the default and the last category cannot be deleted', () => {
-    expect(deleteProblem(list(), 'finance', 'personal')).toMatch(/Bills/)
+  it('the default and the last category cannot be deleted (Finance can)', () => {
+    expect(deleteProblem(list(), 'finance', 'personal')).toBeNull()
     expect(deleteProblem(list(), 'personal', 'personal')).toMatch(/default/)
     expect(deleteProblem([{ id: 'x', label: 'X' }], 'x', 'y')).toMatch(/at least one/)
-    expect(deleteCategory(list(), tasks, 'finance', 'other', 'personal').categories).toHaveLength(11)
+    expect(deleteCategory(list(), tasks, 'finance', 'other', 'personal').categories).toHaveLength(10)
   })
   it('refuses to move tasks into the category being deleted or a missing one', () => {
     expect(deleteCategory(list(), tasks, 'errands', 'errands', 'personal').categories).toHaveLength(11)

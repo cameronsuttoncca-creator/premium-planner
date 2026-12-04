@@ -7,8 +7,6 @@ import { formatDueLabel } from '../lib/dates'
 import { isOpen, subtaskProgress } from '../lib/tasks'
 import { describeRepeat } from '../lib/repeat'
 import { describeTime } from '../lib/time'
-import { formatMoney } from '../lib/money'
-import { isBill } from '../lib/bills'
 import { CheckIcon, ChecklistIcon, ClockIcon, CloseIcon, RepeatIcon, ChevronIcon, NoteIcon, PencilIcon, RestoreIcon, TrashIcon } from './Icons'
 import { StatusMenu } from './StatusMenu'
 import { SubtaskList } from './Subtasks'
@@ -75,12 +73,6 @@ export function TaskItem({
             {showDate && task.dueDate && (
               <span className={`meta-item ${overdue ? 'is-overdue' : ''}`}>{formatDueLabel(task.dueDate, today)}</span>
             )}
-            {isBill(task) && task.amount != null && (
-              <span className="meta-item money" data-testid="task-amount">
-                {formatMoney(task.amount)}
-              </span>
-            )}
-            {isBill(task) && task.autopay && <span className="meta-item badge autopay">Autopay</span>}
             {timeText && (
               <span className="meta-item" title="Time and duration">
                 <ClockIcon size={14} />

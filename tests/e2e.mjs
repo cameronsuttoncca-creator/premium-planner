@@ -884,9 +884,9 @@ await step('Dashboard: opens first, with greeting, overdue alert and today\'s ta
       t('run', 'Run 2 miles', { projectId: 'proj-air-force', duration: 30 }),
       t('done', 'Done today', { completed: true, completedAt: at(0), projectId: 'proj-air-force' }),
       t('y', 'Did yesterday', { dueDate: plus(-1), completed: true, completedAt: at(1) }),
-      t('rent', 'Pay rent', { category: 'finance', dueDate: plus(3), repeat: { unit: 'week', interval: 1 } }),
       t('wait', 'Hear back from recruiter', { status: 'waiting', dueDate: plus(2) }),
     ],
+    bills: [{ id: 'rent', name: 'Pay rent', dueDate: plus(3), repeat: { unit: 'week', interval: 1 } }],
   }
   await page.evaluate((d) => localStorage.setItem('premium-planner:data', JSON.stringify(d)), data)
   await page.reload()
@@ -1084,7 +1084,8 @@ await step('Categories: old data is upgraded with the 11 categories (copy kept)'
   await page.reload()
   await goSettings()
   assert.equal(await page.getByTestId('category-row').count(), 11)
-  assert.match(await catRow('Finance').textContent(), /Bills & payments.*1 task/)
+  assert.match(await catRow('Finance').textContent(), /1 task/)
+  assert.doesNotMatch(await catRow('Finance').textContent(), /Bills/, 'Finance is a normal category now')
   assert.match(await catRow('Personal').textContent(), /Default/)
   assert.match(await catRow('Errands').textContent(), /2 tasks/)
   const kept = await page.evaluate(() => localStorage.getItem('premium-planner:copy-before-upgrade-v2'))
@@ -1139,9 +1140,9 @@ await step('Categories: choose the default for new tasks', async () => {
   assert.equal(selected, 'work')
 })
 
-await step('Categories: Finance and the default cannot be deleted', async () => {
+await step('Categories: the default cannot be deleted (Finance is a normal category now)', async () => {
   await goSettings()
-  assert.equal(await page.getByRole('button', { name: 'Delete "Finance"' }).isDisabled(), true)
+  assert.equal(await page.getByRole('button', { name: 'Delete "Finance"' }).isDisabled(), false)
   assert.equal(await page.getByRole('button', { name: 'Delete "Work"' }).isDisabled(), true)
   assert.equal(await page.getByRole('button', { name: 'Delete "Personal"' }).isDisabled(), false)
   await page.setViewportSize({ width: 1280, height: 1300 })
@@ -1191,7 +1192,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByRole('heading', { name: 'Habits & Routines', level: 1 }).waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 5)
+  assert.equal((await stored()).version, 6)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -1560,91 +1561,175 @@ await step('Hours: Week and Month views still work', async () => {
 
 // ---------- Bills ----------
 const goBills = () => page.locator('.nav-item', { hasText: 'Bills' }).click()
-const billRow = (title) => page.getByTestId('bill-row').filter({ hasText: title })
+const billRow = (name) => page.getByTestId('bill-row').filter({ hasText: name })
+const storedBill = async (name) => (await stored()).bills.find((b) => b.name === name)
 
-await step('Bills: page opens from the sidebar', async () => {
+await step('Bills: open Finance tasks are offered as bills to move (nothing moves until you say so)', async () => {
+  const t = (id, title, o = {}) => ({ id, title, category: 'finance', createdAt: '2026-11-01T12:00:00', ...o })
+  const data = {
+    version: 5,
+    settings: { name: 'Cameron', lastBackupAt: null },
+    projects: [],
+    tasks: [
+      t('ph', 'Log phone payment', { dueDate: plus(5), amount: 40, autopay: true, repeat: { unit: 'month', interval: 1 } }),
+      t('ph-old', 'Log phone payment', { dueDate: plus(-25), amount: 40, completed: true, completedAt: new Date(Date.now() - 24 * 86400000).toISOString() }),
+      t('rent', 'Pay rent', { dueDate: plus(10), repeat: { unit: 'month', interval: 1 } }),
+      t('stmt', 'Upload bank statement', { dueDate: plus(0) }),
+      t('run', 'Go for a run', { category: 'health', dueDate: plus(0) }),
+    ],
+  }
+  await page.evaluate((d) => localStorage.setItem('premium-planner:data', JSON.stringify(d)), data)
+  await page.reload()
   await goBills()
-  await page.getByRole('heading', { name: 'Bills', level: 1 }).waitFor()
-  await page.getByTestId('stat-total').waitFor()
-  assert.equal(await page.locator('.nav-item.is-active').textContent(), 'Bills')
+  const panel = page.getByTestId('move-bills')
+  await panel.waitFor()
+  const rows = panel.locator('.move-row')
+  assert.equal(await rows.count(), 3)
+  assert.match(await rows.nth(0).textContent(), /Phone.*was "Log phone payment".*\$40\.00 · Monthly · 1 paid/)
+  assert.equal(await rows.nth(0).getByRole('checkbox').isChecked(), true, 'has an amount, so ticked')
+  assert.equal(await panel.getByRole('checkbox', { name: /Upload bank statement/ }).isChecked(), false)
+  assert.equal(await panel.getByRole('checkbox', { name: /Pay rent/ }).isChecked(), false)
+  await page.screenshot({ path: `${OUT}/35-bills-move.png` })
+  // "Not now" hides it until next time.
+  await panel.getByRole('button', { name: 'Not now' }).click()
+  assert.equal(await panel.count(), 0)
+  assert.equal((await stored()).tasks.length, 5, 'nothing moved')
+  await page.reload()
+  await goBills()
+  await panel.waitFor()
 })
 
-await step('Bills: "Add bill" starts in Finance with Amount and Autopay; bad amounts are caught', async () => {
+await step('Bills: moving the ticked ones takes them (and their paid copies) out of tasks', async () => {
+  const panel = page.getByTestId('move-bills')
+  await panel.getByRole('checkbox', { name: /Pay rent/ }).check()
+  await panel.getByRole('button', { name: 'Move 2 to Bills' }).click()
+  assert.equal(await panel.count(), 0)
+  const after = await stored()
+  assert.deepEqual(after.tasks.map((x) => x.title).sort(), ['Go for a run', 'Upload bank statement'])
+  assert.deepEqual(after.bills.map((b) => b.name).sort(), ['Pay rent', 'Phone'])
+  assert.equal(after.settings.billsMoved, true)
+  const phone = after.bills.find((b) => b.name === 'Phone')
+  assert.equal(phone.amount, 40)
+  assert.equal(phone.autopay, true)
+  assert.equal(phone.dueDate, plus(5))
+  assert.equal(phone.payments.length, 1, 'the earlier paid copy became a payment')
+  assert.ok(await page.evaluate(() => localStorage.getItem('premium-planner:copy-before-bills-move')), 'a copy was kept first')
+  assert.match(await billRow('Phone').first().textContent(), /Phone.*Autopay.*\$40\.00/)
+  await page.getByTestId('paid-row').filter({ hasText: 'Phone' }).waitFor()
+  // Never offered again.
+  await page.reload()
+  await goBills()
+  await page.getByTestId('stat-total').waitFor()
+  assert.equal(await page.getByTestId('move-bills').count(), 0)
+})
+
+await step('Bills: they no longer show up as tasks (Today, Planner)', async () => {
+  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  await taskByTitle('Upload bank statement').waitFor()
+  assert.equal(await taskByTitle('Log phone payment').count(), 0)
+  assert.equal(await page.getByText('Phone', { exact: true }).count(), 0)
+  await page.locator('.nav-item', { hasText: 'Planner' }).click()
+  await page.getByRole('button', { name: 'Month', exact: true }).click()
+  await page.locator('.month-cell').first().waitFor()
+  assert.equal(await page.locator('main').getByText(/Phone|Pay rent/).count(), 0)
+})
+
+await step('Bills: the bill form adds a bill; bad amounts are caught', async () => {
+  await goBills()
   await page.getByRole('button', { name: 'Add bill' }).click()
-  const dialog = page.getByRole('dialog')
-  assert.equal(await dialog.getByLabel('Category', { exact: true }).inputValue(), 'finance')
-  assert.equal(await dialog.getByLabel('Due date').inputValue(), plus(0))
-  await dialog.getByPlaceholder('What needs to get done?').fill('Apartment lease')
+  const dialog = page.getByTestId('bill-form')
+  assert.equal(await dialog.getByLabel('Next due').inputValue(), plus(0))
+  assert.equal(await dialog.getByLabel('Repeat').inputValue(), 'monthly')
+  await dialog.getByRole('button', { name: 'Add bill' }).click()
+  await dialog.getByText('Please give the bill a name.').waitFor()
+  await dialog.getByLabel('Name').fill('Apartment lease')
   await dialog.getByLabel('Amount', { exact: true }).fill('12.345')
-  await dialog.getByText('Use dollars and cents, like 12.50').waitFor()
-  await dialog.getByRole('button', { name: 'Add task' }).click()
+  await dialog.getByRole('button', { name: 'Add bill' }).click()
   await dialog.getByText('Enter the amount in dollars').waitFor()
   await dialog.getByLabel('Amount', { exact: true }).fill('1,200')
   await dialog.getByLabel('Amount', { exact: true }).blur()
   assert.equal(await dialog.getByLabel('Amount', { exact: true }).inputValue(), '1200.00')
   await dialog.getByRole('checkbox', { name: /Autopay/ }).check()
-  await dialog.getByLabel('Repeat').selectOption({ label: 'Monthly' })
   await page.screenshot({ path: `${OUT}/36-bill-form.png` })
-  // Amount only shows for Finance
-  await dialog.getByLabel('Category', { exact: true }).selectOption({ label: 'Work' })
-  assert.equal(await dialog.getByLabel('Amount', { exact: true }).count(), 0)
-  await dialog.getByLabel('Category', { exact: true }).selectOption({ label: 'Finance' })
-  assert.equal(await dialog.getByLabel('Amount', { exact: true }).inputValue(), '1200.00')
-  await dialog.getByRole('button', { name: 'Add task' }).click()
+  await dialog.getByRole('button', { name: 'Add bill' }).click()
+  await dialog.waitFor({ state: 'detached' })
   const row = billRow('Apartment lease').filter({ hasNot: page.locator('.visually-hidden') })
-  await row.first().waitFor()
-  assert.match(await row.first().textContent(), /Today.*Apartment lease.*Autopay.*\$1,200\.00/)
-  const t = (await stored()).tasks.find((x) => x.title === 'Apartment lease')
-  assert.equal(t.amount, 1200)
-  assert.equal(t.autopay, true)
+  assert.match(await row.first().textContent(), /Paid.*Today.*Apartment lease.*Autopay.*\$1,200\.00/)
+  const b = await storedBill('Apartment lease')
+  assert.equal(b.amount, 1200)
+  assert.equal(b.autopay, true)
+  assert.equal((await stored()).tasks.some((x) => x.title === 'Apartment lease'), false, 'not a task')
   const rec = page.getByTestId('recurring-row').filter({ hasText: 'Apartment lease' })
   assert.match(await rec.textContent(), /Monthly.*\$1,200\.00.*≈ \$1,200\.00/)
 })
 
-await step('Bills: amounts show on task rows', async () => {
-  await page.locator('.nav-item', { hasText: 'Today' }).click()
-  const row = taskByTitle('Apartment lease')
-  assert.match(await row.getByTestId('task-amount').textContent(), /\$1,200\.00/)
-  assert.match(await row.textContent(), /Autopay/)
-})
-
 await step('Bills: weekly bills show upcoming copies and a monthly estimate', async () => {
-  await goBills()
   await page.getByRole('button', { name: 'Add bill' }).click()
-  const dialog = page.getByRole('dialog')
-  await dialog.getByPlaceholder('What needs to get done?').fill('Laundry card')
-  await dialog.locator('input[type=date]').fill(plus(2))
+  const dialog = page.getByTestId('bill-form')
+  await dialog.getByLabel('Name').fill('Laundry card')
+  await dialog.getByLabel('Next due').fill(plus(2))
   await dialog.getByLabel('Amount', { exact: true }).fill('20')
   await dialog.getByLabel('Repeat').selectOption({ label: 'Weekly' })
-  await dialog.getByRole('button', { name: 'Add task' }).click()
+  await dialog.getByRole('button', { name: 'Add bill' }).click()
   await billRow('Laundry card').first().waitFor()
   assert.ok((await billRow('Laundry card').count()) >= 4, 'this week plus the next 3 weeks')
   assert.ok((await billRow('Laundry card').filter({ has: page.locator('.visually-hidden') }).count()) >= 3, 'later copies are previews')
   assert.match(await page.getByTestId('recurring-row').filter({ hasText: 'Laundry card' }).textContent(), /Weekly.*\$20\.00.*≈ \$86\.67/)
-  assert.match(await page.getByTestId('monthly-total').textContent(), /\$1,286\.67/)
+  // 1,200 + 86.67 + 40 (Pay rent has no amount yet)
+  assert.match(await page.getByTestId('monthly-total').textContent(), /\$1,326\.67/)
 })
 
-await step('Bills: ticking a bill marks it paid and moves it to "Paid"', async () => {
-  const paidBefore = await page.getByTestId('stat-paid').textContent()
-  assert.match(paidBefore, /\$0\.00/)
-  await page.getByRole('button', { name: 'Mark "Apartment lease" as paid' }).first().click()
-  await page.getByTestId('paid-row').filter({ hasText: 'Apartment lease' }).waitFor()
-  assert.match(await page.getByTestId('stat-paid').textContent(), /\$1,200\.00/)
-  assert.match(await page.getByTestId('paid-row').filter({ hasText: 'Apartment lease' }).textContent(), /Paid .*Apartment lease.*\$1,200\.00/)
-  const copies = (await stored()).tasks.filter((x) => x.title === 'Apartment lease')
-  assert.equal(copies.length, 2)
-  assert.equal(copies.find((x) => !x.completed).amount, 1200) // next month's copy keeps the amount
-  await page.screenshot({ path: `${OUT}/35-bills-page.png`, fullPage: true })
+await step('Bills: "Paid" records a payment and moves the bill to its next date; "Undo" takes it back', async () => {
+  const money = async (id) => Number((await page.getByTestId(id).textContent()).replace(/[^\d.]/g, ''))
+  const paidBefore = await money('stat-paid')
+  await page.getByRole('button', { name: 'Mark "Apartment lease" paid' }).click()
+  const paidRow = () => page.getByTestId('paid-row').filter({ hasText: 'Apartment lease' })
+  await paidRow().waitFor()
+  assert.equal(Math.round((await money('stat-paid')) * 100), Math.round((paidBefore + 1200) * 100))
+  const todayLabel = new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  assert.match(await paidRow().textContent(), new RegExp(`Paid ${todayLabel}.*Apartment lease.*Undo.*\\$1,200\\.00`))
+  let b = await storedBill('Apartment lease')
+  assert.notEqual(b.dueDate, plus(0), 'moved to next month')
+  assert.equal(b.payments.length, 1)
+  await page.getByRole('button', { name: 'Undo payment for "Apartment lease"' }).click()
+  assert.equal(await paidRow().count(), 0)
+  b = await storedBill('Apartment lease')
+  assert.equal(b.dueDate, plus(0))
+  assert.equal(b.payments.length, 0)
+  assert.equal(await money('stat-paid'), paidBefore)
+  // Pay it for real.
+  await page.getByRole('button', { name: 'Mark "Apartment lease" paid' }).click()
+  await paidRow().waitFor()
+  await page.screenshot({ path: `${OUT}/37-bills-page.png`, fullPage: true })
 })
 
-await step('Dashboard: bills card shows amounts and a 14-day total', async () => {
+await step('Bills: click a bill to edit it; delete asks first', async () => {
+  await page.getByTestId('recurring-row').filter({ hasText: 'Laundry card' }).getByRole('button', { name: 'Laundry card' }).click()
+  const dialog = page.getByTestId('bill-form')
+  assert.equal(await page.getByRole('heading', { name: 'Edit bill' }).count(), 1)
+  assert.equal(await dialog.getByLabel('Amount', { exact: true }).inputValue(), '20.00')
+  assert.equal(await dialog.getByLabel('Repeat').inputValue(), 'weekly')
+  await dialog.getByLabel('Amount', { exact: true }).fill('25')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  assert.match(await page.getByTestId('recurring-row').filter({ hasText: 'Laundry card' }).textContent(), /\$25\.00/)
+  assert.equal((await storedBill('Laundry card')).dueDate, plus(2), 'schedule unchanged')
+  await page.getByTestId('recurring-row').filter({ hasText: 'Laundry card' }).getByRole('button', { name: 'Laundry card' }).click()
+  await page.getByTestId('bill-form').getByRole('button', { name: 'Delete' }).click()
+  const confirm = page.getByRole('dialog')
+  assert.match(await confirm.textContent(), /Delete this bill\?.*"Laundry card"/)
+  await confirm.getByRole('button', { name: 'Delete' }).click()
+  assert.equal(await billRow('Laundry card').count(), 0)
+  assert.equal(await storedBill('Laundry card'), undefined)
+})
+
+await step('Dashboard: bills card reads from Bills, with amounts and a 14-day total', async () => {
   await page.locator('.nav-item', { hasText: 'Dashboard' }).click()
   const card = page.getByRole('region', { name: 'Bills and payments, next 14 days' })
   assert.match(await card.getByTestId('bills-total').textContent(), /\$\d[\d,]*\.\d\d due in the next 14 days/)
-  assert.match(await card.getByTestId('bill').filter({ hasText: 'Laundry card' }).first().textContent(), /\$20\.00/)
+  assert.match(await card.getByTestId('bill').filter({ hasText: 'Phone' }).first().textContent(), /\$40\.00/)
   await card.scrollIntoViewIfNeeded()
   await page.screenshot({ path: `${OUT}/38-dashboard-bills.png` })
-  await card.getByRole('button', { name: 'Open Bills' }).click()
+  await card.getByRole('button', { name: 'Phone' }).click()
   await page.getByRole('heading', { name: 'Bills', level: 1 }).waitFor()
 })
 
@@ -1662,19 +1747,19 @@ await step('Import bills: wrong files are refused; a preview shows before anythi
   }
   await page.getByTestId('bills-import-input').setInputFiles({ name: 'bills.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) })
   const dialog = page.getByRole('dialog')
-  assert.match(await dialog.getByTestId('import-updates').textContent(), /Add amounts to 1 existing task.*Pay rent.*\$950\.00/)
+  assert.match(await dialog.getByTestId('import-updates').textContent(), /Update 1 existing bill.*Pay rent.*\$950\.00/)
   assert.match(await dialog.getByTestId('import-additions').textContent(), /Add 1 new bill.*Streaming service.*\$9\.99 · Monthly · next .* · Autopay/)
-  await page.screenshot({ path: `${OUT}/37-bills-import.png` })
-  const before = (await stored()).tasks.length
+  await page.screenshot({ path: `${OUT}/39-bills-import.png` })
+  const before = (await stored()).bills.length
   await dialog.getByRole('button', { name: 'Cancel' }).click()
-  assert.equal((await stored()).tasks.length, before)
+  assert.equal((await stored()).bills.length, before)
   await page.getByTestId('bills-import-input').setInputFiles({ name: 'bills.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) })
   await page.getByRole('dialog').getByRole('button', { name: 'Import bills' }).click()
   await page.getByText('Bills imported: 1 updated, 1 added.').waitFor()
   const after = await stored()
-  assert.equal(after.tasks.length, before + 1)
-  assert.equal(after.tasks.find((t) => t.title === 'Pay rent' && !t.completed).amount, 950)
-  assert.equal(after.tasks.find((t) => t.title === 'Streaming service').category, 'finance')
+  assert.equal(after.bills.length, before + 1)
+  assert.equal(after.bills.find((b) => b.name === 'Pay rent').amount, 950)
+  assert.equal(after.tasks.some((t) => t.title === 'Streaming service'), false, 'bills, not tasks')
 })
 
 await step('Bills: everything is saved after reload; phone layout fits', async () => {
@@ -1685,7 +1770,7 @@ await step('Bills: everything is saved after reload; phone layout fits', async (
   await page.setViewportSize({ width: 390, height: 844 })
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
-  await page.screenshot({ path: `${OUT}/39-bills-phone.png`, fullPage: true })
+  await page.screenshot({ path: `${OUT}/39b-bills-phone.png`, fullPage: true })
   await page.setViewportSize({ width: 1280, height: 820 })
 })
 
@@ -1864,21 +1949,14 @@ await step('Budget: everything is saved after reload; phone layout fits', async 
   await page.setViewportSize({ width: 1280, height: 820 })
 })
 
-await step('A completed task\'s "Completed on" day can be corrected (e.g. a bill ticked off a day late)', async () => {
-  await goBills()
-  await page.getByRole('button', { name: 'Add bill' }).click()
-  const form = page.getByRole('dialog')
-  await form.getByPlaceholder('What needs to get done?').fill('Storage unit payment')
-  await form.getByLabel('Amount', { exact: true }).fill('130')
-  await form.getByRole('button', { name: 'Add task' }).click()
-  await page.getByRole('button', { name: 'Mark "Storage unit payment" as paid' }).first().click()
-  const todayLabel = new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-  const y = new Date()
-  y.setDate(y.getDate() - 1)
-  const yesterdayLabel = y.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-  const paidRow = () => page.getByTestId('paid-row').filter({ hasText: 'Storage unit payment' })
-  assert.match(await paidRow().textContent(), new RegExp(`Paid ${todayLabel}`))
-  await paidRow().getByRole('button', { name: 'Storage unit payment', exact: true }).click()
+await step('A completed task\'s "Completed on" day can be corrected (e.g. a task ticked off a day late)', async () => {
+  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  await page.getByRole('button', { name: 'Add task' }).first().click()
+  await page.getByRole('dialog').getByPlaceholder('What needs to get done?').fill('Drop off storage key')
+  await page.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
+  await page.getByRole('button', { name: 'Mark "Drop off storage key" as done' }).click()
+  await goTo('Completed')
+  await page.getByRole('button', { name: 'Edit "Drop off storage key"' }).click()
   const edit = page.getByRole('dialog')
   assert.equal(await edit.getByLabel('Completed on', { exact: true }).inputValue(), plus(0))
   await page.screenshot({ path: `${OUT}/51-completed-on.png` })
@@ -1888,12 +1966,11 @@ await step('A completed task\'s "Completed on" day can be corrected (e.g. a bill
   await edit.getByLabel('Completed on', { exact: true }).fill(plus(-1))
   await edit.getByRole('button', { name: 'Save changes' }).click()
   await edit.waitFor({ state: 'detached' })
-  const saved = (await stored()).tasks.find((t) => t.title === 'Storage unit payment')
+  const saved = (await stored()).tasks.find((t) => t.title === 'Drop off storage key')
   assert.equal(key(new Date(saved.completedAt)), plus(-1))
-  assert.equal(saved.amount, 130)
-  if (y.getMonth() === new Date().getMonth()) assert.match(await paidRow().textContent(), new RegExp(`Paid ${yesterdayLabel}`))
   // Open tasks don't show the field.
-  await page.getByRole('button', { name: 'Add bill' }).click()
+  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  await page.getByRole('button', { name: 'Add task' }).first().click()
   assert.equal(await page.getByRole('dialog').getByLabel('Completed on', { exact: true }).count(), 0)
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
 })

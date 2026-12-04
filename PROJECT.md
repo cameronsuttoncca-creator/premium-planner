@@ -44,16 +44,17 @@ A personal productivity and life-management app: **one place to manage the impor
 | D23 | Next features & order | 1 Dashboard → 2 Search + category filter → 3 Editable categories → 4 Habits & routines → 5 Hour-by-hour Week view → 6 Finance modules (bills, budget) → 7 Sync across devices (needs an online service: options and any cost explained and approved first). Each step is discussed before building | Approved by Cameron |
 | D24 | Dashboard | **The app opens on the Dashboard** (greeting + today's tasks at the top; Today stays as its own page). Cards: overdue alert, Today (up next, progress, planned time, tick-off list), Your stats (done in the last 7 days, streak, 14-day chart), Bills & payments (Finance tasks, next 14 days, incl. repeat previews), This week (click a day → Planner), Projects (progress + target), Waiting on others. **Fixed layout** | Approved by Cameron |
 | D25 | Search + category filter | **Search box at the top of the sidebar**; Enter opens a Search results page that updates as you type. Searches **titles, notes and subtask steps**; results grouped **Open** then **Completed & cancelled**. Press **"/"** to jump to search, Esc clears it. **One shared category filter** on Today, Upcoming, Planner, Completed, project pages and Search, with a **"Showing: X ✕" chip**; resets when the app reopens. The Dashboard and sidebar counts are never filtered | Approved by Cameron |
-| D26 | Editable categories | New **Categories** section in Settings: **add, rename, recolor (12 colors), reorder (↑/↓), delete**. Deleting a category with tasks asks **where to move them**. **Finance** can be renamed/recolored but **not deleted** (feeds Bills & payments). **"Default for new tasks"** choice (the default can't be deleted). At least one category always remains. Categories now live in your saved data (data version 3, automatic upgrade) | Approved by Cameron |
+| D26 | Editable categories | New **Categories** section in Settings: **add, rename, recolor (12 colors), reorder (↑/↓), delete**. Deleting a category with tasks asks **where to move them**. **Finance** could not be deleted (since Step 18 it can). **"Default for new tasks"** choice (the default can't be deleted). At least one category always remains. Categories now live in your saved data (data version 3, automatic upgrade) | Approved by Cameron |
 | D27 | Habits & routines | New sidebar page **Habits & Routines** + a Dashboard card. **Habits** have a target **per day, week or month** with an optional unit ("8 glasses per day"); log with **+1 / −1** or a typed amount, for today or **any past day this week**; each shows this period's progress bar, a **streak** (periods in a row hit) and **hit/missed for the last 8 periods**; optional category; **archive** (keeps history) and reorder. **Routines** are a named checklist on **every day or chosen weekdays**, grouped **Morning / Afternoon / Evening / Any time**; steps **reset each day**; a missed day simply passes (never overdue); history "done X of the last 7 days". Routines are **not** counted in Today's tasks or shown in the Planner. Saved data version 4 (automatic upgrade) | Approved by Cameron |
 | D28 | Hour-by-hour view | The Planner switch becomes **Week · Hours · Month**. **Hours** shows the week as a time grid (full day; opens around 6 AM, or near the current time this week, with a red **now** line). Each timed task is a block as tall as its duration; tasks with **no duration** are drawn **30 minutes** (task unchanged, labelled "no duration set"). Untimed tasks sit in an **Anytime** strip at the top of each day. Overlaps sit **side by side**. **Drag** a block to another day/time (15-minute steps); **drag its bottom edge** to change the duration; **click an empty slot** to add a task with that day and time; click a block to open it. Repeat previews are faded and can't be dragged; completed tasks are dimmed; routines don't appear. On a **phone**, Hours shows **one day at a time** with day arrows | Approved by Cameron |
-| D29 | Bills | Bills stay **Finance tasks** (so Today, Planner, repeats and the Dashboard keep working) with an optional **Amount ($)** and **Autopay** in the task form (shown only for Finance). Ticking a bill = paid; a repeating bill's next copy keeps its amount. New sidebar page **Bills**: this month's **due / paid / still to pay**, **coming up (next 30 days)** with repeat previews, **recurring bills** with an estimated monthly cost, and **paid in the last 3 months**. Dashboard "Bills & payments" shows amounts and a 14-day total. **Import bills** in Settings adds amounts to matching tasks and adds missing bills, after showing a preview. Budget is a separate step (Step 12, discuss first). Amounts are US dollars | Approved by Cameron |
+| D29 | Bills | *(Replaced by D36 in Step 18.)* Bills stay **Finance tasks** (so Today, Planner, repeats and the Dashboard keep working) with an optional **Amount ($)** and **Autopay** in the task form (shown only for Finance). Ticking a bill = paid; a repeating bill's next copy keeps its amount. New sidebar page **Bills**: this month's **due / paid / still to pay**, **coming up (next 30 days)** with repeat previews, **recurring bills** with an estimated monthly cost, and **paid in the last 3 months**. Dashboard "Bills & payments" shows amounts and a 14-day total. **Import bills** in Settings adds amounts to matching tasks and adds missing bills, after showing a preview. Budget is a separate step (Step 12, discuss first). Amounts are US dollars | Approved by Cameron |
 | D30 | Budget | New sidebar page **Budget** (after Bills): pick a month with arrows; totals for **planned, spent, remaining**, plus **income and net**; each budget category shows planned (typed straight into the table), spent, remaining, a progress bar, **last month's spending** and a status (**On track / Near limit (85%+) / Over / Unbudgeted**), grouped **Variable** then **Fixed**. Spending comes from the spreadsheet's **Transactions tab, downloaded as CSV** and brought in with **Import transactions** (each import replaces the last; saved only in this browser). **Expense + Bill** entries count as spending (refunds reduce it), **Income** is income, **transfers are ignored**; app bills are **not** added on top (no double counting). Budget categories are the spreadsheet's **19**, separate from task categories, editable on the page; spending in an unknown category shows as **Unbudgeted**. A month with no plan of its own **copies the month before**. **Import plan** loads planned amounts from a private file. Dashboard gets a **Budget** card. Data version 5 | Approved by Cameron |
 | D31 | Sync across devices | Sync through **your own Google Drive**, in a hidden app folder only this app can see (Google permission `drive.appdata` only). **Free**; uses a Google Cloud project Cameron created (Testing mode, Cameron as the only test user). Turned on per device in **Settings → Sync across devices**. Syncs **automatically**: uploads a few seconds after each change; checks Drive when the app opens, when you come back to it, and when the internet returns; works offline and catches up later. If **both** copies changed, or the first time on a device when Drive already has data, it **asks which copy to keep** and downloads the other as a backup file. **Everything** syncs (tasks, projects, categories, habits, routines, bills, budget and transactions). Status line in the sidebar; Sync now / Turn off sync & sign out in Settings. Considered and not chosen: Supabase or Firebase (another company holds the data), backup files only (manual) | Approved by Cameron |
 | D32 | Live budget from the spreadsheet | The Budget page reads the spreadsheet's **Transactions tab straight from Google Sheets**, read-only (Google permission `spreadsheets.readonly`; the app can't change any spreadsheet). You **paste the spreadsheet's link once** ("Connect spreadsheet"); the link is saved with your data and syncs, never in the code. Same rules as the CSV import; each refresh replaces the transactions. Refreshes **when the app opens or you come back to it (at most every 10 minutes)** and with **Refresh now**. **Plans stay in the app** (not read live). **One Google sign-in** covers sync and Sheets (works with sync off). CSV import stays as a fallback when no spreadsheet is connected; **Disconnect spreadsheet** keeps the transactions. If reading fails, the **last good transactions are kept** with a message saying what to fix. Free | Approved by Cameron |
 | D33 | Install on your phone | The app can be **installed** (home-screen icon named **Planner**, opens full screen, navy colors) and **opens with no internet** after the first visit. Built **without new software**: a small offline helper (`src/service-worker.js`) that build settings fill in with the list of files. A new published version downloads quietly and **waits**: a bar at the bottom says **A new version is ready → Reload**. Settings has an **Install on this device** card: an **Install app** button when Chrome offers it, otherwise **Android steps** (⋮ menu → Add to home screen). Free | Approved by Cameron |
 | D34 | Debt & Savings | One **Debt & Savings** menu item with **Debt / Savings** tabs. Numbers are read **live from the spreadsheet's "Debt Payoff Planner" and "Savings Tracker" tabs** (read-only, same connection and refresh as the Budget); the spreadsheet does the math, the app only shows it. Tables are found by **column names**, so moving rows doesn't break it. **Debt:** total debt, debt-free date (with months to go), monthly payment, interest still to pay, strategy and extra payment, one card per loan (priority order), **payoff milestones** timeline. **Savings:** total savings, interest this year, one card per account with **goal progress bar**. **Dashboard card:** total debt, debt-free date, savings. If a tab can't be read, the last numbers are kept with a message. Free | Approved by Cameron |
 | D35 | Other Financials (net worth & goals) | The Debt & Savings page is renamed **Other Financials** (Cameron's name) with four tabs: **Net worth, Debt, Savings, Goals** (Net worth first). Read live from the **"Net Worth Tracker"** and **"Financial Goals"** tabs too, same rules as D34. **Net worth:** net worth, what you own, what you owe, debt-to-asset ratio, a **line chart of month-end net worth** (hover/tap or arrow keys for a month's numbers, "Show as table", a $0 line), and an **assets & liabilities breakdown**. **Goals:** saved toward goals, overall progress, number behind schedule, one card per goal with its **status label** (Behind red, Not Funded amber, On Track green), progress bar, still to save, needed a month, target date, on-pace finish. **Dashboard card** (renamed Other Financials) adds a **Net worth** line. Free | Approved by Cameron |
+| D36 | Bills separate from tasks | Bills are now **their own list**, shown only on the **Bills** page and the Dashboard **Bills & payments** card (not on Today, Upcoming, the Planner or in task counts). A bill has a name, amount, next due date, repeat, autopay and notes, edited in a **bill form**. Pressing **Paid** records a payment; a repeating bill moves to its next due date, a one-time bill is done. **Undo** takes back a bill's latest payment. **Moving existing bills:** the first time on the Bills page, a **review list** shows open Finance tasks (the ones with an amount are ticked); untick anything that should stay a task, then press Move. Nothing moves until confirmed, and an untouched copy is kept first (`premium-planner:copy-before-bills-move`). Earlier paid copies become each bill's payment history. Names are **tidied** ("Log phone payment" → "Phone"). **Finance** becomes a normal category (can be deleted); tasks no longer have amount/autopay fields. Data version 6 | Approved by Cameron |
 | D13 | Spreadsheet task import | One-time import of all 25 tasks (Scheduled Date → due date, Description → notes, Task ID + repeat info noted in notes). The import file is kept **out of** the public repo | Personal financial details must never be in public code |
 
 **Small decisions Claude made (please review; easy to change):**
@@ -89,7 +90,7 @@ A personal productivity and life-management app: **one place to manage the impor
 - **Times:** because timed tasks come first on a day, an untimed Critical task now appears below timed ones (it still leads the untimed tasks and keeps its red edge).
 - **Times:** planned time counts tasks with a duration; cancelled tasks don't count. Today's total covers overdue, today, waiting and completed-today tasks. Planner day totals also count repeat previews (they're coming up for real).
 - **Times:** repeating copies keep the same time and duration. Older tasks simply have no time or duration (no data upgrade needed).
-- **Dashboard:** "Bills & payments" means open tasks in the **Finance** category (overdue ones included). Shows up to 6, then "+N more".
+- **Dashboard:** "Bills & payments" lists unpaid bills from the Bills page due in the next 14 days (overdue ones included); clicking one opens the Bills page. Shows up to 6, then "+N more".
 - **Dashboard:** the streak counts days in a row with at least one completed task; it isn't broken until a whole day passes with nothing done.
 - **Dashboard:** "Up next" is the earliest timed task today that hasn't finished; while it's happening it shows "Now" with its time range. Waiting tasks are skipped.
 - **Dashboard:** today's completed tasks stay in the Today card (dimmed) so a mis-tick can be undone there.
@@ -100,10 +101,12 @@ A personal productivity and life-management app: **one place to manage the impor
 - **Categories:** when deleting, "Other" is pre-selected as the place to move tasks (if it exists).
 - **Categories:** if the category you're filtering by is deleted, the filter switches off.
 - **Bills:** "Due this month" = paid this month + still to pay. "Still to pay" includes overdue bills from earlier months and upcoming copies of repeating bills this month. Bills with no amount are left out of totals (the page says how many).
-- **Bills:** a bill counts as paid in the month you **ticked** it, not the month it was due.
+- **Bills:** a bill counts as paid in the month you pressed **Paid**, not the month it was due. The payment records the bill's amount at that moment.
 - **Bills:** the monthly estimate converts other schedules: weekly × 52 ÷ 12, yearly ÷ 12, every 6 months ÷ 6, daily × 365.25 ÷ 12.
-- **Bills:** changing a task's category away from Finance clears its amount and autopay when you save.
-- **Bills:** "Import bills" matches **open** tasks by title (capitals ignored); paid copies are never changed. Imported new bills use Low priority, like the other bill tasks.
+- **Bills:** only a bill's **latest** payment can be undone (Undo shows on that one). Undo puts the due date back to the one that payment covered.
+- **Bills:** the move review list sorts ticked bills first; "Not now" hides it until the next time the app opens. After moving, it never shows again (bills can still be added by hand).
+- **Bills:** editing a bill's amount, autopay or notes keeps its schedule; changing the date or repeat restarts the schedule from the new date.
+- **Bills:** "Import bills" matches **unpaid** bills by name (tidied, capitals ignored); paid one-time bills are never changed. New ones are added as bills.
 - **Hours view:** dragging a task from the **Anytime** strip onto the grid gives it a time; dragging a block onto the Anytime strip removes its time (its duration is kept). Moving works like editing the date: a repeating task's schedule follows the new day.
 - **Hours view:** clicking an empty slot picks the half hour you clicked (e.g. 10:00 or 10:30). Press **Esc** during a drag to cancel it.
 - **Hours view:** a block never runs past midnight on the grid (a 11:30 PM task of 2 hours is drawn to midnight; the task itself is unchanged).
@@ -175,7 +178,8 @@ A personal productivity and life-management app: **one place to manage the impor
 | 15 | Install on your phone (home-screen icon, works offline, new-version Reload bar) | ✅ Built & tested |
 | 16 | Debt & Savings page (live from the spreadsheet, two tabs, milestones, Dashboard card) | ✅ Built & tested |
 | 17 | Other Financials: Net worth (chart + breakdown) and Financial Goals tabs; Dashboard net worth | ✅ Built & tested |
-| 18 | To be decided (see Future ideas) | ⏳ Next (discuss first) |
+| 18 | Bills separate from tasks (bill form, Paid/Undo, move review list) | ✅ Built & tested |
+| 19 | To be decided (see Future ideas) | ⏳ Next (discuss first) |
 
 ---
 
@@ -195,7 +199,7 @@ premium-planner/
 │   ├── favicon.svg         ← browser tab icon
 │   ├── manifest.webmanifest ← tells phones the app's name (Planner), icon and colors
 │   └── icons/              ← home-screen icons
-├── tests/e2e.mjs           ← browser click-through test (165 checks, including two pretend devices sharing a pretend Google Drive, a pretend Google Sheets, and opening with no internet)
+├── tests/e2e.mjs           ← browser click-through test (167 checks, including two pretend devices sharing a pretend Google Drive, a pretend Google Sheets, and opening with no internet)
 └── src/
     ├── main.jsx            ← starting point
     ├── service-worker.js   ← the offline helper (keeps the app's files so it opens with no internet)
@@ -215,7 +219,7 @@ premium-planner/
     │   ├── CategorySettings.jsx ← Categories section in Settings
     │   ├── Filters.jsx     ← the shared category filter + "Showing" chip
     │   ├── Search.jsx      ← Search results page (search box is in Sidebar.jsx)
-    │   ├── Bills.jsx       ← Bills page + the "Import bills" preview pop-up
+    │   ├── Bills.jsx       ← Bills page, bill form, "move your bills" review list, "Import bills" preview
     │   ├── Budget.jsx      ← Budget page, import pop-ups, Dashboard budget summary
     │   ├── Sync.jsx        ← sync status line, Settings card, phone notice, "which copy?" pop-up
     │   ├── Finance.jsx     ← Other Financials page (Net worth, Debt, Savings, Goals tabs) + its Dashboard card
@@ -237,7 +241,7 @@ premium-planner/
         ├── constants.js    ← priorities & statuses
         ├── categories.js   ← category rules (starting 11, add/edit/reorder/delete)
         ├── categories.test.js ← tests for categories & the version 3 upgrade (12 checks)
-        ├── bills.js        ← bill rules (month totals, coming up, recurring, paid history, import)
+        ├── bills.js        ← bill rules (Paid/Undo, month totals, coming up, recurring, paid history, moving from tasks, import)
         ├── bills.test.js   ← tests for bills & money (10 checks)
         ├── money.js        ← reading and showing dollar amounts
         ├── budget.js       ← budget rules (plans, month totals, statuses, CSV + plan import)
@@ -301,7 +305,7 @@ Each task is saved as a small record like this:
   "nextTaskId": null
 }
 ```
-`repeat` is `null` for one-off tasks. `nextTaskId` remembers the copy created when a repeating task was completed (so unticking can undo it). `projectId` is `null` for "No project". `time` (24-hour "HH:MM") and `duration` (minutes) are `null` when not set. `amount` (US dollars, e.g. `12.98`) and `autopay` (`true`/`false`) are used for bills (Finance tasks); `amount` is `null` when not set.
+`repeat` is `null` for one-off tasks. `nextTaskId` remembers the copy created when a repeating task was completed (so unticking can undo it). `projectId` is `null` for "No project". `time` (24-hour "HH:MM") and `duration` (minutes) are `null` when not set. Older tasks may still carry `amount` and `autopay` from before Step 18; they're only used when moving bills out of tasks.
 
 ### How a project is stored
 ```json
@@ -330,6 +334,15 @@ Each task is saved as a small record like this:
 ```
 A habit's `log` holds how much was done each day; periods add the days up. A routine's `days` uses Monday = 0 … Sunday = 6, and `checks` lists the steps ticked on each day.
 
+### How a bill is stored
+```json
+{ "id": "…", "name": "Phone", "amount": 40, "dueDate": "2026-12-09",
+  "repeat": { "unit": "month", "interval": 1, "anchorDay": 9 }, "autopay": true, "notes": "",
+  "done": false, "payments": [{ "id": "…", "paidOn": "2026-11-09", "dueDate": "2026-11-09", "amount": 40 }],
+  "createdAt": "…", "updatedAt": "…" }
+```
+`dueDate` is the next day it's due. `done` is only used for one-time bills that are paid. `settings.billsMoved` remembers that the move from tasks was done.
+
 ### How the budget is stored
 ```json
 "budget": {
@@ -340,7 +353,7 @@ A habit's `log` holds how much was done each day; periods add the days up. A rou
 ```
 Amounts in `transactions` follow the spreadsheet: money out is negative. `type` is income, expense, bill or transfer.
 
-All data carries a `version` number so future upgrades can convert old data safely. **Version 5** (Step 12) added `budget`; older data starts with the 19 default budget categories and no plans or transactions, with an untouched copy kept (`premium-planner:copy-before-upgrade-v4`). **Version 4** (Step 9) added `habits` and `routines` lists; older data starts with empty lists, with an untouched copy kept (`premium-planner:copy-before-upgrade-v3`). **Version 3** (Step 8) added `categories` (list of `{ id, label, color }`) and `settings.defaultCategory`; older data gets the original 11 automatically, with an untouched copy kept (`premium-planner:copy-before-upgrade-v2`). **Version 2** (Step 3) added projects. When the app first opens data saved as version 1, it upgrades it automatically: it adds the two starter projects, moves tasks imported from the spreadsheet's finance list (category Finance, notes containing "From spreadsheet:") into Personal Finances, and first stores an untouched copy of the old data in the browser (`premium-planner:copy-before-upgrade-v1`).
+All data carries a `version` number so future upgrades can convert old data safely. **Version 6** (Step 18) added `bills` and `settings.billsMoved`; older data starts with no bills (the Bills page then offers to move Finance tasks over), with an untouched copy kept (`premium-planner:copy-before-upgrade-v5`). **Version 5** (Step 12) added `budget`; older data starts with the 19 default budget categories and no plans or transactions, with an untouched copy kept (`premium-planner:copy-before-upgrade-v4`). **Version 4** (Step 9) added `habits` and `routines` lists; older data starts with empty lists, with an untouched copy kept (`premium-planner:copy-before-upgrade-v3`). **Version 3** (Step 8) added `categories` (list of `{ id, label, color }`) and `settings.defaultCategory`; older data gets the original 11 automatically, with an untouched copy kept (`premium-planner:copy-before-upgrade-v2`). **Version 2** (Step 3) added projects. When the app first opens data saved as version 1, it upgrades it automatically: it adds the two starter projects, moves tasks imported from the spreadsheet's finance list (category Finance, notes containing "From spreadsheet:") into Personal Finances, and first stores an untouched copy of the old data in the browser (`premium-planner:copy-before-upgrade-v1`).
 
 ---
 
@@ -381,6 +394,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 15 | Dec 3, 2026 | Install on your phone: home-screen icon "Planner", works offline, new-version Reload bar, Install card in Settings; 174 logic tests + 155 browser tests, all passing. Installed on Cameron's Android phone and confirmed working |
 | Step 16 | Dec 4, 2026 | Debt & Savings page read live from the spreadsheet (Debt / Savings tabs, payoff milestones, goal progress, Dashboard card); 180 logic tests + 162 browser tests, all passing. Tested with made-up data; **real tabs to be checked by Cameron** |
 | Step 17 | Dec 4, 2026 | Other Financials: Net worth tab (chart, breakdown) and Goals tab read live from the spreadsheet; Dashboard shows net worth; 184 logic tests + 165 browser tests, all passing. Tested with made-up data; **real tabs to be checked by Cameron** |
+| Step 18 | Dec 4, 2026 | Bills separate from tasks: own list, bill form, Paid/Undo, one-time move review list (with a safety copy), Dashboard card reads bills, Finance is a normal category; 189 logic tests + 167 browser tests, all passing (made-up data only) |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
@@ -422,5 +436,4 @@ All features requested from the TASK & TO-DO spreadsheet (order in D14) are now 
 - Google Calendar connection
 - More finance modules (investments, monthly reports). Debt payoff and savings (Step 16), net worth and goals (Step 17) are done.
 - Fitness, reading, travel, bucket list, meal planning, studying, Air Force prep tracker
-- **Separate bills from tasks (Cameron wants this later):** today a bill is a task with an amount, so bills also show on Today, Upcoming, the Planner and in task counts. Make bills their own thing that appears only on the Bills page (and the Dashboard bills card). To discuss: whether bills still show anywhere in the Planner, how paying a bill works without a checkbox task, and moving existing bills over safely (with a backup copy, like earlier upgrades).
 - **Phone-first redesign (Cameron wants this later):** make the installed app look and feel more like a native app, with much less scrolling (the layout was designed for desktop first). Ideas to discuss: a bottom tab bar instead of the top menu, compact cards, collapsible sections, full-screen forms.

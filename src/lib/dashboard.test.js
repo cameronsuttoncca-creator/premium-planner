@@ -1,7 +1,7 @@
 // Automatic checks for the Dashboard. Run with: npm test
 
 import { describe, expect, it } from 'vitest'
-import { billsComingUp, clockKey, completedPerDay, streak, upNext, waitingTasks, weekSummary } from './dashboard'
+import { clockKey, completedPerDay, streak, upNext, waitingTasks, weekSummary } from './dashboard'
 import { createTask } from './tasks'
 
 const TODAY = '2026-12-03' // Thursday
@@ -45,24 +45,6 @@ describe('this week', () => {
     // the every-2-days task is real on Tue (overdue) and previews on Thu and Sat
     expect(thu).toMatchObject({ open: 2, done: 1, planned: 105 })
     expect(week.find((d) => d.key === '2026-12-05')).toMatchObject({ open: 1, planned: 15 })
-  })
-})
-
-describe('bills & payments', () => {
-  it('lists Finance tasks for the next 14 days, overdue first, with repeat previews', () => {
-    const tasks = [
-      task({ id: 'late', category: 'finance', dueDate: '2026-12-01' }),
-      task({ id: 'rent', category: 'finance', dueDate: '2026-12-05', repeat: { unit: 'week', interval: 1 } }),
-      task({ id: 'far', category: 'finance', dueDate: '2027-01-30' }),
-      task({ id: 'gym', category: 'health', dueDate: TODAY }),
-      task({ id: 'paid', category: 'finance', dueDate: TODAY, completed: true }),
-    ]
-    const r = billsComingUp(tasks, TODAY)
-    expect(r.map((x) => [x.task.id, x.date, x.preview])).toEqual([
-      ['late', '2026-12-01', false],
-      ['rent', '2026-12-05', false],
-      ['rent', '2026-12-12', true],
-    ])
   })
 })
 

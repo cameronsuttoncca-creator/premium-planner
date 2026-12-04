@@ -3,7 +3,6 @@
 
 import { useState } from 'react'
 import {
-  BILLS_CATEGORY_ID,
   CATEGORY_COLORS,
   MAX_CATEGORY_NAME,
   categoryNameProblem,
@@ -153,7 +152,6 @@ export function CategorySettings({ categories, tasks, defaultId, onSetDefault, a
               <span className="dot big" style={{ background: c.color }} />
               <span className="category-name">{c.label}</span>
               {c.id === defaultId && <span className="badge">Default</span>}
-              {c.id === BILLS_CATEGORY_ID && <span className="badge">Bills &amp; payments</span>}
               <span className="category-count">
                 {counts[c.id] ?? 0} {(counts[c.id] ?? 0) === 1 ? 'task' : 'tasks'}
               </span>

@@ -7,8 +7,6 @@ import { todayKey } from '../lib/dates'
 import { MAX_INTERVAL, REPEAT_PRESETS, REPEAT_UNITS, presetFor } from '../lib/repeat'
 import { DURATION_PRESETS, MAX_DURATION, formatDuration, formatTimeRange } from '../lib/time'
 import { Modal } from './Modal'
-import { BILLS_CATEGORY_ID } from '../lib/categories'
-import { parseAmount } from '../lib/money'
 import { SubtaskEditor } from './Subtasks'
 import { useSubtaskDraft } from '../hooks/useSubtaskDraft'
 
@@ -36,9 +34,6 @@ export function TaskForm({ task, defaultDueDate, defaultTime, defaultCategory, d
   const [customHours, setCustomHours] = useState(initialDuration ? String(Math.floor(initialDuration / 60)) : '0')
   const [customMinutes, setCustomMinutes] = useState(initialDuration ? String(initialDuration % 60) : '30')
   const [error, setError] = useState('')
-  const [amount, setAmount] = useState(task?.amount != null ? task.amount.toFixed(2) : '')
-  const [autopay, setAutopay] = useState(task?.autopay ?? false)
-  const isBillCategory = category === BILLS_CATEGORY_ID
   // Completed tasks can have the day they were completed corrected.
   const canFixCompletedOn = Boolean(task?.completed && task.completedAt)
   const [completedOn, setCompletedOn] = useState(canFixCompletedOn ? todayKey(new Date(task.completedAt)) : '')
@@ -79,11 +74,6 @@ export function TaskForm({ task, defaultDueDate, defaultTime, defaultCategory, d
       setError(completedOn ? "Completed on can't be in the future." : 'Choose the day the task was completed.')
       return
     }
-    const amountValue = isBillCategory ? parseAmount(amount) : null
-    if (Number.isNaN(amountValue)) {
-      setError('Enter the amount in dollars, like 12.50 (or leave it empty).')
-      return
-    }
     onSave({
       title,
       dueDate,
@@ -96,9 +86,6 @@ export function TaskForm({ task, defaultDueDate, defaultTime, defaultCategory, d
       projectId: projectId || null,
       subtasks: steps.finalList(),
       repeat,
-      // Only bills (Finance) keep an amount and autopay.
-      amount: amountValue,
-      autopay: isBillCategory && autopay,
       completedOn: canFixCompletedOn ? completedOn : null,
     })
   }
@@ -309,40 +296,6 @@ export function TaskForm({ task, defaultDueDate, defaultTime, defaultCategory, d
                 </select>
               </div>
             </div>
-          </div>
-        )}
-        {isBillCategory && (
-          <div className="field-row bill-fields">
-            <label className="field">
-              <span className="field-label">Amount (optional)</span>
-              <div className="money-input">
-                <span aria-hidden="true">$</span>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={amount}
-                  onChange={(e) => {
-                    setAmount(e.target.value)
-                    if (error) setError('')
-                  }}
-                  onBlur={() => {
-                    const n = parseAmount(amount)
-                    if (n !== null && !Number.isNaN(n)) setAmount(n.toFixed(2))
-                  }}
-                  placeholder="0.00"
-                  aria-label="Amount"
-                  aria-invalid={Number.isNaN(parseAmount(amount))}
-                />
-              </div>
-              {Number.isNaN(parseAmount(amount)) && <span className="field-error">Use dollars and cents, like 12.50</span>}
-            </label>
-            <label className="field checkbox-field">
-              <input type="checkbox" checked={autopay} onChange={(e) => setAutopay(e.target.checked)} />
-              <span>
-                Autopay
-                <span className="field-hint">Paid automatically; you still tick it to confirm.</span>
-              </span>
-            </label>
           </div>
         )}
         {repeats && (

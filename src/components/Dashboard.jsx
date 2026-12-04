@@ -4,7 +4,7 @@
 import { useState } from 'react'
 import { formatDueLabel, formatLongDate, fromDateKey, greetingFor, todayKey } from '../lib/dates'
 import { countCompletedThisWeek, getTodayGroups } from '../lib/tasks'
-import { billsComingUp, clockKey, completedPerDay, streak, upNext, waitingTasks, weekSummary } from '../lib/dashboard'
+import { clockKey, completedPerDay, streak, upNext, waitingTasks, weekSummary } from '../lib/dashboard'
 import { formatDuration, formatTime, formatTimeRange, plannedTime } from '../lib/time'
 import { projectProgress, splitProjects } from '../lib/projects'
 import { TaskItem } from './TaskItem'
@@ -12,7 +12,7 @@ import { HabitsSummaryCard } from './Habits'
 import { BudgetSummary } from './Budget'
 import { FinanceSummary } from './Finance'
 import { formatMoney } from '../lib/money'
-import { totalOf } from '../lib/bills'
+import { billsComingUp, totalOf } from '../lib/bills'
 import { ArrowIcon, ClockIcon, PlusIcon, RepeatIcon } from './Icons'
 
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
@@ -95,6 +95,7 @@ export function DashboardView({
   tasks,
   projects,
   habits = [],
+  bills: billList = [],
   budget,
   routines = [],
   onLogHabit,
@@ -114,7 +115,7 @@ export function DashboardView({
   const time = plannedTime([...overdue, ...dueToday, ...waiting, ...doneToday])
   const next = upNext(tasks, today, clockKey(now))
   const week = weekSummary(tasks, today)
-  const bills = billsComingUp(tasks, today)
+  const bills = billsComingUp(billList, today)
   const waitingList = waitingTasks(tasks)
   const perDay = completedPerDay(tasks, today)
   const streakDays = streak(tasks, today)
@@ -240,7 +241,7 @@ export function DashboardView({
           >
             <p className="dash-sub" data-testid="bills-total">
               {bills.length === 0
-                ? 'Finance tasks in the next 14 days'
+                ? 'Bills due in the next 14 days'
                 : `${formatMoney(totalOf(bills))} due in the next 14 days`}
               {bills.some((b) => b.amount == null) && bills.some((b) => b.amount != null) && ' (some have no amount)'}
             </p>
@@ -254,12 +255,12 @@ export function DashboardView({
                       {formatDueLabel(b.date, today)}
                     </span>
                     {b.preview ? (
-                      <span className="dash-title" title="Preview of a repeating task">
-                        <RepeatIcon size={12} /> {b.task.title}
+                      <span className="dash-title" title="A repeat coming up">
+                        <RepeatIcon size={12} /> {b.bill.name}
                       </span>
                     ) : (
-                      <button type="button" className="dash-title" onClick={() => onEdit(b.task)}>
-                        {b.task.title}
+                      <button type="button" className="dash-title" onClick={() => onNavigate('bills')}>
+                        {b.bill.name}
                       </button>
                     )}
                     {b.amount != null && <span className="dash-amount">{formatMoney(b.amount)}</span>}

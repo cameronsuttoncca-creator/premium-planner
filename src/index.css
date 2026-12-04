@@ -4151,3 +4151,99 @@ input.habit-amount {
 .chart-table table {
   margin-top: 10px;
 }
+
+/* ---------- Bills: Paid / Undo and moving bills out of tasks (Step 18) ---------- */
+.bill-row .bill-pay {
+  flex: none;
+  width: 56px;
+  justify-content: center;
+}
+
+.bills-view .bill-check-space {
+  width: 56px;
+}
+
+.bill-undo {
+  flex: none;
+  font-size: 13px;
+}
+
+.bills-unknown {
+  margin: 10px 0 24px;
+}
+
+.move-bills {
+  margin-bottom: 24px;
+  border-color: var(--accent);
+}
+
+.move-list {
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+
+.move-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.move-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.move-row input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
+.move-names {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.move-new {
+  font-weight: 600;
+}
+
+.move-old {
+  font-size: 12px;
+  color: var(--text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.move-detail {
+  flex: none;
+  font-size: 13px;
+  color: var(--text-muted);
+  text-align: right;
+}
+
+@media (max-width: 760px) {
+  .move-row {
+    flex-wrap: wrap;
+  }
+  .move-detail {
+    flex-basis: 100%;
+    padding-left: 30px;
+    text-align: left;
+  }
+  .bills-view .bill-row .bill-date {
+    width: auto;
+    white-space: nowrap;
+  }
+}

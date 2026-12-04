@@ -2,7 +2,7 @@
 
 import { addDays, toDateKey } from './dates'
 import { compareTasks, isOpen } from './tasks'
-import { getPlannerDays, previewDates, weekDays } from './planner'
+import { getPlannerDays, weekDays } from './planner'
 import { endTimeOf, plannedTime } from './time'
 
 /** The current time as "HH:MM". */
@@ -43,23 +43,6 @@ export function weekSummary(tasks, today) {
       planned: plannedTime([...list, ...previews.map((p) => p.task)]).planned,
     }
   })
-}
-
-/**
- * Bills & payments: open Finance tasks due within the next `days` days
- * (overdue ones included), plus repeat previews in that window. Sorted by date.
- */
-export function billsComingUp(tasks, today, days = 14) {
-  const end = addDays(today, days)
-  const items = []
-  for (const t of tasks) {
-    if (t.category !== 'finance' || !isOpen(t) || !t.dueDate) continue
-    if (t.dueDate <= end) items.push({ id: t.id, task: t, date: t.dueDate, preview: false, amount: t.amount ?? null })
-    for (const date of previewDates(t, today, end, today)) {
-      items.push({ id: `${t.id}@${date}`, task: t, date, preview: true, amount: t.amount ?? null })
-    }
-  }
-  return items.sort((a, b) => (a.date === b.date ? compareTasks(a.task, b.task) : a.date < b.date ? -1 : 1))
 }
 
 /** Open tasks marked Waiting, earliest due first (no date last). */

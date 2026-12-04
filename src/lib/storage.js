@@ -7,24 +7,26 @@ import { normalizeCategories, resolveDefaultCategory } from './categories'
 import { normalizeHabit } from './habits'
 import { normalizeRoutine } from './routines'
 import { normalizeBudget } from './budget'
+import { normalizeBill } from './bills'
 
 export const STORAGE_KEY = 'premium-planner:data'
 const RESCUE_KEY = 'premium-planner:unreadable-copy'
 const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // Version history: 1 = tasks only; 2 = adds projects; 3 = categories editable in Settings;
-// 4 = habits & routines; 5 = budget.
-export const SCHEMA_VERSION = 5
+// 4 = habits & routines; 5 = budget; 6 = bills separate from tasks.
+export const SCHEMA_VERSION = 6
 
 export function emptyData() {
   return {
     version: SCHEMA_VERSION,
-    settings: { name: '', lastBackupAt: null, defaultCategory: 'personal' },
+    settings: { name: '', lastBackupAt: null, defaultCategory: 'personal', billsMoved: false },
     categories: normalizeCategories(null),
     projects: starterProjects(),
     tasks: [],
     habits: [],
     routines: [],
     budget: normalizeBudget(null),
+    bills: [],
   }
 }
 
@@ -97,6 +99,8 @@ export function normalizeData(raw) {
       name: typeof s.name === 'string' ? s.name : '',
       lastBackupAt: typeof s.lastBackupAt === 'string' ? s.lastBackupAt : null,
       defaultCategory,
+      // True once bills have been moved out of the Finance tasks (or there was nothing to move).
+      billsMoved: s.billsMoved === true,
     },
     categories,
     projects,
@@ -105,6 +109,9 @@ export function normalizeData(raw) {
     routines,
     // Budget (version 5; older data starts with the default budget categories).
     budget: normalizeBudget(raw.budget),
+    // Bills (version 6; older data starts with none: they're still Finance tasks
+    // until you review and move them on the Bills page).
+    bills: cleanList(raw.bills, normalizeBill),
   }
 }
 
