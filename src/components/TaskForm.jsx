@@ -9,6 +9,7 @@ import { DURATION_PRESETS, MAX_DURATION, formatDuration, formatTimeRange } from 
 import { Modal } from './Modal'
 import { SubtaskEditor } from './Subtasks'
 import { useSubtaskDraft } from '../hooks/useSubtaskDraft'
+import { useNarrowScreen } from '../hooks/useNarrowScreen'
 
 export function TaskForm({ task, defaultDueDate, defaultTime, defaultCategory, defaultProjectId, projects = [], onSave, onDelete, onClose }) {
   const editing = Boolean(task)
@@ -37,6 +38,26 @@ export function TaskForm({ task, defaultDueDate, defaultTime, defaultCategory, d
   // Completed tasks can have the day they were completed corrected.
   const canFixCompletedOn = Boolean(task?.completed && task.completedAt)
   const [completedOn, setCompletedOn] = useState(canFixCompletedOn ? todayKey(new Date(task.completedAt)) : '')
+
+  // On a phone the form starts short (Title, Due date, Category); "More options" shows the rest.
+  // A task that already uses any of the other fields opens with everything shown. A computer always shows everything.
+  const narrow = useNarrowScreen()
+  const [showMore, setShowMore] = useState(() =>
+    Boolean(
+      task
+        ? task.time ||
+            task.duration ||
+            (task.priority && task.priority !== DEFAULT_PRIORITY) ||
+            (task.status && task.status !== DEFAULT_STATUS) ||
+            task.projectId ||
+            task.repeat ||
+            task.subtasks?.length ||
+            task.notes ||
+            canFixCompletedOn
+        : defaultTime || defaultProjectId,
+    ),
+  )
+  const full = !narrow || showMore
 
   // The duration in minutes from the form, or null; undefined means "not valid".
   const durationValue = (() => {
@@ -131,6 +152,7 @@ export function TaskForm({ task, defaultDueDate, defaultTime, defaultCategory, d
             </div>
           </label>
 
+          {full && (
           <label className="field">
             <span className="field-label">Time (optional)</span>
             <div className="date-input">
@@ -142,9 +164,10 @@ export function TaskForm({ task, defaultDueDate, defaultTime, defaultCategory, d
               )}
             </div>
           </label>
+          )}
         </div>
 
-        {canFixCompletedOn && (
+        {full && canFixCompletedOn && (
           <div className="field-row">
             <label className="field">
               <span className="field-label">Completed on</span>
@@ -163,6 +186,8 @@ export function TaskForm({ task, defaultDueDate, defaultTime, defaultCategory, d
           </div>
         )}
 
+        {full && (
+          <>
         <fieldset className="field">
           <legend className="field-label">Duration (optional)</legend>
           <div className="segmented wrap">
@@ -243,6 +268,8 @@ export function TaskForm({ task, defaultDueDate, defaultTime, defaultCategory, d
             </select>
           </label>
         </div>
+          </>
+        )}
 
         <div className="field-row">
           <label className="field">
@@ -256,6 +283,7 @@ export function TaskForm({ task, defaultDueDate, defaultTime, defaultCategory, d
             </select>
           </label>
 
+          {full && (
           <label className="field">
             <span className="field-label">Repeat</span>
             <select value={repeatPreset} onChange={(e) => changeRepeat(e.target.value)} aria-label="Repeat">
@@ -266,9 +294,10 @@ export function TaskForm({ task, defaultDueDate, defaultTime, defaultCategory, d
               ))}
             </select>
           </label>
+          )}
         </div>
 
-        {repeatPreset === 'custom' && (
+        {full && repeatPreset === 'custom' && (
           <div className="field-row">
             <span />
             <div className="field">
@@ -298,7 +327,7 @@ export function TaskForm({ task, defaultDueDate, defaultTime, defaultCategory, d
             </div>
           </div>
         )}
-        {repeats && (
+        {full && repeats && (
           <p className="field-hint">
             {dueDate
               ? 'When you complete this task, the next one is added right away.'
@@ -306,6 +335,15 @@ export function TaskForm({ task, defaultDueDate, defaultTime, defaultCategory, d
           </p>
         )}
 
+        {!full && (
+          <button type="button" className="text-button more-options" onClick={() => setShowMore(true)} aria-expanded="false">
+            More options
+            <span className="muted">Time, priority, repeat, project, subtasks, notes</span>
+          </button>
+        )}
+
+        {full && (
+          <>
         <fieldset className="field">
           <legend className="field-label">Priority</legend>
           <div className="segmented">
@@ -349,6 +387,8 @@ export function TaskForm({ task, defaultDueDate, defaultTime, defaultCategory, d
             maxLength={5000}
           />
         </label>
+          </>
+        )}
 
         <div className="modal-actions">
           {editing && (

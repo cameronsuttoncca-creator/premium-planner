@@ -60,6 +60,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D39 | Desktop Dashboard balance | Desktop only. **Your stats moved to the left column, under Today**, so the left side no longer leaves a big empty gap under Today. The right column keeps Bills & payments, Budget and Other Financials. The phone layout is unchanged | Approved by Cameron ("Move Your stats left") |
 | D40 | Phone-friendly Settings | Phone only (the computer is unchanged). **Settings cards fold** like the Dashboard: Your name stays open; Categories, Sync, Install, Backup and Import bills start folded, and what you open is remembered on that device. **Category rows** show just colour, name and task count; **tapping one opens a full-screen form** with name, colour, Move up / Move down and Delete (Add category uses the same form) | Approved by Cameron ("Tap row to edit", "Fold the cards") |
 | D41 | Budget import buttons on a phone | Phone only (the computer still shows the buttons). The Budget page's Import plan / Import transactions / Connect spreadsheet (or Refresh now) buttons are replaced by **one "Import & sync" button**, which opens a full-screen list of the same actions, each with a one-line explanation. The month and numbers move up the page | Approved by Cameron ("One menu button") |
+| D42 | Phone: hide Home sections, Week Planner, lighter pop-ups | Phone only (the computer is unchanged). **Home hides sections instead of folding them**: an **Edit Home** button at the bottom opens on/off switches for each section (Today, Bills & payments and This week show at first; the rest are hidden), remembered on that phone. This replaces the fold-down cards from D38 on Home (Settings still folds). **The Planner opens on Week** (the computer still opens on Month). **Every pop-up is a panel that slides up from the bottom** with the page dimmed above it, instead of filling the screen; tap above it, press Cancel or swipe the title down to close. **The add-task form starts short** (Title, Due date, Category) with a **More options** link for the rest; a task that already uses other fields opens with everything shown | Approved by Cameron ("Edit Home switches", "Bottom panel", "Short form + More options", "All phone pop-ups") |
 | D13 | Spreadsheet task import | One-time import of all 25 tasks (Scheduled Date → due date, Description → notes, Task ID + repeat info noted in notes). The import file is kept **out of** the public repo | Personal financial details must never be in public code |
 
 **Small decisions Claude made (please review; easy to change):**
@@ -188,7 +189,8 @@ A personal productivity and life-management app: **one place to manage the impor
 | 20 | Phone layout, second pass (foldable Dashboard cards, compact Budget & number tiles, shorter More menu) | ✅ Built & tested |
 | 21 | Phone-friendly Settings (foldable cards, tap a category to edit it full screen) | ✅ Built & tested |
 | 22 | Budget import buttons on a phone (one "Import & sync" menu) | ✅ Built & tested |
-| 23 | To be decided (see Future ideas) | ⏳ Next (discuss first) |
+| 23 | Phone: Edit Home switches, Planner opens on Week, bottom-panel pop-ups, short add-task form | ✅ Built & tested |
+| 24 | To be decided (see Future ideas) | ⏳ Next (discuss first) |
 
 ---
 
@@ -246,7 +248,7 @@ premium-planner/
     │   ├── useSheets.js    ← reads the spreadsheet's Transactions tab (auto + Refresh now)
     │   ├── useAppInstall.js ← gives screens the install / new-version state
     │   ├── useCategories.js ← gives every screen your category list
-    │   ├── useFolds.js     ← phone only: which cards are folded (Dashboard and Settings)
+    │   ├── useFolds.js     ← phone only: which cards are folded (Settings) or hidden (Home)
     │   ├── settingsFolds.js ← which Settings cards start folded
     │   ├── useNow.js       ← keeps "today" correct (rolls over at midnight)
     │   └── useSubtaskDraft.js ← holds subtask edits until you press Save
@@ -415,6 +417,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 | v0.22.1 | Dec 4, 2026 | Desktop Dashboard rebalanced: Your stats moved under Today in the left column, removing the empty space under Today (new browser check) |
 | Step 21 | Dec 4, 2026 | Phone-friendly Settings: cards fold (page went from about 3 phone screens to 1), category rows open a full-screen edit form (rename, colour, move, delete); 2 new browser checks, 179 in all |
 | Step 22 | Dec 4, 2026 | Budget on a phone: the import/sync buttons moved behind one "Import & sync" button with a full-screen list of actions; 1 new browser check, 180 in all |
+| Step 23 | Dec 4, 2026 | Phone: Home sections hidden/shown with Edit Home switches; Planner opens on Week; pop-ups slide up from the bottom (swipe down to close); short add-task form with More options; phone checks rewritten, 180 in all |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
@@ -430,7 +433,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 - **Debt & Savings is read-only:** change balances, the strategy or the extra payment in the spreadsheet; the app shows the result at the next refresh. It needs the tab names **Debt Payoff Planner** and **Savings Tracker**.
 - **Offline:** the app must be opened once with internet on each device before it works offline. Signing in to Google, syncing and refreshing the spreadsheet need the internet.
 - **New versions** show up the next time the app checks (a broken saved copy, as in the v0.20.2 fix, is replaced automatically without pressing Reload) (when you open it or come back to it); press **Reload** on the bar to switch.
-- **Phone layout:** Which Dashboard and Settings cards are folded is saved only in that browser (not synced). In the Hours view on a touch screen, starting a swipe on a task block drags the task instead of scrolling; scroll by swiping on the hour labels or empty space.
+- **Phone layout:** Which Home sections show and which Settings cards are folded is saved only in that browser. Your earlier fold choices on Home were not carried over: Home starts with Today, Bills & payments and This week (not synced). In the Hours view on a touch screen, starting a swipe on a task block drags the task instead of scrolling; scroll by swiping on the hour labels or empty space.
 - **Budget spending is as current as the last refresh** (when the app opens or you come back to it, at most every 10 minutes, or Refresh now). Without a connected spreadsheet, it's as current as your last CSV import.
 - The private 2026 budget plan uses the whole-dollar amounts the spreadsheet shows, so a month can be off by about $1 from the spreadsheet's total. Edit any amount on the Budget page.
 - Moving and resizing in the Hours view needs a mouse or touch; with a keyboard, change the time in the task's form instead.

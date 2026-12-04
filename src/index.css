@@ -1021,6 +1021,13 @@ input[type='number'] {
   animation: fade 0.15s ease-out;
 }
 
+@keyframes slide-up {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+
 @keyframes fade {
   from {
     opacity: 0;
@@ -4518,34 +4525,46 @@ input.habit-amount {
   }
 
   /* ----- Full-screen forms ----- */
+  /* Pop-ups are panels that slide up from the bottom; the page stays visible (dimmed) above. */
   .modal-backdrop {
     padding: 0;
+    padding-top: max(48px, env(safe-area-inset-top, 0px));
+    place-items: end stretch;
   }
 
-  .modal:not(.is-sheet) {
-    width: calc(100% - 32px);
-  }
-
+  .modal,
   .modal.is-sheet {
     display: flex;
     flex-direction: column;
     width: 100%;
     max-width: none !important;
-    height: 100%;
-    max-height: none;
+    max-height: 100%;
     border: 0;
-    border-radius: 0;
-    padding: env(safe-area-inset-top, 0px) 16px calc(24px + env(safe-area-inset-bottom, 0px));
-    animation: fade-only 0.15s ease-out;
+    border-top: 1px solid var(--border-strong);
+    border-radius: 18px 18px 0 0;
+    padding: 6px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+    animation: slide-up 0.2s ease-out;
   }
 
-  .modal.is-sheet .modal-header {
+  /* The little grab bar at the top: swipe it (or the title) down to close. */
+  .modal::before {
+    content: '';
+    order: -3;
+    flex: none;
+    width: 40px;
+    height: 4px;
+    margin: 2px auto 0;
+    border-radius: 999px;
+    background: var(--border-strong);
+  }
+
+  .modal .modal-header {
     order: -2;
     position: sticky;
-    top: 0;
+    top: -6px;
     z-index: 2;
-    height: 52px;
-    margin-bottom: 0;
+    height: 48px;
+    flex: none;
     margin: 0 -16px;
     padding: 0 8px 0 16px;
     background: var(--surface);
@@ -4556,7 +4575,7 @@ input.habit-amount {
   .modal.is-sheet form > .modal-actions {
     order: -1;
     position: sticky;
-    top: 52px;
+    top: 42px;
     z-index: 2;
     margin: 0 -16px 16px;
     padding: 0 16px 10px;
@@ -4796,4 +4815,89 @@ input.habit-amount {
   color: var(--text-muted);
   font-size: 13px;
   line-height: 1.4;
+}
+
+/* Phone Home: "Edit Home" button and its on/off switches. */
+.dash-edit-home {
+  display: flex;
+  margin: 4px auto 8px;
+}
+
+.switch-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.switch-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 6px 14px;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.switch {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 44px;
+  height: 26px;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--border-strong);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+
+.switch:checked {
+  background: var(--accent);
+}
+
+.switch:checked::after {
+  transform: translateX(18px);
+}
+
+.switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Phone: the short add-task form's "More options" link. */
+.more-options {
+  align-self: flex-start;
+  min-height: 40px;
+  text-align: left;
+}
+
+.field-row > :only-child {
+  grid-column: 1 / -1;
+}
+
+.more-options .muted {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 400;
 }

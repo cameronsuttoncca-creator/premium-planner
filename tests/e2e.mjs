@@ -2537,7 +2537,9 @@ await step('Phone: bottom tabs replace the menu; the sidebar is hidden until "Mo
   await tab('Bills').click()
   await mobile.getByRole('heading', { name: 'Bills', level: 1 }).waitFor()
   await tab('Planner').click()
-  await mobile.locator('.month-cell').first().waitFor()
+  // On a phone the Planner opens on Week (a computer opens on Month).
+  await mobile.locator('section.day-col').first().waitFor()
+  assert.equal(await mobile.getByRole('button', { name: 'Week', exact: true }).getAttribute('aria-pressed'), 'true')
   const box = await mobile.locator('.tab-bar').boundingBox()
   assert.ok(box.y + box.height <= 844 && box.y > 700, 'tabs sit at the bottom of the screen')
   const overflow = await mobile.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
@@ -2587,27 +2589,49 @@ await step('Phone: compact task rows; tap a task to edit, delete is inside the f
   assert.equal(await mobile.getByTestId('task').filter({ hasText: 'Email the landlord' }).count(), 0)
 })
 
-await step('Phone: the round + button adds; forms fill the screen with Save at the top', async () => {
+await step('Phone: the round + button opens a short form in a panel that slides up from the bottom', async () => {
   const fab = mobile.getByRole('button', { name: 'Add task' })
   const b = await fab.boundingBox()
   assert.ok(b.width === 56 && b.height === 56, 'a round button')
   assert.ok(b.x + b.width > 340 && b.y + b.height < 844 - 62, 'bottom right, above the tabs')
   await fab.click()
   const dialog = mobile.getByRole('dialog')
+  await mobile.waitForTimeout(250) // let it finish sliding up
   const box = await dialog.boundingBox()
-  assert.ok(box.width >= 389 && box.height >= 843, `form fills the screen (${box.width}×${box.height})`)
+  assert.ok(box.width >= 389, 'full width')
+  assert.ok(Math.abs(box.y + box.height - 844) <= 1, `sits on the bottom edge (${box.y + box.height})`)
+  assert.ok(box.y > 150, `the page stays visible above it (top at ${box.y})`)
   const save = await dialog.getByRole('button', { name: 'Add task' }).boundingBox()
-  assert.ok(save.y < 140, 'Save is at the top')
+  assert.ok(save.y < box.y + 120, 'Save is near the top of the panel')
+  // Short at first: Title, Due date and Category only.
+  assert.equal(await dialog.getByLabel('Due date').isVisible(), true)
+  assert.equal(await dialog.getByLabel('Category').isVisible(), true)
+  for (const label of ['Time', 'Project', 'Status', 'Repeat']) assert.equal(await dialog.getByLabel(label, { exact: true }).count(), 0, `${label} is hidden`)
+  assert.equal(await dialog.getByPlaceholder('Optional details').count(), 0, 'Notes is hidden')
   await mobile.screenshot({ path: `${OUT}/72-phone-form.png` })
   await dialog.getByPlaceholder('What needs to get done?').fill('Fix the gate')
+  await dialog.getByRole('button', { name: /More options/ }).click()
+  assert.equal(await dialog.getByLabel('Time', { exact: true }).isVisible(), true, 'More options shows the rest')
+  await dialog.getByPlaceholder('Optional details').fill('Before the weekend')
   await dialog.getByRole('button', { name: 'Add task' }).click()
   await mobile.getByTestId('task').filter({ hasText: 'Fix the gate' }).waitFor()
-  // Small questions stay as a pop-up in the middle.
+  // A task that uses an extra field (here Notes) opens with everything shown.
   await mobile.getByTestId('task').filter({ hasText: 'Fix the gate' }).locator('.task-body').click()
+  assert.equal(await mobile.getByRole('dialog').getByPlaceholder('Optional details').inputValue(), 'Before the weekend')
+  assert.equal(await mobile.getByRole('dialog').getByRole('button', { name: /More options/ }).count(), 0)
+  // Small questions are a short panel too.
   await mobile.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   const confirm = await mobile.getByRole('dialog').boundingBox()
-  assert.ok(confirm.height < 400, 'confirm is a small pop-up')
+  assert.ok(confirm.height < 400, 'confirm is a small panel')
   await mobile.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+  // Swiping down on the title closes a panel.
+  await fab.click()
+  await mobile.getByRole('dialog').locator('.modal-header').evaluate((el) => {
+    const touch = (y) => new Touch({ identifier: 1, target: el, clientX: 100, clientY: y })
+    el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [touch(300)], changedTouches: [touch(300)] }))
+    el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [touch(420)] }))
+  })
+  assert.equal(await mobile.getByRole('dialog').count(), 0, 'closed by swiping down')
 })
 
 await step('Phone: the + button on Bills adds a bill; Home and Planner screenshots', async () => {
@@ -2619,30 +2643,34 @@ await step('Phone: the + button on Bills adds a bill; Home and Planner screensho
   await mobile.getByRole('heading', { name: /Good (morning|afternoon|evening), Sam/ }).waitFor()
   await mobile.screenshot({ path: `${OUT}/73-phone-home.png` })
   await tab('Planner').click()
-  await mobile.locator('.month-cell').first().waitFor()
+  await mobile.locator('section.day-col').first().waitFor()
   await mobile.screenshot({ path: `${OUT}/74-phone-planner.png` })
 })
 
-await step('Phone: Dashboard cards fold to one line; the choice is remembered', async () => {
+await step('Phone: Home hides sections instead of folding them; "Edit Home" switches choose which show, and are remembered', async () => {
   await tab('Home').click()
   const card = (name) => mobile.locator('section.dash-card', { has: mobile.locator('h2', { hasText: name }) })
-  const fold = (name) => card(name).getByRole('button', { name, exact: true })
-  // To start with, the detail cards are folded and Today, Bills and This week are open.
-  assert.equal(await fold('Your stats').getAttribute('aria-expanded'), 'false')
-  assert.equal(await card('Your stats').locator('.stat').count(), 0)
-  assert.equal(await fold('Today').getAttribute('aria-expanded'), 'true')
-  assert.equal(await card('Bills & payments').getByTestId('bill').count(), 1)
-  await fold('Your stats').click()
-  assert.ok((await card('Your stats').locator('.stat').count()) > 0, 'opens')
-  await fold('Bills & payments').click()
-  assert.equal(await card('Bills & payments').getByTestId('bill').count(), 0, 'folds')
+  // To start with, Today, Bills and This week show; the detail sections are hidden (not folded).
+  assert.equal(await mobile.locator('.dash-fold').count(), 0, 'no fold buttons')
+  for (const name of ['Today', 'Bills & payments', 'This week']) assert.equal(await card(name).count(), 1, `${name} shows`)
+  for (const name of ['Your stats', 'Budget', 'Other Financials', 'Habits & routines', 'Projects', 'Waiting on others'])
+    assert.equal(await card(name).count(), 0, `${name} is hidden`)
+  await mobile.getByRole('button', { name: 'Edit Home' }).click()
+  const dialog = mobile.getByRole('dialog', { name: 'Edit Home' })
+  assert.equal(await dialog.getByRole('switch', { name: 'Your stats' }).isChecked(), false)
+  await dialog.getByRole('switch', { name: 'Your stats' }).click()
+  await dialog.getByRole('switch', { name: 'Bills & payments' }).click()
+  await dialog.getByRole('button', { name: 'Done' }).click()
+  assert.ok((await card('Your stats').locator('.stat').count()) > 0, 'Your stats now shows')
+  assert.equal(await card('Bills & payments').count(), 0, 'Bills is hidden')
   await mobile.reload()
   await mobile.getByRole('heading', { name: /Good (morning|afternoon|evening), Sam/ }).waitFor()
-  assert.equal(await fold('Your stats').getAttribute('aria-expanded'), 'true', 'remembered')
-  assert.equal(await fold('Bills & payments').getAttribute('aria-expanded'), 'false', 'remembered')
-  // "Open Bills" still works on a folded card.
-  await card('Bills & payments').getByRole('button', { name: 'Open Bills' }).click()
-  await mobile.getByRole('heading', { name: 'Bills', level: 1 }).waitFor()
+  assert.equal(await card('Your stats').count(), 1, 'remembered')
+  assert.equal(await card('Bills & payments').count(), 0, 'remembered')
+  await mobile.getByRole('button', { name: 'Edit Home' }).click()
+  await dialog.getByRole('switch', { name: 'Bills & payments' }).click()
+  await dialog.getByRole('button', { name: 'Done' }).click()
+  assert.equal(await card('Bills & payments').count(), 1)
 })
 
 await step('Phone: Budget numbers sit side by side and its table fits without sideways scrolling', async () => {

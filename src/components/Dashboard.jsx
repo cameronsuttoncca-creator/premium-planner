@@ -13,42 +13,57 @@ import { BudgetSummary } from './Budget'
 import { FinanceSummary } from './Finance'
 import { formatMoney } from '../lib/money'
 import { billsComingUp, totalOf } from '../lib/bills'
-import { ArrowIcon, ChevronIcon, ClockIcon, PlusIcon, RepeatIcon } from './Icons'
+import { ArrowIcon, ClockIcon, PencilIcon, PlusIcon, RepeatIcon } from './Icons'
+import { Modal } from './Modal'
 import { useFolds } from '../hooks/useFolds'
 
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 
-// Phone only: tap a card's title to fold it down to one line (or open it again).
-// Which cards are folded is remembered on this device. The computer always shows every card.
-const FOLD_KEY = 'premium-planner:dashboard-folded'
-const FOLDED_AT_FIRST = ['Your stats', 'Budget', 'Other Financials', 'Habits & routines', 'Projects', 'Waiting on others']
-const FoldContext = createContext(null)
+// Phone only: choose which sections Home shows ("Edit Home" at the bottom).
+// The choice is remembered on this device. The computer always shows every section.
+const HIDDEN_KEY = 'premium-planner:dashboard-hidden'
+const HIDDEN_AT_FIRST = ['Your stats', 'Budget', 'Other Financials', 'Habits & routines', 'Projects', 'Waiting on others']
+const SECTIONS = ['Today', 'Your stats', 'Bills & payments', 'Budget', 'Other Financials', 'This week', 'Habits & routines', 'Projects', 'Waiting on others']
+const HiddenContext = createContext(null)
 
 function Card({ title, action, className = '', children, label }) {
-  const folds = useContext(FoldContext)
-  const canFold = Boolean(folds?.narrow && title)
-  const folded = canFold && folds.isFolded(title)
+  const hidden = useContext(HiddenContext)
+  if (title && hidden?.isFolded(title)) return null
   return (
-    <section className={`dash-card ${className} ${folded ? 'is-folded' : ''}`} aria-label={label ?? title}>
+    <section className={`dash-card ${className}`} aria-label={label ?? title}>
       {(title || action) && (
         <header className="dash-card-head">
-          {title &&
-            (canFold ? (
-              <h2>
-                <button type="button" className="dash-fold" aria-expanded={!folded} onClick={() => folds.toggle(title)}>
-                  {title}
-                  <ChevronIcon size={16} />
-                </button>
-              </h2>
-            ) : (
-              <h2>{title}</h2>
-            ))}
+          {title && <h2>{title}</h2>}
           {action}
         </header>
       )}
-      {!folded && children}
+      {children}
     </section>
+  )
+}
+
+/** Phone only: on/off switches for each Home section. */
+function EditHomeDialog({ hidden, onClose }) {
+  return (
+    <Modal title="Edit Home" onClose={onClose} labelledBy="edit-home-title">
+      <p className="modal-message">Choose which sections show on Home. Everything stays on its own page either way.</p>
+      <ul className="switch-list">
+        {SECTIONS.map((name) => (
+          <li key={name}>
+            <label className="switch-row">
+              <span>{name}</span>
+              <input type="checkbox" role="switch" className="switch" checked={!hidden.isFolded(name)} onChange={() => hidden.toggle(name)} />
+            </label>
+          </li>
+        ))}
+      </ul>
+      <div className="modal-actions">
+        <button type="button" className="button button-primary" onClick={onClose}>
+          Done
+        </button>
+      </div>
+    </Modal>
   )
 }
 
@@ -142,10 +157,11 @@ export function DashboardView({
   const doneThisWeek = countCompletedThisWeek(tasks, today)
   const activeProjects = splitProjects(projects).active
   const { onEdit } = itemProps
-  const folds = useFolds(FOLD_KEY, FOLDED_AT_FIRST)
+  const hidden = useFolds(HIDDEN_KEY, HIDDEN_AT_FIRST)
+  const [editingHome, setEditingHome] = useState(false)
 
   return (
-    <FoldContext.Provider value={folds}>
+    <HiddenContext.Provider value={hidden}>
       <div className="view is-wide dashboard">
       <header className="view-header">
         <div>
@@ -391,7 +407,14 @@ export function DashboardView({
           )}
         </Card>
       </div>
+
+      {hidden.narrow && (
+        <button type="button" className="button button-ghost dash-edit-home" onClick={() => setEditingHome(true)}>
+          <PencilIcon size={14} /> Edit Home
+        </button>
+      )}
+      {editingHome && <EditHomeDialog hidden={hidden} onClose={() => setEditingHome(false)} />}
       </div>
-    </FoldContext.Provider>
+    </HiddenContext.Provider>
   )
 }
