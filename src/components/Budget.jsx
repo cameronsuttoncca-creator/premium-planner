@@ -17,6 +17,7 @@ import {
 import { formatMoney, parseAmount } from '../lib/money'
 import { ArrowIcon, PencilIcon, PlusIcon, TrashIcon } from './Icons'
 import { ConfirmDialog, Modal } from './Modal'
+import { useNarrowScreen } from '../hooks/useNarrowScreen'
 
 const monthLabel = (month, options = { month: 'long', year: 'numeric' }) => fromDateKey(`${month}-01`).toLocaleDateString(undefined, options)
 const dayLabel = (key) => fromDateKey(key).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
@@ -389,6 +390,8 @@ export function BudgetView({ budget, now, actions, sheets }) {
   const [planImport, setPlanImport] = useState(null)
   const [toDelete, setToDelete] = useState(null)
   const [connecting, setConnecting] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const narrow = useNarrowScreen()
   const csvInput = useRef(null)
   const planInput = useRef(null)
   const m = budgetMonth(budget, month)
@@ -411,6 +414,37 @@ export function BudgetView({ budget, now, actions, sheets }) {
     : 'No transactions imported yet'
   const hasPlans = Object.keys(budget.plans).length > 0
 
+  // The import and sync actions. A computer shows them as buttons; a phone lists them behind one "Import & sync" button.
+  const refreshNow = () => (sheets.status === 'sign-in' ? sheets.signIn() : sheets.refresh({ force: true }))
+  const menuActions = [
+    ...(sheets.connected
+      ? [
+          {
+            label: sheets.status === 'sign-in' ? 'Sign in to update' : 'Refresh now',
+            hint: 'Get the latest spending from your spreadsheet. It also updates by itself when you open the app.',
+            onClick: refreshNow,
+            disabled: sheets.status === 'refreshing',
+          },
+        ]
+      : [
+          {
+            label: 'Connect spreadsheet',
+            hint: "Paste your finance spreadsheet's link. Spending then updates by itself.",
+            onClick: () => setConnecting(true),
+          },
+          {
+            label: 'Import transactions…',
+            hint: 'Pick a .csv file downloaded from the Transactions tab. It replaces the last import.',
+            onClick: () => csvInput.current?.click(),
+          },
+        ]),
+    {
+      label: 'Import plan…',
+      hint: 'Pick a budget plan file (.json) to fill in planned amounts for one or more months.',
+      onClick: () => planInput.current?.click(),
+    },
+  ]
+
   return (
     <div className="view budget-view">
       <header className="view-header">
@@ -422,6 +456,12 @@ export function BudgetView({ budget, now, actions, sheets }) {
           </p>
         </div>
         <div className="button-row">
+          {narrow ? (
+            <button type="button" className="button button-ghost button-small" onClick={() => setMenuOpen(true)}>
+              Import &amp; sync
+            </button>
+          ) : (
+            <>
           <button type="button" className="button button-ghost" onClick={() => planInput.current?.click()}>
             Import plan…
           </button>
@@ -442,6 +482,8 @@ export function BudgetView({ budget, now, actions, sheets }) {
               <button type="button" className="button button-primary" onClick={() => setConnecting(true)}>
                 Connect spreadsheet
               </button>
+            </>
+          )}
             </>
           )}
           <input
@@ -496,13 +538,13 @@ export function BudgetView({ budget, now, actions, sheets }) {
         <div className="card budget-howto">
           <h3 className="card-title">Bring in your spending</h3>
           <p className="card-text">
-            <strong>Easiest:</strong> click <strong>Connect spreadsheet</strong> and paste your finance spreadsheet&apos;s link. Spending
+            <strong>Easiest:</strong> {narrow ? 'tap' : 'click'} {narrow && <><strong>Import &amp; sync</strong>, then </>}<strong>Connect spreadsheet</strong> and paste your finance spreadsheet&apos;s link. Spending
             then updates by itself. Or import a file instead:
           </p>
           <ol className="card-text">
             <li>Open your finance spreadsheet and go to the Transactions tab.</li>
             <li>Choose File → Download → Comma-separated values (.csv).</li>
-            <li>Click "Import transactions…" here and pick the downloaded file.</li>
+            <li>{narrow ? 'Tap "Import & sync", then "Import transactions…",' : 'Click "Import transactions…" here'} and pick the downloaded file.</li>
           </ol>
           <p className="card-text muted">Do this again whenever you want the Budget page brought up to date. Each import replaces the last one.</p>
         </div>
@@ -593,6 +635,28 @@ export function BudgetView({ budget, now, actions, sheets }) {
           }}
         />
       )}
+      {menuOpen && (
+        <Modal title="Import & sync" onClose={() => setMenuOpen(false)} labelledBy="budget-menu-title">
+          <div className="action-list">
+            {menuActions.map((a) => (
+              <button
+                key={a.label}
+                type="button"
+                className="action-list-item"
+                disabled={a.disabled}
+                onClick={() => {
+                  setMenuOpen(false)
+                  a.onClick()
+                }}
+              >
+                <span className="action-list-label">{a.label}</span>
+                <span className="action-list-hint">{a.hint}</span>
+              </button>
+            ))}
+          </div>
+        </Modal>
+      )}
+
       {connecting && (
         <ConnectSheetDialog
           sheets={sheets}

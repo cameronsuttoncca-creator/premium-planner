@@ -4760,3 +4760,40 @@ input.habit-amount {
     height: 36px;
   }
 }
+
+/* A list of big tappable actions (the phone's "Import & sync" on Budget). */
+.action-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.action-list-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+.action-list-item:disabled {
+  opacity: 0.5;
+}
+
+.action-list-label {
+  font-weight: 650;
+  font-size: 15px;
+}
+
+.action-list-hint {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}

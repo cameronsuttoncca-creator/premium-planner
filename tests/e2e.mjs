@@ -2679,6 +2679,30 @@ await step('Phone: Budget numbers sit side by side and its table fits without si
   await mobile.screenshot({ path: `${OUT}/75-phone-budget.png` })
 })
 
+await step('Phone: Budget import buttons sit behind one "Import & sync" button that lists each action', async () => {
+  // (Still on the Budget page from the step before.)
+  for (const name of ['Import plan…', 'Import transactions…', 'Connect spreadsheet']) {
+    assert.equal(await mobile.getByRole('button', { name, exact: true }).count(), 0, `${name} is not on the page itself`)
+  }
+  await mobile.getByRole('button', { name: 'Import & sync' }).click()
+  const menu = mobile.getByRole('dialog', { name: 'Import & sync' })
+  assert.equal(await menu.evaluate((el) => el.classList.contains('is-sheet')), true, 'fills the screen')
+  const labels = await menu.locator('.action-list-label').allTextContents()
+  assert.deepEqual(labels, ['Connect spreadsheet', 'Import transactions…', 'Import plan…'])
+  // Picking an action closes the list and does the same thing as on a computer.
+  const chooser = mobile.waitForEvent('filechooser')
+  await menu.getByRole('button', { name: /Import plan…/ }).click()
+  const plan = { app: 'premium-planner', kind: 'budget-plan', plans: { [plus(0).slice(0, 7)]: { Gas: 120 } } }
+  await (await chooser).setFiles({ name: 'plan.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(plan)) })
+  assert.equal(await menu.count(), 0)
+  await mobile.getByRole('dialog').getByRole('button', { name: 'Import plan' }).click()
+  await mobile.getByText('Budget plan imported for 1 months.').waitFor()
+  await mobile.getByRole('button', { name: 'Import & sync' }).click()
+  await menu.getByRole('button', { name: /Connect spreadsheet/ }).click()
+  assert.equal(await menu.count(), 0)
+  await mobile.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+})
+
 await step('Phone: Settings cards start folded so the whole page fits on one screen; the choice is remembered', async () => {
   await mobile.getByRole('button', { name: 'More pages' }).click()
   await mobile.locator('.sidebar .nav-item', { hasText: 'Settings' }).click()
