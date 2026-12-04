@@ -1691,6 +1691,7 @@ await step('Bills: everything is saved after reload; phone layout fits', async (
 
 // ---------- Budget ----------
 const goBudget = () => page.locator('.nav-item', { hasText: 'Budget' }).click()
+const goFinance = () => page.locator('.nav-item', { hasText: 'Debt & Savings' }).click()
 const budgetRow = (name) => page.getByTestId('budget-row').filter({ has: page.getByRole('rowheader', { name, exact: true }) })
 const planned = (name) => page.getByLabel(`Planned for ${name}`, { exact: true })
 const thisMonthKey = key(new Date()).slice(0, 7)
@@ -1900,7 +1901,33 @@ const fakeSheet = {
   id: '1FakeSheetIdForTestsOnly_abcdefghijklmnop',
   title: 'Test finances',
   missingTab: false,
+  missingTabs: new Set(), // tab names to pretend don't exist
   reads: 0,
+  // Made-up debt and savings tabs, laid out like the real spreadsheet.
+  debtRows: [
+    ['  DEBT PAYOFF PLANNER'],
+    [],
+    ['Payoff strategy', 'Snowball', '', 'TOTAL DEBT', '', 'MONTHLY PAYMENT', '', 'DEBT-FREE DATE', '', 'PROJECTED INTEREST', '', 'MONTHS TO DEBT-FREE'],
+    ['Extra monthly payment', '$40.00', '', '$6,000', '', '$300', '', 'Mar 2029', '', '$500', '', '27'],
+    ['Projection starts', 'Jan 2027'],
+    [],
+    ['Debt', 'Lender', 'Type', 'Current Balance', 'APR', 'Minimum Payment', 'Extra (now)', 'Total Monthly Payment', 'Priority', 'Months to Payoff', 'Est. Payoff Date', 'Projected Interest', 'Notes'],
+    ['Car loan', 'Test Auto', 'Auto Loan', '$4,000.50', '9.50%', '$200.00', '–', '$200.00', '#2', '27', 'Mar 2029', '$400.25', ''],
+    ['School loan', 'Test Bank', 'Student Loan', '$1,999.50', '4.00%', '$60.00', '$40.00', '$100.00', '#1', '21', 'Sep 2028', '$99.75', 'Pay this first'],
+    ['Total', '', '', '$6,000.00'],
+    [],
+    ['Loan Paid Off', 'Payment Moves To', 'When', 'Amount That Moves', 'New Monthly Payment on That Loan'],
+    ['School loan', 'Car loan', 'Sep 2028', '$100.00', '$300.00'],
+    ['Car loan', 'Debt-free!', 'Mar 2029', '$300.00'],
+  ],
+  savingsRows: [
+    ['  SAVINGS TRACKER'],
+    [],
+    ['Account', 'Current Balance', 'YTD Contributions', 'YTD Interest', 'Avg / Month', 'Linked Goal', 'Goal Target', '% of Goal'],
+    ['Rainy Day', '$1,500.00', '$1,200.00', '$20.10', '$100.00', 'Cushion', '$3,000', '50%'],
+    ['Vacation', '$250.25', '-$50.00', '$1.15', '-$4.17'],
+    ['Total', '$1,750.25'],
+  ],
   rows: [
     ['  TRANSACTIONS'],
     [],
@@ -1946,9 +1973,11 @@ async function useFakeGoogle(ctx) {
     const [, id, rest] = path.match(/^\/v4\/spreadsheets\/([^/]+)(.*)$/) ?? []
     if (id !== fakeSheet.id) return route.fulfill({ status: 404, headers: cors, body: '{"error":{"code":404}}' })
     if (!rest) return json(route, { properties: { title: fakeSheet.title } })
-    if (fakeSheet.missingTab) return route.fulfill({ status: 400, headers: cors, body: '{"error":{"code":400,"message":"Unable to parse range"}}' })
+    const tab = rest.match(/\/values\/'([^']+)'/)?.[1]
+    if (fakeSheet.missingTab || fakeSheet.missingTabs.has(tab)) return route.fulfill({ status: 400, headers: cors, body: '{"error":{"code":400,"message":"Unable to parse range"}}' })
     fakeSheet.reads++
-    return json(route, { range: "'Transactions'!A1:Z", values: fakeSheet.rows })
+    const values = { 'Debt Payoff Planner': fakeSheet.debtRows, 'Savings Tracker': fakeSheet.savingsRows }[tab] ?? fakeSheet.rows
+    return json(route, { range: `'${tab}'!A1:Z`, values })
   })
 }
 const driveTitles = () => (fakeDrive.file?.content ? JSON.parse(fakeDrive.file.content).tasks.map((t) => t.title) : [])
@@ -2073,6 +2102,14 @@ await step('Sync: turning it off keeps everything on this device', async () => {
 // ---------- Live spreadsheet (pretend Google Sheets) ----------
 const sheetLink = `https://docs.google.com/spreadsheets/d/${fakeSheet.id}/edit#gid=0`
 
+await step('Debt & Savings: before a spreadsheet is linked, the page explains where the numbers come from', async () => {
+  await goFinance()
+  const empty = page.getByTestId('finance-empty')
+  await empty.getByText('Connect your spreadsheet').waitFor()
+  await empty.getByRole('button', { name: 'Go to Budget' }).click()
+  await page.getByRole('heading', { name: 'Budget', level: 1 }).waitFor()
+})
+
 await step('Budget: connect the spreadsheet by pasting its link (bad links explained, preview first)', async () => {
   await goBudget()
   await page.getByRole('button', { name: 'Connect spreadsheet' }).click()
@@ -2092,7 +2129,7 @@ await step('Budget: connect the spreadsheet by pasting its link (bad links expla
   await page.screenshot({ path: `${OUT}/53-sheet-preview.png` })
   await dialog.getByRole('button', { name: 'Connect and import' }).click()
   await page.getByText('Connected. 4 transactions brought in.').waitFor()
-  assert.match(await page.getByTestId('budget-imported').textContent(), /Live from "Test finances" · Updated just now · 4 transactions/)
+  await page.getByTestId('budget-imported').getByText(/Live from "Test finances" · Updated just now · 4 transactions/).waitFor()
   assert.equal(await page.getByRole('button', { name: 'Import transactions…' }).count(), 0)
   assert.match(await budgetRow('Groceries').textContent(), /\$150\.00/)
   assert.match(await page.getByTestId('budget-income').textContent(), /Income \$2,000\.00/)
@@ -2135,12 +2172,82 @@ await step('Budget: a sign-in without the Sheets permission (or one that ran out
   assert.ok(fakeSheet.reads > reads)
 })
 
+
+await step('Debt & Savings: linking the spreadsheet also read the Debt and Savings tabs', async () => {
+  await goFinance()
+  await page.getByTestId('debt-tab').waitFor()
+  assert.match(await page.getByTestId('finance-updated').textContent(), /Live from "Test finances"/)
+  assert.equal(await page.getByTestId('stat-total-debt').textContent(), 'Total debt$6,000.00')
+  assert.equal(await page.getByTestId('stat-debt-free').textContent(), 'Debt-free · 27 monthsMar 2029')
+  assert.match(await page.locator('.finance-settings').textContent(), /Strategy: Snowball · Extra payment: \$40\.00 a month/)
+  const cards = page.getByTestId('debt-card')
+  assert.deepEqual(await cards.locator('.finance-name').allTextContents(), ['School loan', 'Car loan']) // priority order
+  assert.match(await cards.first().textContent(), /#1.*\$1,999\.50.*4%.*\$100\.00 \(incl\. \$40\.00 extra\).*Sep 2028 · 21 months.*Pay this first/)
+  const milestones = page.getByTestId('milestone')
+  assert.equal(await milestones.count(), 2)
+  assert.match(await milestones.first().textContent(), /Sep 2028School loan paid off\$100\.00 a month moves to Car loan \(\$300\.00 a month in total\)/)
+  assert.match(await milestones.last().textContent(), /Debt-free!/)
+  await page.screenshot({ path: `${OUT}/60-debt.png`, fullPage: true })
+})
+
+await step('Debt & Savings: the Savings tab shows accounts and goal progress', async () => {
+  await page.getByRole('button', { name: 'Savings', exact: true }).click()
+  await page.getByTestId('savings-tab').waitFor()
+  assert.equal(await page.getByTestId('stat-total-savings').textContent(), 'Total savings$1,750.25')
+  assert.equal(await page.getByTestId('savings-card').count(), 2)
+  const goal = page.getByTestId('savings-goal')
+  assert.match(await goal.textContent(), /Goal: Cushion50% of \$3,000/)
+  assert.equal(await goal.getByRole('progressbar').getAttribute('aria-valuenow'), '50')
+  await page.screenshot({ path: `${OUT}/61-savings.png`, fullPage: true })
+})
+
+await step('Debt & Savings: Refresh now picks up changes; a missing tab keeps the last numbers with a message', async () => {
+  fakeSheet.savingsRows[3][1] = '$1,600.00'
+  await page.getByRole('button', { name: 'Refresh now' }).click()
+  await page.getByTestId('stat-total-savings').getByText('$1,850.25').waitFor()
+  fakeSheet.missingTabs.add('Debt Payoff Planner')
+  await page.getByRole('button', { name: 'Refresh now' }).click()
+  await page.getByTestId('finance-error').getByText(/no tab named "Debt Payoff Planner".*The last debt and savings numbers are kept/).waitFor()
+  assert.equal((await stored()).budget.debt.debts.length, 2)
+  fakeSheet.missingTabs.clear()
+  await page.getByRole('button', { name: 'Refresh now' }).click()
+  await page.getByTestId('finance-error').waitFor({ state: 'detached' })
+})
+
+await step('Debt & Savings: phone layout fits the screen', async () => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Debt', exact: true }).click()
+  await page.getByTestId('debt-tab').waitFor()
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
+  await page.getByTestId('milestones').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: `${OUT}/62-debt-phone.png` })
+  await page.setViewportSize({ width: 1280, height: 820 })
+})
+
+await step('Debt & Savings: the Dashboard card shows total debt, debt-free date and savings', async () => {
+  await page.locator('.nav-item', { hasText: 'Dashboard' }).click()
+  const card = page.getByTestId('finance-summary')
+  await card.waitFor()
+  assert.match(await card.textContent(), /Total debt\$6,000Debt-freeMar 2029Savings\$1,850/)
+  await page.getByRole('button', { name: 'Open Debt & Savings' }).click()
+  await page.getByTestId('debt-tab').waitFor()
+  await goBudget()
+})
+
 await step('Budget: disconnecting keeps the transactions and brings back file import', async () => {
   await page.getByRole('button', { name: 'Disconnect spreadsheet' }).click()
   await page.getByRole('button', { name: 'Import transactions…' }).waitFor()
   const saved = await stored()
   assert.equal(saved.budget.sheet, null)
   assert.equal(saved.budget.transactions.length, 6)
+})
+
+await step('Debt & Savings: after disconnecting, the last numbers stay with a note', async () => {
+  await goFinance()
+  await page.getByTestId('finance-disconnected').waitFor()
+  await page.getByTestId('debt-tab').waitFor()
+  assert.equal(await page.getByRole('button', { name: 'Refresh now' }).count(), 0)
 })
 
 // ---------- Install on this device (Step 15) ----------

@@ -285,6 +285,7 @@ export function usePlannerData() {
     [updateBudget],
   )
   const disconnectSheet = useCallback(() => updateBudget((b) => budgetRules.disconnectSheet(b)), [updateBudget])
+  const replaceFinance = useCallback((finance) => updateBudget((b) => budgetRules.replaceFinance(b, finance)), [updateBudget])
 
   const importBudgetPlan = useCallback((file) => updateBudget((b) => budgetRules.applyPlanFile(b, file)), [updateBudget])
 
@@ -337,6 +338,7 @@ export function usePlannerData() {
     importBudgetPlan,
     connectSheet,
     disconnectSheet,
+    replaceFinance,
     updateSettings,
     replaceAll,
   }

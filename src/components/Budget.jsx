@@ -3,7 +3,7 @@
 // Also the import pop-ups and the small Budget card on the Dashboard.
 
 import { useRef, useState } from 'react'
-import { formatLongDate, fromDateKey, todayKey } from '../lib/dates'
+import { formatLongDate, fromDateKey, timeAgo, todayKey } from '../lib/dates'
 import {
   GROUPS,
   STATUS_LABELS,
@@ -22,7 +22,7 @@ const monthLabel = (month, options = { month: 'long', year: 'numeric' }) => from
 const dayLabel = (key) => fromDateKey(key).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
 const money = (n) => (n ? formatMoney(n) : '—')
 
-function Stat({ label, value, tone, testId }) {
+export function Stat({ label, value, tone, testId }) {
   return (
     <div className={`bill-stat ${tone ? `tone-${tone}` : ''}`} data-testid={testId}>
       <span className="bill-stat-label">{label}</span>
@@ -360,13 +360,6 @@ function ConnectSheetDialog({ sheets, current, onClose, onConnected }) {
 }
 
 /** "just now", "5 min ago", "2 h ago", or a date. */
-function ago(iso, now) {
-  const mins = Math.floor((now - new Date(iso)) / 60000)
-  if (mins < 1) return 'just now'
-  if (mins < 60) return `${mins} min ago`
-  if (mins < 24 * 60) return `${Math.floor(mins / 60)} h ago`
-  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-}
 
 function PlanImportDialog({ file, onCancel, onConfirm }) {
   const first = file.months[0]
@@ -407,7 +400,7 @@ export function BudgetView({ budget, now, actions, sheets }) {
 
   const imported = sheets.connected
     ? `Live from "${sheets.sheet.title || 'your spreadsheet'}" · ${
-        sheets.status === 'refreshing' ? 'Updating…' : sheets.checkedAt ? `Updated ${ago(sheets.checkedAt, now)}` : 'Not updated yet'
+        sheets.status === 'refreshing' ? 'Updating…' : sheets.checkedAt ? `Updated ${timeAgo(sheets.checkedAt, now)}` : 'Not updated yet'
       } · ${budget.transactions.length.toLocaleString()} transactions`
     : budget.importedAt
     ? `Last imported ${new Date(budget.importedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })} · ${budget.transactions.length.toLocaleString()} transactions`

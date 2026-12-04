@@ -3788,3 +3788,206 @@ input.habit-amount {
   border-color: var(--accent);
   box-shadow: var(--shadow);
 }
+
+/* ---------- Debt & Savings ---------- */
+.finance-view .finance-tabs {
+  margin-bottom: 20px;
+}
+
+.finance-stats {
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+}
+
+.finance-settings {
+  margin: 0 0 24px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.finance-view .task-section {
+  margin-top: 24px;
+}
+
+.finance-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 12px;
+}
+
+.finance-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  min-width: 0;
+}
+
+.finance-card-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.finance-card-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.finance-name {
+  font-weight: 650;
+}
+
+.finance-sub {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.finance-priority {
+  color: var(--accent-hover);
+}
+
+.finance-amount {
+  flex: none;
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.finance-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+  margin: 0;
+}
+
+.finance-fact dt {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.finance-fact dd {
+  margin: 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.finance-notes {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+.finance-goal {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.finance-goal-text {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.finance-highlight {
+  color: var(--accent-hover);
+}
+
+/* Payoff milestones: a simple timeline */
+.milestones {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-left: 2px solid var(--border-strong);
+  margin-left: 6px;
+}
+
+.milestone {
+  position: relative;
+  display: flex;
+  gap: 16px;
+  padding: 0 0 18px 20px;
+}
+
+.milestone::before {
+  content: '';
+  position: absolute;
+  left: -7px;
+  top: 4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  border: 2px solid var(--accent);
+}
+
+.milestone.is-final::before {
+  background: var(--success);
+  border-color: var(--success);
+}
+
+.milestone-when {
+  flex: none;
+  width: 80px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--accent-hover);
+}
+
+.milestone.is-final .milestone-when,
+.milestone.is-final .milestone-detail {
+  color: var(--success);
+}
+
+.milestone-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.milestone-title {
+  font-weight: 600;
+}
+
+.milestone-detail {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 760px) {
+  /* Two numbers side by side on phones, to keep scrolling down. */
+  .finance-view .finance-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .finance-view .bill-stat {
+    padding: 12px 14px;
+  }
+
+  .finance-view .bill-stat-value {
+    font-size: 19px;
+  }
+
+  .finance-list {
+    grid-template-columns: 1fr;
+  }
+
+  .milestone {
+    flex-direction: column;
+    gap: 2px;
+  }
+}

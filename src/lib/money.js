@@ -29,3 +29,20 @@ const moneyWhole = new Intl.NumberFormat('en-US', { style: 'currency', currency:
 export function formatMoney(amount, { whole = false } = {}) {
   return (whole ? moneyWhole : money).format(amount ?? 0)
 }
+
+/** "-$80.25" → -80.25; "(12.00)" → -12; "$1,240" → 1240. NaN if not money. */
+export function parseSignedAmount(text) {
+  let s = String(text ?? '').trim()
+  let sign = 1
+  if (/^\(.*\)$/.test(s)) {
+    sign = -1
+    s = s.slice(1, -1)
+  }
+  s = s.replace(/[$,\s]/g, '')
+  if (s.startsWith('-')) {
+    sign = -sign
+    s = s.slice(1)
+  } else if (s.startsWith('+')) s = s.slice(1)
+  if (!/^\d+(\.\d+)?$|^\.\d+$/.test(s)) return NaN
+  return sign * Math.round(Number(s) * 100) / 100
+}

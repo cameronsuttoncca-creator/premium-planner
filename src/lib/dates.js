@@ -72,3 +72,12 @@ export function formatDueLabel(dueKey, today) {
     ...(sameYear ? {} : { year: 'numeric' }),
   })
 }
+
+/** How long ago a time was: "just now", "5 min ago", "3 h ago", or a date like "Dec 2". */
+export function timeAgo(iso, now) {
+  const mins = Math.floor((now - new Date(iso)) / 60000)
+  if (mins < 1) return 'just now'
+  if (mins < 60) return `${mins} min ago`
+  if (mins < 24 * 60) return `${Math.floor(mins / 60)} h ago`
+  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+}

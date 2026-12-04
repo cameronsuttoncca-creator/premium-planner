@@ -10,6 +10,7 @@ import { projectProgress, splitProjects } from '../lib/projects'
 import { TaskItem } from './TaskItem'
 import { HabitsSummaryCard } from './Habits'
 import { BudgetSummary } from './Budget'
+import { FinanceSummary } from './Finance'
 import { formatMoney } from '../lib/money'
 import { totalOf } from '../lib/bills'
 import { ArrowIcon, ClockIcon, PlusIcon, RepeatIcon } from './Icons'
@@ -271,6 +272,10 @@ export function DashboardView({
 
           <Card title="Budget" action={<LinkButton onClick={() => onNavigate('budget')}>Open Budget</LinkButton>}>
             <BudgetSummary budget={budget} now={now} />
+          </Card>
+
+          <Card title="Debt & Savings" action={<LinkButton onClick={() => onNavigate('finance')}>Open Debt &amp; Savings</LinkButton>}>
+            <FinanceSummary budget={budget} />
           </Card>
         </div>
       </div>

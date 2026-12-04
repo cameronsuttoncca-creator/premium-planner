@@ -1,7 +1,7 @@
 // The navigation bar on the left side of the screen.
 
 import { forwardRef, useState } from 'react'
-import { ArchiveIcon, CalendarIcon, CloseIcon, GearIcon, GridIcon, HomeIcon, PlusIcon, SearchIcon, ReceiptIcon, SunIcon, TargetIcon, WalletIcon } from './Icons'
+import { ArchiveIcon, CalendarIcon, CloseIcon, GearIcon, GridIcon, HomeIcon, PlusIcon, SearchIcon, ReceiptIcon, SunIcon, TargetIcon, TrendIcon, WalletIcon } from './Icons'
 
 const MAIN_ITEMS = [
   { id: 'dashboard', label: 'Dashboard', Icon: HomeIcon },
@@ -11,6 +11,7 @@ const MAIN_ITEMS = [
   { id: 'habits', label: 'Habits & Routines', Icon: TargetIcon },
   { id: 'bills', label: 'Bills', Icon: ReceiptIcon },
   { id: 'budget', label: 'Budget', Icon: WalletIcon },
+  { id: 'finance', label: 'Debt & Savings', Icon: TrendIcon },
   { id: 'completed', label: 'Completed', Icon: ArchiveIcon },
 ]
 

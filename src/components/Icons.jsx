@@ -68,6 +68,13 @@ export const WalletIcon = (p) => (
   </Icon>
 )
 
+export const TrendIcon = (p) => (
+  <Icon {...p}>
+    <path d="M3 17l6-6 4 4 8-8" />
+    <path d="M15 7h6v6" />
+  </Icon>
+)
+
 export const TargetIcon = (p) => (
   <Icon {...p}>
     <circle cx="12" cy="12" r="9" />

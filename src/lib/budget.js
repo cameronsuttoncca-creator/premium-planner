@@ -9,8 +9,11 @@
 //   and reduces the total). Income entries are income. Transfers are ignored.
 //   Each import replaces the previous one.
 
-import { normalizeAmount } from './money'
+import { normalizeAmount, parseSignedAmount } from './money'
+
+export { parseSignedAmount }
 import { isValidDateKey } from './dates'
+import { normalizeDebt, normalizeSavings } from './finance'
 
 export const NEAR_LIMIT = 0.85
 export const GROUPS = [
@@ -38,7 +41,7 @@ export function defaultBudgetCategories() {
 }
 
 export function emptyBudget() {
-  return { categories: defaultBudgetCategories(), plans: {}, transactions: [], importedAt: null, sheet: null }
+  return { categories: defaultBudgetCategories(), plans: {}, transactions: [], importedAt: null, sheet: null, debt: null, savings: null }
 }
 
 const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
@@ -100,6 +103,9 @@ export function normalizeBudget(raw) {
       raw.sheet && typeof raw.sheet.id === 'string' && SHEET_ID.test(raw.sheet.id)
         ? { id: raw.sheet.id, title: typeof raw.sheet.title === 'string' ? raw.sheet.title : '' }
         : null,
+    // From the spreadsheet's Debt Payoff Planner and Savings Tracker tabs (null until read).
+    debt: normalizeDebt(raw.debt),
+    savings: normalizeSavings(raw.savings),
   }
 }
 
@@ -293,22 +299,6 @@ export function parseCsv(text) {
   return rows
 }
 
-/** "-$80.25" → -80.25; "(12.00)" → -12; "$1,240" → 1240. NaN if not money. */
-export function parseSignedAmount(text) {
-  let s = String(text ?? '').trim()
-  let sign = 1
-  if (/^\(.*\)$/.test(s)) {
-    sign = -1
-    s = s.slice(1, -1)
-  }
-  s = s.replace(/[$,\s]/g, '')
-  if (s.startsWith('-')) {
-    sign = -sign
-    s = s.slice(1)
-  } else if (s.startsWith('+')) s = s.slice(1)
-  if (!/^\d+(\.\d+)?$|^\.\d+$/.test(s)) return NaN
-  return sign * Math.round(Number(s) * 100) / 100
-}
 
 /** "12/02/2026" or "2026-12-02" → "2026-12-02"; null if not a date. */
 export function parseDate(text) {
@@ -417,7 +407,12 @@ export function connectSheet(budget, sheet, transactions, now = new Date()) {
   return { ...replaceTransactions(budget, transactions, now), sheet: { id: sheet.id, title: sheet.title ?? '' } }
 }
 
-/** Unlink the spreadsheet. The transactions already brought in are kept. */
+/** New debt and/or savings numbers from the spreadsheet (a missing one is left as it was). */
+export function replaceFinance(budget, { debt, savings }) {
+  return { ...budget, ...(debt ? { debt } : {}), ...(savings ? { savings } : {}) }
+}
+
+/** Unlink the spreadsheet. The transactions, debt and savings already brought in are kept. */
 export const disconnectSheet = (budget) => ({ ...budget, sheet: null })
 
 // ---------- Importing a budget plan (a private file made from the Monthly Budget tab) ----------

@@ -26,6 +26,7 @@ import { useGoogleAuth } from './hooks/useGoogleAuth'
 import { useSheets } from './hooks/useSheets'
 import { SyncCard, SyncChoiceDialog, SyncPhoneNotice, SyncStatus } from './components/Sync'
 import { InstallCard, UpdateNotice } from './components/Install'
+import { FinanceView } from './components/Finance'
 import { useAppInstall } from './hooks/useAppInstall'
 
 export default function App() {
@@ -35,10 +36,10 @@ export default function App() {
   const google = useGoogleAuth()
   const app = useAppInstall()
   const sync = useSync(data, planner.replaceAll, google, Boolean(data.budget.sheet))
-  const { connectSheet, importTransactions, disconnectSheet } = planner
+  const { connectSheet, importTransactions, disconnectSheet, replaceFinance } = planner
   const sheetActions = useMemo(
-    () => ({ connect: connectSheet, replace: importTransactions, disconnect: disconnectSheet }),
-    [connectSheet, importTransactions, disconnectSheet],
+    () => ({ connect: connectSheet, replace: importTransactions, replaceFinance, disconnect: disconnectSheet }),
+    [connectSheet, importTransactions, disconnectSheet, replaceFinance],
   )
   const sheets = useSheets(data.budget, sheetActions, google)
   const today = todayKey(now)
@@ -233,6 +234,9 @@ export default function App() {
                 importPlan: planner.importBudgetPlan,
               }}
             />
+          )}
+          {shownView === 'finance' && (
+            <FinanceView budget={data.budget} sheets={sheets} now={now} onOpenBudget={() => setView('budget')} />
           )}
           {shownView === 'completed' && (
             <CompletedView tasks={visibleTasks} now={now} toolbar={toolbar} {...itemProps} />
