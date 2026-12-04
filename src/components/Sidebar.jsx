@@ -15,12 +15,15 @@ const MAIN_ITEMS = [
   { id: 'completed', label: 'Completed', Icon: ArchiveIcon },
 ]
 
+// These have their own tab on a phone, so the phone's "More" menu leaves them out.
+const TABBED = ['dashboard', 'today', 'planner', 'bills']
+
 function NavButton({ item, active, count, onSelect }) {
   const { Icon } = item
   return (
     <button
       type="button"
-      className={`nav-item ${active ? 'is-active' : ''}`}
+      className={`nav-item ${active ? 'is-active' : ''} ${TABBED.includes(item.id) ? 'has-tab' : ''}`}
       onClick={() => onSelect(item.id)}
       aria-current={active ? 'page' : undefined}
     >

@@ -1,7 +1,7 @@
 // The Dashboard: the page the app opens on. Greeting + today's tasks at the top,
 // then an overview: overdue alert, stats, bills, this week, projects, waiting.
 
-import { useState } from 'react'
+import { createContext, useContext, useState } from 'react'
 import { formatDueLabel, formatLongDate, fromDateKey, greetingFor, todayKey } from '../lib/dates'
 import { countCompletedThisWeek, getTodayGroups } from '../lib/tasks'
 import { clockKey, completedPerDay, streak, upNext, waitingTasks, weekSummary } from '../lib/dashboard'
@@ -13,21 +13,65 @@ import { BudgetSummary } from './Budget'
 import { FinanceSummary } from './Finance'
 import { formatMoney } from '../lib/money'
 import { billsComingUp, totalOf } from '../lib/bills'
-import { ArrowIcon, ClockIcon, PlusIcon, RepeatIcon } from './Icons'
+import { ArrowIcon, ChevronIcon, ClockIcon, PlusIcon, RepeatIcon } from './Icons'
+import { useNarrowScreen } from '../hooks/useNarrowScreen'
 
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 
+// Phone only: tap a card's title to fold it down to one line (or open it again).
+// Which cards are folded is remembered on this device. The computer always shows every card.
+const FOLD_KEY = 'premium-planner:dashboard-folded'
+const FOLDED_AT_FIRST = ['Your stats', 'Budget', 'Other Financials', 'Habits & routines', 'Projects', 'Waiting on others']
+const FoldContext = createContext(null)
+
+function useFolds() {
+  const narrow = useNarrowScreen()
+  const [folded, setFolded] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(FOLD_KEY))
+      if (Array.isArray(saved)) return saved
+    } catch {
+      /* nothing saved yet */
+    }
+    return FOLDED_AT_FIRST
+  })
+  const toggle = (title) =>
+    setFolded((list) => {
+      const next = list.includes(title) ? list.filter((t) => t !== title) : [...list, title]
+      try {
+        localStorage.setItem(FOLD_KEY, JSON.stringify(next))
+      } catch {
+        /* not saved; still works until the app is closed */
+      }
+      return next
+    })
+  return { narrow, isFolded: (title) => narrow && folded.includes(title), toggle }
+}
+
 function Card({ title, action, className = '', children, label }) {
+  const folds = useContext(FoldContext)
+  const canFold = Boolean(folds?.narrow && title)
+  const folded = canFold && folds.isFolded(title)
   return (
-    <section className={`dash-card ${className}`} aria-label={label ?? title}>
+    <section className={`dash-card ${className} ${folded ? 'is-folded' : ''}`} aria-label={label ?? title}>
       {(title || action) && (
         <header className="dash-card-head">
-          {title && <h2>{title}</h2>}
+          {title &&
+            (canFold ? (
+              <h2>
+                <button type="button" className="dash-fold" aria-expanded={!folded} onClick={() => folds.toggle(title)}>
+                  {title}
+                  <ChevronIcon size={16} />
+                </button>
+              </h2>
+            ) : (
+              <h2>{title}</h2>
+            ))}
           {action}
         </header>
       )}
-      {children}
+      {!folded && children}
     </section>
   )
 }
@@ -122,9 +166,11 @@ export function DashboardView({
   const doneThisWeek = countCompletedThisWeek(tasks, today)
   const activeProjects = splitProjects(projects).active
   const { onEdit } = itemProps
+  const folds = useFolds()
 
   return (
-    <div className="view is-wide dashboard">
+    <FoldContext.Provider value={folds}>
+      <div className="view is-wide dashboard">
       <header className="view-header">
         <div>
           <p className="eyebrow">{formatLongDate(now)}</p>
@@ -365,6 +411,7 @@ export function DashboardView({
           )}
         </Card>
       </div>
-    </div>
+      </div>
+    </FoldContext.Provider>
   )
 }

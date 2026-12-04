@@ -4564,3 +4564,135 @@ input.habit-amount {
     border-bottom: 1px solid var(--border);
   }
 }
+
+/* ---------- Phone, second pass: shorter Dashboard, compact numbers, tighter Budget ---------- */
+@media (max-width: 760px) {
+  /* "More" leaves out the pages that already have a tab. */
+  .sidebar.is-open .nav-item.has-tab {
+    display: none;
+  }
+
+  /* Dashboard cards fold to one line: tap the title. */
+  .dash-card {
+    padding: 14px 16px;
+    margin-bottom: 12px;
+  }
+
+  .dash-card.is-folded .dash-card-head {
+    margin-bottom: 0;
+  }
+
+  .dash-fold {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+  }
+
+  .dash-fold svg {
+    color: var(--text-muted);
+    transition: transform 0.15s;
+  }
+
+  .dash-fold[aria-expanded='true'] svg {
+    transform: rotate(180deg);
+  }
+
+  /* Number tiles side by side instead of one per row. */
+  .bill-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .finance-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bill-stat {
+    padding: 10px 12px;
+  }
+
+  .bill-stat-label {
+    font-size: 12px;
+  }
+
+  .bill-stat-value {
+    font-size: 17px;
+  }
+
+  /* Budget: smaller buttons at the top and shorter table rows. */
+  .budget-view .view-header .button {
+    padding: 6px 12px;
+    font-size: 13px;
+  }
+
+  .budget-table th,
+  .budget-table td {
+    padding-top: 6px;
+    padding-bottom: 6px;
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+
+  .budget-planned {
+    gap: 0;
+  }
+
+  .budget-planned > span {
+    display: none; /* the "$" before the box; the column says it's money */
+  }
+
+  .budget-planned input {
+    width: 62px;
+    padding: 5px 6px;
+  }
+}
+
+/* Budget table on a phone: Category, Planned, Spent, Remaining (colored by status). */
+.budget-left-status {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .budget-table th:nth-child(n + 5),
+  .budget-table td:nth-child(n + 5) {
+    display: none;
+  }
+
+  .budget-table {
+    font-size: 13px;
+  }
+
+  .budget-table tbody th {
+    white-space: normal;
+  }
+
+  .budget-left-status {
+    display: inline;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .budget-table tr[data-status='over'] .budget-left {
+    color: var(--danger);
+    font-weight: 600;
+  }
+
+  .budget-table tr[data-status='near'] .budget-left {
+    color: var(--warning);
+    font-weight: 600;
+  }
+
+  .budget-table tr[data-status='unbudgeted'] .budget-left {
+    color: var(--danger);
+  }
+}

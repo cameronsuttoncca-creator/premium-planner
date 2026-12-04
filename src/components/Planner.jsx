@@ -3,7 +3,7 @@
 // Tasks can be dragged to another day in every view. Repeating tasks also show
 // faint "preview" copies on the days they will come back.
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { getPriority, getStatus } from '../lib/constants'
 import { addDays, fromDateKey, todayKey } from '../lib/dates'
 import { addMonthsToKey, getPlannerDays, monthGrid, startOfMonth, weekDays } from '../lib/planner'
@@ -14,6 +14,7 @@ import { splitProjects } from '../lib/projects'
 import { TaskSection } from './TaskItem'
 import { ArrowIcon, CheckIcon, PlusIcon, RepeatIcon } from './Icons'
 import { HoursGrid } from './HoursGrid'
+import { useNarrowScreen } from '../hooks/useNarrowScreen'
 
 const DRAG_TYPE = 'application/x-premium-planner-task'
 const MONTH_CELL_LIMIT = 3
@@ -132,19 +133,6 @@ function PreviewCard({ preview, chip = false }) {
       </span>
     </li>
   )
-}
-
-/** True on phone-sized screens (the Hours view then shows one day at a time). */
-function useNarrowScreen(query = '(max-width: 760px)') {
-  const [narrow, setNarrow] = useState(() => window.matchMedia?.(query).matches ?? false)
-  useEffect(() => {
-    const mq = window.matchMedia?.(query)
-    if (!mq) return
-    const onChange = () => setNarrow(mq.matches)
-    mq.addEventListener('change', onChange)
-    return () => mq.removeEventListener('change', onChange)
-  }, [query])
-  return narrow
 }
 
 const MODES = [

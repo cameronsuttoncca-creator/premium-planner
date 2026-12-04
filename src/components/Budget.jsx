@@ -205,7 +205,11 @@ function BudgetTable({ title, rows, month, onSetPlanned, testId }) {
                   )}
                 </td>
                 <td className="num">{money(r.spent)}</td>
-                <td className={`num ${r.remaining < 0 ? 'is-negative' : ''}`}>{r.planned || r.spent ? formatMoney(r.remaining) : '—'}</td>
+                <td className={`num budget-left ${r.remaining < 0 ? 'is-negative' : ''}`}>
+                  {r.planned || r.spent ? formatMoney(r.remaining) : '—'}
+                  {/* Phone: the Status column is hidden, so screen readers hear it here instead. */}
+                  {r.status && <span className="budget-left-status">, {STATUS_LABELS[r.status]}</span>}
+                </td>
                 <td className="budget-progress-col">
                   <span className="budget-progress">
                     <Meter spent={r.spent} planned={r.planned} status={r.status} />

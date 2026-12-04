@@ -56,6 +56,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D35 | Other Financials (net worth & goals) | The Debt & Savings page is renamed **Other Financials** (Cameron's name) with four tabs: **Net worth, Debt, Savings, Goals** (Net worth first). Read live from the **"Net Worth Tracker"** and **"Financial Goals"** tabs too, same rules as D34. **Net worth:** net worth, what you own, what you owe, debt-to-asset ratio, a **line chart of month-end net worth** (hover/tap or arrow keys for a month's numbers, "Show as table", a $0 line), and an **assets & liabilities breakdown**. **Goals:** saved toward goals, overall progress, number behind schedule, one card per goal with its **status label** (Behind red, Not Funded amber, On Track green), progress bar, still to save, needed a month, target date, on-pace finish. **Dashboard card** (renamed Other Financials) adds a **Net worth** line. Free | Approved by Cameron |
 | D36 | Bills separate from tasks | Bills are now **their own list**, shown only on the **Bills** page and the Dashboard **Bills & payments** card (not on Today, Upcoming, the Planner or in task counts). A bill has a name, amount, next due date, repeat, autopay and notes, edited in a **bill form**. Pressing **Paid** records a payment; a repeating bill moves to its next due date, a one-time bill is done. **Undo** takes back a bill's latest payment. **Moving existing bills:** the first time on the Bills page, a **review list** shows open Finance tasks (the ones with an amount are ticked); untick anything that should stay a task, then press Move. Nothing moves until confirmed, and an untouched copy is kept first (`premium-planner:copy-before-bills-move`). Earlier paid copies become each bill's payment history. Names are **tidied** ("Log phone payment" → "Phone"). **Finance** becomes a normal category (can be deleted); tasks no longer have amount/autopay fields. Data version 6 | Approved by Cameron |
 | D37 | Phone-first layout | On a phone (narrow screens only; the desktop is unchanged): a **bottom tab bar** with **Home (Dashboard), Today, Planner, Bills** and **More**, which opens the full menu (all other pages, projects, sync status, Settings) as a full-screen list. A slim **top bar** with a **search** button (opens the menu with the search box ready). Each page's main Add button becomes a **round + button** above the tabs (Add task / Add bill / Add habit). **Compact task rows**: tap a task to edit it; the edit/delete/status buttons and the priority label are hidden (priority still shows as the circle's color; delete and status are in the edit form). **Forms fill the screen**, with Cancel/Save at the top; small yes/no questions stay as pop-ups | Approved by Cameron |
+| D38 | Phone layout, second pass | Phone only. **Dashboard cards fold**: tap a card's title to fold it to one line or open it; folded at first: Your stats, Budget, Other Financials, Habits & routines, Projects, Waiting on others (Today, Bills & payments and This week stay open); the choice is remembered on that device. **More** leaves out Dashboard, Today, Planner and Bills (they have tabs). **Number tiles** sit side by side (3 across on Bills and Budget, 2 across on Other Financials). **Budget table** shows Category, Planned, Spent and Remaining, with Remaining colored by status (red = over or unbudgeted, amber = near limit); the progress bar, Last month and Status columns are computer-only. Smaller buttons and rows on Budget | Approved by Cameron |
 | D13 | Spreadsheet task import | One-time import of all 25 tasks (Scheduled Date → due date, Description → notes, Task ID + repeat info noted in notes). The import file is kept **out of** the public repo | Personal financial details must never be in public code |
 
 **Small decisions Claude made (please review; easy to change):**
@@ -181,7 +182,8 @@ A personal productivity and life-management app: **one place to manage the impor
 | 17 | Other Financials: Net worth (chart + breakdown) and Financial Goals tabs; Dashboard net worth | ✅ Built & tested |
 | 18 | Bills separate from tasks (bill form, Paid/Undo, move review list) | ✅ Built & tested |
 | 19 | Phone-first layout (bottom tabs, More menu, + button, compact rows, full-screen forms) | ✅ Built & tested |
-| 20 | To be decided (see Future ideas) | ⏳ Next (discuss first) |
+| 20 | Phone layout, second pass (foldable Dashboard cards, compact Budget & number tiles, shorter More menu) | ✅ Built & tested |
+| 21 | To be decided (see Future ideas) | ⏳ Next (discuss first) |
 
 ---
 
@@ -201,7 +203,7 @@ premium-planner/
 │   ├── favicon.svg         ← browser tab icon
 │   ├── manifest.webmanifest ← tells phones the app's name (Planner), icon and colors
 │   └── icons/              ← home-screen icons
-├── tests/e2e.mjs           ← browser click-through test (174 checks, including two pretend devices sharing a pretend Google Drive, a pretend Google Sheets, and opening with no internet)
+├── tests/e2e.mjs           ← browser click-through test (176 checks, including two pretend devices sharing a pretend Google Drive, a pretend Google Sheets, and opening with no internet)
 └── src/
     ├── main.jsx            ← starting point
     ├── service-worker.js   ← the offline helper (keeps the app's files so it opens with no internet)
@@ -401,6 +403,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 | v0.20.1 | Dec 4, 2026 | The Planner opens on the Month view from the sidebar (the Dashboard's day links still open Week); 167 browser tests passing |
 | v0.20.2 | Dec 4, 2026 | **Fix: blank screen after an update.** The offline helper could save the old page together with the new version (the browser reused its 10-minute copy of the page), so about 10 minutes after an update the app opened to a blank screen. It now always downloads fresh files, and a broken saved copy is detected and repaired automatically the next time the app opens. Tested by reproducing the blank screen, then the repair, with a test server that sends GitHub's cache settings |
 | Step 19 | Dec 4, 2026 | Phone-first layout: bottom tabs + More menu, top bar with search, round + button, compact task rows, full-screen forms; desktop unchanged; 189 logic tests + 174 browser tests (7 new phone checks), all passing |
+| Step 20 | Dec 4, 2026 | Phone layout, second pass: foldable Dashboard cards (Dashboard about 30% shorter), number tiles side by side, Budget table fits a phone with status colors, More menu without the tabbed pages; 189 logic tests + 176 browser tests, all passing |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
@@ -416,7 +419,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 - **Debt & Savings is read-only:** change balances, the strategy or the extra payment in the spreadsheet; the app shows the result at the next refresh. It needs the tab names **Debt Payoff Planner** and **Savings Tracker**.
 - **Offline:** the app must be opened once with internet on each device before it works offline. Signing in to Google, syncing and refreshing the spreadsheet need the internet.
 - **New versions** show up the next time the app checks (a broken saved copy, as in the v0.20.2 fix, is replaced automatically without pressing Reload) (when you open it or come back to it); press **Reload** on the bar to switch.
-- **Phone layout (Step 19):** some pages (Budget, Other Financials, Settings) still use their desktop layout stacked into one column, so they scroll more than the task pages. In the Hours view on a touch screen, starting a swipe on a task block drags the task instead of scrolling; scroll by swiping on the hour labels or empty space.
+- **Phone layout:** Settings still uses its desktop layout stacked into one column, so it scrolls more than other pages. Which Dashboard cards are folded is saved only in that browser (not synced). In the Hours view on a touch screen, starting a swipe on a task block drags the task instead of scrolling; scroll by swiping on the hour labels or empty space.
 - **Budget spending is as current as the last refresh** (when the app opens or you come back to it, at most every 10 minutes, or Refresh now). Without a connected spreadsheet, it's as current as your last CSV import.
 - The private 2026 budget plan uses the whole-dollar amounts the spreadsheet shows, so a month can be off by about $1 from the spreadsheet's total. Edit any amount on the Budget page.
 - Moving and resizing in the Hours view needs a mouse or touch; with a keyboard, change the time in the task's form instead.

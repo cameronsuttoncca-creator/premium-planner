@@ -2550,6 +2550,9 @@ await step('Phone: "More" opens every other page, projects and Settings; choosin
   for (const name of ['Upcoming', 'Habits & Routines', 'Budget', 'Other Financials', 'Completed', 'Garden project', 'Settings & Backup']) {
     assert.equal(await menu.locator('.nav-item', { hasText: name }).isVisible(), true, name)
   }
+  for (const name of ['Dashboard', 'Today', 'Planner', 'Bills']) {
+    assert.equal(await menu.locator('.nav-item', { hasText: name }).first().isVisible(), false, `${name} has a tab, so More leaves it out`)
+  }
   await mobile.screenshot({ path: `${OUT}/70-phone-more.png` })
   await menu.locator('.nav-item', { hasText: 'Garden project' }).click()
   await mobile.getByRole('heading', { name: 'Garden project', level: 1 }).waitFor()
@@ -2616,6 +2619,62 @@ await step('Phone: the + button on Bills adds a bill; Home and Planner screensho
   await tab('Planner').click()
   await mobile.locator('.month-cell').first().waitFor()
   await mobile.screenshot({ path: `${OUT}/74-phone-planner.png` })
+})
+
+await step('Phone: Dashboard cards fold to one line; the choice is remembered', async () => {
+  await tab('Home').click()
+  const card = (name) => mobile.locator('section.dash-card', { has: mobile.locator('h2', { hasText: name }) })
+  const fold = (name) => card(name).getByRole('button', { name, exact: true })
+  // To start with, the detail cards are folded and Today, Bills and This week are open.
+  assert.equal(await fold('Your stats').getAttribute('aria-expanded'), 'false')
+  assert.equal(await card('Your stats').locator('.stat').count(), 0)
+  assert.equal(await fold('Today').getAttribute('aria-expanded'), 'true')
+  assert.equal(await card('Bills & payments').getByTestId('bill').count(), 1)
+  await fold('Your stats').click()
+  assert.ok((await card('Your stats').locator('.stat').count()) > 0, 'opens')
+  await fold('Bills & payments').click()
+  assert.equal(await card('Bills & payments').getByTestId('bill').count(), 0, 'folds')
+  await mobile.reload()
+  await mobile.getByRole('heading', { name: /Good (morning|afternoon|evening), Sam/ }).waitFor()
+  assert.equal(await fold('Your stats').getAttribute('aria-expanded'), 'true', 'remembered')
+  assert.equal(await fold('Bills & payments').getAttribute('aria-expanded'), 'false', 'remembered')
+  // "Open Bills" still works on a folded card.
+  await card('Bills & payments').getByRole('button', { name: 'Open Bills' }).click()
+  await mobile.getByRole('heading', { name: 'Bills', level: 1 }).waitFor()
+})
+
+await step('Phone: Budget numbers sit side by side and its table fits without sideways scrolling', async () => {
+  const month = plus(0).slice(0, 7)
+  await mobile.evaluate((m) => {
+    const d = JSON.parse(localStorage.getItem('premium-planner:data'))
+    d.budget = {
+      categories: [
+        { id: 'groceries', name: 'Groceries', group: 'variable' },
+        { id: 'gas', name: 'Gas', group: 'variable' },
+        { id: 'household-supplies', name: 'Household Supplies', group: 'variable' },
+      ],
+      plans: { [m]: { groceries: 300, gas: 100 } },
+      transactions: [
+        { date: `${m}-01`, description: 'Shop', category: 'Groceries', type: 'expense', amount: -1234.56 },
+        { date: `${m}-01`, description: 'Fuel', category: 'Gas', type: 'expense', amount: -90 },
+      ],
+      importedAt: new Date().toISOString(),
+    }
+    localStorage.setItem('premium-planner:data', JSON.stringify(d))
+  }, month)
+  await mobile.reload()
+  await mobile.getByRole('button', { name: 'More pages' }).click()
+  await mobile.locator('.sidebar .nav-item', { hasText: 'Budget' }).click()
+  const tiles = mobile.locator('.budget-view .bill-stat')
+  const [a, b] = [await tiles.nth(0).boundingBox(), await tiles.nth(1).boundingBox()]
+  assert.equal(Math.round(a.y), Math.round(b.y), 'tiles on one row')
+  const overflow = await mobile.evaluate(() => Math.max(...[...document.querySelectorAll('.bill-table-wrap')].map((w) => w.scrollWidth - w.clientWidth)))
+  assert.ok(overflow <= 0, `table is ${overflow}px too wide`)
+  const groceries = mobile.getByTestId('budget-row').filter({ hasText: 'Groceries' })
+  assert.equal(await groceries.getAttribute('data-status'), 'over')
+  assert.match(await groceries.locator('.budget-left').textContent(), /-\$934\.56, Over/)
+  assert.equal(await groceries.getByText('Over', { exact: true }).isVisible(), false, 'the Status column is left out on a phone')
+  await mobile.screenshot({ path: `${OUT}/75-phone-budget.png` })
 })
 
 await step('Desktop is unchanged: no tabs, no top bar, the sidebar shows', async () => {
