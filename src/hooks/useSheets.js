@@ -7,7 +7,20 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { parseSheetLink, parseTransactionRows, sameTransactions } from '../lib/budget'
 import { SHEETS_SCOPE, SignInNeeded } from '../lib/googleApi'
 import { sheetTitle, tabRows, transactionRows } from '../lib/sheets'
-import { DEBT_TAB, GOALS_TAB, NET_WORTH_TAB, SAVINGS_TAB, parseDebtRows, parseGoalsRows, parseNetWorthRows, parseSavingsRows } from '../lib/finance'
+import {
+  DEBT_TAB,
+  GOALS_TAB,
+  INVESTMENTS_TAB,
+  NET_WORTH_TAB,
+  REPORT_TAB,
+  SAVINGS_TAB,
+  parseDebtRows,
+  parseGoalsRows,
+  parseInvestmentRows,
+  parseNetWorthRows,
+  parseReportRows,
+  parseSavingsRows,
+} from '../lib/finance'
 import { stableStringify } from '../lib/sync'
 
 export const REFRESH_EVERY_MS = 10 * 60 * 1000
@@ -45,7 +58,7 @@ export function useSheets(budget, actions, google) {
     }
   }, [])
 
-  /** Read the Debt, Savings, Goals and Net Worth tabs; a problem with one doesn't stop the others. */
+  /** Read the Debt, Savings, Goals, Net Worth, Investment and Monthly Reports tabs; a problem with one doesn't stop the others. */
   const readFinance = useCallback(
     async (token, id) => {
       const found = {}
@@ -55,6 +68,8 @@ export function useSheets(budget, actions, google) {
         [SAVINGS_TAB, parseSavingsRows, 'savings'],
         [GOALS_TAB, parseGoalsRows, 'goals'],
         [NET_WORTH_TAB, parseNetWorthRows, 'netWorth'],
+        [INVESTMENTS_TAB, parseInvestmentRows, 'investments'],
+        [REPORT_TAB, parseReportRows, 'report'],
       ]) {
         try {
           const result = parse(await tabRows(token, id, tab))
@@ -77,7 +92,7 @@ export function useSheets(budget, actions, google) {
       const sheet = budgetRef.current.sheet
       if (!sheet) return
       const b = budgetRef.current
-      const neverRead = !financeTried.current && (!b.debt || !b.savings || !b.goals || !b.netWorth)
+      const neverRead = !financeTried.current && (!b.debt || !b.savings || !b.goals || !b.netWorth || !b.investments || !b.report)
       force = force || forceNext.current || neverRead
       const token = google.getToken(SHEETS_SCOPE)
       if (!token) return setStatus('sign-in')

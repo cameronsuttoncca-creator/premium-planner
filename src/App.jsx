@@ -26,6 +26,7 @@ import { useSheets } from './hooks/useSheets'
 import { SyncCard, SyncChoiceDialog, SyncPhoneNotice, SyncStatus } from './components/Sync'
 import { InstallCard, UpdateNotice } from './components/Install'
 import { FinanceView } from './components/Finance'
+import { ReportView } from './components/Report'
 import { TabBar, TopBar } from './components/TabBar'
 import { useAppInstall } from './hooks/useAppInstall'
 
@@ -265,6 +266,9 @@ export default function App() {
           )}
           {shownView === 'finance' && (
             <FinanceView budget={data.budget} sheets={sheets} now={now} onOpenBudget={() => setView('budget')} />
+          )}
+          {shownView === 'report' && (
+            <ReportView report={data.budget.report} sheets={sheets} now={now} onOpenBudget={() => setView('budget')} />
           )}
           {shownView === 'completed' && (
             <CompletedView tasks={visibleTasks} now={now} toolbar={toolbar} {...itemProps} />

@@ -13,7 +13,7 @@ import { normalizeAmount, parseSignedAmount } from './money'
 
 export { parseSignedAmount }
 import { isValidDateKey } from './dates'
-import { normalizeDebt, normalizeGoals, normalizeNetWorth, normalizeSavings } from './finance'
+import { normalizeDebt, normalizeGoals, normalizeInvestments, normalizeNetWorth, normalizeReport, normalizeSavings } from './finance'
 
 export const NEAR_LIMIT = 0.85
 export const GROUPS = [
@@ -41,7 +41,7 @@ export function defaultBudgetCategories() {
 }
 
 export function emptyBudget() {
-  return { categories: defaultBudgetCategories(), plans: {}, transactions: [], importedAt: null, sheet: null, debt: null, savings: null, goals: null, netWorth: null }
+  return { categories: defaultBudgetCategories(), plans: {}, transactions: [], importedAt: null, sheet: null, debt: null, savings: null, goals: null, netWorth: null, investments: null, report: null }
 }
 
 const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
@@ -109,6 +109,9 @@ export function normalizeBudget(raw) {
     savings: normalizeSavings(raw.savings),
     goals: normalizeGoals(raw.goals),
     netWorth: normalizeNetWorth(raw.netWorth),
+    // From the Investment Tracker and Monthly Reports tabs (null until read).
+    investments: normalizeInvestments(raw.investments),
+    report: normalizeReport(raw.report),
   }
 }
 
@@ -410,10 +413,10 @@ export function connectSheet(budget, sheet, transactions, now = new Date()) {
   return { ...replaceTransactions(budget, transactions, now), sheet: { id: sheet.id, title: sheet.title ?? '' } }
 }
 
-/** New numbers from the spreadsheet's other tabs ({ debt, savings, goals, netWorth }); missing ones are left as they were. */
+/** New numbers from the spreadsheet's other tabs ({ debt, savings, goals, netWorth, investments, report }); missing ones are left as they were. */
 export function replaceFinance(budget, found) {
   const next = { ...budget }
-  for (const field of ['debt', 'savings', 'goals', 'netWorth']) if (found[field]) next[field] = found[field]
+  for (const field of ['debt', 'savings', 'goals', 'netWorth', 'investments', 'report']) if (found[field]) next[field] = found[field]
   return next
 }
 

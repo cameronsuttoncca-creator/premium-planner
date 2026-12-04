@@ -1,5 +1,5 @@
 // Other financials, read from your spreadsheet's "Net Worth Tracker", "Debt Payoff Planner",
-// "Savings Tracker" and "Financial Goals" tabs. The spreadsheet does all the math
+// "Savings Tracker", "Financial Goals", "Investment Tracker" and "Monthly Reports" tabs. The spreadsheet does all the math
 // (strategy, payoff dates, interest, goal status); the app only shows it. Tables are found by their column names, so
 // moving rows or columns around in the spreadsheet doesn't break anything.
 
@@ -9,6 +9,8 @@ export const DEBT_TAB = 'Debt Payoff Planner'
 export const SAVINGS_TAB = 'Savings Tracker'
 export const GOALS_TAB = 'Financial Goals'
 export const NET_WORTH_TAB = 'Net Worth Tracker'
+export const INVESTMENTS_TAB = 'Investment Tracker'
+export const REPORT_TAB = 'Monthly Reports'
 
 const clean = (cell) => String(cell ?? '').trim()
 const key = (cell) => clean(cell).toLowerCase().replace(/\s+/g, ' ')
@@ -195,6 +197,125 @@ export function parseSavingsRows(rows) {
 /** Adds up amounts in cents (skipping empty ones). */
 function total(list) {
   return list.reduce((cents, a) => cents + Math.round((a ?? 0) * 100), 0) / 100
+}
+
+// ---------- Investment Tracker ----------
+
+/** "21.0140" → 21.014 (null if not a number). */
+function shares(cell) {
+  const v = clean(cell).replace(/,/g, '')
+  return /^\d+(\.\d+)?$/.test(v) ? Number(v) : null
+}
+
+/** Reads the Investment Tracker tab: each account and what it holds. Returns { investments } or { error }. */
+export function parseInvestmentRows(rows) {
+  const table = findTable(rows, ['account', 'institution'])
+  if (!table) return { error: `The "${INVESTMENTS_TAB}" tab has no table with Account and Institution columns.` }
+  const { at, col } = table
+  const c = {
+    name: col('account'),
+    institution: col('institution'),
+    type: col('type'),
+    balance: col('balance (you enter)', 'balance', 'current balance'),
+    contributions: col('contributions ytd', 'ytd contributions'),
+    updated: col('last updated'),
+    notes: col('notes'),
+  }
+  const accounts = tableBody(rows, at, c.name)
+    .map((row) => ({
+      name: text(cell(row, c.name)),
+      institution: text(cell(row, c.institution)),
+      type: text(cell(row, c.type)),
+      balance: money(cell(row, c.balance)),
+      contributions: money(cell(row, c.contributions)),
+      updated: text(cell(row, c.updated)),
+      notes: text(cell(row, c.notes)),
+    }))
+    .filter((a) => a.name)
+
+  // The holdings table (which funds each account holds) is optional.
+  const h = findTable(rows, ['account', 'ticker'])
+  const holdings = h
+    ? tableBody(rows, h.at, h.col('account'))
+        .map((row) => ({
+          account: text(cell(row, h.col('account'))),
+          ticker: text(cell(row, h.col('ticker'))),
+          name: text(cell(row, h.col('name'))),
+          shares: shares(cell(row, h.col('shares'))),
+          notes: text(cell(row, h.col('notes'))),
+        }))
+        .filter((x) => x.account && (x.ticker || x.name))
+    : []
+  return { investments: { accounts, holdings, total: total(accounts.map((a) => a.balance)) } }
+}
+
+// ---------- Monthly Reports ----------
+//
+// The tab is a printable report: a title ("MONTHLY FINANCIAL REPORT — DECEMBER 2026"), a "Prepared …" line,
+// then numbered sections ("1 · INCOME SUMMARY"). Each section is a small table (a header row, then a label and
+// values per row) or, for Insights, a list of "• …" lines. The values are kept exactly as the spreadsheet shows them.
+
+const SECTION = /^\d+\s*[·.)-]\s*(.+)$/
+
+/** "-$0.00" → "$0.00"; dashes and blanks → "". */
+const shown = (c) => {
+  const v = clean(c)
+  if (/^[–—-]+$/.test(v)) return ''
+  return /^-\$?0(\.0+)?%?$/.test(v) ? v.slice(1) : v
+}
+
+/** "INCOME SUMMARY" → "Income summary" (keeps short words like "&" and "vs"). */
+const sentence = (v) => v.charAt(0).toUpperCase() + v.slice(1).toLowerCase()
+
+/** Reads the Monthly Reports tab. Returns { report } or { error }. */
+export function parseReportRows(rows) {
+  const titleAt = rows.findIndex((r) => r.some((c) => /monthly .*report/i.test(clean(c))))
+  if (titleAt < 0) return { error: `The "${REPORT_TAB}" tab has no "Monthly Financial Report" title.` }
+  const base = rows[titleAt].findIndex((c) => clean(c))
+  const title = clean(rows[titleAt][base])
+  const month = title.split(/[—–-]\s*/).slice(1).join(' ').trim()
+  const preparedLine = rows.slice(titleAt + 1, titleAt + 3).map((r) => clean(r[base])).find((v) => /^prepared/i.test(v))
+  const prepared = preparedLine ? preparedLine.split('·')[0].trim() : null
+
+  const sections = []
+  let current = null
+  for (const raw of rows.slice(titleAt + 1)) {
+    const r = raw.slice(base).map(shown)
+    if (!r.some(Boolean)) continue
+    const heading = r[0].match(SECTION)
+    if (heading && !r.slice(1).some(Boolean)) {
+      current = { title: sentence(heading[1].trim()), columns: null, rows: [], bullets: [] }
+      sections.push(current)
+      continue
+    }
+    if (!current) continue
+    if (/^[•·*-]\s*/.test(r[0]) && !r.slice(1).some(Boolean)) {
+      current.bullets.push(r[0].replace(/^[•·*-]\s*/, ''))
+    } else if (!current.columns) {
+      // The header row: the first cell names the label column (often empty).
+      current.columns = r.slice(1).filter((x, i, all) => x || all.slice(i + 1).some(Boolean))
+      current.labelHeading = r[0]
+    } else {
+      current.rows.push({ label: r[0], values: r.slice(1, 1 + current.columns.length) })
+    }
+  }
+  if (!sections.length) return { error: `The "${REPORT_TAB}" tab has no numbered sections (like "1 · Income summary").` }
+  return {
+    report: {
+      month: month ? sentence(month) : null,
+      prepared,
+      sections: sections.map((x) => ({ title: x.title, labelHeading: x.labelHeading ?? '', columns: x.columns ?? [], rows: x.rows, bullets: x.bullets })),
+    },
+  }
+}
+
+/** Finds a figure in the report by its row label (e.g. "Total income") and column (default: the first). */
+export function reportFigure(report, label, column = 0) {
+  for (const s of report?.sections ?? []) {
+    const row = s.rows.find((r) => r.label.toLowerCase().startsWith(label.toLowerCase()))
+    if (row) return row.values[column] || null
+  }
+  return null
 }
 
 // ---------- Financial Goals ----------
@@ -396,5 +517,46 @@ export function normalizeNetWorth(raw) {
     history: list(raw.history)
       .filter((m) => str(m.month) && num(m.netWorth) != null)
       .map((m) => ({ month: str(m.month), assets: num(m.assets), liabilities: num(m.liabilities), netWorth: num(m.netWorth), change: num(m.change) })),
+  }
+}
+
+/** Cleans saved investments data. null if there is none. */
+export function normalizeInvestments(raw) {
+  if (!raw || typeof raw !== 'object') return null
+  return {
+    accounts: list(raw.accounts)
+      .filter((a) => str(a.name))
+      .map((a) => ({
+        name: str(a.name),
+        institution: str(a.institution),
+        type: str(a.type),
+        balance: num(a.balance),
+        contributions: num(a.contributions),
+        updated: str(a.updated),
+        notes: str(a.notes),
+      })),
+    holdings: list(raw.holdings)
+      .filter((x) => str(x.account))
+      .map((x) => ({ account: str(x.account), ticker: str(x.ticker), name: str(x.name), shares: num(x.shares), notes: str(x.notes) })),
+    total: num(raw.total) ?? 0,
+  }
+}
+
+/** Cleans a saved monthly report. null if there is none. */
+export function normalizeReport(raw) {
+  if (!raw || typeof raw !== 'object') return null
+  const words = (v) => (Array.isArray(v) ? v.map((x) => (typeof x === 'string' ? x.slice(0, 500) : '')) : [])
+  return {
+    month: str(raw.month),
+    prepared: str(raw.prepared),
+    sections: list(raw.sections)
+      .filter((x) => str(x.title))
+      .map((x) => ({
+        title: str(x.title),
+        labelHeading: typeof x.labelHeading === 'string' ? x.labelHeading.slice(0, 100) : '',
+        columns: words(x.columns),
+        rows: list(x.rows).map((r) => ({ label: typeof r.label === 'string' ? r.label.slice(0, 200) : '', values: words(r.values) })),
+        bullets: words(x.bullets).filter(Boolean),
+      })),
   }
 }

@@ -61,6 +61,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D40 | Phone-friendly Settings | Phone only (the computer is unchanged). **Settings cards fold** like the Dashboard: Your name stays open; Categories, Sync, Install, Backup and Import bills start folded, and what you open is remembered on that device. **Category rows** show just colour, name and task count; **tapping one opens a full-screen form** with name, colour, Move up / Move down and Delete (Add category uses the same form) | Approved by Cameron ("Tap row to edit", "Fold the cards") |
 | D41 | Budget import buttons on a phone | Phone only (the computer still shows the buttons). The Budget page's Import plan / Import transactions / Connect spreadsheet (or Refresh now) buttons are replaced by **one "Import & sync" button**, which opens a full-screen list of the same actions, each with a one-line explanation. The month and numbers move up the page | Approved by Cameron ("One menu button") |
 | D42 | Phone: hide Home sections, Week Planner, lighter pop-ups | Phone only (the computer is unchanged). **Home hides sections instead of folding them**: an **Edit Home** button at the bottom opens on/off switches for each section (Today, Bills & payments and This week show at first; the rest are hidden), remembered on that phone. This replaces the fold-down cards from D38 on Home (Settings still folds). **The Planner opens on Week** (the computer still opens on Month). **Every pop-up is a panel that slides up from the bottom** with the page dimmed above it, instead of filling the screen; tap above it, press Cancel or swipe the title down to close. **The add-task form starts short** (Title, Due date, Category) with a **More options** link for the rest; a task that already uses other fields opens with everything shown | Approved by Cameron ("Edit Home switches", "Bottom panel", "Short form + More options", "All phone pop-ups") |
+| D43 | Investments and Monthly Report | Both are **read live from the spreadsheet** (read-only), like Net worth, Debt, Savings and Goals. **Investments** is a fifth tab in Other Financials: total, each account (institution, type, balance, "balance updated", contributions this year, notes) and the funds it holds (ticker, name, shares). Balances are the ones typed into the spreadsheet; they don't follow the market. The Dashboard's Other Financials card gains an **Investments** line. **Monthly Report** is its own page (sidebar / More): the spreadsheet's "Monthly Reports" tab shown as cards (income, spending, budget comparison, savings, net worth, debt & investments, insights) with Income, Spending, Net cash flow and Savings rate on top. It shows the month picked on the spreadsheet's Main Dashboard; the values are shown exactly as the spreadsheet shows them. On a phone, report tables become stacked rows | Approved by Cameron ("Tab in Other Financials", "Read the spreadsheet's tab", "Its own page", "Add Investments line") |
 | D13 | Spreadsheet task import | One-time import of all 25 tasks (Scheduled Date → due date, Description → notes, Task ID + repeat info noted in notes). The import file is kept **out of** the public repo | Personal financial details must never be in public code |
 
 **Small decisions Claude made (please review; easy to change):**
@@ -190,7 +191,8 @@ A personal productivity and life-management app: **one place to manage the impor
 | 21 | Phone-friendly Settings (foldable cards, tap a category to edit it full screen) | ✅ Built & tested |
 | 22 | Budget import buttons on a phone (one "Import & sync" menu) | ✅ Built & tested |
 | 23 | Phone: Edit Home switches, Planner opens on Week, bottom-panel pop-ups, short add-task form | ✅ Built & tested |
-| 24 | To be decided (see Future ideas) | ⏳ Next (discuss first) |
+| 24 | Investments tab (Other Financials) and Monthly Report page, live from the spreadsheet | ✅ Built & tested |
+| 25 | To be decided (see Future ideas) | ⏳ Next (discuss first) |
 
 ---
 
@@ -210,7 +212,7 @@ premium-planner/
 │   ├── favicon.svg         ← browser tab icon
 │   ├── manifest.webmanifest ← tells phones the app's name (Planner), icon and colors
 │   └── icons/              ← home-screen icons
-├── tests/e2e.mjs           ← browser click-through test (180 checks, including two pretend devices sharing a pretend Google Drive, a pretend Google Sheets, and opening with no internet)
+├── tests/e2e.mjs           ← browser click-through test (182 checks, including two pretend devices sharing a pretend Google Drive, a pretend Google Sheets, and opening with no internet)
 └── src/
     ├── main.jsx            ← starting point
     ├── service-worker.js   ← the offline helper (keeps the app's files so it opens with no internet)
@@ -235,7 +237,8 @@ premium-planner/
     │   ├── Bills.jsx       ← Bills page, bill form, "move your bills" review list, "Import bills" preview
     │   ├── Budget.jsx      ← Budget page, import pop-ups, Dashboard budget summary
     │   ├── Sync.jsx        ← sync status line, Settings card, phone notice, "which copy?" pop-up
-    │   ├── Finance.jsx     ← Other Financials page (Net worth, Debt, Savings, Goals tabs) + its Dashboard card
+    │   ├── Finance.jsx     ← Other Financials page (Net worth, Debt, Savings, Goals, Investments tabs) + its Dashboard card
+    │   ├── Report.jsx      ← Monthly Report page (the spreadsheet's Monthly Reports tab as cards)
     │   ├── NetWorthChart.jsx ← the net worth line chart (hover, keyboard, table view)
     │   ├── Install.jsx     ← "Install on this device" card + "new version is ready" bar
     │   ├── Habits.jsx      ← Habits & Routines page, habit/routine forms, Dashboard summary card
@@ -418,6 +421,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 21 | Dec 4, 2026 | Phone-friendly Settings: cards fold (page went from about 3 phone screens to 1), category rows open a full-screen edit form (rename, colour, move, delete); 2 new browser checks, 179 in all |
 | Step 22 | Dec 4, 2026 | Budget on a phone: the import/sync buttons moved behind one "Import & sync" button with a full-screen list of actions; 1 new browser check, 180 in all |
 | Step 23 | Dec 4, 2026 | Phone: Home sections hidden/shown with Edit Home switches; Planner opens on Week; pop-ups slide up from the bottom (swipe down to close); short add-task form with More options; phone checks rewritten, 180 in all |
+| Step 24 | Dec 4, 2026 | Investments tab in Other Financials (accounts, holdings, Dashboard line) and a Monthly Report page, both read live from the spreadsheet; phone tabs fit; 9 new logic tests (198), 2 new browser checks plus additions (182) |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
@@ -425,6 +429,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 ## 7. Outstanding issues & limitations
 
 - **Without sync, data lives in one browser.** With sync on, a copy is kept in your Google Drive. Backup files are still a good extra safety net.
+- **Monthly Report** shows one month at a time: the month picked on the spreadsheet's Main Dashboard (change it there, then Refresh now). **Investment balances** are the ones typed into the spreadsheet; they don't follow the market.
 - Opening the app in **two browser tabs at once** can cause one tab to overwrite the other's changes. Use one tab.
 - **Sync sign-in:** Google shows "Google hasn't verified this app" when signing in (normal for a personal app in Testing mode: choose Advanced → Continue). The sign-in lasts about an hour, then needs a click to renew. The sign-in pass is stored in this browser for that hour.
 - **Sync is whole-file:** edits on two devices while one is offline can't be merged; you choose one copy (the other is downloaded as a backup file).
@@ -457,5 +462,5 @@ All features requested from the TASK & TO-DO spreadsheet (order in D14) are now 
 - Reminders / notifications
 - Goals
 - Google Calendar connection
-- More finance modules (investments, monthly reports). Debt payoff and savings (Step 16), net worth and goals (Step 17) are done.
+- More finance modules (e.g. Account Balances, Annual Summary). Debt payoff and savings (Step 16), net worth and goals (Step 17), investments and the monthly report (Step 24) are done.
 - Fitness, reading, travel, bucket list, meal planning, studying, Air Force prep tracker

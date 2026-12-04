@@ -1,6 +1,6 @@
-// The Other Financials page (Net worth, Debt, Savings and Goals tabs) and its Dashboard card.
+// The Other Financials page (Net worth, Debt, Savings, Goals and Investments tabs) and its Dashboard card.
 // All numbers come from the spreadsheet's Net Worth Tracker, Debt Payoff Planner,
-// Savings Tracker and Financial Goals tabs, read-only.
+// Savings Tracker, Financial Goals and Investment Tracker tabs, read-only.
 
 import { useState } from 'react'
 import { formatLongDate, timeAgo } from '../lib/dates'
@@ -14,11 +14,12 @@ const TABS = [
   { id: 'debt', label: 'Debt' },
   { id: 'savings', label: 'Savings' },
   { id: 'goals', label: 'Goals' },
+  { id: 'investments', label: 'Investments' },
 ]
 
 export function FinanceView({ budget, sheets, now, onOpenBudget }) {
   const [tab, setTab] = useState('netWorth')
-  const hasData = Boolean(budget.debt || budget.savings || budget.goals || budget.netWorth)
+  const hasData = Boolean(budget.debt || budget.savings || budget.goals || budget.netWorth || budget.investments)
 
   const updated = sheets.connected
     ? `Live from "${sheets.sheet.title || 'your spreadsheet'}" · ${
@@ -77,8 +78,8 @@ export function FinanceView({ budget, sheets, now, onOpenBudget }) {
           <h3 className="card-title">{sheets.connected ? 'Nothing read yet' : 'Connect your spreadsheet'}</h3>
           <p className="card-text">
             {sheets.connected
-              ? 'Your net worth, debt, savings and goals show here once your spreadsheet\'s tabs have been read. Press Refresh now to try again.'
-              : 'Your net worth, debt payoff plan, savings and goals come straight from your spreadsheet\'s "Net Worth Tracker", "Debt Payoff Planner", "Savings Tracker" and "Financial Goals" tabs. Connect the spreadsheet on the Budget page first.'}
+              ? 'Your net worth, debt, savings, goals and investments show here once your spreadsheet\'s tabs have been read. Press Refresh now to try again.'
+              : 'Your net worth, debt payoff plan, savings, goals and investments come straight from your spreadsheet\'s "Net Worth Tracker", "Debt Payoff Planner", "Savings Tracker", "Financial Goals" and "Investment Tracker" tabs. Connect the spreadsheet on the Budget page first.'}
           </p>
           {!sheets.connected && (
             <button type="button" className="button button-primary" onClick={onOpenBudget}>
@@ -99,6 +100,7 @@ export function FinanceView({ budget, sheets, now, onOpenBudget }) {
           {tab === 'debt' && <DebtTab debt={budget.debt} />}
           {tab === 'savings' && <SavingsTab savings={budget.savings} />}
           {tab === 'goals' && <GoalsTab goals={budget.goals} />}
+          {tab === 'investments' && <InvestmentsTab investments={budget.investments} />}
         </>
       )}
     </div>
@@ -393,11 +395,72 @@ function GoalsTab({ goals }) {
   )
 }
 
+// ---------- Investments ----------
+
+const formatShares = (n) => n.toLocaleString(undefined, { maximumFractionDigits: 4 })
+
+function InvestmentsTab({ investments }) {
+  if (!investments) return <Missing what="investment" />
+  const added = investments.accounts.filter((a) => a.contributions != null)
+  return (
+    <div data-testid="investments-tab">
+      <section className="bill-stats finance-stats" aria-label="Investments at a glance">
+        <Stat label="Investments & retirement" value={formatMoney(investments.total)} tone="success" testId="stat-investments" />
+        <Stat label="Accounts" value={String(investments.accounts.length)} testId="stat-investment-accounts" />
+        {added.length > 0 && (
+          <Stat label="Added this year" value={formatMoney(added.reduce((c, a) => c + Math.round(a.contributions * 100), 0) / 100)} testId="stat-investments-added" />
+        )}
+      </section>
+      <p className="field-hint">Balances are the ones you type into the spreadsheet from your broker; they don&apos;t follow the market by themselves.</p>
+
+      <section className="task-section" aria-labelledby="invest-title">
+        <h2 className="section-title" id="invest-title">
+          Accounts <span className="section-count">{investments.accounts.length}</span>
+        </h2>
+        <ul className="finance-list">
+          {investments.accounts.map((a) => {
+            const holds = investments.holdings.filter((h) => h.account === a.name)
+            return (
+              <li key={a.name} className="finance-card" data-testid="investment-card">
+                <div className="finance-card-top">
+                  <div className="finance-card-name">
+                    <span className="finance-name">{a.name}</span>
+                    {(a.institution || a.type) && <span className="finance-sub">{[a.institution, a.type].filter(Boolean).join(' · ')}</span>}
+                  </div>
+                  <span className="finance-amount">{money(a.balance)}</span>
+                </div>
+                {holds.length > 0 && (
+                  <ul className="holding-list" aria-label={`What ${a.name} holds`}>
+                    {holds.map((h) => (
+                      <li key={`${h.ticker}-${h.name}`} className="holding-row" data-testid="holding">
+                        {h.ticker && <span className="holding-ticker">{h.ticker}</span>}
+                        <span className="holding-name">{h.name}</span>
+                        {h.shares != null && <span className="holding-shares">{formatShares(h.shares)} shares</span>}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {(a.updated || a.contributions != null) && (
+                  <dl className="finance-facts">
+                    {a.contributions != null && <Fact label="Added this year" value={formatMoney(a.contributions)} />}
+                    {a.updated && <Fact label="Balance updated" value={a.updated} />}
+                  </dl>
+                )}
+                {a.notes && <p className="finance-notes">{a.notes}</p>}
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+    </div>
+  )
+}
+
 // ---------- Dashboard card ----------
 
 export function FinanceSummary({ budget }) {
-  const { debt, savings, netWorth } = budget
-  if (!debt && !savings && !netWorth)
+  const { debt, savings, netWorth, investments } = budget
+  if (!debt && !savings && !netWorth && !investments)
     return (
       <p className="dash-sub" data-testid="finance-summary">
         Connect your spreadsheet on the Budget page to see your net worth, debt and savings here.
@@ -427,6 +490,12 @@ export function FinanceSummary({ budget }) {
         <li className="dash-row">
           <span className="dash-title">Savings</span>
           <span className="dash-amount">{formatMoney(savings.total, { whole: true })}</span>
+        </li>
+      )}
+      {investments && (
+        <li className="dash-row">
+          <span className="dash-title">Investments</span>
+          <span className="dash-amount">{formatMoney(investments.total, { whole: true })}</span>
         </li>
       )}
     </ul>

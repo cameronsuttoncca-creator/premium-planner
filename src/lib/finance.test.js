@@ -6,13 +6,18 @@ import {
   money,
   normalizeDebt,
   normalizeGoals,
+  normalizeInvestments,
   normalizeNetWorth,
+  normalizeReport,
   normalizeSavings,
   parseDebtRows,
   parseGoalsRows,
+  parseInvestmentRows,
   parseNetWorthRows,
+  parseReportRows,
   parseSavingsRows,
   percent,
+  reportFigure,
 } from './finance'
 import { emptyBudget, normalizeBudget, replaceFinance } from './budget'
 
@@ -249,5 +254,125 @@ describe('the Net Worth Tracker tab', () => {
     expect(b.goals).toBe(goals)
     expect(normalizeBudget(JSON.parse(JSON.stringify(b))).netWorth).toEqual(netWorth)
     expect(normalizeBudget({}).goals).toBeNull()
+  })
+})
+
+// ---------- Investment Tracker and Monthly Reports (made-up names and amounts) ----------
+
+const INVEST_ROWS = [
+  ['  INVESTMENT TRACKER'],
+  ['  Accounts and what each one holds.'],
+  [],
+  ['  ACCOUNTS'],
+  ['Account', 'Institution', 'Type', 'Balance (you enter)', 'Contributions YTD', 'Last Updated', 'Notes'],
+  ['Test Brokerage', 'Test Broker', 'Taxable Brokerage', '$100.50', '–', '11/01/2026'],
+  ['Test IRA', 'Test Broker', 'Roth IRA', '$1,200.25', '$300.00', '11/02/2026', 'Max out yearly'],
+  [],
+  ['Total', '', '', '$1,300.75', '–'],
+  ['Type each balance from your broker.'],
+  [],
+  ['  HOLDINGS'],
+  ['Account', 'Ticker', 'Name', 'Shares', 'Notes'],
+  ['Test Brokerage', 'AAA', 'Made-up Bond Fund', '0.1500'],
+  ['Test IRA', 'BBB', 'Made-up World Fund', '1,021.0140'],
+]
+
+describe('the Investment Tracker tab', () => {
+  it('reads each account, its balance and the total', () => {
+    const { investments } = parseInvestmentRows(INVEST_ROWS)
+    expect(investments.accounts).toEqual([
+      { name: 'Test Brokerage', institution: 'Test Broker', type: 'Taxable Brokerage', balance: 100.5, contributions: null, updated: '11/01/2026', notes: null },
+      { name: 'Test IRA', institution: 'Test Broker', type: 'Roth IRA', balance: 1200.25, contributions: 300, updated: '11/02/2026', notes: 'Max out yearly' },
+    ])
+    expect(investments.total).toBe(1300.75)
+  })
+
+  it('reads the holdings under each account', () => {
+    const { investments } = parseInvestmentRows(INVEST_ROWS)
+    expect(investments.holdings).toEqual([
+      { account: 'Test Brokerage', ticker: 'AAA', name: 'Made-up Bond Fund', shares: 0.15, notes: null },
+      { account: 'Test IRA', ticker: 'BBB', name: 'Made-up World Fund', shares: 1021.014, notes: null },
+    ])
+  })
+
+  it('works without a holdings table, and explains a missing accounts table', () => {
+    expect(parseInvestmentRows(INVEST_ROWS.slice(0, 10)).investments.holdings).toEqual([])
+    expect(parseInvestmentRows([['hello']]).error).toMatch(/Investment Tracker.*Account and Institution/)
+  })
+
+  it('survives saving and loading, and is kept with the budget', () => {
+    const { investments } = parseInvestmentRows(INVEST_ROWS)
+    expect(normalizeInvestments(JSON.parse(JSON.stringify(investments)))).toEqual(investments)
+    expect(normalizeInvestments(null)).toBe(null)
+    const b = replaceFinance(emptyBudget(), { investments })
+    expect(normalizeBudget(JSON.parse(JSON.stringify(b))).investments).toEqual(investments)
+  })
+})
+
+const REPORT_ROWS = [
+  ['', 'MONTHLY FINANCIAL REPORT — MARCH 2027'],
+  ['', 'Prepared March 3, 2027  ·  change the month on Main Dashboard (D4)'],
+  [],
+  [],
+  ['', '1 · INCOME SUMMARY'],
+  ['', '', 'This Month', 'Prior Month', 'Change'],
+  ['', 'Paychecks', '$1,000.00', '$900.00', '$100.00'],
+  ['', 'Other income', '-$0.00', '$0.00', '–'],
+  ['', 'Total income', '$1,000.00', '$900.00', '$100.00'],
+  [],
+  ['', '2 · BUDGET COMPARISON (TOP CATEGORIES)'],
+  ['', 'Category', 'Actual', 'Budget', 'Status'],
+  ['', 'Snacks', '$50', '$40', 'Over Budget'],
+  [],
+  [],
+  ['', 'All categories', '$50', '$40', 'Over Budget'],
+  [],
+  ['', '3 · SAVINGS REPORT'],
+  ['', '', 'This Month'],
+  ['', 'Net cash flow (income − spending)', '$950.00'],
+  ['', 'Savings rate', '95.0%'],
+  [],
+  ['', '4 · INSIGHTS'],
+  ['', '• Cash flow: up this month.'],
+  ['', '• Spending: one category over budget.'],
+]
+
+describe('the Monthly Reports tab', () => {
+  it('reads the month, when it was prepared, and each section as a small table', () => {
+    const { report } = parseReportRows(REPORT_ROWS)
+    expect(report.month).toBe('March 2027')
+    expect(report.prepared).toBe('Prepared March 3, 2027')
+    expect(report.sections.map((x) => x.title)).toEqual(['Income summary', 'Budget comparison (top categories)', 'Savings report', 'Insights'])
+    const income = report.sections[0]
+    expect(income.columns).toEqual(['This Month', 'Prior Month', 'Change'])
+    expect(income.rows[1]).toEqual({ label: 'Other income', values: ['$0.00', '$0.00', ''] }) // "-$0.00" and dashes tidied
+    const budget = report.sections[1]
+    expect(budget.labelHeading).toBe('Category')
+    expect(budget.rows.map((r) => r.label)).toEqual(['Snacks', 'All categories']) // blank rows skipped
+  })
+
+  it('reads the insights as a list', () => {
+    const { report } = parseReportRows(REPORT_ROWS)
+    expect(report.sections[3].bullets).toEqual(['Cash flow: up this month.', 'Spending: one category over budget.'])
+    expect(report.sections[3].rows).toEqual([])
+  })
+
+  it('finds figures by their label', () => {
+    const { report } = parseReportRows(REPORT_ROWS)
+    expect(reportFigure(report, 'Total income')).toBe('$1,000.00')
+    expect(reportFigure(report, 'Total income', 1)).toBe('$900.00')
+    expect(reportFigure(report, 'Savings rate')).toBe('95.0%')
+    expect(reportFigure(report, 'Nothing like this')).toBe(null)
+  })
+
+  it('explains a tab it cannot read', () => {
+    expect(parseReportRows([['hello']]).error).toMatch(/Monthly Reports/)
+    expect(parseReportRows(REPORT_ROWS.slice(0, 3)).error).toMatch(/numbered sections/)
+  })
+
+  it('survives saving and loading', () => {
+    const { report } = parseReportRows(REPORT_ROWS)
+    expect(normalizeReport(JSON.parse(JSON.stringify(report)))).toEqual(report)
+    expect(normalizeReport('nope')).toBe(null)
   })
 })
