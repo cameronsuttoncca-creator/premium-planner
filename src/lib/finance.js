@@ -1,12 +1,14 @@
-// Debt payoff and savings, read from your spreadsheet's "Debt Payoff Planner" and
-// "Savings Tracker" tabs. The spreadsheet does all the math (strategy, payoff dates,
-// interest); the app only shows it. Tables are found by their column names, so
+// Other financials, read from your spreadsheet's "Net Worth Tracker", "Debt Payoff Planner",
+// "Savings Tracker" and "Financial Goals" tabs. The spreadsheet does all the math
+// (strategy, payoff dates, interest, goal status); the app only shows it. Tables are found by their column names, so
 // moving rows or columns around in the spreadsheet doesn't break anything.
 
 import { parseSignedAmount } from './money'
 
 export const DEBT_TAB = 'Debt Payoff Planner'
 export const SAVINGS_TAB = 'Savings Tracker'
+export const GOALS_TAB = 'Financial Goals'
+export const NET_WORTH_TAB = 'Net Worth Tracker'
 
 const clean = (cell) => String(cell ?? '').trim()
 const key = (cell) => clean(cell).toLowerCase().replace(/\s+/g, ' ')
@@ -195,6 +197,99 @@ function total(list) {
   return list.reduce((cents, a) => cents + Math.round((a ?? 0) * 100), 0) / 100
 }
 
+// ---------- Financial Goals ----------
+
+/** Reads the Financial Goals tab. Returns { goals } or { error }. */
+export function parseGoalsRows(rows) {
+  const table = findTable(rows, ['goal', 'target amount'])
+  if (!table) return { error: `The "${GOALS_TAB}" tab has no table with Goal and Target Amount columns.` }
+  const { at, col } = table
+  const c = {
+    name: col('goal'),
+    account: col('linked account'),
+    target: col('target amount'),
+    current: col('current savings'),
+    remaining: col('remaining'),
+    monthly: col('monthly used', 'planned monthly'),
+    targetDate: col('target date'),
+    percent: col('complete'),
+    estimate: col('est. completion'),
+    needed: col('needed / month', 'needed/month'),
+    status: col('status'),
+    notes: col('notes'),
+  }
+  const items = tableBody(rows, at, c.name)
+    .filter((row) => text(cell(row, c.name)))
+    .map((row) => ({
+      name: text(cell(row, c.name)),
+      account: text(cell(row, c.account)),
+      target: money(cell(row, c.target)),
+      current: money(cell(row, c.current)),
+      remaining: money(cell(row, c.remaining)),
+      monthly: money(cell(row, c.monthly)),
+      targetDate: text(cell(row, c.targetDate)),
+      percent: percent(cell(row, c.percent)),
+      estimate: text(cell(row, c.estimate)),
+      needed: money(cell(row, c.needed)),
+      status: text(cell(row, c.status)),
+      notes: text(cell(row, c.notes)),
+    }))
+  const target = total(items.map((g) => g.target))
+  const saved = total(items.map((g) => g.current))
+  return {
+    goals: {
+      items,
+      target,
+      saved,
+      percent: target > 0 ? Math.round((saved / target) * 100) : null,
+      behind: items.filter((g) => /behind/i.test(g.status ?? '')).length,
+    },
+  }
+}
+
+// ---------- Net Worth Tracker ----------
+
+/** Reads the Net Worth Tracker tab: the live statement and the month-end history. Returns { netWorth } or { error }. */
+export function parseNetWorthRows(rows) {
+  const table = findTable(rows, ['item', 'amount'])
+  if (!table) return { error: `The "${NET_WORTH_TAB}" tab has no table with Item and Amount columns.` }
+  const assets = []
+  const liabilities = []
+  let section = null
+  const totals = { assets: null, liabilities: null, netWorth: null, ratio: null }
+  for (const row of rows.slice(table.at + 1)) {
+    const label = text(row[0])
+    if (!label) continue
+    const k = key(label)
+    if (k.startsWith('month-end') || label.length > 60) break // past the statement
+    if (k === 'assets' || k === 'liabilities') section = k
+    else if (k === 'total assets') totals.assets = money(row[1])
+    else if (k === 'total liabilities') totals.liabilities = money(row[1])
+    else if (k === 'net worth') totals.netWorth = money(row[1])
+    else if (k === 'debt-to-asset ratio') {
+      totals.ratio = percent(row[1])
+      break
+    } else if (section) (section === 'assets' ? assets : liabilities).push({ name: label, amount: money(row[1]) })
+  }
+  if (totals.assets == null) totals.assets = total(assets.map((a) => a.amount))
+  if (totals.liabilities == null) totals.liabilities = total(liabilities.map((a) => a.amount))
+  if (totals.netWorth == null) totals.netWorth = Math.round((totals.assets - totals.liabilities) * 100) / 100
+
+  // Month-end history (months with a net worth only).
+  const history = []
+  const h = findTable(rows, ['month-end', 'net worth'])
+  if (h) {
+    const c = { month: h.col('month-end'), assets: h.col('assets'), liabilities: h.col('liabilities'), netWorth: h.col('net worth'), change: h.col('change') }
+    for (const row of rows.slice(h.at + 1)) {
+      const netWorth = money(cell(row, c.netWorth))
+      const month = text(cell(row, c.month))
+      if (!month || netWorth == null) continue
+      history.push({ month, assets: money(cell(row, c.assets)), liabilities: money(cell(row, c.liabilities)), netWorth, change: money(cell(row, c.change)) })
+    }
+  }
+  return { netWorth: { ...totals, assetItems: assets, liabilityItems: liabilities, history } }
+}
+
 // ---------- Saved data ----------
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
@@ -257,5 +352,49 @@ export function normalizeSavings(raw) {
       })),
     total: num(raw.total) ?? 0,
     interest: num(raw.interest) ?? 0,
+  }
+}
+
+/** Cleans saved goals data. null if there is none. */
+export function normalizeGoals(raw) {
+  if (!raw || typeof raw !== 'object') return null
+  return {
+    items: list(raw.items)
+      .filter((g) => str(g.name))
+      .map((g) => ({
+        name: str(g.name),
+        account: str(g.account),
+        target: num(g.target),
+        current: num(g.current),
+        remaining: num(g.remaining),
+        monthly: num(g.monthly),
+        targetDate: str(g.targetDate),
+        percent: num(g.percent),
+        estimate: str(g.estimate),
+        needed: num(g.needed),
+        status: str(g.status),
+        notes: str(g.notes),
+      })),
+    target: num(raw.target) ?? 0,
+    saved: num(raw.saved) ?? 0,
+    percent: num(raw.percent),
+    behind: num(raw.behind) ?? 0,
+  }
+}
+
+/** Cleans saved net worth data. null if there is none. */
+export function normalizeNetWorth(raw) {
+  if (!raw || typeof raw !== 'object') return null
+  const items = (v) => list(v).filter((i) => str(i.name)).map((i) => ({ name: str(i.name), amount: num(i.amount) }))
+  return {
+    assets: num(raw.assets),
+    liabilities: num(raw.liabilities),
+    netWorth: num(raw.netWorth),
+    ratio: num(raw.ratio),
+    assetItems: items(raw.assetItems),
+    liabilityItems: items(raw.liabilityItems),
+    history: list(raw.history)
+      .filter((m) => str(m.month) && num(m.netWorth) != null)
+      .map((m) => ({ month: str(m.month), assets: num(m.assets), liabilities: num(m.liabilities), netWorth: num(m.netWorth), change: num(m.change) })),
   }
 }

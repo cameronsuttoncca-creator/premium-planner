@@ -1,5 +1,5 @@
-// The live connection to your spreadsheet: reads the Transactions, Debt Payoff Planner
-// and Savings Tracker tabs straight from Google Sheets (read-only) when the app opens,
+// The live connection to your spreadsheet: reads the Transactions, Net Worth Tracker,
+// Debt Payoff Planner, Savings Tracker and Financial Goals tabs straight from Google Sheets (read-only) when the app opens,
 // when you come back to it (at most every 10 minutes), and when you press "Refresh now".
 // If something goes wrong, the last good numbers are kept and a message says what to fix.
 
@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { parseSheetLink, parseTransactionRows, sameTransactions } from '../lib/budget'
 import { SHEETS_SCOPE, SignInNeeded } from '../lib/googleApi'
 import { sheetTitle, tabRows, transactionRows } from '../lib/sheets'
-import { DEBT_TAB, SAVINGS_TAB, parseDebtRows, parseSavingsRows } from '../lib/finance'
+import { DEBT_TAB, GOALS_TAB, NET_WORTH_TAB, SAVINGS_TAB, parseDebtRows, parseGoalsRows, parseNetWorthRows, parseSavingsRows } from '../lib/finance'
 import { stableStringify } from '../lib/sync'
 
 export const REFRESH_EVERY_MS = 10 * 60 * 1000
@@ -28,9 +28,9 @@ export function useSheets(budget, actions, google) {
   const busy = useRef(false)
   const [status, setStatus] = useState('idle') // idle | refreshing | sign-in | error
   const [error, setError] = useState(null)
-  const [financeError, setFinanceError] = useState(null) // a problem with the Debt or Savings tab
+  const [financeError, setFinanceError] = useState(null) // a problem with the Net Worth, Debt, Savings or Goals tab
   const forceNext = useRef(false) // read everything right after linking a spreadsheet
-  const financeTried = useRef(false) // read debt & savings once even within 10 minutes, if never read before
+  const financeTried = useRef(false) // read the other tabs once even within 10 minutes, if never read before
   const [checkedAt, setCheckedAt] = useState(loadChecked)
   const checkedRef = useRef(checkedAt)
 
@@ -45,7 +45,7 @@ export function useSheets(budget, actions, google) {
     }
   }, [])
 
-  /** Read the Debt Payoff Planner and Savings Tracker tabs; a problem with one doesn't stop the other. */
+  /** Read the Debt, Savings, Goals and Net Worth tabs; a problem with one doesn't stop the others. */
   const readFinance = useCallback(
     async (token, id) => {
       const found = {}
@@ -53,6 +53,8 @@ export function useSheets(budget, actions, google) {
       for (const [tab, parse, field] of [
         [DEBT_TAB, parseDebtRows, 'debt'],
         [SAVINGS_TAB, parseSavingsRows, 'savings'],
+        [GOALS_TAB, parseGoalsRows, 'goals'],
+        [NET_WORTH_TAB, parseNetWorthRows, 'netWorth'],
       ]) {
         try {
           const result = parse(await tabRows(token, id, tab))
@@ -63,8 +65,8 @@ export function useSheets(budget, actions, google) {
           problems.push(e.message)
         }
       }
-      if (found.debt || found.savings) actions.replaceFinance(found)
-      setFinanceError(problems.length ? `${problems.join(' ')} The last debt and savings numbers are kept.` : null)
+      if (Object.keys(found).length) actions.replaceFinance(found)
+      setFinanceError(problems.length ? `${problems.join(' ')} The last numbers from that tab are kept.` : null)
     },
     [actions],
   )
@@ -74,7 +76,8 @@ export function useSheets(budget, actions, google) {
     async ({ force = false } = {}) => {
       const sheet = budgetRef.current.sheet
       if (!sheet) return
-      const neverRead = !financeTried.current && (!budgetRef.current.debt || !budgetRef.current.savings)
+      const b = budgetRef.current
+      const neverRead = !financeTried.current && (!b.debt || !b.savings || !b.goals || !b.netWorth)
       force = force || forceNext.current || neverRead
       const token = google.getToken(SHEETS_SCOPE)
       if (!token) return setStatus('sign-in')

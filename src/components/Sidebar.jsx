@@ -11,7 +11,7 @@ const MAIN_ITEMS = [
   { id: 'habits', label: 'Habits & Routines', Icon: TargetIcon },
   { id: 'bills', label: 'Bills', Icon: ReceiptIcon },
   { id: 'budget', label: 'Budget', Icon: WalletIcon },
-  { id: 'finance', label: 'Debt & Savings', Icon: TrendIcon },
+  { id: 'finance', label: 'Other Financials', Icon: TrendIcon },
   { id: 'completed', label: 'Completed', Icon: ArchiveIcon },
 ]
 

@@ -1,20 +1,24 @@
-// The Debt & Savings page (two tabs) and its Dashboard card. All numbers come from
-// the spreadsheet's Debt Payoff Planner and Savings Tracker tabs, read-only.
+// The Other Financials page (Net worth, Debt, Savings and Goals tabs) and its Dashboard card.
+// All numbers come from the spreadsheet's Net Worth Tracker, Debt Payoff Planner,
+// Savings Tracker and Financial Goals tabs, read-only.
 
 import { useState } from 'react'
 import { formatLongDate, timeAgo } from '../lib/dates'
 import { formatMoney } from '../lib/money'
 import { Stat } from './Budget'
+import { NetWorthChart } from './NetWorthChart'
 
 const money = (n, opts) => (n == null ? '—' : formatMoney(n, opts))
 const TABS = [
+  { id: 'netWorth', label: 'Net worth' },
   { id: 'debt', label: 'Debt' },
   { id: 'savings', label: 'Savings' },
+  { id: 'goals', label: 'Goals' },
 ]
 
 export function FinanceView({ budget, sheets, now, onOpenBudget }) {
-  const [tab, setTab] = useState('debt')
-  const hasData = Boolean(budget.debt || budget.savings)
+  const [tab, setTab] = useState('netWorth')
+  const hasData = Boolean(budget.debt || budget.savings || budget.goals || budget.netWorth)
 
   const updated = sheets.connected
     ? `Live from "${sheets.sheet.title || 'your spreadsheet'}" · ${
@@ -27,7 +31,7 @@ export function FinanceView({ budget, sheets, now, onOpenBudget }) {
       <header className="view-header">
         <div>
           <p className="eyebrow">{formatLongDate(now)}</p>
-          <h1>Debt &amp; Savings</h1>
+          <h1>Other Financials</h1>
           <p className="subtitle" data-testid="finance-updated">
             {updated}
           </p>
@@ -73,8 +77,8 @@ export function FinanceView({ budget, sheets, now, onOpenBudget }) {
           <h3 className="card-title">{sheets.connected ? 'Nothing read yet' : 'Connect your spreadsheet'}</h3>
           <p className="card-text">
             {sheets.connected
-              ? 'Your debt and savings show here once the "Debt Payoff Planner" and "Savings Tracker" tabs have been read. Press Refresh now to try again.'
-              : 'Your debt payoff plan and savings come straight from your spreadsheet\'s "Debt Payoff Planner" and "Savings Tracker" tabs. Connect the spreadsheet on the Budget page first.'}
+              ? 'Your net worth, debt, savings and goals show here once your spreadsheet\'s tabs have been read. Press Refresh now to try again.'
+              : 'Your net worth, debt payoff plan, savings and goals come straight from your spreadsheet\'s "Net Worth Tracker", "Debt Payoff Planner", "Savings Tracker" and "Financial Goals" tabs. Connect the spreadsheet on the Budget page first.'}
           </p>
           {!sheets.connected && (
             <button type="button" className="button button-primary" onClick={onOpenBudget}>
@@ -91,7 +95,10 @@ export function FinanceView({ budget, sheets, now, onOpenBudget }) {
               </button>
             ))}
           </div>
-          {tab === 'debt' ? <DebtTab debt={budget.debt} /> : <SavingsTab savings={budget.savings} />}
+          {tab === 'netWorth' && <NetWorthTab netWorth={budget.netWorth} />}
+          {tab === 'debt' && <DebtTab debt={budget.debt} />}
+          {tab === 'savings' && <SavingsTab savings={budget.savings} />}
+          {tab === 'goals' && <GoalsTab goals={budget.goals} />}
         </>
       )}
     </div>
@@ -262,18 +269,148 @@ function SavingsTab({ savings }) {
   )
 }
 
+// ---------- Net worth ----------
+
+const share = (amount, of) => (amount != null && of ? `${Math.round((amount / of) * 1000) / 10}%` : '')
+
+/** One side of the net worth statement: what you own, or what you owe. */
+function Breakdown({ title, items, sum, testId }) {
+  const shown = items.filter((i) => i.amount)
+  return (
+    <section className="finance-card" aria-label={title} data-testid={testId}>
+      <h3 className="finance-name">{title}</h3>
+      {shown.length === 0 ? (
+        <p className="card-text muted">Nothing listed.</p>
+      ) : (
+        <ul className="networth-list">
+          {shown.map((i) => (
+            <li key={i.name} className="networth-row">
+              <span>{i.name}</span>
+              <span className="networth-share">{share(i.amount, sum)}</span>
+              <span className="networth-amount">{formatMoney(i.amount)}</span>
+            </li>
+          ))}
+          <li className="networth-row is-total">
+            <span>Total</span>
+            <span />
+            <span className="networth-amount">{formatMoney(sum ?? 0)}</span>
+          </li>
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function NetWorthTab({ netWorth }) {
+  if (!netWorth) return <Missing what="net worth" />
+  return (
+    <div data-testid="networth-tab">
+      <section className="bill-stats finance-stats" aria-label="Net worth at a glance">
+        <Stat label="Net worth" value={money(netWorth.netWorth)} tone={netWorth.netWorth < 0 ? 'danger' : 'success'} testId="stat-net-worth" />
+        <Stat label="What you own" value={money(netWorth.assets)} testId="stat-assets" />
+        <Stat label="What you owe" value={money(netWorth.liabilities)} testId="stat-liabilities" />
+        {netWorth.ratio != null && <Stat label="Debt-to-asset ratio" value={`${netWorth.ratio}%`} testId="stat-ratio" />}
+      </section>
+
+      <section className="task-section" aria-labelledby="nw-chart-title">
+        <h2 className="section-title" id="nw-chart-title">
+          Net worth by month-end
+        </h2>
+        <NetWorthChart history={netWorth.history} />
+      </section>
+
+      <section className="task-section" aria-label="Breakdown">
+        <h2 className="section-title">Breakdown</h2>
+        <div className="finance-list">
+          <Breakdown title="What you own (assets)" items={netWorth.assetItems} sum={netWorth.assets} testId="assets-list" />
+          <Breakdown title="What you owe (liabilities)" items={netWorth.liabilityItems} sum={netWorth.liabilities} testId="liabilities-list" />
+        </div>
+      </section>
+    </div>
+  )
+}
+
+// ---------- Goals ----------
+
+const STATUS_TONE = [
+  [/behind|off track|overdue/i, 'danger'],
+  [/not funded|no contributions|paused/i, 'warning'],
+  [/on track|ahead|complete|done|reached/i, 'success'],
+]
+const statusTone = (status) => STATUS_TONE.find(([re]) => re.test(status ?? ''))?.[1] ?? 'neutral'
+
+function GoalsTab({ goals }) {
+  if (!goals) return <Missing what="goals" />
+  return (
+    <div data-testid="goals-tab">
+      <section className="bill-stats finance-stats" aria-label="Goals at a glance">
+        <Stat label={`Saved toward goals · of ${formatMoney(goals.target, { whole: true })}`} value={formatMoney(goals.saved)} tone="success" testId="stat-goals-saved" />
+        <Stat label="Overall progress" value={goals.percent != null ? `${goals.percent}%` : '—'} testId="stat-goals-progress" />
+        <Stat label="Behind schedule" value={String(goals.behind)} tone={goals.behind > 0 ? 'danger' : undefined} testId="stat-goals-behind" />
+      </section>
+
+      <section className="task-section" aria-labelledby="goals-title">
+        <h2 className="section-title" id="goals-title">
+          Your goals <span className="section-count">{goals.items.length}</span>
+        </h2>
+        <ul className="finance-list">
+          {goals.items.map((g) => {
+            const pct = g.percent ?? (g.target ? Math.round(((g.current ?? 0) / g.target) * 100) : null)
+            return (
+              <li key={g.name} className="finance-card" data-testid="goal-card">
+                <div className="finance-card-top">
+                  <div className="finance-card-name">
+                    <span className="finance-name">{g.name}</span>
+                    {g.status && <span className={`goal-status tone-${statusTone(g.status)}`}>{g.status}</span>}
+                    {g.account && g.account !== g.name && <span className="finance-sub">Saved in {g.account}</span>}
+                  </div>
+                  <span className="finance-amount">{formatMoney(g.current ?? 0)}</span>
+                </div>
+                <div className="finance-goal">
+                  <div className="finance-goal-text">
+                    <span>{pct != null ? `${pct}% done` : ''}</span>
+                    <span>of {money(g.target, { whole: true })}</span>
+                  </div>
+                  {pct != null && (
+                    <div className="progress-track" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${g.name} progress`}>
+                      <div className="progress-fill" style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} />
+                    </div>
+                  )}
+                </div>
+                <dl className="finance-facts">
+                  {g.remaining != null && <Fact label="Still to save" value={formatMoney(g.remaining)} />}
+                  {g.needed != null && <Fact label="Needed a month" value={formatMoney(g.needed)} />}
+                  {g.targetDate && <Fact label="Target date" value={g.targetDate} />}
+                  {g.estimate && <Fact label="On pace to finish" value={g.estimate} />}
+                </dl>
+                {g.notes && <p className="finance-notes">{g.notes}</p>}
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+    </div>
+  )
+}
+
 // ---------- Dashboard card ----------
 
 export function FinanceSummary({ budget }) {
-  const { debt, savings } = budget
-  if (!debt && !savings)
+  const { debt, savings, netWorth } = budget
+  if (!debt && !savings && !netWorth)
     return (
       <p className="dash-sub" data-testid="finance-summary">
-        Connect your spreadsheet on the Budget page to see your debt and savings here.
+        Connect your spreadsheet on the Budget page to see your net worth, debt and savings here.
       </p>
     )
   return (
     <ul className="dash-list" data-testid="finance-summary">
+      {netWorth && (
+        <li className="dash-row">
+          <span className="dash-title">Net worth</span>
+          <span className={`dash-amount ${netWorth.netWorth < 0 ? 'is-negative' : ''}`}>{money(netWorth.netWorth, { whole: true })}</span>
+        </li>
+      )}
       {debt && (
         <li className="dash-row">
           <span className="dash-title">Total debt</span>

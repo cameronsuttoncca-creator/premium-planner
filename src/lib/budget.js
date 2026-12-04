@@ -13,7 +13,7 @@ import { normalizeAmount, parseSignedAmount } from './money'
 
 export { parseSignedAmount }
 import { isValidDateKey } from './dates'
-import { normalizeDebt, normalizeSavings } from './finance'
+import { normalizeDebt, normalizeGoals, normalizeNetWorth, normalizeSavings } from './finance'
 
 export const NEAR_LIMIT = 0.85
 export const GROUPS = [
@@ -41,7 +41,7 @@ export function defaultBudgetCategories() {
 }
 
 export function emptyBudget() {
-  return { categories: defaultBudgetCategories(), plans: {}, transactions: [], importedAt: null, sheet: null, debt: null, savings: null }
+  return { categories: defaultBudgetCategories(), plans: {}, transactions: [], importedAt: null, sheet: null, debt: null, savings: null, goals: null, netWorth: null }
 }
 
 const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
@@ -103,9 +103,12 @@ export function normalizeBudget(raw) {
       raw.sheet && typeof raw.sheet.id === 'string' && SHEET_ID.test(raw.sheet.id)
         ? { id: raw.sheet.id, title: typeof raw.sheet.title === 'string' ? raw.sheet.title : '' }
         : null,
-    // From the spreadsheet's Debt Payoff Planner and Savings Tracker tabs (null until read).
+    // From the spreadsheet's Debt Payoff Planner, Savings Tracker, Financial Goals and
+    // Net Worth Tracker tabs (null until read).
     debt: normalizeDebt(raw.debt),
     savings: normalizeSavings(raw.savings),
+    goals: normalizeGoals(raw.goals),
+    netWorth: normalizeNetWorth(raw.netWorth),
   }
 }
 
@@ -407,12 +410,14 @@ export function connectSheet(budget, sheet, transactions, now = new Date()) {
   return { ...replaceTransactions(budget, transactions, now), sheet: { id: sheet.id, title: sheet.title ?? '' } }
 }
 
-/** New debt and/or savings numbers from the spreadsheet (a missing one is left as it was). */
-export function replaceFinance(budget, { debt, savings }) {
-  return { ...budget, ...(debt ? { debt } : {}), ...(savings ? { savings } : {}) }
+/** New numbers from the spreadsheet's other tabs ({ debt, savings, goals, netWorth }); missing ones are left as they were. */
+export function replaceFinance(budget, found) {
+  const next = { ...budget }
+  for (const field of ['debt', 'savings', 'goals', 'netWorth']) if (found[field]) next[field] = found[field]
+  return next
 }
 
-/** Unlink the spreadsheet. The transactions, debt and savings already brought in are kept. */
+/** Unlink the spreadsheet. The transactions and other numbers already brought in are kept. */
 export const disconnectSheet = (budget) => ({ ...budget, sheet: null })
 
 // ---------- Importing a budget plan (a private file made from the Monthly Budget tab) ----------

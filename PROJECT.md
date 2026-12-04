@@ -53,6 +53,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D32 | Live budget from the spreadsheet | The Budget page reads the spreadsheet's **Transactions tab straight from Google Sheets**, read-only (Google permission `spreadsheets.readonly`; the app can't change any spreadsheet). You **paste the spreadsheet's link once** ("Connect spreadsheet"); the link is saved with your data and syncs, never in the code. Same rules as the CSV import; each refresh replaces the transactions. Refreshes **when the app opens or you come back to it (at most every 10 minutes)** and with **Refresh now**. **Plans stay in the app** (not read live). **One Google sign-in** covers sync and Sheets (works with sync off). CSV import stays as a fallback when no spreadsheet is connected; **Disconnect spreadsheet** keeps the transactions. If reading fails, the **last good transactions are kept** with a message saying what to fix. Free | Approved by Cameron |
 | D33 | Install on your phone | The app can be **installed** (home-screen icon named **Planner**, opens full screen, navy colors) and **opens with no internet** after the first visit. Built **without new software**: a small offline helper (`src/service-worker.js`) that build settings fill in with the list of files. A new published version downloads quietly and **waits**: a bar at the bottom says **A new version is ready → Reload**. Settings has an **Install on this device** card: an **Install app** button when Chrome offers it, otherwise **Android steps** (⋮ menu → Add to home screen). Free | Approved by Cameron |
 | D34 | Debt & Savings | One **Debt & Savings** menu item with **Debt / Savings** tabs. Numbers are read **live from the spreadsheet's "Debt Payoff Planner" and "Savings Tracker" tabs** (read-only, same connection and refresh as the Budget); the spreadsheet does the math, the app only shows it. Tables are found by **column names**, so moving rows doesn't break it. **Debt:** total debt, debt-free date (with months to go), monthly payment, interest still to pay, strategy and extra payment, one card per loan (priority order), **payoff milestones** timeline. **Savings:** total savings, interest this year, one card per account with **goal progress bar**. **Dashboard card:** total debt, debt-free date, savings. If a tab can't be read, the last numbers are kept with a message. Free | Approved by Cameron |
+| D35 | Other Financials (net worth & goals) | The Debt & Savings page is renamed **Other Financials** (Cameron's name) with four tabs: **Net worth, Debt, Savings, Goals** (Net worth first). Read live from the **"Net Worth Tracker"** and **"Financial Goals"** tabs too, same rules as D34. **Net worth:** net worth, what you own, what you owe, debt-to-asset ratio, a **line chart of month-end net worth** (hover/tap or arrow keys for a month's numbers, "Show as table", a $0 line), and an **assets & liabilities breakdown**. **Goals:** saved toward goals, overall progress, number behind schedule, one card per goal with its **status label** (Behind red, Not Funded amber, On Track green), progress bar, still to save, needed a month, target date, on-pace finish. **Dashboard card** (renamed Other Financials) adds a **Net worth** line. Free | Approved by Cameron |
 | D13 | Spreadsheet task import | One-time import of all 25 tasks (Scheduled Date → due date, Description → notes, Task ID + repeat info noted in notes). The import file is kept **out of** the public repo | Personal financial details must never be in public code |
 
 **Small decisions Claude made (please review; easy to change):**
@@ -128,6 +129,8 @@ A personal productivity and life-management app: **one place to manage the impor
 - **Sync:** if the device's own copy is empty (a new phone), choosing the Drive copy downloads no backup file, since there is nothing to keep.
 - **Sync:** "Decide later" closes the which-copy question; sync stays paused until you choose (sidebar **Choose** button or Settings).
 - **Sync:** turning sync off keeps everything on the device and in Drive. Turning it on again asks which copy to keep, like a new device.
+- **Net worth chart:** one line, no shading; the latest month is labelled; month labels are skipped on narrow screens when they don't fit. Months with no net worth in the spreadsheet are left out. Built by hand with SVG (no chart software), following the chart guide: 2px line, dots with a gap ring, hairline grid, a stronger $0 line.
+- **Goals:** totals and overall progress are added up from the goals table; the spreadsheet's summary boxes aren't used. A goal with nothing saved shows $0.00.
 - **Debt & Savings:** totals (debt, monthly payment, interest) are added up from the debt table to the cent; the spreadsheet's summary boxes show rounded numbers. Accounts with no balance, no activity and no goal are hidden.
 - **Debt & Savings:** the numbers are saved with your data (inside the budget), so they show offline and sync to your other devices. Disconnecting the spreadsheet keeps them, with a note that they aren't updating.
 - **Install:** only the app's own files are kept for offline use; Google sign-in, Drive and Sheets always need the internet (sync and spreadsheet refresh catch up when you're back online). Your data was already stored on the device.
@@ -171,7 +174,8 @@ A personal productivity and life-management app: **one place to manage the impor
 | 14 | Live Google Sheets connection for the budget (read-only, auto-refresh) | ✅ Built & tested |
 | 15 | Install on your phone (home-screen icon, works offline, new-version Reload bar) | ✅ Built & tested |
 | 16 | Debt & Savings page (live from the spreadsheet, two tabs, milestones, Dashboard card) | ✅ Built & tested |
-| 17 | To be decided (see Future ideas) | ⏳ Next (discuss first) |
+| 17 | Other Financials: Net worth (chart + breakdown) and Financial Goals tabs; Dashboard net worth | ✅ Built & tested |
+| 18 | To be decided (see Future ideas) | ⏳ Next (discuss first) |
 
 ---
 
@@ -191,7 +195,7 @@ premium-planner/
 │   ├── favicon.svg         ← browser tab icon
 │   ├── manifest.webmanifest ← tells phones the app's name (Planner), icon and colors
 │   └── icons/              ← home-screen icons
-├── tests/e2e.mjs           ← browser click-through test (162 checks, including two pretend devices sharing a pretend Google Drive, a pretend Google Sheets, and opening with no internet)
+├── tests/e2e.mjs           ← browser click-through test (165 checks, including two pretend devices sharing a pretend Google Drive, a pretend Google Sheets, and opening with no internet)
 └── src/
     ├── main.jsx            ← starting point
     ├── service-worker.js   ← the offline helper (keeps the app's files so it opens with no internet)
@@ -214,7 +218,8 @@ premium-planner/
     │   ├── Bills.jsx       ← Bills page + the "Import bills" preview pop-up
     │   ├── Budget.jsx      ← Budget page, import pop-ups, Dashboard budget summary
     │   ├── Sync.jsx        ← sync status line, Settings card, phone notice, "which copy?" pop-up
-    │   ├── Finance.jsx     ← Debt & Savings page (two tabs) + its Dashboard card
+    │   ├── Finance.jsx     ← Other Financials page (Net worth, Debt, Savings, Goals tabs) + its Dashboard card
+    │   ├── NetWorthChart.jsx ← the net worth line chart (hover, keyboard, table view)
     │   ├── Install.jsx     ← "Install on this device" card + "new version is ready" bar
     │   ├── Habits.jsx      ← Habits & Routines page, habit/routine forms, Dashboard summary card
     │   ├── Dashboard.jsx   ← the Dashboard (opening page) and its cards + chart
@@ -242,10 +247,10 @@ premium-planner/
         ├── googleApi.js    ← Google sign-in (both permissions) and calling Google
         ├── googleApi.test.js ← tests for the sign-in (2 checks)
         ├── drive.js        ← reading/writing the sync file in Drive
-        ├── sheets.js       ← reading tabs from Google Sheets (Transactions, Debt, Savings)
+        ├── sheets.js       ← reading tabs from Google Sheets (Transactions and the four Other Financials tabs)
         ├── download.js     ← saves a file to your Downloads folder
-        ├── finance.js      ← reads the Debt Payoff Planner and Savings Tracker tabs
-        ├── finance.test.js ← tests for reading debt & savings (6 checks)
+        ├── finance.js      ← reads the Net Worth, Debt Payoff, Savings and Financial Goals tabs
+        ├── finance.test.js ← tests for reading those tabs (10 checks)
         ├── appInstall.js   ← starts the offline helper, spots new versions, the Install button
         ├── habits.js       ← habit rules (targets, periods, progress, streaks, history)
         ├── routines.js     ← routine rules (schedules, daily ticks, history)
@@ -375,6 +380,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 14 | Dec 3, 2026 | Live budget from the spreadsheet (read-only, auto-refresh, Refresh now, Disconnect), one shared Google sign-in; 174 logic tests + 150 browser tests, all passing. Tested with a pretend Google; real connection confirmed working by Cameron |
 | Step 15 | Dec 3, 2026 | Install on your phone: home-screen icon "Planner", works offline, new-version Reload bar, Install card in Settings; 174 logic tests + 155 browser tests, all passing. Installed on Cameron's Android phone and confirmed working |
 | Step 16 | Dec 4, 2026 | Debt & Savings page read live from the spreadsheet (Debt / Savings tabs, payoff milestones, goal progress, Dashboard card); 180 logic tests + 162 browser tests, all passing. Tested with made-up data; **real tabs to be checked by Cameron** |
+| Step 17 | Dec 4, 2026 | Other Financials: Net worth tab (chart, breakdown) and Goals tab read live from the spreadsheet; Dashboard shows net worth; 184 logic tests + 165 browser tests, all passing. Tested with made-up data; **real tabs to be checked by Cameron** |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
@@ -386,6 +392,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 - **Sync sign-in:** Google shows "Google hasn't verified this app" when signing in (normal for a personal app in Testing mode: choose Advanced → Continue). The sign-in lasts about an hour, then needs a click to renew. The sign-in pass is stored in this browser for that hour.
 - **Sync is whole-file:** edits on two devices while one is offline can't be merged; you choose one copy (the other is downloaded as a backup file).
 - Changes made in the last few seconds before closing the app sync the next time it opens.
+- **Other Financials is read-only** (all four tabs). The tab names must stay **Net Worth Tracker**, **Debt Payoff Planner**, **Savings Tracker** and **Financial Goals**. The net worth chart only shows month-ends recorded in the spreadsheet.
 - **Debt & Savings is read-only:** change balances, the strategy or the extra payment in the spreadsheet; the app shows the result at the next refresh. It needs the tab names **Debt Payoff Planner** and **Savings Tracker**.
 - **Offline:** the app must be opened once with internet on each device before it works offline. Signing in to Google, syncing and refreshing the spreadsheet need the internet.
 - **New versions** show up the next time the app checks (when you open it or come back to it); press **Reload** on the bar to switch.
@@ -413,7 +420,7 @@ All features requested from the TASK & TO-DO spreadsheet (order in D14) are now 
 - Reminders / notifications
 - Goals
 - Google Calendar connection
-- More finance modules (financial goals, net worth, investments). Debt payoff and savings are done (Step 16).
+- More finance modules (investments, monthly reports). Debt payoff and savings (Step 16), net worth and goals (Step 17) are done.
 - Fitness, reading, travel, bucket list, meal planning, studying, Air Force prep tracker
 - **Separate bills from tasks (Cameron wants this later):** today a bill is a task with an amount, so bills also show on Today, Upcoming, the Planner and in task counts. Make bills their own thing that appears only on the Bills page (and the Dashboard bills card). To discuss: whether bills still show anywhere in the Planner, how paying a bill works without a checkbox task, and moving existing bills over safely (with a backup copy, like earlier upgrades).
 - **Phone-first redesign (Cameron wants this later):** make the installed app look and feel more like a native app, with much less scrolling (the layout was designed for desktop first). Ideas to discuss: a bottom tab bar instead of the top menu, compact cards, collapsible sections, full-screen forms.

@@ -2,7 +2,18 @@
 // Run with: npm test   (All names and amounts here are made up.)
 
 import { describe, expect, it } from 'vitest'
-import { money, normalizeDebt, normalizeSavings, parseDebtRows, parseSavingsRows, percent } from './finance'
+import {
+  money,
+  normalizeDebt,
+  normalizeGoals,
+  normalizeNetWorth,
+  normalizeSavings,
+  parseDebtRows,
+  parseGoalsRows,
+  parseNetWorthRows,
+  parseSavingsRows,
+  percent,
+} from './finance'
 import { emptyBudget, normalizeBudget, replaceFinance } from './budget'
 
 const DEBT_ROWS = [
@@ -141,5 +152,102 @@ describe('saving debt and savings with your data', () => {
     expect(b.debt).toBe(debt)
     expect(b.savings.total).toBe(1)
     expect(normalizeBudget(JSON.parse(JSON.stringify(b))).debt).toEqual(debt)
+  })
+})
+
+const GOALS_ROWS = [
+  ['  FINANCIAL GOALS'],
+  [],
+  ['GOALS TRACKED', '', 'TOTAL TARGETS'],
+  ['2', '', '$4,000'],
+  [],
+  ['Goal', 'Linked Account', 'Target Amount', 'Manual Current', 'Current Savings', 'Remaining', 'Planned Monthly', 'Monthly Used', 'Target Date', 'Complete', 'Progress', 'Est. Completion', 'Needed / Month', 'Status', 'Notes', 'wt'],
+  ['Cushion', 'Rainy Day', '$3,000', '', '$1,500', '$1,500', '', '$100', '06/01/2027', '50%', '█████░░░░░', 'Jun 2027', '$250', 'Behind', 'Keep going', '1500'],
+  ['Big trip', 'Big trip', '$1,000', '', '–', '$1,000', '', '–', '', '0%', '░░░░░░░░░░', 'No contributions', '', 'Not Funded', '', '0'],
+  ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '0'],
+  [],
+  ['A note about the columns.'],
+]
+
+const NET_WORTH_ROWS = [
+  ['  NET WORTH TRACKER'],
+  [],
+  ['  NET WORTH STATEMENT (LIVE)', '', '', '', '  HISTORY SUMMARY'],
+  ['Item', 'Amount', '% of Total'],
+  ['ASSETS', '', '', '', 'Recorded months', '1'],
+  ['Cash & savings', '$1,000.00', '25%', '', 'Latest recorded net worth', '-$1,000'],
+  ['Retirement accounts', '$3,000.00', '75%'],
+  ['Property & vehicles', '–', '–'],
+  ['Total assets', '$4,000.00'],
+  ['LIABILITIES'],
+  ['Credit cards', '$500.00', '10%'],
+  ['Auto loans', '$4,500.00', '90%'],
+  ['Total liabilities', '$5,000.00'],
+  ['NET WORTH', '-$1,000.00'],
+  ['Debt-to-asset ratio', '125.0%'],
+  ['At each month-end, type the live totals into that month\'s "Recorded" columns. The current month shows live values until you do.'],
+  ['  MONTH-END HISTORY'],
+  ['Month-End', 'Recorded Assets', 'Recorded Liabilities', 'Assets', 'Liabilities', 'Net Worth', 'Change', '% Change', 'Notes', '', 'row', '', 'Chart: plan year', 'Net Worth'],
+  ['Oct 2026', '', '', '', '', '', '', '', '', '', '', '', 'Oct', '–'],
+  ['Nov 2026', '$3,800', '$5,300', '$3,800', '$5,300', '-$1,500', '', '', '', '', '34', '', 'Nov', '-$1,500'],
+  ['Dec 2026', '', '', '$4,000', '$5,000', '-$1,000', '$500', '33.3%', '', '', '', '', 'Dec', '-$1,000'],
+  ['Jan 2027'],
+]
+
+describe('the Financial Goals tab', () => {
+  it('reads each goal (skipping empty rows) and adds up the totals', () => {
+    const { goals, error } = parseGoalsRows(GOALS_ROWS)
+    expect(error).toBeUndefined()
+    expect(goals.items.map((g) => g.name)).toEqual(['Cushion', 'Big trip'])
+    expect(goals.items[0]).toEqual({
+      name: 'Cushion',
+      account: 'Rainy Day',
+      target: 3000,
+      current: 1500,
+      remaining: 1500,
+      monthly: 100,
+      targetDate: '06/01/2027',
+      percent: 50,
+      estimate: 'Jun 2027',
+      needed: 250,
+      status: 'Behind',
+      notes: 'Keep going',
+    })
+    expect(goals.items[1]).toMatchObject({ current: null, percent: 0, status: 'Not Funded', needed: null })
+    expect(goals).toMatchObject({ target: 4000, saved: 1500, percent: 38, behind: 1 })
+    expect(parseGoalsRows([['Nope']]).error).toMatch(/no table with Goal and Target Amount/)
+  })
+})
+
+describe('the Net Worth Tracker tab', () => {
+  it('reads the live statement and the recorded month-ends', () => {
+    const { netWorth, error } = parseNetWorthRows(NET_WORTH_ROWS)
+    expect(error).toBeUndefined()
+    expect(netWorth).toMatchObject({ assets: 4000, liabilities: 5000, netWorth: -1000, ratio: 125 })
+    expect(netWorth.assetItems).toEqual([
+      { name: 'Cash & savings', amount: 1000 },
+      { name: 'Retirement accounts', amount: 3000 },
+      { name: 'Property & vehicles', amount: null },
+    ])
+    expect(netWorth.liabilityItems.map((i) => i.name)).toEqual(['Credit cards', 'Auto loans'])
+    expect(netWorth.history).toEqual([
+      { month: 'Nov 2026', assets: 3800, liabilities: 5300, netWorth: -1500, change: null },
+      { month: 'Dec 2026', assets: 4000, liabilities: 5000, netWorth: -1000, change: 500 },
+    ])
+  })
+  it('works out the totals if the total rows are missing; explains a tab it cannot use', () => {
+    const rows = NET_WORTH_ROWS.filter((r) => !/^(Total|NET WORTH)/i.test(r[0] ?? ''))
+    expect(parseNetWorthRows(rows).netWorth).toMatchObject({ assets: 4000, liabilities: 5000, netWorth: -1000 })
+    expect(parseNetWorthRows([]).error).toMatch(/no table with Item and Amount/)
+  })
+  it('goals and net worth survive saving; a refresh can update just one', () => {
+    const { goals } = parseGoalsRows(GOALS_ROWS)
+    const { netWorth } = parseNetWorthRows(NET_WORTH_ROWS)
+    expect(normalizeGoals(JSON.parse(JSON.stringify(goals)))).toEqual(goals)
+    expect(normalizeNetWorth(JSON.parse(JSON.stringify(netWorth)))).toEqual(netWorth)
+    const b = replaceFinance(replaceFinance(emptyBudget(), { goals }), { netWorth })
+    expect(b.goals).toBe(goals)
+    expect(normalizeBudget(JSON.parse(JSON.stringify(b))).netWorth).toEqual(netWorth)
+    expect(normalizeBudget({}).goals).toBeNull()
   })
 })

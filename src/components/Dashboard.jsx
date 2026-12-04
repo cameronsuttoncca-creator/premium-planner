@@ -274,7 +274,7 @@ export function DashboardView({
             <BudgetSummary budget={budget} now={now} />
           </Card>
 
-          <Card title="Debt & Savings" action={<LinkButton onClick={() => onNavigate('finance')}>Open Debt &amp; Savings</LinkButton>}>
+          <Card title="Other Financials" action={<LinkButton onClick={() => onNavigate('finance')}>Open Other Financials</LinkButton>}>
             <FinanceSummary budget={budget} />
           </Card>
         </div>

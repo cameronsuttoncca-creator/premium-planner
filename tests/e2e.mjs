@@ -1691,7 +1691,11 @@ await step('Bills: everything is saved after reload; phone layout fits', async (
 
 // ---------- Budget ----------
 const goBudget = () => page.locator('.nav-item', { hasText: 'Budget' }).click()
-const goFinance = () => page.locator('.nav-item', { hasText: 'Debt & Savings' }).click()
+const goFinance = () => page.locator('.nav-item', { hasText: 'Other Financials' }).click()
+const financeTab = async (name, testId) => {
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name, exact: true }).click()
+  await page.getByTestId(testId).waitFor()
+}
 const budgetRow = (name) => page.getByTestId('budget-row').filter({ has: page.getByRole('rowheader', { name, exact: true }) })
 const planned = (name) => page.getByLabel(`Planned for ${name}`, { exact: true })
 const thisMonthKey = key(new Date()).slice(0, 7)
@@ -1928,6 +1932,35 @@ const fakeSheet = {
     ['Vacation', '$250.25', '-$50.00', '$1.15', '-$4.17'],
     ['Total', '$1,750.25'],
   ],
+  goalsRows: [
+    ['  FINANCIAL GOALS'],
+    [],
+    ['Goal', 'Linked Account', 'Target Amount', 'Manual Current', 'Current Savings', 'Remaining', 'Planned Monthly', 'Monthly Used', 'Target Date', 'Complete', 'Progress', 'Est. Completion', 'Needed / Month', 'Status', 'Notes'],
+    ['Cushion', 'Rainy Day', '$3,000', '', '$1,500', '$1,500', '', '$100', '06/01/2027', '50%', '', 'Jun 2027', '$250', 'Behind', ''],
+    ['Big trip', 'Big trip', '$1,000', '', '–', '$1,000', '', '–', '', '0%', '', 'No contributions', '', 'Not Funded', ''],
+  ],
+  netWorthRows: [
+    ['  NET WORTH TRACKER'],
+    [],
+    ['Item', 'Amount', '% of Total'],
+    ['ASSETS'],
+    ['Cash & savings', '$1,000.00', '25%'],
+    ['Retirement accounts', '$3,000.00', '75%'],
+    ['Property & vehicles', '–', '–'],
+    ['Total assets', '$4,000.00'],
+    ['LIABILITIES'],
+    ['Credit cards', '$500.00', '10%'],
+    ['Auto loans', '$4,500.00', '90%'],
+    ['Total liabilities', '$5,000.00'],
+    ['NET WORTH', '-$1,000.00'],
+    ['Debt-to-asset ratio', '125.0%'],
+    [],
+    ['Month-End', 'Recorded Assets', 'Recorded Liabilities', 'Assets', 'Liabilities', 'Net Worth', 'Change'],
+    ['Sep 2026', '', '', '$3,200', '$5,700', '-$2,500', ''],
+    ['Oct 2026', '', '', '$3,500', '$5,500', '-$2,000', '$500'],
+    ['Nov 2026', '', '', '$3,800', '$5,300', '-$1,500', '$500'],
+    ['Dec 2026', '', '', '$4,000', '$5,000', '-$1,000', '$500'],
+  ],
   rows: [
     ['  TRANSACTIONS'],
     [],
@@ -1976,7 +2009,12 @@ async function useFakeGoogle(ctx) {
     const tab = rest.match(/\/values\/'([^']+)'/)?.[1]
     if (fakeSheet.missingTab || fakeSheet.missingTabs.has(tab)) return route.fulfill({ status: 400, headers: cors, body: '{"error":{"code":400,"message":"Unable to parse range"}}' })
     fakeSheet.reads++
-    const values = { 'Debt Payoff Planner': fakeSheet.debtRows, 'Savings Tracker': fakeSheet.savingsRows }[tab] ?? fakeSheet.rows
+    const values = {
+      'Debt Payoff Planner': fakeSheet.debtRows,
+      'Savings Tracker': fakeSheet.savingsRows,
+      'Financial Goals': fakeSheet.goalsRows,
+      'Net Worth Tracker': fakeSheet.netWorthRows,
+    }[tab] ?? fakeSheet.rows
     return json(route, { range: `'${tab}'!A1:Z`, values })
   })
 }
@@ -2102,7 +2140,7 @@ await step('Sync: turning it off keeps everything on this device', async () => {
 // ---------- Live spreadsheet (pretend Google Sheets) ----------
 const sheetLink = `https://docs.google.com/spreadsheets/d/${fakeSheet.id}/edit#gid=0`
 
-await step('Debt & Savings: before a spreadsheet is linked, the page explains where the numbers come from', async () => {
+await step('Other Financials: before a spreadsheet is linked, the page explains where the numbers come from', async () => {
   await goFinance()
   const empty = page.getByTestId('finance-empty')
   await empty.getByText('Connect your spreadsheet').waitFor()
@@ -2173,9 +2211,52 @@ await step('Budget: a sign-in without the Sheets permission (or one that ran out
 })
 
 
-await step('Debt & Savings: linking the spreadsheet also read the Debt and Savings tabs', async () => {
+await step('Other Financials: linking the spreadsheet also read the other tabs; Net worth shows first', async () => {
   await goFinance()
-  await page.getByTestId('debt-tab').waitFor()
+  await page.getByTestId('networth-tab').waitFor()
+  assert.equal(await page.getByTestId('stat-net-worth').textContent(), 'Net worth-$1,000.00')
+  assert.equal(await page.getByTestId('stat-ratio').textContent(), 'Debt-to-asset ratio125%')
+  const own = page.getByTestId('assets-list')
+  assert.deepEqual(await own.locator('.networth-row').allTextContents(), ['Cash & savings25%$1,000.00', 'Retirement accounts75%$3,000.00', 'Total$4,000.00'])
+  assert.match(await page.getByTestId('liabilities-list').textContent(), /Auto loans90%\$4,500\.00/)
+  await page.screenshot({ path: `${OUT}/63-networth.png`, fullPage: true })
+})
+
+await step('Other Financials: the net worth chart shows each month on hover, by keyboard, and as a table', async () => {
+  const chart = page.getByTestId('networth-chart')
+  assert.equal(await chart.locator('.chart-dot').count(), 4)
+  assert.match(await chart.locator('svg').getAttribute('aria-label'), /from -\$2,500 to -\$1,000/)
+  const dots = chart.locator('.chart-dot')
+  const box = await dots.nth(1).boundingBox()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  const tip = page.getByTestId('networth-tooltip')
+  await tip.getByText('Oct 2026').waitFor()
+  assert.match(await tip.textContent(), /Net worth -\$2,000Up \$500 from the month before/)
+  await page.screenshot({ path: `${OUT}/64-networth-hover.png` })
+  await page.mouse.move(5, 5)
+  await chart.locator('svg').focus()
+  await tip.getByText('Dec 2026').waitFor()
+  await page.keyboard.press('ArrowLeft')
+  await tip.getByText('Nov 2026').waitFor()
+  await chart.getByText('Show as table').click()
+  assert.equal(await chart.locator('tbody tr').count(), 4)
+  assert.match(await chart.locator('tbody tr').first().textContent(), /Sep 2026\$3,200\$5,700-\$2,500/)
+})
+
+await step('Other Financials: the Goals tab shows each goal with its status and progress', async () => {
+  await financeTab('Goals', 'goals-tab')
+  assert.equal(await page.getByTestId('stat-goals-saved').textContent(), 'Saved toward goals · of $4,000$1,500.00')
+  assert.equal(await page.getByTestId('stat-goals-behind').textContent(), 'Behind schedule1')
+  const cards = page.getByTestId('goal-card')
+  assert.equal(await cards.count(), 2)
+  assert.match(await cards.first().textContent(), /CushionBehindSaved in Rainy Day\$1,500\.0050% doneof \$3,000.*Needed a month\$250\.00.*Target date06\/01\/2027.*On pace to finishJun 2027/)
+  assert.equal(await cards.first().locator('.goal-status.tone-danger').count(), 1)
+  assert.equal(await cards.last().locator('.goal-status.tone-warning').count(), 1)
+  await page.screenshot({ path: `${OUT}/65-goals.png`, fullPage: true })
+})
+
+await step('Other Financials: the Debt tab', async () => {
+  await financeTab('Debt', 'debt-tab')
   assert.match(await page.getByTestId('finance-updated').textContent(), /Live from "Test finances"/)
   assert.equal(await page.getByTestId('stat-total-debt').textContent(), 'Total debt$6,000.00')
   assert.equal(await page.getByTestId('stat-debt-free').textContent(), 'Debt-free · 27 monthsMar 2029')
@@ -2190,9 +2271,8 @@ await step('Debt & Savings: linking the spreadsheet also read the Debt and Savin
   await page.screenshot({ path: `${OUT}/60-debt.png`, fullPage: true })
 })
 
-await step('Debt & Savings: the Savings tab shows accounts and goal progress', async () => {
-  await page.getByRole('button', { name: 'Savings', exact: true }).click()
-  await page.getByTestId('savings-tab').waitFor()
+await step('Other Financials: the Savings tab shows accounts and goal progress', async () => {
+  await financeTab('Savings', 'savings-tab')
   assert.equal(await page.getByTestId('stat-total-savings').textContent(), 'Total savings$1,750.25')
   assert.equal(await page.getByTestId('savings-card').count(), 2)
   const goal = page.getByTestId('savings-goal')
@@ -2201,37 +2281,44 @@ await step('Debt & Savings: the Savings tab shows accounts and goal progress', a
   await page.screenshot({ path: `${OUT}/61-savings.png`, fullPage: true })
 })
 
-await step('Debt & Savings: Refresh now picks up changes; a missing tab keeps the last numbers with a message', async () => {
+await step('Other Financials: Refresh now picks up changes; a missing tab keeps the last numbers with a message', async () => {
   fakeSheet.savingsRows[3][1] = '$1,600.00'
   await page.getByRole('button', { name: 'Refresh now' }).click()
   await page.getByTestId('stat-total-savings').getByText('$1,850.25').waitFor()
   fakeSheet.missingTabs.add('Debt Payoff Planner')
   await page.getByRole('button', { name: 'Refresh now' }).click()
-  await page.getByTestId('finance-error').getByText(/no tab named "Debt Payoff Planner".*The last debt and savings numbers are kept/).waitFor()
+  await page.getByTestId('finance-error').getByText(/no tab named "Debt Payoff Planner".*The last numbers from that tab are kept/).waitFor()
   assert.equal((await stored()).budget.debt.debts.length, 2)
   fakeSheet.missingTabs.clear()
   await page.getByRole('button', { name: 'Refresh now' }).click()
   await page.getByTestId('finance-error').waitFor({ state: 'detached' })
 })
 
-await step('Debt & Savings: phone layout fits the screen', async () => {
+await step('Other Financials: phone layout fits the screen', async () => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.getByRole('button', { name: 'Debt', exact: true }).click()
-  await page.getByTestId('debt-tab').waitFor()
+  await financeTab('Debt', 'debt-tab')
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
   await page.getByTestId('milestones').scrollIntoViewIfNeeded()
   await page.screenshot({ path: `${OUT}/62-debt-phone.png` })
+  await financeTab('Net worth', 'networth-tab')
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  assert.ok(wide <= 0, `net worth page is ${wide}px too wide`)
+  const chartBox = await page.getByTestId('networth-chart').locator('svg').boundingBox()
+  assert.ok(chartBox.width <= 390, `chart is ${chartBox.width}px wide`)
+  await page.getByTestId('networth-chart').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: `${OUT}/66-networth-phone.png` })
+  await financeTab('Debt', 'debt-tab')
   await page.setViewportSize({ width: 1280, height: 820 })
 })
 
-await step('Debt & Savings: the Dashboard card shows total debt, debt-free date and savings', async () => {
+await step('Other Financials: the Dashboard card shows net worth, total debt, debt-free date and savings', async () => {
   await page.locator('.nav-item', { hasText: 'Dashboard' }).click()
   const card = page.getByTestId('finance-summary')
   await card.waitFor()
-  assert.match(await card.textContent(), /Total debt\$6,000Debt-freeMar 2029Savings\$1,850/)
-  await page.getByRole('button', { name: 'Open Debt & Savings' }).click()
-  await page.getByTestId('debt-tab').waitFor()
+  assert.match(await card.textContent(), /Net worth-\$1,000Total debt\$6,000Debt-freeMar 2029Savings\$1,850/)
+  await page.getByRole('button', { name: 'Open Other Financials' }).click()
+  await page.getByTestId('networth-tab').waitFor()
   await goBudget()
 })
 
@@ -2243,10 +2330,10 @@ await step('Budget: disconnecting keeps the transactions and brings back file im
   assert.equal(saved.budget.transactions.length, 6)
 })
 
-await step('Debt & Savings: after disconnecting, the last numbers stay with a note', async () => {
+await step('Other Financials: after disconnecting, the last numbers stay with a note', async () => {
   await goFinance()
   await page.getByTestId('finance-disconnected').waitFor()
-  await page.getByTestId('debt-tab').waitFor()
+  await page.getByTestId('networth-tab').waitFor()
   assert.equal(await page.getByRole('button', { name: 'Refresh now' }).count(), 0)
 })
 
