@@ -46,8 +46,8 @@ export function BillsView({ bills, tasks, billsMoved, now, actions }) {
                   : 'Add your bills to see what’s due and what you’ve paid.'}
           </p>
         </div>
-        <button type="button" className="button button-primary" onClick={() => setForm({})}>
-          <PlusIcon size={16} /> Add bill
+        <button type="button" className="button button-primary fab" onClick={() => setForm({})}>
+          <PlusIcon size={16} /> <span className="fab-label">Add bill</span>
         </button>
       </header>
 

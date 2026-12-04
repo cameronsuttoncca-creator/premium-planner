@@ -176,3 +176,9 @@ export const ArchiveIcon = (p) => (
     <circle cx="12" cy="12" r="9" />
   </Icon>
 )
+
+export const MenuIcon = (p) => (
+  <Icon {...p}>
+    <path d="M4 7h16M4 12h16M4 17h16" />
+  </Icon>
+)

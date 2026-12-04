@@ -92,10 +92,11 @@ export const SearchBox = forwardRef(function SearchBox({ query, onChange, onSubm
   )
 })
 
-export function Sidebar({ view, onSelect, counts, projects, projectCounts, onNewProject, search, syncStatus }) {
+export function Sidebar({ view, onSelect, counts, projects, projectCounts, onNewProject, search, syncStatus, open = false }) {
   const [showDone, setShowDone] = useState(false)
   return (
-    <aside className="sidebar">
+    // On a phone, `open` shows this as the full-screen "More" menu.
+    <aside className={`sidebar ${open ? 'is-open' : ''}`}>
       <div className="brand">
         <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true">
           <path d="M16 3l11 13-11 13L5 16z" fill="var(--accent)" />

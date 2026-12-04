@@ -4,7 +4,8 @@
 import { useEffect } from 'react'
 import { CloseIcon } from './Icons'
 
-export function Modal({ title, onClose, children, width = 520, labelledBy = 'modal-title' }) {
+// On a phone, pop-ups fill the screen (like a native app), except small questions (`sheet={false}`).
+export function Modal({ title, onClose, children, width = 520, labelledBy = 'modal-title', sheet = true }) {
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === 'Escape') onClose()
@@ -20,7 +21,7 @@ export function Modal({ title, onClose, children, width = 520, labelledBy = 'mod
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby={labelledBy} style={{ maxWidth: width }}>
+      <div className={`modal ${sheet ? 'is-sheet' : ''}`} role="dialog" aria-modal="true" aria-labelledby={labelledBy} style={{ maxWidth: width }}>
         <div className="modal-header">
           <h2 id={labelledBy}>{title}</h2>
           <button type="button" className="icon-button" onClick={onClose} aria-label="Close">
@@ -35,7 +36,7 @@ export function Modal({ title, onClose, children, width = 520, labelledBy = 'mod
 
 export function ConfirmDialog({ title, message, confirmLabel = 'Delete', danger = true, onConfirm, onCancel }) {
   return (
-    <Modal title={title} onClose={onCancel} width={420} labelledBy="confirm-title">
+    <Modal title={title} onClose={onCancel} width={420} labelledBy="confirm-title" sheet={false}>
       <p className="modal-message">{message}</p>
       <div className="modal-actions">
         <button type="button" className="button button-ghost" onClick={onCancel}>

@@ -319,8 +319,8 @@ export function HabitsView({ habits, routines, now, actions }) {
           <button type="button" className="button button-ghost" onClick={() => setRoutineForm({})}>
             <PlusIcon size={16} /> Add routine
           </button>
-          <button type="button" className="button button-primary" onClick={() => setHabitForm({})}>
-            <PlusIcon size={16} /> Add habit
+          <button type="button" className="button button-primary fab" onClick={() => setHabitForm({})}>
+            <PlusIcon size={16} /> <span className="fab-label">Add habit</span>
           </button>
         </div>
       </header>

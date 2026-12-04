@@ -226,10 +226,10 @@ export function PlannerView({ tasks, projects, now, initialDate, onAdd, onMove, 
         <div>
           <p className="eyebrow">Planner</p>
           <h1>{isMonth ? fmt(`${month}-01`, { month: 'long', year: 'numeric' }) : oneDay ? longDay(anchor) : weekTitle(week)}</h1>
-          <p className="subtitle small">{SUBTITLES[mode]}</p>
+          <p className="subtitle small planner-hint">{SUBTITLES[mode]}</p>
         </div>
-        <button type="button" className="button button-primary" onClick={() => onAdd(addDefault)}>
-          <PlusIcon size={16} /> Add task
+        <button type="button" className="button button-primary fab" onClick={() => onAdd(addDefault)}>
+          <PlusIcon size={16} /> <span className="fab-label">Add task</span>
         </button>
       </header>
 

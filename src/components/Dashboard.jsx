@@ -141,8 +141,8 @@ export function DashboardView({
             {time.planned > 0 && ` ${formatDuration(time.planned)} planned.`}
           </p>
         </div>
-        <button type="button" className="button button-primary" onClick={() => onAdd(today)}>
-          <PlusIcon size={16} /> Add task
+        <button type="button" className="button button-primary fab" onClick={() => onAdd(today)}>
+          <PlusIcon size={16} /> <span className="fab-label">Add task</span>
         </button>
       </header>
 

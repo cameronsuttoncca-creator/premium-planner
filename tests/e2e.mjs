@@ -2447,12 +2447,13 @@ await step('Install: after the first visit, the app opens with no internet and i
   await appPage.getByRole('heading', { name: /Good (morning|afternoon|evening)/ }).waitFor()
   await appPage.screenshot({ path: `${OUT}/56-offline-phone.png` })
   // Pages still work offline.
-  await appPage.locator('.nav-item', { hasText: 'Today' }).click()
-  await appPage.locator('.nav-item.is-active', { hasText: 'Today' }).waitFor()
+  await appPage.locator('.tab', { hasText: 'Today' }).click()
+  await appPage.locator('.tab.is-active', { hasText: 'Today' }).waitFor()
   await appContext.setOffline(false)
 })
 
 await step('Install: Settings explains how to install on Android when there is no Install button', async () => {
+  await appPage.getByRole('button', { name: 'More pages' }).click()
   await appPage.locator('.nav-item', { hasText: 'Settings' }).click()
   const card = appPage.getByTestId('install-card')
   await card.getByTestId('install-steps').getByText(/Add to home screen/).waitFor()
@@ -2501,6 +2502,129 @@ await step('Install: a newly published version waits, shows "Reload", and switch
 })
 
 await appContext.close()
+
+// ---------- Phone layout (bottom tabs, More menu, + button, compact rows, full-screen forms) ----------
+const mobileContext = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', deviceScaleFactor: 2, serviceWorkers: 'block', hasTouch: true, isMobile: true })
+const mobile = await mobileContext.newPage()
+mobile.on('pageerror', (e) => errors.push(`phone: ${e.message}`))
+const tab = (name) => mobile.locator('.tab', { hasText: name })
+
+await step('Phone: bottom tabs replace the menu; the sidebar is hidden until "More"', async () => {
+  await mobile.goto(URL)
+  const t = (id, title, o = {}) => ({ id, title, dueDate: plus(0), createdAt: '2026-12-01T12:00:00', ...o })
+  await mobile.evaluate(
+    (d) => localStorage.setItem('premium-planner:data', JSON.stringify(d)),
+    {
+      version: 6,
+      settings: { name: 'Sam', billsMoved: true },
+      projects: [{ id: 'p1', name: 'Garden project', color: '#7db8ff' }],
+      tasks: [
+        t('a', 'Water the plants', { category: 'household', time: '08:00', duration: 15 }),
+        t('b', 'Email the landlord', { category: 'admin' }),
+        t('c', 'Buy seeds', { category: 'errands', projectId: 'p1' }),
+      ],
+      bills: [{ id: 'b1', name: 'Phone', amount: 40, dueDate: plus(3), repeat: { unit: 'month', interval: 1 } }],
+    },
+  )
+  await mobile.reload()
+  await mobile.getByRole('heading', { name: /Good (morning|afternoon|evening), Sam/ }).waitFor()
+  assert.equal(await mobile.locator('.sidebar').isVisible(), false)
+  assert.deepEqual(await mobile.locator('.tab .tab-label').allTextContents(), ['Home', 'Today', 'Planner', 'Bills', 'More'])
+  assert.match(await tab('Home').getAttribute('class'), /is-active/)
+  assert.equal(await tab('Today').locator('.tab-badge').textContent(), '3')
+  await tab('Bills').click()
+  await mobile.getByRole('heading', { name: 'Bills', level: 1 }).waitFor()
+  await tab('Planner').click()
+  await mobile.locator('.month-cell').first().waitFor()
+  const box = await mobile.locator('.tab-bar').boundingBox()
+  assert.ok(box.y + box.height <= 844 && box.y > 700, 'tabs sit at the bottom of the screen')
+  const overflow = await mobile.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
+})
+
+await step('Phone: "More" opens every other page, projects and Settings; choosing one closes it', async () => {
+  await mobile.getByRole('button', { name: 'More pages' }).click()
+  const menu = mobile.locator('.sidebar')
+  await menu.waitFor()
+  assert.equal(await mobile.getByRole('button', { name: 'More pages' }).getAttribute('aria-expanded'), 'true')
+  for (const name of ['Upcoming', 'Habits & Routines', 'Budget', 'Other Financials', 'Completed', 'Garden project', 'Settings & Backup']) {
+    assert.equal(await menu.locator('.nav-item', { hasText: name }).isVisible(), true, name)
+  }
+  await mobile.screenshot({ path: `${OUT}/70-phone-more.png` })
+  await menu.locator('.nav-item', { hasText: 'Garden project' }).click()
+  await mobile.getByRole('heading', { name: 'Garden project', level: 1 }).waitFor()
+  assert.equal(await menu.isVisible(), false)
+  assert.match(await tab('More').getAttribute('class'), /is-active/, 'More is lit while on one of its pages')
+})
+
+await step('Phone: the search button opens the menu with the search box ready', async () => {
+  await mobile.getByRole('button', { name: 'Search', exact: true }).click()
+  await mobile.keyboard.type('landlord')
+  await mobile.keyboard.press('Enter')
+  await mobile.getByRole('heading', { name: 'Results for “landlord”' }).waitFor()
+  assert.equal(await mobile.locator('.sidebar').isVisible(), false)
+})
+
+await step('Phone: compact task rows; tap a task to edit, delete is inside the form', async () => {
+  await tab('Today').click()
+  const row = mobile.getByTestId('task').filter({ hasText: 'Email the landlord' })
+  await row.waitFor()
+  assert.equal(await row.getByRole('button', { name: 'Delete "Email the landlord"' }).isVisible(), false)
+  assert.equal(await row.locator('.meta-priority').isVisible(), false)
+  const h = (await row.boundingBox()).height
+  assert.ok(h <= 72, `row is ${h}px tall`)
+  await mobile.screenshot({ path: `${OUT}/71-phone-today.png` })
+  await row.locator('.task-body').click()
+  const form = mobile.getByRole('dialog')
+  await form.getByRole('heading', { name: 'Edit task' }).waitFor()
+  await form.getByRole('button', { name: 'Delete' }).click()
+  await mobile.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  assert.equal(await mobile.getByTestId('task').filter({ hasText: 'Email the landlord' }).count(), 0)
+})
+
+await step('Phone: the round + button adds; forms fill the screen with Save at the top', async () => {
+  const fab = mobile.getByRole('button', { name: 'Add task' })
+  const b = await fab.boundingBox()
+  assert.ok(b.width === 56 && b.height === 56, 'a round button')
+  assert.ok(b.x + b.width > 340 && b.y + b.height < 844 - 62, 'bottom right, above the tabs')
+  await fab.click()
+  const dialog = mobile.getByRole('dialog')
+  const box = await dialog.boundingBox()
+  assert.ok(box.width >= 389 && box.height >= 843, `form fills the screen (${box.width}×${box.height})`)
+  const save = await dialog.getByRole('button', { name: 'Add task' }).boundingBox()
+  assert.ok(save.y < 140, 'Save is at the top')
+  await mobile.screenshot({ path: `${OUT}/72-phone-form.png` })
+  await dialog.getByPlaceholder('What needs to get done?').fill('Fix the gate')
+  await dialog.getByRole('button', { name: 'Add task' }).click()
+  await mobile.getByTestId('task').filter({ hasText: 'Fix the gate' }).waitFor()
+  // Small questions stay as a pop-up in the middle.
+  await mobile.getByTestId('task').filter({ hasText: 'Fix the gate' }).locator('.task-body').click()
+  await mobile.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  const confirm = await mobile.getByRole('dialog').boundingBox()
+  assert.ok(confirm.height < 400, 'confirm is a small pop-up')
+  await mobile.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+})
+
+await step('Phone: the + button on Bills adds a bill; Home and Planner screenshots', async () => {
+  await tab('Bills').click()
+  await mobile.getByRole('button', { name: 'Add bill' }).click()
+  await mobile.getByTestId('bill-form').waitFor()
+  await mobile.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+  await tab('Home').click()
+  await mobile.getByRole('heading', { name: /Good (morning|afternoon|evening), Sam/ }).waitFor()
+  await mobile.screenshot({ path: `${OUT}/73-phone-home.png` })
+  await tab('Planner').click()
+  await mobile.locator('.month-cell').first().waitFor()
+  await mobile.screenshot({ path: `${OUT}/74-phone-planner.png` })
+})
+
+await step('Desktop is unchanged: no tabs, no top bar, the sidebar shows', async () => {
+  assert.equal(await page.locator('.tab-bar').isVisible(), false)
+  assert.equal(await page.locator('.top-bar').isVisible(), false)
+  assert.equal(await page.locator('.sidebar').isVisible(), true)
+})
+
+await mobileContext.close()
 
 await step('No errors in the browser console', async () => {
   assert.deepEqual(errors, [])

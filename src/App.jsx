@@ -26,6 +26,7 @@ import { useSheets } from './hooks/useSheets'
 import { SyncCard, SyncChoiceDialog, SyncPhoneNotice, SyncStatus } from './components/Sync'
 import { InstallCard, UpdateNotice } from './components/Install'
 import { FinanceView } from './components/Finance'
+import { TabBar, TopBar } from './components/TabBar'
 import { useAppInstall } from './hooks/useAppInstall'
 
 export default function App() {
@@ -50,6 +51,7 @@ export default function App() {
   const [projectForm, setProjectForm] = useState(null) // null | { project } | {} for new
   const [projectToDelete, setProjectToDelete] = useState(null)
   const [query, setQuery] = useState('')
+  const [moreOpen, setMoreOpen] = useState(false) // phone: the full-screen "More" menu
   const [categoryFilter, setCategoryFilter] = useState('all') // shared by all task pages; resets when the app reopens
   const searchRef = useRef(null)
 
@@ -99,7 +101,20 @@ export default function App() {
   const selectView = (id) => {
     if (id === 'planner') setPlannerDate(null) // the sidebar always opens the Planner on this month
     setView(id)
+    setMoreOpen(false)
   }
+  // Phone: the search icon at the top opens the menu with the search box ready to type in.
+  const [searchSoon, setSearchSoon] = useState(false)
+  const openSearch = () => {
+    setMoreOpen(true)
+    setSearchSoon(true)
+  }
+  // Once the menu is showing, put the cursor in the search box.
+  useEffect(() => {
+    if (!searchSoon || !moreOpen) return
+    searchRef.current?.focus()
+    setSearchSoon(false)
+  }, [searchSoon, moreOpen])
   const openDay = (key) => {
     setPlannerDate(key)
     setView('planner')
@@ -108,16 +123,22 @@ export default function App() {
   return (
     <CategoriesContext.Provider value={categoriesValue}>
       <div className="app">
+        <TopBar onSearch={openSearch} />
         <Sidebar
           view={shownView}
           onSelect={selectView}
           counts={counts}
           projects={projects}
           projectCounts={projectCounts}
-          onNewProject={() => setProjectForm({})}
-          syncStatus={<SyncStatus sync={sync} now={now} onOpenSettings={() => setView('settings')} />}
-          search={<SearchBox ref={searchRef} query={query} onChange={setQuery} onSubmit={() => setView('search')} />}
+          open={moreOpen}
+          onNewProject={() => {
+            setMoreOpen(false)
+            setProjectForm({})
+          }}
+          syncStatus={<SyncStatus sync={sync} now={now} onOpenSettings={() => selectView('settings')} />}
+          search={<SearchBox ref={searchRef} query={query} onChange={setQuery} onSubmit={() => selectView('search')} />}
         />
+        <TabBar view={shownView} counts={counts} moreOpen={moreOpen} onSelect={selectView} onMore={() => setMoreOpen((o) => !o)} />
 
         <main className="main">
           {planner.loadProblem && (

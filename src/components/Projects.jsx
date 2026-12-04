@@ -154,8 +154,8 @@ export function ProjectView({ project, tasks, now, onAdd, onEditProject, onToggl
             <TrashIcon />
           </button>
           {!project.completed && (
-            <button type="button" className="button button-primary" onClick={onAdd}>
-              <PlusIcon size={16} /> Add task
+            <button type="button" className="button button-primary fab" onClick={onAdd}>
+              <PlusIcon size={16} /> <span className="fab-label">Add task</span>
             </button>
           )}
         </div>

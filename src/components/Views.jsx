@@ -15,8 +15,8 @@ import { downloadFile } from '../lib/download'
 
 function AddButton({ onClick }) {
   return (
-    <button type="button" className="button button-primary" onClick={onClick}>
-      <PlusIcon size={16} /> Add task
+    <button type="button" className="button button-primary fab" onClick={onClick}>
+      <PlusIcon size={16} /> <span className="fab-label">Add task</span>
     </button>
   )
 }
