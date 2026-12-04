@@ -84,7 +84,7 @@ A personal productivity and life-management app: **one place to manage the impor
 - **Projects:** names must be unique (ignoring capital letters).
 - **Planner:** dragging a task works exactly like changing its date in the form: for a repeating task, the schedule follows the new day (e.g. a monthly bill moved from the 10th to the 12th repeats on the 12th). Completed tasks and previews can't be dragged.
 - **Planner:** previews follow the same rule as completing the task: an overdue repeating task previews from today onward.
-- **Planner:** opens on **this week** each time. Month view shows up to 3 items per day, then "+N more"; click a day to see all of it below the calendar.
+- **Planner:** opens on **this month (Month view)** from the sidebar (changed in v0.20.1; it used to open on Week). Clicking a day on the Dashboard's "This week" card opens the **Week** view of that week. Month view shows up to 3 items per day, then "+N more"; click a day to see all of it below the calendar.
 - **Planner:** tasks with no due date don't appear (they stay in Upcoming → No due date). The filter also offers "No project".
 - **Times:** times show in 12-hour format (AM/PM); the Planner uses a short form ("7:30p"). A duration can be set without a time ("about 30 minutes, whenever").
 - **Times:** because timed tasks come first on a day, an untimed Critical task now appears below timed ones (it still leads the untimed tasks and keeps its red edge).
@@ -94,7 +94,7 @@ A personal productivity and life-management app: **one place to manage the impor
 - **Dashboard:** the streak counts days in a row with at least one completed task; it isn't broken until a whole day passes with nothing done.
 - **Dashboard:** "Up next" is the earliest timed task today that hasn't finished; while it's happening it shows "Now" with its time range. Waiting tasks are skipped.
 - **Dashboard:** today's completed tasks stay in the Today card (dimmed) so a mis-tick can be undone there.
-- **Dashboard:** clicking a day in "This week" opens the Planner on that week; the sidebar's Planner always opens on this week.
+- **Dashboard:** clicking a day in "This week" opens the Planner on that week; the sidebar's Planner opens on this month.
 - **Search:** every word you type must appear (in any order); capitals and accents are ignored, and parts of words match ("am" finds "AMEX"). Open results are sorted by due date (undated last); completed & cancelled by most recently closed.
 - **Filter:** while a category filter is on, page totals (e.g. Today's progress, project progress) count only that category.
 - **Categories:** new categories get the first color no other category uses. Names must be unique (ignoring capitals), up to 40 characters.
@@ -395,6 +395,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 16 | Dec 4, 2026 | Debt & Savings page read live from the spreadsheet (Debt / Savings tabs, payoff milestones, goal progress, Dashboard card); 180 logic tests + 162 browser tests, all passing. Tested with made-up data; **real tabs to be checked by Cameron** |
 | Step 17 | Dec 4, 2026 | Other Financials: Net worth tab (chart, breakdown) and Goals tab read live from the spreadsheet; Dashboard shows net worth; 184 logic tests + 165 browser tests, all passing. Tested with made-up data; **real tabs to be checked by Cameron** |
 | Step 18 | Dec 4, 2026 | Bills separate from tasks: own list, bill form, Paid/Undo, one-time move review list (with a safety copy), Dashboard card reads bills, Finance is a normal category; 189 logic tests + 167 browser tests, all passing (made-up data only) |
+| v0.20.1 | Dec 4, 2026 | The Planner opens on the Month view from the sidebar (the Dashboard's day links still open Week); 167 browser tests passing |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---

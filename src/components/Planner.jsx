@@ -166,7 +166,7 @@ function dayPlanned(day) {
 
 export function PlannerView({ tasks, projects, now, initialDate, onAdd, onMove, onReschedule, toolbar, ...itemProps }) {
   const today = todayKey(now)
-  const [mode, setMode] = useState('week')
+  const [mode, setMode] = useState(initialDate ? 'week' : 'month') // the sidebar opens Month; a day from the Dashboard opens its week
   const [anchor, setAnchor] = useState(initialDate ?? today)
   const [filter, setFilter] = useState('all')
   const [selected, setSelected] = useState(null)

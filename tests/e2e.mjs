@@ -669,7 +669,7 @@ const nextMonthSameDay = (() => {
   return key(new Date(d.getFullYear(), d.getMonth() + 1, Math.min(d.getDate(), last)))
 })()
 
-await step('Planner: opens on this week with tasks on their days', async () => {
+await step('Planner: opens on Month; Week shows this week with tasks on their days', async () => {
   const t = (id, title, o = {}) => ({ id, title, dueDate: TODAY, createdAt: '2026-12-01T12:00:00', ...o })
   const data = {
     version: 2,
@@ -692,6 +692,10 @@ await step('Planner: opens on this week with tasks on their days', async () => {
   await page.evaluate((d) => localStorage.setItem('premium-planner:data', JSON.stringify(d)), data)
   await page.reload()
   await page.locator('.nav-item', { hasText: 'Planner' }).click()
+  // The sidebar opens the Planner on Month.
+  await page.locator('.month-cell').first().waitFor()
+  assert.equal(await page.getByRole('button', { name: 'Month', exact: true }).getAttribute('aria-pressed'), 'true')
+  await page.getByRole('button', { name: 'Week', exact: true }).click()
   assert.equal(await page.locator('section.day-col').count(), 7)
   assert.match(await col(TODAY).getAttribute('class'), /is-today/)
   const titles = await col(TODAY).getByTestId('plan-card').allTextContents()
@@ -852,6 +856,7 @@ await step('Times: editing shows saved values; clearing the time keeps the durat
 
 await step('Times: Planner shows times and each day\'s planned total', async () => {
   await page.locator('.nav-item', { hasText: 'Planner' }).click()
+  await page.getByRole('button', { name: 'Week', exact: true }).click()
   assert.match(await col(TODAY).getByTestId('plan-card').filter({ hasText: 'Evening study' }).textContent(), /7:30p1h 15m/)
   assert.equal(await col(TODAY).locator('.day-total').textContent(), '2h 15m planned')
   const first = await col(TODAY).getByTestId('plan-card').first().textContent()

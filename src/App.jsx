@@ -97,7 +97,7 @@ export default function App() {
   }
   const onAdd = (defaultDueDate, defaultTime) => setForm({ defaultDueDate, defaultTime })
   const selectView = (id) => {
-    if (id === 'planner') setPlannerDate(null) // the sidebar always opens the Planner on this week
+    if (id === 'planner') setPlannerDate(null) // the sidebar always opens the Planner on this month
     setView(id)
   }
   const openDay = (key) => {
