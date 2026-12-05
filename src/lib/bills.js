@@ -11,7 +11,7 @@
 // date; a one-time bill is done. "Undo" removes the latest payment and puts it back.
 
 import { BILLS_CATEGORY_ID } from './categories'
-import { addDays, isValidDateKey, todayKey } from './dates'
+import { addDays, daysBetween, isValidDateKey, todayKey } from './dates'
 import { addMonthsToKey, startOfMonth } from './planner'
 import { describeRepeat, normalizeRepeat, stepDate, withAnchor } from './repeat'
 import { isOpen, makeId } from './tasks'
@@ -166,6 +166,36 @@ export function monthSummary(bills, today) {
   const toPay = sum(due.map((b) => b.amount))
   const unknown = [...paidList.map((p) => p.amount), ...due.map((b) => b.amount)].filter((a) => a == null).length
   return { paid, toPay, total: sum([paid, toPay]), unknown, monthStart, monthEnd }
+}
+
+/**
+ * What your bills add up to in each of the next `count` months, this month first:
+ * [{ month: 'YYYY-MM-01', total, unknown }]. This month counts what's paid plus what's still due;
+ * later months count every due date (repeats included).
+ */
+export function nextMonths(bills, today, count = 6) {
+  const list = []
+  let start = startOfMonth(today)
+  for (let i = 0; i < count; i++) {
+    if (i === 0) {
+      const m = monthSummary(bills, today)
+      list.push({ month: start, total: m.total, unknown: m.unknown })
+    } else {
+      const due = billsBetween(bills, start, monthEndOf(start), today, { includeOverdue: false })
+      list.push({ month: start, total: totalOf(due), unknown: due.filter((b) => b.amount == null).length })
+    }
+    start = addMonthsToKey(start, 1)
+  }
+  return list
+}
+
+/** How soon a bill is due: { label: 'Overdue' | 'Today' | 'Tomorrow' | 'In 5 days', tone: 'overdue' | 'soon' | 'week' | 'later' }. */
+export function dueIn(date, today) {
+  const days = daysBetween(today, date)
+  if (days < 0) return { label: days === -1 ? 'Overdue 1 day' : `Overdue ${-days} days`, tone: 'overdue' }
+  if (days === 0) return { label: 'Today', tone: 'soon' }
+  if (days === 1) return { label: 'Tomorrow', tone: 'soon' }
+  return { label: `In ${days} days`, tone: days <= 7 ? 'week' : 'later' }
 }
 
 /** Repeating bills, biggest monthly cost first. */

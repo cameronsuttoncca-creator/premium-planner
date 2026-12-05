@@ -5,13 +5,14 @@
 
 import { useState } from 'react'
 import { addDays, formatDueLabel, formatLongDate, fromDateKey, todayKey } from '../lib/dates'
-import { billsBetween, monthSummary, paidHistory, planBillMove, recurringBills, totalOf } from '../lib/bills'
+import { billsBetween, dueIn, monthSummary, nextMonths, paidHistory, planBillMove, recurringBills, totalOf } from '../lib/bills'
 import { formatMoney, parseAmount } from '../lib/money'
 import { MAX_INTERVAL, REPEAT_PRESETS, REPEAT_UNITS, describeRepeat, presetFor } from '../lib/repeat'
 import { PlusIcon, RepeatIcon } from './Icons'
 import { ConfirmDialog, Modal } from './Modal'
 import { Stat } from './Budget'
-import { wideScreen } from '../hooks/useNarrowScreen'
+import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
+import { BillsSide } from './BillsSide'
 
 const COMING_UP_DAYS = 30
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
@@ -30,9 +31,10 @@ export function BillsView({ bills, tasks, billsMoved, now, actions }) {
   const monthName = fmt(month.monthStart, { month: 'long' })
   const moveList = billsMoved || moveLater ? [] : planBillMove(tasks)
   const edit = (bill) => setForm({ bill })
+  const narrow = useNarrowScreen()
 
   return (
-    <div className="view bills-view">
+    <div className={`view bills-view ${narrow ? '' : 'is-wide'}`}>
       <header className="view-header">
         <div>
           <p className="eyebrow">{formatLongDate(now)}</p>
@@ -60,11 +62,13 @@ export function BillsView({ bills, tasks, billsMoved, now, actions }) {
         />
       )}
 
-      <section className="bill-stats" aria-label={`${monthName} at a glance`}>
-        <Stat label={`Due in ${monthName}`} value={formatMoney(month.total)} testId="stat-total" />
-        <Stat label="Paid" value={formatMoney(month.paid)} tone="success" testId="stat-paid" />
-        <Stat label="Still to pay" value={formatMoney(month.toPay)} tone={month.toPay > 0 ? 'accent' : undefined} testId="stat-to-pay" />
-      </section>
+      {narrow && (
+        <section className="bill-stats" aria-label={`${monthName} at a glance`}>
+          <Stat label={`Due in ${monthName}`} value={formatMoney(month.total)} testId="stat-total" />
+          <Stat label="Paid" value={formatMoney(month.paid)} tone="success" testId="stat-paid" />
+          <Stat label="Still to pay" value={formatMoney(month.toPay)} tone={month.toPay > 0 ? 'accent' : undefined} testId="stat-to-pay" />
+        </section>
+      )}
       {month.unknown > 0 && (
         <p className="field-hint bills-unknown">
           {month.unknown} {month.unknown === 1 ? 'bill this month has' : 'bills this month have'} no amount yet, so the
@@ -72,6 +76,9 @@ export function BillsView({ bills, tasks, billsMoved, now, actions }) {
         </p>
       )}
 
+      {/* A computer: the lists on the left, the summary cards on the right (above the lists on a smaller screen). */}
+      <div className={narrow ? undefined : 'budget-layout'}>
+      <div className="budget-main">
       <section className="task-section" aria-labelledby="coming-up-title">
         <h2 className="section-title" id="coming-up-title">
           Coming up · next {COMING_UP_DAYS} days <span className="section-count">{upcoming.length}</span>
@@ -98,6 +105,7 @@ export function BillsView({ bills, tasks, billsMoved, now, actions }) {
                     </button>
                   )}
                   <span className={`bill-date ${!b.preview && b.date < today ? 'is-overdue' : ''}`}>{formatDueLabel(b.date, today)}</span>
+                  {!narrow && <DueIn date={b.date} today={today} preview={b.preview} />}
                   {b.preview ? (
                     <span className="bill-name">
                       <span className="visually-hidden">Preview: </span>
@@ -216,6 +224,10 @@ export function BillsView({ bills, tasks, billsMoved, now, actions }) {
         )}
       </section>
 
+      </div>
+      {!narrow && <BillsSide month={month} months={nextMonths(bills, today)} />}
+      </div>
+
       {form && (
         <BillForm
           bill={form.bill}
@@ -243,6 +255,18 @@ export function BillsView({ bills, tasks, billsMoved, now, actions }) {
         />
       )}
     </div>
+  )
+}
+
+/** Computer only: "Today", "In 5 days", "Overdue 2 days" next to a coming-up bill. */
+function DueIn({ date, today, preview }) {
+  const due = dueIn(date, today)
+  // A repeat that's coming up is never overdue (only its earlier date can be).
+  if (preview && due.tone === 'overdue') return null
+  return (
+    <span className={`bill-due tone-${due.tone}`} data-testid="bill-due">
+      {due.label}
+    </span>
   )
 }
 

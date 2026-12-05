@@ -2,6 +2,8 @@
 
 import { describe, expect, it } from 'vitest'
 import {
+  dueIn,
+  nextMonths,
   applyBillMove,
   applyBillsImport,
   billsBetween,
@@ -201,5 +203,32 @@ describe('import bills', () => {
     expect(result[1].amount).toBeNull() // the paid one isn't changed
     expect(result[2]).toMatchObject({ name: 'Cloud backup', amount: 24.75, autopay: true, dueDate: '2027-04-24', notes: 'Yearly' })
     expect(result[2].repeat).toMatchObject({ unit: 'year', interval: 1 })
+  })
+})
+
+describe('bills on the computer Bills page', () => {
+  it('adds up the next 6 months, this month counting what is paid and still due', () => {
+    const rent = payBill(createBill({ name: 'Test rent', amount: 900, dueDate: '2026-12-01', repeat: { unit: 'month', interval: 1 } }), '2026-12-01')
+    const phone = createBill({ name: 'Test phone', amount: 40, dueDate: '2026-12-08', repeat: { unit: 'month', interval: 1 } })
+    const yearly = createBill({ name: 'Test yearly', amount: 120, dueDate: '2027-02-15', repeat: { unit: 'year', interval: 1 } })
+    const once = createBill({ name: 'Test one-off', dueDate: '2027-01-10' }) // no amount
+    const list = nextMonths([rent, phone, yearly, once], '2026-12-05')
+    expect(list.map((m) => [m.month, m.total, m.unknown])).toEqual([
+      ['2026-12-01', 940, 0],
+      ['2027-01-01', 940, 1],
+      ['2027-02-01', 1060, 0],
+      ['2027-03-01', 940, 0],
+      ['2027-04-01', 940, 0],
+      ['2027-05-01', 940, 0],
+    ])
+  })
+
+  it('says how soon a bill is due', () => {
+    expect(dueIn('2026-12-03', '2026-12-05')).toEqual({ label: 'Overdue 2 days', tone: 'overdue' })
+    expect(dueIn('2026-12-04', '2026-12-05')).toEqual({ label: 'Overdue 1 day', tone: 'overdue' })
+    expect(dueIn('2026-12-05', '2026-12-05')).toEqual({ label: 'Today', tone: 'soon' })
+    expect(dueIn('2026-12-06', '2026-12-05')).toEqual({ label: 'Tomorrow', tone: 'soon' })
+    expect(dueIn('2026-12-12', '2026-12-05')).toEqual({ label: 'In 7 days', tone: 'week' })
+    expect(dueIn('2026-12-20', '2026-12-05')).toEqual({ label: 'In 15 days', tone: 'later' })
   })
 })

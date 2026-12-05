@@ -5670,6 +5670,91 @@ input.habit-amount {
     background: var(--surface-hover);
   }
 
+  /* Bills (Step 29): the same layout as Budget; each coming-up bill says how soon it's due. */
+  .bill-due {
+    flex: none;
+    width: 96px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .bill-due.tone-overdue {
+    color: var(--danger);
+  }
+
+  .bill-due.tone-soon {
+    color: var(--warning);
+  }
+
+  .bill-due.tone-week {
+    color: var(--accent);
+  }
+
+  .bill-due.tone-later {
+    color: var(--text-faint);
+    font-weight: 500;
+  }
+
+  .bills-view .bill-row {
+    min-height: 44px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+
+  .bills-view .bill-row:hover {
+    background: var(--surface-hover);
+  }
+
+  /* Recurring bills: the first column keeps its row line (name and Autopay side by side). */
+  .bills-view .bill-table td:first-child {
+    display: table-cell;
+  }
+
+  .bills-view .bill-table td:first-child .badge {
+    margin-left: 8px;
+  }
+
+  .bills-paid-track {
+    margin: 0 0 14px;
+  }
+
+  .budget-side .finance-fact dd.tone-success {
+    color: var(--success);
+  }
+
+  .bills-months .chart-plot {
+    height: 110px;
+    margin-top: 22px;
+    padding-left: 0;
+  }
+
+  .bills-months .chart-max {
+    top: -20px;
+    font-size: 11px;
+  }
+
+  .bills-months .chart-gridline {
+    left: 0;
+  }
+
+  .bills-months .chart-bar {
+    width: min(60%, 28px);
+  }
+
+  .bills-months-caption {
+    display: block;
+    margin-bottom: 4px;
+  }
+
+  .bills-months-axis {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    margin-top: 6px;
+    font-size: 12px;
+    text-align: center;
+    color: var(--text-faint);
+  }
+
   /* White cards sit on the grey page with a light edge and soft shadow. */
   .card,
   .dash-card,

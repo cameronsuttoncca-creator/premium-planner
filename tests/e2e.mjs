@@ -1682,6 +1682,9 @@ await step('Bills: weekly bills show upcoming copies and a monthly estimate', as
   assert.match(await page.getByTestId('recurring-row').filter({ hasText: 'Laundry card' }).textContent(), /Weekly.*\$20\.00.*≈ \$86\.67/)
   // 1,200 + 86.67 + 40 (Pay rent has no amount yet)
   assert.match(await page.getByTestId('monthly-total').textContent(), /\$1,326\.67/)
+  // Computer: each coming-up bill says how soon it's due.
+  assert.equal(await billRow('Laundry card').first().getByTestId('bill-due').textContent(), 'In 2 days')
+  assert.equal(await billRow('Laundry card').nth(1).getByTestId('bill-due').textContent(), 'In 9 days')
 })
 
 await step('Bills: "Paid" records a payment and moves the bill to its next date; "Undo" takes it back', async () => {
@@ -1706,6 +1709,28 @@ await step('Bills: "Paid" records a payment and moves the bill to its next date;
   await page.getByRole('button', { name: 'Mark "Apartment lease" paid' }).click()
   await paidRow().waitFor()
   await page.screenshot({ path: `${OUT}/37-bills-page.png`, fullPage: true })
+})
+
+await step('Bills (computer): This month and Next 6 months cards beside the lists (above them on a laptop-size screen)', async () => {
+  const nameOf = (offset) => new Date(new Date().getFullYear(), new Date().getMonth() + offset, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+  const monthCard = page.getByTestId('bills-month-card')
+  assert.equal(await monthCard.locator('h2').textContent(), nameOf(0))
+  assert.equal(await page.locator('.bill-stats').count(), 0, 'no number tiles on a computer')
+  const chart = page.getByTestId('bills-months')
+  const cols = chart.getByTestId('bills-month-col')
+  assert.equal(await cols.count(), 6)
+  assert.match(await chart.textContent(), /About \$[\d,]+ a month on average/)
+  // Focusing a month shows its total.
+  await cols.nth(1).focus()
+  assert.match(await chart.getByRole('status').textContent(), new RegExp(`^${nameOf(1)}: \\$[\\d,]+`))
+  await cols.nth(1).blur()
+  const list = page.getByTestId('bill-row').first()
+  assert.ok((await monthCard.boundingBox()).y < (await list.boundingBox()).y, 'cards above the lists at 1280 wide')
+  await page.setViewportSize({ width: 1600, height: 900 })
+  const listBox = await list.boundingBox()
+  assert.ok((await monthCard.boundingBox()).x > listBox.x + listBox.width, 'cards beside the lists when wide')
+  await page.screenshot({ path: `${OUT}/91-bills-wide.png` })
+  await page.setViewportSize({ width: 1280, height: 820 })
 })
 
 await step('Bills: click a bill to edit it; delete asks first', async () => {
