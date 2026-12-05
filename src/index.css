@@ -6021,3 +6021,163 @@ input.habit-amount {
     gap: 16px;
   }
 }
+
+/* ---------- Today on a computer (Step 31) ---------- */
+@media (min-width: 761px) {
+  .today-side-track {
+    margin: 4px 0 14px;
+  }
+
+  /* Compact rows: the title and its details on one line. */
+  .today-view .task-list {
+    gap: 6px;
+  }
+
+  .today-view .task-row {
+    gap: 12px;
+    padding: 9px 12px 9px 14px;
+    min-height: 48px;
+  }
+
+  .today-view .task-body {
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .today-view .task-title {
+    flex: 0 1 auto;
+    max-width: 45%;
+  }
+
+  .today-view .task-meta {
+    flex: 1 1 0;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow: hidden;
+    gap: 12px;
+  }
+
+  .today-view .task-meta > * {
+    flex: none;
+  }
+
+  .today-view .check {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* Your day: a short timeline of today's timed tasks. */
+  .your-day {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .your-day-item button {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 10px;
+    width: 100%;
+    padding: 7px 8px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--text);
+    text-align: left;
+  }
+
+  .your-day-item button:hover {
+    background: var(--surface-hover);
+  }
+
+  .your-day-time {
+    padding-top: 1px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .your-day-body {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding-left: 10px;
+    border-left: 3px solid var(--prio);
+  }
+
+  .your-day-title {
+    font-size: 13.5px;
+    font-weight: 600;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .your-day-meta {
+    display: flex;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-faint);
+  }
+
+  .your-day-state {
+    font-weight: 600;
+  }
+
+  .your-day-state.is-now {
+    color: var(--accent);
+  }
+
+  .your-day-state.is-missed {
+    color: var(--warning);
+  }
+
+  .your-day-state.is-done {
+    color: var(--success);
+  }
+
+  .your-day-item.is-done .your-day-title {
+    color: var(--text-faint);
+    text-decoration: line-through;
+  }
+
+  .your-day-item.is-done .your-day-body {
+    border-left-color: var(--border-strong);
+  }
+
+  .your-day-item.is-now button {
+    background: var(--accent-soft);
+  }
+
+  /* The current time: a red line with the time on it, as in the Planner's Hours view. */
+  .your-day-now {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 2px 0;
+    font-size: 11px;
+    font-weight: 650;
+    color: var(--danger);
+  }
+
+  .your-day-now::after {
+    content: '';
+    flex: 1;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--danger);
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1359px) {
+  .today-view .budget-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

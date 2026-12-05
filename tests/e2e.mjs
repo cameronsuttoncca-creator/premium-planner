@@ -121,13 +121,13 @@ await step('Complete a task: moves to Completed today and updates progress', asy
   await page.getByRole('button', { name: 'Mark "Pay music streaming" as done' }).click()
   const done = page.locator('.task-section', { has: page.getByRole('heading', { name: /Completed today/ }) })
   assert.match(await done.textContent(), /Pay music streaming/)
-  assert.match(await page.locator('.progress-card').textContent(), /1 of 4 done/)
+  assert.equal(await page.getByTestId('stat-done').locator('.dash-hero-value').textContent(), '1 of 4')
   await page.screenshot({ path: `${OUT}/02-today-with-tasks.png` })
 })
 
 await step('Un-complete a task', async () => {
   await page.getByRole('button', { name: 'Mark "Pay music streaming" as not done' }).click()
-  assert.match(await page.locator('.progress-card').textContent(), /0 of 4 done/)
+  assert.equal(await page.getByTestId('stat-done').locator('.dash-hero-value').textContent(), '0 of 4')
   await page.getByRole('button', { name: 'Mark "Pay music streaming" as done' }).click()
 })
 
@@ -856,10 +856,37 @@ await step('Times: timed tasks come first in time order', async () => {
 })
 
 await step('Times: Today shows planned time', async () => {
-  assert.match(await page.locator('.progress-card').textContent(), /2h 15m planned · 0m done/)
+  assert.match(await page.getByTestId('stat-planned').textContent(), /2h 15m · 0m$/)
   await page.getByRole('button', { name: 'Mark "Morning workout" as done' }).click()
-  assert.match(await page.locator('.progress-card').textContent(), /2h 15m planned · 1h done/)
+  assert.match(await page.getByTestId('stat-planned').textContent(), /2h 15m · 1h$/)
   await page.getByRole('button', { name: 'Mark "Morning workout" as not done' }).click()
+})
+
+await step('Today (computer): Progress and Your day cards beside the lists (above them on a laptop-size screen)', async () => {
+  const items = page.getByTestId('your-day-item')
+  assert.deepEqual(await items.locator('.your-day-title').allTextContents(), ['Morning workout', 'Evening study'])
+  assert.equal(await page.getByTestId('your-day-now').count(), 1)
+  const mins = new Date().getHours() * 60 + new Date().getMinutes()
+  const nowIndex = await page.locator('.your-day > li').evaluateAll((els) => els.findIndex((e) => e.dataset.testid === 'your-day-now'))
+  assert.equal(nowIndex, (mins >= 7 * 60 ? 1 : 0) + (mins >= 19 * 60 + 30 ? 1 : 0), 'now line between the right tasks')
+  if (mins >= 8 * 60 && mins < 19 * 60 + 30) assert.match(await items.first().getAttribute('class'), /is-missed/)
+  await page.getByRole('button', { name: 'Mark "Morning workout" as done' }).click()
+  assert.match(await items.first().getAttribute('class'), /is-done/)
+  await items.first().getByRole('button').click()
+  await page.getByRole('dialog').getByText('Edit task').waitFor()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Mark "Morning workout" as not done' }).click()
+  assert.equal(await page.locator('.progress-card').count(), 0, 'the old progress bar is phone-only')
+  // 1280px wide: the cards sit in a row above the lists; at 1600 they sit beside them
+  const lists = await page.locator('.today-view .budget-main').boundingBox()
+  let side = await page.getByTestId('today-progress-card').boundingBox()
+  assert.ok(side.y + side.height <= lists.y + 1, 'cards above the lists at 1280px')
+  await page.setViewportSize({ width: 1600, height: 900 })
+  side = await page.getByTestId('today-progress-card').boundingBox()
+  const lists2 = await page.locator('.today-view .budget-main').boundingBox()
+  assert.ok(side.x >= lists2.x + lists2.width, 'cards beside the lists at 1600px')
+  await page.screenshot({ path: `${OUT}/94-today-wide.png` })
+  await page.setViewportSize({ width: 1280, height: 820 })
 })
 
 await step('Times: editing shows saved values; clearing the time keeps the duration', async () => {

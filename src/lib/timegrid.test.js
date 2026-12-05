@@ -1,7 +1,8 @@
 // Automatic checks for the Planner's Hours view. Run with: npm test
 
 import { describe, expect, it } from 'vitest'
-import { blockSpan, hourLabel, layoutDay, rescheduleTask, snap, toClock, toMinutes } from './timegrid'
+import { blockSpan, hourLabel, layoutDay, rescheduleTask, snap, toClock, toMinutes, yourDay } from './timegrid'
+import { getTodayGroups } from './tasks'
 import { createTask } from './tasks'
 
 const task = (o) => ({ ...createTask({ title: o.title ?? o.id ?? 'Task', ...o }), ...o })
@@ -69,5 +70,34 @@ describe('moving and resizing', () => {
   it('completed tasks are not moved', () => {
     const done = [{ ...base[0], completed: true, completedAt: '2026-12-03T10:00:00Z' }]
     expect(rescheduleTask(done, 'a', '2026-12-05', { time: '10:00' })).toEqual(done)
+  })
+})
+
+describe('the Today page\'s "Your day" card', () => {
+  const T = '2026-12-05'
+  const tasks = [
+    task({ id: 'lunch', dueDate: T, time: '12:00', duration: 60 }),
+    task({ id: 'gym', dueDate: T, time: '07:00', duration: 45 }),
+    task({ id: 'call', dueDate: T, time: '09:30' }), // no duration: 30 minutes
+    task({ id: 'done', dueDate: T, time: '08:00', duration: 15, completed: true, completedAt: '2026-12-05T08:10:00' }),
+    task({ id: 'wait', dueDate: T, time: '16:00', status: 'waiting' }),
+    task({ id: 'old', dueDate: '2026-12-04', time: '10:00' }), // overdue: its time was yesterday
+    task({ id: 'untimed', dueDate: T }),
+  ]
+  it('lists today\'s timed tasks in time order, with what\'s done, under way, missed or later', () => {
+    const day = yourDay(getTodayGroups(tasks, T), T, 9 * 60 + 45)
+    expect(day.items.map((i) => [i.task.id, i.state])).toEqual([
+      ['gym', 'missed'],
+      ['done', 'done'],
+      ['call', 'now'],
+      ['lunch', 'later'],
+      ['wait', 'later'],
+    ])
+    expect(day.nowAt).toBe(3)
+    expect(day.items[2]).toMatchObject({ start: 570, end: 600, noDuration: true })
+  })
+  it('puts the now line first early in the morning, and last at night', () => {
+    expect(yourDay(getTodayGroups(tasks, T), T, 6 * 60).nowAt).toBe(0)
+    expect(yourDay(getTodayGroups(tasks, T), T, 23 * 60).nowAt).toBe(5)
   })
 })

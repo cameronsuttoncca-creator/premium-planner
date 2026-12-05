@@ -100,3 +100,22 @@ export function rescheduleTask(tasks, id, dateKey, changes = {}, now = new Date(
     }
   })
 }
+
+/**
+ * The Today page's "Your day" card: today's tasks that have a time, in time order.
+ * `groups` is getTodayGroups(); only tasks due today are used (an overdue task's time was for
+ * another day). Each item's `state`: 'done', 'now' (under way), 'missed' (its time has passed
+ * and it isn't done) or 'later'. `nowAt` is how many items start at or before now: the
+ * current-time line goes after them.
+ */
+export function yourDay(groups, today, nowMinutes) {
+  const items = [...groups.dueToday, ...groups.waiting, ...groups.doneToday]
+    .filter((t) => t.time && t.dueDate === today && isValidTime(t.time))
+    .map((task) => {
+      const { start, end, noDuration } = blockSpan(task)
+      const state = task.completed ? 'done' : start <= nowMinutes && nowMinutes < end ? 'now' : end <= nowMinutes ? 'missed' : 'later'
+      return { task, start, end, noDuration, state }
+    })
+    .sort((a, b) => a.start - b.start || a.end - b.end)
+  return { items, nowAt: items.filter((i) => i.start <= nowMinutes).length }
+}

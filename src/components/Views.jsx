@@ -15,6 +15,8 @@ import { downloadFile } from '../lib/download'
 import { SettingsCard } from './SettingsCard'
 import { SETTINGS_FOLDED_AT_FIRST, SETTINGS_FOLD_KEY, SettingsFoldContext } from '../hooks/settingsFolds'
 import { useFolds } from '../hooks/useFolds'
+import { useNarrowScreen } from '../hooks/useNarrowScreen'
+import { TodaySide } from './TodaySide'
 
 function AddButton({ onClick }) {
   return (
@@ -26,14 +28,16 @@ function AddButton({ onClick }) {
 
 export function TodayView({ tasks, name, now, onAdd, onGoToSettings, toolbar, ...itemProps }) {
   const today = todayKey(now)
-  const { overdue, dueToday, waiting, doneToday } = getTodayGroups(tasks, today)
+  const narrow = useNarrowScreen()
+  const groups = getTodayGroups(tasks, today)
+  const { overdue, dueToday, waiting, doneToday } = groups
   const remaining = overdue.length + dueToday.length
   const total = remaining + doneToday.length
   const pct = total === 0 ? 0 : Math.round((doneToday.length / total) * 100)
   const time = plannedTime([...overdue, ...dueToday, ...waiting, ...doneToday])
 
   return (
-    <div className="view">
+    <div className={`view today-view ${narrow ? '' : 'is-wide'}`}>
       <header className="view-header">
         <div>
           <p className="eyebrow">{formatLongDate(now)}</p>
@@ -63,7 +67,7 @@ export function TodayView({ tasks, name, now, onAdd, onGoToSettings, toolbar, ..
         </div>
       )}
 
-      {total > 0 && (
+      {narrow && total > 0 && (
         <div className="progress-card" aria-label={`${pct}% of today's tasks done`}>
           <div className="progress-text">
             <span>Today&apos;s progress</span>
@@ -78,17 +82,22 @@ export function TodayView({ tasks, name, now, onAdd, onGoToSettings, toolbar, ..
         </div>
       )}
 
-      <TaskSection title="Overdue" tone="danger" tasks={overdue} today={today} {...itemProps} />
-      <TaskSection
-        title="Today"
-        tasks={dueToday}
-        today={today}
-        showDate={false}
-        emptyText={overdue.length ? 'Nothing else due today.' : 'No tasks due today. Add one to get started.'}
-        {...itemProps}
-      />
-      <TaskSection title="Waiting" tone="waiting" tasks={waiting} today={today} {...itemProps} />
-      <TaskSection title="Completed today" tone="success" tasks={doneToday} today={today} {...itemProps} />
+      <div className={narrow ? undefined : 'budget-layout'}>
+        <div className="budget-main">
+          <TaskSection title="Overdue" tone="danger" tasks={overdue} today={today} {...itemProps} />
+          <TaskSection
+            title="Today"
+            tasks={dueToday}
+            today={today}
+            showDate={false}
+            emptyText={overdue.length ? 'Nothing else due today.' : 'No tasks due today. Add one to get started.'}
+            {...itemProps}
+          />
+          <TaskSection title="Waiting" tone="waiting" tasks={waiting} today={today} {...itemProps} />
+          <TaskSection title="Completed today" tone="success" tasks={doneToday} today={today} {...itemProps} />
+        </div>
+        {!narrow && <TodaySide groups={groups} today={today} now={now} time={time} onEdit={itemProps.onEdit} />}
+      </div>
     </div>
   )
 }
