@@ -551,7 +551,10 @@ await step('Projects: Add task from the project page joins that project', async 
   await page.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
   assert.match(await section('No due date').textContent(), /Buy shelves/)
   assert.doesNotMatch(await taskByTitle('Buy shelves').textContent(), /Organize garage/, 'no project tag on its own page')
-  assert.match(await page.locator('.progress-card').textContent(), /0 of 1 task done · 1 open/)
+  assert.equal(await page.getByTestId('stat-project-done').locator('.dash-hero-value').textContent(), '0 of 1')
+  assert.equal(await page.getByTestId('stat-project-open').locator('dd').textContent(), '1')
+  assert.equal(await page.getByTestId('stat-project-target').locator('.dash-hero-value').textContent(), '30 days left')
+  assert.equal(await page.locator('.progress-card').count(), 0, 'the old progress bar is phone-only')
   assert.match(await projectNav('Organize garage').textContent(), /1/)
 })
 
@@ -569,9 +572,15 @@ await step('Projects: assigning a task in the form shows a project tag on Today'
 await step('Projects: completing a task updates progress', async () => {
   await projectNav('Organize garage').click()
   await page.getByRole('button', { name: 'Mark "Buy shelves" as done' }).click()
-  assert.match(await page.locator('.progress-card').textContent(), /1 of 1 task done/)
+  assert.equal(await page.getByTestId('stat-project-done').locator('.dash-hero-value').textContent(), '1 of 1')
   assert.match(await section('Completed').textContent(), /Buy shelves/)
   await page.screenshot({ path: `${OUT}/17-project-page.png` })
+  await page.setViewportSize({ width: 1600, height: 900 })
+  const side = await page.getByTestId('project-progress-card').boundingBox()
+  const lists = await page.locator('.project-view .budget-main').boundingBox()
+  assert.ok(side.x >= lists.x + lists.width, 'cards beside the lists at 1600px')
+  await page.screenshot({ path: `${OUT}/97-project-wide.png` })
+  await page.setViewportSize({ width: 1280, height: 820 })
 })
 
 await step('Projects: edit project name', async () => {
@@ -1085,6 +1094,7 @@ await step('Search: "/" jumps to the search box; Enter shows results from titles
   assert.match(await page.locator('.subtitle').first().textContent(), /4 tasks match/)
   assert.deepEqual(await resultSection('Open').locator('.task-title').allTextContents(), ['Pay off AMEX', 'Bank stuff', 'Card bill'])
   assert.deepEqual(await resultSection('Completed').locator('.task-title').allTextContents(), ['Paid AMEX October'])
+  assert.match(await page.locator('.search-view').getAttribute('class'), /compact-tasks/, 'compact rows on a computer')
   await page.screenshot({ path: `${OUT}/24-search.png` })
 })
 

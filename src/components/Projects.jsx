@@ -6,7 +6,7 @@ import { PROJECT_COLORS, getProjectGroups, projectProgress } from '../lib/projec
 import { TaskSection } from './TaskItem'
 import { CheckIcon, PencilIcon, PlusIcon, RestoreIcon, TrashIcon } from './Icons'
 import { Modal } from './Modal'
-import { wideScreen } from '../hooks/useNarrowScreen'
+import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
 
 export function ProjectForm({ project, existingNames, onSave, onDelete, onClose }) {
   const editing = Boolean(project)
@@ -118,9 +118,10 @@ export function ProjectView({ project, tasks, now, onAdd, onEditProject, onToggl
   const { done, total, open } = projectProgress(tasks, project.id)
   const pct = total === 0 ? 0 : Math.round((done / total) * 100)
   const pastTarget = project.targetDate && !project.completed && project.targetDate < today
+  const narrow = useNarrowScreen()
 
   return (
-    <div className="view">
+    <div className={`view project-view ${narrow ? '' : 'is-wide compact-tasks'}`}>
       <header className="view-header">
         <div>
           <p className="eyebrow" style={{ color: project.color }}>
@@ -163,25 +164,97 @@ export function ProjectView({ project, tasks, now, onAdd, onEditProject, onToggl
       </header>
       {toolbar}
 
-      <div className="progress-card" aria-label={`${pct}% of project tasks done`}>
-        <div className="progress-text">
-          <span>Project progress</span>
-          <strong>
-            {done} of {total} {total === 1 ? 'task' : 'tasks'} done
-            {open > 0 ? ` · ${open} open` : ''}
-          </strong>
+      {narrow && (
+        <div className="progress-card" aria-label={`${pct}% of project tasks done`}>
+          <div className="progress-text">
+            <span>Project progress</span>
+            <strong>
+              {done} of {total} {total === 1 ? 'task' : 'tasks'} done
+              {open > 0 ? ` · ${open} open` : ''}
+            </strong>
+          </div>
+          <div className="progress-track">
+            <div className="progress-fill" style={{ width: `${pct}%`, background: project.color }} />
+          </div>
         </div>
-        <div className="progress-track">
+      )}
+
+      <div className={narrow ? undefined : 'budget-layout'}>
+        <div className="budget-main">
+          {total === 0 && groups[4].tasks.length === 0 && (
+            <p className="empty-state">No tasks in this project yet. Add one, or choose this project in any task&apos;s form.</p>
+          )}
+          {groups.map((g) => (
+            <TaskSection key={g.id} title={g.label} tone={g.tone} tasks={g.tasks} today={today} {...itemProps} />
+          ))}
+        </div>
+        {!narrow && (
+          <ProjectSide
+            project={project}
+            today={today}
+            progress={{ done, total, open, pct }}
+            overdue={groups[0].tasks.length}
+            onEditProject={onEditProject}
+          />
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Computer only: the project's Progress and Target date cards. */
+function ProjectSide({ project, today, progress, overdue, onEditProject }) {
+  const { done, total, open, pct } = progress
+  const left = project.targetDate ? daysBetween(today, project.targetDate) : null
+  const date = project.targetDate
+    ? fromDateKey(project.targetDate).toLocaleDateString(undefined, { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' })
+    : null
+  const countdown =
+    left == null ? null : project.completed ? 'Project completed' : left > 1 ? `${left} days left` : left === 1 ? 'Tomorrow' : left === 0 ? 'Today' : `${-left} ${left === -1 ? 'day' : 'days'} past`
+  return (
+    <aside className="budget-side" aria-label={`${project.name} at a glance`}>
+      <section className="dash-card budget-side-card" aria-label="Progress" data-testid="project-progress-card">
+        <header className="dash-card-head">
+          <h2>Progress</h2>
+        </header>
+        <div className="dash-hero" data-testid="stat-project-done">
+          <span className="dash-hero-label">Tasks done</span>
+          <span className="dash-hero-value">
+            {done} of {total}
+          </span>
+        </div>
+        <div className="progress-track today-side-track" aria-label={`${pct}% of project tasks done`}>
           <div className="progress-fill" style={{ width: `${pct}%`, background: project.color }} />
         </div>
-      </div>
-
-      {total === 0 && groups[4].tasks.length === 0 && (
-        <p className="empty-state">No tasks in this project yet. Add one, or choose this project in any task&apos;s form.</p>
-      )}
-      {groups.map((g) => (
-        <TaskSection key={g.id} title={g.label} tone={g.tone} tasks={g.tasks} today={today} {...itemProps} />
-      ))}
-    </div>
+        <dl className="finance-facts">
+          <div className="finance-fact" data-testid="stat-project-open">
+            <dt>Open</dt>
+            <dd>{open}</dd>
+          </div>
+          <div className="finance-fact" data-testid="stat-project-overdue">
+            <dt>Overdue</dt>
+            <dd className={overdue ? 'tone-danger' : undefined}>{overdue}</dd>
+          </div>
+        </dl>
+      </section>
+      <section className="dash-card budget-side-card" aria-label="Target date" data-testid="project-target-card">
+        <header className="dash-card-head">
+          <h2>Target date</h2>
+        </header>
+        {project.targetDate ? (
+          <div className="dash-hero" data-testid="stat-project-target">
+            <span className={`dash-hero-value ${!project.completed && left < 0 ? 'tone-danger' : ''}`}>{countdown}</span>
+            <span className="dash-hero-caption">{date}</span>
+          </div>
+        ) : (
+          <p className="dash-empty">
+            No target date.{' '}
+            <button type="button" className="text-button" onClick={onEditProject}>
+              Set one
+            </button>
+          </p>
+        )}
+      </section>
+    </aside>
   )
 }

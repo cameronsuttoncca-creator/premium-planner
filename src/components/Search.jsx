@@ -3,15 +3,17 @@
 import { todayKey } from '../lib/dates'
 import { searchTasks, searchWords } from '../lib/search'
 import { TaskSection } from './TaskItem'
+import { useNarrowScreen } from '../hooks/useNarrowScreen'
 
 export function SearchView({ tasks, query, categoryFilter, now, toolbar, ...itemProps }) {
   const today = todayKey(now)
   const hasQuery = searchWords(query).length > 0
   const { open, closed } = searchTasks(tasks, query, categoryFilter)
   const total = open.length + closed.length
+  const narrow = useNarrowScreen()
 
   return (
-    <div className="view">
+    <div className={`view search-view ${narrow ? '' : 'is-wide compact-tasks'}`}>
       <header className="view-header">
         <div>
           <p className="eyebrow">Search</p>
