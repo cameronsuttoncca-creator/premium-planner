@@ -571,6 +571,10 @@ All features requested from the TASK & TO-DO spreadsheet (order in D14) are now 
 18. Air Force Prep and Merchant Mariner checklists, as checklist projects
 19. Workout Routine, as the weekly plan the Health Log uses
 
+*Added by Cameron on Dec 5, 2026 (not scheduled yet; discuss first):*
+
+22. **Customisable desktop Dashboard:** on a computer, hide tiles you don't want, move tiles around and resize them.
+
 *Long term:* a **self-sufficient app** that doesn't need the spreadsheets: everything entered and kept in the app, after a one-time import. (Bank auto-import services usually cost money and need an account, so they would need approval.)
 
 **Denied (Dec 5, 2026):** 10 Reviews, 11 Vehicle, 12 Reading & Media (+ Personal Book Tracker), 13 Documents checklist, 20 Cookbook / meal planning, 21 Insurance History; More-menu options B and C; receipts from email (no longer wanted). Also not brought over: Settings & Categories, Guide, PDFs, study guides, resume, Apps Script code.
