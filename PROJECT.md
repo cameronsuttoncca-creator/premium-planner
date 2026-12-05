@@ -63,6 +63,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D42 | Phone: hide Home sections, Week Planner, lighter pop-ups | Phone only (the computer is unchanged). **Home hides sections instead of folding them**: an **Edit Home** button at the bottom opens on/off switches for each section (Today, Bills & payments and This week show at first; the rest are hidden), remembered on that phone. This replaces the fold-down cards from D38 on Home (Settings still folds). **The Planner opens on Week** (the computer still opens on Month). **Every pop-up is a panel that slides up from the bottom** with the page dimmed above it, instead of filling the screen; tap above it, press Cancel or swipe the title down to close. **The add-task form starts short** (Title, Due date, Category) with a **More options** link for the rest; a task that already uses other fields opens with everything shown | Approved by Cameron ("Edit Home switches", "Bottom panel", "Short form + More options", "All phone pop-ups") |
 | D43 | Investments and Monthly Report | Both are **read live from the spreadsheet** (read-only), like Net worth, Debt, Savings and Goals. **Investments** is a fifth tab in Other Financials: total, each account (institution, type, balance, "balance updated", contributions this year, notes) and the funds it holds (ticker, name, shares). Balances are the ones typed into the spreadsheet; they don't follow the market. The Dashboard's Other Financials card gains an **Investments** line. **Monthly Report** is its own page (sidebar / More): the spreadsheet's "Monthly Reports" tab shown as cards (income, spending, budget comparison, savings, net worth, debt & investments, insights) with Income, Spending, Net cash flow and Savings rate on top. It shows the month picked on the spreadsheet's Main Dashboard; the values are shown exactly as the spreadsheet shows them. On a phone, report tables become stacked rows | Approved by Cameron ("Tab in Other Financials", "Read the spreadsheet's tab", "Its own page", "Add Investments line") |
 | D44 | Phone fixes: More, search, keyboard | Phone only (the computer is unchanged). **More slides up from the bottom** as a panel resting on the tabs, with the page dimmed above (tap the dimmed page, swipe the top down, or tap More again to close). **Search moved out of More into the top bar**: the magnifying glass turns the top bar into a search box with Cancel; results show as you type; Enter hides the keyboard; Cancel or picking a tab closes it and clears it. **Pop-up forms (task, bill, habit, routine, project) no longer jump into the first box**, so the keyboard stays away until you tap a field | Approved by Cameron (option A, "Search in the top bar") |
+| D45 | Money tabs from the spreadsheet | All **read live from the spreadsheet** (read-only), like the other finance tabs. **Accounts** is the first tab in Other Financials: the spreadsheet's totals on top (Available cash, Total assets, …), then accounts grouped as Cash & savings, Credit cards, Investments & retirement and Loans, each with its balance, limit and how much is used (cards), and "Updated X days ago" (shown in amber after 30 days). **Credit card rewards** (from Financial Overview) show on each card with their $ value; the **card of the month** is outlined, labelled and first in Credit cards. **Budget has a Month / Year switch**: Year shows income, spending and net so far, a bar chart of income vs spending each month (hover, tap or arrow keys for a month's numbers; Show as table), income by month and by source (Income Tracker) and spending by category per month (Expense Tracker). **Monthly Report has a Month / Year switch**: Year shows the Annual Financial Summary (key figures, wealth snapshot, month by month, this year vs last year, categories). The **Dashboard gains a "Money insights" card**: Emergency cover and Debt payments ÷ income (Financial Overview) plus the spreadsheet's insight lines (Main Dashboard); on a phone it starts hidden (Edit Home), even on a phone that already saved its Home choices. On a phone, the wide month-by-month tables become short lists (totals and averages) | Approved by Cameron ("Tab in Other Financials", "Month / Year switch", "New 'Money insights' card", "Yes, in the Accounts tab") |
 | D13 | Spreadsheet task import | One-time import of all 25 tasks (Scheduled Date → due date, Description → notes, Task ID + repeat info noted in notes). The import file is kept **out of** the public repo | Personal financial details must never be in public code |
 
 **Small decisions Claude made (please review; easy to change):**
@@ -194,7 +195,8 @@ A personal productivity and life-management app: **one place to manage the impor
 | 23 | Phone: Edit Home switches, Planner opens on Week, bottom-panel pop-ups, short add-task form | ✅ Built & tested |
 | 24 | Investments tab (Other Financials) and Monthly Report page, live from the spreadsheet | ✅ Built & tested |
 | 25 | Phone fixes: More slides up, search in the top bar, forms open without the keyboard | ✅ Built & tested |
-| 26 | Money tabs from the spreadsheet (wish list 1–5) | ⏳ Next (discuss first) |
+| 26 | Money tabs from the spreadsheet: Accounts with card rewards, Budget Year view, Report Year view, Money insights (wish list 1–5) | ✅ Built & tested |
+| 27 | Subscription History in Bills (wish list 17) | ⏳ Next (discuss first) |
 
 ---
 
@@ -214,7 +216,7 @@ premium-planner/
 │   ├── favicon.svg         ← browser tab icon
 │   ├── manifest.webmanifest ← tells phones the app's name (Planner), icon and colors
 │   └── icons/              ← home-screen icons
-├── tests/e2e.mjs           ← browser click-through test (182 checks, including two pretend devices sharing a pretend Google Drive, a pretend Google Sheets, and opening with no internet)
+├── tests/e2e.mjs           ← browser click-through test (185 checks, including two pretend devices sharing a pretend Google Drive, a pretend Google Sheets, and opening with no internet)
 └── src/
     ├── main.jsx            ← starting point
     ├── service-worker.js   ← the offline helper (keeps the app's files so it opens with no internet)
@@ -240,8 +242,9 @@ premium-planner/
     │   ├── Budget.jsx      ← Budget page, import pop-ups, Dashboard budget summary
     │   ├── Sync.jsx        ← sync status line, Settings card, phone notice, "which copy?" pop-up
     │   ├── Finance.jsx     ← Other Financials page (Net worth, Debt, Savings, Goals, Investments tabs) + its Dashboard card
-    │   ├── Report.jsx      ← Monthly Report page (the spreadsheet's Monthly Reports tab as cards)
+    │   ├── Report.jsx      ← Monthly Report page (the spreadsheet's Monthly Reports tab as cards) and its Year view
     │   ├── NetWorthChart.jsx ← the net worth line chart (hover, keyboard, table view)
+    │   ├── BudgetYear.jsx  ← Budget's Year view: income vs spending bar chart, income and spending tables
     │   ├── Install.jsx     ← "Install on this device" card + "new version is ready" bar
     │   ├── Habits.jsx      ← Habits & Routines page, habit/routine forms, Dashboard summary card
     │   ├── Dashboard.jsx   ← the Dashboard (opening page) and its cards + chart
@@ -253,7 +256,7 @@ premium-planner/
     │   ├── useSheets.js    ← reads the spreadsheet's Transactions tab (auto + Refresh now)
     │   ├── useAppInstall.js ← gives screens the install / new-version state
     │   ├── useCategories.js ← gives every screen your category list
-    │   ├── useFolds.js     ← phone only: which cards are folded (Settings) or hidden (Home)
+    │   ├── useFolds.js     ← phone only: which cards are folded (Settings) or hidden (Home); a section added later starts hidden
     │   ├── settingsFolds.js ← which Settings cards start folded
     │   ├── useNow.js       ← keeps "today" correct (rolls over at midnight)
     │   └── useSubtaskDraft.js ← holds subtask edits until you press Save
@@ -274,6 +277,9 @@ premium-planner/
         ├── sheets.js       ← reading tabs from Google Sheets (Transactions and the four Other Financials tabs)
         ├── download.js     ← saves a file to your Downloads folder
         ├── finance.js      ← reads the Net Worth, Debt Payoff, Savings and Financial Goals tabs
+        ├── moneyTabs.js    ← reads Account Balances, Financial Overview, Income/Expense Tracker, Annual Financial Summary and Main Dashboard insights
+        ├── moneyTabs.test.js ← tests for reading those tabs (11 checks)
+        ├── chart.js        ← small helpers shared by the charts (round-number side labels)
         ├── finance.test.js ← tests for reading those tabs (10 checks)
         ├── appInstall.js   ← starts the offline helper, spots new versions, the Install button
         ├── habits.js       ← habit rules (targets, periods, progress, streaks, history)
@@ -425,6 +431,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 23 | Dec 4, 2026 | Phone: Home sections hidden/shown with Edit Home switches; Planner opens on Week; pop-ups slide up from the bottom (swipe down to close); short add-task form with More options; phone checks rewritten, 180 in all |
 | Step 24 | Dec 4, 2026 | Investments tab in Other Financials (accounts, holdings, Dashboard line) and a Monthly Report page, both read live from the spreadsheet; phone tabs fit; 9 new logic tests (198), 2 new browser checks plus additions (182) |
 | Step 25 | Dec 5, 2026 | Phone fixes: More is a bottom panel, search in the top bar, forms open without the keyboard; phone checks rewritten, 182 in all |
+| Step 26 | Dec 5, 2026 | Money tabs: Accounts tab with card rewards and card of the month, Budget Month / Year switch with an income vs spending chart, Monthly Report Year view, Dashboard Money insights card; 11 new logic tests (209), 3 new browser checks plus additions (185) |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
@@ -432,12 +439,12 @@ All data carries a `version` number so future upgrades can convert old data safe
 ## 7. Outstanding issues & limitations
 
 - **Without sync, data lives in one browser.** With sync on, a copy is kept in your Google Drive. Backup files are still a good extra safety net.
-- **Monthly Report** shows one month at a time: the month picked on the spreadsheet's Main Dashboard (change it there, then Refresh now). **Investment balances** are the ones typed into the spreadsheet; they don't follow the market.
+- **Monthly Report** shows one month at a time: the month picked on the spreadsheet's Main Dashboard (change it there, then Refresh now). Its **Year view**, the **Accounts** tab, the **Budget Year view** and **Money insights** are read-only too: they need the tab names **Account Balances**, **Financial Overview**, **Income Tracker**, **Expense Tracker**, **Annual Financial Summary** and **Main Dashboard**. Rewards are matched to accounts by the Financial Overview's Ledger Account column. On a phone, per-month spending by category isn't listed (the chart shows the monthly totals). **Investment balances** are the ones typed into the spreadsheet; they don't follow the market.
 - Opening the app in **two browser tabs at once** can cause one tab to overwrite the other's changes. Use one tab.
 - **Sync sign-in:** Google shows "Google hasn't verified this app" when signing in (normal for a personal app in Testing mode: choose Advanced → Continue). The sign-in lasts about an hour, then needs a click to renew. The sign-in pass is stored in this browser for that hour.
 - **Sync is whole-file:** edits on two devices while one is offline can't be merged; you choose one copy (the other is downloaded as a backup file).
 - Changes made in the last few seconds before closing the app sync the next time it opens.
-- **Other Financials is read-only** (all four tabs). The tab names must stay **Net Worth Tracker**, **Debt Payoff Planner**, **Savings Tracker** and **Financial Goals**. The net worth chart only shows month-ends recorded in the spreadsheet.
+- **Other Financials is read-only** (all six tabs). The tab names must stay **Net Worth Tracker**, **Debt Payoff Planner**, **Savings Tracker** and **Financial Goals**. The net worth chart only shows month-ends recorded in the spreadsheet.
 - **Debt & Savings is read-only:** change balances, the strategy or the extra payment in the spreadsheet; the app shows the result at the next refresh. It needs the tab names **Debt Payoff Planner** and **Savings Tracker**.
 - **Offline:** the app must be opened once with internet on each device before it works offline. Signing in to Google, syncing and refreshing the spreadsheet need the internet.
 - **New versions** show up the next time the app checks (a broken saved copy, as in the v0.20.2 fix, is replaced automatically without pressing Reload) (when you open it or come back to it); press **Reload** on the bar to switch.
@@ -465,7 +472,7 @@ All features requested from the TASK & TO-DO spreadsheet (order in D14) are now 
 - Reminders / notifications
 - Goals
 - Google Calendar connection
-- More finance modules (e.g. Account Balances, Annual Summary). Debt payoff and savings (Step 16), net worth and goals (Step 17), investments and the monthly report (Step 24) are done.
+- More finance modules. Debt payoff and savings (Step 16), net worth and goals (Step 17), investments and the monthly report (Step 24), accounts, income/expense year view, annual summary and insights (Step 26) are done.
 - Fitness, reading, travel, bucket list, meal planning, studying, Air Force prep tracker
 
 **Approved by Cameron on Dec 5, 2026 (wish list; build one step at a time, details discussed before each step):**
@@ -475,7 +482,7 @@ All features requested from the TASK & TO-DO spreadsheet (order in D14) are now 
 - **Search separate from the menu:** its own bar or screen from the top bar, not inside More.
 - **The + button opens its form without jumping into the first box,** so the keyboard stays hidden until you tap a field.
 
-*From the finance spreadsheet (My_Finances - 2026 Premium Planner)*
+*From the finance spreadsheet (My_Finances - 2026 Premium Planner)* (✅ 1–5 done in Step 26)
 1. Account Balances
 2. Income Tracker (as part of Budget)
 3. Expense Tracker (as part of Budget)

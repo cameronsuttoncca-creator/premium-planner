@@ -1,15 +1,17 @@
-// The Other Financials page (Net worth, Debt, Savings, Goals and Investments tabs) and its Dashboard card.
-// All numbers come from the spreadsheet's Net Worth Tracker, Debt Payoff Planner,
+// The Other Financials page (Accounts, Net worth, Debt, Savings, Goals and Investments tabs) and its Dashboard card.
+// All numbers come from the spreadsheet's Account Balances, Financial Overview, Net Worth Tracker, Debt Payoff Planner,
 // Savings Tracker, Financial Goals and Investment Tracker tabs, read-only.
 
 import { useState } from 'react'
 import { formatLongDate, timeAgo } from '../lib/dates'
 import { formatMoney } from '../lib/money'
+import { withRewards } from '../lib/moneyTabs'
 import { Stat } from './Budget'
 import { NetWorthChart } from './NetWorthChart'
 
 const money = (n, opts) => (n == null ? '—' : formatMoney(n, opts))
 const TABS = [
+  { id: 'accounts', label: 'Accounts' },
   { id: 'netWorth', label: 'Net worth' },
   { id: 'debt', label: 'Debt' },
   { id: 'savings', label: 'Savings' },
@@ -18,8 +20,8 @@ const TABS = [
 ]
 
 export function FinanceView({ budget, sheets, now, onOpenBudget }) {
-  const [tab, setTab] = useState('netWorth')
-  const hasData = Boolean(budget.debt || budget.savings || budget.goals || budget.netWorth || budget.investments)
+  const [tab, setTab] = useState('accounts')
+  const hasData = Boolean(budget.accounts || budget.debt || budget.savings || budget.goals || budget.netWorth || budget.investments)
 
   const updated = sheets.connected
     ? `Live from "${sheets.sheet.title || 'your spreadsheet'}" · ${
@@ -78,8 +80,8 @@ export function FinanceView({ budget, sheets, now, onOpenBudget }) {
           <h3 className="card-title">{sheets.connected ? 'Nothing read yet' : 'Connect your spreadsheet'}</h3>
           <p className="card-text">
             {sheets.connected
-              ? 'Your net worth, debt, savings, goals and investments show here once your spreadsheet\'s tabs have been read. Press Refresh now to try again.'
-              : 'Your net worth, debt payoff plan, savings, goals and investments come straight from your spreadsheet\'s "Net Worth Tracker", "Debt Payoff Planner", "Savings Tracker", "Financial Goals" and "Investment Tracker" tabs. Connect the spreadsheet on the Budget page first.'}
+              ? 'Your accounts, net worth, debt, savings, goals and investments show here once your spreadsheet\'s tabs have been read. Press Refresh now to try again.'
+              : 'Your accounts, net worth, debt payoff plan, savings, goals and investments come straight from your spreadsheet\'s "Account Balances", "Net Worth Tracker", "Debt Payoff Planner", "Savings Tracker", "Financial Goals" and "Investment Tracker" tabs. Connect the spreadsheet on the Budget page first.'}
           </p>
           {!sheets.connected && (
             <button type="button" className="button button-primary" onClick={onOpenBudget}>
@@ -96,6 +98,7 @@ export function FinanceView({ budget, sheets, now, onOpenBudget }) {
               </button>
             ))}
           </div>
+          {tab === 'accounts' && <AccountsTab accounts={withRewards(budget.accounts, budget.overview)} />}
           {tab === 'netWorth' && <NetWorthTab netWorth={budget.netWorth} />}
           {tab === 'debt' && <DebtTab debt={budget.debt} />}
           {tab === 'savings' && <SavingsTab savings={budget.savings} />}
@@ -112,6 +115,93 @@ function Missing({ what }) {
     <p className="card-text muted" data-testid="finance-missing">
       No {what} numbers yet. They show here once the tab has been read from your spreadsheet.
     </p>
+  )
+}
+
+// ---------- Accounts ----------
+
+const ACCOUNT_GROUPS = [
+  { id: 'cash', title: 'Cash & savings' },
+  { id: 'cards', title: 'Credit cards' },
+  { id: 'investments', title: 'Investments & retirement' },
+  { id: 'loans', title: 'Loans' },
+]
+
+const daysAgo = (d) => (d == null ? null : d <= 0 ? 'Updated today' : d === 1 ? 'Updated yesterday' : `Updated ${d} days ago`)
+const usageLevel = (pct) => (pct >= 30 ? 'over' : pct >= 10 ? 'near' : 'ok')
+
+function AccountsTab({ accounts }) {
+  if (!accounts) return <Missing what="account" />
+  return (
+    <div data-testid="accounts-tab">
+      {accounts.totals.length > 0 && (
+        <section className="bill-stats finance-stats" aria-label="Accounts at a glance">
+          {accounts.totals.map((t) => (
+            <Stat key={t.label} label={t.label} value={t.value} testId="account-total" />
+          ))}
+        </section>
+      )}
+      {ACCOUNT_GROUPS.map((g) => {
+        let list = accounts.list.filter((a) => a.group === g.id)
+        if (!list.length) return null
+        // The card of the month goes first, so it's the one you see.
+        if (g.id === 'cards') list = [...list].sort((a, b) => (b.name === accounts.cardOfMonth) - (a.name === accounts.cardOfMonth))
+        return (
+          <section key={g.id} className="task-section" aria-labelledby={`accounts-${g.id}`} data-testid={`account-group-${g.id}`}>
+            <h2 className="section-title" id={`accounts-${g.id}`}>
+              {g.title} <span className="section-count">{list.length}</span>
+            </h2>
+            <ul className="finance-list">
+              {list.map((a) => (
+                <AccountCard key={a.name} account={a} isCardOfMonth={a.name === accounts.cardOfMonth} />
+              ))}
+            </ul>
+          </section>
+        )
+      })}
+    </div>
+  )
+}
+
+function AccountCard({ account: a, isCardOfMonth }) {
+  const owed = a.group === 'cards' || a.group === 'loans'
+  return (
+    <li className={`finance-card ${isCardOfMonth ? 'is-card-of-month' : ''}`} data-testid="account-card">
+      <div className="finance-card-top">
+        <div className="finance-card-name">
+          <span className="finance-name">{a.name}</span>
+          {isCardOfMonth && (
+            <span className="card-of-month" data-testid="card-of-month">
+              Card of the month
+            </span>
+          )}
+          {(a.institution || a.type) && <span className="finance-sub">{[a.institution, a.type].filter(Boolean).join(' · ')}</span>}
+        </div>
+        <span className="finance-amount">{a.balance == null ? (owed ? formatMoney(0) : '—') : formatMoney(a.balance)}</span>
+      </div>
+      {a.limit != null && (
+        <div className="finance-goal">
+          <div className="finance-goal-text">
+            <span>{a.used == null ? 'Nothing used' : `${a.used}% used`}</span>
+            <span>Limit {formatMoney(a.limit, { whole: true })}</span>
+          </div>
+          <span className={`budget-meter is-${usageLevel(a.used ?? 0)}`} aria-hidden="true">
+            <span style={{ width: `${Math.min(100, a.used ?? 0)}%` }} />
+          </span>
+        </div>
+      )}
+      {a.rewards && (
+        <dl className="finance-facts">
+          <Fact label={a.rewards.type ? `Rewards · ${a.rewards.type}` : 'Rewards'} value={a.rewards.balance ?? '—'} />
+          <Fact label="Worth about" value={money(a.rewards.value)} />
+        </dl>
+      )}
+      {a.daysSince != null && (
+        <p className={`finance-notes ${a.daysSince > 30 ? 'is-stale' : ''}`} title={a.updated ?? undefined}>
+          {daysAgo(a.daysSince)}
+        </p>
+      )}
+    </li>
   )
 }
 
@@ -499,5 +589,48 @@ export function FinanceSummary({ budget }) {
         </li>
       )}
     </ul>
+  )
+}
+
+// ---------- Dashboard "Money insights" card ----------
+
+const KEY_RATIOS = ['Emergency cover', 'Debt pmts ÷ income']
+const RATIO_NAMES = { 'Debt pmts ÷ income': 'Debt payments ÷ income' }
+
+/** The spreadsheet's insight lines (Main Dashboard) and two key ratios (Financial Overview). */
+export function MoneyInsights({ budget }) {
+  const { insights, overview } = budget
+  const ratios = (overview?.ratios ?? []).filter((r) => KEY_RATIOS.includes(r.label))
+  if (!insights?.bullets.length && !ratios.length)
+    return (
+      <p className="dash-sub" data-testid="money-insights">
+        Connect your spreadsheet on the Budget page to see what its Main Dashboard notices about your money.
+      </p>
+    )
+  return (
+    <div data-testid="money-insights">
+      {ratios.length > 0 && (
+        <ul className="dash-list">
+          {ratios.map((r) => (
+            <li key={r.label} className="dash-row">
+              <span className="dash-title">{RATIO_NAMES[r.label] ?? r.label}</span>
+              <span className="dash-amount">{r.value}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {insights?.bullets.length > 0 && (
+        <>
+          {insights.month && <p className="dash-sub insights-month">For {insights.month}</p>}
+          <ul className="report-insights dash-insights">
+            {insights.bullets.map((b, i) => (
+              <li key={i} data-testid="money-insight">
+                {b}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
   )
 }

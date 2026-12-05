@@ -18,6 +18,7 @@ import { formatMoney, parseAmount } from '../lib/money'
 import { ArrowIcon, PencilIcon, PlusIcon, TrashIcon } from './Icons'
 import { ConfirmDialog, Modal } from './Modal'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
+import { BudgetYear } from './BudgetYear'
 
 const monthLabel = (month, options = { month: 'long', year: 'numeric' }) => fromDateKey(`${month}-01`).toLocaleDateString(undefined, options)
 const dayLabel = (key) => fromDateKey(key).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
@@ -384,6 +385,7 @@ function PlanImportDialog({ file, onCancel, onConfirm }) {
 export function BudgetView({ budget, now, actions, sheets }) {
   const thisMonth = todayKey(now).slice(0, 7)
   const [month, setMonth] = useState(thisMonth)
+  const [span, setSpan] = useState('month') // 'month' or 'year'
   const [editing, setEditing] = useState(false)
   const [message, setMessage] = useState(null)
   const [txImport, setTxImport] = useState(null)
@@ -550,6 +552,19 @@ export function BudgetView({ budget, now, actions, sheets }) {
         </div>
       )}
 
+      <div className="view-switch budget-span" role="group" aria-label="Show">
+        <button type="button" aria-pressed={span === 'month'} onClick={() => setSpan('month')}>
+          Month
+        </button>
+        <button type="button" aria-pressed={span === 'year'} onClick={() => setSpan('year')}>
+          Year
+        </button>
+      </div>
+
+      {span === 'year' ? (
+        <BudgetYear budget={budget} now={now} />
+      ) : (
+      <>
       <div className="planner-toolbar budget-toolbar">
         <div className="planner-nav">
           <button type="button" className="icon-button" onClick={() => setMonth(addMonths(month, -1))} aria-label="Previous month">
@@ -621,6 +636,8 @@ export function BudgetView({ budget, now, actions, sheets }) {
             <BudgetTable title="Unbudgeted" rows={m.unbudgeted} month={month} testId="budget-group-unbudgeted" />
           )}
         </>
+      )}
+      </>
       )}
 
       {txImport && (

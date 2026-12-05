@@ -4,12 +4,25 @@
 import { useState } from 'react'
 import { useNarrowScreen } from './useNarrowScreen'
 
-export function useFolds(storageKey, foldedAtFirst) {
+// `cards` (optional) is { all, older }: every card, and the cards there were before the app kept track
+// (Step 26). A card added later starts folded if it's in `foldedAtFirst`, even on a device that
+// already remembers its choices.
+export function useFolds(storageKey, foldedAtFirst, cards = null) {
+  const all = cards?.all
   const narrow = useNarrowScreen()
   const [folded, setFolded] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey))
-      if (Array.isArray(saved)) return saved
+      if (Array.isArray(saved)) {
+        if (!all) return saved
+        const seen = JSON.parse(localStorage.getItem(`${storageKey}:seen`))
+        const known = Array.isArray(seen) ? seen : cards.older
+        const next = [...saved, ...foldedAtFirst.filter((t) => !known.includes(t) && !saved.includes(t))]
+        localStorage.setItem(`${storageKey}:seen`, JSON.stringify(all))
+        localStorage.setItem(storageKey, JSON.stringify(next))
+        return next
+      }
+      if (all) localStorage.setItem(`${storageKey}:seen`, JSON.stringify(all))
     } catch {
       /* nothing saved yet */
     }

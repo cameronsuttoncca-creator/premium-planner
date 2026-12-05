@@ -2059,6 +2059,82 @@ const fakeSheet = {
     ['Test IRA', 'BBB', 'Made-up World Fund', '12.5000'],
     ['Test IRA', 'CCC', 'Made-up Stock Fund', '3.2500'],
   ],
+  // Made-up Account Balances, Financial Overview, Income/Expense Tracker, Annual Financial Summary and Main Dashboard tabs (Step 26).
+  accountRows: [
+    ['  ACCOUNT BALANCES'],
+    [],
+    ['AVAILABLE CASH', '', 'TOTAL ASSETS', '', 'TOTAL LIABILITIES', '', 'OVERALL UTILIZATION'],
+    ['$1,500', '', '$3,000', '', '$2,100', '', '2.0%'],
+    [],
+    ['Account Name', 'Institution', 'Account Type', 'Class', 'Current Balance', 'Credit Limit', 'Utilization', 'Last Updated', 'Days Since'],
+    ['Test Checking', 'Test Bank', 'Checking', 'Asset', '$500.00', '', '', '12/04/2026', '0'],
+    ['Test Savings', 'Test Bank', 'Savings', 'Asset', '$1,000.00', '', '', '12/01/2026', '3'],
+    ['Test Plain Card', 'Test Card Co', 'Credit Card', 'Liability', '$40.00', '$1,000', '4.0%', '11/29/2026', '5'],
+    ['Test Rewards Card', 'Test Card Co', 'Credit Card', 'Liability', '$100.00', '$5,000', '2.0%', '12/02/2026', '2'],
+    ['Test Roth', 'Test Broker', 'Retirement', 'Asset', '$1,500.00', '', '', '10/01/2026', '64'],
+    ['Test Car Loan', 'Test Lender', 'Auto Loan', 'Liability', '$2,000.00', '', '', '11/20/2026', '14'],
+  ],
+  overviewRows: [
+    ['  FINANCIAL OVERVIEW'],
+    [],
+    ['NET WORTH', '', 'EMERGENCY COVER', '', 'DEBT PMTS ÷ INCOME'],
+    ['-$1,000', '', '3.0 mo', '', '20%'],
+    ['Card of the month (December): Rewards Card'],
+    ['Card', 'Issuer', 'Ledger Account', 'Credit Limit', 'Balance', 'Utilization', 'YTD Spend', 'Reward Type', 'Rewards Balance', 'Est. $ Value', 'Last Updated', 'Rotation Month'],
+    ['Rewards Card', 'Test Card Co', 'Test Rewards Card', '$5,000', '$100.00', '2.0%', '$900', 'Cash Back ($)', '7.50', '$7.50', '11/20/2026', 'December'],
+    ['Plain Card', 'Test Card Co', 'Test Plain Card', '$1,000', '$40.00', '4.0%', '$10', 'Points', '120', '$1.20', '11/20/2026', 'June'],
+    ['Total'],
+  ],
+  incomeRows: [
+    ['  INCOME TRACKER'],
+    [],
+    ['Month', 'Projected', 'Paychecks', 'Interest', 'Other Income', 'Total Income', 'vs Projected', '# Paychecks', 'YTD Income', 'Avg Paycheck'],
+    ['January', '$1,000.00', '$1,000.00', '–', '–', '$1,000.00', '$0.00', '2', '$1,000.00', '$500.00'],
+    ['February', '$1,000.00', '$1,100.00', '$5.00', '–', '$1,105.00', '$105.00', '2', '$2,105.00', '$550.00'],
+    ['March', '$1,000.00', '$900.00', '–', '–', '$900.00', '-$100.00', '2', '$3,005.00', '$450.00'],
+    ['Total', '$3,000.00', '$3,000.00', '$5.00', '–', '$3,005.00', '', '6', '', '$500.00'],
+    [],
+    ['Source', 'This Year', '% of Income', 'Prior Year', 'Change'],
+    ['Paycheck', '$3,000.00', '99.8%', '–', '$3,000.00'],
+    ['Interest', '$5.00', '0.2%', '–', '$5.00'],
+  ],
+  expenseRows: [
+    ['  EXPENSE TRACKER'],
+    [],
+    ['Metric', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'YTD Total', 'Monthly Avg'],
+    ['Total income', '$1,000', '$1,105', '$900', '–', '–', '–', '–', '–', '–', '–', '–', '–', '$3,005', '$1,002'],
+    ['Total spending', '$800', '$900', '$1,200', '–', '–', '–', '–', '–', '–', '–', '–', '–', '$2,900', '$967'],
+    ['Net cash flow', '$200', '$205', '-$300', '–', '–', '–', '–', '–', '–', '–', '–', '–', '$105', '$35'],
+    [],
+    ['Category', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'YTD Total', 'Monthly Avg', '% of Total'],
+    ['Snacks', '$300', '$400', '$700', '–', '–', '–', '–', '–', '–', '–', '–', '–', '$1,400', '$467', '48.3%'],
+    ['Rent', '$500', '$500', '$500', '–', '–', '–', '–', '–', '–', '–', '–', '–', '$1,500', '$500', '51.7%'],
+  ],
+  annualRows: [
+    ['  ANNUAL FINANCIAL SUMMARY'],
+    [],
+    ['Metric', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Year Total', 'Monthly Avg'],
+    ['Total income', '$1,000', '$1,105', '$900', '–', '–', '–', '–', '–', '–', '–', '–', '–', '$3,005', '$1,002'],
+    ['Total spending', '$800', '$900', '$1,200', '–', '–', '–', '–', '–', '–', '–', '–', '–', '$2,900', '$967'],
+    [],
+    ['  YEAR-OVER-YEAR COMPARISON', '', '', '', '', '', '', '  WEALTH SNAPSHOT'],
+    ['Metric', 'This Year (2027)', 'Prior Year (2026)', 'Change', '% Change', 'Note'],
+    ['Total income', '$3,005', '$2,000', '$1,005', '50.3%', '', '', 'Net worth (live)', '', '', '-$1,000'],
+    ['Total spending', '$2,900', '$2,500', '$400', '16.0%', '', '', 'Investments & retirement', '', '', '$1,500'],
+    ['Savings rate', '3.5%', '–', '–', '', 'No prior-year data'],
+    [],
+    ['Category', 'This Year', 'Prior Year', 'Change', '% of Spending', 'Monthly Avg'],
+    ['Snacks', '$1,400', '$1,000', '$400', '48.3%', '$467'],
+    ['Rent', '$1,500', '$1,500', '–', '51.7%', '$500'],
+  ],
+  mainRows: [
+    ['', 'PERSONAL WEALTH COMMAND CENTER'],
+    ['', 'REPORTING MONTH', '', 'Current Month', '', '→ March 2027'],
+    [],
+    ['', 'FINANCIAL INSIGHTS  ·  GENERATED FROM YOUR DATA'],
+    ['', '• Cash flow: March net -$300.'],
+    ['', '• Budget: Snacks is over budget.'],
+  ],
   reportRows: [
     ['', 'MONTHLY FINANCIAL REPORT — MARCH 2027'],
     ['', 'Prepared March 3, 2027  ·  change the month on Main Dashboard (D4)'],
@@ -2141,6 +2217,12 @@ async function useFakeGoogle(ctx) {
       'Net Worth Tracker': fakeSheet.netWorthRows,
       'Investment Tracker': fakeSheet.investmentRows,
       'Monthly Reports': fakeSheet.reportRows,
+      'Account Balances': fakeSheet.accountRows,
+      'Financial Overview': fakeSheet.overviewRows,
+      'Income Tracker': fakeSheet.incomeRows,
+      'Expense Tracker': fakeSheet.expenseRows,
+      'Annual Financial Summary': fakeSheet.annualRows,
+      'Main Dashboard': fakeSheet.mainRows,
     }[tab] ?? fakeSheet.rows
     return json(route, { range: `'${tab}'!A1:Z`, values })
   })
@@ -2343,9 +2425,27 @@ await step('Budget: a sign-in without the Sheets permission (or one that ran out
 })
 
 
-await step('Other Financials: linking the spreadsheet also read the other tabs; Net worth shows first', async () => {
+await step('Other Financials: linking the spreadsheet also read the other tabs; Accounts shows first, grouped, with card rewards', async () => {
   await goFinance()
-  await page.getByTestId('networth-tab').waitFor()
+  await page.getByTestId('accounts-tab').waitFor()
+  assert.deepEqual(await page.getByTestId('account-total').allTextContents(), ['Available cash$1,500', 'Total assets$3,000', 'Total liabilities$2,100', 'Overall utilization2.0%'])
+  assert.deepEqual(await page.locator('#accounts-cash, #accounts-cards, #accounts-investments, #accounts-loans').allTextContents(), [
+    'Cash & savings 2',
+    'Credit cards 2',
+    'Investments & retirement 1',
+    'Loans 1',
+  ])
+  // The card of the month comes first in Credit cards, highlighted, with its rewards.
+  const cards = page.getByTestId('account-group-cards').getByTestId('account-card')
+  assert.match(await cards.first().textContent(), /^Test Rewards CardCard of the monthTest Card Co · Credit Card\$100\.002% usedLimit \$5,000Rewards · Cash Back \(\$\)7\.50Worth about\$7\.50Updated 2 days ago$/)
+  assert.match(await cards.first().getAttribute('class'), /is-card-of-month/)
+  assert.equal(await page.getByTestId('card-of-month').count(), 1)
+  assert.match(await cards.nth(1).textContent(), /Test Plain Card.*4% used.*Rewards · Points120Worth about\$1\.20Updated 5 days ago/)
+  assert.match(await page.getByTestId('account-group-cash').textContent(), /Test Checking.*\$500\.00Updated today/)
+  // An account not updated for over a month is marked.
+  assert.match(await page.getByTestId('account-group-investments').locator('.finance-notes').getAttribute('class'), /is-stale/)
+  await page.screenshot({ path: `${OUT}/80-accounts.png`, fullPage: true })
+  await financeTab('Net worth', 'networth-tab')
   assert.equal(await page.getByTestId('stat-net-worth').textContent(), 'Net worth-$1,000.00')
   assert.equal(await page.getByTestId('stat-ratio').textContent(), 'Debt-to-asset ratio125%')
   const own = page.getByTestId('assets-list')
@@ -2451,6 +2551,56 @@ await step('Monthly Report: its own page shows the spreadsheet\'s report as card
   await financeTab('Savings', 'savings-tab')
 })
 
+await step('Monthly Report: the Year view shows the Annual Financial Summary', async () => {
+  await page.locator('.nav-item', { hasText: 'Monthly Report' }).click()
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Year' }).click()
+  await page.getByRole('heading', { name: 'Year summary: 2027', level: 1 }).waitFor()
+  assert.equal(await page.getByTestId('stat-year-income').textContent(), 'Income$3,005')
+  assert.equal(await page.getByTestId('stat-year-rate').textContent(), 'Savings rate3.5%')
+  assert.match(await page.getByTestId('year-snapshot').textContent(), /Net worth \(live\)-\$1,000Investments & retirement\$1,500/)
+  const sections = page.getByTestId('year-section')
+  assert.deepEqual(await sections.locator('h2').allTextContents(), ['Month by month', 'This year vs last year', 'Spending by category'])
+  // Months that haven't happened yet are left out.
+  assert.deepEqual(await sections.first().locator('thead th').allTextContents(), ['Metric', 'Jan', 'Feb', 'Mar', 'Year Total', 'Monthly Avg'])
+  await page.screenshot({ path: `${OUT}/81-report-year.png`, fullPage: true })
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Month' }).click()
+  await page.getByRole('heading', { name: /Monthly Report: March 2027/, level: 1 }).waitFor()
+})
+
+await step('Budget: the Year view compares income with spending each month, with income and spending tables', async () => {
+  await goBudget()
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Year' }).click()
+  await page.getByTestId('budget-year').waitFor()
+  assert.equal(await page.getByTestId('budget-month').count(), 0, 'no month arrows in the Year view')
+  assert.equal(await page.getByTestId('stat-year-income').textContent(), 'Income · 2027 so far$3,005')
+  assert.equal(await page.getByTestId('stat-year-spending').textContent(), 'Spending so far$2,900')
+  assert.equal(await page.getByTestId('stat-year-net').textContent(), 'Net cash flow$105')
+  const chart = page.getByTestId('year-chart')
+  assert.equal(await chart.locator('.chart-bar-income').count(), 3)
+  assert.equal(await chart.locator('.chart-bar-spending').count(), 3)
+  assert.match(await chart.locator('svg').getAttribute('aria-label'), /3 months, Jan to Mar: income \$3,005, spending \$2,900/)
+  // Hovering a month shows its numbers; the keyboard works too.
+  const box = await chart.locator('svg').boundingBox()
+  await page.mouse.move(box.x + box.width - 30, box.y + box.height / 2)
+  const tip = page.getByTestId('year-tooltip')
+  assert.equal(await tip.textContent(), 'MarIncome $900Spending $1,200Overspent by $300')
+  await page.mouse.move(0, 0)
+  await chart.locator('svg').focus()
+  await page.keyboard.press('ArrowLeft')
+  assert.match(await tip.textContent(), /^FebIncome \$1,105Spending \$900Kept \$205$/)
+  await page.keyboard.press('Escape')
+  await chart.getByText('Show as table').click()
+  assert.equal(await chart.locator('.chart-table tbody tr').count(), 3)
+  assert.deepEqual(await page.getByTestId('year-categories').locator('thead th').allTextContents(), ['Category', 'Jan', 'Feb', 'Mar', 'YTD Total', 'Monthly Avg', '% of Total'])
+  assert.deepEqual(await page.getByTestId('year-income-sources').locator('tbody th').allTextContents(), ['Paycheck', 'Interest'])
+  assert.equal(await page.getByTestId('year-income-months').locator('tbody tr').count(), 4)
+  await page.screenshot({ path: `${OUT}/82-budget-year.png`, fullPage: true })
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Month' }).click()
+  await page.getByTestId('budget-month').waitFor()
+  await goFinance()
+  await financeTab('Savings', 'savings-tab')
+})
+
 await step('Other Financials: Refresh now picks up changes; a missing tab keeps the last numbers with a message', async () => {
   fakeSheet.savingsRows[3][1] = '$1,600.00'
   await page.getByRole('button', { name: 'Refresh now' }).click()
@@ -2480,7 +2630,25 @@ await step('Other Financials: phone layout fits the screen', async () => {
   await page.screenshot({ path: `${OUT}/66-networth-phone.png` })
   await financeTab('Investments', 'investments-tab')
   const tabs = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-  assert.ok(tabs <= 0, `with five tabs the page is ${tabs}px too wide`)
+  assert.ok(tabs <= 0, `with six tabs the page is ${tabs}px too wide`)
+  await financeTab('Accounts', 'accounts-tab')
+  const accounts = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  assert.ok(accounts <= 0, `the Accounts tab is ${accounts}px too wide`)
+  await page.screenshot({ path: `${OUT}/83-accounts-phone.png` })
+  await page.getByTestId('account-group-cards').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: `${OUT}/84-accounts-cards-phone.png` })
+  // The Budget Year view: the month tables become short lists.
+  await page.getByRole('button', { name: 'More pages' }).click()
+  await page.locator('.sidebar .nav-item', { hasText: 'Budget' }).click()
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Year' }).click()
+  await page.getByTestId('budget-year').waitFor()
+  const year = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  assert.ok(year <= 0, `the Budget Year view is ${year}px too wide`)
+  assert.deepEqual(await page.getByTestId('year-categories').locator('tbody tr').first().locator('td').evaluateAll((tds) => tds.map((td) => td.dataset.label)), ['YTD Total', 'Monthly Avg', '% of Total'])
+  await page.screenshot({ path: `${OUT}/85-budget-year-phone.png` })
+  await page.getByTestId('year-categories').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: `${OUT}/86-budget-year-lists-phone.png` })
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Month' }).click()
   // The Monthly Report's tables become stacked rows on a phone.
   await page.getByRole('button', { name: 'More pages' }).click()
   await page.locator('.sidebar .nav-item', { hasText: 'Monthly Report' }).click()
@@ -2488,6 +2656,12 @@ await step('Other Financials: phone layout fits the screen', async () => {
   const report = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   assert.ok(report <= 0, `the report is ${report}px too wide`)
   await page.screenshot({ path: `${OUT}/69-report-phone.png` })
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Year' }).click()
+  await page.getByTestId('year-summary').waitFor()
+  const yearReport = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  assert.ok(yearReport <= 0, `the year summary is ${yearReport}px too wide`)
+  await page.screenshot({ path: `${OUT}/87-report-year-phone.png` })
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Month' }).click()
   await page.getByRole('button', { name: 'More pages' }).click()
   await page.locator('.sidebar .nav-item', { hasText: 'Other Financials' }).click()
   await financeTab('Debt', 'debt-tab')
@@ -2499,8 +2673,16 @@ await step('Other Financials: the Dashboard card shows net worth, total debt, de
   const card = page.getByTestId('finance-summary')
   await card.waitFor()
   assert.match(await card.textContent(), /Net worth-\$1,000Total debt\$6,000Debt-freeMar 2029Savings\$1,850Investments\$1,301/)
+  // Money insights: two key ratios and the spreadsheet's insight lines.
+  const insights = page.getByTestId('money-insights')
+  assert.match(await insights.textContent(), /^Emergency cover3\.0 moDebt payments ÷ income20%For March 2027/)
+  assert.deepEqual(await page.getByTestId('money-insight').allTextContents(), ['Cash flow: March net -$300.', 'Budget: Snacks is over budget.'])
+  await page.locator('section.dash-card', { has: insights }).screenshot({ path: `${OUT}/88-money-insights.png` })
+  await page.getByRole('button', { name: 'Open Monthly Report' }).click()
+  await page.getByRole('heading', { name: /Monthly Report: March 2027/, level: 1 }).waitFor()
+  await page.locator('.nav-item', { hasText: 'Dashboard' }).click()
   await page.getByRole('button', { name: 'Open Other Financials' }).click()
-  await page.getByTestId('networth-tab').waitFor()
+  await page.getByTestId('accounts-tab').waitFor()
   await goBudget()
 })
 
@@ -2515,7 +2697,7 @@ await step('Budget: disconnecting keeps the transactions and brings back file im
 await step('Other Financials: after disconnecting, the last numbers stay with a note', async () => {
   await goFinance()
   await page.getByTestId('finance-disconnected').waitFor()
-  await page.getByTestId('networth-tab').waitFor()
+  await page.getByTestId('accounts-tab').waitFor()
   assert.equal(await page.getByRole('button', { name: 'Refresh now' }).count(), 0)
 })
 
@@ -2786,7 +2968,7 @@ await step('Phone: Home hides sections instead of folding them; "Edit Home" swit
   // To start with, Today, Bills and This week show; the detail sections are hidden (not folded).
   assert.equal(await mobile.locator('.dash-fold').count(), 0, 'no fold buttons')
   for (const name of ['Today', 'Bills & payments', 'This week']) assert.equal(await card(name).count(), 1, `${name} shows`)
-  for (const name of ['Your stats', 'Budget', 'Other Financials', 'Habits & routines', 'Projects', 'Waiting on others'])
+  for (const name of ['Your stats', 'Budget', 'Other Financials', 'Money insights', 'Habits & routines', 'Projects', 'Waiting on others'])
     assert.equal(await card(name).count(), 0, `${name} is hidden`)
   await mobile.getByRole('button', { name: 'Edit Home' }).click()
   const dialog = mobile.getByRole('dialog', { name: 'Edit Home' })
@@ -2804,6 +2986,30 @@ await step('Phone: Home hides sections instead of folding them; "Edit Home" swit
   await dialog.getByRole('switch', { name: 'Bills & payments' }).click()
   await dialog.getByRole('button', { name: 'Done' }).click()
   assert.equal(await card('Bills & payments').count(), 1)
+})
+
+await step('Phone: a Home section added in an update (Money insights) starts hidden, even where choices were saved before', async () => {
+  // Choices saved by an older version: only "Projects" hidden, and no record of which sections it knew.
+  await mobile.evaluate(() => {
+    localStorage.setItem('premium-planner:dashboard-hidden', JSON.stringify(['Projects']))
+    localStorage.removeItem('premium-planner:dashboard-hidden:seen')
+  })
+  await mobile.reload()
+  await mobile.getByRole('heading', { name: /Good (morning|afternoon|evening), Sam/ }).waitFor()
+  const card = (name) => mobile.locator('section.dash-card', { has: mobile.locator('h2', { hasText: name }) })
+  assert.equal(await card('Money insights').count(), 0, 'new section starts hidden')
+  assert.equal(await card('Budget').count(), 1, 'older choices kept')
+  await mobile.getByRole('button', { name: 'Edit Home' }).click()
+  const dialog = mobile.getByRole('dialog', { name: 'Edit Home' })
+  await dialog.getByRole('switch', { name: 'Money insights' }).click()
+  await dialog.getByRole('button', { name: 'Done' }).click()
+  await mobile.reload()
+  await mobile.getByRole('heading', { name: /Good (morning|afternoon|evening), Sam/ }).waitFor()
+  assert.equal(await card('Money insights').count(), 1, 'turning it on is remembered')
+  // Put things back the way the next steps expect.
+  await mobile.evaluate(() => localStorage.removeItem('premium-planner:dashboard-hidden'))
+  await mobile.reload()
+  await mobile.getByRole('heading', { name: /Good (morning|afternoon|evening), Sam/ }).waitFor()
 })
 
 await step('Phone: Budget numbers sit side by side and its table fits without sideways scrolling', async () => {

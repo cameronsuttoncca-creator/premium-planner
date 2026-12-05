@@ -4,7 +4,7 @@
 // If something goes wrong, the last good numbers are kept and a message says what to fix.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { parseSheetLink, parseTransactionRows, sameTransactions } from '../lib/budget'
+import { FINANCE_FIELDS, parseSheetLink, parseTransactionRows, sameTransactions } from '../lib/budget'
 import { SHEETS_SCOPE, SignInNeeded } from '../lib/googleApi'
 import { sheetTitle, tabRows, transactionRows } from '../lib/sheets'
 import {
@@ -21,6 +21,20 @@ import {
   parseReportRows,
   parseSavingsRows,
 } from '../lib/finance'
+import {
+  ACCOUNTS_TAB,
+  ANNUAL_TAB,
+  EXPENSE_TAB,
+  INCOME_TAB,
+  MAIN_TAB,
+  OVERVIEW_TAB,
+  parseAccountRows,
+  parseAnnualRows,
+  parseExpenseRows,
+  parseIncomeRows,
+  parseInsightRows,
+  parseOverviewRows,
+} from '../lib/moneyTabs'
 import { stableStringify } from '../lib/sync'
 
 export const REFRESH_EVERY_MS = 10 * 60 * 1000
@@ -70,6 +84,12 @@ export function useSheets(budget, actions, google) {
         [NET_WORTH_TAB, parseNetWorthRows, 'netWorth'],
         [INVESTMENTS_TAB, parseInvestmentRows, 'investments'],
         [REPORT_TAB, parseReportRows, 'report'],
+        [ACCOUNTS_TAB, parseAccountRows, 'accounts'],
+        [OVERVIEW_TAB, parseOverviewRows, 'overview'],
+        [INCOME_TAB, parseIncomeRows, 'income'],
+        [EXPENSE_TAB, parseExpenseRows, 'expenses'],
+        [ANNUAL_TAB, parseAnnualRows, 'annual'],
+        [MAIN_TAB, parseInsightRows, 'insights'],
       ]) {
         try {
           const result = parse(await tabRows(token, id, tab))
@@ -92,7 +112,7 @@ export function useSheets(budget, actions, google) {
       const sheet = budgetRef.current.sheet
       if (!sheet) return
       const b = budgetRef.current
-      const neverRead = !financeTried.current && (!b.debt || !b.savings || !b.goals || !b.netWorth || !b.investments || !b.report)
+      const neverRead = !financeTried.current && FINANCE_FIELDS.some((f) => !b[f])
       force = force || forceNext.current || neverRead
       const token = google.getToken(SHEETS_SCOPE)
       if (!token) return setStatus('sign-in')

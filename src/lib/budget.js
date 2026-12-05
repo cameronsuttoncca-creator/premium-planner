@@ -14,6 +14,7 @@ import { normalizeAmount, parseSignedAmount } from './money'
 export { parseSignedAmount }
 import { isValidDateKey } from './dates'
 import { normalizeDebt, normalizeGoals, normalizeInvestments, normalizeNetWorth, normalizeReport, normalizeSavings } from './finance'
+import { normalizeAccounts, normalizeAnnual, normalizeExpenses, normalizeIncome, normalizeInsights, normalizeOverview } from './moneyTabs'
 
 export const NEAR_LIMIT = 0.85
 export const GROUPS = [
@@ -41,7 +42,7 @@ export function defaultBudgetCategories() {
 }
 
 export function emptyBudget() {
-  return { categories: defaultBudgetCategories(), plans: {}, transactions: [], importedAt: null, sheet: null, debt: null, savings: null, goals: null, netWorth: null, investments: null, report: null }
+  return { categories: defaultBudgetCategories(), plans: {}, transactions: [], importedAt: null, sheet: null, debt: null, savings: null, goals: null, netWorth: null, investments: null, report: null, accounts: null, overview: null, income: null, expenses: null, annual: null, insights: null }
 }
 
 const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
@@ -112,6 +113,14 @@ export function normalizeBudget(raw) {
     // From the Investment Tracker and Monthly Reports tabs (null until read).
     investments: normalizeInvestments(raw.investments),
     report: normalizeReport(raw.report),
+    // From the Account Balances, Financial Overview, Income Tracker, Expense Tracker,
+    // Annual Financial Summary and Main Dashboard tabs (null until read).
+    accounts: normalizeAccounts(raw.accounts),
+    overview: normalizeOverview(raw.overview),
+    income: normalizeIncome(raw.income),
+    expenses: normalizeExpenses(raw.expenses),
+    annual: normalizeAnnual(raw.annual),
+    insights: normalizeInsights(raw.insights),
   }
 }
 
@@ -413,10 +422,13 @@ export function connectSheet(budget, sheet, transactions, now = new Date()) {
   return { ...replaceTransactions(budget, transactions, now), sheet: { id: sheet.id, title: sheet.title ?? '' } }
 }
 
+/** Everything read from the spreadsheet's tabs other than Transactions. */
+export const FINANCE_FIELDS = ['debt', 'savings', 'goals', 'netWorth', 'investments', 'report', 'accounts', 'overview', 'income', 'expenses', 'annual', 'insights']
+
 /** New numbers from the spreadsheet's other tabs ({ debt, savings, goals, netWorth, investments, report }); missing ones are left as they were. */
 export function replaceFinance(budget, found) {
   const next = { ...budget }
-  for (const field of ['debt', 'savings', 'goals', 'netWorth', 'investments', 'report']) if (found[field]) next[field] = found[field]
+  for (const field of FINANCE_FIELDS) if (found[field]) next[field] = found[field]
   return next
 }
 

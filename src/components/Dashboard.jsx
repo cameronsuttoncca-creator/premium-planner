@@ -10,7 +10,7 @@ import { projectProgress, splitProjects } from '../lib/projects'
 import { TaskItem } from './TaskItem'
 import { HabitsSummaryCard } from './Habits'
 import { BudgetSummary } from './Budget'
-import { FinanceSummary } from './Finance'
+import { FinanceSummary, MoneyInsights } from './Finance'
 import { formatMoney } from '../lib/money'
 import { billsComingUp, totalOf } from '../lib/bills'
 import { ArrowIcon, ClockIcon, PencilIcon, PlusIcon, RepeatIcon } from './Icons'
@@ -23,8 +23,10 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 // Phone only: choose which sections Home shows ("Edit Home" at the bottom).
 // The choice is remembered on this device. The computer always shows every section.
 const HIDDEN_KEY = 'premium-planner:dashboard-hidden'
-const HIDDEN_AT_FIRST = ['Your stats', 'Budget', 'Other Financials', 'Habits & routines', 'Projects', 'Waiting on others']
-const SECTIONS = ['Today', 'Your stats', 'Bills & payments', 'Budget', 'Other Financials', 'This week', 'Habits & routines', 'Projects', 'Waiting on others']
+const HIDDEN_AT_FIRST = ['Your stats', 'Budget', 'Other Financials', 'Money insights', 'Habits & routines', 'Projects', 'Waiting on others']
+const SECTIONS = ['Today', 'Your stats', 'Bills & payments', 'Budget', 'Other Financials', 'Money insights', 'This week', 'Habits & routines', 'Projects', 'Waiting on others']
+// The sections before the app remembered which ones it had shown (a newer one starts hidden on a phone).
+const OLDER_SECTIONS = SECTIONS.filter((s) => s !== 'Money insights')
 const HiddenContext = createContext(null)
 
 function Card({ title, action, className = '', children, label }) {
@@ -157,7 +159,7 @@ export function DashboardView({
   const doneThisWeek = countCompletedThisWeek(tasks, today)
   const activeProjects = splitProjects(projects).active
   const { onEdit } = itemProps
-  const hidden = useFolds(HIDDEN_KEY, HIDDEN_AT_FIRST)
+  const hidden = useFolds(HIDDEN_KEY, HIDDEN_AT_FIRST, { all: SECTIONS, older: OLDER_SECTIONS })
   const [editingHome, setEditingHome] = useState(false)
 
   return (
@@ -319,6 +321,10 @@ export function DashboardView({
 
           <Card title="Other Financials" action={<LinkButton onClick={() => onNavigate('finance')}>Open Other Financials</LinkButton>}>
             <FinanceSummary budget={budget} />
+          </Card>
+
+          <Card title="Money insights" action={<LinkButton onClick={() => onNavigate('report')}>Open Monthly Report</LinkButton>}>
+            <MoneyInsights budget={budget} />
           </Card>
         </div>
       </div>

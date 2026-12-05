@@ -3,30 +3,11 @@
 // lists them all. A $0 line makes it easy to see when net worth goes above zero.
 
 import { useEffect, useRef, useState } from 'react'
+import { niceTicks, short } from '../lib/chart'
 import { formatMoney } from '../lib/money'
 
 const HEIGHT = 220
 const PAD = { top: 20, right: 24, bottom: 30, left: 64 }
-
-/** Round numbers for the side labels (e.g. -10,000 / -5,000 / 0). */
-function niceTicks(min, max, count = 4) {
-  const span = max - min || Math.abs(max) || 1
-  const raw = span / count
-  const mag = 10 ** Math.floor(Math.log10(raw))
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw)
-  const lo = Math.floor(min / step) * step
-  const hi = Math.ceil(max / step) * step
-  const ticks = []
-  for (let v = lo; v <= hi + step / 2; v += step) ticks.push(Math.round(v))
-  return ticks
-}
-
-const short = (n) => {
-  const a = Math.abs(n)
-  const sign = n < 0 ? '-' : ''
-  if (a >= 1000) return `${sign}$${Math.round(a / 100) / 10}k`
-  return `${sign}$${Math.round(a)}`
-}
 
 export function NetWorthChart({ history }) {
   const wrap = useRef(null)

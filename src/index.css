@@ -3913,6 +3913,25 @@ input.habit-amount {
   color: var(--accent-hover);
 }
 
+/* Accounts: the card of the month stands out at the top of Credit cards. */
+.finance-card.is-card-of-month {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.card-of-month {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.finance-notes.is-stale {
+  color: var(--warning);
+}
+
 /* Payoff milestones: a simple timeline */
 .milestones {
   list-style: none;
@@ -4157,6 +4176,61 @@ input.habit-amount {
 
 .chart-table table {
   margin-top: 10px;
+}
+
+/* ---------- Budget: Month / Year switch and the income vs spending chart (Step 26) ---------- */
+.report-view .report-span,
+.budget-view .budget-span {
+  margin-bottom: 16px;
+}
+
+.budget-view .report-section {
+  margin-top: 16px;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.chart-legend {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.chart-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chart-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+/* Colours checked for colour-blind readers against the card colour. */
+.chart-swatch.is-income,
+.chart-bar-income {
+  background: #5b8cff;
+  fill: #5b8cff;
+}
+
+.chart-swatch.is-spending,
+.chart-bar-spending {
+  background: #e76624;
+  fill: #e76624;
+}
+
+.chart-band {
+  fill: var(--surface-hover);
+}
+
+.year-chart .is-faded {
+  opacity: 0.45;
 }
 
 /* ---------- Bills: Paid / Undo and moving bills out of tasks (Step 18) ---------- */
@@ -5108,11 +5182,11 @@ input.habit-amount {
   }
 }
 
-/* Other Financials on a phone: the five tabs share the width evenly instead of running off the screen. */
+/* Other Financials on a phone: the six tabs share the width evenly in two rows instead of running off the screen. */
 @media (max-width: 760px) {
   .finance-view .finance-tabs {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     width: 100%;
   }
 
@@ -5147,4 +5221,13 @@ input.habit-amount {
   .top-cancel:hover {
     text-decoration: none;
   }
+}
+
+/* Dashboard: Money insights (Step 26). */
+.insights-month {
+  margin: 12px 0 6px;
+}
+
+.dash-insights {
+  font-size: 13px;
 }

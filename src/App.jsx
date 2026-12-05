@@ -275,7 +275,7 @@ export default function App() {
             <FinanceView budget={data.budget} sheets={sheets} now={now} onOpenBudget={() => setView('budget')} />
           )}
           {shownView === 'report' && (
-            <ReportView report={data.budget.report} sheets={sheets} now={now} onOpenBudget={() => setView('budget')} />
+            <ReportView report={data.budget.report} annual={data.budget.annual} sheets={sheets} now={now} onOpenBudget={() => setView('budget')} />
           )}
           {shownView === 'completed' && (
             <CompletedView tasks={visibleTasks} now={now} toolbar={toolbar} {...itemProps} />
