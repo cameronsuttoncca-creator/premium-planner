@@ -308,7 +308,7 @@ premium-planner/
         ├── dashboard.test.js ← tests for the Dashboard (9 checks)
         ├── planner.js      ← week/month dates, repeat previews, moving tasks
         ├── planner.test.js ← tests for the planner (13 checks)
-        ├── timegrid.js     ← Hours view rules (block positions, side-by-side layout, moving & resizing)
+        ├── timegrid.js     ← Hours view rules (block positions, side-by-side layout, moving & resizing), Today's Your day list
         ├── timegrid.test.js ← tests for the Hours view (9 checks)
         ├── projects.js     ← project rules + the one-time upgrade that added projects
         ├── projects.test.js ← tests for projects & the upgrade (13 checks)
