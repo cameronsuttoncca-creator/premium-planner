@@ -84,7 +84,7 @@ function LinkButton({ onClick, children }) {
 }
 
 /** Small column chart: tasks completed per day. One series, so no legend; hover or focus a day for its value. */
-function CompletionChart({ days, today }) {
+export function CompletionChart({ days, today }) {
   const [active, setActive] = useState(null)
   const max = Math.max(1, ...days.map((d) => d.count))
   const total = days.reduce((n, d) => n + d.count, 0)

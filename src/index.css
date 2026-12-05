@@ -6178,7 +6178,8 @@ input.habit-amount {
 
 @media (min-width: 761px) and (max-width: 1359px) {
   .today-view .budget-side,
-  .upcoming-view .budget-side {
+  .upcoming-view .budget-side,
+  .completed-view .budget-side {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

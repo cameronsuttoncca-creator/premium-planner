@@ -481,6 +481,22 @@ await step('Cancel: task leaves Today and appears on Completed marked Cancelled'
   await page.screenshot({ path: `${OUT}/14-completed-page.png` })
 })
 
+await step('Completed (computer): This week and Last 14 days cards beside the lists (above them on a laptop-size screen)', async () => {
+  assert.equal(await page.getByTestId('stat-week-done').locator('.dash-hero-value').textContent(), '1')
+  assert.equal(await page.getByTestId('stat-today-done').locator('dd').textContent(), '1')
+  assert.match(await page.getByTestId('stat-streak').locator('dd').textContent(), /^\d+ days?$/)
+  assert.equal(await page.getByTestId('completed-days').locator('.chart-col').count(), 14)
+  const side = await page.getByTestId('completed-week').boundingBox()
+  const lists = await page.locator('.completed-view .budget-main').boundingBox()
+  assert.ok(side.y + side.height <= lists.y + 1, 'cards above the lists at 1280px')
+  await page.setViewportSize({ width: 1600, height: 900 })
+  const side2 = await page.getByTestId('completed-week').boundingBox()
+  const lists2 = await page.locator('.completed-view .budget-main').boundingBox()
+  assert.ok(side2.x >= lists2.x + lists2.width, 'cards beside the lists at 1600px')
+  await page.screenshot({ path: `${OUT}/96-completed-wide.png` })
+  await page.setViewportSize({ width: 1280, height: 820 })
+})
+
 await step('Completed: Restore brings a cancelled task back', async () => {
   await page.getByRole('button', { name: 'Restore "Bring documents to MEPS"' }).click({ force: true })
   assert.equal(await taskByTitle('Bring documents to MEPS').count(), 0)

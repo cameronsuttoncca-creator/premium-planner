@@ -17,6 +17,8 @@ import { SETTINGS_FOLDED_AT_FIRST, SETTINGS_FOLD_KEY, SettingsFoldContext } from
 import { useFolds } from '../hooks/useFolds'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { TodaySide } from './TodaySide'
+import { CompletionChart } from './Dashboard'
+import { completedPerDay, streak } from '../lib/dashboard'
 import { UpcomingSide } from './UpcomingSide'
 import { splitByDay } from '../lib/upcoming'
 
@@ -186,12 +188,13 @@ function DaySplitSection({ group, today, ...itemProps }) {
 
 export function CompletedView({ tasks, now, toolbar, ...itemProps }) {
   const today = todayKey(now)
+  const narrow = useNarrowScreen()
   const groups = getHistoryGroups(tasks, today)
   const total = groups.reduce((n, g) => n + g.tasks.length, 0)
   const thisWeek = countCompletedThisWeek(tasks, today)
 
   return (
-    <div className="view">
+    <div className={`view completed-view ${narrow ? '' : 'is-wide compact-tasks'}`}>
       <header className="view-header">
         <div>
           <p className="eyebrow">History</p>
@@ -203,14 +206,53 @@ export function CompletedView({ tasks, now, toolbar, ...itemProps }) {
       </header>
       {toolbar}
 
-      {total === 0 && <p className="empty-state">Tasks you complete or cancel will be listed here.</p>}
-      {groups.map((g) => (
-        <TaskSection key={g.id} title={g.label} tasks={g.tasks} today={today} {...itemProps} />
-      ))}
+      <div className={narrow ? undefined : 'budget-layout'}>
+        <div className="budget-main">
+          {total === 0 && <p className="empty-state">Tasks you complete or cancel will be listed here.</p>}
+          {groups.map((g) => (
+            <TaskSection key={g.id} title={g.label} tasks={g.tasks} today={today} {...itemProps} />
+          ))}
+        </div>
+        {!narrow && <CompletedSide tasks={tasks} today={today} thisWeek={thisWeek} />}
+      </div>
     </div>
   )
 }
 
+/** Computer only: This week (done, streak, done today) and the last 14 days as a small chart. */
+function CompletedSide({ tasks, today, thisWeek }) {
+  const days = completedPerDay(tasks, today)
+  const streakDays = streak(tasks, today)
+  return (
+    <aside className="budget-side" aria-label="Completed at a glance">
+      <section className="dash-card budget-side-card" aria-label="This week" data-testid="completed-week">
+        <header className="dash-card-head">
+          <h2>This week</h2>
+        </header>
+        <div className="dash-hero" data-testid="stat-week-done">
+          <span className="dash-hero-label">Done in the last 7 days</span>
+          <span className="dash-hero-value">{thisWeek}</span>
+        </div>
+        <dl className="finance-facts">
+          <div className="finance-fact" data-testid="stat-today-done">
+            <dt>Done today</dt>
+            <dd>{days.at(-1).count}</dd>
+          </div>
+          <div className="finance-fact" data-testid="stat-streak">
+            <dt>Streak</dt>
+            <dd>{streakDays === 1 ? '1 day' : `${streakDays} days`}</dd>
+          </div>
+        </dl>
+      </section>
+      <section className="dash-card budget-side-card" aria-label="Last 14 days" data-testid="completed-days">
+        <header className="dash-card-head">
+          <h2>Last 14 days</h2>
+        </header>
+        <CompletionChart days={days} today={today} />
+      </section>
+    </aside>
+  )
+}
 
 export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, categoryActions, syncCard, installCard }) {
   const [nameDraft, setNameDraft] = useState(data.settings.name)
