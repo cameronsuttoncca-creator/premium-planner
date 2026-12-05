@@ -2614,6 +2614,12 @@ await step('Budget: a sign-in without the Sheets permission (or one that ran out
 await step('Other Financials: linking the spreadsheet also read the other tabs; Accounts shows first, grouped, with card rewards', async () => {
   await goFinance()
   await page.getByTestId('accounts-tab').waitFor()
+  assert.match(await page.locator('.finance-view').getAttribute('class'), /is-wide/, 'full width on a computer')
+  {
+    // two cash accounts sit side by side
+    const [a, b] = await page.getByTestId('account-group-cash').getByTestId('account-card').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top))
+    assert.ok(Math.abs(a - b) < 2, 'cards side by side')
+  }
   assert.deepEqual(await page.getByTestId('account-total').allTextContents(), ['Available cash$1,500', 'Total assets$3,000', 'Total liabilities$2,100', 'Overall utilization2.0%'])
   assert.deepEqual(await page.locator('#accounts-cash, #accounts-cards, #accounts-investments, #accounts-loans').allTextContents(), [
     'Cash & savings 2',
@@ -2727,6 +2733,13 @@ await step('Monthly Report: its own page shows the spreadsheet\'s report as card
   assert.match(await budget.getByTestId('report-row').last().getAttribute('class'), /is-total/)
   assert.deepEqual(await sections.filter({ hasText: 'Insights' }).locator('li').allTextContents(), ['Cash flow: up $250 vs last month.', 'Budget: Snacks is over budget.'])
   await page.getByText(/Prepared March 3, 2027\. To see a different month/).waitFor()
+  // On a computer: short tables sit two across; wide ones take the full width
+  const grid = await page.locator('.report-grid').boundingBox()
+  const half = await sections.filter({ hasText: 'Insights' }).boundingBox()
+  assert.ok(half.width < grid.width * 0.6, 'Insights takes half the width')
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await page.screenshot({ path: `${OUT}/99-monthly-report-wide.png`, fullPage: true })
+  await page.setViewportSize({ width: 1280, height: 820 })
   await page.screenshot({ path: `${OUT}/68-monthly-report.png`, fullPage: true })
   // A change in the spreadsheet shows after Refresh now.
   fakeSheet.reportRows[5][2] = '$1,100.00'

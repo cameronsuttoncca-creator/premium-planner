@@ -54,6 +54,9 @@ export function ReportTable({ section }) {
   )
 }
 
+/** Computer only: a report table with many columns or rows takes the full width; short ones sit two across. */
+const isWideSection = (s) => s.columns.length > 4 || s.rows.length > 8
+
 export function ReportView({ report, annual, sheets, now, onOpenBudget }) {
   const [span, setSpan] = useState('month') // 'month' or 'year'
   const updated = sheets.connected
@@ -69,9 +72,10 @@ export function ReportView({ report, annual, sheets, now, onOpenBudget }) {
         ['Savings rate', reportFigure(report, 'Savings rate'), 'stat-report-rate'],
       ].filter(([, v]) => v)
     : []
+  const narrow = useNarrowScreen()
 
   return (
-    <div className="view report-view">
+    <div className={`view report-view ${narrow ? '' : 'is-wide'}`}>
       <header className="view-header">
         <div>
           <p className="eyebrow">{formatLongDate(now)}</p>
@@ -153,19 +157,26 @@ export function ReportView({ report, annual, sheets, now, onOpenBudget }) {
           <p className="field-hint">
             {report.prepared ? `${report.prepared}. ` : ''}To see a different month, change the month on your spreadsheet&apos;s Main Dashboard, then press Refresh now.
           </p>
-          {report.sections.map((s) => (
-            <section key={s.title} className="card report-section" aria-label={s.title} data-testid="report-section">
-              <h2 className="card-title">{s.title}</h2>
-              {s.bullets.length > 0 && (
-                <ul className="report-insights">
-                  {s.bullets.map((b, i) => (
-                    <li key={i}>{b}</li>
-                  ))}
-                </ul>
-              )}
-              {s.rows.length > 0 && <ReportTable section={s} />}
-            </section>
-          ))}
+          <div className={narrow ? undefined : 'report-grid'}>
+            {report.sections.map((s) => (
+              <section
+                key={s.title}
+                className={`card report-section ${!narrow && isWideSection(s) ? 'is-full' : ''}`}
+                aria-label={s.title}
+                data-testid="report-section"
+              >
+                <h2 className="card-title">{s.title}</h2>
+                {s.bullets.length > 0 && (
+                  <ul className="report-insights">
+                    {s.bullets.map((b, i) => (
+                      <li key={i}>{b}</li>
+                    ))}
+                  </ul>
+                )}
+                {s.rows.length > 0 && <ReportTable section={s} />}
+              </section>
+            ))}
+          </div>
         </>
       )}
     </div>

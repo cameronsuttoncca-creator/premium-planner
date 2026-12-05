@@ -8,6 +8,7 @@ import { formatMoney } from '../lib/money'
 import { withRewards } from '../lib/moneyTabs'
 import { Stat } from './Budget'
 import { NetWorthChart } from './NetWorthChart'
+import { useNarrowScreen } from '../hooks/useNarrowScreen'
 
 const money = (n, opts) => (n == null ? '—' : formatMoney(n, opts))
 const TABS = [
@@ -21,6 +22,7 @@ const TABS = [
 
 export function FinanceView({ budget, sheets, now, onOpenBudget }) {
   const [tab, setTab] = useState('accounts')
+  const narrow = useNarrowScreen()
   const hasData = Boolean(budget.accounts || budget.debt || budget.savings || budget.goals || budget.netWorth || budget.investments)
 
   const updated = sheets.connected
@@ -30,7 +32,7 @@ export function FinanceView({ budget, sheets, now, onOpenBudget }) {
     : 'From your spreadsheet'
 
   return (
-    <div className="view finance-view">
+    <div className={`view finance-view ${narrow ? '' : 'is-wide'}`}>
       <header className="view-header">
         <div>
           <p className="eyebrow">{formatLongDate(now)}</p>

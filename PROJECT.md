@@ -73,6 +73,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D52 | Desktop redesign: Completed page | Computer only (the phone is unchanged). Same layout as Today: **the history lists on the left with compact one-line rows**, and **two cards on the right**: **This week** (tasks done in the last 7 days, done today, and the streak of days in a row with something done) and **Last 14 days** (the Dashboard's done-per-day chart). The cards follow the category filter. On a smaller computer screen the cards sit side by side above the lists | Approved by Cameron ("Like Today, with side cards") |
 | D53 | Desktop redesign: project pages and Search | Computer only (the phone is unchanged). **Project pages** use the same layout as Today: **the lists on the left with compact one-line rows**, and **two cards on the right**: **Progress** (tasks done out of the total with a bar in the project's colour, open, and overdue in red) and **Target date** (a countdown such as "30 days left", "Today" or "3 days past" in red, with the full date; a project with no target date shows a **Set one** link that opens the project form). These replace the progress bar above the lists. **Search results** use the wider page and the compact rows (no side cards). On a smaller computer screen the project cards sit side by side above the lists | Approved by Cameron ("Like Today, with side cards") |
 | D54 | Desktop redesign: Habits & Routines | Computer only (the phone is unchanged). The page uses the full width: **habit cards 2 across on the left** (3 across on a very wide screen) and **today's routines in a white column on the right** that stays in view, with each routine as a light grey box and "Not scheduled today" underneath. Under about 1,200 pixels wide the routines go below the habits so the habit cards keep their width | Approved by Cameron ("Habit grid + routines beside") |
+| D55 | Desktop redesign: Other Financials and Monthly Report | Computer only (the phone is unchanged). Both pages **use the full width** instead of a centred column. **Other Financials:** account, loan, savings, goal and investment cards fit **3 across** on a wide screen (each keeps at least 320 pixels). **Monthly Report:** the report's tables sit **2 across**; a table with more than 4 columns or more than 8 rows (for example Income summary, Budget comparison) takes the full width. Under about 1,200 pixels wide the report tables go back to one per row. The number tiles stay on top | Approved by Cameron ("Use the full width") |
 | D13 | Spreadsheet task import | One-time import of all 25 tasks (Scheduled Date → due date, Description → notes, Task ID + repeat info noted in notes). The import file is kept **out of** the public repo | Personal financial details must never be in public code |
 
 **Small decisions Claude made (please review; easy to change):**
@@ -214,8 +215,9 @@ A personal productivity and life-management app: **one place to manage the impor
 | 33 | Desktop redesign: Completed page (This week and Last 14 days cards, compact rows) | ✅ Built & tested |
 | 34 | Desktop redesign: project pages (Progress and Target date cards) and Search results (compact rows) | ✅ Built & tested |
 | 35 | Desktop redesign: Habits & Routines (habit grid, routines column) | ✅ Built & tested |
-| 36 | Desktop redesign, next pages (one per step, with Cameron's OK after each) | ⏳ Next (discuss first) |
-| 37 | Subscription History in Bills (wish list 17) | Planned (discuss first) |
+| 36 | Desktop redesign: Other Financials and Monthly Report (full width, cards 3 across, report tables 2 across) | ✅ Built & tested |
+| 37 | Desktop redesign, next pages (one per step, with Cameron's OK after each) | ⏳ Next (discuss first) |
+| 38 | Subscription History in Bills (wish list 17) | Planned (discuss first) |
 
 ---
 
@@ -468,13 +470,14 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 33 | Dec 5, 2026 | Desktop redesign: Completed page with compact rows and This week and Last 14 days cards; phone unchanged; 220 logic checks, 191 browser checks |
 | Step 34 | Dec 5, 2026 | Desktop redesign: project pages with compact rows and Progress and Target date cards; Search results with compact rows; phone unchanged; 220 logic checks, 191 browser checks |
 | Step 35 | Dec 5, 2026 | Desktop redesign: Habits & Routines with habit cards 2 across and today's routines in a column beside them (below on smaller screens); phone unchanged; 220 logic checks, 192 browser checks |
+| Step 36 | Dec 5, 2026 | Desktop redesign: Other Financials and Monthly Report use the full width (cards 3 across, short report tables 2 across); phone unchanged; 220 logic checks, 192 browser checks |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
 
 ## 7. Outstanding issues & limitations
 
-- **Desktop redesign in progress:** every page already has the light colours, but only Other Financials, Monthly Report and Settings still have the old centred layout so far; the other pages get theirs one step at a time. Some category colour tags were picked for the dark look and are a little faint on white until their page's step. The Dashboard's Cash flow, Spending and Income vs spending cards use your transactions (as on the Budget page); Accounts uses the spreadsheet's Account Balances tab.
+- **Desktop redesign in progress:** every page already has the light colours, but only Settings still has the old centred layout so far; the other pages get theirs one step at a time. Some category colour tags were picked for the dark look and are a little faint on white until their page's step. The Dashboard's Cash flow, Spending and Income vs spending cards use your transactions (as on the Budget page); Accounts uses the spreadsheet's Account Balances tab.
 - **Without sync, data lives in one browser.** With sync on, a copy is kept in your Google Drive. Backup files are still a good extra safety net.
 - **Monthly Report** shows one month at a time: the month picked on the spreadsheet's Main Dashboard (change it there, then Refresh now). Its **Year view**, the **Accounts** tab, the **Budget Year view** and **Money insights** are read-only too: they need the tab names **Account Balances**, **Financial Overview**, **Income Tracker**, **Expense Tracker**, **Annual Financial Summary** and **Main Dashboard**. Rewards are matched to accounts by the Financial Overview's Ledger Account column. On a phone, per-month spending by category isn't listed (the chart shows the monthly totals). **Investment balances** are the ones typed into the spreadsheet; they don't follow the market.
 - Opening the app in **two browser tabs at once** can cause one tab to overwrite the other's changes. Use one tab.
