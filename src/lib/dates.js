@@ -56,14 +56,21 @@ export function formatLongDate(now = new Date()) {
 }
 
 /** Friendly label for a due date relative to today: "Today", "Tomorrow", "Fri, Dec 4", "3 days overdue". */
-export function formatDueLabel(dueKey, today) {
+export function formatDueLabel(dueKey, today, { finished = false } = {}) {
   if (!dueKey) return 'No date'
+  // A finished (done or cancelled) task can't be overdue, so it just shows the date it was due.
+  if (finished) return `Due ${shortDate(dueKey, today)}`
   const diff = daysBetween(today, dueKey)
   if (diff === 0) return 'Today'
   if (diff === 1) return 'Tomorrow'
   if (diff === -1) return 'Yesterday'
   if (diff < -1) return `${-diff} days overdue`
-  const d = fromDateKey(dueKey)
+  return shortDate(dueKey, today)
+}
+
+/** "Tue, Dec 8", with the year added when it isn't this year. */
+function shortDate(key, today) {
+  const d = fromDateKey(key)
   const sameYear = d.getFullYear() === fromDateKey(today).getFullYear()
   return d.toLocaleDateString(undefined, {
     weekday: 'short',

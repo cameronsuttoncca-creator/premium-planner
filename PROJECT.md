@@ -76,6 +76,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D55 | Desktop redesign: Other Financials and Monthly Report | Computer only (the phone is unchanged). Both pages **use the full width** instead of a centred column. **Other Financials:** account, loan, savings, goal and investment cards fit **3 across** on a wide screen (each keeps at least 320 pixels). **Monthly Report:** the report's tables sit **2 across**; a table with more than 4 columns or more than 8 rows (for example Income summary, Budget comparison) takes the full width. Under about 1,200 pixels wide the report tables go back to one per row. The number tiles stay on top | Approved by Cameron ("Use the full width") |
 | D56 | Desktop redesign: Settings & Backup | Computer only (the phone is unchanged, with its folding cards). **Two columns:** **Categories** (the long card) on the left; **Your name, Sync, Install, Backup and Import bills** on the right, in that order. Under about 1,100 pixels wide it goes back to one column. **This finishes the desktop redesign: every page now has its new layout** | Approved by Cameron ("Two columns") |
 | D57 | Desktop back to dark navy | Computer only. Cameron asked to go back to the original blue background. **The computer now uses the same dark navy colours as the phone** (navy page, navy cards, light text), which reverses the light look from D46. **Every new layout from Steps 27–37 is kept** (the Dashboard cards, side cards, compact rows, top search bar). Card shadows were turned off, since they don't show on navy. The phone is unchanged | Approved by Cameron ("All dark navy") |
+| D58 | Finished tasks show the date they were due | Phone and computer. A done or cancelled task no longer says "N days overdue" (it can't be late once it's finished). It shows **"Due" and the date** instead, for example "Due Mon, Nov 30", with the year added if it isn't this year. Open tasks are unchanged (Today, Tomorrow, Yesterday, "3 days overdue" or the date) | Approved by Cameron (fix before Subscription History) |
 | D13 | Spreadsheet task import | One-time import of all 25 tasks (Scheduled Date → due date, Description → notes, Task ID + repeat info noted in notes). The import file is kept **out of** the public repo | Personal financial details must never be in public code |
 
 **Small decisions Claude made (please review; easy to change):**
@@ -220,7 +221,8 @@ A personal productivity and life-management app: **one place to manage the impor
 | 36 | Desktop redesign: Other Financials and Monthly Report (full width, cards 3 across, report tables 2 across) | ✅ Built & tested |
 | 37 | Desktop redesign: Settings & Backup (two columns); the desktop redesign is finished | ✅ Built & tested |
 | 38 | Desktop back to dark navy (same colours as the phone), keeping the new layouts | ✅ Built & tested |
-| 39 | Subscription History in Bills (wish list 17) | ⏳ Next (discuss first) |
+| 39 | Finished tasks show "Due" and the date instead of "N days overdue" | ✅ Built & tested |
+| 40 | Subscription History in Bills (wish list 17) | ⏳ Next (discuss first) |
 
 ---
 
@@ -476,6 +478,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 36 | Dec 5, 2026 | Desktop redesign: Other Financials and Monthly Report use the full width (cards 3 across, short report tables 2 across); phone unchanged; 220 logic checks, 192 browser checks |
 | Step 37 | Dec 5, 2026 | Desktop redesign: Settings & Backup in two columns (Categories left, the rest right); the desktop redesign is finished; phone unchanged; 220 logic checks, 192 browser checks |
 | Step 38 | Dec 5, 2026 | Desktop back to dark navy like the phone, keeping every new layout; phone unchanged; 220 logic checks, 192 browser checks |
+| Step 39 | Dec 5, 2026 | Finished (done or cancelled) tasks show "Due" and the date instead of "N days overdue", on phone and computer; 221 logic checks, 193 browser checks |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
@@ -483,7 +486,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 ## 7. Outstanding issues & limitations
 
 - **Desktop redesign:** every page has its new layout (Steps 27–37), now in the dark navy colours (Step 38).
-- **Completed tasks still say "N days overdue"** next to their due date on the Completed page and in Search (on both phone and computer). This was there before the redesign; the task itself is fine. Not fixed yet (discuss first). The Dashboard's Cash flow, Spending and Income vs spending cards use your transactions (as on the Budget page); Accounts uses the spreadsheet's Account Balances tab.
+- The Dashboard's Cash flow, Spending and Income vs spending cards use your transactions (as on the Budget page); Accounts uses the spreadsheet's Account Balances tab.
 - **Without sync, data lives in one browser.** With sync on, a copy is kept in your Google Drive. Backup files are still a good extra safety net.
 - **Monthly Report** shows one month at a time: the month picked on the spreadsheet's Main Dashboard (change it there, then Refresh now). Its **Year view**, the **Accounts** tab, the **Budget Year view** and **Money insights** are read-only too: they need the tab names **Account Balances**, **Financial Overview**, **Income Tracker**, **Expense Tracker**, **Annual Financial Summary** and **Main Dashboard**. Rewards are matched to accounts by the Financial Overview's Ledger Account column. On a phone, per-month spending by category isn't listed (the chart shows the monthly totals). **Investment balances** are the ones typed into the spreadsheet; they don't follow the market.
 - Opening the app in **two browser tabs at once** can cause one tab to overwrite the other's changes. Use one tab.

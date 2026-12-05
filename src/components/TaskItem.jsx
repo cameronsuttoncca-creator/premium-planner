@@ -71,7 +71,7 @@ export function TaskItem({
               {priority.label}
             </span>
             {showDate && task.dueDate && (
-              <span className={`meta-item ${overdue ? 'is-overdue' : ''}`}>{formatDueLabel(task.dueDate, today)}</span>
+              <span className={`meta-item ${overdue ? 'is-overdue' : ''}`}>{formatDueLabel(task.dueDate, today, { finished: !active })}</span>
             )}
             {timeText && (
               <span className="meta-item" title="Time and duration">

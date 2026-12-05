@@ -2175,6 +2175,16 @@ await step('A completed task\'s "Completed on" day can be corrected (e.g. a task
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
 })
 
+await step('A finished task shows the date it was due, not "N days overdue"', async () => {
+  await addTask({ title: 'Return library book', due: plus(-4) })
+  assert.match(await taskByTitle('Return library book').textContent(), /4 days overdue/)
+  await page.getByRole('button', { name: 'Mark "Return library book" as done' }).click()
+  await goTo('Completed')
+  const row = await taskByTitle('Return library book').textContent()
+  assert.match(row, /Due /)
+  assert.doesNotMatch(row, /overdue/)
+})
+
 // ---------- Sync across devices (with a pretend Google sign-in and Google Drive) ----------
 const fakeDrive = { file: null, writes: 0 }
 // A pretend spreadsheet (made-up numbers), laid out like the Transactions tab.

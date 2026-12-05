@@ -46,6 +46,15 @@ describe('dates', () => {
     expect(formatDueLabel('2026-11-29', TODAY)).toBe('3 days overdue')
     expect(formatDueLabel(null, TODAY)).toBe('No date')
   })
+
+  it('shows the plain due date for a finished task, never "overdue"', () => {
+    const label = formatDueLabel('2026-11-29', TODAY, { finished: true })
+    expect(label.startsWith('Due ')).toBe(true)
+    expect(label).toContain('29')
+    expect(label).not.toMatch(/overdue/)
+    expect(formatDueLabel('2025-11-29', TODAY, { finished: true })).toContain('2025')
+    expect(formatDueLabel(null, TODAY, { finished: true })).toBe('No date')
+  })
 })
 
 describe('createTask', () => {
