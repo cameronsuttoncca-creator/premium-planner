@@ -6374,3 +6374,35 @@ input.habit-amount {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ---------- Settings on a computer (Step 37) ---------- */
+@media (min-width: 761px) {
+  /* Categories (the long card) on the left; everything else on the right. */
+  .settings-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+
+  .settings-main > *:first-child,
+  .settings-side > *:first-child {
+    margin-top: 0;
+  }
+
+  .settings-side > * + * {
+    margin-top: 20px;
+  }
+
+  .settings-main > *,
+  .settings-side > * {
+    margin-bottom: 0;
+  }
+}
+
+/* A small computer screen: one column again. */
+@media (min-width: 761px) and (max-width: 1099px) {
+  .settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

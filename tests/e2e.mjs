@@ -620,6 +620,15 @@ await step('Projects: deleting asks first and keeps its tasks', async () => {
 
 await step('Settings: save name and it appears in the greeting', async () => {
   await page.locator('.nav-item', { hasText: 'Settings' }).click()
+  // On a computer: Categories on the left, the other cards (Your name first) on the right
+  const cats = await page.locator('.settings-main').boundingBox()
+  const side = await page.locator('.settings-side').boundingBox()
+  assert.ok(side.x >= cats.x + cats.width, 'two columns')
+  assert.match(await page.locator('.settings-main').textContent(), /^Categories/)
+  assert.match(await page.locator('.settings-side').textContent(), /^Your name/)
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await page.screenshot({ path: `${OUT}/100-settings-wide.png` })
+  await page.setViewportSize({ width: 1280, height: 820 })
   await page.getByLabel('Your name').fill('Cameron')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await page.locator('.nav-item', { hasText: 'Today' }).click()

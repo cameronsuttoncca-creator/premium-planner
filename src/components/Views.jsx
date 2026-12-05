@@ -262,6 +262,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
   const billsInput = useRef(null)
   const [billsImport, setBillsImport] = useState(null) // { bills, plan }
   const folds = useFolds(SETTINGS_FOLD_KEY, SETTINGS_FOLDED_AT_FIRST)
+  const narrow = useNarrowScreen()
 
   const chooseBillsFile = async (e) => {
     const file = e.target.files?.[0]
@@ -301,9 +302,85 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
     ? new Date(data.settings.lastBackupAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
     : 'Never'
 
+  const nameCard = (
+    <SettingsCard title="Your name">
+      <p className="card-text">Used for the greeting on your Dashboard and Today page.</p>
+      <form className="inline-form" onSubmit={saveName}>
+        <input
+          type="text"
+          value={nameDraft}
+          onChange={(e) => setNameDraft(e.target.value)}
+          placeholder="Your first name"
+          maxLength={40}
+          aria-label="Your name"
+        />
+        <button type="submit" className="button button-primary">
+          Save
+        </button>
+      </form>
+    </SettingsCard>
+  )
+  const categoriesCard = (
+    <CategorySettings
+      categories={data.categories}
+      tasks={data.tasks}
+      defaultId={data.settings.defaultCategory}
+      onSetDefault={(id) => {
+        onUpdateSettings({ defaultCategory: id })
+        setMessage({ tone: 'success', text: 'Default category saved.' })
+      }}
+      actions={categoryActions}
+      onMessage={(text) => setMessage({ tone: 'success', text })}
+    />
+  )
+  const backupCard = (
+    <SettingsCard title="Backup">
+      <p className="card-text">
+        Your data is saved in this browser{syncCard ? ' (and in your Google Drive when sync is on)' : ''}. A backup
+        file is still a good idea now and then: keep it somewhere safe.
+      </p>
+      <p className="card-text muted">Last backup: {lastBackup}</p>
+      <div className="button-row">
+        <button type="button" className="button button-primary" onClick={exportBackup}>
+          Download backup
+        </button>
+        <button type="button" className="button button-ghost" onClick={() => fileInput.current?.click()}>
+          Restore from backup…
+        </button>
+        <input
+          ref={fileInput}
+          type="file"
+          accept="application/json,.json"
+          onChange={chooseFile}
+          hidden
+          data-testid="import-input"
+        />
+      </div>
+    </SettingsCard>
+  )
+  const billsCard = (
+    <SettingsCard title="Import bills">
+      <p className="card-text">
+        Add bills, or fill in amounts and autopay for ones you have, from a bills import file. You'll see exactly
+        what changes before anything is saved; nothing is removed.
+      </p>
+      <button type="button" className="button button-ghost" onClick={() => billsInput.current?.click()}>
+        Import bills…
+      </button>
+      <input
+        ref={billsInput}
+        type="file"
+        accept="application/json,.json"
+        onChange={chooseBillsFile}
+        hidden
+        data-testid="bills-import-input"
+      />
+    </SettingsCard>
+  )
+
   return (
     <SettingsFoldContext.Provider value={folds}>
-    <div className="view">
+    <div className={`view settings-view ${narrow ? '' : 'is-wide'}`}>
       <header className="view-header">
         <div>
           <p className="eyebrow">Preferences</p>
@@ -317,80 +394,27 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
         </div>
       )}
 
-      <SettingsCard title="Your name">
-        <p className="card-text">Used for the greeting on your Dashboard and Today page.</p>
-        <form className="inline-form" onSubmit={saveName}>
-          <input
-            type="text"
-            value={nameDraft}
-            onChange={(e) => setNameDraft(e.target.value)}
-            placeholder="Your first name"
-            maxLength={40}
-            aria-label="Your name"
-          />
-          <button type="submit" className="button button-primary">
-            Save
-          </button>
-        </form>
-      </SettingsCard>
-
-      <CategorySettings
-        categories={data.categories}
-        tasks={data.tasks}
-        defaultId={data.settings.defaultCategory}
-        onSetDefault={(id) => {
-          onUpdateSettings({ defaultCategory: id })
-          setMessage({ tone: 'success', text: 'Default category saved.' })
-        }}
-        actions={categoryActions}
-        onMessage={(text) => setMessage({ tone: 'success', text })}
-      />
-
-      {syncCard}
-
-      {installCard}
-
-      <SettingsCard title="Backup">
-        <p className="card-text">
-          Your data is saved in this browser{syncCard ? ' (and in your Google Drive when sync is on)' : ''}. A backup
-          file is still a good idea now and then: keep it somewhere safe.
-        </p>
-        <p className="card-text muted">Last backup: {lastBackup}</p>
-        <div className="button-row">
-          <button type="button" className="button button-primary" onClick={exportBackup}>
-            Download backup
-          </button>
-          <button type="button" className="button button-ghost" onClick={() => fileInput.current?.click()}>
-            Restore from backup…
-          </button>
-          <input
-            ref={fileInput}
-            type="file"
-            accept="application/json,.json"
-            onChange={chooseFile}
-            hidden
-            data-testid="import-input"
-          />
+      {narrow ? (
+        <>
+          {nameCard}
+          {categoriesCard}
+          {syncCard}
+          {installCard}
+          {backupCard}
+          {billsCard}
+        </>
+      ) : (
+        <div className="settings-layout">
+          <div className="settings-main">{categoriesCard}</div>
+          <div className="settings-side">
+            {nameCard}
+            {syncCard}
+            {installCard}
+            {backupCard}
+            {billsCard}
+          </div>
         </div>
-      </SettingsCard>
-
-      <SettingsCard title="Import bills">
-        <p className="card-text">
-          Add bills, or fill in amounts and autopay for ones you have, from a bills import file. You'll see exactly
-          what changes before anything is saved; nothing is removed.
-        </p>
-        <button type="button" className="button button-ghost" onClick={() => billsInput.current?.click()}>
-          Import bills…
-        </button>
-        <input
-          ref={billsInput}
-          type="file"
-          accept="application/json,.json"
-          onChange={chooseBillsFile}
-          hidden
-          data-testid="bills-import-input"
-        />
-      </SettingsCard>
+      )}
 
       {billsImport && (
         <BillsImportDialog
