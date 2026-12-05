@@ -2801,6 +2801,154 @@ button.bill-name:hover {
   margin-bottom: 16px;
 }
 
+/* ---------- Subscriptions (Step 40) ---------- */
+.sub-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sub-detail,
+.sub-year {
+  font-size: 12px;
+  color: var(--text-faint);
+  font-weight: 500;
+}
+
+.bill-row .sub-name {
+  flex: 1;
+}
+
+/* The name and its detail line stack in one table cell (not the flex cell other bill tables use). */
+.subs-table td:first-child {
+  display: table-cell;
+}
+
+@media (max-width: 760px) {
+  .bill-row .sub-name {
+    flex-basis: 100%;
+    order: 5;
+  }
+
+  .bill-row .sub-name .bill-name {
+    order: 0;
+    flex-basis: auto;
+  }
+}
+
+/* A price went up (red) or down (green). */
+.price-change {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.price-change.is-up {
+  color: var(--danger);
+}
+
+.price-change.is-down {
+  color: var(--success);
+}
+
+.sub-fields {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.price-timeline .field-label {
+  margin: 0 0 6px;
+}
+
+.price-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.price-item {
+  display: grid;
+  grid-template-columns: 110px 80px 1fr;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 12px;
+  font-size: 13px;
+  border-top: 1px solid var(--border);
+}
+
+.price-item:first-child {
+  border-top: 0;
+}
+
+.price-item.is-planned {
+  color: var(--text-muted);
+}
+
+.price-date {
+  color: var(--text-muted);
+}
+
+.price-amount {
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.price-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.price-note .muted {
+  color: var(--text-faint);
+}
+
+/* Side card: the latest price changes. */
+.side-subhead {
+  margin: 16px 0 8px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text-muted);
+}
+
+.side-changes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.side-change {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.side-change-name {
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.side-change-date {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
 .paid-month-total {
   margin-left: 10px;
   font-weight: 500;

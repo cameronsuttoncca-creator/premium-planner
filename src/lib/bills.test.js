@@ -21,6 +21,12 @@ import {
   tidyBillName,
   undoLastPayment,
   updateBill,
+  isCancelled,
+  normalizeSubscription,
+  priceChanges,
+  priceHistory,
+  subscriptionSummary,
+  yearlyEstimate,
 } from './bills'
 import { formatMoney, normalizeAmount, parseAmount } from './money'
 import { createTask, normalizeTask } from './tasks'
@@ -230,5 +236,126 @@ describe('bills on the computer Bills page', () => {
     expect(dueIn('2026-12-06', '2026-12-05')).toEqual({ label: 'Tomorrow', tone: 'soon' })
     expect(dueIn('2026-12-12', '2026-12-05')).toEqual({ label: 'In 7 days', tone: 'week' })
     expect(dueIn('2026-12-20', '2026-12-05')).toEqual({ label: 'In 15 days', tone: 'later' })
+  })
+})
+
+describe('subscriptions (Step 40)', () => {
+  const sub = (fields = {}) => ({ category: 'Streaming', account: 'Test Card', started: 'Jan 2026', ...fields })
+  const stream = () => createBill({ name: 'Movie stream', amount: 10, dueDate: '2026-12-10', repeat: MONTHLY, subscription: sub() }, NOW)
+
+  it('cleans subscription details, and older bills are not subscriptions', () => {
+    expect(normalizeSubscription(null)).toBe(null)
+    const s = normalizeSubscription({ category: ' Music ', endedOn: 'nope', prices: [{ date: '2026-02-01', amount: '5' }, { date: 'bad', amount: 1 }, { date: '2026-01-01', amount: 4 }] })
+    expect(s.category).toBe('Music')
+    expect(s.endedOn).toBe(null)
+    expect(s.prices.map((p) => p.amount)).toEqual([4, 5])
+    expect(normalizeBill({ id: 'a', name: 'Old bill' }).subscription).toBe(null)
+    expect(normalizeBill({ ...stream(), id: 'b' }).subscription.account).toBe('Test Card')
+  })
+
+  it('a new amount is noted in the price history, with the old price and % change', () => {
+    const changed = updateBill(stream(), { amount: 12 }, NOW)
+    expect(changed.subscription.prices).toHaveLength(1)
+    const [entry] = priceHistory(changed, TODAY)
+    expect(entry).toMatchObject({ date: TODAY, amount: 12, change: 2, percent: 20 })
+    // The same amount, or a plain bill, records nothing.
+    expect(updateBill(stream(), { amount: 10 }, NOW).subscription.prices).toHaveLength(0)
+    expect(updateBill(createBill({ name: 'Rent', amount: 900 }), { amount: 950 }, NOW).subscription).toBe(null)
+    // Saving the form keeps the price list (the form doesn't send it).
+    const edited = updateBill(changed, { subscription: sub({ account: 'Other Card' }) }, NOW)
+    expect(edited.subscription.prices).toHaveLength(1)
+    expect(edited.subscription.account).toBe('Other Card')
+    // Turning it off makes it a plain bill.
+    expect(updateBill(changed, { subscription: null }, NOW).subscription).toBe(null)
+  })
+
+  it('every payment joins the price history; Undo takes it back out', () => {
+    let b = payBill(stream(), '2026-12-10', NOW)
+    b = updateBill(b, { amount: 11 }, new Date(2026, 11, 20))
+    b = payBill(b, '2027-01-10', NOW)
+    const h = priceHistory(b, '2027-01-15')
+    expect(h.map((p) => [p.date, p.amount, p.change])).toEqual([
+      ['2026-12-10', 10, null],
+      ['2026-12-20', 11, 1],
+      ['2027-01-10', 11, 0],
+    ])
+    expect(priceChanges(b, '2027-01-15')).toHaveLength(1)
+    expect(priceHistory(undoLastPayment(b), '2027-01-15')).toHaveLength(2)
+  })
+
+  it('paying, then changing the price the same day, reads as a rise', () => {
+    const b = updateBill(payBill(stream(), TODAY, NOW), { amount: 12 }, NOW)
+    expect(priceHistory(b, TODAY).map((p) => [p.amount, p.change])).toEqual([
+      [10, null],
+      [12, 2],
+    ])
+  })
+
+  it('a price coming up later is marked planned', () => {
+    const b = updateBill(stream(), { subscription: sub({ prices: [{ date: '2026-11-10', amount: 10 }, { date: '2027-01-10', amount: 15 }] }) }, NOW)
+    const h = priceHistory(b, TODAY)
+    expect(h.at(-1)).toMatchObject({ planned: true, change: 5, percent: 50 })
+  })
+
+  it('a cancelled subscription has nothing due from the day it ended, and moves to past', () => {
+    const b = updateBill(stream(), { subscription: sub({ endedOn: '2027-01-05' }) }, NOW)
+    const due = billsBetween([b], TODAY, '2027-03-31', TODAY)
+    expect(due.map((d) => d.date)).toEqual(['2026-12-10'])
+    expect(isCancelled(b, TODAY)).toBe(false)
+    expect(isCancelled(b, '2027-01-05')).toBe(true)
+    const later = subscriptionSummary([b], '2027-02-01')
+    expect(later.active).toHaveLength(0)
+    expect(later.past[0].bill.name).toBe('Movie stream')
+  })
+
+  it('sums the monthly and yearly cost of active subscriptions; they leave Recurring bills', () => {
+    const half = createBill({ name: 'Tool', amount: 18, dueDate: '2027-01-02', repeat: { unit: 'month', interval: 6 }, subscription: sub() }, NOW)
+    const rent = createBill({ name: 'Rent', amount: 900, dueDate: '2026-12-14', repeat: MONTHLY }, NOW)
+    expect(yearlyEstimate(half)).toBe(36)
+    const s = subscriptionSummary([stream(), half, rent], TODAY)
+    expect(s.active.map((r) => r.bill.name)).toEqual(['Movie stream', 'Tool'])
+    expect(s.monthlyTotal).toBe(13)
+    expect(s.yearlyTotal).toBe(156)
+    expect(recurringBills([stream(), half, rent]).rows.map((r) => r.bill.name)).toEqual(['Rent'])
+  })
+
+  it('lists the latest price changes, newest first', () => {
+    const a = updateBill(stream(), { amount: 12 }, new Date(2026, 10, 1))
+    const b = updateBill(createBill({ name: 'Cloud', amount: 2, dueDate: '2026-12-20', repeat: MONTHLY, subscription: sub() }), { amount: 3 }, new Date(2026, 11, 1))
+    expect(subscriptionSummary([a, b], TODAY).recentChanges.map((c) => c.bill.name)).toEqual(['Cloud', 'Movie stream'])
+  })
+
+  it('an import adds subscription details and past prices without doubling them', () => {
+    const file = JSON.stringify({
+      app: 'premium-planner',
+      kind: 'bills',
+      bills: [
+        { title: 'Movie stream', amount: 12, subscription: { category: 'Movies', account: 'Card A', started: 'Jan 2026', prices: [{ date: '2026-01-10', amount: 9 }, { date: '2026-12-10', amount: 12 }] } },
+        { title: 'Old radio', amount: 5, subscription: { category: 'Music', endedOn: '2026-06-01', prices: [{ date: '2026-05-01', amount: 5 }] } },
+      ],
+    })
+    const existing = payBill(stream(), '2026-12-10', NOW) // paid $10 on Dec 10
+    const entries = parseBillsFile(file).bills
+    const plan = planBillsImport([existing], entries)
+    expect(plan.updates).toHaveLength(1)
+    let result = applyBillsImport([existing], plan, NOW)
+    // Importing the same file again adds nothing new.
+    result = applyBillsImport(result, planBillsImport(result, entries), NOW)
+    const movie = result.find((b) => b.name === 'Movie stream')
+    expect(movie.amount).toBe(12)
+    expect(movie.subscription.category).toBe('Movies')
+    expect(movie.subscription.prices).toHaveLength(2) // no "Price changed" entry from the import itself
+    const radio = result.filter((b) => b.name === 'Old radio')
+    expect(radio).toHaveLength(1) // a cancelled one matches too, so it isn't added twice
+    expect(isCancelled(radio[0], TODAY)).toBe(true)
+  })
+
+  it('an import without an amount or autopay leaves the bill alone', () => {
+    const own = updateBill(stream(), { autopay: true }, NOW)
+    const entries = parseBillsFile(JSON.stringify({ app: 'premium-planner', kind: 'bills', bills: [{ title: 'Movie stream', subscription: { category: 'Films' } }] })).bills
+    const [after] = applyBillsImport([own], planBillsImport([own], entries), NOW)
+    expect(after.amount).toBe(10)
+    expect(after.autopay).toBe(true)
+    expect(after.subscription.category).toBe('Films')
   })
 })

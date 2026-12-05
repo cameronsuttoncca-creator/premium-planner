@@ -1309,7 +1309,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByRole('heading', { name: 'Habits & Routines', level: 1 }).waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 6)
+  assert.equal((await stored()).version, 7)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -1947,6 +1947,103 @@ await step('Bills: everything is saved after reload; phone layout fits', async (
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
   await page.screenshot({ path: `${OUT}/39b-bills-phone.png`, fullPage: true })
+  await page.setViewportSize({ width: 1280, height: 820 })
+})
+
+// ---------- Subscriptions (Step 40; made-up names and prices) ----------
+const subRow = (name) => page.getByTestId('subscription-row').filter({ hasText: name })
+const openSub = async (name) => {
+  await subRow(name).getByRole('button', { name, exact: true }).click()
+  return page.getByTestId('bill-form')
+}
+
+await step('Subscriptions: ticking "This is a subscription" moves a bill from Recurring bills to Subscriptions', async () => {
+  await goBills()
+  assert.match(await page.getByTestId('subscriptions').textContent(), /No subscriptions yet/)
+  await page.getByTestId('recurring-row').filter({ hasText: 'Streaming service' }).getByRole('button', { name: 'Streaming service' }).click()
+  const dialog = page.getByTestId('bill-form')
+  assert.equal(await dialog.getByTestId('subscription-fields').count(), 0)
+  await dialog.getByRole('checkbox', { name: /This is a subscription/ }).check()
+  await dialog.getByLabel('Category (optional)').fill('Video')
+  await dialog.getByLabel('Card or account (optional)').fill('Test Card')
+  await dialog.getByLabel('Started (optional)').fill('Jan 2025')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await dialog.waitFor({ state: 'detached' })
+  assert.match(await subRow('Streaming service').textContent(), /Streaming service.*Video · Test Card.*Monthly.*\$9\.99.*No change.*≈ \$9\.99/)
+  assert.equal(await page.getByTestId('recurring-row').filter({ hasText: 'Streaming service' }).count(), 0)
+  assert.match(await page.getByTestId('subs-monthly-total').textContent(), /\$9\.99/)
+  assert.match(await page.getByTestId('subscriptions').locator('tfoot').textContent(), /\$119\.88 a year/)
+  assert.match(await page.getByTestId('stat-subs-month').textContent(), /\$9\.99/)
+  assert.match(await page.getByTestId('stat-subs-year').textContent(), /\$119\.88/)
+  const b = await storedBill('Streaming service')
+  assert.deepEqual({ ...b.subscription, prices: b.subscription.prices.length }, { category: 'Video', account: 'Test Card', started: 'Jan 2025', endedOn: null, prices: 0 })
+  assert.equal(b.autopay, true, 'other details unchanged')
+})
+
+await step('Subscriptions: payments and a new price build the price history, with the % change', async () => {
+  await page.getByRole('button', { name: 'Mark "Streaming service" paid' }).click()
+  let dialog = await openSub('Streaming service')
+  assert.equal(await dialog.getByTestId('price-item').count(), 1)
+  assert.match(await dialog.getByTestId('price-item').textContent(), /\$9\.99.*Paid/)
+  await dialog.getByLabel('Amount', { exact: true }).fill('11.99')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await dialog.waitFor({ state: 'detached' })
+  assert.match(await subRow('Streaming service').getByTestId('sub-last-change').textContent(), /\+\$2\.00 \(\+20%\)/)
+  assert.match(await page.getByTestId('subs-change').first().textContent(), /Streaming service.*\+\$2\.00 \(\+20%\)/)
+  dialog = await openSub('Streaming service')
+  const items = dialog.getByTestId('price-item')
+  assert.equal(await items.count(), 2)
+  assert.match(await items.first().textContent(), /\$11\.99.*\+\$2\.00 \(\+20%\).*Price changed/)
+  await dialog.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: `${OUT}/97-subscription-form.png` })
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  // Undo takes the payment back out of the history too.
+  await page.getByRole('button', { name: 'Undo payment for "Streaming service"' }).click()
+  dialog = await openSub('Streaming service')
+  assert.equal(await dialog.getByTestId('price-item').count(), 1)
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await page.screenshot({ path: `${OUT}/98-bills-subscriptions.png`, fullPage: true })
+})
+
+await step('Subscriptions: a cancelled one moves to Past subscriptions and is no longer due', async () => {
+  const dialog = await openSub('Streaming service')
+  await dialog.getByLabel('Cancelled on').fill(plus(0))
+  await dialog.getByText('it moves to Past subscriptions').waitFor()
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await dialog.waitFor({ state: 'detached' })
+  assert.equal(await subRow('Streaming service').count(), 0)
+  assert.equal(await billRow('Streaming service').count(), 0, 'not coming up any more')
+  const past = page.getByTestId('past-subscription-row').filter({ hasText: 'Streaming service' })
+  assert.match(await past.textContent(), /Ended .*Streaming service.*Video · since Jan 2025.*\$11\.99/)
+})
+
+await step('Import bills: a file can bring subscriptions with their past prices (shown before anything changes)', async () => {
+  await goSettings()
+  const file = {
+    app: 'premium-planner',
+    kind: 'bills',
+    bills: [
+      { title: 'Pay rent' }, // no amount or autopay: those stay as they are
+      { title: 'Old magazine', amount: 6, subscription: { category: 'Reading', started: 'Mar 2024', endedOn: plus(-30), prices: [{ date: plus(-400), amount: 5 }, { date: plus(-60), amount: 6, note: 'Price rise' }] } },
+    ],
+  }
+  await page.getByTestId('bills-import-input').setInputFiles({ name: 'subs.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) })
+  const dialog = page.getByRole('dialog')
+  assert.match(await dialog.getByTestId('import-additions').textContent(), /Old magazine.*\$6\.00.*Past subscription/)
+  await dialog.getByRole('button', { name: 'Import bills' }).click()
+  await page.getByText('Bills imported: 1 updated, 1 added.').waitFor()
+  assert.equal((await storedBill('Pay rent')).amount, 950, 'amount kept')
+  await goBills()
+  const past = page.getByTestId('past-subscription-row').filter({ hasText: 'Old magazine' })
+  assert.match(await past.textContent(), /Reading · since Mar 2024.*\$6\.00/)
+  await past.getByRole('button', { name: 'Old magazine' }).click()
+  const form = page.getByTestId('bill-form')
+  assert.match(await form.getByTestId('price-item').first().textContent(), /\$6\.00.*\+\$1\.00 \(\+20%\).*Price rise/)
+  await form.getByRole('button', { name: 'Cancel' }).click()
+  // Phone: the subscription lists fit.
+  await page.setViewportSize({ width: 390, height: 844 })
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
   await page.setViewportSize({ width: 1280, height: 820 })
 })
 

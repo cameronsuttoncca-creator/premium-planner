@@ -13,8 +13,8 @@ export const STORAGE_KEY = 'premium-planner:data'
 const RESCUE_KEY = 'premium-planner:unreadable-copy'
 const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // Version history: 1 = tasks only; 2 = adds projects; 3 = categories editable in Settings;
-// 4 = habits & routines; 5 = budget; 6 = bills separate from tasks.
-export const SCHEMA_VERSION = 6
+// 4 = habits & routines; 5 = budget; 6 = bills separate from tasks; 7 = subscriptions on bills.
+export const SCHEMA_VERSION = 7
 
 export function emptyData() {
   return {
@@ -110,7 +110,8 @@ export function normalizeData(raw) {
     // Budget (version 5; older data starts with the default budget categories).
     budget: normalizeBudget(raw.budget),
     // Bills (version 6; older data starts with none: they're still Finance tasks
-    // until you review and move them on the Bills page).
+    // until you review and move them on the Bills page). Version 7 adds subscription
+    // details to a bill; older bills simply aren't subscriptions.
     bills: cleanList(raw.bills, normalizeBill),
   }
 }

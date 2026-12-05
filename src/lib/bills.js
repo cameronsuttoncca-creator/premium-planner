@@ -6,6 +6,11 @@
 // - repeat: { unit, interval, anchorDay? } or null (a one-time bill)
 // - done: a one-time bill that has been paid
 // - payments: [{ id, paidOn, dueDate, amount }], oldest first
+// - subscription: null, or (for a subscription, Step 40)
+//     { category, account, started, endedOn, prices: [{ id, date, amount, note, from }] }
+//   - started: free text, like "Oct 2024 or earlier"; endedOn: the day it was cancelled, or null
+//   - prices: price points that aren't payments: imported ones, and a change you made to the
+//     amount (`from` is the old price). The price history adds your payments to these.
 //
 // Pressing "Paid" records a payment. A repeating bill then moves to its next due
 // date; a one-time bill is done. "Undo" removes the latest payment and puts it back.
@@ -15,15 +20,47 @@ import { addDays, daysBetween, isValidDateKey, todayKey } from './dates'
 import { addMonthsToKey, startOfMonth } from './planner'
 import { describeRepeat, normalizeRepeat, stepDate, withAnchor } from './repeat'
 import { isOpen, makeId } from './tasks'
-import { normalizeAmount } from './money'
+import { formatMoney, normalizeAmount } from './money'
 
 const MAX_NAME = 200
 const MAX_NOTES = 2000
+const MAX_LABEL = 100
+const MAX_PRICES = 500
 
 /** Add up amounts in cents (avoids 0.1 + 0.2 rounding errors). */
 const sum = (list) => list.reduce((cents, a) => cents + Math.round((a ?? 0) * 100), 0) / 100
 
 // ---------- Making, changing and cleaning bills ----------
+
+const label = (v) => (typeof v === 'string' ? v.trim().slice(0, MAX_LABEL) : '')
+
+function normalizePrice(raw) {
+  if (!raw || typeof raw !== 'object' || !isValidDateKey(raw.date)) return null
+  const amount = normalizeAmount(raw.amount)
+  if (amount == null) return null
+  const from = normalizeAmount(raw.from)
+  return {
+    id: typeof raw.id === 'string' && raw.id ? raw.id : makeId(),
+    date: raw.date,
+    amount,
+    note: typeof raw.note === 'string' ? raw.note.trim().slice(0, 300) : '',
+    ...(from != null ? { from } : {}),
+  }
+}
+
+const byDate = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)
+
+/** Check and clean a bill's subscription details; null if it isn't a subscription. */
+export function normalizeSubscription(raw) {
+  if (!raw || typeof raw !== 'object') return null
+  return {
+    category: label(raw.category),
+    account: label(raw.account),
+    started: label(raw.started),
+    endedOn: isValidDateKey(raw.endedOn) ? raw.endedOn : null,
+    prices: (Array.isArray(raw.prices) ? raw.prices : []).map(normalizePrice).filter(Boolean).sort(byDate).slice(-MAX_PRICES),
+  }
+}
 
 function billFields(fields) {
   const dueDate = isValidDateKey(fields.dueDate) ? fields.dueDate : null
@@ -36,6 +73,7 @@ function billFields(fields) {
     repeat: repeat ? withAnchor(repeat, dueDate ?? todayKey()) : null,
     autopay: fields.autopay === true,
     notes: String(fields.notes ?? '').slice(0, MAX_NOTES),
+    subscription: normalizeSubscription(fields.subscription),
   }
 }
 
@@ -44,10 +82,25 @@ export function createBill(fields, now = new Date()) {
   return { id: makeId(), ...billFields(fields), done: false, payments: [], createdAt: stamp, updatedAt: stamp }
 }
 
-export function updateBill(bill, fields, now = new Date()) {
-  const next = billFields({ ...bill, ...fields })
+/**
+ * Change a bill. For a subscription, a new amount is noted in its price history
+ * (old and new price, dated today) unless `recordPrice` is false (an import brings its own).
+ * The form doesn't send the price list, so the saved one is kept.
+ */
+export function updateBill(bill, fields, now = new Date(), { recordPrice = true } = {}) {
+  const merged = { ...bill, ...fields }
+  if (fields.subscription && bill.subscription && !fields.subscription.prices) {
+    merged.subscription = { ...fields.subscription, prices: bill.subscription.prices }
+  }
+  const next = billFields(merged)
   // Only a changed date or schedule resets the repeat's day of the month.
   if (!('repeat' in fields) && !('dueDate' in fields)) next.repeat = bill.repeat
+  if (recordPrice && next.subscription && bill.amount != null && next.amount != null && next.amount !== bill.amount) {
+    next.subscription.prices = [
+      ...next.subscription.prices,
+      { id: makeId(), date: todayKey(now), amount: next.amount, note: 'Price changed', from: bill.amount },
+    ]
+  }
   return { ...bill, ...next, updatedAt: now.toISOString() }
 }
 
@@ -79,6 +132,7 @@ export function normalizeBill(raw) {
     notes: typeof raw.notes === 'string' ? raw.notes.slice(0, MAX_NOTES) : '',
     done: raw.done === true,
     payments: (Array.isArray(raw.payments) ? raw.payments : []).map(normalizePayment).filter(Boolean),
+    subscription: normalizeSubscription(raw.subscription),
     createdAt: stamp,
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : stamp,
   }
@@ -115,6 +169,14 @@ export function undoLastPayment(bill, now = new Date()) {
 
 // ---------- What's due, totals and history ----------
 
+const PER_YEAR = { day: 365.25, week: 52, month: 12, year: 1 }
+
+/** Roughly how much a repeating bill costs per year (e.g. every 6 months $18 = $36). */
+export function yearlyEstimate(bill) {
+  if (!bill.repeat || bill.amount == null) return null
+  return Math.round((bill.amount * PER_YEAR[bill.repeat.unit] * 100) / bill.repeat.interval) / 100
+}
+
 /** Roughly how much a repeating bill costs per month (e.g. weekly $20 ≈ $86.67). */
 export function monthlyEstimate(bill) {
   if (!bill.repeat || bill.amount == null) return null
@@ -132,6 +194,9 @@ export function billsBetween(bills, from, to, today, { includeOverdue = true } =
   const items = []
   for (const b of bills) {
     if (b.done || !b.dueDate) continue
+    // A cancelled subscription has nothing due from the day it ended.
+    const ended = b.subscription?.endedOn
+    if (ended && b.dueDate >= ended) continue
     if (b.dueDate <= to && (b.dueDate >= from || (includeOverdue && b.dueDate < today))) {
       items.push({ id: b.id, bill: b, date: b.dueDate, preview: false, amount: b.amount })
     }
@@ -139,6 +204,7 @@ export function billsBetween(bills, from, to, today, { includeOverdue = true } =
     let next = stepDate(b.dueDate, b.repeat)
     let guard = 0
     while (next <= to && guard++ < 1000) {
+      if (ended && next >= ended) break
       if (next >= from) items.push({ id: `${b.id}@${next}`, bill: b, date: next, preview: true, amount: b.amount })
       next = stepDate(next, b.repeat)
     }
@@ -198,10 +264,10 @@ export function dueIn(date, today) {
   return { label: `In ${days} days`, tone: days <= 7 ? 'week' : 'later' }
 }
 
-/** Repeating bills, biggest monthly cost first. */
+/** Repeating bills, biggest monthly cost first. Subscriptions have their own list. */
 export function recurringBills(bills) {
   const rows = bills
-    .filter((b) => !b.done && b.repeat)
+    .filter((b) => !b.done && b.repeat && !b.subscription)
     .map((b) => ({ bill: b, schedule: describeRepeat(b.repeat), monthly: monthlyEstimate(b) }))
     .sort((a, b) => (b.monthly ?? -1) - (a.monthly ?? -1) || a.bill.name.localeCompare(b.bill.name))
   return { rows, monthlyTotal: sum(rows.map((r) => r.monthly)) }
@@ -228,6 +294,96 @@ export function paidHistory(bills, today, months = 3) {
 
 /** Total of a list of bill items (unknown amounts count as 0). */
 export const totalOf = (items) => sum(items.map((b) => b.amount))
+
+// ---------- Subscriptions (Step 40) ----------
+
+/** Has this subscription been cancelled (on or before `today`)? */
+export const isCancelled = (bill, today) => Boolean(bill.subscription?.endedOn && bill.subscription.endedOn <= today)
+
+const round2 = (n) => Math.round(n * 100) / 100
+
+/**
+ * A subscription's price history, oldest first: its saved price points plus every payment.
+ * Each entry: { date, amount, note, kind: 'paid' | 'price', change, percent, planned }.
+ * `change` is the difference from the price before it (null for the first, or when unknown).
+ * A payment and a price point on the same day for the same amount count once.
+ */
+export function priceHistory(bill, today) {
+  const points = (bill.subscription?.prices ?? []).map((p) => ({ date: p.date, amount: p.amount, note: p.note, from: p.from, kind: 'price' }))
+  const seen = new Set(points.map((p) => `${p.date}|${p.amount}`))
+  for (const pay of bill.payments) {
+    if (pay.amount == null || seen.has(`${pay.paidOn}|${pay.amount}`)) continue
+    seen.add(`${pay.paidOn}|${pay.amount}`)
+    points.push({ date: pay.paidOn, amount: pay.amount, note: 'Paid', kind: 'paid' })
+  }
+  // On the same day, a payment comes before a price change (you paid, then the price changed).
+  points.sort((a, b) => byDate(a, b) || (a.kind === b.kind ? 0 : a.kind === 'paid' ? -1 : 1))
+  let prev = null
+  return points.map((p) => {
+    const before = p.from ?? prev
+    prev = p.amount
+    const change = before == null ? null : round2(p.amount - before)
+    return {
+      date: p.date,
+      amount: p.amount,
+      note: p.note,
+      kind: p.kind,
+      change,
+      percent: change == null || !before ? null : Math.round((change / before) * 1000) / 10,
+      planned: p.date > today,
+    }
+  })
+}
+
+/** Only the entries where the price went up or down. */
+export const priceChanges = (bill, today) => priceHistory(bill, today).filter((p) => p.change)
+
+/**
+ * Everything the Bills page shows about subscriptions:
+ * { active: [{ bill, monthly, yearly, lastChange (may be a planned one) }], past: [{ bill, lastPrice }],
+ *   monthlyTotal, yearlyTotal, recentChanges: [{ bill, ...change }] (newest first) }
+ */
+export function subscriptionSummary(bills, today, { changes = 3 } = {}) {
+  const subs = bills.filter((b) => b.subscription)
+  const isPast = (b) => isCancelled(b, today) || (b.done && !b.repeat)
+  const active = subs
+    .filter((b) => !isPast(b))
+    .map((b) => {
+      const changes = priceChanges(b, today)
+      // The latest change so far; if there's none yet, one that's coming up.
+      const lastChange = changes.filter((c) => !c.planned).at(-1) ?? changes.find((c) => c.planned) ?? null
+      return { bill: b, monthly: monthlyEstimate(b), yearly: yearlyEstimate(b), lastChange }
+    })
+    .sort((a, b) => (b.monthly ?? -1) - (a.monthly ?? -1) || a.bill.name.localeCompare(b.bill.name))
+  const past = subs
+    .filter(isPast)
+    .map((b) => ({ bill: b, lastPrice: priceHistory(b, today).filter((p) => !p.planned).at(-1)?.amount ?? b.amount }))
+    .sort((a, b) => ((a.bill.subscription.endedOn ?? '') < (b.bill.subscription.endedOn ?? '') ? 1 : -1))
+  const recentChanges = subs
+    .flatMap((b) => priceChanges(b, today).map((c) => ({ bill: b, ...c })))
+    .sort((a, b) => byDate(b, a))
+    .slice(0, changes)
+  return {
+    active,
+    past,
+    monthlyTotal: sum(active.map((r) => r.monthly)),
+    yearlyTotal: sum(active.map((r) => r.yearly)),
+    recentChanges,
+  }
+}
+
+/** "+$1.08 (+9.1%)" or "−$2.00 (−10%)"; `tone` is 'up' or 'down'. */
+export function describeChange(c) {
+  const sign = c.change > 0 ? '+' : '−'
+  const pct = c.percent == null ? '' : ` (${sign}${Math.abs(c.percent)}%)`
+  return { text: `${sign}${formatMoney(Math.abs(c.change))}${pct}`, tone: c.change > 0 ? 'up' : 'down' }
+}
+
+/** Add price points to a list, skipping any already there (same day and amount). */
+function mergePrices(list, extra) {
+  const seen = new Set(list.map((p) => `${p.date}|${p.amount}`))
+  return [...list, ...extra.filter((p) => !seen.has(`${p.date}|${p.amount}`))].sort(byDate)
+}
 
 // ---------- Moving bills out of tasks (one time, after you review the list) ----------
 
@@ -310,11 +466,13 @@ export function parseBillsFile(text) {
     .map((b) => ({
       name: tidyBillName(b.title),
       matchNames: [b.title, ...(Array.isArray(b.matchTitles) ? b.matchTitles : [])].filter((t) => typeof t === 'string').map(tidyBillName),
-      amount: normalizeAmount(b.amount),
-      autopay: b.autopay === true,
+      // Left out of the file = leave the bill's own amount / autopay as they are.
+      amount: 'amount' in b ? normalizeAmount(b.amount) : undefined,
+      autopay: typeof b.autopay === 'boolean' ? b.autopay : undefined,
       dueDate: isValidDateKey(b.dueDate) ? b.dueDate : null,
       repeat: b.repeat ?? null,
       notes: typeof b.notes === 'string' ? b.notes : '',
+      subscription: normalizeSubscription(b.subscription),
     }))
   if (bills.length === 0) return { error: 'This file has no bills in it.' }
   return { bills }
@@ -338,8 +496,20 @@ export function planBillsImport(bills, entries) {
 /** Apply a planned import to the bills list. */
 export function applyBillsImport(bills, plan, now = new Date()) {
   const changes = new Map(plan.updates.map(({ entry, bill }) => [bill.id, entry]))
-  const updated = bills.map((b) =>
-    changes.has(b.id) ? updateBill(b, { amount: changes.get(b.id).amount, autopay: changes.get(b.id).autopay }, now) : b,
-  )
+  const updated = bills.map((b) => {
+    if (!changes.has(b.id)) return b
+    const entry = changes.get(b.id)
+    const fields = {}
+    if (entry.amount !== undefined) fields.amount = entry.amount
+    if (entry.autopay !== undefined) fields.autopay = entry.autopay
+    // Subscription details join what's there; price points already saved are kept.
+    if (entry.subscription) {
+      const old = b.subscription
+      fields.subscription = old
+        ? { ...entry.subscription, prices: mergePrices(old.prices, entry.subscription.prices), endedOn: entry.subscription.endedOn ?? old.endedOn }
+        : entry.subscription
+    }
+    return updateBill(b, fields, now, { recordPrice: false })
+  })
   return [...updated, ...plan.additions.map((e) => createBill(e, now))]
 }

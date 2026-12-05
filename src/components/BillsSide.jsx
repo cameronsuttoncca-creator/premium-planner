@@ -1,8 +1,10 @@
-// The Bills page's side cards on a computer: This month, and Next 6 months as a small column chart.
+// The Bills page's side cards on a computer: This month, Next 6 months as a small column chart,
+// and Subscriptions (their cost and the latest price changes).
 // (A phone shows the number tiles above the lists instead.)
 
 import { useState } from 'react'
 import { fromDateKey } from '../lib/dates'
+import { describeChange } from '../lib/bills'
 import { formatMoney } from '../lib/money'
 
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
@@ -19,8 +21,8 @@ function SideCard({ title, children, testId }) {
   )
 }
 
-/** `month`: monthSummary(); `months`: nextMonths(). */
-export function BillsSide({ month, months }) {
+/** `month`: monthSummary(); `months`: nextMonths(); `subs`: subscriptionSummary(). */
+export function BillsSide({ month, months, subs }) {
   const monthName = fmt(month.monthStart, { month: 'long' })
   const pct = month.total > 0 ? Math.round((month.paid / month.total) * 100) : 0
   return (
@@ -48,6 +50,8 @@ export function BillsSide({ month, months }) {
       <SideCard title="Next 6 months" testId="bills-months-card">
         <MonthsChart months={months} />
       </SideCard>
+
+      {subs && (subs.active.length > 0 || subs.past.length > 0) && <SubscriptionsCard subs={subs} />}
     </aside>
   )
 }
@@ -95,5 +99,46 @@ function MonthsChart({ months }) {
         ))}
       </div>
     </figure>
+  )
+}
+
+function SubscriptionsCard({ subs }) {
+  return (
+    <SideCard title="Subscriptions" testId="bills-subs-card">
+      <div className="dash-hero" data-testid="stat-subs-month">
+        <span className="dash-hero-label">About per month</span>
+        <span className="dash-hero-value">{formatMoney(subs.monthlyTotal)}</span>
+      </div>
+      <dl className="finance-facts">
+        <div className="finance-fact" data-testid="stat-subs-year">
+          <dt>Per year</dt>
+          <dd>{formatMoney(subs.yearlyTotal)}</dd>
+        </div>
+        <div className="finance-fact" data-testid="stat-subs-count">
+          <dt>Active</dt>
+          <dd>{subs.active.length}</dd>
+        </div>
+      </dl>
+      <h3 className="side-subhead">Latest price changes</h3>
+      {subs.recentChanges.length === 0 ? (
+        <p className="dash-empty">No price changes recorded yet.</p>
+      ) : (
+        <ul className="side-changes" data-testid="subs-changes">
+          {subs.recentChanges.map((c, i) => {
+            const { text, tone } = describeChange(c)
+            return (
+              <li key={i} className="side-change" data-testid="subs-change">
+                <span className="side-change-name">{c.bill.name}</span>
+                <span className={`price-change is-${tone}`}>{text}</span>
+                <span className="side-change-date">
+                  {c.planned ? 'From ' : ''}
+                  {fmt(c.date, { month: 'short', year: 'numeric' })}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </SideCard>
   )
 }

@@ -5,7 +5,19 @@
 
 import { useState } from 'react'
 import { addDays, formatDueLabel, formatLongDate, fromDateKey, todayKey } from '../lib/dates'
-import { billsBetween, dueIn, monthSummary, nextMonths, paidHistory, planBillMove, recurringBills, totalOf } from '../lib/bills'
+import {
+  billsBetween,
+  describeChange,
+  dueIn,
+  monthSummary,
+  nextMonths,
+  paidHistory,
+  planBillMove,
+  priceHistory,
+  recurringBills,
+  subscriptionSummary,
+  totalOf,
+} from '../lib/bills'
 import { formatMoney, parseAmount } from '../lib/money'
 import { MAX_INTERVAL, REPEAT_PRESETS, REPEAT_UNITS, describeRepeat, presetFor } from '../lib/repeat'
 import { PlusIcon, RepeatIcon } from './Icons'
@@ -27,6 +39,7 @@ export function BillsView({ bills, tasks, billsMoved, now, actions }) {
   const month = monthSummary(bills, today)
   const upcoming = billsBetween(bills, today, addDays(today, COMING_UP_DAYS), today)
   const recurring = recurringBills(bills)
+  const subs = subscriptionSummary(bills, today)
   const history = paidHistory(bills, today)
   const monthName = fmt(month.monthStart, { month: 'long' })
   const moveList = billsMoved || moveLater ? [] : planBillMove(tasks)
@@ -181,6 +194,9 @@ export function BillsView({ bills, tasks, billsMoved, now, actions }) {
         )}
       </section>
 
+      <SubscriptionsSection subs={subs} narrow={narrow} onOpen={edit} />
+      {subs.past.length > 0 && <PastSubscriptions past={subs.past} onOpen={edit} />}
+
       <section className="task-section" aria-labelledby="paid-title">
         <h2 className="section-title tone-success" id="paid-title">
           Paid · last 3 months
@@ -225,12 +241,13 @@ export function BillsView({ bills, tasks, billsMoved, now, actions }) {
       </section>
 
       </div>
-      {!narrow && <BillsSide month={month} months={nextMonths(bills, today)} />}
+      {!narrow && <BillsSide month={month} months={nextMonths(bills, today)} subs={subs} />}
       </div>
 
       {form && (
         <BillForm
           bill={form.bill}
+          today={today}
           onClose={() => setForm(null)}
           onSave={(fields) => {
             if (form.bill) actions.edit(form.bill.id, fields)
@@ -255,6 +272,148 @@ export function BillsView({ bills, tasks, billsMoved, now, actions }) {
         />
       )}
     </div>
+  )
+}
+
+// ---------- Subscriptions (Step 40) ----------
+
+const monthYear = (key) => fmt(key, { month: 'short', year: 'numeric' })
+
+/** "+$1.08 (+9.1%)" in red for a rise, green for a drop. */
+export function PriceChange({ change }) {
+  const { text, tone } = describeChange(change)
+  return <span className={`price-change is-${tone}`}>{text}</span>
+}
+
+function SubscriptionsSection({ subs, narrow, onOpen }) {
+  const { active } = subs
+  return (
+    <section className="task-section" aria-labelledby="subs-title" data-testid="subscriptions">
+      <h2 className="section-title" id="subs-title">
+        Subscriptions <span className="section-count">{active.length}</span>
+      </h2>
+      {active.length === 0 ? (
+        <p className="empty-state">
+          No subscriptions yet. Open a bill and tick &ldquo;This is a subscription&rdquo; to keep its price history.
+        </p>
+      ) : (
+        <div className="bill-table-wrap">
+          <table className="bill-table subs-table">
+            <thead>
+              <tr>
+                <th scope="col">Subscription</th>
+                {!narrow && <th scope="col">How often</th>}
+                <th scope="col" className="num">
+                  Price
+                </th>
+                {!narrow && <th scope="col">Last change</th>}
+                <th scope="col" className="num">
+                  Per month
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {active.map(({ bill, monthly, lastChange }) => {
+                const { category, account } = bill.subscription
+                return (
+                  <tr key={bill.id} data-testid="subscription-row">
+                    <td>
+                      <span className="sub-name">
+                        <button type="button" className="bill-name" onClick={() => onOpen(bill)}>
+                          {bill.name}
+                        </button>
+                        {(category || account) && <span className="sub-detail">{[category, account].filter(Boolean).join(' · ')}</span>}
+                      </span>
+                    </td>
+                    {!narrow && <td className="muted">{bill.repeat ? describeRepeat(bill.repeat) : 'One time'}</td>}
+                    <td className="num">{money(bill.amount)}</td>
+                    {!narrow && (
+                      <td className="muted" data-testid="sub-last-change">
+                        {lastChange ? (
+                          <>
+                            <PriceChange change={lastChange} /> · {lastChange.planned ? 'from ' : ''}
+                            {monthYear(lastChange.date)}
+                          </>
+                        ) : (
+                          'No change'
+                        )}
+                      </td>
+                    )}
+                    <td className="num">{monthly == null ? '—' : `≈ ${formatMoney(monthly)}`}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row" colSpan={narrow ? 2 : 4}>
+                  About per month <span className="sub-year">({formatMoney(subs.yearlyTotal)} a year)</span>
+                </th>
+                <td className="num" data-testid="subs-monthly-total">
+                  <strong>{formatMoney(subs.monthlyTotal)}</strong>
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function PastSubscriptions({ past, onOpen }) {
+  return (
+    <section className="task-section" aria-labelledby="past-subs-title" data-testid="past-subscriptions">
+      <h2 className="section-title" id="past-subs-title">
+        Past subscriptions <span className="section-count">{past.length}</span>
+      </h2>
+      <div className="bill-table-wrap">
+        <ul className="bill-list">
+          {past.map(({ bill, lastPrice }) => {
+            const { started, endedOn, category } = bill.subscription
+            return (
+              <li key={bill.id} className="bill-row is-paid" data-testid="past-subscription-row">
+                <span className="bill-date">{endedOn ? `Ended ${monthYear(endedOn)}` : 'Ended'}</span>
+                <span className="sub-name">
+                  <button type="button" className="bill-name" onClick={() => onOpen(bill)}>
+                    {bill.name}
+                  </button>
+                  <span className="sub-detail">{[category, started && `since ${started}`].filter(Boolean).join(' · ')}</span>
+                </span>
+                <span className="bill-amount">{money(lastPrice)}</span>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+    </section>
+  )
+}
+
+/** Inside the bill form: every price, newest first, with the change from the one before. */
+function PriceTimeline({ bill, today }) {
+  const history = priceHistory(bill, today).reverse()
+  return (
+    <section className="price-timeline" aria-label="Price history" data-testid="price-history">
+      <h3 className="field-label">Price history</h3>
+      {history.length === 0 ? (
+        <p className="field-hint">No prices yet. Each time you press Paid, or change the amount, it&rsquo;s added here.</p>
+      ) : (
+        <ol className="price-list">
+          {history.map((p, i) => (
+            <li key={i} className={`price-item ${p.planned ? 'is-planned' : ''}`} data-testid="price-item">
+              <span className="price-date">{fmt(p.date, { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+              <span className="price-amount">{formatMoney(p.amount)}</span>
+              <span className="price-note">
+                {p.change ? <PriceChange change={p} /> : null}
+                {p.planned ? <span className="badge">Planned</span> : null}
+                {p.note && p.note !== 'Paid' ? <span className="muted">{p.note}</span> : p.kind === 'paid' ? <span className="muted">Paid</span> : null}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
   )
 }
 
@@ -324,7 +483,7 @@ function MoveBillsPanel({ candidates, onMove, onLater }) {
 
 // ---------- Add / edit a bill ----------
 
-export function BillForm({ bill, onSave, onDelete, onClose }) {
+export function BillForm({ bill, today = todayKey(), onSave, onDelete, onClose }) {
   const editing = Boolean(bill)
   const [name, setName] = useState(bill?.name ?? '')
   const [amount, setAmount] = useState(bill?.amount != null ? bill.amount.toFixed(2) : '')
@@ -334,6 +493,11 @@ export function BillForm({ bill, onSave, onDelete, onClose }) {
   const [customUnit, setCustomUnit] = useState(bill?.repeat?.unit ?? 'month')
   const [autopay, setAutopay] = useState(bill?.autopay ?? false)
   const [notes, setNotes] = useState(bill?.notes ?? '')
+  const [isSub, setIsSub] = useState(Boolean(bill?.subscription))
+  const [subCategory, setSubCategory] = useState(bill?.subscription?.category ?? '')
+  const [subAccount, setSubAccount] = useState(bill?.subscription?.account ?? '')
+  const [subStarted, setSubStarted] = useState(bill?.subscription?.started ?? '')
+  const [subEnded, setSubEnded] = useState(bill?.subscription?.endedOn ?? '')
   const [error, setError] = useState('')
   const badAmount = Number.isNaN(parseAmount(amount))
 
@@ -355,6 +519,7 @@ export function BillForm({ bill, onSave, onDelete, onClose }) {
       ...(changedSchedule ? { dueDate: dueDate || null, repeat } : {}),
       autopay,
       notes,
+      subscription: isSub ? { category: subCategory, account: subAccount, started: subStarted, endedOn: subEnded || null } : null,
     })
   }
 
@@ -453,6 +618,40 @@ export function BillForm({ bill, onSave, onDelete, onClose }) {
             <span>Autopay</span>
           </label>
         )}
+        <label className="field checkbox-field">
+          <input type="checkbox" checked={isSub} onChange={(e) => setIsSub(e.target.checked)} />
+          <span>
+            This is a subscription
+            <span className="field-hint">Keeps its price history and lists it under Subscriptions.</span>
+          </span>
+        </label>
+        {isSub && (
+          <fieldset className="sub-fields" data-testid="subscription-fields">
+            <legend className="visually-hidden">Subscription details</legend>
+            <div className="field-row">
+              <label className="field">
+                <span className="field-label">Category (optional)</span>
+                <input type="text" value={subCategory} onChange={(e) => setSubCategory(e.target.value)} placeholder="e.g. Music, Streaming" maxLength={100} />
+              </label>
+              <label className="field">
+                <span className="field-label">Card or account (optional)</span>
+                <input type="text" value={subAccount} onChange={(e) => setSubAccount(e.target.value)} placeholder="Which card it's billed to" maxLength={100} />
+              </label>
+            </div>
+            <div className="field-row">
+              <label className="field">
+                <span className="field-label">Started (optional)</span>
+                <input type="text" value={subStarted} onChange={(e) => setSubStarted(e.target.value)} placeholder="e.g. Jan 2025" maxLength={100} />
+              </label>
+              <label className="field">
+                <span className="field-label">Cancelled on (optional)</span>
+                <input type="date" value={subEnded} onChange={(e) => setSubEnded(e.target.value)} aria-label="Cancelled on" />
+              </label>
+            </div>
+            {subEnded && <p className="field-hint">From this day it&rsquo;s no longer due, and it moves to Past subscriptions.</p>}
+            {editing && bill.subscription && <PriceTimeline bill={bill} today={today} />}
+          </fieldset>
+        )}
         <label className="field">
           <span className="field-label">Notes (optional)</span>
           <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} maxLength={2000} />
@@ -501,6 +700,7 @@ export function BillsImportDialog({ plan, onCancel, onConfirm }) {
                 <span className="import-detail">
                   {money(entry.amount)}
                   {entry.autopay ? ' · Autopay' : ''}
+                  {entry.subscription ? ` · Subscription${entry.subscription.prices.length ? `, ${entry.subscription.prices.length} past prices` : ''}` : ''}
                 </span>
               </li>
             ))}
@@ -521,6 +721,7 @@ export function BillsImportDialog({ plan, onCancel, onConfirm }) {
                   {b.repeat ? ` · ${describeRepeat(b.repeat)}` : ''}
                   {b.dueDate ? ` · next ${fmt(b.dueDate, { month: 'short', day: 'numeric', year: 'numeric' })}` : ''}
                   {b.autopay ? ' · Autopay' : ''}
+                  {b.subscription ? (b.subscription.endedOn ? ' · Past subscription' : ' · Subscription') : ''}
                 </span>
               </li>
             ))}
