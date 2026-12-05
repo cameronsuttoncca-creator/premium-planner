@@ -574,6 +574,7 @@ All features requested from the TASK & TO-DO spreadsheet (order in D14) are now 
 *Added by Cameron on Dec 5, 2026 (not scheduled yet; discuss first):*
 
 22. **Customisable desktop Dashboard:** on a computer, hide tiles you don't want, move tiles around and resize them.
+23. **Transactions list:** on a phone and a computer, see the actual transactions (the ones the Budget already reads from the spreadsheet's Transactions tab or a CSV import) as a list, not only as category totals. Note: today the app doesn't keep each transaction's notes or account, so showing those would need a change.
 
 *Long term:* a **self-sufficient app** that doesn't need the spreadsheets: everything entered and kept in the app, after a one-time import. (Bank auto-import services usually cost money and need an account, so they would need approval.)
 
