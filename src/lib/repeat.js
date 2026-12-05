@@ -5,6 +5,8 @@
 //   interval  — every how many units (1 = every month, 6 = every 6 months)
 //   anchorDay — (months/years only) the day of the month it's meant to land on,
 //               so a task on the 31st goes to Feb 28 and then back to Mar 31.
+//   fromDone  — (optional, Step 42) count from the day it's done instead of the due date,
+//               so a chore done late is next due one interval after you did it.
 
 import { addDays, fromDateKey, toDateKey } from './dates'
 
@@ -34,6 +36,7 @@ export function normalizeRepeat(raw) {
   const interval = Number(raw.interval)
   if (!Number.isInteger(interval) || interval < 1 || interval > MAX_INTERVAL) return null
   const out = { unit: raw.unit, interval }
+  if (raw.fromDone === true) out.fromDone = true
   const anchor = Number(raw.anchorDay)
   if ((raw.unit === 'month' || raw.unit === 'year') && Number.isInteger(anchor) && anchor >= 1 && anchor <= 31) {
     out.anchorDay = anchor
@@ -45,10 +48,11 @@ export function normalizeRepeat(raw) {
 export function withAnchor(repeat, dueDate) {
   if (!repeat) return null
   const { unit, interval } = repeat
+  const extra = repeat.fromDone ? { fromDone: true } : {}
   if ((unit === 'month' || unit === 'year') && dueDate) {
-    return { unit, interval, anchorDay: fromDateKey(dueDate).getDate() }
+    return { unit, interval, anchorDay: fromDateKey(dueDate).getDate(), ...extra }
   }
-  return { unit, interval }
+  return { unit, interval, ...extra }
 }
 
 function addMonths(key, months, anchorDay) {
@@ -79,8 +83,11 @@ export function stepDate(key, repeat) {
 /**
  * The due date for the next copy: one step after the current due date
  * (sticking to the schedule), skipping forward past any dates already gone.
+ * With `fromDone`, it is one step after `today` (the day it was finished) instead.
  */
 export function nextDueDate(dueDate, repeat, today) {
+  // "From when it's done": one interval after the day you finished it.
+  if (repeat.fromDone) return stepDate(today, withAnchor(repeat, today))
   let next = stepDate(dueDate, repeat)
   let guard = 0
   while (next < today && guard++ < 10000) next = stepDate(next, repeat)
@@ -91,6 +98,6 @@ export function nextDueDate(dueDate, repeat, today) {
 export function describeRepeat(repeat) {
   if (!repeat) return ''
   const { unit, interval } = repeat
-  if (interval === 1) return { day: 'Daily', week: 'Weekly', month: 'Monthly', year: 'Yearly' }[unit]
-  return `Every ${interval} ${unit}s`
+  const base = interval === 1 ? { day: 'Daily', week: 'Weekly', month: 'Monthly', year: 'Yearly' }[unit] : `Every ${interval} ${unit}s`
+  return repeat.fromDone ? `${base} after done` : base
 }

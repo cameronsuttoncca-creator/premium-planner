@@ -7,11 +7,13 @@ import { parseBackupText, toBackupText } from '../lib/storage'
 import { formatDuration, plannedTime } from '../lib/time'
 import { TaskItem, TaskSection } from './TaskItem'
 import { PlusIcon } from './Icons'
-import { ConfirmDialog } from './Modal'
+import { ConfirmDialog, Modal } from './Modal'
 import { CategorySettings } from './CategorySettings'
 import { BillsImportDialog } from './Bills'
 import { DateReminders, DatesImportDialog } from './ImportantDates'
 import { parseDatesFile, planDatesImport, remindersFor } from '../lib/importantDates'
+import { parseChoresFile, planChoresImport } from '../lib/chores'
+import { describeRepeat } from '../lib/repeat'
 import { parseBillsFile, planBillsImport } from '../lib/bills'
 import { downloadFile } from '../lib/download'
 import { SettingsCard } from './SettingsCard'
@@ -258,7 +260,7 @@ function CompletedSide({ tasks, today, thisWeek }) {
   )
 }
 
-export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, categoryActions, syncCard, installCard }) {
+export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, categoryActions, syncCard, installCard }) {
   const [nameDraft, setNameDraft] = useState(data.settings.name)
   const [message, setMessage] = useState(null)
   const [pendingImport, setPendingImport] = useState(null)
@@ -267,6 +269,8 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
   const [billsImport, setBillsImport] = useState(null) // { bills, plan }
   const datesInput = useRef(null)
   const [datesImport, setDatesImport] = useState(null) // { dates, plan }
+  const choresInput = useRef(null)
+  const [choresImport, setChoresImport] = useState(null) // { file, plan }
   const folds = useFolds(SETTINGS_FOLD_KEY, SETTINGS_FOLDED_AT_FIRST)
   const narrow = useNarrowScreen()
 
@@ -286,6 +290,15 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
     const result = parseDatesFile(await file.text())
     if (result.error) return setMessage({ tone: 'danger', text: result.error })
     setDatesImport({ dates: result.dates, plan: planDatesImport(data.dates, result.dates) })
+  }
+
+  const chooseChoresFile = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    const result = parseChoresFile(await file.text())
+    if (result.error) return setMessage({ tone: 'danger', text: result.error })
+    setChoresImport({ file: result, plan: planChoresImport(data, result) })
   }
 
   const saveName = (e) => {
@@ -402,6 +415,18 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
         hidden
         data-testid="dates-import-input"
       />
+      <p className="card-text">Chores, too: daily ones become a routine&rsquo;s steps, the rest become repeating tasks.</p>
+      <button type="button" className="button button-ghost" onClick={() => choresInput.current?.click()}>
+        Import chores…
+      </button>
+      <input
+        ref={choresInput}
+        type="file"
+        accept="application/json,.json"
+        onChange={chooseChoresFile}
+        hidden
+        data-testid="chores-import-input"
+      />
     </SettingsCard>
   )
 
@@ -472,6 +497,20 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
         />
       )}
 
+      {choresImport && (
+        <ChoresImportDialog
+          plan={choresImport.plan}
+          onCancel={() => setChoresImport(null)}
+          onConfirm={() => {
+            const { routines, tasks } = choresImport.plan
+            onImportChores(choresImport.file)
+            setChoresImport(null)
+            const steps = routines.reduce((n, r) => n + r.newSteps.length, 0)
+            setMessage({ tone: 'success', text: `Chores imported: ${steps} routine ${steps === 1 ? 'step' : 'steps'}, ${tasks.length} repeating ${tasks.length === 1 ? 'task' : 'tasks'}.` })
+          }}
+        />
+      )}
+
       {pendingImport && (
         <ConfirmDialog
           title="Restore this backup?"
@@ -488,5 +527,59 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
       )}
     </div>
     </SettingsFoldContext.Provider>
+  )
+}
+
+/** Shows exactly what a chores import will add, before anything changes. */
+function ChoresImportDialog({ plan, onCancel, onConfirm }) {
+  const { routines, tasks, skipped } = plan
+  const nothing = routines.length + tasks.length === 0
+  return (
+    <Modal title="Import chores?" onClose={onCancel} width={560} labelledBy="chores-import-title">
+      <p className="modal-message">
+        {nothing ? 'Everything in this file is already in the app.' : 'Nothing is removed or changed; these are only added. You can edit any of them afterwards.'}
+      </p>
+      {routines.map(({ entry, routine, newSteps }) => (
+        <section key={entry.name} className="import-group" data-testid="chores-import-routine">
+          <h3 className="routine-group-title">
+            {routine ? `Add ${newSteps.length} ${newSteps.length === 1 ? 'step' : 'steps'} to the "${routine.name}" routine` : `New routine: ${entry.name}`}
+          </h3>
+          <ul className="import-list">
+            {newSteps.map((step) => (
+              <li key={step}>
+                <span>{step}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      {tasks.length > 0 && (
+        <section className="import-group" data-testid="chores-import-tasks">
+          <h3 className="routine-group-title">
+            Add {tasks.length} repeating {tasks.length === 1 ? 'task' : 'tasks'}
+          </h3>
+          <ul className="import-list">
+            {tasks.map((t) => (
+              <li key={t.title}>
+                <span>{t.title}</span>
+                <span className="import-detail">
+                  {t.repeat ? describeRepeat(t.repeat) : 'One time'}
+                  {t.dueDate ? ` · first ${new Date(`${t.dueDate}T00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}` : ''}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {skipped.length > 0 && <p className="field-hint">Already in your tasks, so skipped: {skipped.join(', ')}.</p>}
+      <div className="modal-actions">
+        <button type="button" className="button button-ghost" onClick={onCancel}>
+          Cancel
+        </button>
+        <button type="button" className="button button-primary" onClick={onConfirm} disabled={nothing}>
+          Import chores
+        </button>
+      </div>
+    </Modal>
   )
 }

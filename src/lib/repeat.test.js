@@ -151,3 +151,33 @@ describe('completing a repeating task', () => {
     expect(second[2].dueDate).toBe('2027-02-10')
   })
 })
+
+describe('"count from when it\'s done" (Step 42, chores)', () => {
+  const weeklyAfter = { unit: 'week', interval: 1, fromDone: true }
+
+  it('the next date is one step after the day it was done', () => {
+    expect(nextDueDate('2026-12-03', weeklyAfter, '2026-12-05')).toBe('2026-12-12') // done 2 days late
+    expect(nextDueDate('2026-12-03', weeklyAfter, '2026-12-01')).toBe('2026-12-08') // done early
+    expect(nextDueDate('2026-12-03', { unit: 'week', interval: 1 }, '2026-12-05')).toBe('2026-12-10') // the usual way
+  })
+
+  it('is kept when saved, shown in the label, and kept by withAnchor', () => {
+    expect(normalizeRepeat({ ...weeklyAfter })).toEqual(weeklyAfter)
+    expect(normalizeRepeat({ unit: 'week', interval: 1, fromDone: 'yes' })).toEqual({ unit: 'week', interval: 1 })
+    expect(describeRepeat(weeklyAfter)).toBe('Weekly after done')
+    expect(describeRepeat({ unit: 'week', interval: 2, fromDone: true })).toBe('Every 2 weeks after done')
+    expect(withAnchor({ unit: 'month', interval: 1, fromDone: true }, '2026-12-05')).toEqual({ unit: 'month', interval: 1, anchorDay: 5, fromDone: true })
+    expect(presetFor(weeklyAfter)).toBe('weekly')
+  })
+
+  it('completing a chore late adds the next copy counted from today; a monthly one moves its day', () => {
+    const chore = createTask({ title: 'Change sheets', dueDate: '2026-12-03', repeat: { unit: 'week', interval: 2, fromDone: true } })
+    let list = toggleTaskCompletion([chore], chore.id, '2026-12-06')
+    expect(list[1]).toMatchObject({ dueDate: '2026-12-20', repeat: { unit: 'week', interval: 2, fromDone: true } })
+    const monthlyChore = createTask({ title: 'Declutter', dueDate: '2026-12-05', repeat: { unit: 'month', interval: 1, fromDone: true } })
+    list = toggleTaskCompletion([monthlyChore], monthlyChore.id, '2026-12-09')
+    expect(list[1].dueDate).toBe('2027-01-09')
+    expect(list[1].repeat.anchorDay).toBe(9)
+    expect(normalizeTask(list[1]).repeat.fromDone).toBe(true)
+  })
+})

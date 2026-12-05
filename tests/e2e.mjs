@@ -2185,6 +2185,68 @@ await step('Import important dates: wrong files refused; a preview, then matchin
   await page.setViewportSize({ width: 1280, height: 820 })
 })
 
+// ---------- Chores (Step 42; made-up chores) ----------
+await step('Chores: "Count from when it\'s done" makes a late chore\'s next copy due one repeat after today', async () => {
+  await goTo('Today')
+  await page.getByRole('button', { name: 'Add task' }).first().click()
+  await page.getByRole('button', { name: 'More options' }).click().catch(() => {})
+  const dialog = page.getByRole('dialog')
+  await dialog.getByPlaceholder('What needs to get done?').fill('Mop floors')
+  await dialog.locator('input[type=date]').first().fill(plus(-2))
+  await dialog.getByLabel('Repeat', { exact: true }).selectOption({ label: 'Weekly' })
+  await dialog.getByRole('checkbox', { name: /Count from when it.s done/ }).check()
+  await dialog.getByText('The next one is due one repeat after the day you finish it').waitFor()
+  await dialog.getByRole('button', { name: 'Add task' }).click()
+  await dialog.waitFor({ state: 'detached' })
+  assert.match(await taskByTitle('Mop floors').textContent(), /Weekly after done/)
+  await page.getByRole('button', { name: 'Mark "Mop floors" as done' }).click()
+  const raw = (await stored()).tasks.filter((t) => t.title === 'Mop floors')
+  const copy = raw.find((t) => !t.completed)
+  assert.equal(copy.dueDate, plus(7), 'a week after today, not after the missed due date')
+  assert.deepEqual(copy.repeat, { unit: 'week', interval: 1, fromDone: true })
+  // Editing shows the box ticked.
+  await goTo('Upcoming')
+  await taskByTitle('Mop floors').locator('.task-body').click()
+  assert.equal(await page.getByRole('dialog').getByRole('checkbox', { name: /Count from when it.s done/ }).isChecked(), true)
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+})
+
+await step('Import chores: a preview, then daily chores join a routine and the rest become repeating tasks (twice adds nothing)', async () => {
+  await goSettings()
+  await page.getByTestId('chores-import-input').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"premium-planner","kind":"dates","dates":[]}') })
+  await page.getByText('This is not a Premium Planner chores import file.').waitFor()
+  const file = {
+    app: 'premium-planner',
+    kind: 'chores',
+    routines: [{ name: 'Daily chores', timeOfDay: 'any', days: [0, 1, 2, 3, 4, 5, 6], steps: ['Make bed', 'Wipe counters'] }],
+    tasks: [
+      { title: 'Wash towels', category: 'household', dueDate: plus(4), repeat: { unit: 'week', interval: 1, fromDone: true }, notes: 'Best day: Thursday' },
+      { title: 'Mop floors', category: 'household', dueDate: plus(3), repeat: { unit: 'week', interval: 1, fromDone: true } },
+    ],
+  }
+  const upload = () => page.getByTestId('chores-import-input').setInputFiles({ name: 'chores.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) })
+  await upload()
+  const dialog = page.getByRole('dialog')
+  assert.match(await dialog.getByTestId('chores-import-routine').textContent(), /New routine: Daily chores.*Make bed.*Wipe counters/)
+  assert.match(await dialog.getByTestId('chores-import-tasks').textContent(), /Add 1 repeating task.*Wash towels.*Weekly after done · first/)
+  assert.match(await dialog.textContent(), /Already in your tasks, so skipped: Mop floors\./)
+  await page.screenshot({ path: `${OUT}/99c-chores-import.png` })
+  await dialog.getByRole('button', { name: 'Import chores' }).click()
+  await page.getByText('Chores imported: 2 routine steps, 1 repeating task.').waitFor()
+  const data = await stored()
+  const towels = data.tasks.find((t) => t.title === 'Wash towels')
+  assert.deepEqual([towels.category, towels.dueDate, towels.repeat.fromDone, towels.notes], ['household', plus(4), true, 'Best day: Thursday'])
+  assert.deepEqual(data.routines.find((r) => r.name === 'Daily chores').steps.map((x) => x.title), ['Make bed', 'Wipe counters'])
+  await goHabits()
+  await page.getByText('Daily chores').first().waitFor()
+  // The same file again: nothing to add.
+  await goSettings()
+  await upload()
+  await page.getByRole('dialog').getByText('Everything in this file is already in the app.').waitFor()
+  assert.equal(await page.getByRole('dialog').getByRole('button', { name: 'Import chores' }).isDisabled(), true)
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+})
+
 // ---------- Budget ----------
 const goBudget = () => page.locator('.nav-item', { hasText: 'Budget' }).click()
 const goFinance = () => page.locator('.nav-item', { hasText: 'Other Financials' }).click()

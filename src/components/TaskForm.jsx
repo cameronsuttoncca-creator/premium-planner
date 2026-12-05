@@ -27,6 +27,7 @@ export function TaskForm({ task, defaultDueDate, defaultTime, defaultCategory, d
   const [repeatPreset, setRepeatPreset] = useState(presetFor(task?.repeat))
   const [customInterval, setCustomInterval] = useState(String(task?.repeat?.interval ?? 2))
   const [customUnit, setCustomUnit] = useState(task?.repeat?.unit ?? 'week')
+  const [fromDone, setFromDone] = useState(task?.repeat?.fromDone === true)
   const [time, setTime] = useState(task ? (task.time ?? '') : (defaultTime ?? ''))
   const initialDuration = task?.duration ?? null
   const [durationChoice, setDurationChoice] = useState(
@@ -87,6 +88,7 @@ export function TaskForm({ task, defaultDueDate, defaultTime, defaultCategory, d
     } else if (repeatPreset !== 'none') {
       repeat = REPEAT_PRESETS.find((p) => p.id === repeatPreset).repeat
     }
+    if (repeat && fromDone) repeat = { ...repeat, fromDone: true }
     if (durationValue === undefined) {
       setError('Custom duration must be between 1 minute and 24 hours (minutes 0–59).')
       return
@@ -326,6 +328,19 @@ export function TaskForm({ task, defaultDueDate, defaultTime, defaultCategory, d
               </div>
             </div>
           </div>
+        )}
+        {full && repeats && (
+          <label className="field checkbox-field">
+            <input type="checkbox" checked={fromDone} onChange={(e) => setFromDone(e.target.checked)} />
+            <span>
+              Count from when it&rsquo;s done
+              <span className="field-hint">
+                {fromDone
+                  ? 'The next one is due one repeat after the day you finish it (good for chores).'
+                  : 'Off: the next one keeps to the schedule, even if you finish late.'}
+              </span>
+            </span>
+          </label>
         )}
         {full && repeats && (
           <p className="field-hint">

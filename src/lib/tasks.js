@@ -85,6 +85,8 @@ export function createNextOccurrence(task, today, now = new Date()) {
     ...task,
     id: makeId(),
     dueDate: nextDueDate(task.dueDate, task.repeat, today),
+    // Counting from when it's done: the next copy's month day follows its new date.
+    repeat: task.repeat.fromDone ? withAnchor(task.repeat, nextDueDate(task.dueDate, task.repeat, today)) : task.repeat,
     status: DEFAULT_STATUS,
     cancelledAt: null,
     completed: false,

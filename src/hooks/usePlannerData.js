@@ -18,6 +18,7 @@ import {
 import { normalizeDuration, normalizeTime } from '../lib/time'
 import * as billRules from '../lib/bills'
 import * as dateRules from '../lib/importantDates'
+import { applyChoresImport, planChoresImport } from '../lib/chores'
 import { isValidDateKey } from '../lib/dates'
 import { createHabit, logHabit as logHabitOn, moveHabit as moveHabitIn, normalizeHabit } from '../lib/habits'
 import * as budgetRules from '../lib/budget'
@@ -61,7 +62,12 @@ export function usePlannerData() {
           const dueDate = fields.dueDate || (repeat ? todayKey() : null)
           // Keep the original "anchor day" (e.g. the 31st) unless the date or repeat was changed.
           const sameSchedule =
-            t.repeat && repeat && dueDate === t.dueDate && t.repeat.unit === repeat.unit && t.repeat.interval === repeat.interval
+            t.repeat &&
+            repeat &&
+            dueDate === t.dueDate &&
+            t.repeat.unit === repeat.unit &&
+            t.repeat.interval === repeat.interval &&
+            Boolean(t.repeat.fromDone) === Boolean(repeat.fromDone)
           const updated = {
             ...t,
             title: fields.title.trim(),
@@ -173,6 +179,12 @@ export function usePlannerData() {
   const importDates = useCallback(
     (entries) => updateDates((ds) => dateRules.applyDatesImport(ds, dateRules.planDatesImport(ds, entries))),
     [updateDates],
+  )
+
+  /** Import chores (Step 42): a routine's steps and repeating tasks, worked out against the latest data. */
+  const importChores = useCallback(
+    (file) => setData((d) => ({ ...d, ...applyChoresImport(d, planChoresImport(d, file)) })),
+    [],
   )
 
   const deleteTask = useCallback(
@@ -363,6 +375,7 @@ export function usePlannerData() {
     markDateDone,
     undoDateDone,
     importDates,
+    importChores,
     addProject,
     editProject,
     toggleProjectComplete,

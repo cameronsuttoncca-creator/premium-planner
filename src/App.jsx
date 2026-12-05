@@ -325,6 +325,7 @@ export default function App() {
               onReplaceAll={planner.replaceAll}
               onImportBills={planner.importBills}
               onImportDates={planner.importDates}
+              onImportChores={planner.importChores}
               syncCard={<SyncCard sync={sync} now={now} />}
               installCard={<InstallCard app={app} />}
               categoryActions={{
