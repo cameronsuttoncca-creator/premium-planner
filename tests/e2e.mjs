@@ -1863,6 +1863,24 @@ await step('Budget: import transactions — wrong files refused, preview first, 
   assert.match(await page.getByTestId('stat-spent').textContent(), /Spent · 108%\$570\.00/)
   assert.match(await page.getByTestId('stat-remaining').textContent(), /-\$40\.00/)
   assert.match(await page.getByTestId('budget-income').textContent(), /Income \$1,200\.00.*Net \$630\.00/)
+  // Computer: the summary cards sit to the right of the tables.
+  const sideCard = page.getByTestId('budget-summary-card')
+  assert.equal(await sideCard.locator('h2').textContent(), monthName(0))
+  const table = page.getByTestId('budget-group-variable')
+  // A laptop-size window (1280 wide): the cards sit in a row above the tables, which fit without sideways scrolling.
+  assert.ok((await sideCard.boundingBox()).y < (await table.boundingBox()).y, 'cards above the tables')
+  assert.ok(await table.locator('.bill-table-wrap').evaluate((el) => el.scrollWidth <= el.clientWidth), 'table fits')
+  // A wide window: the cards sit to the right of the tables.
+  await page.setViewportSize({ width: 1600, height: 900 })
+  const tableBox = await table.boundingBox()
+  assert.ok((await sideCard.boundingBox()).x > tableBox.x + tableBox.width, 'cards to the right of the tables')
+  assert.ok(await table.locator('.bill-table-wrap').evaluate((el) => el.scrollWidth <= el.clientWidth), 'table fits when wide')
+  await page.screenshot({ path: `${OUT}/90-budget-wide.png` })
+  await page.setViewportSize({ width: 1280, height: 820 })
+  // Needs attention: over budget first, then unbudgeted, then near the limit.
+  assert.deepEqual(await page.getByTestId('budget-attention-row').allTextContents(), ['GasOver$10.00 over', 'Pet CareUnbudgeted$60.00 spent', 'GroceriesNear limit90% used'])
+  assert.deepEqual(await page.getByTestId('budget-biggest').getByTestId('dash-spending-row').allTextContents(), ['Groceries$270', 'Storage$130', 'Gas$110', 'Pet Care$60'])
+  assert.equal(await page.locator('.budget-stats').count(), 0, 'no number tiles on a computer')
   await page.screenshot({ path: `${OUT}/41-budget.png`, fullPage: true })
 })
 

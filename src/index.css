@@ -5557,6 +5557,119 @@ input.habit-amount {
     max-width: 1280px;
   }
 
+  /* Budget (Step 28): the Month / Year switch and the month controls on one row; tables on the left,
+     summary cards on the right that stay in view while you scroll; compact table rows. */
+  .budget-controls {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 18px;
+  }
+
+  .budget-controls .budget-span,
+  .budget-controls .budget-toolbar {
+    margin: 0;
+  }
+
+  .budget-controls .budget-toolbar {
+    flex: 1;
+  }
+
+  .budget-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 20px;
+    align-items: start;
+  }
+
+  .budget-main > .task-section:first-child {
+    margin-top: 0;
+  }
+
+  .budget-side {
+    position: sticky;
+    top: 36px; /* just below the top bar */
+    max-height: calc(100vh - 100px);
+    overflow-y: auto;
+  }
+
+  .budget-side .dash-card:last-child {
+    margin-bottom: 0;
+  }
+
+  .dash-hero-label {
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  .budget-side .budget-meter {
+    display: block;
+    height: 8px;
+    margin-bottom: 14px;
+  }
+
+  .budget-side-facts {
+    margin-bottom: 12px;
+  }
+
+  .budget-side .budget-income {
+    margin: 0;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+
+  .budget-side .field-hint {
+    margin: 6px 0 0;
+  }
+
+  .budget-alert-row {
+    gap: 8px;
+  }
+
+  .budget-alert-row .dash-title {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .budget-alert-row .budget-status {
+    flex: none;
+  }
+
+  .budget-view .budget-main .section-title {
+    margin-bottom: 8px;
+  }
+
+  .budget-table th,
+  .budget-table td {
+    padding-top: 6px;
+    padding-bottom: 6px;
+    font-size: 13px;
+  }
+
+  .budget-planned input {
+    width: 76px;
+    padding: 3px 8px;
+    font-size: 13px;
+  }
+
+  .budget-table th,
+  .budget-table td {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .budget-table .budget-progress-col {
+    width: 100px;
+  }
+
+  .budget-table .budget-meter {
+    min-width: 48px;
+  }
+
+  .budget-table tbody tr:hover {
+    background: var(--surface-hover);
+  }
+
   /* White cards sit on the grey page with a light edge and soft shadow. */
   .card,
   .dash-card,
@@ -5564,5 +5677,28 @@ input.habit-amount {
   .finance-card,
   .bill-stat {
     box-shadow: var(--card-shadow);
+  }
+}
+
+/* Budget on a smaller computer screen: the three summary cards sit in a row above the tables,
+   so the tables keep their full width. */
+@media (min-width: 761px) and (max-width: 1359px) {
+  .budget-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .budget-side {
+    order: -1;
+    position: static;
+    max-height: none;
+    overflow: visible;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    align-items: start;
+  }
+
+  .budget-side .dash-card {
+    margin-bottom: 0;
   }
 }

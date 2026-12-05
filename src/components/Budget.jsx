@@ -19,6 +19,7 @@ import { ArrowIcon, PencilIcon, PlusIcon, TrashIcon } from './Icons'
 import { ConfirmDialog, Modal } from './Modal'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { BudgetYear } from './BudgetYear'
+import { BudgetSide } from './BudgetSide'
 
 const monthLabel = (month, options = { month: 'long', year: 'numeric' }) => fromDateKey(`${month}-01`).toLocaleDateString(undefined, options)
 const dayLabel = (key) => fromDateKey(key).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
@@ -38,7 +39,7 @@ export function StatusLabel({ status }) {
   return <span className={`budget-status is-${status}`}>{STATUS_LABELS[status]}</span>
 }
 
-function Meter({ spent, planned, status }) {
+export function Meter({ spent, planned, status }) {
   const pct = planned ? Math.min(100, Math.max(0, (spent / planned) * 100)) : spent > 0 ? 100 : 0
   return (
     <span className={`budget-meter is-${status ?? 'none'}`} aria-hidden="true">
@@ -448,7 +449,7 @@ export function BudgetView({ budget, now, actions, sheets }) {
   ]
 
   return (
-    <div className="view budget-view">
+    <div className={`view budget-view ${narrow ? '' : 'is-wide'}`}>
       <header className="view-header">
         <div>
           <p className="eyebrow">{formatLongDate(now)}</p>
@@ -552,6 +553,7 @@ export function BudgetView({ budget, now, actions, sheets }) {
         </div>
       )}
 
+      <div className="budget-controls">
       <div className="view-switch budget-span" role="group" aria-label="Show">
         <button type="button" aria-pressed={span === 'month'} onClick={() => setSpan('month')}>
           Month
@@ -561,10 +563,7 @@ export function BudgetView({ budget, now, actions, sheets }) {
         </button>
       </div>
 
-      {span === 'year' ? (
-        <BudgetYear budget={budget} now={now} />
-      ) : (
-      <>
+      {span === 'month' && (
       <div className="planner-toolbar budget-toolbar">
         <div className="planner-nav">
           <button type="button" className="icon-button" onClick={() => setMonth(addMonths(month, -1))} aria-label="Previous month">
@@ -584,7 +583,16 @@ export function BudgetView({ budget, now, actions, sheets }) {
           <PencilIcon size={14} /> {editing ? 'Done editing' : 'Edit categories'}
         </button>
       </div>
+      )}
+      </div>
 
+      {span === 'year' ? (
+        <BudgetYear budget={budget} now={now} />
+      ) : (
+      <>
+
+      {narrow && (
+      <>
       <section className="bill-stats budget-stats" aria-label={`${monthLabel(month)} at a glance`}>
         <Stat label="Planned" value={formatMoney(m.planned)} testId="stat-planned" />
         <Stat label={m.percent == null ? 'Spent' : `Spent · ${m.percent}%`} value={formatMoney(m.spent)} testId="stat-spent" />
@@ -596,11 +604,15 @@ export function BudgetView({ budget, now, actions, sheets }) {
         Net <strong className={m.net < 0 ? 'is-negative' : ''}>{formatMoney(m.net)}</strong>
         <span className="muted">(income minus spending; transfers aren't counted)</span>
       </p>
+      </>
+      )}
       {!hasPlans && (
         <p className="field-hint">Type a planned amount next to each category, or use "Import plan…". Each new month starts as a copy of the month before.</p>
       )}
       {budget.importedAt && !m.hasData && <p className="field-hint">No transactions for {monthLabel(month)} in your last import.</p>}
 
+      <div className={narrow ? undefined : 'budget-layout'}>
+      <div className="budget-main">
       {editing ? (
         <section className="card budget-edit" aria-label="Edit budget categories">
           <h3 className="card-title">Budget categories</h3>
@@ -637,6 +649,9 @@ export function BudgetView({ budget, now, actions, sheets }) {
           )}
         </>
       )}
+      </div>
+      {!narrow && <BudgetSide m={m} />}
+      </div>
       </>
       )}
 

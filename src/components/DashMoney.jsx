@@ -67,7 +67,6 @@ export function SpendingCard({ summary }) {
   const top = topSpending(summary)
   const over = budgetAlerts(summary).filter((r) => r.status === 'over').length
   if (!top.length) return <p className="dash-empty">No spending in {monthName(summary.month)} yet.</p>
-  const total = top.reduce((c, t) => c + t.spent, 0)
   return (
     <>
       <Hero
@@ -75,8 +74,22 @@ export function SpendingCard({ summary }) {
         caption={summary.planned ? `of ${whole(summary.planned)} planned · ${summary.percent}%` : `No plan for ${monthName(summary.month)}`}
         testId="dash-spending"
       />
-      {/* One whole split into its biggest parts; the list below gives each one's name and amount. */}
-      <div className="dash-segments" role="img" aria-label={`Spending in ${monthName(summary.month)}: ${top.map((t) => `${t.name} ${whole(t.spent)}`).join(', ')}`}>
+      <SpendingSplit top={top} month={summary.month} />
+      {over > 0 && (
+        <p className="dash-note tone-danger" data-testid="dash-over">
+          {over === 1 ? '1 category is' : `${over} categories are`} over budget
+        </p>
+      )}
+    </>
+  )
+}
+
+/** One bar split into the biggest categories (largest first), with a list giving each one's name and amount. */
+export function SpendingSplit({ top, month }) {
+  const total = top.reduce((c, t) => c + t.spent, 0)
+  return (
+    <>
+      <div className="dash-segments" role="img" aria-label={`Spending in ${monthName(month)}: ${top.map((t) => `${t.name} ${whole(t.spent)}`).join(', ')}`}>
         {top.map((t, i) => (
           <span key={t.name} className={`dash-segment ${t.other ? 'is-other' : `is-${i + 1}`}`} style={{ flexGrow: t.spent / total }} />
         ))}
@@ -90,11 +103,6 @@ export function SpendingCard({ summary }) {
           </li>
         ))}
       </ul>
-      {over > 0 && (
-        <p className="dash-note tone-danger" data-testid="dash-over">
-          {over === 1 ? '1 category is' : `${over} categories are`} over budget
-        </p>
-      )}
     </>
   )
 }
