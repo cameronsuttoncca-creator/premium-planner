@@ -9,7 +9,7 @@ import { DURATION_PRESETS, MAX_DURATION, formatDuration, formatTimeRange } from 
 import { Modal } from './Modal'
 import { SubtaskEditor } from './Subtasks'
 import { useSubtaskDraft } from '../hooks/useSubtaskDraft'
-import { useNarrowScreen } from '../hooks/useNarrowScreen'
+import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
 
 export function TaskForm({ task, defaultDueDate, defaultTime, defaultCategory, defaultProjectId, projects = [], onSave, onDelete, onClose }) {
   const editing = Boolean(task)
@@ -133,7 +133,7 @@ export function TaskForm({ task, defaultDueDate, defaultTime, defaultCategory, d
             }}
             placeholder="What needs to get done?"
             maxLength={200}
-            autoFocus
+            autoFocus={wideScreen()}
             aria-invalid={Boolean(error)}
           />
           {error && <span className="field-error">{error}</span>}

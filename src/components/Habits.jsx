@@ -35,6 +35,7 @@ import {
 import { useCategories } from '../hooks/useCategories'
 import { ArchiveIcon, ArrowIcon, CheckIcon, CloseIcon, PencilIcon, PlusIcon, RestoreIcon, TrashIcon } from './Icons'
 import { ConfirmDialog, Modal } from './Modal'
+import { wideScreen } from '../hooks/useNarrowScreen'
 
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
 /** 2, 2.5, 0.25 — never long decimals. */
@@ -522,7 +523,7 @@ export function HabitForm({ habit, onSave, onClose }) {
             placeholder="e.g. Run, Drink water, Read"
             aria-label="Habit name"
             maxLength={MAX_HABIT_NAME}
-            autoFocus
+            autoFocus={wideScreen()}
             aria-invalid={error?.field === 'name'}
           />
           {error?.field === 'name' && <span className="field-error">{error.message}</span>}
@@ -633,7 +634,7 @@ export function RoutineForm({ routine, onSave, onClose }) {
             placeholder="e.g. Morning routine"
             aria-label="Routine name"
             maxLength={MAX_ROUTINE_NAME}
-            autoFocus
+            autoFocus={wideScreen()}
             aria-invalid={error?.field === 'name'}
           />
           {error?.field === 'name' && <span className="field-error">{error.message}</span>}

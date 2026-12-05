@@ -1,8 +1,8 @@
 // Phone only: the bar of tabs along the bottom of the screen, and the slim bar at the top.
 // (On a computer these are hidden and the sidebar on the left is used instead.)
-// "More" opens the full menu (the sidebar) as a full-screen list.
+// "More" opens the full menu (the sidebar) as a panel that slides up from the bottom.
 
-import { GridIcon, HomeIcon, MenuIcon, ReceiptIcon, SearchIcon, SunIcon } from './Icons'
+import { CloseIcon, GridIcon, HomeIcon, MenuIcon, ReceiptIcon, SearchIcon, SunIcon } from './Icons'
 
 const TABS = [
   { id: 'dashboard', label: 'Home', Icon: HomeIcon },
@@ -50,7 +50,43 @@ export function TabBar({ view, counts, moreOpen, onSelect, onMore }) {
   )
 }
 
-export function TopBar({ onSearch }) {
+// The magnifying glass turns the bar into a search box; results show on the page as you type.
+// Cancel closes it and goes back to the page you were on.
+export function TopBar({ searching, query, onQueryChange, onSearch, onCancel }) {
+  if (searching)
+    return (
+      <header className="top-bar is-searching">
+        <form
+          className="top-search-form"
+          role="search"
+          onSubmit={(e) => {
+            e.preventDefault()
+            e.currentTarget.querySelector('input')?.blur() // hide the keyboard; the results stay
+          }}
+        >
+          <SearchIcon size={18} />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => onQueryChange(e.target.value)}
+            onKeyDown={(e) => e.key === 'Escape' && onCancel()}
+            placeholder="Search tasks"
+            aria-label="Search tasks"
+            maxLength={200}
+            autoFocus
+            enterKeyHint="search"
+          />
+          {query && (
+            <button type="button" className="search-clear" onClick={() => onQueryChange('')} aria-label="Clear search">
+              <CloseIcon size={12} />
+            </button>
+          )}
+        </form>
+        <button type="button" className="text-button top-cancel" onClick={onCancel}>
+          Cancel
+        </button>
+      </header>
+    )
   return (
     <header className="top-bar">
       <span className="top-brand">

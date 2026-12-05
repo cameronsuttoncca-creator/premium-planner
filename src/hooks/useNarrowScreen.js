@@ -12,3 +12,9 @@ export function useNarrowScreen(query = '(max-width: 760px)') {
   }, [query])
   return narrow
 }
+
+/**
+ * False on a phone-sized screen. Forms use it for `autoFocus`, so on a phone
+ * they open without jumping into the first box (and the keyboard stays away).
+ */
+export const wideScreen = () => !(window.matchMedia?.('(max-width: 760px)').matches ?? false)

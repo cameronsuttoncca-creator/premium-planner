@@ -11,6 +11,7 @@ import { MAX_INTERVAL, REPEAT_PRESETS, REPEAT_UNITS, describeRepeat, presetFor }
 import { PlusIcon, RepeatIcon } from './Icons'
 import { ConfirmDialog, Modal } from './Modal'
 import { Stat } from './Budget'
+import { wideScreen } from '../hooks/useNarrowScreen'
 
 const COMING_UP_DAYS = 30
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
@@ -347,7 +348,7 @@ export function BillForm({ bill, onSave, onDelete, onClose }) {
             }}
             placeholder="e.g. Phone, Rent, Car insurance"
             maxLength={200}
-            autoFocus
+            autoFocus={wideScreen()}
           />
         </label>
         <div className="field-row">

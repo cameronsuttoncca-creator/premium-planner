@@ -2646,11 +2646,30 @@ await step('Phone: bottom tabs replace the menu; the sidebar is hidden until "Mo
   assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
 })
 
-await step('Phone: "More" opens every other page, projects and Settings; choosing one closes it', async () => {
+await step('Phone: "More" slides up from the bottom with every other page, projects and Settings; choosing one closes it', async () => {
   await mobile.getByRole('button', { name: 'More pages' }).click()
   const menu = mobile.locator('.sidebar')
   await menu.waitFor()
+  await mobile.waitForTimeout(300) // let it finish sliding up
   assert.equal(await mobile.getByRole('button', { name: 'More pages' }).getAttribute('aria-expanded'), 'true')
+  // A panel resting on the tabs, with the page still showing (dimmed) above it.
+  const panel = await menu.boundingBox()
+  const tabs = await mobile.locator('.tab-bar').boundingBox()
+  assert.ok(Math.abs(panel.y + panel.height - tabs.y) <= 1, 'sits right above the tabs')
+  assert.ok(panel.y > 40, `the page shows above it (top at ${panel.y})`)
+  assert.equal(await mobile.locator('.more-backdrop').isVisible(), true)
+  assert.equal(await menu.locator('.search-box').isVisible(), false, 'search is not in the menu')
+  // Tapping the dimmed page closes it; so does swiping down on its top.
+  await mobile.locator('.more-backdrop').click({ position: { x: 200, y: 20 } })
+  assert.equal(await menu.isVisible(), false)
+  await mobile.getByRole('button', { name: 'More pages' }).click()
+  await menu.locator('.brand').evaluate((el) => {
+    const touch = (y) => new Touch({ identifier: 1, target: el, clientX: 100, clientY: y })
+    el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [touch(300)], changedTouches: [touch(300)] }))
+    el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [touch(420)] }))
+  })
+  assert.equal(await menu.isVisible(), false, 'closed by swiping down')
+  await mobile.getByRole('button', { name: 'More pages' }).click()
   for (const name of ['Upcoming', 'Habits & Routines', 'Budget', 'Other Financials', 'Completed', 'Garden project', 'Settings & Backup']) {
     assert.equal(await menu.locator('.nav-item', { hasText: name }).isVisible(), true, name)
   }
@@ -2664,12 +2683,24 @@ await step('Phone: "More" opens every other page, projects and Settings; choosin
   assert.match(await tab('More').getAttribute('class'), /is-active/, 'More is lit while on one of its pages')
 })
 
-await step('Phone: the search button opens the menu with the search box ready', async () => {
+await step('Phone: search lives in the top bar, separate from the menu; results show as you type; Cancel goes back', async () => {
   await mobile.getByRole('button', { name: 'Search', exact: true }).click()
+  const box = mobile.locator('.top-bar').getByRole('searchbox', { name: 'Search tasks' })
+  assert.equal(await box.evaluate((el) => el === document.activeElement), true, 'ready to type')
+  assert.equal(await mobile.locator('.sidebar').isVisible(), false, 'the menu stays closed')
   await mobile.keyboard.type('landlord')
+  await mobile.getByRole('heading', { name: 'Results for “landlord”' }).waitFor() // no Enter needed
   await mobile.keyboard.press('Enter')
+  assert.equal(await box.evaluate((el) => el === document.activeElement), false, 'Enter hides the keyboard; results stay')
   await mobile.getByRole('heading', { name: 'Results for “landlord”' }).waitFor()
-  assert.equal(await mobile.locator('.sidebar').isVisible(), false)
+  await mobile.locator('.top-bar').getByRole('button', { name: 'Cancel' }).click()
+  await mobile.getByRole('heading', { name: 'Garden project', level: 1 }).waitFor() // back where it started
+  assert.equal(await mobile.locator('.top-bar').getByRole('searchbox').count(), 0)
+  // Picking a tab while searching also closes the search.
+  await mobile.getByRole('button', { name: 'Search', exact: true }).click()
+  await mobile.keyboard.type('plants')
+  await tab('Today').click()
+  assert.equal(await mobile.locator('.top-bar').getByRole('searchbox').count(), 0)
 })
 
 await step('Phone: compact task rows; tap a task to edit, delete is inside the form', async () => {
@@ -2697,6 +2728,7 @@ await step('Phone: the round + button opens a short form in a panel that slides 
   await fab.click()
   const dialog = mobile.getByRole('dialog')
   await mobile.waitForTimeout(250) // let it finish sliding up
+  assert.equal(await mobile.evaluate(() => document.activeElement?.tagName), 'BUTTON', 'no box is typed into yet, so the keyboard stays away')
   const box = await dialog.boundingBox()
   assert.ok(box.width >= 389, 'full width')
   assert.ok(Math.abs(box.y + box.height - 844) <= 1, `sits on the bottom edge (${box.y + box.height})`)
@@ -2738,6 +2770,7 @@ await step('Phone: the + button on Bills adds a bill; Home and Planner screensho
   await tab('Bills').click()
   await mobile.getByRole('button', { name: 'Add bill' }).click()
   await mobile.getByTestId('bill-form').waitFor()
+  assert.notEqual(await mobile.evaluate(() => document.activeElement?.tagName), 'INPUT', 'the bill form does not open the keyboard either')
   await mobile.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
   await tab('Home').click()
   await mobile.getByRole('heading', { name: /Good (morning|afternoon|evening), Sam/ }).waitFor()

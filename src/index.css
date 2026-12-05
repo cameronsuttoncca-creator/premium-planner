@@ -4325,17 +4325,86 @@ input.habit-amount {
     display: none;
   }
 
+  /* "More" is a panel that slides up from the bottom (just above the tabs); the page is dimmed above it. */
   .sidebar.is-open {
     position: fixed;
-    inset: 0 0 var(--tab-space) 0;
+    left: 0;
+    right: 0;
+    bottom: var(--tab-space);
+    max-height: calc(100% - var(--tab-space) - max(48px, env(safe-area-inset-top, 0px)));
     z-index: 9;
     display: flex;
     flex-direction: column;
     align-items: stretch;
     overflow-y: auto;
-    padding: calc(16px + env(safe-area-inset-top, 0px)) 16px 16px;
+    padding: 6px 16px 16px;
     border: 0;
+    border-top: 1px solid var(--border-strong);
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.35);
+    animation: slide-up 0.22s ease-out;
+  }
+
+  /* The grab bar at the top of the panel. */
+  .sidebar.is-open::before {
+    content: '';
+    flex: none;
+    width: 40px;
+    height: 4px;
+    margin: 2px auto 10px;
+    border-radius: 999px;
+    background: var(--border-strong);
+  }
+
+  .more-backdrop {
+    position: fixed;
+    inset: 0 0 var(--tab-space) 0;
+    z-index: 8;
+    background: rgba(3, 7, 18, 0.6);
     animation: fade-only 0.15s ease-out;
+  }
+
+  /* Search lives in the top bar on a phone, not in the More panel. */
+  .sidebar.is-open .search-box {
+    display: none;
+  }
+
+  /* The top bar while searching. */
+  .top-bar.is-searching {
+    gap: 8px;
+    padding-left: 12px;
+  }
+
+  .top-search-form {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    height: 38px;
+    padding: 0 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    background: var(--bg);
+    color: var(--text-muted);
+  }
+
+  .top-search-form input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--text);
+    font-size: 16px; /* 16px stops iPhones zooming in */
+    outline: none;
+  }
+
+  .top-cancel {
+    flex: none;
+    min-height: 44px;
+    padding: 0 6px;
   }
 
   .sidebar.is-open .brand span,
@@ -4345,11 +4414,6 @@ input.habit-amount {
 
   .sidebar.is-open .brand {
     padding: 0 4px 14px;
-  }
-
-  .sidebar.is-open .search-box {
-    width: 100%;
-    margin-bottom: 14px;
   }
 
   /* Dragging is for mouse use, so the Planner's hint is left out on a phone. */
@@ -5062,4 +5126,25 @@ input.habit-amount {
 
 .report-stats + .field-hint {
   margin-top: 10px;
+}
+
+@media (max-width: 760px) {
+  .top-search-form input,
+  .top-search-form input:focus {
+    box-shadow: none;
+  }
+
+  /* One clear button (ours), not the browser's as well. */
+  .top-search-form input::-webkit-search-cancel-button {
+    display: none;
+  }
+
+  .top-search-form:focus-within {
+    border-color: var(--accent);
+  }
+
+  .top-cancel,
+  .top-cancel:hover {
+    text-decoration: none;
+  }
 }

@@ -62,6 +62,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D41 | Budget import buttons on a phone | Phone only (the computer still shows the buttons). The Budget page's Import plan / Import transactions / Connect spreadsheet (or Refresh now) buttons are replaced by **one "Import & sync" button**, which opens a full-screen list of the same actions, each with a one-line explanation. The month and numbers move up the page | Approved by Cameron ("One menu button") |
 | D42 | Phone: hide Home sections, Week Planner, lighter pop-ups | Phone only (the computer is unchanged). **Home hides sections instead of folding them**: an **Edit Home** button at the bottom opens on/off switches for each section (Today, Bills & payments and This week show at first; the rest are hidden), remembered on that phone. This replaces the fold-down cards from D38 on Home (Settings still folds). **The Planner opens on Week** (the computer still opens on Month). **Every pop-up is a panel that slides up from the bottom** with the page dimmed above it, instead of filling the screen; tap above it, press Cancel or swipe the title down to close. **The add-task form starts short** (Title, Due date, Category) with a **More options** link for the rest; a task that already uses other fields opens with everything shown | Approved by Cameron ("Edit Home switches", "Bottom panel", "Short form + More options", "All phone pop-ups") |
 | D43 | Investments and Monthly Report | Both are **read live from the spreadsheet** (read-only), like Net worth, Debt, Savings and Goals. **Investments** is a fifth tab in Other Financials: total, each account (institution, type, balance, "balance updated", contributions this year, notes) and the funds it holds (ticker, name, shares). Balances are the ones typed into the spreadsheet; they don't follow the market. The Dashboard's Other Financials card gains an **Investments** line. **Monthly Report** is its own page (sidebar / More): the spreadsheet's "Monthly Reports" tab shown as cards (income, spending, budget comparison, savings, net worth, debt & investments, insights) with Income, Spending, Net cash flow and Savings rate on top. It shows the month picked on the spreadsheet's Main Dashboard; the values are shown exactly as the spreadsheet shows them. On a phone, report tables become stacked rows | Approved by Cameron ("Tab in Other Financials", "Read the spreadsheet's tab", "Its own page", "Add Investments line") |
+| D44 | Phone fixes: More, search, keyboard | Phone only (the computer is unchanged). **More slides up from the bottom** as a panel resting on the tabs, with the page dimmed above (tap the dimmed page, swipe the top down, or tap More again to close). **Search moved out of More into the top bar**: the magnifying glass turns the top bar into a search box with Cancel; results show as you type; Enter hides the keyboard; Cancel or picking a tab closes it and clears it. **Pop-up forms (task, bill, habit, routine, project) no longer jump into the first box**, so the keyboard stays away until you tap a field | Approved by Cameron (option A, "Search in the top bar") |
 | D13 | Spreadsheet task import | One-time import of all 25 tasks (Scheduled Date → due date, Description → notes, Task ID + repeat info noted in notes). The import file is kept **out of** the public repo | Personal financial details must never be in public code |
 
 **Small decisions Claude made (please review; easy to change):**
@@ -192,7 +193,8 @@ A personal productivity and life-management app: **one place to manage the impor
 | 22 | Budget import buttons on a phone (one "Import & sync" menu) | ✅ Built & tested |
 | 23 | Phone: Edit Home switches, Planner opens on Week, bottom-panel pop-ups, short add-task form | ✅ Built & tested |
 | 24 | Investments tab (Other Financials) and Monthly Report page, live from the spreadsheet | ✅ Built & tested |
-| 25 | To be decided (see Future ideas) | ⏳ Next (discuss first) |
+| 25 | Phone fixes: More slides up, search in the top bar, forms open without the keyboard | ✅ Built & tested |
+| 26 | Money tabs from the spreadsheet (wish list 1–5) | ⏳ Next (discuss first) |
 
 ---
 
@@ -422,6 +424,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 22 | Dec 4, 2026 | Budget on a phone: the import/sync buttons moved behind one "Import & sync" button with a full-screen list of actions; 1 new browser check, 180 in all |
 | Step 23 | Dec 4, 2026 | Phone: Home sections hidden/shown with Edit Home switches; Planner opens on Week; pop-ups slide up from the bottom (swipe down to close); short add-task form with More options; phone checks rewritten, 180 in all |
 | Step 24 | Dec 4, 2026 | Investments tab in Other Financials (accounts, holdings, Dashboard line) and a Monthly Report page, both read live from the spreadsheet; phone tabs fit; 9 new logic tests (198), 2 new browser checks plus additions (182) |
+| Step 25 | Dec 5, 2026 | Phone fixes: More is a bottom panel, search in the top bar, forms open without the keyboard; phone checks rewritten, 182 in all |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
@@ -467,7 +470,7 @@ All features requested from the TASK & TO-DO spreadsheet (order in D14) are now 
 
 **Approved by Cameron on Dec 5, 2026 (wish list; build one step at a time, details discussed before each step):**
 
-*Phone fixes*
+*Phone fixes* (✅ done in Step 25)
 - **More menu slides up from the bottom** (option A, like the pop-ups).
 - **Search separate from the menu:** its own bar or screen from the top bar, not inside More.
 - **The + button opens its form without jumping into the first box,** so the keyboard stays hidden until you tap a field.

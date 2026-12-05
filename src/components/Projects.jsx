@@ -6,6 +6,7 @@ import { PROJECT_COLORS, getProjectGroups, projectProgress } from '../lib/projec
 import { TaskSection } from './TaskItem'
 import { CheckIcon, PencilIcon, PlusIcon, RestoreIcon, TrashIcon } from './Icons'
 import { Modal } from './Modal'
+import { wideScreen } from '../hooks/useNarrowScreen'
 
 export function ProjectForm({ project, existingNames, onSave, onDelete, onClose }) {
   const editing = Boolean(project)
@@ -38,7 +39,7 @@ export function ProjectForm({ project, existingNames, onSave, onDelete, onClose 
             }}
             placeholder="e.g. Air Force Enlistment"
             maxLength={80}
-            autoFocus
+            autoFocus={wideScreen()}
             aria-invalid={Boolean(error)}
           />
           {error && <span className="field-error">{error}</span>}

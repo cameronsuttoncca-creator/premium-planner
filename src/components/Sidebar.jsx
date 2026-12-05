@@ -1,6 +1,6 @@
 // The navigation bar on the left side of the screen.
 
-import { forwardRef, useState } from 'react'
+import { forwardRef, useRef, useState } from 'react'
 import { ArchiveIcon, CalendarIcon, CloseIcon, GearIcon, GridIcon, HomeIcon, NoteIcon, PlusIcon, SearchIcon, ReceiptIcon, SunIcon, TargetIcon, TrendIcon, WalletIcon } from './Icons'
 
 const MAIN_ITEMS = [
@@ -96,12 +96,21 @@ export const SearchBox = forwardRef(function SearchBox({ query, onChange, onSubm
   )
 })
 
-export function Sidebar({ view, onSelect, counts, projects, projectCounts, onNewProject, search, syncStatus, open = false }) {
+export function Sidebar({ view, onSelect, counts, projects, projectCounts, onNewProject, search, syncStatus, open = false, onClose }) {
   const [showDone, setShowDone] = useState(false)
+  const swipeFrom = useRef(null)
   return (
-    // On a phone, `open` shows this as the full-screen "More" menu.
-    <aside className={`sidebar ${open ? 'is-open' : ''}`}>
-      <div className="brand">
+    // On a phone, `open` shows this as the "More" menu: a panel that slides up from the bottom.
+    // Swiping down on its top (the grab bar and title) closes it.
+    <aside className={`sidebar ${open ? 'is-open' : ''}`} aria-label={open ? 'More pages' : undefined}>
+      <div
+        className="brand"
+        onTouchStart={(e) => (swipeFrom.current = e.touches[0].clientY)}
+        onTouchEnd={(e) => {
+          if (open && swipeFrom.current != null && e.changedTouches[0].clientY - swipeFrom.current > 60) onClose?.()
+          swipeFrom.current = null
+        }}
+      >
         <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true">
           <path d="M16 3l11 13-11 13L5 16z" fill="var(--accent)" />
           <path d="M16 9l6 7-6 7-6-7z" fill="var(--bg)" opacity="0.55" />

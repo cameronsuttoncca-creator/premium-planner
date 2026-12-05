@@ -99,23 +99,28 @@ export default function App() {
     currentProjectId: currentProject?.id,
   }
   const onAdd = (defaultDueDate, defaultTime) => setForm({ defaultDueDate, defaultTime })
+  // Phone: the magnifying glass turns the top bar into a search box and shows the results page;
+  // Cancel (or picking another page) closes it and clears the search.
+  const [phoneSearch, setPhoneSearch] = useState(null) // null, or { from: the page to go back to }
+  const openSearch = () => {
+    setPhoneSearch({ from: shownView === 'search' ? 'dashboard' : shownView })
+    setMoreOpen(false)
+    setView('search')
+  }
+  const closeSearch = () => {
+    setQuery('')
+    setView(phoneSearch?.from ?? 'dashboard')
+    setPhoneSearch(null)
+  }
   const selectView = (id) => {
     if (id === 'planner') setPlannerDate(null) // the sidebar always opens the Planner on this month
     setView(id)
     setMoreOpen(false)
+    if (phoneSearch) {
+      setPhoneSearch(null)
+      setQuery('')
+    }
   }
-  // Phone: the search icon at the top opens the menu with the search box ready to type in.
-  const [searchSoon, setSearchSoon] = useState(false)
-  const openSearch = () => {
-    setMoreOpen(true)
-    setSearchSoon(true)
-  }
-  // Once the menu is showing, put the cursor in the search box.
-  useEffect(() => {
-    if (!searchSoon || !moreOpen) return
-    searchRef.current?.focus()
-    setSearchSoon(false)
-  }, [searchSoon, moreOpen])
   const openDay = (key) => {
     setPlannerDate(key)
     setView('planner')
@@ -124,7 +129,7 @@ export default function App() {
   return (
     <CategoriesContext.Provider value={categoriesValue}>
       <div className="app">
-        <TopBar onSearch={openSearch} />
+        <TopBar searching={Boolean(phoneSearch)} query={query} onQueryChange={setQuery} onSearch={openSearch} onCancel={closeSearch} />
         <Sidebar
           view={shownView}
           onSelect={selectView}
@@ -132,6 +137,7 @@ export default function App() {
           projects={projects}
           projectCounts={projectCounts}
           open={moreOpen}
+          onClose={() => setMoreOpen(false)}
           onNewProject={() => {
             setMoreOpen(false)
             setProjectForm({})
@@ -139,6 +145,7 @@ export default function App() {
           syncStatus={<SyncStatus sync={sync} now={now} onOpenSettings={() => selectView('settings')} />}
           search={<SearchBox ref={searchRef} query={query} onChange={setQuery} onSubmit={() => selectView('search')} />}
         />
+        {moreOpen && <div className="more-backdrop" onClick={() => setMoreOpen(false)} aria-hidden="true" />}
         <TabBar view={shownView} counts={counts} moreOpen={moreOpen} onSelect={selectView} onMore={() => setMoreOpen((o) => !o)} />
 
         <main className="main">
