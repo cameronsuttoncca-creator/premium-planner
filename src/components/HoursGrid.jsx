@@ -27,6 +27,7 @@ import { CheckIcon, PlusIcon, RepeatIcon } from './Icons'
 
 export const HOUR_HEIGHT = 48 // pixels per hour
 const PX = HOUR_HEIGHT / 60 // pixels per minute
+const MIN_BLOCK = 20 // pixels: a 15-minute block is drawn a little taller so its name can be read
 const DRAG_THRESHOLD = 4 // pixels the pointer must move before it counts as a drag
 
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
@@ -67,8 +68,9 @@ export function HoursGrid({ dayKeys, days, today, now, onToggle, onEdit, onAdd, 
   useLayoutEffect(() => {
     const el = scrollRef.current
     if (!el) return
-    const minute = showsToday ? Math.max(0, nowRef.current - 120) : DEFAULT_START_HOUR * 60
-    el.scrollTop = minute * PX
+    // Start on a whole hour, a little above its line, so that hour's label isn't half hidden.
+    const hour = showsToday ? Math.max(0, Math.floor((nowRef.current - 120) / 60)) : DEFAULT_START_HOUR
+    el.scrollTop = Math.max(0, hour * 60 * PX - 10)
   }, [rangeKey, showsToday])
 
   const update = (next) => {
@@ -196,7 +198,7 @@ export function HoursGrid({ dayKeys, days, today, now, onToggle, onEdit, onAdd, 
       : {}
 
   const dragging = drag?.moved ? drag : null
-  const cols = `56px repeat(${dayKeys.length}, minmax(0, 1fr))`
+  const cols = `${dayKeys.length > 1 ? 64 : 56}px repeat(${dayKeys.length}, minmax(0, 1fr))`
 
   return (
     <div className={`hours ${dragging ? 'is-dragging' : ''}`} data-testid="hours-grid">
@@ -361,7 +363,7 @@ function DayColumn({ dayKey, day, today, nowMin, drag, hover, setHover, onAdd, o
         const t = b.task ?? b.preview.task
         const resizing = drag?.mode === 'resize' && drag.id === b.id && drag.target
         const end = resizing ? b.start + drag.target.duration : b.end
-        const height = Math.max((end - b.start) * PX, SNAP * PX) - 2
+        const height = Math.max((end - b.start) * PX, MIN_BLOCK) - 2
         const style = {
           top: b.start * PX + 1,
           height,
@@ -458,7 +460,7 @@ function DayColumn({ dayKey, day, today, nowMin, drag, hover, setHover, onAdd, o
       {ghost && (
         <div
           className="hour-ghost"
-          style={{ top: ghost.target.start * PX + 1, height: Math.max(ghost.length * PX, SNAP * PX) - 2 }}
+          style={{ top: ghost.target.start * PX + 1, height: Math.max(ghost.length * PX, MIN_BLOCK) - 2 }}
           data-testid="hour-ghost"
           aria-hidden="true"
         >

@@ -7,6 +7,7 @@ import {
   matchesProject,
   monthGrid,
   moveTaskTo,
+  periodSummary,
   previewDates,
   startOfWeek,
   weekDays,
@@ -106,5 +107,26 @@ describe('moving a task by drag and drop', () => {
   it('completed tasks are not moved', () => {
     const t = task({ id: 'x', dueDate: TODAY, completed: true, completedAt: '2026-12-03T09:00:00' })
     expect(moveTaskTo([t], 'x', '2026-12-05')[0].dueDate).toBe(TODAY)
+  })
+})
+
+describe('the summary row above the calendar', () => {
+  const tasks = [
+    task({ id: 'a', dueDate: TODAY, duration: 30 }),
+    task({ id: 'b', dueDate: TODAY, duration: 45, completed: true, completedAt: '2026-12-03T09:00:00' }),
+    task({ id: 'late', dueDate: '2026-12-01' }),
+    task({ id: 'gone', dueDate: TODAY, status: 'cancelled', duration: 600 }),
+    task({ id: 'gym', dueDate: '2026-12-04', duration: 60, repeat: { unit: 'week', interval: 1 } }),
+  ]
+  it('counts tasks, done, overdue and planned time for a week', () => {
+    const days = getPlannerDays(tasks, '2026-11-30', '2026-12-06', TODAY)
+    expect(periodSummary(days, weekDays(TODAY), TODAY)).toEqual({ tasks: 4, done: 1, overdue: 1, planned: 135, repeats: 0 })
+  })
+  it('counts repeats coming up, and only the days asked for', () => {
+    const grid = monthGrid(TODAY).flat()
+    const days = getPlannerDays(tasks, grid[0], grid.at(-1), TODAY)
+    const december = grid.filter((k) => k.startsWith('2026-12'))
+    // gym previews on Dec 11, 18, 25 (Jan 1 is outside December)
+    expect(periodSummary(days, december, TODAY)).toEqual({ tasks: 4, done: 1, overdue: 1, planned: 135 + 180, repeats: 3 })
   })
 })

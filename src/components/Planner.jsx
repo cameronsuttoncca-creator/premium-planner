@@ -6,7 +6,7 @@
 import { useState } from 'react'
 import { getPriority, getStatus } from '../lib/constants'
 import { addDays, fromDateKey, todayKey } from '../lib/dates'
-import { addMonthsToKey, getPlannerDays, monthGrid, startOfMonth, weekDays } from '../lib/planner'
+import { addMonthsToKey, getPlannerDays, monthGrid, periodSummary, startOfMonth, weekDays } from '../lib/planner'
 import { describeRepeat } from '../lib/repeat'
 import { formatDuration, formatTimeShort, plannedTime } from '../lib/time'
 import { isOpen } from '../lib/tasks'
@@ -147,6 +147,30 @@ const SUBTITLES = {
   month: 'Drag a task to another day to move it. Faint cards are repeats coming up.',
 }
 
+const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`
+
+/** Computer only: one line above the calendar about the week or month shown. */
+function PlannerSummary({ summary, period }) {
+  const s = summary
+  const parts = [
+    { text: plural(s.tasks, 'task'), testId: 'summary-tasks' },
+    s.tasks > 0 && { text: `${s.done} done`, testId: 'summary-done' },
+    s.overdue > 0 && { text: `${s.overdue} overdue`, tone: 'danger', testId: 'summary-overdue' },
+    s.planned > 0 && { text: `${formatDuration(s.planned)} planned`, testId: 'summary-planned' },
+    s.repeats > 0 && { text: `${plural(s.repeats, 'repeat')} coming up`, tone: 'faint', testId: 'summary-repeats' },
+  ].filter(Boolean)
+  return (
+    <p className="planner-summary" data-testid="planner-summary">
+      <span className="planner-summary-label">{period}</span>
+      {parts.map((p) => (
+        <span key={p.testId} className={`planner-summary-item ${p.tone ? `tone-${p.tone}` : ''}`} data-testid={p.testId}>
+          {p.text}
+        </span>
+      ))}
+    </p>
+  )
+}
+
 /** Planned minutes on a day, counting repeat previews (they're coming up for real). */
 function dayPlanned(day) {
   return plannedTime([...day.tasks, ...day.previews.map((p) => p.task)]).planned
@@ -210,6 +234,7 @@ export function PlannerView({ tasks, projects, now, initialDate, onAdd, onMove, 
   const unit = isMonth ? 'month' : oneDay ? 'day' : 'week'
   const thisLabel = isMonth ? 'This month' : oneDay ? 'Today' : 'This week'
   const cardProps = { today, projectsById, onToggle: itemProps.onToggle, onEdit: itemProps.onEdit, drag }
+  const shownKeys = isMonth ? grid.flat().filter((k) => k.startsWith(month)) : oneDay ? [anchor] : week
 
   return (
     <div className="view is-wide">
@@ -279,6 +304,8 @@ export function PlannerView({ tasks, projects, now, initialDate, onAdd, onMove, 
         {toolbar}
       </div>
 
+      {!narrow && <PlannerSummary summary={periodSummary(days, shownKeys, today)} period={isMonth ? fmt(`${month}-01`, { month: 'long' }) : `Week of ${fmt(week[0], { month: 'short', day: 'numeric' })}`} />}
+
       {mode === 'hours' ? (
         <HoursGrid
           dayKeys={oneDay ? [anchor] : week}
@@ -337,7 +364,7 @@ export function PlannerView({ tasks, projects, now, initialDate, onAdd, onMove, 
           })}
         </div>
       ) : (
-        <>
+        <div className={narrow ? undefined : 'planner-layout'}>
           <div className="month-grid" role="group" aria-label="Month calendar">
             {week.map((key) => (
               <div key={key} className="month-weekday" aria-hidden="true">
@@ -395,7 +422,7 @@ export function PlannerView({ tasks, projects, now, initialDate, onAdd, onMove, 
             })}
           </div>
 
-          <section className="day-panel" aria-label={`Tasks on ${longDay(selectedDay)}`}>
+          <section className={`day-panel ${narrow ? '' : 'dash-card'}`} aria-label={`Tasks on ${longDay(selectedDay)}`}>
             <header className="day-panel-head">
               <h2>
                 {longDay(selectedDay)}
@@ -429,7 +456,7 @@ export function PlannerView({ tasks, projects, now, initialDate, onAdd, onMove, 
               </section>
             )}
           </section>
-        </>
+        </div>
       )}
     </div>
   )

@@ -797,6 +797,28 @@ await step('Planner: next month shows a preview of a monthly bill', async () => 
   await page.getByRole('button', { name: 'This month' }).click()
 })
 
+await step('Planner (computer): summary row, day panel beside the calendar (below it on a small screen)', async () => {
+  const summary = page.getByTestId('planner-summary')
+  const monthName = new Date().toLocaleDateString(undefined, { month: 'long' })
+  assert.match(await summary.textContent(), new RegExp(`^${monthName}\\d+ tasks?`))
+  assert.match(await page.getByTestId('summary-done').textContent(), /^\d+ done$/)
+  if (plus(-1).slice(0, 7) === TODAY.slice(0, 7)) assert.match(await page.getByTestId('summary-overdue').textContent(), /^\d+ overdue$/)
+  const grid = await page.locator('.month-grid').boundingBox()
+  let panel = await page.locator('.day-panel').boundingBox()
+  assert.ok(panel.x >= grid.x + grid.width, 'panel beside the calendar at 1280px')
+  await page.setViewportSize({ width: 1100, height: 820 })
+  panel = await page.locator('.day-panel').boundingBox()
+  const grid2 = await page.locator('.month-grid').boundingBox()
+  assert.ok(panel.y >= grid2.y + grid2.height, 'panel below the calendar at 1100px')
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await page.screenshot({ path: `${OUT}/92-planner-month-wide.png` })
+  await page.getByRole('button', { name: 'Week', exact: true }).click()
+  assert.match(await summary.textContent(), /^Week of /)
+  await page.screenshot({ path: `${OUT}/93-planner-week-wide.png` })
+  await page.getByRole('button', { name: 'Month', exact: true }).click()
+  await page.setViewportSize({ width: 1280, height: 820 })
+})
+
 // ---------- Times & duration ----------
 const durationButton = (label) => page.getByRole('dialog').locator('label.segment').filter({ hasText: new RegExp(`^${label}$`) })
 const todaySection = () => page.locator('.task-section').filter({ has: page.locator('h3', { hasText: /^Today\d/ }) })
@@ -1538,6 +1560,22 @@ await step('Hours: completed tasks are dimmed and stay put; repeats show as prev
   }
   await centerOn(13 * 60)
   await page.screenshot({ path: `${OUT}/32-hours-week.png` })
+})
+
+await step('Hours (computer): "Anytime" isn\'t cut off; a 15-minute task is tall enough to read', async () => {
+  const label = page.locator('.hours-anytime-label')
+  assert.ok(await label.evaluate((el) => el.scrollWidth <= el.clientWidth), 'Anytime label fits')
+  await centerOn(10 * 60)
+  await hourBlock('Deep work').getByRole('button', { name: /^Deep work,/ }).click()
+  await page.getByRole('dialog').locator('.segment', { hasText: /^15m$/ }).click()
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  const block = hourBlock('Deep work')
+  const h = (await block.boundingBox()).height
+  assert.ok(h >= 17, `15-minute block is ${h}px tall`)
+  assert.ok(await block.locator('.hour-title').evaluate((el) => el.getBoundingClientRect().height >= 14), 'title has room')
+  await block.getByRole('button', { name: /^Deep work,/ }).click()
+  await page.getByRole('dialog').locator('.segment', { hasText: /^1h$/ }).click()
+  await page.getByRole('button', { name: 'Save changes' }).click()
 })
 
 await step('Hours: phone shows one day at a time with day arrows', async () => {

@@ -4,6 +4,7 @@
 import { addDays, fromDateKey, toDateKey } from './dates'
 import { compareTasks, isOpen } from './tasks'
 import { stepDate, nextDueDate, withAnchor } from './repeat'
+import { plannedTime } from './time'
 
 /** The Monday on or before a date. */
 export function startOfWeek(key) {
@@ -96,4 +97,23 @@ export function moveTaskTo(tasks, id, dateKey, now = new Date()) {
     if (t.id !== id || t.dueDate === dateKey || !isOpen(t)) return t
     return { ...t, dueDate: dateKey, repeat: withAnchor(t.repeat, dateKey), updatedAt: now.toISOString() }
   })
+}
+
+/**
+ * The summary row above the calendar on a computer: for the days shown (`keys`), how many
+ * tasks, how many done, how many overdue, minutes planned (repeat previews count, as in the
+ * day totals) and how many repeats are coming up.
+ */
+export function periodSummary(days, keys, today) {
+  const out = { tasks: 0, done: 0, overdue: 0, planned: 0, repeats: 0 }
+  for (const key of keys) {
+    const day = days[key]
+    if (!day) continue
+    out.tasks += day.tasks.length
+    out.done += day.tasks.filter((t) => t.completed).length
+    out.overdue += day.tasks.filter((t) => isOpen(t) && t.dueDate < today).length
+    out.planned += plannedTime([...day.tasks, ...day.previews.map((p) => p.task)]).planned
+    out.repeats += day.previews.length
+  }
+  return out
 }

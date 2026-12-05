@@ -5787,3 +5787,237 @@ input.habit-amount {
     margin-bottom: 0;
   }
 }
+
+/* ---------- Planner on a computer (Step 30) ---------- */
+@media (min-width: 761px) {
+  /* Both filters the same size. */
+  .planner-toolbar {
+    margin-bottom: 14px;
+  }
+
+  .planner-toolbar select {
+    height: 36px;
+    padding-top: 0;
+    padding-bottom: 0;
+    font-size: 13px;
+  }
+
+  /* One line about the week or month shown. */
+  .planner-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 0;
+    margin: 0 0 14px;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  .planner-summary-label {
+    margin-right: 14px;
+    font-weight: 650;
+    color: var(--text);
+  }
+
+  .planner-summary-item + .planner-summary-item::before {
+    content: '·';
+    margin: 0 10px;
+    color: var(--text-faint);
+  }
+
+  .planner-summary-item.tone-danger {
+    color: var(--danger);
+    font-weight: 600;
+  }
+
+  .planner-summary-item.tone-faint {
+    color: var(--text-faint);
+  }
+
+  /* Month: one joined white calendar, with thin lines between the days. */
+  .month-grid {
+    gap: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--card-shadow);
+    overflow: hidden;
+  }
+
+  .month-weekday {
+    padding: 10px 10px 9px;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+  }
+
+  .month-cell {
+    min-height: 116px;
+    border: 0;
+    border-radius: 0;
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .month-cell:nth-child(7n) {
+    border-right: 0;
+  }
+
+  .month-cell:nth-last-child(-n + 7) {
+    border-bottom: 0;
+  }
+
+  .month-cell:hover {
+    background: var(--surface-hover);
+  }
+
+  .month-cell.is-outside {
+    background: var(--bg);
+  }
+
+  .month-cell.is-selected {
+    background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+
+  .month-cell.is-drop {
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+
+  /* Month: the calendar on the left, the chosen day's panel on the right. */
+  .planner-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 20px;
+    align-items: start;
+  }
+
+  .planner-layout .day-panel {
+    position: sticky;
+    top: 36px; /* just below the top bar */
+    max-height: calc(100vh - 100px);
+    overflow-y: auto;
+    margin: 0;
+  }
+
+  .planner-layout .day-panel-head {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    margin-bottom: 8px;
+  }
+
+  .planner-layout .day-panel-head h2 {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 17px;
+  }
+
+  .planner-layout .day-panel-total {
+    margin: 0;
+    font-size: 12px;
+  }
+
+  .planner-layout .day-panel .task-section {
+    margin-top: 8px;
+  }
+
+  .planner-layout .day-panel .preview-list {
+    max-width: none;
+  }
+
+  /* Compact task rows in the narrow day panel: the priority word is left out (the circle's
+     colour shows it) and the edit buttons float over the row's corner on hover. */
+  .planner-layout .task {
+    position: relative;
+  }
+
+  .planner-layout .task-row {
+    gap: 10px;
+    padding: 9px 10px;
+  }
+
+  .planner-layout .task-meta {
+    gap: 4px 10px;
+    font-size: 12px;
+  }
+
+  .planner-layout .meta-priority {
+    display: none;
+  }
+
+  .planner-layout .task-actions {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    padding: 2px;
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    box-shadow: var(--card-shadow);
+  }
+
+  /* Week: one joined white board, a column per day. */
+  .week-grid {
+    gap: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--card-shadow);
+    overflow-x: auto;
+    padding: 0;
+  }
+
+  .day-col {
+    min-height: 520px;
+    padding: 10px 8px;
+    border: 0;
+    border-radius: 0;
+    border-right: 1px solid var(--border);
+  }
+
+  .day-col:last-child {
+    border-right: 0;
+  }
+
+  .day-col.is-past {
+    background: var(--bg);
+  }
+
+  .day-col.is-today {
+    background: color-mix(in srgb, var(--accent) 4%, var(--surface));
+    box-shadow: inset 0 3px 0 var(--accent);
+  }
+
+  .day-col.is-drop {
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+
+  /* Hours: a softer shadow under the day names on the light page. */
+  .hours {
+    box-shadow: var(--card-shadow);
+  }
+
+  .hours-top {
+    box-shadow: 0 4px 8px -6px rgba(20, 32, 60, 0.25);
+  }
+}
+
+/* A smaller computer screen: the day panel goes back below the calendar, so the days stay wide. */
+@media (min-width: 761px) and (max-width: 1199px) {
+  .planner-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .planner-layout .day-panel {
+    position: static;
+    max-height: none;
+  }
+}
+
+@media (min-width: 1200px) and (max-width: 1359px) {
+  .planner-layout {
+    grid-template-columns: minmax(0, 1fr) 270px;
+    gap: 16px;
+  }
+}
