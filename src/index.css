@@ -30,6 +30,18 @@
   --success: #4fd1a5;
   --success-soft: rgba(79, 209, 165, 0.12);
   --info: #6cb6ff;
+  --waiting: #b794f6;
+
+  /* Categories in a split bar (largest first), then "Other" */
+  --cat-1: #338ced;
+  --cat-2: #e76624;
+  --cat-3: #00a888;
+  --cat-4: #d28e05;
+  --cat-other: #6b7a9c;
+
+  /* Chart series (checked for colour-blind readers against the card colour) */
+  --series-income: #5b8cff;
+  --series-spending: #e76624;
 
   --radius: 12px;
   --radius-sm: 8px;
@@ -254,7 +266,7 @@ h3 {
 
 .button-danger {
   background: var(--danger);
-  color: #1a0a0d;
+  color: var(--on-danger, #1a0a0d);
 }
 
 .button-danger:hover {
@@ -393,7 +405,7 @@ h3 {
 }
 
 .section-title.tone-waiting {
-  color: #b794f6;
+  color: var(--waiting);
 }
 
 .section-title.tone-success {
@@ -1622,22 +1634,210 @@ input[type='number'] {
   color: var(--accent-hover);
 }
 
-.dash-top {
+/* Computer Dashboard: three columns of cards (Step 27). */
+.dash-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
-  gap: 16px;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 16px;
   align-items: start;
 }
 
-.dash-bottom {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
+.dash-col {
+  min-width: 0;
 }
 
-.dash-side .dash-card:last-child {
-  margin-bottom: 16px;
+.dash-card-foot {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.dash-period {
+  flex: none;
+  width: auto;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.dash-period:hover {
+  background: var(--surface-2);
+}
+
+.dash-period-text {
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+.dash-hero {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 14px;
+}
+
+.dash-hero-value {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.dash-hero-value.tone-danger {
+  color: var(--danger);
+}
+
+.dash-hero-caption {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* Cash flow: income and spending as two bars. */
+.dash-bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.dash-bar-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) 64px;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.dash-bar-amount {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-bar-label {
+  color: var(--text-muted);
+}
+
+.dash-bar-track {
+  height: 14px;
+}
+
+.dash-bar-fill {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+}
+
+.dash-bar-fill.is-income {
+  background: var(--series-income);
+}
+
+.dash-bar-fill.is-spending {
+  background: var(--series-spending);
+}
+
+/* Spending: one bar split into the biggest categories, with a list below. */
+.dash-segments {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+
+.dash-segment {
+  flex-basis: 0;
+  min-width: 2px;
+}
+
+.dash-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.dash-legend-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dash-legend-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dash-legend-amount {
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-swatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.dash-segment.is-1,
+.dash-swatch.is-1 {
+  background: var(--cat-1);
+}
+
+.dash-segment.is-2,
+.dash-swatch.is-2 {
+  background: var(--cat-2);
+}
+
+.dash-segment.is-3,
+.dash-swatch.is-3 {
+  background: var(--cat-3);
+}
+
+.dash-segment.is-4,
+.dash-swatch.is-4 {
+  background: var(--cat-4);
+}
+
+.dash-segment.is-other,
+.dash-swatch.is-other {
+  background: var(--cat-other);
+}
+
+.dash-note {
+  margin: 12px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.dash-note.tone-danger {
+  color: var(--danger);
+}
+
+/* Accounts: each group with its total, then its accounts. */
+.dash-account-group + .dash-account-group {
+  margin-top: 12px;
+}
+
+.dash-account-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 4px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
 
 .dash-alert {
@@ -2326,11 +2526,6 @@ button.dash-title:hover {
 
   .month-chip .plan-text {
     display: none;
-  }
-
-  .dash-top,
-  .dash-bottom {
-    grid-template-columns: 1fr;
   }
 
   .week-strip {
@@ -4215,14 +4410,14 @@ input.habit-amount {
 /* Colours checked for colour-blind readers against the card colour. */
 .chart-swatch.is-income,
 .chart-bar-income {
-  background: #5b8cff;
-  fill: #5b8cff;
+  background: var(--series-income);
+  fill: var(--series-income);
 }
 
 .chart-swatch.is-spending,
 .chart-bar-spending {
-  background: #e76624;
-  fill: #e76624;
+  background: var(--series-spending);
+  fill: var(--series-spending);
 }
 
 .chart-band {
@@ -4343,6 +4538,10 @@ input.habit-amount {
 }
 
 @media (max-width: 760px) {
+  .desk-bar {
+    display: none;
+  }
+
   :root {
     --tab-height: 62px;
     --tab-space: calc(var(--tab-height) + env(safe-area-inset-bottom, 0px));
@@ -4438,10 +4637,6 @@ input.habit-amount {
     animation: fade-only 0.15s ease-out;
   }
 
-  /* Search lives in the top bar on a phone, not in the More panel. */
-  .sidebar.is-open .search-box {
-    display: none;
-  }
 
   /* The top bar while searching. */
   .top-bar.is-searching {
@@ -5230,4 +5425,144 @@ input.habit-amount {
 
 .dash-insights {
   font-size: 13px;
+}
+
+/* ==========================================================
+   DESKTOP LOOK (Step 27): a light page with white cards and a dark sidebar.
+   The phone keeps the dark look. The same colour names are used,
+   so every page follows; the sidebar keeps the dark values.
+   ========================================================== */
+@media (min-width: 761px) {
+  :root {
+    --bg: #f2f4f8;
+    --surface: #ffffff;
+    --surface-2: #eef1f6;
+    --surface-hover: #f5f7fb;
+    --border: #e1e6ee;
+    --border-strong: #cbd3df;
+
+    --text: #1d2738;
+    --text-muted: #556178;
+    --text-faint: #737f95;
+
+    --accent: #2f6bed;
+    --accent-hover: #2458cc;
+    --accent-soft: rgba(47, 107, 237, 0.1);
+
+    --danger: #d23048;
+    --critical: #c4162f;
+    --danger-soft: rgba(210, 48, 72, 0.08);
+    --warning: #b26a00;
+    --success: #0d8a5f;
+    --success-soft: rgba(13, 138, 95, 0.09);
+    --info: #2a78c7;
+    --waiting: #7b4bd4;
+    --on-danger: #ffffff;
+
+    --series-income: #2f6bed;
+    --series-spending: #e0601f;
+
+    --cat-1: #257de0;
+    --cat-2: #f47230;
+    --cat-3: #00b894;
+    --cat-4: #f2a600;
+    --cat-other: #a3adbd;
+
+    --shadow: 0 12px 32px rgba(20, 32, 60, 0.14);
+    --card-shadow: 0 1px 2px rgba(20, 32, 60, 0.06);
+
+    color-scheme: light;
+  }
+
+  /* The sidebar stays dark, like before. */
+  .sidebar {
+    --bg: #0b1324;
+    --sidebar: #0e1830;
+    --surface: #17233f;
+    --surface-2: #1d2a4a;
+    --surface-hover: #1e2e52;
+    --border: #1f2e4f;
+    --border-strong: #2f4573;
+    --text: #e8edf7;
+    --text-muted: #a3b0cc;
+    --text-faint: #6f7ea1;
+    --accent: #5b8cff;
+    --accent-hover: #7aa2ff;
+    --accent-soft: rgba(91, 140, 255, 0.14);
+    color-scheme: dark;
+    color: var(--text);
+    border-right: 0;
+  }
+
+  /* The page you're on: a blue bar along its left edge. */
+  .sidebar .nav-item {
+    position: relative;
+  }
+
+  .sidebar .nav-item.is-active::before {
+    content: '';
+    position: absolute;
+    left: -14px;
+    top: 6px;
+    bottom: 6px;
+    width: 4px;
+    border-radius: 0 4px 4px 0;
+    background: var(--accent);
+  }
+
+  .sidebar .nav-item.is-active {
+    background: var(--surface);
+  }
+
+  /* The slim white bar along the top, with search. It stays put while the page scrolls. */
+  .desk-bar {
+    position: sticky;
+    top: -40px; /* the page's top padding */
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin: -40px -48px 32px;
+    padding: 10px 48px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .desk-bar .search-box {
+    width: min(440px, 100%);
+    margin: 0;
+    background: var(--surface-2);
+    border-color: transparent;
+  }
+
+  .desk-bar .search-box:focus-within {
+    background: var(--surface);
+    border-color: var(--accent);
+  }
+
+  /* Dashboard cards: a small capital-letter title, one big number, one small chart, a link at the bottom. */
+  .dash-card {
+    padding: 20px 22px;
+  }
+
+  .dash-card-head h2 {
+    white-space: nowrap;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .dashboard.view.is-wide {
+    max-width: 1280px;
+  }
+
+  /* White cards sit on the grey page with a light edge and soft shadow. */
+  .card,
+  .dash-card,
+  .chart-card,
+  .finance-card,
+  .bill-stat {
+    box-shadow: var(--card-shadow);
+  }
 }

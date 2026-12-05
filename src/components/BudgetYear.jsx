@@ -11,7 +11,6 @@ import { dropEmpty, gridRow, keep, monthlyTotals } from '../lib/moneyTabs'
 import { Stat } from './Budget'
 import { ReportTable } from './Report'
 
-const HEIGHT = 220
 const PAD = { top: 16, right: 12, bottom: 30, left: 56 }
 
 export function BudgetYear({ budget, now }) {
@@ -82,7 +81,7 @@ export function BudgetYear({ budget, now }) {
 }
 
 /** Two bars a month (income, then spending), drawn with SVG. Hover, tap or use the arrow keys to see a month's numbers. */
-function IncomeSpendingChart({ months }) {
+export function IncomeSpendingChart({ months, height: HEIGHT = 220, showTable = true }) {
   const wrap = useRef(null)
   const [width, setWidth] = useState(600)
   const [active, setActive] = useState(null)
@@ -198,7 +197,8 @@ function IncomeSpendingChart({ months }) {
           </div>
         )}
       </div>
-      <details className="chart-table">
+      {showTable && (
+        <details className="chart-table">
         <summary>Show as table</summary>
         <table className="bill-table">
           <thead>
@@ -223,6 +223,7 @@ function IncomeSpendingChart({ months }) {
           </tbody>
         </table>
       </details>
+      )}
     </div>
   )
 }

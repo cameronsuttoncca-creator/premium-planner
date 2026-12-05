@@ -143,12 +143,15 @@ export default function App() {
             setProjectForm({})
           }}
           syncStatus={<SyncStatus sync={sync} now={now} onOpenSettings={() => selectView('settings')} />}
-          search={<SearchBox ref={searchRef} query={query} onChange={setQuery} onSubmit={() => selectView('search')} />}
         />
         {moreOpen && <div className="more-backdrop" onClick={() => setMoreOpen(false)} aria-hidden="true" />}
         <TabBar view={shownView} counts={counts} moreOpen={moreOpen} onSelect={selectView} onMore={() => setMoreOpen((o) => !o)} />
 
         <main className="main">
+          {/* Computer only: the slim bar along the top of the page, with search. */}
+          <header className="desk-bar">
+            <SearchBox ref={searchRef} query={query} onChange={setQuery} onSubmit={() => selectView('search')} />
+          </header>
           {planner.loadProblem && (
             <div className="notice tone-danger" role="alert">
               {planner.loadProblem}{' '}

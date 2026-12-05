@@ -64,6 +64,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D43 | Investments and Monthly Report | Both are **read live from the spreadsheet** (read-only), like Net worth, Debt, Savings and Goals. **Investments** is a fifth tab in Other Financials: total, each account (institution, type, balance, "balance updated", contributions this year, notes) and the funds it holds (ticker, name, shares). Balances are the ones typed into the spreadsheet; they don't follow the market. The Dashboard's Other Financials card gains an **Investments** line. **Monthly Report** is its own page (sidebar / More): the spreadsheet's "Monthly Reports" tab shown as cards (income, spending, budget comparison, savings, net worth, debt & investments, insights) with Income, Spending, Net cash flow and Savings rate on top. It shows the month picked on the spreadsheet's Main Dashboard; the values are shown exactly as the spreadsheet shows them. On a phone, report tables become stacked rows | Approved by Cameron ("Tab in Other Financials", "Read the spreadsheet's tab", "Its own page", "Add Investments line") |
 | D44 | Phone fixes: More, search, keyboard | Phone only (the computer is unchanged). **More slides up from the bottom** as a panel resting on the tabs, with the page dimmed above (tap the dimmed page, swipe the top down, or tap More again to close). **Search moved out of More into the top bar**: the magnifying glass turns the top bar into a search box with Cancel; results show as you type; Enter hides the keyboard; Cancel or picking a tab closes it and clears it. **Pop-up forms (task, bill, habit, routine, project) no longer jump into the first box**, so the keyboard stays away until you tap a field | Approved by Cameron (option A, "Search in the top bar") |
 | D45 | Money tabs from the spreadsheet | All **read live from the spreadsheet** (read-only), like the other finance tabs. **Accounts** is the first tab in Other Financials: the spreadsheet's totals on top (Available cash, Total assets, …), then accounts grouped as Cash & savings, Credit cards, Investments & retirement and Loans, each with its balance, limit and how much is used (cards), and "Updated X days ago" (shown in amber after 30 days). **Credit card rewards** (from Financial Overview) show on each card with their $ value; the **card of the month** is outlined, labelled and first in Credit cards. **Budget has a Month / Year switch**: Year shows income, spending and net so far, a bar chart of income vs spending each month (hover, tap or arrow keys for a month's numbers; Show as table), income by month and by source (Income Tracker) and spending by category per month (Expense Tracker). **Monthly Report has a Month / Year switch**: Year shows the Annual Financial Summary (key figures, wealth snapshot, month by month, this year vs last year, categories). The **Dashboard gains a "Money insights" card**: Emergency cover and Debt payments ÷ income (Financial Overview) plus the spreadsheet's insight lines (Main Dashboard); on a phone it starts hidden (Edit Home), even on a phone that already saved its Home choices. On a phone, the wide month-by-month tables become short lists (totals and averages) | Approved by Cameron ("Tab in Other Financials", "Month / Year switch", "New 'Money insights' card", "Yes, in the Accounts tab") |
+| D46 | Desktop redesign, in the style of QuickBooks Online | Computer only (the phone keeps its dark look). Cameron asked for the desktop to look like QuickBooks; it follows the **style** (not an exact copy of their name, logo, colours or screens). **A light page** (white cards on pale grey) with **a dark sidebar**, a blue bar marking the page you're on, **our blue kept** as the highlight colour. **Search moved into a slim white bar along the top** of the page. **The Dashboard is three columns of cards**, each with a small capital-letter title, one big number, one small chart and its link at the bottom: Today and Your stats; **Cash flow** (net, income and spending bars, This month / Last month), **Spending** (total against the plan, a split bar of the biggest categories with a list, This month / Last month), Bills and Other Financials; **Accounts** (available cash and each group with its total), **Income vs spending** (last 6 months, column chart) and Money insights. A split bar was used for spending, not a donut, because amounts are easier to compare that way. Rolled out step by step: colours, sidebar, top bar and Dashboard first, then one page per step | Approved by Cameron ("Light, dark sidebar", "Keep our blue", "Yes, add mini charts", "Dashboard first") |
 | D13 | Spreadsheet task import | One-time import of all 25 tasks (Scheduled Date → due date, Description → notes, Task ID + repeat info noted in notes). The import file is kept **out of** the public repo | Personal financial details must never be in public code |
 
 **Small decisions Claude made (please review; easy to change):**
@@ -196,7 +197,9 @@ A personal productivity and life-management app: **one place to manage the impor
 | 24 | Investments tab (Other Financials) and Monthly Report page, live from the spreadsheet | ✅ Built & tested |
 | 25 | Phone fixes: More slides up, search in the top bar, forms open without the keyboard | ✅ Built & tested |
 | 26 | Money tabs from the spreadsheet: Accounts with card rewards, Budget Year view, Report Year view, Money insights (wish list 1–5) | ✅ Built & tested |
-| 27 | Subscription History in Bills (wish list 17) | ⏳ Next (discuss first) |
+| 27 | Desktop redesign, step 1: light page, dark sidebar, top search bar, Dashboard cards with mini charts | ✅ Built & tested |
+| 28 | Desktop redesign, next pages (one per step, with Cameron's OK after each) | ⏳ Next (discuss first) |
+| 29 | Subscription History in Bills (wish list 17) | Planned (discuss first) |
 
 ---
 
@@ -223,7 +226,7 @@ premium-planner/
     ├── App.jsx             ← puts the sidebar, screens and pop-ups together
     ├── index.css           ← the whole design system (colors, spacing, layout)
     ├── components/         ← visual pieces
-    │   ├── Sidebar.jsx     ← left navigation (pages + Projects)
+    │   ├── Sidebar.jsx     ← left navigation (pages + Projects) and the search box (in the top bar on a computer)
     │   ├── Views.jsx       ← Today, Upcoming, Completed, Settings & Backup screens
     │   ├── TaskItem.jsx    ← one task row + a section of tasks
     │   ├── TaskForm.jsx    ← add / edit pop-up
@@ -244,6 +247,7 @@ premium-planner/
     │   ├── Finance.jsx     ← Other Financials page (Net worth, Debt, Savings, Goals, Investments tabs) + its Dashboard card
     │   ├── Report.jsx      ← Monthly Report page (the spreadsheet's Monthly Reports tab as cards) and its Year view
     │   ├── NetWorthChart.jsx ← the net worth line chart (hover, keyboard, table view)
+    │   ├── DashMoney.jsx   ← computer Dashboard money cards: Cash flow, Spending, Income vs spending, Accounts
     │   ├── BudgetYear.jsx  ← Budget's Year view: income vs spending bar chart, income and spending tables
     │   ├── Install.jsx     ← "Install on this device" card + "new version is ready" bar
     │   ├── Habits.jsx      ← Habits & Routines page, habit/routine forms, Dashboard summary card
@@ -279,6 +283,8 @@ premium-planner/
         ├── finance.js      ← reads the Net Worth, Debt Payoff, Savings and Financial Goals tabs
         ├── moneyTabs.js    ← reads Account Balances, Financial Overview, Income/Expense Tracker, Annual Financial Summary and Main Dashboard insights
         ├── moneyTabs.test.js ← tests for reading those tabs (11 checks)
+        ├── dashMoney.js    ← numbers for those cards (biggest spending categories, recent months)
+        ├── dashMoney.test.js ← tests for them (2 checks)
         ├── chart.js        ← small helpers shared by the charts (round-number side labels)
         ├── finance.test.js ← tests for reading those tabs (10 checks)
         ├── appInstall.js   ← starts the offline helper, spots new versions, the Install button
@@ -432,12 +438,14 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 24 | Dec 4, 2026 | Investments tab in Other Financials (accounts, holdings, Dashboard line) and a Monthly Report page, both read live from the spreadsheet; phone tabs fit; 9 new logic tests (198), 2 new browser checks plus additions (182) |
 | Step 25 | Dec 5, 2026 | Phone fixes: More is a bottom panel, search in the top bar, forms open without the keyboard; phone checks rewritten, 182 in all |
 | Step 26 | Dec 5, 2026 | Money tabs: Accounts tab with card rewards and card of the month, Budget Month / Year switch with an income vs spending chart, Monthly Report Year view, Dashboard Money insights card; 11 new logic tests (209), 3 new browser checks plus additions (185) |
+| Step 27 | Dec 5, 2026 | Desktop redesign step 1 (QuickBooks style): light page, dark sidebar, search in a top bar, Dashboard as three columns of cards with Cash flow, Spending, Income vs spending and Accounts; phone unchanged; 2 new logic tests (211), desktop browser checks rewritten (185) |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
 
 ## 7. Outstanding issues & limitations
 
+- **Desktop redesign in progress:** every page already has the light colours, but only the Dashboard has the new card layout so far; the other pages get theirs one step at a time. Some category colour tags were picked for the dark look and are a little faint on white until their page's step. The Dashboard's Cash flow, Spending and Income vs spending cards use your transactions (as on the Budget page); Accounts uses the spreadsheet's Account Balances tab.
 - **Without sync, data lives in one browser.** With sync on, a copy is kept in your Google Drive. Backup files are still a good extra safety net.
 - **Monthly Report** shows one month at a time: the month picked on the spreadsheet's Main Dashboard (change it there, then Refresh now). Its **Year view**, the **Accounts** tab, the **Budget Year view** and **Money insights** are read-only too: they need the tab names **Account Balances**, **Financial Overview**, **Income Tracker**, **Expense Tracker**, **Annual Financial Summary** and **Main Dashboard**. Rewards are matched to accounts by the Financial Overview's Ledger Account column. On a phone, per-month spending by category isn't listed (the chart shows the monthly totals). **Investment balances** are the ones typed into the spreadsheet; they don't follow the market.
 - Opening the app in **two browser tabs at once** can cause one tab to overwrite the other's changes. Use one tab.

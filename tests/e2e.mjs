@@ -1928,14 +1928,20 @@ await step('Budget: importing again replaces the transactions; a plan file sets 
   assert.equal(await budgetRow('Pet Care').getAttribute('data-status'), 'over') // $60 spent of $50
 })
 
-await step('Dashboard: Budget card shows spending against the plan and categories needing attention', async () => {
+await step('Dashboard (computer): Spending and Cash flow cards show this month against the plan, with a This month / Last month switch', async () => {
   await page.locator('.nav-item', { hasText: 'Dashboard' }).click()
-  const card = page.getByRole('region', { name: 'Budget' })
-  const short = new Date().toLocaleDateString(undefined, { month: 'long' })
-  assert.match(await card.getByTestId('budget-summary').textContent(), new RegExp(`${short}: \\$570 of \\$625 spent \\(91%\\)`))
-  const alerts = await card.getByTestId('budget-alert').allTextContents()
-  assert.match(alerts[0], /Gas.*Over/)
-  assert.match(alerts.join('|'), /Groceries.*Near limit/)
+  const card = page.getByTestId('dash-card-spending')
+  const month = new Date().toLocaleDateString(undefined, { month: 'long' })
+  assert.equal(await card.getByTestId('dash-spending').textContent(), '$570of $625 planned · 91%')
+  const rows = await card.getByTestId('dash-spending-row').allTextContents()
+  assert.ok(rows.length >= 2 && rows.length <= 5, `${rows.length} rows`)
+  assert.match(await card.getByTestId('dash-over').textContent(), /categor(y is|ies are) over budget/)
+  assert.match(await page.getByTestId('dash-cash-flow').textContent(), new RegExp(`(Kept|Overspent) in ${month}`))
+  // The period switch shows last month instead.
+  const last = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1).toLocaleDateString(undefined, { month: 'long' })
+  await page.getByLabel('Cash flow period').selectOption({ label: 'Last month' })
+  await page.getByTestId('dash-card-cash-flow').getByText(new RegExp(last)).first().waitFor()
+  await page.getByLabel('Cash flow period').selectOption({ label: 'This month' })
   await card.scrollIntoViewIfNeeded()
   await page.screenshot({ path: `${OUT}/43-dashboard-budget.png` })
   await card.getByRole('button', { name: 'Open Budget' }).click()
@@ -2678,6 +2684,17 @@ await step('Other Financials: the Dashboard card shows net worth, total debt, de
   assert.match(await insights.textContent(), /^Emergency cover3\.0 moDebt payments ÷ income20%For March 2027/)
   assert.deepEqual(await page.getByTestId('money-insight').allTextContents(), ['Cash flow: March net -$300.', 'Budget: Snacks is over budget.'])
   await page.locator('section.dash-card', { has: insights }).screenshot({ path: `${OUT}/88-money-insights.png` })
+  // Accounts (computer): available cash, then each group with its total.
+  assert.equal(await page.getByTestId('dash-accounts').textContent(), '$1,500Available cash')
+  assert.deepEqual(await page.getByTestId('dash-account-group').locator('h3').allTextContents(), [
+    'Cash & savings$1,500.00',
+    'Credit cards$140.00',
+    'Investments & retirement$1,500.00',
+    'Loans$2,000.00',
+  ])
+  await page.getByRole('button', { name: 'Open Accounts' }).click()
+  await page.getByTestId('accounts-tab').waitFor()
+  await page.locator('.nav-item', { hasText: 'Dashboard' }).click()
   await page.getByRole('button', { name: 'Open Monthly Report' }).click()
   await page.getByRole('heading', { name: /Monthly Report: March 2027/, level: 1 }).waitFor()
   await page.locator('.nav-item', { hasText: 'Dashboard' }).click()
@@ -3123,22 +3140,29 @@ await step('Phone: category rows fit the screen; tapping one opens a full-screen
   assert.equal(await rows.count(), before.length)
 })
 
-await step('Desktop is unchanged: no tabs, no top bar, the sidebar shows', async () => {
+await step('Desktop: no tabs or phone top bar; the dark sidebar on a light page, with search in a bar along the top', async () => {
   assert.equal(await page.locator('.tab-bar').isVisible(), false)
   assert.equal(await page.locator('.top-bar').isVisible(), false)
   assert.equal(await page.locator('.sidebar').isVisible(), true)
+  const colour = (sel) => page.locator(sel).first().evaluate((el) => getComputedStyle(el).backgroundColor)
+  assert.equal(await colour('body'), 'rgb(242, 244, 248)', 'light page')
+  assert.equal(await colour('.sidebar'), 'rgb(14, 24, 48)', 'dark sidebar')
+  assert.equal(await page.locator('.desk-bar').getByRole('searchbox', { name: 'Search tasks' }).count(), 1)
+  assert.equal(await page.locator('.sidebar').getByRole('searchbox').count(), 0)
 })
 
-await step('Desktop Dashboard: Your stats sits under Today in the left column; bills and money on the right', async () => {
+await step('Desktop Dashboard: three columns of cards (tasks · money this month · accounts), links at the bottom of each card', async () => {
   await page.locator('.nav-item', { hasText: 'Dashboard' }).first().click()
-  const main = page.locator('.dash-main')
-  const side = page.locator('.dash-side')
-  assert.equal(await main.locator('.dash-card', { hasText: 'Your stats' }).count(), 1)
-  assert.equal(await side.locator('.dash-card', { hasText: 'Your stats' }).count(), 0)
-  assert.equal(await side.locator('.dash-card', { hasText: 'Bills & payments' }).count(), 1)
-  const mainBox = await main.boundingBox()
-  const sideBox = await side.boundingBox()
-  assert.ok(mainBox.x < sideBox.x, 'the stats column is on the left')
+  const cols = page.locator('.dash-grid').first().locator('.dash-col')
+  assert.equal(await cols.count(), 3)
+  const titles = async (i) => cols.nth(i).locator('.dash-card-head h2').allTextContents()
+  assert.deepEqual(await titles(0), ['Today', 'Your stats'])
+  assert.deepEqual(await titles(1), ['Cash flow', 'Spending', 'Bills & payments', 'Other Financials'])
+  assert.deepEqual(await titles(2), ['Accounts', 'Income vs spending', 'Money insights'])
+  const boxes = await Promise.all([0, 1, 2].map((i) => cols.nth(i).boundingBox()))
+  assert.ok(boxes[0].x < boxes[1].x && boxes[1].x < boxes[2].x, 'side by side')
+  assert.equal(await page.locator('.dash-card-foot', { hasText: 'Open Today' }).count(), 1)
+  await page.screenshot({ path: `${OUT}/89-desktop-dashboard.png`, fullPage: true })
 })
 
 await mobileContext.close()

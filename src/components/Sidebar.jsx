@@ -96,7 +96,7 @@ export const SearchBox = forwardRef(function SearchBox({ query, onChange, onSubm
   )
 })
 
-export function Sidebar({ view, onSelect, counts, projects, projectCounts, onNewProject, search, syncStatus, open = false, onClose }) {
+export function Sidebar({ view, onSelect, counts, projects, projectCounts, onNewProject, syncStatus, open = false, onClose }) {
   const [showDone, setShowDone] = useState(false)
   const swipeFrom = useRef(null)
   return (
@@ -117,8 +117,6 @@ export function Sidebar({ view, onSelect, counts, projects, projectCounts, onNew
         </svg>
         <span>Premium Planner</span>
       </div>
-
-      {search}
 
       <nav className="nav" aria-label="Main">
         <p className="nav-heading">Tasks</p>
