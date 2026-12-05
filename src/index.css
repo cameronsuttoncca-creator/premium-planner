@@ -5428,70 +5428,12 @@ input.habit-amount {
 }
 
 /* ==========================================================
-   DESKTOP LOOK (Step 27): a light page with white cards and a dark sidebar.
-   The phone keeps the dark look. The same colour names are used,
-   so every page follows; the sidebar keeps the dark values.
+   DESKTOP LOOK: the same dark navy colours as the phone (Step 38 brought them
+   back after the light look of Steps 27–37). The layouts from those steps stay.
    ========================================================== */
 @media (min-width: 761px) {
   :root {
-    --bg: #f2f4f8;
-    --surface: #ffffff;
-    --surface-2: #eef1f6;
-    --surface-hover: #f5f7fb;
-    --border: #e1e6ee;
-    --border-strong: #cbd3df;
-
-    --text: #1d2738;
-    --text-muted: #556178;
-    --text-faint: #737f95;
-
-    --accent: #2f6bed;
-    --accent-hover: #2458cc;
-    --accent-soft: rgba(47, 107, 237, 0.1);
-
-    --danger: #d23048;
-    --critical: #c4162f;
-    --danger-soft: rgba(210, 48, 72, 0.08);
-    --warning: #b26a00;
-    --success: #0d8a5f;
-    --success-soft: rgba(13, 138, 95, 0.09);
-    --info: #2a78c7;
-    --waiting: #7b4bd4;
-    --on-danger: #ffffff;
-
-    --series-income: #2f6bed;
-    --series-spending: #e0601f;
-
-    --cat-1: #257de0;
-    --cat-2: #f47230;
-    --cat-3: #00b894;
-    --cat-4: #f2a600;
-    --cat-other: #a3adbd;
-
-    --shadow: 0 12px 32px rgba(20, 32, 60, 0.14);
-    --card-shadow: 0 1px 2px rgba(20, 32, 60, 0.06);
-
-    color-scheme: light;
-  }
-
-  /* The sidebar stays dark, like before. */
-  .sidebar {
-    --bg: #0b1324;
-    --sidebar: #0e1830;
-    --surface: #17233f;
-    --surface-2: #1d2a4a;
-    --surface-hover: #1e2e52;
-    --border: #1f2e4f;
-    --border-strong: #2f4573;
-    --text: #e8edf7;
-    --text-muted: #a3b0cc;
-    --text-faint: #6f7ea1;
-    --accent: #5b8cff;
-    --accent-hover: #7aa2ff;
-    --accent-soft: rgba(91, 140, 255, 0.14);
-    color-scheme: dark;
-    color: var(--text);
-    border-right: 0;
+    --card-shadow: none;
   }
 
   /* The page you're on: a blue bar along its left edge. */
@@ -5514,7 +5456,7 @@ input.habit-amount {
     background: var(--surface);
   }
 
-  /* The slim white bar along the top, with search. It stays put while the page scrolls. */
+  /* The slim bar along the top, with search. It stays put while the page scrolls. */
   .desk-bar {
     position: sticky;
     top: -40px; /* the page's top padding */
@@ -5755,7 +5697,7 @@ input.habit-amount {
     color: var(--text-faint);
   }
 
-  /* White cards sit on the grey page with a light edge and soft shadow. */
+  /* Cards sit on the navy page with a thin edge; --card-shadow is "none" now (kept so a shadow is one change away). */
   .card,
   .dash-card,
   .chart-card,
@@ -5834,7 +5776,7 @@ input.habit-amount {
     color: var(--text-faint);
   }
 
-  /* Month: one joined white calendar, with thin lines between the days. */
+  /* Month: one joined calendar, with thin lines between the days. */
   .month-grid {
     gap: 0;
     background: var(--surface);
@@ -5956,7 +5898,7 @@ input.habit-amount {
     box-shadow: var(--card-shadow);
   }
 
-  /* Week: one joined white board, a column per day. */
+  /* Week: one joined board, a column per day. */
   .week-grid {
     gap: 0;
     background: var(--surface);
@@ -5993,13 +5935,13 @@ input.habit-amount {
     box-shadow: inset 0 0 0 2px var(--accent);
   }
 
-  /* Hours: a softer shadow under the day names on the light page. */
+  /* Hours: a soft shadow under the day names. */
   .hours {
     box-shadow: var(--card-shadow);
   }
 
   .hours-top {
-    box-shadow: 0 4px 8px -6px rgba(20, 32, 60, 0.25);
+    box-shadow: 0 6px 12px -8px rgba(2, 6, 20, 0.8);
   }
 }
 
@@ -6318,7 +6260,7 @@ input.habit-amount {
     gap: 10px;
   }
 
-  /* Inside the white column, each routine is a light grey box instead of a second white card. */
+  /* Inside the routines column, each routine is a darker box instead of a second card. */
   .habits-side .routine-list > li {
     background: var(--bg);
     box-shadow: none;

@@ -3342,13 +3342,13 @@ await step('Phone: category rows fit the screen; tapping one opens a full-screen
   assert.equal(await rows.count(), before.length)
 })
 
-await step('Desktop: no tabs or phone top bar; the dark sidebar on a light page, with search in a bar along the top', async () => {
+await step('Desktop: no tabs or phone top bar; the dark navy page and sidebar (like the phone), with search in a bar along the top', async () => {
   assert.equal(await page.locator('.tab-bar').isVisible(), false)
   assert.equal(await page.locator('.top-bar').isVisible(), false)
   assert.equal(await page.locator('.sidebar').isVisible(), true)
   const colour = (sel) => page.locator(sel).first().evaluate((el) => getComputedStyle(el).backgroundColor)
-  assert.equal(await colour('body'), 'rgb(242, 244, 248)', 'light page')
-  assert.equal(await colour('.sidebar'), 'rgb(14, 24, 48)', 'dark sidebar')
+  assert.equal(await colour('body'), 'rgb(11, 19, 36)', 'navy page, same as the phone')
+  assert.equal(await colour('.sidebar'), 'rgb(14, 24, 48)', 'navy sidebar')
   assert.equal(await page.locator('.desk-bar').getByRole('searchbox', { name: 'Search tasks' }).count(), 1)
   assert.equal(await page.locator('.sidebar').getByRole('searchbox').count(), 0)
 })
