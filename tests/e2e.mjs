@@ -1309,7 +1309,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByRole('heading', { name: 'Habits & Routines', level: 1 }).waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 7)
+  assert.equal((await stored()).version, 8)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -2044,6 +2044,144 @@ await step('Import bills: a file can bring subscriptions with their past prices 
   await page.setViewportSize({ width: 390, height: 844 })
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
+  await page.setViewportSize({ width: 1280, height: 820 })
+})
+
+// ---------- Important dates (Step 41; made-up names) ----------
+const goDates = () => page.locator('.nav-item', { hasText: 'Important Dates' }).click()
+const dateRow = (title) => page.getByTestId('date-row').filter({ hasText: title })
+const storedDate = async (title) => (await stored()).dates.find((d) => d.title === title)
+const addDate = async ({ title, date, remind, category, yearly }) => {
+  await page.getByRole('button', { name: 'Add date' }).click()
+  const form = page.getByTestId('date-form')
+  await form.getByLabel('Name').fill(title)
+  if (date) await form.getByLabel('Date', { exact: true }).fill(date)
+  if (category) await form.getByLabel('Category (optional)').fill(category)
+  if (remind !== undefined) await form.getByLabel('Remind me (days before)').fill(String(remind))
+  if (yearly) await form.getByRole('checkbox', { name: /Every year/ }).check()
+  await form.getByRole('button', { name: 'Add date' }).click()
+  await form.waitFor({ state: 'detached' })
+}
+
+await step('Important Dates: add dates with a countdown; one without a day waits under "Needs a date"', async () => {
+  await goDates()
+  await page.getByRole('heading', { level: 1, name: 'Important Dates' }).waitFor()
+  assert.match(await page.getByTestId('dates-coming-up').textContent(), /No dates yet/)
+  // The form checks the name and the reminder.
+  await page.getByRole('button', { name: 'Add date' }).click()
+  const form = page.getByTestId('date-form')
+  await form.getByRole('button', { name: 'Add date' }).click()
+  await form.getByText('Please give the date a name.').waitFor()
+  await form.getByLabel('Name').fill('Bad reminder')
+  await form.getByLabel('Remind me (days before)').fill('-1')
+  await form.getByRole('button', { name: 'Add date' }).click()
+  await form.getByText('Remind me must be a whole number').waitFor()
+  await form.getByRole('button', { name: 'Cancel' }).click()
+
+  await addDate({ title: 'Registration renewal', date: plus(5), category: 'Renewal' })
+  await addDate({ title: 'Lease ends', date: plus(60), remind: 30 })
+  await addDate({ title: 'Ship day', category: 'Military' })
+  await addDate({ title: 'Friend birthday', date: plus(0), category: 'Birthday', remind: 3, yearly: true })
+  assert.match(await dateRow('Registration renewal').textContent(), /In 5 days.*Registration renewal.*Renewal · Reminds 14 days before/)
+  assert.match(await dateRow('Lease ends').textContent(), /In 60 days/)
+  assert.match(await dateRow('Friend birthday').textContent(), /Today.*Birthday · Every year · Reminds 3 days before/)
+  assert.match(await page.getByTestId('dates-needs-date').textContent(), /Needs a date.*Ship day.*Military/)
+  assert.match(await page.getByTestId('dates-subtitle').textContent(), /Next: Friend birthday, today\./)
+  // The sidebar counts the dates that are reminding now (today's and the one in 5 days).
+  assert.equal(await page.locator('.nav-item', { hasText: 'Important Dates' }).locator('.nav-count').textContent(), '2')
+  assert.equal(await page.getByTestId('stat-reminding').locator('dd').textContent(), '2')
+  assert.equal(await page.getByTestId('stat-needs-date').locator('dd').textContent(), '1')
+  const d = await storedDate('Registration renewal')
+  assert.deepEqual([d.date, d.remindDays, d.yearly, d.done], [plus(5), 14, false, false])
+  await page.screenshot({ path: `${OUT}/99-important-dates.png`, fullPage: true })
+})
+
+await step('Important Dates: they show on Today (once reminding), the Dashboard and the Planner', async () => {
+  await page.locator('.nav-item', { hasText: 'Today' }).first().click()
+  const strip = page.getByTestId('date-strip')
+  assert.deepEqual(await strip.getByTestId('date-chip').locator('.date-chip-title').allTextContents(), ['Friend birthday', 'Registration renewal'])
+  assert.equal(await strip.getByText('Lease ends').count(), 0, 'not reminding yet')
+  await strip.getByTestId('date-chip').first().click()
+  await page.getByRole('heading', { level: 1, name: 'Important Dates' }).waitFor()
+  await page.locator('.nav-item', { hasText: 'Dashboard' }).click()
+  const card = page.getByTestId('dash-dates')
+  assert.match(await card.getByTestId('dash-date').first().textContent(), /Friend birthday.*Today/)
+  assert.ok((await card.getByTestId('dash-date').count()) >= 3)
+  await page.locator('.nav-item', { hasText: 'Planner' }).click()
+  const cell = page.locator(`.month-cell[data-day="${plus(0)}"]`)
+  assert.match(await cell.getByTestId('date-marker').textContent(), /Friend birthday/)
+  assert.match(await page.getByTestId('day-panel-dates').textContent(), /Friend birthday/)
+  await page.getByRole('group', { name: 'Planner view' }).getByRole('button', { name: 'Week' }).click()
+  assert.match(await page.locator(`.day-col[data-day="${plus(0)}"]`).getByTestId('date-marker').textContent(), /Friend birthday/)
+  await page.locator(`.day-col[data-day="${plus(0)}"]`).getByTestId('date-marker').getByRole('button').click()
+  await page.getByRole('heading', { level: 1, name: 'Important Dates' }).waitFor()
+})
+
+await step('Important Dates: Done finishes a one-time date (Undo brings it back); a yearly one moves to next year', async () => {
+  await page.getByRole('button', { name: 'Mark "Registration renewal" done' }).click()
+  assert.equal(await dateRow('Registration renewal').count(), 0)
+  const doneRow = page.getByTestId('date-done-row').filter({ hasText: 'Registration renewal' })
+  assert.match(await doneRow.textContent(), /Done .*Registration renewal/)
+  await page.getByRole('button', { name: 'Undo done for "Registration renewal"' }).click()
+  await dateRow('Registration renewal').waitFor()
+  assert.equal((await storedDate('Registration renewal')).done, false)
+  await page.getByRole('button', { name: 'Mark "Friend birthday" done' }).click()
+  const b = await storedDate('Friend birthday')
+  const nextYear = `${Number(plus(0).slice(0, 4)) + 1}${plus(0).slice(4)}`
+  assert.equal(b.date, nextYear)
+  assert.match(await dateRow('Friend birthday').textContent(), /In 3\d\d days/)
+  // Undo from the form puts it back on this year's day.
+  await dateRow('Friend birthday').getByRole('button', { name: 'Friend birthday', exact: true }).click()
+  await page.getByTestId('date-form').getByRole('button', { name: 'Undo last Done' }).click()
+  assert.equal((await storedDate('Friend birthday')).date, plus(0))
+})
+
+await step('Important Dates: edit a date, and delete asks first', async () => {
+  await page.getByTestId('date-row').filter({ hasText: 'Ship day' }).getByRole('button', { name: 'Ship day', exact: true }).click()
+  const form = page.getByTestId('date-form')
+  await form.getByLabel('Date', { exact: true }).fill(plus(90))
+  await form.getByRole('button', { name: 'Save' }).click()
+  await form.waitFor({ state: 'detached' })
+  assert.equal(await page.getByTestId('dates-needs-date').count(), 0)
+  assert.match(await dateRow('Ship day').textContent(), /In 90 days/)
+  await dateRow('Lease ends').getByRole('button', { name: 'Lease ends', exact: true }).click()
+  await page.getByTestId('date-form').getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  assert.equal(await dateRow('Lease ends').count(), 0)
+  assert.equal(await storedDate('Lease ends'), undefined)
+})
+
+await step('Import important dates: wrong files refused; a preview, then matching titles update and the rest are added', async () => {
+  await goSettings()
+  await page.getByTestId('dates-import-input').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"premium-planner","kind":"bills","bills":[]}') })
+  await page.getByText('This is not a Premium Planner important dates import file.').waitFor()
+  const file = {
+    app: 'premium-planner',
+    kind: 'dates',
+    dates: [
+      { title: 'ship DAY', category: 'Military', remindDays: 30 }, // no date: keeps the one set in the app
+      { title: 'Forms arrive', date: plus(20), category: 'Tax', remindDays: 14 },
+      { title: 'Trip leaves', category: 'Travel' },
+    ],
+  }
+  await page.getByTestId('dates-import-input').setInputFiles({ name: 'dates.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) })
+  const dialog = page.getByRole('dialog')
+  assert.match(await dialog.getByTestId('dates-import-updates').textContent(), /Update 1 existing date.*Ship day/)
+  assert.match(await dialog.getByTestId('dates-import-additions').textContent(), /Add 2 new dates.*Forms arrive.*Tax.*Trip leaves.*no date yet · Travel/)
+  await dialog.getByRole('button', { name: 'Import dates' }).click()
+  await page.getByText('Important dates imported: 1 updated, 2 added.').waitFor()
+  const ship = await storedDate('Ship day')
+  assert.deepEqual([ship.date, ship.remindDays], [plus(90), 30])
+  await goDates()
+  assert.match(await page.getByTestId('dates-needs-date').textContent(), /Trip leaves/)
+  // Everything is saved after a reload, and the page fits a phone.
+  await page.reload()
+  await goDates()
+  assert.match(await dateRow('Forms arrive').textContent(), /In 20 days/)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
+  await page.screenshot({ path: `${OUT}/99b-important-dates-phone.png`, fullPage: true })
   await page.setViewportSize({ width: 1280, height: 820 })
 })
 
@@ -3465,7 +3603,7 @@ await step('Desktop Dashboard: three columns of cards (tasks · money this month
   const cols = page.locator('.dash-grid').first().locator('.dash-col')
   assert.equal(await cols.count(), 3)
   const titles = async (i) => cols.nth(i).locator('.dash-card-head h2').allTextContents()
-  assert.deepEqual(await titles(0), ['Today', 'Your stats'])
+  assert.deepEqual(await titles(0), ['Today', 'Important dates', 'Your stats'])
   assert.deepEqual(await titles(1), ['Cash flow', 'Spending', 'Bills & payments', 'Other Financials'])
   assert.deepEqual(await titles(2), ['Accounts', 'Income vs spending', 'Money insights'])
   const boxes = await Promise.all([0, 1, 2].map((i) => cols.nth(i).boundingBox()))

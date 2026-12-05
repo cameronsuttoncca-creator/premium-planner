@@ -17,6 +17,7 @@ import {
 } from '../lib/categories'
 import { normalizeDuration, normalizeTime } from '../lib/time'
 import * as billRules from '../lib/bills'
+import * as dateRules from '../lib/importantDates'
 import { isValidDateKey } from '../lib/dates'
 import { createHabit, logHabit as logHabitOn, moveHabit as moveHabitIn, normalizeHabit } from '../lib/habits'
 import * as budgetRules from '../lib/budget'
@@ -156,6 +157,22 @@ export function usePlannerData() {
   const importBills = useCallback(
     (entries) => updateBills((bs) => billRules.applyBillsImport(bs, billRules.planBillsImport(bs, entries))),
     [updateBills],
+  )
+
+  // ---------- Important dates (Step 41) ----------
+  const updateDates = useCallback((fn) => setData((d) => ({ ...d, dates: fn(d.dates) })), [])
+  const changeDate = useCallback(
+    (id, fn) => updateDates((ds) => ds.map((x) => (x.id === id ? fn(x) : x))),
+    [updateDates],
+  )
+  const addDate = useCallback((fields) => updateDates((ds) => [...ds, dateRules.createDate(fields)]), [updateDates])
+  const editDate = useCallback((id, fields) => changeDate(id, (x) => dateRules.updateDate(x, fields)), [changeDate])
+  const deleteDate = useCallback((id) => updateDates((ds) => ds.filter((x) => x.id !== id)), [updateDates])
+  const markDateDone = useCallback((id) => changeDate(id, (x) => dateRules.markDone(x, todayKey())), [changeDate])
+  const undoDateDone = useCallback((id) => changeDate(id, (x) => dateRules.undoDone(x)), [changeDate])
+  const importDates = useCallback(
+    (entries) => updateDates((ds) => dateRules.applyDatesImport(ds, dateRules.planDatesImport(ds, entries))),
+    [updateDates],
   )
 
   const deleteTask = useCallback(
@@ -340,6 +357,12 @@ export function usePlannerData() {
     payBill,
     undoBillPayment,
     moveBills,
+    addDate,
+    editDate,
+    deleteDate,
+    markDateDone,
+    undoDateDone,
+    importDates,
     addProject,
     editProject,
     toggleProjectComplete,

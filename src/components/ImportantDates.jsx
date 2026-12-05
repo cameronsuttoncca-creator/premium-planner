@@ -1,0 +1,410 @@
+// The Important Dates page (Step 41): renewals, deadlines, birthdays and events, each with a
+// countdown and "remind me X days before". Also the strip on Today and the import preview.
+
+import { useState } from 'react'
+import { formatLongDate, fromDateKey, todayKey } from '../lib/dates'
+import {
+  DATE_CATEGORIES,
+  DEFAULT_REMIND_DAYS,
+  MAX_REMIND_DAYS,
+  canUndo,
+  dateStatus,
+  datesGlance,
+  groupDates,
+} from '../lib/importantDates'
+import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
+import { PlusIcon, RepeatIcon } from './Icons'
+import { ConfirmDialog, Modal } from './Modal'
+
+const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
+const longDate = (key, today) =>
+  fmt(key, { weekday: 'short', month: 'short', day: 'numeric', ...(key.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }) })
+const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`
+
+/** The countdown chip: "In 5 days", "Today", "3 days ago". */
+export function Countdown({ item, today }) {
+  const status = dateStatus(item, today)
+  return (
+    <span className={`date-countdown is-${status.key}`} data-testid="date-countdown">
+      {status.label}
+    </span>
+  )
+}
+
+/** `actions`: { add, edit, remove, done, undo } */
+export function ImportantDatesView({ dates, now, actions }) {
+  const today = todayKey(now)
+  const [form, setForm] = useState(null) // null | {} (new) | { item }
+  const [toDelete, setToDelete] = useState(null)
+  const narrow = useNarrowScreen()
+  const { upcoming, needsDate, done } = groupDates(dates)
+  const next = upcoming.find((d) => d.date >= today) ?? null
+  const edit = (item) => setForm({ item })
+
+  const row = (item) => {
+    const status = dateStatus(item, today)
+    return (
+      <li key={item.id} className={`bill-row date-row is-${status.key}`} data-testid="date-row">
+        {item.date ? (
+          <button type="button" className="button button-ghost button-small bill-pay" onClick={() => actions.done(item.id)} aria-label={`Mark "${item.title}" done`}>
+            Done
+          </button>
+        ) : (
+          <span className="bill-check-space" />
+        )}
+        <span className="bill-date">{item.date ? longDate(item.date, today) : 'No date yet'}</span>
+        <Countdown item={item} today={today} />
+        <span className="sub-name">
+          <button type="button" className="bill-name" onClick={() => edit(item)}>
+            {item.title}
+          </button>
+          <span className="sub-detail">
+            {[
+              item.category,
+              item.yearly && 'Every year',
+              item.date && (item.remindDays === 0 ? 'Reminds on the day' : `Reminds ${plural(item.remindDays, 'day')} before`),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
+        </span>
+        {item.yearly && (
+          <span className="date-yearly" title="Every year">
+            <RepeatIcon size={14} />
+          </span>
+        )}
+      </li>
+    )
+  }
+
+  return (
+    <div className={`view dates-view ${narrow ? '' : 'is-wide'}`}>
+      <header className="view-header">
+        <div>
+          <p className="eyebrow">{formatLongDate(now)}</p>
+          <h1>Important Dates</h1>
+          <p className="subtitle" data-testid="dates-subtitle">
+            {next
+              ? `Next: ${next.title}, ${dateStatus(next, today).label.toLowerCase()}.`
+              : dates.length
+                ? 'Nothing coming up.'
+                : 'Renewals, deadlines, birthdays and events, with a reminder before each one.'}
+          </p>
+        </div>
+        <button type="button" className="button button-primary fab" onClick={() => setForm({})}>
+          <PlusIcon size={16} /> <span className="fab-label">Add date</span>
+        </button>
+      </header>
+
+      <div className={narrow ? undefined : 'budget-layout'}>
+        <div className="budget-main">
+          {needsDate.length > 0 && (
+            <section className="task-section" aria-labelledby="needs-date-title" data-testid="dates-needs-date">
+              <h2 className="section-title tone-warning" id="needs-date-title">
+                Needs a date <span className="section-count">{needsDate.length}</span>
+              </h2>
+              <div className="bill-table-wrap">
+                <ul className="bill-list">{needsDate.map(row)}</ul>
+              </div>
+            </section>
+          )}
+
+          <section className="task-section" aria-labelledby="dates-coming-title" data-testid="dates-coming-up">
+            <h2 className="section-title" id="dates-coming-title">
+              Coming up <span className="section-count">{upcoming.length}</span>
+            </h2>
+            {upcoming.length === 0 ? (
+              <p className="empty-state">No dates yet. Add a renewal, deadline, birthday or event.</p>
+            ) : (
+              <div className="bill-table-wrap">
+                <ul className="bill-list">{upcoming.map(row)}</ul>
+              </div>
+            )}
+          </section>
+
+          {done.length > 0 && (
+            <section className="task-section" aria-labelledby="dates-done-title" data-testid="dates-done">
+              <h2 className="section-title tone-success" id="dates-done-title">
+                Done <span className="section-count">{done.length}</span>
+              </h2>
+              <div className="bill-table-wrap">
+                <ul className="bill-list">
+                  {done.slice(0, 10).map((item) => (
+                    <li key={item.id} className="bill-row is-paid" data-testid="date-done-row">
+                      <span className="bill-date">{item.doneOn ? `Done ${fmt(item.doneOn, { month: 'short', day: 'numeric' })}` : 'Done'}</span>
+                      <span className="sub-name">
+                        <button type="button" className="bill-name" onClick={() => edit(item)}>
+                          {item.title}
+                        </button>
+                        <span className="sub-detail">{[item.category, item.date && longDate(item.date, today)].filter(Boolean).join(' · ')}</span>
+                      </span>
+                      <button type="button" className="text-button bill-undo" onClick={() => actions.undo(item.id)} aria-label={`Undo done for "${item.title}"`}>
+                        Undo
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </section>
+          )}
+        </div>
+        {!narrow && <DatesSide dates={dates} next={next} today={today} />}
+      </div>
+
+      {form && (
+        <DateForm
+          item={form.item}
+          onClose={() => setForm(null)}
+          onSave={(fields) => {
+            if (form.item) actions.edit(form.item.id, fields)
+            else actions.add(fields)
+            setForm(null)
+          }}
+          onUndo={form.item && canUndo(form.item) && !form.item.done ? () => (actions.undo(form.item.id), setForm(null)) : null}
+          onDelete={() => {
+            setToDelete(form.item)
+            setForm(null)
+          }}
+        />
+      )}
+      {toDelete && (
+        <ConfirmDialog
+          title="Delete this date?"
+          message={`"${toDelete.title}" will be deleted. This can't be undone.`}
+          onCancel={() => setToDelete(null)}
+          onConfirm={() => {
+            actions.remove(toDelete.id)
+            setToDelete(null)
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+/** Computer only: the next date as a big countdown, and the page's numbers. */
+function DatesSide({ dates, next, today }) {
+  const glance = datesGlance(dates, today)
+  return (
+    <aside className="budget-side" aria-label="Important dates at a glance">
+      <section className="dash-card budget-side-card" aria-label="Next up" data-testid="dates-next-card">
+        <header className="dash-card-head">
+          <h2>Next up</h2>
+        </header>
+        {next ? (
+          <div className="dash-hero">
+            <span className="dash-hero-label">{next.title}</span>
+            <span className="dash-hero-value">{dateStatus(next, today).label}</span>
+            <span className="dash-hero-caption">{longDate(next.date, today)}</span>
+          </div>
+        ) : (
+          <p className="dash-empty">Nothing coming up.</p>
+        )}
+        <dl className="finance-facts">
+          <div className="finance-fact" data-testid="stat-reminding">
+            <dt>Reminding now</dt>
+            <dd>{glance.reminding}</dd>
+          </div>
+          <div className="finance-fact" data-testid="stat-this-month">
+            <dt>Later this month</dt>
+            <dd>{glance.thisMonth}</dd>
+          </div>
+          <div className="finance-fact" data-testid="stat-needs-date">
+            <dt>Needs a date</dt>
+            <dd className={glance.needsDate ? 'tone-warning' : undefined}>{glance.needsDate}</dd>
+          </div>
+          {glance.overdue > 0 && (
+            <div className="finance-fact" data-testid="stat-overdue-dates">
+              <dt>Past, not done</dt>
+              <dd className="tone-danger">{glance.overdue}</dd>
+            </div>
+          )}
+        </dl>
+      </section>
+    </aside>
+  )
+}
+
+/** The strip on Today: dates whose reminder has started. Hidden when there are none. */
+export function DateReminders({ reminders, today, onOpen }) {
+  if (reminders.length === 0) return null
+  return (
+    <section className="date-strip" aria-label="Important dates coming up" data-testid="date-strip">
+      <h2 className="section-title">
+        Important dates <span className="section-count">{reminders.length}</span>
+      </h2>
+      <ul className="date-chips">
+        {reminders.map((d) => (
+          <li key={d.id}>
+            <button type="button" className="date-chip" onClick={onOpen} data-testid="date-chip">
+              <span className="date-chip-title">{d.title}</span>
+              <Countdown item={d} today={today} />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+// ---------- Add / edit a date ----------
+
+function DateForm({ item, onSave, onDelete, onUndo, onClose }) {
+  const editing = Boolean(item)
+  const [title, setTitle] = useState(item?.title ?? '')
+  const [date, setDate] = useState(item?.date ?? '')
+  const [category, setCategory] = useState(item?.category ?? '')
+  const [remindDays, setRemindDays] = useState(String(item?.remindDays ?? DEFAULT_REMIND_DAYS))
+  const [yearly, setYearly] = useState(item?.yearly ?? false)
+  const [notes, setNotes] = useState(item?.notes ?? '')
+  const [error, setError] = useState('')
+
+  const submit = (e) => {
+    e.preventDefault()
+    if (!title.trim()) return setError('Please give the date a name.')
+    const n = Number(remindDays)
+    if (!Number.isInteger(n) || n < 0 || n > MAX_REMIND_DAYS) return setError(`Remind me must be a whole number of days from 0 to ${MAX_REMIND_DAYS}.`)
+    onSave({ title, date: date || null, category, remindDays: n, yearly, notes })
+  }
+
+  return (
+    <Modal title={editing ? 'Edit date' : 'New important date'} onClose={onClose} labelledBy="date-form-title">
+      <form onSubmit={submit} className="task-form" noValidate data-testid="date-form">
+        <label className="field">
+          <span className="field-label">Name</span>
+          <input
+            type="text"
+            value={title}
+            onChange={(e) => {
+              setTitle(e.target.value)
+              setError('')
+            }}
+            placeholder="e.g. Car registration renewal, Mom's birthday"
+            maxLength={200}
+            autoFocus={wideScreen()}
+          />
+        </label>
+        <div className="field-row">
+          <label className="field">
+            <span className="field-label">Date (optional)</span>
+            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Date" />
+          </label>
+          <label className="field">
+            <span className="field-label">Category (optional)</span>
+            <input type="text" list="date-categories" value={category} onChange={(e) => setCategory(e.target.value)} maxLength={60} placeholder="e.g. Renewal" />
+            <datalist id="date-categories">
+              {DATE_CATEGORIES.map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
+          </label>
+        </div>
+        <div className="field-row">
+          <label className="field">
+            <span className="field-label">Remind me (days before)</span>
+            <input
+              type="number"
+              min={0}
+              max={MAX_REMIND_DAYS}
+              value={remindDays}
+              onChange={(e) => {
+                setRemindDays(e.target.value)
+                setError('')
+              }}
+              aria-label="Remind me (days before)"
+            />
+          </label>
+          <label className="field checkbox-field">
+            <input type="checkbox" checked={yearly} onChange={(e) => setYearly(e.target.checked)} />
+            <span>
+              Every year
+              <span className="field-hint">Done moves it to next year (birthdays, yearly renewals).</span>
+            </span>
+          </label>
+        </div>
+        {!date && <p className="field-hint">No date yet? It waits under &ldquo;Needs a date&rdquo; until you add one.</p>}
+        <label className="field">
+          <span className="field-label">Notes (optional)</span>
+          <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} maxLength={2000} />
+        </label>
+        {editing && item.yearly && item.doneOn && !item.done && (
+          <p className="field-hint">Last done {fmt(item.doneOn, { month: 'short', day: 'numeric', year: 'numeric' })}.</p>
+        )}
+        {error && (
+          <p className="field-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="modal-actions">
+          {editing && (
+            <button type="button" className="button button-danger-ghost form-delete" onClick={onDelete}>
+              Delete
+            </button>
+          )}
+          {onUndo && (
+            <button type="button" className="button button-ghost" onClick={onUndo}>
+              Undo last Done
+            </button>
+          )}
+          <button type="button" className="button button-ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="button button-primary">
+            {editing ? 'Save' : 'Add date'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+// ---------- Import ----------
+
+/** Shows exactly what an important dates file will do, before anything changes. */
+export function DatesImportDialog({ plan, onCancel, onConfirm }) {
+  const { updates, additions } = plan
+  const describe = (e) => [e.date ? fmt(e.date, { month: 'short', day: 'numeric', year: 'numeric' }) : 'no date yet', e.category, e.yearly && 'every year'].filter(Boolean).join(' · ')
+  return (
+    <Modal title="Import important dates?" onClose={onCancel} width={560} labelledBy="dates-import-title">
+      <p className="modal-message">Nothing else changes, and no dates are removed. You can edit any of these afterwards.</p>
+      {updates.length > 0 && (
+        <section className="import-group" data-testid="dates-import-updates">
+          <h3 className="routine-group-title">
+            Update {plural(updates.length, 'existing date')}
+          </h3>
+          <ul className="import-list">
+            {updates.map(({ entry, item }) => (
+              <li key={item.id}>
+                <span>{item.title}</span>
+                <span className="import-detail">{describe({ ...entry, date: entry.date ?? item.date })}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {additions.length > 0 && (
+        <section className="import-group" data-testid="dates-import-additions">
+          <h3 className="routine-group-title">
+            Add {plural(additions.length, 'new date')}
+          </h3>
+          <ul className="import-list">
+            {additions.map((e) => (
+              <li key={e.title}>
+                <span>{e.title}</span>
+                <span className="import-detail">{describe(e)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <div className="modal-actions">
+        <button type="button" className="button button-ghost" onClick={onCancel}>
+          Cancel
+        </button>
+        <button type="button" className="button button-primary" onClick={onConfirm} disabled={updates.length + additions.length === 0}>
+          Import dates
+        </button>
+      </div>
+    </Modal>
+  )
+}

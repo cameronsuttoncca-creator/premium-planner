@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { getPriority, getStatus } from '../lib/constants'
 import { addDays, fromDateKey, todayKey } from '../lib/dates'
 import { addMonthsToKey, getPlannerDays, monthGrid, periodSummary, startOfMonth, weekDays } from '../lib/planner'
+import { datesByDay } from '../lib/importantDates'
 import { describeRepeat } from '../lib/repeat'
 import { formatDuration, formatTimeShort, plannedTime } from '../lib/time'
 import { isOpen } from '../lib/tasks'
@@ -176,7 +177,31 @@ function dayPlanned(day) {
   return plannedTime([...day.tasks, ...day.previews.map((p) => p.task)]).planned
 }
 
-export function PlannerView({ tasks, projects, now, initialDate, onAdd, onMove, onReschedule, toolbar, ...itemProps }) {
+/** An important date on a Planner day (Step 41): a small starred line; clicking opens Important Dates. */
+export function DateMarker({ item, onOpen, chip = false }) {
+  return (
+    <li className={`date-marker ${chip ? 'is-chip' : ''}`} data-testid="date-marker">
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation()
+          onOpen?.()
+        }}
+        title={`${item.title}${item.category ? ` · ${item.category}` : ''}`}
+      >
+        <span className="date-marker-star" aria-hidden="true">
+          ★
+        </span>
+        <span className="date-marker-text">
+          <span className="visually-hidden">Important date: </span>
+          {item.title}
+        </span>
+      </button>
+    </li>
+  )
+}
+
+export function PlannerView({ tasks, dates = [], onOpenDates, projects, now, initialDate, onAdd, onMove, onReschedule, toolbar, ...itemProps }) {
   const today = todayKey(now)
   // A computer opens on Month, a phone on Week; a day from the Dashboard always opens its week.
   const [mode, setMode] = useState(() =>
@@ -200,6 +225,8 @@ export function PlannerView({ tasks, projects, now, initialDate, onAdd, onMove, 
   const month = startOfMonth(anchor).slice(0, 7)
   const [from, to] = isMonth ? [grid[0][0], grid.at(-1)[6]] : [week[0], week[6]]
   const days = getPlannerDays(tasks, from, to, today, shownFilter)
+  const dateMap = datesByDay(dates, from, to)
+  const markers = (key, chip) => (dateMap[key] ?? []).map((d) => <DateMarker key={d.id} item={d} onOpen={onOpenDates} chip={chip} />)
 
   // Month view: the day shown in the panel below the calendar.
   const selectedDay =
@@ -310,6 +337,7 @@ export function PlannerView({ tasks, projects, now, initialDate, onAdd, onMove, 
         <HoursGrid
           dayKeys={oneDay ? [anchor] : week}
           days={days}
+          markers={(key) => markers(key, true)}
           today={today}
           now={now}
           onToggle={itemProps.onToggle}
@@ -321,7 +349,7 @@ export function PlannerView({ tasks, projects, now, initialDate, onAdd, onMove, 
         <div className="week-grid">
           {week.map((key) => {
             const day = days[key]
-            const empty = day.tasks.length === 0 && day.previews.length === 0
+            const empty = day.tasks.length === 0 && day.previews.length === 0 && !dateMap[key]
             return (
               <section
                 key={key}
@@ -351,6 +379,7 @@ export function PlannerView({ tasks, projects, now, initialDate, onAdd, onMove, 
                   </p>
                 )}
                 <ul className="plan-list">
+                  {markers(key)}
                   {day.tasks.map((t) => (
                     <PlanCard key={t.id} task={t} {...cardProps} />
                   ))}
@@ -402,12 +431,15 @@ export function PlannerView({ tasks, projects, now, initialDate, onAdd, onMove, 
                       e.stopPropagation()
                       setSelected(key)
                     }}
-                    aria-label={`Show ${longDay(key)}${items.length ? `, ${items.length} ${items.length === 1 ? 'item' : 'items'}` : ''}`}
+                    aria-label={`Show ${longDay(key)}${items.length ? `, ${items.length} ${items.length === 1 ? 'item' : 'items'}` : ''}${
+                      dateMap[key] ? `, ${dateMap[key].length} important ${dateMap[key].length === 1 ? 'date' : 'dates'}` : ''
+                    }`}
                     aria-pressed={key === selectedDay}
                   >
                     {Number(key.slice(8))}
                   </button>
                   <ul className="month-items">
+                    {markers(key, true)}
                     {shown.map((item) =>
                       item.task ? (
                         <PlanCard key={item.id} task={item.task} {...cardProps} chip />
@@ -434,6 +466,14 @@ export function PlannerView({ tasks, projects, now, initialDate, onAdd, onMove, 
                 <PlusIcon size={14} /> Add task on this day
               </button>
             </header>
+            {dateMap[selectedDay] && (
+              <section className="task-section" data-testid="day-panel-dates">
+                <h3 className="section-title">
+                  Important dates <span className="section-count">{dateMap[selectedDay].length}</span>
+                </h3>
+                <ul className="plan-list">{markers(selectedDay)}</ul>
+              </section>
+            )}
             <TaskSection
               title="Tasks"
               tasks={days[selectedDay].tasks}

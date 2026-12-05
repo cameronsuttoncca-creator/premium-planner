@@ -16,6 +16,8 @@ import { DashboardView } from './components/Dashboard'
 import { SearchView } from './components/Search'
 import { HabitsView } from './components/Habits'
 import { BillsView } from './components/Bills'
+import { ImportantDatesView } from './components/ImportantDates'
+import { remindersFor } from './lib/importantDates'
 import { BudgetView } from './components/Budget'
 import { CategoryFilter } from './components/Filters'
 import { matchesCategory } from './lib/search'
@@ -87,6 +89,7 @@ export default function App() {
   const counts = {
     today: countTodayRemaining(data.tasks, today),
     upcoming: getUpcomingGroups(data.tasks, today).reduce((n, g) => n + g.tasks.length, 0),
+    dates: remindersFor(data.dates, today).length,
   }
 
   const itemProps = {
@@ -174,6 +177,7 @@ export default function App() {
               projects={data.projects}
               habits={data.habits}
               bills={data.bills}
+              dates={data.dates}
               routines={data.routines}
               budget={data.budget}
               onLogHabit={planner.logHabit}
@@ -199,6 +203,8 @@ export default function App() {
           {shownView === 'today' && (
             <TodayView
               tasks={visibleTasks}
+              dates={data.dates}
+              onOpenDates={() => selectView('dates')}
               toolbar={toolbar}
               name={data.settings.name}
               now={now}
@@ -215,6 +221,8 @@ export default function App() {
               key={plannerDate ?? 'this-week'}
               initialDate={plannerDate}
               tasks={visibleTasks}
+              dates={data.dates}
+              onOpenDates={() => selectView('dates')}
               toolbar={toolbar}
               projects={data.projects}
               now={now}
@@ -256,6 +264,19 @@ export default function App() {
                 pay: planner.payBill,
                 undo: planner.undoBillPayment,
                 move: planner.moveBills,
+              }}
+            />
+          )}
+          {shownView === 'dates' && (
+            <ImportantDatesView
+              dates={data.dates}
+              now={now}
+              actions={{
+                add: planner.addDate,
+                edit: planner.editDate,
+                remove: planner.deleteDate,
+                done: planner.markDateDone,
+                undo: planner.undoDateDone,
               }}
             />
           )}
@@ -303,6 +324,7 @@ export default function App() {
               onUpdateSettings={planner.updateSettings}
               onReplaceAll={planner.replaceAll}
               onImportBills={planner.importBills}
+              onImportDates={planner.importDates}
               syncCard={<SyncCard sync={sync} now={now} />}
               installCard={<InstallCard app={app} />}
               categoryActions={{

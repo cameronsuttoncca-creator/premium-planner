@@ -78,6 +78,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D57 | Desktop back to dark navy | Computer only. Cameron asked to go back to the original blue background. **The computer now uses the same dark navy colours as the phone** (navy page, navy cards, light text), which reverses the light look from D46. **Every new layout from Steps 27–37 is kept** (the Dashboard cards, side cards, compact rows, top search bar). Card shadows were turned off, since they don't show on navy. The phone is unchanged | Approved by Cameron ("All dark navy") |
 | D58 | Finished tasks show the date they were due | Phone and computer. A done or cancelled task no longer says "N days overdue" (it can't be late once it's finished). It shows **"Due" and the date** instead, for example "Due Mon, Nov 30", with the year added if it isn't this year. Open tasks are unchanged (Today, Tomorrow, Yesterday, "3 days overdue" or the date) | Approved by Cameron (fix before Subscription History) |
 | D59 | Subscription History in Bills | Phone and computer. **A bill can be marked "This is a subscription"** in the bill form, with optional **Category**, **Card or account**, **Started** (free text, like "Jan 2025") and **Cancelled on**. Paid, Undo, due dates and totals work as before. **Price history is automatic:** every payment is in it, and changing a subscription's amount notes the old and new price with the date and % change (a payment and a price change on the same day: the payment counts first). It shows in the bill form, newest first, with rises in red, drops in green and future prices marked Planned. **Bills page:** subscriptions leave **Recurring bills** and get their own **Subscriptions** table (category and card, how often, price, last change, per month, with a monthly and yearly total); cancelled ones move to **Past subscriptions** (ended, started, last price) and stop being due from the day they ended. **Computer:** a **Subscriptions** side card (per month, per year, active count, latest 3 price changes). **Import bills** files can now carry subscription details and past prices; an import adds them to matching bills (cancelled ones too) without doubling prices, and leaves a bill's amount and autopay alone when the file leaves them out. Your real list comes from a **private import file** made from the Subscription History spreadsheet, kept out of the repo. Data version 7 | Approved by Cameron ("A bill marked Subscription", "Automatically", "One-time import file", Subscriptions section, Past subscriptions, side card) |
+| D60 | Important Dates | Phone and computer. **A new Important Dates page** (sidebar; on a phone, in More) for renewals, deadlines, birthdays and events, kept apart from tasks. Each date has a **name**, an optional **date** (without one it waits under **Needs a date**), a **category** (type anything; suggestions offered), **Remind me (days before)** (14 to start; 0 = only on the day), **Every year** and notes. Each shows a **countdown** ("In 5 days", amber once its reminder starts; "Today" in blue; "2 days ago" in red). **Done** finishes a one-time date (it moves to **Done**, with Undo); a yearly one moves to the same day next year (the first one after today), and **Undo last Done** in its form puts it back. **Shows up on:** **Today**, in an "Important dates" strip once a date's reminder has started (past ones not yet done too); the **Dashboard**, in an **Important dates** card (next 5; on a computer under Today, on a phone a Home section that shows at first); and the **Planner**, as a starred marker on its day in Month, Week and Hours (Anytime row) and in the day panel; yearly ones repeat in the Planner. The sidebar shows how many are reminding now. On a computer, a **Next up** side card with a big countdown and the numbers. **Settings → Import important dates** brings dates from a file, with a preview first; a matching name (capitals ignored) is updated but keeps your spelling and, if the file has no date, your date. Data version 8 | Approved by Cameron ("Own page + list", Today, Dashboard card, Planner calendar, "Yes, private import file") |
 | D13 | Spreadsheet task import | One-time import of all 25 tasks (Scheduled Date → due date, Description → notes, Task ID + repeat info noted in notes). The import file is kept **out of** the public repo | Personal financial details must never be in public code |
 
 **Small decisions Claude made (please review; easy to change):**
@@ -224,7 +225,8 @@ A personal productivity and life-management app: **one place to manage the impor
 | 38 | Desktop back to dark navy (same colours as the phone), keeping the new layouts | ✅ Built & tested |
 | 39 | Finished tasks show "Due" and the date instead of "N days overdue" | ✅ Built & tested |
 | 40 | Subscription History in Bills (wish list 17): subscriptions on bills, automatic price history, past subscriptions, side card, import | ✅ Built & tested |
-| 41 | Important Dates (wish list 6) and Chores (wish list 7) | ⏳ Next (discuss first) |
+| 41 | Important Dates (wish list 6): own page, countdowns and reminders, on Today, the Dashboard and the Planner, import | ✅ Built & tested |
+| 42 | Chores (wish list 7): a Daily chores routine and repeating Household tasks, with a new "repeat from when it's done" choice | ⏳ Next (approved) |
 
 ---
 
@@ -244,7 +246,7 @@ premium-planner/
 │   ├── favicon.svg         ← browser tab icon
 │   ├── manifest.webmanifest ← tells phones the app's name (Planner), icon and colors
 │   └── icons/              ← home-screen icons
-├── tests/e2e.mjs           ← browser click-through test (185 checks, including two pretend devices sharing a pretend Google Drive, a pretend Google Sheets, and opening with no internet)
+├── tests/e2e.mjs           ← browser click-through test (202 checks, including two pretend devices sharing a pretend Google Drive, a pretend Google Sheets, and opening with no internet)
 └── src/
     ├── main.jsx            ← starting point
     ├── service-worker.js   ← the offline helper (keeps the app's files so it opens with no internet)
@@ -266,7 +268,8 @@ premium-planner/
     │   ├── Filters.jsx     ← the shared category filter + "Showing" chip
     │   ├── Search.jsx      ← Search results page (search box is in Sidebar.jsx)
     │   ├── TabBar.jsx      ← phone only: bottom tabs and the slim top bar
-    │   ├── Bills.jsx       ← Bills page, bill form, "move your bills" review list, "Import bills" preview
+    │   ├── Bills.jsx       ← Bills page, bill form, "move your bills" review list, "Import bills" preview, Subscriptions and Past subscriptions, price history
+    │   ├── ImportantDates.jsx ← Important Dates page, date form, Next up card, the strip on Today, "Import important dates" preview
     │   ├── Budget.jsx      ← Budget page, import pop-ups, Dashboard budget summary
     │   ├── Sync.jsx        ← sync status line, Settings card, phone notice, "which copy?" pop-up
     │   ├── Finance.jsx     ← Other Financials page (Net worth, Debt, Savings, Goals, Investments tabs) + its Dashboard card
@@ -275,7 +278,7 @@ premium-planner/
     │   ├── DashMoney.jsx   ← computer Dashboard money cards: Cash flow, Spending, Income vs spending, Accounts
     │   ├── UpcomingSide.jsx ← computer Upcoming page's side cards: At a glance, Next 14 days chart
     │   ├── TodaySide.jsx  ← computer Today page's side cards: Progress, Your day timeline
-    │   ├── BillsSide.jsx  ← computer Bills page's side cards: This month, Next 6 months chart
+    │   ├── BillsSide.jsx  ← computer Bills page's side cards: This month, Next 6 months chart, Subscriptions
     │   ├── BudgetSide.jsx  ← computer Budget page's side cards: Month summary, Needs attention, Biggest spending
     │   ├── BudgetYear.jsx  ← Budget's Year view: income vs spending bar chart, income and spending tables
     │   ├── Install.jsx     ← "Install on this device" card + "new version is ready" bar
@@ -297,7 +300,8 @@ premium-planner/
         ├── constants.js    ← priorities & statuses
         ├── categories.js   ← category rules (starting 11, add/edit/reorder/delete)
         ├── categories.test.js ← tests for categories & the version 3 upgrade (12 checks)
-        ├── bills.js        ← bill rules (Paid/Undo, month totals, coming up, recurring, paid history, moving from tasks, import, next 6 months, "in X days")
+        ├── bills.js        ← bill rules (Paid/Undo, month totals, coming up, recurring, paid history, moving from tasks, import, next 6 months, "in X days", subscriptions and price history)
+        ├── importantDates.js ← important date rules (countdown, reminders, Done/Undo, yearly, Planner days, import)
         ├── bills.test.js   ← tests for bills & money (10 checks)
         ├── money.js        ← reading and showing dollar amounts
         ├── budget.js       ← budget rules (plans, month totals, statuses, CSV + plan import)
@@ -403,6 +407,7 @@ A habit's `log` holds how much was done each day; periods add the days up. A rou
   "done": false, "payments": [{ "id": "…", "paidOn": "2026-11-09", "dueDate": "2026-11-09", "amount": 40 }],
   "subscription": null, "createdAt": "…", "updatedAt": "…" }
 ```
+An important date (Step 41) is stored as `{ "id": "…", "title": "Lease ends", "date": "2027-01-14", "category": "Deadline", "remindDays": 30, "yearly": false, "notes": "", "done": false, "doneOn": null, "prevDate": null, "createdAt": "…", "updatedAt": "…" }`. `date` is null for one that needs a date; `prevDate` lets Undo move a yearly one back.
 A subscription (Step 40) has `"subscription": { "category": "Music", "account": "Test Card", "started": "Jan 2025", "endedOn": null, "prices": [{ "id": "…", "date": "2026-09-10", "amount": 12.5, "note": "Price changed", "from": 11 }] }`. `prices` holds only price points that aren't payments (imported ones and amount changes); the price history adds the payments when it's shown, so Undo also takes a payment out of the history.
 `dueDate` is the next day it's due. `done` is only used for one-time bills that are paid. `settings.billsMoved` remembers that the move from tasks was done.
 
@@ -416,7 +421,7 @@ A subscription (Step 40) has `"subscription": { "category": "Music", "account": 
 ```
 Amounts in `transactions` follow the spreadsheet: money out is negative. `type` is income, expense, bill or transfer.
 
-All data carries a `version` number so future upgrades can convert old data safely. **Version 7** (Step 40) added optional `subscription` details to bills; older bills simply aren't subscriptions, so nothing needs converting (an untouched copy is still kept, `premium-planner:copy-before-upgrade-v6`). **Version 6** (Step 18) added `bills` and `settings.billsMoved`; older data starts with no bills (the Bills page then offers to move Finance tasks over), with an untouched copy kept (`premium-planner:copy-before-upgrade-v5`). **Version 5** (Step 12) added `budget`; older data starts with the 19 default budget categories and no plans or transactions, with an untouched copy kept (`premium-planner:copy-before-upgrade-v4`). **Version 4** (Step 9) added `habits` and `routines` lists; older data starts with empty lists, with an untouched copy kept (`premium-planner:copy-before-upgrade-v3`). **Version 3** (Step 8) added `categories` (list of `{ id, label, color }`) and `settings.defaultCategory`; older data gets the original 11 automatically, with an untouched copy kept (`premium-planner:copy-before-upgrade-v2`). **Version 2** (Step 3) added projects. When the app first opens data saved as version 1, it upgrades it automatically: it adds the two starter projects, moves tasks imported from the spreadsheet's finance list (category Finance, notes containing "From spreadsheet:") into Personal Finances, and first stores an untouched copy of the old data in the browser (`premium-planner:copy-before-upgrade-v1`).
+All data carries a `version` number so future upgrades can convert old data safely. **Version 8** (Step 41) added the `dates` list (important dates); older data starts with none (an untouched copy is kept, `premium-planner:copy-before-upgrade-v7`). **Version 7** (Step 40) added optional `subscription` details to bills; older bills simply aren't subscriptions, so nothing needs converting (an untouched copy is still kept, `premium-planner:copy-before-upgrade-v6`). **Version 6** (Step 18) added `bills` and `settings.billsMoved`; older data starts with no bills (the Bills page then offers to move Finance tasks over), with an untouched copy kept (`premium-planner:copy-before-upgrade-v5`). **Version 5** (Step 12) added `budget`; older data starts with the 19 default budget categories and no plans or transactions, with an untouched copy kept (`premium-planner:copy-before-upgrade-v4`). **Version 4** (Step 9) added `habits` and `routines` lists; older data starts with empty lists, with an untouched copy kept (`premium-planner:copy-before-upgrade-v3`). **Version 3** (Step 8) added `categories` (list of `{ id, label, color }`) and `settings.defaultCategory`; older data gets the original 11 automatically, with an untouched copy kept (`premium-planner:copy-before-upgrade-v2`). **Version 2** (Step 3) added projects. When the app first opens data saved as version 1, it upgrades it automatically: it adds the two starter projects, moves tasks imported from the spreadsheet's finance list (category Finance, notes containing "From spreadsheet:") into Personal Finances, and first stores an untouched copy of the old data in the browser (`premium-planner:copy-before-upgrade-v1`).
 
 ---
 
@@ -483,6 +488,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 38 | Dec 5, 2026 | Desktop back to dark navy like the phone, keeping every new layout; phone unchanged; 220 logic checks, 192 browser checks |
 | Step 39 | Dec 5, 2026 | Finished (done or cancelled) tasks show "Due" and the date instead of "N days overdue", on phone and computer; 221 logic checks, 193 browser checks |
 | Step 40 | Dec 5, 2026 | Subscription History in Bills: subscriptions on bills with automatic price history, Subscriptions and Past subscriptions lists, Subscriptions side card, import with past prices; data version 7; private import file made from the Subscription History spreadsheet (12 subscriptions, 20 prices; kept out of the repo); 231 logic checks, 197 browser checks |
+| Step 41 | Dec 5, 2026 | Important Dates page with countdowns and reminders, shown on Today, the Dashboard and the Planner, plus Import important dates; data version 8; private import file from the Life OS Important Dates tab (3 dates; kept out of the repo); 240 logic checks, 202 browser checks |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
@@ -490,6 +496,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 ## 7. Outstanding issues & limitations
 
 - **Desktop redesign:** every page has its new layout (Steps 27–37), now in the dark navy colours (Step 38).
+- **Important dates:** reminders show inside the app only (on Today, the Dashboard, the Planner and the sidebar count). There are no phone notifications, so open the app to see them. A yearly date that is Done moves to next year; to see when it was last done, open it. The Air Force ship date and cruise departure come in without dates; add them when you know them.
 - **Subscriptions:** after this update, data saved by version 7 can't be opened by an older copy of the app, so press Reload on every device (phone too) before syncing. Unticking "This is a subscription" removes its category, card and saved price points (its payments stay). Prices are noted only when you change the amount or press Paid; a price that changes on an autopay subscription you never mark Paid isn't recorded. A subscription with no repeat (like Amazon Prime (Mom), which has no due date yet) has no per-month cost, so it doesn't count in the totals until you give it a schedule. In the private import, the end dates of SolutionInn, Travelzoo, Uber One and Instacart+ aren't known, so they use Nov 21, 2026 (the day you confirmed they had ended).
 - The Dashboard's Cash flow, Spending and Income vs spending cards use your transactions (as on the Budget page); Accounts uses the spreadsheet's Account Balances tab.
 - **Without sync, data lives in one browser.** With sync on, a copy is kept in your Google Drive. Backup files are still a good extra safety net.

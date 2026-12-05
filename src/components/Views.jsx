@@ -10,6 +10,8 @@ import { PlusIcon } from './Icons'
 import { ConfirmDialog } from './Modal'
 import { CategorySettings } from './CategorySettings'
 import { BillsImportDialog } from './Bills'
+import { DateReminders, DatesImportDialog } from './ImportantDates'
+import { parseDatesFile, planDatesImport, remindersFor } from '../lib/importantDates'
 import { parseBillsFile, planBillsImport } from '../lib/bills'
 import { downloadFile } from '../lib/download'
 import { SettingsCard } from './SettingsCard'
@@ -30,7 +32,7 @@ function AddButton({ onClick }) {
   )
 }
 
-export function TodayView({ tasks, name, now, onAdd, onGoToSettings, toolbar, ...itemProps }) {
+export function TodayView({ tasks, dates = [], onOpenDates, name, now, onAdd, onGoToSettings, toolbar, ...itemProps }) {
   const today = todayKey(now)
   const narrow = useNarrowScreen()
   const groups = getTodayGroups(tasks, today)
@@ -85,6 +87,8 @@ export function TodayView({ tasks, name, now, onAdd, onGoToSettings, toolbar, ..
           </div>
         </div>
       )}
+
+      <DateReminders reminders={remindersFor(dates, today)} today={today} onOpen={onOpenDates} />
 
       <div className={narrow ? undefined : 'budget-layout'}>
         <div className="budget-main">
@@ -254,13 +258,15 @@ function CompletedSide({ tasks, today, thisWeek }) {
   )
 }
 
-export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, categoryActions, syncCard, installCard }) {
+export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, categoryActions, syncCard, installCard }) {
   const [nameDraft, setNameDraft] = useState(data.settings.name)
   const [message, setMessage] = useState(null)
   const [pendingImport, setPendingImport] = useState(null)
   const fileInput = useRef(null)
   const billsInput = useRef(null)
   const [billsImport, setBillsImport] = useState(null) // { bills, plan }
+  const datesInput = useRef(null)
+  const [datesImport, setDatesImport] = useState(null) // { dates, plan }
   const folds = useFolds(SETTINGS_FOLD_KEY, SETTINGS_FOLDED_AT_FIRST)
   const narrow = useNarrowScreen()
 
@@ -271,6 +277,15 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
     const result = parseBillsFile(await file.text())
     if (result.error) return setMessage({ tone: 'danger', text: result.error })
     setBillsImport({ bills: result.bills, plan: planBillsImport(data.bills, result.bills) })
+  }
+
+  const chooseDatesFile = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    const result = parseDatesFile(await file.text())
+    if (result.error) return setMessage({ tone: 'danger', text: result.error })
+    setDatesImport({ dates: result.dates, plan: planDatesImport(data.dates, result.dates) })
   }
 
   const saveName = (e) => {
@@ -375,6 +390,18 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
         hidden
         data-testid="bills-import-input"
       />
+      <p className="card-text">Important dates can be brought in the same way, from an important dates import file.</p>
+      <button type="button" className="button button-ghost" onClick={() => datesInput.current?.click()}>
+        Import important dates…
+      </button>
+      <input
+        ref={datesInput}
+        type="file"
+        accept="application/json,.json"
+        onChange={chooseDatesFile}
+        hidden
+        data-testid="dates-import-input"
+      />
     </SettingsCard>
   )
 
@@ -428,6 +455,19 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
               tone: 'success',
               text: `Bills imported: ${updates.length} updated, ${additions.length} added.`,
             })
+          }}
+        />
+      )}
+
+      {datesImport && (
+        <DatesImportDialog
+          plan={datesImport.plan}
+          onCancel={() => setDatesImport(null)}
+          onConfirm={() => {
+            const { updates, additions } = datesImport.plan
+            onImportDates(datesImport.dates)
+            setDatesImport(null)
+            setMessage({ tone: 'success', text: `Important dates imported: ${updates.length} updated, ${additions.length} added.` })
           }}
         />
       )}

@@ -33,6 +33,15 @@ export const CalendarIcon = (p) => (
   </Icon>
 )
 
+/** A calendar with a star: important dates. */
+export const StarDateIcon = (p) => (
+  <Icon {...p}>
+    <rect x="3" y="5" width="18" height="16" rx="2" />
+    <path d="M3 10h18M8 3v4M16 3v4" />
+    <path d="M12 12.6l1 2 2.2.3-1.6 1.5.4 2.2-2-1-2 1 .4-2.2-1.6-1.5 2.2-.3z" />
+  </Icon>
+)
+
 export const GridIcon = (p) => (
   <Icon {...p}>
     <rect x="3" y="4" width="18" height="17" rx="2" />

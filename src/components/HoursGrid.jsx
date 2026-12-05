@@ -49,7 +49,7 @@ function dropTargetAt(x, y) {
   return null
 }
 
-export function HoursGrid({ dayKeys, days, today, now, onToggle, onEdit, onAdd, onReschedule }) {
+export function HoursGrid({ dayKeys, days, markers, today, now, onToggle, onEdit, onAdd, onReschedule }) {
   const scrollRef = useRef(null)
   const dragRef = useRef(null)
   const suppressClick = useRef(false)
@@ -243,6 +243,7 @@ export function HoursGrid({ dayKeys, days, today, now, onToggle, onEdit, onAdd, 
                 data-anytime={key}
                 aria-label={`Anytime on ${longDay(key)}`}
               >
+                {markers?.(key)}
                 {items.map(({ id, task, preview }) => {
                   const t = task ?? preview.task
                   const prio = getPriority(t.priority)

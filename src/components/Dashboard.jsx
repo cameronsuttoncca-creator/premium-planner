@@ -13,6 +13,7 @@ import { BudgetSummary } from './Budget'
 import { FinanceSummary, MoneyInsights } from './Finance'
 import { formatMoney } from '../lib/money'
 import { billsComingUp, totalOf } from '../lib/bills'
+import { dateStatus, nextDates } from '../lib/importantDates'
 import { ArrowIcon, ClockIcon, PencilIcon, PlusIcon, RepeatIcon } from './Icons'
 import { Modal } from './Modal'
 import { useFolds } from '../hooks/useFolds'
@@ -27,9 +28,9 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 // The choice is remembered on this device. The computer always shows every section.
 const HIDDEN_KEY = 'premium-planner:dashboard-hidden'
 const HIDDEN_AT_FIRST = ['Your stats', 'Budget', 'Other Financials', 'Money insights', 'Habits & routines', 'Projects', 'Waiting on others']
-const SECTIONS = ['Today', 'Your stats', 'Bills & payments', 'Budget', 'Other Financials', 'Money insights', 'This week', 'Habits & routines', 'Projects', 'Waiting on others']
+const SECTIONS = ['Today', 'Your stats', 'Bills & payments', 'Important dates', 'Budget', 'Other Financials', 'Money insights', 'This week', 'Habits & routines', 'Projects', 'Waiting on others']
 // The sections before the app remembered which ones it had shown (a newer one starts hidden on a phone).
-const OLDER_SECTIONS = SECTIONS.filter((s) => s !== 'Money insights')
+const OLDER_SECTIONS = SECTIONS.filter((s) => s !== 'Money insights' && s !== 'Important dates')
 const HiddenContext = createContext(null)
 
 function Card({ title, action, period, className = '', children, label, testId }) {
@@ -139,6 +140,7 @@ export function DashboardView({
   projects,
   habits = [],
   bills: billList = [],
+  dates = [],
   budget,
   routines = [],
   onLogHabit,
@@ -266,6 +268,30 @@ export function DashboardView({
             </li>
           ))}
           {bills.length > 6 && <li className="dash-more">+{bills.length - 6} more</li>}
+        </ul>
+      )}
+    </Card>
+  )
+
+  const comingDates = nextDates(dates, 5)
+  const datesCard = (
+    <Card title="Important dates" action={<LinkButton onClick={() => onNavigate('dates')}>Open Important Dates</LinkButton>} testId="dash-dates">
+      {comingDates.length === 0 ? (
+        <p className="dash-empty">No dates coming up.</p>
+      ) : (
+        <ul className="dash-list">
+          {comingDates.map((d) => {
+            const status = dateStatus(d, today)
+            return (
+              <li key={d.id} className="dash-row" data-testid="dash-date">
+                <span className="dash-date">{fmt(d.date, { month: 'short', day: 'numeric' })}</span>
+                <button type="button" className="dash-title" onClick={() => onNavigate('dates')}>
+                  {d.title}
+                </button>
+                <span className={`date-countdown is-${status.key}`}>{status.label}</span>
+              </li>
+            )
+          })}
         </ul>
       )}
     </Card>
@@ -477,6 +503,7 @@ export function DashboardView({
           {todayCard}
           {statsCard}
           {billsCard}
+          {datesCard}
           {budgetCard}
           {financeCard}
           {insightsCard}
@@ -491,6 +518,7 @@ export function DashboardView({
           <div className="dash-grid">
             <div className="dash-col">
               {todayCard}
+              {datesCard}
               {statsCard}
             </div>
             <div className="dash-col">

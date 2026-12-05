@@ -8,13 +8,15 @@ import { normalizeHabit } from './habits'
 import { normalizeRoutine } from './routines'
 import { normalizeBudget } from './budget'
 import { normalizeBill } from './bills'
+import { normalizeDate } from './importantDates'
 
 export const STORAGE_KEY = 'premium-planner:data'
 const RESCUE_KEY = 'premium-planner:unreadable-copy'
 const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // Version history: 1 = tasks only; 2 = adds projects; 3 = categories editable in Settings;
-// 4 = habits & routines; 5 = budget; 6 = bills separate from tasks; 7 = subscriptions on bills.
-export const SCHEMA_VERSION = 7
+// 4 = habits & routines; 5 = budget; 6 = bills separate from tasks; 7 = subscriptions on bills;
+// 8 = important dates.
+export const SCHEMA_VERSION = 8
 
 export function emptyData() {
   return {
@@ -27,6 +29,7 @@ export function emptyData() {
     routines: [],
     budget: normalizeBudget(null),
     bills: [],
+    dates: [],
   }
 }
 
@@ -113,6 +116,8 @@ export function normalizeData(raw) {
     // until you review and move them on the Bills page). Version 7 adds subscription
     // details to a bill; older bills simply aren't subscriptions.
     bills: cleanList(raw.bills, normalizeBill),
+    // Important dates (version 8; older data starts with none).
+    dates: cleanList(raw.dates, normalizeDate),
   }
 }
 
