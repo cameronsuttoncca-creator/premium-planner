@@ -465,11 +465,34 @@ All features requested from the TASK & TO-DO spreadsheet (order in D14) are now 
 - More finance modules (e.g. Account Balances, Annual Summary). Debt payoff and savings (Step 16), net worth and goals (Step 17), investments and the monthly report (Step 24) are done.
 - Fitness, reading, travel, bucket list, meal planning, studying, Air Force prep tracker
 
-**Added Dec 4, 2026 (Cameron's wish list; each item still needs approval before building):**
-- **Almost every tab of the finance spreadsheet in the app**, where it makes sense in an app. Already in: Transactions, Monthly Budget, Bills, Savings, Debt, Investments, Net Worth, Monthly Reports, Financial Goals. Still to decide: Account Balances, Income Tracker, Expense Tracker, Annual Financial Summary, Financial Overview / Main Dashboard insights. (Settings & Categories and Guide are spreadsheet-only.)
-- **Bring over the "Life OS - Dashboard & Trackers" spreadsheet and related files** from the MY LIFE OPERATING SYSTEM folder: only things that make sense in an app. Claude recommends; Cameron approves or denies each one (recommendation list given Dec 4, 2026).
-- **Receipts from email:** look into scanning Gmail for receipts and order confirmations, then storing and organizing them (store, date, amount, category, a link to the email or PDF). Needs Gmail read access (a new Google sign-in permission) and a place to keep the receipts (e.g. the app's Google Drive folder). Possibility to study first.
-- **Self-sufficient app, no spreadsheets needed (long term):** everything entered and kept in the app (transactions, budget, balances, debt, savings, investments, reports), with a one-time import from the spreadsheets. Bank auto-import services usually cost money and need an account, so they would need approval.
-- **Phone: a different animation for the More menu.** Options to choose from: slide up from the bottom (like the pop-ups), slide in from the right as a side drawer, or a grid of page tiles that fades and grows in.
-- **Phone: a search bar separate from the menu.** Search gets its own place (e.g. a search bar or search screen from the top bar) instead of living inside the More menu.
-- **Phone: the + button opens its form without jumping into the first box,** so the keyboard stays hidden until you tap a field.
+**Approved by Cameron on Dec 5, 2026 (wish list; build one step at a time, details discussed before each step):**
+
+*Phone fixes*
+- **More menu slides up from the bottom** (option A, like the pop-ups).
+- **Search separate from the menu:** its own bar or screen from the top bar, not inside More.
+- **The + button opens its form without jumping into the first box,** so the keyboard stays hidden until you tap a field.
+
+*From the finance spreadsheet (My_Finances - 2026 Premium Planner)*
+1. Account Balances
+2. Income Tracker (as part of Budget)
+3. Expense Tracker (as part of Budget)
+4. Annual Financial Summary (a "Year" view of the Monthly Report)
+5. Financial Overview / Main Dashboard: only the useful insight lines, on the app's Dashboard
+
+*From Life OS - Dashboard & Trackers and the MY LIFE OPERATING SYSTEM folder*
+
+6. Important Dates (renewals, deadlines, events, "remind me X days before")
+7. Chores (using the existing repeating tasks and routines)
+8. Health Log (workouts, runs, push-ups, sit-ups, plank, sleep)
+9. Life Goals (goals across all areas, with on-track status)
+
+14. Dashboard tiles: Air Force ship-date countdown and enlistment documents ready
+15. Travel & Bucket List page (Travel Log & Bucket List + General Bucket List)
+16. Trip budgets inside each trip (from the Trip Costs sheets)
+17. Subscription History, inside Bills
+18. Air Force Prep and Merchant Mariner checklists, as checklist projects
+19. Workout Routine, as the weekly plan the Health Log uses
+
+*Long term:* a **self-sufficient app** that doesn't need the spreadsheets: everything entered and kept in the app, after a one-time import. (Bank auto-import services usually cost money and need an account, so they would need approval.)
+
+**Denied (Dec 5, 2026):** 10 Reviews, 11 Vehicle, 12 Reading & Media (+ Personal Book Tracker), 13 Documents checklist, 20 Cookbook / meal planning, 21 Insurance History; More-menu options B and C; receipts from email (no longer wanted). Also not brought over: Settings & Categories, Guide, PDFs, study guides, resume, Apps Script code.
