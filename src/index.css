@@ -6028,29 +6028,29 @@ input.habit-amount {
     margin: 4px 0 14px;
   }
 
-  /* Compact rows: the title and its details on one line. */
-  .today-view .task-list {
+  /* Compact rows (Today and Upcoming): the title and its details on one line. */
+  .compact-tasks .task-list {
     gap: 6px;
   }
 
-  .today-view .task-row {
+  .compact-tasks .task-row {
     gap: 12px;
     padding: 9px 12px 9px 14px;
     min-height: 48px;
   }
 
-  .today-view .task-body {
+  .compact-tasks .task-body {
     flex-direction: row;
     align-items: center;
     gap: 14px;
   }
 
-  .today-view .task-title {
+  .compact-tasks .task-title {
     flex: 0 1 auto;
     max-width: 45%;
   }
 
-  .today-view .task-meta {
+  .compact-tasks .task-meta {
     flex: 1 1 0;
     min-width: 0;
     flex-wrap: nowrap;
@@ -6058,11 +6058,11 @@ input.habit-amount {
     gap: 12px;
   }
 
-  .today-view .task-meta > * {
+  .compact-tasks .task-meta > * {
     flex: none;
   }
 
-  .today-view .check {
+  .compact-tasks .check {
     width: 20px;
     height: 20px;
   }
@@ -6177,7 +6177,94 @@ input.habit-amount {
 }
 
 @media (min-width: 761px) and (max-width: 1359px) {
-  .today-view .budget-side {
+  .today-view .budget-side,
+  .upcoming-view .budget-side {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ---------- Upcoming on a computer (Step 32) ---------- */
+@media (min-width: 761px) {
+  /* A list split by day: a small heading for each day. */
+  .day-group + .day-group {
+    margin-top: 12px;
+  }
+
+  .day-subhead {
+    margin: 0 0 6px 2px;
+    font-size: 12.5px;
+    font-weight: 650;
+    color: var(--text-muted);
+  }
+
+  .day-subhead-count {
+    margin-left: 8px;
+    font-weight: 500;
+    color: var(--text-faint);
+  }
+
+  /* Next 14 days: one column a day; Mondays get a faint line to mark the week. */
+  .upcoming-days .chart-plot {
+    height: 96px;
+    margin-top: 22px;
+    padding-left: 0;
+  }
+
+  .upcoming-days .chart-max {
+    top: -20px;
+    font-size: 11px;
+  }
+
+  .upcoming-days .chart-gridline {
+    left: 0;
+  }
+
+  .upcoming-days .chart-col {
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+  }
+
+  .upcoming-days .chart-col:hover,
+  .upcoming-days .chart-col.is-active {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+
+  .upcoming-days .chart-col.is-monday::before {
+    content: '';
+    position: absolute;
+    left: -2px;
+    top: 0;
+    bottom: 0;
+    border-left: 1px dashed var(--border-strong);
+  }
+
+  .upcoming-days .chart-col:first-child::before {
+    display: none;
+  }
+
+  .upcoming-days .chart-bar {
+    width: min(70%, 14px);
+  }
+
+  .upcoming-days-axis {
+    display: flex;
+    gap: 2px;
+    margin-top: 6px;
+    font-size: 11px;
+    color: var(--text-faint);
+  }
+
+  .upcoming-days-axis span {
+    flex: 1;
+    text-align: center;
+  }
+
+  .upcoming-days-readout {
+    min-height: 18px;
+    margin-top: 10px;
+    font-size: 12.5px;
+    color: var(--text-muted);
   }
 }

@@ -208,7 +208,7 @@ export default function App() {
             />
           )}
           {shownView === 'upcoming' && (
-            <UpcomingView tasks={visibleTasks} now={now} onAdd={onAdd} toolbar={toolbar} {...itemProps} />
+            <UpcomingView tasks={visibleTasks} now={now} onAdd={onAdd} onOpenDay={openDay} toolbar={toolbar} {...itemProps} />
           )}
           {shownView === 'planner' && (
             <PlannerView

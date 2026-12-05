@@ -1,11 +1,11 @@
 // The three main screens: Today, Upcoming, and Settings & Backup.
 
 import { useRef, useState } from 'react'
-import { formatLongDate, greetingFor, todayKey } from '../lib/dates'
+import { formatLongDate, fromDateKey, greetingFor, todayKey } from '../lib/dates'
 import { countCompletedThisWeek, getHistoryGroups, getTodayGroups, getUpcomingGroups } from '../lib/tasks'
 import { parseBackupText, toBackupText } from '../lib/storage'
 import { formatDuration, plannedTime } from '../lib/time'
-import { TaskSection } from './TaskItem'
+import { TaskItem, TaskSection } from './TaskItem'
 import { PlusIcon } from './Icons'
 import { ConfirmDialog } from './Modal'
 import { CategorySettings } from './CategorySettings'
@@ -17,6 +17,8 @@ import { SETTINGS_FOLDED_AT_FIRST, SETTINGS_FOLD_KEY, SettingsFoldContext } from
 import { useFolds } from '../hooks/useFolds'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { TodaySide } from './TodaySide'
+import { UpcomingSide } from './UpcomingSide'
+import { splitByDay } from '../lib/upcoming'
 
 function AddButton({ onClick }) {
   return (
@@ -37,7 +39,7 @@ export function TodayView({ tasks, name, now, onAdd, onGoToSettings, toolbar, ..
   const time = plannedTime([...overdue, ...dueToday, ...waiting, ...doneToday])
 
   return (
-    <div className={`view today-view ${narrow ? '' : 'is-wide'}`}>
+    <div className={`view today-view ${narrow ? '' : 'is-wide compact-tasks'}`}>
       <header className="view-header">
         <div>
           <p className="eyebrow">{formatLongDate(now)}</p>
@@ -102,15 +104,16 @@ export function TodayView({ tasks, name, now, onAdd, onGoToSettings, toolbar, ..
   )
 }
 
-export function UpcomingView({ tasks, now, onAdd, toolbar, ...itemProps }) {
+export function UpcomingView({ tasks, now, onAdd, onOpenDay, toolbar, ...itemProps }) {
   const today = todayKey(now)
+  const narrow = useNarrowScreen()
   const groups = getUpcomingGroups(tasks, today)
   const total = groups.reduce((n, g) => n + g.tasks.length, 0)
   const tomorrow = new Date(now)
   tomorrow.setDate(tomorrow.getDate() + 1)
 
   return (
-    <div className="view">
+    <div className={`view upcoming-view ${narrow ? '' : 'is-wide compact-tasks'}`}>
       <header className="view-header">
         <div>
           <p className="eyebrow">Planning ahead</p>
@@ -123,18 +126,61 @@ export function UpcomingView({ tasks, now, onAdd, toolbar, ...itemProps }) {
       </header>
       {toolbar}
 
-      {total === 0 && <p className="empty-state">Tasks with a future due date will show up here.</p>}
-      {groups.map((g) => (
-        <TaskSection
-          key={g.id}
-          title={g.label}
-          tasks={g.tasks}
-          today={today}
-          showDate={g.id !== 'tomorrow' && g.id !== 'nodate'}
-          {...itemProps}
-        />
-      ))}
+      <div className={narrow ? undefined : 'budget-layout'}>
+        <div className="budget-main">
+          {total === 0 && <p className="empty-state">Tasks with a future due date will show up here.</p>}
+          {groups.map((g) =>
+            !narrow && (g.id === 'week' || g.id === 'later') ? (
+              <DaySplitSection key={g.id} group={g} today={today} {...itemProps} />
+            ) : (
+              <TaskSection
+                key={g.id}
+                title={g.label}
+                tasks={g.tasks}
+                today={today}
+                showDate={g.id !== 'tomorrow' && g.id !== 'nodate'}
+                {...itemProps}
+              />
+            ),
+          )}
+        </div>
+        {!narrow && <UpcomingSide groups={groups} tasks={tasks} today={today} onOpenDay={onOpenDay} />}
+      </div>
     </div>
+  )
+}
+
+/** Computer only: a list with a small heading for each day (the date is left off the rows). */
+function DaySplitSection({ group, today, ...itemProps }) {
+  if (group.tasks.length === 0) return null
+  const year = today.slice(0, 4)
+  const dayName = (key) =>
+    fromDateKey(key).toLocaleDateString(undefined, {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      ...(key.slice(0, 4) === year ? {} : { year: 'numeric' }),
+    })
+  return (
+    <section className="task-section" data-testid={`upcoming-${group.id}`}>
+      <h3 className="section-title">
+        {group.label}
+        <span className="section-count">{group.tasks.length}</span>
+      </h3>
+      {splitByDay(group.tasks).map((d) => (
+        <div key={d.date} className="day-group" data-testid="day-group">
+          <h4 className="day-subhead">
+            {dayName(d.date)}
+            {d.tasks.length > 1 && <span className="day-subhead-count">{d.tasks.length} tasks</span>}
+          </h4>
+          <ul className="task-list">
+            {d.tasks.map((t) => (
+              <TaskItem key={t.id} task={t} today={today} showDate={false} {...itemProps} />
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
   )
 }
 
