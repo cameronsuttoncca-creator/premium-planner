@@ -6282,3 +6282,64 @@ input.habit-amount {
     max-width: 1100px;
   }
 }
+
+/* ---------- Habits & Routines on a computer (Step 35) ---------- */
+@media (min-width: 761px) {
+  /* Habit cards in a grid on the left; today's routines in a column on the right. */
+  .habits-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 24px;
+    align-items: start;
+  }
+
+  .habits-layout > .task-section {
+    margin-top: 0;
+  }
+
+  .habit-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .habits-side {
+    position: sticky;
+    top: 36px; /* just below the top bar */
+    max-height: calc(100vh - 100px);
+    overflow-y: auto;
+    padding: 18px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--card-shadow);
+  }
+
+  .habits-side .routine-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  /* Inside the white column, each routine is a light grey box instead of a second white card. */
+  .habits-side .routine-list > li {
+    background: var(--bg);
+    box-shadow: none;
+  }
+}
+
+/* A smaller computer screen: routines go below the habits so the habit cards keep their width. */
+@media (min-width: 761px) and (max-width: 1199px) {
+  .habits-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .habits-side {
+    position: static;
+    max-height: none;
+  }
+}
+
+/* A very wide screen: three habit cards across. */
+@media (min-width: 1800px) {
+  .habit-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

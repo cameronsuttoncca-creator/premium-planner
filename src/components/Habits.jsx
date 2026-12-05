@@ -35,7 +35,7 @@ import {
 import { useCategories } from '../hooks/useCategories'
 import { ArchiveIcon, ArrowIcon, CheckIcon, CloseIcon, PencilIcon, PlusIcon, RestoreIcon, TrashIcon } from './Icons'
 import { ConfirmDialog, Modal } from './Modal'
-import { wideScreen } from '../hooks/useNarrowScreen'
+import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
 
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
 /** 2, 2.5, 0.25 — never long decimals. */
@@ -302,6 +302,7 @@ export function HabitsView({ habits, routines, now, actions }) {
   const todays = groups.flatMap((g) => g.routines)
   const routinesDone = todays.filter((r) => dayProgress(r, today).complete).length
   const notToday = routines.filter((r) => !isScheduled(r, today))
+  const narrow = useNarrowScreen()
 
   const subtitle = [
     summary.total > 0 && `${summary.onTrack} of ${summary.total} ${summary.total === 1 ? 'habit' : 'habits'} on target`,
@@ -309,7 +310,7 @@ export function HabitsView({ habits, routines, now, actions }) {
   ].filter(Boolean)
 
   return (
-    <div className="view habits-view">
+    <div className={`view habits-view ${narrow ? '' : 'is-wide'}`}>
       <header className="view-header">
         <div>
           <p className="eyebrow">{formatLongDate(now)}</p>
@@ -326,107 +327,109 @@ export function HabitsView({ habits, routines, now, actions }) {
         </div>
       </header>
 
-      <section className="task-section" aria-labelledby="habits-title">
-        <h2 className="section-title" id="habits-title">
-          Habits <span className="section-count">{active.length}</span>
-        </h2>
-        {active.length === 0 ? (
-          <p className="empty-state">No habits yet. Add one with a target, like “Run 3 times per week” or “8 glasses of water per day”.</p>
-        ) : (
-          <ul className="habit-grid">
-            {active.map((h, i) => (
-              <HabitCard
-                key={h.id}
-                habit={h}
-                today={today}
-                isFirst={i === 0}
-                isLast={i === active.length - 1}
-                actions={actions}
-                onEdit={() => setHabitForm({ habit: h })}
-                onDelete={() => setToDelete({ kind: 'habit', item: h })}
-              />
-            ))}
-          </ul>
-        )}
-        {archived.length > 0 && (
-          <div className="archived-block">
-            <button type="button" className="text-button" onClick={() => setShowArchived((s) => !s)} aria-expanded={showArchived}>
-              {showArchived ? 'Hide' : 'Show'} archived habits ({archived.length})
-            </button>
-            {showArchived && (
-              <ul className="archived-list">
-                {archived.map((h) => (
-                  <ArchivedHabit
-                    key={h.id}
-                    habit={h}
-                    onRestore={() => actions.archive(h.id)}
-                    onDelete={() => setToDelete({ kind: 'habit', item: h })}
-                  />
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-      </section>
+      <div className={narrow ? undefined : 'habits-layout'}>
+        <section className="task-section habits-main" aria-labelledby="habits-title">
+          <h2 className="section-title" id="habits-title">
+            Habits <span className="section-count">{active.length}</span>
+          </h2>
+          {active.length === 0 ? (
+            <p className="empty-state">No habits yet. Add one with a target, like “Run 3 times per week” or “8 glasses of water per day”.</p>
+          ) : (
+            <ul className="habit-grid">
+              {active.map((h, i) => (
+                <HabitCard
+                  key={h.id}
+                  habit={h}
+                  today={today}
+                  isFirst={i === 0}
+                  isLast={i === active.length - 1}
+                  actions={actions}
+                  onEdit={() => setHabitForm({ habit: h })}
+                  onDelete={() => setToDelete({ kind: 'habit', item: h })}
+                />
+              ))}
+            </ul>
+          )}
+          {archived.length > 0 && (
+            <div className="archived-block">
+              <button type="button" className="text-button" onClick={() => setShowArchived((s) => !s)} aria-expanded={showArchived}>
+                {showArchived ? 'Hide' : 'Show'} archived habits ({archived.length})
+              </button>
+              {showArchived && (
+                <ul className="archived-list">
+                  {archived.map((h) => (
+                    <ArchivedHabit
+                      key={h.id}
+                      habit={h}
+                      onRestore={() => actions.archive(h.id)}
+                      onDelete={() => setToDelete({ kind: 'habit', item: h })}
+                    />
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </section>
 
-      <section className="task-section" aria-labelledby="routines-title">
-        <h2 className="section-title" id="routines-title">
-          Routines today <span className="section-count">{todays.length}</span>
-        </h2>
-        {routines.length === 0 ? (
-          <p className="empty-state">No routines yet. Add one as a checklist, like a morning routine. Steps reset each day.</p>
-        ) : todays.length === 0 ? (
-          <p className="empty-state">No routines scheduled today.</p>
-        ) : (
-          groups.map((g) => (
-            <div key={g.id} className="routine-group" data-testid="routine-group">
-              <h3 className="routine-group-title">{g.label}</h3>
-              <ul className="routine-list">
-                {g.routines.map((r) => (
-                  <RoutineCard
-                    key={r.id}
-                    routine={r}
-                    today={today}
-                    onToggleStep={actions.toggleStep}
-                    onEdit={() => setRoutineForm({ routine: r })}
-                    onDelete={() => setToDelete({ kind: 'routine', item: r })}
-                  />
-                ))}
+        <section className="task-section habits-side" aria-labelledby="routines-title">
+          <h2 className="section-title" id="routines-title">
+            Routines today <span className="section-count">{todays.length}</span>
+          </h2>
+          {routines.length === 0 ? (
+            <p className="empty-state">No routines yet. Add one as a checklist, like a morning routine. Steps reset each day.</p>
+          ) : todays.length === 0 ? (
+            <p className="empty-state">No routines scheduled today.</p>
+          ) : (
+            groups.map((g) => (
+              <div key={g.id} className="routine-group" data-testid="routine-group">
+                <h3 className="routine-group-title">{g.label}</h3>
+                <ul className="routine-list">
+                  {g.routines.map((r) => (
+                    <RoutineCard
+                      key={r.id}
+                      routine={r}
+                      today={today}
+                      onToggleStep={actions.toggleStep}
+                      onEdit={() => setRoutineForm({ routine: r })}
+                      onDelete={() => setToDelete({ kind: 'routine', item: r })}
+                    />
+                  ))}
+                </ul>
+              </div>
+            ))
+          )}
+          {notToday.length > 0 && (
+            <div className="not-today">
+              <h3 className="routine-group-title">Not scheduled today</h3>
+              <ul className="archived-list">
+                {notToday.map((r) => {
+                  const next = nextScheduledDay(r, today)
+                  return (
+                    <li key={r.id} className="archived-habit" data-testid="routine-later">
+                      <span className="archived-name">{r.name}</span>
+                      <span className="archived-meta">
+                        {describeDays(r.days)}
+                        {next && ` · next ${fmt(next, { weekday: 'long' })}`}
+                      </span>
+                      <button type="button" className="icon-button small" onClick={() => setRoutineForm({ routine: r })} aria-label={`Edit "${r.name}"`}>
+                        <PencilIcon size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-button small danger"
+                        onClick={() => setToDelete({ kind: 'routine', item: r })}
+                        aria-label={`Delete "${r.name}"`}
+                      >
+                        <TrashIcon size={15} />
+                      </button>
+                    </li>
+                  )
+                })}
               </ul>
             </div>
-          ))
-        )}
-        {notToday.length > 0 && (
-          <div className="not-today">
-            <h3 className="routine-group-title">Not scheduled today</h3>
-            <ul className="archived-list">
-              {notToday.map((r) => {
-                const next = nextScheduledDay(r, today)
-                return (
-                  <li key={r.id} className="archived-habit" data-testid="routine-later">
-                    <span className="archived-name">{r.name}</span>
-                    <span className="archived-meta">
-                      {describeDays(r.days)}
-                      {next && ` · next ${fmt(next, { weekday: 'long' })}`}
-                    </span>
-                    <button type="button" className="icon-button small" onClick={() => setRoutineForm({ routine: r })} aria-label={`Edit "${r.name}"`}>
-                      <PencilIcon size={15} />
-                    </button>
-                    <button
-                      type="button"
-                      className="icon-button small danger"
-                      onClick={() => setToDelete({ kind: 'routine', item: r })}
-                      aria-label={`Delete "${r.name}"`}
-                    >
-                      <TrashIcon size={15} />
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          </div>
-        )}
-      </section>
+          )}
+        </section>
+      </div>
 
       {habitForm && (
         <HabitForm

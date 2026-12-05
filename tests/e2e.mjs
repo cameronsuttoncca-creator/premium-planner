@@ -1448,6 +1448,24 @@ await step('Routines: ticking steps; a routine for another day waits under "Not 
   await page.screenshot({ path: `${OUT}/27-habits-page.png`, fullPage: true })
 })
 
+await step('Habits (computer): habit cards in a grid, routines in a column beside them (below on a small screen)', async () => {
+  const habitsBox = await page.locator('.habits-main').boundingBox()
+  const routinesBox = await page.locator('.habits-side').boundingBox()
+  assert.ok(routinesBox.x >= habitsBox.x + habitsBox.width, 'routines beside the habits at 1280px')
+  const cards = page.locator('.habits-main .habit-grid > li')
+  if ((await cards.count()) >= 2) {
+    const [a, b] = [await cards.nth(0).boundingBox(), await cards.nth(1).boundingBox()]
+    assert.ok(Math.abs(a.y - b.y) < 2, 'two habit cards side by side')
+  }
+  await page.setViewportSize({ width: 1100, height: 820 })
+  const h2 = await page.locator('.habits-main').boundingBox()
+  const r2 = await page.locator('.habits-side').boundingBox()
+  assert.ok(r2.y >= h2.y + h2.height, 'routines below the habits at 1100px')
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await page.screenshot({ path: `${OUT}/98-habits-wide.png` })
+  await page.setViewportSize({ width: 1280, height: 820 })
+})
+
 await step('Dashboard: Habits & routines card with quick +1; routines stay out of Today', async () => {
   await page.locator('.nav-item', { hasText: 'Dashboard' }).click()
   const card = page.getByRole('region', { name: 'Habits and routines' })
