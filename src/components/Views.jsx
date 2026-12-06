@@ -260,7 +260,7 @@ function CompletedSide({ tasks, today, thisWeek }) {
   )
 }
 
-export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, categoryActions, syncCard, installCard }) {
+export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, categoryActions, syncCard, installCard, workoutCard }) {
   const [nameDraft, setNameDraft] = useState(data.settings.name)
   const [message, setMessage] = useState(null)
   const [pendingImport, setPendingImport] = useState(null)
@@ -452,6 +452,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
           {categoriesCard}
           {syncCard}
           {installCard}
+          {workoutCard}
           {backupCard}
           {billsCard}
         </>
@@ -462,6 +463,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
             {nameCard}
             {syncCard}
             {installCard}
+            {workoutCard}
             {backupCard}
             {billsCard}
           </div>

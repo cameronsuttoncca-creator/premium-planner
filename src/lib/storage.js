@@ -9,14 +9,15 @@ import { normalizeRoutine } from './routines'
 import { normalizeBudget } from './budget'
 import { normalizeBill } from './bills'
 import { normalizeDate } from './importantDates'
+import { normalizeHealth } from './health'
 
 export const STORAGE_KEY = 'premium-planner:data'
 const RESCUE_KEY = 'premium-planner:unreadable-copy'
 const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // Version history: 1 = tasks only; 2 = adds projects; 3 = categories editable in Settings;
 // 4 = habits & routines; 5 = budget; 6 = bills separate from tasks; 7 = subscriptions on bills;
-// 8 = important dates.
-export const SCHEMA_VERSION = 8
+// 8 = important dates; 9 = health log and workout routine.
+export const SCHEMA_VERSION = 9
 
 export function emptyData() {
   return {
@@ -30,6 +31,7 @@ export function emptyData() {
     budget: normalizeBudget(null),
     bills: [],
     dates: [],
+    health: normalizeHealth(null),
   }
 }
 
@@ -118,6 +120,8 @@ export function normalizeData(raw) {
     bills: cleanList(raw.bills, normalizeBill),
     // Important dates (version 8; older data starts with none).
     dates: cleanList(raw.dates, normalizeDate),
+    // Health log and workout routine (version 9; older data starts empty, routine off).
+    health: normalizeHealth(raw.health),
   }
 }
 

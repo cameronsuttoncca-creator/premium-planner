@@ -42,6 +42,14 @@ export const StarDateIcon = (p) => (
   </Icon>
 )
 
+/** A heart with a pulse line: health. */
+export const HeartPulseIcon = (p) => (
+  <Icon {...p}>
+    <path d="M12 20s-7.5-4.6-9-9.6C2 6.9 4.3 4 7.4 4c2 0 3.6 1.1 4.6 2.7C13 5.1 14.6 4 16.6 4 19.7 4 22 6.9 21 10.4c-1.5 5-9 9.6-9 9.6z" />
+    <path d="M3.5 12h4.5l1.5-3 3 6 1.5-3h6.5" />
+  </Icon>
+)
+
 export const GridIcon = (p) => (
   <Icon {...p}>
     <rect x="3" y="4" width="18" height="17" rx="2" />

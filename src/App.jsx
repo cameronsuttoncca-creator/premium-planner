@@ -17,6 +17,7 @@ import { SearchView } from './components/Search'
 import { HabitsView } from './components/Habits'
 import { BillsView } from './components/Bills'
 import { ImportantDatesView } from './components/ImportantDates'
+import { HealthView, WorkoutSettingsCard } from './components/Health'
 import { remindersFor } from './lib/importantDates'
 import { BudgetView } from './components/Budget'
 import { CategoryFilter } from './components/Filters'
@@ -178,6 +179,7 @@ export default function App() {
               habits={data.habits}
               bills={data.bills}
               dates={data.dates}
+              health={data.health}
               routines={data.routines}
               budget={data.budget}
               onLogHabit={planner.logHabit}
@@ -280,6 +282,13 @@ export default function App() {
               }}
             />
           )}
+          {shownView === 'health' && (
+            <HealthView
+              health={data.health}
+              now={now}
+              actions={{ save: planner.saveHealthDay, remove: planner.deleteHealthDay, setWorkoutDone: planner.setWorkoutDone }}
+            />
+          )}
           {shownView === 'budget' && (
             <BudgetView
               budget={data.budget}
@@ -328,6 +337,12 @@ export default function App() {
               onImportChores={planner.importChores}
               syncCard={<SyncCard sync={sync} now={now} />}
               installCard={<InstallCard app={app} />}
+              workoutCard={
+                <WorkoutSettingsCard
+                  workout={data.health.workout}
+                  actions={{ setEnabled: planner.setWorkoutEnabled, setDay: planner.setWorkoutDay, importPlan: planner.importWorkout }}
+                />
+              }
               categoryActions={{
                 add: planner.addCategory,
                 edit: planner.editCategory,

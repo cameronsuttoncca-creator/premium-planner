@@ -18,6 +18,7 @@ import {
 import { normalizeDuration, normalizeTime } from '../lib/time'
 import * as billRules from '../lib/bills'
 import * as dateRules from '../lib/importantDates'
+import * as healthRules from '../lib/health'
 import { applyChoresImport, planChoresImport } from '../lib/chores'
 import { isValidDateKey } from '../lib/dates'
 import { createHabit, logHabit as logHabitOn, moveHabit as moveHabitIn, normalizeHabit } from '../lib/habits'
@@ -179,6 +180,29 @@ export function usePlannerData() {
   const importDates = useCallback(
     (entries) => updateDates((ds) => dateRules.applyDatesImport(ds, dateRules.planDatesImport(ds, entries))),
     [updateDates],
+  )
+
+  // ---------- Health log & workout routine (Step 43) ----------
+  const updateHealth = useCallback((fn) => setData((d) => ({ ...d, health: fn(d.health) })), [])
+  const saveHealthDay = useCallback(
+    (date, values) => updateHealth((h) => ({ ...h, entries: healthRules.saveEntry(h.entries, date, values) })),
+    [updateHealth],
+  )
+  const deleteHealthDay = useCallback((date) => updateHealth((h) => ({ ...h, entries: healthRules.deleteEntry(h.entries, date) })), [updateHealth])
+  /** Tick or untick the planned workout for a day, keeping the rest of that day's log. */
+  const setWorkoutDone = useCallback(
+    (date, done) =>
+      updateHealth((h) => ({ ...h, entries: healthRules.saveEntry(h.entries, date, { ...healthRules.entryFor(h.entries, date), workoutDone: done }) })),
+    [updateHealth],
+  )
+  const setWorkoutEnabled = useCallback((enabled) => updateHealth((h) => ({ ...h, workout: { ...h.workout, enabled } })), [updateHealth])
+  const setWorkoutDay = useCallback(
+    (index, day) => updateHealth((h) => ({ ...h, workout: healthRules.setWorkoutDay(h.workout, index, day) })),
+    [updateHealth],
+  )
+  const importWorkout = useCallback(
+    (days) => updateHealth((h) => ({ ...h, workout: healthRules.applyWorkoutImport(h.workout, days) })),
+    [updateHealth],
   )
 
   /** Import chores (Step 42): a routine's steps and repeating tasks, worked out against the latest data. */
@@ -376,6 +400,12 @@ export function usePlannerData() {
     undoDateDone,
     importDates,
     importChores,
+    saveHealthDay,
+    deleteHealthDay,
+    setWorkoutDone,
+    setWorkoutEnabled,
+    setWorkoutDay,
+    importWorkout,
     addProject,
     editProject,
     toggleProjectComplete,

@@ -719,7 +719,12 @@ await step('Upgrade: data saved by the old version gets projects automatically',
 const TODAY = plus(0)
 const todayIdx = (new Date().getDay() + 6) % 7 // Monday = 0
 const weekKeys = Array.from({ length: 7 }, (_, i) => plus(i - todayIdx))
-const otherDay = weekKeys[todayIdx === 6 ? 0 : todayIdx + 1]
+// Another day this week, in the same month as today (the next day if it can be; on a Sunday at the
+// start of a month, Monday can be in last month, so pick a day from this month instead).
+const otherDay =
+  weekKeys.find((k) => k > TODAY && k.slice(0, 7) === TODAY.slice(0, 7)) ??
+  weekKeys.filter((k) => k < TODAY && k.slice(0, 7) === TODAY.slice(0, 7)).pop() ??
+  weekKeys[todayIdx === 6 ? 0 : todayIdx + 1]
 const col = (k) => page.locator(`section.day-col[data-day="${k}"]`)
 const cell = (k) => page.locator(`.month-cell[data-day="${k}"]`)
 const card = (t) => page.getByTestId('plan-card').filter({ hasText: t })
@@ -1309,7 +1314,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByRole('heading', { name: 'Habits & Routines', level: 1 }).waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 8)
+  assert.equal((await stored()).version, 9)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -2245,6 +2250,148 @@ await step('Import chores: a preview, then daily chores join a routine and the r
   await page.getByRole('dialog').getByText('Everything in this file is already in the app.').waitFor()
   assert.equal(await page.getByRole('dialog').getByRole('button', { name: 'Import chores' }).isDisabled(), true)
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+})
+
+// ---------- Health (Step 43; made-up numbers) ----------
+const goHealth = () => page.locator('.nav-item', { hasText: 'Health' }).first().click()
+const healthForm = () => page.getByTestId('health-form')
+const storedHealth = async () => (await stored()).health
+const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+
+await step('Health: log today (sleep, energy, weight, a run, push-ups); sleep hours and pace work themselves out', async () => {
+  await goHealth()
+  await page.getByRole('heading', { level: 1, name: 'Health' }).waitFor()
+  assert.match(await page.getByTestId('health-days').textContent(), /No days logged yet/)
+  assert.equal(await page.getByTestId('workout-today').count(), 0, 'the workout routine starts off')
+  await page.getByRole('button', { name: 'Log today' }).click()
+  const form = healthForm()
+  await form.getByLabel('Bedtime').fill('23:00')
+  await form.getByLabel('Wake time').fill('06:15')
+  assert.match(await form.getByTestId('health-sleep-hours').textContent(), /7h 15m of sleep/)
+  await form.getByLabel('Energy (1–10)').fill('11')
+  await form.getByLabel('Weight (lb)').fill('182.5')
+  await form.getByLabel('Run (miles)').fill('2')
+  await form.getByLabel('Run time').fill('18:75')
+  await form.getByRole('button', { name: 'Save' }).click()
+  await form.getByText('Run time should look like 18:30').waitFor()
+  await form.getByLabel('Run time').fill('18:30')
+  assert.match(await form.getByTestId('health-pace').textContent(), /9:15 \/mi/)
+  await form.getByRole('button', { name: 'Save' }).click()
+  await form.getByText('Energy should be a whole number from 1 to 10.').waitFor()
+  await form.getByLabel('Energy (1–10)').fill('7')
+  await form.getByLabel('Push-ups (max set)').fill('30')
+  await form.getByRole('button', { name: 'Save' }).click()
+  await form.waitFor({ state: 'detached' })
+  const [entry] = (await storedHealth()).entries
+  assert.deepEqual(
+    [entry.date, entry.bedtime, entry.wake, entry.energy, entry.weight, entry.runMiles, entry.runSeconds, entry.pushups, entry.situps],
+    [plus(0), '23:00', '06:15', 7, 182.5, 2, 1110, 30, null],
+  )
+  assert.match(await page.getByTestId('health-row').first().textContent(), /Today.*7h 15m sleep · Energy 7 · 182.5 lb · 2 mi run in 18:30 · 30 push-ups/)
+  assert.match(await page.getByTestId('health-last-night').textContent(), /7h 15m/)
+  assert.match(await page.getByTestId('stat-runs').textContent(), /1 · 2 mi/)
+  assert.match(await page.getByTestId('sleep-chart').textContent(), /average 7h 15m/)
+  assert.match(await page.getByTestId('weight-chart').textContent(), /latest 182.5 lb/)
+  await page.getByRole('button', { name: 'Edit today' }).waitFor()
+  await page.screenshot({ path: `${OUT}/99d-health.png`, fullPage: true })
+})
+
+await step('Health: log an earlier day by changing the date; tap a day to edit it; delete asks first', async () => {
+  await page.getByRole('button', { name: 'Edit today' }).click()
+  const form = healthForm()
+  await form.getByLabel('Day').fill(plus(1))
+  await form.getByRole('button', { name: 'Save' }).click()
+  await form.getByText("You can't log a day that hasn't happened yet.").waitFor()
+  await form.getByLabel('Day').fill(plus(-1))
+  assert.equal(await form.getByLabel('Weight (lb)').inputValue(), '', 'an empty day starts empty')
+  await form.getByLabel('Weight (lb)').fill('184')
+  await form.getByLabel('Bedtime').fill('22:30')
+  await form.getByRole('button', { name: 'Save' }).click()
+  await form.getByText('For sleep, fill in both bedtime and wake time (or neither).').waitFor()
+  await form.getByLabel('Bedtime').fill('')
+  await form.getByLabel('Notes (optional)').fill('Made-up note')
+  await form.getByRole('button', { name: 'Save' }).click()
+  await form.waitFor({ state: 'detached' })
+  assert.deepEqual((await storedHealth()).entries.map((e) => [e.date, e.weight]), [[plus(0), 182.5], [plus(-1), 184]])
+  const row = page.getByTestId('health-row').filter({ hasText: 'Made-up note' })
+  await row.getByRole('button').click()
+  assert.equal(await healthForm().getByLabel('Weight (lb)').inputValue(), '184')
+  await healthForm().getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await page.getByTestId('health-row').filter({ hasText: 'Made-up note' }).waitFor({ state: 'detached' })
+  assert.equal((await storedHealth()).entries.length, 1)
+})
+
+await step('Workout routine: kept off until switched on; import a plan, then today\'s workout shows and can be marked done', async () => {
+  await goSettings()
+  const card = page.getByTestId('workout-settings')
+  const toggle = card.getByRole('switch', { name: 'Show my workout plan' })
+  assert.equal(await toggle.isChecked(), false)
+  await page.getByTestId('workout-import-input').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"premium-planner","kind":"chores"}') })
+  await card.getByText('This is not a Premium Planner workout plan import file.').waitFor()
+  const today = DAY_NAMES[todayIdx]
+  const file = {
+    app: 'premium-planner',
+    kind: 'workout',
+    days: [
+      { day: today, title: 'Test Legs', run: '2 miles', exercises: ['Squats – 2×15', 'Wall Sit – 2×30 seconds'] },
+      { day: DAY_NAMES[(todayIdx + 1) % 7], title: 'Rest Day' },
+    ],
+  }
+  await page.getByTestId('workout-import-input').setInputFiles({ name: 'w.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) })
+  const dialog = page.getByRole('dialog')
+  assert.match(await dialog.getByTestId('workout-import-days').textContent(), new RegExp(`${today}: Test Legs.*Run 2 miles · 2 exercises`))
+  await dialog.getByRole('button', { name: 'Import plan' }).click()
+  await card.getByText('Your plan has 2 days.').waitFor()
+  assert.equal((await storedHealth()).workout.enabled, false, 'importing does not switch it on')
+  await goHealth()
+  assert.equal(await page.getByTestId('workout-today').count(), 0, 'still hidden while off')
+  await goSettings()
+  await toggle.check()
+  await goHealth()
+  const workout = page.getByTestId('workout-today')
+  assert.match(await workout.textContent(), /Test Legs.*Run: 2 miles.*Squats – 2×15.*Wall Sit/)
+  await workout.getByRole('button', { name: 'Mark done' }).click()
+  await workout.getByRole('button', { name: /Done · Undo/ }).waitFor()
+  const entry = (await storedHealth()).entries.find((e) => e.date === plus(0))
+  assert.deepEqual([entry.workoutDone, entry.weight], [true, 182.5], 'keeps the rest of the day')
+  assert.match(await page.getByTestId('stat-workouts').textContent(), /1/)
+  // The day's form shows the planned workout too.
+  await page.getByRole('button', { name: 'Edit today' }).click()
+  assert.equal(await healthForm().getByRole('checkbox', { name: /Did the planned workout/ }).isChecked(), true)
+  await healthForm().getByRole('button', { name: 'Cancel' }).click()
+  await page.screenshot({ path: `${OUT}/99e-health-workout.png`, fullPage: true })
+})
+
+await step('Workout routine: edit a day\'s plan in Settings; switching it off hides it but keeps the plan', async () => {
+  await goSettings()
+  const card = page.getByTestId('workout-settings')
+  await card.getByRole('button', { name: 'Edit plan…' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: DAY_NAMES[todayIdx].slice(0, 3), exact: true }).click()
+  assert.equal(await dialog.getByLabel('Focus').inputValue(), 'Test Legs')
+  await dialog.getByLabel('Focus').fill('Test Legs & Core')
+  await dialog.getByLabel('Exercises').fill('Squats – 2×15\nPlank – 2×30 seconds\n')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await dialog.waitFor({ state: 'detached' })
+  const day = (await storedHealth()).workout.days[todayIdx]
+  assert.deepEqual(day, { title: 'Test Legs & Core', run: '2 miles', exercises: ['Squats – 2×15', 'Plank – 2×30 seconds'] })
+  await page.locator('.nav-item', { hasText: 'Dashboard' }).first().click()
+  assert.match(await page.getByTestId('dash-health').textContent(), /Today’s workout: Test Legs & Core · Done.*Average sleep.*7h 15m/)
+  await goSettings()
+  await card.getByRole('switch', { name: 'Show my workout plan' }).uncheck()
+  await goHealth()
+  assert.equal(await page.getByTestId('workout-today').count(), 0)
+  assert.equal((await storedHealth()).workout.days[todayIdx].title, 'Test Legs & Core', 'plan kept')
+  // Saved after a reload, and the page fits a phone.
+  await page.reload()
+  await goHealth()
+  assert.match(await page.getByTestId('health-row').first().textContent(), /Workout done/)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
+  await page.screenshot({ path: `${OUT}/99f-health-phone.png`, fullPage: true })
+  await page.setViewportSize({ width: 1280, height: 820 })
 })
 
 // ---------- Budget ----------
@@ -3665,7 +3812,7 @@ await step('Desktop Dashboard: three columns of cards (tasks · money this month
   const cols = page.locator('.dash-grid').first().locator('.dash-col')
   assert.equal(await cols.count(), 3)
   const titles = async (i) => cols.nth(i).locator('.dash-card-head h2').allTextContents()
-  assert.deepEqual(await titles(0), ['Today', 'Important dates', 'Your stats'])
+  assert.deepEqual(await titles(0), ['Today', 'Important dates', 'Health', 'Your stats'])
   assert.deepEqual(await titles(1), ['Cash flow', 'Spending', 'Bills & payments', 'Other Financials'])
   assert.deepEqual(await titles(2), ['Accounts', 'Income vs spending', 'Money insights'])
   const boxes = await Promise.all([0, 1, 2].map((i) => cols.nth(i).boundingBox()))

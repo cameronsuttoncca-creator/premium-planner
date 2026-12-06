@@ -14,6 +14,8 @@ import { FinanceSummary, MoneyInsights } from './Finance'
 import { formatMoney } from '../lib/money'
 import { billsComingUp, totalOf } from '../lib/bills'
 import { dateStatus, nextDates } from '../lib/importantDates'
+import { healthSummary, isRestDay, plannedWorkout } from '../lib/health'
+import { HealthFacts } from './Health'
 import { ArrowIcon, ClockIcon, PencilIcon, PlusIcon, RepeatIcon } from './Icons'
 import { Modal } from './Modal'
 import { useFolds } from '../hooks/useFolds'
@@ -28,7 +30,7 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 // The choice is remembered on this device. The computer always shows every section.
 const HIDDEN_KEY = 'premium-planner:dashboard-hidden'
 const HIDDEN_AT_FIRST = ['Your stats', 'Budget', 'Other Financials', 'Money insights', 'Habits & routines', 'Projects', 'Waiting on others']
-const SECTIONS = ['Today', 'Your stats', 'Bills & payments', 'Important dates', 'Budget', 'Other Financials', 'Money insights', 'This week', 'Habits & routines', 'Projects', 'Waiting on others']
+const SECTIONS = ['Today', 'Your stats', 'Bills & payments', 'Important dates', 'Health', 'Budget', 'Other Financials', 'Money insights', 'This week', 'Habits & routines', 'Projects', 'Waiting on others']
 // The sections before the app remembered which ones it had shown (a newer one starts hidden on a phone).
 const OLDER_SECTIONS = SECTIONS.filter((s) => s !== 'Money insights' && s !== 'Important dates')
 const HiddenContext = createContext(null)
@@ -141,6 +143,7 @@ export function DashboardView({
   habits = [],
   bills: billList = [],
   dates = [],
+  health = null,
   budget,
   routines = [],
   onLogHabit,
@@ -293,6 +296,23 @@ export function DashboardView({
             )
           })}
         </ul>
+      )}
+    </Card>
+  )
+
+  const workoutToday = health ? plannedWorkout(health.workout, today) : null
+  const healthCard = health && (
+    <Card title="Health" action={<LinkButton onClick={() => onNavigate('health')}>Open Health</LinkButton>} testId="dash-health">
+      {workoutToday && (
+        <p className="dash-health-workout" data-testid="dash-workout">
+          <strong>Today&rsquo;s workout:</strong> {workoutToday.title || (isRestDay(workoutToday) ? 'Rest day' : 'Workout')}
+          {health.entries.find((e) => e.date === today)?.workoutDone ? ' · Done' : ''}
+        </p>
+      )}
+      {health.entries.length === 0 ? (
+        <p className="dash-empty">Nothing logged yet. Log sleep, energy, weight or exercise on the Health page.</p>
+      ) : (
+        <HealthFacts summary={healthSummary(health.entries, today)} showWorkouts={health.workout.enabled} />
       )}
     </Card>
   )
@@ -504,6 +524,7 @@ export function DashboardView({
           {statsCard}
           {billsCard}
           {datesCard}
+          {healthCard}
           {budgetCard}
           {financeCard}
           {insightsCard}
@@ -519,6 +540,7 @@ export function DashboardView({
             <div className="dash-col">
               {todayCard}
               {datesCard}
+              {healthCard}
               {statsCard}
             </div>
             <div className="dash-col">
