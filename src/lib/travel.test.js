@@ -1,0 +1,172 @@
+import { describe, expect, it } from 'vitest'
+import {
+  applyTravelImport,
+  bucketSummary,
+  createBucketItem,
+  createTrip,
+  emptyTravel,
+  groupBucket,
+  groupTrips,
+  isEmptyTravelPlan,
+  nextTrip,
+  normalizeTravel,
+  parseTravelFile,
+  placesSummary,
+  planTravelImport,
+  toggleBucketDone,
+  toggleState,
+  addCountry,
+  tripCountdown,
+  tripDays,
+  tripMoney,
+  updateTrip,
+} from './travel'
+import { normalizeData } from './storage'
+
+const at = new Date(2026, 11, 6, 9)
+const today = '2026-12-06'
+
+const testTrip = (o = {}) =>
+  createTrip(
+    {
+      name: 'Test Island Cruise',
+      startDate: '2027-01-23',
+      endDate: '2027-01-30',
+      status: 'researching',
+      budget: 2500,
+      costs: [
+        { category: 'Cruise', amount: 1000 },
+        { category: 'Parking', amount: 150.5, notes: 'Lot B' },
+        { category: '', amount: 5 }, // no name: dropped
+      ],
+      excursions: [
+        { port: 'Port A', name: 'Ruins tour', listPrice: 80, discount: 20, duration: '3.5 hrs' },
+        { port: 'Port B', name: 'Beach day', listPrice: 60, discount: 20 },
+      ],
+      ...o,
+    },
+    at,
+  )
+
+describe('trips', () => {
+  it('adds up costs and excursions like the Trip Costs sheet', () => {
+    const t = testTrip()
+    expect(t.costs).toHaveLength(2)
+    expect(tripMoney(t)).toEqual({
+      costsTotal: 1150.5,
+      excursions: { list: 140, discount: 40, cost: 100 },
+      estimated: 1250.5,
+      left: 1249.5,
+      final: null,
+      leftAtFinal: null,
+    })
+    expect(tripDays(t)).toBe(8)
+    const over = updateTrip(t, { status: 'completed', finalCost: 2700 }, at)
+    expect(tripMoney(over)).toMatchObject({ final: 2700, leftAtFinal: -200 })
+    expect(tripMoney(createTrip({ name: 'No budget' }, at)).left).toBeNull()
+  })
+
+  it('keeps a discount from being more than the price, and an end date from being before the start', () => {
+    const t = createTrip({ name: 'x', startDate: '2027-01-10', endDate: '2027-01-05', excursions: [{ name: 'Tour', listPrice: 20, discount: 50 }] }, at)
+    expect(t.endDate).toBeNull()
+    expect(t.excursions[0].discount).toBe(20)
+  })
+
+  it('counts down, and knows when you are on the trip', () => {
+    const t = testTrip()
+    expect(tripCountdown(t, today)).toEqual({ key: 'soon', label: 'In 48 days' })
+    expect(tripCountdown(t, '2026-10-01').key).toBe('later')
+    expect(tripCountdown(t, '2027-01-25')).toEqual({ key: 'now', label: 'On the trip' })
+    expect(tripCountdown(t, '2027-02-01').key).toBe('past')
+    expect(tripCountdown({ ...t, status: 'completed' }, today).label).toBe('Completed')
+    expect(tripCountdown({ ...t, startDate: null }, today).label).toBe('No dates yet')
+  })
+
+  it('groups upcoming and past trips and finds the next one', () => {
+    const soon = testTrip()
+    const later = testTrip({ name: 'Later trip', startDate: '2027-06-01', endDate: '2027-06-05' })
+    const idea = testTrip({ name: 'Someday', startDate: null, endDate: null, status: 'idea' })
+    const done = testTrip({ name: 'Old trip', startDate: '2026-08-27', endDate: '2026-08-31', status: 'completed' })
+    const g = groupTrips([idea, later, done, soon])
+    expect(g.upcoming.map((t) => t.name)).toEqual(['Test Island Cruise', 'Later trip', 'Someday'])
+    expect(g.past.map((t) => t.name)).toEqual(['Old trip'])
+    expect(nextTrip([idea, later, done, soon], today).name).toBe('Test Island Cruise')
+    expect(nextTrip([idea, done], today)).toBeNull()
+  })
+})
+
+describe('bucket list', () => {
+  const items = [
+    createBucketItem({ title: 'Ride a zip line', category: 'Adventure', priority: 'medium' }, at),
+    createBucketItem({ title: 'Explore a cave', category: 'Adventure', status: 'done', doneOn: 'bad' }, at),
+    createBucketItem({ title: 'Go skydiving', category: 'Adventure', priority: 'high' }, at),
+    createBucketItem({ title: 'Visit all continents', category: 'Travel', status: 'in-progress' }, at),
+  ]
+
+  it('summarises and groups by category, open and high priority first', () => {
+    expect(bucketSummary(items)).toEqual({ total: 4, done: 1, inProgress: 1, notStarted: 2, percent: 25 })
+    const groups = groupBucket(items)
+    expect(groups.map((g) => g.name)).toEqual(['Adventure', 'Travel'])
+    expect(groups[0].items.map((i) => i.title)).toEqual(['Go skydiving', 'Ride a zip line', 'Explore a cave'])
+    expect(items[1].doneOn).toBeNull()
+  })
+
+  it('ticking Done records today; unticking clears it', () => {
+    const done = toggleBucketDone(items[0], today)
+    expect([done.status, done.doneOn]).toEqual(['done', today])
+    expect(toggleBucketDone(done, today)).toMatchObject({ status: 'not-started', doneOn: null })
+  })
+})
+
+describe('places', () => {
+  it('counts states, countries (not territories) and continents', () => {
+    let places = toggleState(emptyTravel().places, 'Texas')
+    places = toggleState(places, 'Florida')
+    places = toggleState(places, 'Texas')
+    places = addCountry(places, { name: 'Mexico', continent: 'North America' })
+    places = addCountry(places, { name: 'Cayman Islands', continent: 'North America', territory: true })
+    places = addCountry(places, { name: 'mexico', continent: 'Europe' }) // already there
+    places = addCountry(places, { name: 'France', continent: 'Europe' })
+    expect(places.states).toEqual(['Florida'])
+    expect(placesSummary(places)).toEqual({ states: 1, countries: 2, territories: 1, continents: ['North America', 'Europe'] })
+  })
+})
+
+describe('saving and importing', () => {
+  it('older data starts empty; travel survives saving and loading', () => {
+    expect(normalizeData({ version: 9, tasks: [] }).travel).toEqual(emptyTravel())
+    const travel = { trips: [testTrip()], bucket: [], places: { states: ['Texas', 'Atlantis'], countries: [] } }
+    const loaded = normalizeData({ version: 10, tasks: [], travel })
+    expect(loaded.travel.trips[0]).toEqual(travel.trips[0])
+    expect(loaded.travel.places.states).toEqual(['Texas'])
+    expect(normalizeTravel({ trips: [{ id: 'x' }] }).trips).toEqual([]) // no name
+  })
+
+  it('reads a file, previews it, and importing twice adds nothing', () => {
+    expect(parseTravelFile('nope').error).toMatch(/could not be read/)
+    expect(parseTravelFile(JSON.stringify({ app: 'premium-planner', kind: 'dates' })).error).toMatch(/not a Premium Planner travel/)
+    expect(parseTravelFile(JSON.stringify({ app: 'premium-planner', kind: 'travel' })).error).toMatch(/nothing to import/)
+    const file = parseTravelFile(
+      JSON.stringify({
+        app: 'premium-planner',
+        kind: 'travel',
+        trips: [{ name: 'test island cruise', budget: 3500 }, { name: 'New trip', status: 'completed', finalCost: 900 }],
+        bucket: [{ title: 'Ride a zip line' }, { title: 'Fly first class', status: 'done', doneOn: '2025-05-01' }],
+        places: { states: ['Texas'], countries: [{ name: 'Mexico', continent: 'North America' }] },
+      }),
+    )
+    const before = { ...emptyTravel(), trips: [testTrip()], bucket: [createBucketItem({ title: 'Ride a Zip Line' }, at)] }
+    const plan = planTravelImport(before, file)
+    expect(plan.trips.update.map((u) => u.trip.name)).toEqual(['Test Island Cruise'])
+    expect(plan.trips.add.map((t) => t.name)).toEqual(['New trip'])
+    expect(plan.bucket.skip).toEqual(['Ride a zip line'])
+    const after = applyTravelImport(before, plan, at)
+    expect(after.trips.map((t) => [t.name, t.budget])).toEqual([['Test Island Cruise', 3500], ['New trip', null]])
+    expect(after.trips[0].costs).toHaveLength(0) // the file's trip replaces the details, keeping the app's name
+    expect(after.bucket.map((b) => [b.title, b.status, b.doneOn])).toEqual([['Ride a Zip Line', 'not-started', null], ['Fly first class', 'done', '2025-05-01']])
+    expect(after.places).toEqual({ states: ['Texas'], countries: [{ name: 'Mexico', continent: 'North America', territory: false }] })
+    const again = planTravelImport(after, file)
+    expect(again.trips.update).toHaveLength(2) // trips with the same name are refreshed from the file
+    expect(isEmptyTravelPlan({ ...again, trips: { add: [], update: [] } })).toBe(true)
+  })
+})

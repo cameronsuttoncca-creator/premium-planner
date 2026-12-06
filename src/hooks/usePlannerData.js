@@ -19,6 +19,7 @@ import { normalizeDuration, normalizeTime } from '../lib/time'
 import * as billRules from '../lib/bills'
 import * as dateRules from '../lib/importantDates'
 import * as healthRules from '../lib/health'
+import * as travelRules from '../lib/travel'
 import { applyChoresImport, planChoresImport } from '../lib/chores'
 import { isValidDateKey } from '../lib/dates'
 import { createHabit, logHabit as logHabitOn, moveHabit as moveHabitIn, normalizeHabit } from '../lib/habits'
@@ -203,6 +204,36 @@ export function usePlannerData() {
   const importWorkout = useCallback(
     (days) => updateHealth((h) => ({ ...h, workout: healthRules.applyWorkoutImport(h.workout, days) })),
     [updateHealth],
+  )
+
+  // ---------- Travel (Step 44) ----------
+  const updateTravel = useCallback((fn) => setData((d) => ({ ...d, travel: fn(d.travel) })), [])
+  const addTrip = useCallback((fields) => updateTravel((t) => ({ ...t, trips: [...t.trips, travelRules.createTrip(fields)] })), [updateTravel])
+  const editTrip = useCallback(
+    (id, fields) => updateTravel((t) => ({ ...t, trips: t.trips.map((x) => (x.id === id ? travelRules.updateTrip(x, fields) : x)) })),
+    [updateTravel],
+  )
+  const deleteTrip = useCallback((id) => updateTravel((t) => ({ ...t, trips: t.trips.filter((x) => x.id !== id) })), [updateTravel])
+  const addBucketItem = useCallback(
+    (fields) => updateTravel((t) => ({ ...t, bucket: [...t.bucket, travelRules.createBucketItem(fields)] })),
+    [updateTravel],
+  )
+  const editBucketItem = useCallback(
+    (id, fields) => updateTravel((t) => ({ ...t, bucket: t.bucket.map((x) => (x.id === id ? travelRules.updateBucketItem(x, fields) : x)) })),
+    [updateTravel],
+  )
+  const toggleBucketItem = useCallback(
+    (id) => updateTravel((t) => ({ ...t, bucket: t.bucket.map((x) => (x.id === id ? travelRules.toggleBucketDone(x, todayKey()) : x)) })),
+    [updateTravel],
+  )
+  const deleteBucketItem = useCallback((id) => updateTravel((t) => ({ ...t, bucket: t.bucket.filter((x) => x.id !== id) })), [updateTravel])
+  const toggleVisitedState = useCallback((state) => updateTravel((t) => ({ ...t, places: travelRules.toggleState(t.places, state) })), [updateTravel])
+  const addVisitedCountry = useCallback((country) => updateTravel((t) => ({ ...t, places: travelRules.addCountry(t.places, country) })), [updateTravel])
+  const removeVisitedCountry = useCallback((name) => updateTravel((t) => ({ ...t, places: travelRules.removeCountry(t.places, name) })), [updateTravel])
+  /** Import travel, worked out against the latest data. */
+  const importTravel = useCallback(
+    (file) => updateTravel((t) => travelRules.applyTravelImport(t, travelRules.planTravelImport(t, file))),
+    [updateTravel],
   )
 
   /** Import chores (Step 42): a routine's steps and repeating tasks, worked out against the latest data. */
@@ -400,6 +431,17 @@ export function usePlannerData() {
     undoDateDone,
     importDates,
     importChores,
+    addTrip,
+    editTrip,
+    deleteTrip,
+    addBucketItem,
+    editBucketItem,
+    toggleBucketItem,
+    deleteBucketItem,
+    toggleVisitedState,
+    addVisitedCountry,
+    removeVisitedCountry,
+    importTravel,
     saveHealthDay,
     deleteHealthDay,
     setWorkoutDone,

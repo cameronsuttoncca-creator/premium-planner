@@ -91,13 +91,15 @@ export function describeCopy(data) {
   if (data.dates?.length) parts.push(`${data.dates.length} important ${data.dates.length === 1 ? 'date' : 'dates'}`)
   const days = data.health?.entries.length ?? 0
   if (days) parts.push(`${days} health ${days === 1 ? 'day' : 'days'}`)
+  const trips = data.travel?.trips.length ?? 0
+  if (trips) parts.push(`${trips} ${trips === 1 ? 'trip' : 'trips'}`)
   if (data.budget?.transactions.length) parts.push(`${data.budget.transactions.length.toLocaleString()} transactions`)
   return parts.join(', ')
 }
 
 /** True when a device has nothing of its own yet (nothing worth keeping as a backup). */
 export const isEmptyData = (data) =>
-  data.tasks.length === 0 && data.habits.length === 0 && data.routines.length === 0 && !data.bills?.length && !data.dates?.length && !data.health?.entries.length && !data.budget?.transactions.length
+  data.tasks.length === 0 && data.habits.length === 0 && data.routines.length === 0 && !data.bills?.length && !data.dates?.length && !data.health?.entries.length && !data.travel?.trips.length && !data.travel?.bucket.length && !data.budget?.transactions.length
 
 /** The sidebar's status line. */
 export function statusText(status, lastSyncedAt, now = new Date()) {

@@ -42,6 +42,13 @@ export const StarDateIcon = (p) => (
   </Icon>
 )
 
+/** A plane: travel. */
+export const PlaneIcon = (p) => (
+  <Icon {...p}>
+    <path d="M10.5 13.5 4 11l1.5-1.5 7 .5 4.5-4.5c.8-.8 2.2-.8 3 0s.8 2.2 0 3L15.5 13l.5 7L14.5 21.5 12 15l-3 3v2.5L7.5 22l-1-3.5L3 17.5 4.5 16H7z" />
+  </Icon>
+)
+
 /** A heart with a pulse line: health. */
 export const HeartPulseIcon = (p) => (
   <Icon {...p}>

@@ -13,6 +13,8 @@ import { BillsImportDialog } from './Bills'
 import { DateReminders, DatesImportDialog } from './ImportantDates'
 import { parseDatesFile, planDatesImport, remindersFor } from '../lib/importantDates'
 import { parseChoresFile, planChoresImport } from '../lib/chores'
+import { parseTravelFile, planTravelImport } from '../lib/travel'
+import { TravelImportDialog } from './Travel'
 import { describeRepeat } from '../lib/repeat'
 import { parseBillsFile, planBillsImport } from '../lib/bills'
 import { downloadFile } from '../lib/download'
@@ -260,7 +262,7 @@ function CompletedSide({ tasks, today, thisWeek }) {
   )
 }
 
-export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, categoryActions, syncCard, installCard, workoutCard }) {
+export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, onImportTravel, categoryActions, syncCard, installCard, workoutCard }) {
   const [nameDraft, setNameDraft] = useState(data.settings.name)
   const [message, setMessage] = useState(null)
   const [pendingImport, setPendingImport] = useState(null)
@@ -271,6 +273,8 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
   const [datesImport, setDatesImport] = useState(null) // { dates, plan }
   const choresInput = useRef(null)
   const [choresImport, setChoresImport] = useState(null) // { file, plan }
+  const travelInput = useRef(null)
+  const [travelImport, setTravelImport] = useState(null) // { file, plan }
   const folds = useFolds(SETTINGS_FOLD_KEY, SETTINGS_FOLDED_AT_FIRST)
   const narrow = useNarrowScreen()
 
@@ -299,6 +303,15 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
     const result = parseChoresFile(await file.text())
     if (result.error) return setMessage({ tone: 'danger', text: result.error })
     setChoresImport({ file: result, plan: planChoresImport(data, result) })
+  }
+
+  const chooseTravelFile = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    const result = parseTravelFile(await file.text())
+    if (result.error) return setMessage({ tone: 'danger', text: result.error })
+    setTravelImport({ file: result, plan: planTravelImport(data.travel, result) })
   }
 
   const saveName = (e) => {
@@ -427,6 +440,18 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
         hidden
         data-testid="chores-import-input"
       />
+      <p className="card-text">And travel: trips with their budgets, your bucket list and the places you&rsquo;ve been.</p>
+      <button type="button" className="button button-ghost" onClick={() => travelInput.current?.click()}>
+        Import travel…
+      </button>
+      <input
+        ref={travelInput}
+        type="file"
+        accept="application/json,.json"
+        onChange={chooseTravelFile}
+        hidden
+        data-testid="travel-import-input"
+      />
     </SettingsCard>
   )
 
@@ -509,6 +534,24 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
             setChoresImport(null)
             const steps = routines.reduce((n, r) => n + r.newSteps.length, 0)
             setMessage({ tone: 'success', text: `Chores imported: ${steps} routine ${steps === 1 ? 'step' : 'steps'}, ${tasks.length} repeating ${tasks.length === 1 ? 'task' : 'tasks'}.` })
+          }}
+        />
+      )}
+
+      {travelImport && (
+        <TravelImportDialog
+          plan={travelImport.plan}
+          onCancel={() => setTravelImport(null)}
+          onConfirm={() => {
+            const { trips, bucket, states, countries } = travelImport.plan
+            onImportTravel(travelImport.file)
+            setTravelImport(null)
+            const n = trips.add.length + trips.update.length
+            const places = states.length + countries.length
+            setMessage({
+              tone: 'success',
+              text: `Travel imported: ${n} ${n === 1 ? 'trip' : 'trips'}, ${bucket.add.length} bucket list ${bucket.add.length === 1 ? 'goal' : 'goals'}, ${places} ${places === 1 ? 'place' : 'places'}.`,
+            })
           }}
         />
       )}

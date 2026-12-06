@@ -18,6 +18,7 @@ import { HabitsView } from './components/Habits'
 import { BillsView } from './components/Bills'
 import { ImportantDatesView } from './components/ImportantDates'
 import { HealthView, WorkoutSettingsCard } from './components/Health'
+import { TravelView } from './components/Travel'
 import { remindersFor } from './lib/importantDates'
 import { BudgetView } from './components/Budget'
 import { CategoryFilter } from './components/Filters'
@@ -180,6 +181,7 @@ export default function App() {
               bills={data.bills}
               dates={data.dates}
               health={data.health}
+              travel={data.travel}
               routines={data.routines}
               budget={data.budget}
               onLogHabit={planner.logHabit}
@@ -289,6 +291,24 @@ export default function App() {
               actions={{ save: planner.saveHealthDay, remove: planner.deleteHealthDay, setWorkoutDone: planner.setWorkoutDone }}
             />
           )}
+          {shownView === 'travel' && (
+            <TravelView
+              travel={data.travel}
+              now={now}
+              actions={{
+                addTrip: planner.addTrip,
+                editTrip: planner.editTrip,
+                deleteTrip: planner.deleteTrip,
+                addItem: planner.addBucketItem,
+                editItem: planner.editBucketItem,
+                toggleItem: planner.toggleBucketItem,
+                deleteItem: planner.deleteBucketItem,
+                toggleState: planner.toggleVisitedState,
+                addCountry: planner.addVisitedCountry,
+                removeCountry: planner.removeVisitedCountry,
+              }}
+            />
+          )}
           {shownView === 'budget' && (
             <BudgetView
               budget={data.budget}
@@ -335,6 +355,7 @@ export default function App() {
               onImportBills={planner.importBills}
               onImportDates={planner.importDates}
               onImportChores={planner.importChores}
+              onImportTravel={planner.importTravel}
               syncCard={<SyncCard sync={sync} now={now} />}
               installCard={<InstallCard app={app} />}
               workoutCard={

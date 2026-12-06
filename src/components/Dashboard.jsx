@@ -16,6 +16,8 @@ import { billsComingUp, totalOf } from '../lib/bills'
 import { dateStatus, nextDates } from '../lib/importantDates'
 import { healthSummary, isRestDay, plannedWorkout } from '../lib/health'
 import { HealthFacts } from './Health'
+import { NextTripCard } from './Travel'
+import { nextTrip } from '../lib/travel'
 import { ArrowIcon, ClockIcon, PencilIcon, PlusIcon, RepeatIcon } from './Icons'
 import { Modal } from './Modal'
 import { useFolds } from '../hooks/useFolds'
@@ -30,7 +32,7 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 // The choice is remembered on this device. The computer always shows every section.
 const HIDDEN_KEY = 'premium-planner:dashboard-hidden'
 const HIDDEN_AT_FIRST = ['Your stats', 'Budget', 'Other Financials', 'Money insights', 'Habits & routines', 'Projects', 'Waiting on others']
-const SECTIONS = ['Today', 'Your stats', 'Bills & payments', 'Important dates', 'Health', 'Budget', 'Other Financials', 'Money insights', 'This week', 'Habits & routines', 'Projects', 'Waiting on others']
+const SECTIONS = ['Today', 'Your stats', 'Bills & payments', 'Important dates', 'Health', 'Next trip', 'Budget', 'Other Financials', 'Money insights', 'This week', 'Habits & routines', 'Projects', 'Waiting on others']
 // The sections before the app remembered which ones it had shown (a newer one starts hidden on a phone).
 const OLDER_SECTIONS = SECTIONS.filter((s) => s !== 'Money insights' && s !== 'Important dates')
 const HiddenContext = createContext(null)
@@ -144,6 +146,7 @@ export function DashboardView({
   bills: billList = [],
   dates = [],
   health = null,
+  travel = null,
   budget,
   routines = [],
   onLogHabit,
@@ -314,6 +317,12 @@ export function DashboardView({
       ) : (
         <HealthFacts summary={healthSummary(health.entries, today)} showWorkouts={health.workout.enabled} />
       )}
+    </Card>
+  )
+
+  const travelCard = travel && (
+    <Card title="Next trip" action={<LinkButton onClick={() => onNavigate('travel')}>Open Travel</LinkButton>} testId="dash-travel">
+      <NextTripCard trip={nextTrip(travel.trips, today)} today={today} bucket={travel.bucket} places={travel.places} dashboard />
     </Card>
   )
 
@@ -525,6 +534,7 @@ export function DashboardView({
           {billsCard}
           {datesCard}
           {healthCard}
+          {travelCard}
           {budgetCard}
           {financeCard}
           {insightsCard}
@@ -541,6 +551,7 @@ export function DashboardView({
               {todayCard}
               {datesCard}
               {healthCard}
+              {travelCard}
               {statsCard}
             </div>
             <div className="dash-col">

@@ -1314,7 +1314,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByRole('heading', { name: 'Habits & Routines', level: 1 }).waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 9)
+  assert.equal((await stored()).version, 10)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -2392,6 +2392,157 @@ await step('Workout routine: edit a day\'s plan in Settings; switching it off hi
   assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
   await page.screenshot({ path: `${OUT}/99f-health-phone.png`, fullPage: true })
   await page.setViewportSize({ width: 1280, height: 820 })
+})
+
+// ---------- Travel (Step 44; made-up trips) ----------
+const goTravel = () => page.locator('.nav-item', { hasText: 'Travel' }).first().click()
+const travelTab = (name) => page.locator('.finance-tabs').getByRole('button', { name, exact: true }).click()
+const tripCard = (name) => page.getByTestId('trip-card').filter({ hasText: name })
+const storedTravel = async () => (await stored()).travel
+
+await step('Travel: add a trip with a budget, cost lines and excursions; the card shows the estimate and what is left', async () => {
+  await goTravel()
+  await page.getByRole('heading', { level: 1, name: 'Travel' }).waitFor()
+  assert.match(await page.getByTestId('trips-upcoming').textContent(), /No trips planned/)
+  await page.getByRole('button', { name: 'Add trip' }).click()
+  const form = page.getByTestId('trip-form')
+  await form.getByRole('button', { name: 'Add trip' }).click()
+  await form.getByText('Please give the trip a name.').waitFor()
+  await form.getByLabel('Trip name').fill('Test Beach Trip')
+  await form.getByLabel('Destination (optional)').fill('Test Coast')
+  await form.getByLabel('Start date').fill(plus(30))
+  await form.getByLabel('End date').fill(plus(33))
+  await form.getByLabel('Status').selectOption('booked')
+  await form.getByLabel('Trip budget').fill('1,000')
+  await form.getByRole('button', { name: 'Add cost' }).click()
+  await form.getByLabel('Cost category').fill('Hotel')
+  await form.getByLabel('Cost amount').fill('abc')
+  await form.getByRole('button', { name: 'Add trip' }).click()
+  await form.getByText('The amount for "Hotel" isn\'t a valid amount.').waitFor()
+  await form.getByLabel('Cost amount').fill('450.50')
+  await form.getByLabel('Cost notes').fill('3 nights')
+  await form.getByRole('button', { name: 'Add cost' }).click()
+  await form.getByLabel('Cost category').nth(1).fill('Gas')
+  await form.getByLabel('Cost amount').nth(1).fill('80')
+  await form.getByRole('button', { name: 'Add excursion' }).click()
+  await form.getByRole('textbox', { name: 'Excursion', exact: true }).fill('Test kayak tour')
+  await form.getByLabel('Port').fill('Test Bay')
+  await form.getByLabel('List price').fill('120')
+  await form.getByLabel('Discount').fill('20')
+  await form.getByLabel('Duration').fill('2 hrs')
+  assert.match(await form.getByTestId('trip-form-estimate').textContent(), /Estimated cost: \$630\.50 · left: \$369\.50/)
+  await form.getByRole('button', { name: 'Add trip' }).click()
+  await form.waitFor({ state: 'detached' })
+  const card = tripCard('Test Beach Trip')
+  assert.match(await card.textContent(), /Test Coast.*4 days.*Booked.*In 30 days.*Budget\$1,000\.00.*Estimated\$630\.50.*Left in budget\$369\.50/)
+  await card.getByText(/Costs and 1 excursion/).click()
+  assert.match(await card.getByTestId('trip-costs').textContent(), /Hotel\$450\.50 ?3 nights.*Gas\$80\.00.*Excursions\$100\.00.*Total estimated cost\$630\.50/)
+  assert.match(await card.getByTestId('trip-excursions').textContent(), /Test kayak tour ?Test Bay · 2 hrs\$120\.00−\$20\.00\$100\.00/)
+  const [trip] = (await storedTravel()).trips
+  assert.deepEqual([trip.budget, trip.costs.length, trip.excursions[0].discount, trip.status], [1000, 2, 20, 'booked'])
+  assert.match(await page.getByTestId('travel-subtitle').textContent(), /Next trip: Test Beach Trip, in 30 days/)
+  assert.match(await page.getByTestId('next-trip-card').textContent(), /In 30 days.*Left in budget\$369\.50/)
+  await page.screenshot({ path: `${OUT}/99g-travel.png`, fullPage: true })
+})
+
+await step('Travel: finishing a trip with its final cost moves it to Past and shows if it went over budget', async () => {
+  await tripCard('Test Beach Trip').getByRole('button', { name: 'Test Beach Trip' }).click()
+  const form = page.getByTestId('trip-form')
+  assert.equal(await form.getByLabel('Cost amount').first().inputValue(), '450.5')
+  await form.getByLabel('Status').selectOption('completed')
+  await form.getByLabel('Final cost').fill('1,050')
+  await form.getByRole('button', { name: 'Save' }).click()
+  await form.waitFor({ state: 'detached' })
+  assert.match(await page.getByTestId('trips-past').textContent(), /Test Beach Trip.*Completed.*Final cost\$1,050\.00.*Over budget\$50\.00/)
+  assert.match(await page.getByTestId('trips-upcoming').textContent(), /No trips planned/)
+})
+
+await step('Bucket list: add goals, tick one done (records today), and the numbers update', async () => {
+  await travelTab('Bucket list')
+  for (const [title, priority] of [['Test zip line', 'high'], ['Test hot air balloon', 'low']]) {
+    await page.getByRole('button', { name: 'Add goal' }).click()
+    const form = page.getByTestId('bucket-form')
+    await form.getByLabel('Goal').fill(title)
+    await form.getByLabel('Category').fill('Test Adventures')
+    await form.getByLabel('Priority').selectOption(priority)
+    await form.getByRole('button', { name: 'Add goal' }).click()
+    await form.waitFor({ state: 'detached' })
+  }
+  await page.getByRole('checkbox', { name: 'Done: Test zip line' }).check()
+  assert.equal((await storedTravel()).bucket.find((b) => b.title === 'Test zip line').doneOn, plus(0))
+  assert.match(await page.getByTestId('stat-bucket-percent').textContent(), /50%/)
+  assert.deepEqual(await page.getByTestId('bucket-row').locator('.bill-name').allTextContents(), ['Test hot air balloon', 'Test zip line'], 'open goals first')
+  await page.getByRole('button', { name: 'Test hot air balloon' }).click()
+  await page.getByTestId('bucket-form').getByLabel('Status').selectOption('in-progress')
+  await page.getByTestId('bucket-form').getByRole('button', { name: 'Save' }).click()
+  assert.match(await page.getByTestId('stat-bucket-progress').textContent(), /1/)
+})
+
+await step('Places: tick states and add countries; territories and continents are counted separately', async () => {
+  await travelTab('Places')
+  await page.getByRole('button', { name: 'Texas', exact: true }).click()
+  await page.getByRole('button', { name: 'Ohio', exact: true }).click()
+  await page.getByRole('button', { name: 'Ohio', exact: true }).click()
+  assert.equal(await page.getByRole('button', { name: 'Texas', exact: true }).getAttribute('aria-pressed'), 'true')
+  const addCountry = async (name, continent, territory) => {
+    await page.getByLabel('Country visited').fill(name)
+    await page.getByLabel('Continent').selectOption(continent)
+    if (territory) await page.getByRole('checkbox', { name: 'Territory' }).check()
+    await page.getByTestId('places-countries').getByRole('button', { name: 'Add' }).click()
+  }
+  await addCountry('Testland', 'Europe')
+  await addCountry('Test Isle', 'North America', true)
+  await addCountry('testland', 'Asia')
+  await page.getByText('testland is already on your list.').waitFor()
+  assert.match(await page.getByTestId('stat-states').textContent(), /1 of 50/)
+  assert.match(await page.getByTestId('stat-countries').textContent(), /1 of 195/)
+  assert.match(await page.getByTestId('stat-continents').textContent(), /2 of 7/)
+  assert.deepEqual((await storedTravel()).places.states, ['Texas'])
+  await page.getByRole('button', { name: 'Remove Test Isle' }).click()
+  assert.match(await page.getByTestId('stat-continents').textContent(), /1 of 7/)
+})
+
+await step('Import travel: a preview, then trips, bucket list goals and places are added (a trip with the same name is updated)', async () => {
+  await goSettings()
+  await page.getByTestId('travel-import-input').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"premium-planner","kind":"chores"}') })
+  await page.getByText('This is not a Premium Planner travel import file.').waitFor()
+  const file = {
+    app: 'premium-planner',
+    kind: 'travel',
+    trips: [
+      { name: 'test beach trip', startDate: plus(-60), endDate: plus(-57), status: 'completed', budget: 1200, finalCost: 1100 },
+      { name: 'Test Mountain Trip', startDate: plus(10), endDate: plus(12), status: 'researching', budget: 500, costs: [{ category: 'Cabin', amount: 300 }] },
+    ],
+    bucket: [{ title: 'Test zip line' }, { title: 'Test skydive', category: 'Test Adventures', priority: 'high' }],
+    places: { states: ['Texas', 'Florida'], countries: [{ name: 'Testland', continent: 'Europe' }, { name: 'Testonia', continent: 'Asia' }] },
+  }
+  await page.getByTestId('travel-import-input').setInputFiles({ name: 'travel.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) })
+  const dialog = page.getByRole('dialog')
+  assert.match(await dialog.getByTestId('travel-import-trips').textContent(), /Update: Test Beach Trip.*Completed · budget \$1,200\.00 · final \$1,100\.00.*Add: Test Mountain Trip.*budget \$500\.00 · estimated \$300\.00/)
+  assert.match(await dialog.getByTestId('travel-import-bucket').textContent(), /Add 1 bucket list goal.*Test skydive/)
+  assert.match(await dialog.textContent(), /Already on your bucket list, so skipped: Test zip line\./)
+  assert.match(await dialog.getByTestId('travel-import-places').textContent(), /States: Florida.*Testonia/)
+  await dialog.getByRole('button', { name: 'Import travel' }).click()
+  await page.getByText('Travel imported: 2 trips, 1 bucket list goal, 2 places.').waitFor()
+  const t = await storedTravel()
+  assert.deepEqual(t.trips.map((x) => [x.name, x.budget]), [['Test Beach Trip', 1200], ['Test Mountain Trip', 500]])
+  assert.deepEqual(t.places.states, ['Florida', 'Texas'])
+  // The Dashboard shows the next trip.
+  await page.locator('.nav-item', { hasText: 'Dashboard' }).first().click()
+  assert.match(await page.getByTestId('dash-travel').textContent(), /Test Mountain Trip.*In 10 days.*Left in budget\$200\.00.*Bucket list1 of 3 done \(33%\).*2 of 50 states · 2 countries · 2 of 7 continents/)
+  // Saved after a reload, and the page fits a phone.
+  await page.reload()
+  await goTravel()
+  await tripCard('Test Mountain Trip').waitFor()
+  await page.setViewportSize({ width: 390, height: 844 })
+  try {
+    await tripCard('Test Mountain Trip').getByText('Costs').click()
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
+    await page.screenshot({ path: `${OUT}/99h-travel-phone.png`, fullPage: true })
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 820 })
+  }
 })
 
 // ---------- Budget ----------
@@ -3812,7 +3963,7 @@ await step('Desktop Dashboard: three columns of cards (tasks · money this month
   const cols = page.locator('.dash-grid').first().locator('.dash-col')
   assert.equal(await cols.count(), 3)
   const titles = async (i) => cols.nth(i).locator('.dash-card-head h2').allTextContents()
-  assert.deepEqual(await titles(0), ['Today', 'Important dates', 'Health', 'Your stats'])
+  assert.deepEqual(await titles(0), ['Today', 'Important dates', 'Health', 'Next trip', 'Your stats'])
   assert.deepEqual(await titles(1), ['Cash flow', 'Spending', 'Bills & payments', 'Other Financials'])
   assert.deepEqual(await titles(2), ['Accounts', 'Income vs spending', 'Money insights'])
   const boxes = await Promise.all([0, 1, 2].map((i) => cols.nth(i).boundingBox()))

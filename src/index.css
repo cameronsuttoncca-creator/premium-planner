@@ -6729,3 +6729,357 @@ input.habit-amount {
   margin: 0 0 10px;
   font-size: 14px;
 }
+
+/* ---------- Travel (Step 44) ---------- */
+.travel-view .finance-tabs {
+  margin-bottom: 18px;
+}
+
+.trip-list {
+  display: grid;
+  gap: 14px;
+}
+
+.trip-card {
+  display: grid;
+  gap: 12px;
+}
+
+.trip-card.is-done,
+.trip-card.is-cancelled {
+  opacity: 0.85;
+}
+
+.trip-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.trip-name-block {
+  min-width: 0;
+}
+
+.trip-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+}
+
+.trip-name:hover {
+  color: var(--accent);
+}
+
+.trip-sub {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.trip-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  flex: none;
+}
+
+.trip-status {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.trip-money {
+  display: grid;
+  gap: 8px;
+}
+
+.trip-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 0;
+}
+
+.trip-figures dt {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.trip-figures dd {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.trip-figures dd.tone-success {
+  color: var(--success);
+}
+
+.trip-figures dd.tone-danger,
+.finance-fact dd.tone-danger {
+  color: var(--danger);
+}
+
+.trip-next,
+.trip-notes {
+  margin: 0;
+  font-size: 14px;
+}
+
+.trip-notes {
+  color: var(--text-muted);
+}
+
+.trip-details summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.trip-table {
+  width: 100%;
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.trip-table td.muted {
+  color: var(--text-muted);
+}
+
+.trip-total th,
+.trip-total td {
+  font-weight: 650;
+  text-align: left;
+}
+
+.trip-total td.num {
+  text-align: right;
+}
+
+.trip-caption {
+  caption-side: top;
+  text-align: left;
+  font-weight: 650;
+  padding: 6px 0;
+}
+
+.trip-port {
+  display: block;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.trip-row-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.trip-lines {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.trip-lines-title {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text-muted);
+}
+
+.trip-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) 96px minmax(0, 1.4fr) 32px;
+  gap: 6px;
+  width: 100%;
+  align-items: center;
+}
+
+.trip-line.is-excursion {
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) 80px 80px 72px 32px;
+}
+
+.trip-line input {
+  min-width: 0;
+}
+
+.bucket-row {
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+}
+
+.bucket-check {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--success);
+}
+
+.bucket-priority {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.bucket-priority.is-high {
+  color: var(--warning);
+}
+
+.place-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.place-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 6px 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 14px;
+}
+
+.place-chip-sub {
+  display: block;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.place-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.place-add input[type='text'] {
+  flex: 1 1 180px;
+}
+
+.checkbox-inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.state-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 6px;
+}
+
+.state-chip {
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.state-chip.is-visited {
+  border-color: var(--success);
+  background: var(--success-soft);
+  color: var(--text);
+  font-weight: 600;
+}
+
+@media (max-width: 760px) {
+  .trip-head {
+    flex-direction: column;
+  }
+
+  .trip-chips {
+    justify-content: flex-start;
+  }
+
+  .field-row.trip-row-3 {
+    grid-template-columns: 1fr;
+  }
+
+  .trip-line,
+  .trip-line.is-excursion {
+    grid-template-columns: minmax(0, 1fr) 96px 32px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .trip-line > :nth-child(3) {
+    grid-column: 1 / 3;
+  }
+
+  .trip-line.is-excursion > :nth-child(n + 3):not(:last-child) {
+    grid-column: auto;
+  }
+
+  .trip-line.is-excursion {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 32px;
+  }
+
+  .trip-line.is-excursion > :last-child {
+    grid-row: 1;
+    grid-column: 3;
+  }
+
+  .state-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.trip-card {
+  min-width: 0;
+}
+
+.trip-table-wrap {
+  overflow-x: auto;
+}
+
+@media (max-width: 760px) {
+  .trip-table {
+    font-size: 12px;
+  }
+
+  .trip-table th,
+  .trip-table td {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+}
+
+.trip-card > * {
+  min-width: 0;
+}
+
+@media (min-width: 761px) {
+  .bill-stats.bucket-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .bill-stats.bucket-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -1,0 +1,361 @@
+// Rules for Travel (Step 44): trips with their budgets (cost lines and planned excursions),
+// the general bucket list, and the places you've been (U.S. states, countries, continents).
+//
+// Saved as data.travel = { trips: [trip], bucket: [item], places: { states: [name], countries: [country] } }
+// trip:    { id, name, destination, startDate, endDate, status, companions, transport, stay, budget,
+//            costs: [{ id, category, amount, notes }],
+//            excursions: [{ id, port, name, listPrice, discount, duration }],
+//            finalCost, nextStep, notes, createdAt, updatedAt }
+// item:    { id, title, category, priority, status, location, doneOn, notes, createdAt }
+// country: { name, continent, territory }
+
+import { daysBetween, isValidDateKey } from './dates'
+import { normalizeAmount } from './money'
+import { makeId } from './tasks'
+
+const MAX_TEXT = 200
+const MAX_NOTES = 2000
+const text = (v, max = MAX_TEXT) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
+const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
+const cents = (n) => Math.round(n * 100) / 100
+
+export const TRIP_STATUSES = [
+  { id: 'idea', label: 'Idea' },
+  { id: 'researching', label: 'Researching' },
+  { id: 'booked', label: 'Booked' },
+  { id: 'completed', label: 'Completed' },
+  { id: 'cancelled', label: 'Cancelled' },
+]
+const TRIP_STATUS_IDS = TRIP_STATUSES.map((s) => s.id)
+
+export const BUCKET_PRIORITIES = [
+  { id: 'high', label: 'High' },
+  { id: 'medium', label: 'Medium' },
+  { id: 'low', label: 'Low' },
+]
+export const BUCKET_STATUSES = [
+  { id: 'not-started', label: 'Not started' },
+  { id: 'in-progress', label: 'In progress' },
+  { id: 'done', label: 'Done' },
+]
+
+/** Suggestions for the bucket list Category box (you can type anything). */
+export const BUCKET_CATEGORIES = [
+  'Adventure & Thrill-Seeking',
+  'Travel & Unique Journeys',
+  'Entertainment & Events',
+  'Major Life Milestones & Career',
+  'Health & Personal Growth',
+]
+
+export const CONTINENTS = ['North America', 'South America', 'Europe', 'Asia', 'Africa', 'Oceania', 'Antarctica']
+
+export const US_STATES = [
+  'Alabama', 'Alaska', 'Arizona', 'Arkansas', 'California', 'Colorado', 'Connecticut', 'Delaware', 'Florida', 'Georgia',
+  'Hawaii', 'Idaho', 'Illinois', 'Indiana', 'Iowa', 'Kansas', 'Kentucky', 'Louisiana', 'Maine', 'Maryland',
+  'Massachusetts', 'Michigan', 'Minnesota', 'Mississippi', 'Missouri', 'Montana', 'Nebraska', 'Nevada', 'New Hampshire', 'New Jersey',
+  'New Mexico', 'New York', 'North Carolina', 'North Dakota', 'Ohio', 'Oklahoma', 'Oregon', 'Pennsylvania', 'Rhode Island', 'South Carolina',
+  'South Dakota', 'Tennessee', 'Texas', 'Utah', 'Vermont', 'Virginia', 'Washington', 'West Virginia', 'Wisconsin', 'Wyoming',
+]
+export const SOVEREIGN_COUNTRIES = 195
+
+// ---------- Trips ----------
+
+function cleanCost(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {}
+  const category = text(r.category)
+  if (!category) return null
+  return { id: typeof r.id === 'string' && r.id ? r.id : makeId(), category, amount: normalizeAmount(r.amount) ?? 0, notes: text(r.notes, 500) }
+}
+
+function cleanExcursion(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {}
+  const name = text(r.name)
+  if (!name) return null
+  const listPrice = normalizeAmount(r.listPrice) ?? 0
+  return {
+    id: typeof r.id === 'string' && r.id ? r.id : makeId(),
+    port: text(r.port),
+    name,
+    listPrice,
+    discount: Math.min(normalizeAmount(r.discount) ?? 0, listPrice),
+    duration: text(r.duration, 40),
+  }
+}
+
+function tripFields(raw) {
+  const start = isValidDateKey(raw.startDate) ? raw.startDate : null
+  const end = isValidDateKey(raw.endDate) && (!start || raw.endDate >= start) ? raw.endDate : null
+  return {
+    name: text(raw.name),
+    destination: text(raw.destination),
+    startDate: start,
+    endDate: end,
+    status: TRIP_STATUS_IDS.includes(raw.status) ? raw.status : 'idea',
+    companions: text(raw.companions),
+    transport: text(raw.transport),
+    stay: text(raw.stay),
+    budget: normalizeAmount(raw.budget),
+    costs: (Array.isArray(raw.costs) ? raw.costs : []).map(cleanCost).filter(Boolean),
+    excursions: (Array.isArray(raw.excursions) ? raw.excursions : []).map(cleanExcursion).filter(Boolean),
+    finalCost: normalizeAmount(raw.finalCost),
+    nextStep: text(raw.nextStep),
+    notes: text(raw.notes, MAX_NOTES),
+  }
+}
+
+export function createTrip(raw, now = new Date()) {
+  const stamp = now.toISOString()
+  return { id: makeId(), ...tripFields(raw), createdAt: stamp, updatedAt: stamp }
+}
+
+export function updateTrip(trip, changes, now = new Date()) {
+  return { ...trip, ...tripFields({ ...trip, ...changes }), updatedAt: now.toISOString() }
+}
+
+export function normalizeTrip(raw) {
+  if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || !raw.id) return null
+  const f = tripFields(raw)
+  if (!f.name) return null
+  const stamp = typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString()
+  return { id: raw.id, ...f, createdAt: stamp, updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : stamp }
+}
+
+/** What an excursion costs you after its discount. */
+export const excursionCost = (x) => cents(x.listPrice - x.discount)
+
+/**
+ * A trip's money, like the Trip Costs sheet:
+ * { costsTotal, excursions: { list, discount, cost }, estimated, left, final, leftAtFinal }
+ * estimated = cost lines + excursions; left = budget − estimated (null with no budget);
+ * leftAtFinal = budget − final cost (once the final cost is known).
+ */
+export function tripMoney(trip) {
+  const costsTotal = cents(trip.costs.reduce((n, c) => n + c.amount, 0))
+  const list = cents(trip.excursions.reduce((n, x) => n + x.listPrice, 0))
+  const discount = cents(trip.excursions.reduce((n, x) => n + x.discount, 0))
+  const excursions = { list, discount, cost: cents(list - discount) }
+  const estimated = cents(costsTotal + excursions.cost)
+  const left = trip.budget === null ? null : cents(trip.budget - estimated)
+  const final = trip.finalCost
+  return { costsTotal, excursions, estimated, left, final, leftAtFinal: final === null || trip.budget === null ? null : cents(trip.budget - final) }
+}
+
+/** Nights/days: a trip from Jan 23 to Jan 30 is 8 days. */
+export const tripDays = (trip) => (trip.startDate && trip.endDate ? daysBetween(trip.startDate, trip.endDate) + 1 : null)
+
+/**
+ * Where a trip stands today: { key, label }.
+ * key: 'cancelled' | 'done' | 'now' (on the trip) | 'soon' (within 60 days) | 'later' | 'no-date' | 'past'
+ */
+export function tripCountdown(trip, today) {
+  if (trip.status === 'cancelled') return { key: 'cancelled', label: 'Cancelled' }
+  if (trip.status === 'completed') return { key: 'done', label: 'Completed' }
+  if (!trip.startDate) return { key: 'no-date', label: 'No dates yet' }
+  const until = daysBetween(today, trip.startDate)
+  const end = trip.endDate ?? trip.startDate
+  if (until <= 0 && today <= end) return { key: 'now', label: 'On the trip' }
+  if (until < 0) return { key: 'past', label: 'Dates have passed' }
+  if (until === 0) return { key: 'now', label: 'Today' }
+  return { key: until <= 60 ? 'soon' : 'later', label: until === 1 ? 'Tomorrow' : `In ${until} days` }
+}
+
+const isUpcoming = (t) => t.status !== 'completed' && t.status !== 'cancelled'
+
+/** The Trips tab: { upcoming (soonest first, undated last), past (completed and cancelled, latest first) }. */
+export function groupTrips(trips) {
+  const byStart = (a, b) => {
+    if (a.startDate && b.startDate) return a.startDate < b.startDate ? -1 : a.startDate > b.startDate ? 1 : a.name.localeCompare(b.name)
+    if (a.startDate) return -1
+    if (b.startDate) return 1
+    return a.name.localeCompare(b.name)
+  }
+  return {
+    upcoming: trips.filter(isUpcoming).sort(byStart),
+    past: trips.filter((t) => !isUpcoming(t)).sort((a, b) => -byStart(a, b)),
+  }
+}
+
+/** The next trip that hasn't ended (for the Dashboard), or null. */
+export function nextTrip(trips, today) {
+  return groupTrips(trips).upcoming.find((t) => t.startDate && (t.endDate ?? t.startDate) >= today) ?? null
+}
+
+// ---------- Bucket list ----------
+
+function bucketFields(raw) {
+  const status = BUCKET_STATUSES.some((s) => s.id === raw.status) ? raw.status : 'not-started'
+  return {
+    title: text(raw.title),
+    category: text(raw.category, 60),
+    priority: BUCKET_PRIORITIES.some((p) => p.id === raw.priority) ? raw.priority : 'medium',
+    status,
+    location: text(raw.location),
+    doneOn: status === 'done' && isValidDateKey(raw.doneOn) ? raw.doneOn : null,
+    notes: text(raw.notes, MAX_NOTES),
+  }
+}
+
+export function createBucketItem(raw, now = new Date()) {
+  return { id: makeId(), ...bucketFields(raw), createdAt: now.toISOString() }
+}
+
+export const updateBucketItem = (item, changes) => ({ ...item, ...bucketFields({ ...item, ...changes }) })
+
+/** Tick or untick Done (ticking records today unless a date is already set). */
+export function toggleBucketDone(item, today) {
+  if (item.status === 'done') return { ...item, status: 'not-started', doneOn: null }
+  return { ...item, status: 'done', doneOn: item.doneOn ?? today }
+}
+
+export function normalizeBucketItem(raw) {
+  if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || !raw.id) return null
+  const f = bucketFields(raw)
+  if (!f.title) return null
+  return { id: raw.id, ...f, createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString() }
+}
+
+/** { total, done, inProgress, notStarted, percent } */
+export function bucketSummary(items) {
+  const done = items.filter((i) => i.status === 'done').length
+  const inProgress = items.filter((i) => i.status === 'in-progress').length
+  return { total: items.length, done, inProgress, notStarted: items.length - done - inProgress, percent: items.length ? Math.round((done / items.length) * 100) : 0 }
+}
+
+const PRIORITY_ORDER = { high: 0, medium: 1, low: 2 }
+/** Grouped by category (in the order they first appear); open goals first, then by priority. */
+export function groupBucket(items) {
+  const groups = []
+  for (const item of items) {
+    const name = item.category || 'Other'
+    let g = groups.find((x) => x.name === name)
+    if (!g) groups.push((g = { name, items: [] }))
+    g.items.push(item)
+  }
+  const rank = (i) => (i.status === 'done' ? 1 : 0)
+  for (const g of groups) g.items.sort((a, b) => rank(a) - rank(b) || PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority])
+  return groups
+}
+
+// ---------- Places ----------
+
+function cleanCountry(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {}
+  const name = text(r.name, 80)
+  if (!name) return null
+  return { name, continent: CONTINENTS.includes(r.continent) ? r.continent : 'North America', territory: r.territory === true }
+}
+
+export function normalizePlaces(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {}
+  const states = US_STATES.filter((s) => Array.isArray(r.states) && r.states.some((x) => typeof x === 'string' && same(x, s)))
+  const countries = []
+  for (const c of (Array.isArray(r.countries) ? r.countries : []).map(cleanCountry).filter(Boolean)) {
+    if (!countries.some((x) => same(x.name, c.name))) countries.push(c)
+  }
+  countries.sort((a, b) => a.name.localeCompare(b.name))
+  return { states, countries }
+}
+
+export const toggleState = (places, state) =>
+  normalizePlaces({ ...places, states: places.states.includes(state) ? places.states.filter((s) => s !== state) : [...places.states, state] })
+
+export const addCountry = (places, country) => normalizePlaces({ ...places, countries: [...places.countries, country] })
+export const removeCountry = (places, name) => ({ ...places, countries: places.countries.filter((c) => c.name !== name) })
+
+/** { states, countries (sovereign only), territories, continents: [names] } */
+export function placesSummary(places) {
+  return {
+    states: places.states.length,
+    countries: places.countries.filter((c) => !c.territory).length,
+    territories: places.countries.filter((c) => c.territory).length,
+    continents: CONTINENTS.filter((k) => places.countries.some((c) => c.continent === k)),
+  }
+}
+
+// ---------- Everything ----------
+
+export function emptyTravel() {
+  return { trips: [], bucket: [], places: { states: [], countries: [] } }
+}
+
+export function normalizeTravel(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {}
+  const list = (rawList, normalize) => {
+    const seen = new Set()
+    const out = []
+    for (const x of Array.isArray(rawList) ? rawList : []) {
+      const clean = normalize(x)
+      if (clean && !seen.has(clean.id)) {
+        seen.add(clean.id)
+        out.push(clean)
+      }
+    }
+    return out
+  }
+  return { trips: list(r.trips, normalizeTrip), bucket: list(r.bucket, normalizeBucketItem), places: normalizePlaces(r.places) }
+}
+
+// ---------- Import (a one-time file from your travel spreadsheets) ----------
+//
+// { "app": "premium-planner", "kind": "travel",
+//   "trips": [{ "name": "Jan 2027 Cruise", "startDate": "2027-01-23", "budget": 3000, "costs": [...], "excursions": [...] }],
+//   "bucket": [{ "title": "Ride a Zip Line", "category": "…", "priority": "medium", "status": "not-started" }],
+//   "places": { "states": ["Texas"], "countries": [{ "name": "Mexico", "continent": "North America" }] } }
+
+/** Read a travel import file. Returns { trips, bucket, places } or { error }. */
+export function parseTravelFile(raw) {
+  let file
+  try {
+    file = JSON.parse(raw)
+  } catch {
+    return { error: 'This file could not be read. Choose a travel import (.json) file.' }
+  }
+  if (!file || file.app !== 'premium-planner' || file.kind !== 'travel') return { error: 'This is not a Premium Planner travel import file.' }
+  const trips = (Array.isArray(file.trips) ? file.trips : []).filter((t) => t && text(t.name)).map(tripFields)
+  const bucket = (Array.isArray(file.bucket) ? file.bucket : []).filter((b) => b && text(b.title)).map(bucketFields)
+  const places = normalizePlaces(file.places)
+  if (trips.length + bucket.length + places.states.length + places.countries.length === 0) return { error: 'This file has nothing to import.' }
+  return { trips, bucket, places }
+}
+
+/**
+ * What an import would do: { trips: { add, update: [{ entry, trip }] }, bucket: { add, skip }, states: [new], countries: [new] }.
+ * A trip with the same name is updated; a bucket list goal with the same title is skipped; places are added.
+ */
+export function planTravelImport(travel, file) {
+  const update = []
+  const add = []
+  for (const entry of file.trips) {
+    const trip = travel.trips.find((t) => same(t.name, entry.name))
+    if (trip) update.push({ entry, trip })
+    else if (!add.some((a) => same(a.name, entry.name))) add.push(entry)
+  }
+  const bucketAdd = []
+  const skip = []
+  for (const entry of file.bucket) {
+    if (travel.bucket.some((b) => same(b.title, entry.title)) || bucketAdd.some((b) => same(b.title, entry.title))) skip.push(entry.title)
+    else bucketAdd.push(entry)
+  }
+  return {
+    trips: { add, update },
+    bucket: { add: bucketAdd, skip },
+    states: file.places.states.filter((s) => !travel.places.states.includes(s)),
+    countries: file.places.countries.filter((c) => !travel.places.countries.some((x) => same(x.name, c.name))),
+  }
+}
+
+/** Apply a planned import. An updated trip keeps its own name and id. */
+export function applyTravelImport(travel, plan, now = new Date()) {
+  const changes = new Map(plan.trips.update.map(({ entry, trip }) => [trip.id, entry]))
+  const trips = travel.trips.map((t) => (changes.has(t.id) ? updateTrip(t, { ...changes.get(t.id), name: t.name }, now) : t))
+  return {
+    trips: [...trips, ...plan.trips.add.map((e) => createTrip(e, now))],
+    bucket: [...travel.bucket, ...plan.bucket.add.map((e) => createBucketItem(e, now))],
+    places: normalizePlaces({ states: [...travel.places.states, ...plan.states], countries: [...travel.places.countries, ...plan.countries] }),
+  }
+}
+
+/** True when an import would change nothing. */
+export const isEmptyTravelPlan = (plan) =>
+  plan.trips.add.length + plan.trips.update.length + plan.bucket.add.length + plan.states.length + plan.countries.length === 0
