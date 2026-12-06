@@ -6,6 +6,7 @@ import { useRef, useState } from 'react'
 import { formatLongDate, fromDateKey, timeAgo, todayKey } from '../lib/dates'
 import {
   GROUPS,
+  NO_FILTERS,
   STATUS_LABELS,
   addMonths,
   budgetAlerts,
@@ -17,6 +18,7 @@ import {
 import { formatMoney, parseAmount } from '../lib/money'
 import { ArrowIcon, PencilIcon, PlusIcon, TrashIcon } from './Icons'
 import { ConfirmDialog, Modal } from './Modal'
+import { TransactionsList } from './Transactions'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { BudgetYear } from './BudgetYear'
 import { BudgetSide } from './BudgetSide'
@@ -166,7 +168,7 @@ function AddCategory({ onAdd }) {
   )
 }
 
-function BudgetTable({ title, rows, month, onSetPlanned, testId }) {
+function BudgetTable({ title, rows, month, onSetPlanned, onShowCategory, testId }) {
   const total = (key) => rows.reduce((cents, r) => cents + Math.round((r[key] ?? 0) * 100), 0) / 100
   return (
     <section className="task-section" aria-label={title} data-testid={testId}>
@@ -199,7 +201,15 @@ function BudgetTable({ title, rows, month, onSetPlanned, testId }) {
           <tbody>
             {rows.map((r) => (
               <tr key={r.id} data-testid="budget-row" data-status={r.status ?? 'none'}>
-                <th scope="row">{r.name}</th>
+                <th scope="row">
+                  {onShowCategory ? (
+                    <button type="button" className="text-button budget-cat-link" aria-describedby="budget-cat-link-hint" onClick={() => onShowCategory(r.name)}>
+                      {r.name}
+                    </button>
+                  ) : (
+                    r.name
+                  )}
+                </th>
                 <td className="num">
                   {onSetPlanned ? (
                     <PlannedInput key={`${month}:${r.id}:${r.planned}`} row={r} onSave={(v) => onSetPlanned(r.id, v)} />
@@ -386,7 +396,13 @@ function PlanImportDialog({ file, onCancel, onConfirm }) {
 export function BudgetView({ budget, now, actions, sheets }) {
   const thisMonth = todayKey(now).slice(0, 7)
   const [month, setMonth] = useState(thisMonth)
-  const [span, setSpan] = useState('month') // 'month' or 'year'
+  const [span, setSpan] = useState('month') // 'month', 'year' or 'transactions'
+  const [txFilters, setTxFilters] = useState(NO_FILTERS)
+  const showCategory = (name) => {
+    setTxFilters({ ...NO_FILTERS, category: name })
+    setSpan('transactions')
+    window.scrollTo?.(0, 0)
+  }
   const [editing, setEditing] = useState(false)
   const [message, setMessage] = useState(null)
   const [txImport, setTxImport] = useState(null)
@@ -561,9 +577,12 @@ export function BudgetView({ budget, now, actions, sheets }) {
         <button type="button" aria-pressed={span === 'year'} onClick={() => setSpan('year')}>
           Year
         </button>
+        <button type="button" aria-pressed={span === 'transactions'} onClick={() => setSpan('transactions')}>
+          Transactions
+        </button>
       </div>
 
-      {span === 'month' && (
+      {span !== 'year' && (
       <div className="planner-toolbar budget-toolbar">
         <div className="planner-nav">
           <button type="button" className="icon-button" onClick={() => setMonth(addMonths(month, -1))} aria-label="Previous month">
@@ -579,15 +598,19 @@ export function BudgetView({ budget, now, actions, sheets }) {
             This month
           </button>
         </div>
+        {span === 'month' && (
         <button type="button" className="button button-ghost button-small" onClick={() => setEditing(!editing)} aria-pressed={editing}>
           <PencilIcon size={14} /> {editing ? 'Done editing' : 'Edit categories'}
         </button>
+        )}
       </div>
       )}
       </div>
 
       {span === 'year' ? (
         <BudgetYear budget={budget} now={now} />
+      ) : span === 'transactions' ? (
+        <TransactionsList budget={budget} month={month} filters={txFilters} onFilters={setTxFilters} narrow={narrow} />
       ) : (
       <>
 
@@ -642,11 +665,16 @@ export function BudgetView({ budget, now, actions, sheets }) {
               month={month}
               testId={`budget-group-${g.id}`}
               onSetPlanned={(id, value) => actions.setPlanned(month, id, value)}
+              onShowCategory={showCategory}
             />
           ))}
           {m.unbudgeted.length > 0 && (
-            <BudgetTable title="Unbudgeted" rows={m.unbudgeted} month={month} testId="budget-group-unbudgeted" />
+            <BudgetTable title="Unbudgeted" rows={m.unbudgeted} month={month} testId="budget-group-unbudgeted" onShowCategory={showCategory} />
           )}
+          <span id="budget-cat-link-hint" hidden>
+            Show this category&apos;s transactions
+          </span>
+          <p className="field-hint">{narrow ? 'Tap' : 'Click'} a category name to see its transactions.</p>
         </>
       )}
       </div>

@@ -3,6 +3,10 @@
 
 import { describe, expect, it } from 'vitest'
 import {
+  filterTransactions,
+  monthTransactions,
+  transactionChoices,
+  transactionTotals,
   addBudgetCategory,
   addMonths,
   applyPlanFile,
@@ -66,12 +70,41 @@ describe('reading the Transactions CSV', () => {
     expect(r.transactions).toHaveLength(7)
     expect(r.skipped).toBe(1)
     expect(r).toMatchObject({ from: '2026-11-20', to: '2026-12-02' })
-    expect(r.transactions[0]).toEqual({ date: '2026-12-02', description: 'Card payment', category: 'Credit Card Payment', type: 'transfer', amount: -432.10 })
+    expect(r.transactions[0]).toEqual({ date: '2026-12-02', description: 'Card payment', category: 'Credit Card Payment', type: 'transfer', amount: -432.10, account: 'Checking', notes: '' })
+    expect(r.transactions[2]).toMatchObject({ account: 'Card', notes: 'Rent, monthly' })
     expect(r.transactions[3].description).toBe('Snacks, "big" bag')
   })
   it('explains files it cannot use', () => {
     expect(parseTransactionsCsv('hello,world').error).toMatch(/no Date, Category and Amount/)
     expect(parseTransactionsCsv('Date,Category,Amount\n12/01/2026,Gas,-5').error).toMatch(/Income, Expense, Bill or Transfer/)
+  })
+})
+
+describe('the Transactions list', () => {
+  const b = () => ({ ...emptyBudget(), transactions: parseTransactionsCsv(CSV).transactions })
+
+  it('lists a month newest first, with its categories, accounts and totals', () => {
+    const list = monthTransactions(b(), '2026-12')
+    expect(list.map((t) => t.description)).toEqual(['Card payment', 'Paycheck', 'Storage unit', 'Snacks, "big" bag', 'Refund'])
+    expect(monthTransactions(b(), '2026-11').map((t) => t.date)).toEqual(['2026-11-21', '2026-11-20'])
+    expect(transactionChoices(list)).toEqual({ categories: ['Credit Card Payment', 'Miscellaneous', 'Paycheck', 'Storage'], accounts: ['Card', 'Checking'] })
+    expect(transactionTotals(list)).toEqual({ count: 5, moneyIn: 1505, moneyOut: 580.2 })
+  })
+
+  it('narrows by search, category, account and type', () => {
+    const list = monthTransactions(b(), '2026-12')
+    const names = (f) => filterTransactions(list, f).map((t) => t.description)
+    expect(names({ query: 'MONTHLY' })).toEqual(['Storage unit']) // notes are searched
+    expect(names({ query: 'checking' })).toEqual(['Card payment', 'Paycheck']) // accounts too
+    expect(names({ category: 'miscellaneous' })).toEqual(['Snacks, "big" bag', 'Refund'])
+    expect(names({ account: 'Card', type: 'bill' })).toEqual(['Storage unit'])
+    expect(names({ query: '  ' })).toHaveLength(5)
+    expect(names({ query: 'zzz' })).toEqual([])
+  })
+
+  it('older saved transactions get a blank account and notes', () => {
+    const old = normalizeBudget({ transactions: [{ date: '2026-12-01', description: 'x', category: 'Gas', type: 'expense', amount: -5 }] })
+    expect(old.transactions[0]).toMatchObject({ account: '', notes: '' })
   })
 })
 
@@ -183,7 +216,7 @@ describe('saved data (version 5)', () => {
   it('older data gets the default budget; a backup keeps the budget', async () => {
     const { normalizeData, parseBackupText, toBackupText } = await import('./storage')
     const d = normalizeData({ version: 4, tasks: [] })
-    expect(d.version).toBe(10)
+    expect(d.version).toBe(11)
     expect(d.budget.categories).toHaveLength(19)
     expect(d.budget.transactions).toEqual([])
     const withPlan = { ...d, budget: setPlanned(d.budget, '2026-12', 'gas', 100) }

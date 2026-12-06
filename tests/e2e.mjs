@@ -1314,7 +1314,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByRole('heading', { name: 'Habits & Routines', level: 1 }).waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 10)
+  assert.equal((await stored()).version, 11)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -2567,9 +2567,9 @@ const CSV = [
   `${inMonth(0, 1)},Card payment,Credit Card Payment,Checking,Transfer,-$500.00,,`,
   `${inMonth(0, 1)},Paycheck,Paycheck,Checking,Income,"$1,200.00",,`,
   `${inMonth(0, 1)},Storage unit,Storage,Card,Bill,-$130.00,,`,
-  `${inMonth(0, 2)},Supermarket,Groceries,Card,Expense,-$280.00,,`,
+  `${inMonth(0, 2)},Supermarket,Groceries,Card,Expense,-$280.00,Weekly shop,`,
   `${inMonth(0, 2)},Returned item,Groceries,Card,Expense,$10.00,,`,
-  `${inMonth(0, 2)},Gas station,Gas,Card,Expense,-$110.00,,`,
+  `${inMonth(0, 2)},Gas station,Gas,Debit,Expense,-$110.00,,`,
   `${inMonth(0, 3)},Vet,Pet Care,Card,Expense,-$60.00,,`,
   `${inMonth(-1, 15)},Supermarket,Groceries,Card,Expense,-$95.50,,`,
   'oops,Broken row,Gas,Card,Expense,-$1.00,,',
@@ -2664,6 +2664,59 @@ await step('Budget: month arrows; a new month starts as a copy of the month befo
   await planned('Groceries').press('Enter')
   await page.getByRole('button', { name: 'This month' }).click()
   assert.equal(await planned('Groceries').inputValue(), '300') // changing next month left this month alone
+})
+
+await step('Budget: Transactions tab lists the month with account and notes, and filters', async () => {
+  const show = page.getByRole('group', { name: 'Show' })
+  const rows = page.getByTestId('tx-row')
+  const summary = () => page.getByTestId('tx-summary').textContent()
+  await show.getByRole('button', { name: 'Transactions', exact: true }).click()
+  assert.equal(await show.getByRole('button', { name: 'Transactions', exact: true }).getAttribute('aria-pressed'), 'true')
+  assert.equal(await page.getByRole('button', { name: 'Edit categories' }).count(), 0)
+  assert.equal(await rows.count(), 7) // this month only; last month's row isn't here
+  // Money in: 1,200 paycheck + 10 refund; money out: 500 + 130 + 280 + 110 + 60
+  assert.match(await summary(), /7 transactions.*Money in \$1,210\.00.*Money out \$1,080\.00/)
+  assert.match(await rows.first().textContent(), /Vet/) // newest first
+  assert.match(await rows.nth(1).textContent(), /Supermarket\s*Weekly shop.*Groceries.*Card.*Expense.*-\$280\.00/)
+  const wrap = page.locator('.tx-card')
+  assert.ok(await wrap.evaluate((el) => el.scrollWidth <= el.clientWidth), 'table fits at 1280')
+  // Search looks in notes too; filters combine.
+  await page.getByLabel('Search transactions').fill('weekly')
+  assert.equal(await rows.count(), 1)
+  assert.match(await summary(), /1 of 7 transactions/)
+  await page.getByLabel('Search transactions').fill('')
+  await page.getByLabel('Account', { exact: true }).selectOption('Debit')
+  assert.deepEqual(await rows.locator('.tx-desc').allTextContents(), ['Gas station'])
+  await page.getByLabel('Account', { exact: true }).selectOption('')
+  await page.getByLabel('Type', { exact: true }).selectOption('income')
+  assert.deepEqual(await rows.locator('.tx-desc').allTextContents(), ['Paycheck'])
+  await page.getByLabel('Search transactions').fill('nothing like this')
+  await page.getByTestId('tx-empty').getByRole('button', { name: 'Clear filters' }).click()
+  assert.equal(await rows.count(), 7)
+  // Previous month: the arrows work here too.
+  await page.getByRole('button', { name: 'Previous month' }).click()
+  assert.deepEqual(await rows.locator('.tx-desc').allTextContents(), ['Supermarket'])
+  await page.getByRole('button', { name: 'This month' }).click()
+  await page.screenshot({ path: `${OUT}/41b-budget-transactions.png`, fullPage: true })
+  // Clicking a category on the Month view opens its transactions.
+  await show.getByRole('button', { name: 'Month', exact: true }).click()
+  await budgetRow('Groceries').getByRole('button', { name: 'Groceries' }).click()
+  assert.equal(await page.getByLabel('Category', { exact: true }).inputValue(), 'Groceries')
+  assert.deepEqual(await rows.locator('.tx-desc').allTextContents(), ['Supermarket', 'Returned item'])
+  assert.match(await summary(), /2 of 7 transactions.*Money in \$10\.00.*Money out \$280\.00/)
+  // Phone: a compact list that fits the screen.
+  await page.setViewportSize({ width: 390, height: 844 })
+  try {
+    await page.locator('ul.tx-list').waitFor()
+    assert.match(await rows.first().textContent(), /Supermarket.*Weekly shop.*Groceries · Card.*-\$280\.00/)
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'no sideways scrolling on a phone')
+    await page.screenshot({ path: `${OUT}/41c-budget-transactions-phone.png`, fullPage: true })
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 820 })
+  }
+  await page.getByRole('button', { name: 'Clear filters' }).first().click()
+  await show.getByRole('button', { name: 'Month', exact: true }).click()
+  await budgetRow('Groceries').waitFor()
 })
 
 await step('Budget: edit categories — add, duplicate name refused, rename, delete', async () => {

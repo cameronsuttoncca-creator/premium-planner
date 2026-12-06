@@ -18,7 +18,7 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // Version history: 1 = tasks only; 2 = adds projects; 3 = categories editable in Settings;
 // 4 = habits & routines; 5 = budget; 6 = bills separate from tasks; 7 = subscriptions on bills;
 // 8 = important dates; 9 = health log and workout routine; 10 = travel (trips, bucket list, places).
-export const SCHEMA_VERSION = 10
+export const SCHEMA_VERSION = 11
 
 export function emptyData() {
   return {
@@ -125,6 +125,7 @@ export function normalizeData(raw) {
     // Health log and workout routine (version 9; older data starts empty, routine off).
     health: normalizeHealth(raw.health),
     // Travel (version 10; older data starts empty).
+    // Version 11: each budget transaction also keeps its account and notes (older ones start blank).
     travel: normalizeTravel(raw.travel),
   }
 }
