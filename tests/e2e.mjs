@@ -1314,7 +1314,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByRole('heading', { name: 'Habits & Routines', level: 1 }).waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 11)
+  assert.equal((await stored()).version, 12)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -4011,18 +4011,74 @@ await step('Desktop: no tabs or phone top bar; the dark navy page and sidebar (l
   assert.equal(await page.locator('.sidebar').getByRole('searchbox').count(), 0)
 })
 
-await step('Desktop Dashboard: three columns of cards (tasks · money this month · accounts), links at the bottom of each card', async () => {
+await step('Desktop Dashboard: tiles in three columns, links at the bottom of each card', async () => {
   await page.locator('.nav-item', { hasText: 'Dashboard' }).first().click()
-  const cols = page.locator('.dash-grid').first().locator('.dash-col')
-  assert.equal(await cols.count(), 3)
-  const titles = async (i) => cols.nth(i).locator('.dash-card-head h2').allTextContents()
-  assert.deepEqual(await titles(0), ['Today', 'Important dates', 'Health', 'Next trip', 'Your stats'])
-  assert.deepEqual(await titles(1), ['Cash flow', 'Spending', 'Bills & payments', 'Other Financials'])
-  assert.deepEqual(await titles(2), ['Accounts', 'Income vs spending', 'Money insights'])
-  const boxes = await Promise.all([0, 1, 2].map((i) => cols.nth(i).boundingBox()))
-  assert.ok(boxes[0].x < boxes[1].x && boxes[1].x < boxes[2].x, 'side by side')
+  const titles = () => page.getByTestId('dash-tiles').locator('.dash-card-head h2').allTextContents()
+  assert.deepEqual((await titles()).slice(0, 6), ['Today', 'Cash flow', 'Accounts', 'Important dates', 'Spending', 'Income vs spending'])
+  const box = (id) => page.locator(`.dash-tile[data-tile="${id}"]`).boundingBox()
+  const [a, b, c] = await Promise.all(['today', 'cash-flow', 'accounts'].map(box))
+  assert.ok(a.x < b.x && b.x < c.x && Math.abs(a.y - c.y) < 2, 'first row side by side')
+  const week = await box('week')
+  assert.ok(Math.abs(week.width - (c.x + c.width - a.x)) < 2, 'This week is full width')
   assert.equal(await page.locator('.dash-card-foot', { hasText: 'Open Today' }).count(), 1)
   await page.screenshot({ path: `${OUT}/89-desktop-dashboard.png`, fullPage: true })
+})
+
+await step('Desktop Dashboard: Edit Dashboard moves, resizes, hides and resets tiles, and saves the layout', async () => {
+  const order = async () => page.locator('.dash-tile').evaluateAll((els) => els.map((el) => el.dataset.tile))
+  const box = (id) => page.locator(`.dash-tile[data-tile="${id}"]`).boundingBox()
+  await page.getByRole('button', { name: 'Edit Dashboard' }).click()
+  await page.getByTestId('dash-edit-bar').waitFor()
+  assert.equal(await page.getByRole('button', { name: 'Edit Dashboard' }).count(), 0)
+  // Cards can't be clicked while editing.
+  assert.equal(await page.locator('.dash-tile-body').first().evaluate((el) => el.inert), true)
+  // Drag Spending onto the left half of Important dates (its neighbour), then onto its right half.
+  const spending = page.locator('.dash-tile[data-tile="spending"]')
+  const dates = page.locator('.dash-tile[data-tile="dates"]')
+  await spending.dragTo(dates, { targetPosition: { x: 10, y: 40 } })
+  assert.deepEqual((await order()).slice(3, 5), ['spending', 'dates'], 'dropped just before Important dates')
+  const w = (await dates.boundingBox()).width
+  await spending.dragTo(dates, { targetPosition: { x: w - 10, y: 40 } })
+  assert.deepEqual((await order()).slice(3, 5), ['dates', 'spending'], 'and just after it')
+  // Arrows: Today can't go left or up; right swaps it with Cash flow; down puts it in the next row.
+  assert.equal(await page.getByRole('button', { name: 'Move Today left' }).isDisabled(), true)
+  assert.equal(await page.getByRole('button', { name: 'Move Today up' }).isDisabled(), true)
+  await page.getByRole('button', { name: 'Move Today right' }).click()
+  assert.deepEqual((await order()).slice(0, 3), ['cash-flow', 'today', 'accounts'])
+  await page.getByRole('button', { name: 'Move Today down' }).click()
+  const [t, d] = await Promise.all([box('today'), box('cash-flow')])
+  assert.ok(t.y > d.y + 10, 'Today is a row lower')
+  assert.equal((await stored()).dashboard.tiles.length, 16, 'saved with the data')
+  // Resize: Large spans the whole row.
+  const size = page.getByRole('group', { name: 'Accounts size' })
+  await size.getByRole('button', { name: 'Large' }).click()
+  assert.equal(await size.getByRole('button', { name: 'Large' }).getAttribute('aria-pressed'), 'true')
+  const acc = await box('accounts')
+  const flow = await box('cash-flow')
+  assert.ok(acc.width > flow.width * 2.5, 'Accounts is full width')
+  assert.equal((await stored()).dashboard.tiles.find((x) => x.id === 'accounts').size, 3)
+  // Hide, then bring back from Hidden tiles (it goes to the end).
+  await page.getByRole('button', { name: 'Hide Money insights' }).click()
+  assert.equal(await page.locator('.dash-tile[data-tile="insights"]').count(), 0)
+  assert.deepEqual((await stored()).dashboard.hidden, ['insights'])
+  await page.screenshot({ path: `${OUT}/89b-desktop-dashboard-edit.png` })
+  await page.getByRole('button', { name: 'Hide Projects' }).click()
+  await page.getByTestId('dash-hidden-tiles').getByRole('button', { name: 'Show Money insights' }).click()
+  assert.equal((await order()).at(-1), 'insights')
+  // Done: the layout stays, without the edit controls; it's still there after a reload.
+  await page.getByTestId('dash-edit-bar').getByRole('button', { name: 'Done' }).click()
+  assert.equal(await page.locator('.dash-tile-tools').count(), 0)
+  assert.equal(await page.getByTestId('dash-tiles').locator('.dash-card-head h2', { hasText: 'Projects' }).count(), 0)
+  await page.reload()
+  await page.getByTestId('dash-tiles').waitFor()
+  assert.equal((await box('accounts')).width > (await box('cash-flow')).width * 2.5, true, 'kept after reload')
+  // Reset (asks first).
+  await page.getByRole('button', { name: 'Edit Dashboard' }).click()
+  await page.getByRole('button', { name: 'Reset to default layout' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Reset layout' }).click()
+  assert.equal((await stored()).dashboard, null)
+  assert.deepEqual((await order()).slice(0, 3), ['today', 'cash-flow', 'accounts'])
+  await page.getByTestId('dash-edit-bar').getByRole('button', { name: 'Done' }).click()
 })
 
 await mobileContext.close()

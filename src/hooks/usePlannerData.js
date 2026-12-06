@@ -207,6 +207,8 @@ export function usePlannerData() {
   )
 
   // ---------- Travel (Step 44) ----------
+  // Desktop Dashboard layout (null = back to the starting layout).
+  const setDashboard = useCallback((layout) => setData((d) => ({ ...d, dashboard: layout })), [])
   const updateTravel = useCallback((fn) => setData((d) => ({ ...d, travel: fn(d.travel) })), [])
   const addTrip = useCallback((fields) => updateTravel((t) => ({ ...t, trips: [...t.trips, travelRules.createTrip(fields)] })), [updateTravel])
   const editTrip = useCallback(
@@ -442,6 +444,7 @@ export function usePlannerData() {
     addVisitedCountry,
     removeVisitedCountry,
     importTravel,
+    setDashboard,
     saveHealthDay,
     deleteHealthDay,
     setWorkoutDone,

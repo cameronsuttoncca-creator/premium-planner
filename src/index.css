@@ -7262,3 +7262,184 @@ input.habit-amount {
     grid-column: 1 / -1;
   }
 }
+
+/* ---------- Desktop Dashboard: tiles you can move, resize and hide (Step 46) ---------- */
+.dash-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.dash-tile {
+  min-width: 0;
+}
+
+.dash-tile > .dash-card,
+.dash-tile-body > .dash-card {
+  margin-bottom: 0;
+}
+
+.dash-edit-button {
+  margin-left: auto;
+  margin-right: 10px;
+}
+
+.dash-edit-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  font-size: 14px;
+}
+
+.dash-edit-text {
+  flex: 1 1 360px;
+}
+
+.dash-hidden-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  flex: 1 1 100%;
+  order: 3;
+}
+
+.dash-show-chip {
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.dash-show-chip:hover {
+  border-color: var(--accent);
+}
+
+.dash-edit-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.dash-tile.is-editing {
+  position: relative;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  padding: 6px;
+  background: var(--surface-2);
+  cursor: grab;
+}
+
+.dash-tile.is-dragging {
+  opacity: 0.45;
+}
+
+.dash-tile.drop-before {
+  box-shadow: -4px 0 0 var(--accent);
+}
+
+.dash-tile.drop-after {
+  box-shadow: 4px 0 0 var(--accent);
+}
+
+.dash-tile[data-size='3'].drop-before {
+  box-shadow: 0 -4px 0 var(--accent);
+}
+
+.dash-tile[data-size='3'].drop-after {
+  box-shadow: 0 4px 0 var(--accent);
+}
+
+.dash-tile-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px 8px;
+}
+
+.dash-tile-handle {
+  color: var(--text-faint);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.dash-tile-name {
+  flex: 1 1 120px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dash-tile-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.dash-size {
+  display: inline-flex;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.dash-size button {
+  min-width: 28px;
+  padding: 3px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.dash-size button[aria-pressed='true'] {
+  background: var(--accent);
+  color: #fff;
+}
+
+.dash-arrow {
+  width: 28px;
+  height: 28px;
+  font-size: 14px;
+}
+
+.dash-arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.dash-hide {
+  padding: 3px 10px;
+}
+
+.dash-tile-body {
+  pointer-events: none;
+  user-select: none;
+}
+
+/* A tile knows its own width, so a card can rearrange itself when it's Small. */
+.dash-tile {
+  container-type: inline-size;
+}
+
+@container (max-width: 440px) {
+  .dash-habits {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

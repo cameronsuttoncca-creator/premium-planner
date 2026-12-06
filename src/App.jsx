@@ -182,6 +182,8 @@ export default function App() {
               dates={data.dates}
               health={data.health}
               travel={data.travel}
+              dashboard={data.dashboard}
+              onDashboard={planner.setDashboard}
               routines={data.routines}
               budget={data.budget}
               onLogHabit={planner.logHabit}

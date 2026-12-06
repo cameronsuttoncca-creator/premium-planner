@@ -1,6 +1,8 @@
 // The Dashboard: the page the app opens on. Greeting + today's tasks at the top,
 // then an overview: overdue alert, stats, bills, this week, projects, waiting.
 
+import { layoutOf } from '../lib/dashLayout'
+import { DashEditBar, DashTiles } from './DashTiles'
 import { createContext, useContext, useState } from 'react'
 import { formatDueLabel, formatLongDate, fromDateKey, greetingFor, todayKey } from '../lib/dates'
 import { countCompletedThisWeek, getTodayGroups } from '../lib/tasks'
@@ -156,8 +158,11 @@ export function DashboardView({
   onNavigate,
   onOpenDay,
   onGoToSettings,
+  dashboard = null,
+  onDashboard,
   ...itemProps
 }) {
+  const [editingDash, setEditingDash] = useState(false)
   const today = todayKey(now)
   const { overdue, dueToday, waiting, doneToday } = getTodayGroups(tasks, today)
   const remaining = overdue.length + dueToday.length
@@ -473,6 +478,8 @@ export function DashboardView({
     </Card>
   )
 
+  const layout = layoutOf(dashboard)
+
   return (
     <HiddenContext.Provider value={hidden}>
       <div className="view is-wide dashboard">
@@ -492,6 +499,11 @@ export function DashboardView({
             {time.planned > 0 && ` ${formatDuration(time.planned)} planned.`}
           </p>
         </div>
+        {!hidden.narrow && onDashboard && !editingDash && (
+          <button type="button" className="button button-ghost dash-edit-button" onClick={() => setEditingDash(true)}>
+            <PencilIcon size={14} /> Edit Dashboard
+          </button>
+        )}
         <button type="button" className="button button-primary fab" onClick={() => onAdd(today)}>
           <PlusIcon size={16} /> <span className="fab-label">Add task</span>
         </button>
@@ -545,33 +557,33 @@ export function DashboardView({
         </>
       ) : (
         <>
-          {/* Computer: three columns of cards (tasks · money this month · accounts and the bigger picture). */}
-          <div className="dash-grid">
-            <div className="dash-col">
-              {todayCard}
-              {datesCard}
-              {healthCard}
-              {travelCard}
-              {statsCard}
-            </div>
-            <div className="dash-col">
-              {cashFlowCard}
-              {spendingCard}
-              {billsCard}
-              {financeCard}
-            </div>
-            <div className="dash-col">
-              {accountsCard}
-              {incomeSpendingCard}
-              {insightsCard}
-            </div>
-          </div>
-          {weekCard}
-          <div className="dash-grid">
-            {habitsCard}
-            {projectsCard}
-            {waitingCard}
-          </div>
+          {/* Computer: tiles in the saved order and widths (Edit Dashboard changes them). */}
+          {editingDash && (
+            <DashEditBar layout={layout} onChange={onDashboard} onReset={() => onDashboard(null)} onDone={() => setEditingDash(false)} />
+          )}
+          <DashTiles
+            layout={layout}
+            editing={editingDash}
+            onChange={onDashboard}
+            cards={{
+              today: todayCard,
+              'cash-flow': cashFlowCard,
+              accounts: accountsCard,
+              dates: datesCard,
+              spending: spendingCard,
+              'income-spending': incomeSpendingCard,
+              health: healthCard,
+              bills: billsCard,
+              insights: insightsCard,
+              travel: travelCard,
+              finance: financeCard,
+              stats: statsCard,
+              week: weekCard,
+              habits: habitsCard,
+              projects: projectsCard,
+              waiting: waitingCard,
+            }}
+          />
         </>
       )}
 
