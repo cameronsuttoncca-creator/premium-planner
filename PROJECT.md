@@ -231,7 +231,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | 41 | Important Dates (wish list 6): own page, countdowns and reminders, on Today, the Dashboard and the Planner, import | ✅ Built & tested |
 | 42 | Chores (wish list 7): a Daily chores routine and repeating Household tasks, with a new "repeat from when it's done" choice, import | ✅ Built & tested |
 | 43 | Health Log (wish list 8) with Workout Routine (wish list 19, built in but switched off): own page, charts, Dashboard card, plan import | ✅ Built & tested |
-| 44 | Life Goals (wish list 9) | ⏳ Next (discuss first) |
+| 44 | Air Force tiles (wish list 14) and Air Force Prep / Merchant Mariner checklists (wish list 18) | ⏳ Next (discuss first) |
 
 ---
 
@@ -584,5 +584,7 @@ All features requested from the TASK & TO-DO spreadsheet (order in D14) are now 
 23. **Transactions list:** on a phone and a computer, see the actual transactions (the ones the Budget already reads from the spreadsheet's Transactions tab or a CSV import) as a list, not only as category totals. Note: today the app doesn't keep each transaction's notes or account, so showing those would need a change.
 
 *Long term:* a **self-sufficient app** that doesn't need the spreadsheets: everything entered and kept in the app, after a one-time import. (Bank auto-import services usually cost money and need an account, so they would need approval.)
+
+**Denied (Dec 6, 2026):** 9 Life Goals (Cameron changed his mind; the Goals tab stays in the spreadsheet only).
 
 **Denied (Dec 5, 2026):** 10 Reviews, 11 Vehicle, 12 Reading & Media (+ Personal Book Tracker), 13 Documents checklist, 20 Cookbook / meal planning, 21 Insurance History; More-menu options B and C; receipts from email (no longer wanted). Also not brought over: Settings & Categories, Guide, PDFs, study guides, resume, Apps Script code.
