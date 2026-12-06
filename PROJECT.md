@@ -233,7 +233,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | 42 | Chores (wish list 7): a Daily chores routine and repeating Household tasks, with a new "repeat from when it's done" choice, import | ✅ Built & tested |
 | 43 | Health Log (wish list 8) with Workout Routine (wish list 19, built in but switched off): own page, charts, Dashboard card, plan import | ✅ Built & tested |
 | 44 | Travel & Bucket List (wish list 15) with trip budgets (wish list 16): own page with Trips, Bucket list and Places tabs, Next trip card, import | ✅ Built & tested |
-| 45 | Next: pick from the future ideas list (22 customisable desktop Dashboard, 23 transactions list) | ⏳ Discuss first |
+| 45 | Transactions list (future idea 23): a **Transactions** tab on the Budget page (same month arrows), view only; keeps and shows each transaction's **Account** and **Notes** (data update); search box, category, account and type filters; tapping a budget category opens its transactions for that month | ⏳ Next (approved Dec 6, 2026) |
 
 ---
 
@@ -588,7 +588,7 @@ All features requested from the TASK & TO-DO spreadsheet (order in D14) are now 
 *Added by Cameron on Dec 5, 2026 (not scheduled yet; discuss first):*
 
 22. **Customisable desktop Dashboard:** on a computer, hide tiles you don't want, move tiles around and resize them.
-23. **Transactions list:** on a phone and a computer, see the actual transactions (the ones the Budget already reads from the spreadsheet's Transactions tab or a CSV import) as a list, not only as category totals. Note: today the app doesn't keep each transaction's notes or account, so showing those would need a change.
+23. **Transactions list** *(approved Dec 6, 2026 as feature 45)*: on a phone and a computer, see the actual transactions (the ones the Budget already reads from the spreadsheet's Transactions tab or a CSV import) as a list, not only as category totals. Note: today the app doesn't keep each transaction's notes or account, so showing those would need a change.
 
 *Long term:* a **self-sufficient app** that doesn't need the spreadsheets: everything entered and kept in the app, after a one-time import. (Bank auto-import services usually cost money and need an account, so they would need approval.)
 
