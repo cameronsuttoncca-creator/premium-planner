@@ -1314,7 +1314,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByRole('heading', { name: 'Habits & Routines', level: 1 }).waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 12)
+  assert.equal((await stored()).version, 13)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -4065,6 +4065,38 @@ await step('Desktop Dashboard: Edit Dashboard moves, resizes, hides and resets t
   await page.getByRole('button', { name: 'Hide Projects' }).click()
   await page.getByTestId('dash-hidden-tiles').getByRole('button', { name: 'Show Money insights' }).click()
   assert.equal((await order()).at(-1), 'insights')
+  // Heights: drag Cash flow's bottom edge up 60 px; it snaps to 20 px steps and is saved.
+  const frame = (id) => page.locator(`.dash-tile[data-tile="${id}"] [data-testid="dash-tile-frame"]`)
+  const savedTile = async (id) => (await stored()).dashboard.tiles.find((x) => x.id === id)
+  const handle = page.locator('.dash-tile[data-tile="cash-flow"] [data-testid="dash-resize"]')
+  await handle.scrollIntoViewIfNeeded()
+  const startH = (await frame('cash-flow').boundingBox()).height
+  const hb = await handle.boundingBox()
+  await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2 - 30, { steps: 3 })
+  await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2 - 60, { steps: 3 })
+  await page.mouse.up()
+  const want = Math.round((startH - 60) / 20) * 20
+  assert.equal((await savedTile('cash-flow')).height, want)
+  assert.equal(Math.round((await frame('cash-flow').boundingBox()).height), want)
+  assert.equal(await page.getByRole('button', { name: 'Fit Cash flow to its content' }).getAttribute('aria-pressed'), 'false')
+  // Shorter until Today's content doesn't fit: it scrolls inside, and its link stays at the bottom.
+  const shorter = page.getByRole('button', { name: 'Make Today shorter' })
+  for (let i = 0; i < 60 && !(await shorter.isDisabled()); i++) await shorter.click()
+  assert.equal((await savedTile('today')).height, 100) // never below the minimum
+  await page.getByRole('button', { name: 'Make Today taller' }).click()
+  await page.getByRole('button', { name: 'Make Today taller' }).click()
+  assert.equal((await savedTile('today')).height, 180)
+  const body = frame('today').locator('.dash-card-body')
+  assert.ok(await body.evaluate((el) => el.scrollHeight > el.clientHeight), 'Today scrolls inside')
+  // Fit puts Cash flow back to its content's height.
+  await page.getByRole('button', { name: 'Fit Cash flow to its content' }).click()
+  assert.equal((await savedTile('cash-flow')).height, undefined)
+  // Line up rows: tiles on Fit in a row stretch to the tallest one.
+  await page.getByRole('switch', { name: 'Line up rows' }).check()
+  assert.equal((await stored()).dashboard.lineUp, true)
+  await page.screenshot({ path: `${OUT}/89c-desktop-dashboard-heights.png` })
   // Done: the layout stays, without the edit controls; it's still there after a reload.
   await page.getByTestId('dash-edit-bar').getByRole('button', { name: 'Done' }).click()
   assert.equal(await page.locator('.dash-tile-tools').count(), 0)
@@ -4072,6 +4104,13 @@ await step('Desktop Dashboard: Edit Dashboard moves, resizes, hides and resets t
   await page.reload()
   await page.getByTestId('dash-tiles').waitFor()
   assert.equal((await box('accounts')).width > (await box('cash-flow')).width * 2.5, true, 'kept after reload')
+  assert.equal(Math.round((await page.locator('.dash-tile[data-tile="today"] [data-testid="dash-tile-frame"]').boundingBox()).height), 180, 'height kept')
+  assert.ok(await page.locator('.dash-card-foot', { hasText: 'Open Today' }).isVisible(), 'link pinned at the bottom')
+  // Lined up: the tiles in the row with Cash flow (all on Fit) are the same height.
+  const tops = await page.locator('.dash-tile').evaluateAll((els) => els.map((el) => [el.dataset.tile, Math.round(el.getBoundingClientRect().top), Math.round(el.getBoundingClientRect().height)]))
+  const rows = Object.values(Object.groupBy(tops.filter(([id]) => id !== 'today'), ([, top]) => top)).filter((r) => r.length > 1)
+  assert.ok(rows.length > 0, 'some rows have two or more tiles')
+  for (const r of rows) assert.ok(r.every(([, , h]) => h === r[0][2]), `row lined up: ${JSON.stringify(r)}`)
   // Reset (asks first).
   await page.getByRole('button', { name: 'Edit Dashboard' }).click()
   await page.getByRole('button', { name: 'Reset to default layout' }).click()

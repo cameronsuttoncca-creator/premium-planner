@@ -39,7 +39,7 @@ describe('important dates', () => {
     expect(normalizeDate({ id: 'a', title: '' })).toBe(null)
     expect(normalizeDate({ id: 'a', title: 'Party', date: '2027-02-01', done: 'yes' })).toMatchObject({ done: false, remindDays: 14 })
     const data = normalizeData({ version: 7, tasks: [] })
-    expect(data.version).toBe(12)
+    expect(data.version).toBe(13)
     expect(data.dates).toEqual([])
   })
 

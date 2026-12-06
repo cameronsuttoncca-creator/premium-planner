@@ -52,7 +52,8 @@ function Card({ title, action, period, className = '', children, label, testId }
           {corner}
         </header>
       )}
-      {children}
+      {/* On a computer the content sits in its own box, so it can scroll when the tile has a set height. */}
+      {desk ? <div className="dash-card-body">{children}</div> : children}
       {desk && action && <footer className="dash-card-foot">{action}</footer>}
     </section>
   )

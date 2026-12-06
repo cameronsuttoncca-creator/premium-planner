@@ -1,8 +1,10 @@
 // The desktop Dashboard layout (Step 46): which tiles show, in what order, and how wide.
 //
 // Saved in the data as `dashboard`: null means the starting layout; otherwise
-// { tiles: [{ id, size }], hidden: [id] }. The grid has 3 columns; size is how many a
-// tile spans (1 Small, 2 Medium, 3 Large). Tiles fill each row left to right in order,
+// { tiles: [{ id, size, height? }], hidden: [id], lineUp? }. The grid has 3 columns; size
+// is how many a tile spans (1 Small, 2 Medium, 3 Large). height (Step 47) is a set height
+// in pixels, or missing for "Fit" (as tall as its content). lineUp stretches Fit tiles to
+// the tallest tile in their row. Tiles fill each row left to right in order,
 // and a tile that doesn't fit what's left of a row starts the next row (as the browser's
 // grid places them). The phone's Home has its own settings and doesn't use this.
 
@@ -37,6 +39,18 @@ export const DASH_TILES = [
 const KNOWN = new Map(DASH_TILES.map((t) => [t.id, t]))
 export const tileName = (id) => KNOWN.get(id)?.name ?? id
 
+/** Set heights snap to this many pixels and stay between MIN_HEIGHT and MAX_HEIGHT. */
+export const HEIGHT_STEP = 20
+export const MIN_HEIGHT = 100
+export const MAX_HEIGHT = 1400
+
+/** A height rounded to the step and kept in range; null for anything that isn't a number. */
+export function snapHeight(px) {
+  const n = Number(px)
+  if (px == null || px === '' || !Number.isFinite(n)) return null
+  return Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, Math.round(n / HEIGHT_STEP) * HEIGHT_STEP))
+}
+
 const cleanSize = (size, fallback) => (Number.isInteger(size) && size >= 1 && size <= COLUMNS ? size : fallback)
 
 /** The starting layout. */
@@ -53,11 +67,14 @@ export function normalizeDashLayout(raw) {
   for (const t of raw.tiles) {
     if (!t || !KNOWN.has(t.id) || seen.has(t.id)) continue
     seen.add(t.id)
-    tiles.push({ id: t.id, size: cleanSize(t.size, KNOWN.get(t.id).size) })
+    const tile = { id: t.id, size: cleanSize(t.size, KNOWN.get(t.id).size) }
+    const height = snapHeight(t.height)
+    if (height) tile.height = height
+    tiles.push(tile)
   }
   for (const t of DASH_TILES) if (!seen.has(t.id)) tiles.push({ id: t.id, size: t.size })
   const hidden = [...new Set((Array.isArray(raw.hidden) ? raw.hidden : []).filter((id) => KNOWN.has(id)))]
-  return { tiles, hidden }
+  return raw.lineUp === true ? { tiles, hidden, lineUp: true } : { tiles, hidden }
 }
 
 /** The layout to use (the saved one, or the starting one). */
@@ -137,6 +154,28 @@ export const resizeTile = (layout, id, size) => ({
 })
 
 export const hideTile = (layout, id) => (layout.hidden.includes(id) ? layout : { ...layout, hidden: [...layout.hidden, id] })
+
+/** Set a tile's height in pixels (snapped), or null for Fit. */
+export function setTileHeight(layout, id, px) {
+  const height = snapHeight(px)
+  return {
+    ...layout,
+    tiles: layout.tiles.map((t) => {
+      if (t.id !== id) return t
+      const { height: _old, ...rest } = t
+      return height ? { ...rest, height } : rest
+    }),
+  }
+}
+
+/** Taller / Shorter buttons: change the height by `delta` from what the tile is now (`current` pixels). */
+export const stepTileHeight = (layout, id, current, delta) => setTileHeight(layout, id, (current ?? MIN_HEIGHT) + delta)
+
+/** The "Line up rows" switch. */
+export function setLineUp(layout, on) {
+  const { lineUp: _old, ...rest } = layout
+  return on ? { ...rest, lineUp: true } : rest
+}
 
 /** Show a hidden tile again; it goes back to the end so it's easy to find. */
 export function showTile(layout, id) {

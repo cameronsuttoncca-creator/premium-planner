@@ -19,7 +19,7 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // Version history: 1 = tasks only; 2 = adds projects; 3 = categories editable in Settings;
 // 4 = habits & routines; 5 = budget; 6 = bills separate from tasks; 7 = subscriptions on bills;
 // 8 = important dates; 9 = health log and workout routine; 10 = travel (trips, bucket list, places).
-export const SCHEMA_VERSION = 12
+export const SCHEMA_VERSION = 13
 
 export function emptyData() {
   return {
@@ -129,7 +129,7 @@ export function normalizeData(raw) {
     // Travel (version 10; older data starts empty).
     // Version 11: each budget transaction also keeps its account and notes (older ones start blank).
     travel: normalizeTravel(raw.travel),
-    // Desktop Dashboard layout (version 12; null = the starting layout).
+    // Desktop Dashboard layout (version 12; null = the starting layout). Version 13: tile heights and Line up rows.
     dashboard: normalizeDashLayout(raw.dashboard),
   }
 }

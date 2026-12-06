@@ -7443,3 +7443,120 @@ input.habit-amount {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ---------- Desktop Dashboard: tile heights and Line up rows (Step 47) ---------- */
+.dash-tile-frame {
+  display: flex;
+  flex-direction: column;
+}
+
+.dash-tile-frame > .dash-card {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.dash-card-body {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* A set height: the card keeps it and its content scrolls; the "Open …" link stays at the bottom. */
+.dash-tile-frame.has-height {
+  overflow: hidden;
+}
+
+.dash-tile-frame.has-height .dash-card-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  margin-right: -8px;
+  padding-right: 8px;
+}
+
+.dash-tile-frame .dash-card-foot {
+  flex: none;
+}
+
+/* Line up rows: tiles on Fit stretch to the tallest tile in their row. */
+.dash-tiles.is-lined-up {
+  align-items: stretch;
+}
+
+.dash-tiles.is-lined-up .dash-tile,
+.dash-tiles.is-lined-up .dash-tile-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.dash-tiles.is-lined-up .dash-tile > .dash-tile-frame:not(.has-height),
+.dash-tiles.is-lined-up .dash-tile-body,
+.dash-tiles.is-lined-up .dash-tile-body > .dash-tile-frame:not(.has-height) {
+  flex: 1 1 auto;
+}
+
+/* Editing: the bottom edge is a handle for the height. */
+.dash-resize {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 14px;
+  margin: 4px -6px -6px;
+  cursor: ns-resize;
+  touch-action: none;
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+
+.dash-resize span {
+  width: 44px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border-strong);
+}
+
+.dash-resize:hover span,
+.dash-resize.is-active span {
+  background: var(--accent);
+}
+
+.dash-height {
+  display: inline-flex;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.dash-height button {
+  min-width: 26px;
+  padding: 3px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.dash-height button:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.dash-height button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.dash-height button[aria-pressed='true'] {
+  background: var(--accent);
+  color: #fff;
+}
+
+.dash-lineup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}

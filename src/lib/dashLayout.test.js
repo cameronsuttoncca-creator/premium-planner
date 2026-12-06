@@ -10,6 +10,10 @@ import {
   nudgeTile,
   placeTiles,
   resizeTile,
+  setLineUp,
+  setTileHeight,
+  snapHeight,
+  stepTileHeight,
   showTile,
   visibleTiles,
 } from './dashLayout'
@@ -76,6 +80,23 @@ describe('desktop Dashboard layout', () => {
     l = showTile(l, 'b')
     expect(ids(l).at(-1)).toBe('b')
     expect(l.hidden).toEqual([])
+  })
+
+  it('sets heights (snapped to 20 px, 100 to 1400), Fit, and the Line up rows switch', () => {
+    expect([snapHeight(333), snapHeight(20), snapHeight(9999), snapHeight(null), snapHeight('x')]).toEqual([340, 100, 1400, null, null])
+    let l = setTileHeight(grid(), 'a', 333)
+    expect(l.tiles[0]).toEqual({ id: 'a', size: 1, height: 340 })
+    expect(stepTileHeight(l, 'a', 340, 40).tiles[0].height).toBe(380)
+    expect(stepTileHeight(l, 'a', 120, -40).tiles[0].height).toBe(100) // never below the minimum
+    l = resizeTile(moveTile(l, 'a', 'c', true), 'a', 2)
+    expect(l.tiles.find((t) => t.id === 'a')).toEqual({ id: 'a', size: 2, height: 340 }) // moving and widening keep it
+    expect(setTileHeight(l, 'a', null).tiles.find((t) => t.id === 'a')).toEqual({ id: 'a', size: 2 }) // Fit
+    expect(setLineUp(l, true).lineUp).toBe(true)
+    expect('lineUp' in setLineUp(setLineUp(l, true), false)).toBe(false)
+    const saved = normalizeDashLayout({ tiles: [{ id: 'today', size: 1, height: 455 }, { id: 'week', size: 3, height: 'tall' }], hidden: [], lineUp: true })
+    expect(saved.tiles.slice(0, 2)).toEqual([{ id: 'today', size: 1, height: 460 }, { id: 'week', size: 3 }])
+    expect(saved.lineUp).toBe(true)
+    expect(normalizeDashLayout({ tiles: [], lineUp: 'yes' }).lineUp).toBeUndefined()
   })
 
   it('is saved with the data; older data starts with the starting layout', () => {
