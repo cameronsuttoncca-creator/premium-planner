@@ -229,12 +229,18 @@ export function WhereItWent({ summary }) {
 
 /** The adviser's note: one line from the spreadsheet's Financial insights, a new one each day. */
 export function AdviserNote({ line }) {
-  if (!line) return null
   return (
-    <aside className="dash-adviser" aria-label="Adviser's note" data-testid="dash-adviser">
+    <div className="dash-adviser" data-testid="dash-adviser">
       <p className="dash-kpi-label">Adviser&rsquo;s note</p>
-      <p className="dash-adviser-text">&ldquo;{line}&rdquo;</p>
-    </aside>
+      {line ? (
+        <>
+          <p className="dash-adviser-text">&ldquo;{line}&rdquo;</p>
+          <p className="dash-adviser-source">From your spreadsheet&rsquo;s Financial insights · a new one each day</p>
+        </>
+      ) : (
+        <p className="dash-adviser-source">Your spreadsheet&rsquo;s Financial insights show here, one a day, once it&rsquo;s connected on the Budget page.</p>
+      )}
+    </div>
   )
 }
 

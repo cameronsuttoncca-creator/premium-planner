@@ -4067,17 +4067,20 @@ await step('Desktop Dashboard: the statement layout in four columns (headline nu
   for (const name of ['Health', 'Habits & routines', 'This week', 'Projects', 'Waiting on others', 'Your stats', 'Next trip', 'Accounts', 'Important dates', 'Other Financials'])
     assert.ok(chips.includes(`+ ${name}`), `${name} starts hidden`)
   await page.getByTestId('dash-edit-bar').getByRole('button', { name: 'Done' }).click()
-  assert.deepEqual(await order(), ['net-worth', 'income', 'spent', 'bills-due', 'pnl', 'where', 'goals', 'bills', 'today'])
+  assert.deepEqual(await order(), ['net-worth', 'income', 'spent', 'bills-due', 'pnl', 'where', 'adviser', 'bills', 'goals', 'today'])
   assert.deepEqual((await page.locator('.dash-kpi .dash-kpi-label').allTextContents()), ['Net worth', 'Income', 'Spending', 'Bills to pay'])
-  assert.deepEqual(await page.getByTestId('dash-tiles').locator('.dash-card-head h2').allTextContents(), ['Profit & loss', 'Where it went', 'Goals', 'Bills & payments', 'Today'])
+  assert.deepEqual(await page.getByTestId('dash-tiles').locator('.dash-card-head h2').allTextContents(), ['Profit & loss', 'Where it went', 'Bills & payments', 'Goals', 'Today'])
   // Four headline cards across the first row, the same width.
   const box = (id) => page.locator(`.dash-tile[data-tile="${id}"]`).boundingBox()
   const heads = await Promise.all(['net-worth', 'income', 'spent', 'bills-due'].map(box))
   assert.ok(heads.every((h, i) => !i || (h.x > heads[i - 1].x && Math.abs(h.y - heads[0].y) < 2 && Math.abs(h.width - heads[0].width) < 2)), 'four across')
-  // Second row: Profit & loss is two columns wide; the row is lined up (same heights).
-  const [pl, where, goals] = await Promise.all(['pnl', 'where', 'goals'].map(box))
+  // Second row: Profit & loss is two columns wide, then Where it went and the Adviser's note (its own tile); lined up.
+  const [pl, where, note] = await Promise.all(['pnl', 'where', 'adviser'].map(box))
   assert.ok(pl.width > where.width * 1.9, 'Profit & loss is two columns')
-  assert.ok(Math.abs(pl.y - goals.y) < 2 && Math.abs(pl.height - where.height) < 2 && Math.abs(where.height - goals.height) < 2, 'second row lined up')
+  assert.ok(Math.abs(pl.y - note.y) < 2 && note.x > where.x && Math.abs(pl.height - where.height) < 2 && Math.abs(where.height - note.height) < 2, 'second row lined up')
+  // Third row: Bills & payments, Goals, Today.
+  const [billsBox, goalsBox] = await Promise.all(['bills', 'goals'].map(box))
+  assert.ok(goalsBox.y > pl.y + 10 && Math.abs(goalsBox.y - billsBox.y) < 2, 'Goals in the third row')
   // The numbers come from the budget and the spreadsheet.
   const s = await stored()
   if (s.budget.insights?.bullets.length) {
@@ -4115,10 +4118,10 @@ await step('Desktop Dashboard: Edit Dashboard moves, resizes, hides and resets t
   const [n, i] = await Promise.all([box('net-worth'), box('income')])
   assert.ok(n.y > i.y + 10, 'Net worth is a row lower')
   const saved0 = (await stored()).dashboard
-  assert.equal(saved0.tiles.length, 23, 'saved with the data')
+  assert.equal(saved0.tiles.length, 24, 'saved with the data')
   assert.equal(saved0.v, 2, 'with the layout version')
   // Resize: Full spans the whole row (4 columns).
-  const size = page.getByRole('group', { name: 'Goals & adviser\'s note size' })
+  const size = page.getByRole('group', { name: 'Goals size' })
   await size.getByRole('button', { name: 'Full' }).click()
   assert.equal(await size.getByRole('button', { name: 'Full' }).getAttribute('aria-pressed'), 'true')
   assert.ok((await box('goals')).width > (await box('income')).width * 3.5, 'Goals is full width')

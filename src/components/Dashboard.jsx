@@ -40,14 +40,13 @@ const SECTIONS = ['Today', 'Your stats', 'Bills & payments', 'Important dates', 
 const OLDER_SECTIONS = SECTIONS.filter((s) => s !== 'Money insights' && s !== 'Important dates')
 const HiddenContext = createContext(null)
 
-function Card({ title, action, period, className = '', children, label, testId, lead }) {
+function Card({ title, action, period, className = '', children, label, testId }) {
   const hidden = useContext(HiddenContext)
   if (title && hidden?.isFolded(title)) return null
   const desk = hidden && !hidden.narrow // on a computer the link sits at the bottom of the card
   const corner = desk ? period : action
   return (
     <section className={`dash-card ${className}`} aria-label={label ?? title} data-testid={testId}>
-      {lead}
       {(title || corner) && (
         <header className="dash-card-head">
           {title && <h2>{title}</h2>}
@@ -526,11 +525,15 @@ export function DashboardView({
       <WhereItWent summary={spendMonth} />
     </Card>
   )
+  const adviserCard = (
+    <Card label="Adviser's note" className="dash-adviser-card is-dark" testId="dash-card-adviser">
+      <AdviserNote line={adviceForDay(budget.insights, today)} />
+    </Card>
+  )
   const goalsCard = (
     <Card
       title="Goals"
       testId="dash-card-goals"
-      lead={<AdviserNote line={adviceForDay(budget.insights, today)} />}
       action={<LinkButton onClick={() => onNavigate('finance')}>Open Other Financials</LinkButton>}
     >
       <GoalsList goals={budget.goals} />
@@ -631,6 +634,7 @@ export function DashboardView({
               'bills-due': billsDueCard,
               pnl: pnlCard,
               where: whereCard,
+              adviser: adviserCard,
               goals: goalsCard,
               today: todayCard,
               'cash-flow': cashFlowCard,

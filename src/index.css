@@ -7854,26 +7854,34 @@ input.habit-amount {
   font-size: 11.5px;
 }
 
-/* Goals: the adviser's note on navy, then each goal with a thin bar. */
-.dash-adviser {
-  margin: 0 0 14px;
-  padding: 14px 18px;
-  border-radius: 4px;
-  background: var(--dash-ink);
-  color: var(--dash-on-ink);
+/* The adviser's note: its own navy tile, the quote in the middle. */
+.dash-adviser-card .dash-card-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.dash-adviser p {
+  margin: 0;
 }
 
 .dash-adviser .dash-kpi-label {
-  margin: 0;
   color: var(--dash-gold);
 }
 
 .dash-adviser-text {
-  margin: 6px 0 0;
-  font-size: 15.5px;
+  margin-top: 8px !important;
+  font-size: 17px;
   line-height: 1.4;
 }
 
+.dash-adviser-source {
+  margin-top: 10px !important;
+  font-size: 11.5px;
+  color: var(--dash-on-ink-muted);
+}
+
+/* Goals: each goal with a thin bar. */
 .dash-goals {
   list-style: none;
   margin: 0;

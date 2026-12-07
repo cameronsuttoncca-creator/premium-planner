@@ -30,7 +30,7 @@ describe('desktop Dashboard layout', () => {
     expect(layoutOf(null)).toEqual(defaultLayout())
     const start = defaultLayout()
     expect(start.tiles).toHaveLength(DASH_TILES.length)
-    expect(ids(start)).toEqual(['net-worth', 'income', 'spent', 'bills-due', 'pnl', 'where', 'goals', 'bills', 'today'])
+    expect(ids(start)).toEqual(['net-worth', 'income', 'spent', 'bills-due', 'pnl', 'where', 'adviser', 'bills', 'goals', 'today'])
     expect(start.hidden).toContain('health')
     expect(start.hidden).toContain('week')
     expect(start.lineUp).toBe(true)
@@ -38,7 +38,8 @@ describe('desktop Dashboard layout', () => {
     expect(at['net-worth']).toEqual({ row: 0, col: 0 })
     expect(at['bills-due']).toEqual({ row: 0, col: 3 })
     expect(at.pnl).toEqual({ row: 1, col: 0 })
-    expect(at.goals).toEqual({ row: 1, col: 3 })
+    expect(at.adviser).toEqual({ row: 1, col: 3 })
+    expect(at.goals).toEqual({ row: 2, col: 1 })
     expect(at.today).toEqual({ row: 2, col: 2 })
     const saved = normalizeDashLayout({
       v,
