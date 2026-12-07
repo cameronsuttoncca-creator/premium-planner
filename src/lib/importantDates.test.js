@@ -19,7 +19,7 @@ import {
   undoDone,
   updateDate,
 } from './importantDates'
-import { normalizeData } from './storage'
+import { SCHEMA_VERSION, normalizeData } from './storage'
 
 const TODAY = '2026-12-05'
 const NOW = new Date(2026, 11, 5, 9)
@@ -39,7 +39,7 @@ describe('important dates', () => {
     expect(normalizeDate({ id: 'a', title: '' })).toBe(null)
     expect(normalizeDate({ id: 'a', title: 'Party', date: '2027-02-01', done: 'yes' })).toMatchObject({ done: false, remindDays: 14 })
     const data = normalizeData({ version: 7, tasks: [] })
-    expect(data.version).toBe(13)
+    expect(data.version).toBe(SCHEMA_VERSION)
     expect(data.dates).toEqual([])
   })
 

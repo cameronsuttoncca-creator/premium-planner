@@ -1358,7 +1358,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByRole('heading', { name: 'Habits & Routines', level: 1 }).waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 13)
+  assert.equal((await stored()).version, 14)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -2604,6 +2604,24 @@ const financeTab = async (name, testId) => {
 const budgetRow = (name) => page.getByTestId('budget-row').filter({ has: page.getByRole('rowheader', { name, exact: true }) })
 const planned = (name) => page.getByLabel(`Planned for ${name}`, { exact: true })
 const thisMonthKey = key(new Date()).slice(0, 7)
+const monthKey = (offset) => key(new Date(new Date().getFullYear(), new Date().getMonth() + offset, 1)).slice(0, 7)
+// Computer (Step 52): the month picker, header links, "Edit plan" for the tables and the "Import & sync" menu.
+const monthPicker = () => page.locator('.bd-head').getByLabel('Month', { exact: true })
+const headLink = (name) => page.locator('.bd-head').getByRole('button', { name, exact: true })
+const editPlan = async () => {
+  await headLink('Edit plan').click()
+  await page.getByTestId('budget-group-variable').waitFor()
+}
+const backToMonth = async () => {
+  await page.getByRole('button', { name: 'Back to month' }).click()
+  await page.getByTestId('budget-hero').waitFor()
+}
+const budgetMenu = async (label) => {
+  await page.getByRole('button', { name: 'Import & sync' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: label }).click()
+}
+const envelope = (name) => page.locator(`[data-testid="budget-envelope"][aria-label="${name}"]`)
+const fixedRow = (name) => page.getByTestId('budget-fixed-row').filter({ has: page.getByRole('button', { name, exact: true }) })
 const csvDate = (d) => `${pad(d.getMonth() + 1)}/${pad(d.getDate())}/${d.getFullYear()}`
 const inMonth = (offset, day) => csvDate(new Date(new Date().getFullYear(), new Date().getMonth() + offset, day))
 const monthName = (offset) => new Date(new Date().getFullYear(), new Date().getMonth() + offset, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
@@ -2628,11 +2646,17 @@ const csvFile = (text) => ({ name: 'Transactions.csv', mimeType: 'text/csv', buf
 await step('Budget: opens from the sidebar with the 19 spreadsheet categories', async () => {
   await goBudget()
   await page.getByRole('heading', { name: 'Budget', level: 1 }).waitFor()
-  assert.equal(await page.getByTestId('budget-month').textContent(), monthName(0))
-  assert.equal(await page.getByTestId('budget-group-variable').getByTestId('budget-row').count(), 13)
-  assert.equal(await page.getByTestId('budget-group-fixed').getByTestId('budget-row').count(), 6)
+  // Computer: the month picker starts on this month; with nothing planned, every category waits as a "+" chip.
+  assert.equal(await monthPicker().inputValue(), thisMonthKey)
+  assert.equal(await monthPicker().locator('option:checked').textContent(), monthName(0))
+  assert.equal(await page.getByTestId('budget-not-planned').getByRole('button').count(), 19)
   await page.getByText('Bring in your spending').waitFor()
   assert.match(await page.getByTestId('budget-imported').textContent(), /No transactions imported yet/)
+  // "Edit plan" shows the category tables.
+  await editPlan()
+  assert.equal(await page.getByTestId('budget-group-variable').getByTestId('budget-row').count(), 13)
+  assert.equal(await page.getByTestId('budget-group-fixed').getByTestId('budget-row').count(), 6)
+  assert.equal(await page.getByRole('button', { name: 'Back to month' }).count(), 1)
 })
 
 await step('Budget: typing planned amounts saves them; a bad amount is not saved', async () => {
@@ -2699,28 +2723,25 @@ await step('Budget: import transactions — wrong files refused, preview first, 
   await page.screenshot({ path: `${OUT}/41-budget.png`, fullPage: true })
 })
 
-await step('Budget: month arrows; a new month starts as a copy of the month before', async () => {
-  await page.getByRole('button', { name: 'Previous month' }).click()
-  assert.equal(await page.getByTestId('budget-month').textContent(), monthName(-1))
+await step('Budget: the month picker; a new month starts as a copy of the month before', async () => {
+  await monthPicker().selectOption(monthKey(-1))
   assert.match(await budgetRow('Groceries').textContent(), /\$95\.50/)
   assert.equal(await planned('Groceries').inputValue(), '') // no plan before the first one
-  await page.getByRole('button', { name: 'Next month' }).click()
-  await page.getByRole('button', { name: 'Next month' }).click()
-  assert.equal(await page.getByTestId('budget-month').textContent(), monthName(1))
+  await monthPicker().selectOption(monthKey(1))
   assert.equal(await planned('Groceries').inputValue(), '300')
   await page.getByText(`No transactions for ${monthName(1)} in your last import.`).waitFor()
   await planned('Groceries').fill('350')
   await planned('Groceries').press('Enter')
-  await page.getByRole('button', { name: 'This month' }).click()
+  await monthPicker().selectOption(thisMonthKey)
   assert.equal(await planned('Groceries').inputValue(), '300') // changing next month left this month alone
 })
 
 await step('Budget: Transactions tab lists the month with account and notes, and filters', async () => {
-  const show = page.getByRole('group', { name: 'Show' })
   const rows = page.getByTestId('tx-row')
   const summary = () => page.getByTestId('tx-summary').textContent()
-  await show.getByRole('button', { name: 'Transactions', exact: true }).click()
-  assert.equal(await show.getByRole('button', { name: 'Transactions', exact: true }).getAttribute('aria-pressed'), 'true')
+  await backToMonth()
+  await headLink('All transactions').click()
+  await page.getByRole('button', { name: 'Back to month' }).waitFor()
   assert.equal(await page.getByRole('button', { name: 'Edit categories' }).count(), 0)
   assert.equal(await rows.count(), 7) // this month only; last month's row isn't here
   // Money in: 1,200 paycheck + 10 refund; money out: 500 + 130 + 280 + 110 + 60
@@ -2742,14 +2763,14 @@ await step('Budget: Transactions tab lists the month with account and notes, and
   await page.getByLabel('Search transactions').fill('nothing like this')
   await page.getByTestId('tx-empty').getByRole('button', { name: 'Clear filters' }).click()
   assert.equal(await rows.count(), 7)
-  // Previous month: the arrows work here too.
-  await page.getByRole('button', { name: 'Previous month' }).click()
+  // Previous month: the month picker works here too.
+  await monthPicker().selectOption(monthKey(-1))
   assert.deepEqual(await rows.locator('.tx-desc').allTextContents(), ['Supermarket'])
-  await page.getByRole('button', { name: 'This month' }).click()
+  await monthPicker().selectOption(thisMonthKey)
   await page.screenshot({ path: `${OUT}/41b-budget-transactions.png`, fullPage: true })
-  // Clicking a category on the Month view opens its transactions.
-  await show.getByRole('button', { name: 'Month', exact: true }).click()
-  await budgetRow('Groceries').getByRole('button', { name: 'Groceries' }).click()
+  // Clicking an envelope's name opens its transactions.
+  await backToMonth()
+  await envelope('Groceries').getByRole('button', { name: 'Groceries' }).click()
   assert.equal(await page.getByLabel('Category', { exact: true }).inputValue(), 'Groceries')
   assert.deepEqual(await rows.locator('.tx-desc').allTextContents(), ['Supermarket', 'Returned item'])
   assert.match(await summary(), /2 of 7 transactions.*Money in \$10\.00.*Money out \$280\.00/)
@@ -2764,8 +2785,8 @@ await step('Budget: Transactions tab lists the month with account and notes, and
     await page.setViewportSize({ width: 1280, height: 820 })
   }
   await page.getByRole('button', { name: 'Clear filters' }).first().click()
-  await show.getByRole('button', { name: 'Month', exact: true }).click()
-  await budgetRow('Groceries').waitFor()
+  await backToMonth()
+  await editPlan()
 })
 
 await step('Budget: edit categories — add, duplicate name refused, rename, delete', async () => {
@@ -2814,6 +2835,70 @@ await step('Budget: importing again replaces the transactions; a plan file sets 
   assert.equal(await budgetRow('Pet Care').getAttribute('data-status'), 'over') // $60 spent of $50
 })
 
+await step('Budget (computer): envelopes, bills & fixed costs with a linked bill, a calendar, and header links', async () => {
+  await backToMonth()
+  // Planned 300 + 100 + 130 + 50 + 45 = 625; spent 570 → $55 left.
+  assert.match(await page.getByTestId('budget-hero').textContent(), new RegExp(`^Left to spend in ${monthName(0).split(' ')[0]}`))
+  assert.equal(await page.getByTestId('stat-remaining').textContent(), '$55')
+  // Everyday envelopes: Groceries $30 left (near), Gas $10 over, Haircuts untouched.
+  assert.deepEqual(
+    await page.getByTestId('budget-envelope').evaluateAll((els) => els.map((e) => `${e.getAttribute('aria-label')}:${e.dataset.status}`)),
+    ['Groceries:near', 'Gas:over', 'Haircuts:untouched'],
+  )
+  assert.match(await envelope('Groceries').textContent(), /\$30left of \$300 · \$270 spent/)
+  // Fixed costs: Storage used in full and Pet Care over plan both count as paid.
+  assert.equal(await fixedRow('Storage').getByRole('img').getAttribute('aria-label'), 'Paid')
+  assert.match(await page.getByTestId('budget-fixed-summary').textContent(), /^2 of 2 paid/)
+  // A chip plans a category on the spot.
+  await page.getByRole('button', { name: 'Plan Insurance' }).click()
+  await page.getByLabel('Planned for Insurance').fill('90')
+  await page.getByLabel('Planned for Insurance').press('Enter')
+  await fixedRow('Insurance').waitFor()
+  assert.equal((await stored()).budget.plans[thisMonthKey].insurance, 90)
+  assert.equal(await fixedRow('Insurance').getByRole('img').getAttribute('aria-label'), 'Not paid yet')
+  // A bill linked to Insurance on the Bills page shows on its row.
+  await goBills()
+  await page.getByRole('button', { name: 'Add bill' }).click()
+  const form = page.getByTestId('bill-form')
+  await form.getByLabel('Name').fill('Test Insurer')
+  await form.getByLabel('Amount', { exact: true }).fill('90')
+  await form.getByLabel('Budget category').selectOption({ label: 'Insurance' })
+  await form.getByRole('button', { name: 'Add bill' }).click()
+  await form.waitFor({ state: 'detached' })
+  assert.equal((await storedBill('Test Insurer')).budgetCategory, 'insurance')
+  await goBudget()
+  assert.match(await fixedRow('Insurance').textContent(), /Test Insurer · pay by hand/)
+  assert.match(await page.getByTestId('budget-fixed-summary').textContent(), /^2 of 3 paid/)
+  // The rail lists the month's spending by day, with a note.
+  assert.ok((await page.getByTestId('budget-day').count()) >= 3)
+  await page.getByTestId('budget-note').waitFor()
+  await page.screenshot({ path: `${OUT}/43a-budget-desk.png`, fullPage: true })
+  // Calendar: each day's spending; today shows the linked bill; clicking a day shows just that day on the right.
+  await page.getByRole('group', { name: 'Budget view' }).getByRole('button', { name: 'Calendar' }).click()
+  await page.getByTestId('budget-calendar').waitFor()
+  assert.match(await page.locator(`[data-day="${key(new Date())}"]`).textContent(), /Test Insurer/)
+  const day2 = page.locator(`[data-day="${thisMonthKey}-02"]`)
+  assert.match(await day2.textContent(), /\$380\.00/) // 280 − 10 refund + 110
+  await day2.click()
+  assert.equal(await page.getByTestId('budget-day').count(), 1)
+  assert.match(await page.getByTestId('budget-day').textContent(), /Supermarket.*Returned item.*Gas station/)
+  await page.screenshot({ path: `${OUT}/43b-budget-calendar.png`, fullPage: true })
+  await page.getByRole('button', { name: 'Show all' }).click()
+  assert.ok((await page.getByTestId('budget-day').count()) >= 3)
+  await page.getByRole('group', { name: 'Budget view' }).getByRole('button', { name: 'Envelopes' }).click()
+  // Header links: Year, then back to the month.
+  await headLink('Year').click()
+  await page.locator('[data-testid="budget-year"], [data-testid="budget-year-empty"]').first().waitFor()
+  assert.equal(await monthPicker().count(), 0, 'no month picker in the Year view')
+  await backToMonth()
+  // Put the plan back for the Dashboard check.
+  await editPlan()
+  await planned('Insurance').fill('')
+  await planned('Insurance').press('Enter')
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await page.getByTestId('budget-hero').waitFor()
+})
+
 await step('Dashboard (computer): Spending, Where it went and Profit & loss show this month against the plan', async () => {
   await goTo('Dashboard')
   const now = new Date()
@@ -2836,6 +2921,7 @@ await step('Dashboard (computer): Spending, Where it went and Profit & loss show
 await step('Budget: everything is saved after reload; phone layout fits', async () => {
   await page.reload()
   await goBudget()
+  await editPlan()
   assert.equal(await planned('Groceries').inputValue(), '300')
   assert.match(await page.getByTestId('budget-imported').textContent(), /8 transactions/)
   await page.setViewportSize({ width: 390, height: 844 })
@@ -3265,7 +3351,7 @@ await step('Other Financials: before a spreadsheet is linked, the page explains 
 
 await step('Budget: connect the spreadsheet by pasting its link (bad links explained, preview first)', async () => {
   await goBudget()
-  await page.getByRole('button', { name: 'Connect spreadsheet' }).click()
+  await budgetMenu('Connect spreadsheet')
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Spreadsheet link').fill('my finances')
   await dialog.getByRole('button', { name: 'Connect' }).click()
@@ -3283,7 +3369,12 @@ await step('Budget: connect the spreadsheet by pasting its link (bad links expla
   await dialog.getByRole('button', { name: 'Connect and import' }).click()
   await page.getByText('Connected. 4 transactions brought in.').waitFor()
   await page.getByTestId('budget-imported').getByText(/Live from "Test finances" · Updated just now · 4 transactions/).waitFor()
-  assert.equal(await page.getByRole('button', { name: 'Import transactions…' }).count(), 0)
+  await page.getByRole('button', { name: 'Import & sync' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: /Refresh now/ }).waitFor()
+  assert.equal(await page.getByRole('dialog').getByRole('button', { name: /Import transactions/ }).count(), 0)
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
+  await editPlan()
   assert.match(await budgetRow('Groceries').textContent(), /\$150\.00/)
   assert.match(await page.getByTestId('budget-income').textContent(), /Income \$2,000\.00/)
   assert.equal((await stored()).budget.sheet.id, fakeSheet.id)
@@ -3292,18 +3383,18 @@ await step('Budget: connect the spreadsheet by pasting its link (bad links expla
 
 await step('Budget: "Refresh now" reads the latest from the spreadsheet', async () => {
   fakeSheet.rows.push([inMonth(0, 4), 'Bakery', 'Groceries', 'Card', 'Expense', '-$25.00'])
-  await page.getByRole('button', { name: 'Refresh now' }).click()
+  await budgetMenu('Refresh now')
   await page.getByTestId('budget-imported').getByText(/5 transactions/).waitFor()
   assert.match(await budgetRow('Groceries').textContent(), /\$175\.00/)
 })
 
 await step('Budget: if the Transactions tab goes missing, the last transactions are kept with a clear message', async () => {
   fakeSheet.missingTab = true
-  await page.getByRole('button', { name: 'Refresh now' }).click()
+  await budgetMenu('Refresh now')
   await page.getByTestId('sheet-error').getByText(/no tab named "Transactions".*Your last transactions are kept/).waitFor()
   assert.equal((await stored()).budget.transactions.length, 5)
   fakeSheet.missingTab = false
-  await page.getByRole('button', { name: 'Refresh now' }).click()
+  await budgetMenu('Refresh now')
   await page.getByTestId('sheet-error').waitFor({ state: 'detached' })
 })
 
@@ -3483,9 +3574,9 @@ await step('Monthly Report: the Year view shows the Annual Financial Summary', a
 
 await step('Budget: the Year view compares income with spending each month, with income and spending tables', async () => {
   await goBudget()
-  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Year' }).click()
+  await headLink('Year').click()
   await page.getByTestId('budget-year').waitFor()
-  assert.equal(await page.getByTestId('budget-month').count(), 0, 'no month arrows in the Year view')
+  assert.equal(await monthPicker().count(), 0, 'no month picker in the Year view')
   assert.equal(await page.getByTestId('stat-year-income').textContent(), 'Income · 2027 so far$3,005')
   assert.equal(await page.getByTestId('stat-year-spending').textContent(), 'Spending so far$2,900')
   assert.equal(await page.getByTestId('stat-year-net').textContent(), 'Net cash flow$105')
@@ -3509,8 +3600,7 @@ await step('Budget: the Year view compares income with spending each month, with
   assert.deepEqual(await page.getByTestId('year-income-sources').locator('tbody th').allTextContents(), ['Paycheck', 'Interest'])
   assert.equal(await page.getByTestId('year-income-months').locator('tbody tr').count(), 4)
   await page.screenshot({ path: `${OUT}/82-budget-year.png`, fullPage: true })
-  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Month' }).click()
-  await page.getByTestId('budget-month').waitFor()
+  await backToMonth()
   await goFinance()
   await financeTab('Savings', 'savings-tab')
 })
@@ -3612,7 +3702,9 @@ await step('Other Financials: the Dashboard card shows net worth, total debt, de
 
 await step('Budget: disconnecting keeps the transactions and brings back file import', async () => {
   await page.getByRole('button', { name: 'Disconnect spreadsheet' }).click()
-  await page.getByRole('button', { name: 'Import transactions…' }).waitFor()
+  await page.getByRole('button', { name: 'Import & sync' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: /Import transactions…/ }).waitFor()
+  await page.keyboard.press('Escape')
   const saved = await stored()
   assert.equal(saved.budget.sheet, null)
   assert.equal(saved.budget.transactions.length, 6)

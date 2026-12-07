@@ -19,7 +19,7 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // Version history: 1 = tasks only; 2 = adds projects; 3 = categories editable in Settings;
 // 4 = habits & routines; 5 = budget; 6 = bills separate from tasks; 7 = subscriptions on bills;
 // 8 = important dates; 9 = health log and workout routine; 10 = travel (trips, bucket list, places).
-export const SCHEMA_VERSION = 13
+export const SCHEMA_VERSION = 14
 
 /** The colour looks you can pick in Settings. Older data gets the default. */
 export const LOOKS = ['wealth', 'navy']

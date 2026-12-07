@@ -22,6 +22,21 @@ import { TransactionsList } from './Transactions'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { BudgetYear } from './BudgetYear'
 import { BudgetSide } from './BudgetSide'
+import { BudgetDesk } from './BudgetDesk'
+import { monthPosition } from '../lib/budgetDesk'
+
+/** The months in the computer's month picker: up to 3 ahead, back to the first month with transactions (at most 3 years). */
+function budgetMonthOptions(budget, thisMonth, selected) {
+  const first = budget.transactions.reduce((min, t) => (t.date.slice(0, 7) < min ? t.date.slice(0, 7) : min), thisMonth)
+  const list = []
+  for (let i = 3; i >= -36; i--) {
+    const key = addMonths(thisMonth, i)
+    if (key < first && i < -11) break
+    list.push(key)
+  }
+  if (!list.includes(selected)) list.push(selected)
+  return list.sort().reverse()
+}
 
 const monthLabel = (month, options = { month: 'long', year: 'numeric' }) => fromDateKey(`${month}-01`).toLocaleDateString(undefined, options)
 const dayLabel = (key) => fromDateKey(key).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
@@ -393,7 +408,7 @@ function PlanImportDialog({ file, onCancel, onConfirm }) {
   )
 }
 
-export function BudgetView({ budget, now, actions, sheets }) {
+export function BudgetView({ budget, bills = [], now, actions, sheets }) {
   const thisMonth = todayKey(now).slice(0, 7)
   const [month, setMonth] = useState(thisMonth)
   const [span, setSpan] = useState('month') // 'month', 'year' or 'transactions'
@@ -404,6 +419,7 @@ export function BudgetView({ budget, now, actions, sheets }) {
     window.scrollTo?.(0, 0)
   }
   const [editing, setEditing] = useState(false)
+  const [planMode, setPlanMode] = useState(false) // computer: "Edit plan" shows the category tables with planned amounts
   const [message, setMessage] = useState(null)
   const [txImport, setTxImport] = useState(null)
   const [planImport, setPlanImport] = useState(null)
@@ -433,7 +449,7 @@ export function BudgetView({ budget, now, actions, sheets }) {
     : 'No transactions imported yet'
   const hasPlans = Object.keys(budget.plans).length > 0
 
-  // The import and sync actions. A computer shows them as buttons; a phone lists them behind one "Import & sync" button.
+  // The import and sync actions, listed behind one "Import & sync" button (in the header on a computer).
   const refreshNow = () => (sheets.status === 'sign-in' ? sheets.signIn() : sheets.refresh({ force: true }))
   const menuActions = [
     ...(sheets.connected
@@ -464,47 +480,57 @@ export function BudgetView({ budget, now, actions, sheets }) {
     },
   ]
 
-  return (
-    <div className={`view budget-view ${narrow ? '' : 'is-wide'}`}>
-      <header className="view-header">
-        <div>
-          <p className="eyebrow">{formatLongDate(now)}</p>
-          <h1>Budget</h1>
-          <p className="subtitle" data-testid="budget-imported">
-            {imported}
-          </p>
-        </div>
-        <div className="button-row">
-          {narrow ? (
-            <button type="button" className="button button-ghost button-small" onClick={() => setMenuOpen(true)}>
-              Import &amp; sync
+  // Computer (Step 52): a header row like the Dashboard's, with the month picker and links.
+  const today = todayKey(now)
+  const pos = monthPosition(month, today)
+  const monthOptions = budgetMonthOptions(budget, thisMonth, month)
+  const back = () => {
+    setSpan('month')
+    setPlanMode(false)
+    setEditing(false)
+  }
+  const deskHeader = (
+    <header className="bd-head">
+      <h1>Budget</h1>
+      {span !== 'year' && (
+        <select className="desk-month" value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Month">
+          {monthOptions.map((key) => (
+            <option key={key} value={key}>
+              {monthLabel(key)}
+            </option>
+          ))}
+        </select>
+      )}
+      <div className="bd-head-right">
+        <span className="bd-date">
+          {now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
+          {pos.when === 'current' ? ` · ${pos.daysLeft} ${pos.daysLeft === 1 ? 'day' : 'days'} left` : ''}
+        </span>
+        {span === 'month' && !planMode ? (
+          <>
+            <button type="button" className="desk-link" onClick={() => setSpan('year')}>
+              Year
             </button>
-          ) : (
-            <>
-          <button type="button" className="button button-ghost" onClick={() => planInput.current?.click()}>
-            Import plan…
+            <button type="button" className="desk-link" onClick={() => setSpan('transactions')}>
+              All transactions
+            </button>
+            <button type="button" className="desk-link" onClick={() => setPlanMode(true)}>
+              Edit plan
+            </button>
+          </>
+        ) : (
+          <button type="button" className="button button-ghost button-small" onClick={back}>
+            <ArrowIcon dir="left" size={14} /> Back to month
           </button>
-          {sheets.connected ? (
-            <button
-              type="button"
-              className="button button-primary"
-              onClick={() => (sheets.status === 'sign-in' ? sheets.signIn() : sheets.refresh({ force: true }))}
-              disabled={sheets.status === 'refreshing'}
-            >
-              Refresh now
-            </button>
-          ) : (
-            <>
-              <button type="button" className="button button-ghost" onClick={() => csvInput.current?.click()}>
-                Import transactions…
-              </button>
-              <button type="button" className="button button-primary" onClick={() => setConnecting(true)}>
-                Connect spreadsheet
-              </button>
-            </>
-          )}
-            </>
-          )}
+        )}
+        <button type="button" className="button button-ghost button-small" onClick={() => setMenuOpen(true)}>
+          Import &amp; sync
+        </button>
+      </div>
+    </header>
+  )
+  return (
+    <div className={`view budget-view ${narrow ? '' : 'is-wide is-desk'}`}>
           <input
             ref={csvInput}
             type="file"
@@ -521,8 +547,28 @@ export function BudgetView({ budget, now, actions, sheets }) {
             data-testid="plan-import-input"
             onChange={(e) => readFile(e, parsePlanFile, setPlanImport)}
           />
+      {!narrow && deskHeader}
+      {!narrow && (
+        <p className="bd-sync" data-testid="budget-imported">
+          {imported}
+        </p>
+      )}
+      {narrow && (
+      <header className="view-header">
+        <div>
+          <p className="eyebrow">{formatLongDate(now)}</p>
+          <h1>Budget</h1>
+          <p className="subtitle" data-testid="budget-imported">
+            {imported}
+          </p>
+        </div>
+        <div className="button-row">
+          <button type="button" className="button button-ghost button-small" onClick={() => setMenuOpen(true)}>
+            Import &amp; sync
+          </button>
         </div>
       </header>
+      )}
 
       {message && (
         <div className={`notice tone-${message.tone}`} role="status">
@@ -557,18 +603,19 @@ export function BudgetView({ budget, now, actions, sheets }) {
         <div className="card budget-howto">
           <h3 className="card-title">Bring in your spending</h3>
           <p className="card-text">
-            <strong>Easiest:</strong> {narrow ? 'tap' : 'click'} {narrow && <><strong>Import &amp; sync</strong>, then </>}<strong>Connect spreadsheet</strong> and paste your finance spreadsheet&apos;s link. Spending
+            <strong>Easiest:</strong> {narrow ? 'tap' : 'click'} <strong>Import &amp; sync</strong>, then <strong>Connect spreadsheet</strong> and paste your finance spreadsheet&apos;s link. Spending
             then updates by itself. Or import a file instead:
           </p>
           <ol className="card-text">
             <li>Open your finance spreadsheet and go to the Transactions tab.</li>
             <li>Choose File → Download → Comma-separated values (.csv).</li>
-            <li>{narrow ? 'Tap "Import & sync", then "Import transactions…",' : 'Click "Import transactions…" here'} and pick the downloaded file.</li>
+            <li>{narrow ? 'Tap' : 'Click'} "Import &amp; sync", then "Import transactions…", and pick the downloaded file.</li>
           </ol>
           <p className="card-text muted">Do this again whenever you want the Budget page brought up to date. Each import replaces the last one.</p>
         </div>
       )}
 
+      {narrow && (
       <div className="budget-controls">
       <div className="view-switch budget-span" role="group" aria-label="Show">
         <button type="button" aria-pressed={span === 'month'} onClick={() => setSpan('month')}>
@@ -606,11 +653,36 @@ export function BudgetView({ budget, now, actions, sheets }) {
       </div>
       )}
       </div>
+      )}
+      {!narrow && span === 'month' && planMode && (
+        <div className="bd-plan-bar">
+          <p className="field-hint">Type a planned amount next to each category. Each new month starts as a copy of the month before.</p>
+          <button type="button" className="button button-ghost button-small" onClick={() => setEditing(!editing)} aria-pressed={editing}>
+            <PencilIcon size={14} /> {editing ? 'Done editing' : 'Edit categories'}
+          </button>
+          <button type="button" className="button button-primary button-small" onClick={back}>
+            Done
+          </button>
+        </div>
+      )}
 
       {span === 'year' ? (
         <BudgetYear budget={budget} now={now} />
       ) : span === 'transactions' ? (
         <TransactionsList budget={budget} month={month} filters={txFilters} onFilters={setTxFilters} narrow={narrow} />
+      ) : !narrow && !planMode ? (
+        <BudgetDesk
+          budget={budget}
+          bills={bills}
+          month={month}
+          today={today}
+          onSetPlanned={(id, value) => actions.setPlanned(month, id, value)}
+          onShowCategory={showCategory}
+          onShowTransactions={() => {
+            setTxFilters(NO_FILTERS)
+            setSpan('transactions')
+          }}
+        />
       ) : (
       <>
 

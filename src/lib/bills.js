@@ -62,6 +62,9 @@ export function normalizeSubscription(raw) {
   }
 }
 
+/** Step 52: the Budget category a bill is paid from (a category id), or null. */
+const cleanCategoryId = (id) => (typeof id === 'string' && id.trim() ? id.trim().slice(0, 80) : null)
+
 function billFields(fields) {
   const dueDate = isValidDateKey(fields.dueDate) ? fields.dueDate : null
   const repeat = normalizeRepeat(fields.repeat)
@@ -74,6 +77,7 @@ function billFields(fields) {
     autopay: fields.autopay === true,
     notes: String(fields.notes ?? '').slice(0, MAX_NOTES),
     subscription: normalizeSubscription(fields.subscription),
+    budgetCategory: cleanCategoryId(fields.budgetCategory),
   }
 }
 
@@ -133,6 +137,7 @@ export function normalizeBill(raw) {
     done: raw.done === true,
     payments: (Array.isArray(raw.payments) ? raw.payments : []).map(normalizePayment).filter(Boolean),
     subscription: normalizeSubscription(raw.subscription),
+    budgetCategory: cleanCategoryId(raw.budgetCategory),
     createdAt: stamp,
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : stamp,
   }

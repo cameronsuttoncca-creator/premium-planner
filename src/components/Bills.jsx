@@ -31,7 +31,7 @@ const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, opt
 const money = (amount) => (amount == null ? '—' : formatMoney(amount))
 
 /** `actions`: { add, edit, remove, pay, undo, move } */
-export function BillsView({ bills, tasks, billsMoved, now, actions }) {
+export function BillsView({ bills, tasks, billsMoved, now, actions, budgetCategories = [] }) {
   const today = todayKey(now)
   const [form, setForm] = useState(null) // null | {} (new) | { bill }
   const [toDelete, setToDelete] = useState(null)
@@ -248,6 +248,7 @@ export function BillsView({ bills, tasks, billsMoved, now, actions }) {
         <BillForm
           bill={form.bill}
           today={today}
+          budgetCategories={budgetCategories}
           onClose={() => setForm(null)}
           onSave={(fields) => {
             if (form.bill) actions.edit(form.bill.id, fields)
@@ -483,7 +484,7 @@ function MoveBillsPanel({ candidates, onMove, onLater }) {
 
 // ---------- Add / edit a bill ----------
 
-export function BillForm({ bill, today = todayKey(), onSave, onDelete, onClose }) {
+export function BillForm({ bill, today = todayKey(), budgetCategories = [], onSave, onDelete, onClose }) {
   const editing = Boolean(bill)
   const [name, setName] = useState(bill?.name ?? '')
   const [amount, setAmount] = useState(bill?.amount != null ? bill.amount.toFixed(2) : '')
@@ -493,6 +494,7 @@ export function BillForm({ bill, today = todayKey(), onSave, onDelete, onClose }
   const [customUnit, setCustomUnit] = useState(bill?.repeat?.unit ?? 'month')
   const [autopay, setAutopay] = useState(bill?.autopay ?? false)
   const [notes, setNotes] = useState(bill?.notes ?? '')
+  const [budgetCategory, setBudgetCategory] = useState(bill?.budgetCategory ?? '')
   const [isSub, setIsSub] = useState(Boolean(bill?.subscription))
   const [subCategory, setSubCategory] = useState(bill?.subscription?.category ?? '')
   const [subAccount, setSubAccount] = useState(bill?.subscription?.account ?? '')
@@ -519,6 +521,7 @@ export function BillForm({ bill, today = todayKey(), onSave, onDelete, onClose }
       ...(changedSchedule ? { dueDate: dueDate || null, repeat } : {}),
       autopay,
       notes,
+      budgetCategory: budgetCategory || null,
       subscription: isSub ? { category: subCategory, account: subAccount, started: subStarted, endedOn: subEnded || null } : null,
     })
   }
@@ -616,6 +619,27 @@ export function BillForm({ bill, today = todayKey(), onSave, onDelete, onClose }
           <label className="field checkbox-field">
             <input type="checkbox" checked={autopay} onChange={(e) => setAutopay(e.target.checked)} />
             <span>Autopay</span>
+          </label>
+        )}
+        {budgetCategories.length > 0 && (
+          <label className="field">
+            <span className="field-label">Budget category (optional)</span>
+            <select value={budgetCategory} onChange={(e) => setBudgetCategory(e.target.value)} aria-label="Budget category">
+              <option value="">None</option>
+              {['fixed', 'variable'].map((group) => (
+                <optgroup key={group} label={group === 'fixed' ? 'Fixed' : 'Variable'}>
+                  {budgetCategories
+                    .filter((c) => c.group === group)
+                    .map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                </optgroup>
+              ))}
+              {budgetCategory && !budgetCategories.some((c) => c.id === budgetCategory) && <option value={budgetCategory}>(a deleted category)</option>}
+            </select>
+            <span className="field-hint">Shows this bill under that category on the Budget page.</span>
           </label>
         )}
         <label className="field checkbox-field">

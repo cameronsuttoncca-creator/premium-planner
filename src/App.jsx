@@ -281,6 +281,7 @@ export default function App() {
               bills={data.bills}
               tasks={data.tasks}
               billsMoved={data.settings.billsMoved}
+              budgetCategories={data.budget.categories}
               now={now}
               actions={{
                 add: planner.addBill,
@@ -333,6 +334,7 @@ export default function App() {
           {shownView === 'budget' && (
             <BudgetView
               budget={data.budget}
+              bills={data.bills}
               now={now}
               sheets={sheets}
               actions={{

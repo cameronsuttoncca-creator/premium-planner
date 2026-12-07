@@ -1,6 +1,7 @@
 // Automatic checks for the monthly budget. Run with: npm test
 // (All amounts here are made up.)
 
+import { SCHEMA_VERSION } from './storage'
 import { describe, expect, it } from 'vitest'
 import {
   filterTransactions,
@@ -216,7 +217,7 @@ describe('saved data (version 5)', () => {
   it('older data gets the default budget; a backup keeps the budget', async () => {
     const { normalizeData, parseBackupText, toBackupText } = await import('./storage')
     const d = normalizeData({ version: 4, tasks: [] })
-    expect(d.version).toBe(13)
+    expect(d.version).toBe(SCHEMA_VERSION)
     expect(d.budget.categories).toHaveLength(19)
     expect(d.budget.transactions).toEqual([])
     const withPlan = { ...d, budget: setPlanned(d.budget, '2026-12', 'gas', 100) }
