@@ -635,6 +635,32 @@ await step('Settings: save name and it appears in the greeting', async () => {
   assert.match(await page.getByRole('heading', { level: 1 }).textContent(), /, Cameron$/)
 })
 
+await step('Settings: Look switches between Navy & gold and Dark navy, and is remembered', async () => {
+  const look = () => page.evaluate(() => document.documentElement.dataset.look)
+  const pageColour = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+  const sideColour = () => page.evaluate(() => getComputedStyle(document.querySelector('.sidebar')).backgroundColor)
+  assert.equal(await look(), 'wealth', 'Navy & gold is the default')
+  assert.equal(await pageColour(), 'rgb(247, 243, 234)', 'cream page')
+  assert.equal(await sideColour(), 'rgb(20, 33, 61)', 'navy sidebar')
+  assert.match(await page.evaluate(() => getComputedStyle(document.querySelector('.view-header h1')).fontFamily), /Georgia/, 'serif page title')
+  await page.locator('.nav-item', { hasText: 'Settings' }).click()
+  const card = page.getByTestId('look-card')
+  assert.equal(await card.getByRole('radio', { name: /Navy & gold/ }).isChecked(), true)
+  await page.screenshot({ path: `${OUT}/101-look-wealth.png` })
+  await card.getByText('Dark navy').click()
+  assert.equal(await look(), 'navy')
+  assert.equal(await pageColour(), 'rgb(11, 19, 36)', 'dark navy page')
+  await reloadToToday()
+  assert.equal(await look(), 'navy', 'remembered after reopening')
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('premium-planner:data')).settings.look)
+  assert.equal(saved, 'navy', 'saved with your data')
+  await page.locator('.nav-item', { hasText: 'Settings' }).click()
+  await page.getByTestId('look-card').getByText('Navy & gold').click()
+  assert.equal(await look(), 'wealth')
+  assert.equal(await pageColour(), 'rgb(247, 243, 234)')
+  await page.locator('.nav-item', { hasText: 'Today' }).click()
+})
+
 let backupPath
 await step('Data is still there after closing and reopening (page reload)', async () => {
   await reloadToToday()
@@ -1222,8 +1248,9 @@ await step('Categories: rename and recolor shows everywhere', async () => {
   await page.getByText('Saved "Shopping & errands".').waitFor()
   await page.locator('.nav-item', { hasText: 'Today' }).click()
   assert.match(await taskByTitle('Buy groceries').textContent(), /Shopping & errands/)
-  const color = await taskByTitle('Buy groceries').locator('.chip').evaluate((el) => getComputedStyle(el).color)
-  assert.equal(color, 'rgb(217, 140, 240)')
+  // The label uses the new colour (on cream its words are darkened a little, so check the colour it was given).
+  const color = await taskByTitle('Buy groceries').locator('.chip').evaluate((el) => getComputedStyle(el).getPropertyValue('--chip').trim().toLowerCase())
+  assert.equal(color, '#d98cf0')
 })
 
 await step('Categories: add one (name required, no duplicates); it appears in the form and filter', async () => {
@@ -3951,7 +3978,7 @@ await step('Phone: Settings cards start folded so the whole page fits on one scr
   await mobile.getByRole('button', { name: 'More pages' }).click()
   await mobile.locator('.sidebar .nav-item', { hasText: 'Settings' }).click()
   assert.equal(await mobile.getByLabel('Your name').isVisible(), true, 'Your name stays open')
-  for (const name of ['Categories', 'Sync across devices', 'Install on this device', 'Backup', 'Import bills']) {
+  for (const name of ['Look', 'Categories', 'Sync across devices', 'Install on this device', 'Backup', 'Import bills']) {
     assert.equal(await mobile.getByRole('button', { name, exact: true }).getAttribute('aria-expanded'), 'false', `${name} starts folded`)
   }
   assert.equal(await mobile.locator('.category-list').count(), 0)
@@ -4000,13 +4027,13 @@ await step('Phone: category rows fit the screen; tapping one opens a full-screen
   assert.equal(await rows.count(), before.length)
 })
 
-await step('Desktop: no tabs or phone top bar; the dark navy page and sidebar (like the phone), with search in a bar along the top', async () => {
+await step('Desktop: no tabs or phone top bar; the cream page and navy sidebar (like the phone), with search in a bar along the top', async () => {
   assert.equal(await page.locator('.tab-bar').isVisible(), false)
   assert.equal(await page.locator('.top-bar').isVisible(), false)
   assert.equal(await page.locator('.sidebar').isVisible(), true)
   const colour = (sel) => page.locator(sel).first().evaluate((el) => getComputedStyle(el).backgroundColor)
-  assert.equal(await colour('body'), 'rgb(11, 19, 36)', 'navy page, same as the phone')
-  assert.equal(await colour('.sidebar'), 'rgb(14, 24, 48)', 'navy sidebar')
+  assert.equal(await colour('body'), 'rgb(247, 243, 234)', 'cream page, same as the phone')
+  assert.equal(await colour('.sidebar'), 'rgb(20, 33, 61)', 'navy sidebar')
   assert.equal(await page.locator('.desk-bar').getByRole('searchbox', { name: 'Search tasks' }).count(), 1)
   assert.equal(await page.locator('.sidebar').getByRole('searchbox').count(), 0)
 })

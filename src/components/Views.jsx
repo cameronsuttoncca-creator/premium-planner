@@ -361,6 +361,32 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
       </form>
     </SettingsCard>
   )
+  const lookCard = (
+    <SettingsCard title="Look" testId="look-card">
+      <p className="card-text">The app’s colours, on this and your other devices.</p>
+      <div className="segmented" role="radiogroup" aria-label="Look">
+        {[
+          ['wealth', 'Navy & gold', 'Cream pages, navy and gold'],
+          ['navy', 'Dark navy', 'The original dark look'],
+        ].map(([id, label, hint]) => (
+          <label key={id} className={`segment look-choice ${data.settings.look === id ? "is-selected" : ""}`}>
+            <input
+              type="radio"
+              name="look"
+              value={id}
+              checked={data.settings.look === id}
+              onChange={() => onUpdateSettings({ look: id })}
+            />
+            <span className={`look-swatch look-swatch-${id}`} aria-hidden="true" />
+            <span className="look-text">
+              <span>{label}</span>
+              <small>{hint}</small>
+            </span>
+          </label>
+        ))}
+      </div>
+    </SettingsCard>
+  )
   const categoriesCard = (
     <CategorySettings
       categories={data.categories}
@@ -474,6 +500,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
       {narrow ? (
         <>
           {nameCard}
+          {lookCard}
           {categoriesCard}
           {syncCard}
           {installCard}
@@ -486,6 +513,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
           <div className="settings-main">{categoriesCard}</div>
           <div className="settings-side">
             {nameCard}
+            {lookCard}
             {syncCard}
             {installCard}
             {workoutCard}

@@ -85,6 +85,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D64 | Transactions list | Phone and computer. The Budget page's switch now has a third choice, **Transactions** (next to Month and Year), using the same month arrows. It lists every transaction in that month, newest first: date, description, **notes** (under the description), category, **account**, type and amount (money in shows in green with a +). On a computer it's a table; on a phone, compact rows (description and amount, then date · category · account). A line on top shows how many transactions and the money in and money out (for what's showing). **Search** looks in the description, category, account and notes; **Category**, **Account** and **Type** filters (the menus list what's used that month); **Clear filters**. On the Month view, **clicking a category name** opens its transactions for that month. **View only:** transactions are still entered in the spreadsheet. The app now keeps each transaction's Account and Notes columns (from the spreadsheet or a CSV file). Data version 11 | Approved by Cameron (tab on the Budget page; keep Account and Notes; search, category & account, type filters and tap a category; view only) |
 | D65 | Customisable desktop Dashboard | Computer only (the phone keeps its Home and Edit Home switches). The Dashboard is now a grid of **tiles, 3 columns wide**, in a saved order: Today, Cash flow, Accounts, Important dates, Spending, Income vs spending, Health, Bills & payments, Money insights, Next trip, Other Financials, Your stats, This week (full width), Habits & routines, Projects, Waiting on others. Tiles fill each row left to right; tiles in a row line up at the top, so a short tile beside a tall one leaves space below it. **Edit Dashboard** (top right) turns on editing: each tile gets a bar with **S / M / L** (1, 2 or 3 columns wide; height always fits the content), **← ↑ ↓ →** arrows (left/right swap with the neighbour; up/down move it to the row above or below, nearest its column) and **Hide**; tiles can also be **dragged** onto another tile (drop on its left or right half; top or bottom half for a full-width tile). Cards can't be clicked while editing. A bar on top lists **Hidden tiles** (click one to show it again, at the end), **Reset to default layout** (asks first) and **Done**. The layout is **saved with your data**, so it syncs to other computers and is in backups. A Small Habits & routines tile stacks routines under habits. Data version 12 | Approved by Cameron (drag + arrow buttons; widths of 1, 2 or 3 columns; Hide button + Hidden tiles; synced with your data) |
 | D66 | Dashboard tile heights | Computer only. Every tile starts on **Fit** (as tall as its content, as before). In Edit Dashboard, **drag a tile's bottom edge** (a small bar) to set its height; it snaps to 20-pixel steps, between 100 and 1,400 pixels. Each tile's bar also has **− / +** (40 pixels shorter or taller; − greys out at the smallest height) and **Fit**. When a tile is shorter than its content, the content **scrolls inside the tile** and the "Open …" link stays at the bottom. A **Line up rows** switch in the edit bar stretches every Fit tile to the tallest tile in its row (tiles with a set height keep it). Heights and the switch are saved with the layout (synced); Reset clears them. Data version 13 | Approved by Cameron (drag the bottom edge; scroll inside; a Line up rows switch) |
+| D67 | Navy & gold look | Phone and computer. Cameron picked a mix of two design mock-ups (a bookkeeping-style layout in private-bank colours) and asked for the colours first. **Settings → Look** has two choices: **Navy & gold** (the new default: cream pages, off-white cards, a navy sidebar, phone top bar and tab bar, a navy highlight colour, gold for small capital-letter labels and the page you're on) and **Dark navy** (the original look, unchanged). **A serif font** (Iowan Old Style / Palatino / Georgia, already on every device, nothing installed) for page titles, card titles and big numbers; lists, buttons, tables and forms keep the usual font. Category labels are darkened a little on cream so they stay readable. The choice is saved with your data, so it syncs. Data version stays 13 (older data simply gets Navy & gold). On a phone the Look card starts folded, and folded Settings cards are slightly slimmer so every title still fits on the first screen. Only colours and fonts changed: no layouts or features | Approved by Cameron ("Switch in Settings", "Computer and phone", "Page titles, card titles and big numbers") |
 | D13 | Spreadsheet task import | One-time import of all 25 tasks (Scheduled Date → due date, Description → notes, Task ID + repeat info noted in notes). The import file is kept **out of** the public repo | Personal financial details must never be in public code |
 
 **Small decisions Claude made (please review; easy to change):**
@@ -239,7 +240,8 @@ A personal productivity and life-management app: **one place to manage the impor
 | 45 | Transactions list (future idea 23): a Transactions tab on the Budget page with account and notes, search and filters, click a category to see its transactions | ✅ Built & tested |
 | 46 | Customisable desktop Dashboard (future idea 22): Edit Dashboard to drag, move with arrows, resize (S/M/L) and hide tiles; Reset; synced | ✅ Built & tested |
 | 47 | Dashboard tile heights: drag the bottom edge (or − / +), Fit, scroll inside, Line up rows switch | ✅ Built & tested |
-| 48 | Next: no approved items left; the long-term idea (a self-sufficient app) or new ideas | ⏳ Discuss first |
+| 48 | Navy & gold look (Settings → Look, with Dark navy kept), serif titles and big numbers, phone and computer | ✅ Built & tested |
+| 49 | Next: the new cards from the combined mock-up (net worth over time, Statement, Goals, adviser tips, transactions to review), one at a time | ⏳ Discuss first |
 
 ---
 
@@ -264,7 +266,7 @@ premium-planner/
     ├── main.jsx            ← starting point
     ├── service-worker.js   ← the offline helper (keeps the app's files so it opens with no internet)
     ├── App.jsx             ← puts the sidebar, screens and pop-ups together
-    ├── index.css           ← the whole design system (colors, spacing, layout)
+    ├── index.css           ← the whole design system (colors, spacing, layout); the Navy & gold look is the block at the end
     ├── components/         ← visual pieces
     │   ├── Sidebar.jsx     ← left navigation (pages + Projects) and the search box (in the top bar on a computer)
     │   ├── Views.jsx       ← Today, Upcoming, Completed, Settings & Backup screens
@@ -320,6 +322,7 @@ premium-planner/
         ├── bills.js        ← bill rules (Paid/Undo, month totals, coming up, recurring, paid history, moving from tasks, import, next 6 months, "in X days", subscriptions and price history)
         ├── dashLayout.js   ← desktop Dashboard layout rules (starting layout, placing tiles in rows, move, nudge, resize, heights, Line up rows, hide/show)
         ├── dashLayout.test.js ← tests for the Dashboard layout (8 checks)
+        ├── look.test.js    ← tests for the Look setting (4 checks)
         ├── travel.js       ← travel rules (trip budgets and costs, excursion discounts, countdown, next trip, bucket list totals, states and countries counts, import)
         ├── travel.test.js  ← tests for trips, the bucket list, places and the travel import (9 checks)
         ├── health.js       ← health log rules (one log per day, sleep hours, pace, last 7 days, chart series) and the workout routine (on/off, weekday plans, import)
@@ -367,7 +370,7 @@ premium-planner/
         ├── time.test.js    ← tests for times & durations (9 checks)
         ├── search.js       ← search matching + category filter rules
         ├── search.test.js  ← tests for search & filter (6 checks)
-        ├── storage.js      ← saving, loading, backups
+        ├── storage.js      ← saving, loading, backups, the Look setting
         └── tasks.test.js   ← automatic tests for tasks (20 checks)
 ```
 
@@ -520,13 +523,15 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 45 | Dec 6, 2026 | Transactions tab on the Budget page (month list with account and notes, search, category/account/type filters, click a category to see its transactions; view only); data version 11; 269 logic checks, 214 browser checks |
 | Step 46 | Dec 6, 2026 | Customisable desktop Dashboard: tiles in a 3-column grid; Edit Dashboard to drag, move with arrows, resize (Small/Medium/Large) and hide tiles, Hidden tiles, Reset; layout saved with the data (version 12); phone unchanged; 276 logic checks, 215 browser checks |
 | Step 47 | Dec 6, 2026 | Dashboard tile heights: drag a tile's bottom edge or use − / + / Fit; content scrolls inside a short tile; Line up rows switch; data version 13; 277 logic checks, 215 browser checks |
+| Step 48 | Dec 7, 2026 | Navy & gold look (new default) with a Settings → Look switch back to Dark navy; serif page titles, card titles and big numbers; phone and computer; 281 logic checks, 216 browser checks |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
 
 ## 7. Outstanding issues & limitations
 
-- **Desktop redesign:** every page has its new layout (Steps 27–37), now in the dark navy colours (Step 38).
+- **Desktop redesign:** every page has its new layout (Steps 27–37). Colours: Navy & gold by default (Step 48), or Dark navy in Settings → Look.
+- **Look:** an older copy of the app doesn't know about the Look setting and would drop it when it syncs, so press Reload on every device after this update. Category colours were picked for the dark look; on cream their labels are darkened automatically, but very pale colours may still look faint. The serif font is whichever the device has (Iowan Old Style on Apple devices, Palatino or Georgia elsewhere), so titles look slightly different on each.
 - **Dashboard heights:** after this update, data saved by version 13 can't be opened by an older copy of the app, so press Reload on every device before syncing. A set height is in pixels, so the same tile can show a little more or less on a different screen or zoom. Dragging the bottom edge needs a mouse; with a keyboard, use − and +. On a short tile, scroll inside it to see the rest.
 - **Desktop Dashboard:** after this update, data saved by version 12 can't be opened by an older copy of the app, so press Reload on every device before syncing. The starting layout puts tiles in rows, so a short tile beside a tall one leaves some empty space below it (the old layout stacked cards in three columns); move or resize tiles to taste. Dragging needs a mouse; with a keyboard, use the arrow buttons. One layout for all computers (synced); the phone's Home is set separately with Edit Home. The Budget summary card stays phone-only.
 - **Transactions:** after this update, data saved by version 11 can't be opened by an older copy of the app, so press Reload on every device before syncing. Accounts and notes appear after the next spreadsheet refresh (or the next CSV import); until then they're blank. View only: add or change transactions in the spreadsheet. The list shows one month at a time (search doesn't look across months). Filters reset when you leave the Budget page.

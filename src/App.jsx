@@ -60,6 +60,13 @@ export default function App() {
   const [categoryFilter, setCategoryFilter] = useState('all') // shared by all task pages; resets when the app reopens
   const searchRef = useRef(null)
 
+  // The chosen colour look (Settings → Look) is set on the page so the stylesheet can follow it.
+  const look = data.settings.look
+  useEffect(() => {
+    document.documentElement.dataset.look = look
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', look === 'navy' ? '#0b1324' : '#14213d')
+  }, [look])
+
   // Press "/" anywhere (except while typing) to jump to the search box.
   useEffect(() => {
     const onKey = (e) => {

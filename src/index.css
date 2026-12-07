@@ -5338,6 +5338,13 @@ input.habit-amount {
     margin-bottom: 0;
   }
 
+  /* Folded cards are a little slimmer, so every Settings card title fits on the first screen. */
+  .card.is-foldable.is-folded {
+    padding-top: 10px;
+    padding-bottom: 10px;
+    margin-bottom: 8px;
+  }
+
   .category-row.is-tappable {
     padding: 0;
   }
@@ -7559,4 +7566,169 @@ input.habit-amount {
   gap: 8px;
   font-weight: 600;
   cursor: pointer;
+}
+
+/* ==========================================================
+   LOOK: NAVY & GOLD (Step 48). Chosen in Settings → Look; it is the default.
+   Cream pages, off-white cards, a navy sidebar and tab bar, gold labels, and a
+   serif font for page titles, card titles and big numbers. "Dark navy" (the
+   original look above) is used when <html data-look="navy">.
+   ========================================================== */
+:root[data-look='wealth'] {
+  --bg: #f7f3ea;
+  --sidebar: #14213d;
+  --surface: #fffdf8;
+  --surface-2: #f3eee3;
+  --surface-hover: #efe8da;
+  --border: #e6dfcf;
+  --border-strong: #d4c9b2;
+
+  --text: #14213d;
+  --text-muted: #5f5a50;
+  --text-faint: #857f73;
+
+  --accent: #1d3461;
+  --accent-hover: #2a4a85;
+  --accent-soft: rgba(29, 52, 97, 0.09);
+
+  --gold: #b08d57; /* bars, lines and fills */
+  --gold-text: #86672f; /* gold words, dark enough to read on cream */
+
+  --danger: #b4232f;
+  --critical: #c81e2c;
+  --danger-soft: rgba(180, 35, 47, 0.09);
+  --on-danger: #fff;
+  --warning: #9a6210;
+  --success: #2f6b4f;
+  --success-soft: rgba(47, 107, 79, 0.1);
+  --info: #2b5ea8;
+  --waiting: #6b4fa0;
+
+  --cat-1: #1d3461;
+  --cat-2: #b08d57;
+  --cat-3: #2f6b4f;
+  --cat-4: #7b93bd;
+  --cat-other: #c4bba8;
+
+  --series-income: #1d3461;
+  --series-spending: #b08d57;
+
+  --shadow: 0 20px 50px rgba(20, 33, 61, 0.18);
+  --card-shadow: 0 1px 2px rgba(20, 33, 61, 0.05);
+  --font-serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;
+
+  color-scheme: light;
+}
+
+/* The sidebar (and the phone's "More" menu), the phone's top bar and tab bar stay navy:
+   inside them the colours switch back to light-on-navy, with gold for the page you're on. */
+:root[data-look='wealth'] .sidebar,
+:root[data-look='wealth'] .tab-bar,
+:root[data-look='wealth'] .top-bar {
+  --surface: #1d2c4d;
+  --surface-2: #22345a;
+  --surface-hover: #22345a;
+  --border: #2a3b60;
+  --border-strong: #3a4d75;
+  --text: #f3ecdc;
+  --text-muted: #b3bccd;
+  --text-faint: #8691a8;
+  --accent: #c9a66b;
+  --accent-hover: #d8b97f;
+  --accent-soft: rgba(201, 166, 107, 0.16);
+  color-scheme: dark;
+  background: var(--sidebar);
+  color: var(--text);
+}
+
+/* Soft edges that were tinted for the dark look. */
+:root[data-look='wealth'] .notice {
+  border-color: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+:root[data-look='wealth'] .task.is-critical {
+  border-color: color-mix(in srgb, var(--critical) 40%, transparent);
+}
+
+:root[data-look='wealth'] .modal-backdrop {
+  background: rgba(20, 33, 61, 0.45);
+}
+
+/* Cards get a faint shadow on cream (they had none on navy). */
+:root[data-look='wealth'] .card,
+:root[data-look='wealth'] .dash-card {
+  box-shadow: var(--card-shadow);
+}
+
+/* Serif: page titles, card titles and big numbers. */
+:root[data-look='wealth'] .view-header h1 {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  letter-spacing: -0.005em;
+}
+
+:root[data-look='wealth'] .card-title,
+:root[data-look='wealth'] .dash-card-head h2 {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: 19px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+:root[data-look='wealth'] .dash-hero-value,
+:root[data-look='wealth'] .stat-value,
+:root[data-look='wealth'] .finance-amount,
+:root[data-look='wealth'] .networth-amount {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* Gold for the small capital-letter labels. */
+:root[data-look='wealth'] .section-title,
+:root[data-look='wealth'] .eyebrow {
+  color: var(--gold-text);
+}
+
+/* Settings → Look: two choices with a small colour sample. */
+.look-choice {
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.look-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.look-text small {
+  font-size: 12px;
+  font-weight: 450;
+  color: var(--text-muted);
+}
+
+.look-swatch {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+}
+
+.look-swatch-wealth {
+  background: linear-gradient(135deg, #14213d 0 45%, #b08d57 45% 60%, #f7f3ea 60%);
+}
+
+.look-swatch-navy {
+  background: linear-gradient(135deg, #0b1324 0 45%, #5b8cff 45% 60%, #131f3a 60%);
+}
+
+/* Category labels: the category colours are bright (picked for navy), so on cream
+   their words are darkened toward navy to stay readable. */
+:root[data-look='wealth'] .chip,
+:root[data-look='wealth'] .filter-chip {
+  color: color-mix(in srgb, var(--chip) 50%, #14213d);
+  background: color-mix(in srgb, var(--chip) 18%, transparent);
 }

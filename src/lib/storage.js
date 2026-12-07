@@ -21,10 +21,14 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 8 = important dates; 9 = health log and workout routine; 10 = travel (trips, bucket list, places).
 export const SCHEMA_VERSION = 13
 
+/** The colour looks you can pick in Settings. Older data gets the default. */
+export const LOOKS = ['wealth', 'navy']
+export const DEFAULT_LOOK = 'wealth'
+
 export function emptyData() {
   return {
     version: SCHEMA_VERSION,
-    settings: { name: '', lastBackupAt: null, defaultCategory: 'personal', billsMoved: false },
+    settings: { name: '', lastBackupAt: null, defaultCategory: 'personal', billsMoved: false, look: DEFAULT_LOOK },
     categories: normalizeCategories(null),
     projects: starterProjects(),
     tasks: [],
@@ -110,6 +114,8 @@ export function normalizeData(raw) {
       defaultCategory,
       // True once bills have been moved out of the Finance tasks (or there was nothing to move).
       billsMoved: s.billsMoved === true,
+      // The app's colours: 'wealth' (navy, cream and gold) or 'navy' (the original dark navy).
+      look: LOOKS.includes(s.look) ? s.look : DEFAULT_LOOK,
     },
     categories,
     projects,
