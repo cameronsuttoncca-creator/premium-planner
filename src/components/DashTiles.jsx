@@ -5,6 +5,7 @@
 // rows" stretches Fit tiles to the tallest tile in their row. The phone's Home doesn't use this.
 import { useRef, useState } from 'react'
 import {
+  COLUMNS,
   MIN_HEIGHT,
   SIZES,
   canNudge,
@@ -92,7 +93,7 @@ export function DashTiles({ layout, cards, editing, onChange }) {
   const whereOver = (e, t) => {
     const box = e.currentTarget.getBoundingClientRect()
     // A full-width tile: top half = before, bottom half = after; otherwise left / right half.
-    return t.size === 3 ? e.clientY > box.top + box.height / 2 : e.clientX > box.left + box.width / 2
+    return t.size === COLUMNS ? e.clientY > box.top + box.height / 2 : e.clientX > box.left + box.width / 2
   }
   const endDrag = () => {
     dragId.current = null
@@ -233,7 +234,7 @@ export function DashEditBar({ layout, onChange, onReset, onDone }) {
   return (
     <section className="dash-edit-bar" aria-label="Edit Dashboard" data-testid="dash-edit-bar">
       <div className="dash-edit-text">
-        <strong>Editing your Dashboard.</strong> Drag a tile to move it, or use its arrows. S, M and L make it 1, 2 or 3 columns wide.
+        <strong>Editing your Dashboard.</strong> Drag a tile to move it, or use its arrows. S, M, L and F make it 1, 2, 3 or 4 columns wide.
         Drag a tile&apos;s bottom edge (or use − and +) to set its height; Fit makes it as tall as its content.
       </div>
       <label className="dash-lineup">
@@ -263,7 +264,7 @@ export function DashEditBar({ layout, onChange, onReset, onDone }) {
       {confirmReset && (
         <ConfirmDialog
           title="Reset the Dashboard?"
-          message="Every tile goes back to its starting place, width and height, hidden tiles show again, and Line up rows turns off."
+          message="Every tile goes back to its starting place, width and height, the tiles that start hidden are hidden again, and Line up rows turns on."
           confirmLabel="Reset layout"
           onCancel={() => setConfirmReset(false)}
           onConfirm={() => {

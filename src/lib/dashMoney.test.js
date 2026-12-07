@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { budgetMonth, emptyBudget } from './budget'
-import { recentMonths, topSpending } from './dashMoney'
+import { adviceForDay, goalProgress, netWorthChange, percentChange, recentMonths, topSpending } from './dashMoney'
 
 const tx = (date, category, amount, type = amount < 0 ? 'expense' : 'income') => ({ date, description: 'Test', category, type, amount })
 
@@ -37,5 +37,49 @@ describe('Dashboard money numbers', () => {
       ['2026-10', 900, 300],
       ['2026-12', 1000, 195.4],
     ])
+  })
+})
+
+describe('Step 49 headline cards (made-up amounts)', () => {
+  it('net worth change since the last month-end, skipping this month’s own row', () => {
+    const history = [
+      { month: 'Oct 2026', netWorth: 900 },
+      { month: 'Nov 2026', netWorth: 1000 },
+    ]
+    expect(netWorthChange({ netWorth: 1250.5, history })).toEqual({ change: 250.5, since: 'Nov 2026' })
+    expect(netWorthChange({ netWorth: 1000, history })).toEqual({ change: 100, since: 'Oct 2026' })
+    expect(netWorthChange({ netWorth: 1000, history: [] })).toBeNull()
+    expect(netWorthChange(null)).toBeNull()
+  })
+
+  it('percent change against last month', () => {
+    expect(percentChange(1100, 1000)).toBe(10)
+    expect(percentChange(800, 1000)).toBe(-20)
+    expect(percentChange(500, 0)).toBeNull()
+  })
+
+  it('the adviser’s note is a different insight each day, the same all day', () => {
+    const insights = { bullets: ['One', 'Two', 'Three'] }
+    const days = ['2026-12-07', '2026-12-08', '2026-12-09'].map((d) => adviceForDay(insights, d))
+    expect(new Set(days).size).toBe(3)
+    expect(adviceForDay(insights, '2026-12-10')).toBe(days[0]) // comes round again
+    expect(adviceForDay({ bullets: [] }, '2026-12-07')).toBeNull()
+    expect(adviceForDay(null, '2026-12-07')).toBeNull()
+  })
+
+  it('goal progress, kept between 0 and 100', () => {
+    const goals = {
+      items: [
+        { name: 'Trip', target: 2000, current: 500 },
+        { name: 'Cushion', target: 1000, current: 1200 },
+        { name: 'Someday', target: null, current: 50 },
+      ],
+    }
+    expect(goalProgress(goals).map((g) => [g.name, g.percent, g.done])).toEqual([
+      ['Trip', 25, false],
+      ['Cushion', 100, true],
+      ['Someday', 0, false],
+    ])
+    expect(goalProgress(null)).toEqual([])
   })
 })

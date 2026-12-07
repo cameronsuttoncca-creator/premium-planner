@@ -2601,7 +2601,7 @@ button.dash-title:hover {
 
 .bill-stats {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
   margin-bottom: 10px;
 }
@@ -5235,7 +5235,7 @@ input.habit-amount {
 
   /* Number tiles side by side instead of one per row. */
   .bill-stats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 8px;
   }
 
@@ -5666,7 +5666,7 @@ input.habit-amount {
 @media (max-width: 760px) {
   .finance-view .finance-tabs {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     width: 100%;
   }
 
@@ -6005,7 +6005,7 @@ input.habit-amount {
     max-height: none;
     overflow: visible;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 16px;
     align-items: start;
   }
@@ -6567,7 +6567,7 @@ input.habit-amount {
 /* A very wide screen: three habit cards across. */
 @media (min-width: 1800px) {
   .habit-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
@@ -6683,7 +6683,7 @@ input.habit-amount {
 }
 
 .health-group .field-row.health-row-3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .workout-today {
@@ -6892,7 +6892,7 @@ input.habit-amount {
 }
 
 .trip-row-3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .trip-lines {
@@ -7273,7 +7273,7 @@ input.habit-amount {
 /* ---------- Desktop Dashboard: tiles you can move, resize and hide (Step 46) ---------- */
 .dash-tiles {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
   align-items: start;
 }
@@ -7357,11 +7357,11 @@ input.habit-amount {
   box-shadow: 4px 0 0 var(--accent);
 }
 
-.dash-tile[data-size='3'].drop-before {
+.dash-tile[data-size='4'].drop-before {
   box-shadow: 0 -4px 0 var(--accent);
 }
 
-.dash-tile[data-size='3'].drop-after {
+.dash-tile[data-size='4'].drop-after {
   box-shadow: 0 4px 0 var(--accent);
 }
 
@@ -7568,6 +7568,370 @@ input.habit-amount {
   cursor: pointer;
 }
 
+/* ---------- Desktop Dashboard: statement-style cards (Step 49) ---------- */
+/* Gold labels and lines; the original dark look has no gold, so these fall back to a soft one. */
+.dashboard {
+  --dash-gold: var(--gold, #c9a66b);
+  --dash-gold-text: var(--gold-text, #d8b97f);
+  --dash-ink: var(--sidebar);
+  --dash-on-ink: #f3ecdc;
+  --dash-on-ink-muted: #a9b2c4;
+}
+
+.dash-kpi-card .dash-card-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.dash-kpi p {
+  margin: 0;
+}
+
+.dash-kpi-label {
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--dash-gold-text);
+}
+
+.dash-kpi-value {
+  margin-top: 4px !important;
+  font-size: 30px;
+  line-height: 1.15;
+  font-weight: 600;
+  font-variant-numeric: lining-nums tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dash-kpi-cents {
+  font-size: 0.58em;
+  color: var(--text-muted);
+}
+
+.dash-kpi-caption {
+  margin-top: 2px !important;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.dash-kpi-caption.tone-up {
+  color: var(--success);
+}
+
+.dash-kpi-caption.tone-down,
+.dash-kpi-caption.tone-danger {
+  color: var(--danger);
+}
+
+.dash-kpi-caption.tone-warning {
+  color: var(--warning);
+}
+
+/* The Net worth card is navy, like a bank statement's cover. */
+.dash-card.is-dark {
+  background: var(--dash-ink);
+  border-color: var(--dash-ink);
+  color: var(--dash-on-ink);
+}
+
+.dash-card.is-dark .dash-kpi-label {
+  color: var(--dash-gold);
+}
+
+.dash-card.is-dark .dash-kpi-cents,
+.dash-card.is-dark .dash-kpi-caption {
+  color: var(--dash-on-ink-muted);
+}
+
+.dash-card.is-dark .dash-kpi-caption.tone-up {
+  color: #8fd1ad;
+}
+
+.dash-card.is-dark .dash-kpi-caption.tone-down {
+  color: #f0a3a3;
+}
+
+/* Profit & loss: income and spending bars, then the net under a rule. */
+.dash-pl {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.dash-pl-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) 96px;
+  align-items: center;
+  gap: 10px;
+}
+
+.dash-pl-row.is-net {
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+  font-weight: 700;
+}
+
+.dash-pl-track {
+  height: 14px;
+}
+
+.dash-pl-fill {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+}
+
+.dash-pl-fill.is-income {
+  background: var(--series-income);
+}
+
+.dash-pl-fill.is-spending {
+  background: var(--series-spending);
+}
+
+.dash-pl-amount {
+  text-align: right;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-pl-amount.tone-up {
+  color: var(--success);
+}
+
+.dash-pl-amount.tone-danger {
+  color: var(--danger);
+}
+
+/* The last few months as two lines. */
+.dash-trend {
+  margin: 14px 0 0;
+}
+
+.dash-trend-plot {
+  position: relative;
+  height: 120px;
+  margin-left: 40px;
+}
+
+.dash-trend-plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.dash-trend-tick {
+  position: absolute;
+  left: -40px;
+  width: 34px;
+  transform: translateY(-50%);
+  text-align: right;
+  font-size: 10.5px;
+  color: var(--text-faint);
+}
+
+.dash-trend-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.dash-trend-area {
+  fill: var(--series-income);
+  opacity: 0.08;
+}
+
+.dash-trend-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.dash-trend-line.is-income {
+  stroke: var(--series-income);
+}
+
+.dash-trend-line.is-spending {
+  stroke: var(--series-spending);
+  stroke-dasharray: 5 4;
+}
+
+.dash-trend-months {
+  display: flex;
+  justify-content: space-between;
+  margin: 6px 0 0 40px;
+  font-size: 10.5px;
+  color: var(--text-faint);
+}
+
+.dash-trend-legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.dash-key {
+  display: inline-block;
+  width: 16px;
+  height: 0;
+  border-top: 2px solid var(--series-income);
+}
+
+.dash-key.is-spending {
+  margin-left: 8px;
+  border-top: 2px dashed var(--series-spending);
+}
+
+.dash-trend-span {
+  margin-left: auto;
+  color: var(--text-faint);
+}
+
+/* Where it went: a ring with the total in the middle. */
+.dash-ring {
+  position: relative;
+  width: 140px;
+  height: 140px;
+  margin: 2px auto 12px;
+}
+
+.dash-ring svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: rotate(0deg);
+}
+
+.dash-ring-track,
+.dash-ring-arc {
+  fill: none;
+  stroke-width: 5;
+}
+
+.dash-ring-track {
+  stroke: var(--surface-2);
+}
+
+.dash-ring-arc.is-1 {
+  stroke: var(--cat-1);
+}
+
+.dash-ring-arc.is-2 {
+  stroke: var(--cat-2);
+}
+
+.dash-ring-arc.is-3 {
+  stroke: var(--cat-3);
+}
+
+.dash-ring-arc.is-4 {
+  stroke: var(--cat-4);
+}
+
+.dash-ring-arc.is-other {
+  stroke: var(--cat-other);
+}
+
+.dash-ring-total {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.dash-over-tag {
+  color: var(--danger);
+  font-size: 11.5px;
+}
+
+/* Goals: the adviser's note on navy, then each goal with a thin bar. */
+.dash-adviser {
+  margin: 0 0 14px;
+  padding: 14px 18px;
+  border-radius: 4px;
+  background: var(--dash-ink);
+  color: var(--dash-on-ink);
+}
+
+.dash-adviser .dash-kpi-label {
+  margin: 0;
+  color: var(--dash-gold);
+}
+
+.dash-adviser-text {
+  margin: 6px 0 0;
+  font-size: 15.5px;
+  line-height: 1.4;
+}
+
+.dash-goals {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.dash-goal-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.dash-goal-name {
+  font-weight: 650;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dash-goal-amount {
+  flex: none;
+  font-size: 12px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-goal-track {
+  height: 5px;
+  margin-top: 6px;
+  background: var(--surface-2);
+}
+
+.dash-goal-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.dash-goal-fill.is-done {
+  background: var(--dash-gold);
+}
+
+/* A narrower computer screen: 2 columns, and wider tiles take the whole row. */
+@media (min-width: 761px) and (max-width: 1199px) {
+  .dash-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dash-tile[data-size='3'],
+  .dash-tile[data-size='4'] {
+    grid-column: 1 / -1 !important;
+  }
+}
+
 /* ==========================================================
    LOOK: NAVY & GOLD (Step 48). Chosen in Settings → Look; it is the default.
    Cream pages, off-white cards, a navy sidebar and tab bar, gold labels, and a
@@ -7731,4 +8095,17 @@ input.habit-amount {
 :root[data-look='wealth'] .filter-chip {
   color: color-mix(in srgb, var(--chip) 50%, #14213d);
   background: color-mix(in srgb, var(--chip) 18%, transparent);
+}
+
+/* Step 49: the Dashboard's statement-style cards use the serif for numbers and the note,
+   square-ish corners, and gold small-capital links. */
+:root[data-look='wealth'] .dash-kpi-value,
+:root[data-look='wealth'] .dash-ring-total,
+:root[data-look='wealth'] .dash-adviser-text {
+  font-family: var(--font-serif);
+  font-weight: 500;
+}
+
+:root[data-look='wealth'] .dashboard .dash-card {
+  border-radius: 4px;
 }

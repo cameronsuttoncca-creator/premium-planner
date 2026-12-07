@@ -24,8 +24,9 @@ import { ArrowIcon, ClockIcon, PencilIcon, PlusIcon, RepeatIcon } from './Icons'
 import { Modal } from './Modal'
 import { useFolds } from '../hooks/useFolds'
 import { addMonths, budgetMonth } from '../lib/budget'
-import { recentMonths } from '../lib/dashMoney'
+import { adviceForDay, recentMonths } from '../lib/dashMoney'
 import { AccountsCard, CashFlowCard, IncomeSpendingCard, PeriodSelect, SpendingCard } from './DashMoney'
+import { AdviserNote, BillsHeadline, GoalsList, IncomeHeadline, NetWorthHeadline, ProfitLoss, SpendingHeadline, WhereItWent } from './DashHeadline'
 
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
@@ -39,13 +40,14 @@ const SECTIONS = ['Today', 'Your stats', 'Bills & payments', 'Important dates', 
 const OLDER_SECTIONS = SECTIONS.filter((s) => s !== 'Money insights' && s !== 'Important dates')
 const HiddenContext = createContext(null)
 
-function Card({ title, action, period, className = '', children, label, testId }) {
+function Card({ title, action, period, className = '', children, label, testId, lead }) {
   const hidden = useContext(HiddenContext)
   if (title && hidden?.isFolded(title)) return null
   const desk = hidden && !hidden.narrow // on a computer the link sits at the bottom of the card
   const corner = desk ? period : action
   return (
     <section className={`dash-card ${className}`} aria-label={label ?? title} data-testid={testId}>
+      {lead}
       {(title || corner) && (
         <header className="dash-card-head">
           {title && <h2>{title}</h2>}
@@ -479,6 +481,62 @@ export function DashboardView({
     </Card>
   )
 
+  // Step 49: the headline cards, Profit & loss, Where it went, and Goals with the adviser's note.
+  const monthNow = budgetMonth(budget, thisMonth)
+  const monthBefore = budgetMonth(budget, addMonths(thisMonth, -1))
+  const sixMonths = recentMonths(budget, thisMonth)
+  const netWorthCard = (
+    <Card label="Net worth" className="dash-kpi-card is-dark" testId="dash-card-net-worth">
+      <NetWorthHeadline netWorth={budget.netWorth} />
+    </Card>
+  )
+  const incomeCard = (
+    <Card label="Income" className="dash-kpi-card" testId="dash-card-income">
+      <IncomeHeadline summary={monthNow} lastMonth={monthBefore} />
+    </Card>
+  )
+  const spentCard = (
+    <Card label="Spending" className="dash-kpi-card" testId="dash-card-spent">
+      <SpendingHeadline summary={monthNow} />
+    </Card>
+  )
+  const billsDueCard = (
+    <Card label="Bills to pay" className="dash-kpi-card" testId="dash-card-bills-due">
+      <BillsHeadline total={totalOf(bills)} count={bills.length} hasMissing={bills.some((b) => b.amount == null) && bills.some((b) => b.amount != null)} />
+    </Card>
+  )
+  const pnlCard = (
+    <Card
+      title="Profit & loss"
+      label="Profit and loss"
+      testId="dash-card-pnl"
+      period={<PeriodSelect value={flowOffset} onChange={setFlowOffset} label="Profit and loss period" />}
+      action={<LinkButton onClick={() => onNavigate('report')}>Open Monthly Report</LinkButton>}
+    >
+      <ProfitLoss summary={flowMonth} months={sixMonths} />
+    </Card>
+  )
+  const whereCard = (
+    <Card
+      title="Where it went"
+      testId="dash-card-where"
+      period={<PeriodSelect value={spendOffset} onChange={setSpendOffset} label="Where it went period" />}
+      action={<LinkButton onClick={() => onNavigate('budget')}>Open Budget</LinkButton>}
+    >
+      <WhereItWent summary={spendMonth} />
+    </Card>
+  )
+  const goalsCard = (
+    <Card
+      title="Goals"
+      testId="dash-card-goals"
+      lead={<AdviserNote line={adviceForDay(budget.insights, today)} />}
+      action={<LinkButton onClick={() => onNavigate('finance')}>Open Other Financials</LinkButton>}
+    >
+      <GoalsList goals={budget.goals} />
+    </Card>
+  )
+
   const layout = layoutOf(dashboard)
 
   return (
@@ -567,6 +625,13 @@ export function DashboardView({
             editing={editingDash}
             onChange={onDashboard}
             cards={{
+              'net-worth': netWorthCard,
+              income: incomeCard,
+              spent: spentCard,
+              'bills-due': billsDueCard,
+              pnl: pnlCard,
+              where: whereCard,
+              goals: goalsCard,
               today: todayCard,
               'cash-flow': cashFlowCard,
               accounts: accountsCard,

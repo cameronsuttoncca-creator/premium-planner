@@ -1,39 +1,49 @@
 // The desktop Dashboard layout (Step 46): which tiles show, in what order, and how wide.
 //
 // Saved in the data as `dashboard`: null means the starting layout; otherwise
-// { tiles: [{ id, size, height? }], hidden: [id], lineUp? }. The grid has 3 columns; size
-// is how many a tile spans (1 Small, 2 Medium, 3 Large). height (Step 47) is a set height
+// { v, tiles: [{ id, size, height? }], hidden: [id], lineUp? }. Step 49: the grid has 4
+// columns; size is how many a tile spans (1 Small, 2 Medium, 3 Large, 4 Full). v is the
+// layout version: a layout saved before Step 49 (no v) is replaced once by the new starting layout. height (Step 47) is a set height
 // in pixels, or missing for "Fit" (as tall as its content). lineUp stretches Fit tiles to
 // the tallest tile in their row. Tiles fill each row left to right in order,
 // and a tile that doesn't fit what's left of a row starts the next row (as the browser's
 // grid places them). The phone's Home has its own settings and doesn't use this.
 
-export const COLUMNS = 3
+export const COLUMNS = 4
+export const LAYOUT_VERSION = 2
 
 export const SIZES = [
   { id: 1, label: 'Small' },
   { id: 2, label: 'Medium' },
   { id: 3, label: 'Large' },
+  { id: 4, label: 'Full' },
 ]
 
-/** Every desktop tile, in the starting order, with its starting size. */
+/** Every desktop tile, in the starting order, with its starting size. `hidden` ones start in "Hidden tiles". */
 export const DASH_TILES = [
-  { id: 'today', name: 'Today', size: 1 },
-  { id: 'cash-flow', name: 'Cash flow', size: 1 },
-  { id: 'accounts', name: 'Accounts', size: 1 },
-  { id: 'dates', name: 'Important dates', size: 1 },
-  { id: 'spending', name: 'Spending', size: 1 },
-  { id: 'income-spending', name: 'Income vs spending', size: 1 },
-  { id: 'health', name: 'Health', size: 1 },
-  { id: 'bills', name: 'Bills & payments', size: 1 },
-  { id: 'insights', name: 'Money insights', size: 1 },
-  { id: 'travel', name: 'Next trip', size: 1 },
-  { id: 'finance', name: 'Other Financials', size: 1 },
-  { id: 'stats', name: 'Your stats', size: 1 },
-  { id: 'week', name: 'This week', size: 3 },
-  { id: 'habits', name: 'Habits & routines', size: 1 },
-  { id: 'projects', name: 'Projects', size: 1 },
-  { id: 'waiting', name: 'Waiting on others', size: 1 },
+  { id: 'net-worth', name: 'Net worth', size: 1 },
+  { id: 'income', name: 'Income', size: 1 },
+  { id: 'spent', name: 'Spending', size: 1 },
+  { id: 'bills-due', name: 'Bills to pay', size: 1 },
+  { id: 'pnl', name: 'Profit & loss', size: 2 },
+  { id: 'where', name: 'Where it went', size: 1 },
+  { id: 'goals', name: "Goals & adviser's note", size: 1 },
+  { id: 'bills', name: 'Bills & payments', size: 2 },
+  { id: 'today', name: 'Today', size: 2 },
+  { id: 'cash-flow', name: 'Cash flow', size: 1, hidden: true },
+  { id: 'accounts', name: 'Accounts', size: 1, hidden: true },
+  { id: 'dates', name: 'Important dates', size: 1, hidden: true },
+  { id: 'spending', name: 'Spending by category', size: 1, hidden: true },
+  { id: 'income-spending', name: 'Income vs spending', size: 1, hidden: true },
+  { id: 'health', name: 'Health', size: 1, hidden: true },
+  { id: 'insights', name: 'Money insights', size: 1, hidden: true },
+  { id: 'travel', name: 'Next trip', size: 1, hidden: true },
+  { id: 'finance', name: 'Other Financials', size: 1, hidden: true },
+  { id: 'stats', name: 'Your stats', size: 1, hidden: true },
+  { id: 'week', name: 'This week', size: 4, hidden: true },
+  { id: 'habits', name: 'Habits & routines', size: 2, hidden: true },
+  { id: 'projects', name: 'Projects', size: 1, hidden: true },
+  { id: 'waiting', name: 'Waiting on others', size: 1, hidden: true },
 ]
 
 const KNOWN = new Map(DASH_TILES.map((t) => [t.id, t]))
@@ -54,14 +64,20 @@ export function snapHeight(px) {
 const cleanSize = (size, fallback) => (Number.isInteger(size) && size >= 1 && size <= COLUMNS ? size : fallback)
 
 /** The starting layout. */
-export const defaultLayout = () => ({ tiles: DASH_TILES.map(({ id, size }) => ({ id, size })), hidden: [] })
+export const defaultLayout = () => ({
+  v: LAYOUT_VERSION,
+  tiles: DASH_TILES.map(({ id, size }) => ({ id, size })),
+  hidden: DASH_TILES.filter((t) => t.hidden).map((t) => t.id),
+  lineUp: true,
+})
 
 /**
  * Check and clean a saved layout. Unknown tiles are dropped, repeats removed, and any tile
- * added to the app later appears at the end. Returns null for "the starting layout".
+ * added to the app later appears at the end. Returns null for "the starting layout"
+ * (also for a layout from before Step 49, which had 3 columns).
  */
 export function normalizeDashLayout(raw) {
-  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.tiles)) return null
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.tiles) || raw.v !== LAYOUT_VERSION) return null
   const seen = new Set()
   const tiles = []
   for (const t of raw.tiles) {
@@ -74,7 +90,8 @@ export function normalizeDashLayout(raw) {
   }
   for (const t of DASH_TILES) if (!seen.has(t.id)) tiles.push({ id: t.id, size: t.size })
   const hidden = [...new Set((Array.isArray(raw.hidden) ? raw.hidden : []).filter((id) => KNOWN.has(id)))]
-  return raw.lineUp === true ? { tiles, hidden, lineUp: true } : { tiles, hidden }
+  const layout = { v: LAYOUT_VERSION, tiles, hidden }
+  return raw.lineUp === true ? { ...layout, lineUp: true } : layout
 }
 
 /** The layout to use (the saved one, or the starting one). */
@@ -181,5 +198,5 @@ export function setLineUp(layout, on) {
 export function showTile(layout, id) {
   if (!layout.hidden.includes(id)) return layout
   const tile = layout.tiles.find((t) => t.id === id)
-  return { tiles: [...layout.tiles.filter((t) => t.id !== id), tile], hidden: layout.hidden.filter((h) => h !== id) }
+  return { ...layout, tiles: [...layout.tiles.filter((t) => t.id !== id), tile], hidden: layout.hidden.filter((h) => h !== id) }
 }

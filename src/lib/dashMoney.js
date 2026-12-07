@@ -27,3 +27,44 @@ export function recentMonths(budget, month, count = 6) {
   }
   return list
 }
+
+// ---------- Step 49: the Dashboard's headline cards, goals and adviser's note ----------
+
+/**
+ * How net worth changed since the last month-end in the history: { change, since } or null.
+ * Month-ends with the same net worth as now (this month's own row) are skipped.
+ */
+export function netWorthChange(netWorth) {
+  if (netWorth?.netWorth == null) return null
+  const history = netWorth.history ?? []
+  let i = history.length - 1
+  while (i > 0 && cents(history[i].netWorth) === cents(netWorth.netWorth)) i--
+  const last = history[i]
+  if (!last) return null
+  return { change: (cents(netWorth.netWorth) - cents(last.netWorth)) / 100, since: last.month }
+}
+
+/** The percentage change from `before` to `now` (rounded), or null when there's nothing to compare with. */
+export function percentChange(now, before) {
+  if (!before || before <= 0 || now == null) return null
+  return Math.round(((now - before) / before) * 100)
+}
+
+/** One line from the spreadsheet's Financial insights, a different one each day (the same all day). */
+export function adviceForDay(insights, dayKey) {
+  const lines = insights?.bullets ?? []
+  if (!lines.length) return null
+  const [y, m, d] = dayKey.split('-').map(Number)
+  const day = Math.floor(Date.UTC(y, m - 1, d) / 86_400_000)
+  return lines[day % lines.length]
+}
+
+/** Savings goals with how far along each one is (0 to 100). */
+export function goalProgress(goals, count = 4) {
+  return (goals?.items ?? []).slice(0, count).map((g) => {
+    const target = g.target ?? 0
+    const saved = g.current ?? 0
+    const percent = target > 0 ? Math.max(0, Math.min(100, Math.round((saved / target) * 100))) : 0
+    return { name: g.name, saved, target, percent, done: target > 0 && saved >= target }
+  })
+}
