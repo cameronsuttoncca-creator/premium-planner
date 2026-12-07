@@ -87,6 +87,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D66 | Dashboard tile heights | Computer only. Every tile starts on **Fit** (as tall as its content, as before). In Edit Dashboard, **drag a tile's bottom edge** (a small bar) to set its height; it snaps to 20-pixel steps, between 100 and 1,400 pixels. Each tile's bar also has **− / +** (40 pixels shorter or taller; − greys out at the smallest height) and **Fit**. When a tile is shorter than its content, the content **scrolls inside the tile** and the "Open …" link stays at the bottom. A **Line up rows** switch in the edit bar stretches every Fit tile to the tallest tile in its row (tiles with a set height keep it). Heights and the switch are saved with the layout (synced); Reset clears them. Data version 13 | Approved by Cameron (drag the bottom edge; scroll inside; a Line up rows switch) |
 | D67 | Navy & gold look | Phone and computer. Cameron picked a mix of two design mock-ups (a bookkeeping-style layout in private-bank colours) and asked for the colours first. **Settings → Look** has two choices: **Navy & gold** (the new default: cream pages, off-white cards, a navy sidebar, phone top bar and tab bar, a navy highlight colour, gold for small capital-letter labels and the page you're on) and **Dark navy** (the original look, unchanged). **A serif font** (Iowan Old Style / Palatino / Georgia, already on every device, nothing installed) for page titles, card titles and big numbers; lists, buttons, tables and forms keep the usual font. Category labels are darkened a little on cream so they stay readable. The choice is saved with your data, so it syncs. Data version stays 13 (older data simply gets Navy & gold). On a phone the Look card starts folded, and folded Settings cards are slightly slimmer so every title still fits on the first screen. Only colours and fonts changed: no layouts or features | Approved by Cameron ("Switch in Settings", "Computer and phone", "Page titles, card titles and big numbers") |
 | D68 | Statement-style Dashboard (computer) | Computer only; the phone's Home is unchanged. Cameron asked for the Dashboard to follow their favourite mock-up. The tile grid is now **4 columns** (sizes Small, Medium, Large and **Full**; on a screen narrower than 1200 px it shows 2 columns). The new starting layout: four **headline cards** (Net worth on navy, Income, Spending, Bills to pay), **Profit & loss** (income and spending bars, the net, and income vs spending lines for the last 6 months), **Where it went** (a ring of spending by category), the **Adviser's note** (its own navy tile: one line from the spreadsheet's Financial insights, a different one each day; at first it sat on top of Goals, and Cameron asked for it to be its own tile) and **Goals**. Row 3 is Bills & payments, Goals and Today until Step 50 replaces them. Every card is still a tile you can move, resize or hide; **Line up rows starts on**. The older tiles (Health, Habits, This week, Projects, Waiting, Your stats, Next trip, Accounts, Important dates, Other Financials, plus Cash flow, Spending by category, Income vs spending and Money insights, which the new cards replace) start in **Hidden tiles**. A layout saved before this step is replaced once by the new one (a layout version mark, so no data version change: it stays 13); Reset brings the new layout back. Net worth change is measured from the last month-end in the Net Worth Tracker that differs from today's figure | Approved by Cameron ("Keep editing", "Hidden but available", "Spreadsheet's insights", "Computer only for now") |
+| D69 | Bills this month, Statement and Today's agenda (computer Dashboard) | Computer only. **Bills this month** (2 columns): a ledger-style table of this month's bills, still to pay first (overdue ones from earlier included, and later repeats), each with a status (**Overdue**, **Autopay**, **Due soon** = within 7 days, **Upcoming**), then the ones **Paid** this month; underneath, **Still to pay this month** and **Paid so far**. **Statement**: opening net worth (the last month-end in the Net Worth Tracker that differs from today) + this month's income − this month's spending ± **other changes** (worked out as the difference: interest, balance updates, anything not in your transactions) = **net worth today**. **Today's agenda**: today's tasks (timed ones first, with a tick to finish them), important dates today and bills due today in one list, with a small label each; tasks done today go last. New starting layout (replacing the saved layout once more, as agreed): row 3 is Bills this month, Statement, Today's agenda; **Goals is full width** in row 4 with goals side by side. The old Bills & payments and Today tiles start in Hidden tiles | Approved by Cameron ("Full-width row 4", "Tasks, bills and dates", "Replace it once more") |
 | D13 | Spreadsheet task import | One-time import of all 25 tasks (Scheduled Date → due date, Description → notes, Task ID + repeat info noted in notes). The import file is kept **out of** the public repo | Personal financial details must never be in public code |
 
 **Small decisions Claude made (please review; easy to change):**
@@ -243,7 +244,8 @@ A personal productivity and life-management app: **one place to manage the impor
 | 47 | Dashboard tile heights: drag the bottom edge (or − / +), Fit, scroll inside, Line up rows switch | ✅ Built & tested |
 | 48 | Navy & gold look (Settings → Look, with Dark navy kept), serif titles and big numbers, phone and computer | ✅ Built & tested |
 | 49 | Statement-style computer Dashboard: 4-column tiles, headline cards (Net worth, Income, Spending, Bills to pay), Profit & loss, Where it went, the Adviser's note (its own tile, 0.51.1), Goals; older tiles start hidden | ✅ Built & tested |
-| 50 | Next: Bills to pay table (status labels, "Still to pay this month"), Statement (opening net worth → income → spending → other changes → net worth today), Today's agenda | ⏳ Next |
+| 50 | Computer Dashboard: Bills this month table (status labels, Still to pay this month), Statement (opening net worth → income → spending → other changes → net worth today), Today's agenda; Goals full width | ✅ Built & tested |
+| 51 | Next: ideas discussed but not approved: the Budget page envelopes redesign, a phone version of the new Dashboard | ⏳ Discuss first |
 
 ---
 
@@ -297,7 +299,7 @@ premium-planner/
     │   ├── Report.jsx      ← Monthly Report page (the spreadsheet's Monthly Reports tab as cards) and its Year view
     │   ├── NetWorthChart.jsx ← the net worth line chart (hover, keyboard, table view)
     │   ├── DashMoney.jsx   ← computer Dashboard money cards: Cash flow, Spending, Income vs spending, Accounts
-    │   ├── DashHeadline.jsx ← computer Dashboard statement cards (Step 49): headline numbers, Profit & loss, Where it went, the Adviser's note and Goals
+    │   ├── DashHeadline.jsx ← computer Dashboard statement cards (Steps 49–50): headline numbers, Profit & loss, Where it went, the Adviser's note, Goals, Bills this month, Statement, Today's agenda
     │   ├── UpcomingSide.jsx ← computer Upcoming page's side cards: At a glance, Next 14 days chart
     │   ├── TodaySide.jsx  ← computer Today page's side cards: Progress, Your day timeline
     │   ├── BillsSide.jsx  ← computer Bills page's side cards: This month, Next 6 months chart, Subscriptions
@@ -322,7 +324,7 @@ premium-planner/
         ├── constants.js    ← priorities & statuses
         ├── categories.js   ← category rules (starting 11, add/edit/reorder/delete)
         ├── categories.test.js ← tests for categories & the version 3 upgrade (12 checks)
-        ├── bills.js        ← bill rules (Paid/Undo, month totals, coming up, recurring, paid history, moving from tasks, import, next 6 months, "in X days", subscriptions and price history)
+        ├── bills.js        ← bill rules (Paid/Undo, month totals, this month's bills with a status each, coming up, recurring, paid history, moving from tasks, import, next 6 months, "in X days", subscriptions and price history)
         ├── dashLayout.js   ← desktop Dashboard layout rules (starting layout, placing tiles in rows, move, nudge, resize, heights, Line up rows, hide/show)
         ├── dashLayout.test.js ← tests for the Dashboard layout (9 checks)
         ├── look.test.js    ← tests for the Look setting (4 checks)
@@ -333,7 +335,7 @@ premium-planner/
         ├── chores.js       ← reading a chores import file and working out what it adds (routine steps, repeating tasks)
         ├── chores.test.js  ← tests for the chores import (3 checks)
         ├── importantDates.js ← important date rules (countdown, reminders, Done/Undo, yearly, Planner days, import)
-        ├── bills.test.js   ← tests for bills & money (10 checks)
+        ├── bills.test.js   ← tests for bills & money (12 checks)
         ├── money.js        ← reading and showing dollar amounts
         ├── budget.js       ← budget rules (plans, month totals, statuses, CSV + plan import)
         ├── budget.test.js  ← tests for the budget & the version 5 upgrade (16 checks)
@@ -347,8 +349,8 @@ premium-planner/
         ├── finance.js      ← reads the Net Worth, Debt Payoff, Savings and Financial Goals tabs
         ├── moneyTabs.js    ← reads Account Balances, Financial Overview, Income/Expense Tracker, Annual Financial Summary and Main Dashboard insights
         ├── moneyTabs.test.js ← tests for reading those tabs (11 checks)
-        ├── dashMoney.js    ← numbers for those cards (biggest spending categories, recent months, net worth change, goal progress, the day's adviser's note)
-        ├── dashMoney.test.js ← tests for them (6 checks)
+        ├── dashMoney.js    ← numbers for those cards (biggest spending categories, recent months, net worth change, goal progress, the day's adviser's note, the Statement)
+        ├── dashMoney.test.js ← tests for them (7 checks)
         ├── chart.js        ← small helpers shared by the charts (round-number side labels)
         ├── finance.test.js ← tests for reading those tabs (10 checks)
         ├── appInstall.js   ← starts the offline helper, spots new versions, the Install button
@@ -357,8 +359,8 @@ premium-planner/
         ├── habits.test.js  ← tests for habits, routines & the version 4 upgrade (18 checks)
         ├── dates.js        ← date helpers
         ├── tasks.js        ← sorting, grouping & completing rules
-        ├── dashboard.js    ← numbers behind the Dashboard cards (up next, streak, bills…)
-        ├── dashboard.test.js ← tests for the Dashboard (9 checks)
+        ├── dashboard.js    ← numbers behind the Dashboard cards (up next, streak, today's agenda…)
+        ├── dashboard.test.js ← tests for the Dashboard (10 checks)
         ├── planner.js      ← week/month dates, repeat previews, moving tasks
         ├── planner.test.js ← tests for the planner (13 checks)
         ├── upcoming.js     ← Upcoming on a computer: split by day, Next 14 days, At a glance
@@ -529,6 +531,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 48 | Dec 7, 2026 | Navy & gold look (new default) with a Settings → Look switch back to Dark navy; serif page titles, card titles and big numbers; phone and computer; 281 logic checks, 216 browser checks |
 | Step 49 | Dec 7, 2026 | Statement-style computer Dashboard in 4 columns: headline cards, Profit & loss, Where it went, Goals with the adviser's note; older tiles start hidden; 286 logic checks, 216 browser checks |
 | Step 49 fix | Dec 7, 2026 | The Adviser's note is its own tile (row 2, beside Where it went); Goals moves to row 3 beside Bills & payments and Today; 286 logic checks, 216 browser checks |
+| Step 50 | Dec 7, 2026 | Computer Dashboard: Bills this month table with statuses and Still to pay this month, the Statement, Today's agenda; Goals full width; layout replaced once more; 290 logic checks, 216 browser checks |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
@@ -537,7 +540,8 @@ All data carries a `version` number so future upgrades can convert old data safe
 
 - **Desktop redesign:** every page has its new layout (Steps 27–37). Colours: Navy & gold by default (Step 48), or Dark navy in Settings → Look.
 - **Look:** an older copy of the app doesn't know about the Look setting and would drop it when it syncs, so press Reload on every device after this update. Category colours were picked for the dark look; on cream their labels are darkened automatically, but very pale colours may still look faint. The serif font is whichever the device has (Iowan Old Style on Apple devices, Palatino or Georgia elsewhere), so titles look slightly different on each.
-- **Statement Dashboard (Step 49):** your own Dashboard layout was replaced once by the new starting layout (as agreed); bring any older tile back from Edit Dashboard → Hidden tiles. Press Reload on every computer after this update: an older copy of the app doesn't know the new tiles and, if it syncs, the layout starts over again from the new starting one. The four headline cards always show this month (Profit & loss and Where it went have a This month / Last month switch). Bills to pay counts bills due in the next 14 days (Step 50 adds "Still to pay this month"). The adviser's note needs the Main Dashboard's Financial insights lines; Net worth and Goals need the Net Worth Tracker and Financial Goals tabs. Between 761 and 1199 px wide the grid shows 2 columns, and the arrow buttons still move tiles as if there were 4. In edit mode a Small tile's buttons take two lines. If you saved a layout of your own before 0.51.1, the Adviser's note tile appears at the end of it (Reset gives the new arrangement). Bills & payments is 1 column wide for now, so long bill names are shortened until Step 50's wider bills table.
+- **Statement Dashboard (Step 49):** your own Dashboard layout was replaced once by the new starting layout (as agreed); bring any older tile back from Edit Dashboard → Hidden tiles. Press Reload on every computer after this update: an older copy of the app doesn't know the new tiles and, if it syncs, the layout starts over again from the new starting one. The four headline cards always show this month (Profit & loss and Where it went have a This month / Last month switch). Bills to pay counts bills due in the next 14 days (Step 50 adds "Still to pay this month"). The adviser's note needs the Main Dashboard's Financial insights lines; Net worth and Goals need the Net Worth Tracker and Financial Goals tabs. Between 761 and 1199 px wide the grid shows 2 columns, and the arrow buttons still move tiles as if there were 4. In edit mode a Small tile's buttons take two lines. Step 50 replaced the saved layout once more (as agreed); the old Bills & payments and Today tiles are in Hidden tiles.
+- **Bills this month, Statement, agenda (Step 50):** "Due soon" means within 7 days; a bill on autopay shows Autopay instead (it pays itself), unless it's overdue. A repeating bill paid this month shows once as Paid and again for any later date this month. The Statement's opening figure is the last month-end in the Net Worth Tracker that differs from today's; if the tracker is a month or more behind, "Other changes" also holds the months in between. Income and spending are this calendar month's transactions. The agenda shows today only: overdue tasks stay in the alert above the cards. Ticking a task in the agenda works like ticking it anywhere else.
 - **Dashboard heights:** after this update, data saved by version 13 can't be opened by an older copy of the app, so press Reload on every device before syncing. A set height is in pixels, so the same tile can show a little more or less on a different screen or zoom. Dragging the bottom edge needs a mouse; with a keyboard, use − and +. On a short tile, scroll inside it to see the rest.
 - **Desktop Dashboard:** after this update, data saved by version 12 can't be opened by an older copy of the app, so press Reload on every device before syncing. The starting layout puts tiles in rows, so a short tile beside a tall one leaves some empty space below it (the old layout stacked cards in three columns); move or resize tiles to taste. Dragging needs a mouse; with a keyboard, use the arrow buttons. One layout for all computers (synced); the phone's Home is set separately with Edit Home. The Budget summary card stays phone-only.
 - **Transactions:** after this update, data saved by version 11 can't be opened by an older copy of the app, so press Reload on every device before syncing. Accounts and notes appear after the next spreadsheet refresh (or the next CSV import); until then they're blank. View only: add or change transactions in the spreadsheet. The list shows one month at a time (search doesn't look across months). Filters reset when you leave the Budget page.

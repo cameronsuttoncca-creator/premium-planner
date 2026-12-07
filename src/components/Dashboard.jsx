@@ -6,7 +6,7 @@ import { DashEditBar, DashTiles } from './DashTiles'
 import { createContext, useContext, useState } from 'react'
 import { formatDueLabel, formatLongDate, fromDateKey, greetingFor, todayKey } from '../lib/dates'
 import { countCompletedThisWeek, getTodayGroups } from '../lib/tasks'
-import { clockKey, completedPerDay, streak, upNext, waitingTasks, weekSummary } from '../lib/dashboard'
+import { clockKey, completedPerDay, streak, todayAgenda, upNext, waitingTasks, weekSummary } from '../lib/dashboard'
 import { formatDuration, formatTime, formatTimeRange, plannedTime } from '../lib/time'
 import { projectProgress, splitProjects } from '../lib/projects'
 import { TaskItem } from './TaskItem'
@@ -14,7 +14,7 @@ import { HabitsSummaryCard } from './Habits'
 import { BudgetSummary } from './Budget'
 import { FinanceSummary, MoneyInsights } from './Finance'
 import { formatMoney } from '../lib/money'
-import { billsComingUp, totalOf } from '../lib/bills'
+import { billsComingUp, billsThisMonth, totalOf } from '../lib/bills'
 import { dateStatus, nextDates } from '../lib/importantDates'
 import { healthSummary, isRestDay, plannedWorkout } from '../lib/health'
 import { HealthFacts } from './Health'
@@ -24,9 +24,10 @@ import { ArrowIcon, ClockIcon, PencilIcon, PlusIcon, RepeatIcon } from './Icons'
 import { Modal } from './Modal'
 import { useFolds } from '../hooks/useFolds'
 import { addMonths, budgetMonth } from '../lib/budget'
-import { adviceForDay, recentMonths } from '../lib/dashMoney'
+import { adviceForDay, netWorthStatement, recentMonths } from '../lib/dashMoney'
 import { AccountsCard, CashFlowCard, IncomeSpendingCard, PeriodSelect, SpendingCard } from './DashMoney'
-import { AdviserNote, BillsHeadline, GoalsList, IncomeHeadline, NetWorthHeadline, ProfitLoss, SpendingHeadline, WhereItWent } from './DashHeadline'
+import { AdviserNote, Agenda, BillsHeadline, BillsTable, GoalsList, IncomeHeadline, NetWorthHeadline, ProfitLoss, SpendingHeadline, Statement, WhereItWent } from './DashHeadline'
+import { useCategories } from '../hooks/useCategories'
 
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
@@ -179,7 +180,8 @@ export function DashboardView({
   const streakDays = streak(tasks, today)
   const doneThisWeek = countCompletedThisWeek(tasks, today)
   const activeProjects = splitProjects(projects).active
-  const { onEdit } = itemProps
+  const { onEdit, onToggle } = itemProps
+  const categories = useCategories()
   const hidden = useFolds(HIDDEN_KEY, HIDDEN_AT_FIRST, { all: SECTIONS, older: OLDER_SECTIONS })
   const [editingHome, setEditingHome] = useState(false)
   const [flowOffset, setFlowOffset] = useState(0) // 0 = this month, -1 = last month
@@ -540,6 +542,43 @@ export function DashboardView({
     </Card>
   )
 
+  // Step 50: Bills this month, the Statement and Today's agenda.
+  const billTableCard = (
+    <Card
+      title="Bills this month"
+      testId="dash-card-bill-table"
+      action={<LinkButton onClick={() => onNavigate('bills')}>Open Bills</LinkButton>}
+    >
+      <BillsTable table={billsThisMonth(billList, today)} onOpen={() => onNavigate('bills')} />
+    </Card>
+  )
+  const statementCard = (
+    <Card
+      title="Statement"
+      testId="dash-card-statement"
+      action={<LinkButton onClick={() => onNavigate('finance')}>Open Other Financials</LinkButton>}
+    >
+      <Statement statement={netWorthStatement(budget.netWorth, monthNow)} />
+    </Card>
+  )
+  const agendaCard = (
+    <Card
+      title="Today’s agenda"
+      label="Today's agenda"
+      testId="dash-card-agenda"
+      action={<LinkButton onClick={() => onNavigate('today')}>Open Today</LinkButton>}
+    >
+      <Agenda
+        items={todayAgenda(tasks, billList, dates, today)}
+        categoryLabel={(id) => categories.get(id)?.label}
+        onToggle={onToggle}
+        onEdit={onEdit}
+        onOpenBills={() => onNavigate('bills')}
+        onOpenDates={() => onNavigate('dates')}
+      />
+    </Card>
+  )
+
   const layout = layoutOf(dashboard)
 
   return (
@@ -635,6 +674,9 @@ export function DashboardView({
               pnl: pnlCard,
               where: whereCard,
               adviser: adviserCard,
+              'bill-table': billTableCard,
+              statement: statementCard,
+              agenda: agendaCard,
               goals: goalsCard,
               today: todayCard,
               'cash-flow': cashFlowCard,

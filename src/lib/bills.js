@@ -235,6 +235,39 @@ export function monthSummary(bills, today) {
 }
 
 /**
+ * The computer Dashboard's "Bills this month" table (Step 50):
+ * { rows, stillToPay, paid, unknown }. rows: bills still due this month (overdue ones from
+ * earlier included), then the payments made this month. Each row:
+ * { id, bill, date, amount, status } with status 'overdue' | 'autopay' | 'due-soon' (within
+ * 7 days) | 'upcoming' | 'paid'.
+ */
+export function billsThisMonth(bills, today) {
+  const monthStart = startOfMonth(today)
+  const monthEnd = monthEndOf(monthStart)
+  const statusOf = (item) => {
+    if (item.date < today) return 'overdue'
+    if (item.bill.autopay) return 'autopay'
+    return daysBetween(today, item.date) <= 7 ? 'due-soon' : 'upcoming'
+  }
+  const due = billsBetween(bills, monthStart, monthEnd, today).map((item) => ({
+    id: item.id,
+    bill: item.bill,
+    date: item.date,
+    amount: item.amount,
+    status: statusOf(item),
+  }))
+  const paid = bills
+    .flatMap((b) => b.payments.filter((p) => p.paidOn >= monthStart && p.paidOn <= monthEnd).map((p) => ({ id: p.id, bill: b, date: p.paidOn, amount: p.amount, status: 'paid' })))
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.bill.name.localeCompare(b.bill.name)))
+  return {
+    rows: [...due, ...paid],
+    stillToPay: sum(due.map((r) => r.amount)),
+    paid: sum(paid.map((r) => r.amount)),
+    unknown: due.filter((r) => r.amount == null).length,
+  }
+}
+
+/**
  * What your bills add up to in each of the next `count` months, this month first:
  * [{ month: 'YYYY-MM-01', total, unknown }]. This month counts what's paid plus what's still due;
  * later months count every due date (repeats included).

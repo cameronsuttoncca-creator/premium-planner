@@ -68,3 +68,26 @@ export function goalProgress(goals, count = 4) {
     return { name: g.name, saved, target, percent, done: target > 0 && saved >= target }
   })
 }
+
+// ---------- Step 50: the Statement ----------
+
+/**
+ * Net worth from the last month-end to today: { since, opening, income, spending, other, closing },
+ * or null without a net worth. income and spending are this month's transactions; `other` is
+ * whatever else changed (interest, balance updates, anything not in your transactions).
+ */
+export function netWorthStatement(netWorth, summary) {
+  const change = netWorthChange(netWorth)
+  if (!change) return null
+  const closing = netWorth.netWorth
+  const income = summary.income ?? 0
+  const spending = summary.spent ?? 0
+  return {
+    since: change.since,
+    opening: (cents(closing) - cents(change.change)) / 100,
+    income,
+    spending,
+    other: (cents(change.change) - cents(income) + cents(spending)) / 100,
+    closing,
+  }
+}

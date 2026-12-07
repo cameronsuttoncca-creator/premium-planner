@@ -1,7 +1,9 @@
 // Rules for the Dashboard: the numbers and lists behind each card.
 
 import { addDays, toDateKey } from './dates'
-import { compareTasks, isOpen } from './tasks'
+import { compareTasks, getTodayGroups, isOpen } from './tasks'
+import { billsBetween } from './bills'
+import { datesByDay } from './importantDates'
 import { getPlannerDays, weekDays } from './planner'
 import { endTimeOf, plannedTime } from './time'
 
@@ -89,4 +91,27 @@ export function streak(tasks, today) {
     day = addDays(day, -1)
   }
   return n
+}
+
+/**
+ * Today's agenda for the computer Dashboard (Step 50): today's tasks, bills due today and
+ * important dates today, in one list. Tasks with a time come first (earliest first), then
+ * dates, bills and the other tasks; tasks already done go last.
+ * Each item: { kind: 'task' | 'bill' | 'date', id, title, time?, done?, task?, bill?, amount?, date? }
+ */
+export function todayAgenda(tasks, bills, dates, today) {
+  const { dueToday, doneToday } = getTodayGroups(tasks, today)
+  const asTask = (t) => ({ kind: 'task', id: t.id, title: t.title, time: t.time ?? null, done: t.completed, task: t })
+  const open = dueToday.map(asTask)
+  const timed = open.filter((i) => i.time).sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0))
+  const untimed = open.filter((i) => !i.time)
+  const billItems = billsBetween(bills, today, today, today, { includeOverdue: false }).map((b) => ({
+    kind: 'bill',
+    id: b.id,
+    title: b.bill.name,
+    amount: b.amount,
+    bill: b.bill,
+  }))
+  const dateItems = (datesByDay(dates, today, today)[today] ?? []).map((d) => ({ kind: 'date', id: d.id, title: d.title, date: d }))
+  return [...timed, ...dateItems, ...billItems, ...untimed, ...doneToday.map(asTask)]
 }

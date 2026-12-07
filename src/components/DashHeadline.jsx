@@ -266,3 +266,151 @@ export function GoalsList({ goals }) {
     </ul>
   )
 }
+
+// ---------- Step 50: Bills this month, Statement, Today's agenda ----------
+
+const STATUS = {
+  overdue: 'Overdue',
+  autopay: 'Autopay',
+  'due-soon': 'Due soon',
+  upcoming: 'Upcoming',
+  paid: 'Paid',
+}
+const shortDate = (key) => {
+  const [y, m, d] = key.split('-').map(Number)
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+}
+
+/** This month's bills as a table: still to pay (with a status each), then paid, and the total still to pay. */
+export function BillsTable({ table, onOpen }) {
+  if (!table.rows.length) return <p className="dash-empty">No bills this month.</p>
+  return (
+    <table className="dash-table" data-testid="dash-bill-table">
+      <thead>
+        <tr>
+          <th scope="col">Bill</th>
+          <th scope="col">Due</th>
+          <th scope="col">Status</th>
+          <th scope="col" className="is-num">
+            Amount
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {table.rows.map((r) => (
+          <tr key={r.id} data-testid="dash-bill-row">
+            <td>
+              <button type="button" className="dash-table-link" onClick={onOpen}>
+                {r.bill.name}
+              </button>
+            </td>
+            <td className="dash-table-date">{shortDate(r.date)}</td>
+            <td>
+              <span className={`dash-st is-${r.status}`}>{STATUS[r.status]}</span>
+            </td>
+            <td className="is-num">{r.amount == null ? '—' : formatMoney(r.amount)}</td>
+          </tr>
+        ))}
+      </tbody>
+      <tfoot>
+        <tr className="dash-table-total">
+          <th scope="row" colSpan={3}>
+            Still to pay this month
+            {table.unknown > 0 && <span className="dash-table-note"> ({table.unknown === 1 ? '1 has' : `${table.unknown} have`} no amount)</span>}
+          </th>
+          <td className="is-num" data-testid="dash-still-to-pay">
+            {formatMoney(table.stillToPay)}
+          </td>
+        </tr>
+        {table.paid > 0 && (
+          <tr className="dash-table-paid">
+            <th scope="row" colSpan={3}>
+              Paid so far
+            </th>
+            <td className="is-num">{formatMoney(table.paid)}</td>
+          </tr>
+        )}
+      </tfoot>
+    </table>
+  )
+}
+
+/** Net worth from the last month-end to today, like a bank statement. */
+export function Statement({ statement }) {
+  if (!statement)
+    return <p className="dash-empty">Your statement shows here once the spreadsheet&rsquo;s Net Worth Tracker has a month-end and today&rsquo;s net worth.</p>
+  const s = statement
+  const rows = [
+    { label: 'Opening net worth', note: `End of ${s.since}`, value: s.opening },
+    { label: 'Income', note: 'This month', value: s.income, sign: '+' },
+    { label: 'Spending', note: 'This month', value: s.spending, sign: '−' },
+    { label: 'Other changes', note: 'Interest, balance updates, etc.', value: s.other, signed: true },
+  ]
+  return (
+    <dl className="dash-statement" data-testid="dash-statement">
+      {rows.map((r) => (
+        <div key={r.label} className="dash-statement-row">
+          <dt>
+            {r.label}
+            <small>{r.note}</small>
+          </dt>
+          <dd>
+            {r.sign ? `${r.sign} ${formatMoney(r.value)}` : r.signed ? `${r.value < 0 ? '−' : '+'} ${formatMoney(Math.abs(r.value))}` : formatMoney(r.value)}
+          </dd>
+        </div>
+      ))}
+      <div className="dash-statement-row is-total">
+        <dt>Net worth today</dt>
+        <dd data-testid="dash-statement-total">{formatMoney(s.closing)}</dd>
+      </div>
+    </dl>
+  )
+}
+
+const clock = (hhmm) => {
+  const [h, m] = hhmm.split(':').map(Number)
+  return new Date(2000, 0, 1, h, m).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+}
+
+/** Today's tasks, bills due today and important dates today, in one list. Tasks can be ticked off here. */
+export function Agenda({ items, categoryLabel, onToggle, onEdit, onOpenBills, onOpenDates }) {
+  if (!items.length) return <p className="dash-empty">Nothing on the agenda today.</p>
+  return (
+    <ul className="dash-agenda" data-testid="dash-agenda">
+      {items.map((i) => (
+        <li key={`${i.kind}:${i.id}`} className={`dash-agenda-row is-${i.kind}${i.done ? ' is-done' : ''}`} data-testid="dash-agenda-item">
+          {i.kind === 'task' ? (
+            <button
+              type="button"
+              className="dash-agenda-check"
+              aria-pressed={i.done}
+              aria-label={i.done ? `Mark "${i.title}" as not done` : `Mark "${i.title}" as done`}
+              onClick={() => onToggle(i.id)}
+            >
+              <span aria-hidden="true">{i.done ? '✓' : ''}</span>
+            </button>
+          ) : (
+            <span className="dash-agenda-mark" aria-hidden="true" />
+          )}
+          <span className="dash-agenda-main">
+            <button
+              type="button"
+              className="dash-agenda-title"
+              onClick={() => (i.kind === 'task' ? onEdit(i.task) : i.kind === 'bill' ? onOpenBills() : onOpenDates())}
+            >
+              {i.title}
+            </button>
+            <span className="dash-agenda-sub">
+              {i.kind === 'task' && [i.time ? clock(i.time) : 'Any time', categoryLabel(i.task.category)].filter(Boolean).join(' · ')}
+              {i.kind === 'bill' && `Due today${i.amount != null ? ` · ${formatMoney(i.amount)}` : ''}`}
+              {i.kind === 'date' && (i.date.category || 'Important date')}
+            </span>
+          </span>
+          <span className={`dash-st is-${i.kind === 'task' ? (i.done ? 'paid' : 'task') : i.kind}`}>
+            {i.kind === 'task' ? (i.done ? 'Done' : 'Task') : i.kind === 'bill' ? 'Bill' : 'Date'}
+          </span>
+        </li>
+      ))}
+    </ul>
+  )
+}

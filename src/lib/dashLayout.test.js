@@ -30,17 +30,20 @@ describe('desktop Dashboard layout', () => {
     expect(layoutOf(null)).toEqual(defaultLayout())
     const start = defaultLayout()
     expect(start.tiles).toHaveLength(DASH_TILES.length)
-    expect(ids(start)).toEqual(['net-worth', 'income', 'spent', 'bills-due', 'pnl', 'where', 'adviser', 'bills', 'goals', 'today'])
+    expect(ids(start)).toEqual(['net-worth', 'income', 'spent', 'bills-due', 'pnl', 'where', 'adviser', 'bill-table', 'statement', 'agenda', 'goals'])
     expect(start.hidden).toContain('health')
     expect(start.hidden).toContain('week')
+    expect(start.hidden).toEqual(expect.arrayContaining(['bills', 'today']))
     expect(start.lineUp).toBe(true)
     const at = placeTiles(visibleTiles(start))
     expect(at['net-worth']).toEqual({ row: 0, col: 0 })
     expect(at['bills-due']).toEqual({ row: 0, col: 3 })
     expect(at.pnl).toEqual({ row: 1, col: 0 })
     expect(at.adviser).toEqual({ row: 1, col: 3 })
-    expect(at.goals).toEqual({ row: 2, col: 1 })
-    expect(at.today).toEqual({ row: 2, col: 2 })
+    expect(at['bill-table']).toEqual({ row: 2, col: 0 })
+    expect(at.statement).toEqual({ row: 2, col: 2 })
+    expect(at.agenda).toEqual({ row: 2, col: 3 })
+    expect(at.goals).toEqual({ row: 3, col: 0 }) // full width underneath
     const saved = normalizeDashLayout({
       v,
       tiles: [{ id: 'week', size: 2 }, { id: 'nope', size: 1 }, { id: 'today', size: 9 }, { id: 'week', size: 1 }],
@@ -55,6 +58,7 @@ describe('desktop Dashboard layout', () => {
   it('replaces a layout saved before Step 49 (3 columns, no version) once with the new starting layout', () => {
     const old = { tiles: [{ id: 'today', size: 3 }], hidden: ['bills'], lineUp: true }
     expect(normalizeDashLayout(old)).toBeNull()
+    expect(normalizeDashLayout({ ...old, v: 2 })).toBeNull() // and one from Step 49, once more for Step 50
     expect(layoutOf(old)).toEqual(defaultLayout())
     // Once changed, the new layout keeps its version, so it isn't replaced again.
     const changed = resizeTile(defaultLayout(), 'today', 4)

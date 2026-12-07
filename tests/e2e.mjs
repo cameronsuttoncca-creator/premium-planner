@@ -1023,7 +1023,7 @@ await step('Times: saved after reload', async () => {
 })
 
 // ---------- Dashboard ----------
-const dashCard = (name) => page.locator('section.dash-card', { has: page.locator('h2', { hasText: name }) })
+const dashCard = (name) => page.locator('section.dash-card', { has: page.getByRole('heading', { name, exact: true, level: 2 }) })
 
 await step('Dashboard: opens first, with greeting, overdue alert and today\'s tasks', async () => {
   const at = (daysAgo) => new Date(Date.now() - daysAgo * 86400000).toISOString()
@@ -1048,6 +1048,7 @@ await step('Dashboard: opens first, with greeting, overdue alert and today\'s ta
   await page.evaluate((d) => localStorage.setItem('premium-planner:data', JSON.stringify(d)), data)
   await page.reload()
   assert.equal(await page.locator('.nav-item.is-active').textContent(), 'Dashboard')
+  await showDashTiles('Today', 'Bills & payments') // older tiles start hidden on a computer (Step 50)
   assert.match(await page.getByRole('heading', { level: 1 }).textContent(), /, Cameron$/)
   const alert = page.getByRole('region', { name: 'Overdue' })
   assert.match(await alert.textContent(), /1 overdue task.*Old chore/)
@@ -1070,10 +1071,10 @@ await step('Dashboard: ticking a task here works and updates stats', async () =>
   await showDashTiles('Your stats', 'Waiting on others', 'Projects', 'This week', 'Habits & routines') // older tiles start hidden on a computer (Step 49)
   const stat = page.locator('.stat').first().locator('.stat-value')
   const before = Number(await stat.textContent())
-  await page.getByRole('button', { name: 'Mark "Run 2 miles" as done' }).click()
+  await dashCard('Today').getByRole('button', { name: 'Mark "Run 2 miles" as done' }).click()
   assert.equal(Number(await stat.textContent()), before + 1)
   assert.match(await dashCard('Today').textContent(), /2 of 4 done/)
-  await page.getByRole('button', { name: 'Mark "Run 2 miles" as not done' }).click()
+  await dashCard('Today').getByRole('button', { name: 'Mark "Run 2 miles" as not done' }).click()
   assert.equal(Number(await stat.textContent()), before)
 })
 
@@ -1200,7 +1201,7 @@ await step('Filter: stays on across Upcoming, Planner and Search', async () => {
 })
 
 await step('Filter: the Dashboard always shows everything', async () => {
-  await page.locator('.nav-item', { hasText: 'Dashboard' }).click()
+  await showDashTiles('Today')
   assert.equal(await page.getByTestId('filter-chip').count(), 0)
   assert.ok((await page.locator('.dash-today .task-title').allTextContents()).includes('Run 2 miles'))
 })
@@ -1942,7 +1943,7 @@ await step('Bills: click a bill to edit it; delete asks first', async () => {
 })
 
 await step('Dashboard: bills card reads from Bills, with amounts and a 14-day total', async () => {
-  await page.locator('.nav-item', { hasText: 'Dashboard' }).click()
+  await showDashTiles('Bills & payments')
   const card = page.getByRole('region', { name: 'Bills and payments, next 14 days' })
   assert.match(await card.getByTestId('bills-total').textContent(), /\$\d[\d,]*\.\d\d due in the next 14 days/)
   assert.match(await card.getByTestId('bill').filter({ hasText: 'Phone' }).first().textContent(), /\$40\.00/)
@@ -3586,6 +3587,10 @@ await step('Other Financials: the Dashboard card shows net worth, total debt, de
   assert.match(await page.getByTestId('dash-net-worth').textContent(), /^Net worth-\$1,000\.00/)
   const note = await page.getByTestId('dash-adviser').textContent()
   assert.ok(['Cash flow: March net -$300.', 'Budget: Snacks is over budget.'].some((line) => note.includes(line)), note)
+  // Step 50: the Statement runs from the last month-end (Nov: -$1,500) to today's -$1,000, and adds up.
+  const statement = page.getByTestId('dash-statement')
+  assert.match(await statement.textContent(), /^Opening net worthEnd of Nov 2026-\$1,500\.00Income/)
+  assert.equal(await page.getByTestId('dash-statement-total').textContent(), '-$1,000.00')
   // Accounts (computer): available cash, then each group with its total.
   assert.equal(await page.getByTestId('dash-accounts').textContent(), '$1,500Available cash')
   assert.deepEqual(await page.getByTestId('dash-account-group').locator('h3').allTextContents(), [
@@ -4063,13 +4068,13 @@ await step('Desktop Dashboard: the statement layout in four columns (headline nu
   assert.equal((await stored()).dashboard, null)
   // The older tiles wait in Hidden tiles.
   const chips = await page.getByTestId('dash-hidden-tiles').getByRole('button').allTextContents()
-  assert.equal(chips.length, 14)
-  for (const name of ['Health', 'Habits & routines', 'This week', 'Projects', 'Waiting on others', 'Your stats', 'Next trip', 'Accounts', 'Important dates', 'Other Financials'])
+  assert.equal(chips.length, 16)
+  for (const name of ['Health', 'Habits & routines', 'This week', 'Projects', 'Waiting on others', 'Your stats', 'Next trip', 'Accounts', 'Important dates', 'Other Financials', 'Bills & payments', 'Today'])
     assert.ok(chips.includes(`+ ${name}`), `${name} starts hidden`)
   await page.getByTestId('dash-edit-bar').getByRole('button', { name: 'Done' }).click()
-  assert.deepEqual(await order(), ['net-worth', 'income', 'spent', 'bills-due', 'pnl', 'where', 'adviser', 'bills', 'goals', 'today'])
+  assert.deepEqual(await order(), ['net-worth', 'income', 'spent', 'bills-due', 'pnl', 'where', 'adviser', 'bill-table', 'statement', 'agenda', 'goals'])
   assert.deepEqual((await page.locator('.dash-kpi .dash-kpi-label').allTextContents()), ['Net worth', 'Income', 'Spending', 'Bills to pay'])
-  assert.deepEqual(await page.getByTestId('dash-tiles').locator('.dash-card-head h2').allTextContents(), ['Profit & loss', 'Where it went', 'Bills & payments', 'Goals', 'Today'])
+  assert.deepEqual(await page.getByTestId('dash-tiles').locator('.dash-card-head h2').allTextContents(), ['Profit & loss', 'Where it went', 'Bills this month', 'Statement', 'Today’s agenda', 'Goals'])
   // Four headline cards across the first row, the same width.
   const box = (id) => page.locator(`.dash-tile[data-tile="${id}"]`).boundingBox()
   const heads = await Promise.all(['net-worth', 'income', 'spent', 'bills-due'].map(box))
@@ -4078,9 +4083,26 @@ await step('Desktop Dashboard: the statement layout in four columns (headline nu
   const [pl, where, note] = await Promise.all(['pnl', 'where', 'adviser'].map(box))
   assert.ok(pl.width > where.width * 1.9, 'Profit & loss is two columns')
   assert.ok(Math.abs(pl.y - note.y) < 2 && note.x > where.x && Math.abs(pl.height - where.height) < 2 && Math.abs(where.height - note.height) < 2, 'second row lined up')
-  // Third row: Bills & payments, Goals, Today.
-  const [billsBox, goalsBox] = await Promise.all(['bills', 'goals'].map(box))
-  assert.ok(goalsBox.y > pl.y + 10 && Math.abs(goalsBox.y - billsBox.y) < 2, 'Goals in the third row')
+  // Third row: Bills this month (two columns), Statement, Today's agenda; then Goals across the whole page.
+  const [table, statement, agenda, goalsBox, firstHead] = await Promise.all(['bill-table', 'statement', 'agenda', 'goals', 'net-worth'].map(box))
+  assert.ok(table.y > pl.y + 10 && Math.abs(table.y - statement.y) < 2 && Math.abs(table.y - agenda.y) < 2 && agenda.x > statement.x, 'third row')
+  assert.ok(table.width > statement.width * 1.9, 'Bills this month is two columns')
+  assert.ok(goalsBox.y > table.y + 10 && Math.abs(goalsBox.width - (agenda.x + agenda.width - firstHead.x)) < 2, 'Goals is full width underneath')
+  // Bills this month: a status for each bill, and the total still to pay adds up the unpaid ones.
+  const billRows = page.getByTestId('dash-bill-row')
+  assert.ok((await billRows.count()) > 0)
+  const statuses = await billRows.locator('.dash-st').allTextContents()
+  assert.ok(statuses.every((t) => ['Overdue', 'Autopay', 'Due soon', 'Upcoming', 'Paid'].includes(t)), statuses.join())
+  const money = (t) => Number(t.replace(/[^\d.-]/g, '')) || 0
+  const unpaid = (await billRows.evaluateAll((rows) => rows.map((tr) => [tr.querySelector('.dash-st').textContent, tr.lastElementChild.textContent]))).filter(([st]) => st !== 'Paid')
+  assert.equal(money(await page.getByTestId('dash-still-to-pay').textContent()), Math.round(unpaid.reduce((c, [, a]) => c + money(a) * 100, 0)) / 100)
+  // Today's agenda: ticking a task here marks it done (and back).
+  const firstTask = page.getByTestId('dash-agenda').getByRole('button', { name: /^Mark ".*" as done$/ }).first()
+  const title = (await firstTask.getAttribute('aria-label')).match(/^Mark "(.*)" as done$/)[1]
+  await firstTask.click()
+  assert.equal((await stored()).tasks.find((t) => t.title === title).completed, true)
+  await page.getByTestId('dash-agenda').getByRole('button', { name: `Mark "${title}" as not done` }).click()
+  assert.equal((await stored()).tasks.find((t) => t.title === title).completed, false)
   // The numbers come from the budget and the spreadsheet.
   const s = await stored()
   if (s.budget.insights?.bullets.length) {
@@ -4118,14 +4140,14 @@ await step('Desktop Dashboard: Edit Dashboard moves, resizes, hides and resets t
   const [n, i] = await Promise.all([box('net-worth'), box('income')])
   assert.ok(n.y > i.y + 10, 'Net worth is a row lower')
   const saved0 = (await stored()).dashboard
-  assert.equal(saved0.tiles.length, 24, 'saved with the data')
-  assert.equal(saved0.v, 2, 'with the layout version')
+  assert.equal(saved0.tiles.length, 27, 'saved with the data')
+  assert.equal(saved0.v, 3, 'with the layout version')
   // Resize: Full spans the whole row (4 columns).
-  const size = page.getByRole('group', { name: 'Goals size' })
+  const size = page.getByRole('group', { name: 'Statement size' })
   await size.getByRole('button', { name: 'Full' }).click()
   assert.equal(await size.getByRole('button', { name: 'Full' }).getAttribute('aria-pressed'), 'true')
-  assert.ok((await box('goals')).width > (await box('income')).width * 3.5, 'Goals is full width')
-  assert.equal((await stored()).dashboard.tiles.find((x) => x.id === 'goals').size, 4)
+  assert.ok((await box('statement')).width > (await box('income')).width * 3.5, 'Statement is full width')
+  assert.equal((await stored()).dashboard.tiles.find((x) => x.id === 'statement').size, 4)
   // Hide, then bring back an older tile from Hidden tiles (it goes to the end).
   await page.getByRole('button', { name: 'Hide Where it went' }).click()
   assert.equal(await page.locator('.dash-tile[data-tile="where"]').count(), 0)
@@ -4149,15 +4171,15 @@ await step('Desktop Dashboard: Edit Dashboard moves, resizes, hides and resets t
   assert.equal((await savedTile('pnl')).height, want)
   assert.equal(Math.round((await frame('pnl').boundingBox()).height), want)
   assert.equal(await page.getByRole('button', { name: 'Fit Profit & loss to its content' }).getAttribute('aria-pressed'), 'false')
-  // Shorter until Today's content doesn't fit: it scrolls inside, and its link stays at the bottom.
-  const shorter = page.getByRole('button', { name: 'Make Today shorter' })
+  // Shorter until the agenda doesn't fit: it scrolls inside, and its link stays at the bottom.
+  const shorter = page.getByRole('button', { name: 'Make Today\'s agenda shorter' })
   for (let k = 0; k < 60 && !(await shorter.isDisabled()); k++) await shorter.click()
-  assert.equal((await savedTile('today')).height, 100) // never below the minimum
-  await page.getByRole('button', { name: 'Make Today taller' }).click()
-  await page.getByRole('button', { name: 'Make Today taller' }).click()
-  assert.equal((await savedTile('today')).height, 180)
-  const body = frame('today').locator('.dash-card-body')
-  assert.ok(await body.evaluate((el) => el.scrollHeight > el.clientHeight), 'Today scrolls inside')
+  assert.equal((await savedTile('agenda')).height, 100) // never below the minimum
+  await page.getByRole('button', { name: 'Make Today\'s agenda taller' }).click()
+  await page.getByRole('button', { name: 'Make Today\'s agenda taller' }).click()
+  assert.equal((await savedTile('agenda')).height, 180)
+  const body = frame('agenda').locator('.dash-card-body')
+  assert.ok(await body.evaluate((el) => el.scrollHeight > el.clientHeight), 'the agenda scrolls inside')
   // Fit puts Profit & loss back to its content's height.
   await page.getByRole('button', { name: 'Fit Profit & loss to its content' }).click()
   assert.equal((await savedTile('pnl')).height, undefined)
@@ -4175,12 +4197,12 @@ await step('Desktop Dashboard: Edit Dashboard moves, resizes, hides and resets t
   assert.equal(await page.getByTestId('dash-tiles').locator('.dash-card-head h2', { hasText: 'Where it went' }).count(), 0)
   await page.reload()
   await page.getByTestId('dash-tiles').waitFor()
-  assert.equal((await box('goals')).width > (await box('income')).width * 3.5, true, 'kept after reload')
-  assert.equal(Math.round((await page.locator('.dash-tile[data-tile="today"] [data-testid="dash-tile-frame"]').boundingBox()).height), 180, 'height kept')
+  assert.equal((await box('statement')).width > (await box('income')).width * 3.5, true, 'kept after reload')
+  assert.equal(Math.round((await page.locator('.dash-tile[data-tile="agenda"] [data-testid="dash-tile-frame"]').boundingBox()).height), 180, 'height kept')
   assert.ok(await page.locator('.dash-card-foot', { hasText: 'Open Today' }).isVisible(), 'link pinned at the bottom')
   // Lined up: tiles in the same row (all on Fit) are the same height.
   const tops = await page.locator('.dash-tile').evaluateAll((els) => els.map((el) => [el.dataset.tile, Math.round(el.getBoundingClientRect().top), Math.round(el.getBoundingClientRect().height)]))
-  const rows = Object.values(Object.groupBy(tops.filter(([id]) => id !== 'today'), ([, top]) => top)).filter((r) => r.length > 1)
+  const rows = Object.values(Object.groupBy(tops.filter(([id]) => id !== 'agenda'), ([, top]) => top)).filter((r) => r.length > 1)
   assert.ok(rows.length > 0, 'some rows have two or more tiles')
   for (const r of rows) assert.ok(r.every(([, , h]) => h === r[0][2]), `row lined up: ${JSON.stringify(r)}`)
   // Reset (asks first).

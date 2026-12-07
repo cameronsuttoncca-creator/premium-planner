@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { budgetMonth, emptyBudget } from './budget'
-import { adviceForDay, goalProgress, netWorthChange, percentChange, recentMonths, topSpending } from './dashMoney'
+import { adviceForDay, goalProgress, netWorthChange, netWorthStatement, percentChange, recentMonths, topSpending } from './dashMoney'
 
 const tx = (date, category, amount, type = amount < 0 ? 'expense' : 'income') => ({ date, description: 'Test', category, type, amount })
 
@@ -81,5 +81,16 @@ describe('Step 49 headline cards (made-up amounts)', () => {
       ['Someday', 0, false],
     ])
     expect(goalProgress(null)).toEqual([])
+  })
+})
+
+describe('Step 50 Statement (made-up amounts)', () => {
+  it('opening net worth, plus income, minus spending, plus other changes, equals today', () => {
+    const netWorth = { netWorth: -7000, history: [{ month: 'Nov 2026', netWorth: -7500 }] }
+    const st = netWorthStatement(netWorth, { income: 650.25, spent: 400.1 })
+    expect(st).toEqual({ since: 'Nov 2026', opening: -7500, income: 650.25, spending: 400.1, other: 249.85, closing: -7000 })
+    expect(st.opening + st.income - st.spending + st.other).toBeCloseTo(st.closing, 2)
+    expect(netWorthStatement({ netWorth: 100, history: [] }, { income: 0, spent: 0 })).toBeNull()
+    expect(netWorthStatement(null, { income: 0, spent: 0 })).toBeNull()
   })
 })

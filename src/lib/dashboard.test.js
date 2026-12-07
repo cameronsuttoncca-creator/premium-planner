@@ -1,7 +1,7 @@
 // Automatic checks for the Dashboard. Run with: npm test
 
 import { describe, expect, it } from 'vitest'
-import { clockKey, completedPerDay, streak, upNext, waitingTasks, weekSummary } from './dashboard'
+import { clockKey, completedPerDay, streak, todayAgenda, upNext, waitingTasks, weekSummary } from './dashboard'
 import { createTask } from './tasks'
 
 const TODAY = '2026-12-03' // Thursday
@@ -73,5 +73,36 @@ describe('stats', () => {
     expect(streak(tasks, TODAY)).toBe(3)
     expect(streak(tasks.filter((t) => !['a', 'b'].includes(t.id)), TODAY)).toBe(2) // nothing done yet today
     expect(streak([], TODAY)).toBe(0)
+  })
+})
+
+describe('today\'s agenda (Step 50; made-up items)', () => {
+  it('timed tasks first, then dates, bills and other tasks; done tasks last', () => {
+    const tasks = [
+      task({ id: 'late', dueDate: TODAY, time: '14:00' }),
+      task({ id: 'early', dueDate: TODAY, time: '08:30' }),
+      task({ id: 'any', dueDate: TODAY }),
+      task({ id: 'tomorrow', dueDate: '2026-12-04' }),
+      doneOn('finished', TODAY),
+    ]
+    const bills = [
+      { id: 'b1', name: 'Phone', amount: 40, dueDate: TODAY, done: false, payments: [] },
+      { id: 'b2', name: 'Rent', amount: 900, dueDate: '2026-12-20', done: false, payments: [] },
+    ]
+    const dates = [
+      { id: 'd1', title: 'Friend birthday', date: TODAY, done: false, yearly: true },
+      { id: 'd2', title: 'Renewal', date: '2026-12-10', done: false },
+    ]
+    const items = todayAgenda(tasks, bills, dates, TODAY)
+    expect(items.map((i) => [i.kind, i.id])).toEqual([
+      ['task', 'early'],
+      ['task', 'late'],
+      ['date', 'd1'],
+      ['bill', 'b1'],
+      ['task', 'any'],
+      ['task', 'finished'],
+    ])
+    expect(items.find((i) => i.kind === 'bill').amount).toBe(40)
+    expect(todayAgenda([], [], [], TODAY)).toEqual([])
   })
 })

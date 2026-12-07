@@ -3,14 +3,14 @@
 // Saved in the data as `dashboard`: null means the starting layout; otherwise
 // { v, tiles: [{ id, size, height? }], hidden: [id], lineUp? }. Step 49: the grid has 4
 // columns; size is how many a tile spans (1 Small, 2 Medium, 3 Large, 4 Full). v is the
-// layout version: a layout saved before Step 49 (no v) is replaced once by the new starting layout. height (Step 47) is a set height
+// layout version: a layout saved before Step 49 (no v) or Step 50 (v 2) is replaced once by the new starting layout. height (Step 47) is a set height
 // in pixels, or missing for "Fit" (as tall as its content). lineUp stretches Fit tiles to
 // the tallest tile in their row. Tiles fill each row left to right in order,
 // and a tile that doesn't fit what's left of a row starts the next row (as the browser's
 // grid places them). The phone's Home has its own settings and doesn't use this.
 
 export const COLUMNS = 4
-export const LAYOUT_VERSION = 2
+export const LAYOUT_VERSION = 3
 
 export const SIZES = [
   { id: 1, label: 'Small' },
@@ -28,9 +28,12 @@ export const DASH_TILES = [
   { id: 'pnl', name: 'Profit & loss', size: 2 },
   { id: 'where', name: 'Where it went', size: 1 },
   { id: 'adviser', name: "Adviser's note", size: 1 },
-  { id: 'bills', name: 'Bills & payments', size: 1 },
-  { id: 'goals', name: 'Goals', size: 1 },
-  { id: 'today', name: 'Today', size: 2 },
+  { id: 'bill-table', name: 'Bills this month', size: 2 },
+  { id: 'statement', name: 'Statement', size: 1 },
+  { id: 'agenda', name: "Today's agenda", size: 1 },
+  { id: 'goals', name: 'Goals', size: 4 },
+  { id: 'bills', name: 'Bills & payments', size: 1, hidden: true },
+  { id: 'today', name: 'Today', size: 2, hidden: true },
   { id: 'cash-flow', name: 'Cash flow', size: 1, hidden: true },
   { id: 'accounts', name: 'Accounts', size: 1, hidden: true },
   { id: 'dates', name: 'Important dates', size: 1, hidden: true },
@@ -75,7 +78,7 @@ export const defaultLayout = () => ({
 /**
  * Check and clean a saved layout. Unknown tiles are dropped, repeats removed, and any tile
  * added to the app later appears at the end. Returns null for "the starting layout"
- * (also for a layout from before Step 49, which had 3 columns).
+ * (also for a layout from before Step 49, which had 3 columns, or before Step 50).
  */
 export function normalizeDashLayout(raw) {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.tiles) || raw.v !== LAYOUT_VERSION) return null

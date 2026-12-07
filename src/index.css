@@ -7928,6 +7928,260 @@ input.habit-amount {
   background: var(--dash-gold);
 }
 
+/* Goals spread out side by side when the tile is wide (Step 50: full width at first). */
+.dash-goals {
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  column-gap: 32px;
+}
+
+/* ---------- Step 50: Bills this month, Statement, Today's agenda ---------- */
+/* Small status labels: square-ish, soft colour behind darker words. */
+.dash-st {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  background: var(--surface-2);
+  color: var(--text-muted);
+}
+
+.dash-st.is-overdue {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.dash-st.is-due-soon,
+.dash-st.is-bill {
+  background: color-mix(in srgb, var(--warning) 16%, transparent);
+  color: var(--warning);
+}
+
+.dash-st.is-autopay,
+.dash-st.is-task {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.dash-st.is-paid {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.dash-st.is-date {
+  background: color-mix(in srgb, var(--dash-gold) 18%, transparent);
+  color: var(--dash-gold-text);
+}
+
+/* Bills this month: a ledger-style table. */
+.dash-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.dash-table th,
+.dash-table td {
+  padding: 8px 8px 8px 0;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.dash-table th:last-child,
+.dash-table td:last-child {
+  padding-right: 0;
+}
+
+.dash-table thead th {
+  padding-top: 0;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  border-bottom-color: var(--text);
+}
+
+.dash-table .is-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dash-table-date {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.dash-table-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.dash-table-link:hover {
+  text-decoration: underline;
+}
+
+.dash-table tfoot th,
+.dash-table tfoot td {
+  border-bottom: 0;
+}
+
+.dash-table-total th,
+.dash-table-total td {
+  border-top: 2px solid var(--text);
+  font-weight: 700;
+}
+
+.dash-table-note,
+.dash-table-paid th,
+.dash-table-paid td {
+  font-weight: 450;
+  color: var(--text-muted);
+}
+
+.dash-table-paid th,
+.dash-table-paid td {
+  padding-top: 0;
+}
+
+/* Statement: each line with a small note, the total under a heavier rule. */
+.dash-statement {
+  margin: 0;
+  font-size: 13.5px;
+}
+
+.dash-statement-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: baseline;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+
+.dash-statement-row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.dash-statement dt small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.dash-statement dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dash-statement-row.is-total {
+  border-top: 2px solid var(--text);
+  font-weight: 700;
+}
+
+/* Today's agenda: one line per item, a tick for tasks. */
+.dash-agenda {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.dash-agenda-row {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+
+.dash-agenda-row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.dash-agenda-check {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 50%;
+  background: none;
+  color: var(--on-accent, #fff);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.dash-agenda-check:hover {
+  border-color: var(--accent);
+}
+
+.dash-agenda-check[aria-pressed='true'] {
+  background: var(--success);
+  border-color: var(--success);
+}
+
+.dash-agenda-mark {
+  justify-self: center;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--dash-gold);
+}
+
+.dash-agenda-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dash-agenda-title {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dash-agenda-title:hover {
+  text-decoration: underline;
+}
+
+.dash-agenda-row.is-done .dash-agenda-title {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.dash-agenda-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* A narrower computer screen: 2 columns, and wider tiles take the whole row. */
 @media (min-width: 761px) and (max-width: 1199px) {
   .dash-tiles {

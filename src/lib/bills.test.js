@@ -7,6 +7,7 @@ import {
   applyBillMove,
   applyBillsImport,
   billsBetween,
+  billsThisMonth,
   billsComingUp,
   createBill,
   monthSummary,
@@ -357,5 +358,44 @@ describe('subscriptions (Step 40)', () => {
     expect(after.amount).toBe(10)
     expect(after.autopay).toBe(true)
     expect(after.subscription.category).toBe('Films')
+  })
+})
+
+describe('bills this month (Dashboard table, Step 50; made-up bills)', () => {
+  const today = '2026-12-07'
+  it('lists what is still due with a status, then what was paid, and the totals', () => {
+    const bills = [
+      bill({ id: 'late', name: 'Late fee', amount: 10, dueDate: '2026-12-02' }),
+      bill({ id: 'auto', name: 'Phone', amount: 40, dueDate: '2026-12-09', autopay: true }),
+      bill({ id: 'soon', name: 'Music', amount: 12.5, dueDate: '2026-12-11' }),
+      bill({ id: 'later', name: 'Rent', amount: 900, dueDate: '2026-12-20' }),
+      bill({ id: 'nextmonth', name: 'Gym', amount: 30, dueDate: '2027-01-03' }),
+      bill({ id: 'paid', name: 'Storage', amount: 130, dueDate: '2027-01-02', payments: [{ id: 'p1', paidOn: '2026-12-02', dueDate: '2026-12-02', amount: 130 }] }),
+      bill({ id: 'noamount', name: 'Water', amount: null, dueDate: '2026-12-28' }),
+    ]
+    const t = billsThisMonth(bills, today)
+    expect(t.rows.map((r) => [r.bill.name, r.status])).toEqual([
+      ['Late fee', 'overdue'],
+      ['Phone', 'autopay'],
+      ['Music', 'due-soon'],
+      ['Rent', 'upcoming'],
+      ['Water', 'upcoming'],
+      ['Storage', 'paid'],
+    ])
+    expect(t.stillToPay).toBe(962.5)
+    expect(t.paid).toBe(130)
+    expect(t.unknown).toBe(1)
+  })
+
+  it('a repeating bill paid this month shows as paid, with its later dates this month still to pay', () => {
+    const weekly = bill({ name: 'Cleaner', amount: 20, dueDate: '2026-12-14', repeat: { unit: 'week', interval: 1 }, payments: [{ id: 'p', paidOn: '2026-12-07', dueDate: '2026-12-07', amount: 20 }] })
+    const t = billsThisMonth([weekly], today)
+    expect(t.rows.map((r) => [r.date, r.status])).toEqual([
+      ['2026-12-14', 'due-soon'], // 7 days away
+      ['2026-12-21', 'upcoming'],
+      ['2026-12-28', 'upcoming'],
+      ['2026-12-07', 'paid'],
+    ])
+    expect(billsThisMonth([], today)).toEqual({ rows: [], stillToPay: 0, paid: 0, unknown: 0 })
   })
 })
