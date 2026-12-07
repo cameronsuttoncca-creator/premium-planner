@@ -1,182 +1,216 @@
-// The computer's Dashboard cards from Step 49, in the "statement" style: four headline
-// numbers (Net worth, Income, Spending, Bills to pay), Profit & loss, Where it went
-// (a ring of spending by category) and Goals with the adviser's note.
+// The computer Dashboard (Steps 49–51), laid out like a private-bank statement: four headline
+// numbers, Profit & loss, Where it went, the adviser's note above Goals, Bills to pay,
+// the Statement and Today's agenda. Everything fits on one screen (see DeskDashboard).
 
 import { budgetAlerts } from '../lib/budget'
-import { niceTicks, short } from '../lib/chart'
-import { goalProgress, netWorthChange, percentChange, topSpending } from '../lib/dashMoney'
+import { niceTicks } from '../lib/chart'
+import { goalProgress, money, monthName, parseMonthLabel, topSpending } from '../lib/dashMoney'
+import { daysBetween } from '../lib/dates'
 import { formatMoney } from '../lib/money'
 
-const whole = (n) => formatMoney(n, { whole: true })
-const monthName = (key, style = 'long') => {
-  const [y, m] = key.split('-').map(Number)
-  return new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: style })
+const plus = (n) => `${n < 0 ? '−' : '+'}${formatMoney(Math.abs(n), { whole: true })}`
+const keyDate = (key) => {
+  const [y, m, d] = key.split('-').map(Number)
+  return new Date(y, m - 1, d || 1)
 }
-const signed = (n, fmt = whole) => `${n < 0 ? '▼' : '▲'} ${fmt(Math.abs(n))}`
+const shortK = (n) => {
+  const a = Math.abs(n)
+  if (a >= 1000) return `$${Math.round(a / 100) / 10}k`
+  return `$${Math.round(a)}`
+}
 
-/** A headline number: a small gold label, the number in large type, and one line under it. */
-export function Headline({ label, value, cents, caption, tone, testId }) {
+/** A card with a serif title and a small gold link (or label) in the top right. */
+export function Panel({ title, label, link, onLink, linkLabel, className = '', testId, children }) {
   return (
-    <div className="dash-kpi" data-testid={testId}>
-      <p className="dash-kpi-label">{label}</p>
-      <p className="dash-kpi-value">
-        {value}
-        {cents && <span className="dash-kpi-cents">{cents}</span>}
-      </p>
-      {caption && <p className={`dash-kpi-caption${tone ? ` tone-${tone}` : ''}`}>{caption}</p>}
-    </div>
+    <section className={`desk-card ${className}`} aria-label={label ?? title} data-testid={testId}>
+      {title && (
+        <header className="desk-card-head">
+          <h2>{title}</h2>
+          {link && (
+            <button type="button" className="desk-link" onClick={onLink} aria-label={linkLabel}>
+              {link}
+            </button>
+          )}
+        </header>
+      )}
+      <div className="desk-card-body">{children}</div>
+    </section>
   )
 }
 
-/** Splits "$1,234.56" into "$1,234" and ".56" so the cents can be smaller. */
-const split = (amount) => {
-  const text = formatMoney(amount)
+// ---------- Headline numbers ----------
+
+function Headline({ label, value, cents, caption, dark, testId }) {
+  return (
+    <section className={`desk-card desk-kpi${dark ? ' is-dark' : ''}`} aria-label={label} data-testid={testId}>
+      <p className="desk-eyebrow">{label}</p>
+      <p className="desk-kpi-value">
+        {value}
+        {cents && <span className="desk-kpi-cents">{cents}</span>}
+      </p>
+      <p className="desk-kpi-caption">{caption}</p>
+    </section>
+  )
+}
+
+const splitCents = (n) => {
+  const text = money(n)
   const dot = text.lastIndexOf('.')
   return dot < 0 ? [text, null] : [text.slice(0, dot), text.slice(dot)]
 }
 
-export function NetWorthHeadline({ netWorth }) {
+export function NetWorthKpi({ netWorth, change }) {
   if (netWorth?.netWorth == null)
-    return <Headline label="Net worth" value="—" caption="Connect your spreadsheet on the Budget page" testId="dash-net-worth" />
-  const [value, cents] = split(netWorth.netWorth)
-  const change = netWorthChange(netWorth)
-  return (
-    <Headline
-      label="Net worth"
-      value={value}
-      cents={cents}
-      tone={change ? (change.change < 0 ? 'down' : 'up') : undefined}
-      caption={change ? `${signed(change.change)} since ${change.since}` : 'From your spreadsheet'}
-      testId="dash-net-worth"
-    />
-  )
+    return <Headline dark label="Net worth" value="—" caption="Connect your spreadsheet on the Budget page" testId="dash-net-worth" />
+  const [value, cents] = splitCents(netWorth.netWorth)
+  let caption = 'From your spreadsheet'
+  if (change) {
+    const opening = netWorth.netWorth - change.change
+    const pct = opening ? Math.abs((change.change / Math.abs(opening)) * 100) : null
+    const key = parseMonthLabel(change.since)
+    caption = (
+      <>
+        <span className={change.change < 0 ? 'tone-down' : 'tone-up'}>
+          {change.change < 0 ? '▼' : '▲'} {money(Math.abs(change.change), true)}
+          {pct != null && ` (${pct.toFixed(1)}%)`}
+        </span>{' '}
+        · since {key ? monthName(key) : change.since}
+      </>
+    )
+  }
+  return <Headline dark label="Net worth" value={value} cents={cents} caption={caption} testId="dash-net-worth" />
 }
 
-export function IncomeHeadline({ summary, lastMonth }) {
-  const change = percentChange(summary.income, lastMonth.income)
+export function IncomeKpi({ summary, before, current }) {
   return (
     <Headline
       label="Income"
-      value={formatMoney(summary.income)}
-      tone={change == null ? undefined : change < 0 ? 'down' : 'up'}
-      caption={change == null ? `In ${monthName(summary.month)}` : `${change < 0 ? '▼' : '▲'} ${Math.abs(change)}% vs ${monthName(lastMonth.month)}`}
+      value={money(summary.income)}
+      caption={`${current ? 'So far in' : 'In'} ${monthName(summary.month)} · ${monthName(before.month, 'short')} was ${money(before.income, true)}`}
       testId="dash-income"
     />
   )
 }
 
-export function SpendingHeadline({ summary }) {
+export function SpendingKpi({ summary }) {
   return (
     <Headline
       label="Spending"
-      value={formatMoney(summary.spent)}
-      tone={summary.percent > 100 ? 'danger' : undefined}
-      caption={summary.planned ? `${summary.percent}% of ${whole(summary.planned)} budget` : `No budget for ${monthName(summary.month)}`}
+      value={money(summary.spent)}
+      caption={summary.planned ? `${summary.percent}% of ${money(summary.planned, true)} budget` : `No budget for ${monthName(summary.month)}`}
       testId="dash-spent"
     />
   )
 }
 
-export function BillsHeadline({ total, count, hasMissing }) {
+export function BillsKpi({ stillToPay, dueSoon }) {
   return (
     <Headline
       label="Bills to pay"
-      value={formatMoney(total)}
-      tone={count ? 'warning' : undefined}
-      caption={count === 0 ? 'Nothing due in the next 14 days' : `${count} due in the next 14 days${hasMissing ? ' (some have no amount)' : ''}`}
+      value={money(stillToPay)}
+      caption={<span className={dueSoon ? 'tone-warning' : undefined}>{dueSoon === 0 ? 'Nothing due in the next 14 days' : `${dueSoon} due in the next 14 days`}</span>}
       testId="dash-bills-due"
     />
   )
 }
 
-/** Income and spending as two bars with the net under them, then a line chart of the last few months. */
-export function ProfitLoss({ summary, months }) {
+// ---------- Profit & loss ----------
+
+export function ProfitLoss({ summary, months, current }) {
   if (!summary.hasData && !months.length) return <p className="dash-empty">No transactions for {monthName(summary.month)} yet.</p>
   const max = Math.max(summary.income, summary.spent, 1)
-  const rows = [
-    { label: 'Income', value: summary.income, kind: 'income' },
-    { label: 'Spending', value: summary.spent, kind: 'spending' },
-  ]
+  const rate = summary.income > 0 ? Math.round((summary.net / summary.income) * 100) : null
   return (
     <>
-      <div className="dash-pl" data-testid="dash-pl">
-        {rows.map((r) => (
-          <div key={r.kind} className="dash-pl-row">
-            <span className="dash-pl-label">{r.label}</span>
-            <span className="dash-pl-track" aria-hidden="true">
-              <span className={`dash-pl-fill is-${r.kind}`} style={{ width: `${Math.max(0, (r.value / max) * 100)}%` }} />
+      <div className="desk-pl" data-testid="dash-pl">
+        {[
+          { label: 'Income', value: summary.income, kind: 'income' },
+          { label: 'Spending', value: summary.spent, kind: 'spending' },
+        ].map((r) => (
+          <div key={r.kind} className="desk-pl-row">
+            <span>{r.label}</span>
+            <span className="desk-pl-track" aria-hidden="true">
+              <span className={`desk-pl-fill is-${r.kind}`} style={{ width: `${Math.max(0, (r.value / max) * 100)}%` }} />
             </span>
-            <span className="dash-pl-amount">{formatMoney(r.value)}</span>
+            <b>{money(r.value)}</b>
           </div>
         ))}
-        <div className="dash-pl-row is-net">
-          <span className="dash-pl-label">Net</span>
-          <span />
-          <span className={`dash-pl-amount ${summary.net < 0 ? 'tone-danger' : 'tone-up'}`} data-testid="dash-pl-net">
-            {formatMoney(summary.net)}
-          </span>
+        <div className="desk-pl-row is-net">
+          <b>Net</b>
+          <span className="desk-muted">{rate != null && `${rate}% savings rate`}</span>
+          <b className={summary.net < 0 ? 'tone-down' : 'tone-up'} data-testid="dash-pl-net">
+            {money(summary.net)}
+          </b>
         </div>
       </div>
       {months.length > 1 ? (
-        <TrendLines months={months} />
+        <TrendLines months={months} current={current} />
       ) : (
-        <p className="dash-sub dash-trend-wait">A line of the last 6 months shows here once you have two months of transactions.</p>
+        <p className="desk-muted desk-small">A line of the last 6 months shows here once you have two months of transactions.</p>
       )}
     </>
   )
 }
 
-/** Income (solid navy) and spending (dashed gold) over the last few months. */
-export function TrendLines({ months }) {
+/** Income (solid navy, shaded) and spending (dashed gold), month by month. */
+export function TrendLines({ months, current }) {
   const W = 600
-  const H = 130
+  const H = 120
   const values = months.flatMap((m) => [m.income, m.spending])
-  const ticks = niceTicks(0, Math.max(1, ...values), 2)
-  const top = ticks.at(-1)
-  const x = (i) => (months.length === 1 ? W / 2 : (i / (months.length - 1)) * W)
+  const ticks = niceTicks(0, Math.max(1, ...values), 2).filter((t) => t > 0)
+  const top = Math.max(1, ...ticks) * 1.08
+  const x = (i) => 12 + (i / Math.max(1, months.length - 1)) * (W - 24)
   const y = (v) => H - (v / top) * H
   const line = (key) => months.map((m, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(m[key]).toFixed(1)}`).join(' ')
+  const last = months.length - 1
   return (
-    <figure className="dash-trend">
-      <div className="dash-trend-plot">
+    <figure className="desk-trend">
+      <div className="desk-trend-plot">
         {ticks.map((t) => (
-          <span key={t} className="dash-trend-tick" style={{ top: `${(1 - t / top) * 100}%` }} aria-hidden="true">
-            {short(t)}
+          <span key={t} className="desk-trend-tick" style={{ top: `${(1 - t / top) * 100}%` }} aria-hidden="true">
+            {shortK(t)}
           </span>
         ))}
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="desk-trend-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" className="desk-trend-stop" stopOpacity="0.14" />
+              <stop offset="1" className="desk-trend-stop" stopOpacity="0" />
+            </linearGradient>
+          </defs>
           {ticks.map((t) => (
-            <line key={t} x1="0" x2={W} y1={y(t)} y2={y(t)} className="dash-trend-grid" vectorEffect="non-scaling-stroke" />
+            <line key={t} x1="0" x2={W} y1={y(t)} y2={y(t)} className="desk-trend-grid" vectorEffect="non-scaling-stroke" />
           ))}
-          <path d={`${line('income')} L${W} ${H} L0 ${H} Z`} className="dash-trend-area" />
-          <path d={line('income')} className="dash-trend-line is-income" vectorEffect="non-scaling-stroke" />
-          <path d={line('spending')} className="dash-trend-line is-spending" vectorEffect="non-scaling-stroke" />
+          <line x1="0" x2={W} y1={H} y2={H} className="desk-trend-grid" vectorEffect="non-scaling-stroke" />
+          <path d={`${line('income')} L${x(last)} ${H} L${x(0)} ${H} Z`} fill="url(#desk-trend-fill)" />
+          <path d={line('spending')} className="desk-trend-line is-spending" vectorEffect="non-scaling-stroke" />
+          <path d={line('income')} className="desk-trend-line is-income" vectorEffect="non-scaling-stroke" />
         </svg>
+        <span className="desk-trend-dot" style={{ left: `${(x(last) / W) * 100}%`, top: `${(y(months[last].income) / H) * 100}%` }} aria-hidden="true" />
       </div>
-      <div className="dash-trend-months" aria-hidden="true">
-        {months.map((m) => (
-          <span key={m.key}>{m.month}</span>
+      <div className="desk-trend-months" aria-hidden="true">
+        {months.map((m, i) => (
+          <span key={m.key}>{i === last && current ? `${m.month} so far` : m.month}</span>
         ))}
       </div>
-      <figcaption className="dash-trend-legend">
-        <span className="dash-key is-income" aria-hidden="true" /> Income <span className="dash-key is-spending" aria-hidden="true" /> Spending
-        <span className="dash-trend-span">Last {months.length} months</span>
+      <figcaption className="desk-trend-legend">
+        <span className="desk-key is-income" aria-hidden="true">
+          ━
+        </span>{' '}
+        Income{' '}
+        <span className="desk-key is-spending" aria-hidden="true">
+          ┅
+        </span>{' '}
+        Spending · last {months.length} months
       </figcaption>
       <table className="visually-hidden">
         <caption>Income and spending, last {months.length} months</caption>
-        <thead>
-          <tr>
-            <th scope="col">Month</th>
-            <th scope="col">Income</th>
-            <th scope="col">Spending</th>
-          </tr>
-        </thead>
         <tbody>
           {months.map((m) => (
             <tr key={m.key}>
               <th scope="row">{m.month}</th>
-              <td>{formatMoney(m.income)}</td>
-              <td>{formatMoney(m.spending)}</td>
+              <td>Income {money(m.income)}</td>
+              <td>Spending {money(m.spending)}</td>
             </tr>
           ))}
         </tbody>
@@ -185,81 +219,81 @@ export function TrendLines({ months }) {
   )
 }
 
-/** Spending by category as a ring, with the total in the middle and a list beside it. */
+// ---------- Where it went ----------
+
 export function WhereItWent({ summary }) {
   const top = topSpending(summary)
   if (!top.length) return <p className="dash-empty">No spending in {monthName(summary.month)} yet.</p>
-  const over = new Set(budgetAlerts(summary).filter((r) => r.status === 'over').map((r) => r.name))
+  const alerts = new Map(budgetAlerts(summary).map((r) => [r.name, r.status]))
   const total = top.reduce((c, t) => c + t.spent, 0)
   let start = 0
   const arcs = top.map((t, i) => {
     const size = (t.spent / total) * 100
-    const arc = { key: t.name, cls: t.other ? 'is-other' : `is-${i + 1}`, dash: `${Math.max(0, size - 0.6)} ${100 - size + 0.6}`, offset: 25 - start }
+    const arc = { key: t.name, cls: t.other ? 'is-other' : `is-${i + 1}`, dash: `${size} ${100 - size}`, offset: 25 - start }
     start += size
     return arc
   })
   return (
     <>
-      <div className="dash-ring" role="img" aria-label={`Spending in ${monthName(summary.month)}: ${top.map((t) => `${t.name} ${whole(t.spent)}`).join(', ')}`}>
+      <div className="desk-ring" role="img" aria-label={`Spending in ${monthName(summary.month)}: ${top.map((t) => `${t.name} ${money(t.spent, true)}`).join(', ')}`}>
         <svg viewBox="0 0 42 42" aria-hidden="true">
-          <circle cx="21" cy="21" r="15.9" className="dash-ring-track" />
+          <circle cx="21" cy="21" r="15.9" className="desk-ring-track" />
           {arcs.map((a) => (
-            <circle key={a.key} cx="21" cy="21" r="15.9" pathLength="100" className={`dash-ring-arc ${a.cls}`} strokeDasharray={a.dash} strokeDashoffset={a.offset} />
+            <circle key={a.key} cx="21" cy="21" r="15.9" pathLength="100" className={`desk-ring-arc ${a.cls}`} strokeDasharray={a.dash} strokeDashoffset={a.offset} />
           ))}
         </svg>
-        <span className="dash-ring-total" data-testid="dash-where-total">
-          {whole(summary.spent)}
+        <span className="desk-ring-total" data-testid="dash-where-total">
+          {money(summary.spent, true)}
         </span>
       </div>
-      <ul className="dash-legend">
-        {top.map((t, i) => (
-          <li key={t.name} className="dash-legend-row" data-testid="dash-where-row">
-            <span className={`dash-swatch ${t.other ? 'is-other' : `is-${i + 1}`}`} aria-hidden="true" />
-            <span className="dash-legend-name">
-              {t.name}
-              {over.has(t.name) && <span className="dash-over-tag"> · over</span>}
-            </span>
-            <span className="dash-legend-amount">{formatMoney(t.spent)}</span>
-          </li>
-        ))}
+      <ul className="desk-legend">
+        {top.map((t, i) => {
+          const status = alerts.get(t.name)
+          return (
+            <li key={t.name} data-testid="dash-where-row">
+              <span className={`desk-swatch ${t.other ? 'is-other' : `is-${i + 1}`}`} aria-hidden="true" />
+              <span className="desk-legend-name">
+                {t.name}
+                {status === 'near' && <span className="desk-flag is-near"> · near limit</span>}
+                {status === 'over' && <span className="desk-flag is-over"> · over</span>}
+              </span>
+              <b>{money(t.spent)}</b>
+            </li>
+          )
+        })}
       </ul>
     </>
   )
 }
 
-/** The adviser's note: one line from the spreadsheet's Financial insights, a new one each day. */
+// ---------- Adviser's note and Goals ----------
+
 export function AdviserNote({ line }) {
   return (
-    <div className="dash-adviser" data-testid="dash-adviser">
-      <p className="dash-kpi-label">Adviser&rsquo;s note</p>
-      {line ? (
-        <>
-          <p className="dash-adviser-text">&ldquo;{line}&rdquo;</p>
-          <p className="dash-adviser-source">From your spreadsheet&rsquo;s Financial insights · a new one each day</p>
-        </>
-      ) : (
-        <p className="dash-adviser-source">Your spreadsheet&rsquo;s Financial insights show here, one a day, once it&rsquo;s connected on the Budget page.</p>
-      )}
-    </div>
+    <section className="desk-card desk-adviser is-dark" aria-label="Adviser's note" data-testid="dash-adviser">
+      <p className="desk-eyebrow">Adviser&rsquo;s note</p>
+      <p className="desk-adviser-text">
+        {line ? <>&ldquo;{line}&rdquo;</> : 'Your spreadsheet’s Financial insights show here, one a day, once it’s connected on the Budget page.'}
+      </p>
+    </section>
   )
 }
 
-/** Savings goals with a progress bar each. */
 export function GoalsList({ goals }) {
-  const list = goalProgress(goals)
-  if (!list.length) return <p className="dash-empty">Your savings goals show here once your spreadsheet is connected on the Budget page.</p>
+  const list = goalProgress(goals, 3)
+  if (!list.length) return <p className="dash-empty">Your savings goals show here once your spreadsheet is connected.</p>
   return (
-    <ul className="dash-goals">
-      {list.map((g) => (
-        <li key={g.name} className="dash-goal" data-testid="dash-goal">
-          <div className="dash-goal-head">
-            <span className="dash-goal-name">{g.name}</span>
-            <span className="dash-goal-amount">
-              {whole(g.saved)} / {whole(g.target)}
+    <ul className="desk-goals">
+      {list.map((g, i) => (
+        <li key={g.name} data-testid="dash-goal">
+          <div className="desk-goal-head">
+            <b>{g.name}</b>
+            <span>
+              {money(g.saved, true)} / {money(g.target, true)}
             </span>
           </div>
-          <div className="dash-goal-track" role="img" aria-label={`${g.name}: ${g.percent}% saved`}>
-            <span className={`dash-goal-fill${g.done ? ' is-done' : ''}`} style={{ width: `${g.percent}%` }} />
+          <div className="desk-goal-track" role="img" aria-label={`${g.name}: ${g.percent}% saved`}>
+            <span className={i === 0 ? 'is-gold' : undefined} style={{ width: `${g.percent}%` }} />
           </div>
         </li>
       ))}
@@ -267,25 +301,18 @@ export function GoalsList({ goals }) {
   )
 }
 
-// ---------- Step 50: Bills this month, Statement, Today's agenda ----------
+// ---------- Bills to pay ----------
 
-const STATUS = {
-  overdue: 'Overdue',
-  autopay: 'Autopay',
-  'due-soon': 'Due soon',
-  upcoming: 'Upcoming',
-  paid: 'Paid',
-}
-const shortDate = (key) => {
-  const [y, m, d] = key.split('-').map(Number)
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+const STATUS = { overdue: 'Overdue', 'due-soon': 'Due soon', scheduled: 'Scheduled', paid: 'Paid' }
+const dueDay = (key) => {
+  const d = keyDate(key)
+  return `${d.toLocaleDateString('en-US', { weekday: 'short' })} ${d.getDate()}`
 }
 
-/** This month's bills as a table: still to pay (with a status each), then paid, and the total still to pay. */
 export function BillsTable({ table, onOpen }) {
   if (!table.rows.length) return <p className="dash-empty">No bills this month.</p>
   return (
-    <table className="dash-table" data-testid="dash-bill-table">
+    <table className="desk-table" data-testid="dash-bill-table">
       <thead>
         <tr>
           <th scope="col">Bill</th>
@@ -300,117 +327,113 @@ export function BillsTable({ table, onOpen }) {
         {table.rows.map((r) => (
           <tr key={r.id} data-testid="dash-bill-row">
             <td>
-              <button type="button" className="dash-table-link" onClick={onOpen}>
+              <button type="button" className="desk-plain" onClick={onOpen}>
                 {r.bill.name}
               </button>
             </td>
-            <td className="dash-table-date">{shortDate(r.date)}</td>
+            <td>{dueDay(r.date)}</td>
             <td>
-              <span className={`dash-st is-${r.status}`}>{STATUS[r.status]}</span>
+              <span className={`desk-st is-${r.status}`}>{STATUS[r.status]}</span>
             </td>
-            <td className="is-num">{r.amount == null ? '—' : formatMoney(r.amount)}</td>
+            <td className="is-num">{r.amount == null ? '—' : money(r.amount)}</td>
           </tr>
         ))}
       </tbody>
       <tfoot>
-        <tr className="dash-table-total">
+        <tr>
           <th scope="row" colSpan={3}>
             Still to pay this month
-            {table.unknown > 0 && <span className="dash-table-note"> ({table.unknown === 1 ? '1 has' : `${table.unknown} have`} no amount)</span>}
           </th>
           <td className="is-num" data-testid="dash-still-to-pay">
-            {formatMoney(table.stillToPay)}
+            {money(table.stillToPay)}
           </td>
         </tr>
-        {table.paid > 0 && (
-          <tr className="dash-table-paid">
-            <th scope="row" colSpan={3}>
-              Paid so far
-            </th>
-            <td className="is-num">{formatMoney(table.paid)}</td>
-          </tr>
-        )}
       </tfoot>
     </table>
   )
 }
 
-/** Net worth from the last month-end to today, like a bank statement. */
-export function Statement({ statement }) {
+// ---------- Statement ----------
+
+const monthEndLabel = (key) => {
+  const [y, m] = key.split('-').map(Number)
+  return new Date(y, m, 0).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })
+}
+
+export function Statement({ statement, categories }) {
   if (!statement)
-    return <p className="dash-empty">Your statement shows here once the spreadsheet&rsquo;s Net Worth Tracker has a month-end and today&rsquo;s net worth.</p>
+    return <p className="dash-empty">Your statement shows here once the spreadsheet&rsquo;s Net Worth Tracker has the month-ends it needs.</p>
   const s = statement
   const rows = [
-    { label: 'Opening net worth', note: `End of ${s.since}`, value: s.opening },
-    { label: 'Income', note: 'This month', value: s.income, sign: '+' },
-    { label: 'Spending', note: 'This month', value: s.spending, sign: '−' },
-    { label: 'Other changes', note: 'Interest, balance updates, etc.', value: s.other, signed: true },
+    { label: 'Opening net worth', note: s.openingMonth ? monthEndLabel(s.openingMonth) : `End of ${s.since}`, value: money(s.opening, true), tone: 'strong' },
+    { label: 'Income', note: s.current ? 'So far this month' : 'That month', value: plus(s.income), tone: 'up' },
+    { label: 'Spending', note: `${categories} ${categories === 1 ? 'category' : 'categories'}`, value: plus(-s.spending), tone: 'down' },
+    { label: 'Loans & balances', note: 'Paid down, updated', value: plus(s.other), tone: s.other < 0 ? 'down' : 'up' },
   ]
   return (
-    <dl className="dash-statement" data-testid="dash-statement">
+    <dl className="desk-statement" data-testid="dash-statement">
       {rows.map((r) => (
-        <div key={r.label} className="dash-statement-row">
+        <div key={r.label}>
           <dt>
             {r.label}
             <small>{r.note}</small>
           </dt>
-          <dd>
-            {r.sign ? `${r.sign} ${formatMoney(r.value)}` : r.signed ? `${r.value < 0 ? '−' : '+'} ${formatMoney(Math.abs(r.value))}` : formatMoney(r.value)}
-          </dd>
+          <dd className={`tone-${r.tone}`}>{r.value}</dd>
         </div>
       ))}
-      <div className="dash-statement-row is-total">
-        <dt>Net worth today</dt>
-        <dd data-testid="dash-statement-total">{formatMoney(s.closing)}</dd>
+      <div className="is-total">
+        <dt>{s.current ? 'Net worth today' : 'Net worth at month-end'}</dt>
+        <dd data-testid="dash-statement-total">{money(s.closing, true)}</dd>
       </div>
     </dl>
   )
 }
 
-const clock = (hhmm) => {
-  const [h, m] = hhmm.split(':').map(Number)
-  return new Date(2000, 0, 1, h, m).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
-}
+// ---------- Today's agenda ----------
 
-/** Today's tasks, bills due today and important dates today, in one list. Tasks can be ticked off here. */
-export function Agenda({ items, categoryLabel, onToggle, onEdit, onOpenBills, onOpenDates }) {
-  if (!items.length) return <p className="dash-empty">Nothing on the agenda today.</p>
+const tripFrom = (trip) => trip.notes?.match(/\bfrom ([A-Z][A-Za-z .'-]*?)(?:[.,;]|$)/)?.[1]
+
+export function Agenda({ items, today, categoryLabel, onOpen }) {
+  if (!items.length) return <p className="dash-empty">Nothing coming up this week.</p>
   return (
-    <ul className="dash-agenda" data-testid="dash-agenda">
-      {items.map((i) => (
-        <li key={`${i.kind}:${i.id}`} className={`dash-agenda-row is-${i.kind}${i.done ? ' is-done' : ''}`} data-testid="dash-agenda-item">
-          {i.kind === 'task' ? (
-            <button
-              type="button"
-              className="dash-agenda-check"
-              aria-pressed={i.done}
-              aria-label={i.done ? `Mark "${i.title}" as not done` : `Mark "${i.title}" as done`}
-              onClick={() => onToggle(i.id)}
-            >
-              <span aria-hidden="true">{i.done ? '✓' : ''}</span>
-            </button>
-          ) : (
-            <span className="dash-agenda-mark" aria-hidden="true" />
-          )}
-          <span className="dash-agenda-main">
-            <button
-              type="button"
-              className="dash-agenda-title"
-              onClick={() => (i.kind === 'task' ? onEdit(i.task) : i.kind === 'bill' ? onOpenBills() : onOpenDates())}
-            >
-              {i.title}
-            </button>
-            <span className="dash-agenda-sub">
-              {i.kind === 'task' && [i.time ? clock(i.time) : 'Any time', categoryLabel(i.task.category)].filter(Boolean).join(' · ')}
-              {i.kind === 'bill' && `Due today${i.amount != null ? ` · ${formatMoney(i.amount)}` : ''}`}
-              {i.kind === 'date' && (i.date.category || 'Important date')}
+    <ul className="desk-agenda" data-testid="dash-agenda">
+      {items.map((i) => {
+        let sub = ''
+        let when = i.when === today ? 'Today' : dueDay(i.when)
+        let tone = i.when === today ? 'gold' : ''
+        if (i.kind === 'task') sub = [categoryLabel(i.task.category), i.task.time && formatClock(i.task.time)].filter(Boolean).join(' · ')
+        if (i.kind === 'routine') sub = i.steps.join(' · ')
+        if (i.kind === 'date') sub = i.date.category || 'Important date'
+        if (i.kind === 'bill') sub = `${i.amount == null ? 'No amount' : money(i.amount)} · not on autopay`
+        if (i.kind === 'trip') {
+          const start = keyDate(i.when).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+          const from = tripFrom(i.trip)
+          sub = [from ? `From ${from}` : i.trip.destination, start].filter(Boolean).join(' · ')
+          const days = daysBetween(today, i.when)
+          when = days <= 0 ? 'Now' : days === 1 ? '1 day' : `${days} days`
+          tone = 'gold'
+        }
+        if (i.overdue) {
+          when = 'Overdue'
+          tone = 'red'
+        }
+        return (
+          <li key={`${i.kind}:${i.id}`} data-testid="dash-agenda-item">
+            <span className="desk-agenda-main">
+              <button type="button" className="desk-plain desk-agenda-title" onClick={() => onOpen(i)}>
+                {i.title}
+              </button>
+              {sub && <small>{sub}</small>}
             </span>
-          </span>
-          <span className={`dash-st is-${i.kind === 'task' ? (i.done ? 'paid' : 'task') : i.kind}`}>
-            {i.kind === 'task' ? (i.done ? 'Done' : 'Task') : i.kind === 'bill' ? 'Bill' : 'Date'}
-          </span>
-        </li>
-      ))}
+            <span className={`desk-agenda-when${tone ? ` is-${tone}` : ''}`}>{when}</span>
+          </li>
+        )
+      })}
     </ul>
   )
+}
+
+const formatClock = (hhmm) => {
+  const [h, m] = hhmm.split(':').map(Number)
+  return new Date(2000, 0, 1, h, m).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 }

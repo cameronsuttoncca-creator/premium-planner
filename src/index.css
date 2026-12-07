@@ -4954,7 +4954,7 @@ input.habit-amount {
     padding: 0 6px;
   }
 
-  .sidebar.is-open .brand span,
+  .sidebar.is-open .brand > span,
   .sidebar.is-open .nav-heading {
     display: block;
   }
@@ -8370,4 +8370,879 @@ input.habit-amount {
 
 :root[data-look='wealth'] .dashboard .dash-card {
   border-radius: 4px;
+}
+
+/* ==========================================================
+   STEP 51: the sidebar grouped like the Dashboard design (computer). Text only, no icons or
+   number badges: Dashboard, then Money, Planner and Life (small gold headings), then Projects.
+   A "+ New" button under the name adds a task. The phone's More menu keeps its icons.
+   ========================================================== */
+.nav-new {
+  display: none;
+}
+
+.brand-accent {
+  color: var(--accent);
+}
+
+@media (min-width: 761px) {
+  .sidebar {
+    padding: 20px 0 14px;
+  }
+
+  .brand {
+    padding: 0 22px 20px;
+  }
+
+  .brand svg {
+    display: none;
+  }
+
+  .brand-name {
+    font-family: var(--font-serif, Georgia, serif);
+    font-size: 21px;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: var(--text);
+  }
+
+  .brand-accent {
+    color: var(--gold, var(--accent));
+  }
+
+  .nav-new {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin: 0 18px 18px;
+    padding: 9px 0;
+    border: 1px solid var(--gold, var(--accent));
+    border-radius: 3px;
+    background: transparent;
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .nav-new:hover {
+    background: var(--surface-hover);
+  }
+
+  .nav-scroll {
+    margin-top: 0;
+  }
+
+  .sidebar .nav {
+    gap: 0;
+  }
+
+  .sidebar .nav-item {
+    gap: 10px;
+    padding: 7px 22px;
+    border-radius: 0;
+    font-size: 14px;
+    font-weight: 400;
+  }
+
+  .sidebar .nav-item > svg,
+  .sidebar .nav-count {
+    display: none;
+  }
+
+  .sidebar .nav-item.is-active::before {
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    border-radius: 0;
+  }
+
+  .sidebar .nav-item.is-active {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text);
+  }
+
+  .sidebar .nav-heading {
+    margin: 14px 0 4px;
+    padding: 0 22px;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    color: var(--gold, var(--text-faint));
+  }
+
+  .sidebar .nav-projects {
+    margin-top: 6px;
+  }
+
+  .sidebar .nav-project .diamond {
+    margin: 0 2px 0 0;
+  }
+
+  .sidebar .nav-add,
+  .sidebar .nav-toggle {
+    font-size: 13px;
+  }
+
+  .sidebar .nav-bottom {
+    padding: 10px 22px 0;
+    border-top: 0;
+  }
+}
+
+/* ==========================================================================
+   STEP 51: the computer Dashboard on one screen, laid out like the chosen design.
+   Header row (title, month, greeting, search, initial), then a 4-column grid that
+   DeskDashboard.jsx shrinks evenly (CSS zoom) to fit the window, so it never scrolls.
+   ========================================================================== */
+.desk-dash {
+  --d-dark: var(--sidebar);
+  --d-ink: var(--text);
+  --d-gold: var(--gold, #d4b06a);
+  --d-gold-text: var(--gold-text, #d4b06a);
+  --d-serif: var(--font-serif, var(--font));
+  --d-pos: var(--success);
+  --d-neg: var(--danger);
+  --d-amber: var(--warning);
+  --d-track: var(--surface-2);
+  --d-line-income: var(--series-income);
+  --d-ring-1: var(--cat-1);
+  --d-ring-2: var(--cat-2);
+  --d-ring-3: var(--cat-3);
+  --d-ring-4: var(--cat-4);
+  --d-ring-other: var(--cat-other);
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+:root[data-look='wealth'] .desk-dash {
+  --d-neg: #9b2c2c;
+  --d-amber: #a86a12;
+  --d-track: #ece5d6;
+  --d-line-income: #14213d;
+  --d-ring-1: #14213d;
+  --d-ring-2: #b08d57;
+  --d-ring-3: #9b2c2c;
+  --d-ring-4: #8a9bb8;
+  --d-ring-other: #c9bfa9;
+}
+
+@media (min-width: 761px) {
+  .main.is-dashboard {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .main.is-dashboard > .desk-bar {
+    display: none;
+  }
+
+  .main.is-dashboard > .notice {
+    margin: 12px 30px 0;
+  }
+}
+
+.desk-dash-head {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 16px;
+  height: 62px;
+  padding: 0 30px;
+  border-bottom: 1px solid var(--border);
+}
+
+.desk-dash-head h1 {
+  margin: 0;
+  font-family: var(--d-serif);
+  font-size: 26px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.desk-month {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.desk-dash-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.desk-icon-button {
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.desk-icon-button:hover {
+  color: var(--text);
+}
+
+.desk-avatar {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--d-dark);
+  color: var(--d-gold);
+  font-family: var(--d-serif);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+/* The box the grid is fitted into. */
+.desk-dash-fit {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.desk-grid {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: auto minmax(min-content, 1.15fr) minmax(min-content, 1fr);
+  gap: 16px;
+  padding: 18px 30px;
+}
+
+.desk-span-2 {
+  grid-column: span 2;
+}
+
+.desk-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 16px 20px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.desk-card.is-dark {
+  border-color: var(--d-dark);
+  background: var(--d-dark);
+  color: #f3ecdc;
+}
+
+.desk-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.desk-card-head h2 {
+  margin: 0;
+  font-family: var(--d-serif);
+  font-size: 19px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+}
+
+.desk-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--d-gold-text);
+  font: 600 10.5px var(--font);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.desk-link:hover {
+  text-decoration: underline;
+}
+
+.desk-card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.desk-eyebrow {
+  margin: 0;
+  color: var(--d-gold-text);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.desk-card.is-dark .desk-eyebrow {
+  color: var(--d-gold);
+}
+
+.desk-muted {
+  color: var(--text-muted);
+}
+
+.desk-small {
+  font-size: 12px;
+}
+
+.desk-dash .dash-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.desk-dash .tone-up {
+  color: var(--d-pos);
+}
+
+.desk-dash .tone-down {
+  color: var(--d-neg);
+}
+
+.desk-dash .tone-warning {
+  color: var(--d-amber);
+}
+
+/* Headline numbers */
+.desk-kpi-value {
+  margin: 2px 0 0;
+  font-family: var(--d-serif);
+  font-size: 30px;
+  font-weight: 400;
+  line-height: 1.15;
+}
+
+.desk-kpi-cents {
+  font-size: 17px;
+  color: var(--text-muted);
+}
+
+.desk-kpi-caption {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.desk-card.is-dark .desk-kpi-cents,
+.desk-card.is-dark .desk-kpi-caption {
+  color: #a9b2c4;
+}
+
+.desk-card.is-dark .tone-up {
+  color: #8fd1ad;
+}
+
+.desk-card.is-dark .tone-down {
+  color: #f0a3a3;
+}
+
+/* Profit & loss */
+.desk-pl-row {
+  display: grid;
+  grid-template-columns: 80px 1fr 86px;
+  gap: 10px;
+  align-items: center;
+  margin: 4px 0;
+  font-size: 13px;
+}
+
+.desk-pl-row b {
+  text-align: right;
+}
+
+.desk-pl-row.is-net {
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.desk-pl-row.is-net .desk-muted {
+  font-size: 12px;
+}
+
+.desk-pl-track {
+  display: block;
+  height: 14px;
+}
+
+.desk-pl-fill {
+  display: block;
+  height: 100%;
+}
+
+.desk-pl-fill.is-income {
+  background: var(--d-line-income);
+}
+
+.desk-pl-fill.is-spending {
+  background: var(--d-gold);
+}
+
+.desk-trend {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  margin: 8px 0 0;
+}
+
+.desk-trend-plot {
+  position: relative;
+  flex: 1;
+  min-height: 80px;
+  margin-right: 40px;
+}
+
+.desk-trend-plot svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.desk-trend-tick {
+  position: absolute;
+  left: calc(100% + 8px);
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+
+.desk-trend-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.desk-trend-stop {
+  stop-color: var(--d-line-income);
+}
+
+.desk-trend-line {
+  fill: none;
+}
+
+.desk-trend-line.is-income {
+  stroke: var(--d-line-income);
+  stroke-width: 2;
+}
+
+.desk-trend-line.is-spending {
+  stroke: var(--d-gold);
+  stroke-width: 1.6;
+  stroke-dasharray: 4 5;
+}
+
+.desk-trend-dot {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--d-line-income);
+  border-radius: 50%;
+  background: var(--surface);
+  transform: translate(-50%, -50%);
+}
+
+.desk-trend-months {
+  display: flex;
+  justify-content: space-between;
+  margin: 5px 40px 0 0;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.desk-trend-legend {
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+.desk-key.is-income {
+  color: var(--d-line-income);
+}
+
+.desk-key.is-spending {
+  color: var(--d-gold);
+}
+
+/* Where it went */
+.desk-ring {
+  position: relative;
+  width: 140px;
+  height: 140px;
+  margin: 4px auto 8px;
+  flex-shrink: 0;
+}
+
+.desk-ring svg {
+  width: 100%;
+  height: 100%;
+}
+
+.desk-ring circle {
+  fill: none;
+  stroke-width: 5;
+}
+
+.desk-ring-track {
+  stroke: var(--d-track);
+}
+
+.desk-ring-arc.is-1 { stroke: var(--d-ring-1); }
+.desk-ring-arc.is-2 { stroke: var(--d-ring-2); }
+.desk-ring-arc.is-3 { stroke: var(--d-ring-3); }
+.desk-ring-arc.is-4 { stroke: var(--d-ring-4); }
+.desk-ring-arc.is-other { stroke: var(--d-ring-other); }
+
+.desk-ring-total {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--d-serif);
+  font-size: 19px;
+}
+
+.desk-legend {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.desk-legend li {
+  display: grid;
+  grid-template-columns: 10px 1fr auto;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 0;
+  font-size: 13px;
+}
+
+.desk-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 1px;
+}
+
+.desk-swatch.is-1 { background: var(--d-ring-1); }
+.desk-swatch.is-2 { background: var(--d-ring-2); }
+.desk-swatch.is-3 { background: var(--d-ring-3); }
+.desk-swatch.is-4 { background: var(--d-ring-4); }
+.desk-swatch.is-other { background: var(--d-ring-other); }
+
+.desk-flag {
+  color: var(--d-amber);
+  font-size: 11px;
+}
+
+.desk-flag.is-over {
+  color: var(--d-neg);
+}
+
+/* The adviser's note sits above Goals in one column. */
+.desk-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.desk-grow {
+  flex: 1;
+}
+
+.desk-adviser {
+  flex-shrink: 0;
+  padding: 14px 18px;
+}
+
+.desk-adviser-text {
+  margin: 6px 0 0;
+  font-family: var(--d-serif);
+  font-size: 15.5px;
+  line-height: 1.35;
+}
+
+/* Goals */
+.desk-goals {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.desk-goals li {
+  padding: 7px 0;
+}
+
+.desk-goal-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.desk-goal-head b {
+  font-weight: 400;
+}
+
+.desk-goal-head span {
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.desk-goal-track {
+  height: 5px;
+  margin-top: 6px;
+  background: var(--d-track);
+}
+
+.desk-goal-track span {
+  display: block;
+  height: 100%;
+  background: var(--d-line-income);
+}
+
+.desk-goal-track span.is-gold {
+  background: var(--d-gold);
+}
+
+/* Bills to pay */
+.desk-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.desk-table th {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--d-ink);
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.desk-table td {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.desk-table .is-num {
+  text-align: right;
+}
+
+.desk-table tfoot th,
+.desk-table tfoot td {
+  padding: 8px 0 0;
+  border-top: 2px solid var(--d-ink);
+  border-bottom: 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.desk-st {
+  padding: 2px 8px;
+  border-radius: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.desk-st.is-due-soon {
+  background: color-mix(in srgb, var(--d-amber) 20%, transparent);
+  color: var(--d-amber);
+}
+
+.desk-st.is-scheduled {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+
+.desk-st.is-paid {
+  background: color-mix(in srgb, var(--d-pos) 15%, transparent);
+  color: var(--d-pos);
+}
+
+.desk-st.is-overdue {
+  background: color-mix(in srgb, var(--d-neg) 15%, transparent);
+  color: var(--d-neg);
+}
+
+:root[data-look='wealth'] .desk-st.is-due-soon { background: #f6e6c8; }
+:root[data-look='wealth'] .desk-st.is-scheduled { background: #e4e8f0; color: #1d2c4d; }
+:root[data-look='wealth'] .desk-st.is-paid { background: #e1ece4; }
+
+.desk-plain {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.desk-plain:hover {
+  text-decoration: underline;
+}
+
+/* Statement and Today's agenda: ruled rows with a small grey line under each name. */
+.desk-statement,
+.desk-agenda {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.desk-statement > div,
+.desk-agenda > li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 7px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13.5px;
+}
+
+.desk-statement > div:first-child,
+.desk-agenda > li:first-child {
+  border-top: 0;
+}
+
+.desk-statement dt,
+.desk-statement dd {
+  margin: 0;
+}
+
+.desk-statement small,
+.desk-agenda small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+.desk-statement dd.tone-strong {
+  color: var(--text);
+}
+
+.desk-statement > .is-total {
+  border-top: 2px solid var(--d-ink);
+  font-weight: 700;
+}
+
+.desk-agenda-main {
+  min-width: 0;
+}
+
+.desk-agenda-title {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desk-agenda-when {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.desk-agenda-when.is-gold {
+  color: var(--d-gold-text);
+  font-weight: 600;
+}
+
+.desk-agenda-when.is-red {
+  color: var(--d-neg);
+  font-weight: 600;
+}
+
+/* Step 51 refinements */
+.desk-month {
+  flex: none;
+  width: auto;
+}
+
+.desk-pl-row b {
+  text-align: left;
+}
+
+.desk-pl-row > b:last-child {
+  text-align: right;
+}
+
+.desk-goal-head b {
+  font-weight: 600;
+}
+
+.desk-statement dd {
+  font-weight: 600;
+}
+
+.desk-table td {
+  padding: 7px 0;
+}
+
+@media (min-width: 761px) {
+  .app {
+    grid-template-columns: 220px 1fr;
+    grid-template-rows: minmax(0, 1fr); /* the page is exactly the window's height; main scrolls inside it */
+  }
+
+  .main.is-dashboard {
+    min-height: 0;
+  }
+}
+
+.desk-trend {
+  flex: none;
+}
+
+.desk-trend-plot {
+  flex: none;
+  height: 140px;
+}
+
+:root:not([data-look='wealth']) .desk-card.is-dark {
+  border-color: var(--border);
 }

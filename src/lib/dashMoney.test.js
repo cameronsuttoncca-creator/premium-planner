@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { budgetMonth, emptyBudget } from './budget'
-import { adviceForDay, goalProgress, netWorthChange, netWorthStatement, percentChange, recentMonths, topSpending } from './dashMoney'
+import { adviceForDay, goalProgress, netWorthChange, netWorthStatement, parseMonthLabel, percentChange, recentMonths, topSpending } from './dashMoney'
 
 const tx = (date, category, amount, type = amount < 0 ? 'expense' : 'income') => ({ date, description: 'Test', category, type, amount })
 
@@ -88,9 +88,32 @@ describe('Step 50 Statement (made-up amounts)', () => {
   it('opening net worth, plus income, minus spending, plus other changes, equals today', () => {
     const netWorth = { netWorth: -7000, history: [{ month: 'Nov 2026', netWorth: -7500 }] }
     const st = netWorthStatement(netWorth, { income: 650.25, spent: 400.1 })
-    expect(st).toEqual({ since: 'Nov 2026', opening: -7500, income: 650.25, spending: 400.1, other: 249.85, closing: -7000 })
+    expect(st).toMatchObject({ since: 'Nov 2026', opening: -7500, income: 650.25, spending: 400.1, other: 249.85, closing: -7000, current: true })
     expect(st.opening + st.income - st.spending + st.other).toBeCloseTo(st.closing, 2)
     expect(netWorthStatement({ netWorth: 100, history: [] }, { income: 0, spent: 0 })).toBeNull()
     expect(netWorthStatement(null, { income: 0, spent: 0 })).toBeNull()
+  })
+})
+
+describe('Step 51 month labels and past-month statements (made-up amounts)', () => {
+  it('reads the spreadsheet\'s month labels', () => {
+    expect(parseMonthLabel('Nov 2026')).toBe('2026-11')
+    expect(parseMonthLabel('November 2026')).toBe('2026-11')
+    expect(parseMonthLabel('2026-11')).toBe('2026-11')
+    expect(parseMonthLabel('11/2026')).toBe('2026-11')
+    expect(parseMonthLabel('soon')).toBeNull()
+  })
+  it('a past month runs from the month before\'s end to that month\'s end', () => {
+    const netWorth = {
+      netWorth: -1000,
+      history: [
+        { month: 'Sep 2026', netWorth: -2500 },
+        { month: 'Oct 2026', netWorth: -2000 },
+        { month: 'Nov 2026', netWorth: -1500 },
+      ],
+    }
+    const st = netWorthStatement(netWorth, { income: 300, spent: 100 }, '2026-10', '2026-12')
+    expect(st).toMatchObject({ openingMonth: '2026-09', opening: -2500, closing: -2000, income: 300, spending: 100, other: 300, current: false })
+    expect(netWorthStatement(netWorth, { income: 0, spent: 0 }, '2026-09', '2026-12')).toBeNull()
   })
 })

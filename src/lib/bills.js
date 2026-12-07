@@ -238,16 +238,15 @@ export function monthSummary(bills, today) {
  * The computer Dashboard's "Bills this month" table (Step 50):
  * { rows, stillToPay, paid, unknown }. rows: bills still due this month (overdue ones from
  * earlier included), then the payments made this month. Each row:
- * { id, bill, date, amount, status } with status 'overdue' | 'autopay' | 'due-soon' (within
- * 7 days) | 'upcoming' | 'paid'.
+ * { id, bill, date, amount, status } with status 'overdue' | 'due-soon' (within 7 days) |
+ * 'scheduled' (later this month) | 'paid'.
  */
 export function billsThisMonth(bills, today) {
   const monthStart = startOfMonth(today)
   const monthEnd = monthEndOf(monthStart)
   const statusOf = (item) => {
     if (item.date < today) return 'overdue'
-    if (item.bill.autopay) return 'autopay'
-    return daysBetween(today, item.date) <= 7 ? 'due-soon' : 'upcoming'
+    return daysBetween(today, item.date) <= 7 ? 'due-soon' : 'scheduled'
   }
   const due = billsBetween(bills, monthStart, monthEnd, today).map((item) => ({
     id: item.id,

@@ -1,7 +1,7 @@
 // Automatic checks for the Dashboard. Run with: npm test
 
 import { describe, expect, it } from 'vitest'
-import { clockKey, completedPerDay, streak, todayAgenda, upNext, waitingTasks, weekSummary } from './dashboard'
+import { agendaAhead, clockKey, completedPerDay, streak, upNext, waitingTasks, weekSummary } from './dashboard'
 import { createTask } from './tasks'
 
 const TODAY = '2026-12-03' // Thursday
@@ -76,33 +76,44 @@ describe('stats', () => {
   })
 })
 
-describe('today\'s agenda (Step 50; made-up items)', () => {
-  it('timed tasks first, then dates, bills and other tasks; done tasks last', () => {
+describe('agenda ahead (Step 51; made-up items)', () => {
+  const routine = (o) => ({ id: 'r1', name: 'Daily chores', days: [0, 1, 2, 3, 4, 5, 6], steps: [{ id: 's1', title: 'Make bed' }, { id: 's2', title: 'Dishes' }], checks: {}, ...o })
+  const bills = [
+    { id: 'b1', name: 'Phone', amount: 40, dueDate: '2026-12-05', done: false, payments: [] },
+    { id: 'b2', name: 'Auto rent', amount: 900, dueDate: '2026-12-04', done: false, autopay: true, payments: [] },
+    { id: 'b3', name: 'Far bill', amount: 9, dueDate: '2026-12-20', done: false, payments: [] },
+  ]
+  it('overdue first, then by day; routines, dates, bills not on autopay and tasks; trip last', () => {
     const tasks = [
-      task({ id: 'late', dueDate: TODAY, time: '14:00' }),
-      task({ id: 'early', dueDate: TODAY, time: '08:30' }),
-      task({ id: 'any', dueDate: TODAY }),
-      task({ id: 'tomorrow', dueDate: '2026-12-04' }),
-      doneOn('finished', TODAY),
+      task({ id: 'late', dueDate: '2026-12-01' }),
+      task({ id: 'today', dueDate: TODAY }),
+      task({ id: 'sat', dueDate: '2026-12-05' }),
+      task({ id: 'wait', dueDate: TODAY, status: 'waiting' }),
+      task({ id: 'next-week', dueDate: '2026-12-15' }),
     ]
-    const bills = [
-      { id: 'b1', name: 'Phone', amount: 40, dueDate: TODAY, done: false, payments: [] },
-      { id: 'b2', name: 'Rent', amount: 900, dueDate: '2026-12-20', done: false, payments: [] },
-    ]
-    const dates = [
-      { id: 'd1', title: 'Friend birthday', date: TODAY, done: false, yearly: true },
-      { id: 'd2', title: 'Renewal', date: '2026-12-10', done: false },
-    ]
-    const items = todayAgenda(tasks, bills, dates, TODAY)
-    expect(items.map((i) => [i.kind, i.id])).toEqual([
-      ['task', 'early'],
+    const dates = [{ id: 'd1', title: 'Friend birthday', date: '2026-12-04', done: false }]
+    const trip = { id: 't1', name: 'Test cruise', startDate: '2027-01-20' }
+    const items = agendaAhead({ tasks, routines: [routine()], dates, bills, trip }, TODAY, { limit: 10 })
+    expect(items.map((i) => [i.kind, i.id.split('@')[0]])).toEqual([
       ['task', 'late'],
+      ['routine', 'r1'],
+      ['task', 'today'],
       ['date', 'd1'],
       ['bill', 'b1'],
-      ['task', 'any'],
-      ['task', 'finished'],
+      ['task', 'sat'],
+      ['trip', 't1'],
     ])
-    expect(items.find((i) => i.kind === 'bill').amount).toBe(40)
-    expect(todayAgenda([], [], [], TODAY)).toEqual([])
+    expect(items[0].overdue).toBe(true)
+    expect(items[1].steps).toEqual(['Make bed', 'Dishes'])
+    expect(items.some((i) => 'rank' in i)).toBe(false)
+  })
+  it('keeps to the limit (the trip keeps its place) and skips a finished routine', () => {
+    const tasks = ['a', 'b', 'c', 'd', 'e'].map((id) => task({ id, dueDate: TODAY }))
+    const done = routine({ checks: { [TODAY]: ['s1', 's2'] } })
+    const items = agendaAhead({ tasks, routines: [done], trip: { id: 't1', name: 'Trip', startDate: '2027-01-20' } }, TODAY)
+    expect(items).toHaveLength(5)
+    expect(items.at(-1).kind).toBe('trip')
+    expect(items.some((i) => i.kind === 'routine')).toBe(false)
+    expect(agendaAhead({ tasks: [] }, TODAY)).toEqual([])
   })
 })

@@ -1,3 +1,4 @@
+import { formatMoney } from './money'
 // Numbers for the computer's Dashboard money cards, worked out from your transactions and budget plan.
 
 import { addMonths, budgetMonth } from './budget'
@@ -69,25 +70,72 @@ export function goalProgress(goals, count = 4) {
   })
 }
 
-// ---------- Step 50: the Statement ----------
+// ---------- Step 50/51: the Statement ----------
+
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+
+/** "Nov 2026", "November 2026", "2026-11" or "11/2026" → "2026-11"; null if it isn't a month. */
+export function parseMonthLabel(label) {
+  const s = String(label ?? '').trim()
+  const pad = (n) => String(n).padStart(2, '0')
+  let m = s.match(/^([A-Za-z]{3,9})\.?\s+(\d{4})$/)
+  if (m) {
+    const i = MONTHS.indexOf(m[1].slice(0, 3).toLowerCase())
+    return i < 0 ? null : `${m[2]}-${pad(i + 1)}`
+  }
+  let year, month
+  if ((m = s.match(/^(\d{4})-(\d{1,2})$/))) [, year, month] = m
+  else if ((m = s.match(/^(\d{1,2})\/(\d{4})$/))) [, month, year] = m
+  else return null
+  const n = Number(month)
+  return n >= 1 && n <= 12 ? `${year}-${pad(n)}` : null
+}
 
 /**
- * Net worth from the last month-end to today: { since, opening, income, spending, other, closing },
- * or null without a net worth. income and spending are this month's transactions; `other` is
- * whatever else changed (interest, balance updates, anything not in your transactions).
+ * The Statement for a month ("YYYY-MM"): { openingMonth, since, opening, income, spending, other, closing, current }
+ * or null. This month: from the last month-end in the Net Worth Tracker (that differs from today) to today's
+ * net worth. An earlier month: from the month-end before it to its own month-end (both must be in the tracker).
+ * income and spending are that month's transactions; `other` is whatever else changed.
  */
-export function netWorthStatement(netWorth, summary) {
-  const change = netWorthChange(netWorth)
-  if (!change) return null
-  const closing = netWorth.netWorth
+export function netWorthStatement(netWorth, summary, month = null, thisMonth = month) {
+  if (netWorth?.netWorth == null) return null
   const income = summary.income ?? 0
   const spending = summary.spent ?? 0
+  let opening, closing, since
+  if (!month || month === thisMonth) {
+    const change = netWorthChange(netWorth)
+    if (!change) return null
+    closing = netWorth.netWorth
+    opening = (cents(closing) - cents(change.change)) / 100
+    since = change.since
+  } else {
+    const byMonth = new Map((netWorth.history ?? []).map((h) => [parseMonthLabel(h.month), h]))
+    const [y, m] = month.split('-').map(Number)
+    const before = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`
+    const a = byMonth.get(before)
+    const b = byMonth.get(month)
+    if (!a || !b) return null
+    opening = a.netWorth
+    closing = b.netWorth
+    since = a.month
+  }
   return {
-    since: change.since,
-    opening: (cents(closing) - cents(change.change)) / 100,
+    since,
+    openingMonth: parseMonthLabel(since),
+    opening,
     income,
     spending,
-    other: (cents(change.change) - cents(income) + cents(spending)) / 100,
+    other: (cents(closing) - cents(opening) - cents(income) + cents(spending)) / 100,
     closing,
+    current: !month || month === thisMonth,
   }
+}
+
+/** Money with a true minus sign: −$7,382.94 (or whole dollars: −$7,383). */
+export const money = (n, whole = false) => formatMoney(n, { whole }).replace('-', '−')
+
+/** "2026-12" → "December" (or "Dec" with month 'short'). */
+export const monthName = (key, month = 'long') => {
+  const [y, m] = key.split('-').map(Number)
+  return new Date(y, m - 1, 1).toLocaleDateString('en-US', { month })
 }

@@ -3,20 +3,37 @@
 import { forwardRef, useRef, useState } from 'react'
 import { ArchiveIcon, CalendarIcon, CloseIcon, GearIcon, GridIcon, HeartPulseIcon, HomeIcon, PlaneIcon, NoteIcon, PlusIcon, SearchIcon, ReceiptIcon, StarDateIcon, SunIcon, TargetIcon, TrendIcon, WalletIcon } from './Icons'
 
-const MAIN_ITEMS = [
-  { id: 'dashboard', label: 'Dashboard', Icon: HomeIcon },
-  { id: 'today', label: 'Today', Icon: SunIcon },
-  { id: 'upcoming', label: 'Upcoming', Icon: CalendarIcon },
-  { id: 'planner', label: 'Planner', Icon: GridIcon },
-  { id: 'habits', label: 'Habits & Routines', Icon: TargetIcon },
-  { id: 'dates', label: 'Important Dates', Icon: StarDateIcon },
-  { id: 'health', label: 'Health', Icon: HeartPulseIcon },
-  { id: 'travel', label: 'Travel', Icon: PlaneIcon },
-  { id: 'bills', label: 'Bills', Icon: ReceiptIcon },
-  { id: 'budget', label: 'Budget', Icon: WalletIcon },
-  { id: 'finance', label: 'Other Financials', Icon: TrendIcon },
-  { id: 'report', label: 'Monthly Report', Icon: NoteIcon },
-  { id: 'completed', label: 'Completed', Icon: ArchiveIcon },
+// Step 51: grouped like the Dashboard design: Money, Planner, Life (Settings is in Life).
+const DASHBOARD_ITEM = { id: 'dashboard', label: 'Dashboard', Icon: HomeIcon }
+const GROUPS = [
+  {
+    title: 'Money',
+    items: [
+      { id: 'budget', label: 'Budget', Icon: WalletIcon },
+      { id: 'bills', label: 'Bills', Icon: ReceiptIcon },
+      { id: 'finance', label: 'Other Financials', Icon: TrendIcon },
+      { id: 'report', label: 'Monthly Report', Icon: NoteIcon },
+    ],
+  },
+  {
+    title: 'Planner',
+    items: [
+      { id: 'today', label: 'Today', Icon: SunIcon },
+      { id: 'upcoming', label: 'Upcoming', Icon: CalendarIcon },
+      { id: 'planner', label: 'Planner', Icon: GridIcon },
+      { id: 'habits', label: 'Habits & Routines', Icon: TargetIcon },
+      { id: 'dates', label: 'Important Dates', Icon: StarDateIcon },
+      { id: 'completed', label: 'Completed', Icon: ArchiveIcon },
+    ],
+  },
+  {
+    title: 'Life',
+    items: [
+      { id: 'health', label: 'Health', Icon: HeartPulseIcon },
+      { id: 'travel', label: 'Travel', Icon: PlaneIcon },
+      { id: 'settings', label: 'Settings', Icon: GearIcon },
+    ],
+  },
 ]
 
 // These have their own tab on a phone, so the phone's "More" menu leaves them out.
@@ -99,7 +116,7 @@ export const SearchBox = forwardRef(function SearchBox({ query, onChange, onSubm
   )
 })
 
-export function Sidebar({ view, onSelect, counts, projects, projectCounts, onNewProject, syncStatus, open = false, onClose }) {
+export function Sidebar({ view, onSelect, counts, projects, projectCounts, onNewProject, onNew, syncStatus, open = false, onClose }) {
   const [showDone, setShowDone] = useState(false)
   const swipeFrom = useRef(null)
   return (
@@ -118,18 +135,32 @@ export function Sidebar({ view, onSelect, counts, projects, projectCounts, onNew
           <path d="M16 3l11 13-11 13L5 16z" fill="var(--accent)" />
           <path d="M16 9l6 7-6 7-6-7z" fill="var(--bg)" opacity="0.55" />
         </svg>
-        <span>Premium Planner</span>
+        <span className="brand-name">
+          Premium <span className="brand-accent">Planner</span>
+        </span>
       </div>
 
-      <nav className="nav" aria-label="Main">
-        <p className="nav-heading">Tasks</p>
-        {MAIN_ITEMS.map((item) => (
-          <NavButton key={item.id} item={item} active={view === item.id} count={counts[item.id]} onSelect={onSelect} />
-        ))}
-      </nav>
+      {/* Computer only: add a task from any page. */}
+      {onNew && (
+        <button type="button" className="nav-new" onClick={onNew}>
+          <PlusIcon size={13} /> New
+        </button>
+      )}
 
       <div className="nav-scroll">
-        <nav className="nav" aria-label="Projects">
+        <nav className="nav" aria-label="Main">
+          <NavButton item={DASHBOARD_ITEM} active={view === 'dashboard'} count={counts.dashboard} onSelect={onSelect} />
+          {GROUPS.map((g) => (
+            <div key={g.title} className="nav-group" role="group" aria-label={g.title}>
+              <p className="nav-heading">{g.title}</p>
+              {g.items.map((item) => (
+                <NavButton key={item.id} item={item} active={view === item.id} count={counts[item.id]} onSelect={onSelect} />
+              ))}
+            </div>
+          ))}
+        </nav>
+
+        <nav className="nav nav-projects" aria-label="Projects">
           <p className="nav-heading">Projects</p>
           {projects.active.map((p) => (
             <ProjectButton key={p.id} project={p} view={view} count={projectCounts[p.id]} onSelect={onSelect} />
@@ -155,14 +186,7 @@ export function Sidebar({ view, onSelect, counts, projects, projectCounts, onNew
         </nav>
       </div>
 
-      <div className="nav nav-bottom">
-        {syncStatus}
-        <NavButton
-          item={{ id: 'settings', label: 'Settings & Backup', Icon: GearIcon }}
-          active={view === 'settings'}
-          onSelect={onSelect}
-        />
-      </div>
+      <div className="nav nav-bottom">{syncStatus}</div>
     </aside>
   )
 }

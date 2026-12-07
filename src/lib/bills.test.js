@@ -376,10 +376,10 @@ describe('bills this month (Dashboard table, Step 50; made-up bills)', () => {
     const t = billsThisMonth(bills, today)
     expect(t.rows.map((r) => [r.bill.name, r.status])).toEqual([
       ['Late fee', 'overdue'],
-      ['Phone', 'autopay'],
+      ['Phone', 'due-soon'], // on autopay, but still due soon
       ['Music', 'due-soon'],
-      ['Rent', 'upcoming'],
-      ['Water', 'upcoming'],
+      ['Rent', 'scheduled'],
+      ['Water', 'scheduled'],
       ['Storage', 'paid'],
     ])
     expect(t.stillToPay).toBe(962.5)
@@ -392,8 +392,8 @@ describe('bills this month (Dashboard table, Step 50; made-up bills)', () => {
     const t = billsThisMonth([weekly], today)
     expect(t.rows.map((r) => [r.date, r.status])).toEqual([
       ['2026-12-14', 'due-soon'], // 7 days away
-      ['2026-12-21', 'upcoming'],
-      ['2026-12-28', 'upcoming'],
+      ['2026-12-21', 'scheduled'],
+      ['2026-12-28', 'scheduled'],
       ['2026-12-07', 'paid'],
     ])
     expect(billsThisMonth([], today)).toEqual({ rows: [], stillToPay: 0, paid: 0, unknown: 0 })

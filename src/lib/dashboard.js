@@ -1,7 +1,8 @@
 // Rules for the Dashboard: the numbers and lists behind each card.
 
 import { addDays, toDateKey } from './dates'
-import { compareTasks, getTodayGroups, isOpen } from './tasks'
+import { compareTasks, isOpen } from './tasks'
+import { dayProgress, isScheduled } from './routines'
 import { billsBetween } from './bills'
 import { datesByDay } from './importantDates'
 import { getPlannerDays, weekDays } from './planner'
@@ -94,24 +95,42 @@ export function streak(tasks, today) {
 }
 
 /**
- * Today's agenda for the computer Dashboard (Step 50): today's tasks, bills due today and
- * important dates today, in one list. Tasks with a time come first (earliest first), then
- * dates, bills and the other tasks; tasks already done go last.
- * Each item: { kind: 'task' | 'bill' | 'date', id, title, time?, done?, task?, bill?, amount?, date? }
+ * The computer Dashboard's agenda (Step 51): what's coming up over the next `days` days.
+ * Overdue tasks first, then day by day: routines still to do today, important dates, bills you
+ * pay by hand (not on autopay), and open tasks (timed ones first). The next trip, if there is
+ * one, always takes the last place. At most `limit` items.
+ * Each item: { kind: 'task' | 'routine' | 'date' | 'bill' | 'trip', id, title, when, overdue?, … }
  */
-export function todayAgenda(tasks, bills, dates, today) {
-  const { dueToday, doneToday } = getTodayGroups(tasks, today)
-  const asTask = (t) => ({ kind: 'task', id: t.id, title: t.title, time: t.time ?? null, done: t.completed, task: t })
-  const open = dueToday.map(asTask)
-  const timed = open.filter((i) => i.time).sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0))
-  const untimed = open.filter((i) => !i.time)
-  const billItems = billsBetween(bills, today, today, today, { includeOverdue: false }).map((b) => ({
-    kind: 'bill',
-    id: b.id,
-    title: b.bill.name,
-    amount: b.amount,
-    bill: b.bill,
-  }))
-  const dateItems = (datesByDay(dates, today, today)[today] ?? []).map((d) => ({ kind: 'date', id: d.id, title: d.title, date: d }))
-  return [...timed, ...dateItems, ...billItems, ...untimed, ...doneToday.map(asTask)]
+export function agendaAhead({ tasks, routines = [], dates = [], bills = [], trip = null }, today, { days = 7, limit = 5 } = {}) {
+  const end = addDays(today, days - 1)
+  const items = []
+  for (const t of tasks) {
+    if (!isOpen(t) || !t.dueDate || t.status === 'waiting' || t.dueDate > end) continue
+    items.push({ kind: 'task', id: t.id, title: t.title, when: t.dueDate, overdue: t.dueDate < today, task: t, rank: 3 })
+  }
+  for (const r of routines) {
+    if (!isScheduled(r, today) || !r.steps?.length || dayProgress(r, today).complete) continue
+    items.push({ kind: 'routine', id: r.id, title: r.name, when: today, steps: r.steps.map((s) => s.title), rank: 0 })
+  }
+  for (const [day, list] of Object.entries(datesByDay(dates, today, end))) {
+    for (const d of list) items.push({ kind: 'date', id: `${d.id}@${day}`, title: d.title, when: day, date: d, rank: 1 })
+  }
+  for (const b of billsBetween(bills, today, end, today, { includeOverdue: false })) {
+    if (!b.bill.autopay) items.push({ kind: 'bill', id: b.id, title: b.bill.name, when: b.date, amount: b.amount, bill: b.bill, rank: 2 })
+  }
+  items.sort(
+    (a, b) =>
+      (b.overdue ? 1 : 0) - (a.overdue ? 1 : 0) ||
+      (a.when < b.when ? -1 : a.when > b.when ? 1 : 0) ||
+      a.rank - b.rank ||
+      (a.task && b.task ? compareTasks(a.task, b.task) : a.title.localeCompare(b.title)),
+  )
+  const room = trip?.startDate ? limit - 1 : limit
+  const list = items.slice(0, room).map((item) => {
+    const copy = { ...item }
+    delete copy.rank
+    return copy
+  })
+  if (trip?.startDate) list.push({ kind: 'trip', id: trip.id, title: trip.name, when: trip.startDate, trip })
+  return list
 }

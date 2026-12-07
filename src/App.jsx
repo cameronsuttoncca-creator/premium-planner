@@ -75,7 +75,7 @@ export default function App() {
       const typing = el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)
       if (typing || document.querySelector('[role="dialog"]')) return
       e.preventDefault()
-      searchRef.current?.focus()
+      openDeskSearchRef.current()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -124,6 +124,18 @@ export default function App() {
     setView(phoneSearch?.from ?? 'dashboard')
     setPhoneSearch(null)
   }
+  // Computer: the Dashboard has no search bar of its own (Step 51), so its search icon and "/"
+  // open the search page and put the cursor in its box.
+  const openDeskSearch = () => {
+    if (shownView === 'dashboard') {
+      selectView('search')
+      requestAnimationFrame(() => searchRef.current?.focus())
+    } else searchRef.current?.focus()
+  }
+  const openDeskSearchRef = useRef(openDeskSearch)
+  useEffect(() => {
+    openDeskSearchRef.current = openDeskSearch
+  })
   const selectView = (id) => {
     if (id === 'planner') setPlannerDate(null) // the sidebar always opens the Planner on this month
     setView(id)
@@ -150,6 +162,7 @@ export default function App() {
           projectCounts={projectCounts}
           open={moreOpen}
           onClose={() => setMoreOpen(false)}
+          onNew={() => onAdd(today)}
           onNewProject={() => {
             setMoreOpen(false)
             setProjectForm({})
@@ -159,7 +172,7 @@ export default function App() {
         {moreOpen && <div className="more-backdrop" onClick={() => setMoreOpen(false)} aria-hidden="true" />}
         <TabBar view={shownView} counts={counts} moreOpen={moreOpen} onSelect={selectView} onMore={() => setMoreOpen((o) => !o)} />
 
-        <main className="main">
+        <main className={`main ${shownView === 'dashboard' ? 'is-dashboard' : ''}`}>
           {/* Computer only: the slim bar along the top of the page, with search. */}
           <header className="desk-bar">
             <SearchBox ref={searchRef} query={query} onChange={setQuery} onSubmit={() => selectView('search')} />
@@ -189,8 +202,7 @@ export default function App() {
               dates={data.dates}
               health={data.health}
               travel={data.travel}
-              dashboard={data.dashboard}
-              onDashboard={planner.setDashboard}
+              onOpenSearch={openDeskSearch}
               routines={data.routines}
               budget={data.budget}
               onLogHabit={planner.logHabit}

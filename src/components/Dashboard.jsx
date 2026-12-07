@@ -1,12 +1,10 @@
 // The Dashboard: the page the app opens on. Greeting + today's tasks at the top,
 // then an overview: overdue alert, stats, bills, this week, projects, waiting.
 
-import { layoutOf } from '../lib/dashLayout'
-import { DashEditBar, DashTiles } from './DashTiles'
 import { createContext, useContext, useState } from 'react'
 import { formatDueLabel, formatLongDate, fromDateKey, greetingFor, todayKey } from '../lib/dates'
 import { countCompletedThisWeek, getTodayGroups } from '../lib/tasks'
-import { clockKey, completedPerDay, streak, todayAgenda, upNext, waitingTasks, weekSummary } from '../lib/dashboard'
+import { clockKey, completedPerDay, streak, upNext, waitingTasks, weekSummary } from '../lib/dashboard'
 import { formatDuration, formatTime, formatTimeRange, plannedTime } from '../lib/time'
 import { projectProgress, splitProjects } from '../lib/projects'
 import { TaskItem } from './TaskItem'
@@ -14,7 +12,7 @@ import { HabitsSummaryCard } from './Habits'
 import { BudgetSummary } from './Budget'
 import { FinanceSummary, MoneyInsights } from './Finance'
 import { formatMoney } from '../lib/money'
-import { billsComingUp, billsThisMonth, totalOf } from '../lib/bills'
+import { billsComingUp, totalOf } from '../lib/bills'
 import { dateStatus, nextDates } from '../lib/importantDates'
 import { healthSummary, isRestDay, plannedWorkout } from '../lib/health'
 import { HealthFacts } from './Health'
@@ -23,11 +21,7 @@ import { nextTrip } from '../lib/travel'
 import { ArrowIcon, ClockIcon, PencilIcon, PlusIcon, RepeatIcon } from './Icons'
 import { Modal } from './Modal'
 import { useFolds } from '../hooks/useFolds'
-import { addMonths, budgetMonth } from '../lib/budget'
-import { adviceForDay, netWorthStatement, recentMonths } from '../lib/dashMoney'
-import { AccountsCard, CashFlowCard, IncomeSpendingCard, PeriodSelect, SpendingCard } from './DashMoney'
-import { AdviserNote, Agenda, BillsHeadline, BillsTable, GoalsList, IncomeHeadline, NetWorthHeadline, ProfitLoss, SpendingHeadline, Statement, WhereItWent } from './DashHeadline'
-import { useCategories } from '../hooks/useCategories'
+import { DeskDashboard } from './DeskDashboard'
 
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
@@ -161,11 +155,9 @@ export function DashboardView({
   onNavigate,
   onOpenDay,
   onGoToSettings,
-  dashboard = null,
-  onDashboard,
+  onOpenSearch,
   ...itemProps
 }) {
-  const [editingDash, setEditingDash] = useState(false)
   const today = todayKey(now)
   const { overdue, dueToday, waiting, doneToday } = getTodayGroups(tasks, today)
   const remaining = overdue.length + dueToday.length
@@ -180,13 +172,28 @@ export function DashboardView({
   const streakDays = streak(tasks, today)
   const doneThisWeek = countCompletedThisWeek(tasks, today)
   const activeProjects = splitProjects(projects).active
-  const { onEdit, onToggle } = itemProps
-  const categories = useCategories()
+  const { onEdit } = itemProps
   const hidden = useFolds(HIDDEN_KEY, HIDDEN_AT_FIRST, { all: SECTIONS, older: OLDER_SECTIONS })
   const [editingHome, setEditingHome] = useState(false)
-  const [flowOffset, setFlowOffset] = useState(0) // 0 = this month, -1 = last month
-  const [spendOffset, setSpendOffset] = useState(0)
-  const thisMonth = today.slice(0, 7)
+
+  // Step 51: the computer gets its own one-screen Dashboard; everything below is the phone's Home.
+  if (!hidden.narrow) {
+    return (
+      <DeskDashboard
+        tasks={tasks}
+        routines={routines}
+        bills={billList}
+        dates={dates}
+        travel={travel}
+        budget={budget}
+        name={name}
+        now={now}
+        onNavigate={onNavigate}
+        onEdit={onEdit}
+        onOpenSearch={onOpenSearch}
+      />
+    )
+  }
 
   const todayCard = (
     <Card title="Today" action={<LinkButton onClick={() => onNavigate('today')}>Open Today</LinkButton>} className="dash-today">
@@ -444,142 +451,6 @@ export function DashboardView({
     </Card>
   )
 
-  const flowMonth = budgetMonth(budget, addMonths(thisMonth, flowOffset))
-  const spendMonth = budgetMonth(budget, addMonths(thisMonth, spendOffset))
-  const cashFlowCard = (
-    <Card
-      title="Cash flow"
-      testId="dash-card-cash-flow"
-      period={<PeriodSelect value={flowOffset} onChange={setFlowOffset} label="Cash flow period" />}
-      action={<LinkButton onClick={() => onNavigate('budget')}>Open Budget</LinkButton>}
-    >
-      <CashFlowCard summary={flowMonth} />
-    </Card>
-  )
-  const spendingCard = (
-    <Card
-      title="Spending"
-      testId="dash-card-spending"
-      period={<PeriodSelect value={spendOffset} onChange={setSpendOffset} label="Spending period" />}
-      action={<LinkButton onClick={() => onNavigate('budget')}>Open Budget</LinkButton>}
-    >
-      <SpendingCard summary={spendMonth} />
-    </Card>
-  )
-  const incomeSpendingCard = (
-    <Card title="Income vs spending" testId="dash-card-income-spending" period={<span className="dash-period-text">Last 6 months</span>}>
-      <IncomeSpendingCard months={recentMonths(budget, thisMonth)} />
-    </Card>
-  )
-  const accountsCard = (
-    <Card
-      title="Accounts"
-      testId="dash-card-accounts"
-      period={<span className="dash-period-text">From your spreadsheet</span>}
-      action={<LinkButton onClick={() => onNavigate('finance')}>Open Accounts</LinkButton>}
-    >
-      <AccountsCard accounts={budget.accounts} />
-    </Card>
-  )
-
-  // Step 49: the headline cards, Profit & loss, Where it went, and Goals with the adviser's note.
-  const monthNow = budgetMonth(budget, thisMonth)
-  const monthBefore = budgetMonth(budget, addMonths(thisMonth, -1))
-  const sixMonths = recentMonths(budget, thisMonth)
-  const netWorthCard = (
-    <Card label="Net worth" className="dash-kpi-card is-dark" testId="dash-card-net-worth">
-      <NetWorthHeadline netWorth={budget.netWorth} />
-    </Card>
-  )
-  const incomeCard = (
-    <Card label="Income" className="dash-kpi-card" testId="dash-card-income">
-      <IncomeHeadline summary={monthNow} lastMonth={monthBefore} />
-    </Card>
-  )
-  const spentCard = (
-    <Card label="Spending" className="dash-kpi-card" testId="dash-card-spent">
-      <SpendingHeadline summary={monthNow} />
-    </Card>
-  )
-  const billsDueCard = (
-    <Card label="Bills to pay" className="dash-kpi-card" testId="dash-card-bills-due">
-      <BillsHeadline total={totalOf(bills)} count={bills.length} hasMissing={bills.some((b) => b.amount == null) && bills.some((b) => b.amount != null)} />
-    </Card>
-  )
-  const pnlCard = (
-    <Card
-      title="Profit & loss"
-      label="Profit and loss"
-      testId="dash-card-pnl"
-      period={<PeriodSelect value={flowOffset} onChange={setFlowOffset} label="Profit and loss period" />}
-      action={<LinkButton onClick={() => onNavigate('report')}>Open Monthly Report</LinkButton>}
-    >
-      <ProfitLoss summary={flowMonth} months={sixMonths} />
-    </Card>
-  )
-  const whereCard = (
-    <Card
-      title="Where it went"
-      testId="dash-card-where"
-      period={<PeriodSelect value={spendOffset} onChange={setSpendOffset} label="Where it went period" />}
-      action={<LinkButton onClick={() => onNavigate('budget')}>Open Budget</LinkButton>}
-    >
-      <WhereItWent summary={spendMonth} />
-    </Card>
-  )
-  const adviserCard = (
-    <Card label="Adviser's note" className="dash-adviser-card is-dark" testId="dash-card-adviser">
-      <AdviserNote line={adviceForDay(budget.insights, today)} />
-    </Card>
-  )
-  const goalsCard = (
-    <Card
-      title="Goals"
-      testId="dash-card-goals"
-      action={<LinkButton onClick={() => onNavigate('finance')}>Open Other Financials</LinkButton>}
-    >
-      <GoalsList goals={budget.goals} />
-    </Card>
-  )
-
-  // Step 50: Bills this month, the Statement and Today's agenda.
-  const billTableCard = (
-    <Card
-      title="Bills this month"
-      testId="dash-card-bill-table"
-      action={<LinkButton onClick={() => onNavigate('bills')}>Open Bills</LinkButton>}
-    >
-      <BillsTable table={billsThisMonth(billList, today)} onOpen={() => onNavigate('bills')} />
-    </Card>
-  )
-  const statementCard = (
-    <Card
-      title="Statement"
-      testId="dash-card-statement"
-      action={<LinkButton onClick={() => onNavigate('finance')}>Open Other Financials</LinkButton>}
-    >
-      <Statement statement={netWorthStatement(budget.netWorth, monthNow)} />
-    </Card>
-  )
-  const agendaCard = (
-    <Card
-      title="Today’s agenda"
-      label="Today's agenda"
-      testId="dash-card-agenda"
-      action={<LinkButton onClick={() => onNavigate('today')}>Open Today</LinkButton>}
-    >
-      <Agenda
-        items={todayAgenda(tasks, billList, dates, today)}
-        categoryLabel={(id) => categories.get(id)?.label}
-        onToggle={onToggle}
-        onEdit={onEdit}
-        onOpenBills={() => onNavigate('bills')}
-        onOpenDates={() => onNavigate('dates')}
-      />
-    </Card>
-  )
-
-  const layout = layoutOf(dashboard)
 
   return (
     <HiddenContext.Provider value={hidden}>
@@ -600,11 +471,6 @@ export function DashboardView({
             {time.planned > 0 && ` ${formatDuration(time.planned)} planned.`}
           </p>
         </div>
-        {!hidden.narrow && onDashboard && !editingDash && (
-          <button type="button" className="button button-ghost dash-edit-button" onClick={() => setEditingDash(true)}>
-            <PencilIcon size={14} /> Edit Dashboard
-          </button>
-        )}
         <button type="button" className="button button-primary fab" onClick={() => onAdd(today)}>
           <PlusIcon size={16} /> <span className="fab-label">Add task</span>
         </button>
@@ -639,66 +505,20 @@ export function DashboardView({
         </section>
       )}
 
-      {hidden.narrow ? (
-        <>
-          {/* Phone: one column, sections in this order (Edit Home hides any of them). */}
-          {todayCard}
-          {statsCard}
-          {billsCard}
-          {datesCard}
-          {healthCard}
-          {travelCard}
-          {budgetCard}
-          {financeCard}
-          {insightsCard}
-          {weekCard}
-          {habitsCard}
-          {projectsCard}
-          {waitingCard}
-        </>
-      ) : (
-        <>
-          {/* Computer: tiles in the saved order and widths (Edit Dashboard changes them). */}
-          {editingDash && (
-            <DashEditBar layout={layout} onChange={onDashboard} onReset={() => onDashboard(null)} onDone={() => setEditingDash(false)} />
-          )}
-          <DashTiles
-            layout={layout}
-            editing={editingDash}
-            onChange={onDashboard}
-            cards={{
-              'net-worth': netWorthCard,
-              income: incomeCard,
-              spent: spentCard,
-              'bills-due': billsDueCard,
-              pnl: pnlCard,
-              where: whereCard,
-              adviser: adviserCard,
-              'bill-table': billTableCard,
-              statement: statementCard,
-              agenda: agendaCard,
-              goals: goalsCard,
-              today: todayCard,
-              'cash-flow': cashFlowCard,
-              accounts: accountsCard,
-              dates: datesCard,
-              spending: spendingCard,
-              'income-spending': incomeSpendingCard,
-              health: healthCard,
-              bills: billsCard,
-              insights: insightsCard,
-              travel: travelCard,
-              finance: financeCard,
-              stats: statsCard,
-              week: weekCard,
-              habits: habitsCard,
-              projects: projectsCard,
-              waiting: waitingCard,
-            }}
-          />
-        </>
-      )}
-
+      {/* Phone: one column, sections in this order (Edit Home hides any of them). */}
+      {todayCard}
+      {statsCard}
+      {billsCard}
+      {datesCard}
+      {healthCard}
+      {travelCard}
+      {budgetCard}
+      {financeCard}
+      {insightsCard}
+      {weekCard}
+      {habitsCard}
+      {projectsCard}
+      {waitingCard}
       {hidden.narrow && (
         <button type="button" className="button button-ghost dash-edit-home" onClick={() => setEditingHome(true)}>
           <PencilIcon size={14} /> Edit Home
