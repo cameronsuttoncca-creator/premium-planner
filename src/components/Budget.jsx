@@ -663,7 +663,15 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCal
       )}
 
       {span === 'year' ? (
-        <BudgetYear budget={budget} now={now} />
+        <BudgetYear
+          budget={budget}
+          now={now}
+          onOpenMonth={(key) => {
+            setMonth(key)
+            setSpan('month')
+            window.scrollTo?.(0, 0)
+          }}
+        />
       ) : span === 'transactions' ? (
         <TransactionsList budget={budget} month={month} filters={txFilters} onFilters={setTxFilters} narrow={narrow} />
       ) : !narrow && !planMode ? (

@@ -10327,3 +10327,404 @@ circle.bd-big {
     letter-spacing: 0;
   }
 }
+
+/* ==========================================================================
+   STEP 55: the Budget Year view, design A "Year at a glance" (BudgetYear.jsx).
+   Navy hero with what you kept and a running total, a tile per month, Where it went,
+   and Where the money came from. The same parts stack in one column on a phone.
+   ========================================================================== */
+.by-view {
+  --d-dark: var(--sidebar);
+  --d-gold: var(--gold, #d4b06a);
+  --d-gold-text: var(--gold-text, #d4b06a);
+  --d-serif: var(--font-serif, var(--font));
+  --d-pos: var(--success);
+  --d-neg: var(--danger);
+  --d-track: var(--surface-2);
+  --by-income: var(--series-income);
+  --by-spending: var(--series-spending);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+:root[data-look='wealth'] .by-view {
+  --d-neg: #9b2c2c;
+  --d-track: #ece5d6;
+}
+
+.by-hero .by-split {
+  flex-wrap: wrap;
+  row-gap: 12px;
+}
+
+.by-pace {
+  min-width: 0;
+  margin: 0;
+}
+
+.by-pace figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+  color: #a9b2c4;
+  font-size: 12px;
+}
+
+.by-pace figcaption b {
+  color: #f3ecdc;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.by-chart {
+  width: 100%;
+}
+
+.by-chart svg {
+  display: block;
+  overflow: visible;
+}
+
+.by-grid {
+  stroke: rgba(255, 255, 255, 0.08);
+}
+
+.by-grid.is-zero {
+  stroke: rgba(255, 255, 255, 0.22);
+}
+
+.by-axis {
+  fill: #7f8aa3;
+  font-size: 10px;
+}
+
+.by-area {
+  fill: rgba(176, 141, 87, 0.18);
+}
+
+.by-line {
+  fill: none;
+  stroke: #f3ecdc;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.by-line.is-going {
+  stroke-dasharray: 4 4;
+}
+
+.by-dot {
+  fill: #f3ecdc;
+}
+
+.by-dot.is-dip {
+  fill: #e07a6c;
+}
+
+.by-dip {
+  fill: #e7a49a;
+  font-size: 11px;
+}
+
+.by-end {
+  fill: #e6d3ae;
+  font-size: 11px;
+}
+
+.by-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 22px;
+  align-items: start;
+}
+
+.by-main .bd-h2 small {
+  margin-left: auto;
+}
+
+.by-tiles {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.by-tile {
+  min-width: 0;
+  padding: 12px 12px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(20, 33, 61, 0.05);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+button.by-tile {
+  cursor: pointer;
+}
+
+button.by-tile:hover {
+  border-color: var(--d-gold);
+}
+
+.by-tile.is-current {
+  border-color: var(--d-gold);
+}
+
+.by-tile.is-empty {
+  opacity: 0.55;
+  box-shadow: none;
+}
+
+.by-tile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.by-chip {
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--d-pos) 14%, transparent);
+  color: var(--d-pos);
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.by-chip.is-over {
+  background: color-mix(in srgb, var(--d-neg) 14%, transparent);
+  color: var(--d-neg);
+}
+
+.by-chip.is-now {
+  background: color-mix(in srgb, var(--d-gold) 18%, transparent);
+  color: var(--d-gold-text);
+}
+
+.by-tile-kept {
+  margin: 6px 0 4px;
+  font-family: var(--d-serif);
+  font-size: 22px;
+  white-space: nowrap;
+}
+
+.by-tile-kept.is-neg {
+  color: var(--d-neg);
+}
+
+.by-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 48px;
+  border-bottom: 1px solid var(--border);
+}
+
+.by-bars i {
+  width: 12px;
+  border-radius: 2px 2px 0 0;
+}
+
+.by-bars .is-income {
+  background: var(--by-income);
+}
+
+.by-bars .is-spending {
+  background: var(--by-spending);
+}
+
+.by-tile-io {
+  margin: 5px 0 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.by-tile-io span {
+  display: block;
+  white-space: nowrap;
+}
+
+.by-tile-none {
+  margin: 12px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.by-note {
+  margin: 0 0 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.by-cats {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.by-cats li {
+  padding: 9px 0;
+  border-top: 1px solid var(--border);
+}
+
+.by-cat-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.by-cat-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 5px;
+}
+
+.by-cat-bar i {
+  flex: 1;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--d-track);
+}
+
+.by-cat-bar s {
+  display: block;
+  height: 100%;
+  background: var(--by-income);
+}
+
+.by-cat-bar small {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.by-cat-bar small.is-up,
+.by-sources .is-down-bad {
+  color: var(--d-neg);
+}
+
+.by-cat-bar small.is-down,
+.by-sources .is-up-good {
+  color: var(--d-pos);
+}
+
+.by-sources {
+  margin-bottom: 22px;
+}
+
+.by-sources-body {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin: 6px 0 8px;
+}
+
+.by-sources-body svg {
+  flex: none;
+}
+
+.by-ring-num {
+  fill: var(--text);
+  font-family: var(--d-serif);
+  font-size: 16px;
+}
+
+.by-source-list {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.by-source-list li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 0;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.by-source-list li span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.by-source-list i {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+
+/* A narrower computer window: 4 tiles a row, Where it went under the tiles. */
+@media (min-width: 761px) and (max-width: 1279px) {
+  .by-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .by-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Phone: the hero stacks, 3 tiles a row. */
+@media (max-width: 760px) {
+  .by-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    padding: 20px 18px;
+  }
+
+  .by-hero .bd-big {
+    font-size: 46px;
+  }
+
+  .by-hero .by-split {
+    gap: 16px 22px;
+  }
+
+  .by-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .by-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .by-tile {
+    padding: 10px 9px 8px;
+  }
+
+  .by-tile-kept {
+    font-size: 18px;
+  }
+
+  .by-tile-io {
+    font-size: 10.5px;
+  }
+
+  .by-sources-body {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .by-sources-body svg {
+    align-self: center;
+  }
+}

@@ -3670,35 +3670,44 @@ await step('Monthly Report: the Year view shows the Annual Financial Summary', a
   await page.getByRole('heading', { name: /Monthly Report: March 2027/, level: 1 }).waitFor()
 })
 
-await step('Budget: the Year view compares income with spending each month, with income and spending tables', async () => {
+await step('Budget: the Year view (Step 55) shows what was kept, a tile per month, where it went and where it came from', async () => {
   await goBudget()
   await headLink('Year').click()
   await page.getByTestId('budget-year').waitFor()
   assert.equal(await monthPicker().count(), 0, 'no month picker in the Year view')
-  assert.equal(await page.getByTestId('stat-year-income').textContent(), 'Income · 2027 so far$3,005')
-  assert.equal(await page.getByTestId('stat-year-spending').textContent(), 'Spending so far$2,900')
-  assert.equal(await page.getByTestId('stat-year-net').textContent(), 'Net cash flow$105')
+  // The hero: kept so far, from the spreadsheet's YTD totals, with last year from the Annual Financial Summary.
+  const hero = page.getByTestId('year-hero')
+  assert.match(await hero.textContent(), /^Kept in 2027 so far/)
+  assert.equal(await page.getByTestId('year-kept').textContent(), '$105')
+  assert.equal(await page.getByTestId('year-kept-sub').textContent(), 'of $3,005 earned · $2,900 spent')
+  assert.deepEqual(await page.getByTestId('year-facts').locator('> div').allTextContents(), [
+    '3.5%Savings rate',
+    '+$605More kept than 2026',
+    '$967Average month\'s spending',
+    'FebBest month · +$205',
+  ])
+  // The running total: Jan +200, Feb +405, Mar 105 (March went over).
   const chart = page.getByTestId('year-chart')
-  assert.equal(await chart.locator('.chart-bar-income').count(), 3)
-  assert.equal(await chart.locator('.chart-bar-spending').count(), 3)
-  assert.match(await chart.locator('svg').getAttribute('aria-label'), /3 months, Jan to Mar: income \$3,005, spending \$2,900/)
-  // Hovering a month shows its numbers; the keyboard works too.
-  const box = await chart.locator('svg').boundingBox()
-  await page.mouse.move(box.x + box.width - 30, box.y + box.height / 2)
-  const tip = page.getByTestId('year-tooltip')
-  assert.equal(await tip.textContent(), 'MarIncome $900Spending $1,200Overspent by $300')
-  await page.mouse.move(0, 0)
-  await chart.locator('svg').focus()
-  await page.keyboard.press('ArrowLeft')
-  assert.match(await tip.textContent(), /^FebIncome \$1,105Spending \$900Kept \$205$/)
-  await page.keyboard.press('Escape')
-  await chart.getByText('Show as table').click()
-  assert.equal(await chart.locator('.chart-table tbody tr').count(), 3)
-  assert.deepEqual(await page.getByTestId('year-categories').locator('thead th').allTextContents(), ['Category', 'Jan', 'Feb', 'Mar', 'YTD Total', 'Monthly Avg', '% of Total'])
-  assert.deepEqual(await page.getByTestId('year-income-sources').locator('tbody th').allTextContents(), ['Paycheck', 'Interest'])
-  assert.equal(await page.getByTestId('year-income-months').locator('tbody tr').count(), 4)
+  assert.equal(await chart.locator('svg').getAttribute('aria-label'), "What you've kept, adding up: Jan $200, Feb $405, Mar $105.")
+  assert.match(await chart.textContent(), /Mar −\$300/)
+  // A tile for every month: kept, overspent, or nothing yet.
+  const tiles = page.getByTestId('year-month')
+  assert.equal(await tiles.count(), 12)
+  assert.deepEqual((await tiles.evaluateAll((els) => els.map((e) => e.dataset.state))).slice(0, 4), ['kept', 'kept', 'over', 'empty'])
+  assert.match(await tiles.nth(2).textContent(), /^MarOverspent−\$300\$900 in\$1,200 out$/)
+  assert.equal(await tiles.nth(3).textContent(), 'AprNothing yet')
+  // Where it went: biggest first, with the change from last year.
+  assert.deepEqual(await page.getByTestId('year-category').allTextContents(), ['Rent$1,500Same as 2026', 'Snacks$1,400▲ 40% vs 2026'])
+  // Where the money came from: each source, and against the projection.
+  assert.deepEqual(await page.getByTestId('year-source').allTextContents(), ['Paycheck$3,000', 'Interest$5'])
+  assert.equal(await page.getByTestId('year-projected').textContent(), 'Projected $3,000 · $5 ahead')
+  assert.match(await page.getByTestId('year-sources').locator('svg').getAttribute('aria-label'), /Paycheck \$3,000, Interest \$5/)
   await page.screenshot({ path: `${OUT}/82-budget-year.png`, fullPage: true })
-  await backToMonth()
+  // Clicking a month opens it in the Month view.
+  await tiles.nth(1).click()
+  await page.getByTestId('budget-hero').waitFor()
+  assert.equal(await monthPicker().inputValue(), '2027-02')
+  await monthPicker().selectOption(thisMonthKey)
   await goFinance()
   await financeTab('Savings', 'savings-tab')
 })
@@ -3746,7 +3755,10 @@ await step('Other Financials: phone layout fits the screen', async () => {
   await page.getByTestId('budget-year').waitFor()
   const year = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   assert.ok(year <= 0, `the Budget Year view is ${year}px too wide`)
-  assert.deepEqual(await page.getByTestId('year-categories').locator('tbody tr').first().locator('td').evaluateAll((tds) => tds.map((td) => td.dataset.label)), ['YTD Total', 'Monthly Avg', '% of Total'])
+  // Phone: the hero stacks above the chart and the tiles sit 3 to a row.
+  const tileBoxes = await page.getByTestId('year-month').evaluateAll((els) => els.slice(0, 4).map((e) => Math.round(e.getBoundingClientRect().top)))
+  assert.equal(new Set(tileBoxes.slice(0, 3)).size, 1, 'three tiles on the first row')
+  assert.ok(tileBoxes[3] > tileBoxes[0], 'the fourth tile starts a new row')
   await page.screenshot({ path: `${OUT}/85-budget-year-phone.png` })
   await page.getByTestId('year-categories').scrollIntoViewIfNeeded()
   await page.screenshot({ path: `${OUT}/86-budget-year-lists-phone.png` })
