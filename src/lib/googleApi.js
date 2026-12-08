@@ -2,12 +2,14 @@
 // One sign-in covers both features that use Google:
 //   - Sync across devices: "drive.appdata" (only the app's own hidden Drive folder)
 //   - Live budget from your spreadsheet: "spreadsheets.readonly" (read-only; can't change anything)
+//   - Financial Calendar: "calendar.readonly" (Step 54; read-only; can't change anything)
 
 // The app's public sign-in ID from Google Cloud (not a secret).
 export const GOOGLE_CLIENT_ID = '285990648395-ht62n7lcaonpmjhsh44c9k5tcfglt8iq.apps.googleusercontent.com'
 export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata'
 export const SHEETS_SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly'
-const SCOPES = [DRIVE_SCOPE, SHEETS_SCOPE]
+export const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.readonly'
+const SCOPES = [DRIVE_SCOPE, SHEETS_SCOPE, CALENDAR_SCOPE]
 const GSI_URL = 'https://accounts.google.com/gsi/client'
 export const AUTH_KEY = 'premium-planner:google'
 
@@ -74,8 +76,13 @@ export async function call(token, url, options = {}) {
   if (res.status === 401) throw new SignInNeeded('Sign in with Google again.')
   if (res.status === 403) {
     // Google's code for "this sign-in doesn't include that permission yet".
-    if (/SCOPE_INSUFFICIENT|insufficientPermissions/.test(await res.text())) {
+    const text = await res.text()
+    if (/SCOPE_INSUFFICIENT|insufficientPermissions/.test(text)) {
       throw new SignInNeeded('Sign in with Google again to allow the new permission.')
+    }
+    // This Google service isn't switched on in the app's Google Cloud project yet.
+    if (/accessNotConfigured|SERVICE_DISABLED|has not been used in project/.test(text)) {
+      throw Object.assign(new Error('This Google service is switched off in your Google Cloud project.'), { status: 403, apiOff: true })
     }
     throw Object.assign(new Error('Google says you don’t have access to this.'), { status: 403 })
   }

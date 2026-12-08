@@ -408,7 +408,7 @@ function PlanImportDialog({ file, onCancel, onConfirm }) {
   )
 }
 
-export function BudgetView({ budget, bills = [], now, actions, sheets }) {
+export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCalendar }) {
   const thisMonth = todayKey(now).slice(0, 7)
   const [month, setMonth] = useState(thisMonth)
   const [span, setSpan] = useState('month') // 'month', 'year' or 'transactions'
@@ -678,6 +678,7 @@ export function BudgetView({ budget, bills = [], now, actions, sheets }) {
           today={today}
           onSetPlanned={(id, value) => actions.setPlanned(month, id, value)}
           onShowCategory={showCategory}
+          onOpenCalendar={onOpenCalendar}
           onShowTransactions={() => {
             setTxFilters(NO_FILTERS)
             setSpan('transactions')

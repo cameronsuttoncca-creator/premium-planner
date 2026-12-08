@@ -30,6 +30,7 @@ import { useSheets } from './hooks/useSheets'
 import { SyncCard, SyncChoiceDialog, SyncPhoneNotice, SyncStatus } from './components/Sync'
 import { InstallCard, UpdateNotice } from './components/Install'
 import { FinanceView } from './components/Finance'
+import { FinancialCalendarView } from './components/FinancialCalendar'
 import { ReportView } from './components/Report'
 import { TabBar, TopBar } from './components/TabBar'
 import { useAppInstall } from './hooks/useAppInstall'
@@ -342,6 +343,7 @@ export default function App() {
               bills={data.bills}
               now={now}
               sheets={sheets}
+              onOpenCalendar={() => selectView('fincal')}
               actions={{
                 setPlanned: planner.setPlanned,
                 addCategory: planner.addBudgetCategory,
@@ -355,6 +357,7 @@ export default function App() {
           {shownView === 'finance' && (
             <FinanceView key={financeTab ?? 'start'} budget={data.budget} sheets={sheets} now={now} startTab={financeTab} onOpenBudget={() => setView('budget')} />
           )}
+          {shownView === 'fincal' && <FinancialCalendarView budget={data.budget} bills={data.bills} dates={data.dates} google={google} now={now} />}
           {shownView === 'report' && (
             <ReportView report={data.budget.report} annual={data.budget.annual} sheets={sheets} now={now} onOpenBudget={() => setView('budget')} />
           )}

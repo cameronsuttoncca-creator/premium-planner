@@ -1,7 +1,7 @@
 // The navigation bar on the left side of the screen.
 
 import { forwardRef, useRef, useState } from 'react'
-import { ArchiveIcon, CalendarIcon, CloseIcon, GearIcon, GridIcon, HeartPulseIcon, HomeIcon, PlaneIcon, NoteIcon, PlusIcon, SearchIcon, ReceiptIcon, StarDateIcon, SunIcon, TargetIcon, TrendIcon, WalletIcon } from './Icons'
+import { ArchiveIcon, CalendarIcon, MoneyCalendarIcon, CloseIcon, GearIcon, GridIcon, HeartPulseIcon, HomeIcon, PlaneIcon, NoteIcon, PlusIcon, SearchIcon, ReceiptIcon, StarDateIcon, SunIcon, TargetIcon, TrendIcon, WalletIcon } from './Icons'
 
 // Step 51: grouped like the Dashboard design: Money, Planner, Life (Settings is in Life).
 const DASHBOARD_ITEM = { id: 'dashboard', label: 'Dashboard', Icon: HomeIcon }
@@ -11,6 +11,7 @@ const GROUPS = [
     items: [
       { id: 'budget', label: 'Budget', Icon: WalletIcon },
       { id: 'bills', label: 'Bills', Icon: ReceiptIcon },
+      { id: 'fincal', label: 'Financial Calendar', Icon: MoneyCalendarIcon },
       { id: 'finance', label: 'Other Financials', Icon: TrendIcon },
       { id: 'report', label: 'Monthly Report', Icon: NoteIcon },
     ],

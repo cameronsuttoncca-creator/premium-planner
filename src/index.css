@@ -9483,10 +9483,6 @@ circle.bd-big {
   align-items: start;
 }
 
-.bd-h2 .bd-switch {
-  align-self: center;
-}
-
 .bd-h2 {
   display: flex;
   align-items: baseline;
@@ -9771,141 +9767,6 @@ circle.bd-big {
   outline: none;
 }
 
-/* Calendar */
-.bd-cal {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--surface);
-}
-
-.bd-cal-h {
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface-2);
-  color: var(--text-muted);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.bd-cal-h:not(:nth-child(7n)),
-.bd-cal-d:not(:nth-child(7n)) {
-  border-right: 1px solid var(--border);
-}
-
-.bd-cal-d {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  min-height: 104px;
-  padding: 8px 10px 10px;
-  border: 0;
-  border-bottom: 1px solid var(--border);
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: 12px;
-  text-align: left;
-  cursor: pointer;
-}
-
-.bd-cal-d:hover {
-  background: var(--surface-hover);
-}
-
-.bd-cal-d.is-out {
-  background: repeating-linear-gradient(135deg, transparent 0 6px, var(--surface-2) 6px 7px);
-  cursor: default;
-}
-
-.bd-cal-d.is-today {
-  box-shadow: inset 0 0 0 2px var(--d-ink);
-}
-
-.bd-cal-d.is-picked {
-  background: color-mix(in srgb, var(--d-gold) 12%, transparent);
-}
-
-.bd-cal-n {
-  color: var(--text-muted);
-}
-
-.bd-cal-d.is-today .bd-cal-n {
-  color: var(--d-ink);
-  font-weight: 700;
-}
-
-.bd-cal-amt {
-  font-family: var(--d-serif);
-  font-size: 19px;
-}
-
-.bd-cal-allow {
-  color: var(--text-faint);
-  font-size: 14px;
-}
-
-.bd-pill {
-  max-width: 100%;
-  padding: 2px 6px;
-  overflow: hidden;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-  color: var(--accent);
-  font-size: 10.5px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.bd-pill.is-hand {
-  background: color-mix(in srgb, var(--d-amber) 20%, transparent);
-  color: var(--d-amber);
-}
-
-.bd-pill.is-paid {
-  background: color-mix(in srgb, var(--d-pos) 15%, transparent);
-  color: var(--d-pos);
-}
-
-.bd-heat {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 4px;
-  background: var(--d-gold);
-}
-
-.bd-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  margin: 10px 0 0;
-  color: var(--text-muted);
-  font-size: 11.5px;
-}
-
-.bd-legend i {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin-right: 5px;
-  border-radius: 2px;
-  vertical-align: -1px;
-}
-
-.bd-legend i.is-heat { background: var(--d-gold); }
-.bd-legend i.is-bill { background: color-mix(in srgb, var(--accent) 25%, transparent); }
-.bd-legend i.is-hand { background: color-mix(in srgb, var(--d-amber) 35%, transparent); }
-.bd-legend i.is-paid { background: color-mix(in srgb, var(--d-pos) 30%, transparent); }
-
 /* This month's spending */
 .bd-rail-card {
   padding: 18px 18px 10px;
@@ -9996,11 +9857,6 @@ circle.bd-big {
   line-height: 1.35;
 }
 
-.bd-h2 .bd-switch {
-  font-family: var(--font);
-  font-size: 13px;
-}
-
 .bd-envs {
   grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
 }
@@ -10083,4 +9939,373 @@ circle.bd-big {
   color: var(--text-muted);
   font-size: 12.5px;
   text-align: center;
+}
+
+/* ==========================================================================
+   STEP 54: Financial Calendar (a month like Google Calendar, with your money)
+   ========================================================================== */
+
+.bd-cal-link {
+  margin-left: 14px;
+}
+
+.fincal-view {
+  --fc-bill: #f3e6cf;
+  --fc-bill-t: #7a5a24;
+  --fc-pay: #dcefe2;
+  --fc-pay-t: #245c3a;
+  --fc-date: #f6dde0;
+  --fc-date-t: #8a2f3c;
+  --fc-line: var(--border);
+  --d-serif: var(--font-serif, var(--font));
+  --d-dark: var(--sidebar);
+  --d-gold-text: var(--gold-text, var(--accent));
+}
+
+:root:not([data-look='wealth']) .fincal-view {
+  --fc-bill: rgba(214, 170, 92, 0.2);
+  --fc-bill-t: #e6c48a;
+  --fc-pay: rgba(92, 184, 128, 0.2);
+  --fc-pay-t: #9adbb3;
+  --fc-date: rgba(220, 110, 130, 0.2);
+  --fc-date-t: #f0a8b6;
+}
+
+.fincal-view.is-desk {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 1600px;
+  min-height: calc(100vh - 120px);
+}
+
+.fc-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 14px;
+}
+
+.fc-head h1 {
+  margin: 0;
+  font-family: var(--d-serif, var(--font));
+  font-size: 30px;
+  font-weight: 400;
+}
+
+.fc-head-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.fc-status {
+  margin-right: 6px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.fc-body {
+  display: flex;
+  flex: 1;
+  gap: 16px;
+  min-height: 0;
+}
+
+.fc-side {
+  flex: none;
+  width: 230px;
+  align-self: stretch;
+  margin: 0;
+  padding: 16px;
+}
+
+.fc-side-h {
+  margin: 16px 0 6px;
+  font-family: var(--d-serif, var(--font));
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.fc-side-h small {
+  color: var(--text-muted);
+  font: 11px var(--font);
+}
+
+.fc-check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 0;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.fc-check input {
+  margin: 0;
+  accent-color: var(--d-dark, var(--accent));
+}
+
+.fc-dot {
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--text-muted);
+}
+
+.fc-dot.is-bill { background: #b08a4e; }
+.fc-dot.is-pay { background: #2f6b47; }
+.fc-dot.is-date { background: #a33a4c; }
+.fc-dot.is-spend { background: var(--text-muted); }
+
+.fc-connect {
+  padding: 10px 12px;
+  border: 1px dashed var(--border);
+  border-radius: 4px;
+  font-size: 13px;
+}
+
+.fc-connect p {
+  margin: 0 0 8px;
+}
+
+.fc-connect.is-warn {
+  border-color: color-mix(in srgb, var(--d-amber, #b07a1e) 55%, transparent);
+}
+
+.fc-fine {
+  color: var(--text-muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.fc-connect .fc-fine {
+  margin: 8px 0 0;
+}
+
+.fc-mini {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  font-size: 11px;
+  text-align: center;
+}
+
+.fc-mini span {
+  padding: 3px 0;
+}
+
+.fc-mini .fc-mini-h,
+.fc-mini .is-out {
+  color: var(--text-muted);
+}
+
+.fc-mini .is-out {
+  opacity: 0.5;
+}
+
+.fc-mini .is-today {
+  border-radius: 50%;
+  background: var(--d-dark, var(--accent));
+  color: #fff;
+}
+
+.fc-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.fc-grid {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-top: 1px solid var(--fc-line);
+  border-left: 1px solid var(--fc-line);
+  background: var(--surface);
+}
+
+.fc-dow {
+  padding: 7px 8px;
+  border-right: 1px solid var(--fc-line);
+  border-bottom: 1px solid var(--fc-line);
+  background: color-mix(in srgb, var(--text) 5%, var(--surface));
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+
+.fc-day {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  min-height: 112px;
+  padding: 5px 6px;
+  overflow: hidden;
+  border-right: 1px solid var(--fc-line);
+  border-bottom: 1px solid var(--fc-line);
+}
+
+.fc-day.is-out {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--text) 4%, transparent) 0 6px, transparent 6px 12px);
+}
+
+.fc-day.is-out .fc-n {
+  opacity: 0.5;
+}
+
+.fc-day.is-today {
+  outline: 2px solid var(--d-dark, var(--accent));
+  outline-offset: -2px;
+}
+
+.fc-day-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+.fc-n {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.fc-day.is-today .fc-n {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.fc-spent {
+  color: var(--text-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.fc-ev {
+  display: block;
+  padding: 1px 5px;
+  overflow: hidden;
+  border-radius: 3px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fc-ev.is-google {
+  --c: #4f6d9a;
+  border-left: 3px solid var(--c);
+  background: color-mix(in srgb, var(--c) 16%, var(--surface));
+  color: var(--text);
+}
+
+.fc-ev.is-bill { background: var(--fc-bill); color: var(--fc-bill-t); }
+.fc-ev.is-bill.is-paid { opacity: 0.7; }
+.fc-ev.is-pay { background: var(--fc-pay); color: var(--fc-pay-t); font-weight: 600; }
+.fc-ev.is-date { background: var(--fc-date); color: var(--fc-date-t); }
+
+.fc-more {
+  align-self: flex-start;
+  padding: 1px 5px;
+  border: 0;
+  background: none;
+  color: var(--d-gold-text, var(--accent));
+  font: 600 11px var(--font);
+  cursor: pointer;
+}
+
+.fc-more:hover {
+  text-decoration: underline;
+}
+
+.fc-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fc-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  padding: 7px 0;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.fc-list li:first-child {
+  border-top: 0;
+}
+
+.fc-list small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+/* Phone: the calendars fold away; each day shows dots; the picked day is listed below. */
+@media (max-width: 760px) {
+  .fc-head h1 {
+    font-size: 24px;
+  }
+
+  .fc-head-right {
+    margin-left: 0;
+  }
+
+  .fc-body {
+    flex-direction: column;
+  }
+
+  .fc-side {
+    width: auto;
+  }
+
+  .fc-side summary {
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .fc-day {
+    min-height: 52px;
+    align-items: center;
+    padding: 5px 2px;
+    border-top: 0;
+    border-left: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .fc-day.is-picked {
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+
+  .fc-dots {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 3px;
+  }
+
+  .fc-dots .fc-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+  }
+
+  .fc-dow {
+    padding: 6px 0;
+    text-align: center;
+    letter-spacing: 0;
+  }
 }

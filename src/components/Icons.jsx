@@ -26,6 +26,14 @@ export const SunIcon = (p) => (
   </Icon>
 )
 
+export const MoneyCalendarIcon = (p) => (
+  <Icon {...p}>
+    <rect x="3" y="5" width="18" height="16" rx="2" />
+    <path d="M3 10h18M8 3v4M16 3v4" />
+    <path d="M14 13.5h-3a1.25 1.25 0 0 0 0 2.5h2a1.25 1.25 0 0 1 0 2.5h-3M12 12.5v7" />
+  </Icon>
+)
+
 export const CalendarIcon = (p) => (
   <Icon {...p}>
     <rect x="3" y="5" width="18" height="16" rx="2" />

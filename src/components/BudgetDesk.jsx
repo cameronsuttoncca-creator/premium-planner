@@ -6,7 +6,7 @@
 
 import { useState } from 'react'
 import { budgetMonth } from '../lib/budget'
-import { budgetHeadline, envelopes, everydayPace, fixedCosts, monthCalendar, monthPosition, notPlanned, spendingByDay, worthKnowing } from '../lib/budgetDesk'
+import { budgetHeadline, envelopes, everydayPace, fixedCosts, monthPosition, notPlanned, spendingByDay, worthKnowing } from '../lib/budgetDesk'
 import { money, monthName } from '../lib/dashMoney'
 import { fromDateKey } from '../lib/dates'
 import { parseAmount } from '../lib/money'
@@ -282,93 +282,20 @@ function PlanChip({ row, onSetPlanned }) {
   )
 }
 
-// ---------- Calendar ----------
-
-function Calendar({ weeks, today, perDay, picked, onPick }) {
-  return (
-    <div className="bd-cal-wrap">
-      <div className="bd-cal" role="grid" aria-label="Spending by day" data-testid="budget-calendar">
-        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
-          <div key={d} className="bd-cal-h" role="columnheader">
-            {d}
-          </div>
-        ))}
-        {weeks.flat().map((d) => {
-          if (!d.inMonth) return <div key={d.date} className="bd-cal-d is-out" aria-hidden="true" />
-          const future = d.date > today
-          const heat = d.spent > 0 ? Math.min(1, d.spent / 150) : 0
-          return (
-            <button
-              type="button"
-              key={d.date}
-              className={`bd-cal-d ${d.date === today ? 'is-today' : ''} ${future ? 'is-future' : ''} ${picked === d.date ? 'is-picked' : ''}`}
-              onClick={() => onPick(picked === d.date ? null : d.date)}
-              aria-pressed={picked === d.date}
-              aria-label={`${fromDateKey(d.date).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}: ${future ? 'not yet' : `${money(d.spent)} spent`}${d.bills.length ? `, ${d.bills.map((b) => b.name).join(', ')}` : ''}`}
-              data-testid="budget-cal-day"
-              data-day={d.date}
-            >
-              <span className="bd-cal-n">
-                {Number(d.date.slice(8))}
-                {d.date === today ? ' · today' : ''}
-              </span>
-              {future ? perDay != null && <span className="bd-cal-allow">{money(perDay)}</span> : <span className="bd-cal-amt">{money(d.spent)}</span>}
-              {d.bills.slice(0, 2).map((b, i) => (
-                <span key={i} className={`bd-pill ${b.paid ? 'is-paid' : b.autopay ? '' : 'is-hand'}`}>
-                  {b.paid ? '✓ ' : ''}
-                  {b.name}
-                  {b.amount != null ? ` ${money(b.amount, b.amount >= 100)}` : ''}
-                </span>
-              ))}
-              {d.bills.length > 2 && <span className="bd-pill">+{d.bills.length - 2} more</span>}
-              {heat > 0 && <span className="bd-heat" style={{ opacity: 0.25 + 0.75 * heat }} aria-hidden="true" />}
-            </button>
-          )
-        })}
-      </div>
-      <p className="bd-legend">
-        <span>
-          <i className="is-heat" />
-          Spent that day (darker = more)
-        </span>
-        <span>
-          <i className="is-bill" />
-          Bill due (autopay)
-        </span>
-        <span>
-          <i className="is-hand" />
-          Pay by hand
-        </span>
-        <span>
-          <i className="is-paid" />
-          Paid
-        </span>
-        {perDay != null && <span>Grey amounts: what you can spend each day</span>}
-      </p>
-    </div>
-  )
-}
-
 // ---------- This month's spending ----------
 
-function SpendingRail({ days, picked, onClearPick, onShowAll, note }) {
-  const shown = picked ? days.filter((d) => d.date === picked) : days.slice(0, 8)
+function SpendingRail({ days, onShowAll, note }) {
+  const shown = days.slice(0, 8)
   return (
     <aside className="bd-rail" aria-label="This month’s spending">
       <div className="bd-rail-card">
         <h2>
           This month’s spending
-          {picked ? (
-            <button type="button" className="desk-link" onClick={onClearPick}>
-              Show all
-            </button>
-          ) : (
-            <button type="button" className="desk-link" onClick={onShowAll} aria-label="All transactions">
-              All
-            </button>
-          )}
+          <button type="button" className="desk-link" onClick={onShowAll} aria-label="All transactions">
+            All
+          </button>
         </h2>
-        {shown.length === 0 && <p className="dash-empty">{picked ? 'Nothing spent that day.' : 'No spending yet this month.'}</p>}
+        {shown.length === 0 && <p className="dash-empty">No spending yet this month.</p>}
         {shown.map((d) => (
           <section key={d.date} className="bd-day" data-testid="budget-day">
             <h3>
@@ -386,7 +313,7 @@ function SpendingRail({ days, picked, onClearPick, onShowAll, note }) {
             ))}
           </section>
         ))}
-        {!picked && days.length > shown.length && (
+        {days.length > shown.length && (
           <button type="button" className="bd-more" onClick={onShowAll}>
             See all {days.reduce((c, d) => c + d.items.length, 0)} this month
           </button>
@@ -404,9 +331,7 @@ function SpendingRail({ days, picked, onClearPick, onShowAll, note }) {
 
 // ---------- The page ----------
 
-export function BudgetDesk({ budget, bills, month, today, onSetPlanned, onShowCategory, onShowTransactions }) {
-  const [mode, setMode] = useState('envelopes')
-  const [picked, setPicked] = useState(null)
+export function BudgetDesk({ budget, bills, month, today, onSetPlanned, onShowCategory, onShowTransactions, onOpenCalendar }) {
   const m = budgetMonth(budget, month)
   const pos = monthPosition(month, today)
   const head = budgetHeadline(m, today)
@@ -416,73 +341,50 @@ export function BudgetDesk({ budget, bills, month, today, onSetPlanned, onShowCa
   const open = notPlanned(m)
   const days = spendingByDay(budget.transactions, month)
   const note = worthKnowing(budget, month, today)
-  const pickedDay = picked && picked.slice(0, 7) === month ? picked : null
   return (
     <div className="bd">
       <Hero m={m} head={head} pace={pace} pos={pos} today={today} />
       <div className="bd-row">
         <div className="bd-main">
-          {mode === 'calendar' ? (
-            <>
-              <h2 className="bd-h2">
-                {monthName(month)}, day by day <small>Click a day to see what was spent</small>
-                <div className="view-switch bd-switch" role="group" aria-label="Budget view">
-                  <button type="button" aria-pressed={mode === 'envelopes'} onClick={() => setMode('envelopes')}>
-                    Envelopes
-                  </button>
-                  <button type="button" aria-pressed={mode === 'calendar'} onClick={() => setMode('calendar')}>
-                    Calendar
-                  </button>
-                </div>
-              </h2>
-              <Calendar weeks={monthCalendar(month, budget.transactions, bills, today)} today={today} perDay={pos.when === 'current' ? head.perDay : null} picked={pickedDay} onPick={setPicked} />
-            </>
+          <h2 className="bd-h2">
+            Everyday envelopes <small>What’s left in each, filled to scale</small>
+            {onOpenCalendar && (
+              <button type="button" className="desk-link bd-cal-link" onClick={onOpenCalendar}>
+                Financial Calendar
+              </button>
+            )}
+          </h2>
+          {envs.length ? (
+            <div className="bd-envs" data-testid="budget-envelopes">
+              {envs.map((e) => (
+                <Envelope key={e.id} e={e} onShowCategory={onShowCategory} />
+              ))}
+            </div>
           ) : (
+            <p className="dash-empty bd-gap">No everyday categories planned for {monthName(month)}. Use Edit plan, or a + button below.</p>
+          )}
+          <h2 className="bd-h2">
+            Bills &amp; fixed costs{' '}
+            <small data-testid="budget-fixed-summary">
+              {fc.paidCount} of {fc.rows.length} paid · {money(fc.spent, true)} of {money(fc.planned, true)}
+            </small>
+          </h2>
+          <FixedCosts fc={fc} onShowCategory={onShowCategory} />
+          {open.length > 0 && (
             <>
-              <h2 className="bd-h2">
-                Everyday envelopes <small>What’s left in each, filled to scale</small>
-                <div className="view-switch bd-switch" role="group" aria-label="Budget view">
-                  <button type="button" aria-pressed={mode === 'envelopes'} onClick={() => setMode('envelopes')}>
-                    Envelopes
-                  </button>
-                  <button type="button" aria-pressed={mode === 'calendar'} onClick={() => setMode('calendar')}>
-                    Calendar
-                  </button>
-                </div>
+              <h2 className="bd-h2 is-small">
+                Not planned this month <small>Click one to give it a plan</small>
               </h2>
-              {envs.length ? (
-                <div className="bd-envs" data-testid="budget-envelopes">
-                  {envs.map((e) => (
-                    <Envelope key={e.id} e={e} onShowCategory={onShowCategory} />
-                  ))}
-                </div>
-              ) : (
-                <p className="dash-empty bd-gap">No everyday categories planned for {monthName(month)}. Use Edit plan, or a + button below.</p>
-              )}
-              <h2 className="bd-h2">
-                Bills &amp; fixed costs{' '}
-                <small data-testid="budget-fixed-summary">
-                  {fc.paidCount} of {fc.rows.length} paid · {money(fc.spent, true)} of {money(fc.planned, true)}
-                </small>
-              </h2>
-              <FixedCosts fc={fc} onShowCategory={onShowCategory} />
-              {open.length > 0 && (
-                <>
-                  <h2 className="bd-h2 is-small">
-                    Not planned this month <small>Click one to give it a plan</small>
-                  </h2>
-                  <div className="bd-chips" data-testid="budget-not-planned">
-                    {open.map((r) => (
-                      <PlanChip key={r.id} row={r} onSetPlanned={onSetPlanned} />
-                    ))}
-                  </div>
-                </>
-              )}
-              {!m.hasData && budget.transactions.length > 0 && <p className="field-hint">No transactions for {monthName(month)} yet.</p>}
+              <div className="bd-chips" data-testid="budget-not-planned">
+                {open.map((r) => (
+                  <PlanChip key={r.id} row={r} onSetPlanned={onSetPlanned} />
+                ))}
+              </div>
             </>
           )}
+          {!m.hasData && budget.transactions.length > 0 && <p className="field-hint">No transactions for {monthName(month)} yet.</p>}
         </div>
-        <SpendingRail days={days} picked={pickedDay} onClearPick={() => setPicked(null)} onShowAll={onShowTransactions} note={note} />
+        <SpendingRail days={days} onShowAll={onShowTransactions} note={note} />
       </div>
     </div>
   )

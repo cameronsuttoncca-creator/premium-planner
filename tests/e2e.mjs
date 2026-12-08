@@ -56,7 +56,7 @@ page.setDefaultTimeout(8000)
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
 // (The pretend Google Sheets answers "not found" on purpose in some tests; the browser logs those.)
-page.on('console', (m) => m.type() === 'error' && !m.location().url.includes('sheets.googleapis.com') && errors.push(m.text()))
+page.on('console', (m) => m.type() === 'error' && !m.location().url.includes('sheets.googleapis.com') && !m.location().url.includes('/calendar/v3/') && errors.push(m.text()))
 
 const tasks = () => page.getByTestId('task')
 const taskByTitle = (t) => tasks().filter({ hasText: t })
@@ -2873,19 +2873,16 @@ await step('Budget (computer): envelopes, bills & fixed costs with a linked bill
   assert.ok((await page.getByTestId('budget-day').count()) >= 3)
   await page.getByTestId('budget-note').waitFor()
   await page.screenshot({ path: `${OUT}/43a-budget-desk.png`, fullPage: true })
-  // Calendar: each day's spending; today shows the linked bill; clicking a day shows just that day on the right.
-  await page.getByRole('group', { name: 'Budget view' }).getByRole('button', { name: 'Calendar' }).click()
-  await page.getByTestId('budget-calendar').waitFor()
-  assert.match(await page.locator(`[data-day="${key(new Date())}"]`).textContent(), /Test Insurer/)
-  const day2 = page.locator(`[data-day="${thisMonthKey}-02"]`)
-  assert.match(await day2.textContent(), /\$380\.00/) // 280 − 10 refund + 110
-  await day2.click()
-  assert.equal(await page.getByTestId('budget-day').count(), 1)
-  assert.match(await page.getByTestId('budget-day').textContent(), /Supermarket.*Returned item.*Gas station/)
-  await page.screenshot({ path: `${OUT}/43b-budget-calendar.png`, fullPage: true })
-  await page.getByRole('button', { name: 'Show all' }).click()
-  assert.ok((await page.getByTestId('budget-day').count()) >= 3)
-  await page.getByRole('group', { name: 'Budget view' }).getByRole('button', { name: 'Envelopes' }).click()
+  // The calendar moved to its own page (Step 54): a small link opens it; it shows each day's spending and the bills.
+  await page.getByRole('main').getByRole('button', { name: 'Financial Calendar', exact: true }).click()
+  await page.getByRole('heading', { name: 'Financial Calendar', level: 1 }).waitFor()
+  assert.match(await page.locator('.nav-item.is-active').textContent(), /Financial Calendar/)
+  assert.match(await page.locator(`[data-testid="fincal-day"][data-day="${key(new Date())}"]`).textContent(), /Test Insurer/)
+  const day2 = page.locator(`[data-testid="fincal-day"][data-day="${thisMonthKey}-02"]`)
+  assert.match(await day2.textContent(), /\$380\.00 spent/) // 280 − 10 refund + 110
+  await page.getByTestId('fincal-connect').getByRole('button', { name: 'Connect Google Calendar' }).waitFor() // not signed in to Google yet
+  await page.screenshot({ path: `${OUT}/43b-financial-calendar.png` })
+  await goBudget()
   // Header links: Year, then back to the month.
   await headLink('Year').click()
   await page.locator('[data-testid="budget-year"], [data-testid="budget-year-empty"]').first().waitFor()
@@ -3159,10 +3156,23 @@ const fakeSheet = {
     [inMonth(0, 3), 'Card payment', 'Credit Card Payment', 'Checking', 'Transfer', '-$400.00'],
   ],
 }
+// A pretend Google Calendar (Step 54): made-up calendars and events this month.
+const fakeCal = {
+  apiOff: false,
+  reads: 0,
+  calendars: [
+    { id: 'me@test', summary: 'me@test', summaryOverride: 'Test Person', primary: true, backgroundColor: '#4986e7' },
+    { id: 'work', summary: 'Test Work', backgroundColor: '#9a9cff' },
+  ],
+  events: [
+    { cal: 'me@test', id: 'e1', summary: 'Test dentist', start: { date: `${thisMonthKey}-09` }, end: { date: `${thisMonthKey}-10` } },
+    ...['08', '09', '10', '11', '12'].map((h, i) => ({ cal: 'work', id: `w${i}`, summary: `Test meeting ${i + 1}`, start: { dateTime: new Date(`${thisMonthKey}-16T${h}:00:00`).toISOString() }, end: { dateTime: new Date(`${thisMonthKey}-16T${h}:30:00`).toISOString() } })),
+  ],
+}
 let driveClock = 0
 const driveStamp = () => new Date(Date.UTC(2026, 11, 3, 12, 0, ++driveClock)).toISOString()
 const FAKE_GSI = `window.google = { accounts: { oauth2: {
-  initTokenClient: (c) => ({ requestAccessToken: () => setTimeout(() => c.callback({ access_token: 'fake-token', expires_in: 3600, scope: 'https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/spreadsheets.readonly' }), 10) }),
+  initTokenClient: (c) => ({ requestAccessToken: () => setTimeout(() => c.callback({ access_token: 'fake-token', expires_in: 3600, scope: c.scope }), 10) }),
   revoke: (t, cb) => cb && cb(),
 } } }`
 async function useFakeGoogle(ctx) {
@@ -3174,6 +3184,13 @@ async function useFakeGoogle(ctx) {
     const path = new globalThis.URL(req.url()).pathname
     const f = fakeDrive.file
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+    if (path.startsWith('/calendar/v3/')) {
+      if (fakeCal.apiOff) return route.fulfill({ status: 403, headers: cors, body: '{"error":{"code":403,"errors":[{"reason":"accessNotConfigured"}]}}' })
+      fakeCal.reads++
+      if (path === '/calendar/v3/users/me/calendarList') return json(route, { items: fakeCal.calendars })
+      const id = decodeURIComponent(path.match(/^\/calendar\/v3\/calendars\/([^/]+)\/events$/)?.[1] ?? '')
+      return json(route, { items: fakeCal.events.filter((e) => e.cal === id).map(({ cal, ...e }) => e) })
+    }
     if (req.method() === 'GET' && path === '/drive/v3/files') return json(route, { files: f ? [{ id: f.id, modifiedTime: f.modifiedTime }] : [] })
     if (req.method() === 'GET') return route.fulfill({ status: 200, headers: cors, body: f.content })
     if (req.method() === 'POST') {
@@ -3414,6 +3431,65 @@ await step('Budget: a sign-in without the Sheets permission (or one that ran out
   await notice.waitFor({ state: 'detached' })
   await page.getByTestId('budget-imported').getByText(/6 transactions/).waitFor()
   assert.ok(fakeSheet.reads > reads)
+})
+
+await step('Financial Calendar: shows your Google calendars (read-only) next to bills; tick boxes hide one; +N more opens the day', async () => {
+  const goFinCal = () => page.locator('.nav-item', { hasText: 'Financial Calendar' }).click()
+  // An older sign-in without the calendar permission asks to connect.
+  await page.evaluate(() => {
+    const a = JSON.parse(localStorage.getItem('premium-planner:google'))
+    localStorage.setItem('premium-planner:google', JSON.stringify({ ...a, scopes: a.scopes.filter((s) => !s.includes('calendar')) }))
+  })
+  await page.reload()
+  await goFinCal()
+  const connect = page.getByTestId('fincal-connect')
+  await connect.waitFor()
+  await connect.getByRole('button', { name: 'Connect Google Calendar' }).click()
+  await page.getByTestId('fincal-status').getByText('Google Calendar · 2 calendars').waitFor()
+  const side = page.getByRole('complementary', { name: 'Calendars' })
+  assert.deepEqual(await side.locator('.fc-check').allTextContents(), ['Test Person', 'Test Work', 'Bills', 'Paydays', 'Important dates', 'Daily spending'])
+  const dayOf = (d) => page.locator(`[data-testid="fincal-day"][data-day="${thisMonthKey}-${d}"]`)
+  assert.match(await dayOf('09').textContent(), /Test dentist/)
+  // Five meetings on one day: three show, then "+2 more" opens them all.
+  assert.match(await dayOf('16').textContent(), /8am Test meeting 1.*Test meeting 3.*\+2 more/)
+  await page.screenshot({ path: `${OUT}/55b-financial-calendar-google.png` })
+  await dayOf('16').getByRole('button', { name: '+2 more' }).click()
+  const dialog = page.getByRole('dialog')
+  assert.match(await dialog.textContent(), /Test meeting 5/)
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'detached' })
+  // Untick Test Work: its events go; the choice is remembered.
+  await side.getByLabel('Test Work').uncheck()
+  assert.doesNotMatch(await dayOf('16').textContent(), /Test meeting/)
+  await page.reload()
+  await goFinCal()
+  await page.getByTestId('fincal-status').waitFor()
+  assert.equal(await side.getByLabel('Test Work').isChecked(), false)
+  await side.getByLabel('Test Work').check()
+  // Events are never saved with your data.
+  assert.doesNotMatch(JSON.stringify(await stored()), /Test meeting|Test dentist/)
+  // The Calendar API switched off in Google Cloud: explained, and Refresh tries again.
+  fakeCal.apiOff = true
+  await page.locator('.fc-head').getByRole('button', { name: 'Refresh', exact: true }).click()
+  const off = page.getByTestId('fincal-api-off')
+  await off.waitFor()
+  assert.match(await off.textContent(), /Google Calendar API → Enable/)
+  fakeCal.apiOff = false
+  await off.getByRole('button', { name: 'Refresh' }).click()
+  await page.getByTestId('fincal-status').getByText('Google Calendar · 2 calendars').waitFor()
+  // Next month and back.
+  await page.getByRole('button', { name: 'Next month' }).click()
+  assert.notEqual(await page.getByLabel('Month', { exact: true }).inputValue(), thisMonthKey)
+  await page.locator('.fc-head').getByRole('button', { name: 'Today', exact: true }).click()
+  assert.equal(await page.getByLabel('Month', { exact: true }).inputValue(), thisMonthKey)
+  // Phone: dots in the grid; tapping a day lists it below; nothing scrolls sideways.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await dayOf('16').click()
+  const list = page.getByTestId('fincal-daylist')
+  assert.match(await list.textContent(), /Test meeting 1.*Test meeting 5/)
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'no sideways scroll on a phone')
+  await page.screenshot({ path: `${OUT}/55c-financial-calendar-phone.png`, fullPage: true })
+  await page.setViewportSize({ width: 1280, height: 820 })
 })
 
 
