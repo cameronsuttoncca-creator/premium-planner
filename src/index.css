@@ -11462,3 +11462,1078 @@ span.bl-tick {
   color: var(--d-gold-text);
   font-size: 10.5px;
 }
+
+/* ==========================================================================
+   STEP 57: Other Financials, design 2 "Command centre" (Finance.jsx). Gold tab links under the
+   title; every tab opens with a navy box (.of-hero) holding its main number; the Overview is a
+   grid of tiles; Goals are jars. Shares the Bills page's tokens and tab links (.bl-view).
+   ========================================================================== */
+.of-view {
+  --of-hero-text: #f3ecdc;
+  --of-hero-muted: rgba(243, 236, 220, 0.68);
+  --of-hero-line: rgba(255, 255, 255, 0.12);
+  --of-navy: var(--d-dark);
+}
+
+.of-head {
+  align-items: baseline;
+}
+
+.of-head .bd-date {
+  margin-left: 4px;
+}
+
+.of-view .of-tabs {
+  margin: 10px 0 18px;
+}
+
+.of-view .of-tabs .bl-tab {
+  padding: 4px 0 6px;
+}
+
+.of-refresh {
+  font-size: 13px;
+}
+
+/* The navy box */
+.of-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+  margin-bottom: 18px;
+  padding: 24px 26px 22px;
+  border-radius: 6px;
+  background: var(--of-navy);
+  color: var(--of-hero-text);
+}
+
+:root:not([data-look='wealth']) .of-hero {
+  border: 1px solid var(--border);
+}
+
+.of-hero.has-aside {
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr);
+}
+
+.of-hero-main {
+  min-width: 0;
+}
+
+.of-hero-big {
+  margin: 8px 0 4px;
+  font-family: var(--d-serif);
+  font-size: 46px;
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+}
+
+.of-hero-sub {
+  margin: 0;
+  color: var(--of-hero-muted);
+  font-size: 13.5px;
+}
+
+.of-hero-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 30px;
+  margin: 18px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--of-hero-line);
+}
+
+.of-hero-facts div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 2px;
+  margin: 0;
+}
+
+.of-hero-facts dd {
+  margin: 0;
+  font-family: var(--d-serif);
+  font-size: 21px;
+}
+
+.of-hero-facts dt {
+  color: var(--of-hero-muted);
+  font-size: 12px;
+}
+
+.of-hero-aside {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+/* The net worth chart, drawn light on navy */
+.of-hero .chart-card {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.of-hero .chart-grid {
+  stroke: var(--of-hero-line);
+}
+
+.of-hero .chart-grid.is-zero {
+  stroke: rgba(255, 255, 255, 0.3);
+}
+
+.of-hero .chart-axis {
+  fill: var(--of-hero-muted);
+  font-size: 11px;
+}
+
+.of-hero .chart-line {
+  stroke: var(--of-hero-text);
+}
+
+.of-hero .chart-dot {
+  fill: var(--d-gold);
+  stroke: var(--of-navy);
+}
+
+.of-hero .chart-label {
+  fill: var(--of-hero-text);
+}
+
+.of-hero .chart-crosshair {
+  stroke: var(--of-hero-muted);
+}
+
+.of-hero .chart-tooltip {
+  color: var(--text);
+}
+
+/* Overview tiles */
+.of-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+
+.of-grid > .of-hero {
+  margin: 0;
+}
+
+.of-tile-nw {
+  grid-column: span 2;
+}
+
+.of-tile-nw.of-hero {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+}
+
+.of-tile-nw .of-hero-big {
+  font-size: 40px;
+}
+
+.of-tile-goals {
+  grid-column: span 2;
+}
+
+.of-tile-look {
+  grid-column: 1 / -1;
+}
+
+.of-tile-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.of-tile-head h2 {
+  margin: 0;
+  font-family: var(--d-serif);
+  font-size: 20px;
+  font-weight: 400;
+}
+
+.of-tile-head .desk-link {
+  margin-left: auto;
+}
+
+.of-hero .of-tile-head .desk-link {
+  color: var(--d-gold);
+}
+
+.of-head-note {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.of-head-note + .desk-link {
+  margin-left: 0;
+}
+
+.of-rows {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.of-rows li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+
+.of-rows li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.of-plastic {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 96px;
+  margin: 12px 0 10px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, var(--of-navy), color-mix(in srgb, var(--of-navy) 80%, #3a4a6e));
+  color: var(--of-hero-text);
+}
+
+.of-chip {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  width: 26px;
+  height: 18px;
+  border-radius: 3px;
+  background: var(--d-gold);
+}
+
+.of-plastic-name {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--d-serif);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.of-plastic-amt {
+  font-family: var(--d-serif);
+  font-size: 15px;
+}
+
+.of-split {
+  display: flex;
+  gap: 4px;
+  margin-top: 16px;
+}
+
+.of-split > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 11.5px;
+}
+
+.of-split-bar {
+  height: 7px;
+  margin-bottom: 6px;
+  border-radius: 2px;
+  background: var(--d-gold);
+}
+
+.of-split .is-b .of-split-bar {
+  background: var(--of-navy);
+}
+
+.of-split-name,
+.of-split-when {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.of-split-when {
+  color: var(--text-muted);
+}
+
+.of-rings {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.of-rings li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.of-rings li > span:last-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.of-ring {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  --of-ring: var(--of-navy);
+}
+
+.of-ring.is-reached {
+  --of-ring: var(--d-pos);
+}
+
+.of-ring.is-behind {
+  --of-ring: var(--d-neg);
+}
+
+.of-ring.is-not-funded {
+  --of-ring: var(--d-amber);
+}
+
+.of-ring svg {
+  width: 100%;
+  height: 100%;
+}
+
+.of-ring-track,
+.of-ring-fill {
+  fill: none;
+  stroke-width: 6;
+}
+
+.of-ring-track {
+  stroke: var(--d-track);
+}
+
+.of-ring-fill {
+  stroke: var(--of-ring);
+  stroke-linecap: round;
+}
+
+.of-ring b {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.of-share {
+  margin-top: auto;
+  padding-top: 14px;
+}
+
+.of-share-bar {
+  display: flex;
+  height: 8px;
+  margin-bottom: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--d-track);
+}
+
+.of-share-bar .is-0 {
+  background: var(--of-navy);
+}
+
+.of-share-bar .is-1 {
+  background: var(--d-gold);
+}
+
+.of-share-bar .is-2 {
+  background: var(--d-pos);
+}
+
+.of-spark {
+  margin: 0;
+}
+
+.of-spark svg {
+  display: block;
+  width: 100%;
+  height: 110px;
+}
+
+.of-spark-area {
+  fill: rgba(255, 255, 255, 0.1);
+}
+
+.of-spark-line {
+  fill: none;
+  stroke: var(--of-hero-text);
+  stroke-width: 2;
+}
+
+.of-spark figcaption {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  color: var(--of-hero-muted);
+  font-size: 11px;
+}
+
+.of-look-title {
+  color: var(--d-neg);
+}
+
+.of-look {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 24px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.of-look li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 0 6px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.of-look li span {
+  color: var(--text-muted);
+}
+
+/* Cards on the tabs */
+.of-section {
+  margin-top: 22px;
+}
+
+.of-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.of-section-head h2,
+.of-card-title {
+  margin: 0;
+  font-family: var(--d-serif);
+  font-size: 21px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.of-section-head .section-count {
+  margin-left: 4px;
+  color: var(--text-muted);
+  font-family: var(--font);
+  font-size: 12px;
+}
+
+.of-section-sum {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+h2.of-card-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.of-card-title small {
+  color: var(--text-muted);
+  font-family: var(--font);
+  font-size: 13px;
+}
+
+.of-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.of-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.of-card {
+  gap: 4px;
+}
+
+.of-card.is-card-of-month {
+  border-color: var(--of-navy);
+  box-shadow: 0 0 0 1px var(--of-navy);
+}
+
+.of-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.of-card-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-width: 0;
+}
+
+.of-name {
+  font-weight: 600;
+}
+
+.of-card-name .of-sub {
+  flex-basis: 100%;
+}
+
+.of-sub {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.of-amount,
+.of-card-big {
+  font-family: var(--d-serif);
+  font-size: 22px;
+  white-space: nowrap;
+}
+
+p.of-card-big {
+  margin: 10px 0 2px;
+  font-size: 30px;
+}
+
+span.of-card-title {
+  font-family: var(--d-serif);
+  font-size: 21px;
+}
+
+.of-meter {
+  margin: 10px 0 4px;
+}
+
+.of-meter .bl-meter-foot {
+  margin-bottom: 6px;
+}
+
+.of-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  margin: 12px 0 0;
+}
+
+.of-facts-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.of-fact {
+  min-width: 0;
+}
+
+.of-fact dt {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.of-fact dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.of-updated {
+  margin: auto 0 0;
+  padding-top: 12px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.of-updated.is-stale {
+  color: var(--d-neg);
+}
+
+.of-note {
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  border-radius: 3px;
+  background: var(--d-track);
+  font-size: 12.5px;
+}
+
+.of-pay-no {
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--d-gold) 22%, transparent);
+  color: var(--d-gold-text);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* Net worth */
+.of-breakdown {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.of-breakdown .networth-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 4px 12px;
+  padding: 9px 0 10px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.of-breakdown .networth-share {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.of-breakdown .networth-amount {
+  font-weight: 600;
+}
+
+.of-bd-bar {
+  grid-column: 1 / -1;
+  display: block;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--d-track);
+}
+
+.of-bd-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--of-navy);
+}
+
+.of-bd-bar.is-owe > span {
+  background: var(--d-neg);
+}
+
+.of-bd-bar.is-use-ok > span {
+  background: var(--d-pos);
+}
+
+.of-bd-bar.is-use-near > span {
+  background: var(--d-amber);
+}
+
+.of-bd-bar.is-use-over > span {
+  background: var(--d-neg);
+}
+
+.of-breakdown .networth-amount,
+.of-breakdown .networth-share {
+  font-family: var(--font);
+}
+
+.of-view .card-of-month {
+  padding: 2px 7px;
+  border: 0;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--d-gold) 22%, transparent);
+  color: var(--d-gold-text);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.of-bd-bar.is-gold > span {
+  background: var(--d-gold);
+}
+
+.of-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.of-table th {
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--d-gold-text);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.of-table td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.of-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.of-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.of-table .muted {
+  color: var(--text-muted);
+}
+
+.of-holdings {
+  margin-top: 12px;
+}
+
+.of-holdings .holding-ticker {
+  color: var(--d-gold-text);
+  font-weight: 600;
+}
+
+/* Debt */
+.of-payoff {
+  margin: 0;
+}
+
+.of-payoff-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 150px;
+  border-bottom: 1px solid var(--of-hero-line);
+}
+
+.of-payoff-bars span {
+  flex: 1;
+  min-width: 0;
+  border-radius: 1px 1px 0 0;
+  background: color-mix(in srgb, var(--d-gold) 75%, var(--of-navy));
+}
+
+.of-payoff-bars span.is-after {
+  background: rgba(243, 236, 220, 0.75);
+}
+
+.of-payoff figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+  color: var(--of-hero-muted);
+  font-size: 11.5px;
+}
+
+.of-payoff-note {
+  margin: 6px 0 0;
+  color: var(--of-hero-muted);
+  font-size: 11px;
+  font-style: italic;
+}
+
+.of-milestones {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.of-milestones li {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.of-milestones li div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.of-milestones li div span {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.of-ms-when {
+  font-weight: 600;
+}
+
+.of-milestones .is-final .of-ms-when {
+  color: var(--d-pos);
+}
+
+/* Goals: jars */
+.of-jars {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.of-jar-card {
+  align-items: center;
+  text-align: center;
+  --of-fill: color-mix(in srgb, var(--d-gold) 70%, var(--surface));
+}
+
+.of-jar-card.is-reached {
+  --of-fill: color-mix(in srgb, var(--d-pos) 55%, var(--surface));
+}
+
+.of-jar-card.is-behind {
+  --of-fill: color-mix(in srgb, var(--d-neg) 50%, var(--surface));
+}
+
+.of-jar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 4px 0 12px;
+}
+
+.of-jar-lid {
+  width: 70px;
+  height: 12px;
+  margin-bottom: 4px;
+  border-radius: 3px;
+  background: var(--of-navy);
+}
+
+.of-jar-glass {
+  position: relative;
+  display: block;
+  width: 100px;
+  height: 136px;
+  overflow: hidden;
+  border: 2px solid var(--border-strong);
+  border-radius: 10px 10px 14px 14px;
+  background: var(--surface);
+}
+
+.of-jar-fill {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  left: 4px;
+  max-height: calc(100% - 8px);
+  border-radius: 3px 3px 10px 10px;
+  background: var(--of-fill);
+}
+
+.of-jar-pct {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--d-serif);
+  font-size: 20px;
+  text-shadow: 0 0 6px var(--surface);
+}
+
+.of-jar-name {
+  margin: 0;
+  font-family: var(--d-serif);
+  font-size: 19px;
+  font-weight: 400;
+}
+
+.of-jar-amt {
+  margin: 2px 0 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.of-jar-amt b {
+  color: var(--text);
+}
+
+.of-state {
+  padding: 2px 8px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--of-navy) 10%, transparent);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.of-state.is-reached,
+.of-state.is-on-track {
+  background: var(--bl-ok-bg);
+  color: var(--d-pos);
+}
+
+.of-state.is-behind {
+  background: var(--bl-bad-bg);
+  color: var(--d-neg);
+}
+
+.of-state.is-not-funded {
+  background: var(--bl-soon-bg);
+  color: var(--d-amber);
+}
+
+.of-jar-facts {
+  align-self: stretch;
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.of-jar-facts .of-fact {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0;
+}
+
+.of-jar-facts .of-fact dd {
+  margin: 0;
+  text-align: right;
+}
+
+.of-jar-note {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+@media (min-width: 761px) and (max-width: 1279px) {
+  .of-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .of-tile-nw,
+  .of-tile-goals {
+    grid-column: 1 / -1;
+  }
+
+  .of-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .of-hero.has-aside {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .of-view .of-tabs {
+    margin-top: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .of-view .of-tabs .bl-tab {
+    flex: none;
+    padding: 8px 10px;
+  }
+
+  .of-hero,
+  .of-hero.has-aside,
+  .of-tile-nw.of-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    padding: 18px;
+  }
+
+  .of-hero-big {
+    font-size: 36px;
+  }
+
+  .of-hero-facts {
+    gap: 10px 20px;
+  }
+
+  .of-hero-facts dd {
+    font-size: 18px;
+  }
+
+  .of-grid,
+  .of-cards,
+  .of-two {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .of-tile-nw,
+  .of-tile-goals,
+  .of-tile-look {
+    grid-column: auto;
+  }
+
+  .of-rings {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .of-look {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .of-jars {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .of-jar-glass {
+    width: 80px;
+    height: 110px;
+  }
+
+  .of-jar-lid {
+    width: 56px;
+  }
+
+  .of-facts-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .of-payoff-bars {
+    height: 110px;
+    gap: 2px;
+  }
+
+  .of-table {
+    font-size: 12.5px;
+  }
+
+  .of-table td,
+  .of-table th {
+    padding: 8px 4px;
+  }
+}

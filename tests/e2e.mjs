@@ -3574,16 +3574,35 @@ await step('Financial Calendar: shows your Google calendars (read-only) next to 
 })
 
 
-await step('Other Financials: linking the spreadsheet also read the other tabs; Accounts shows first, grouped, with card rewards', async () => {
+await step('Other Financials (Step 57): linking the spreadsheet also read the other tabs; the Overview shows first', async () => {
   await goFinance()
-  await page.getByTestId('accounts-tab').waitFor()
+  await page.getByTestId('overview-tab').waitFor()
+  assert.equal(await page.getByRole('group', { name: 'Show' }).locator('[aria-pressed="true"]').textContent(), 'Overview')
+  assert.match(await page.getByTestId('overview-net-worth').textContent(), /^Net worthDetails-\$1,000\.00\+\$500\.00 at the last month-endOwn\$4,000Owe\$5,000Debt to assets125%/)
+  assert.match(await page.getByTestId('overview-cash').textContent(), /\$1,500\.00in 2 accountsTest Checking\$500Test Savings\$1,000/)
+  assert.match(await page.getByTestId('overview-card').textContent(), /Test Rewards Card\$100.*2% of \$5,000 used.*Rewards \$7\.50/)
+  assert.match(await page.getByTestId('overview-debt').textContent(), /Mar 2029.*27 months · \$6,000 left · \$300 a month/)
+  assert.equal(await page.getByTestId('overview-goals').locator('.of-ring').count(), 2)
+  assert.match(await page.getByTestId('overview-investments').textContent(), /\$1,300\.75\$300 added this year.*Test Brokerage 8% · Test IRA 92%/)
+  // Needs a look: the goal that's behind, the one with nothing going in, and a balance not updated for over 14 days.
+  assert.deepEqual(await page.getByTestId('look-item').allTextContents(), [
+    'Cushion goal is behindneeds $250 a month to reach $3,000 by Jun 2027',
+    'Big trip has no money going innot funded yet',
+    'Test Roth balancenot updated for 64 days',
+  ])
+  await page.screenshot({ path: `${OUT}/59-finance-overview.png`, fullPage: true })
+  // A tile's Details link opens its tab.
+  await page.getByRole('button', { name: 'Open the Goals tab' }).click()
+  await page.getByTestId('goals-tab').waitFor()
+  await financeTab('Accounts', 'accounts-tab')
   assert.match(await page.locator('.finance-view').getAttribute('class'), /is-wide/, 'full width on a computer')
   {
     // two cash accounts sit side by side
     const [a, b] = await page.getByTestId('account-group-cash').getByTestId('account-card').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top))
     assert.ok(Math.abs(a - b) < 2, 'cards side by side')
   }
-  assert.deepEqual(await page.getByTestId('account-total').allTextContents(), ['Available cash$1,500', 'Total assets$3,000', 'Total liabilities$2,100', 'Overall utilization2.0%'])
+  assert.equal(await page.getByTestId('accounts-hero-value').textContent(), '$1,500')
+  assert.deepEqual(await page.getByTestId('account-total').allTextContents(), ['Total assets$3,000', 'Total liabilities$2,100', 'Overall utilization2.0%'])
   assert.deepEqual(await page.locator('#accounts-cash, #accounts-cards, #accounts-investments, #accounts-loans').allTextContents(), [
     'Cash & savings 2',
     'Credit cards 2',
@@ -3601,10 +3620,10 @@ await step('Other Financials: linking the spreadsheet also read the other tabs; 
   assert.match(await page.getByTestId('account-group-investments').locator('.finance-notes').getAttribute('class'), /is-stale/)
   await page.screenshot({ path: `${OUT}/80-accounts.png`, fullPage: true })
   await financeTab('Net worth', 'networth-tab')
-  assert.equal(await page.getByTestId('stat-net-worth').textContent(), 'Net worth-$1,000.00')
-  assert.equal(await page.getByTestId('stat-ratio').textContent(), 'Debt-to-asset ratio125%')
+  assert.equal(await page.getByTestId('stat-net-worth').textContent(), '-$1,000.00')
+  assert.equal(await page.getByTestId('stat-ratio').textContent(), 'Debt to assets125%')
   const own = page.getByTestId('assets-list')
-  assert.deepEqual(await own.locator('.networth-row').allTextContents(), ['Cash & savings25%$1,000.00', 'Retirement accounts75%$3,000.00', 'Total$4,000.00'])
+  assert.deepEqual(await own.locator('.networth-row').allTextContents(), ['Retirement accounts75%$3,000.00', 'Cash & savings25%$1,000.00'])
   assert.match(await page.getByTestId('liabilities-list').textContent(), /Auto loans90%\$4,500\.00/)
   await page.screenshot({ path: `${OUT}/63-networth.png`, fullPage: true })
 })
@@ -3625,32 +3644,40 @@ await step('Other Financials: the net worth chart shows each month on hover, by 
   await tip.getByText('Dec 2026').waitFor()
   await page.keyboard.press('ArrowLeft')
   await tip.getByText('Nov 2026').waitFor()
-  await chart.getByText('Show as table').click()
-  assert.equal(await chart.locator('tbody tr').count(), 4)
-  assert.match(await chart.locator('tbody tr').first().textContent(), /Sep 2026\$3,200\$5,700-\$2,500/)
+  // Month by month: newest first, with what you owned and owed and the change.
+  const months = page.getByTestId('networth-months').locator('tbody tr')
+  assert.equal(await months.count(), 4)
+  assert.equal(await months.first().textContent(), 'Dec 2026$4,000$5,000-$1,000.00+$500.00')
+  assert.equal(await months.last().textContent(), 'Sep 2026$3,200$5,700-$2,500.00')
 })
 
 await step('Other Financials: the Goals tab shows each goal with its status and progress', async () => {
   await financeTab('Goals', 'goals-tab')
-  assert.equal(await page.getByTestId('stat-goals-saved').textContent(), 'Saved toward goals · of $4,000$1,500.00')
-  assert.equal(await page.getByTestId('stat-goals-behind').textContent(), 'Behind schedule1')
+  assert.equal(await page.getByTestId('stat-goals-saved').textContent(), '$1,500.00')
+  assert.match(await page.getByTestId('stat-goals-progress').textContent(), /^saved of \$4,000/)
+  assert.equal(await page.getByTestId('stat-goals-behind').textContent(), 'Behind1')
+  assert.equal(await page.getByTestId('stat-goals-unfunded').textContent(), 'Not funded1')
   const cards = page.getByTestId('goal-card')
   assert.equal(await cards.count(), 2)
-  assert.match(await cards.first().textContent(), /CushionBehindSaved in Rainy Day\$1,500\.0050% doneof \$3,000.*Needed a month\$250\.00.*Target date06\/01\/2027.*On pace to finishJun 2027/)
-  assert.equal(await cards.first().locator('.goal-status.tone-danger').count(), 1)
-  assert.equal(await cards.last().locator('.goal-status.tone-warning').count(), 1)
+  assert.match(await cards.first().textContent(), /^50%Cushion\$1,500 of \$3,000BehindStill to save\$1,500\.00Needed a month\$250\.00Target date06\/01\/2027On pace to finishJun 2027Saved in Rainy Day$/)
+  assert.equal(await cards.first().locator('.of-state.is-behind').count(), 1)
+  assert.equal(await cards.last().locator('.of-state.is-not-funded').count(), 1)
+  assert.equal(await cards.first().getByRole('progressbar').getAttribute('aria-valuenow'), '50')
   await page.screenshot({ path: `${OUT}/65-goals.png`, fullPage: true })
 })
 
 await step('Other Financials: the Debt tab', async () => {
   await financeTab('Debt', 'debt-tab')
   assert.match(await page.getByTestId('finance-updated').textContent(), /Live from "Test finances"/)
-  assert.equal(await page.getByTestId('stat-total-debt').textContent(), 'Total debt$6,000.00')
-  assert.equal(await page.getByTestId('stat-debt-free').textContent(), 'Debt-free · 27 monthsMar 2029')
-  assert.match(await page.locator('.finance-settings').textContent(), /Strategy: Snowball · Extra payment: \$40\.00 a month/)
+  assert.equal(await page.getByTestId('stat-total-debt').textContent(), 'Left to pay$6,000.00')
+  assert.equal(await page.getByTestId('stat-debt-free').textContent(), 'Mar 2029')
+  assert.match(await page.getByTestId('debt-settings').textContent(), /^27 months · Strategy: Snowball · Extra payment: \$40\.00 a month/)
+  // The falling balance, worked out from each loan's balance, rate and payment.
+  assert.match(await page.getByTestId('payoff-chart').getByRole('img').getAttribute('aria-label'), /\$6,000 in Jan 2027, paid off in Oct 2028\. School loan gone Sep 2028/)
+  assert.equal(await page.getByTestId('payoff-chart').locator('.of-payoff-bars span').count(), 22)
   const cards = page.getByTestId('debt-card')
-  assert.deepEqual(await cards.locator('.finance-name').allTextContents(), ['School loan', 'Car loan']) // priority order
-  assert.match(await cards.first().textContent(), /#1.*\$1,999\.50.*4%.*\$100\.00 \(incl\. \$40\.00 extra\).*Sep 2028 · 21 months.*Pay this first/)
+  assert.deepEqual(await cards.locator('.of-name').allTextContents(), ['School loan', 'Car loan']) // priority order
+  assert.match(await cards.first().textContent(), /^Pay #1School loan4% interest\$1,999\.50Test Bank · Student LoanA month\$100\.00 \(incl\. \$40\.00 extra\)Paid offSep 2028 · 21 monthsInterest left\$99\.75Pay this first$/)
   const milestones = page.getByTestId('milestone')
   assert.equal(await milestones.count(), 2)
   assert.match(await milestones.first().textContent(), /Sep 2028School loan paid off\$100\.00 a month moves to Car loan \(\$300\.00 a month in total\)/)
@@ -3660,7 +3687,7 @@ await step('Other Financials: the Debt tab', async () => {
 
 await step('Other Financials: the Savings tab shows accounts and goal progress', async () => {
   await financeTab('Savings', 'savings-tab')
-  assert.equal(await page.getByTestId('stat-total-savings').textContent(), 'Total savings$1,750.25')
+  assert.equal(await page.getByTestId('stat-total-savings').textContent(), '$1,750.25')
   assert.equal(await page.getByTestId('savings-card').count(), 2)
   const goal = page.getByTestId('savings-goal')
   assert.match(await goal.textContent(), /Goal: Cushion50% of \$3,000/)
@@ -3670,13 +3697,13 @@ await step('Other Financials: the Savings tab shows accounts and goal progress',
 
 await step('Other Financials: the Investments tab shows each account, its balance and what it holds', async () => {
   await financeTab('Investments', 'investments-tab')
-  assert.equal(await page.getByTestId('stat-investments').textContent(), 'Investments & retirement$1,300.75')
+  assert.equal(await page.getByTestId('stat-investments').textContent(), '$1,300.75')
   assert.equal(await page.getByTestId('stat-investments-added').textContent(), 'Added this year$300.00')
   const cards = page.getByTestId('investment-card')
   assert.equal(await cards.count(), 2)
   const ira = cards.filter({ hasText: 'Test IRA' })
   assert.match(await ira.textContent(), /Test IRATest Broker · Roth IRA\$1,200\.25/)
-  assert.deepEqual(await ira.getByTestId('holding').allTextContents(), ['BBBMade-up World Fund12.5 shares', 'CCCMade-up Stock Fund3.25 shares'])
+  assert.deepEqual(await ira.getByTestId('holding').allTextContents(), ['BBB Made-up World Fund12.5', 'CCC Made-up Stock Fund3.25'])
   assert.match(await ira.textContent(), /Balance updated11\/02\/2026.*Max out yearly/)
   await page.screenshot({ path: `${OUT}/67-investments.png`, fullPage: true })
 })
@@ -3864,7 +3891,7 @@ await step('Other Financials: the Dashboard card shows net worth, total debt, de
   await page.getByRole('heading', { name: /Monthly Report: March 2027/, level: 1 }).waitFor()
   await phoneHome()
   await page.getByRole('button', { name: 'Open Other Financials' }).first().click()
-  await page.getByTestId('accounts-tab').waitFor()
+  await page.getByTestId('overview-tab').waitFor()
   await deskAgain()
   await goBudget()
 })
@@ -3882,7 +3909,7 @@ await step('Budget: disconnecting keeps the transactions and brings back file im
 await step('Other Financials: after disconnecting, the last numbers stay with a note', async () => {
   await goFinance()
   await page.getByTestId('finance-disconnected').waitFor()
-  await page.getByTestId('accounts-tab').waitFor()
+  await page.getByTestId('overview-tab').waitFor()
   assert.equal(await page.getByRole('button', { name: 'Refresh now' }).count(), 0)
 })
 
@@ -4387,7 +4414,7 @@ await step('Desktop Dashboard (Step 51): one screen, laid out like the design; t
   assert.match(await page.getByTestId('dash-income').textContent(), /^Income\$[\d,]+\.\d\d/)
   assert.match(await page.getByTestId('dash-bills-due').textContent(), /^Bills to pay\$[\d,]+\.\d\d/)
   await page.screenshot({ path: `${OUT}/89-desktop-dashboard.png` })
-  // Goals' "All" opens Other Financials on Goals; the Statement's month opens it on Net worth; the sidebar still opens Accounts.
+  // Goals' "All" opens Other Financials on Goals; the Statement's month opens it on Net worth; the sidebar opens the Overview.
   const tabShown = () => page.getByRole('group', { name: 'Show' }).locator('[aria-pressed="true"]').textContent()
   await page.getByRole('button', { name: 'Open all goals' }).click()
   await page.getByTestId('goals-tab').waitFor()
@@ -4397,7 +4424,7 @@ await step('Desktop Dashboard (Step 51): one screen, laid out like the design; t
   await page.getByTestId('networth-tab').waitFor()
   assert.equal(await tabShown(), 'Net worth')
   await page.locator('.nav-item', { hasText: 'Other Financials' }).first().click()
-  await page.getByTestId('accounts-tab').waitFor()
+  await page.getByTestId('overview-tab').waitFor()
   await page.locator('.nav-item', { hasText: 'Dashboard' }).first().click()
   await page.getByTestId('dash-grid').waitFor()
   // A smaller window shrinks the whole page evenly; it still never scrolls.

@@ -1,0 +1,127 @@
+// Numbers for the redesigned Other Financials page (Step 57, the "Command centre"): the falling
+// debt balance month by month, the "Needs a look" list, goal counts, and cash on hand.
+// Everything is worked out from what was read from the spreadsheet; nothing is saved.
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const cents = (n) => Math.round(n * 100) / 100
+
+/** "Jan 2027" (or "January 2027") → { year, month: 0-11 }, or null. */
+export function parseMonth(text) {
+  const m = /^([a-z]{3})[a-z]*\.?\s+(\d{4})$/i.exec((text ?? '').trim())
+  if (!m) return null
+  const month = MONTHS.findIndex((n) => n.toLowerCase() === m[1].toLowerCase())
+  return month < 0 ? null : { year: Number(m[2]), month }
+}
+
+/** The month `i` months after `start` ({ year, month }), as "Jan 2027". */
+export function monthAfter(start, i) {
+  const n = start.year * 12 + start.month + i
+  return `${MONTHS[n % 12]} ${Math.floor(n / 12)}`
+}
+
+/**
+ * Plays the payoff plan forward a month at a time: each month every debt gets its interest
+ * (rate ÷ 12) and its own payment, and whatever a paid-off debt no longer needs goes to the next
+ * debt in priority order (that's how snowball and avalanche plans roll payments over).
+ * Returns { months: [{ label, total }], paidOff: [{ name, month, label }] }, the total still owed at
+ * the start of each month until it's all paid. null if there's nothing to pay, or the payments
+ * never clear it (they don't cover the interest), or it takes longer than `maxMonths`.
+ */
+export function debtPayoff(debt, today, { maxMonths = 600 } = {}) {
+  const list = (debt?.debts ?? []).filter((d) => d.balance > 0)
+  if (!list.length) return null
+  const start = parseMonth(debt.summary?.projectionStarts) ?? { year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) - 1 }
+  const order = [...list].sort((a, b) => (a.priority ?? 99) - (b.priority ?? 99))
+  const left = order.map((d) => d.balance)
+  const budget = order.reduce((sum, d) => sum + (d.payment ?? d.minimum ?? 0), 0)
+  const months = []
+  const paidOff = []
+  for (let i = 0; i < maxMonths; i++) {
+    const total = cents(left.reduce((a, b) => a + b, 0))
+    if (total <= 0) return { months, paidOff }
+    if (i === 12 && total >= months[0].total) return null // the payments don't cover the interest
+    months.push({ label: monthAfter(start, i), total })
+    order.forEach((d, k) => {
+      if (left[k] > 0) left[k] = left[k] * (1 + (d.apr ?? 0) / 100 / 12)
+    })
+    let spare = budget
+    order.forEach((d, k) => {
+      const pay = Math.min(left[k], d.payment ?? d.minimum ?? 0, spare)
+      left[k] -= pay
+      spare -= pay
+    })
+    order.forEach((d, k) => {
+      const pay = Math.min(left[k], spare)
+      left[k] -= pay
+      spare -= pay
+    })
+    order.forEach((d, k) => {
+      if (left[k] < 0.005) {
+        if (!paidOff.some((p) => p.name === d.name)) paidOff.push({ name: d.name, month: i, label: monthAfter(start, i) })
+        left[k] = 0
+      }
+    })
+  }
+  return null
+}
+
+const GOAL_TONES = [
+  [/behind|off track|overdue/i, 'behind'],
+  [/not funded|no contributions|paused/i, 'not-funded'],
+  [/complete|done|reached/i, 'reached'],
+  [/on track|ahead/i, 'on-track'],
+]
+
+/** A goal's state: 'reached' | 'behind' | 'not-funded' | 'on-track' (from its status, else its numbers). */
+export function goalState(goal) {
+  const pct = goalPercent(goal)
+  if (pct != null && pct >= 100) return 'reached'
+  return GOAL_TONES.find(([re]) => re.test(goal.status ?? ''))?.[1] ?? 'on-track'
+}
+
+/** How far along a goal is, 0-100+, or null if it has no target. */
+export function goalPercent(goal) {
+  if (goal.percent != null) return goal.percent
+  return goal.target ? Math.round(((goal.current ?? 0) / goal.target) * 100) : null
+}
+
+/** { behind, notFunded, reached, monthly } for the Goals hero (monthly: what's going in a month). */
+export function goalCounts(goals) {
+  const items = goals?.items ?? []
+  const count = (state) => items.filter((g) => goalState(g) === state).length
+  return {
+    behind: count('behind'),
+    notFunded: count('not-funded'),
+    reached: count('reached'),
+    monthly: cents(items.reduce((sum, g) => sum + (g.monthly ?? 0), 0)),
+  }
+}
+
+/** Cash & savings accounts and what they add up to: { list, total }. */
+export function cashOnHand(accounts) {
+  const list = (accounts?.list ?? []).filter((a) => a.group === 'cash')
+  return { list, total: cents(list.reduce((sum, a) => sum + (a.balance ?? 0), 0)) }
+}
+
+/**
+ * The "Needs a look" list on the Overview: goals that are behind or have nothing going in, and
+ * balances that haven't been updated for more than `staleDays` days. [{ id, title, detail, tone }]
+ */
+export function needsALook({ goals, accounts }, { staleDays = 14, formatMoney = String } = {}) {
+  const out = []
+  for (const g of goals?.items ?? []) {
+    const state = goalState(g)
+    if (state === 'behind') {
+      const by = g.estimate || g.targetDate
+      const parts = [g.needed != null && `needs ${formatMoney(g.needed)} a month`, g.target != null && `to reach ${formatMoney(g.target)}`, by && `by ${by}`]
+      out.push({ id: `goal-${g.name}`, title: `${g.name} goal is behind`, detail: parts.filter(Boolean).join(' ') || 'behind schedule', tone: 'bad' })
+    } else if (state === 'not-funded') {
+      out.push({ id: `goal-${g.name}`, title: `${g.name} has no money going in`, detail: 'not funded yet', tone: 'warn' })
+    }
+  }
+  for (const a of accounts?.list ?? []) {
+    if (a.daysSince != null && a.daysSince > staleDays)
+      out.push({ id: `acct-${a.name}`, title: `${a.name} balance`, detail: `not updated for ${a.daysSince} days`, tone: 'warn' })
+  }
+  return out
+}

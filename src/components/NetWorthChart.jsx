@@ -6,10 +6,10 @@ import { useEffect, useRef, useState } from 'react'
 import { niceTicks, short } from '../lib/chart'
 import { formatMoney } from '../lib/money'
 
-const HEIGHT = 220
 const PAD = { top: 20, right: 24, bottom: 30, left: 64 }
 
-export function NetWorthChart({ history }) {
+/** `height`: how tall to draw it; `table`: false leaves out "Show as table" (when the page has its own table). */
+export function NetWorthChart({ history, height: HEIGHT = 220, table = true }) {
   const wrap = useRef(null)
   const [width, setWidth] = useState(600)
   const [active, setActive] = useState(null) // index of the month being looked at
@@ -126,35 +126,37 @@ export function NetWorthChart({ history }) {
           </div>
         )}
       </div>
-      <details className="chart-table">
-        <summary>Show as table</summary>
-        <table className="bill-table">
-          <thead>
-            <tr>
-              <th scope="col">Month-end</th>
-              <th scope="col" className="num">
-                Own
-              </th>
-              <th scope="col" className="num">
-                Owe
-              </th>
-              <th scope="col" className="num">
-                Net worth
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {history.map((m) => (
-              <tr key={m.month}>
-                <td>{m.month}</td>
-                <td className="num">{m.assets != null ? formatMoney(m.assets, { whole: true }) : '—'}</td>
-                <td className="num">{m.liabilities != null ? formatMoney(m.liabilities, { whole: true }) : '—'}</td>
-                <td className="num">{formatMoney(m.netWorth, { whole: true })}</td>
+      {table && (
+        <details className="chart-table">
+          <summary>Show as table</summary>
+          <table className="bill-table">
+            <thead>
+              <tr>
+                <th scope="col">Month-end</th>
+                <th scope="col" className="num">
+                  Own
+                </th>
+                <th scope="col" className="num">
+                  Owe
+                </th>
+                <th scope="col" className="num">
+                  Net worth
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </details>
+            </thead>
+            <tbody>
+              {history.map((m) => (
+                <tr key={m.month}>
+                  <td>{m.month}</td>
+                  <td className="num">{m.assets != null ? formatMoney(m.assets, { whole: true }) : '—'}</td>
+                  <td className="num">{m.liabilities != null ? formatMoney(m.liabilities, { whole: true }) : '—'}</td>
+                  <td className="num">{formatMoney(m.netWorth, { whole: true })}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )}
     </div>
   )
 }

@@ -1,17 +1,25 @@
-// The Other Financials page (Accounts, Net worth, Debt, Savings, Goals and Investments tabs) and its Dashboard card.
-// All numbers come from the spreadsheet's Account Balances, Financial Overview, Net Worth Tracker, Debt Payoff Planner,
-// Savings Tracker, Financial Goals and Investment Tracker tabs, read-only.
+// The Other Financials page and its Dashboard cards. Step 57 redesign, the "Command centre":
+// an Overview of tiles, then Accounts, Net worth, Debt, Savings, Goals and Investments tabs.
+// Each tab opens with a navy box holding its main number, then cards. Goals are drawn as jars.
+// All numbers come from the spreadsheet's Account Balances, Financial Overview, Net Worth Tracker,
+// Debt Payoff Planner, Savings Tracker, Financial Goals and Investment Tracker tabs, read-only.
 
 import { useState } from 'react'
-import { formatLongDate, timeAgo } from '../lib/dates'
+import { formatLongDate, timeAgo, todayKey } from '../lib/dates'
 import { formatMoney } from '../lib/money'
 import { withRewards } from '../lib/moneyTabs'
-import { Stat } from './Budget'
+import { cashOnHand, debtPayoff, goalCounts, goalPercent, goalState, needsALook } from '../lib/financeOverview'
 import { NetWorthChart } from './NetWorthChart'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 
 const money = (n, opts) => (n == null ? '—' : formatMoney(n, opts))
+const whole = (n) => money(n, { whole: true })
+const signed = (n) => (n == null ? '—' : `${n < 0 ? '−' : '+'}${formatMoney(Math.abs(n))}`)
+const pctOf = (part, of) => (of ? Math.round((part / of) * 100) : 0)
+const clamp = (n) => Math.max(0, Math.min(100, n))
+
 const TABS = [
+  { id: 'overview', label: 'Overview' },
   { id: 'accounts', label: 'Accounts' },
   { id: 'netWorth', label: 'Net worth' },
   { id: 'debt', label: 'Debt' },
@@ -21,9 +29,11 @@ const TABS = [
 ]
 
 export function FinanceView({ budget, sheets, now, startTab, onOpenBudget }) {
-  const [tab, setTab] = useState(TABS.some((t) => t.id === startTab) ? startTab : 'accounts')
+  const [tab, setTab] = useState(TABS.some((t) => t.id === startTab) ? startTab : 'overview')
   const narrow = useNarrowScreen()
   const hasData = Boolean(budget.accounts || budget.debt || budget.savings || budget.goals || budget.netWorth || budget.investments)
+  const accounts = withRewards(budget.accounts, budget.overview)
+  const today = todayKey(now)
 
   const updated = sheets.connected
     ? `Live from "${sheets.sheet.title || 'your spreadsheet'}" · ${
@@ -31,29 +41,50 @@ export function FinanceView({ budget, sheets, now, startTab, onOpenBudget }) {
       }`
     : 'From your spreadsheet'
 
+  const refresh = sheets.connected && (
+    <button
+      type="button"
+      className="button of-refresh"
+      onClick={() => (sheets.status === 'sign-in' ? sheets.signIn() : sheets.refresh({ force: true }))}
+      disabled={sheets.status === 'refreshing'}
+    >
+      Refresh now
+    </button>
+  )
+
+  const tabs = hasData && (
+    <div className="bl-tabs of-tabs" role="group" aria-label="Show">
+      {TABS.map((t) => (
+        <button key={t.id} type="button" className={`bl-tab ${tab === t.id ? 'is-on' : ''}`} aria-pressed={tab === t.id} onClick={() => setTab(t.id)}>
+          {t.label}
+        </button>
+      ))}
+    </div>
+  )
+
   return (
-    <div className={`view finance-view ${narrow ? '' : 'is-wide'}`}>
-      <header className="view-header">
-        <div>
-          <p className="eyebrow">{formatLongDate(now)}</p>
-          <h1>Other Financials</h1>
-          <p className="subtitle" data-testid="finance-updated">
-            {updated}
-          </p>
-        </div>
-        {sheets.connected && (
-          <div className="button-row">
-            <button
-              type="button"
-              className="button button-primary"
-              onClick={() => (sheets.status === 'sign-in' ? sheets.signIn() : sheets.refresh({ force: true }))}
-              disabled={sheets.status === 'refreshing'}
-            >
-              Refresh now
-            </button>
+    <div className={`view finance-view bl-view of-view ${narrow ? '' : 'is-wide is-desk'}`}>
+      {narrow ? (
+        <header className="view-header">
+          <div>
+            <p className="eyebrow">{formatLongDate(now)}</p>
+            <h1>Other Financials</h1>
+            <p className="subtitle" data-testid="finance-updated">
+              {updated}
+            </p>
           </div>
-        )}
-      </header>
+          {refresh && <div className="button-row">{refresh}</div>}
+        </header>
+      ) : (
+        <header className="bd-head of-head">
+          <h1>Other Financials</h1>
+          <span className="bd-date" data-testid="finance-updated">
+            {updated}
+          </span>
+          {refresh && <div className="bd-head-right">{refresh}</div>}
+        </header>
+      )}
+      {tabs}
 
       {sheets.status === 'sign-in' && (
         <div className="notice tone-warning" data-testid="finance-sign-in">
@@ -70,7 +101,7 @@ export function FinanceView({ budget, sheets, now, startTab, onOpenBudget }) {
       )}
       {!sheets.connected && hasData && (
         <div className="notice" data-testid="finance-disconnected">
-          Your spreadsheet isn't connected, so these numbers aren't updating.{' '}
+          Your spreadsheet isn&apos;t connected, so these numbers aren&apos;t updating.{' '}
           <button type="button" className="text-button" onClick={onOpenBudget}>
             Connect it on the Budget page
           </button>
@@ -93,16 +124,10 @@ export function FinanceView({ budget, sheets, now, startTab, onOpenBudget }) {
         </section>
       ) : (
         <>
-          <div className="view-switch finance-tabs" role="group" aria-label="Show">
-            {TABS.map((t) => (
-              <button key={t.id} type="button" aria-pressed={tab === t.id} onClick={() => setTab(t.id)}>
-                {t.label}
-              </button>
-            ))}
-          </div>
-          {tab === 'accounts' && <AccountsTab accounts={withRewards(budget.accounts, budget.overview)} />}
+          {tab === 'overview' && <OverviewTab budget={budget} accounts={accounts} onOpen={setTab} />}
+          {tab === 'accounts' && <AccountsTab accounts={accounts} />}
           {tab === 'netWorth' && <NetWorthTab netWorth={budget.netWorth} />}
-          {tab === 'debt' && <DebtTab debt={budget.debt} />}
+          {tab === 'debt' && <DebtTab debt={budget.debt} today={today} />}
           {tab === 'savings' && <SavingsTab savings={budget.savings} />}
           {tab === 'goals' && <GoalsTab goals={budget.goals} />}
           {tab === 'investments' && <InvestmentsTab investments={budget.investments} />}
@@ -120,13 +145,262 @@ function Missing({ what }) {
   )
 }
 
+/** The navy box at the top of each tab: its main number, a line under it, a row of facts, and an optional chart. */
+function Hero({ eyebrow, value, valueTestId, sub, subTestId, facts = [], aside, testId }) {
+  return (
+    <section className={`of-hero ${aside ? 'has-aside' : ''}`} data-testid={testId}>
+      <div className="of-hero-main">
+        <p className="bl-eyebrow">{eyebrow}</p>
+        <p className="of-hero-big" data-testid={valueTestId}>
+          {value}
+        </p>
+        {sub && (
+          <p className="of-hero-sub" data-testid={subTestId}>
+            {sub}
+          </p>
+        )}
+        {facts.length > 0 && (
+          <dl className="of-hero-facts">
+            {facts.map((f) => (
+              <div key={f.label} data-testid={f.testId}>
+                <dt>{f.label}</dt>
+                <dd>{f.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </div>
+      {aside && <div className="of-hero-aside">{aside}</div>}
+    </section>
+  )
+}
+
+/** A card title with a small gold link to the tab that has the details. */
+function TileHead({ eyebrow, title, tab, onOpen, extra }) {
+  return (
+    <div className="of-tile-head">
+      {eyebrow ? <p className="bl-eyebrow">{eyebrow}</p> : <h2>{title}</h2>}
+      {extra}
+      {onOpen && (
+        <button type="button" className="desk-link" onClick={() => onOpen(tab)} aria-label={`Open the ${TABS.find((t) => t.id === tab).label} tab`}>
+          Details
+        </button>
+      )}
+    </div>
+  )
+}
+
+// ---------- Overview ----------
+
+function OverviewTab({ budget, accounts, onOpen }) {
+  const { netWorth, debt, goals, investments } = budget
+  const cash = cashOnHand(accounts)
+  const card = accounts?.list.find((a) => a.name === accounts.cardOfMonth)
+  const look = needsALook({ goals, accounts }, { formatMoney: (n) => formatMoney(n, { whole: true }) })
+  const last = netWorth?.history.at(-1)
+  const nwChange = last?.change ?? null
+
+  return (
+    <div className="of-grid" data-testid="overview-tab">
+      {netWorth && (
+        <section className="of-hero of-tile-nw" data-testid="overview-net-worth">
+          <div className="of-hero-main">
+            <TileHead eyebrow="Net worth" tab="netWorth" onOpen={onOpen} />
+            <p className="of-hero-big">{money(netWorth.netWorth)}</p>
+            {nwChange != null && <p className="of-hero-sub">{signed(nwChange)} at the last month-end</p>}
+            <dl className="of-hero-facts">
+              <div>
+                <dt>Own</dt>
+                <dd>{whole(netWorth.assets)}</dd>
+              </div>
+              <div>
+                <dt>Owe</dt>
+                <dd>{whole(netWorth.liabilities)}</dd>
+              </div>
+              {netWorth.ratio != null && (
+                <div>
+                  <dt>Debt to assets</dt>
+                  <dd>{netWorth.ratio}%</dd>
+                </div>
+              )}
+            </dl>
+          </div>
+          {netWorth.history.length > 1 && (
+            <div className="of-hero-aside">
+              <Sparkline points={netWorth.history.slice(-6).map((m) => ({ label: m.month, value: m.netWorth }))} />
+            </div>
+          )}
+        </section>
+      )}
+
+      {cash.list.length > 0 && (
+        <section className="bl-card" data-testid="overview-cash">
+          <TileHead eyebrow="Cash on hand" tab="accounts" onOpen={onOpen} />
+          <p className="bl-big">{money(cash.total)}</p>
+          <p className="bl-muted">
+            in {cash.list.length} {cash.list.length === 1 ? 'account' : 'accounts'}
+          </p>
+          <ul className="of-rows">
+            {cash.list.slice(0, 4).map((a) => (
+              <li key={a.name}>
+                <span>{a.name}</span>
+                <b>{whole(a.balance)}</b>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {accounts?.cardOfMonth && (
+        <section className="bl-card" data-testid="overview-card">
+          <TileHead eyebrow="Card of the month" tab="accounts" onOpen={onOpen} />
+          <div className="of-plastic">
+            <span className="of-chip" aria-hidden="true" />
+            <span className="of-plastic-name">{card?.name ?? accounts.cardOfMonth}</span>
+            {card?.balance != null && <span className="of-plastic-amt">{whole(card.balance)}</span>}
+          </div>
+          {card && (
+            <p className="bl-meter-foot">
+              <span>{card.limit != null ? `${card.used ?? 0}% of ${whole(card.limit)} used` : ''}</span>
+              <span>{card.rewards?.value != null ? `Rewards ${money(card.rewards.value)}` : ''}</span>
+            </p>
+          )}
+        </section>
+      )}
+
+      {debt && (
+        <section className="bl-card" data-testid="overview-debt">
+          <TileHead eyebrow="Debt-free" tab="debt" onOpen={onOpen} />
+          <p className="bl-big">{debt.summary.debtFreeDate ?? '—'}</p>
+          <p className="bl-muted">
+            {[debt.summary.monthsLeft && `${debt.summary.monthsLeft} months`, `${whole(debt.summary.totalDebt)} left`, debt.summary.monthlyPayment != null && `${whole(debt.summary.monthlyPayment)} a month`]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+          {debt.debts.length > 0 && (
+            <div className="of-split" aria-label="Each debt's share of what's left">
+              {debt.debts.map((d, i) => (
+                <div key={d.name} style={{ flex: Math.max(d.balance ?? 0, 1) }} className={i % 2 ? 'is-b' : 'is-a'}>
+                  <span className="of-split-bar" />
+                  <span className="of-split-name">{d.name}</span>
+                  {d.payoffDate && <span className="of-split-when">{d.payoffDate}</span>}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {goals && goals.items.length > 0 && (
+        <section className="bl-card of-tile-goals" data-testid="overview-goals">
+          <TileHead title="Goals" tab="goals" onOpen={onOpen} extra={goals.percent != null && <small className="of-head-note">{goals.percent}% overall</small>} />
+          <ul className="of-rings">
+            {goals.items.slice(0, 5).map((g) => (
+              <li key={g.name}>
+                <Ring pct={goalPercent(g) ?? 0} state={goalState(g)} />
+                <span>{g.name}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {investments && (
+        <section className="bl-card" data-testid="overview-investments">
+          <TileHead eyebrow="Investments" tab="investments" onOpen={onOpen} />
+          <p className="bl-big">{money(investments.total)}</p>
+          <InvestAdded investments={investments} />
+          <ShareBar accounts={investments.accounts} total={investments.total} />
+        </section>
+      )}
+
+      <section className="bl-card of-tile-look" data-testid="needs-a-look">
+        <p className="bl-eyebrow of-look-title">Needs a look</p>
+        {look.length === 0 ? (
+          <p className="bl-muted">Nothing right now: your goals are funded and your balances are up to date.</p>
+        ) : (
+          <ul className="of-look">
+            {look.map((l) => (
+              <li key={l.id} className={`is-${l.tone}`} data-testid="look-item">
+                <b>{l.title}</b>
+                <span>{l.detail}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  )
+}
+
+function InvestAdded({ investments }) {
+  const added = investments.accounts.filter((a) => a.contributions != null)
+  if (!added.length) return null
+  return <p className="bl-muted">{formatMoney(added.reduce((c, a) => c + Math.round(a.contributions * 100), 0) / 100, { whole: true })} added this year</p>
+}
+
+/** One bar split by account, with each account's share underneath. */
+function ShareBar({ accounts, total }) {
+  const list = accounts.filter((a) => a.balance > 0)
+  if (!list.length || !total) return null
+  return (
+    <div className="of-share">
+      <div className="of-share-bar" aria-hidden="true">
+        {list.map((a, i) => (
+          <span key={a.name} className={`is-${i % 3}`} style={{ flex: a.balance }} />
+        ))}
+      </div>
+      <p className="bl-muted">{list.map((a) => `${a.name} ${pctOf(a.balance, total)}%`).join(' · ')}</p>
+    </div>
+  )
+}
+
+/** A small line chart for the Overview's net worth tile (no hover; the Net worth tab has the full chart). */
+function Sparkline({ points }) {
+  const W = 320
+  const H = 90
+  const values = points.map((p) => p.value)
+  const lo = Math.min(...values)
+  const hi = Math.max(...values)
+  const x = (i) => 6 + (i / (points.length - 1)) * (W - 12)
+  const y = (v) => 8 + ((hi - v) / (hi - lo || 1)) * (H - 16)
+  const line = points.map((p, i) => `${i ? 'L' : 'M'}${x(i)},${y(p.value)}`).join(' ')
+  return (
+    <figure className="of-spark">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Net worth, ${points.map((p) => `${p.label} ${formatMoney(p.value, { whole: true })}`).join(', ')}`} preserveAspectRatio="none">
+        <path className="of-spark-area" d={`${line} L${x(points.length - 1)},${H} L${x(0)},${H} Z`} />
+        <path className="of-spark-line" d={line} vectorEffect="non-scaling-stroke" />
+      </svg>
+      <figcaption>
+        {points.map((p) => (
+          <span key={p.label}>{p.label.slice(0, 3)}</span>
+        ))}
+      </figcaption>
+    </figure>
+  )
+}
+
+function Ring({ pct, state }) {
+  const r = 26
+  const len = 2 * Math.PI * r
+  return (
+    <span className={`of-ring is-${state}`}>
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <circle className="of-ring-track" cx="32" cy="32" r={r} />
+        <circle className="of-ring-fill" cx="32" cy="32" r={r} strokeDasharray={`${(clamp(pct) / 100) * len} ${len}`} transform="rotate(-90 32 32)" />
+      </svg>
+      <b>{pct}%</b>
+    </span>
+  )
+}
+
 // ---------- Accounts ----------
 
 const ACCOUNT_GROUPS = [
   { id: 'cash', title: 'Cash & savings' },
-  { id: 'cards', title: 'Credit cards' },
+  { id: 'cards', title: 'Credit cards', owed: true },
   { id: 'investments', title: 'Investments & retirement' },
-  { id: 'loans', title: 'Loans' },
+  { id: 'loans', title: 'Loans', owed: true },
 ]
 
 const daysAgo = (d) => (d == null ? null : d <= 0 ? 'Updated today' : d === 1 ? 'Updated yesterday' : `Updated ${d} days ago`)
@@ -134,26 +408,32 @@ const usageLevel = (pct) => (pct >= 30 ? 'over' : pct >= 10 ? 'near' : 'ok')
 
 function AccountsTab({ accounts }) {
   if (!accounts) return <Missing what="account" />
+  const [first, ...rest] = accounts.totals
+  const cash = cashOnHand(accounts)
   return (
     <div data-testid="accounts-tab">
-      {accounts.totals.length > 0 && (
-        <section className="bill-stats finance-stats" aria-label="Accounts at a glance">
-          {accounts.totals.map((t) => (
-            <Stat key={t.label} label={t.label} value={t.value} testId="account-total" />
-          ))}
-        </section>
-      )}
+      <Hero
+        eyebrow={`Accounts · ${accounts.list.length}`}
+        value={first ? first.value : money(cash.total)}
+        valueTestId="accounts-hero-value"
+        sub={first ? first.label : 'Cash & savings'}
+        facts={rest.map((t) => ({ label: t.label, value: t.value, testId: 'account-total' }))}
+      />
       {ACCOUNT_GROUPS.map((g) => {
         let list = accounts.list.filter((a) => a.group === g.id)
         if (!list.length) return null
         // The card of the month goes first, so it's the one you see.
         if (g.id === 'cards') list = [...list].sort((a, b) => (b.name === accounts.cardOfMonth) - (a.name === accounts.cardOfMonth))
+        const sum = Math.round(list.reduce((c, a) => c + (a.balance ?? 0) * 100, 0)) / 100
         return (
-          <section key={g.id} className="task-section" aria-labelledby={`accounts-${g.id}`} data-testid={`account-group-${g.id}`}>
-            <h2 className="section-title" id={`accounts-${g.id}`}>
-              {g.title} <span className="section-count">{list.length}</span>
-            </h2>
-            <ul className="finance-list">
+          <section key={g.id} className="of-section" aria-labelledby={`accounts-${g.id}`} data-testid={`account-group-${g.id}`}>
+            <div className="of-section-head">
+              <h2 id={`accounts-${g.id}`}>
+                {g.title} <span className="section-count">{list.length}</span>
+              </h2>
+              <span className="of-section-sum">{g.owed ? `${formatMoney(sum)} owed` : formatMoney(sum)}</span>
+            </div>
+            <ul className="of-cards">
               {list.map((a) => (
                 <AccountCard key={a.name} account={a} isCardOfMonth={a.name === accounts.cardOfMonth} />
               ))}
@@ -168,38 +448,38 @@ function AccountsTab({ accounts }) {
 function AccountCard({ account: a, isCardOfMonth }) {
   const owed = a.group === 'cards' || a.group === 'loans'
   return (
-    <li className={`finance-card ${isCardOfMonth ? 'is-card-of-month' : ''}`} data-testid="account-card">
-      <div className="finance-card-top">
-        <div className="finance-card-name">
-          <span className="finance-name">{a.name}</span>
+    <li className={`bl-card of-card ${isCardOfMonth ? 'is-card-of-month' : ''}`} data-testid="account-card">
+      <div className="of-card-top">
+        <div className="of-card-name">
+          <span className="of-name">{a.name}</span>
           {isCardOfMonth && (
             <span className="card-of-month" data-testid="card-of-month">
               Card of the month
             </span>
           )}
-          {(a.institution || a.type) && <span className="finance-sub">{[a.institution, a.type].filter(Boolean).join(' · ')}</span>}
+          {(a.institution || a.type) && <span className="of-sub">{[a.institution, a.type].filter(Boolean).join(' · ')}</span>}
         </div>
-        <span className="finance-amount">{a.balance == null ? (owed ? formatMoney(0) : '—') : formatMoney(a.balance)}</span>
+        <span className="of-amount">{a.balance == null ? (owed ? formatMoney(0) : '—') : formatMoney(a.balance)}</span>
       </div>
       {a.limit != null && (
-        <div className="finance-goal">
-          <div className="finance-goal-text">
+        <div className="of-meter">
+          <p className="bl-meter-foot">
             <span>{a.used == null ? 'Nothing used' : `${a.used}% used`}</span>
             <span>Limit {formatMoney(a.limit, { whole: true })}</span>
-          </div>
-          <span className={`budget-meter is-${usageLevel(a.used ?? 0)}`} aria-hidden="true">
+          </p>
+          <span className={`of-bd-bar is-use-${usageLevel(a.used ?? 0)}`} aria-hidden="true">
             <span style={{ width: `${Math.min(100, a.used ?? 0)}%` }} />
           </span>
         </div>
       )}
       {a.rewards && (
-        <dl className="finance-facts">
+        <dl className="of-facts">
           <Fact label={a.rewards.type ? `Rewards · ${a.rewards.type}` : 'Rewards'} value={a.rewards.balance ?? '—'} />
           <Fact label="Worth about" value={money(a.rewards.value)} />
         </dl>
       )}
       {a.daysSince != null && (
-        <p className={`finance-notes ${a.daysSince > 30 ? 'is-stale' : ''}`} title={a.updated ?? undefined}>
+        <p className={`of-updated finance-notes ${a.daysSince > 14 ? 'is-stale' : ''}`} title={a.updated ?? undefined}>
           {daysAgo(a.daysSince)}
         </p>
       )}
@@ -207,188 +487,41 @@ function AccountCard({ account: a, isCardOfMonth }) {
   )
 }
 
-// ---------- Debt ----------
-
-function DebtTab({ debt }) {
-  if (!debt) return <Missing what="debt" />
-  const s = debt.summary
-  const settings = [
-    s.strategy && `Strategy: ${s.strategy}`,
-    s.extraPayment != null && `Extra payment: ${formatMoney(s.extraPayment)} a month`,
-    s.projectionStarts && `Projection starts ${s.projectionStarts}`,
-  ].filter(Boolean)
-
+function Fact({ label, value, tone }) {
   return (
-    <div data-testid="debt-tab">
-      <section className="bill-stats finance-stats" aria-label="Debt at a glance">
-        <Stat label="Total debt" value={money(s.totalDebt)} testId="stat-total-debt" />
-        <Stat
-          label={s.monthsLeft ? `Debt-free · ${s.monthsLeft} months` : 'Debt-free'}
-          value={s.debtFreeDate ?? '—'}
-          tone="accent"
-          testId="stat-debt-free"
-        />
-        <Stat label="Paying each month" value={money(s.monthlyPayment)} testId="stat-monthly" />
-        <Stat label="Interest still to pay" value={money(s.projectedInterest)} testId="stat-interest" />
-      </section>
-      {settings.length > 0 && <p className="finance-settings">{settings.join(' · ')}</p>}
-
-      <section className="task-section" aria-labelledby="debts-title">
-        <h2 className="section-title" id="debts-title">
-          Your debts <span className="section-count">{debt.debts.length}</span>
-        </h2>
-        {debt.debts.length === 0 ? (
-          <p className="card-text muted">No debts listed. Nice!</p>
-        ) : (
-          <ul className="finance-list">
-            {debt.debts.map((d) => (
-              <li key={d.name} className="finance-card" data-testid="debt-card">
-                <div className="finance-card-top">
-                  <div className="finance-card-name">
-                    {d.priority != null && <span className="badge finance-priority">#{d.priority}</span>}
-                    <span className="finance-name">{d.name}</span>
-                    {(d.lender || d.type) && <span className="finance-sub">{[d.lender, d.type].filter(Boolean).join(' · ')}</span>}
-                  </div>
-                  <span className="finance-amount">{money(d.balance)}</span>
-                </div>
-                <dl className="finance-facts">
-                  {d.apr != null && <Fact label="Interest rate" value={`${d.apr}%`} />}
-                  <Fact
-                    label="Monthly payment"
-                    value={`${money(d.payment)}${d.extra ? ` (incl. ${formatMoney(d.extra)} extra)` : ''}`}
-                  />
-                  {d.payoffDate && <Fact label="Paid off" value={`${d.payoffDate}${d.months ? ` · ${d.months} months` : ''}`} />}
-                  {d.interest != null && <Fact label="Interest still to pay" value={money(d.interest)} />}
-                </dl>
-                {d.notes && <p className="finance-notes">{d.notes}</p>}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {debt.milestones.length > 0 && (
-        <section className="task-section" aria-labelledby="milestones-title">
-          <h2 className="section-title" id="milestones-title">
-            Payoff milestones
-          </h2>
-          <ol className="milestones" data-testid="milestones">
-            {debt.milestones.map((m, i) => {
-              const done = !m.movesTo || /debt-free/i.test(m.movesTo)
-              return (
-                <li key={`${m.loan}-${i}`} className={`milestone ${done ? 'is-final' : ''}`} data-testid="milestone">
-                  <span className="milestone-when">{m.when ?? '—'}</span>
-                  <div className="milestone-body">
-                    <span className="milestone-title">{m.loan} paid off</span>
-                    <span className="milestone-detail">
-                      {done
-                        ? 'Debt-free!'
-                        : `${money(m.amount)} a month moves to ${m.movesTo}${m.newPayment != null ? ` (${formatMoney(m.newPayment)} a month in total)` : ''}`}
-                    </span>
-                  </div>
-                </li>
-              )
-            })}
-          </ol>
-        </section>
-      )}
-    </div>
-  )
-}
-
-function Fact({ label, value }) {
-  return (
-    <div className="finance-fact">
+    <div className="of-fact">
       <dt>{label}</dt>
-      <dd>{value}</dd>
-    </div>
-  )
-}
-
-// ---------- Savings ----------
-
-function SavingsTab({ savings }) {
-  if (!savings) return <Missing what="savings" />
-  return (
-    <div data-testid="savings-tab">
-      <section className="bill-stats finance-stats" aria-label="Savings at a glance">
-        <Stat label="Total savings" value={formatMoney(savings.total)} tone="success" testId="stat-total-savings" />
-        <Stat label="Interest earned this year" value={formatMoney(savings.interest)} testId="stat-savings-interest" />
-      </section>
-
-      <section className="task-section" aria-labelledby="accounts-title">
-        <h2 className="section-title" id="accounts-title">
-          Accounts <span className="section-count">{savings.accounts.length}</span>
-        </h2>
-        <ul className="finance-list">
-          {savings.accounts.map((a) => {
-            const pct = a.goalPercent ?? (a.goalTarget ? Math.round(((a.balance ?? 0) / a.goalTarget) * 100) : null)
-            return (
-              <li key={a.name} className="finance-card" data-testid="savings-card">
-                <div className="finance-card-top">
-                  <div className="finance-card-name">
-                    <span className="finance-name">{a.name}</span>
-                  </div>
-                  <span className="finance-amount">{money(a.balance)}</span>
-                </div>
-                {a.goal && (
-                  <div className="finance-goal" data-testid="savings-goal">
-                    <div className="finance-goal-text">
-                      <span>Goal: {a.goal}</span>
-                      <span>
-                        {pct != null ? `${pct}%` : ''}
-                        {a.goalTarget != null ? ` of ${formatMoney(a.goalTarget, { whole: true })}` : ''}
-                      </span>
-                    </div>
-                    {pct != null && (
-                      <div className="progress-track" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${a.goal} progress`}>
-                        <div className="progress-fill" style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} />
-                      </div>
-                    )}
-                  </div>
-                )}
-                {(a.contributions != null || a.interest != null || a.perMonth != null) && (
-                  <dl className="finance-facts">
-                    {a.contributions != null && <Fact label="Added this year" value={formatMoney(a.contributions)} />}
-                    {a.perMonth != null && <Fact label="Average a month" value={formatMoney(a.perMonth)} />}
-                    {a.interest != null && <Fact label="Interest this year" value={formatMoney(a.interest)} />}
-                  </dl>
-                )}
-              </li>
-            )
-          })}
-        </ul>
-      </section>
+      <dd className={tone ? `bl-${tone}` : undefined}>{value}</dd>
     </div>
   )
 }
 
 // ---------- Net worth ----------
 
-const share = (amount, of) => (amount != null && of ? `${Math.round((amount / of) * 1000) / 10}%` : '')
-
-/** One side of the net worth statement: what you own, or what you owe. */
-function Breakdown({ title, items, sum, testId }) {
+/** One side of the net worth statement (what you own, or what you owe), each line with its share as a bar. */
+function Breakdown({ title, items, sum, testId, tone }) {
   const shown = items.filter((i) => i.amount)
   return (
-    <section className="finance-card" aria-label={title} data-testid={testId}>
-      <h3 className="finance-name">{title}</h3>
+    <section className="bl-card" aria-label={title} data-testid={testId}>
+      <h2 className="of-card-title">
+        {title} <small>{money(sum ?? 0)}</small>
+      </h2>
       {shown.length === 0 ? (
-        <p className="card-text muted">Nothing listed.</p>
+        <p className="bl-muted">Nothing listed.</p>
       ) : (
-        <ul className="networth-list">
-          {shown.map((i) => (
-            <li key={i.name} className="networth-row">
-              <span>{i.name}</span>
-              <span className="networth-share">{share(i.amount, sum)}</span>
-              <span className="networth-amount">{formatMoney(i.amount)}</span>
-            </li>
-          ))}
-          <li className="networth-row is-total">
-            <span>Total</span>
-            <span />
-            <span className="networth-amount">{formatMoney(sum ?? 0)}</span>
-          </li>
+        <ul className="of-breakdown">
+          {[...shown]
+            .sort((a, b) => b.amount - a.amount)
+            .map((i) => (
+              <li key={i.name} className="networth-row">
+                <span className="of-bd-name">{i.name}</span>
+                <span className="networth-share">{sum ? `${Math.round((i.amount / sum) * 100)}%` : ''}</span>
+                <span className="networth-amount">{formatMoney(i.amount)}</span>
+                <span className={`of-bd-bar is-${tone}`} aria-hidden="true">
+                  <span style={{ width: `${sum ? clamp((i.amount / sum) * 100) : 0}%` }} />
+                </span>
+              </li>
+            ))}
         </ul>
       )}
     </section>
@@ -397,92 +530,320 @@ function Breakdown({ title, items, sum, testId }) {
 
 function NetWorthTab({ netWorth }) {
   if (!netWorth) return <Missing what="net worth" />
+  const h = netWorth.history
+  const last = h.at(-1)
+  const since = []
+  if (h.length > 1 && last.change != null) since.push(`${signed(last.change)} since ${h.at(-2).month.slice(0, 3)}`)
+  if (h.length > 2) since.push(`${signed(last.netWorth - h[0].netWorth)} since ${h[0].month.slice(0, 3)}`)
   return (
     <div data-testid="networth-tab">
-      <section className="bill-stats finance-stats" aria-label="Net worth at a glance">
-        <Stat label="Net worth" value={money(netWorth.netWorth)} tone={netWorth.netWorth < 0 ? 'danger' : 'success'} testId="stat-net-worth" />
-        <Stat label="What you own" value={money(netWorth.assets)} testId="stat-assets" />
-        <Stat label="What you owe" value={money(netWorth.liabilities)} testId="stat-liabilities" />
-        {netWorth.ratio != null && <Stat label="Debt-to-asset ratio" value={`${netWorth.ratio}%`} testId="stat-ratio" />}
-      </section>
+      <Hero
+        eyebrow={last ? `Net worth · ${last.month}` : 'Net worth'}
+        value={money(netWorth.netWorth)}
+        valueTestId="stat-net-worth"
+        sub={since.join(' · ') || null}
+        facts={[
+          { label: 'What you own', value: whole(netWorth.assets), testId: 'stat-assets' },
+          { label: 'What you owe', value: whole(netWorth.liabilities), testId: 'stat-liabilities' },
+          ...(netWorth.ratio != null ? [{ label: 'Debt to assets', value: `${netWorth.ratio}%`, testId: 'stat-ratio' }] : []),
+        ]}
+        aside={<NetWorthChart history={h} height={180} table={false} />}
+      />
+      <div className="of-two">
+        <Breakdown title="What you own" items={netWorth.assetItems} sum={netWorth.assets} testId="assets-list" tone="own" />
+        <Breakdown title="What you owe" items={netWorth.liabilityItems} sum={netWorth.liabilities} testId="liabilities-list" tone="owe" />
+      </div>
+      {h.length > 0 && (
+        <section className="bl-card of-months" aria-labelledby="nw-months-title">
+          <h2 className="of-card-title" id="nw-months-title">
+            Month by month
+          </h2>
+          <div className="table-scroll">
+            <table className="of-table" data-testid="networth-months">
+              <thead>
+                <tr>
+                  <th scope="col">Month-end</th>
+                  <th scope="col" className="num">
+                    Own
+                  </th>
+                  <th scope="col" className="num">
+                    Owe
+                  </th>
+                  <th scope="col" className="num">
+                    Net worth
+                  </th>
+                  <th scope="col" className="num">
+                    Change
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...h].reverse().map((m) => (
+                  <tr key={m.month}>
+                    <td>{m.month}</td>
+                    <td className="num muted">{whole(m.assets)}</td>
+                    <td className="num muted">{whole(m.liabilities)}</td>
+                    <td className="num">
+                      <b>{money(m.netWorth)}</b>
+                    </td>
+                    <td className={`num ${m.change == null ? '' : m.change < 0 ? 'bl-neg' : 'bl-pos'}`}>{m.change == null ? '' : signed(m.change)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+    </div>
+  )
+}
 
-      <section className="task-section" aria-labelledby="nw-chart-title">
-        <h2 className="section-title" id="nw-chart-title">
-          Net worth by month-end
-        </h2>
-        <NetWorthChart history={netWorth.history} />
-      </section>
+// ---------- Debt ----------
 
-      <section className="task-section" aria-label="Breakdown">
-        <h2 className="section-title">Breakdown</h2>
-        <div className="finance-list">
-          <Breakdown title="What you own (assets)" items={netWorth.assetItems} sum={netWorth.assets} testId="assets-list" />
-          <Breakdown title="What you owe (liabilities)" items={netWorth.liabilityItems} sum={netWorth.liabilities} testId="liabilities-list" />
+/** The falling balance, a bar a month (grouped when there are many), worked out from each debt. */
+function PayoffBars({ plan }) {
+  const step = Math.max(1, Math.ceil(plan.months.length / 36))
+  const bars = plan.months.filter((_, i) => i % step === 0)
+  const top = plan.months[0].total
+  const firstGone = plan.paidOff[0]
+  const end = plan.months.at(-1)
+  return (
+    <figure className="of-payoff" data-testid="payoff-chart">
+      <div
+        className="of-payoff-bars"
+        role="img"
+        aria-label={`Estimated balance still owed: ${formatMoney(top, { whole: true })} in ${plan.months[0].label}, paid off in ${end.label}.${
+          plan.paidOff.length > 1 ? ` ${plan.paidOff.map((p) => `${p.name} gone ${p.label}`).join(', ')}.` : ''
+        }`}
+      >
+        {bars.map((m) => (
+          <span key={m.label} title={`${m.label}: ${formatMoney(m.total, { whole: true })}`} className={firstGone && plan.months.indexOf(m) > firstGone.month ? 'is-after' : ''} style={{ height: `${Math.max(2, (m.total / top) * 100)}%` }} />
+        ))}
+      </div>
+      <figcaption>
+        <span>{plan.months[0].label}</span>
+        {plan.paidOff.length > 1 && (
+          <span>
+            {firstGone.label} {firstGone.name.toLowerCase()} gone
+          </span>
+        )}
+        <span>{end.label}</span>
+      </figcaption>
+      <p className="of-payoff-note">Estimated from each debt&apos;s balance, rate and payment</p>
+    </figure>
+  )
+}
+
+function DebtTab({ debt, today }) {
+  if (!debt) return <Missing what="debt" />
+  const s = debt.summary
+  const plan = debtPayoff(debt, today)
+  const sub = [
+    s.monthsLeft && `${s.monthsLeft} months`,
+    s.strategy && `Strategy: ${s.strategy}`,
+    s.extraPayment != null && `Extra payment: ${formatMoney(s.extraPayment)} a month`,
+    s.projectionStarts && `Projection starts ${s.projectionStarts}`,
+  ].filter(Boolean)
+
+  return (
+    <div data-testid="debt-tab">
+      <Hero
+        eyebrow="Debt-free in"
+        value={s.debtFreeDate ?? '—'}
+        valueTestId="stat-debt-free"
+        sub={sub.join(' · ') || null}
+        subTestId="debt-settings"
+        facts={[
+          { label: 'Left to pay', value: money(s.totalDebt), testId: 'stat-total-debt' },
+          { label: 'A month', value: money(s.monthlyPayment), testId: 'stat-monthly' },
+          { label: 'Interest still to pay', value: money(s.projectedInterest), testId: 'stat-interest' },
+        ]}
+        aside={plan && <PayoffBars plan={plan} />}
+      />
+
+      {debt.debts.length === 0 ? (
+        <p className="bl-muted">No debts listed. Nice!</p>
+      ) : (
+        <div className="of-cards of-debt-grid">
+          {debt.debts.map((d) => (
+            <section key={d.name} className="bl-card of-card" data-testid="debt-card" aria-label={d.name}>
+              <div className="of-card-top">
+                <div className="of-card-name">
+                  {d.priority != null && <span className="of-pay-no">Pay #{d.priority}</span>}
+                  <span className="of-name">{d.name}</span>
+                </div>
+                {d.apr != null && <span className="bl-muted">{d.apr}% interest</span>}
+              </div>
+              <p className="of-card-big">{money(d.balance)}</p>
+              {(d.lender || d.type) && <p className="of-sub">{[d.lender, d.type].filter(Boolean).join(' · ')}</p>}
+              <dl className="of-facts">
+                <Fact label="A month" value={`${money(d.payment)}${d.extra ? ` (incl. ${formatMoney(d.extra)} extra)` : ''}`} />
+                {d.payoffDate && <Fact label="Paid off" value={`${d.payoffDate}${d.months ? ` · ${d.months} months` : ''}`} />}
+                {d.interest != null && <Fact label="Interest left" value={money(d.interest)} />}
+              </dl>
+              {d.notes && <p className="of-note">{d.notes}</p>}
+            </section>
+          ))}
+          {debt.milestones.length > 0 && (
+            <section className="bl-card" aria-labelledby="milestones-title">
+              <h2 className="of-card-title" id="milestones-title">
+                Milestones
+              </h2>
+              <ol className="of-milestones" data-testid="milestones">
+                {debt.milestones.map((m, i) => {
+                  const done = !m.movesTo || /debt-free/i.test(m.movesTo)
+                  return (
+                    <li key={`${m.loan}-${i}`} className={done ? 'is-final' : ''} data-testid="milestone">
+                      <span className="of-ms-when">{m.when ?? '—'}</span>
+                      <div>
+                        <b>{m.loan} paid off</b>
+                        <span>
+                          {done
+                            ? 'Debt-free!'
+                            : `${money(m.amount)} a month moves to ${m.movesTo}${m.newPayment != null ? ` (${formatMoney(m.newPayment)} a month in total)` : ''}`}
+                        </span>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ol>
+            </section>
+          )}
         </div>
-      </section>
+      )}
+    </div>
+  )
+}
+
+// ---------- Savings ----------
+
+const sumOf = (list, field) => {
+  const have = list.filter((a) => a[field] != null)
+  return have.length ? have.reduce((c, a) => c + Math.round(a[field] * 100), 0) / 100 : null
+}
+
+function SavingsTab({ savings }) {
+  if (!savings) return <Missing what="savings" />
+  const n = savings.accounts.length
+  const added = sumOf(savings.accounts, 'contributions')
+  const perMonth = sumOf(savings.accounts, 'perMonth')
+  return (
+    <div data-testid="savings-tab">
+      <Hero
+        eyebrow="Savings"
+        value={formatMoney(savings.total)}
+        valueTestId="stat-total-savings"
+        sub={`In ${n} savings ${n === 1 ? 'account' : 'accounts'}`}
+        facts={[
+          { label: 'Interest this year', value: formatMoney(savings.interest), testId: 'stat-savings-interest' },
+          ...(added != null ? [{ label: 'Added this year', value: whole(added), testId: 'stat-savings-added' }] : []),
+          ...(perMonth != null ? [{ label: 'Average a month', value: whole(perMonth), testId: 'stat-savings-month' }] : []),
+        ]}
+      />
+      <ul className="of-cards of-two">
+        {savings.accounts.map((a) => {
+          const pct = a.goalPercent ?? (a.goalTarget ? Math.round(((a.balance ?? 0) / a.goalTarget) * 100) : null)
+          return (
+            <li key={a.name} className="bl-card of-card" data-testid="savings-card">
+              <div className="of-card-top">
+                <span className="of-card-title">{a.name}</span>
+                <span className="of-card-big">{money(a.balance)}</span>
+              </div>
+              {a.goal ? (
+                <div className="of-meter" data-testid="savings-goal">
+                  <p className="bl-meter-foot">
+                    <span>Goal: {a.goal}</span>
+                    <span>
+                      {pct != null ? `${pct}%` : ''}
+                      {a.goalTarget != null ? ` of ${formatMoney(a.goalTarget, { whole: true })}` : ''}
+                    </span>
+                  </p>
+                  {pct != null && (
+                    <div className="progress-track" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${a.goal} progress`}>
+                      <div className="progress-fill" style={{ width: `${clamp(pct)}%` }} />
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <p className="bl-muted">No goal linked</p>
+              )}
+              {(a.contributions != null || a.interest != null || a.perMonth != null) && (
+                <dl className="of-facts of-facts-3">
+                  {a.contributions != null && <Fact label="Added this year" value={formatMoney(a.contributions)} tone={a.contributions < 0 ? 'neg' : null} />}
+                  {a.perMonth != null && <Fact label="Average a month" value={formatMoney(a.perMonth)} tone={a.perMonth < 0 ? 'neg' : null} />}
+                  {a.interest != null && <Fact label="Interest this year" value={formatMoney(a.interest)} />}
+                </dl>
+              )}
+            </li>
+          )
+        })}
+      </ul>
     </div>
   )
 }
 
 // ---------- Goals ----------
 
-const STATUS_TONE = [
-  [/behind|off track|overdue/i, 'danger'],
-  [/not funded|no contributions|paused/i, 'warning'],
-  [/on track|ahead|complete|done|reached/i, 'success'],
-]
-const statusTone = (status) => STATUS_TONE.find(([re]) => re.test(status ?? ''))?.[1] ?? 'neutral'
+const STATE_LABEL = { reached: 'Reached', behind: 'Behind', 'not-funded': 'Not funded', 'on-track': 'On track' }
 
 function GoalsTab({ goals }) {
   if (!goals) return <Missing what="goals" />
+  const counts = goalCounts(goals)
   return (
     <div data-testid="goals-tab">
-      <section className="bill-stats finance-stats" aria-label="Goals at a glance">
-        <Stat label={`Saved toward goals · of ${formatMoney(goals.target, { whole: true })}`} value={formatMoney(goals.saved)} tone="success" testId="stat-goals-saved" />
-        <Stat label="Overall progress" value={goals.percent != null ? `${goals.percent}%` : '—'} testId="stat-goals-progress" />
-        <Stat label="Behind schedule" value={String(goals.behind)} tone={goals.behind > 0 ? 'danger' : undefined} testId="stat-goals-behind" />
-      </section>
-
-      <section className="task-section" aria-labelledby="goals-title">
-        <h2 className="section-title" id="goals-title">
-          Your goals <span className="section-count">{goals.items.length}</span>
-        </h2>
-        <ul className="finance-list">
-          {goals.items.map((g) => {
-            const pct = g.percent ?? (g.target ? Math.round(((g.current ?? 0) / g.target) * 100) : null)
-            return (
-              <li key={g.name} className="finance-card" data-testid="goal-card">
-                <div className="finance-card-top">
-                  <div className="finance-card-name">
-                    <span className="finance-name">{g.name}</span>
-                    {g.status && <span className={`goal-status tone-${statusTone(g.status)}`}>{g.status}</span>}
-                    {g.account && g.account !== g.name && <span className="finance-sub">Saved in {g.account}</span>}
-                  </div>
-                  <span className="finance-amount">{formatMoney(g.current ?? 0)}</span>
-                </div>
-                <div className="finance-goal">
-                  <div className="finance-goal-text">
-                    <span>{pct != null ? `${pct}% done` : ''}</span>
-                    <span>of {money(g.target, { whole: true })}</span>
-                  </div>
-                  {pct != null && (
-                    <div className="progress-track" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${g.name} progress`}>
-                      <div className="progress-fill" style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} />
-                    </div>
-                  )}
-                </div>
-                <dl className="finance-facts">
-                  {g.remaining != null && <Fact label="Still to save" value={formatMoney(g.remaining)} />}
-                  {g.needed != null && <Fact label="Needed a month" value={formatMoney(g.needed)} />}
-                  {g.targetDate && <Fact label="Target date" value={g.targetDate} />}
-                  {g.estimate && <Fact label="On pace to finish" value={g.estimate} />}
-                </dl>
-                {g.notes && <p className="finance-notes">{g.notes}</p>}
-              </li>
-            )
-          })}
-        </ul>
-      </section>
+      <Hero
+        eyebrow={`Goals · ${goals.items.length}`}
+        value={formatMoney(goals.saved)}
+        valueTestId="stat-goals-saved"
+        sub={`saved of ${formatMoney(goals.target, { whole: true })}${goals.percent != null ? ` · ${goals.percent}% overall` : ''}`}
+        subTestId="stat-goals-progress"
+        facts={[
+          { label: 'Behind', value: String(goals.behind || counts.behind), testId: 'stat-goals-behind' },
+          { label: 'Not funded', value: String(counts.notFunded), testId: 'stat-goals-unfunded' },
+          { label: 'Reached', value: String(counts.reached), testId: 'stat-goals-reached' },
+          ...(counts.monthly ? [{ label: 'Going in a month', value: whole(counts.monthly), testId: 'stat-goals-monthly' }] : []),
+        ]}
+      />
+      <ul className="of-jars">
+        {goals.items.map((g) => {
+          const pct = goalPercent(g)
+          const state = goalState(g)
+          return (
+            <li key={g.name} className={`bl-card of-jar-card is-${state}`} data-testid="goal-card">
+              <div
+                className="of-jar"
+                role={pct != null ? 'progressbar' : undefined}
+                aria-valuenow={pct ?? undefined}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label={`${g.name} progress`}
+              >
+                <span className="of-jar-lid" aria-hidden="true" />
+                <span className="of-jar-glass">
+                  <span className="of-jar-fill" style={{ height: `${clamp(pct ?? 0)}%` }} />
+                  <span className="of-jar-pct">{pct != null ? `${pct}%` : '—'}</span>
+                </span>
+              </div>
+              <h3 className="of-jar-name">{g.name}</h3>
+              <p className="of-jar-amt">
+                <b>{formatMoney(g.current ?? 0, { whole: true })}</b> of {whole(g.target)}
+              </p>
+              <span className={`of-state is-${state}`} title={g.status ?? undefined}>
+                {g.status || STATE_LABEL[state]}
+              </span>
+              <dl className="of-jar-facts">
+                {g.remaining != null && <Fact label="Still to save" value={formatMoney(g.remaining)} />}
+                {g.needed != null && <Fact label="Needed a month" value={formatMoney(g.needed)} />}
+                {g.monthly != null && g.needed == null && <Fact label="A month" value={formatMoney(g.monthly)} />}
+                <Fact label="Target date" value={g.targetDate || 'No date'} />
+                {g.estimate && <Fact label="On pace to finish" value={g.estimate} />}
+              </dl>
+              {g.account && g.account !== g.name && <p className="of-jar-note">Saved in {g.account}</p>}
+              {g.notes && <p className="of-jar-note">{g.notes}</p>}
+            </li>
+          )
+        })}
+      </ul>
     </div>
   )
 }
@@ -493,62 +854,83 @@ const formatShares = (n) => n.toLocaleString(undefined, { maximumFractionDigits:
 
 function InvestmentsTab({ investments }) {
   if (!investments) return <Missing what="investment" />
-  const added = investments.accounts.filter((a) => a.contributions != null)
+  const added = sumOf(investments.accounts, 'contributions')
   return (
     <div data-testid="investments-tab">
-      <section className="bill-stats finance-stats" aria-label="Investments at a glance">
-        <Stat label="Investments & retirement" value={formatMoney(investments.total)} tone="success" testId="stat-investments" />
-        <Stat label="Accounts" value={String(investments.accounts.length)} testId="stat-investment-accounts" />
-        {added.length > 0 && (
-          <Stat label="Added this year" value={formatMoney(added.reduce((c, a) => c + Math.round(a.contributions * 100), 0) / 100)} testId="stat-investments-added" />
-        )}
-      </section>
-      <p className="field-hint">Balances are the ones you type into the spreadsheet from your broker; they don&apos;t follow the market by themselves.</p>
-
-      <section className="task-section" aria-labelledby="invest-title">
-        <h2 className="section-title" id="invest-title">
-          Accounts <span className="section-count">{investments.accounts.length}</span>
-        </h2>
-        <ul className="finance-list">
-          {investments.accounts.map((a) => {
-            const holds = investments.holdings.filter((h) => h.account === a.name)
-            return (
-              <li key={a.name} className="finance-card" data-testid="investment-card">
-                <div className="finance-card-top">
-                  <div className="finance-card-name">
-                    <span className="finance-name">{a.name}</span>
-                    {(a.institution || a.type) && <span className="finance-sub">{[a.institution, a.type].filter(Boolean).join(' · ')}</span>}
-                  </div>
-                  <span className="finance-amount">{money(a.balance)}</span>
+      <Hero
+        eyebrow="Investments & retirement"
+        value={formatMoney(investments.total)}
+        valueTestId="stat-investments"
+        sub="Balances you type in from your broker; they don't follow the market by themselves"
+        facts={[
+          { label: 'Accounts', value: String(investments.accounts.length), testId: 'stat-investment-accounts' },
+          ...(added != null ? [{ label: 'Added this year', value: formatMoney(added), testId: 'stat-investments-added' }] : []),
+          { label: 'Holdings', value: String(investments.holdings.length), testId: 'stat-holdings' },
+        ]}
+      />
+      <ul className="of-cards of-two">
+        {investments.accounts.map((a) => {
+          const holds = investments.holdings.filter((h) => h.account === a.name)
+          const share = pctOf(a.balance ?? 0, investments.total)
+          return (
+            <li key={a.name} className="bl-card of-card" data-testid="investment-card">
+              <div className="of-card-top">
+                <div className="of-card-name">
+                  <span className="of-card-title">{a.name}</span>
+                  {(a.institution || a.type) && <span className="of-sub">{[a.institution, a.type].filter(Boolean).join(' · ')}</span>}
                 </div>
-                {holds.length > 0 && (
-                  <ul className="holding-list" aria-label={`What ${a.name} holds`}>
+                <span className="of-card-big">{money(a.balance)}</span>
+              </div>
+              {investments.accounts.length > 1 && (
+                <div className="of-meter">
+                  <p className="bl-meter-foot">
+                    <span>Share of your investments</span>
+                    <span>{share}%</span>
+                  </p>
+                  <span className="of-bd-bar is-gold" aria-hidden="true">
+                    <span style={{ width: `${clamp(share)}%` }} />
+                  </span>
+                </div>
+              )}
+              {holds.length > 0 && (
+                <table className="of-table of-holdings" aria-label={`What ${a.name} holds`}>
+                  <thead>
+                    <tr>
+                      <th scope="col">Holds</th>
+                      <th scope="col" className="num">
+                        Shares
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
                     {holds.map((h) => (
-                      <li key={`${h.ticker}-${h.name}`} className="holding-row" data-testid="holding">
-                        {h.ticker && <span className="holding-ticker">{h.ticker}</span>}
-                        <span className="holding-name">{h.name}</span>
-                        {h.shares != null && <span className="holding-shares">{formatShares(h.shares)} shares</span>}
-                      </li>
+                      <tr key={`${h.ticker}-${h.name}`} data-testid="holding">
+                        <td>
+                          {h.ticker && <span className="holding-ticker">{h.ticker}</span>} <span className="holding-name">{h.name}</span>
+                        </td>
+                        <td className="num">{h.shares != null ? formatShares(h.shares) : '—'}</td>
+                      </tr>
                     ))}
-                  </ul>
-                )}
-                {(a.updated || a.contributions != null) && (
-                  <dl className="finance-facts">
-                    {a.contributions != null && <Fact label="Added this year" value={formatMoney(a.contributions)} />}
-                    {a.updated && <Fact label="Balance updated" value={a.updated} />}
-                  </dl>
-                )}
-                {a.notes && <p className="finance-notes">{a.notes}</p>}
-              </li>
-            )
-          })}
-        </ul>
-      </section>
+                  </tbody>
+                </table>
+              )}
+              {(a.updated || a.contributions != null) && (
+                <dl className="of-facts">
+                  <Fact label="Added this year" value={money(a.contributions)} />
+                  {a.updated && <Fact label="Balance updated" value={a.updated} />}
+                </dl>
+              )}
+              {a.notes && <p className="of-note">Note: {a.notes}</p>}
+            </li>
+          )
+        })}
+      </ul>
     </div>
   )
 }
 
 // ---------- Dashboard card ----------
+
 
 export function FinanceSummary({ budget }) {
   const { debt, savings, netWorth, investments } = budget
