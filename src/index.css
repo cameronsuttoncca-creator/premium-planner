@@ -10042,6 +10042,24 @@ circle.bd-big {
   cursor: pointer;
 }
 
+/* A long calendar name (often an email address) is cut with "…"; hover shows it all. */
+.fc-check-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fc-check input,
+.fc-check .fc-dot {
+  flex: none;
+}
+
+.fc-list li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .fc-check input {
   margin: 0;
   accent-color: var(--d-dark, var(--accent));

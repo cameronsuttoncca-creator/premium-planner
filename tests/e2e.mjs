@@ -3161,7 +3161,7 @@ const fakeCal = {
   apiOff: false,
   reads: 0,
   calendars: [
-    { id: 'me@test', summary: 'me@test', summaryOverride: 'Test Person', primary: true, backgroundColor: '#4986e7' },
+    { id: 'me@test', summary: 'a.very.long.made.up.address.for.testing@example.com', primary: true, backgroundColor: '#4986e7' },
     { id: 'work', summary: 'Test Work', backgroundColor: '#9a9cff' },
   ],
   events: [
@@ -3447,7 +3447,13 @@ await step('Financial Calendar: shows your Google calendars (read-only) next to 
   await connect.getByRole('button', { name: 'Connect Google Calendar' }).click()
   await page.getByTestId('fincal-status').getByText('Google Calendar · 2 calendars').waitFor()
   const side = page.getByRole('complementary', { name: 'Calendars' })
-  assert.deepEqual(await side.locator('.fc-check').allTextContents(), ['Test Person', 'Test Work', 'Bills', 'Paydays', 'Important dates', 'Daily spending'])
+  const longName = 'a.very.long.made.up.address.for.testing@example.com'
+  assert.deepEqual(await side.locator('.fc-check').allTextContents(), [longName, 'Test Work', 'Bills', 'Paydays', 'Important dates', 'Daily spending'])
+  // A long calendar name (an email address) stays inside the box, cut with "…", and shows in full on hover.
+  const longRow = side.locator('.fc-check', { hasText: longName })
+  assert.equal(await longRow.getAttribute('title'), longName)
+  const fits = await side.evaluate((el) => [...el.querySelectorAll('.fc-check')].every((r) => r.getBoundingClientRect().right <= el.getBoundingClientRect().right + 0.5))
+  assert.ok(fits, 'every calendar name stays inside the Calendars box')
   const dayOf = (d) => page.locator(`[data-testid="fincal-day"][data-day="${thisMonthKey}-${d}"]`)
   assert.match(await dayOf('09').textContent(), /Test dentist/)
   // Five meetings on one day: three show, then "+2 more" opens them all.

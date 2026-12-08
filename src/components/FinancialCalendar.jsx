@@ -122,10 +122,10 @@ function GoogleList({ cal, hidden, onToggle }) {
     )
   if (!cal.calendars) return <p className="fc-fine">Reading your Google Calendar…</p>
   return cal.calendars.map((c) => (
-    <label key={c.id} className="fc-check">
+    <label key={c.id} className="fc-check" title={c.name}>
       <input type="checkbox" checked={!hidden.has(c.id)} onChange={() => onToggle(c.id)} />
       <i className="fc-dot" style={{ background: c.color }} aria-hidden="true" />
-      {c.name}
+      <span className="fc-check-name">{c.name}</span>
     </label>
   ))
 }
