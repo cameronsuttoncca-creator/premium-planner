@@ -142,7 +142,7 @@ export function FinancialCalendarView({ budget, bills, dates, google, now }) {
   const weeks = useMemo(() => monthCalendar(month, budget.transactions, bills, today), [month, budget.transactions, bills, today])
   const from = weeks[0][0].date
   const to = weeks.at(-1).at(-1).date
-  const cal = useGoogleCalendar(google, from, to)
+  const cal = useGoogleCalendar(google, month)
   const calendars = useMemo(() => new Map((cal.calendars ?? []).map((c) => [c.id, c])), [cal.calendars])
   const google_ = useMemo(() => eventsByDay(cal.events.filter((e) => !hidden.has(e.calendarId)), from, to), [cal.events, hidden, from, to])
   const ctx = { pay: paydaysByDay(budget.transactions, month), dates: datesByDay(dates, from, to), google: google_, calendars, hidden }

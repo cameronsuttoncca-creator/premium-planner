@@ -34,6 +34,7 @@ import { FinancialCalendarView } from './components/FinancialCalendar'
 import { ReportView } from './components/Report'
 import { TabBar, TopBar } from './components/TabBar'
 import { useAppInstall } from './hooks/useAppInstall'
+import { warmUpCalendar } from './hooks/useGoogleCalendar'
 
 export default function App() {
   const planner = usePlannerData()
@@ -60,6 +61,12 @@ export default function App() {
   const [moreOpen, setMoreOpen] = useState(false) // phone: the full-screen "More" menu
   const [categoryFilter, setCategoryFilter] = useState('all') // shared by all task pages; resets when the app reopens
   const searchRef = useRef(null)
+
+  // Read this month's Google Calendar events in the background (memory only), so Financial Calendar opens at once.
+  const thisMonth = today.slice(0, 7)
+  useEffect(() => {
+    warmUpCalendar(google, thisMonth)
+  }, [google, thisMonth])
 
   // The chosen colour look (Settings → Look) is set on the page so the stylesheet can follow it.
   const look = data.settings.look

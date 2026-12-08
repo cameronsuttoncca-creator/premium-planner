@@ -3160,6 +3160,7 @@ const fakeSheet = {
 const fakeCal = {
   apiOff: false,
   reads: 0,
+  asked: [], // each events read: calendar + first day
   calendars: [
     { id: 'me@test', summary: 'a.very.long.made.up.address.for.testing@example.com', primary: true, backgroundColor: '#4986e7' },
     { id: 'work', summary: 'Test Work', backgroundColor: '#9a9cff' },
@@ -3189,6 +3190,7 @@ async function useFakeGoogle(ctx) {
       fakeCal.reads++
       if (path === '/calendar/v3/users/me/calendarList') return json(route, { items: fakeCal.calendars })
       const id = decodeURIComponent(path.match(/^\/calendar\/v3\/calendars\/([^/]+)\/events$/)?.[1] ?? '')
+      fakeCal.asked.push(`${id} ${new globalThis.URL(req.url()).searchParams.get('timeMin')}`)
       return json(route, { items: fakeCal.events.filter((e) => e.cal === id).map(({ cal, ...e }) => e) })
     }
     if (req.method() === 'GET' && path === '/drive/v3/files') return json(route, { files: f ? [{ id: f.id, modifiedTime: f.modifiedTime }] : [] })
@@ -3459,6 +3461,26 @@ await step('Financial Calendar: shows your Google calendars (read-only) next to 
   // Five meetings on one day: three show, then "+2 more" opens them all.
   assert.match(await dayOf('16').textContent(), /8am Test meeting 1.*Test meeting 3.*\+2 more/)
   await page.screenshot({ path: `${OUT}/55b-financial-calendar-google.png` })
+  // Kept in memory (Step 54.2): leaving and coming back shows the events at once without asking Google again,
+  // and the months either side were read in the background, so the arrows don't wait either.
+  const settled = async () => {
+    for (let last = -1; last !== fakeCal.reads; ) {
+      last = fakeCal.reads
+      await page.waitForTimeout(400)
+    }
+    return fakeCal.reads
+  }
+  await settled()
+  fakeCal.asked = []
+  await goBudget()
+  await goFinCal()
+  assert.match(await dayOf('09').textContent(), /Test dentist/)
+  await page.getByRole('button', { name: 'Next month' }).click()
+  await page.getByRole('button', { name: 'Previous month' }).click()
+  assert.match(await dayOf('16').textContent(), /Test meeting 1/)
+  await settled()
+  assert.equal(new Set(fakeCal.asked).size, fakeCal.asked.length, 'no month is read twice')
+  assert.ok(fakeCal.asked.length <= 2, 'only the month after next was read (both calendars)')
   await dayOf('16').getByRole('button', { name: '+2 more' }).click()
   const dialog = page.getByRole('dialog')
   assert.match(await dialog.textContent(), /Test meeting 5/)
@@ -3467,9 +3489,14 @@ await step('Financial Calendar: shows your Google calendars (read-only) next to 
   // Untick Test Work: its events go; the choice is remembered.
   await side.getByLabel('Test Work').uncheck()
   assert.doesNotMatch(await dayOf('16').textContent(), /Test meeting/)
-  await page.reload()
+  const readsBeforeReload = await settled()
+  await page.reload() // the app opens on the Dashboard…
+  await page.getByRole('heading', { level: 1 }).first().waitFor()
+  await settled()
+  assert.ok(fakeCal.reads > readsBeforeReload, '…and reads this month from Google in the background')
   await goFinCal()
-  await page.getByTestId('fincal-status').waitFor()
+  await page.getByTestId('fincal-status').getByText('Google Calendar · 2 calendars').waitFor()
+  assert.match(await dayOf('09').textContent(), /Test dentist/)
   assert.equal(await side.getByLabel('Test Work').isChecked(), false)
   await side.getByLabel('Test Work').check()
   // Events are never saved with your data.
