@@ -61,12 +61,25 @@ export function adviceForDay(insights, dayKey) {
 }
 
 /** Savings goals with how far along each one is (0 to 100). */
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+/** A goal's target date as "Jun 2027" ("06/01/2027" or "2027-06-01" in the sheet); other text is kept as it is. */
+export function goalDateLabel(text) {
+  const s = String(text ?? '').trim()
+  if (!s) return null
+  let m = s.match(/^(\d{1,2})\/\d{1,2}\/(\d{4})$/)
+  if (m && +m[1] >= 1 && +m[1] <= 12) return `${SHORT_MONTHS[+m[1] - 1]} ${m[2]}`
+  m = s.match(/^(\d{4})-(\d{1,2})(?:-\d{1,2})?$/)
+  if (m && +m[2] >= 1 && +m[2] <= 12) return `${SHORT_MONTHS[+m[2] - 1]} ${m[1]}`
+  return s
+}
+
 export function goalProgress(goals, count = 4) {
   return (goals?.items ?? []).slice(0, count).map((g) => {
     const target = g.target ?? 0
     const saved = g.current ?? 0
     const percent = target > 0 ? Math.max(0, Math.min(100, Math.round((saved / target) * 100))) : 0
-    return { name: g.name, saved, target, percent, done: target > 0 && saved >= target }
+    return { name: g.name, saved, target, percent, done: target > 0 && saved >= target, targetDate: goalDateLabel(g.targetDate), status: g.status ?? null }
   })
 }
 

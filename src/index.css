@@ -9235,12 +9235,13 @@ input.habit-amount {
 }
 
 .desk-trend {
-  flex: none;
+  flex: 1 1 auto;
 }
 
+/* The chart takes whatever height the card has left (at least 140 px). */
 .desk-trend-plot {
-  flex: none;
-  height: 140px;
+  flex: 1 1 0;
+  min-height: 140px;
 }
 
 :root:not([data-look='wealth']) .desk-card.is-dark {
@@ -10002,4 +10003,84 @@ circle.bd-big {
 
 .bd-envs {
   grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+}
+
+/* ==========================================================================
+   Dashboard cards fill their height (Step 53): the chart, the ring, the
+   Statement rows and the Goals grow into the space under them.
+   ========================================================================== */
+
+/* Where it went: the ring grows with the card (140 to 230 px) and the rows spread out. */
+.desk-ring {
+  flex: 1 1 140px;
+  width: 100%;
+  height: auto;
+  min-height: 140px;
+  max-height: 230px;
+  container-type: size;
+}
+
+.desk-ring-total {
+  font-size: clamp(19px, 15cqh, 30px);
+}
+
+.desk-legend {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  justify-content: space-evenly;
+}
+
+/* Statement: each row takes an equal share, so the total lines up with the bottom of the card. */
+.desk-statement {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.desk-statement > div {
+  flex: 1 0 auto;
+  align-content: center;
+}
+
+/* Goals: up to five, each with a short line under its bar. The list is as tall as three goals
+   unless the row has more room; goals that don't fit fully are hidden (see useFitGoals). */
+.desk-goals {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 150px;
+  overflow: hidden;
+}
+
+.desk-goals li {
+  flex: none;
+  padding: 0;
+}
+
+.desk-goals li[hidden] {
+  display: none;
+}
+
+.desk-goal-note {
+  margin-top: 5px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+/* Profit & loss before there are two months: a placeholder where the chart will go. */
+.desk-trend-wait {
+  display: grid;
+  flex: 1 1 auto;
+  place-items: center;
+  min-height: 60px;
+  margin: 10px 0 0;
+  padding: 12px;
+  border: 1px dashed var(--border);
+  border-radius: 4px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  text-align: center;
 }

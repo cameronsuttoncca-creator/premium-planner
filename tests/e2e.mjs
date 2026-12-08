@@ -4182,6 +4182,29 @@ await step('Desktop Dashboard (Step 51): one screen, laid out like the design; t
   assert.ok(table.y > pl.y + pl.height && Math.abs(table.y - statement.y) < 2 && Math.abs(table.y - agenda.y) < 2 && agenda.x > statement.x, 'third row')
   assert.ok(table.width > statement.width * 1.9, 'Bills to pay is two columns')
   assert.deepEqual(await page.getByTestId('dash-grid').locator('.desk-card-head h2').allTextContents(), ['Profit & loss', 'Where it went', 'Goals', 'Bills to pay', 'Statement', 'Today’s agenda'])
+  // Step 53: the cards fill their height: the chart, the ring's list and the Statement total reach the bottom of the card.
+  const gapBelow = (card, inner) =>
+    page.getByTestId(card).evaluate((el, sel) => {
+      const body = el.querySelector('.desk-card-body').getBoundingClientRect()
+      const last = [...el.querySelectorAll(sel)].at(-1)
+      return last ? body.bottom - last.getBoundingClientRect().bottom : `empty: ${el.textContent.slice(0, 80)}`
+    }, inner)
+  for (const [card, inner] of [
+    ['dash-card-pnl', '.desk-trend, .desk-trend-wait'],
+    ['dash-card-where', '.desk-legend li'],
+    ['dash-card-statement', '.desk-statement > div'],
+  ]) {
+    const gap = await gapBelow(card, inner)
+    assert.ok(typeof gap === 'number' && gap < 14, `${card}: ${gap}px empty under it`)
+  }
+  // Goals: each shown goal has a short line under its bar and fits fully inside the card.
+  assert.equal(await page.getByTestId('dash-goal-note').first().textContent(), '50% saved · by Jun 2027 · Behind')
+  assert.equal(await page.getByTestId('dash-goal-note').nth(1).textContent(), '0% saved · Not Funded')
+  const goalsFit = await page.getByTestId('dash-card-goals').evaluate((el) => {
+    const card = el.getBoundingClientRect()
+    return [...el.querySelectorAll('[data-testid="dash-goal"]:not([hidden])')].every((li) => li.getBoundingClientRect().bottom <= card.bottom)
+  })
+  assert.ok(goalsFit, 'every goal shown fits inside the card')
   // Bills to pay: a status for each bill; still to pay adds up the unpaid ones.
   const billRows = page.getByTestId('dash-bill-row')
   const statuses = await billRows.locator('.desk-st').allTextContents()

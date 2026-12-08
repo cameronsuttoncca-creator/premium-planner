@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { budgetMonth, emptyBudget } from './budget'
-import { adviceForDay, goalProgress, netWorthChange, netWorthStatement, parseMonthLabel, percentChange, recentMonths, topSpending } from './dashMoney'
+import { adviceForDay, goalDateLabel, goalProgress, netWorthChange, netWorthStatement, parseMonthLabel, percentChange, recentMonths, topSpending } from './dashMoney'
 
 const tx = (date, category, amount, type = amount < 0 ? 'expense' : 'income') => ({ date, description: 'Test', category, type, amount })
 
@@ -81,6 +81,15 @@ describe('Step 49 headline cards (made-up amounts)', () => {
       ['Someday', 0, false],
     ])
     expect(goalProgress(null)).toEqual([])
+  })
+  it('a goal keeps its target date (as "Jun 2027") and status for the line under its bar', () => {
+    const goals = { items: [{ name: 'Trip', target: 2000, current: 500, targetDate: '06/01/2027', status: 'Behind' }, { name: 'Car', target: 10, current: 1 }] }
+    expect(goalProgress(goals, 5)[0]).toMatchObject({ targetDate: 'Jun 2027', status: 'Behind' })
+    expect(goalProgress(goals, 5)[1]).toMatchObject({ targetDate: null, status: null })
+    expect(goalDateLabel('2028-12-01')).toBe('Dec 2028')
+    expect(goalDateLabel('2028-12')).toBe('Dec 2028')
+    expect(goalDateLabel('Next summer')).toBe('Next summer')
+    expect(goalDateLabel('13/01/2027')).toBe('13/01/2027')
   })
 })
 

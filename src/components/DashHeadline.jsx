@@ -2,6 +2,7 @@
 // numbers, Profit & loss, Where it went, the adviser's note above Goals, Bills to pay,
 // the Statement and Today's agenda. Everything fits on one screen (see DeskDashboard).
 
+import { useLayoutEffect, useRef } from 'react'
 import { budgetAlerts } from '../lib/budget'
 import { niceTicks } from '../lib/chart'
 import { goalProgress, money, monthName, parseMonthLabel, topSpending } from '../lib/dashMoney'
@@ -146,7 +147,7 @@ export function ProfitLoss({ summary, months, current }) {
       {months.length > 1 ? (
         <TrendLines months={months} current={current} />
       ) : (
-        <p className="desk-muted desk-small">A line of the last 6 months shows here once you have two months of transactions.</p>
+        <p className="desk-trend-wait">A line of the last 6 months shows here once you have two months of transactions.</p>
       )}
     </>
   )
@@ -279,11 +280,43 @@ export function AdviserNote({ line }) {
   )
 }
 
+/** Hides the goals that don't fit fully in the list's height (Step 53: up to 5, as many as there's room for). */
+function useFitGoals(ref, count) {
+  useLayoutEffect(() => {
+    const ul = ref.current
+    if (!ul) return
+    const fit = () => {
+      const items = [...ul.children]
+      items.forEach((li) => (li.hidden = false))
+      ul.style.gap = '' // measure with the goals packed at the top
+      const room = ul.clientHeight
+      if (!room) return
+      items.forEach((li, i) => {
+        if (i > 0 && li.offsetTop + li.offsetHeight > room + 1) li.hidden = true
+      })
+      // Then spread the ones shown down the card, at most 28 px apart, so a short list stays together.
+      const shown = items.filter((li) => !li.hidden)
+      if (shown.length > 1) {
+        const used = shown.reduce((c, li) => c + li.offsetHeight, 0)
+        const gap = Math.min(28, Math.max(12, (room - used) / (shown.length - 1)))
+        ul.style.gap = `${Math.floor(gap)}px`
+      }
+    }
+    fit()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(fit)
+    ro.observe(ul)
+    return () => ro.disconnect()
+  }, [ref, count])
+}
+
 export function GoalsList({ goals }) {
-  const list = goalProgress(goals, 3)
+  const list = goalProgress(goals, 5)
+  const ref = useRef(null)
+  useFitGoals(ref, list.length)
   if (!list.length) return <p className="dash-empty">Your savings goals show here once your spreadsheet is connected.</p>
   return (
-    <ul className="desk-goals">
+    <ul className="desk-goals" ref={ref}>
       {list.map((g, i) => (
         <li key={g.name} data-testid="dash-goal">
           <div className="desk-goal-head">
@@ -295,6 +328,11 @@ export function GoalsList({ goals }) {
           <div className="desk-goal-track" role="img" aria-label={`${g.name}: ${g.percent}% saved`}>
             <span className={i === 0 ? 'is-gold' : undefined} style={{ width: `${g.percent}%` }} />
           </div>
+          <small className="desk-goal-note" data-testid="dash-goal-note">
+            {[g.done ? 'Reached' : `${g.percent}% saved`, g.targetDate && !g.done ? `by ${g.targetDate}` : null, g.status && !g.done ? g.status : null]
+              .filter(Boolean)
+              .join(' · ')}
+          </small>
         </li>
       ))}
     </ul>
