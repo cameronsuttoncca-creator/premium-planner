@@ -2669,7 +2669,6 @@ await step('Budget: typing planned amounts saves them; a bad amount is not saved
   await planned('Haircuts').fill('abc')
   await planned('Haircuts').press('Enter')
   assert.equal(await planned('Haircuts').getAttribute('aria-invalid'), 'true')
-  assert.match(await page.getByTestId('stat-planned').textContent(), /\$530\.00/)
   const plan = (await stored()).budget.plans[thisMonthKey]
   assert.deepEqual(plan, { groceries: 300, gas: 100, storage: 130 })
   await planned('Haircuts').fill('')
@@ -2699,26 +2698,16 @@ await step('Budget: import transactions — wrong files refused, preview first, 
   assert.equal(await budgetRow('Storage').getAttribute('data-status'), 'ok') // fixed costs used in full are on track
   assert.match(await page.getByTestId('budget-group-unbudgeted').textContent(), /Pet Care\s*—\$60\.00.*Unbudgeted/)
   // Spent 270 + 110 + 130 + 60 = 570 (the card payment transfer is ignored)
-  assert.match(await page.getByTestId('stat-spent').textContent(), /Spent · 108%\$570\.00/)
-  assert.match(await page.getByTestId('stat-remaining').textContent(), /-\$40\.00/)
-  assert.match(await page.getByTestId('budget-income').textContent(), /Income \$1,200\.00.*Net \$630\.00/)
-  // Computer: the summary cards sit to the right of the tables.
-  const sideCard = page.getByTestId('budget-summary-card')
-  assert.equal(await sideCard.locator('h2').textContent(), monthName(0))
+  // Computer, Edit plan: no tiles on the right (Step 54.3); the tables use the full width and fit without sideways scrolling.
+  assert.equal(await page.locator('.budget-side').count(), 0, 'no side tiles under Edit plan')
   const table = page.getByTestId('budget-group-variable')
-  // A laptop-size window (1280 wide): the cards sit in a row above the tables, which fit without sideways scrolling.
-  assert.ok((await sideCard.boundingBox()).y < (await table.boundingBox()).y, 'cards above the tables')
+  const mainBox = await page.locator('.budget-main').boundingBox()
+  assert.ok((await table.boundingBox()).width > mainBox.width - 2, 'tables use the full width')
   assert.ok(await table.locator('.bill-table-wrap').evaluate((el) => el.scrollWidth <= el.clientWidth), 'table fits')
-  // A wide window: the cards sit to the right of the tables.
   await page.setViewportSize({ width: 1600, height: 900 })
-  const tableBox = await table.boundingBox()
-  assert.ok((await sideCard.boundingBox()).x > tableBox.x + tableBox.width, 'cards to the right of the tables')
   assert.ok(await table.locator('.bill-table-wrap').evaluate((el) => el.scrollWidth <= el.clientWidth), 'table fits when wide')
   await page.screenshot({ path: `${OUT}/90-budget-wide.png` })
   await page.setViewportSize({ width: 1280, height: 820 })
-  // Needs attention: over budget first, then unbudgeted, then near the limit.
-  assert.deepEqual(await page.getByTestId('budget-attention-row').allTextContents(), ['GasOver$10.00 over', 'Pet CareUnbudgeted$60.00 spent', 'GroceriesNear limit90% used'])
-  assert.deepEqual(await page.getByTestId('budget-biggest').getByTestId('dash-spending-row').allTextContents(), ['Groceries$270', 'Storage$130', 'Gas$110', 'Pet Care$60'])
   assert.equal(await page.locator('.budget-stats').count(), 0, 'no number tiles on a computer')
   await page.screenshot({ path: `${OUT}/41-budget.png`, fullPage: true })
 })
@@ -2740,7 +2729,8 @@ await step('Budget: Transactions tab lists the month with account and notes, and
   const rows = page.getByTestId('tx-row')
   const summary = () => page.getByTestId('tx-summary').textContent()
   await backToMonth()
-  await headLink('All transactions').click()
+  assert.equal(await headLink('All transactions').count(), 0, 'no "All transactions" in the header (Step 54.3): the All link by This month\'s spending opens it')
+  await page.getByRole('button', { name: 'All transactions', exact: true }).click()
   await page.getByRole('button', { name: 'Back to month' }).waitFor()
   assert.equal(await page.getByRole('button', { name: 'Edit categories' }).count(), 0)
   assert.equal(await rows.count(), 7) // this month only; last month's row isn't here
@@ -3395,7 +3385,6 @@ await step('Budget: connect the spreadsheet by pasting its link (bad links expla
   await page.getByRole('dialog').waitFor({ state: 'detached' })
   await editPlan()
   assert.match(await budgetRow('Groceries').textContent(), /\$150\.00/)
-  assert.match(await page.getByTestId('budget-income').textContent(), /Income \$2,000\.00/)
   assert.equal((await stored()).budget.sheet.id, fakeSheet.id)
   await page.screenshot({ path: `${OUT}/54-sheet-connected.png`, fullPage: true })
 })

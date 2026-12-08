@@ -21,7 +21,6 @@ import { ConfirmDialog, Modal } from './Modal'
 import { TransactionsList } from './Transactions'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { BudgetYear } from './BudgetYear'
-import { BudgetSide } from './BudgetSide'
 import { BudgetDesk } from './BudgetDesk'
 import { monthPosition } from '../lib/budgetDesk'
 
@@ -511,9 +510,6 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCal
             <button type="button" className="desk-link" onClick={() => setSpan('year')}>
               Year
             </button>
-            <button type="button" className="desk-link" onClick={() => setSpan('transactions')}>
-              All transactions
-            </button>
             <button type="button" className="desk-link" onClick={() => setPlanMode(true)}>
               Edit plan
             </button>
@@ -707,7 +703,6 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCal
       )}
       {budget.importedAt && !m.hasData && <p className="field-hint">No transactions for {monthLabel(month)} in your last import.</p>}
 
-      <div className={narrow ? undefined : 'budget-layout'}>
       <div className="budget-main">
       {editing ? (
         <section className="card budget-edit" aria-label="Edit budget categories">
@@ -750,8 +745,6 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCal
           <p className="field-hint">{narrow ? 'Tap' : 'Click'} a category name to see its transactions.</p>
         </>
       )}
-      </div>
-      {!narrow && <BudgetSide m={m} />}
       </div>
       </>
       )}
