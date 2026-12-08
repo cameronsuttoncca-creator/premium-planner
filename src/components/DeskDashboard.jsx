@@ -132,7 +132,7 @@ export function DeskDashboard({ tasks, routines, bills, dates, travel, budget, n
           </Panel>
           <div className="desk-stack">
             <AdviserNote line={adviceForDay(budget.insights, today)} />
-            <Panel title="Goals" link="All" onLink={() => onNavigate('finance')} linkLabel="Open Other Financials" className="desk-grow" testId="dash-card-goals">
+            <Panel title="Goals" link="All" onLink={() => onNavigate('finance:goals')} linkLabel="Open all goals" className="desk-grow" testId="dash-card-goals">
               <GoalsList goals={budget.goals} />
             </Panel>
           </div>
@@ -140,7 +140,7 @@ export function DeskDashboard({ tasks, routines, bills, dates, travel, budget, n
           <Panel title="Bills to pay" link="All bills" onLink={() => onNavigate('bills')} linkLabel="Open Bills" className="desk-span-2" testId="dash-card-bill-table">
             <BillsTable table={table} onOpen={() => onNavigate('bills')} />
           </Panel>
-          <Panel title="Statement" link={monthName(shown)} onLink={() => onNavigate('finance')} linkLabel="Open Other Financials" testId="dash-card-statement">
+          <Panel title="Statement" link={monthName(shown)} onLink={() => onNavigate('finance:netWorth')} linkLabel="Open net worth" testId="dash-card-statement">
             <Statement statement={netWorthStatement(budget.netWorth, summary, shown, thisMonth)} categories={spentCategories} />
           </Panel>
           <Panel title="Today’s agenda" label="Today's agenda" link="Planner" onLink={() => onNavigate('planner')} linkLabel="Open Planner" testId="dash-card-agenda">

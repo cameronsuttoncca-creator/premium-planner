@@ -20,8 +20,8 @@ const TABS = [
   { id: 'investments', label: 'Investments' },
 ]
 
-export function FinanceView({ budget, sheets, now, onOpenBudget }) {
-  const [tab, setTab] = useState('accounts')
+export function FinanceView({ budget, sheets, now, startTab, onOpenBudget }) {
+  const [tab, setTab] = useState(TABS.some((t) => t.id === startTab) ? startTab : 'accounts')
   const narrow = useNarrowScreen()
   const hasData = Boolean(budget.accounts || budget.debt || budget.savings || budget.goals || budget.netWorth || budget.investments)
 

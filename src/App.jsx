@@ -136,9 +136,14 @@ export default function App() {
   useEffect(() => {
     openDeskSearchRef.current = openDeskSearch
   })
-  const selectView = (id) => {
+  const [financeTab, setFinanceTab] = useState(null) // the Other Financials tab a Dashboard link asked for
+  const selectView = (target) => {
+    // "finance:goals" opens Other Financials on its Goals tab; plain "finance" opens it on Accounts.
+    const [id, tab] = target.split(':')
+    const nextView = id === 'finance' ? 'finance' : target
+    if (id === 'finance') setFinanceTab(tab ?? null)
     if (id === 'planner') setPlannerDate(null) // the sidebar always opens the Planner on this month
-    setView(id)
+    setView(nextView)
     setMoreOpen(false)
     if (phoneSearch) {
       setPhoneSearch(null)
@@ -348,7 +353,7 @@ export default function App() {
             />
           )}
           {shownView === 'finance' && (
-            <FinanceView budget={data.budget} sheets={sheets} now={now} onOpenBudget={() => setView('budget')} />
+            <FinanceView key={financeTab ?? 'start'} budget={data.budget} sheets={sheets} now={now} startTab={financeTab} onOpenBudget={() => setView('budget')} />
           )}
           {shownView === 'report' && (
             <ReportView report={data.budget.report} annual={data.budget.annual} sheets={sheets} now={now} onOpenBudget={() => setView('budget')} />
