@@ -4915,7 +4915,6 @@ input.habit-amount {
     animation: fade-only 0.15s ease-out;
   }
 
-
   /* The top bar while searching. */
   .top-bar.is-searching {
     gap: 8px;
@@ -12297,93 +12296,6 @@ span.of-card-title {
   color: var(--d-pos);
 }
 
-/* Goals: jars */
-.of-jars {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 16px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.of-jar-card {
-  align-items: center;
-  text-align: center;
-  --of-fill: color-mix(in srgb, var(--d-gold) 70%, var(--surface));
-}
-
-.of-jar-card.is-reached {
-  --of-fill: color-mix(in srgb, var(--d-pos) 55%, var(--surface));
-}
-
-.of-jar-card.is-behind {
-  --of-fill: color-mix(in srgb, var(--d-neg) 50%, var(--surface));
-}
-
-.of-jar {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  margin: 4px 0 12px;
-}
-
-.of-jar-lid {
-  width: 70px;
-  height: 12px;
-  margin-bottom: 4px;
-  border-radius: 3px;
-  background: var(--of-navy);
-}
-
-.of-jar-glass {
-  position: relative;
-  display: block;
-  width: 100px;
-  height: 136px;
-  overflow: hidden;
-  border: 2px solid var(--border-strong);
-  border-radius: 10px 10px 14px 14px;
-  background: var(--surface);
-}
-
-.of-jar-fill {
-  position: absolute;
-  right: 4px;
-  bottom: 4px;
-  left: 4px;
-  max-height: calc(100% - 8px);
-  border-radius: 3px 3px 10px 10px;
-  background: var(--of-fill);
-}
-
-.of-jar-pct {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  font-family: var(--d-serif);
-  font-size: 20px;
-  text-shadow: 0 0 6px var(--surface);
-}
-
-.of-jar-name {
-  margin: 0;
-  font-family: var(--d-serif);
-  font-size: 19px;
-  font-weight: 400;
-}
-
-.of-jar-amt {
-  margin: 2px 0 8px;
-  color: var(--text-muted);
-  font-size: 13px;
-}
-
-.of-jar-amt b {
-  color: var(--text);
-}
-
 .of-state {
   padding: 2px 8px;
   border-radius: 3px;
@@ -12406,31 +12318,6 @@ span.of-card-title {
 .of-state.is-not-funded {
   background: var(--bl-soon-bg);
   color: var(--d-amber);
-}
-
-.of-jar-facts {
-  align-self: stretch;
-  margin: 12px 0 0;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
-}
-
-.of-jar-facts .of-fact {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 3px 0;
-}
-
-.of-jar-facts .of-fact dd {
-  margin: 0;
-  text-align: right;
-}
-
-.of-jar-note {
-  margin: 8px 0 0;
-  color: var(--text-muted);
-  font-size: 12px;
 }
 
 @media (min-width: 761px) and (max-width: 1279px) {
@@ -12503,20 +12390,6 @@ span.of-card-title {
 
   .of-look {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .of-jars {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-  }
-
-  .of-jar-glass {
-    width: 80px;
-    height: 110px;
-  }
-
-  .of-jar-lid {
-    width: 56px;
   }
 
   .of-facts-3 {
@@ -13392,5 +13265,188 @@ span.of-card-title {
 
   .of-sv-shares {
     font-size: 11px;
+  }
+}
+
+/* ==========================================================================
+   STEP 61: the Goals tab as a "pace check" — what goes in each month against
+   what each goal needs to make its target date.
+   ========================================================================== */
+
+.of-pace-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 30px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.of-pace-top p {
+  margin: 0;
+}
+
+.of-pace-title {
+  margin: 8px 0 10px;
+  font-family: var(--d-serif);
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1.3;
+  color: var(--d-dark);
+}
+
+.of-pace-bar {
+  display: flex;
+  height: 40px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--d-track);
+}
+
+.of-pace-bar > span {
+  flex-basis: 0;
+}
+
+.of-pace-bar .is-going {
+  background: var(--d-dark);
+}
+
+.of-pace-bar .is-short {
+  background: repeating-linear-gradient(135deg, var(--bl-bad-bg) 0 6px, color-mix(in srgb, var(--d-neg) 28%, #fff) 6px 12px);
+}
+
+.of-pace-legend {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 6px !important;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.of-pace-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.of-pace-row {
+  display: grid;
+  grid-template-columns: minmax(170px, 220px) minmax(0, 1fr) 150px 90px;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13.5px;
+}
+
+.of-pace-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.of-pace-name .bl-muted {
+  font-size: 12px;
+}
+
+.of-pace-track {
+  position: relative;
+  display: block;
+  height: 22px;
+  border-radius: 3px;
+  background: var(--d-track);
+}
+
+.of-pace-track.is-done {
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  font-size: 12px;
+  color: var(--d-dark);
+  background: color-mix(in srgb, var(--d-dark) 12%, var(--d-track));
+}
+
+.of-pace-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 3px;
+  background: var(--d-gold);
+}
+
+.of-pace-fill.is-enough {
+  background: var(--d-pos);
+}
+
+.of-pace-need {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 3px;
+  margin-left: -1px;
+  background: var(--d-dark);
+}
+
+.of-pace-amt,
+.of-pace-verdict {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.of-pace-foot {
+  margin: 10px 0 0;
+  font-size: 12px;
+}
+
+@media (max-width: 1000px) {
+  .of-pace-top {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .of-pace-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+  }
+
+  .of-pace-name {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .of-pace-verdict {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .of-pace-track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .of-pace-amt {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    text-align: left;
+    font-size: 12.5px;
+  }
+}
+
+@media (max-width: 760px) {
+  .of-pace-title {
+    font-size: 22px;
+  }
+
+  #goals-each {
+    display: block;
+  }
+
+  #goals-each .of-pace-key {
+    display: block;
+    margin-top: 4px;
+    font-size: 12px;
+  }
+
+  .of-pace-bar {
+    height: 26px;
   }
 }

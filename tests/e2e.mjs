@@ -3695,18 +3695,22 @@ await step('Other Financials: the own-and-owe gap chart shows each month on hove
   assert.equal(await months.last().textContent(), 'Sep 2026$3,200$5,700-$2,500.00')
 })
 
-await step('Other Financials: the Goals tab shows each goal with its status and progress', async () => {
+await step('Other Financials: the Goals tab is a pace check: what goes in a month against what each goal needs', async () => {
   await financeTab('Goals', 'goals-tab')
-  assert.equal(await page.getByTestId('stat-goals-saved').textContent(), '$1,500.00')
-  assert.match(await page.getByTestId('stat-goals-progress').textContent(), /^saved of \$4,000/)
-  assert.equal(await page.getByTestId('stat-goals-behind').textContent(), 'Behind1')
-  assert.equal(await page.getByTestId('stat-goals-unfunded').textContent(), 'Not funded1')
-  const cards = page.getByTestId('goal-card')
-  assert.equal(await cards.count(), 2)
-  assert.match(await cards.first().textContent(), /^50%Cushion\$1,500 of \$3,000BehindStill to save\$1,500\.00Needed a month\$250\.00Target date06\/01\/2027On pace to finishJun 2027Saved in Rainy Day$/)
-  assert.equal(await cards.first().locator('.of-state.is-behind').count(), 1)
-  assert.equal(await cards.last().locator('.of-state.is-not-funded').count(), 1)
-  assert.equal(await cards.first().getByRole('progressbar').getAttribute('aria-valuenow'), '50')
+  // Cushion: $100 going in, $250 needed. Big trip: nothing going in and no Needed / Month figure.
+  assert.equal(await page.getByTestId('goals-pace').textContent(), "You're putting in $100 a month.Your goals need $250.")
+  assert.equal(await page.getByTestId('goals-pace-note').textContent(), '$150 a month more would put every goal on track for its target date.')
+  assert.match(await page.locator('.of-pace-bar').getAttribute('aria-label'), /Going in \$100 a month; needed \$250; short \$150/)
+  const rows = page.getByTestId('goal-row')
+  assert.equal(await rows.count(), 2)
+  assert.equal(await rows.first().locator('.of-pace-name').textContent(), 'Cushion$1,500 to go by 06/01/202750% · $1,500 of $3,000')
+  assert.equal(await rows.first().locator('.of-pace-amt').textContent(), '$100 of $250')
+  assert.equal(await rows.first().locator('.of-pace-verdict').textContent(), '+$150')
+  assert.match(await rows.first().getByRole('img').getAttribute('aria-label'), /Cushion: \$100 a month going in, \$250 needed/)
+  assert.equal(await rows.first().locator('.of-pace-need').count(), 1)
+  assert.equal(await rows.last().locator('.of-pace-name').textContent(), 'Big trip$1,000 to go0% · $0 of $1,000')
+  assert.equal(await rows.last().locator('.of-pace-need').count(), 0, 'no line without a Needed / Month figure')
+  assert.equal(await rows.last().locator('.of-pace-verdict').textContent(), 'Not funded')
   await page.screenshot({ path: `${OUT}/65-goals.png`, fullPage: true })
 })
 
