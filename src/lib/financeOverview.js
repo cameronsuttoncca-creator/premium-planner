@@ -125,3 +125,72 @@ export function needsALook({ goals, accounts }, { staleDays = 14, formatMoney = 
   }
   return out
 }
+
+// ---------- The Accounts register (Step 58) ----------
+
+export const ACCOUNT_GROUPS = [
+  { id: 'cash', title: 'Cash & savings', filter: 'Cash' },
+  { id: 'cards', title: 'Credit cards', filter: 'Cards', owed: true },
+  { id: 'investments', title: 'Investments & retirement', filter: 'Investments' },
+  { id: 'loans', title: 'Loans', filter: 'Loans', owed: true },
+]
+export const STALE_DAYS = 14
+const isOwed = (a) => a.group === 'cards' || a.group === 'loans'
+const total = (list) => cents(list.reduce((c, a) => c + (a.balance ?? 0), 0))
+
+/** The totals strip: { cash, investments, cards, loans, own, owe, net } (cards and loans are what's owed). */
+export function registerTotals(list) {
+  const of = (g) => total(list.filter((a) => a.group === g))
+  const t = { cash: of('cash'), investments: of('investments'), cards: of('cards'), loans: of('loans') }
+  t.own = cents(t.cash + t.investments)
+  t.owe = cents(t.cards + t.loans)
+  t.net = cents(t.own - t.owe)
+  return t
+}
+
+export const REGISTER_FILTERS = [
+  { id: 'all', label: 'All' },
+  ...ACCOUNT_GROUPS.map((g) => ({ id: g.id, label: g.filter })),
+  { id: 'stale', label: 'Needs updating' },
+]
+const FILTER_TEST = { all: () => true, stale: (a) => a.daysSince != null && a.daysSince > STALE_DAYS }
+
+/** Accounts that pass a filter chip and contain the search words (name, bank or type; any order, any case). */
+export function filterAccounts(list, filter = 'all', search = '') {
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean)
+  const test = FILTER_TEST[filter] ?? ((a) => a.group === filter)
+  return list.filter((a) => {
+    const text = [a.name, a.institution, a.type].filter(Boolean).join(' ').toLowerCase()
+    return test(a) && words.every((w) => text.includes(w))
+  })
+}
+
+/** How many accounts each chip would show: { all: 9, cash: 3, ... }. */
+export const accountFilterCounts = (list) => Object.fromEntries(REGISTER_FILTERS.map((f) => [f.id, filterAccounts(list, f.id).length]))
+
+/**
+ * Sorts accounts within their group. key: 'order' (as in the spreadsheet, card of the month first),
+ * 'name', 'balance' or 'updated' (days since); dir: 'asc' | 'desc'. Unknown balances/dates go last.
+ */
+export function sortAccounts(list, key = 'order', dir = 'asc', cardOfMonth = null) {
+  const sign = dir === 'desc' ? -1 : 1
+  const value = { name: (a) => a.name.toLowerCase(), balance: (a) => a.balance, updated: (a) => a.daysSince }[key]
+  const indexed = list.map((a, i) => ({ a, i }))
+  indexed.sort((x, y) => {
+    if (!value) return (y.a.name === cardOfMonth) - (x.a.name === cardOfMonth) || x.i - y.i
+    const vx = value(x.a)
+    const vy = value(y.a)
+    if (vx == null || vy == null) return (vx == null) - (vy == null) || x.i - y.i
+    return (vx < vy ? -1 : vx > vy ? 1 : x.i - y.i) * sign
+  })
+  return indexed.map((x) => x.a)
+}
+
+/** The register's groups for the accounts shown: [{ ...group, rows, subtotal }] (empty groups left out). */
+export const registerGroups = (list) =>
+  ACCOUNT_GROUPS.map((g) => {
+    const rows = list.filter((a) => a.group === g.id)
+    return { ...g, rows, subtotal: total(rows) }
+  }).filter((g) => g.rows.length)
+
+export { isOwed }

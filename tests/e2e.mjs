@@ -3596,28 +3596,55 @@ await step('Other Financials (Step 57): linking the spreadsheet also read the ot
   await page.getByTestId('goals-tab').waitFor()
   await financeTab('Accounts', 'accounts-tab')
   assert.match(await page.locator('.finance-view').getAttribute('class'), /is-wide/, 'full width on a computer')
-  {
-    // two cash accounts sit side by side
-    const [a, b] = await page.getByTestId('account-group-cash').getByTestId('account-card').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top))
-    assert.ok(Math.abs(a - b) < 2, 'cards side by side')
-  }
-  assert.equal(await page.getByTestId('accounts-hero-value').textContent(), '$1,500')
-  assert.deepEqual(await page.getByTestId('account-total').allTextContents(), ['Total assets$3,000', 'Total liabilities$2,100', 'Overall utilization2.0%'])
+  // Step 58: the register. A strip of totals worked out from the accounts, then one table grouped by type.
+  assert.deepEqual(
+    await page.locator('.of-strip > div').allTextContents(),
+    ['Net worth$860.00', 'Cash$1,500.00', 'Investments$1,500.00', 'Cards−$140.00', 'Loans−$2,000.00'],
+  )
   assert.deepEqual(await page.locator('#accounts-cash, #accounts-cards, #accounts-investments, #accounts-loans').allTextContents(), [
-    'Cash & savings 2',
-    'Credit cards 2',
-    'Investments & retirement 1',
-    'Loans 1',
+    'Cash & savings · $1,500.00',
+    'Credit cards · $140.00 owed',
+    'Investments & retirement · $1,500.00',
+    'Loans · $2,000.00 owed',
   ])
-  // The card of the month comes first in Credit cards, highlighted, with its rewards.
-  const cards = page.getByTestId('account-group-cards').getByTestId('account-card')
-  assert.match(await cards.first().textContent(), /^Test Rewards CardCard of the monthTest Card Co · Credit Card\$100\.002% usedLimit \$5,000Rewards · Cash Back \(\$\)7\.50Worth about\$7\.50Updated 2 days ago$/)
-  assert.match(await cards.first().getAttribute('class'), /is-card-of-month/)
+  const rows = page.getByTestId('account-row')
+  const names = () => rows.locator('.of-reg-name').allTextContents()
+  // The card of the month comes first in Credit cards, labelled, with its rewards.
+  assert.deepEqual(await names(), ['Test Checking', 'Test Savings', 'Test Rewards Card', 'Test Plain Card', 'Test Roth', 'Test Car Loan'])
+  assert.deepEqual(
+    await rows.nth(2).locator('td:not(:first-child)').allTextContents(),
+    ['Test Card Co', 'Credit Card', '', '−$100.00', '$5,000', '2%', '$7.50 cash back', '2 days ago'],
+  )
   assert.equal(await page.getByTestId('card-of-month').count(), 1)
-  assert.match(await cards.nth(1).textContent(), /Test Plain Card.*4% used.*Rewards · Points120Worth about\$1\.20Updated 5 days ago/)
-  assert.match(await page.getByTestId('account-group-cash').textContent(), /Test Checking.*\$500\.00Updated today/)
-  // An account not updated for over a month is marked.
-  assert.match(await page.getByTestId('account-group-investments').locator('.finance-notes').getAttribute('class'), /is-stale/)
+  assert.match(await rows.nth(3).textContent(), /Test Plain Card.*−\$40\.00\$1,0004%120 points · worth \$1\.205 days ago$/)
+  assert.match(await rows.first().textContent(), /Test Checking.*\$500\.00.*Today$/)
+  // A balance not updated for over 14 days is marked; 14 days exactly isn't.
+  assert.match(await rows.nth(4).locator('.of-reg-when').getAttribute('class'), /is-stale/)
+  assert.doesNotMatch(await rows.nth(5).locator('.of-reg-when').getAttribute('class'), /is-stale/)
+  assert.equal(await page.getByTestId('register-total').textContent(), '$860.00')
+  assert.match(await page.locator('.of-reg-foot-label').textContent(), /^Net worth \$3,000 own − \$2,140 owe$/)
+  await page.screenshot({ path: `${OUT}/80-accounts.png`, fullPage: true })
+  // Chips with counts, search and sorting.
+  const chips = page.getByRole('group', { name: 'Show accounts' }).getByRole('button')
+  assert.deepEqual(await chips.allTextContents(), ['All 6', 'Cash 2', 'Cards 2', 'Investments 1', 'Loans 1', 'Needs updating 1'])
+  await chips.filter({ hasText: 'Needs updating' }).click()
+  assert.deepEqual(await names(), ['Test Roth'])
+  assert.match(await page.locator('.of-reg-foot-label').textContent(), /Showing 1 of 6 accounts/)
+  assert.equal(await page.getByTestId('register-total').textContent(), '')
+  await chips.filter({ hasText: 'All' }).click()
+  await page.getByLabel('Search accounts').fill('card co')
+  assert.deepEqual(await names(), ['Test Rewards Card', 'Test Plain Card'])
+  await page.getByLabel('Search accounts').fill('nothing like this')
+  await page.getByTestId('register-none').getByRole('button', { name: 'Show all' }).click()
+  assert.equal(await rows.count(), 6)
+  const sortBy = (name) => page.getByTestId('register').getByRole('button', { name: new RegExp(`^${name}`) }).click()
+  await sortBy('Balance')
+  assert.deepEqual(await names(), ['Test Savings', 'Test Checking', 'Test Rewards Card', 'Test Plain Card', 'Test Roth', 'Test Car Loan'])
+  assert.equal(await page.getByRole('columnheader', { name: /Balance/ }).getAttribute('aria-sort'), 'descending')
+  await sortBy('Updated')
+  assert.deepEqual(await names(), ['Test Savings', 'Test Checking', 'Test Plain Card', 'Test Rewards Card', 'Test Roth', 'Test Car Loan'])
+  await sortBy('Updated')
+  assert.deepEqual((await names()).slice(0, 2), ['Test Checking', 'Test Savings'])
   await page.screenshot({ path: `${OUT}/80-accounts.png`, fullPage: true })
   await financeTab('Net worth', 'networth-tab')
   assert.equal(await page.getByTestId('stat-net-worth').textContent(), '-$1,000.00')
@@ -3833,6 +3860,14 @@ await step('Other Financials: phone layout fits the screen', async () => {
   assert.ok(accounts <= 0, `the Accounts tab is ${accounts}px too wide`)
   await page.screenshot({ path: `${OUT}/83-accounts-phone.png` })
   await page.getByTestId('account-group-cards').scrollIntoViewIfNeeded()
+  {
+    // Phone: each row is the name (with a small line under it), the balance and when it was updated.
+    const box = await page.getByTestId('account-row').first().boundingBox()
+    const reg = await page.getByTestId('register').boundingBox()
+    assert.ok(box.width > reg.width - 2, `rows fill the table (${box.width} of ${reg.width})`)
+    assert.equal(await page.getByTestId('account-row').first().locator('.of-c-wide').first().isVisible(), false)
+    assert.ok(await page.getByTestId('account-row').first().locator('.of-reg-sub').isVisible())
+  }
   await page.screenshot({ path: `${OUT}/84-accounts-cards-phone.png` })
   // The Budget Year view: the month tables become short lists.
   await page.getByRole('button', { name: 'More pages' }).click()

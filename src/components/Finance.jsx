@@ -8,7 +8,22 @@ import { useState } from 'react'
 import { formatLongDate, timeAgo, todayKey } from '../lib/dates'
 import { formatMoney } from '../lib/money'
 import { withRewards } from '../lib/moneyTabs'
-import { cashOnHand, debtPayoff, goalCounts, goalPercent, goalState, needsALook } from '../lib/financeOverview'
+import {
+  REGISTER_FILTERS,
+  STALE_DAYS,
+  accountFilterCounts,
+  cashOnHand,
+  debtPayoff,
+  filterAccounts,
+  goalCounts,
+  goalPercent,
+  goalState,
+  isOwed,
+  needsALook,
+  registerGroups,
+  registerTotals,
+  sortAccounts,
+} from '../lib/financeOverview'
 import { NetWorthChart } from './NetWorthChart'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 
@@ -394,96 +409,202 @@ function Ring({ pct, state }) {
   )
 }
 
-// ---------- Accounts ----------
+// ---------- Accounts (Step 58: the register) ----------
 
-const ACCOUNT_GROUPS = [
-  { id: 'cash', title: 'Cash & savings' },
-  { id: 'cards', title: 'Credit cards', owed: true },
-  { id: 'investments', title: 'Investments & retirement' },
-  { id: 'loans', title: 'Loans', owed: true },
+const daysAgo = (d) => (d == null ? '—' : d <= 0 ? 'Today' : d === 1 ? 'Yesterday' : `${d} days ago`)
+const usageLevel = (pct) => (pct >= 30 ? 'over' : pct >= 10 ? 'near' : 'ok')
+const rewardsText = (r) => {
+  if (!r) return ''
+  if (r.balance && /cash/i.test(r.type ?? '')) return `${/^\$/.test(r.balance) ? r.balance : `$${r.balance}`} cash back`
+  return [r.balance && `${r.balance}${r.type && !/cash/i.test(r.type) ? ` ${r.type.toLowerCase()}` : ''}`, r.value != null && `worth ${formatMoney(r.value)}`]
+    .filter(Boolean)
+    .join(' · ')
+}
+const SORTS = [
+  { key: 'name', label: 'Account' },
+  { key: 'balance', label: 'Balance' },
+  { key: 'updated', label: 'Updated' },
 ]
 
-const daysAgo = (d) => (d == null ? null : d <= 0 ? 'Updated today' : d === 1 ? 'Updated yesterday' : `Updated ${d} days ago`)
-const usageLevel = (pct) => (pct >= 30 ? 'over' : pct >= 10 ? 'near' : 'ok')
-
 function AccountsTab({ accounts }) {
+  const [filter, setFilter] = useState('all')
+  const [search, setSearch] = useState('')
+  const [sort, setSort] = useState({ key: 'order', dir: 'asc' })
   if (!accounts) return <Missing what="account" />
-  const [first, ...rest] = accounts.totals
-  const cash = cashOnHand(accounts)
+  const list = accounts.list
+  const t = registerTotals(list)
+  const counts = accountFilterCounts(list)
+  const shown = sortAccounts(filterAccounts(list, filter, search), sort.key, sort.dir, accounts.cardOfMonth)
+  const groups = registerGroups(shown)
+  const biggest = Math.max(1, ...list.map((a) => a.balance ?? 0))
+  const everything = filter === 'all' && !search.trim()
+  const sortBy = (key) => setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: key === 'name' ? 'asc' : 'desc' }))
+  const ariaSort = (key) => (sort.key === key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined)
+  const head = (s, className) => (
+    <th scope="col" className={className} aria-sort={ariaSort(s.key)}>
+      <button type="button" className="of-sort" onClick={() => sortBy(s.key)}>
+        {s.label}
+        {sort.key === s.key ? (sort.dir === 'asc' ? ' ▴' : ' ▾') : ''}
+      </button>
+    </th>
+  )
+
   return (
     <div data-testid="accounts-tab">
-      <Hero
-        eyebrow={`Accounts · ${accounts.list.length}`}
-        value={first ? first.value : money(cash.total)}
-        valueTestId="accounts-hero-value"
-        sub={first ? first.label : 'Cash & savings'}
-        facts={rest.map((t) => ({ label: t.label, value: t.value, testId: 'account-total' }))}
-      />
-      {ACCOUNT_GROUPS.map((g) => {
-        let list = accounts.list.filter((a) => a.group === g.id)
-        if (!list.length) return null
-        // The card of the month goes first, so it's the one you see.
-        if (g.id === 'cards') list = [...list].sort((a, b) => (b.name === accounts.cardOfMonth) - (a.name === accounts.cardOfMonth))
-        const sum = Math.round(list.reduce((c, a) => c + (a.balance ?? 0) * 100, 0)) / 100
-        return (
-          <section key={g.id} className="of-section" aria-labelledby={`accounts-${g.id}`} data-testid={`account-group-${g.id}`}>
-            <div className="of-section-head">
-              <h2 id={`accounts-${g.id}`}>
-                {g.title} <span className="section-count">{list.length}</span>
-              </h2>
-              <span className="of-section-sum">{g.owed ? `${formatMoney(sum)} owed` : formatMoney(sum)}</span>
-            </div>
-            <ul className="of-cards">
-              {list.map((a) => (
-                <AccountCard key={a.name} account={a} isCardOfMonth={a.name === accounts.cardOfMonth} />
-              ))}
-            </ul>
-          </section>
-        )
-      })}
-    </div>
-  )
-}
+      <section className="of-strip" aria-label="Accounts at a glance">
+        {[
+          ['Net worth', money(t.net), 'reg-net'],
+          ['Cash', money(t.cash), 'reg-cash'],
+          ['Investments', money(t.investments), 'reg-investments'],
+          ['Cards', t.cards ? `−${formatMoney(t.cards)}` : money(0), 'reg-cards'],
+          ['Loans', t.loans ? `−${formatMoney(t.loans)}` : money(0), 'reg-loans'],
+        ].map(([label, value, id]) => (
+          <div key={id} data-testid={id}>
+            <span className="bl-eyebrow">{label}</span>
+            <b>{value}</b>
+          </div>
+        ))}
+      </section>
 
-function AccountCard({ account: a, isCardOfMonth }) {
-  const owed = a.group === 'cards' || a.group === 'loans'
-  return (
-    <li className={`bl-card of-card ${isCardOfMonth ? 'is-card-of-month' : ''}`} data-testid="account-card">
-      <div className="of-card-top">
-        <div className="of-card-name">
-          <span className="of-name">{a.name}</span>
-          {isCardOfMonth && (
-            <span className="card-of-month" data-testid="card-of-month">
-              Card of the month
-            </span>
-          )}
-          {(a.institution || a.type) && <span className="of-sub">{[a.institution, a.type].filter(Boolean).join(' · ')}</span>}
+      <section className="bl-card of-register" aria-label="All accounts">
+        <div className="of-reg-tools">
+          <div className="of-chips" role="group" aria-label="Show accounts">
+            {REGISTER_FILTERS.filter((f) => f.id === 'all' || counts[f.id] > 0).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                className={`of-chip-btn ${f.id === 'stale' ? 'is-stale' : ''}`}
+                aria-pressed={filter === f.id}
+                onClick={() => setFilter(f.id)}
+              >
+                {f.label} <span>{counts[f.id]}</span>
+              </button>
+            ))}
+          </div>
+          <input
+            type="search"
+            className="of-reg-search"
+            placeholder="Search accounts"
+            aria-label="Search accounts"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
         </div>
-        <span className="of-amount">{a.balance == null ? (owed ? formatMoney(0) : '—') : formatMoney(a.balance)}</span>
-      </div>
-      {a.limit != null && (
-        <div className="of-meter">
-          <p className="bl-meter-foot">
-            <span>{a.used == null ? 'Nothing used' : `${a.used}% used`}</span>
-            <span>Limit {formatMoney(a.limit, { whole: true })}</span>
+
+        {shown.length === 0 ? (
+          <p className="bl-muted of-reg-none" data-testid="register-none">
+            No accounts match.{' '}
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => {
+                setFilter('all')
+                setSearch('')
+              }}
+            >
+              Show all
+            </button>
           </p>
-          <span className={`of-bd-bar is-use-${usageLevel(a.used ?? 0)}`} aria-hidden="true">
-            <span style={{ width: `${Math.min(100, a.used ?? 0)}%` }} />
-          </span>
-        </div>
-      )}
-      {a.rewards && (
-        <dl className="of-facts">
-          <Fact label={a.rewards.type ? `Rewards · ${a.rewards.type}` : 'Rewards'} value={a.rewards.balance ?? '—'} />
-          <Fact label="Worth about" value={money(a.rewards.value)} />
-        </dl>
-      )}
-      {a.daysSince != null && (
-        <p className={`of-updated finance-notes ${a.daysSince > 14 ? 'is-stale' : ''}`} title={a.updated ?? undefined}>
-          {daysAgo(a.daysSince)}
-        </p>
-      )}
-    </li>
+        ) : (
+          <div className="table-scroll">
+            <table className="of-reg" data-testid="register">
+              <thead>
+                <tr>
+                  {head(SORTS[0])}
+                  <th scope="col" className="of-c-wide">
+                    Bank
+                  </th>
+                  <th scope="col" className="of-c-wide">
+                    Type
+                  </th>
+                  <th scope="col" className="of-c-wide of-c-bar" aria-label="Size" />
+                  {head(SORTS[1], 'num')}
+                  <th scope="col" className="num of-c-wide">
+                    Limit
+                  </th>
+                  <th scope="col" className="num of-c-wide">
+                    Used
+                  </th>
+                  <th scope="col" className="of-c-wide">
+                    Rewards
+                  </th>
+                  {head(SORTS[2], 'num')}
+                </tr>
+              </thead>
+              {groups.map((g) => (
+                <tbody key={g.id} data-testid={`account-group-${g.id}`}>
+                  <tr className="of-reg-group">
+                    <th scope="rowgroup" colSpan={9} id={`accounts-${g.id}`}>
+                      {g.title} · {formatMoney(g.subtotal)}
+                      {g.owed ? ' owed' : ''}
+                    </th>
+                  </tr>
+                  {g.rows.map((a) => {
+                    const owed = isOwed(a)
+                    const stale = a.daysSince != null && a.daysSince > STALE_DAYS
+                    const sub = [a.institution, a.type, a.limit != null && `${a.used ?? 0}% of ${whole(a.limit)} used`, rewardsText(a.rewards)]
+                      .filter(Boolean)
+                      .join(' · ')
+                    return (
+                      <tr key={a.name} className={`of-reg-row is-${a.group}`} data-testid="account-row">
+                        <td>
+                          <span className={`of-dot is-${a.group}`} aria-hidden="true" />
+                          <span className="of-reg-name">{a.name}</span>
+                          {a.name === accounts.cardOfMonth && (
+                            <span className="card-of-month" data-testid="card-of-month">
+                              Card of the month
+                            </span>
+                          )}
+                          <span className="of-reg-sub">{sub}</span>
+                        </td>
+                        <td className="of-c-wide muted">{a.institution ?? ''}</td>
+                        <td className="of-c-wide muted">{a.type ?? ''}</td>
+                        <td className="of-c-wide of-c-bar">
+                          <span className={`of-bd-bar ${owed ? 'is-owe' : ''}`} aria-hidden="true">
+                            <span style={{ width: `${clamp(((a.balance ?? 0) / biggest) * 100)}%` }} />
+                          </span>
+                        </td>
+                        <td className={`num of-reg-bal ${owed && a.balance ? 'bl-neg' : ''}`}>
+                          {a.balance == null ? (owed ? formatMoney(0) : '—') : `${owed && a.balance ? '−' : ''}${formatMoney(a.balance)}`}
+                        </td>
+                        <td className="num of-c-wide muted">{a.limit != null ? whole(a.limit) : ''}</td>
+                        <td className="num of-c-wide">{a.limit != null && <span className={`of-used is-${usageLevel(a.used ?? 0)}`}>{a.used ?? 0}%</span>}</td>
+                        <td className="of-c-wide muted">{rewardsText(a.rewards)}</td>
+                        <td className={`num of-reg-when ${stale ? 'is-stale' : ''}`} title={a.updated ?? undefined}>
+                          {daysAgo(a.daysSince)}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              ))}
+              <tfoot>
+                <tr>
+                  <th scope="row" colSpan={4} className="of-reg-foot-label">
+                    {everything ? (
+                      <>
+                        Net worth{' '}
+                        <span className="muted">
+                          {whole(t.own)} own − {whole(t.owe)} owe
+                        </span>
+                      </>
+                    ) : (
+                      <span className="muted">
+                        Showing {shown.length} of {list.length} accounts
+                      </span>
+                    )}
+                  </th>
+                  <td className="num of-reg-bal" data-testid="register-total">
+                    {everything ? <b>{money(t.net)}</b> : ''}
+                  </td>
+                  <td colSpan={4} className="of-c-wide" />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
   )
 }
 

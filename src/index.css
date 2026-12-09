@@ -12537,3 +12537,367 @@ span.of-card-title {
     padding: 8px 4px;
   }
 }
+
+/* ==========================================================================
+   STEP 58: the Accounts tab as a register (design 6): a strip of totals, then one table of
+   every account grouped by type, with filter chips, search and sortable columns.
+   On a phone each row is the name, balance and when it was updated, with a small line under the name.
+   ========================================================================== */
+.of-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-bottom: 16px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.of-strip > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 14px 18px;
+  border-left: 1px solid var(--border);
+}
+
+.of-strip > div:first-child {
+  border-left: 0;
+  background: var(--of-navy);
+  color: var(--of-hero-text);
+}
+
+.of-strip > div:first-child .bl-eyebrow {
+  color: var(--d-gold);
+}
+
+.of-strip b {
+  overflow: hidden;
+  font-family: var(--d-serif);
+  font-size: 24px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.of-register {
+  padding: 14px 18px 8px;
+}
+
+.of-reg-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.of-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.of-chip-btn {
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--d-gold) 18%, transparent);
+  color: var(--d-gold-text);
+  font: 600 12px var(--font);
+  cursor: pointer;
+}
+
+.of-chip-btn span {
+  opacity: 0.75;
+}
+
+.of-chip-btn.is-stale {
+  background: var(--bl-bad-bg);
+  color: var(--d-neg);
+}
+
+.of-chip-btn[aria-pressed='true'] {
+  background: var(--of-navy);
+  color: var(--of-hero-text);
+}
+
+.of-reg-search {
+  width: 230px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+  font: 13px var(--font);
+}
+
+.of-reg-none {
+  padding: 18px 4px;
+}
+
+.of-reg {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.of-reg th,
+.of-reg td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.of-reg thead th {
+  color: var(--d-gold-text);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.of-reg .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.of-reg .muted {
+  color: var(--text-muted);
+}
+
+.of-sort {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.of-sort:hover {
+  color: var(--text);
+}
+
+.of-reg-group th {
+  padding: 6px 8px;
+  background: color-mix(in srgb, var(--d-gold) 10%, var(--surface));
+  color: var(--d-gold-text);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.of-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--of-navy);
+  vertical-align: 1px;
+}
+
+.of-dot.is-investments {
+  background: var(--d-gold);
+}
+
+.of-dot.is-cards,
+.of-dot.is-loans {
+  background: var(--d-neg);
+}
+
+.of-reg-name {
+  font-weight: 600;
+}
+
+.of-reg .card-of-month {
+  margin-left: 8px;
+}
+
+.of-reg-sub {
+  display: none;
+}
+
+.of-c-bar {
+  width: 140px;
+}
+
+.of-reg-bal {
+  font-variant-numeric: tabular-nums;
+}
+
+.of-used {
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.of-used.is-ok {
+  background: var(--bl-ok-bg);
+  color: var(--d-pos);
+}
+
+.of-used.is-near {
+  background: var(--bl-soon-bg);
+  color: var(--d-amber);
+}
+
+.of-used.is-over {
+  background: var(--bl-bad-bg);
+  color: var(--d-neg);
+}
+
+.of-reg-when {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.of-reg-when.is-stale {
+  color: var(--d-neg);
+  font-weight: 600;
+}
+
+.of-reg tfoot th,
+.of-reg tfoot td {
+  border-top: 2px solid var(--of-navy);
+  border-bottom: 0;
+}
+
+.of-reg-foot-label {
+  font-weight: 600;
+}
+
+.of-reg-foot-label .muted {
+  margin-left: 4px;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+@media (min-width: 761px) and (max-width: 1279px) {
+  .of-c-bar {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .of-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .of-strip > div:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .of-strip > div:nth-child(2n + 2) {
+    border-left: 0;
+  }
+
+  .of-strip > div:nth-child(n + 2) {
+    border-top: 1px solid var(--border);
+  }
+
+  .of-strip b {
+    font-size: 20px;
+  }
+
+  .of-register {
+    padding: 12px 12px 4px;
+  }
+
+  .of-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .of-chip-btn {
+    flex: none;
+  }
+
+  .of-reg-search {
+    width: 100%;
+  }
+
+  .of-c-wide {
+    display: none;
+  }
+
+  .of-reg th,
+  .of-reg td {
+    padding: 9px 4px;
+  }
+
+  .of-reg {
+    font-size: 13px;
+  }
+
+  .of-reg .card-of-month {
+    margin-left: 4px;
+  }
+
+  .of-reg-sub {
+    display: block;
+    margin: 2px 0 0 15px;
+    color: var(--text-muted);
+    font-size: 11.5px;
+  }
+
+  .of-reg-group th {
+    font-size: 10px;
+  }
+
+  .of-reg-foot-label .muted {
+    display: block;
+    margin: 2px 0 0;
+  }
+}
+
+/* Phone: the register's rows become a 3-column grid (name, balance, updated), so the hidden
+   columns don't take up room. */
+@media (max-width: 760px) {
+  .of-reg,
+  .of-reg thead,
+  .of-reg tbody,
+  .of-reg tfoot {
+    display: block;
+  }
+
+  .of-reg tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 96px 78px;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .of-reg th,
+  .of-reg td {
+    border-bottom: 0;
+  }
+
+  .of-reg tr.of-reg-group {
+    display: block;
+  }
+
+  .of-reg-group th {
+    display: block;
+  }
+
+  .of-reg tfoot tr {
+    border-top: 2px solid var(--of-navy);
+    border-bottom: 0;
+  }
+
+  .of-reg tfoot th,
+  .of-reg tfoot td {
+    border-top: 0;
+  }
+}

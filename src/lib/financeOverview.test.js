@@ -1,7 +1,7 @@
 // Automatic checks for the redesigned Other Financials page's numbers (Step 57). Made-up numbers only.
 
 import { describe, expect, it } from 'vitest'
-import { cashOnHand, debtPayoff, goalCounts, goalPercent, goalState, monthAfter, needsALook, parseMonth } from './financeOverview'
+import { accountFilterCounts, cashOnHand, debtPayoff, filterAccounts, goalCounts, goalPercent, goalState, monthAfter, needsALook, parseMonth, registerGroups, registerTotals, sortAccounts } from './financeOverview'
 
 const TODAY = '2026-12-08'
 const debt = (debts, summary = {}) => ({ summary: { projectionStarts: 'Jan 2027', ...summary }, debts, milestones: [] })
@@ -79,5 +79,43 @@ describe('the Other Financials numbers (Step 57)', () => {
       { id: 'acct-Car', title: 'Car balance', detail: 'not updated for 15 days', tone: 'warn' },
     ])
     expect(needsALook({})).toEqual([])
+  })
+})
+
+describe('the Accounts register (Step 58)', () => {
+  const LIST = [
+    { name: 'Checking', institution: 'Test Bank', type: 'Checking', group: 'cash', balance: 1450, daysSince: 1 },
+    { name: 'Rainy Day', institution: 'Test Bank', type: 'Savings', group: 'cash', balance: 1500.25, daysSince: 4 },
+    { name: 'Plain Card', institution: 'Card Co', type: 'Credit card', group: 'cards', balance: 40, daysSince: 5 },
+    { name: 'Rewards Card', institution: 'Card Co', type: 'Credit card', group: 'cards', balance: 300, daysSince: 3 },
+    { name: 'Roth', institution: 'Test Broker', type: 'Roth IRA', group: 'investments', balance: 5000, daysSince: null },
+    { name: 'Car Loan', institution: 'Lender', type: 'Auto loan', group: 'loans', balance: 4000.5, daysSince: 15 },
+  ]
+
+  it('adds up the totals strip', () => {
+    expect(registerTotals(LIST)).toEqual({ cash: 2950.25, investments: 5000, cards: 340, loans: 4000.5, own: 7950.25, owe: 4340.5, net: 3609.75 })
+  })
+
+  it('filters by chip and searches name, bank and type', () => {
+    const names = (l) => l.map((a) => a.name)
+    expect(names(filterAccounts(LIST, 'cards'))).toEqual(['Plain Card', 'Rewards Card'])
+    expect(names(filterAccounts(LIST, 'stale'))).toEqual(['Car Loan'])
+    expect(names(filterAccounts(LIST, 'all', ' test BANK '))).toEqual(['Checking', 'Rainy Day'])
+    expect(names(filterAccounts(LIST, 'all', 'roth ira'))).toEqual(['Roth'])
+    expect(accountFilterCounts(LIST)).toEqual({ all: 6, cash: 2, cards: 2, investments: 1, loans: 1, stale: 1 })
+  })
+
+  it('sorts (card of the month first by default; unknown dates last)', () => {
+    const names = (l) => l.map((a) => a.name)
+    expect(names(sortAccounts(LIST, 'order', 'asc', 'Rewards Card')).slice(0, 4)).toEqual(['Rewards Card', 'Checking', 'Rainy Day', 'Plain Card'])
+    expect(names(sortAccounts(LIST, 'balance', 'desc'))).toEqual(['Roth', 'Car Loan', 'Rainy Day', 'Checking', 'Rewards Card', 'Plain Card'])
+    expect(names(sortAccounts(LIST, 'updated', 'asc'))).toEqual(['Checking', 'Rewards Card', 'Rainy Day', 'Plain Card', 'Car Loan', 'Roth'])
+    expect(names(sortAccounts(LIST, 'name', 'asc'))[0]).toBe('Car Loan')
+  })
+
+  it('groups with subtotals, leaving out empty groups', () => {
+    const groups = registerGroups(filterAccounts(LIST, 'cards'))
+    expect(groups.map((g) => [g.id, g.subtotal, g.rows.length])).toEqual([['cards', 340, 2]])
+    expect(registerGroups(LIST).map((g) => g.title)).toEqual(['Cash & savings', 'Credit cards', 'Investments & retirement', 'Loans'])
   })
 })
