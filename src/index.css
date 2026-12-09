@@ -13150,3 +13150,247 @@ span.of-card-title {
     font-size: 22px;
   }
 }
+
+/* ==========================================================================
+   STEP 60: the Savings tab as "where it came from" — each balance split into
+   what was already there in January, what you added and interest.
+   ========================================================================== */
+
+.of-sv-top {
+  margin-bottom: 16px;
+}
+
+.of-sv-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.of-sv-head p {
+  margin: 0;
+}
+
+.of-sv-total {
+  margin: 6px 0 4px !important;
+  font-family: var(--d-serif);
+  font-size: 44px;
+  line-height: 1.1;
+  color: var(--d-dark);
+}
+
+.of-sv-facts {
+  display: flex;
+  gap: 28px;
+  margin: 0;
+  text-align: right;
+}
+
+.of-sv-facts dt {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.of-sv-facts dd {
+  margin: 2px 0 0;
+  font-family: var(--d-serif);
+  font-size: 24px;
+  color: var(--d-dark);
+}
+
+.of-sv-key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 2px;
+  vertical-align: -1px;
+}
+
+.of-sv-key.is-start,
+.of-split .is-start {
+  background: var(--d-dark);
+}
+
+.of-sv-key.is-added,
+.of-split .is-added {
+  background: var(--d-gold);
+}
+
+.of-sv-key.is-interest,
+.of-split .is-interest {
+  background: var(--d-pos);
+}
+
+.of-split {
+  display: flex;
+  height: 14px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--d-track);
+}
+
+.of-split > span {
+  flex-basis: 0;
+  min-width: 3px;
+}
+
+.of-split.is-big {
+  height: 34px;
+  margin-top: 18px;
+  border-radius: 4px;
+}
+
+.of-split.is-empty {
+  height: auto;
+  background: none;
+  font-size: 12px;
+}
+
+.of-sv-shares {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 6px 0 0 !important;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.of-sv-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.of-sv-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 190px) minmax(120px, 1fr) 110px 110px 140px 110px;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13.5px;
+}
+
+.of-sv-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.of-sv-name .bl-muted {
+  font-size: 12px;
+}
+
+.of-sv-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.of-sv-start {
+  color: var(--text-muted);
+}
+
+.of-sv-added {
+  color: var(--d-gold-text);
+}
+
+.of-sv-added.is-neg {
+  color: var(--d-neg);
+}
+
+.of-sv-interest {
+  color: var(--d-pos);
+}
+
+.of-sv-note {
+  margin: 10px 0 0;
+  font-size: 12px;
+}
+
+@media (max-width: 1100px) {
+  .of-sv-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 14px;
+  }
+
+  .of-sv-row .of-split {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .of-sv-name {
+    grid-row: 1;
+  }
+
+  .of-sv-balance {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .of-sv-start,
+  .of-sv-added,
+  .of-sv-interest {
+    grid-row: 3;
+    text-align: left;
+    font-size: 12px;
+  }
+
+  .of-sv-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .of-sv-name {
+    grid-column: 1 / 3;
+  }
+
+  .of-sv-balance {
+    grid-column: 3;
+  }
+
+  .of-sv-start {
+    grid-column: 1;
+  }
+
+  .of-sv-added {
+    grid-column: 2;
+    text-align: center;
+  }
+
+  .of-sv-interest {
+    grid-column: 3;
+    text-align: right;
+  }
+}
+
+@media (max-width: 760px) {
+  .of-sv-total {
+    font-size: 34px;
+  }
+
+  .of-sv-facts {
+    width: 100%;
+    flex-direction: column;
+    gap: 6px;
+    text-align: left;
+  }
+
+  .of-sv-facts > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+
+  .of-sv-facts dd {
+    font-size: 18px;
+  }
+
+  .of-split.is-big {
+    height: 22px;
+  }
+
+  .of-sv-shares {
+    font-size: 11px;
+  }
+}

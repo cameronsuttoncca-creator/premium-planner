@@ -278,3 +278,37 @@ export function netWorthStory(nw) {
   }
   return out
 }
+
+// ---------- The Savings tab: "where it came from" (Step 60) ----------
+
+/**
+ * Each savings balance split into what was already there in January, what you added this year,
+ * and interest this year. "Already there" is worked out (balance − added − interest), because the
+ * Savings Tracker doesn't hold it. `parts` are the non-negative pieces for the bar; when more came
+ * out than went in, `added` is below zero and only what's left shows in the bar.
+ * Returns { rows, totals } where totals has the same fields plus each part's share of the bar.
+ */
+export function savingsSplit(accounts = []) {
+  const rows = accounts.map((a) => {
+    const known = a.balance != null && (a.contributions != null || a.interest != null)
+    const added = a.contributions ?? null
+    const interest = a.interest ?? null
+    const start = known ? cents(a.balance - (added ?? 0) - (interest ?? 0)) : null
+    const parts = known ? { start: Math.max(0, start), added: Math.max(0, added ?? 0), interest: Math.max(0, interest ?? 0) } : null
+    if (parts && parts.start + parts.added + parts.interest > a.balance && a.balance >= 0) {
+      // More came out than went in: the bar can't show more than the balance, so the start shrinks to fit.
+      parts.start = Math.max(0, cents(a.balance - parts.added - parts.interest))
+    }
+    return { name: a.name, goal: a.goal ?? null, balance: a.balance ?? null, start, added, interest, tookOut: added != null && added < 0, parts }
+  })
+  const sum = (key) => {
+    const have = rows.filter((r) => r[key] != null)
+    return have.length ? cents(have.reduce((c, r) => c + r[key], 0)) : null
+  }
+  const totals = { balance: sum('balance'), start: sum('start'), added: sum('added'), interest: sum('interest') }
+  const bar = { start: Math.max(0, totals.start ?? 0), added: Math.max(0, totals.added ?? 0), interest: Math.max(0, totals.interest ?? 0) }
+  const whole = bar.start + bar.added + bar.interest
+  totals.parts = bar
+  totals.shares = whole > 0 ? { start: Math.round((bar.start / whole) * 100), added: Math.round((bar.added / whole) * 100), interest: Math.round((bar.interest / whole) * 100) } : null
+  return { rows, totals }
+}

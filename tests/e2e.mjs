@@ -3729,13 +3729,22 @@ await step('Other Financials: the Debt tab', async () => {
   await page.screenshot({ path: `${OUT}/60-debt.png`, fullPage: true })
 })
 
-await step('Other Financials: the Savings tab shows accounts and goal progress', async () => {
+await step('Other Financials: the Savings tab shows where the money came from (January, you, interest)', async () => {
   await financeTab('Savings', 'savings-tab')
   assert.equal(await page.getByTestId('stat-total-savings').textContent(), '$1,750.25')
-  assert.equal(await page.getByTestId('savings-card').count(), 2)
-  const goal = page.getByTestId('savings-goal')
-  assert.match(await goal.textContent(), /Goal: Cushion50% of \$3,000/)
-  assert.equal(await goal.getByRole('progressbar').getAttribute('aria-valuenow'), '50')
+  // Already there in January is worked out: balance − added − interest.
+  assert.equal(await page.getByTestId('stat-savings-start').textContent(), '$579')
+  assert.equal(await page.getByTestId('stat-savings-added').textContent(), '$1,150')
+  assert.equal(await page.getByTestId('stat-savings-interest').textContent(), '$21.25')
+  assert.equal(await page.getByTestId('savings-shares').textContent(), '33% was already there66% you put in1% interest')
+  const rows = page.getByTestId('savings-row')
+  assert.equal(await rows.count(), 2)
+  assert.equal(await rows.first().locator('.of-sv-name').textContent(), 'Rainy Dayfor Cushion')
+  assert.equal(await rows.first().locator('.of-sv-num').allTextContents().then((t) => t.join('|')), '$280 in Jan|+$1,200 you|+$20.10 interest|$1,500.00')
+  assert.match(await rows.first().getByRole('img').getAttribute('aria-label'), /Rainy Day: \$280 already there in January, \+\$1,200 added, \$20\.10 interest/)
+  // More came out than went in: shown in red, with a note.
+  assert.equal(await rows.last().locator('.of-sv-added.is-neg').textContent(), '−$50 you')
+  assert.match(await page.getByTestId('savings-took-out').textContent(), /Vacation: you took out \$50 more than you put in this year, so its bar shows only what's left\./)
   await page.screenshot({ path: `${OUT}/61-savings.png`, fullPage: true })
 })
 

@@ -1,7 +1,7 @@
 // Automatic checks for the redesigned Other Financials page's numbers (Step 57). Made-up numbers only.
 
 import { describe, expect, it } from 'vitest'
-import { accountFilterCounts, cashOnHand, debtPayoff, filterAccounts, firstRatio, gapCrossing, goalCounts, goalPercent, goalState, monthAfter, needsALook, netWorthStory, netWorthStreak, parseMonth, registerGroups, registerTotals, sortAccounts } from './financeOverview'
+import { accountFilterCounts, cashOnHand, debtPayoff, filterAccounts, firstRatio, gapCrossing, goalCounts, goalPercent, goalState, monthAfter, needsALook, netWorthStory, netWorthStreak, parseMonth, registerGroups, registerTotals, savingsSplit, sortAccounts } from './financeOverview'
 
 const TODAY = '2026-12-08'
 const debt = (debts, summary = {}) => ({ summary: { projectionStarts: 'Jan 2027', ...summary }, debts, milestones: [] })
@@ -164,5 +164,25 @@ describe('the Net worth tab (Step 59)', () => {
     const one = netWorthStory({ ...nw, liabilities: 9000, history: months.slice(0, 1) })
     expect(one).toEqual(['The biggest part of what you own is Retirement (67%).', 'The biggest part of what you owe is Auto loans (78%).', 'For every $1 you own, you owe $1.21.'])
     expect(netWorthStory(null)).toEqual([])
+  })
+})
+
+describe('the Savings tab (Step 60)', () => {
+  const accounts = [
+    { name: 'Rainy Day', balance: 1500, contributions: 1200, interest: 20.1, goal: 'Cushion' },
+    { name: 'Vacation', balance: 250.25, contributions: -50, interest: 1.15 },
+    { name: 'New', balance: 100 },
+  ]
+
+  it('splits each balance into January, added and interest', () => {
+    const { rows, totals } = savingsSplit(accounts)
+    expect(rows[0]).toMatchObject({ start: 279.9, added: 1200, interest: 20.1, tookOut: false, parts: { start: 279.9, added: 1200, interest: 20.1 } })
+    expect(rows[1]).toMatchObject({ start: 299.1, added: -50, tookOut: true, parts: { start: 249.1, added: 0, interest: 1.15 } })
+    expect(rows[2]).toMatchObject({ start: null, parts: null })
+    expect(totals).toMatchObject({ balance: 1850.25, start: 579, added: 1150, interest: 21.25, shares: { start: 33, added: 66, interest: 1 } })
+  })
+
+  it('copes with nothing to show', () => {
+    expect(savingsSplit([]).totals).toMatchObject({ balance: null, start: null, shares: null })
   })
 })

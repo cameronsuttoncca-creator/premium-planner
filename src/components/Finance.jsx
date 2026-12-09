@@ -25,6 +25,7 @@ import {
   netWorthStory,
   registerGroups,
   registerTotals,
+  savingsSplit,
   sortAccounts,
 } from '../lib/financeOverview'
 import { GapChart } from './GapChart'
@@ -883,62 +884,120 @@ const sumOf = (list, field) => {
   return have.length ? have.reduce((c, a) => c + Math.round(a[field] * 100), 0) / 100 : null
 }
 
+/** A bar split into what was there in January (navy), what you added (gold) and interest (green). */
+function SplitBar({ parts, label, big }) {
+  const sum = parts.start + parts.added + parts.interest
+  if (!(sum > 0)) return <span className={`of-split ${big ? 'is-big' : ''}`} aria-hidden="true" />
+  return (
+    <span className={`of-split ${big ? 'is-big' : ''}`} role="img" aria-label={label}>
+      {['start', 'added', 'interest'].map((k) =>
+        parts[k] > 0 ? <span key={k} className={`is-${k}`} style={{ flexGrow: parts[k] }} /> : null,
+      )}
+    </span>
+  )
+}
+
 function SavingsTab({ savings }) {
   if (!savings) return <Missing what="savings" />
   const n = savings.accounts.length
-  const added = sumOf(savings.accounts, 'contributions')
+  const { rows, totals } = savingsSplit(savings.accounts)
   const perMonth = sumOf(savings.accounts, 'perMonth')
+  const total = savings.total ?? totals.balance
+  const barLabel = (r) =>
+    `${r.name}: ${whole(r.start)} already there in January, ${r.added == null ? 'nothing recorded' : `${r.added < 0 ? '−' : '+'}${whole(Math.abs(r.added))}`} added, ${money(r.interest ?? 0)} interest`
+  const tookOut = rows.filter((r) => r.tookOut)
   return (
     <div data-testid="savings-tab">
-      <Hero
-        eyebrow="Savings"
-        value={formatMoney(savings.total)}
-        valueTestId="stat-total-savings"
-        sub={`In ${n} savings ${n === 1 ? 'account' : 'accounts'}`}
-        facts={[
-          { label: 'Interest this year', value: formatMoney(savings.interest), testId: 'stat-savings-interest' },
-          ...(added != null ? [{ label: 'Added this year', value: whole(added), testId: 'stat-savings-added' }] : []),
-          ...(perMonth != null ? [{ label: 'Average a month', value: whole(perMonth), testId: 'stat-savings-month' }] : []),
-        ]}
-      />
-      <ul className="of-cards of-two">
-        {savings.accounts.map((a) => {
-          const pct = a.goalPercent ?? (a.goalTarget ? Math.round(((a.balance ?? 0) / a.goalTarget) * 100) : null)
-          return (
-            <li key={a.name} className="bl-card of-card" data-testid="savings-card">
-              <div className="of-card-top">
-                <span className="of-card-title">{a.name}</span>
-                <span className="of-card-big">{money(a.balance)}</span>
+      <section className="bl-card of-sv-top" aria-label="Savings">
+        <div className="of-sv-head">
+          <div>
+            <p className="bl-eyebrow">
+              Savings · {n} {n === 1 ? 'account' : 'accounts'}
+            </p>
+            <p className="of-sv-total" data-testid="stat-total-savings">
+              {money(total)}
+            </p>
+            <p className="bl-muted">
+              Here&apos;s how it got there this year{perMonth != null ? ` · about ${whole(perMonth)} a month added on average` : ''}.
+            </p>
+          </div>
+          <dl className="of-sv-facts">
+            {totals.start != null && (
+              <div>
+                <dt>
+                  <i className="of-sv-key is-start" aria-hidden="true" />
+                  Already there in January
+                </dt>
+                <dd data-testid="stat-savings-start">{whole(totals.start)}</dd>
               </div>
-              {a.goal ? (
-                <div className="of-meter" data-testid="savings-goal">
-                  <p className="bl-meter-foot">
-                    <span>Goal: {a.goal}</span>
-                    <span>
-                      {pct != null ? `${pct}%` : ''}
-                      {a.goalTarget != null ? ` of ${formatMoney(a.goalTarget, { whole: true })}` : ''}
-                    </span>
-                  </p>
-                  {pct != null && (
-                    <div className="progress-track" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${a.goal} progress`}>
-                      <div className="progress-fill" style={{ width: `${clamp(pct)}%` }} />
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <p className="bl-muted">No goal linked</p>
-              )}
-              {(a.contributions != null || a.interest != null || a.perMonth != null) && (
-                <dl className="of-facts of-facts-3">
-                  {a.contributions != null && <Fact label="Added this year" value={formatMoney(a.contributions)} tone={a.contributions < 0 ? 'neg' : null} />}
-                  {a.perMonth != null && <Fact label="Average a month" value={formatMoney(a.perMonth)} tone={a.perMonth < 0 ? 'neg' : null} />}
-                  {a.interest != null && <Fact label="Interest this year" value={formatMoney(a.interest)} />}
-                </dl>
-              )}
+            )}
+            {totals.added != null && (
+              <div>
+                <dt>
+                  <i className="of-sv-key is-added" aria-hidden="true" />
+                  You added
+                </dt>
+                <dd className={totals.added < 0 ? 'bl-neg' : undefined} data-testid="stat-savings-added">
+                  {totals.added < 0 ? signed(totals.added).replace('.00', '') : whole(totals.added)}
+                </dd>
+              </div>
+            )}
+            {totals.interest != null && (
+              <div>
+                <dt>
+                  <i className="of-sv-key is-interest" aria-hidden="true" />
+                  Interest paid you
+                </dt>
+                <dd data-testid="stat-savings-interest">{money(totals.interest)}</dd>
+              </div>
+            )}
+          </dl>
+        </div>
+        {totals.shares && (
+          <>
+            <SplitBar
+              big
+              parts={totals.parts}
+              label={`${totals.shares.start}% was already there in January, ${totals.shares.added}% you put in, ${totals.shares.interest}% interest`}
+            />
+            <p className="of-sv-shares" data-testid="savings-shares">
+              <span>{totals.shares.start}% was already there</span>
+              <span>{totals.shares.added}% you put in</span>
+              <span>{totals.shares.interest}% interest</span>
+            </p>
+          </>
+        )}
+      </section>
+      <section className="bl-card" aria-labelledby="sv-by-account">
+        <h2 className="of-card-title" id="sv-by-account">
+          By account
+        </h2>
+        <ul className="of-sv-list">
+          {rows.map((r) => (
+            <li key={r.name} className="of-sv-row" data-testid="savings-row">
+              <div className="of-sv-name">
+                <b>{r.name}</b>
+                <span className="bl-muted">{r.goal ? `for ${r.goal}` : 'no goal linked'}</span>
+              </div>
+              {r.parts ? <SplitBar parts={r.parts} label={barLabel(r)} /> : <span className="of-split is-empty bl-muted">No activity recorded this year</span>}
+              <span className="of-sv-num of-sv-start">{r.start != null ? `${whole(r.start)} in Jan` : ''}</span>
+              <span className={`of-sv-num of-sv-added ${r.tookOut ? 'is-neg' : ''}`}>
+                {r.added != null ? `${r.added < 0 ? '−' : '+'}${whole(Math.abs(r.added))} you` : ''}
+              </span>
+              <span className="of-sv-num of-sv-interest">{r.interest != null ? `+${money(r.interest)} interest` : ''}</span>
+              <b className="of-sv-num of-sv-balance">{money(r.balance)}</b>
             </li>
-          )
-        })}
-      </ul>
+          ))}
+        </ul>
+        {tookOut.length > 0 && (
+          <p className="bl-muted of-sv-note" data-testid="savings-took-out">
+            {tookOut
+              .map((r) => `${r.name}: you took out ${whole(Math.abs(r.added))} more than you put in this year`)
+              .join('. ')}
+            , so {tookOut.length === 1 ? 'its bar shows' : 'their bars show'} only what&apos;s left.
+          </p>
+        )}
+      </section>
     </div>
   )
 }
