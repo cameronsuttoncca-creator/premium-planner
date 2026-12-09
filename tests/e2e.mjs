@@ -3778,49 +3778,77 @@ await step('Other Financials: the Investments tab is an accordion: a row per acc
   assert.equal(await brokerage.getByTestId('investment-panel').count(), 0)
 })
 
-await step('Monthly Report: its own page shows the spreadsheet\'s report as cards, with the key figures on top', async () => {
+await step('Monthly Report: the Month view (Step 64) is a scoreboard — four figures against last month, the budget lines, income and insights', async () => {
   await page.locator('.nav-item', { hasText: 'Monthly Report' }).click()
   await page.getByRole('heading', { name: 'Monthly Report: March 2027', level: 1 }).waitFor()
-  assert.equal(await page.getByTestId('stat-report-income').textContent(), 'Income$1,000.00')
-  assert.equal(await page.getByTestId('stat-report-spending').textContent(), 'Spending$300.00')
-  assert.equal(await page.getByTestId('stat-report-net').textContent(), 'Net cash flow$700.00')
-  assert.equal(await page.getByTestId('stat-report-rate').textContent(), 'Savings rate70.0%')
+  // Net cash flow and the savings rate have no prior-month column in this sheet, so last month's are worked out.
+  assert.equal(await page.getByTestId('stat-report-income').textContent(), 'Came in$1,000.00Last month $900.00▲ better by $100')
+  assert.equal(await page.getByTestId('stat-report-spending').textContent(), 'Went out$300.00Last month $450.00▲ better by $150')
+  assert.equal(await page.getByTestId('stat-report-net').textContent(), 'Kept$700.00Last month $450.00▲ better by $250')
+  assert.equal(await page.getByTestId('stat-report-rate').textContent(), 'Savings rate70.0%Last month 50.0%▲ better by 20.0 pts')
+  assert.match(await page.getByTestId('stat-report-net').getAttribute('class'), /is-kept/)
   const sections = page.getByTestId('report-section')
-  assert.deepEqual(await sections.locator('h2').allTextContents(), ['Income summary', 'Expense summary', 'Budget comparison (top categories)', 'Savings report', 'Insights'])
-  const budget = sections.filter({ hasText: 'Budget comparison' })
-  assert.deepEqual(await budget.locator('thead th').allTextContents(), ['Category', 'Actual', 'Budget', 'Status'])
-  assert.match(await budget.locator('.goal-status.tone-danger').textContent(), /Over Budget/)
-  assert.match(await budget.getByTestId('report-row').last().getAttribute('class'), /is-total/)
-  assert.deepEqual(await sections.filter({ hasText: 'Insights' }).locator('li').allTextContents(), ['Cash flow: up $250 vs last month.', 'Budget: Snacks is over budget.'])
+  assert.deepEqual(await sections.locator('h2').allTextContents(), [
+    'Budget, category by category',
+    'Where the money came from',
+    'Worth knowing',
+    'Expense summary',
+    'Savings report',
+  ])
+  // Budget lines: a dot per line (red when over), the tally, and the "All categories" total on its own.
+  assert.equal(await page.getByTestId('budget-tally').textContent(), '1 over · from Budget comparison')
+  const line = page.getByTestId('budget-line')
+  assert.deepEqual(await line.allTextContents(), ['Snacks$50 of $40$10 over'])
+  assert.match(await line.first().getAttribute('class'), /is-over/)
+  assert.equal(await page.getByTestId('budget-total').textContent(), 'All categories$300 of $400')
+  // Income: this month, last month and the change.
+  const income = sections.filter({ hasText: 'Where the money came from' })
+  assert.deepEqual(await income.locator('thead th').allTextContents(), ['', 'This Month', 'Prior Month', 'Change'])
+  assert.deepEqual(await sections.filter({ hasText: 'Worth knowing' }).locator('li').allTextContents(), ['Cash flow: up $250 vs last month.', 'Budget: Snacks is over budget.'])
   await page.getByText(/Prepared March 3, 2027\. To see a different month/).waitFor()
-  // On a computer: short tables sit two across; wide ones take the full width
-  const grid = await page.locator('.report-grid').boundingBox()
-  const half = await sections.filter({ hasText: 'Insights' }).boundingBox()
-  assert.ok(half.width < grid.width * 0.6, 'Insights takes half the width')
   await page.setViewportSize({ width: 1600, height: 900 })
   await page.screenshot({ path: `${OUT}/99-monthly-report-wide.png`, fullPage: true })
   await page.setViewportSize({ width: 1280, height: 820 })
+  // Budget on the left, income and insights on the right.
+  const budgetBox = await sections.first().boundingBox()
+  const incomeBox = await income.boundingBox()
+  assert.ok(incomeBox.x > budgetBox.x + budgetBox.width - 1, 'income sits to the right of the budget')
   await page.screenshot({ path: `${OUT}/68-monthly-report.png`, fullPage: true })
   // A change in the spreadsheet shows after Refresh now.
   fakeSheet.reportRows[5][2] = '$1,100.00'
   fakeSheet.reportRows[6][2] = '$1,100.00'
   await page.getByRole('button', { name: 'Refresh now' }).click()
   await page.getByTestId('stat-report-income').getByText('$1,100.00').waitFor()
+  assert.match(await page.getByTestId('stat-report-income').textContent(), /better by \$200$/)
   await goFinance()
   await financeTab('Savings', 'savings-tab')
 })
 
-await step('Monthly Report: the Year view shows the Annual Financial Summary', async () => {
+await step('Monthly Report: the Year view (Step 64) shows four cards, income and spending as paired bars, and the tables', async () => {
   await page.locator('.nav-item', { hasText: 'Monthly Report' }).click()
   await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Year' }).click()
   await page.getByRole('heading', { name: 'Year summary: 2027', level: 1 }).waitFor()
-  assert.equal(await page.getByTestId('stat-year-income').textContent(), 'Income$3,005')
-  assert.equal(await page.getByTestId('stat-year-rate').textContent(), 'Savings rate3.5%')
-  assert.match(await page.getByTestId('year-snapshot').textContent(), /Net worth \(live\)-\$1,000Investments & retirement\$1,500/)
+  assert.equal(await page.getByTestId('stat-year-income').textContent(), 'Income so far$3,005Last year $2,000')
+  assert.equal(await page.getByTestId('stat-year-spending').textContent(), 'Spending so far$2,9003 months · $967 a month')
+  assert.equal(await page.getByTestId('stat-year-net').textContent(), 'Kept$1053.5% savings rate')
+  assert.equal(await page.getByTestId('stat-year-best').textContent(), 'Best monthFeb$205 kept')
+  // Twelve months on the chart; the three with numbers have bars and a pill (red when more went out than came in).
+  const chart = page.getByTestId('year-chart')
+  assert.equal(await chart.getByTestId('year-chart-month').count(), 12)
+  assert.equal(await chart.locator('.rp-bars-in').count(), 3)
+  assert.deepEqual(await chart.locator('.rp-pill text').allTextContents(), ['+$200', '+$205', '−$300'])
+  assert.equal(await chart.locator('.rp-pill.is-neg').count(), 1)
+  assert.match(await chart.locator('svg').getAttribute('aria-label'), /Mar in \$900, out \$1,200, short \$300/)
+  // The arrow keys step through the months.
+  await chart.locator('svg').focus()
+  assert.equal(await page.getByTestId('year-tooltip').textContent(), 'MarIn $900 · Out $1,200Spent $300 more than came in')
+  await page.keyboard.press('ArrowLeft')
+  assert.equal(await page.getByTestId('year-tooltip').textContent(), 'FebIn $1,105 · Out $900Kept $205')
+  await page.keyboard.press('Escape')
+  assert.equal(await page.getByTestId('year-tooltip').count(), 0)
   const sections = page.getByTestId('year-section')
-  assert.deepEqual(await sections.locator('h2').allTextContents(), ['Month by month', 'This year vs last year', 'Spending by category'])
-  // Months that haven't happened yet are left out.
-  assert.deepEqual(await sections.first().locator('thead th').allTextContents(), ['Metric', 'Jan', 'Feb', 'Mar', 'Year Total', 'Monthly Avg'])
+  assert.deepEqual(await sections.locator('h2').allTextContents(), ['This year vs last year', 'Where it went'])
+  assert.match(await page.getByTestId('year-snapshot').textContent(), /Net worth \(live\)-\$1,000Investments & retirement\$1,500/)
   await page.screenshot({ path: `${OUT}/81-report-year.png`, fullPage: true })
   await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Month' }).click()
   await page.getByRole('heading', { name: /Monthly Report: March 2027/, level: 1 }).waitFor()
@@ -3931,11 +3959,18 @@ await step('Other Financials: phone layout fits the screen', async () => {
   await page.getByRole('button', { name: 'More pages' }).click()
   await page.locator('.sidebar .nav-item', { hasText: 'Monthly Report' }).click()
   await page.getByTestId('report-section').first().waitFor()
+  // The four figures go two across.
+  const scoreTops = await Promise.all(['stat-report-income', 'stat-report-spending', 'stat-report-net'].map(async (id) => (await page.getByTestId(id).boundingBox()).y))
+  assert.ok(Math.abs(scoreTops[0] - scoreTops[1]) < 2 && scoreTops[2] > scoreTops[0] + 20, 'figures sit two across')
   const report = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   assert.ok(report <= 0, `the report is ${report}px too wide`)
   await page.screenshot({ path: `${OUT}/69-report-phone.png` })
   await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Year' }).click()
   await page.getByTestId('year-summary').waitFor()
+  // On a phone: the cards go two across and the chart labels each month with one letter.
+  const cardTops = await Promise.all(['stat-year-income', 'stat-year-spending', 'stat-year-net'].map(async (id) => (await page.getByTestId(id).boundingBox()).y))
+  assert.ok(Math.abs(cardTops[0] - cardTops[1]) < 2 && cardTops[2] > cardTops[0] + 20, 'year cards sit two across')
+  assert.deepEqual((await page.locator('.rp-bars-label').allTextContents()).slice(0, 3), ['J', 'F', 'M'])
   const yearReport = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   assert.ok(yearReport <= 0, `the year summary is ${yearReport}px too wide`)
   await page.screenshot({ path: `${OUT}/87-report-year-phone.png` })
