@@ -20,6 +20,7 @@ import {
   firstRatio,
   gapCrossing,
   goalState,
+  investmentRows,
   isOwed,
   needsALook,
   netWorthStory,
@@ -1110,79 +1111,118 @@ function GoalsTab({ goals }) {
 
 const formatShares = (n) => n.toLocaleString(undefined, { maximumFractionDigits: 4 })
 
+const INVEST_COLORS = 6 // colours cycle after this many accounts
+
 function InvestmentsTab({ investments }) {
+  const { rows, total, added, openFirst } = investmentRows(investments, todayKey())
+  const [open, setOpen] = useState(() => new Set(openFirst ? [openFirst] : []))
   if (!investments) return <Missing what="investment" />
-  const added = sumOf(investments.accounts, 'contributions')
+  const toggle = (name) =>
+    setOpen((was) => {
+      const next = new Set(was)
+      if (next.has(name)) next.delete(name)
+      else next.add(name)
+      return next
+    })
   return (
     <div data-testid="investments-tab">
-      <Hero
-        eyebrow="Investments & retirement"
-        value={formatMoney(investments.total)}
-        valueTestId="stat-investments"
-        sub="Balances you type in from your broker; they don't follow the market by themselves"
-        facts={[
-          { label: 'Accounts', value: String(investments.accounts.length), testId: 'stat-investment-accounts' },
-          ...(added != null ? [{ label: 'Added this year', value: formatMoney(added), testId: 'stat-investments-added' }] : []),
-          { label: 'Holdings', value: String(investments.holdings.length), testId: 'stat-holdings' },
-        ]}
-      />
-      <ul className="of-cards of-two">
-        {investments.accounts.map((a) => {
-          const holds = investments.holdings.filter((h) => h.account === a.name)
-          const share = pctOf(a.balance ?? 0, investments.total)
-          return (
-            <li key={a.name} className="bl-card of-card" data-testid="investment-card">
-              <div className="of-card-top">
-                <div className="of-card-name">
-                  <span className="of-card-title">{a.name}</span>
-                  {(a.institution || a.type) && <span className="of-sub">{[a.institution, a.type].filter(Boolean).join(' · ')}</span>}
-                </div>
-                <span className="of-card-big">{money(a.balance)}</span>
-              </div>
-              {investments.accounts.length > 1 && (
-                <div className="of-meter">
-                  <p className="bl-meter-foot">
-                    <span>Share of your investments</span>
-                    <span>{share}%</span>
-                  </p>
-                  <span className="of-bd-bar is-gold" aria-hidden="true">
-                    <span style={{ width: `${clamp(share)}%` }} />
-                  </span>
-                </div>
-              )}
-              {holds.length > 0 && (
-                <table className="of-table of-holdings" aria-label={`What ${a.name} holds`}>
-                  <thead>
-                    <tr>
-                      <th scope="col">Holds</th>
-                      <th scope="col" className="num">
-                        Shares
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {holds.map((h) => (
-                      <tr key={`${h.ticker}-${h.name}`} data-testid="holding">
-                        <td>
-                          {h.ticker && <span className="holding-ticker">{h.ticker}</span>} <span className="holding-name">{h.name}</span>
-                        </td>
-                        <td className="num">{h.shares != null ? formatShares(h.shares) : '—'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-              {(a.updated || a.contributions != null) && (
-                <dl className="of-facts">
-                  <Fact label="Added this year" value={money(a.contributions)} />
-                  {a.updated && <Fact label="Balance updated" value={a.updated} />}
-                </dl>
-              )}
-              {a.notes && <p className="of-note">Note: {a.notes}</p>}
-            </li>
-          )
-        })}
-      </ul>
+      <section className="bl-card of-inv" aria-label="Investments and retirement">
+        <div className="of-inv-head">
+          <div>
+            <p className="bl-eyebrow">Investments &amp; retirement</p>
+            <p className="of-inv-total" data-testid="stat-investments">
+              {money(total)}
+            </p>
+          </div>
+          <p className="bl-muted of-inv-sub" data-testid="stat-investments-added">
+            {added != null ? `${added < 0 ? '−' : '+'}${whole(Math.abs(added))} added this year · ` : ''}balances you type in
+          </p>
+        </div>
+        {rows.length > 1 && total > 0 && (
+          <span className="of-inv-bar" aria-hidden="true">
+            {rows.map((r, i) =>
+              r.balance > 0 ? <span key={r.name} className={`is-c${i % INVEST_COLORS}`} style={{ flexGrow: r.balance }} /> : null,
+            )}
+          </span>
+        )}
+        {rows.length === 0 ? (
+          <p className="bl-muted">No investment accounts listed yet.</p>
+        ) : (
+          <ul className="of-inv-list">
+            {rows.map((r, i) => {
+              const isOpen = open.has(r.name)
+              const panel = `inv-${i}`
+              return (
+                <li key={r.name} className={`of-inv-row ${isOpen ? 'is-open' : ''}`} data-testid="investment-row">
+                  <button type="button" className="of-inv-toggle" aria-expanded={isOpen} aria-controls={panel} onClick={() => toggle(r.name)}>
+                    <span className="of-inv-caret" aria-hidden="true">
+                      {isOpen ? '▾' : '▸'}
+                    </span>
+                    <i className={`of-inv-key is-c${i % INVEST_COLORS}`} aria-hidden="true" />
+                    <span className="of-inv-name">
+                      <b>{r.name}</b>
+                      <span className="bl-muted">
+                        {[r.institution, r.updated && `updated ${r.updated}`].filter(Boolean).map((t, n) => (
+                          <span key={n} className={n === 1 && r.stale ? 'of-inv-stale' : undefined}>
+                            {n ? ' · ' : ''}
+                            {t}
+                          </span>
+                        ))}
+                      </span>
+                    </span>
+                    <span className="of-inv-share">{r.share != null && rows.length > 1 ? `${r.share}%` : ''}</span>
+                    <b className="of-inv-bal">{money(r.balance)}</b>
+                  </button>
+                  {isOpen && (
+                    <div className="of-inv-panel" id={panel} data-testid="investment-panel">
+                      <dl className="of-inv-facts">
+                        <div>
+                          <dt>Type</dt>
+                          <dd>{r.type || '—'}</dd>
+                        </div>
+                        <div>
+                          <dt>Added this year</dt>
+                          <dd>
+                            <b>{r.contributions != null ? `${r.contributions < 0 ? '−' : '+'}${money(Math.abs(r.contributions))}` : '—'}</b>
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>Notes</dt>
+                          <dd>{r.notes || '—'}</dd>
+                        </div>
+                      </dl>
+                      {r.holdings.length === 0 ? (
+                        <p className="bl-muted of-inv-none">No holdings listed</p>
+                      ) : (
+                        <table className="of-table of-holdings" aria-label={`What ${r.name} holds`}>
+                          <thead>
+                            <tr>
+                              <th scope="col">Ticker</th>
+                              <th scope="col">Fund</th>
+                              <th scope="col" className="num">
+                                Shares
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {r.holdings.map((h) => (
+                              <tr key={`${h.ticker}-${h.name}`} data-testid="holding">
+                                <td className="holding-ticker">{h.ticker || '—'}</td>
+                                <td className="holding-name">{h.name || '—'}</td>
+                                <td className="num">{h.shares != null ? formatShares(h.shares) : '—'}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      )}
+                    </div>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
     </div>
   )
 }

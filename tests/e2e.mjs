@@ -3750,17 +3750,32 @@ await step('Other Financials: the Savings tab shows where the money came from (J
   await page.screenshot({ path: `${OUT}/61-savings.png`, fullPage: true })
 })
 
-await step('Other Financials: the Investments tab shows each account, its balance and what it holds', async () => {
+await step('Other Financials: the Investments tab is an accordion: a row per account that opens to show its holdings', async () => {
   await financeTab('Investments', 'investments-tab')
   assert.equal(await page.getByTestId('stat-investments').textContent(), '$1,300.75')
-  assert.equal(await page.getByTestId('stat-investments-added').textContent(), 'Added this year$300.00')
-  const cards = page.getByTestId('investment-card')
-  assert.equal(await cards.count(), 2)
-  const ira = cards.filter({ hasText: 'Test IRA' })
-  assert.match(await ira.textContent(), /Test IRATest Broker · Roth IRA\$1,200\.25/)
-  assert.deepEqual(await ira.getByTestId('holding').allTextContents(), ['BBB Made-up World Fund12.5', 'CCC Made-up Stock Fund3.25'])
-  assert.match(await ira.textContent(), /Balance updated11\/02\/2026.*Max out yearly/)
+  assert.equal(await page.getByTestId('stat-investments-added').textContent(), '+$300 added this year · balances you type in')
+  const rows = page.getByTestId('investment-row')
+  assert.equal(await rows.count(), 2)
+  const brokerage = rows.filter({ hasText: 'Test Brokerage' })
+  const ira = rows.filter({ hasText: 'Test IRA' })
+  // The biggest account starts open; the others start closed.
+  assert.equal(await ira.getByRole('button').getAttribute('aria-expanded'), 'true')
+  assert.equal(await brokerage.getByRole('button').getAttribute('aria-expanded'), 'false')
+  assert.equal(await brokerage.getByTestId('investment-panel').count(), 0)
+  assert.match(await ira.getByRole('button').textContent(), /Test IRATest Broker · updated 11\/02\/202692\.3%\$1,200\.25/)
+  // A balance not updated for more than 14 days is marked.
+  assert.equal(await ira.locator('.of-inv-stale').textContent(), ' · updated 11/02/2026')
+  const panel = ira.getByTestId('investment-panel')
+  assert.equal(await panel.locator('.of-inv-facts').textContent(), 'TypeRoth IRAAdded this year+$300.00NotesMax out yearly')
+  assert.deepEqual(await panel.getByTestId('holding').allTextContents(), ['BBBMade-up World Fund12.5', 'CCCMade-up Stock Fund3.25'])
+  // Opening another row keeps the first open; clicking again closes it.
+  await brokerage.getByRole('button').click()
+  assert.deepEqual(await brokerage.getByTestId('holding').allTextContents(), ['AAAMade-up Bond Fund0.15'])
+  assert.equal(await brokerage.locator('.of-inv-facts').textContent(), 'TypeTaxable BrokerageAdded this year—Notes—')
+  assert.equal(await ira.getByTestId('investment-panel').count(), 1)
   await page.screenshot({ path: `${OUT}/67-investments.png`, fullPage: true })
+  await brokerage.getByRole('button').click()
+  assert.equal(await brokerage.getByTestId('investment-panel').count(), 0)
 })
 
 await step('Monthly Report: its own page shows the spreadsheet\'s report as cards, with the key figures on top', async () => {

@@ -3,6 +3,7 @@
 // Everything is worked out from what was read from the spreadsheet; nothing is saved.
 
 import { formatMoney } from './money'
+import { parseDate } from './budget'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const cents = (n) => Math.round(n * 100) / 100
@@ -326,4 +327,40 @@ export const BOARD_COLUMNS = [
 export function goalBoard(goals) {
   const items = (goals?.items ?? []).map((g) => ({ ...g, state: goalState(g), pct: goalPercent(g) }))
   return BOARD_COLUMNS.map((c) => ({ ...c, goals: items.filter((g) => g.state === c.state) }))
+}
+
+// ---------- The Investments tab: an accordion (Step 63) ----------
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** Whole days from a sheet date ("11/02/2026" or "2026-11-02") to `today` ("YYYY-MM-DD"), or null. */
+export function daysFrom(sheetDate, today) {
+  const key = parseDate(sheetDate)
+  if (!key || !today) return null
+  const [y1, m1, d1] = key.split('-').map(Number)
+  const [y2, m2, d2] = today.split('-').map(Number)
+  return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / DAY_MS)
+}
+
+/**
+ * Each investment account with its share of the total, its holdings, and how old its balance is.
+ * `openFirst` is the name of the biggest account (the row that starts open).
+ */
+export function investmentRows(investments, today) {
+  const accounts = investments?.accounts ?? []
+  const holdings = investments?.holdings ?? []
+  const total = investments?.total ?? accounts.reduce((s, a) => s + (a.balance ?? 0), 0)
+  const rows = accounts.map((a) => {
+    const days = daysFrom(a.updated, today)
+    return {
+      ...a,
+      share: total > 0 && a.balance != null ? Math.round((a.balance / total) * 1000) / 10 : null,
+      holdings: holdings.filter((h) => h.account === a.name),
+      daysSince: days,
+      stale: days != null && days > STALE_DAYS,
+    }
+  })
+  const biggest = rows.filter((r) => r.balance != null).sort((a, b) => b.balance - a.balance)[0]
+  const added = rows.some((r) => r.contributions != null) ? cents(rows.reduce((s, r) => s + (r.contributions ?? 0), 0)) : null
+  return { rows, total, added, openFirst: biggest?.name ?? null }
 }

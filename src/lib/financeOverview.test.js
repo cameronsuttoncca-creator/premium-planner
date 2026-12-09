@@ -1,7 +1,7 @@
 // Automatic checks for the redesigned Other Financials page's numbers (Step 57). Made-up numbers only.
 
 import { describe, expect, it } from 'vitest'
-import { accountFilterCounts, cashOnHand, debtPayoff, filterAccounts, firstRatio, gapCrossing, goalBoard, goalCounts, goalPercent, goalState, monthAfter, needsALook, netWorthStory, netWorthStreak, parseMonth, registerGroups, registerTotals, savingsSplit, sortAccounts } from './financeOverview'
+import { accountFilterCounts, cashOnHand, daysFrom, debtPayoff, filterAccounts, firstRatio, gapCrossing, goalBoard, goalCounts, goalPercent, goalState, investmentRows, monthAfter, needsALook, netWorthStory, netWorthStreak, parseMonth, registerGroups, registerTotals, savingsSplit, sortAccounts } from './financeOverview'
 
 const TODAY = '2026-12-08'
 const debt = (debts, summary = {}) => ({ summary: { projectionStarts: 'Jan 2027', ...summary }, debts, milestones: [] })
@@ -207,5 +207,40 @@ describe('the Goals board (Step 62)', () => {
     ])
     expect(board[2].goals[0].pct).toBe(60)
     expect(goalBoard(null).every((c) => c.goals.length === 0)).toBe(true)
+  })
+})
+
+describe('the Investments accordion (Step 63)', () => {
+  const investments = {
+    total: 1300.75,
+    accounts: [
+      { name: 'Brokerage', balance: 100.5, contributions: null, updated: '11/01/2026' },
+      { name: 'IRA', balance: 1200.25, contributions: 300, updated: '2026-12-01' },
+      { name: 'Old', balance: null, updated: 'sometime' },
+    ],
+    holdings: [
+      { account: 'IRA', ticker: 'BBB', shares: 12.5 },
+      { account: 'Brokerage', ticker: 'AAA', shares: 0.15 },
+      { account: 'IRA', ticker: 'CCC', shares: 3.25 },
+    ],
+  }
+
+  it('counts days since a sheet date', () => {
+    expect(daysFrom('11/01/2026', '2026-12-09')).toBe(38)
+    expect(daysFrom('2026-12-09', '2026-12-09')).toBe(0)
+    expect(daysFrom('soon', '2026-12-09')).toBeNull()
+  })
+
+  it('gives each account its share, holdings and age, and opens the biggest', () => {
+    const { rows, total, added, openFirst } = investmentRows(investments, '2026-12-09')
+    expect(total).toBe(1300.75)
+    expect(added).toBe(300)
+    expect(openFirst).toBe('IRA')
+    expect(rows.map((r) => [r.name, r.share, r.holdings.map((h) => h.ticker), r.daysSince, r.stale])).toEqual([
+      ['Brokerage', 7.7, ['AAA'], 38, true],
+      ['IRA', 92.3, ['BBB', 'CCC'], 8, false],
+      ['Old', null, [], null, false],
+    ])
+    expect(investmentRows(null, '2026-12-09')).toEqual({ rows: [], total: 0, added: null, openFirst: null })
   })
 })
