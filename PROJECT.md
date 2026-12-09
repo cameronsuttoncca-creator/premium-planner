@@ -587,7 +587,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 61 | Dec 9, 2026 | Goals tab redesigned as a "pace check" (design 1): going in vs needed overall and per goal, with how much more each needs; 338 logic checks, 219 browser checks |
 | Step 62 | Dec 9, 2026 | Goals tab changed to the board (design 2): a column per status with a card per goal, replacing the pace check; 337 logic checks, 219 browser checks |
 | Step 63 | Dec 9, 2026 | Investments tab redesigned as an accordion (design 5): total, a bar by account, and a row per account that opens to its details and holdings; 339 logic checks, 219 browser checks |
-| Step 64 | Dec 9, 2026 | Monthly Report redesigned: Month view as a scoreboard (four figures against last month, budget dots, income, insights, other sections below) and Year view as paired bars (four cards, income vs spending per month with what was left, the two tables, snapshot); 346 logic checks, 219 browser checks | v0.65.0 |
+| Step 64 | Dec 9, 2026 | Monthly Report redesigned: Month view as a scoreboard (four figures against last month, budget dots, income, insights, other sections below) and Year view as paired bars (four cards, income vs spending per month with what was left, the two tables, snapshot); 346 logic checks, 219 browser checks |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
