@@ -1,7 +1,7 @@
 // Automatic checks for the redesigned Other Financials page's numbers (Step 57). Made-up numbers only.
 
 import { describe, expect, it } from 'vitest'
-import { accountFilterCounts, cashOnHand, debtPayoff, filterAccounts, firstRatio, gapCrossing, goalCounts, goalPace, goalPercent, goalState, monthAfter, needsALook, netWorthStory, netWorthStreak, parseMonth, registerGroups, registerTotals, savingsSplit, sortAccounts } from './financeOverview'
+import { accountFilterCounts, cashOnHand, debtPayoff, filterAccounts, firstRatio, gapCrossing, goalBoard, goalCounts, goalPercent, goalState, monthAfter, needsALook, netWorthStory, netWorthStreak, parseMonth, registerGroups, registerTotals, savingsSplit, sortAccounts } from './financeOverview'
 
 const TODAY = '2026-12-08'
 const debt = (debts, summary = {}) => ({ summary: { projectionStarts: 'Jan 2027', ...summary }, debts, milestones: [] })
@@ -187,34 +187,25 @@ describe('the Savings tab (Step 60)', () => {
   })
 })
 
-describe('the Goals tab pace check (Step 61)', () => {
-  const goals = {
-    items: [
-      { name: 'Cushion', target: 3000, current: 1500, remaining: 1500, monthly: 100, needed: 250, percent: 50, status: 'Behind', targetDate: '06/01/2027' },
-      { name: 'Trip', target: 1500, current: 900, monthly: 50, needed: 48, status: 'On Track' },
-      { name: 'Laptop', target: 1200, current: 1200, monthly: 100, needed: 0, percent: 100, status: 'Complete' },
-      { name: 'Gift', target: 500, status: 'Not Funded', needed: 63 },
-      { name: 'Car', target: 8000, current: 2000, monthly: 170 },
-    ],
-  }
-
-  it('compares what goes in with what each goal needs', () => {
-    const { rows, totals, scale } = goalPace(goals)
-    expect(rows.map((r) => [r.name, r.going, r.needed, r.short])).toEqual([
-      ['Cushion', 100, 250, 150],
-      ['Trip', 50, 48, 0],
-      ['Laptop', 0, null, 0],
-      ['Gift', 0, 63, 63],
-      ['Car', 170, null, 0],
+describe('the Goals board (Step 62)', () => {
+  it('sorts goals into columns by status', () => {
+    const goals = {
+      items: [
+        { name: 'Cushion', target: 3000, current: 1500, percent: 50, status: 'Behind' },
+        { name: 'Trip', target: 1500, current: 900, status: 'On Track' },
+        { name: 'Laptop', target: 1200, current: 1200, status: 'On Track' },
+        { name: 'Gift', target: 500, status: 'Not Funded' },
+        { name: 'Car', target: 8000, current: 2000 },
+      ],
+    }
+    const board = goalBoard(goals)
+    expect(board.map((c) => [c.title, c.goals.map((g) => g.name)])).toEqual([
+      ['Behind', ['Cushion']],
+      ['Not funded', ['Gift']],
+      ['On track', ['Trip', 'Car']],
+      ['Reached', ['Laptop']],
     ])
-    expect(rows[1].remaining).toBe(600)
-    expect(rows[2].reached).toBe(true)
-    // Reached goals don't count; Car has no Needed / Month, so it needs what's going in.
-    expect(totals).toEqual({ going: 320, needed: 531, short: 211 })
-    expect(scale).toBe(250)
-  })
-
-  it('copes with no goals', () => {
-    expect(goalPace(null)).toEqual({ rows: [], totals: { going: 0, needed: 0, short: 0 }, scale: 0 })
+    expect(board[2].goals[0].pct).toBe(60)
+    expect(goalBoard(null).every((c) => c.goals.length === 0)).toBe(true)
   })
 })

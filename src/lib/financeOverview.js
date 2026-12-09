@@ -313,38 +313,17 @@ export function savingsSplit(accounts = []) {
   return { rows, totals }
 }
 
-// ---------- The Goals tab: "pace check" (Step 61) ----------
+// ---------- The Goals tab: a board by status (Step 62) ----------
 
-/**
- * What's going into each goal a month (the Monthly Used column) against what it needs to make its
- * target date (Needed / Month). Reached goals need nothing more and aren't counted. A goal with no
- * Needed / Month figure counts as needing what's already going in (no line is drawn for it).
- * Returns { rows, totals: { going, needed, short }, scale } — `scale` is the biggest monthly figure, for bars.
- */
-export function goalPace(goals) {
-  const rows = (goals?.items ?? []).map((g) => {
-    const state = goalState(g)
-    const reached = state === 'reached'
-    const going = reached ? 0 : (g.monthly ?? 0)
-    const needed = reached ? null : (g.needed ?? null)
-    const remaining = g.remaining ?? (g.target != null ? Math.max(0, cents(g.target - (g.current ?? 0))) : null)
-    return {
-      name: g.name,
-      state,
-      reached,
-      percent: goalPercent(g),
-      current: g.current ?? null,
-      target: g.target ?? null,
-      remaining,
-      targetDate: g.targetDate || null,
-      going,
-      needed,
-      short: needed != null ? Math.max(0, cents(needed - going)) : 0,
-    }
-  })
-  const open = rows.filter((r) => !r.reached)
-  const going = cents(open.reduce((s, r) => s + r.going, 0))
-  const needed = cents(open.reduce((s, r) => s + (r.needed ?? r.going), 0))
-  const scale = Math.max(0, ...open.map((r) => Math.max(r.going, r.needed ?? 0)))
-  return { rows, totals: { going, needed, short: Math.max(0, cents(needed - going)) }, scale }
+export const BOARD_COLUMNS = [
+  { state: 'behind', title: 'Behind' },
+  { state: 'not-funded', title: 'Not funded' },
+  { state: 'on-track', title: 'On track' },
+  { state: 'reached', title: 'Reached' },
+]
+
+/** The goals sorted into columns by status (from the Status column, or reached at 100%), keeping the sheet's order in each. */
+export function goalBoard(goals) {
+  const items = (goals?.items ?? []).map((g) => ({ ...g, state: goalState(g), pct: goalPercent(g) }))
+  return BOARD_COLUMNS.map((c) => ({ ...c, goals: items.filter((g) => g.state === c.state) }))
 }

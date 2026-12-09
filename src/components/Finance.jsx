@@ -15,7 +15,7 @@ import {
   cashOnHand,
   debtPayoff,
   filterAccounts,
-  goalPace,
+  goalBoard,
   goalPercent,
   firstRatio,
   gapCrossing,
@@ -1005,112 +1005,103 @@ function SavingsTab({ savings }) {
 // ---------- Goals ----------
 
 
+/** One goal on the board: what's saved, a bar in its status colour, and its dates and amounts. */
+function GoalCard({ g }) {
+  const pct = g.pct
+  return (
+    <li className={`bl-card of-goal-card is-${g.state}`} data-testid="goal-card">
+      <b className="of-goal-name">{g.name}</b>
+      <span className="of-goal-acct bl-muted">{g.account || 'No account linked'}</span>
+      <p className="of-goal-amt">
+        <span className="of-goal-saved">{whole(g.current ?? 0)}</span>
+        <span className="bl-muted">of {whole(g.target)}</span>
+      </p>
+      <span
+        className="of-goal-bar"
+        role={pct != null ? 'progressbar' : undefined}
+        aria-valuenow={pct ?? undefined}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label={`${g.name} progress`}
+      >
+        <span style={{ width: `${clamp(pct ?? 0)}%` }} />
+      </span>
+      <div className="of-goal-facts">
+        {g.state === 'reached' ? (
+          <span className="bl-muted">Reached{g.notes ? ` · ${g.notes}` : ''}</span>
+        ) : g.state === 'not-funded' ? (
+          <>
+            {g.needed != null && (
+              <span>
+                Needs <b>{whole(g.needed)}</b> a month{g.targetDate ? ` to make ${g.targetDate}` : ''}
+              </span>
+            )}
+            <span className="bl-muted">Nothing going in yet</span>
+          </>
+        ) : (
+          <>
+            {(g.targetDate || g.estimate) && (
+              <span>
+                {g.targetDate ? `Target ${g.targetDate}` : ''}
+                {g.targetDate && g.estimate ? ' · ' : ''}
+                {g.estimate && (
+                  <>
+                    est. <b className={g.state === 'behind' ? 'bl-neg' : 'bl-pos'}>{g.estimate}</b>
+                  </>
+                )}
+              </span>
+            )}
+            {(g.monthly != null || g.needed != null) && (
+              <span className="bl-muted">
+                {g.monthly != null ? `${whole(g.monthly)} a month in` : ''}
+                {g.monthly != null && g.needed != null ? ' · ' : ''}
+                {g.needed != null ? `needs ${whole(g.needed)}` : ''}
+              </span>
+            )}
+          </>
+        )}
+        {g.notes && g.state !== 'reached' && <span className="bl-muted">{g.notes}</span>}
+      </div>
+    </li>
+  )
+}
+
 function GoalsTab({ goals }) {
   if (!goals) return <Missing what="goals" />
-  const { rows, totals, scale } = goalPace(goals)
-  const at = (n) => `${scale ? clamp((n / scale) * 100) : 0}%`
-  const enough = totals.short === 0
+  const board = goalBoard(goals)
+  const n = goals.items.length
   return (
     <div data-testid="goals-tab">
-      <section className="bl-card of-pace-top" aria-label="Pace check">
+      <div className="of-board-head">
         <div>
-          <p className="bl-eyebrow">Goals · pace check</p>
-          <h2 className="of-pace-title" data-testid="goals-pace">
-            You&apos;re putting in <b>{whole(totals.going)}</b> a month.
-            <br />
-            Your goals need <b className={enough ? undefined : 'bl-neg'}>{whole(totals.needed)}</b>.
-          </h2>
-          <p className="bl-muted" data-testid="goals-pace-note">
-            {rows.length === 0
-              ? 'No goals listed yet.'
-              : enough
-                ? 'That covers every goal: each one is on track for its target date.'
-                : `${whole(totals.short)} a month more would put every goal on track for its target date.`}
+          <p className="bl-eyebrow">Goals · {n}</p>
+          <p className="of-board-title" data-testid="stat-goals-saved">
+            {whole(goals.saved ?? 0)} saved of {whole(goals.target ?? 0)}
           </p>
         </div>
-        {totals.needed > 0 && (
-          <div className="of-pace-total">
-            <span
-              className="of-pace-bar"
-              role="img"
-              aria-label={`Going in ${whole(totals.going)} a month; needed ${whole(totals.needed)}${enough ? '' : `; short ${whole(totals.short)}`}`}
-            >
-              <span className="is-going" style={{ flexGrow: Math.min(totals.going, totals.needed) }} />
-              {!enough && <span className="is-short" style={{ flexGrow: totals.short }} />}
-            </span>
-            <p className="of-pace-legend">
-              <span>Going in {whole(totals.going)}</span>
-              {!enough && <span className="bl-neg">Short {whole(totals.short)}</span>}
-              <span>Needed {whole(totals.needed)}</span>
-            </p>
-          </div>
-        )}
-      </section>
-      {rows.length > 0 && (
-        <section className="bl-card" aria-labelledby="goals-each">
-          <h2 className="of-card-title" id="goals-each">
-            Each goal, a month at a time <small className="of-pace-key">bar = going in · line = needed</small>
-          </h2>
-          <ul className="of-pace-list">
-            {rows.map((r) => {
-              const short = r.short > 0
-              return (
-                <li key={r.name} className={`of-pace-row is-${r.state}`} data-testid="goal-row">
-                  <div className="of-pace-name">
-                    <b>{r.name}</b>
-                    <span className="bl-muted">
-                      {r.reached
-                        ? `Reached${r.targetDate ? ` · ${r.targetDate}` : ''}`
-                        : `${r.remaining != null ? `${whole(r.remaining)} to go` : 'Still to save'}${r.targetDate ? ` by ${r.targetDate}` : ''}`}
-                    </span>
-                    <span className="of-pace-progress bl-muted">
-                      {r.percent != null ? `${r.percent}% · ` : ''}
-                      {whole(r.current ?? 0)} of {whole(r.target)}
-                    </span>
-                  </div>
-                  {r.reached ? (
-                    <span className="of-pace-track is-done">Done — nothing more needed</span>
-                  ) : (
-                    <span
-                      className="of-pace-track"
-                      role="img"
-                      aria-label={`${r.name}: ${whole(r.going)} a month going in${r.needed != null ? `, ${whole(r.needed)} needed` : ''}`}
-                    >
-                      <span className={`of-pace-fill ${r.needed != null && !short ? 'is-enough' : ''}`} style={{ width: at(r.going) }} />
-                      {r.needed != null && <span className="of-pace-need" style={{ left: at(r.needed) }} />}
-                    </span>
-                  )}
-                  <span className="of-pace-amt">
-                    {r.reached ? '' : r.needed != null ? (
-                      <>
-                        {whole(r.going)} <span className="bl-muted">of {whole(r.needed)}</span>
-                      </>
-                    ) : (
-                      <>
-                        {whole(r.going)} <span className="bl-muted">a month</span>
-                      </>
-                    )}
-                  </span>
-                  <span className="of-pace-verdict">
-                    {r.reached ? (
-                      <span className="of-state is-reached">Reached</span>
-                    ) : short ? (
-                      <b className="bl-neg" title="More needed a month to make the target date">
-                        +{whole(r.short)}
-                      </b>
-                    ) : r.needed != null ? (
-                      <span className="of-state is-on-track">Enough</span>
-                    ) : r.going === 0 ? (
-                      <span className="of-state is-not-funded">Not funded</span>
-                    ) : null}
-                  </span>
-                </li>
-              )
-            })}
-          </ul>
-          {rows.some((r) => r.short > 0) && <p className="bl-muted of-pace-foot">The red + amount is how much more a month a goal needs to make its target date.</p>}
-        </section>
-      )}
+        <p className="bl-muted">Grouped by the Status column in your sheet</p>
+      </div>
+      <div className="of-board" data-testid="goals-board">
+        {board.map((c) => (
+          <section key={c.state} className={`of-board-col is-${c.state}`} aria-labelledby={`goals-col-${c.state}`} data-testid={`goals-col-${c.state}`}>
+            <h2 className="of-board-col-head" id={`goals-col-${c.state}`}>
+              <span>{c.title}</span>
+              <span className="of-board-count" aria-label={`${c.goals.length} ${c.goals.length === 1 ? 'goal' : 'goals'}`}>
+                {c.goals.length}
+              </span>
+            </h2>
+            {c.goals.length === 0 ? (
+              <p className="bl-muted of-board-none">None</p>
+            ) : (
+              <ul className="of-board-list">
+                {c.goals.map((g) => (
+                  <GoalCard key={g.name} g={g} />
+                ))}
+              </ul>
+            )}
+          </section>
+        ))}
+      </div>
     </div>
   )
 }
