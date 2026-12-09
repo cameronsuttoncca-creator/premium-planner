@@ -3649,22 +3649,39 @@ await step('Other Financials (Step 57): linking the spreadsheet also read the ot
   await financeTab('Net worth', 'networth-tab')
   assert.equal(await page.getByTestId('stat-net-worth').textContent(), '-$1,000.00')
   assert.equal(await page.getByTestId('stat-ratio').textContent(), 'Debt to assets125%')
+  // Step 59: "You own $X and owe $Y. The gap is your net worth", and the summary in plain English.
+  assert.equal(await page.getByTestId('stat-assets').textContent(), '$4,000')
+  assert.equal(await page.getByTestId('stat-liabilities').textContent(), '$5,000')
+  assert.equal(await page.getByTestId('ratio-was').textContent(), 'was 178% in Sep')
+  assert.deepEqual(await page.getByTestId('networth-story').locator('p').allTextContents(), [
+    'Your net worth is up $500 from Nov.',
+    'What you own grew by $200 to $4,000, and what you owe came down by $300 to $5,000.',
+    "That's the 3rd month in a row it went up.",
+    'The biggest part of what you own is Retirement accounts (75%).',
+    'The biggest part of what you owe is Auto loans (90%).',
+    'For every $1 you own, you owe $1.25.',
+  ])
+  // Owe stayed above own the whole time, so there is no "Own passed owe" mark.
+  assert.equal(await page.getByTestId('gap-crossing').count(), 0)
   const own = page.getByTestId('assets-list')
   assert.deepEqual(await own.locator('.networth-row').allTextContents(), ['Retirement accounts75%$3,000.00', 'Cash & savings25%$1,000.00'])
   assert.match(await page.getByTestId('liabilities-list').textContent(), /Auto loans90%\$4,500\.00/)
   await page.screenshot({ path: `${OUT}/63-networth.png`, fullPage: true })
 })
 
-await step('Other Financials: the net worth chart shows each month on hover, by keyboard, and as a table', async () => {
+await step('Other Financials: the own-and-owe gap chart shows each month on hover and by keyboard, with the table below', async () => {
   const chart = page.getByTestId('networth-chart')
-  assert.equal(await chart.locator('.chart-dot').count(), 4)
-  assert.match(await chart.locator('svg').getAttribute('aria-label'), /from -\$2,500 to -\$1,000/)
-  const dots = chart.locator('.chart-dot')
+  assert.equal(await chart.locator('.of-gap-dot.is-own').count(), 4)
+  assert.equal(await chart.locator('.of-gap-dot.is-owe').count(), 4)
+  assert.match(await chart.locator('svg').getAttribute('aria-label'), /own \$3,200 to \$4,000, owe \$5,700 to \$5,000; net worth from -\$2,500 to -\$1,000/)
+  assert.equal(await chart.locator('.of-gap-fill.is-owe').count(), 3)
+  const dots = chart.locator('.of-gap-dot.is-own')
+  await chart.scrollIntoViewIfNeeded()
   const box = await dots.nth(1).boundingBox()
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   const tip = page.getByTestId('networth-tooltip')
   await tip.getByText('Oct 2026').waitFor()
-  assert.match(await tip.textContent(), /Net worth -\$2,000Up \$500 from the month before/)
+  assert.match(await tip.textContent(), /Own \$3,500 · Owe \$5,500Net worth -\$2,000Up \$500 from the month before/)
   await page.screenshot({ path: `${OUT}/64-networth-hover.png` })
   await page.mouse.move(5, 5)
   await chart.locator('svg').focus()

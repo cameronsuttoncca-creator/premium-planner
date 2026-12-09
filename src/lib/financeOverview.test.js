@@ -1,7 +1,7 @@
 // Automatic checks for the redesigned Other Financials page's numbers (Step 57). Made-up numbers only.
 
 import { describe, expect, it } from 'vitest'
-import { accountFilterCounts, cashOnHand, debtPayoff, filterAccounts, goalCounts, goalPercent, goalState, monthAfter, needsALook, parseMonth, registerGroups, registerTotals, sortAccounts } from './financeOverview'
+import { accountFilterCounts, cashOnHand, debtPayoff, filterAccounts, firstRatio, gapCrossing, goalCounts, goalPercent, goalState, monthAfter, needsALook, netWorthStory, netWorthStreak, parseMonth, registerGroups, registerTotals, sortAccounts } from './financeOverview'
 
 const TODAY = '2026-12-08'
 const debt = (debts, summary = {}) => ({ summary: { projectionStarts: 'Jan 2027', ...summary }, debts, milestones: [] })
@@ -117,5 +117,52 @@ describe('the Accounts register (Step 58)', () => {
     const groups = registerGroups(filterAccounts(LIST, 'cards'))
     expect(groups.map((g) => [g.id, g.subtotal, g.rows.length])).toEqual([['cards', 340, 2]])
     expect(registerGroups(LIST).map((g) => g.title)).toEqual(['Cash & savings', 'Credit cards', 'Investments & retirement', 'Loans'])
+  })
+})
+
+describe('the Net worth tab (Step 59)', () => {
+  const months = [
+    ['Jan 2026', 7100, 7500, null],
+    ['Feb 2026', 7180, 7430, 150],
+    ['Mar 2026', 7240, 7340, 150],
+    ['Apr 2026', 7330, 7180, 250],
+    ['May 2026', 7450, 7030, 270],
+  ].map(([month, assets, liabilities, change]) => ({ month, assets, liabilities, netWorth: assets - liabilities, change }))
+  const nw = {
+    assets: 7450,
+    liabilities: 7030,
+    netWorth: 420,
+    ratio: 94,
+    assetItems: [{ name: 'Cash', amount: 2450 }, { name: 'Retirement', amount: 5000 }],
+    liabilityItems: [{ name: 'Auto loans', amount: 7030 }],
+    history: months,
+  }
+
+  it('finds when own passed owe, and the first debt-to-assets figure', () => {
+    expect(gapCrossing(months)).toEqual({ index: 3, month: 'Apr 2026', ownPassedOwe: true })
+    expect(gapCrossing(months.slice(3))).toBeNull()
+    expect(gapCrossing([...months, { month: 'Jun 2026', netWorth: -5, change: -425 }])).toMatchObject({ month: 'Jun 2026', ownPassedOwe: false })
+    expect(firstRatio(months)).toEqual({ month: 'Jan 2026', ratio: 106 })
+    expect(firstRatio(months.slice(0, 1))).toBeNull()
+  })
+
+  it('counts the months in a row net worth went the same way', () => {
+    expect(netWorthStreak(months)).toEqual({ months: 4, up: true })
+    expect(netWorthStreak([...months, { change: -10 }])).toEqual({ months: 1, up: false })
+    expect(netWorthStreak(months.slice(0, 1))).toBeNull()
+  })
+
+  it('writes the summary in plain English', () => {
+    expect(netWorthStory(nw)).toEqual([
+      'Your net worth is up $270 from Apr.',
+      'What you own grew by $120 to $7,450, and what you owe came down by $150 to $7,030.',
+      "That's the 4th month in a row it went up.",
+      'The biggest part of what you own is Retirement (67%).',
+      'The biggest part of what you owe is Auto loans (100%).',
+      'For every $1 you own, you owe 94 cents.',
+    ])
+    const one = netWorthStory({ ...nw, liabilities: 9000, history: months.slice(0, 1) })
+    expect(one).toEqual(['The biggest part of what you own is Retirement (67%).', 'The biggest part of what you owe is Auto loans (78%).', 'For every $1 you own, you owe $1.21.'])
+    expect(netWorthStory(null)).toEqual([])
   })
 })

@@ -2,6 +2,8 @@
 // debt balance month by month, the "Needs a look" list, goal counts, and cash on hand.
 // Everything is worked out from what was read from the spreadsheet; nothing is saved.
 
+import { formatMoney } from './money'
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const cents = (n) => Math.round(n * 100) / 100
 
@@ -194,3 +196,85 @@ export const registerGroups = (list) =>
   }).filter((g) => g.rows.length)
 
 export { isOwed }
+
+// ---------- The Net worth tab: "the gap" (Step 59) ----------
+
+const ordinal = (n) => {
+  const s = n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'
+  return `${n}${s}`
+}
+const wholeMoney = (n) => formatMoney(Math.abs(n), { whole: true })
+
+/** The month own last passed owe (or owe passed own), from the tracker's history; null when it never did. */
+export function gapCrossing(history = []) {
+  let found = null
+  for (let i = 1; i < history.length; i++) {
+    const a = history[i - 1].netWorth
+    const b = history[i].netWorth
+    if (a == null || b == null) continue
+    if (a < 0 && b >= 0) found = { index: i, month: history[i].month, ownPassedOwe: true }
+    else if (a >= 0 && b < 0) found = { index: i, month: history[i].month, ownPassedOwe: false }
+  }
+  return found
+}
+
+/** Debt to assets in the first month of the history, for "was X% in Jan", or null. */
+export function firstRatio(history = []) {
+  if (history.length < 2) return null
+  const f = history[0]
+  if (!f.assets || f.liabilities == null) return null
+  return { month: f.month, ratio: Math.round((f.liabilities / f.assets) * 100) }
+}
+
+/** How many month-ends in a row (ending with the latest) net worth went the same way, and which way. */
+export function netWorthStreak(history = []) {
+  const last = history.at(-1)?.change
+  if (last == null || last === 0) return null
+  const up = last > 0
+  let n = 0
+  for (let i = history.length - 1; i >= 0; i--) {
+    const c = history[i].change
+    if (c == null || c === 0 || c > 0 !== up) break
+    n++
+  }
+  return { months: n, up }
+}
+
+/** The plain-English summary of the Net worth tab: a list of sentences, leaving out what doesn't apply. */
+export function netWorthStory(nw) {
+  if (!nw) return []
+  const h = nw.history ?? []
+  const last = h.at(-1)
+  const prev = h.at(-2)
+  const out = []
+  if (last && prev && last.change != null) {
+    const prevName = prev.month.replace(/\s+\d{4}$/, '')
+    out.push(
+      last.change === 0
+        ? `Your net worth stayed the same as ${prevName}.`
+        : `Your net worth is ${last.change > 0 ? 'up' : 'down'} ${wholeMoney(last.change)} from ${prevName}.`,
+    )
+    if (last.assets != null && prev.assets != null && last.liabilities != null && prev.liabilities != null) {
+      const own = last.assets - prev.assets
+      const owe = last.liabilities - prev.liabilities
+      const ownPart = own === 0 ? `What you own stayed at ${wholeMoney(last.assets)}` : `What you own ${own > 0 ? 'grew' : 'fell'} by ${wholeMoney(own)} to ${wholeMoney(last.assets)}`
+      const owePart = owe === 0 ? `what you owe stayed at ${wholeMoney(last.liabilities)}` : `what you owe ${owe < 0 ? 'came down' : 'went up'} by ${wholeMoney(owe)} to ${wholeMoney(last.liabilities)}`
+      out.push(`${ownPart}, and ${owePart}.`)
+    }
+    const streak = netWorthStreak(h)
+    if (streak && streak.months >= 2) out.push(`That's the ${ordinal(streak.months)} month in a row it went ${streak.up ? 'up' : 'down'}.`)
+  }
+  const biggest = (items, sum) => {
+    const top = [...(items ?? [])].filter((i) => i.amount > 0).sort((a, b) => b.amount - a.amount)[0]
+    return top && sum ? { name: top.name, share: Math.round((top.amount / sum) * 100) } : null
+  }
+  const own = biggest(nw.assetItems, nw.assets)
+  const owe = biggest(nw.liabilityItems, nw.liabilities)
+  if (own) out.push(`The biggest part of what you own is ${own.name} (${own.share}%).`)
+  if (owe) out.push(`The biggest part of what you owe is ${owe.name} (${owe.share}%).`)
+  if (nw.ratio != null && nw.assets > 0) {
+    const perDollar = nw.liabilities / nw.assets
+    out.push(`For every $1 you own, you owe ${perDollar < 1 ? `${Math.round(perDollar * 100)} cents` : formatMoney(perDollar)}.`)
+  }
+  return out
+}

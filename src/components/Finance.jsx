@@ -17,14 +17,17 @@ import {
   filterAccounts,
   goalCounts,
   goalPercent,
+  firstRatio,
+  gapCrossing,
   goalState,
   isOwed,
   needsALook,
+  netWorthStory,
   registerGroups,
   registerTotals,
   sortAccounts,
 } from '../lib/financeOverview'
-import { NetWorthChart } from './NetWorthChart'
+import { GapChart } from './GapChart'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 
 const money = (n, opts) => (n == null ? '—' : formatMoney(n, opts))
@@ -616,12 +619,13 @@ function Fact({ label, value, tone }) {
     </div>
   )
 }
-
+/** One side of the net worth statement (what you own, or what you owe): blocks sized by amount, then each line with its share. */
 // ---------- Net worth ----------
 
 /** One side of the net worth statement (what you own, or what you owe), each line with its share as a bar. */
 function Breakdown({ title, items, sum, testId, tone }) {
-  const shown = items.filter((i) => i.amount)
+  const shown = [...items.filter((i) => i.amount)].sort((a, b) => b.amount - a.amount)
+  const shade = (i) => Math.min(i, 3)
   return (
     <section className="bl-card" aria-label={title} data-testid={testId}>
       <h2 className="of-card-title">
@@ -630,20 +634,25 @@ function Breakdown({ title, items, sum, testId, tone }) {
       {shown.length === 0 ? (
         <p className="bl-muted">Nothing listed.</p>
       ) : (
-        <ul className="of-breakdown">
-          {[...shown]
-            .sort((a, b) => b.amount - a.amount)
-            .map((i) => (
+        <>
+          <div className={`of-blocks is-${tone}`} aria-hidden="true">
+            {shown.map((i, n) => (
+              <span key={i.name} className={`is-shade-${shade(n)}`} style={{ flexGrow: Math.max(i.amount, (sum || 0) * 0.02) }} />
+            ))}
+          </div>
+          <ul className="of-breakdown">
+            {shown.map((i, n) => (
               <li key={i.name} className="networth-row">
-                <span className="of-bd-name">{i.name}</span>
+                <span className="of-bd-name">
+                  <i className={`of-key is-${tone} is-shade-${shade(n)}`} aria-hidden="true" />
+                  {i.name}
+                </span>
                 <span className="networth-share">{sum ? `${Math.round((i.amount / sum) * 100)}%` : ''}</span>
                 <span className="networth-amount">{formatMoney(i.amount)}</span>
-                <span className={`of-bd-bar is-${tone}`} aria-hidden="true">
-                  <span style={{ width: `${sum ? clamp((i.amount / sum) * 100) : 0}%` }} />
-                </span>
               </li>
             ))}
-        </ul>
+          </ul>
+        </>
       )}
     </section>
   )
@@ -653,23 +662,54 @@ function NetWorthTab({ netWorth }) {
   if (!netWorth) return <Missing what="net worth" />
   const h = netWorth.history
   const last = h.at(-1)
-  const since = []
-  if (h.length > 1 && last.change != null) since.push(`${signed(last.change)} since ${h.at(-2).month.slice(0, 3)}`)
-  if (h.length > 2) since.push(`${signed(last.netWorth - h[0].netWorth)} since ${h[0].month.slice(0, 3)}`)
+  const story = netWorthStory(netWorth)
+  const was = firstRatio(h)
+  const net = netWorth.netWorth
   return (
     <div data-testid="networth-tab">
-      <Hero
-        eyebrow={last ? `Net worth · ${last.month}` : 'Net worth'}
-        value={money(netWorth.netWorth)}
-        valueTestId="stat-net-worth"
-        sub={since.join(' · ') || null}
-        facts={[
-          { label: 'What you own', value: whole(netWorth.assets), testId: 'stat-assets' },
-          { label: 'What you owe', value: whole(netWorth.liabilities), testId: 'stat-liabilities' },
-          ...(netWorth.ratio != null ? [{ label: 'Debt to assets', value: `${netWorth.ratio}%`, testId: 'stat-ratio' }] : []),
-        ]}
-        aside={<NetWorthChart history={h} height={180} table={false} />}
-      />
+      <div className="of-gap-head">
+        <div>
+          <p className="bl-eyebrow">{last ? `Net worth · ${last.month}` : 'Net worth'}</p>
+          <h2 className="of-gap-title">
+            You own <span data-testid="stat-assets">{whole(netWorth.assets)}</span> and owe{' '}
+            <span className="bl-neg" data-testid="stat-liabilities">
+              {whole(netWorth.liabilities)}
+            </span>
+            .<br />
+            The gap,{' '}
+            <span className={`of-gap-value ${net < 0 ? 'is-neg' : ''}`} data-testid="stat-net-worth">
+              {money(net)}
+            </span>
+            , is your net worth.
+          </h2>
+        </div>
+        {netWorth.ratio != null && (
+          <div className="bl-card of-gap-ratio">
+            <div data-testid="stat-ratio">
+              <p className="bl-eyebrow">Debt to assets</p>
+              <p className="of-gap-ratio-value">{netWorth.ratio}%</p>
+            </div>
+            {was && (
+              <p className="bl-muted" data-testid="ratio-was">
+                was {was.ratio}% in {was.month.replace(/\s+\d{4}$/, '')}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+      {story.length > 0 && (
+        <section className="bl-card of-story" aria-label="In plain English" data-testid="networth-story">
+          {story.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </section>
+      )}
+      <section className="bl-card of-gap-card" aria-labelledby="nw-gap-title">
+        <h2 className="of-card-title" id="nw-gap-title">
+          Own and owe, month by month
+        </h2>
+        <GapChart history={h} crossing={gapCrossing(h)} />
+      </section>
       <div className="of-two">
         <Breakdown title="What you own" items={netWorth.assetItems} sum={netWorth.assets} testId="assets-list" tone="own" />
         <Breakdown title="What you owe" items={netWorth.liabilityItems} sum={netWorth.liabilities} testId="liabilities-list" tone="owe" />

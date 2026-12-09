@@ -12901,3 +12901,252 @@ span.of-card-title {
     border-top: 0;
   }
 }
+
+/* ==========================================================================
+   STEP 59: the Net worth tab as "the gap" — own and owe as two lines, the
+   space between them shaded, a plain-English summary, and block breakdowns.
+   ========================================================================== */
+
+.of-gap-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 16px;
+}
+
+.of-gap-title {
+  margin: 4px 0 0;
+  font-family: var(--d-serif);
+  font-size: 32px;
+  font-weight: 400;
+  line-height: 1.2;
+  color: var(--d-dark);
+}
+
+.of-gap-value {
+  border-bottom: 3px solid var(--d-gold);
+}
+
+.of-gap-value.is-neg {
+  color: var(--d-neg);
+}
+
+.of-gap-ratio {
+  flex: none;
+  min-width: 170px;
+  text-align: center;
+}
+
+.of-gap-ratio p {
+  margin: 0;
+}
+
+.of-gap-ratio-value {
+  font-family: var(--d-serif);
+  font-size: 30px;
+  color: var(--d-dark);
+}
+
+.of-gap-ratio .bl-muted {
+  font-size: 12px;
+}
+
+.of-story {
+  margin-bottom: 16px;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.of-story p {
+  margin: 0 0 2px;
+}
+
+.of-gap-card {
+  margin-bottom: 16px;
+}
+
+.of-gap-fill.is-own {
+  fill: var(--d-gold);
+  opacity: 0.22;
+}
+
+.of-gap-fill.is-owe {
+  fill: var(--d-neg);
+  opacity: 0.14;
+}
+
+.of-gap-line {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.of-gap-line.is-own,
+.of-gap-dot.is-own {
+  stroke: var(--d-dark);
+}
+
+.of-gap-line.is-owe,
+.of-gap-dot.is-owe {
+  stroke: var(--d-neg);
+}
+
+.of-gap-dot {
+  fill: var(--surface, #fffdf8);
+  stroke-width: 2;
+}
+
+.of-gap-dot.is-own.is-active {
+  fill: var(--d-dark);
+}
+
+.of-gap-dot.is-owe.is-active {
+  fill: var(--d-neg);
+}
+
+.of-gap-cross line {
+  stroke: var(--d-gold);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+}
+
+.of-gap-cross text {
+  fill: var(--d-gold-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.of-gap-end {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.of-gap-end.is-own {
+  fill: var(--d-dark);
+}
+
+.of-gap-end.is-owe {
+  fill: var(--d-neg);
+}
+
+.of-gap-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.of-gap-key span::before {
+  content: '';
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  margin-right: 6px;
+  vertical-align: middle;
+  background: var(--d-dark);
+}
+
+.of-gap-key .is-owe::before {
+  background: var(--d-neg);
+}
+
+.of-gap-key .is-gap::before {
+  height: 10px;
+  background: var(--d-gold);
+  opacity: 0.35;
+}
+
+/* What you own / owe: blocks sized by amount, then the list with a shade key. */
+.of-blocks {
+  display: flex;
+  gap: 3px;
+  height: 26px;
+  margin: 4px 0 10px;
+}
+
+.of-blocks span {
+  flex-basis: 0;
+  min-width: 4px;
+  border-radius: 3px;
+}
+
+.of-blocks.is-own .is-shade-0,
+.of-key.is-own.is-shade-0 {
+  background: var(--d-dark);
+}
+
+.of-blocks.is-own .is-shade-1,
+.of-key.is-own.is-shade-1 {
+  background: color-mix(in srgb, var(--d-dark) 72%, #fff);
+}
+
+.of-blocks.is-own .is-shade-2,
+.of-key.is-own.is-shade-2 {
+  background: color-mix(in srgb, var(--d-dark) 48%, #fff);
+}
+
+.of-blocks.is-own .is-shade-3,
+.of-key.is-own.is-shade-3 {
+  background: color-mix(in srgb, var(--d-dark) 30%, #fff);
+}
+
+.of-blocks.is-owe .is-shade-0,
+.of-key.is-owe.is-shade-0 {
+  background: var(--d-neg);
+}
+
+.of-blocks.is-owe .is-shade-1,
+.of-key.is-owe.is-shade-1 {
+  background: color-mix(in srgb, var(--d-neg) 72%, #fff);
+}
+
+.of-blocks.is-owe .is-shade-2,
+.of-key.is-owe.is-shade-2 {
+  background: color-mix(in srgb, var(--d-neg) 48%, #fff);
+}
+
+.of-blocks.is-owe .is-shade-3,
+.of-key.is-owe.is-shade-3 {
+  background: color-mix(in srgb, var(--d-neg) 30%, #fff);
+}
+
+.of-key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border-radius: 2px;
+  vertical-align: -1px;
+}
+
+@media (max-width: 760px) {
+  .of-gap-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .of-gap-title {
+    font-size: 24px;
+  }
+
+  .of-gap-ratio {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    text-align: left;
+  }
+
+  .of-gap-ratio > div {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+
+  .of-gap-ratio-value {
+    font-size: 22px;
+  }
+}
