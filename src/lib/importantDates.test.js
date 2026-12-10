@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from 'vitest'
 import {
+  agendaGroups,
   applyDatesImport,
   canUndo,
   createDate,
@@ -16,6 +17,7 @@ import {
   parseDatesFile,
   planDatesImport,
   remindersFor,
+  reminderWindow,
   undoDone,
   updateDate,
 } from './importantDates'
@@ -168,5 +170,38 @@ describe('an optional end date (data version 15)', () => {
     const mine = make({ title: 'Trip', date: '2027-05-01', endDate: '2027-05-07' })
     const after = applyDatesImport([mine], planDatesImport([mine], dates), NOW)
     expect(after[0]).toMatchObject({ date: '2027-05-01', endDate: '2027-05-07' })
+  })
+})
+
+describe('the agenda by month (Step 74)', () => {
+  const TODAY = '2026-12-10'
+  const d = (title, date, extra = {}) => ({ ...make({ title, date, ...extra }), id: title })
+
+  it('past open dates come first, then a heading per month; one that is on now sits under this month', () => {
+    const dates = [
+      d('Late', '2026-12-01'),
+      d('Trip', '2026-12-08', { endDate: '2026-12-12' }),
+      d('Party', '2026-12-18'),
+      d('Taxes', '2027-01-15'),
+      d('Later still', '2027-03-02'),
+      d('Done one', '2026-12-20', { done: true }),
+      d('No day', null),
+    ]
+    dates[5].done = true
+    const groups = agendaGroups(dates, TODAY)
+    expect(groups.map((g) => [g.label, g.items.map((i) => i.title)])).toEqual([
+      ['Past, still open', ['Late']],
+      ['Dec 2026', ['Trip', 'Party']],
+      ['Jan 2027', ['Taxes']],
+      ['Mar 2027', ['Later still']],
+    ])
+    expect(agendaGroups([], TODAY)).toEqual([])
+  })
+
+  it('the reminder bar starts N days before and fills up to the day', () => {
+    expect(reminderWindow(d('A', '2026-12-18', { remindDays: 14 }), TODAY)).toEqual({ start: '2026-12-04', started: true, progress: 6 / 14 })
+    expect(reminderWindow(d('B', '2027-01-15', { remindDays: 14 }), TODAY)).toEqual({ start: '2027-01-01', started: false, progress: 0 })
+    expect(reminderWindow(d('C', '2026-12-10', { remindDays: 0 }), TODAY)).toEqual({ start: '2026-12-10', started: true, progress: 1 })
+    expect(reminderWindow(d('D', '2026-12-01'), TODAY).progress).toBe(1)
   })
 })

@@ -7,11 +7,13 @@ import {
   DATE_CATEGORIES,
   DEFAULT_REMIND_DAYS,
   MAX_REMIND_DAYS,
+  agendaGroups,
   canUndo,
   dateStatus,
   datesGlance,
   groupDates,
   lastDay,
+  reminderWindow,
 } from '../lib/importantDates'
 import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
 import { PlusIcon, RepeatIcon } from './Icons'
@@ -42,47 +44,87 @@ export function ImportantDatesView({ dates, now, actions }) {
   const today = todayKey(now)
   const [form, setForm] = useState(null) // null | {} (new) | { item }
   const [toDelete, setToDelete] = useState(null)
+  const [showAll, setShowAll] = useState(false)
   const narrow = useNarrowScreen()
   const { upcoming, needsDate, done } = groupDates(dates)
   const next = upcoming.find((d) => lastDay(d) >= today) ?? null
   const edit = (item) => setForm({ item })
+  const glance = datesGlance(dates, today)
 
-  const row = (item) => {
-    const status = dateStatus(item, today)
-    return (
-      <li key={item.id} className={`bill-row date-row is-${status.key}`} data-testid="date-row">
-        {item.date ? (
-          <button type="button" className="button button-ghost button-small bill-pay" onClick={() => actions.done(item.id)} aria-label={`Mark "${item.title}" done`}>
-            Done
-          </button>
-        ) : (
-          <span className="bill-check-space" />
-        )}
-        <span className={`bill-date ${item.endDate ? 'is-range' : ''}`}>{item.date ? dateText(item, today) : 'No date yet'}</span>
-        <Countdown item={item} today={today} />
-        <span className="sub-name">
-          <button type="button" className="bill-name" onClick={() => edit(item)}>
-            {item.title}
-          </button>
-          <span className="sub-detail">
-            {[
-              item.category,
-              item.yearly && 'Every year',
-              item.endDate && plural(daysBetween(item.date, item.endDate) + 1, 'day'),
-              item.date && (item.remindDays === 0 ? 'Reminds on the day' : `Reminds ${plural(item.remindDays, 'day')} before`),
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </span>
-        </span>
-        {item.yearly && (
-          <span className="date-yearly" title="Every year">
-            <RepeatIcon size={14} />
-          </span>
-        )}
-      </li>
-    )
-  }
+  // Show the first 10 dates across the month headings, then "Show N more".
+  let left = showAll ? Infinity : AGENDA_LIMIT
+  const groups = agendaGroups(dates, today)
+    .map((g) => {
+      const items = g.items.slice(0, Math.max(0, left))
+      left -= items.length
+      return { ...g, items }
+    })
+    .filter((g) => g.items.length)
+  const hidden = upcoming.length - groups.reduce((n, g) => n + g.items.length, 0)
+
+  const stats = (
+    <dl className="dates-stats" aria-label="Important dates at a glance" data-testid="dates-next-card">
+      <div className="dates-stat" data-testid="stat-reminding">
+        <dt>Reminding now</dt>
+        <dd className={glance.reminding ? 'tone-gold' : undefined}>{glance.reminding}</dd>
+      </div>
+      <div className="dates-stat" data-testid="stat-this-month">
+        <dt>Within a month</dt>
+        <dd>{glance.thisMonth}</dd>
+      </div>
+      <div className="dates-stat" data-testid="stat-overdue-dates">
+        <dt>Past, still open</dt>
+        <dd className={glance.overdue ? 'tone-danger' : undefined}>{glance.overdue}</dd>
+      </div>
+      <div className="dates-stat" data-testid="stat-needs-date">
+        <dt>Needs a date</dt>
+        <dd className={glance.needsDate ? 'tone-warning' : undefined}>{glance.needsDate}</dd>
+      </div>
+    </dl>
+  )
+
+  const needsCard = needsDate.length > 0 && (
+    <section className="dash-card dates-card" aria-labelledby="needs-date-title" data-testid="dates-needs-date">
+      <h2 className="dates-card-title tone-warning" id="needs-date-title">
+        Needs a date <span className="section-count">{needsDate.length}</span>
+      </h2>
+      <ul className="dates-mini-list">
+        {needsDate.map((item) => (
+          <li key={item.id} data-testid="date-row">
+            <button type="button" className="dates-mini-name" onClick={() => edit(item)}>
+              {item.title}
+            </button>
+            <span className="dates-mini-sub">{item.category || 'No category'} · add a date</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+
+  const doneCard = done.length > 0 && (
+    <section className="dash-card dates-card" aria-labelledby="dates-done-title" data-testid="dates-done">
+      <h2 className="dates-card-title tone-success" id="dates-done-title">
+        Done <span className="section-count">{done.length}</span>
+      </h2>
+      <ul className="dates-mini-list">
+        {done.slice(0, 10).map((item) => (
+          <li key={item.id} data-testid="date-done-row">
+            <span className="dates-mini-main">
+              <button type="button" className="dates-mini-name is-done" onClick={() => edit(item)}>
+                {item.title}
+              </button>
+              <span className="dates-mini-sub">
+                {[item.doneOn ? `Done ${fmt(item.doneOn, { month: 'short', day: 'numeric' })}` : 'Done', item.category].filter(Boolean).join(' · ')}
+              </span>
+            </span>
+            <button type="button" className="text-button bill-undo" onClick={() => actions.undo(item.id)} aria-label={`Undo done for "${item.title}"`}>
+              Undo
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
 
   return (
     <div className={`view dates-view ${narrow ? '' : 'is-wide'}`}>
@@ -103,59 +145,39 @@ export function ImportantDatesView({ dates, now, actions }) {
         </button>
       </header>
 
-      <div className={narrow ? undefined : 'budget-layout'}>
-        <div className="budget-main">
-          {needsDate.length > 0 && (
-            <section className="task-section" aria-labelledby="needs-date-title" data-testid="dates-needs-date">
-              <h2 className="section-title tone-warning" id="needs-date-title">
-                Needs a date <span className="section-count">{needsDate.length}</span>
-              </h2>
-              <div className="bill-table-wrap">
-                <ul className="bill-list">{needsDate.map(row)}</ul>
-              </div>
-            </section>
-          )}
-
-          <section className="task-section" aria-labelledby="dates-coming-title" data-testid="dates-coming-up">
-            <h2 className="section-title" id="dates-coming-title">
-              Coming up <span className="section-count">{upcoming.length}</span>
-            </h2>
-            {upcoming.length === 0 ? (
-              <p className="empty-state">No dates yet. Add a renewal, deadline, birthday or event.</p>
-            ) : (
-              <div className="bill-table-wrap">
-                <ul className="bill-list">{upcoming.map(row)}</ul>
-              </div>
-            )}
-          </section>
-
-          {done.length > 0 && (
-            <section className="task-section" aria-labelledby="dates-done-title" data-testid="dates-done">
-              <h2 className="section-title tone-success" id="dates-done-title">
-                Done <span className="section-count">{done.length}</span>
-              </h2>
-              <div className="bill-table-wrap">
-                <ul className="bill-list">
-                  {done.slice(0, 10).map((item) => (
-                    <li key={item.id} className="bill-row is-paid" data-testid="date-done-row">
-                      <span className="bill-date">{item.doneOn ? `Done ${fmt(item.doneOn, { month: 'short', day: 'numeric' })}` : 'Done'}</span>
-                      <span className="sub-name">
-                        <button type="button" className="bill-name" onClick={() => edit(item)}>
-                          {item.title}
-                        </button>
-                        <span className="sub-detail">{[item.category, item.date && dateText(item, today)].filter(Boolean).join(' · ')}</span>
-                      </span>
-                      <button type="button" className="text-button bill-undo" onClick={() => actions.undo(item.id)} aria-label={`Undo done for "${item.title}"`}>
-                        Undo
-                      </button>
-                    </li>
+      {narrow && stats}
+      <div className={narrow ? 'dates-agenda-stack' : 'dates-agenda-layout'}>
+        <section className="dash-card dates-agenda" aria-labelledby="dates-coming-title" data-testid="dates-coming-up">
+          <h2 className="visually-hidden" id="dates-coming-title">
+            Coming up
+          </h2>
+          {groups.length === 0 ? (
+            <p className="empty-state">No dates yet. Add a renewal, deadline, birthday or event.</p>
+          ) : (
+            groups.map((g) => (
+              <div key={g.key} className={`dates-month ${g.key === 'past' ? 'is-past' : ''}`} data-testid="dates-month">
+                <h3 className="dates-month-head">
+                  {g.label} <span className="dates-month-count">{g.items.length}</span>
+                </h3>
+                <ul className="dates-agenda-list">
+                  {g.items.map((item) => (
+                    <AgendaRow key={item.id} item={item} today={today} narrow={narrow} onEdit={() => edit(item)} onDone={() => actions.done(item.id)} />
                   ))}
                 </ul>
               </div>
-            </section>
+            ))
           )}
+          {(hidden > 0 || showAll) && upcoming.length > AGENDA_LIMIT && (
+            <button type="button" className="text-button dates-show-more" onClick={() => setShowAll(!showAll)}>
+              {showAll ? 'Show fewer' : `Show ${hidden} more`}
+            </button>
+          )}
+        </section>
+        <div className="dates-side">
+          {!narrow && stats}
+          {needsCard}
+          {doneCard}
         </div>
-        {!narrow && <DatesSide dates={dates} next={next} today={today} />}
       </div>
 
       {form && (
@@ -189,46 +211,65 @@ export function ImportantDatesView({ dates, now, actions }) {
   )
 }
 
-/** Computer only: the next date as a big countdown, and the page's numbers. */
-function DatesSide({ dates, next, today }) {
-  const glance = datesGlance(dates, today)
+const AGENDA_LIMIT = 10
+
+/** One date in the agenda: date block, title and details, reminder bar, countdown and Done. */
+function AgendaRow({ item, today, narrow, onEdit, onDone }) {
+  const status = dateStatus(item, today)
+  const win = reminderWindow(item, today)
+  const past = status.key === 'overdue'
+  const block = past ? 'is-past' : win.started ? 'is-reminding' : ''
+  const reminderText = past
+    ? 'Still open — mark it done or move it'
+    : win.started
+      ? `On your Today list since ${fmt(win.start, { weekday: 'short', month: 'short', day: 'numeric' })}`
+      : `Shows on Today from ${fmt(win.start, { weekday: 'short', month: 'short', day: 'numeric' })}`
   return (
-    <aside className="budget-side" aria-label="Important dates at a glance">
-      <section className="dash-card budget-side-card" aria-label="Next up" data-testid="dates-next-card">
-        <header className="dash-card-head">
-          <h2>Next up</h2>
-        </header>
-        {next ? (
-          <div className="dash-hero">
-            <span className="dash-hero-label">{next.title}</span>
-            <span className="dash-hero-value">{dateStatus(next, today).label}</span>
-            <span className="dash-hero-caption">{dateText(next, today)}</span>
-          </div>
-        ) : (
-          <p className="dash-empty">Nothing coming up.</p>
-        )}
-        <dl className="finance-facts">
-          <div className="finance-fact" data-testid="stat-reminding">
-            <dt>Reminding now</dt>
-            <dd>{glance.reminding}</dd>
-          </div>
-          <div className="finance-fact" data-testid="stat-this-month">
-            <dt>Later this month</dt>
-            <dd>{glance.thisMonth}</dd>
-          </div>
-          <div className="finance-fact" data-testid="stat-needs-date">
-            <dt>Needs a date</dt>
-            <dd className={glance.needsDate ? 'tone-warning' : undefined}>{glance.needsDate}</dd>
-          </div>
-          {glance.overdue > 0 && (
-            <div className="finance-fact" data-testid="stat-overdue-dates">
-              <dt>Past, not done</dt>
-              <dd className="tone-danger">{glance.overdue}</dd>
-            </div>
+    <li className={`dates-agenda-row is-${status.key}`} data-testid="date-row">
+      <span className={`dates-block ${block}`} aria-hidden="true">
+        <span className="dates-block-wd">{fmt(item.date, { weekday: 'short' })}</span>
+        <span className="dates-block-day">{Number(item.date.slice(8, 10))}</span>
+        {item.endDate && <span className="dates-block-to">to {item.endDate.slice(0, 7) === item.date.slice(0, 7) ? Number(item.endDate.slice(8, 10)) : shortDate(item.endDate, today)}</span>}
+      </span>
+      <span className="dates-agenda-main">
+        <span className="dates-agenda-title">
+          <button type="button" className="bill-name" onClick={onEdit}>
+            {item.title}
+          </button>
+          {item.yearly && (
+            <span className="date-yearly" title="Every year">
+              <RepeatIcon size={13} /> every year
+            </span>
           )}
-        </dl>
-      </section>
-    </aside>
+        </span>
+        <span className="sub-detail">
+          {[
+            dateText(item, today),
+            item.category,
+            item.endDate && plural(daysBetween(item.date, item.endDate) + 1, 'day'),
+            item.remindDays === 0 ? 'Reminds on the day' : `Reminds ${plural(item.remindDays, 'day')} before`,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </span>
+        {!narrow && (
+          <span className="dates-reminder">
+            <span className="dates-reminder-bar" aria-hidden="true">
+              <span className={`dates-reminder-fill ${past ? 'is-past' : ''}`} style={{ width: `${Math.round(win.progress * 100)}%` }} />
+            </span>
+            <span className={`dates-reminder-text ${past ? 'tone-danger' : ''}`} data-testid="date-reminder-text">
+              {reminderText}
+            </span>
+          </span>
+        )}
+      </span>
+      <span className="dates-agenda-end">
+        <Countdown item={item} today={today} />
+        <button type="button" className="button button-ghost button-small" onClick={onDone} aria-label={`Mark "${item.title}" done`}>
+          Done
+        </button>
+      </span>
+    </li>
   )
 }
 

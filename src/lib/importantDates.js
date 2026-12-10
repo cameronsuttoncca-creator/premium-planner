@@ -237,3 +237,41 @@ export function applyDatesImport(dates, plan, now = new Date()) {
   })
   return [...updated, ...plan.additions.map((e) => createDate(e, now))]
 }
+
+// ---------- The page as a month-by-month agenda (Step 74) ----------
+
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+/**
+ * Open dated items under headings: "Past, still open" first, then one per month ("Dec 2026").
+ * A date that started earlier but is still on now goes under this month. Returns [{ key, label, items }].
+ */
+export function agendaGroups(dates, today) {
+  const groups = []
+  for (const item of groupDates(dates).upcoming) {
+    const past = lastDay(item) < today
+    const month = (item.date < today ? today : item.date).slice(0, 7)
+    const key = past ? 'past' : month
+    let group = groups.find((g) => g.key === key)
+    if (!group) {
+      group = { key, label: past ? 'Past, still open' : `${MONTH_NAMES[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`, items: [] }
+      groups.push(group)
+    }
+    group.items.push(item)
+  }
+  return groups
+}
+
+/**
+ * When a date's reminder starts and how far along it is: { start, started, progress (0–1) }.
+ * progress is 0 until the reminder starts, then fills to 1 on the day itself.
+ */
+export function reminderWindow(item, today) {
+  const start = addDays(item.date, -item.remindDays)
+  const daysLeft = daysBetween(today, item.date)
+  const started = today >= start
+  let progress = 0
+  if (daysLeft <= 0) progress = 1
+  else if (started) progress = (item.remindDays - daysLeft) / item.remindDays
+  return { start, started, progress: Math.max(0, Math.min(1, progress)) }
+}

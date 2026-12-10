@@ -113,6 +113,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D92 | The **Places tab shows "what's left"** (design P3, picked from four new mock-ups; no extras) | Four cards for the U.S. Census regions (Northeast 9, Midwest 12, South 16, West 13 states), each with a ring, "X of Y states", **Been** (navy) and **Still to go · N** (dashed); tapping a state marks it visited or takes it off, so the old A–Z state grid is gone. Then a Continents card (all 7, gold circle when visited, "N countries + N territories" or "still to go") and a Countries card (chips with continent or "Territory", ✕ to remove, the same add box and duplicate check). A one-line summary sits above. Four regions across, two on narrower screens, one on a phone. Data unchanged. |
 | D93 | The **Health page shows trend tiles** (design H2, picked from four new mock-ups, plus H4's week plan) | Four tiles (Sleep and Energy as last-7-day averages, Weight latest with its 4-week change, Running miles this week with runs and average pace), each with a 28-day line (bars for running). Then **This week's plan** (only with the Workout Routine on): Monday to Sunday, today outlined in gold with its exercises and Mark done; past days ✓ Done or Missed, later days Coming up, rest days and days with nothing planned say so; on a phone it scrolls sideways and starts at today. Then **Sleep, night by night** (28 nights, navy 7h+, gold under 7h, a 7–9h band) beside **Strength** (best push-ups, sit-ups and plank in 4 weeks, plus "Workouts done N of M planned" with the routine on). Last, **Recent days** as a table (Day, Sleep, Energy, Weight, Run, Push-ups, Notes; Notes adds Workout done, sit-ups and plank), 14 days with Show all; a list on a phone. The 90-day weight chart, Last 7 days card and Today's workout card are gone. Data unchanged. |
 | D94 | **Habits & Routines is a week sheet** (design HB2, picked from four new mock-ups; no extras) | One card for the week (Monday to Sunday, ‹ This week › to look back; never past this week) with "habits on target" and "routine steps today". A row per habit: name, category and target, a square per day (navy ✓ when a daily habit hit its target or anything was logged for a weekly/monthly one; gold with the amount when a daily habit is partly done; faded for days to come), **So far** (this period on this week; days hit, that week's total or the amount logged on an earlier week), a quick +1 for today and the streak. A Routines section in the same columns (navy ✓ for a full day, gold "2/3" when partly done, "·" on days it isn't scheduled; today's count, "next Saturday" and full days since it was made), sorted by time of day. **Tapping a square opens a panel for that day** (−1, +1, amount, or that day's steps to tick) with Edit, Archive, Delete and Move up/down; tapping it again closes it. Tapping a name opens the panel too (a habit's today, a routine's latest scheduled day) so a routine not on today can still be edited or deleted. The habit cards, 8-dot history and routine cards are gone. On a phone each row is the name and So far with the seven squares underneath. Data unchanged. |
+| D95 | **Important Dates is an agenda by month** (design ID2, picked from four new mock-ups; no extras) | Open dates are listed under "Past, still open" and then one heading per month. Each has a date block (gold while its reminder is on, red when past and still open), a reminder bar that fills as the day nears with "On your Today list since…" / "Shows on Today from…", the countdown and Done. Counts, Needs a date and Done (with Undo) sit on the right. A date that is on now goes under this month. First 10 shown, then "Show N more". |
 **Small decisions Claude made (please review; easy to change):**
 - Tasks with **no due date** appear in **Upcoming → "No due date"**.
 - **Add task** on the Today page pre-fills **today's date**; on Upcoming it pre-fills **tomorrow**.
@@ -291,6 +292,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | 67e | The Places tab as "what's left": U.S. regions with rings, continents and countries (Step 71) | ✅ Done |
 | 67f | The Health page as trend tiles, this week's plan, sleep night by night, strength and recent days (Step 72) | ✅ Done |
 | 67g | Habits & Routines as a week tracker sheet with a day panel (Step 73) | ✅ Done |
+| 67h | Important Dates as an agenda by month with reminder bars (Step 74) | ✅ Done |
 | 68 | Ideas discussed but not approved: a phone version of the computer Financial Dashboard and Budget page | ⏳ Discuss first |
 
 ---
@@ -338,7 +340,7 @@ premium-planner/
     │   ├── Transactions.jsx ← the Transactions tab on the Budget page (search, filters, table on a computer, compact rows on a phone)
     │   ├── Travel.jsx      ← Travel page (passport card, stamps, itinerary with cost bars, Been there, Places tab, Travel goals card), the Bucket List page (Step 68; category rooms in Step 70), trip and goal forms, "Import travel" preview
     │   ├── Health.jsx      ← Health page (four trend tiles, this week's plan with Mark done, sleep night by night, strength, recent days table), log form, the Workout routine card in Settings (edit plan, import)
-    │   ├── ImportantDates.jsx ← Important Dates page, date form, Next up card, the strip on Today, "Import important dates" preview
+    │   ├── ImportantDates.jsx ← Important Dates page (agenda by month with reminder bars, counts, Needs a date and Done cards), date form, the strip on Today, "Import important dates" preview
     │   ├── Budget.jsx      ← Budget page, import pop-ups, Dashboard budget summary
     │   ├── Sync.jsx        ← sync status line, Settings card, phone notice, "which copy?" pop-up
     │   ├── Finance.jsx     ← Other Financials page (Overview, Accounts, Net worth, Debt, Savings, Goals, Investments tabs) + its Dashboard cards
@@ -382,7 +384,7 @@ premium-planner/
         ├── health.test.js  ← tests for the health log and workout routine (11 checks)
         ├── chores.js       ← reading a chores import file and working out what it adds (routine steps, repeating tasks)
         ├── chores.test.js  ← tests for the chores import (3 checks)
-        ├── importantDates.js ← important date rules (countdown, reminders, Done/Undo, yearly, Planner days, import)
+        ├── importantDates.js ← important date rules (countdown, reminders, Done/Undo, yearly, Planner days, import, month agenda and reminder bar)
         ├── bills.test.js   ← tests for bills & money (12 checks)
         ├── billsOverview.js ← numbers for the Bills page (Step 56): Next up, autopay vs by hand, the All bills table with filters and search, subscription price rises
         ├── billsOverview.test.js ← tests for them (6 checks)
@@ -617,12 +619,14 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 71 | Dec 10, 2026 | The Places tab redesigned as "what's left" (design P3): the four U.S. regions with Been / Still to go, continents and countries; 374 logic checks, 218 browser checks |
 | Step 72 | Dec 10, 2026 | The Health page redesigned as trend tiles (design H2) with this week's plan from the Workout Routine (H4); 376 logic checks, 218 browser checks |
 | Step 73 | Dec 10, 2026 | Habits & Routines redesigned as a week tracker sheet (design HB2); 379 logic checks, 218 browser checks |
+| Step 74 | Dec 10, 2026 | Important Dates redesigned as an agenda by month (design ID2); 381 logic checks, 218 browser checks |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
 
 ## 7. Outstanding issues & limitations
 
+- **Important Dates (Step 74):** the reminder bar is hidden on a phone to keep rows short; "Within a month" counts dates from today up to the same day next month; the agenda shows the first 10 dates until you press "Show N more".
 - **Habits week sheet (Step 73):** logging a day now takes a tap on its square, then +1 in the panel (the row's +1 only logs today). The old 8-period history dots are gone; look back with ‹ instead. On an earlier week, a monthly habit's "So far" is only what was logged that week. Archived habits aren't on the sheet.
 - **Health page (Step 72):** the weight tile only looks at weigh-ins from the last 4 weeks, so an older weight no longer shows; the 90-day weight chart is gone. "Workouts done N of M planned" counts the last 28 days including today, so today counts as planned before you mark it done. Strength bests are the highest in 4 weeks, not all time.
 - **Places regions (Step 71):** states are grouped by the U.S. Census regions, so Delaware, Maryland and Oklahoma count as the South. D.C. and U.S. territories aren't on the state list.
