@@ -14628,3 +14628,531 @@ span.of-card-title {
 .travel-view .budget-main > [data-testid='travel-goals-card'] {
   margin-top: 16px;
 }
+
+/* ==========================================================================
+   STEP 69: the Travel page as a passport — a navy passport card, country stamps
+   and travel goals on the left; an itinerary and "Been there" on the right
+   ========================================================================== */
+
+.travel-view {
+  --t-gold: var(--gold, #d4b06a);
+  --t-gold-text: var(--gold-text, #d4b06a);
+  --t-serif: var(--font-serif, var(--font));
+  --t-track: var(--surface-2);
+  --t-navy: var(--sidebar);
+  --t-navy-2: #3b4d75;
+}
+
+:root[data-look='wealth'] .travel-view {
+  --t-track: #ece5d6;
+}
+
+.passport-layout {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.passport-layout.is-narrow {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.passport-side,
+.passport-main {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.passport-layout.is-narrow .passport-side,
+.passport-layout.is-narrow .passport-main {
+  gap: 14px;
+}
+
+/* The navy passport card */
+.passport-card {
+  padding: 22px 24px;
+  border-radius: 12px;
+  background: var(--t-navy);
+  box-shadow: inset 0 0 0 6px color-mix(in srgb, #fff 6%, var(--t-navy));
+  color: #f3ecdc;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+:root:not([data-look='wealth']) .passport-card {
+  border: 1px solid var(--border-strong);
+}
+
+.passport-eyebrow {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--t-gold);
+}
+
+.passport-title {
+  margin: 8px 0 14px;
+  font-family: var(--t-serif);
+  font-size: 28px;
+  font-weight: 400;
+  color: #f3ecdc;
+  overflow-wrap: anywhere;
+}
+
+.passport-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 12px 0 6px;
+  font-size: 13px;
+  color: #b3bccd;
+}
+
+.passport-row em {
+  font-style: normal;
+  font-size: 11.5px;
+}
+
+.passport-row b {
+  font-family: var(--t-serif);
+  font-size: 24px;
+  font-weight: 400;
+  color: #f3ecdc;
+}
+
+.passport-row small {
+  font-family: var(--font);
+  font-size: 13px;
+  color: #b3bccd;
+}
+
+.passport-bar {
+  display: block;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.15);
+  overflow: hidden;
+}
+
+.passport-bar > span {
+  display: block;
+  height: 100%;
+  min-width: 0;
+  background: var(--t-gold);
+}
+
+.passport-continents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.passport-continents li {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #b3bccd;
+}
+
+.passport-continents li.is-on {
+  border-color: var(--t-gold);
+  background: var(--t-gold);
+  color: #14213d;
+}
+
+.passport-year {
+  margin: 16px 0 0;
+  font-size: 12px;
+  color: #b3bccd;
+}
+
+/* Stamps */
+.stamps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stamp {
+  display: grid;
+  place-content: center;
+  gap: 2px;
+  width: 100%;
+  min-height: 64px;
+  padding: 8px 6px;
+  border: 2px dashed currentColor;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+
+.stamp b {
+  font-size: 11.5px;
+}
+
+.stamp span {
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  opacity: 0.8;
+}
+
+.stamp.is-0 { transform: rotate(-4deg); }
+.stamp.is-1 { transform: rotate(3deg); color: var(--t-gold-text); }
+.stamp.is-2 { transform: rotate(-2deg); color: var(--success); }
+.stamp.is-3 { transform: rotate(4deg); color: #7b93bd; }
+.stamp.is-4 { transform: rotate(-3deg); color: var(--danger); }
+
+:root[data-look='wealth'] .stamp.is-3 {
+  color: var(--t-navy-2);
+}
+
+.stamp.is-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-color: var(--border-strong);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.stamp.is-add:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* The itinerary */
+.itinerary,
+.been-there {
+  padding-bottom: 6px;
+}
+
+.itin-list {
+  display: grid;
+}
+
+.itin-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 96px;
+  gap: 16px;
+  align-items: start;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+  min-width: 0;
+}
+
+.itin-row:first-child {
+  border-top: 0;
+  padding-top: 4px;
+}
+
+.itin-date {
+  display: grid;
+  justify-items: center;
+  padding: 6px 0;
+  border-radius: 6px;
+  background: var(--t-track);
+}
+
+.itin-date b {
+  font-family: var(--t-serif);
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 1.15;
+}
+
+.itin-date span {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.itin-date.is-none b {
+  color: var(--text-faint, var(--text-muted));
+}
+
+.itin-body {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.itin-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.itin-title .trip-name {
+  font-size: 15.5px;
+}
+
+.itin-body .trip-sub {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.itin-body .trip-next span {
+  color: var(--text-muted);
+}
+
+.trip-status.is-booked {
+  border-color: transparent;
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.trip-status.is-researching {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--t-gold) 18%, transparent);
+  color: var(--t-gold-text);
+}
+
+.itin-count {
+  text-align: right;
+}
+
+.itin-count b {
+  display: block;
+  font-family: var(--t-serif);
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1.05;
+}
+
+.itin-count span {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.itin-count-label.is-now {
+  font-weight: 700;
+  color: var(--success);
+}
+
+.itin-count-label.is-past {
+  font-weight: 600;
+  color: var(--danger);
+}
+
+/* The cost bar */
+.cost-bar {
+  display: flex;
+  height: 22px;
+  margin-top: 4px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--t-track);
+}
+
+.cost-piece {
+  display: flex;
+  align-items: center;
+  min-width: 3px;
+  padding: 0 6px;
+  border-right: 1px solid var(--surface);
+  background: var(--t-navy);
+  color: #f3ecdc;
+  font-size: 10.5px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+:root:not([data-look='wealth']) .cost-piece.is-cost {
+  background: var(--accent);
+}
+
+.cost-piece:nth-child(2n).is-cost,
+:root:not([data-look='wealth']) .cost-piece:nth-child(2n).is-cost {
+  background: var(--t-navy-2);
+}
+
+.cost-piece.is-excursions {
+  background: var(--t-gold);
+  color: #14213d;
+}
+
+.cost-piece.is-left {
+  border-right: 0;
+  background: var(--success-soft);
+  color: var(--success);
+  font-weight: 600;
+}
+
+.cost-legend {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.cost-legend .tone-success {
+  color: var(--success);
+  font-weight: 600;
+}
+
+.cost-legend .tone-danger {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.itin-body .trip-details summary {
+  font-size: 12.5px;
+}
+
+/* Been there */
+.been-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.been-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.been-row:first-child {
+  border-top: 0;
+}
+
+.been-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.been-name .trip-name {
+  font-size: 14.5px;
+}
+
+.been-name .trip-sub {
+  margin: 0;
+}
+
+.been-cost {
+  font-size: 13.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.been-cost-note {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.chip-tag {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.chip-tag.is-ok {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.chip-tag.is-bad {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+@media (max-width: 760px) {
+  .itin-row {
+    grid-template-columns: 52px minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .itin-row {
+    position: relative;
+  }
+
+  .itin-body {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .itin-count {
+    position: absolute;
+    top: 14px;
+    right: 0;
+  }
+
+  .itin-row:first-child .itin-count {
+    top: 4px;
+  }
+
+  .itin-count:empty {
+    display: none;
+  }
+
+  .itin-count b {
+    display: inline;
+    font-size: 18px;
+  }
+
+  .itin-count b + span {
+    margin-left: 4px;
+  }
+
+  .itin-title {
+    padding-right: 84px;
+  }
+
+  .itin-date b {
+    font-size: 20px;
+  }
+
+  .passport-title {
+    font-size: 24px;
+  }
+
+  .been-row {
+    flex-wrap: wrap;
+  }
+
+  .been-name {
+    flex-basis: 100%;
+  }
+
+  .been-cost {
+    margin-left: auto;
+  }
+}

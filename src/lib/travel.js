@@ -370,3 +370,36 @@ export function applyTravelImport(travel, plan, now = new Date()) {
 /** True when an import would change nothing. */
 export const isEmptyTravelPlan = (plan) =>
   plan.trips.add.length + plan.trips.update.length + plan.bucket.add.length + plan.states.length + plan.countries.length === 0
+
+// ---------- The Travel page as a passport (Step 69) ----------
+
+/** Short marks for the passport's continent circles. */
+export const CONTINENT_CODES = { 'North America': 'NA', 'South America': 'SA', Europe: 'EU', Asia: 'AS', Africa: 'AF', Oceania: 'OC', Antarctica: 'AN' }
+
+/**
+ * A trip's planned costs as pieces of one bar: [{ label, amount, kind }], then what's left of the budget.
+ * kind: 'cost' | 'excursions' | 'left' | 'over'. Returns { pieces, total, budget, left }.
+ * Once the final cost is in, the bar is just that final cost against the budget.
+ */
+export function tripCostBar(trip) {
+  const m = tripMoney(trip)
+  const pieces = []
+  if (m.final !== null) {
+    pieces.push({ label: 'Final cost', amount: m.final, kind: 'cost' })
+  } else {
+    for (const c of trip.costs) if (c.amount > 0) pieces.push({ label: c.category, amount: c.amount, kind: 'cost' })
+    if (m.excursions.cost > 0) pieces.push({ label: 'Excursions', amount: m.excursions.cost, kind: 'excursions' })
+  }
+  const total = m.final ?? m.estimated
+  const left = m.final !== null ? m.leftAtFinal : m.left
+  if (left !== null && left > 0) pieces.push({ label: 'Left', amount: left, kind: 'left' })
+  return { pieces, total, budget: trip.budget, left }
+}
+
+/** Trips finished this year (by their end date, else start date): { completed, spent }. */
+export function travelYear(trips, today) {
+  const year = today.slice(0, 4)
+  const done = trips.filter((t) => t.status === 'completed' && (t.endDate ?? t.startDate ?? '').slice(0, 4) === year)
+  const spent = cents(done.reduce((n, t) => { const m = tripMoney(t); return n + (m.final ?? m.estimated) }, 0))
+  return { completed: done.length, spent }
+}

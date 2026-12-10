@@ -361,6 +361,7 @@ export default function App() {
                 removeCountry: planner.removeVisitedCountry,
               }}
               onOpenBucket={() => selectView('bucket')}
+              name={data.settings.name}
             />
           )}
           {shownView === 'bucket' && (

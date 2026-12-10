@@ -1,10 +1,12 @@
 // The Travel page (Step 44): Trips (with each trip's budget, cost lines and planned excursions,
 // like the Trip Costs sheets) and Places you've been. Also the "Next trip" card and the import preview.
+// Step 69: the Trips tab is laid out like a passport (passport card, country stamps and travel goals
+// on the left; an itinerary and "Been there" on the right). The old "Next trip" side card is gone.
 // Step 68: the bucket list moved to its own page (BucketListView, under Life). Its travel goals
 // (a category that mentions travel) also show on Travel, in a "Travel goals" card.
 
 import { useState } from "react";
-import { formatLongDate, fromDateKey, todayKey } from "../lib/dates";
+import { daysBetween, formatLongDate, fromDateKey, todayKey } from "../lib/dates";
 import { formatMoney, parseAmount } from "../lib/money";
 import {
   BUCKET_CATEGORIES,
@@ -14,16 +16,19 @@ import {
   SOVEREIGN_COUNTRIES,
   TRIP_STATUSES,
   US_STATES,
+  CONTINENT_CODES,
   bucketSummary,
   excursionCost,
   groupBucket,
   groupTrips,
   nextTrip,
   placesSummary,
+  tripCostBar,
   tripCountdown,
   tripDays,
   tripMoney,
   travelGoals,
+  travelYear,
 } from "../lib/travel";
 import { useNarrowScreen, wideScreen } from "../hooks/useNarrowScreen";
 import { Stat } from "./Budget";
@@ -66,7 +71,7 @@ const TABS = [
 ];
 
 /** `actions`: { addTrip, editTrip, deleteTrip, toggleItem, toggleState, addCountry, removeCountry } */
-export function TravelView({ travel, now, actions, onOpenBucket }) {
+export function TravelView({ travel, now, actions, onOpenBucket, name = "" }) {
   const today = todayKey(now);
   const narrow = useNarrowScreen();
   const [tab, setTab] = useState("trips");
@@ -113,32 +118,26 @@ export function TravelView({ travel, now, actions, onOpenBucket }) {
         ))}
       </div>
 
-      <div className={narrow ? undefined : "budget-layout"}>
-        <div className="budget-main">
-          {tab === "trips" && (
+      {tab === "trips" ? (
+        <div className={`passport-layout ${narrow ? "is-narrow" : ""}`}>
+          <div className="passport-side">
+            <PassportCard places={travel.places} trips={travel.trips} today={today} name={name} />
+            {!narrow && <StampsCard places={travel.places} onAdd={() => setTab("places")} />}
+            {!narrow && goalsCard}
+          </div>
+          <div className="passport-main">
             <TripsTab
               trips={travel.trips}
               today={today}
               onEdit={(trip) => setTripForm({ trip })}
             />
-          )}
-          {tab === "trips" && narrow && goalsCard}
-          {tab === "places" && (
-            <PlacesTab places={travel.places} actions={actions} />
-          )}
+            {narrow && <StampsCard places={travel.places} onAdd={() => setTab("places")} />}
+            {narrow && goalsCard}
+          </div>
         </div>
-        {!narrow && (
-          <aside className="budget-side" aria-label="Travel at a glance">
-            <NextTripCard
-              trip={next}
-              today={today}
-              bucket={travel.bucket}
-              places={travel.places}
-            />
-            {goalsCard}
-          </aside>
-        )}
-      </div>
+      ) : (
+        <PlacesTab places={travel.places} actions={actions} />
+      )}
 
       {tripForm && (
         <TripForm
@@ -275,300 +274,401 @@ function TripsTab({ trips, today, onEdit }) {
   return (
     <>
       <section
-        className="task-section"
+        className="dash-card itinerary"
         aria-labelledby="trips-upcoming-title"
         data-testid="trips-upcoming"
       >
-        <h2 className="section-title" id="trips-upcoming-title">
-          Planned <span className="section-count">{upcoming.length}</span>
-        </h2>
+        <header className="dash-card-head">
+          <h2 id="trips-upcoming-title">Itinerary</h2>
+          <span className="section-count">
+            {upcoming.length ? `${plural(upcoming.length, "trip")} · soonest first` : ""}
+          </span>
+        </header>
         {upcoming.length === 0 ? (
-          <p className="empty-state">
+          <p className="dash-empty">
             No trips planned. Add one to track its dates, budget and costs.
           </p>
         ) : (
-          <div className="trip-list">
+          <div className="itin-list">
             {upcoming.map((t) => (
-              <TripCard
-                key={t.id}
-                trip={t}
-                today={today}
-                onEdit={() => onEdit(t)}
-              />
+              <TripRow key={t.id} trip={t} today={today} onEdit={() => onEdit(t)} />
             ))}
           </div>
         )}
       </section>
       {past.length > 0 && (
         <section
-          className="task-section"
+          className="dash-card been-there"
           aria-labelledby="trips-past-title"
           data-testid="trips-past"
         >
-          <h2 className="section-title" id="trips-past-title">
-            Past <span className="section-count">{past.length}</span>
-          </h2>
-          <div className="trip-list">
+          <header className="dash-card-head">
+            <h2 id="trips-past-title">Been there</h2>
+            <span className="section-count">{plural(past.length, "trip")}</span>
+          </header>
+          <ul className="been-list">
             {past.map((t) => (
-              <TripCard
-                key={t.id}
-                trip={t}
-                today={today}
-                onEdit={() => onEdit(t)}
-              />
+              <PastRow key={t.id} trip={t} onEdit={() => onEdit(t)} />
             ))}
-          </div>
+          </ul>
         </section>
       )}
     </>
   );
 }
 
-/** Budget, what's planned and what's left; once the final cost is in, that instead. */
-function TripMoneyLine({ trip }) {
-  const m = tripMoney(trip);
-  if (trip.budget === null && m.estimated === 0 && m.final === null)
-    return null;
-  const spent = m.final ?? m.estimated;
-  const left = m.final !== null ? m.leftAtFinal : m.left;
-  const pct = trip.budget ? Math.min(100, (spent / trip.budget) * 100) : 0;
-  const over = left !== null && left < 0;
+/** The date block on the left of an itinerary row: "18 / Dec 2026", or "— / no date". */
+function DateBlock({ trip }) {
+  if (!trip.startDate)
+    return (
+      <span className="itin-date is-none" aria-hidden="true">
+        <b>—</b>
+        <span>no date</span>
+      </span>
+    );
+  const d = fromDateKey(trip.startDate);
+  return (
+    <span className="itin-date" aria-hidden="true">
+      <b>{d.getDate()}</b>
+      <span>{fmt(trip.startDate, { month: "short", year: "numeric" })}</span>
+    </span>
+  );
+}
+
+/** The trip's planned costs as one split bar, with the costs written out under it. */
+function CostBar({ trip }) {
+  const bar = tripCostBar(trip);
+  if (bar.budget === null && bar.total === 0) return null;
+  const whole = Math.max(bar.budget ?? 0, bar.total) || 1;
+  const costs = bar.pieces.filter((p) => p.kind !== "left");
+  const over = bar.left !== null && bar.left < 0;
   return (
     <div className="trip-money" data-testid="trip-money">
-      <dl className="trip-figures">
-        <div>
-          <dt>Budget</dt>
-          <dd>{trip.budget === null ? "—" : money(trip.budget)}</dd>
+      {bar.total > 0 || bar.budget ? (
+        <div className="cost-bar" role="img" aria-label={`${money(bar.total)} of ${bar.budget === null ? "no budget" : money(bar.budget)}`}>
+          {bar.pieces.map((p, i) => (
+            <span
+              key={`${p.label}-${i}`}
+              className={`cost-piece is-${p.kind}`}
+              style={{ flexGrow: p.amount / whole }}
+              title={`${p.label} ${money(p.amount)}`}
+            >
+              {p.kind === "left"
+                ? p.amount / whole > 0.14 && `${money(p.amount)} left`
+                : p.amount / whole > 0.22 && `${p.label} ${money(p.amount)}`}
+            </span>
+          ))}
         </div>
-        <div>
-          <dt>{m.final !== null ? "Final cost" : "Estimated"}</dt>
-          <dd>{money(spent)}</dd>
-        </div>
-        {left !== null && (
-          <div>
-            <dt>{over ? "Over budget" : "Left in budget"}</dt>
-            <dd className={over ? "tone-danger" : "tone-success"}>
-              {money(Math.abs(left))}
-            </dd>
-          </div>
-        )}
-      </dl>
-      {trip.budget ? (
-        <span
-          className={`budget-meter is-${over ? "over" : "ok"}`}
-          aria-hidden="true"
-        >
-          <span style={{ width: `${pct}%` }} />
-        </span>
       ) : null}
+      <p className="cost-legend">
+        {[
+          ...costs.map((p) => `${p.label} ${money(p.amount)}`),
+          bar.budget === null
+            ? "no budget set"
+            : over
+              ? null
+              : `budget ${money(bar.budget)}`,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+        {bar.total === 0 && bar.budget !== null && <> · no costs yet</>}
+        {over && (
+          <>
+            {" · "}
+            <span className="tone-danger">{money(-bar.left)} over a {money(bar.budget)} budget</span>
+          </>
+        )}
+        {bar.left !== null && bar.left >= 0 && bar.total > 0 && (
+          <>
+            {" · "}
+            <span className="tone-success">{money(bar.left)} left</span>
+          </>
+        )}
+      </p>
     </div>
   );
 }
 
-function TripCard({ trip, today, onEdit }) {
+function TripRow({ trip, today, onEdit }) {
   const status = tripCountdown(trip, today);
   const days = tripDays(trip);
   const m = tripMoney(trip);
+  const until = trip.startDate ? daysBetween(today, trip.startDate) : null;
+  const facts = [
+    trip.destination,
+    days && plural(days, "day"),
+    trip.transport,
+    trip.stay,
+    trip.companions && `with ${trip.companions}`,
+  ].filter(Boolean);
   return (
-    <article
-      className={`card trip-card is-${status.key}`}
-      data-testid="trip-card"
-    >
-      <header className="trip-head">
-        <div className="trip-name-block">
+    <article className={`itin-row is-${status.key}`} data-testid="trip-card">
+      <DateBlock trip={trip} />
+      <div className="itin-body">
+        <div className="itin-title">
           <button type="button" className="trip-name" onClick={onEdit}>
             {trip.name}
           </button>
-          <p className="trip-sub">
-            {[trip.destination, tripDates(trip), days && plural(days, "day")]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-        </div>
-        <div className="trip-chips">
-          <span className="trip-status">
+          <span className={`trip-status is-${trip.status}`}>
             {label(TRIP_STATUSES, trip.status)}
           </span>
-          {!["done", "cancelled", "no-date"].includes(status.key) && (
-            <span
-              className={`date-countdown is-${status.key === "soon" || status.key === "now" ? "soon" : status.key === "past" ? "overdue" : "later"}`}
-              data-testid="trip-countdown"
-            >
-              {status.label}
-            </span>
-          )}
         </div>
-      </header>
-      <TripMoneyLine trip={trip} />
-      {trip.nextStep && trip.status !== "completed" && (
-        <p className="trip-next">
-          <strong>Next step:</strong> {trip.nextStep}
+        <p className="trip-sub">
+          {trip.startDate ? `${tripDates(trip)}${facts.length ? " · " : ""}` : ""}
+          {facts.join(" · ")}
         </p>
-      )}
-      {(trip.costs.length > 0 || trip.excursions.length > 0) && (
-        <details className="trip-details">
-          <summary>
-            Costs
-            {trip.excursions.length
-              ? ` and ${plural(trip.excursions.length, "excursion")}`
-              : ""}
-          </summary>
-          <div className="trip-table-wrap">
-            <table className="bill-table trip-table" data-testid="trip-costs">
-              <thead>
-                <tr>
-                  <th scope="col">Category</th>
-                  <th scope="col" className="num">
-                    Amount
-                  </th>
-                  <th scope="col">Notes</th>
-                </tr>
-              </thead>
-              <tbody>
-                {trip.costs.map((c) => (
-                  <tr key={c.id}>
-                    <td>{c.category}</td>
-                    <td className="num">{money(c.amount)}</td>
-                    <td className="muted">{c.notes}</td>
-                  </tr>
-                ))}
-                {trip.excursions.length > 0 && (
-                  <tr>
-                    <td>Excursions</td>
-                    <td className="num">{money(m.excursions.cost)}</td>
-                    <td className="muted">
-                      {plural(trip.excursions.length, "planned excursion")},
-                      below
-                    </td>
-                  </tr>
-                )}
-                <tr className="trip-total">
-                  <th scope="row">Total estimated cost</th>
-                  <td className="num">{money(m.estimated)}</td>
-                  <td />
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          {trip.excursions.length > 0 && (
-            <div className="trip-table-wrap">
-              <table
-                className="bill-table trip-table"
-                data-testid="trip-excursions"
-              >
-                <caption className="trip-caption">Planned excursions</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Excursion</th>
-                    <th scope="col" className="num">
-                      Price
-                    </th>
-                    <th scope="col" className="num">
-                      Discount
-                    </th>
-                    <th scope="col" className="num">
-                      Your cost
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {trip.excursions.map((x) => (
-                    <tr key={x.id}>
-                      <td>
-                        {x.name}
-                        <span className="trip-port">
-                          {[x.port, x.duration].filter(Boolean).join(" · ")}
-                        </span>
-                      </td>
-                      <td className="num">{money(x.listPrice)}</td>
-                      <td className="num">
-                        {x.discount ? `−${money(x.discount)}` : "—"}
-                      </td>
-                      <td className="num">{money(excursionCost(x))}</td>
-                    </tr>
-                  ))}
-                  <tr className="trip-total">
-                    <th scope="row">Total</th>
-                    <td className="num">{money(m.excursions.list)}</td>
-                    <td className="num">
-                      {m.excursions.discount
-                        ? `−${money(m.excursions.discount)}`
-                        : "—"}
-                    </td>
-                    <td className="num">{money(m.excursions.cost)}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          )}
-        </details>
-      )}
-      {trip.notes && <p className="trip-notes">{trip.notes}</p>}
+        {trip.nextStep && (
+          <p className="trip-next">
+            <span>Next:</span> {trip.nextStep}
+          </p>
+        )}
+        <CostBar trip={trip} />
+        {(trip.costs.length > 0 || trip.excursions.length > 0) && (
+          <TripCostTables trip={trip} m={m} />
+        )}
+        {trip.notes && <p className="trip-notes">{trip.notes}</p>}
+      </div>
+      <div className="itin-count" data-testid="trip-countdown">
+        {status.key === "soon" || status.key === "later" ? (
+          <>
+            <b>{until}</b>
+            <span>{until === 1 ? "day to go" : "days to go"}</span>
+          </>
+        ) : status.key === "no-date" ? null : (
+          <span className={`itin-count-label is-${status.key}`}>{status.label}</span>
+        )}
+      </div>
     </article>
   );
 }
 
-/** Side card (computer) and the Dashboard card: the next trip, the bucket list and places. */
-export function NextTripCard({
-  trip,
-  today,
-  bucket,
-  places,
-  dashboard = false,
-}) {
-  const status = trip ? tripCountdown(trip, today) : null;
-  const m = trip ? tripMoney(trip) : null;
-  const b = bucketSummary(travelGoals(bucket));
+/** A finished (or cancelled) trip in "Been there". */
+function PastRow({ trip, onEdit }) {
+  const m = tripMoney(trip);
+  const spent = m.final ?? m.estimated;
+  const left = m.final !== null ? m.leftAtFinal : m.left;
+  const cancelled = trip.status === "cancelled";
+  return (
+    <li className="been-row" data-testid="trip-card">
+      <span className="been-name">
+        <button type="button" className="trip-name" onClick={onEdit}>
+          {trip.name}
+        </button>
+        <span className="trip-sub">
+          {[trip.destination, trip.startDate && tripDates(trip)].filter(Boolean).join(" · ")}
+        </span>
+      </span>
+      {cancelled ? (
+        <span className="chip-tag">Cancelled</span>
+      ) : (
+        <>
+          <span className="been-cost">
+            {spent > 0 ? money(spent) : ""}
+            {spent > 0 && (
+              <span className="been-cost-note">{m.final !== null ? "final cost" : "estimated"}</span>
+            )}
+          </span>
+          {left !== null && spent > 0 ? (
+            <span className={`chip-tag ${left < 0 ? "is-bad" : "is-ok"}`}>
+              {left < 0 ? `${money(-left)} over` : `${money(left)} under`}
+            </span>
+          ) : (
+            <span className="chip-tag">Completed</span>
+          )}
+        </>
+      )}
+    </li>
+  );
+}
+
+/** The cost lines and planned excursions, folded away under each trip. */
+function TripCostTables({ trip, m }) {
+  return (
+    <details className="trip-details">
+      <summary>
+        Costs
+        {trip.excursions.length
+          ? ` and ${plural(trip.excursions.length, "excursion")}`
+          : ""}
+      </summary>
+      <div className="trip-table-wrap">
+        <table className="bill-table trip-table" data-testid="trip-costs">
+          <thead>
+            <tr>
+              <th scope="col">Category</th>
+              <th scope="col" className="num">
+                Amount
+              </th>
+              <th scope="col">Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {trip.costs.map((c) => (
+              <tr key={c.id}>
+                <td>{c.category}</td>
+                <td className="num">{money(c.amount)}</td>
+                <td className="muted">{c.notes}</td>
+              </tr>
+            ))}
+            {trip.excursions.length > 0 && (
+              <tr>
+                <td>Excursions</td>
+                <td className="num">{money(m.excursions.cost)}</td>
+                <td className="muted">
+                  {plural(trip.excursions.length, "planned excursion")}, below
+                </td>
+              </tr>
+            )}
+            <tr className="trip-total">
+              <th scope="row">Total estimated cost</th>
+              <td className="num">{money(m.estimated)}</td>
+              <td />
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      {trip.excursions.length > 0 && (
+        <div className="trip-table-wrap">
+          <table className="bill-table trip-table" data-testid="trip-excursions">
+            <caption className="trip-caption">Planned excursions</caption>
+            <thead>
+              <tr>
+                <th scope="col">Excursion</th>
+                <th scope="col" className="num">
+                  Price
+                </th>
+                <th scope="col" className="num">
+                  Discount
+                </th>
+                <th scope="col" className="num">
+                  Your cost
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {trip.excursions.map((x) => (
+                <tr key={x.id}>
+                  <td>
+                    {x.name}
+                    <span className="trip-port">
+                      {[x.port, x.duration].filter(Boolean).join(" · ")}
+                    </span>
+                  </td>
+                  <td className="num">{money(x.listPrice)}</td>
+                  <td className="num">
+                    {x.discount ? `−${money(x.discount)}` : "—"}
+                  </td>
+                  <td className="num">{money(excursionCost(x))}</td>
+                </tr>
+              ))}
+              <tr className="trip-total">
+                <th scope="row">Total</th>
+                <td className="num">{money(m.excursions.list)}</td>
+                <td className="num">
+                  {m.excursions.discount ? `−${money(m.excursions.discount)}` : "—"}
+                </td>
+                <td className="num">{money(m.excursions.cost)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+    </details>
+  );
+}
+
+/** The navy passport card: states, countries, continents, and this year's finished trips. */
+function PassportCard({ places, trips, today, name }) {
+  const p = placesSummary(places);
+  const year = travelYear(trips, today);
+  const who = name.trim();
+  return (
+    <section className="passport-card" aria-label="Passport" data-testid="travel-passport">
+      <p className="passport-eyebrow">Passport</p>
+      <h2 className="passport-title">{who ? `${who}’s travels` : "Your travels"}</h2>
+      <div className="passport-row" data-testid="passport-states">
+        <span>U.S. states</span>
+        <b>
+          {p.states}
+          <small> / 50</small>
+        </b>
+      </div>
+      <span className="passport-bar" aria-hidden="true">
+        <span style={{ width: `${(p.states / 50) * 100}%` }} />
+      </span>
+      <div className="passport-row" data-testid="passport-countries">
+        <span>
+          Countries
+          {p.territories > 0 && <em> + {plural(p.territories, "territory", "territories")}</em>}
+        </span>
+        <b>
+          {p.countries}
+          <small> / {SOVEREIGN_COUNTRIES}</small>
+        </b>
+      </div>
+      <span className="passport-bar" aria-hidden="true">
+        <span style={{ width: `${Math.min(100, (p.countries / SOVEREIGN_COUNTRIES) * 100)}%` }} />
+      </span>
+      <div className="passport-row" data-testid="passport-continents">
+        <span>Continents</span>
+        <b>
+          {p.continents.length}
+          <small> / 7</small>
+        </b>
+      </div>
+      <ul className="passport-continents" aria-label="Continents visited">
+        {CONTINENTS.map((c) => {
+          const been = p.continents.includes(c);
+          return (
+            <li
+              key={c}
+              className={been ? "is-on" : undefined}
+              title={c}
+              aria-label={`${c}: ${been ? "visited" : "not yet"}`}
+            >
+              {CONTINENT_CODES[c]}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="passport-year" data-testid="passport-year">
+        {year.completed
+          ? `Trips this year: ${year.completed} completed · ${money(year.spent)} spent`
+          : "No trips completed this year yet"}
+      </p>
+    </section>
+  );
+}
+
+/** One stamp per country (and territory) you've been to, plus an "Add" stamp that opens Places. */
+function StampsCard({ places, onAdd }) {
   const p = placesSummary(places);
   return (
-    <section
-      className={dashboard ? undefined : "dash-card budget-side-card"}
-      aria-label="Next trip"
-      data-testid={dashboard ? undefined : "next-trip-card"}
-    >
-      {!dashboard && (
-        <header className="dash-card-head">
-          <h2>Next trip</h2>
-        </header>
-      )}
-      {trip ? (
-        <div className="dash-hero">
-          <span className="dash-hero-label">{trip.name}</span>
-          <span className="dash-hero-value" data-testid="next-trip-countdown">
-            {status.label}
-          </span>
-          <span className="dash-hero-caption">{tripDates(trip)}</span>
-        </div>
-      ) : (
-        <p className="dash-empty">No trip planned with dates.</p>
-      )}
-      <dl className="finance-facts">
-        {trip && trip.budget !== null && (
-          <div className="finance-fact" data-testid="stat-trip-left">
-            <dt>{m.left < 0 ? "Over budget" : "Left in budget"}</dt>
-            <dd className={m.left < 0 ? "tone-danger" : undefined}>
-              {money(Math.abs(m.left))}{" "}
-              <span className="health-change">
-                of {formatMoney(trip.budget, { whole: true })}
-              </span>
-            </dd>
-          </div>
-        )}
-        <div className="finance-fact" data-testid="stat-bucket">
-          <dt>Travel goals</dt>
-          <dd>
-            {b.done} of {b.total} done{b.total ? ` (${b.percent}%)` : ""}
-          </dd>
-        </div>
-        <div className="finance-fact" data-testid="stat-places">
-          <dt>Places</dt>
-          <dd>
-            {p.states} of 50 states ·{" "}
-            {plural(p.countries, "country", "countries")} ·{" "}
-            {p.continents.length} of 7 continents
-          </dd>
-        </div>
-      </dl>
+    <section className="dash-card budget-side-card" aria-label="Stamps" data-testid="travel-stamps">
+      <header className="dash-card-head">
+        <h2>Stamps</h2>
+        <span className="section-count">
+          {[
+            plural(p.countries, "country", "countries"),
+            p.territories > 0 && plural(p.territories, "territory", "territories"),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </span>
+      </header>
+      <ul className="stamps">
+        {places.countries.map((c, i) => (
+          <li key={c.name} className={`stamp is-${i % 5}`} data-testid="travel-stamp">
+            <b>{c.name}</b>
+            <span>{c.territory ? "Territory" : c.continent}</span>
+          </li>
+        ))}
+        <li>
+          <button type="button" className="stamp is-add" onClick={onAdd}>
+            <PlusIcon size={14} /> Add
+          </button>
+        </li>
+      </ul>
     </section>
   );
 }

@@ -108,6 +108,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D87 | The computer Dashboard is renamed **Financial Dashboard** and moved to the top of the Money group (asked for directly) | Same page, cards and layout; new dial icon. A separate Planner & Life dashboard is planned for the top of the sidebar (mock-ups next). Until then the app still opens on the Financial Dashboard. The phone's Home tab is unchanged for now. |
 | D88 | A new **Dashboard** for Planner & Life (design **D3 Life areas**, chosen from four new mock-ups) at the top of the sidebar; the app opens on it, and the phone's **Home** tab shows it (asked for directly) | A navy greeting (date, a one-line summary of the day, tasks done this week, day streak, days to the next trip) and six panels: Tasks (left today, the next three with a tick box), Habits (on target this period, +1 buttons), Health (last night's sleep, 7 nights as bars, energy, weight, today's workout), Important dates (the next one, two more, past dates not marked done, waiting on others), Travel (next trip, budget, next step, bucket list) and Projects (progress, plus a Money line for bills due in 7 days). Everything comes from what's already in the app; nothing new is stored. On a phone, "Edit Dashboard" hides panels (remembered on that device). The phone's Financial Dashboard moved under More and keeps only the money cards (Bills & payments, Budget, Other Financials, Money insights) with its own Edit switches; the old Home's Today list, Your stats chart, This week strip and overdue banner are gone (they're on Today, Completed and the Planner). |
 | D89 | The **bucket list gets its own page, Bucket List, under Life** (after Travel); Travel keeps Trips and Places (asked for; chosen from options) | Most goals aren't about travel. One list, no copies: goals whose category mentions "travel" (like Travel & Unique Journeys) are **travel goals**: they stay on the Bucket List and also show on Travel in a "Travel goals" card, where they can be ticked off. The Next trip card and the Dashboard's Travel panel now count travel goals instead of the whole list. Saved data is unchanged (goals are still kept with travel, so no upgrade is needed); the travel import file still brings in goals. Next: brand-new Travel mock-ups. |
+| D90 | The **Travel page is laid out like a passport** (design T4, picked from four new mock-ups; no extras) | Left: a navy **passport card** ("[name]'s travels", from Settings, else "Your travels") with U.S. states of 50, countries of 195 (+ territories), the 7 continents as circles (gold when visited) and "Trips this year: N completed · $X spent" (completed trips counted by the year they end; final cost, else the estimate); **Stamps**, one per country/territory showing its continent (the app doesn't store visit years), with an Add stamp that opens Places; and the Travel goals card. Right: the **Itinerary** (upcoming trips soonest first, undated last) with a date block, status, where/days/transport/stay/who, next step, days to go, and a **cost bar** (each cost line, excursions, then what's left in green; costs written out under it); the cost tables still fold out under each trip. **Been there** lists completed and cancelled trips with the final cost and how far over/under budget. The old Next trip side card was removed. On a phone: passport, itinerary, Been there, stamps, goals in one column. Data unchanged. |
 **Small decisions Claude made (please review; easy to change):**
 - Tasks with **no due date** appear in **Upcoming → "No due date"**.
 - **Add task** on the Today page pre-fills **today's date**; on Upcoming it pre-fills **tomorrow**.
@@ -281,7 +282,8 @@ A personal productivity and life-management app: **one place to manage the impor
 | 66 | Dashboard renamed Financial Dashboard, moved under Money (Step 66) | ✅ Done |
 | 67 | A new Planner & Life Dashboard (Life areas) at the top of the sidebar; the phone's Home shows it (Step 67) | ✅ Done |
 | 67b | Bucket List on its own page under Life; travel goals also show on Travel (Step 68) | ✅ Done |
-| 67c | Next: a radical redesign of the Travel page (mock-ups first) | ⏳ Mock-ups |
+| 67c | The Travel page laid out like a passport: passport card, stamps, itinerary with cost bars, Been there (Step 69) | ✅ Done |
+| 67d | Next: brand-new Bucket List mock-ups (asked for after Travel) | ⏳ Mock-ups |
 | 68 | Ideas discussed but not approved: a phone version of the computer Financial Dashboard and Budget page | ⏳ Discuss first |
 
 ---
@@ -327,7 +329,7 @@ premium-planner/
     │   ├── Bills.jsx       ← Bills page, bill form, "move your bills" review list, "Import bills" preview, Subscriptions and Past subscriptions, price history
     │   ├── DeskDashboard.jsx ← the one-screen computer Dashboard (Step 51): header row, month picker, the fixed grid, shrink-to-fit
     │   ├── Transactions.jsx ← the Transactions tab on the Budget page (search, filters, table on a computer, compact rows on a phone)
-    │   ├── Travel.jsx      ← Travel page (Trips, Places tabs, Travel goals card), the Bucket List page (Step 68), trip and goal forms, Next trip card, "Import travel" preview
+    │   ├── Travel.jsx      ← Travel page (passport card, stamps, itinerary with cost bars, Been there, Places tab, Travel goals card), the Bucket List page (Step 68), trip and goal forms, "Import travel" preview
     │   ├── Health.jsx      ← Health page, log form, sleep and weight charts, Last 7 days card, Today's workout, the Workout routine card in Settings (edit plan, import)
     │   ├── ImportantDates.jsx ← Important Dates page, date form, Next up card, the strip on Today, "Import important dates" preview
     │   ├── Budget.jsx      ← Budget page, import pop-ups, Dashboard budget summary
@@ -367,7 +369,7 @@ premium-planner/
         ├── dashLayout.js   ← old Edit Dashboard layout rules (Steps 46–50; still used to tidy saved layouts, no longer shown) (starting layout, placing tiles in rows, move, nudge, resize, heights, Line up rows, hide/show)
         ├── dashLayout.test.js ← tests for the Dashboard layout (9 checks)
         ├── look.test.js    ← tests for the Look setting (4 checks)
-        ├── travel.js       ← travel rules (trip budgets and costs, excursion discounts, countdown, next trip, bucket list totals, travel goals, states and countries counts, import)
+        ├── travel.js       ← travel rules (trip budgets and costs, excursion discounts, countdown, next trip, bucket list totals, travel goals, states and countries counts, cost bar pieces, trips this year, import)
         ├── travel.test.js  ← tests for trips, the bucket list, places and the travel import (9 checks)
         ├── health.js       ← health log rules (one log per day, sleep hours, pace, last 7 days, chart series) and the workout routine (on/off, weekday plans, import)
         ├── health.test.js  ← tests for the health log and workout routine (11 checks)
@@ -603,12 +605,14 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 66 | Dec 10, 2026 | The Dashboard is now the Financial Dashboard, first under Money, with a dial icon; 351 logic checks, 220 browser checks |
 | Step 67 | Dec 10, 2026 | A new Dashboard for Planner & Life (navy greeting + six panels) at the top of the sidebar, the page the app opens on and the phone's Home; the phone's Financial Dashboard moved under More with just the money cards; 364 logic checks, 217 browser checks |
 | Step 68 | Dec 10, 2026 | The bucket list moved to its own Bucket List page under Life; Travel keeps Trips and Places and shows travel goals in a card; 365 logic checks, 218 browser checks |
+| Step 69 | Dec 10, 2026 | The Travel page redesigned as a passport (design T4): passport card, country stamps, itinerary with cost bars, Been there; 369 logic checks, 218 browser checks |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
 
 ## 7. Outstanding issues & limitations
 
+- **Travel passport (Step 69):** stamps show each country's continent, not when you went (the app doesn't store visit dates). "Trips this year" counts completed trips by the year they end and uses the final cost when it's entered, otherwise the estimate. Only 5 stamp colours repeat in order.
 - **Desktop redesign:** every page has its new layout (Steps 27–37). Colours: Navy & gold by default (Step 48), or Dark navy in Settings → Look.
 - **Look:** an older copy of the app doesn't know about the Look setting and would drop it when it syncs, so press Reload on every device after this update. Category colours were picked for the dark look; on cream their labels are darkened automatically, but very pale colours may still look faint. The serif font is whichever the device has (Iowan Old Style on Apple devices, Palatino or Georgia elsewhere), so titles look slightly different on each.
 - **Statement Dashboard (Step 49):** your own Dashboard layout was replaced once by the new starting layout (as agreed); bring any older tile back from Edit Dashboard → Hidden tiles. Press Reload on every computer after this update: an older copy of the app doesn't know the new tiles and, if it syncs, the layout starts over again from the new starting one. The four headline cards always show this month (Profit & loss and Where it went have a This month / Last month switch). Bills to pay counts bills due in the next 14 days (Step 50 adds "Still to pay this month"). The adviser's note needs the Main Dashboard's Financial insights lines; Net worth and Goals need the Net Worth Tracker and Financial Goals tabs. Between 761 and 1199 px wide the grid shows 2 columns, and the arrow buttons still move tiles as if there were 4. In edit mode a Small tile's buttons take two lines. Step 50 replaced the saved layout once more (as agreed); the old Bills & payments and Today tiles are in Hidden tiles.

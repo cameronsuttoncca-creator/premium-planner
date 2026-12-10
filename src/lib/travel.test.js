@@ -22,6 +22,10 @@ import {
   tripDays,
   tripMoney,
   updateTrip,
+  CONTINENT_CODES,
+  CONTINENTS,
+  tripCostBar,
+  travelYear,
 } from './travel'
 import { normalizeData } from './storage'
 
@@ -185,5 +189,39 @@ describe('travel goals (Step 68)', () => {
     ]
     expect(items.filter(isTravelGoal).map((i) => i.id)).toEqual(['done', 'low', 'high'])
     expect(travelGoals(items).map((i) => i.id)).toEqual(['high', 'low', 'done'])
+  })
+})
+
+describe('the Travel page as a passport (Step 69)', () => {
+  const base = { costs: [], excursions: [], budget: null, finalCost: null, status: 'booked' }
+  it('splits planned costs into pieces of one bar, with what is left', () => {
+    const trip = { ...base, budget: 1000, costs: [{ category: 'Hotel', amount: 450.5 }, { category: 'Gas', amount: 80 }, { category: 'Free', amount: 0 }], excursions: [{ listPrice: 120, discount: 20 }] }
+    const bar = tripCostBar(trip)
+    expect(bar.pieces).toEqual([
+      { label: 'Hotel', amount: 450.5, kind: 'cost' },
+      { label: 'Gas', amount: 80, kind: 'cost' },
+      { label: 'Excursions', amount: 100, kind: 'excursions' },
+      { label: 'Left', amount: 369.5, kind: 'left' },
+    ])
+    expect([bar.total, bar.budget, bar.left]).toEqual([630.5, 1000, 369.5])
+  })
+  it('shows the final cost once it is in, and no "left" piece when over budget or with no budget', () => {
+    const over = tripCostBar({ ...base, budget: 1000, finalCost: 1050, costs: [{ category: 'Hotel', amount: 400 }] })
+    expect(over.pieces).toEqual([{ label: 'Final cost', amount: 1050, kind: 'cost' }])
+    expect(over.left).toBe(-50)
+    expect(tripCostBar({ ...base, costs: [{ category: 'Gas', amount: 50 }] })).toEqual({ pieces: [{ label: 'Gas', amount: 50, kind: 'cost' }], total: 50, budget: null, left: null })
+  })
+  it('counts trips finished this year and what they cost', () => {
+    const trips = [
+      { ...base, status: 'completed', startDate: '2026-09-01', endDate: '2026-09-05', finalCost: 2225.7 },
+      { ...base, status: 'completed', startDate: '2026-06-12', endDate: null, costs: [{ category: 'Hotel', amount: 1100 }] },
+      { ...base, status: 'completed', startDate: '2025-12-30', endDate: '2026-01-02', finalCost: 500 },
+      { ...base, status: 'completed', startDate: '2025-05-01', endDate: '2025-05-03', finalCost: 900 },
+      { ...base, status: 'booked', startDate: '2026-12-18', endDate: '2026-12-22', finalCost: null },
+    ]
+    expect(travelYear(trips, '2026-12-10')).toEqual({ completed: 3, spent: 3825.7 })
+  })
+  it('has a short mark for every continent', () => {
+    expect(Object.keys(CONTINENT_CODES).sort()).toEqual([...CONTINENTS].sort())
   })
 })
