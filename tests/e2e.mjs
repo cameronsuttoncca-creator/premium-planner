@@ -665,12 +665,18 @@ await step('Projects: deleting asks first and keeps its tasks', async () => {
 
 await step('Settings: save name and it appears in the greeting', async () => {
   await page.locator('.nav-item', { hasText: 'Settings' }).click()
-  // On a computer: Categories on the left, the other cards (Your name first) on the right
-  const cats = await page.locator('.settings-main').boundingBox()
-  const side = await page.locator('.settings-side').boundingBox()
-  assert.ok(side.x >= cats.x + cats.width, 'two columns')
-  assert.match(await page.locator('.settings-main').textContent(), /^Categories/)
-  assert.match(await page.locator('.settings-side').textContent(), /^Your name/)
+  // Step 79: one list of groups (You, Categories, Devices, Health, Your data), each a card of rows.
+  await page.getByRole('heading', { level: 1, name: 'Settings' }).waitFor()
+  assert.deepEqual(await page.locator('.settings-group-title').allTextContents(), ['You', 'Categories', 'Devices', 'Health', 'Your data'])
+  const you = page.getByRole('region', { name: 'You', exact: true })
+  assert.deepEqual(await you.locator('.setting-title').allTextContents(), ['Your name', 'Look'])
+  const nameRow = await you.locator('.setting-row').first().boundingBox()
+  const nameBox = await page.getByLabel('Your name').boundingBox()
+  assert.ok(nameBox.x > nameRow.x + nameRow.width / 2, 'the control sits on the right of its row')
+  assert.deepEqual(
+    await page.getByRole('region', { name: 'Your data' }).locator('.setting-title').allTextContents(),
+    ['Download a backup', 'Restore from a backup', 'Import bills', 'Import important dates', 'Import chores', 'Import travel'],
+  )
   await page.setViewportSize({ width: 1600, height: 900 })
   await page.screenshot({ path: `${OUT}/100-settings-wide.png` })
   await page.setViewportSize({ width: 1280, height: 820 })
@@ -730,7 +736,7 @@ await step('Download backup creates a valid file', async () => {
   assert.equal(json.tasks.length, 6)
   const run = json.tasks.find((t) => t.title === 'Run 2 miles')
   assert.deepEqual(run.subtasks.map((x) => [x.title, x.done]), [['Stretch', true], ['Warm up 5 min', false]])
-  assert.doesNotMatch(await page.locator('.card').nth(1).textContent(), /Last backup: Never/)
+  assert.doesNotMatch(await page.getByTestId('backup-row').textContent(), /Last backup: Never/)
   await page.screenshot({ path: `${OUT}/07-settings.png` })
 })
 
@@ -3555,10 +3561,10 @@ await step('Sync: off at first; turning it on uploads everything to Google Drive
   await useFakeGoogle(context)
   await goSettings()
   const card = page.getByTestId('sync-card')
-  await card.getByRole('button', { name: 'Turn on sync (sign in with Google)' }).waitFor()
+  await card.getByRole('switch', { name: 'Turn on sync (sign in with Google)' }).waitFor()
   assert.equal(await syncStatusOf(page).count(), 0)
   await page.screenshot({ path: `${OUT}/45-sync-off.png` })
-  await card.getByRole('button', { name: 'Turn on sync (sign in with Google)' }).click()
+  await card.getByRole('switch', { name: 'Turn on sync (sign in with Google)' }).click()
   await syncStatusOf(page).getByText('Synced just now').waitFor()
   const local = await stored()
   assert.equal(driveTitles().length, local.tasks.length)
@@ -3581,7 +3587,7 @@ await step('Sync: a second device asks which copy to use, then gets everything f
   phone.on('pageerror', (e) => errors.push(`second device: ${e.message}`))
   await phone.goto(URL)
   await phone.locator('.nav-item', { hasText: 'Settings' }).click()
-  await phone.getByRole('button', { name: 'Turn on sync (sign in with Google)' }).click()
+  await phone.getByRole('switch', { name: 'Turn on sync (sign in with Google)' }).click()
   const dialog = phone.getByRole('dialog')
   await dialog.getByRole('heading', { name: 'Use your Google Drive copy?' }).waitFor()
   const copies = await dialog.getByTestId('sync-copies').textContent()
@@ -3649,8 +3655,8 @@ await step('Sync: when the Google sign-in runs out, the sidebar asks to sign in 
 await step('Sync: turning it off keeps everything on this device', async () => {
   await goSettings()
   const before = (await stored()).tasks.length
-  await page.getByRole('button', { name: 'Turn off sync & sign out' }).click()
-  await page.getByRole('button', { name: 'Turn on sync (sign in with Google)' }).waitFor()
+  await page.getByRole('switch', { name: 'Turn off sync & sign out' }).click()
+  await page.getByRole('switch', { name: 'Turn on sync (sign in with Google)' }).waitFor()
   assert.equal(await syncStatusOf(page).count(), 0)
   assert.equal((await stored()).tasks.length, before)
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('premium-planner:sync')).enabled), false)
@@ -4318,8 +4324,8 @@ await step('Install: after the first visit, the app opens with no internet and i
 await step('Install: Settings explains how to install on Android when there is no Install button', async () => {
   await appPage.getByRole('button', { name: 'More pages' }).click()
   await appPage.locator('.nav-item', { hasText: 'Settings' }).click()
-  // On a phone the card starts folded: open it like a person would.
-  await appPage.getByRole('button', { name: 'Install on this device', exact: true }).click()
+  // On a phone the Devices group starts folded: open it like a person would.
+  await appPage.getByRole('button', { name: 'Devices', exact: true }).click()
   const card = appPage.getByTestId('install-card')
   await card.getByTestId('install-steps').getByText(/Add to home screen/).waitFor()
   await card.scrollIntoViewIfNeeded()
@@ -4652,16 +4658,26 @@ await step('Phone: Budget import buttons sit behind one "Import & sync" button t
   await mobile.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
 })
 
-await step('Phone: Settings cards start folded so the whole page fits on one screen; the choice is remembered', async () => {
+await step('Phone: Settings groups start folded (You stays open) so the page fits on one screen; the choice is remembered', async () => {
   await mobile.getByRole('button', { name: 'More pages' }).click()
   await mobile.locator('.sidebar .nav-item', { hasText: 'Settings' }).click()
   assert.equal(await mobile.getByLabel('Your name').isVisible(), true, 'Your name stays open')
-  for (const name of ['Look', 'Categories', 'Sync across devices', 'Install on this device', 'Backup', 'Import bills']) {
+  assert.equal(await mobile.getByRole('button', { name: 'You', exact: true }).getAttribute('aria-expanded'), 'true')
+  for (const name of ['Categories', 'Devices', 'Health', 'Your data']) {
     assert.equal(await mobile.getByRole('button', { name, exact: true }).getAttribute('aria-expanded'), 'false', `${name} starts folded`)
   }
   assert.equal(await mobile.locator('.category-list').count(), 0)
-  const last = await mobile.getByRole('button', { name: 'Import bills', exact: true }).boundingBox()
-  assert.ok(last.y + last.height < 844 - 60, 'every card title is on the first screen')
+  const last = await mobile.getByRole('button', { name: 'Your data', exact: true }).boundingBox()
+  assert.ok(last.y + last.height < 844 - 60, 'every group heading is on the first screen')
+  // On a phone a row's control goes under its words, except a lone switch, which stays on the right.
+  const name = await mobile.getByLabel('Your name').boundingBox()
+  const title = await mobile.getByRole('heading', { name: 'Your name', exact: true }).boundingBox()
+  assert.ok(name.y > title.y + title.height, 'the name box is under its title')
+  await mobile.getByRole('button', { name: 'Health', exact: true }).click()
+  const sw = await mobile.getByRole('switch', { name: 'Show my workout plan' }).boundingBox()
+  const wt = await mobile.getByRole('heading', { name: 'Workout routine', exact: true }).boundingBox()
+  assert.ok(sw.x > wt.x + wt.width && sw.y < wt.y + 40, 'the switch is beside its title')
+  await mobile.getByRole('button', { name: 'Health', exact: true }).click()
   await mobile.getByRole('button', { name: 'Categories', exact: true }).click()
   await mobile.reload()
   await mobile.getByRole('button', { name: 'More pages' }).click()

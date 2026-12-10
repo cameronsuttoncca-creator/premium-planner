@@ -6515,38 +6515,6 @@ input.habit-amount {
   }
 }
 
-/* ---------- Settings on a computer (Step 37) ---------- */
-@media (min-width: 761px) {
-  /* Categories (the long card) on the left; everything else on the right. */
-  .settings-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-    gap: 20px;
-    align-items: start;
-  }
-
-  .settings-main > *:first-child,
-  .settings-side > *:first-child {
-    margin-top: 0;
-  }
-
-  .settings-side > * + * {
-    margin-top: 20px;
-  }
-
-  .settings-main > *,
-  .settings-side > * {
-    margin-bottom: 0;
-  }
-}
-
-/* A small computer screen: one column again. */
-@media (min-width: 761px) and (max-width: 1099px) {
-  .settings-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 /* ---------- Health (Step 43) ---------- */
 .health-charts {
   display: grid;
@@ -8228,40 +8196,6 @@ input.habit-amount {
 :root[data-look='wealth'] .section-title,
 :root[data-look='wealth'] .eyebrow {
   color: var(--gold-text);
-}
-
-/* Settings → Look: two choices with a small colour sample. */
-.look-choice {
-  justify-content: flex-start;
-  text-align: left;
-}
-
-.look-text {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.25;
-}
-
-.look-text small {
-  font-size: 12px;
-  font-weight: 450;
-  color: var(--text-muted);
-}
-
-.look-swatch {
-  flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  border: 1px solid var(--border-strong);
-}
-
-.look-swatch-wealth {
-  background: linear-gradient(135deg, #14213d 0 45%, #b08d57 45% 60%, #f7f3ea 60%);
-}
-
-.look-swatch-navy {
-  background: linear-gradient(135deg, #0b1324 0 45%, #5b8cff 45% 60%, #131f3a 60%);
 }
 
 /* Category labels: the category colours are bright (picked for navy), so on cream
@@ -17871,5 +17805,205 @@ span.of-card-title {
 @media (min-width: 761px) and (max-width: 1359px) {
   .upcoming-cols .budget-side {
     order: 0;
+  }
+}
+
+/* ==========================================================================
+   STEP 79: Settings as one list (design S3): gold group headings, each group one
+   card of rows with the name and a note on the left and the control on the right.
+   ========================================================================== */
+
+.settings-list {
+  max-width: 820px;
+}
+
+.settings-group + .settings-group {
+  margin-top: 24px;
+}
+
+.settings-group-title {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold-text, var(--text-muted));
+}
+
+.settings-group-card {
+  padding: 2px 22px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--card-shadow, none);
+}
+
+.settings-group-card .setting-row {
+  border-top: 1px solid var(--border);
+}
+
+.settings-group-card > :first-child,
+.settings-group-card > :first-child > .setting-row:first-child {
+  border-top: 0;
+}
+
+.setting-row {
+  padding: 15px 0;
+}
+
+.setting-line {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.setting-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.setting-title {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.setting-note {
+  margin-top: 3px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.setting-when {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-faint);
+}
+
+.setting-control {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.setting-control select {
+  width: auto;
+  min-width: 170px;
+}
+
+.setting-control .inline-form {
+  width: 280px;
+}
+
+.setting-control .inline-form input {
+  min-width: 0;
+}
+
+.setting-extra {
+  margin-top: 12px;
+}
+
+.setting-extra .category-list {
+  margin-bottom: 0;
+}
+
+.setting-steps p {
+  margin: 0 0 6px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.setting-steps .muted {
+  color: var(--text-faint);
+}
+
+/* Look: two pills, the chosen one filled navy. */
+.look-pills {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.look-pill {
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.look-pill input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.look-pill.is-selected {
+  background: #14213d;
+  color: #fff;
+}
+
+.look-pill:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+:root[data-look='navy'] .look-pill.is-selected {
+  background: var(--accent);
+}
+
+@media (max-width: 760px) {
+  .settings-group + .settings-group {
+    margin-top: 14px;
+  }
+
+  .settings-group-title .dash-fold {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+  }
+
+  .settings-group.is-folded .settings-group-title {
+    margin-bottom: 0;
+  }
+
+  .settings-group-card {
+    padding: 2px 16px;
+  }
+
+  /* On a phone the control goes under the words. */
+  .setting-line {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .setting-control {
+    flex-wrap: wrap;
+  }
+
+  .setting-control .inline-form {
+    width: 100%;
+  }
+
+  /* A lone switch stays on the right of the setting's name. */
+  .setting-row:has(.setting-control > .switch:only-child) .setting-line {
+    flex-direction: row;
+    align-items: center;
   }
 }

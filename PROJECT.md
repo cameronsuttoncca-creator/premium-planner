@@ -118,6 +118,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D97 | **The Planner's month is full width, with the day below** (design M1, picked from ten new month mock-ups; extras: M8's category colours and chips, M6's multi-day bars) | Tabs are now Hours · Week · Month; a computer still opens on Month, a phone on Week. The month uses the whole width and task names wrap to two lines instead of being cut off; up to 5 items show per day. Clicking a day opens it in a wide panel underneath: the day's facts and Add, then Important dates, With a time (in time order) and Any time, plus repeats coming up. A month chip's colour is its category's, not its priority's. On the Planner the category filter is a row of chips in the toolbar (tap the chosen one again to show all); other pages keep the drop-down. An important date with an end date runs as one bar across its days in the month, cut at a week or month edge. |
 | D98 | **Completed is a done journal** (design C1, picked from four new mock-ups; no extras) | A navy strip shows Done today, Last 7 days, Streak and On time (finished on or before the due date, last 30 days, only tasks with a due date), plus the busiest day this week. Below it is one card per day, newest first, with a date stamp; each task shows its category, its due date, the time it was finished and, when it had a due date, "N days late" or "N days early". Cancelled tasks stay in their day, marked Cancelled. Seven days show at first, then Show earlier days. The This week and Last 14 days side cards are gone. On a phone the figures go two across and the date stamp sits above each day's list. |
 | D99 | **Upcoming is a countdown** (design U3, picked from four new mock-ups, plus the Waiting on others card from U1). Open tasks due after today are listed in date order under **This week / Next week / Later** (weeks start on Monday; empty groups are left out), each with a big days-left number and its date, which opens that day in the Planner. The four soonest High / Critical tasks show as cards on top (the first in navy). **No due date** and **Waiting on others** are side cards (under the list below 1360px, beside it above). Replaces the Tomorrow / Next 7 days / Later lists, At a glance and the Next 14 days chart. | Dec 10, 2026 |
+| D100 | **Settings is one list** (design S3, picked from four new mock-ups). The page (now titled "Settings") is five groups under gold headings: **You** (name, look), **Categories** (default category, the list), **Devices** (sync, install), **Health** (workout routine, the plan) and **Your data** (download a backup, restore, the four imports). Each group is one card of rows: the name and a short note on the left, the control on the right (under the words on a phone, except a lone switch). Sync is now a switch (on = sign in and sync, off = turn off). The look is two pills. On a phone the **groups** fold (You open; the rest folded at first), kept under a new key, so earlier fold choices start fresh. Replaces the two-column cards of Step 37. | Dec 10, 2026 |
 **Small decisions Claude made (please review; easy to change):**
 - Tasks with **no due date** appear in **Upcoming → "No due date"**.
 - **Add task** on the Today page pre-fills **today's date**; on Upcoming it pre-fills **tomorrow**.
@@ -301,6 +302,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | 67j | Planner month at full width with the day below, category chips and colours, multi-day bars (Step 76) | ✅ Done |
 | 67k | Completed as a done journal (Step 77) | ✅ Done |
 | 67l | Upcoming as a countdown (Step 78) | ✅ Done |
+| 67m | Settings as one list (Step 79) | ✅ Done |
 | 68 | Ideas discussed but not approved: a phone version of the computer Financial Dashboard and Budget page | ⏳ Discuss first |
 
 ---
@@ -339,7 +341,7 @@ premium-planner/
     │   ├── Subtasks.jsx    ← subtask editor (in the form) + tick-off list
     │   ├── Modal.jsx       ← pop-up window + "Are you sure?" dialog
     │   ├── CategorySettings.jsx ← Categories section in Settings (+ the phone's full-screen category form)
-    │   ├── SettingsCard.jsx ← a Settings card that folds on a phone
+    │   ├── SettingsCard.jsx ← Settings building blocks: a group (gold heading + card, folds on a phone) and a row (name, note, control)
     │   ├── Filters.jsx     ← the shared category filter + "Showing" chip
     │   ├── Search.jsx      ← Search results page (search box is in Sidebar.jsx)
     │   ├── TabBar.jsx      ← phone only: bottom tabs and the slim top bar
@@ -374,7 +376,7 @@ premium-planner/
     │   ├── useAppInstall.js ← gives screens the install / new-version state
     │   ├── useCategories.js ← gives every screen your category list
     │   ├── useFolds.js     ← phone only: which cards are folded (Settings) or hidden (Home); a section added later starts hidden
-    │   ├── settingsFolds.js ← which Settings cards start folded
+    │   ├── settingsFolds.js ← which Settings groups start folded on a phone
     │   ├── useNow.js       ← keeps "today" correct (rolls over at midnight)
     │   └── useSubtaskDraft.js ← holds subtask edits until you press Save
     └── lib/                ← rules (no visuals)
@@ -632,12 +634,14 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 76 | Dec 10, 2026 | Planner month view at full width with the day below (design M1), category chips and colours, multi-day date bars, tabs Hours · Week · Month; 384 logic checks, 219 browser checks |
 | Step 77 | Dec 10, 2026 | Completed redesigned as a done journal (design C1); 388 logic checks, 220 browser checks |
 | Step 78 | Dec 10, 2026 | Upcoming redesigned as a countdown (design U3 + the Waiting card from U1): urgent High / Critical cards, This week / Next week / Later with days left, No due date and Waiting on others on the side. 389 logic checks, 220 browser checks. |
+| Step 79 | Dec 10, 2026 | Settings redesigned as one list (design S3): You, Categories, Devices, Health and Your data, each a card of rows with the control on the right; sync is a switch; groups fold on a phone. 389 logic checks, 220 browser checks. |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
 
 ## 7. Outstanding issues & limitations
 
+- **Settings (Step 79):** on a phone, which groups you had folded before this version is forgotten once (groups start as You open, the rest folded). The four imports are four rows rather than one "Import" row that opens a list.
 - **Upcoming (Step 78):** the waiting card also lists late and today's waiting tasks (they aren't on the countdown). The urgent cards only count High and Critical tasks. On a phone, a row's date shows under its title instead of next to the countdown.
 - **Completed (Step 77):** the finish time is when the task was ticked. If you change a task's "Completed on" day, the time stays the same and only the day moves. On time only counts the last 30 days and tasks with a due date.
 - **Planner month (Step 76):** on a narrower computer screen only a few category chips fit beside the arrows; the rest scroll sideways. On a phone, month days show coloured dots rather than names. Dragging a task to a day that's off screen needs the page scrolled first. The browser check for dragging in the month uses a taller window for this reason.

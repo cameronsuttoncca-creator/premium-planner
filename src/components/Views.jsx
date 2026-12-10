@@ -1,4 +1,4 @@
-// The three main screens: Today, Upcoming, and Settings & Backup.
+// The main screens: Today, Upcoming, Completed and Settings.
 
 import { useRef, useState } from 'react'
 import { formatDueLabel, formatLongDate, fromDateKey, greetingFor, todayKey } from '../lib/dates'
@@ -19,7 +19,7 @@ import { TravelImportDialog } from './Travel'
 import { describeRepeat } from '../lib/repeat'
 import { parseBillsFile, planBillsImport } from '../lib/bills'
 import { downloadFile } from '../lib/download'
-import { SettingsCard } from './SettingsCard'
+import { SettingsGroup, SettingsRow } from './SettingsCard'
 import { SETTINGS_FOLDED_AT_FIRST, SETTINGS_FOLD_KEY, SettingsFoldContext } from '../hooks/settingsFolds'
 import { useFolds } from '../hooks/useFolds'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
@@ -440,142 +440,136 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
     ? new Date(data.settings.lastBackupAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
     : 'Never'
 
-  const nameCard = (
-    <SettingsCard title="Your name">
-      <p className="card-text">Used for the greeting on your Dashboard and Today page.</p>
-      <form className="inline-form" onSubmit={saveName}>
-        <input
-          type="text"
-          value={nameDraft}
-          onChange={(e) => setNameDraft(e.target.value)}
-          placeholder="Your first name"
-          maxLength={40}
-          aria-label="Your name"
-        />
-        <button type="submit" className="button button-primary">
-          Save
-        </button>
-      </form>
-    </SettingsCard>
-  )
-  const lookCard = (
-    <SettingsCard title="Look" testId="look-card">
-      <p className="card-text">The app’s colours, on this and your other devices.</p>
-      <div className="segmented" role="radiogroup" aria-label="Look">
-        {[
-          ['wealth', 'Navy & gold', 'Cream pages, navy and gold'],
-          ['navy', 'Dark navy', 'The original dark look'],
-        ].map(([id, label, hint]) => (
-          <label key={id} className={`segment look-choice ${data.settings.look === id ? "is-selected" : ""}`}>
+  const youGroup = (
+    <SettingsGroup title="You">
+      <SettingsRow
+        title="Your name"
+        note="Used for the greeting on your Dashboard and Today page."
+        control={
+          <form className="inline-form" onSubmit={saveName}>
             <input
-              type="radio"
-              name="look"
-              value={id}
-              checked={data.settings.look === id}
-              onChange={() => onUpdateSettings({ look: id })}
+              type="text"
+              value={nameDraft}
+              onChange={(e) => setNameDraft(e.target.value)}
+              placeholder="Your first name"
+              maxLength={40}
+              aria-label="Your name"
             />
-            <span className={`look-swatch look-swatch-${id}`} aria-hidden="true" />
-            <span className="look-text">
-              <span>{label}</span>
-              <small>{hint}</small>
-            </span>
-          </label>
-        ))}
-      </div>
-    </SettingsCard>
+            <button type="submit" className="button button-primary button-small">
+              Save
+            </button>
+          </form>
+        }
+      />
+      <SettingsRow
+        title="Look"
+        testId="look-card"
+        note="The app’s colours, on this and your other devices."
+        control={
+          <div className="look-pills" role="radiogroup" aria-label="Look">
+            {[
+              ['wealth', 'Navy & gold'],
+              ['navy', 'Dark navy'],
+            ].map(([id, label]) => (
+              <label key={id} className={`look-pill ${data.settings.look === id ? 'is-selected' : ''}`}>
+                <input
+                  type="radio"
+                  name="look"
+                  value={id}
+                  checked={data.settings.look === id}
+                  onChange={() => onUpdateSettings({ look: id })}
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+        }
+      />
+    </SettingsGroup>
   )
-  const categoriesCard = (
-    <CategorySettings
-      categories={data.categories}
-      tasks={data.tasks}
-      defaultId={data.settings.defaultCategory}
-      onSetDefault={(id) => {
-        onUpdateSettings({ defaultCategory: id })
-        setMessage({ tone: 'success', text: 'Default category saved.' })
-      }}
-      actions={categoryActions}
-      onMessage={(text) => setMessage({ tone: 'success', text })}
-    />
+  const categoriesGroup = (
+    <SettingsGroup title="Categories">
+      <CategorySettings
+        categories={data.categories}
+        tasks={data.tasks}
+        defaultId={data.settings.defaultCategory}
+        onSetDefault={(id) => {
+          onUpdateSettings({ defaultCategory: id })
+          setMessage({ tone: 'success', text: 'Default category saved.' })
+        }}
+        actions={categoryActions}
+        onMessage={(text) => setMessage({ tone: 'success', text })}
+      />
+    </SettingsGroup>
   )
-  const backupCard = (
-    <SettingsCard title="Backup">
-      <p className="card-text">
-        Your data is saved in this browser{syncCard ? ' (and in your Google Drive when sync is on)' : ''}. A backup
-        file is still a good idea now and then: keep it somewhere safe.
-      </p>
-      <p className="card-text muted">Last backup: {lastBackup}</p>
-      <div className="button-row">
-        <button type="button" className="button button-primary" onClick={exportBackup}>
-          Download backup
-        </button>
-        <button type="button" className="button button-ghost" onClick={() => fileInput.current?.click()}>
-          Restore from backup…
-        </button>
-        <input
-          ref={fileInput}
-          type="file"
-          accept="application/json,.json"
-          onChange={chooseFile}
-          hidden
-          data-testid="import-input"
-        />
-      </div>
-    </SettingsCard>
-  )
-  const billsCard = (
-    <SettingsCard title="Import bills">
-      <p className="card-text">
-        Add bills, or fill in amounts and autopay for ones you have, from a bills import file. You'll see exactly
-        what changes before anything is saved; nothing is removed.
-      </p>
-      <button type="button" className="button button-ghost" onClick={() => billsInput.current?.click()}>
-        Import bills…
-      </button>
-      <input
-        ref={billsInput}
-        type="file"
-        accept="application/json,.json"
-        onChange={chooseBillsFile}
-        hidden
-        data-testid="bills-import-input"
+  const dataGroup = (
+    <SettingsGroup title="Your data">
+      <SettingsRow
+        title="Download a backup"
+        testId="backup-row"
+        note={
+          <>
+            Your data is saved in this browser{syncCard ? ' (and in your Google Drive when sync is on)' : ''}; a backup file
+            kept somewhere safe is still a good idea. <span className="setting-when">Last backup: {lastBackup}</span>
+          </>
+        }
+        control={
+          <button type="button" className="button button-primary button-small" onClick={exportBackup}>
+            Download backup
+          </button>
+        }
       />
-      <p className="card-text">Important dates can be brought in the same way, from an important dates import file.</p>
-      <button type="button" className="button button-ghost" onClick={() => datesInput.current?.click()}>
-        Import important dates…
-      </button>
-      <input
-        ref={datesInput}
-        type="file"
-        accept="application/json,.json"
-        onChange={chooseDatesFile}
-        hidden
-        data-testid="dates-import-input"
+      <SettingsRow
+        title="Restore from a backup"
+        note="Replaces everything in the app with the backup file's copy. You'll be asked first."
+        control={
+          <button type="button" className="button button-ghost button-small" onClick={() => fileInput.current?.click()}>
+            Restore from backup…
+          </button>
+        }
       />
-      <p className="card-text">Chores, too: daily ones become a routine&rsquo;s steps, the rest become repeating tasks.</p>
-      <button type="button" className="button button-ghost" onClick={() => choresInput.current?.click()}>
-        Import chores…
-      </button>
-      <input
-        ref={choresInput}
-        type="file"
-        accept="application/json,.json"
-        onChange={chooseChoresFile}
-        hidden
-        data-testid="chores-import-input"
+      <input ref={fileInput} type="file" accept="application/json,.json" onChange={chooseFile} hidden data-testid="import-input" />
+      <SettingsRow
+        title="Import bills"
+        note="Add bills, or fill in amounts and autopay for ones you have. You see what changes first; nothing is removed."
+        control={
+          <button type="button" className="button button-ghost button-small" onClick={() => billsInput.current?.click()}>
+            Import bills…
+          </button>
+        }
       />
-      <p className="card-text">And travel: trips with their budgets, your bucket list and the places you&rsquo;ve been.</p>
-      <button type="button" className="button button-ghost" onClick={() => travelInput.current?.click()}>
-        Import travel…
-      </button>
-      <input
-        ref={travelInput}
-        type="file"
-        accept="application/json,.json"
-        onChange={chooseTravelFile}
-        hidden
-        data-testid="travel-import-input"
+      <input ref={billsInput} type="file" accept="application/json,.json" onChange={chooseBillsFile} hidden data-testid="bills-import-input" />
+      <SettingsRow
+        title="Import important dates"
+        note="Matching titles are updated and the rest are added."
+        control={
+          <button type="button" className="button button-ghost button-small" onClick={() => datesInput.current?.click()}>
+            Import important dates…
+          </button>
+        }
       />
-    </SettingsCard>
+      <input ref={datesInput} type="file" accept="application/json,.json" onChange={chooseDatesFile} hidden data-testid="dates-import-input" />
+      <SettingsRow
+        title="Import chores"
+        note="Daily chores become a routine's steps; the rest become repeating tasks."
+        control={
+          <button type="button" className="button button-ghost button-small" onClick={() => choresInput.current?.click()}>
+            Import chores…
+          </button>
+        }
+      />
+      <input ref={choresInput} type="file" accept="application/json,.json" onChange={chooseChoresFile} hidden data-testid="chores-import-input" />
+      <SettingsRow
+        title="Import travel"
+        note="Trips with their budgets, your bucket list and the places you've been."
+        control={
+          <button type="button" className="button button-ghost button-small" onClick={() => travelInput.current?.click()}>
+            Import travel…
+          </button>
+        }
+      />
+      <input ref={travelInput} type="file" accept="application/json,.json" onChange={chooseTravelFile} hidden data-testid="travel-import-input" />
+    </SettingsGroup>
   )
 
   return (
@@ -583,8 +577,9 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
     <div className={`view settings-view ${narrow ? '' : 'is-wide'}`}>
       <header className="view-header">
         <div>
-          <p className="eyebrow">Preferences</p>
-          <h1>Settings &amp; Backup</h1>
+          <p className="eyebrow">Your app</p>
+          <h1>Settings</h1>
+          <p className="subtitle">Your name and look, categories, devices, and your data.</p>
         </div>
       </header>
 
@@ -594,31 +589,18 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
         </div>
       )}
 
-      {narrow ? (
-        <>
-          {nameCard}
-          {lookCard}
-          {categoriesCard}
-          {syncCard}
-          {installCard}
-          {workoutCard}
-          {backupCard}
-          {billsCard}
-        </>
-      ) : (
-        <div className="settings-layout">
-          <div className="settings-main">{categoriesCard}</div>
-          <div className="settings-side">
-            {nameCard}
-            {lookCard}
+      <div className="settings-list">
+        {youGroup}
+        {categoriesGroup}
+        {(syncCard || installCard) && (
+          <SettingsGroup title="Devices">
             {syncCard}
             {installCard}
-            {workoutCard}
-            {backupCard}
-            {billsCard}
-          </div>
-        </div>
-      )}
+          </SettingsGroup>
+        )}
+        {workoutCard && <SettingsGroup title="Health">{workoutCard}</SettingsGroup>}
+        {dataGroup}
+      </div>
 
       {billsImport && (
         <BillsImportDialog

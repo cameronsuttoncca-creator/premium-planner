@@ -25,7 +25,7 @@ import { formatTime } from '../lib/time'
 import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
 import { CheckIcon, PlusIcon } from './Icons'
 import { ConfirmDialog, Modal } from './Modal'
-import { SettingsCard } from './SettingsCard'
+import { SettingsRow } from './SettingsCard'
 
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
 const dayLabel = (key, today) =>
@@ -624,32 +624,35 @@ export function WorkoutSettingsCard({ workout, actions }) {
   }
 
   return (
-    <SettingsCard title="Workout routine" testId="workout-settings">
-      <label className="switch-row">
-        <span>
-          Show my workout plan
-          <span className="field-hint">
-            {workout.enabled ? "On: each day's planned workout shows on the Health page." : "Off: the plan is kept but hidden, so nothing shows as missed."}
-          </span>
-        </span>
-        <input
-          type="checkbox"
-          role="switch"
-          className="switch"
-          checked={workout.enabled}
-          onChange={(e) => actions.setEnabled(e.target.checked)}
-          aria-label="Show my workout plan"
-        />
-      </label>
-      <p className="card-text">{hasPlan ? `Your plan has ${plural(workout.days.filter((d) => d.title || d.run || d.exercises.length).length, 'day')}.` : 'No plan yet. Import one or add it yourself.'}</p>
-      <div className="button-row">
-        <button type="button" className="button button-ghost" onClick={() => setEditing(true)}>
-          Edit plan…
-        </button>
-        <button type="button" className="button button-ghost" onClick={() => input.current?.click()}>
-          Import workout plan…
-        </button>
-      </div>
+    <div data-testid="workout-settings">
+      <SettingsRow
+        title="Workout routine"
+        note={workout.enabled ? "On: each day's planned workout shows on the Health page." : 'Off: the plan is kept but hidden, so nothing shows as missed.'}
+        control={
+          <input
+            type="checkbox"
+            role="switch"
+            className="switch"
+            checked={workout.enabled}
+            onChange={(e) => actions.setEnabled(e.target.checked)}
+            aria-label="Show my workout plan"
+          />
+        }
+      />
+      <SettingsRow
+        title="Your plan"
+        note={hasPlan ? `Your plan has ${plural(workout.days.filter((d) => d.title || d.run || d.exercises.length).length, 'day')}.` : 'No plan yet. Import one or add it yourself.'}
+        control={
+          <>
+            <button type="button" className="button button-ghost button-small" onClick={() => setEditing(true)}>
+              Edit plan…
+            </button>
+            <button type="button" className="button button-ghost button-small" onClick={() => input.current?.click()}>
+              Import workout plan…
+            </button>
+          </>
+        }
+      />
       <input ref={input} type="file" accept="application/json,.json" onChange={chooseFile} hidden data-testid="workout-import-input" />
       {message && (
         <p className="field-error" role="alert">
@@ -668,7 +671,7 @@ export function WorkoutSettingsCard({ workout, actions }) {
           }}
         />
       )}
-    </SettingsCard>
+    </div>
   )
 }
 

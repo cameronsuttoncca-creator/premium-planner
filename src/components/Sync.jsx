@@ -3,7 +3,7 @@
 
 import { describeCopy, statusText } from '../lib/sync'
 import { Modal } from './Modal'
-import { SettingsCard } from './SettingsCard'
+import { SettingsRow } from './SettingsCard'
 
 /** The small status line at the bottom of the sidebar. */
 export function SyncStatus({ sync, now, onOpenSettings }) {
@@ -44,56 +44,56 @@ export function SyncPhoneNotice({ sync }) {
   )
 }
 
-/** The "Sync across devices" card in Settings. */
+/** The "Sync across devices" row in Settings: a switch, the status, and the button the moment needs. */
 export function SyncCard({ sync, now }) {
+  const action = !sync.enabled ? null : sync.status === 'sign-in' ? (
+    <button type="button" className="button button-primary button-small" onClick={sync.signIn}>
+      Sign in with Google
+    </button>
+  ) : sync.hasPendingChoice ? (
+    <button type="button" className="button button-primary button-small" onClick={sync.openChoice}>
+      Choose which copy to keep
+    </button>
+  ) : (
+    <button type="button" className="button button-ghost button-small" onClick={sync.syncNow} disabled={sync.status === 'syncing'}>
+      Sync now
+    </button>
+  )
   return (
-    <SettingsCard title="Sync across devices" id="sync-title" testId="sync-card">
-      {!sync.enabled ? (
+    <SettingsRow
+      title="Sync across devices"
+      id="sync-title"
+      testId="sync-card"
+      note={
+        sync.enabled ? (
+          <>
+            <span>Sync is on: changes save to your Google Drive a few seconds after you make them.</span>{' '}
+            <span data-testid="sync-card-status">{statusText(sync.status, sync.lastSyncedAt, now)}</span>
+          </>
+        ) : (
+          'Off. Keep a copy in a hidden folder in your own Google Drive (only this app can see it), so your phone and computer match. Turn it on in the same way on each device.'
+        )
+      }
+      control={
         <>
-          <p className="card-text">
-            Keep a copy of everything in your own Google Drive, so your phone and computer show the same tasks, habits,
-            bills and budget. It goes in a hidden app folder that only this app can see, and nothing else in your Drive is
-            touched. Turn sync on in the same way on each device.
-          </p>
-          <button type="button" className="button button-primary" onClick={sync.signIn}>
-            Turn on sync (sign in with Google)
-          </button>
+          {action}
+          <input
+            type="checkbox"
+            role="switch"
+            className="switch"
+            checked={sync.enabled}
+            onChange={(e) => (e.target.checked ? sync.signIn() : sync.turnOff())}
+            aria-label={sync.enabled ? (sync.keepsSignIn ? 'Turn off sync' : 'Turn off sync & sign out') : 'Turn on sync (sign in with Google)'}
+          />
         </>
-      ) : (
-        <>
-          <p className="card-text">
-            Sync is <strong>on</strong> for this device. Changes save to your Google Drive a few seconds after you make them,
-            and the app checks for changes from your other devices when you open it or come back to it.
-          </p>
-          <p className="card-text muted" data-testid="sync-card-status">
-            {statusText(sync.status, sync.lastSyncedAt, now)}
-          </p>
-          <div className="button-row">
-            {sync.status === 'sign-in' ? (
-              <button type="button" className="button button-primary" onClick={sync.signIn}>
-                Sign in with Google
-              </button>
-            ) : sync.hasPendingChoice ? (
-              <button type="button" className="button button-primary" onClick={sync.openChoice}>
-                Choose which copy to keep
-              </button>
-            ) : (
-              <button type="button" className="button button-ghost" onClick={sync.syncNow} disabled={sync.status === 'syncing'}>
-                Sync now
-              </button>
-            )}
-            <button type="button" className="button button-ghost" onClick={sync.turnOff}>
-              {sync.keepsSignIn ? 'Turn off sync' : 'Turn off sync & sign out'}
-            </button>
-          </div>
-        </>
-      )}
+      }
+    >
       {sync.error && (
         <p className="field-error" role="alert">
           {sync.error}
         </p>
       )}
-    </SettingsCard>
+    </SettingsRow>
   )
 }
 

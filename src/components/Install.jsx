@@ -1,7 +1,7 @@
 // Installing the app: the "new version is ready" notice and the Settings card.
 
 import { useState } from 'react'
-import { SettingsCard } from './SettingsCard'
+import { SettingsRow } from './SettingsCard'
 
 /** Shows at the top of every page once a new version has downloaded. */
 export function UpdateNotice({ app }) {
@@ -25,38 +25,39 @@ export function InstallCard({ app }) {
   }
 
   return (
-    <SettingsCard title="Install on this device" id="install-title" testId="install-card">
-      {app.installed ? (
-        <p className="card-text" data-testid="install-done">
-          <strong>Installed ✓</strong> Open it from the <strong>Planner</strong> icon on your home screen. It works
-          without internet.
-        </p>
-      ) : (
-        <>
-          <p className="card-text">
-            Put Premium Planner on your home screen as <strong>Planner</strong>. It opens full screen like any other app
-            and works without internet: your changes sync when you're back online.
+    <SettingsRow
+      title="Install on this device"
+      id="install-title"
+      testId="install-card"
+      note={
+        app.installed ? (
+          <span data-testid="install-done">
+            <strong>Installed ✓</strong> Open it from the <strong>Planner</strong> icon on your home screen. It works without internet.
+          </span>
+        ) : (
+          <>
+            Put it on your home screen as <strong>Planner</strong>: it opens full screen and works without internet.
+            {declined && ' No problem: you can install it any time from here.'}
+          </>
+        )
+      }
+      control={
+        !app.installed && app.canInstall ? (
+          <button type="button" className="button button-primary button-small" onClick={install}>
+            Install app
+          </button>
+        ) : null
+      }
+    >
+      {!app.installed && !app.canInstall && (
+        <div data-testid="install-steps" className="setting-steps">
+          <p>
+            <strong>Android phone:</strong> open this page in <strong>Chrome</strong>, tap the <strong>⋮</strong> menu at the
+            top right, then <strong>Add to home screen</strong> → <strong>Install</strong>.
           </p>
-          {app.canInstall ? (
-            <div className="button-row">
-              <button type="button" className="button button-primary" onClick={install}>
-                Install app
-              </button>
-            </div>
-          ) : (
-            <div data-testid="install-steps">
-              <p className="card-text">
-                <strong>Android phone:</strong> open this page in <strong>Chrome</strong>, tap the <strong>⋮</strong> menu
-                at the top right, then <strong>Add to home screen</strong> → <strong>Install</strong>.
-              </p>
-              <p className="card-text muted">
-                On a computer, Chrome and Edge show an install icon at the right end of the address bar.
-              </p>
-            </div>
-          )}
-          {declined && <p className="card-text muted">No problem: you can install it any time from here.</p>}
-        </>
+          <p className="muted">On a computer, Chrome and Edge show an install icon at the right end of the address bar.</p>
+        </div>
       )}
-    </SettingsCard>
+    </SettingsRow>
   )
 }

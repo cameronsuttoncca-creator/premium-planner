@@ -10,7 +10,7 @@ import {
 } from '../lib/categories'
 import { ArrowIcon, ChevronIcon, PencilIcon, PlusIcon, TrashIcon } from './Icons'
 import { Modal } from './Modal'
-import { SettingsCard } from './SettingsCard'
+import { SettingsRow } from './SettingsCard'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 
 function ColorPicker({ value, onChange }) {
@@ -199,19 +199,32 @@ export function CategorySettings({ categories, tasks, defaultId, onSetDefault, a
   for (const t of tasks) counts[t.category] = (counts[t.category] ?? 0) + 1
 
   return (
-    <SettingsCard title="Categories" id="categories-title">
-      <p className="card-text">Rename, recolor, reorder or add categories. The order here is the order in every list.</p>
-
-      <label className="field inline-field">
-        <span className="field-label">Default for new tasks</span>
-        <select value={defaultId} onChange={(e) => onSetDefault(e.target.value)} aria-label="Default category for new tasks">
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.label}
-            </option>
-          ))}
-        </select>
-      </label>
+    <>
+      <SettingsRow
+        title="Default for new tasks"
+        note="The category a new task starts with."
+        control={
+          <select value={defaultId} onChange={(e) => onSetDefault(e.target.value)} aria-label="Default category for new tasks">
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        }
+      />
+      <SettingsRow
+        title={`${categories.length} ${categories.length === 1 ? 'category' : 'categories'}`}
+        id="categories-title"
+        note="Rename, recolor, reorder or add. The order here is the order in every list."
+        control={
+          editing !== 'new' && (
+            <button type="button" className="button button-ghost button-small" onClick={() => setEditing('new')}>
+              <PlusIcon size={14} /> Add category
+            </button>
+          )
+        }
+      >
 
       <ul className="category-list">
         {categories.map((c, i) =>
@@ -304,11 +317,7 @@ export function CategorySettings({ categories, tasks, defaultId, onSetDefault, a
         )}
       </ul>
 
-      {editing !== 'new' && (
-        <button type="button" className="button button-ghost button-small" onClick={() => setEditing('new')}>
-          <PlusIcon size={14} /> Add category
-        </button>
-      )}
+      </SettingsRow>
 
       {narrow && editing && (
         <CategorySheet
@@ -345,6 +354,6 @@ export function CategorySettings({ categories, tasks, defaultId, onSetDefault, a
           }}
         />
       )}
-    </SettingsCard>
+    </>
   )
 }
