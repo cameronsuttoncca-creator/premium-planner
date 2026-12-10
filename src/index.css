@@ -14579,3 +14579,52 @@ span.of-card-title {
     padding: 4px 10px;
   }
 }
+
+/* ==========================================================================
+   STEP 68: the Bucket List has its own page; Travel shows a "Travel goals" card
+   ========================================================================== */
+
+.travel-goals {
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.travel-goal {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.travel-goal:first-child {
+  border-top: 0;
+}
+
+.travel-goal-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.travel-goal.is-done .travel-goal-title {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.travel-goal-place {
+  flex-shrink: 0;
+  max-width: 40%;
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.travel-view .budget-main > [data-testid='travel-goals-card'] {
+  margin-top: 16px;
+}

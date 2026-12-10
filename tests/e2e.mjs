@@ -2600,8 +2600,11 @@ await step('Travel: finishing a trip with its final cost moves it to Past and sh
   assert.match(await page.getByTestId('trips-upcoming').textContent(), /No trips planned/)
 })
 
-await step('Bucket list: add goals, tick one done (records today), and the numbers update', async () => {
-  await travelTab('Bucket list')
+await step('Bucket List (its own page under Life): add goals, tick one done (records today), and the numbers update', async () => {
+  assert.deepEqual(await page.getByRole('group', { name: 'Life' }).locator('.nav-item').allTextContents(), ['Health', 'Travel', 'Bucket List', 'Settings'])
+  assert.deepEqual(await page.locator('.finance-tabs button').allTextContents(), ['Trips', 'Places'], 'Travel no longer has a bucket list tab')
+  await goTo('Bucket List')
+  await page.getByRole('heading', { name: 'Bucket List', level: 1 }).waitFor()
   for (const [title, priority] of [['Test zip line', 'high'], ['Test hot air balloon', 'low']]) {
     await page.getByRole('button', { name: 'Add goal' }).click()
     const form = page.getByTestId('bucket-form')
@@ -2621,7 +2624,28 @@ await step('Bucket list: add goals, tick one done (records today), and the numbe
   assert.match(await page.getByTestId('stat-bucket-progress').textContent(), /1/)
 })
 
+await step('Bucket List: a travel goal also shows on Travel, and can be ticked off from there', async () => {
+  await page.getByRole('button', { name: 'Add goal' }).click()
+  const form = page.getByTestId('bucket-form')
+  await form.getByLabel('Goal').fill('Test northern lights')
+  await form.getByLabel('Category').fill('Travel & Unique Journeys')
+  await form.getByRole('button', { name: 'Add goal' }).click()
+  await form.waitFor({ state: 'detached' })
+  await goTravel()
+  const card = page.getByTestId('travel-goals-card')
+  assert.deepEqual(await card.getByTestId('travel-goal').allTextContents(), ['Test northern lights'], 'only travel goals')
+  assert.equal(await card.getByTestId('travel-goals-count').textContent(), '0 of 1 done')
+  await card.getByRole('checkbox', { name: 'Done: Test northern lights' }).check()
+  assert.equal(await card.getByTestId('travel-goals-count').textContent(), '1 of 1 done')
+  assert.equal((await storedTravel()).bucket.find((b) => b.title === 'Test northern lights').status, 'done')
+  assert.match(await page.getByTestId('stat-bucket').textContent(), /Travel goals1 of 1 done/)
+  await card.getByRole('button', { name: /Open Bucket List/ }).click()
+  await page.getByRole('heading', { name: 'Bucket List', level: 1 }).waitFor()
+  assert.equal(await page.getByRole('checkbox', { name: 'Done: Test northern lights' }).isChecked(), true)
+})
+
 await step('Places: tick states and add countries; territories and continents are counted separately', async () => {
+  await goTravel()
   await travelTab('Places')
   await page.getByRole('button', { name: 'Texas', exact: true }).click()
   await page.getByRole('button', { name: 'Ohio', exact: true }).click()
@@ -2672,7 +2696,7 @@ await step('Import travel: a preview, then trips, bucket list goals and places a
   assert.deepEqual(t.places.states, ['Florida', 'Texas'])
   // The Dashboard shows the next trip.
   await goDashboard()
-  assert.match(await lifePanel('Travel').textContent(), /Test Mountain Trip.*WhenIn 10 days.*Budget\$300 of \$500.*Bucket list1 of 3 done/)
+  assert.match(await lifePanel('Travel').textContent(), /Test Mountain Trip.*WhenIn 10 days.*Budget\$300 of \$500.*Travel goals1 of 1 done/)
   assert.equal(await page.getByTestId('life-stat-trip').locator('dd').textContent(), '10 days')
   // Saved after a reload, and the page fits a phone.
   await page.reload()

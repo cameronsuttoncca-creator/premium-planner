@@ -8,7 +8,7 @@ import { countCompletedThisWeek, getTodayGroups } from './tasks'
 import { streak, waitingTasks } from './dashboard'
 import { habitProgress, habitStreak, describeStreak } from './habits'
 import { dailySeries, healthSummary, isRestDay, plannedWorkout, sleepHours } from './health'
-import { bucketSummary, nextTrip, tripCountdown, tripMoney } from './travel'
+import { bucketSummary, nextTrip, travelGoals, tripCountdown, tripMoney } from './travel'
 import { dateStatus, lastDay, nextDates } from './importantDates'
 import { projectProgress, splitProjects } from './projects'
 import { billsComingUp, totalOf } from './bills'
@@ -89,11 +89,11 @@ export function datesPanel(dates, tasks, today) {
   return { next: coming[0] ?? null, more: coming.slice(1), passed, waiting: waiting.length, waitingFirst: waiting[0] ?? null }
 }
 
-/** Travel: the next trip with dates, its countdown and budget, plus the bucket list count. */
+/** Travel: the next trip with dates, its countdown and budget, plus how many travel goals are done. */
 export function travelPanel(travel, today) {
   if (!travel) return null
   const trip = nextTrip(travel.trips, today)
-  const bucket = bucketSummary(travel.bucket ?? [])
+  const bucket = bucketSummary(travelGoals(travel.bucket ?? [])) // Step 68: travel goals only
   if (!trip) return { trip: null, bucket }
   const money = tripMoney(trip)
   const total = trip.startDate && trip.endDate ? daysBetween(trip.startDate, trip.endDate) + 1 : 1

@@ -316,7 +316,7 @@ export function LifeDashboard({
                   <Row label="When" value={tp.status.label} testId="life-travel-row" />
                   {tp.budget !== null && <Row label="Budget" value={`${formatMoney(tp.planned, { whole: true })} of ${formatMoney(tp.budget, { whole: true })}`} tone={tp.planned > tp.budget ? 'neg' : undefined} testId="life-travel-row" />}
                   {tp.trip.nextStep && <Row label="Next step" value={tp.trip.nextStep} testId="life-travel-row" />}
-                  {tp.bucket.total > 0 && <Row label="Bucket list" value={`${tp.bucket.done} of ${tp.bucket.total} done`} testId="life-travel-row" />}
+                  {tp.bucket.total > 0 && <Row label="Travel goals" value={`${tp.bucket.done} of ${tp.bucket.total} done`} testId="life-travel-row" />}
                 </ul>
               </>
             ) : (
@@ -329,7 +329,7 @@ export function LifeDashboard({
                 </p>
                 {tp.bucket.total > 0 && (
                   <ul className="ld-list">
-                    <Row label="Bucket list" value={`${tp.bucket.done} of ${tp.bucket.total} done`} testId="life-travel-row" />
+                    <Row label="Travel goals" value={`${tp.bucket.done} of ${tp.bucket.total} done`} testId="life-travel-row" />
                   </ul>
                 )}
               </>

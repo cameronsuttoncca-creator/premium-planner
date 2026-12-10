@@ -215,6 +215,17 @@ export function normalizeBucketItem(raw) {
   return { id: raw.id, ...f, createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString() }
 }
 
+/**
+ * Step 68: the bucket list has its own page under Life. Goals whose category mentions travel
+ * (like "Travel & Unique Journeys") are travel goals: they stay on the bucket list and also
+ * show on the Travel page. Open ones first, then by priority (same order as the list).
+ */
+export const isTravelGoal = (item) => /travel/i.test(item.category ?? '')
+export const travelGoals = (items) =>
+  items
+    .filter(isTravelGoal)
+    .sort((a, b) => (a.status === 'done') - (b.status === 'done') || PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority])
+
 /** { total, done, inProgress, notStarted, percent } */
 export function bucketSummary(items) {
   const done = items.filter((i) => i.status === 'done').length

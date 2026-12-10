@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  isTravelGoal,
+  travelGoals,
   applyTravelImport,
   bucketSummary,
   createBucketItem,
@@ -168,5 +170,20 @@ describe('saving and importing', () => {
     const again = planTravelImport(after, file)
     expect(again.trips.update).toHaveLength(2) // trips with the same name are refreshed from the file
     expect(isEmptyTravelPlan({ ...again, trips: { add: [], update: [] } })).toBe(true)
+  })
+})
+
+describe('travel goals (Step 68)', () => {
+  it('are bucket list goals whose category mentions travel, open ones first, then by priority', () => {
+    const g = (id, category, extra = {}) => ({ id, title: id, category, priority: 'medium', status: 'not-started', ...extra })
+    const items = [
+      g('done', 'Travel & Unique Journeys', { status: 'done', priority: 'high' }),
+      g('low', 'travel', { priority: 'low' }),
+      g('high', 'Travel & Unique Journeys', { priority: 'high' }),
+      g('marathon', 'Health & Personal Growth', { priority: 'high' }),
+      g('none', ''),
+    ]
+    expect(items.filter(isTravelGoal).map((i) => i.id)).toEqual(['done', 'low', 'high'])
+    expect(travelGoals(items).map((i) => i.id)).toEqual(['high', 'low', 'done'])
   })
 })

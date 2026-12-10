@@ -101,13 +101,13 @@ describe('the Travel panel', () => {
         { id: 't1', name: 'Lake trip', destination: 'Lake Tahoe', startDate: '2026-12-18', endDate: '2026-12-22', status: 'booked', budget: 850, costs: [{ category: 'Cabin', amount: 500 }, { category: 'Food', amount: 120 }], nextStep: 'Book the ski rental' },
         { id: 't0', name: 'Past', startDate: '2026-11-01', endDate: '2026-11-03', status: 'completed' },
       ],
-      bucket: [{ id: 'b1', title: 'See the aurora', status: 'done' }, { id: 'b2', title: 'Visit Japan' }],
+      bucket: [{ id: 'b1', title: 'See the aurora', category: 'Travel & Unique Journeys', status: 'done' }, { id: 'b2', title: 'Visit Japan', category: 'Travel' }, { id: 'b3', title: 'Run a marathon', category: 'Health & Personal Growth' }],
     })
     const p = travelPanel(travel, TODAY)
     expect(p).toMatchObject({ trip: { id: 't1' }, days: 8, length: 5, budget: 850, planned: 620, status: { label: 'In 8 days' }, bucket: { done: 1, total: 2 } })
     expect(p.ringPct).toBe(87)
   })
-  it('still counts the bucket list with no trip', () => {
+  it('still counts travel goals with no trip (only goals whose category mentions travel)', () => {
     expect(travelPanel(normalizeTravel({}), TODAY)).toMatchObject({ trip: null, bucket: { total: 0 } })
   })
 })

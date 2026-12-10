@@ -19,7 +19,7 @@ import { HabitsView } from './components/Habits'
 import { BillsView } from './components/Bills'
 import { ImportantDatesView } from './components/ImportantDates'
 import { HealthView, WorkoutSettingsCard } from './components/Health'
-import { TravelView } from './components/Travel'
+import { BucketListView, TravelView } from './components/Travel'
 import { remindersFor } from './lib/importantDates'
 import { BudgetView } from './components/Budget'
 import { CategoryFilter } from './components/Filters'
@@ -355,13 +355,23 @@ export default function App() {
                 addTrip: planner.addTrip,
                 editTrip: planner.editTrip,
                 deleteTrip: planner.deleteTrip,
+                toggleItem: planner.toggleBucketItem,
+                toggleState: planner.toggleVisitedState,
+                addCountry: planner.addVisitedCountry,
+                removeCountry: planner.removeVisitedCountry,
+              }}
+              onOpenBucket={() => selectView('bucket')}
+            />
+          )}
+          {shownView === 'bucket' && (
+            <BucketListView
+              items={data.travel.bucket}
+              now={now}
+              actions={{
                 addItem: planner.addBucketItem,
                 editItem: planner.editBucketItem,
                 toggleItem: planner.toggleBucketItem,
                 deleteItem: planner.deleteBucketItem,
-                toggleState: planner.toggleVisitedState,
-                addCountry: planner.addVisitedCountry,
-                removeCountry: planner.removeVisitedCountry,
               }}
             />
           )}

@@ -1,6 +1,7 @@
 // The Travel page (Step 44): Trips (with each trip's budget, cost lines and planned excursions,
-// like the Trip Costs sheets), the general Bucket list, and Places you've been. Also the
-// Dashboard's "Next trip" card and the import preview.
+// like the Trip Costs sheets) and Places you've been. Also the "Next trip" card and the import preview.
+// Step 68: the bucket list moved to its own page (BucketListView, under Life). Its travel goals
+// (a category that mentions travel) also show on Travel, in a "Travel goals" card.
 
 import { useState } from "react";
 import { formatLongDate, fromDateKey, todayKey } from "../lib/dates";
@@ -22,6 +23,7 @@ import {
   tripCountdown,
   tripDays,
   tripMoney,
+  travelGoals,
 } from "../lib/travel";
 import { useNarrowScreen, wideScreen } from "../hooks/useNarrowScreen";
 import { Stat } from "./Budget";
@@ -60,19 +62,20 @@ function tripDates(trip) {
 
 const TABS = [
   { id: "trips", label: "Trips" },
-  { id: "bucket", label: "Bucket list" },
   { id: "places", label: "Places" },
 ];
 
-/** `actions`: { addTrip, editTrip, deleteTrip, addItem, editItem, toggleItem, deleteItem, toggleState, addCountry, removeCountry } */
-export function TravelView({ travel, now, actions }) {
+/** `actions`: { addTrip, editTrip, deleteTrip, toggleItem, toggleState, addCountry, removeCountry } */
+export function TravelView({ travel, now, actions, onOpenBucket }) {
   const today = todayKey(now);
   const narrow = useNarrowScreen();
   const [tab, setTab] = useState("trips");
   const [tripForm, setTripForm] = useState(null); // null | {} | { trip }
-  const [itemForm, setItemForm] = useState(null); // null | {} | { item }
   const [toDelete, setToDelete] = useState(null); // { kind, id, name }
   const next = nextTrip(travel.trips, today);
+  const goalsCard = (
+    <TravelGoalsCard items={travel.bucket} onToggle={actions.toggleItem} onOpenBucket={onOpenBucket} />
+  );
 
   return (
     <div className={`view travel-view ${narrow ? "" : "is-wide"}`}>
@@ -83,21 +86,16 @@ export function TravelView({ travel, now, actions }) {
           <p className="subtitle" data-testid="travel-subtitle">
             {next
               ? `Next trip: ${next.name}, ${tripCountdown(next, today).label.toLowerCase()}.`
-              : "Trips with their budgets, your bucket list, and the places you’ve been."}
+              : "Trips with their budgets, and the places you’ve been."}
           </p>
         </div>
-        {tab !== "places" && (
+        {tab === "trips" && (
           <button
             type="button"
             className="button button-primary fab"
-            onClick={() =>
-              tab === "trips" ? setTripForm({}) : setItemForm({})
-            }
+            onClick={() => setTripForm({})}
           >
-            <PlusIcon size={16} />{" "}
-            <span className="fab-label">
-              {tab === "trips" ? "Add trip" : "Add goal"}
-            </span>
+            <PlusIcon size={16} /> <span className="fab-label">Add trip</span>
           </button>
         )}
       </header>
@@ -124,13 +122,7 @@ export function TravelView({ travel, now, actions }) {
               onEdit={(trip) => setTripForm({ trip })}
             />
           )}
-          {tab === "bucket" && (
-            <BucketTab
-              items={travel.bucket}
-              onEdit={(item) => setItemForm({ item })}
-              onToggle={actions.toggleItem}
-            />
-          )}
+          {tab === "trips" && narrow && goalsCard}
           {tab === "places" && (
             <PlacesTab places={travel.places} actions={actions} />
           )}
@@ -143,6 +135,7 @@ export function TravelView({ travel, now, actions }) {
               bucket={travel.bucket}
               places={travel.places}
             />
+            {goalsCard}
           </aside>
         )}
       </div>
@@ -166,6 +159,84 @@ export function TravelView({ travel, now, actions }) {
           }}
         />
       )}
+      {toDelete && (
+        <ConfirmDialog
+          title="Delete this trip?"
+          message={`"${toDelete.name}" will be deleted, with its costs and excursions. This can't be undone.`}
+          onCancel={() => setToDelete(null)}
+          onConfirm={() => {
+            actions.deleteTrip(toDelete.id);
+            setToDelete(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** The Travel page's "Travel goals" card: bucket list goals whose category mentions travel. */
+function TravelGoalsCard({ items, onToggle, onOpenBucket }) {
+  const goals = travelGoals(items);
+  const done = goals.filter((g) => g.status === "done").length;
+  const shown = goals.slice(0, 6);
+  return (
+    <section className="dash-card budget-side-card" aria-label="Travel goals" data-testid="travel-goals-card">
+      <header className="dash-card-head">
+        <h2>Travel goals</h2>
+        {goals.length > 0 && (
+          <span className="section-count" data-testid="travel-goals-count">
+            {done} of {goals.length} done
+          </span>
+        )}
+      </header>
+      {goals.length === 0 ? (
+        <p className="dash-empty">
+          No travel goals yet. Add one on the Bucket List with a category like “Travel &amp; Unique Journeys”.
+        </p>
+      ) : (
+        <ul className="travel-goals">
+          {shown.map((item) => (
+            <li key={item.id} className={`travel-goal ${item.status === "done" ? "is-done" : ""}`} data-testid="travel-goal">
+              <input
+                type="checkbox"
+                className="bucket-check"
+                checked={item.status === "done"}
+                onChange={() => onToggle(item.id)}
+                aria-label={`Done: ${item.title}`}
+              />
+              <span className="travel-goal-title">{item.title}</span>
+              {item.location && <span className="travel-goal-place">{item.location}</span>}
+            </li>
+          ))}
+          {goals.length > shown.length && <li className="dash-more">+{goals.length - shown.length} more</li>}
+        </ul>
+      )}
+      <button type="button" className="dash-link" onClick={onOpenBucket}>
+        Open Bucket List →
+      </button>
+    </section>
+  );
+}
+
+/** Step 68: the Bucket List page (under Life): every goal, grouped by category. */
+export function BucketListView({ items, now, actions }) {
+  const today = todayKey(now);
+  const narrow = useNarrowScreen();
+  const [itemForm, setItemForm] = useState(null); // null | {} | { item }
+  const [toDelete, setToDelete] = useState(null); // { id, name }
+  return (
+    <div className={`view bucket-view ${narrow ? "" : "is-wide"}`}>
+      <header className="view-header">
+        <div>
+          <p className="eyebrow">{formatLongDate(now)}</p>
+          <h1>Bucket List</h1>
+          <p className="subtitle">Experiences, places and milestones you want to reach.</p>
+        </div>
+        <button type="button" className="button button-primary fab" onClick={() => setItemForm({})}>
+          <PlusIcon size={16} /> <span className="fab-label">Add goal</span>
+        </button>
+      </header>
+      <BucketTab items={items} onEdit={(item) => setItemForm({ item })} onToggle={actions.toggleItem} />
       {itemForm && (
         <BucketForm
           item={itemForm.item}
@@ -177,25 +248,18 @@ export function TravelView({ travel, now, actions }) {
             setItemForm(null);
           }}
           onDelete={() => {
-            setToDelete({
-              kind: "goal",
-              id: itemForm.item.id,
-              name: itemForm.item.title,
-            });
+            setToDelete({ id: itemForm.item.id, name: itemForm.item.title });
             setItemForm(null);
           }}
         />
       )}
       {toDelete && (
         <ConfirmDialog
-          title={
-            toDelete.kind === "trip" ? "Delete this trip?" : "Delete this goal?"
-          }
-          message={`"${toDelete.name}" will be deleted${toDelete.kind === "trip" ? ", with its costs and excursions" : ""}. This can't be undone.`}
+          title="Delete this goal?"
+          message={`"${toDelete.name}" will be deleted. This can't be undone.`}
           onCancel={() => setToDelete(null)}
           onConfirm={() => {
-            if (toDelete.kind === "trip") actions.deleteTrip(toDelete.id);
-            else actions.deleteItem(toDelete.id);
+            actions.deleteItem(toDelete.id);
             setToDelete(null);
           }}
         />
@@ -454,7 +518,7 @@ export function NextTripCard({
 }) {
   const status = trip ? tripCountdown(trip, today) : null;
   const m = trip ? tripMoney(trip) : null;
-  const b = bucketSummary(bucket);
+  const b = bucketSummary(travelGoals(bucket));
   const p = placesSummary(places);
   return (
     <section
@@ -491,7 +555,7 @@ export function NextTripCard({
           </div>
         )}
         <div className="finance-fact" data-testid="stat-bucket">
-          <dt>Bucket list</dt>
+          <dt>Travel goals</dt>
           <dd>
             {b.done} of {b.total} done{b.total ? ` (${b.percent}%)` : ""}
           </dd>
