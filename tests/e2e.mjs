@@ -1358,7 +1358,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByRole('heading', { name: 'Habits & Routines', level: 1 }).waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 14)
+  assert.equal((await stored()).version, 15)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -2260,6 +2260,55 @@ await step('Important Dates: edit a date, and delete asks first', async () => {
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   assert.equal(await dateRow('Lease ends').count(), 0)
   assert.equal(await storedDate('Lease ends'), undefined)
+})
+
+await step('Important Dates: an optional end date — "on now" until its last day, and on every Planner day in between', async () => {
+  await page.getByRole('button', { name: 'Add date' }).click()
+  const form = page.getByTestId('date-form')
+  await form.getByLabel('Name').fill('Conference')
+  await form.getByLabel('Date', { exact: true }).fill(plus(-1))
+  await form.getByLabel('End date').fill(plus(-3))
+  await form.getByRole('button', { name: 'Add date' }).click()
+  await form.getByText('The end date can’t be before the start date.').waitFor()
+  await form.getByLabel('End date').fill(plus(2))
+  await form.getByRole('button', { name: 'Add date' }).click()
+  await form.waitFor({ state: 'detached' })
+  const d = await storedDate('Conference')
+  assert.deepEqual([d.date, d.endDate], [plus(-1), plus(2)])
+  // Started yesterday, so it's on now (not past), and it lasts 4 days.
+  const text = await dateRow('Conference').textContent()
+  assert.match(text, /On now · ends in 2 days/)
+  assert.match(text, / – /)
+  assert.match(text, /4 days/)
+  assert.match(await dateRow('Conference').getAttribute('class'), /is-today/)
+  await page.screenshot({ path: `${OUT}/99-important-dates-end-date.png`, fullPage: true })
+  // On the Planner it shows on each of its days.
+  await page.locator('.nav-item', { hasText: 'Planner' }).click()
+  for (const n of [0, 1, 2]) {
+    if (plus(n).slice(0, 7) !== plus(0).slice(0, 7)) continue
+    assert.match(await page.locator(`.month-cell[data-day="${plus(n)}"]`).getByTestId('date-marker').allTextContents().then((t) => t.join(' ')), /Conference/)
+  }
+  if (plus(3).slice(0, 7) === plus(0).slice(0, 7)) {
+    assert.equal(await page.locator(`.month-cell[data-day="${plus(3)}"]`).getByTestId('date-marker').filter({ hasText: 'Conference' }).count(), 0)
+  }
+  // An end date needs a start date; clearing the end date makes it a one-day date again.
+  await goDates()
+  await dateRow('Conference').getByRole('button', { name: 'Conference', exact: true }).click()
+  const edit = page.getByTestId('date-form')
+  assert.equal(await edit.getByLabel('End date').inputValue(), plus(2))
+  await edit.getByLabel('Date', { exact: true }).fill('')
+  await edit.getByRole('button', { name: 'Save' }).click()
+  await edit.getByText('Add the start date too, or clear the end date.').waitFor()
+  await edit.getByLabel('Date', { exact: true }).fill(plus(10))
+  await edit.getByLabel('End date').fill('')
+  await edit.getByRole('button', { name: 'Save' }).click()
+  await edit.waitFor({ state: 'detached' })
+  assert.equal((await storedDate('Conference')).endDate, null)
+  assert.match(await dateRow('Conference').textContent(), /In 10 days/)
+  await dateRow('Conference').getByRole('button', { name: 'Conference', exact: true }).click()
+  await page.getByTestId('date-form').getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  assert.equal(await storedDate('Conference'), undefined)
 })
 
 await step('Import important dates: wrong files refused; a preview, then matching titles update and the rest are added', async () => {

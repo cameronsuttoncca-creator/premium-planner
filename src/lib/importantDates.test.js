@@ -127,3 +127,46 @@ describe('important dates', () => {
     expect(after[0]).toMatchObject({ title: 'ship DATE', date: '2027-03-01', category: 'Military' })
   })
 })
+
+describe('an optional end date (data version 15)', () => {
+  it('keeps an end date only when there is a start date and it comes after it', () => {
+    expect(make({ date: '2027-03-08', endDate: '2027-03-10' }).endDate).toBe('2027-03-10')
+    expect(make({ date: '2027-03-08', endDate: '2027-03-08' }).endDate).toBeNull()
+    expect(make({ date: '2027-03-08', endDate: '2027-03-01' }).endDate).toBeNull()
+    expect(make({ endDate: '2027-03-10' }).endDate).toBeNull()
+    expect(make({ date: '2027-03-08', endDate: 'soon' }).endDate).toBeNull()
+    // Clearing the start date clears the end date too.
+    expect(updateDate(make({ date: '2027-03-08', endDate: '2027-03-10' }), { date: null }, NOW).endDate).toBeNull()
+    // Older saved dates simply have none.
+    expect(normalizeDate({ id: 'a', title: 'Old', date: '2027-01-01' })).toMatchObject({ endDate: null, prevEndDate: null })
+  })
+
+  it('is "on now" from its first day to its last, and only past after that', () => {
+    const trip = (date, endDate) => dateStatus(make({ date, endDate }), TODAY)
+    expect(trip('2026-12-10', '2026-12-14')).toEqual({ key: 'soon', label: 'In 5 days' })
+    expect(trip('2026-12-05', '2026-12-09')).toEqual({ key: 'today', label: 'Starts today' })
+    expect(trip('2026-12-01', '2026-12-09')).toEqual({ key: 'today', label: 'On now · ends in 4 days' })
+    expect(trip('2026-12-01', '2026-12-06')).toEqual({ key: 'today', label: 'Ends tomorrow' })
+    expect(trip('2026-12-01', '2026-12-05')).toEqual({ key: 'today', label: 'Ends today' })
+    expect(trip('2026-11-20', '2026-12-03')).toEqual({ key: 'overdue', label: '2 days ago' })
+    const glance = datesGlance([make({ date: '2026-12-01', endDate: '2026-12-09' }), make({ date: '2026-11-20', endDate: '2026-12-03' })], TODAY)
+    expect(glance.overdue).toBe(1)
+  })
+
+  it('shows on every day from first to last on the Planner, and a yearly one keeps its length', () => {
+    const conf = make({ title: 'Conference', date: '2026-12-30', endDate: '2027-01-02', yearly: true })
+    expect(Object.keys(datesByDay([conf], '2026-12-28', '2027-01-05'))).toEqual(['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02'])
+    expect(Object.keys(datesByDay([conf], '2027-01-01', '2027-01-01'))).toEqual(['2027-01-01'])
+    const moved = markDone(conf, '2027-01-03', NOW)
+    expect(moved).toMatchObject({ date: '2027-12-30', endDate: '2028-01-02', prevDate: '2026-12-30', prevEndDate: '2027-01-02' })
+    expect(undoDone(moved, NOW)).toMatchObject({ date: '2026-12-30', endDate: '2027-01-02', prevDate: null, prevEndDate: null })
+  })
+
+  it('reads an end date from an import file, and keeps yours when the file has no date', () => {
+    const { dates } = parseDatesFile(JSON.stringify({ app: 'premium-planner', kind: 'dates', dates: [{ title: 'Conference', date: '2027-03-08', endDate: '2027-03-10' }, { title: 'Trip' }] }))
+    expect(dates.map((d) => d.endDate)).toEqual(['2027-03-10', null])
+    const mine = make({ title: 'Trip', date: '2027-05-01', endDate: '2027-05-07' })
+    const after = applyDatesImport([mine], planDatesImport([mine], dates), NOW)
+    expect(after[0]).toMatchObject({ date: '2027-05-01', endDate: '2027-05-07' })
+  })
+})

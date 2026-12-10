@@ -1,8 +1,10 @@
 // Rules for important dates (Step 41): renewals, deadlines, birthdays and events,
 // kept apart from tasks. Each one can remind you a number of days before.
 //
-// An important date: { id, title, date, category, remindDays, yearly, notes, done, doneOn, prevDate, createdAt, updatedAt }
+// An important date: { id, title, date, endDate, category, remindDays, yearly, notes, done, doneOn, prevDate, prevEndDate, createdAt, updatedAt }
 // - date: "YYYY-MM-DD", or null when you don't know it yet ("Needs a date")
+// - endDate: optional last day, for something that lasts more than a day (a trip, a conference).
+//   Always after `date`; null for a one-day date. Reminders count down to the first day.
 // - remindDays: how many days before it starts showing on Today (0 = only on the day)
 // - yearly: comes back every year (a birthday, a yearly renewal)
 // - done / doneOn: a one-time date you've handled. A yearly one moves to next year instead,
@@ -17,6 +19,8 @@ const MAX_NOTES = 2000
 const MAX_LABEL = 60
 export const DEFAULT_REMIND_DAYS = 14
 export const MAX_REMIND_DAYS = 365
+/** The most days a date with an end date fills on the Planner. */
+const MAX_SPAN_DAYS = 366
 
 /** Suggestions for the Category box (you can type anything). */
 export const DATE_CATEGORIES = ['Birthday', 'Renewal', 'Subscription', 'Deadline', 'Appointment', 'Tax', 'Military', 'Travel', 'Event']
@@ -26,10 +30,18 @@ function remind(value) {
   return Number.isInteger(n) && n >= 0 && n <= MAX_REMIND_DAYS ? n : DEFAULT_REMIND_DAYS
 }
 
+/** The end date, kept only when there's a start date and it comes after it. */
+const endOf = (date, end) => (date && isValidDateKey(end) && end > date ? end : null)
+
+/** The last day of a date (its end date, or the day itself). */
+export const lastDay = (item) => item.endDate ?? item.date
+
 function fields(raw) {
+  const date = isValidDateKey(raw.date) ? raw.date : null
   return {
     title: String(raw.title ?? '').trim().slice(0, MAX_TITLE),
-    date: isValidDateKey(raw.date) ? raw.date : null,
+    date,
+    endDate: endOf(date, raw.endDate),
     category: typeof raw.category === 'string' ? raw.category.trim().slice(0, MAX_LABEL) : '',
     remindDays: remind(raw.remindDays),
     yearly: raw.yearly === true,
@@ -39,7 +51,7 @@ function fields(raw) {
 
 export function createDate(raw, now = new Date()) {
   const stamp = now.toISOString()
-  return { id: makeId(), ...fields(raw), done: false, doneOn: null, prevDate: null, createdAt: stamp, updatedAt: stamp }
+  return { id: makeId(), ...fields(raw), done: false, doneOn: null, prevDate: null, prevEndDate: null, createdAt: stamp, updatedAt: stamp }
 }
 
 export function updateDate(item, changes, now = new Date()) {
@@ -58,6 +70,7 @@ export function normalizeDate(raw) {
     done: raw.done === true,
     doneOn: isValidDateKey(raw.doneOn) ? raw.doneOn : null,
     prevDate: isValidDateKey(raw.prevDate) ? raw.prevDate : null,
+    prevEndDate: isValidDateKey(raw.prevEndDate) ? raw.prevEndDate : null,
     createdAt: stamp,
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : stamp,
   }
@@ -78,7 +91,9 @@ export function markDone(item, today, now = new Date()) {
     // Move past today, so a birthday handled late doesn't come straight back as overdue.
     let next = nextYear(item.date)
     while (next < today) next = nextYear(next)
-    return { ...item, date: next, prevDate: item.date, doneOn: today, updatedAt: now.toISOString() }
+    // An end date moves with it, keeping the same number of days.
+    const endDate = item.endDate ? addDays(next, daysBetween(item.date, item.endDate)) : null
+    return { ...item, date: next, endDate, prevDate: item.date, prevEndDate: item.endDate ?? null, doneOn: today, updatedAt: now.toISOString() }
   }
   return { ...item, done: true, doneOn: today, updatedAt: now.toISOString() }
 }
@@ -86,7 +101,8 @@ export function markDone(item, today, now = new Date()) {
 /** Take back the last Done. */
 export function undoDone(item, now = new Date()) {
   if (item.done) return { ...item, done: false, doneOn: null, updatedAt: now.toISOString() }
-  if (item.yearly && item.prevDate) return { ...item, date: item.prevDate, prevDate: null, doneOn: null, updatedAt: now.toISOString() }
+  if (item.yearly && item.prevDate)
+    return { ...item, date: item.prevDate, endDate: item.prevEndDate ?? null, prevDate: null, prevEndDate: null, doneOn: null, updatedAt: now.toISOString() }
   return item
 }
 
@@ -95,13 +111,19 @@ export const canUndo = (item) => item.done || Boolean(item.yearly && item.prevDa
 
 /**
  * Where a date stands today: { key, label }.
- * key: 'done' | 'needs-date' | 'overdue' | 'today' | 'soon' (inside its reminder) | 'later'
+ * key: 'done' | 'needs-date' | 'overdue' | 'today' (or on now, between its first and last day) | 'soon' (inside its reminder) | 'later'
+ * A date with an end date is "On now" until its last day, and only past after that.
  */
 export function dateStatus(item, today) {
   if (item.done) return { key: 'done', label: 'Done' }
   if (!item.date) return { key: 'needs-date', label: 'Needs a date' }
   const days = daysBetween(today, item.date)
-  if (days < 0) return { key: 'overdue', label: days === -1 ? '1 day ago' : `${-days} days ago` }
+  if (item.endDate && days <= 0 && today <= item.endDate) {
+    const left = daysBetween(today, item.endDate)
+    return { key: 'today', label: days === 0 ? 'Starts today' : left === 0 ? 'Ends today' : left === 1 ? 'Ends tomorrow' : `On now · ends in ${left} days` }
+  }
+  const past = daysBetween(today, lastDay(item))
+  if (past < 0) return { key: 'overdue', label: past === -1 ? '1 day ago' : `${-past} days ago` }
   if (days === 0) return { key: 'today', label: 'Today' }
   const label = days === 1 ? 'Tomorrow' : `In ${days} days`
   return { key: days <= item.remindDays ? 'soon' : 'later', label }
@@ -130,16 +152,24 @@ export const remindersFor = (dates, today) =>
 /** The next `count` open dates (past ones still open come first), for the Dashboard. */
 export const nextDates = (dates, count = 5) => groupDates(dates).upcoming.slice(0, count)
 
-/** For the Planner: open dates by day between two days, { 'YYYY-MM-DD': [date, …] }. Yearly ones repeat. */
+/**
+ * For the Planner: open dates by day between two days, { 'YYYY-MM-DD': [date, …] }. Yearly ones repeat.
+ * A date with an end date shows on every day from its first to its last.
+ */
 export function datesByDay(dates, from, to) {
   const map = {}
   const put = (key, d) => (map[key] ??= []).push(d)
   for (const d of dates) {
     if (d.done || !d.date) continue
+    const span = d.endDate ? Math.min(daysBetween(d.date, d.endDate), MAX_SPAN_DAYS) : 0
     let key = d.date
     let guard = 0
     while (key <= to && guard++ < 50) {
-      if (key >= from) put(key, d)
+      for (let i = 0; i <= span; i++) {
+        const day = i ? addDays(key, i) : key
+        if (day > to) break
+        if (day >= from) put(day, d)
+      }
       if (!d.yearly) break
       key = nextYear(key)
     }
@@ -156,14 +186,15 @@ export function datesGlance(dates, today) {
     reminding: remindersFor(dates, today).length,
     needsDate: open.filter((d) => !d.date).length,
     thisMonth: open.filter((d) => d.date && d.date >= today && d.date <= monthEnd).length,
-    overdue: open.filter((d) => d.date && d.date < today).length,
+    overdue: open.filter((d) => d.date && lastDay(d) < today).length,
   }
 }
 
 // ---------- Import (a one-time file from your spreadsheet) ----------
 //
 // { "app": "premium-planner", "kind": "dates", "dates": [
-//     { "title": "Tax forms arrive", "date": "2027-01-31", "category": "Tax", "remindDays": 14, "yearly": false, "notes": "" } ] }
+//     { "title": "Tax forms arrive", "date": "2027-01-31", "category": "Tax", "remindDays": 14, "yearly": false, "notes": "" },
+//     { "title": "Conference", "date": "2027-03-08", "endDate": "2027-03-10", … } ] }
 
 /** Read an important-dates import file. Returns { dates } or { error }. */
 export function parseDatesFile(text) {
@@ -202,7 +233,7 @@ export function applyDatesImport(dates, plan, now = new Date()) {
     if (!changes.has(d.id)) return d
     const entry = changes.get(d.id)
     // Keep your own spelling of the name and, if the file has no date, your date.
-    return updateDate(d, { ...entry, title: d.title, date: entry.date ?? d.date }, now)
+    return updateDate(d, { ...entry, title: d.title, date: entry.date ?? d.date, endDate: entry.date ? entry.endDate : d.endDate }, now)
   })
   return [...updated, ...plan.additions.map((e) => createDate(e, now))]
 }

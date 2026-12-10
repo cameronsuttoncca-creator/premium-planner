@@ -306,7 +306,10 @@ export function DashboardView({
             const status = dateStatus(d, today)
             return (
               <li key={d.id} className="dash-row" data-testid="dash-date">
-                <span className="dash-date">{fmt(d.date, { month: 'short', day: 'numeric' })}</span>
+                <span className="dash-date">
+                  {fmt(d.date, { month: 'short', day: 'numeric' })}
+                  {d.endDate ? ` – ${fmt(d.endDate, { month: 'short', day: 'numeric' })}` : ''}
+                </span>
                 <button type="button" className="dash-title" onClick={() => onNavigate('dates')}>
                   {d.title}
                 </button>

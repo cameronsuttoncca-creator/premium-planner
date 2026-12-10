@@ -117,3 +117,11 @@ describe('agenda ahead (Step 51; made-up items)', () => {
     expect(agendaAhead({ tasks: [] }, TODAY)).toEqual([])
   })
 })
+
+describe('agenda: a date with an end date (version 15)', () => {
+  it('is listed once, on its first day in view', () => {
+    const trip = { id: 'd1', title: 'Lake trip', date: '2026-12-01', endDate: '2026-12-20', yearly: false, done: false, remindDays: 14 }
+    const items = agendaAhead({ tasks: [], dates: [trip] }, '2026-12-05')
+    expect(items.map((i) => [i.title, i.when])).toEqual([['Lake trip', '2026-12-05']])
+  })
+})

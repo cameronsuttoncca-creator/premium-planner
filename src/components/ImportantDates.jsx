@@ -2,7 +2,7 @@
 // countdown and "remind me X days before". Also the strip on Today and the import preview.
 
 import { useState } from 'react'
-import { formatLongDate, fromDateKey, todayKey } from '../lib/dates'
+import { daysBetween, formatLongDate, fromDateKey, todayKey } from '../lib/dates'
 import {
   DATE_CATEGORIES,
   DEFAULT_REMIND_DAYS,
@@ -11,6 +11,7 @@ import {
   dateStatus,
   datesGlance,
   groupDates,
+  lastDay,
 } from '../lib/importantDates'
 import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
 import { PlusIcon, RepeatIcon } from './Icons'
@@ -20,6 +21,11 @@ const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, opt
 const longDate = (key, today) =>
   fmt(key, { weekday: 'short', month: 'short', day: 'numeric', ...(key.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }) })
 const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`
+const shortDate = (key, today) => fmt(key, { month: 'short', day: 'numeric', ...(key.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }) })
+
+/** "Sat, Dec 19", or "Dec 19 – Dec 27" for a date with an end date. */
+const dateText = (item, today) =>
+  item.endDate ? `${shortDate(item.date, today)} – ${shortDate(item.endDate, today)}` : longDate(item.date, today)
 
 /** The countdown chip: "In 5 days", "Today", "3 days ago". */
 export function Countdown({ item, today }) {
@@ -38,7 +44,7 @@ export function ImportantDatesView({ dates, now, actions }) {
   const [toDelete, setToDelete] = useState(null)
   const narrow = useNarrowScreen()
   const { upcoming, needsDate, done } = groupDates(dates)
-  const next = upcoming.find((d) => d.date >= today) ?? null
+  const next = upcoming.find((d) => lastDay(d) >= today) ?? null
   const edit = (item) => setForm({ item })
 
   const row = (item) => {
@@ -52,7 +58,7 @@ export function ImportantDatesView({ dates, now, actions }) {
         ) : (
           <span className="bill-check-space" />
         )}
-        <span className="bill-date">{item.date ? longDate(item.date, today) : 'No date yet'}</span>
+        <span className={`bill-date ${item.endDate ? 'is-range' : ''}`}>{item.date ? dateText(item, today) : 'No date yet'}</span>
         <Countdown item={item} today={today} />
         <span className="sub-name">
           <button type="button" className="bill-name" onClick={() => edit(item)}>
@@ -62,6 +68,7 @@ export function ImportantDatesView({ dates, now, actions }) {
             {[
               item.category,
               item.yearly && 'Every year',
+              item.endDate && plural(daysBetween(item.date, item.endDate) + 1, 'day'),
               item.date && (item.remindDays === 0 ? 'Reminds on the day' : `Reminds ${plural(item.remindDays, 'day')} before`),
             ]
               .filter(Boolean)
@@ -136,7 +143,7 @@ export function ImportantDatesView({ dates, now, actions }) {
                         <button type="button" className="bill-name" onClick={() => edit(item)}>
                           {item.title}
                         </button>
-                        <span className="sub-detail">{[item.category, item.date && longDate(item.date, today)].filter(Boolean).join(' · ')}</span>
+                        <span className="sub-detail">{[item.category, item.date && dateText(item, today)].filter(Boolean).join(' · ')}</span>
                       </span>
                       <button type="button" className="text-button bill-undo" onClick={() => actions.undo(item.id)} aria-label={`Undo done for "${item.title}"`}>
                         Undo
@@ -195,7 +202,7 @@ function DatesSide({ dates, next, today }) {
           <div className="dash-hero">
             <span className="dash-hero-label">{next.title}</span>
             <span className="dash-hero-value">{dateStatus(next, today).label}</span>
-            <span className="dash-hero-caption">{longDate(next.date, today)}</span>
+            <span className="dash-hero-caption">{dateText(next, today)}</span>
           </div>
         ) : (
           <p className="dash-empty">Nothing coming up.</p>
@@ -253,6 +260,7 @@ function DateForm({ item, onSave, onDelete, onUndo, onClose }) {
   const editing = Boolean(item)
   const [title, setTitle] = useState(item?.title ?? '')
   const [date, setDate] = useState(item?.date ?? '')
+  const [endDate, setEndDate] = useState(item?.endDate ?? '')
   const [category, setCategory] = useState(item?.category ?? '')
   const [remindDays, setRemindDays] = useState(String(item?.remindDays ?? DEFAULT_REMIND_DAYS))
   const [yearly, setYearly] = useState(item?.yearly ?? false)
@@ -264,7 +272,9 @@ function DateForm({ item, onSave, onDelete, onUndo, onClose }) {
     if (!title.trim()) return setError('Please give the date a name.')
     const n = Number(remindDays)
     if (!Number.isInteger(n) || n < 0 || n > MAX_REMIND_DAYS) return setError(`Remind me must be a whole number of days from 0 to ${MAX_REMIND_DAYS}.`)
-    onSave({ title, date: date || null, category, remindDays: n, yearly, notes })
+    if (endDate && !date) return setError('Add the start date too, or clear the end date.')
+    if (endDate && endDate < date) return setError('The end date can’t be before the start date.')
+    onSave({ title, date: date || null, endDate: endDate && endDate > date ? endDate : null, category, remindDays: n, yearly, notes })
   }
 
   return (
@@ -287,8 +297,32 @@ function DateForm({ item, onSave, onDelete, onUndo, onClose }) {
         <div className="field-row">
           <label className="field">
             <span className="field-label">Date (optional)</span>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Date" />
+            <input
+              type="date"
+              value={date}
+              onChange={(e) => {
+                setDate(e.target.value)
+                setError('')
+              }}
+              aria-label="Date"
+            />
           </label>
+          <label className="field">
+            <span className="field-label">End date (optional)</span>
+            <input
+              type="date"
+              value={endDate}
+              min={date || undefined}
+              onChange={(e) => {
+                setEndDate(e.target.value)
+                setError('')
+              }}
+              aria-label="End date"
+            />
+          </label>
+        </div>
+        <p className="field-hint">Add an end date for something that lasts more than a day, like a trip or a conference.</p>
+        <div className="field-row">
           <label className="field">
             <span className="field-label">Category (optional)</span>
             <input type="text" list="date-categories" value={category} onChange={(e) => setCategory(e.target.value)} maxLength={60} placeholder="e.g. Renewal" />
@@ -298,8 +332,6 @@ function DateForm({ item, onSave, onDelete, onUndo, onClose }) {
               ))}
             </datalist>
           </label>
-        </div>
-        <div className="field-row">
           <label className="field">
             <span className="field-label">Remind me (days before)</span>
             <input
@@ -314,14 +346,14 @@ function DateForm({ item, onSave, onDelete, onUndo, onClose }) {
               aria-label="Remind me (days before)"
             />
           </label>
-          <label className="field checkbox-field">
-            <input type="checkbox" checked={yearly} onChange={(e) => setYearly(e.target.checked)} />
-            <span>
-              Every year
-              <span className="field-hint">Done moves it to next year (birthdays, yearly renewals).</span>
-            </span>
-          </label>
         </div>
+        <label className="field checkbox-field">
+          <input type="checkbox" checked={yearly} onChange={(e) => setYearly(e.target.checked)} />
+          <span>
+            Every year
+            <span className="field-hint">Done moves it to next year (birthdays, yearly renewals).</span>
+          </span>
+        </label>
         {!date && <p className="field-hint">No date yet? It waits under &ldquo;Needs a date&rdquo; until you add one.</p>}
         <label className="field">
           <span className="field-label">Notes (optional)</span>
@@ -363,7 +395,7 @@ function DateForm({ item, onSave, onDelete, onUndo, onClose }) {
 /** Shows exactly what an important dates file will do, before anything changes. */
 export function DatesImportDialog({ plan, onCancel, onConfirm }) {
   const { updates, additions } = plan
-  const describe = (e) => [e.date ? fmt(e.date, { month: 'short', day: 'numeric', year: 'numeric' }) : 'no date yet', e.category, e.yearly && 'every year'].filter(Boolean).join(' · ')
+  const describe = (e) => [e.date ? [e.date, e.endDate].filter(Boolean).map((k) => fmt(k, { month: 'short', day: 'numeric', year: 'numeric' })).join(' – ') : 'no date yet', e.category, e.yearly && 'every year'].filter(Boolean).join(' · ')
   return (
     <Modal title="Import important dates?" onClose={onCancel} width={560} labelledBy="dates-import-title">
       <p className="modal-message">Nothing else changes, and no dates are removed. You can edit any of these afterwards.</p>

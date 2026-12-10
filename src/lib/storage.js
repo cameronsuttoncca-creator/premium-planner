@@ -19,7 +19,7 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // Version history: 1 = tasks only; 2 = adds projects; 3 = categories editable in Settings;
 // 4 = habits & routines; 5 = budget; 6 = bills separate from tasks; 7 = subscriptions on bills;
 // 8 = important dates; 9 = health log and workout routine; 10 = travel (trips, bucket list, places).
-export const SCHEMA_VERSION = 14
+export const SCHEMA_VERSION = 15
 
 /** The colour looks you can pick in Settings. Older data gets the default. */
 export const LOOKS = ['wealth', 'navy']
@@ -128,7 +128,7 @@ export function normalizeData(raw) {
     // until you review and move them on the Bills page). Version 7 adds subscription
     // details to a bill; older bills simply aren't subscriptions.
     bills: cleanList(raw.bills, normalizeBill),
-    // Important dates (version 8; older data starts with none).
+    // Important dates (version 8; older data starts with none). Version 15: an optional end date (older dates have none).
     dates: cleanList(raw.dates, normalizeDate),
     // Health log and workout routine (version 9; older data starts empty, routine off).
     health: normalizeHealth(raw.health),

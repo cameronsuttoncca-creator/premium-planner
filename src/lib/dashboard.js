@@ -112,8 +112,14 @@ export function agendaAhead({ tasks, routines = [], dates = [], bills = [], trip
     if (!isScheduled(r, today) || !r.steps?.length || dayProgress(r, today).complete) continue
     items.push({ kind: 'routine', id: r.id, title: r.name, when: today, steps: r.steps.map((s) => s.title), rank: 0 })
   }
-  for (const [day, list] of Object.entries(datesByDay(dates, today, end))) {
-    for (const d of list) items.push({ kind: 'date', id: `${d.id}@${day}`, title: d.title, when: day, date: d, rank: 1 })
+  // A date with an end date fills several days on the Planner; here it's listed once, on its first day in view.
+  const seen = new Set()
+  for (const [day, list] of Object.entries(datesByDay(dates, today, end)).sort(([a], [b]) => (a < b ? -1 : 1))) {
+    for (const d of list) {
+      if (d.endDate && seen.has(d.id)) continue
+      seen.add(d.id)
+      items.push({ kind: 'date', id: `${d.id}@${day}`, title: d.title, when: day, date: d, rank: 1 })
+    }
   }
   for (const b of billsBetween(bills, today, end, today, { includeOverdue: false })) {
     if (!b.bill.autopay) items.push({ kind: 'bill', id: b.id, title: b.bill.name, when: b.date, amount: b.amount, bill: b.bill, rank: 2 })
