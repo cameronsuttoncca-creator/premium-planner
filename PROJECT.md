@@ -106,6 +106,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D85 | Monthly Report redesigned: Month view as a **scoreboard** (M1), Year view as **paired bars** (Y1), from eight new mock-ups; no extras | Same colours. Month: four figures (Came in, Went out, Kept in navy, Savings rate) with last month and "better/worse by" (spending going down counts as better; when the sheet has no prior-month column for net cash flow or the savings rate, last month's is worked out from last month's income and spending); a budget list with a dot per line (red over, amber near limit, gold on budget, green under; the Status column wins for over/near) and the "All categories" total on its own; the income lines (this month, last month, change); the insights; every other report section as a table under "More from the report". Year: four cards (income so far with last year, spending so far with months and a month, kept with the savings rate, best month), income and spending as paired bars per month with a pill for what was left (keyboard and hover show a month), then This year vs last year and Where it went. Logic in `src/lib/reportView.js`; chart in `YearBars.jsx`. |
 | D86 | Important dates get an optional **end date** (asked for directly) | Stored as `endDate` (data version 15; older dates have none). Kept only when there's a start date and it's after it; the form says so if not. Reminders still count down to the first day. From the first to the last day it's "On now" ("Starts today", "On now · ends in N days", "Ends today"), and only counts as past after the last day. It shows on every Planner / Financial Calendar day in between (up to 366 days), but once in the Dashboard's coming-up list. A yearly one keeps its length when Done moves it to next year (Undo restores both dates). Import files can include `endDate`. |
 | D87 | The computer Dashboard is renamed **Financial Dashboard** and moved to the top of the Money group (asked for directly) | Same page, cards and layout; new dial icon. A separate Planner & Life dashboard is planned for the top of the sidebar (mock-ups next). Until then the app still opens on the Financial Dashboard. The phone's Home tab is unchanged for now. |
+| D88 | A new **Dashboard** for Planner & Life (design **D3 Life areas**, chosen from four new mock-ups) at the top of the sidebar; the app opens on it, and the phone's **Home** tab shows it (asked for directly) | A navy greeting (date, a one-line summary of the day, tasks done this week, day streak, days to the next trip) and six panels: Tasks (left today, the next three with a tick box), Habits (on target this period, +1 buttons), Health (last night's sleep, 7 nights as bars, energy, weight, today's workout), Important dates (the next one, two more, past dates not marked done, waiting on others), Travel (next trip, budget, next step, bucket list) and Projects (progress, plus a Money line for bills due in 7 days). Everything comes from what's already in the app; nothing new is stored. On a phone, "Edit Dashboard" hides panels (remembered on that device). The phone's Financial Dashboard moved under More and keeps only the money cards (Bills & payments, Budget, Other Financials, Money insights) with its own Edit switches; the old Home's Today list, Your stats chart, This week strip and overdue banner are gone (they're on Today, Completed and the Planner). |
 **Small decisions Claude made (please review; easy to change):**
 - Tasks with **no due date** appear in **Upcoming → "No due date"**.
 - **Add task** on the Today page pre-fills **today's date**; on Upcoming it pre-fills **tomorrow**.
@@ -277,8 +278,8 @@ A personal productivity and life-management app: **one place to manage the impor
 | 64 | Monthly Report redesign: scoreboard Month view and paired-bars Year view (Step 64) | ✅ Done |
 | 65 | Important dates: optional end date (Step 65) | ✅ Done |
 | 66 | Dashboard renamed Financial Dashboard, moved under Money (Step 66) | ✅ Done |
-| 67 | Next: a new Planner & Life dashboard at the top of the sidebar (mock-ups first) | ⏳ Mock-ups |
-| 68 | Ideas discussed but not approved: a phone version of the new Dashboard and Budget page | ⏳ Discuss first |
+| 67 | A new Planner & Life Dashboard (Life areas) at the top of the sidebar; the phone's Home shows it (Step 67) | ✅ Done |
+| 68 | Ideas discussed but not approved: a phone version of the computer Financial Dashboard and Budget page | ⏳ Discuss first |
 
 ---
 
@@ -340,7 +341,8 @@ premium-planner/
     │   ├── BudgetYear.jsx  ← Budget's Year view (Step 55): kept-this-year hero with a running total chart, month tiles, Where it went, Where the money came from
     │   ├── Install.jsx     ← "Install on this device" card + "new version is ready" bar
     │   ├── Habits.jsx      ← Habits & Routines page, habit/routine forms, Dashboard summary card
-    │   ├── Dashboard.jsx   ← the Dashboard (opening page) and its cards + chart
+    │   ├── LifeDashboard.jsx ← the Dashboard for Planner & Life (Step 67): the opening page and the phone's Home
+    │   ├── Dashboard.jsx   ← the Financial Dashboard: picks the computer layout, or the phone's money cards; the 14-day chart
     │   └── Icons.jsx       ← small icons
     ├── hooks/
     │   ├── usePlannerData.js ← the app's memory; auto-saves every change
@@ -403,6 +405,7 @@ premium-planner/
         ├── dates.js        ← date helpers
         ├── tasks.js        ← sorting, grouping & completing rules
         ├── dashboard.js    ← numbers behind the Dashboard cards (up next, streak, today's agenda…)
+        ├── lifeDash.js     ← numbers behind the Planner & Life Dashboard panels (Step 67)
         ├── dashboard.test.js ← tests for the Dashboard (10 checks)
         ├── planner.js      ← week/month dates, repeat previews, moving tasks
         ├── planner.test.js ← tests for the planner (13 checks)
@@ -595,6 +598,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 64 | Dec 9, 2026 | Monthly Report redesigned: Month view as a scoreboard (four figures against last month, budget dots, income, insights, other sections below) and Year view as paired bars (four cards, income vs spending per month with what was left, the two tables, snapshot); 346 logic checks, 219 browser checks |
 | Step 65 | Dec 10, 2026 | Important dates: optional end date in the form; shown as a range with its length, "On now" while it's happening, on every Planner day in between; data version 15; 351 logic checks, 220 browser checks |
 | Step 66 | Dec 10, 2026 | The Dashboard is now the Financial Dashboard, first under Money, with a dial icon; 351 logic checks, 220 browser checks |
+| Step 67 | Dec 10, 2026 | A new Dashboard for Planner & Life (navy greeting + six panels) at the top of the sidebar, the page the app opens on and the phone's Home; the phone's Financial Dashboard moved under More with just the money cards; 364 logic checks, 217 browser checks |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
@@ -638,7 +642,8 @@ All data carries a `version` number so future upgrades can convert old data safe
 - **Debt & Savings is read-only:** change balances, the strategy or the extra payment in the spreadsheet; the app shows the result at the next refresh. It needs the tab names **Debt Payoff Planner** and **Savings Tracker**.
 - **Offline:** the app must be opened once with internet on each device before it works offline. Signing in to Google, syncing and refreshing the spreadsheet need the internet.
 - **New versions** show up the next time the app checks (a broken saved copy, as in the v0.20.2 fix, is replaced automatically without pressing Reload) (when you open it or come back to it); press **Reload** on the bar to switch.
-- **Phone layout:** Which Home sections show and which Settings cards are folded is saved only in that browser. Your earlier fold choices on Home were not carried over: Home starts with Today, Bills & payments and This week (not synced). In the Hours view on a touch screen, starting a swipe on a task block drags the task instead of scrolling; scroll by swiping on the hour labels or empty space.
+- **Phone layout:** Which Dashboard panels and Financial Dashboard cards show, and which Settings cards are folded, is saved only in that browser (not synced). The old Home's "Edit Home" choices were not carried over: the new Dashboard and the phone's Financial Dashboard start with everything showing.
+- **The Dashboard (Planner & Life)** doesn't include Google Calendar events, and its Habits panel counts a habit as on target for its own period (a day, week or month), not just today. Energy is shown out of 10, as logged on the Health page. Weight is shown in lb. In the Hours view on a touch screen, starting a swipe on a task block drags the task instead of scrolling; scroll by swiping on the hour labels or empty space.
 - **Budget spending is as current as the last refresh** (when the app opens or you come back to it, at most every 10 minutes, or Refresh now). Without a connected spreadsheet, it's as current as your last CSV import.
 - The private 2026 budget plan uses the whole-dollar amounts the spreadsheet shows, so a month can be off by about $1 from the spreadsheet's total. Edit any amount on the Budget page.
 - Moving and resizing in the Hours view needs a mouse or touch; with a keyboard, change the time in the task's form instead.

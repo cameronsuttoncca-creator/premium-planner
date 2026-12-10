@@ -1,24 +1,16 @@
-// The Dashboard: the page the app opens on. Greeting + today's tasks at the top,
-// then an overview: overdue alert, stats, bills, this week, projects, waiting.
+// The Financial Dashboard (Step 66; before that, simply "the Dashboard").
+// On a computer it's the one-screen DeskDashboard. On a phone (Step 67) it's under More and
+// shows the money cards: Bills & payments, Budget, Other Financials and Money insights.
+// The planner and life cards moved to the new Dashboard (LifeDashboard.jsx).
+// This file also keeps the 14-day completion chart, which the Completed page uses.
 
 import { createContext, useContext, useState } from 'react'
-import { formatDueLabel, formatLongDate, fromDateKey, greetingFor, todayKey } from '../lib/dates'
-import { countCompletedThisWeek, getTodayGroups } from '../lib/tasks'
-import { clockKey, completedPerDay, streak, upNext, waitingTasks, weekSummary } from '../lib/dashboard'
-import { formatDuration, formatTime, formatTimeRange, plannedTime } from '../lib/time'
-import { projectProgress, splitProjects } from '../lib/projects'
-import { TaskItem } from './TaskItem'
-import { HabitsSummaryCard } from './Habits'
+import { formatDueLabel, formatLongDate, fromDateKey, todayKey } from '../lib/dates'
 import { BudgetSummary } from './Budget'
 import { FinanceSummary, MoneyInsights } from './Finance'
 import { formatMoney } from '../lib/money'
 import { billsComingUp, totalOf } from '../lib/bills'
-import { dateStatus, nextDates } from '../lib/importantDates'
-import { healthSummary, isRestDay, plannedWorkout } from '../lib/health'
-import { HealthFacts } from './Health'
-import { NextTripCard } from './Travel'
-import { nextTrip } from '../lib/travel'
-import { ArrowIcon, ClockIcon, PencilIcon, PlusIcon, RepeatIcon } from './Icons'
+import { ArrowIcon, PencilIcon, RepeatIcon } from './Icons'
 import { Modal } from './Modal'
 import { useFolds } from '../hooks/useFolds'
 import { DeskDashboard } from './DeskDashboard'
@@ -26,13 +18,10 @@ import { DeskDashboard } from './DeskDashboard'
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 
-// Phone only: choose which sections Home shows ("Edit Home" at the bottom).
-// The choice is remembered on this device. The computer always shows every section.
-const HIDDEN_KEY = 'premium-planner:dashboard-hidden'
-const HIDDEN_AT_FIRST = ['Your stats', 'Budget', 'Other Financials', 'Money insights', 'Habits & routines', 'Projects', 'Waiting on others']
-const SECTIONS = ['Today', 'Your stats', 'Bills & payments', 'Important dates', 'Health', 'Next trip', 'Budget', 'Other Financials', 'Money insights', 'This week', 'Habits & routines', 'Projects', 'Waiting on others']
-// The sections before the app remembered which ones it had shown (a newer one starts hidden on a phone).
-const OLDER_SECTIONS = SECTIONS.filter((s) => s !== 'Money insights' && s !== 'Important dates')
+// Phone only: choose which cards show ("Edit Financial Dashboard" at the bottom).
+// The choice is remembered on this device. The computer shows its own one-screen layout.
+const HIDDEN_KEY = 'premium-planner:findash-hidden'
+const SECTIONS = ['Bills & payments', 'Budget', 'Other Financials', 'Money insights']
 const HiddenContext = createContext(null)
 
 function Card({ title, action, period, className = '', children, label, testId }) {
@@ -55,11 +44,11 @@ function Card({ title, action, period, className = '', children, label, testId }
   )
 }
 
-/** Phone only: on/off switches for each Home section. */
-function EditHomeDialog({ hidden, onClose }) {
+/** Phone only: on/off switches for each card. */
+function EditDialog({ hidden, onClose }) {
   return (
-    <Modal title="Edit Home" onClose={onClose} labelledBy="edit-home-title">
-      <p className="modal-message">Choose which sections show on Home. Everything stays on its own page either way.</p>
+    <Modal title="Edit Financial Dashboard" onClose={onClose} labelledBy="edit-findash-title">
+      <p className="modal-message">Choose which cards show here. Everything stays on its own page either way.</p>
       <ul className="switch-list">
         {SECTIONS.map((name) => (
           <li key={name}>
@@ -138,45 +127,13 @@ export function CompletionChart({ days, today }) {
   )
 }
 
-export function DashboardView({
-  tasks,
-  projects,
-  habits = [],
-  bills: billList = [],
-  dates = [],
-  health = null,
-  travel = null,
-  budget,
-  routines = [],
-  onLogHabit,
-  name,
-  now,
-  onAdd,
-  onNavigate,
-  onOpenDay,
-  onGoToSettings,
-  onOpenSearch,
-  ...itemProps
-}) {
+export function DashboardView({ bills: billList = [], dates = [], travel = null, budget, tasks, routines = [], name, now, onNavigate, onOpenSearch, onEdit }) {
   const today = todayKey(now)
-  const { overdue, dueToday, waiting, doneToday } = getTodayGroups(tasks, today)
-  const remaining = overdue.length + dueToday.length
-  const total = remaining + doneToday.length
-  const pct = total === 0 ? 0 : Math.round((doneToday.length / total) * 100)
-  const time = plannedTime([...overdue, ...dueToday, ...waiting, ...doneToday])
-  const next = upNext(tasks, today, clockKey(now))
-  const week = weekSummary(tasks, today)
   const bills = billsComingUp(billList, today)
-  const waitingList = waitingTasks(tasks)
-  const perDay = completedPerDay(tasks, today)
-  const streakDays = streak(tasks, today)
-  const doneThisWeek = countCompletedThisWeek(tasks, today)
-  const activeProjects = splitProjects(projects).active
-  const { onEdit } = itemProps
-  const hidden = useFolds(HIDDEN_KEY, HIDDEN_AT_FIRST, { all: SECTIONS, older: OLDER_SECTIONS })
-  const [editingHome, setEditingHome] = useState(false)
+  const hidden = useFolds(HIDDEN_KEY, [])
+  const [editing, setEditing] = useState(false)
 
-  // Step 51: the computer gets its own one-screen Dashboard; everything below is the phone's Home.
+  // Step 51: the computer gets its own one-screen Dashboard; everything below is the phone's.
   if (!hidden.narrow) {
     return (
       <DeskDashboard
@@ -195,339 +152,65 @@ export function DashboardView({
     )
   }
 
-  const todayCard = (
-    <Card title="Today" action={<LinkButton onClick={() => onNavigate('today')}>Open Today</LinkButton>} className="dash-today">
-      {next && (
-        <p className="up-next">
-          <ClockIcon size={16} />
-          <span className="up-next-label">{next.now ? 'Now' : 'Up next'}</span>
-          <span className="up-next-time">
-            {next.now ? formatTimeRange(next.task.time, next.task.duration) : formatTime(next.task.time)}
-          </span>
-          <button type="button" className="up-next-title" onClick={() => onEdit(next.task)}>
-            {next.task.title}
-          </button>
-        </p>
-      )}
-      {total > 0 && (
-        <div className="dash-progress" aria-label={`${pct}% of today's tasks done`}>
-          <div className="progress-text">
-            <span>
-              {doneToday.length} of {total} done
-            </span>
-            {time.planned > 0 && (
-              <span>
-                {formatDuration(time.planned)} planned · {formatDuration(time.done)} done
-              </span>
-            )}
-          </div>
-          <div className="progress-track">
-            <div className="progress-fill" style={{ width: `${pct}%` }} />
-          </div>
-        </div>
-      )}
-      {dueToday.length + doneToday.length > 0 ? (
-        <ul className="task-list">
-          {[...dueToday, ...doneToday].map((t) => (
-            <TaskItem key={t.id} task={t} today={today} showDate={false} {...itemProps} />
-          ))}
-        </ul>
-      ) : (
-        <p className="dash-empty">
-          {remaining > 0 ? 'Nothing else due today, just the overdue tasks above.' : 'No tasks due today.'}
-        </p>
-      )}
-    </Card>
-  )
-
-  const statsCard = (
-    <Card title="Your stats" className="dash-stats">
-      <div className="stat-row">
-        <div className="stat">
-          <span className="stat-value">{doneThisWeek}</span>
-          <span className="stat-label">done in the last 7 days</span>
-        </div>
-        <div className="stat">
-          <span className="stat-value">{streakDays}</span>
-          <span className="stat-label">{streakDays === 1 ? 'day streak' : 'days streak'}</span>
-        </div>
-      </div>
-      <CompletionChart days={perDay} today={today} />
-    </Card>
-  )
-
-  const billsCard = (
-    <Card
-      title="Bills & payments"
-      label="Bills and payments, next 14 days"
-      action={<LinkButton onClick={() => onNavigate('bills')}>Open Bills</LinkButton>}
-    >
-      <p className="dash-sub" data-testid="bills-total">
-        {bills.length === 0
-          ? 'Bills due in the next 14 days'
-          : `${formatMoney(totalOf(bills))} due in the next 14 days`}
-        {bills.some((b) => b.amount == null) && bills.some((b) => b.amount != null) && ' (some have no amount)'}
-      </p>
-      {bills.length === 0 ? (
-        <p className="dash-empty">No bills due in the next 14 days.</p>
-      ) : (
-        <ul className="dash-list">
-          {bills.slice(0, 6).map((b) => (
-            <li key={b.id} className={`dash-row ${b.preview ? 'is-preview' : ''}`} data-testid="bill">
-              <span className={`dash-date ${!b.preview && b.date < today ? 'is-overdue' : ''}`}>
-                {formatDueLabel(b.date, today)}
-              </span>
-              {b.preview ? (
-                <span className="dash-title" title="A repeat coming up">
-                  <RepeatIcon size={12} /> {b.bill.name}
-                </span>
-              ) : (
-                <button type="button" className="dash-title" onClick={() => onNavigate('bills')}>
-                  {b.bill.name}
-                </button>
-              )}
-              {b.amount != null && <span className="dash-amount">{formatMoney(b.amount)}</span>}
-            </li>
-          ))}
-          {bills.length > 6 && <li className="dash-more">+{bills.length - 6} more</li>}
-        </ul>
-      )}
-    </Card>
-  )
-
-  const comingDates = nextDates(dates, 5)
-  const datesCard = (
-    <Card title="Important dates" action={<LinkButton onClick={() => onNavigate('dates')}>Open Important Dates</LinkButton>} testId="dash-dates">
-      {comingDates.length === 0 ? (
-        <p className="dash-empty">No dates coming up.</p>
-      ) : (
-        <ul className="dash-list">
-          {comingDates.map((d) => {
-            const status = dateStatus(d, today)
-            return (
-              <li key={d.id} className="dash-row" data-testid="dash-date">
-                <span className="dash-date">
-                  {fmt(d.date, { month: 'short', day: 'numeric' })}
-                  {d.endDate ? ` – ${fmt(d.endDate, { month: 'short', day: 'numeric' })}` : ''}
-                </span>
-                <button type="button" className="dash-title" onClick={() => onNavigate('dates')}>
-                  {d.title}
-                </button>
-                <span className={`date-countdown is-${status.key}`}>{status.label}</span>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-    </Card>
-  )
-
-  const workoutToday = health ? plannedWorkout(health.workout, today) : null
-  const healthCard = health && (
-    <Card title="Health" action={<LinkButton onClick={() => onNavigate('health')}>Open Health</LinkButton>} testId="dash-health">
-      {workoutToday && (
-        <p className="dash-health-workout" data-testid="dash-workout">
-          <strong>Today&rsquo;s workout:</strong> {workoutToday.title || (isRestDay(workoutToday) ? 'Rest day' : 'Workout')}
-          {health.entries.find((e) => e.date === today)?.workoutDone ? ' · Done' : ''}
-        </p>
-      )}
-      {health.entries.length === 0 ? (
-        <p className="dash-empty">Nothing logged yet. Log sleep, energy, weight or exercise on the Health page.</p>
-      ) : (
-        <HealthFacts summary={healthSummary(health.entries, today)} showWorkouts={health.workout.enabled} />
-      )}
-    </Card>
-  )
-
-  const travelCard = travel && (
-    <Card title="Next trip" action={<LinkButton onClick={() => onNavigate('travel')}>Open Travel</LinkButton>} testId="dash-travel">
-      <NextTripCard trip={nextTrip(travel.trips, today)} today={today} bucket={travel.bucket} places={travel.places} dashboard />
-    </Card>
-  )
-
-  const budgetCard = (
-    <Card title="Budget" action={<LinkButton onClick={() => onNavigate('budget')}>Open Budget</LinkButton>}>
-      <BudgetSummary budget={budget} now={now} />
-    </Card>
-  )
-
-  const financeCard = (
-    <Card title="Other Financials" action={<LinkButton onClick={() => onNavigate('finance')}>Open Other Financials</LinkButton>}>
-      <FinanceSummary budget={budget} />
-    </Card>
-  )
-
-  const insightsCard = (
-    <Card title="Money insights" action={<LinkButton onClick={() => onNavigate('report')}>Open Monthly Report</LinkButton>}>
-      <MoneyInsights budget={budget} />
-    </Card>
-  )
-
-  const weekCard = (
-    <Card title="This week" action={<LinkButton onClick={() => onOpenDay(today)}>Open Planner</LinkButton>}>
-      <div className="week-strip">
-        {week.map((d) => (
-          <button
-            key={d.key}
-            type="button"
-            className={`strip-day ${d.key === today ? 'is-today' : ''} ${d.key < today ? 'is-past' : ''}`}
-            onClick={() => onOpenDay(d.key)}
-            aria-label={`${fmt(d.key, { weekday: 'long', month: 'long', day: 'numeric' })}: ${plural(d.open, 'open task')}, ${d.done} done${d.planned ? `, ${formatDuration(d.planned)} planned` : ''}. Open in Planner`}
-            data-day={d.key}
-          >
-            <span className="strip-name">{fmt(d.key, { weekday: 'short' })}</span>
-            <span className="strip-num">{Number(d.key.slice(8))}</span>
-            <span className="strip-count">
-              {d.open === 0 && d.done === 0 && 'Free'}
-              {d.open > 0 && plural(d.open, 'task')}
-              {d.done > 0 && (
-                <span className="strip-done">
-                  {d.open > 0 ? ' · ' : ''}
-                  {d.done} done
-                </span>
-              )}
-            </span>
-            <span className="strip-planned">{d.planned ? formatDuration(d.planned) : ' '}</span>
-          </button>
-        ))}
-      </div>
-    </Card>
-  )
-
-  const habitsCard = (
-    <Card
-      title="Habits & routines"
-      label="Habits and routines"
-      action={<LinkButton onClick={() => onNavigate('habits')}>Open Habits &amp; Routines</LinkButton>}
-    >
-      <HabitsSummaryCard habits={habits} routines={routines} today={today} onLog={onLogHabit} onOpen={() => onNavigate('habits')} />
-    </Card>
-  )
-
-  const projectsCard = (
-    <Card title="Projects">
-      {activeProjects.length === 0 ? (
-        <p className="dash-empty">No active projects.</p>
-      ) : (
-        <ul className="dash-list">
-          {activeProjects.map((p) => {
-            const prog = projectProgress(tasks, p.id)
-            const pctP = prog.total === 0 ? 0 : Math.round((prog.done / prog.total) * 100)
-            return (
-              <li key={p.id} className="dash-project" data-testid="dash-project">
-                <button type="button" className="dash-project-name" onClick={() => onNavigate(`project:${p.id}`)}>
-                  <span className="diamond" style={{ '--project': p.color }} />
-                  {p.name}
-                </button>
-                <span className="dash-project-meta">
-                  {prog.total === 0 ? 'No tasks yet' : `${prog.done}/${prog.total} done`}
-                  {p.targetDate && ` · target ${fmt(p.targetDate, { month: 'short', day: 'numeric' })}`}
-                </span>
-                <div className="progress-track small" aria-label={`${pctP}% done`}>
-                  <div className="progress-fill" style={{ width: `${pctP}%`, background: p.color }} />
-                </div>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-    </Card>
-  )
-
-  const waitingCard = (
-    <Card title="Waiting on others">
-      {waitingList.length === 0 ? (
-        <p className="dash-empty">Nothing waiting on others.</p>
-      ) : (
-        <ul className="dash-list">
-          {waitingList.slice(0, 6).map((t) => (
-            <li key={t.id} className="dash-row" data-testid="waiting">
-              <span className="dash-date">{t.dueDate ? formatDueLabel(t.dueDate, today) : 'No date'}</span>
-              <button type="button" className="dash-title" onClick={() => onEdit(t)}>
-                {t.title}
-              </button>
-            </li>
-          ))}
-          {waitingList.length > 6 && <li className="dash-more">+{waitingList.length - 6} more</li>}
-        </ul>
-      )}
-    </Card>
-  )
-
-
   return (
     <HiddenContext.Provider value={hidden}>
       <div className="view is-wide dashboard">
-      <header className="view-header">
-        <div>
-          <p className="eyebrow">{formatLongDate(now)}</p>
-          <h1>
-            {greetingFor(now)}
-            {name ? `, ${name}` : ''}
-          </h1>
-          <p className="subtitle">
-            {remaining === 0
-              ? total === 0
-                ? 'Nothing scheduled for today.'
-                : 'Everything for today is done. Nice work.'
-              : `You have ${plural(remaining, 'task')} left today.`}
-            {time.planned > 0 && ` ${formatDuration(time.planned)} planned.`}
-          </p>
-        </div>
-        <button type="button" className="button button-primary fab" onClick={() => onAdd(today)}>
-          <PlusIcon size={16} /> <span className="fab-label">Add task</span>
-        </button>
-      </header>
-
-      {!name && (
-        <div className="notice">
-          Want a personal greeting?{' '}
-          <button type="button" className="text-button" onClick={onGoToSettings}>
-            Add your name in Settings
-          </button>
-        </div>
-      )}
-
-      {overdue.length > 0 && (
-        <section className="dash-alert" aria-label="Overdue">
+        <header className="view-header">
           <div>
-            <strong>
-              {plural(overdue.length, 'overdue task')}
-            </strong>
-            <span className="dash-alert-list">
-              {overdue
-                .slice(0, 3)
-                .map((t) => t.title)
-                .join(' · ')}
-              {overdue.length > 3 ? ` · +${overdue.length - 3} more` : ''}
-            </span>
+            <p className="eyebrow">{formatLongDate(now)}</p>
+            <h1>Financial Dashboard</h1>
           </div>
-          <button type="button" className="button button-ghost button-small" onClick={() => onNavigate('today')}>
-            Review in Today
-          </button>
-        </section>
-      )}
+        </header>
 
-      {/* Phone: one column, sections in this order (Edit Home hides any of them). */}
-      {todayCard}
-      {statsCard}
-      {billsCard}
-      {datesCard}
-      {healthCard}
-      {travelCard}
-      {budgetCard}
-      {financeCard}
-      {insightsCard}
-      {weekCard}
-      {habitsCard}
-      {projectsCard}
-      {waitingCard}
-      {hidden.narrow && (
-        <button type="button" className="button button-ghost dash-edit-home" onClick={() => setEditingHome(true)}>
-          <PencilIcon size={14} /> Edit Home
+        <Card
+          title="Bills & payments"
+          label="Bills and payments, next 14 days"
+          action={<LinkButton onClick={() => onNavigate('bills')}>Open Bills</LinkButton>}
+        >
+          <p className="dash-sub" data-testid="bills-total">
+            {bills.length === 0 ? 'Bills due in the next 14 days' : `${formatMoney(totalOf(bills))} due in the next 14 days`}
+            {bills.some((b) => b.amount == null) && bills.some((b) => b.amount != null) && ' (some have no amount)'}
+          </p>
+          {bills.length === 0 ? (
+            <p className="dash-empty">No bills due in the next 14 days.</p>
+          ) : (
+            <ul className="dash-list">
+              {bills.slice(0, 6).map((b) => (
+                <li key={b.id} className={`dash-row ${b.preview ? 'is-preview' : ''}`} data-testid="bill">
+                  <span className={`dash-date ${!b.preview && b.date < today ? 'is-overdue' : ''}`}>{formatDueLabel(b.date, today)}</span>
+                  {b.preview ? (
+                    <span className="dash-title" title="A repeat coming up">
+                      <RepeatIcon size={12} /> {b.bill.name}
+                    </span>
+                  ) : (
+                    <button type="button" className="dash-title" onClick={() => onNavigate('bills')}>
+                      {b.bill.name}
+                    </button>
+                  )}
+                  {b.amount != null && <span className="dash-amount">{formatMoney(b.amount)}</span>}
+                </li>
+              ))}
+              {bills.length > 6 && <li className="dash-more">+{bills.length - 6} more</li>}
+            </ul>
+          )}
+        </Card>
+
+        <Card title="Budget" action={<LinkButton onClick={() => onNavigate('budget')}>Open Budget</LinkButton>}>
+          <BudgetSummary budget={budget} now={now} />
+        </Card>
+
+        <Card title="Other Financials" action={<LinkButton onClick={() => onNavigate('finance')}>Open Other Financials</LinkButton>}>
+          <FinanceSummary budget={budget} />
+        </Card>
+
+        <Card title="Money insights" action={<LinkButton onClick={() => onNavigate('report')}>Open Monthly Report</LinkButton>}>
+          <MoneyInsights budget={budget} />
+        </Card>
+
+        <button type="button" className="button button-ghost dash-edit-home" onClick={() => setEditing(true)}>
+          <PencilIcon size={14} /> Edit Financial Dashboard
         </button>
-      )}
-      {editingHome && <EditHomeDialog hidden={hidden} onClose={() => setEditingHome(false)} />}
+        {editing && <EditDialog hidden={hidden} onClose={() => setEditing(false)} />}
       </div>
     </HiddenContext.Provider>
   )

@@ -13,6 +13,7 @@ import { ConfirmDialog } from './components/Modal'
 import { ProjectForm, ProjectView } from './components/Projects'
 import { PlannerView } from './components/Planner'
 import { DashboardView } from './components/Dashboard'
+import { LifeDashboard } from './components/LifeDashboard'
 import { SearchView } from './components/Search'
 import { HabitsView } from './components/Habits'
 import { BillsView } from './components/Bills'
@@ -51,7 +52,7 @@ export default function App() {
   const sheets = useSheets(data.budget, sheetActions, google)
   const today = todayKey(now)
 
-  const [view, setView] = useState('dashboard') // the app always opens on the Dashboard
+  const [view, setView] = useState('home') // the app always opens on the (Planner & Life) Dashboard
   const [plannerDate, setPlannerDate] = useState(null) // a day to open the Planner on (from the Dashboard)
   const [form, setForm] = useState(null) // null | { task } | { defaultDueDate }
   const [toDelete, setToDelete] = useState(null)
@@ -101,7 +102,7 @@ export default function App() {
   const projectCounts = Object.fromEntries(data.projects.map((p) => [p.id, countOpenInProject(data.tasks, p.id)]))
   const currentProject = view.startsWith('project:') ? projectsById[view.slice(8)] : null
   // If the open project was deleted, fall back to the Dashboard.
-  const shownView = view.startsWith('project:') && !currentProject ? 'dashboard' : view
+  const shownView = view.startsWith('project:') && !currentProject ? 'home' : view
 
   const counts = {
     today: countTodayRemaining(data.tasks, today),
@@ -123,13 +124,13 @@ export default function App() {
   // Cancel (or picking another page) closes it and clears the search.
   const [phoneSearch, setPhoneSearch] = useState(null) // null, or { from: the page to go back to }
   const openSearch = () => {
-    setPhoneSearch({ from: shownView === 'search' ? 'dashboard' : shownView })
+    setPhoneSearch({ from: shownView === 'search' ? 'home' : shownView })
     setMoreOpen(false)
     setView('search')
   }
   const closeSearch = () => {
     setQuery('')
-    setView(phoneSearch?.from ?? 'dashboard')
+    setView(phoneSearch?.from ?? 'home')
     setPhoneSearch(null)
   }
   // Computer: the Dashboard has no search bar of its own (Step 51), so its search icon and "/"
@@ -206,6 +207,26 @@ export default function App() {
             </div>
           )}
 
+          {shownView === 'home' && (
+            <LifeDashboard
+              tasks={data.tasks}
+              projects={data.projects}
+              habits={data.habits}
+              routines={data.routines}
+              bills={data.bills}
+              dates={data.dates}
+              health={data.health}
+              travel={data.travel}
+              name={data.settings.name}
+              now={now}
+              onNavigate={selectView}
+              onToggle={planner.toggleComplete}
+              onEdit={itemProps.onEdit}
+              onLogHabit={planner.logHabit}
+              onAdd={onAdd}
+              onGoToSettings={() => setView('settings')}
+            />
+          )}
           {shownView === 'dashboard' && (
             <DashboardView
               tasks={data.tasks}
@@ -484,7 +505,7 @@ export default function App() {
             onConfirm={() => {
               planner.deleteProject(projectToDelete.id)
               setProjectToDelete(null)
-              setView('dashboard')
+              setView('home')
             }}
           />
         )}

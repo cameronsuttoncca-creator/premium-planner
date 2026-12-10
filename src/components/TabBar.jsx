@@ -5,7 +5,7 @@
 import { CloseIcon, GridIcon, HomeIcon, MenuIcon, ReceiptIcon, SearchIcon, SunIcon } from './Icons'
 
 const TABS = [
-  { id: 'dashboard', label: 'Home', Icon: HomeIcon },
+  { id: 'home', label: 'Home', Icon: HomeIcon },
   { id: 'today', label: 'Today', Icon: SunIcon },
   { id: 'planner', label: 'Planner', Icon: GridIcon },
   { id: 'bills', label: 'Bills', Icon: ReceiptIcon },
