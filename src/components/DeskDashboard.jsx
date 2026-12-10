@@ -96,7 +96,7 @@ export function DeskDashboard({ tasks, routines, bills, dates, travel, budget, n
   return (
     <div className="desk-dash">
       <header className="desk-dash-head">
-        <h1>Dashboard</h1>
+        <h1>Financial Dashboard</h1>
         <select className="desk-month" value={shown} onChange={(e) => setMonth(e.target.value)} aria-label="Month">
           {options.map((key) => (
             <option key={key} value={key}>

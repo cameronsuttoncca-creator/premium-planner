@@ -78,10 +78,11 @@ await page.goto(URL)
 
 await step('App opens on the Dashboard with a greeting', async () => {
   await page.getByRole('heading', { level: 1 }).waitFor()
-  // Step 51: the computer Dashboard is titled "Dashboard"; the greeting sits on the right of the header row.
-  assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Dashboard')
+  // Step 66: the computer Dashboard is the "Financial Dashboard", first under Money; the greeting sits on the right of the header row.
+  assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Financial Dashboard')
   assert.match(await page.getByTestId('dash-greeting').textContent(), /^Good (morning|afternoon|evening) · \w+day \d+ \w+$/)
-  assert.equal(await page.locator('.nav-item.is-active').textContent(), 'Dashboard')
+  assert.equal(await page.locator('.nav-item.is-active').textContent(), 'Financial Dashboard')
+  assert.equal(await page.getByRole('group', { name: 'Money' }).locator('.nav-item').first().textContent(), 'Financial Dashboard')
   await page.screenshot({ path: `${OUT}/01-empty-dashboard.png` })
   await page.locator('.nav-item', { hasText: 'Today' }).click()
   await page.screenshot({ path: `${OUT}/01-empty-today.png` })
@@ -1054,7 +1055,7 @@ await step('Dashboard: opens first, with greeting, overdue alert and today\'s ta
   }
   await page.evaluate((d) => localStorage.setItem('premium-planner:data', JSON.stringify(d)), data)
   await page.reload()
-  assert.equal(await page.locator('.nav-item.is-active').textContent(), 'Dashboard')
+  assert.equal(await page.locator('.nav-item.is-active').textContent(), 'Financial Dashboard')
   await phoneHome('Today', 'Bills & payments', 'Your stats', 'Waiting on others', 'Projects', 'This week', 'Habits & routines')
   assert.match(await page.getByRole('heading', { level: 1 }).textContent(), /, Cameron$/)
   const alert = page.getByRole('region', { name: 'Overdue' })
@@ -4512,7 +4513,7 @@ await step('Desktop Dashboard (Step 51): one screen, laid out like the design; t
   await page.locator('.nav-item', { hasText: 'Dashboard' }).first().click()
   await page.getByTestId('dash-grid').waitFor()
   assert.equal(await page.getByRole('button', { name: 'Edit Dashboard' }).count(), 0, 'fixed layout on a computer')
-  assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Dashboard')
+  assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Financial Dashboard')
   // The sidebar is grouped like the design, with + New.
   assert.deepEqual(await page.locator('.sidebar .nav-heading').allTextContents(), ['Money', 'Planner', 'Life', 'Projects'])
   // Nothing scrolls: the page and the main area both fit the window.

@@ -115,6 +115,15 @@ export const TargetIcon = (p) => (
   </Icon>
 )
 
+/** A dial, for the Financial Dashboard. */
+export const GaugeIcon = (p) => (
+  <Icon {...p}>
+    <path d="M4 17a8 8 0 1 1 16 0" />
+    <path d="M12 17l4-5" />
+    <path d="M4 17h16" />
+  </Icon>
+)
+
 export const HomeIcon = (p) => (
   <Icon {...p}>
     <path d="M4 11l8-7 8 7" />

@@ -105,6 +105,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D84 | Investments tab redesigned as an **accordion** (design 5 of six new mock-ups; no extras) | Same colours. One card: the total with "+$X added this year · balances you type in", a thin bar split by account (each account its own colour), then **a row per account** (colour key, name, institution, "updated [date]" — red after 14 days, the same rule as the Accounts tab — its share of the total and the balance). Each row is a button that **opens and closes**; several can be open at once, and the **biggest account starts open**. An open row shows Type, Added this year and Notes, then a table of its holdings (ticker, fund, shares), or "No holdings listed". The old cards (share bars, facts) were replaced. Phone: name with institution and date under it, and the balance; the open panel stacks in one column | Asked for by Cameron (picked 5 from six new mock-ups) |
 | D85 | Monthly Report redesigned: Month view as a **scoreboard** (M1), Year view as **paired bars** (Y1), from eight new mock-ups; no extras | Same colours. Month: four figures (Came in, Went out, Kept in navy, Savings rate) with last month and "better/worse by" (spending going down counts as better; when the sheet has no prior-month column for net cash flow or the savings rate, last month's is worked out from last month's income and spending); a budget list with a dot per line (red over, amber near limit, gold on budget, green under; the Status column wins for over/near) and the "All categories" total on its own; the income lines (this month, last month, change); the insights; every other report section as a table under "More from the report". Year: four cards (income so far with last year, spending so far with months and a month, kept with the savings rate, best month), income and spending as paired bars per month with a pill for what was left (keyboard and hover show a month), then This year vs last year and Where it went. Logic in `src/lib/reportView.js`; chart in `YearBars.jsx`. |
 | D86 | Important dates get an optional **end date** (asked for directly) | Stored as `endDate` (data version 15; older dates have none). Kept only when there's a start date and it's after it; the form says so if not. Reminders still count down to the first day. From the first to the last day it's "On now" ("Starts today", "On now · ends in N days", "Ends today"), and only counts as past after the last day. It shows on every Planner / Financial Calendar day in between (up to 366 days), but once in the Dashboard's coming-up list. A yearly one keeps its length when Done moves it to next year (Undo restores both dates). Import files can include `endDate`. |
+| D87 | The computer Dashboard is renamed **Financial Dashboard** and moved to the top of the Money group (asked for directly) | Same page, cards and layout; new dial icon. A separate Planner & Life dashboard is planned for the top of the sidebar (mock-ups next). Until then the app still opens on the Financial Dashboard. The phone's Home tab is unchanged for now. |
 **Small decisions Claude made (please review; easy to change):**
 - Tasks with **no due date** appear in **Upcoming → "No due date"**.
 - **Add task** on the Today page pre-fills **today's date**; on Upcoming it pre-fills **tomorrow**.
@@ -275,7 +276,9 @@ A personal productivity and life-management app: **one place to manage the impor
 | 63 | Investments tab redesigned as an accordion: a row per account that opens to show its details and holdings (D84) | ✅ Done |
 | 64 | Monthly Report redesign: scoreboard Month view and paired-bars Year view (Step 64) | ✅ Done |
 | 65 | Important dates: optional end date (Step 65) | ✅ Done |
-| 66 | Next: ideas discussed but not approved: a phone version of the new Dashboard and Budget page | ⏳ Discuss first |
+| 66 | Dashboard renamed Financial Dashboard, moved under Money (Step 66) | ✅ Done |
+| 67 | Next: a new Planner & Life dashboard at the top of the sidebar (mock-ups first) | ⏳ Mock-ups |
+| 68 | Ideas discussed but not approved: a phone version of the new Dashboard and Budget page | ⏳ Discuss first |
 
 ---
 
@@ -591,6 +594,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 63 | Dec 9, 2026 | Investments tab redesigned as an accordion (design 5): total, a bar by account, and a row per account that opens to its details and holdings; 339 logic checks, 219 browser checks |
 | Step 64 | Dec 9, 2026 | Monthly Report redesigned: Month view as a scoreboard (four figures against last month, budget dots, income, insights, other sections below) and Year view as paired bars (four cards, income vs spending per month with what was left, the two tables, snapshot); 346 logic checks, 219 browser checks |
 | Step 65 | Dec 10, 2026 | Important dates: optional end date in the form; shown as a range with its length, "On now" while it's happening, on every Planner day in between; data version 15; 351 logic checks, 220 browser checks |
+| Step 66 | Dec 10, 2026 | The Dashboard is now the Financial Dashboard, first under Money, with a dial icon; 351 logic checks, 220 browser checks |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---

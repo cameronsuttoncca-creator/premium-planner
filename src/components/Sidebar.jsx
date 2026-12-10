@@ -1,14 +1,16 @@
 // The navigation bar on the left side of the screen.
 
 import { forwardRef, useRef, useState } from 'react'
-import { ArchiveIcon, CalendarIcon, MoneyCalendarIcon, CloseIcon, GearIcon, GridIcon, HeartPulseIcon, HomeIcon, PlaneIcon, NoteIcon, PlusIcon, SearchIcon, ReceiptIcon, StarDateIcon, SunIcon, TargetIcon, TrendIcon, WalletIcon } from './Icons'
+import { ArchiveIcon, CalendarIcon, MoneyCalendarIcon, CloseIcon, GaugeIcon, GearIcon, GridIcon, HeartPulseIcon, PlaneIcon, NoteIcon, PlusIcon, SearchIcon, ReceiptIcon, StarDateIcon, SunIcon, TargetIcon, TrendIcon, WalletIcon } from './Icons'
 
 // Step 51: grouped like the Dashboard design: Money, Planner, Life (Settings is in Life).
-const DASHBOARD_ITEM = { id: 'dashboard', label: 'Dashboard', Icon: HomeIcon }
+// Step 66: the Dashboard is now the Financial Dashboard, first under Money (a Planner & Life
+// dashboard is planned to take the top spot).
 const GROUPS = [
   {
     title: 'Money',
     items: [
+      { id: 'dashboard', label: 'Financial Dashboard', Icon: GaugeIcon },
       { id: 'budget', label: 'Budget', Icon: WalletIcon },
       { id: 'bills', label: 'Bills', Icon: ReceiptIcon },
       { id: 'fincal', label: 'Financial Calendar', Icon: MoneyCalendarIcon },
@@ -150,7 +152,6 @@ export function Sidebar({ view, onSelect, counts, projects, projectCounts, onNew
 
       <div className="nav-scroll">
         <nav className="nav" aria-label="Main">
-          <NavButton item={DASHBOARD_ITEM} active={view === 'dashboard'} count={counts.dashboard} onSelect={onSelect} />
           {GROUPS.map((g) => (
             <div key={g.title} className="nav-group" role="group" aria-label={g.title}>
               <p className="nav-heading">{g.title}</p>
