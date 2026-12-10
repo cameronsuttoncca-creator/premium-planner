@@ -221,43 +221,66 @@ await step('Categories: all 11 are offered', async () => {
   await page.keyboard.press('Escape')
 })
 
-await step('Upcoming shows Tomorrow / Next 7 days / Later / No due date', async () => {
+await step('Upcoming (Step 78): a countdown grouped This week / Next week / Later, with No due date and Waiting on the side', async () => {
   await page.locator('.nav-item', { hasText: 'Upcoming' }).click()
   await page.getByRole('heading', { level: 1, name: 'Upcoming' }).waitFor()
-  const text = async (name) =>
-    page.locator('.task-section', { has: page.getByRole('heading', { name: new RegExp(name) }) }).textContent()
-  assert.match(await text('Tomorrow'), /Call recruiter/)
-  assert.match(await text('Next 7 days'), /Book dentist/)
-  assert.match(await text('Next 7 days'), /Read chapter 5/)
-  assert.match(await text('Later'), /Plan summer trip/)
-  assert.match(await text('No due date'), /Someday idea/)
+  // Which group a date falls in depends on today's weekday (weeks start on Monday).
+  const groupOf = (n) => {
+    const d = new Date()
+    const toSunday = (7 - d.getDay()) % 7
+    return n <= toSunday ? 'week' : n <= toSunday + 7 ? 'next' : 'later'
+  }
+  for (const [title, n] of [['Call recruiter', 1], ['Read chapter 5', 2], ['Book dentist', 4], ['Plan summer trip', 30]]) {
+    assert.match(await page.getByTestId(`upcoming-${groupOf(n)}`).textContent(), new RegExp(title), title)
+    assert.equal(await taskByTitle(title).getByTestId('countdown').locator('.countdown-num').textContent(), `${n}${n === 1 ? 'day' : 'days'}`, title)
+  }
+  // Headings in order, only the groups that have tasks.
+  const heads = await page.getByTestId('countdown-list').locator('.section-title').allTextContents()
+  const expected = ['week', 'next', 'later'].filter((g) => [1, 2, 4, 30].some((n) => groupOf(n) === g))
+  assert.deepEqual(heads.map((h) => h.replace(/\d+$/, '')), expected.map((g) => ({ week: 'This week', next: 'Next week', later: 'Later' })[g]))
+  // Rows are in date order.
+  const titles = await page.getByTestId('countdown-list').locator('.task-title').allTextContents()
+  assert.ok(titles.indexOf('Call recruiter') < titles.indexOf('Read chapter 5') && titles.indexOf('Read chapter 5') < titles.indexOf('Book dentist'))
+  // No due date sits in its own card; nothing is waiting yet.
+  assert.match(await page.getByTestId('upcoming-nodate').textContent(), /Someday idea/)
+  assert.equal(await page.getByTestId('countdown-list').getByText('Someday idea').count(), 0)
+  assert.match(await page.getByTestId('upcoming-waiting').textContent(), /Waiting on others0Nothing is waiting/)
   await page.screenshot({ path: `${OUT}/03-upcoming.png` })
 })
 
-await step('Upcoming (computer): lists split by day; At a glance and Next 14 days cards; a day opens the Planner', async () => {
-  const week = page.getByTestId('upcoming-week')
-  const heads = await week.locator('.day-subhead').allTextContents()
-  assert.ok(heads.length >= 1, 'day headings in Next 7 days')
-  const days = await week.getByTestId('day-group').count()
-  assert.equal(days, heads.length)
-  const shown = (await page.locator('.task-section', { has: page.getByRole('heading', { name: /^Tomorrow/ }) }).getByTestId('task').count()) + (await week.getByTestId('task').count())
-  assert.equal(await page.getByTestId('stat-week').locator('.dash-hero-value').textContent(), `${shown} ${shown === 1 ? 'task' : 'tasks'}`)
-  const cols = page.getByTestId('upcoming-day-col')
-  assert.equal(await cols.count(), 14)
-  await cols.nth(0).focus()
-  const tomorrowName = new Date(Date.now() + 86400000).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
-  assert.ok((await page.getByTestId('upcoming-days-readout').textContent()).startsWith(`${tomorrowName}: `))
-  // 1280px: the cards sit above the lists
-  const side = await page.getByTestId('upcoming-glance').boundingBox()
-  const lists = await page.locator('.upcoming-view .budget-main').boundingBox()
-  assert.ok(side.y + side.height <= lists.y + 1, 'cards above the lists at 1280px')
+await step('Upcoming (Step 78): urgent cards for High / Critical, the Waiting card, and a date opens the Planner', async () => {
+  assert.equal(await page.getByTestId('urgent-cards').count(), 0, 'no High or Critical tasks yet')
+  await taskByTitle('Book dentist').locator('.task-body').click()
+  await page.getByRole('dialog').locator('.segment', { hasText: 'High' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Save changes' }).click()
+  const card = page.getByTestId('urgent-card')
+  assert.equal(await card.count(), 1)
+  assert.match(await card.textContent(), /^High · Health & Fitness4 daysBook dentist/)
+  assert.match(await card.getAttribute('class'), /is-first/)
+  // Mark it Waiting: it shows in the Waiting card too, and clicking it opens the task.
+  await page.getByRole('button', { name: /(Status of|Change status of) "Book dentist"/ }).click({ force: true })
+  await page.getByRole('menuitemradio', { name: 'Waiting' }).click()
+  const waiting = page.getByTestId('upcoming-waiting')
+  assert.match(await waiting.textContent(), /Waiting on others1Book dentist/)
+  await waiting.getByTestId('waiting-item').click()
+  assert.equal(await page.getByRole('dialog').getByPlaceholder('What needs to get done?').inputValue(), 'Book dentist')
+  await page.getByRole('dialog').locator('.segment', { hasText: 'Medium' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Save changes' }).click()
+  await page.getByRole('button', { name: /(Status of|Change status of) "Book dentist"/ }).click({ force: true })
+  await page.getByRole('menuitemradio', { name: 'Not started' }).click()
+  assert.equal(await page.getByTestId('urgent-cards').count(), 0)
+  // 1280px: the side cards sit under the countdown; 1600px: beside it.
+  const side = await page.getByTestId('upcoming-nodate').boundingBox()
+  const list = await page.getByTestId('countdown-list').boundingBox()
+  assert.ok(side.y >= list.y + list.height - 1, 'side cards under the list at 1280px')
   await page.setViewportSize({ width: 1600, height: 900 })
-  const side2 = await page.getByTestId('upcoming-glance').boundingBox()
-  const lists2 = await page.locator('.upcoming-view .budget-main').boundingBox()
-  assert.ok(side2.x >= lists2.x + lists2.width, 'cards beside the lists at 1600px')
+  const side2 = await page.getByTestId('upcoming-nodate').boundingBox()
+  const list2 = await page.getByTestId('countdown-list').boundingBox()
+  assert.ok(side2.x >= list2.x + list2.width, 'side cards beside the list at 1600px')
   await page.screenshot({ path: `${OUT}/95-upcoming-wide.png` })
   await page.setViewportSize({ width: 1280, height: 820 })
-  await cols.nth(0).click()
+  // The date next to a countdown opens that day in the Planner.
+  await taskByTitle('Call recruiter').locator('.countdown-date').click()
   await page.locator(`section.day-col[data-day="${plus(1)}"]`).waitFor()
   await page.locator('.nav-item', { hasText: 'Upcoming' }).click()
 })

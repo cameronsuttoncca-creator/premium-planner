@@ -6411,92 +6411,6 @@ input.habit-amount {
   }
 }
 
-/* ---------- Upcoming on a computer (Step 32) ---------- */
-@media (min-width: 761px) {
-  /* A list split by day: a small heading for each day. */
-  .day-group + .day-group {
-    margin-top: 12px;
-  }
-
-  .day-subhead {
-    margin: 0 0 6px 2px;
-    font-size: 12.5px;
-    font-weight: 650;
-    color: var(--text-muted);
-  }
-
-  .day-subhead-count {
-    margin-left: 8px;
-    font-weight: 500;
-    color: var(--text-faint);
-  }
-
-  /* Next 14 days: one column a day; Mondays get a faint line to mark the week. */
-  .upcoming-days .chart-plot {
-    height: 96px;
-    margin-top: 22px;
-    padding-left: 0;
-  }
-
-  .upcoming-days .chart-max {
-    top: -20px;
-    font-size: 11px;
-  }
-
-  .upcoming-days .chart-gridline {
-    left: 0;
-  }
-
-  .upcoming-days .chart-col {
-    padding: 0;
-    border: 0;
-    background: none;
-    cursor: pointer;
-  }
-
-  .upcoming-days .chart-col:hover,
-  .upcoming-days .chart-col.is-active {
-    background: color-mix(in srgb, var(--accent) 10%, transparent);
-  }
-
-  .upcoming-days .chart-col.is-monday::before {
-    content: '';
-    position: absolute;
-    left: -2px;
-    top: 0;
-    bottom: 0;
-    border-left: 1px dashed var(--border-strong);
-  }
-
-  .upcoming-days .chart-col:first-child::before {
-    display: none;
-  }
-
-  .upcoming-days .chart-bar {
-    width: min(70%, 14px);
-  }
-
-  .upcoming-days-axis {
-    display: flex;
-    gap: 2px;
-    margin-top: 6px;
-    font-size: 11px;
-    color: var(--text-faint);
-  }
-
-  .upcoming-days-axis span {
-    flex: 1;
-    text-align: center;
-  }
-
-  .upcoming-days-readout {
-    min-height: 18px;
-    margin-top: 10px;
-    font-size: 12.5px;
-    color: var(--text-muted);
-  }
-}
-
 /* ---------- Project pages and Search on a computer (Step 34) ---------- */
 @media (min-width: 761px) {
   .budget-side .finance-fact dd.tone-danger {
@@ -17672,4 +17586,290 @@ span.of-card-title {
 :root[data-look='navy'] .journal-strip,
 [data-look='navy'] .journal-strip {
   border: 1px solid var(--border);
+}
+
+/* ==========================================================================
+   STEP 78: Upcoming as a countdown (urgent cards, This week / Next week / Later
+   with days left, No due date and Waiting on others on the side)
+   ========================================================================== */
+
+.urgent-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0 0 18px;
+}
+
+.urgent-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--prio);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.urgent-card:hover {
+  border-color: var(--border-strong);
+  border-top-color: var(--prio);
+}
+
+.urgent-card.is-first {
+  border-color: #14213d;
+  border-top-color: var(--gold, var(--warning));
+  background: #14213d;
+  color: #fff;
+}
+
+.urgent-kicker {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.urgent-card.is-first .urgent-kicker,
+.urgent-card.is-first .urgent-when {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.urgent-days {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.urgent-days b {
+  font-family: var(--font-serif);
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--text);
+}
+
+.urgent-card.is-first .urgent-days {
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.urgent-card.is-first .urgent-days b {
+  color: var(--gold, var(--warning));
+}
+
+.urgent-title {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.urgent-when {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.countdown-card {
+  padding: 6px 18px 14px;
+}
+
+.countdown-card .countdown-group {
+  margin-top: 14px;
+}
+
+.countdown-card .empty-state {
+  margin: 14px 0 4px;
+}
+
+.countdown {
+  display: flex;
+  flex-shrink: 0;
+  order: 5;
+  align-items: center;
+  gap: 14px;
+}
+
+.countdown-date {
+  min-width: 128px;
+  padding: 2px 4px;
+  text-align: right;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.countdown-date:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.countdown-num {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 46px;
+  line-height: 1;
+}
+
+.countdown-num b {
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.countdown-num small {
+  margin-top: 2px;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.upcoming-side {
+  display: grid;
+  gap: 16px;
+}
+
+.upcoming-side .task-section {
+  margin: 0;
+}
+
+/* The side cards are narrow: just the tick and the title (open a task for the rest). */
+.upcoming-side .task-meta {
+  display: none;
+}
+
+.upcoming-side .task-title {
+  white-space: normal;
+}
+
+/* Edit / delete float over the row on hover, so the title keeps the full width. */
+.upcoming-side .task-row {
+  position: relative;
+}
+
+.upcoming-side .task-actions {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  padding-left: 6px;
+  border-radius: 8px;
+  background: var(--surface);
+  transform: translateY(-50%);
+}
+
+.waiting-card .section-title {
+  margin-top: 0;
+}
+
+.upcoming-side .side-hint {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--text-faint);
+}
+
+.waiting-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.waiting-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.waiting-list button {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.waiting-list button:hover .waiting-title {
+  color: var(--accent);
+}
+
+.waiting-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.waiting-when {
+  flex-shrink: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.waiting-when.is-overdue {
+  color: var(--danger);
+}
+
+:root[data-look='navy'] .urgent-card.is-first {
+  border-color: var(--border-strong);
+  border-top-color: var(--warning);
+  background: var(--surface-2);
+}
+
+@media (max-width: 1100px) {
+  .urgent-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .urgent-cards {
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .urgent-card {
+    padding: 12px;
+  }
+
+  .urgent-days b {
+    font-size: 24px;
+  }
+
+  .countdown-card {
+    padding: 4px 12px 10px;
+  }
+
+  .countdown {
+    gap: 6px;
+  }
+
+  .countdown-date {
+    display: none;
+  }
+
+  .upcoming-side {
+    margin-top: 16px;
+  }
+}
+
+/* On a smaller computer screen the side cards go under the countdown (two across), not above it. */
+@media (min-width: 761px) and (max-width: 1359px) {
+  .upcoming-cols .budget-side {
+    order: 0;
+  }
 }

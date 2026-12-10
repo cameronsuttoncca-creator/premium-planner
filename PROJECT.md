@@ -117,6 +117,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D96 | **Today is a day ribbon** (design TD3, picked from four new mock-ups; no extras) | On a computer a timeline runs across the top from 6 am to 10 pm (wider if a task is earlier or later), with a block per timed task coloured by priority, a red "now" line and planned / done / day-left totals; clicking a block opens the task. Below it is one list: late tasks first, then timed tasks in time order, then the rest; tasks done today stay in place, crossed off. The side has a Progress ring, the important-date reminders and Waiting on others. A phone hides the timeline. |
 | D97 | **The Planner's month is full width, with the day below** (design M1, picked from ten new month mock-ups; extras: M8's category colours and chips, M6's multi-day bars) | Tabs are now Hours · Week · Month; a computer still opens on Month, a phone on Week. The month uses the whole width and task names wrap to two lines instead of being cut off; up to 5 items show per day. Clicking a day opens it in a wide panel underneath: the day's facts and Add, then Important dates, With a time (in time order) and Any time, plus repeats coming up. A month chip's colour is its category's, not its priority's. On the Planner the category filter is a row of chips in the toolbar (tap the chosen one again to show all); other pages keep the drop-down. An important date with an end date runs as one bar across its days in the month, cut at a week or month edge. |
 | D98 | **Completed is a done journal** (design C1, picked from four new mock-ups; no extras) | A navy strip shows Done today, Last 7 days, Streak and On time (finished on or before the due date, last 30 days, only tasks with a due date), plus the busiest day this week. Below it is one card per day, newest first, with a date stamp; each task shows its category, its due date, the time it was finished and, when it had a due date, "N days late" or "N days early". Cancelled tasks stay in their day, marked Cancelled. Seven days show at first, then Show earlier days. The This week and Last 14 days side cards are gone. On a phone the figures go two across and the date stamp sits above each day's list. |
+| D99 | **Upcoming is a countdown** (design U3, picked from four new mock-ups, plus the Waiting on others card from U1). Open tasks due after today are listed in date order under **This week / Next week / Later** (weeks start on Monday; empty groups are left out), each with a big days-left number and its date, which opens that day in the Planner. The four soonest High / Critical tasks show as cards on top (the first in navy). **No due date** and **Waiting on others** are side cards (under the list below 1360px, beside it above). Replaces the Tomorrow / Next 7 days / Later lists, At a glance and the Next 14 days chart. | Dec 10, 2026 |
 **Small decisions Claude made (please review; easy to change):**
 - Tasks with **no due date** appear in **Upcoming → "No due date"**.
 - **Add task** on the Today page pre-fills **today's date**; on Upcoming it pre-fills **tomorrow**.
@@ -299,6 +300,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | 67i | Today as a day ribbon with one list (Step 75) | ✅ Done |
 | 67j | Planner month at full width with the day below, category chips and colours, multi-day bars (Step 76) | ✅ Done |
 | 67k | Completed as a done journal (Step 77) | ✅ Done |
+| 67l | Upcoming as a countdown (Step 78) | ✅ Done |
 | 68 | Ideas discussed but not approved: a phone version of the computer Financial Dashboard and Budget page | ⏳ Discuss first |
 
 ---
@@ -354,7 +356,6 @@ premium-planner/
     │   ├── GapChart.jsx ← the Net worth tab's own-and-owe chart with the gap shaded (hover, keyboard)
     │   ├── DashMoney.jsx   ← computer Dashboard money cards: Cash flow, Spending, Income vs spending, Accounts
     │   ├── DashHeadline.jsx ← computer Dashboard cards (Steps 49–51): headline numbers, Profit & loss, Where it went, the Adviser's note, Goals, Bills to pay, Statement, Today's agenda
-    │   ├── UpcomingSide.jsx ← computer Upcoming page's side cards: At a glance, Next 14 days chart
     │   ├── TodaySide.jsx  ← Today page's Progress ring card and the day ribbon (timeline across the top on a computer)
     │   ├── BudgetDesk.jsx  ← the computer Budget page (Step 52): hero, envelopes, Bills & fixed costs, + chips, spending by day, a link to the Financial Calendar
     │   ├── FinancialCalendar.jsx ← the Financial Calendar page (Step 54): month grid, calendar tick boxes, Google connect / API-off notes, the day pop-up and the phone's day list
@@ -430,7 +431,7 @@ premium-planner/
         ├── dashboard.test.js ← tests for the Dashboard (10 checks)
         ├── planner.js      ← week/month dates, repeat previews, moving tasks
         ├── planner.test.js ← tests for the planner (13 checks)
-        ├── upcoming.js     ← Upcoming on a computer: split by day, Next 14 days, At a glance
+        ├── upcoming.js     ← Upcoming countdown: This week / Next week / Later, urgent cards, no date, waiting
         ├── timegrid.js     ← Hours view rules (block positions, side-by-side layout, moving & resizing), Today's one list order and timeline span
         ├── timegrid.test.js ← tests for the Hours view (9 checks)
         ├── projects.js     ← project rules + the one-time upgrade that added projects
@@ -630,12 +631,14 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 75 | Dec 10, 2026 | Today redesigned as a day ribbon with one list (design TD3); 383 logic checks, 218 browser checks |
 | Step 76 | Dec 10, 2026 | Planner month view at full width with the day below (design M1), category chips and colours, multi-day date bars, tabs Hours · Week · Month; 384 logic checks, 219 browser checks |
 | Step 77 | Dec 10, 2026 | Completed redesigned as a done journal (design C1); 388 logic checks, 220 browser checks |
+| Step 78 | Dec 10, 2026 | Upcoming redesigned as a countdown (design U3 + the Waiting card from U1): urgent High / Critical cards, This week / Next week / Later with days left, No due date and Waiting on others on the side. 389 logic checks, 220 browser checks. |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
 
 ## 7. Outstanding issues & limitations
 
+- **Upcoming (Step 78):** the waiting card also lists late and today's waiting tasks (they aren't on the countdown). The urgent cards only count High and Critical tasks. On a phone, a row's date shows under its title instead of next to the countdown.
 - **Completed (Step 77):** the finish time is when the task was ticked. If you change a task's "Completed on" day, the time stays the same and only the day moves. On time only counts the last 30 days and tasks with a due date.
 - **Planner month (Step 76):** on a narrower computer screen only a few category chips fit beside the arrows; the rest scroll sideways. On a phone, month days show coloured dots rather than names. Dragging a task to a day that's off screen needs the page scrolled first. The browser check for dragging in the month uses a taller window for this reason.
 - **Today (Step 75):** the timeline only shows on a computer; "Completed today" is no longer a separate section (done tasks stay in the list, crossed off); waiting tasks have their own card instead of being in the list. The Financial Dashboard's one-screen check now waits a moment for the page to finish shrinking itself before measuring.

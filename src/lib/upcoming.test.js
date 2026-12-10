@@ -1,40 +1,52 @@
-// Automatic checks for the Upcoming page's computer layout. Run with: npm test
+// Automatic checks for the Upcoming page as a countdown (Step 78). Run with: npm test
 
 import { describe, expect, it } from 'vitest'
-import { createTask, getUpcomingGroups } from './tasks'
-import { nextDays, splitByDay, upcomingGlance } from './upcoming'
+import { createTask } from './tasks'
+import { countdownGroups, daysLeft, noDateTasks, urgentTasks, waitingTasks } from './upcoming'
 
-const TODAY = '2026-12-05'
+// Thursday, Dec 10 2026: this week runs to Sun Dec 13, next week is Dec 14–20.
+const TODAY = '2026-12-10'
 const task = (o) => ({ ...createTask({ title: o.id, ...o }), ...o })
 const tasks = [
-  task({ id: 'tomorrow', dueDate: '2026-12-06', duration: 30 }),
-  task({ id: 'mon-a', dueDate: '2026-12-07', duration: 60 }),
-  task({ id: 'mon-b', dueDate: '2026-12-07', status: 'waiting' }),
-  task({ id: 'fri', dueDate: '2026-12-11' }),
-  task({ id: 'later', dueDate: '2026-12-19', duration: 15 }),
-  task({ id: 'far', dueDate: '2027-02-01' }),
-  task({ id: 'nodate' }),
-  task({ id: 'done', dueDate: '2026-12-07', completed: true, completedAt: '2026-12-04T10:00:00' }),
-  task({ id: 'gone', dueDate: '2026-12-08', status: 'cancelled' }),
+  task({ id: 'late', dueDate: '2026-12-08', priority: 'high', status: 'waiting' }),
+  task({ id: 'today', dueDate: '2026-12-10', priority: 'critical' }),
+  task({ id: 'fri', dueDate: '2026-12-11', priority: 'high' }),
+  task({ id: 'sun', dueDate: '2026-12-13', status: 'waiting' }),
+  task({ id: 'mon', dueDate: '2026-12-14', priority: 'critical' }),
+  task({ id: 'sun2', dueDate: '2026-12-20', priority: 'low' }),
+  task({ id: 'far', dueDate: '2027-01-05', priority: 'high' }),
+  task({ id: 'far2', dueDate: '2027-02-01', priority: 'high' }),
+  task({ id: 'nodate-low', priority: 'low' }),
+  task({ id: 'nodate-high', priority: 'high', status: 'waiting' }),
+  task({ id: 'done', dueDate: '2026-12-12', priority: 'critical', completed: true, completedAt: '2026-12-09T10:00:00' }),
+  task({ id: 'gone', dueDate: '2026-12-12', priority: 'high', status: 'cancelled' }),
 ]
+const ids = (list) => list.map((t) => t.id)
 
-describe('Upcoming on a computer', () => {
-  it('splits a list into days', () => {
-    const week = getUpcomingGroups(tasks, TODAY).find((g) => g.id === 'week')
-    expect(splitByDay(week.tasks).map((d) => [d.date, d.tasks.map((t) => t.id)])).toEqual([
-      ['2026-12-07', ['mon-a', 'mon-b']],
-      ['2026-12-11', ['fri']],
+describe('the Upcoming countdown (Step 78)', () => {
+  it('groups open tasks due after today into This week / Next week / Later, by date', () => {
+    const groups = countdownGroups(tasks, TODAY)
+    expect(groups.map((g) => [g.label, ids(g.tasks)])).toEqual([
+      ['This week', ['fri', 'sun']],
+      ['Next week', ['mon', 'sun2']],
+      ['Later', ['far', 'far2']],
     ])
+    expect(daysLeft(groups[0].tasks[0], TODAY)).toBe(1)
+    expect(daysLeft(groups[1].tasks[1], TODAY)).toBe(10)
   })
-  it('counts open tasks for each of the next 14 days', () => {
-    const days = nextDays(tasks, TODAY)
-    expect(days).toHaveLength(14)
-    expect(days[0]).toEqual({ date: '2026-12-06', count: 1, planned: 30 })
-    expect(days[1]).toEqual({ date: '2026-12-07', count: 2, planned: 60 })
-    expect(days[2].count).toBe(0) // cancelled
-    expect(days[13]).toEqual({ date: '2026-12-19', count: 1, planned: 15 })
+
+  it('leaves out empty groups; on a Sunday, "This week" is empty', () => {
+    const groups = countdownGroups(tasks, '2026-12-13')
+    expect(groups.map((g) => g.id)).toEqual(['next', 'later'])
   })
-  it('sums the At a glance numbers', () => {
-    expect(upcomingGlance(getUpcomingGroups(tasks, TODAY))).toEqual({ week: 4, weekPlanned: 90, waiting: 1, noDate: 1, total: 7 })
+
+  it('the urgent cards: the soonest Critical / High tasks after today, at most 4', () => {
+    expect(ids(urgentTasks(tasks, TODAY))).toEqual(['fri', 'mon', 'far', 'far2'])
+    expect(ids(urgentTasks(tasks, TODAY, 2))).toEqual(['fri', 'mon'])
+  })
+
+  it('no due date (most important first) and waiting on others (dated first, then undated)', () => {
+    expect(ids(noDateTasks(tasks))).toEqual(['nodate-high', 'nodate-low'])
+    expect(ids(waitingTasks(tasks))).toEqual(['late', 'sun', 'nodate-high'])
   })
 })

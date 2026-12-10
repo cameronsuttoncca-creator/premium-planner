@@ -1,11 +1,11 @@
 // The three main screens: Today, Upcoming, and Settings & Backup.
 
 import { useRef, useState } from 'react'
-import { formatLongDate, fromDateKey, greetingFor, todayKey } from '../lib/dates'
+import { formatDueLabel, formatLongDate, fromDateKey, greetingFor, todayKey } from '../lib/dates'
 import { countCompletedThisWeek, getTodayGroups, getUpcomingGroups } from '../lib/tasks'
 import { finishNote, journalDays, journalStats } from '../lib/journal'
 import { parseBackupText, toBackupText } from '../lib/storage'
-import { formatDuration, plannedTime } from '../lib/time'
+import { formatDuration, formatTime, plannedTime } from '../lib/time'
 import { TaskItem, TaskSection } from './TaskItem'
 import { PlusIcon } from './Icons'
 import { ConfirmDialog, Modal } from './Modal'
@@ -26,8 +26,9 @@ import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { DayRibbon, TodaySide } from './TodaySide'
 import { todayList } from '../lib/timegrid'
 import { streak } from '../lib/dashboard'
-import { UpcomingSide } from './UpcomingSide'
-import { splitByDay } from '../lib/upcoming'
+import { countdownGroups, daysLeft, noDateTasks, urgentTasks, waitingTasks } from '../lib/upcoming'
+import { getPriority } from '../lib/constants'
+import { useCategories } from '../hooks/useCategories'
 
 function AddButton({ onClick }) {
   return (
@@ -112,10 +113,43 @@ export function TodayView({ tasks, dates = [], onOpenDates, name, now, onAdd, on
 export function UpcomingView({ tasks, now, onAdd, onOpenDay, toolbar, ...itemProps }) {
   const today = todayKey(now)
   const narrow = useNarrowScreen()
-  const groups = getUpcomingGroups(tasks, today)
-  const total = groups.reduce((n, g) => n + g.tasks.length, 0)
+  const categories = useCategories()
+  const groups = countdownGroups(tasks, today)
+  const urgent = urgentTasks(tasks, today)
+  const noDate = noDateTasks(tasks)
+  const waiting = waitingTasks(tasks)
+  const total = getUpcomingGroups(tasks, today).reduce((n, g) => n + g.tasks.length, 0)
   const tomorrow = new Date(now)
   tomorrow.setDate(tomorrow.getDate() + 1)
+  const year = today.slice(0, 4)
+  const dayName = (key) =>
+    fromDateKey(key).toLocaleDateString(undefined, {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      ...(key.slice(0, 4) === year ? {} : { year: 'numeric' }),
+    })
+  const whenText = (t) => [dayName(t.dueDate), t.time ? formatTime(t.time) : null].filter(Boolean).join(' · ')
+  const countdown = (t) => {
+    const n = daysLeft(t, today)
+    return (
+      <span className="countdown" data-testid="countdown">
+        <button
+          type="button"
+          className="countdown-date"
+          onClick={() => onOpenDay?.(t.dueDate)}
+          title="Open this day in the Planner"
+          aria-label={`Open ${dayName(t.dueDate)} in the Planner`}
+        >
+          {dayName(t.dueDate)}
+        </button>
+        <span className="countdown-num">
+          <b>{n}</b>
+          <small>{n === 1 ? 'day' : 'days'}</small>
+        </span>
+      </span>
+    )
+  }
 
   return (
     <div className={`view upcoming-view ${narrow ? '' : 'is-wide compact-tasks'}`}>
@@ -131,61 +165,89 @@ export function UpcomingView({ tasks, now, onAdd, onOpenDay, toolbar, ...itemPro
       </header>
       {toolbar}
 
-      <div className={narrow ? undefined : 'budget-layout'}>
+      {urgent.length > 0 && (
+        <section className="urgent-cards" aria-label="Most urgent" data-testid="urgent-cards">
+          {urgent.map((t, i) => {
+            const n = daysLeft(t, today)
+            const priority = getPriority(t.priority)
+            return (
+              <button
+                key={t.id}
+                type="button"
+                className={`urgent-card ${i === 0 ? 'is-first' : ''}`}
+                style={{ '--prio': priority.color }}
+                onClick={() => itemProps.onEdit(t)}
+                data-testid="urgent-card"
+              >
+                <span className="urgent-kicker">
+                  {priority.label} · {categories.get(t.category).label}
+                </span>
+                <span className="urgent-days">
+                  <b>{n}</b> {n === 1 ? 'day' : 'days'}
+                </span>
+                <span className="urgent-title">{t.title}</span>
+                <span className="urgent-when">{whenText(t)}</span>
+              </button>
+            )
+          })}
+        </section>
+      )}
+
+      <div className={narrow ? 'upcoming-cols' : 'upcoming-cols budget-layout'}>
         <div className="budget-main">
-          {total === 0 && <p className="empty-state">Tasks with a future due date will show up here.</p>}
-          {groups.map((g) =>
-            !narrow && (g.id === 'week' || g.id === 'later') ? (
-              <DaySplitSection key={g.id} group={g} today={today} {...itemProps} />
-            ) : (
-              <TaskSection
-                key={g.id}
-                title={g.label}
-                tasks={g.tasks}
-                today={today}
-                showDate={g.id !== 'tomorrow' && g.id !== 'nodate'}
-                {...itemProps}
-              />
-            ),
-          )}
+          <section className="dash-card countdown-card" aria-label="Countdown" data-testid="countdown-list">
+            {groups.length === 0 && <p className="empty-state">Tasks with a future due date will show up here.</p>}
+            {groups.map((g) => (
+              <section key={g.id} className="task-section countdown-group" data-testid={`upcoming-${g.id}`}>
+                <h3 className="section-title">
+                  {g.label}
+                  <span className="section-count">{g.tasks.length}</span>
+                </h3>
+                <ul className="task-list">
+                  {g.tasks.map((t) => (
+                    <TaskItem key={t.id} task={t} today={today} showDate={narrow} aside={countdown(t)} {...itemProps} />
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </section>
         </div>
-        {!narrow && <UpcomingSide groups={groups} tasks={tasks} today={today} onOpenDay={onOpenDay} />}
+        <aside className="budget-side upcoming-side" aria-label="Not on the countdown">
+          <section className="dash-card budget-side-card" data-testid="upcoming-nodate">
+            <TaskSection
+              title="No due date"
+              tasks={noDate}
+              today={today}
+              emptyText="Every open task has a date."
+              {...itemProps}
+            />
+            {noDate.length > 0 && <p className="side-hint">Open a task to give it a date.</p>}
+          </section>
+          <section className="dash-card budget-side-card waiting-card" aria-label="Waiting on others" data-testid="upcoming-waiting">
+            <h3 className="section-title tone-waiting">
+              Waiting on others
+              <span className="section-count">{waiting.length}</span>
+            </h3>
+            {waiting.length === 0 ? (
+              <p className="section-empty">Nothing is waiting on someone else.</p>
+            ) : (
+              <ul className="waiting-list">
+                {waiting.map((t) => (
+                  <li key={t.id}>
+                    <button type="button" onClick={() => itemProps.onEdit(t)} data-testid="waiting-item">
+                      <span className="waiting-title">{t.title}</span>
+                      <span className={`waiting-when ${t.dueDate && t.dueDate < today ? 'is-overdue' : ''}`}>
+                        {t.dueDate ? formatDueLabel(t.dueDate, today) : 'No date'}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </aside>
       </div>
     </div>
-  )
-}
-
-/** Computer only: a list with a small heading for each day (the date is left off the rows). */
-function DaySplitSection({ group, today, ...itemProps }) {
-  if (group.tasks.length === 0) return null
-  const year = today.slice(0, 4)
-  const dayName = (key) =>
-    fromDateKey(key).toLocaleDateString(undefined, {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-      ...(key.slice(0, 4) === year ? {} : { year: 'numeric' }),
-    })
-  return (
-    <section className="task-section" data-testid={`upcoming-${group.id}`}>
-      <h3 className="section-title">
-        {group.label}
-        <span className="section-count">{group.tasks.length}</span>
-      </h3>
-      {splitByDay(group.tasks).map((d) => (
-        <div key={d.date} className="day-group" data-testid="day-group">
-          <h4 className="day-subhead">
-            {dayName(d.date)}
-            {d.tasks.length > 1 && <span className="day-subhead-count">{d.tasks.length} tasks</span>}
-          </h4>
-          <ul className="task-list">
-            {d.tasks.map((t) => (
-              <TaskItem key={t.id} task={t} today={today} showDate={false} {...itemProps} />
-            ))}
-          </ul>
-        </div>
-      ))}
-    </section>
   )
 }
 

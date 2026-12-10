@@ -1,48 +1,50 @@
-// Rules for the Upcoming page on a computer: lists split by day, the Next 14 days chart,
-// and the At a glance numbers. (The phone keeps the plain lists.)
+// Rules for the Upcoming page (Step 78: a countdown): open dated tasks grouped into
+// This week / Next week / Later with days left, the most urgent high-priority tasks, and
+// the tasks waiting on others.
 
-import { addDays } from './dates'
-import { isOpen } from './tasks'
-import { plannedTime } from './time'
+import { addDays, daysBetween } from './dates'
+import { compareTasks, isOpen } from './tasks'
+import { startOfWeek } from './planner'
 
-/** Tasks already sorted by date → [{ date, tasks }], one entry per day, in order. */
-export function splitByDay(tasks) {
-  const days = []
-  for (const t of tasks) {
-    const last = days.at(-1)
-    if (last && last.date === t.dueDate) last.tasks.push(t)
-    else days.push({ date: t.dueDate, tasks: [t] })
-  }
-  return days
-}
+const byDate = (a, b) => (a.dueDate === b.dueDate ? compareTasks(a, b) : a.dueDate < b.dueDate ? -1 : 1)
 
 /**
- * The Next 14 days chart: tomorrow and the 13 days after it, each with how many open tasks
- * are due and the minutes planned for them. (Repeat copies that don't exist yet aren't counted,
- * the same as the lists.)
+ * The countdown list: open tasks due after today, in date order, grouped by calendar week
+ * (weeks start on Monday). → [{ id: 'week'|'next'|'later', label, tasks }], empty groups left out.
  */
-export function nextDays(tasks, today, count = 14) {
-  const days = Array.from({ length: count }, (_, i) => ({ date: addDays(today, i + 1), count: 0, planned: 0 }))
-  const byDate = Object.fromEntries(days.map((d) => [d.date, d]))
+export function countdownGroups(tasks, today) {
+  const nextMonday = addDays(startOfWeek(today), 7)
+  const afterNext = addDays(nextMonday, 7)
+  const groups = [
+    { id: 'week', label: 'This week', tasks: [] },
+    { id: 'next', label: 'Next week', tasks: [] },
+    { id: 'later', label: 'Later', tasks: [] },
+  ]
   for (const t of tasks) {
-    const day = isOpen(t) && t.dueDate ? byDate[t.dueDate] : null
-    if (!day) continue
-    day.count += 1
-    day.planned += plannedTime([t]).planned
+    if (!isOpen(t) || !t.dueDate || t.dueDate <= today) continue
+    groups[t.dueDate < nextMonday ? 0 : t.dueDate < afterNext ? 1 : 2].tasks.push(t)
   }
-  return days
+  for (const g of groups) g.tasks.sort(byDate)
+  return groups.filter((g) => g.tasks.length)
 }
 
-/** At a glance: from getUpcomingGroups(). */
-export function upcomingGlance(groups) {
-  const of = (id) => groups.find((g) => g.id === id)?.tasks ?? []
-  const week = [...of('tomorrow'), ...of('week')]
-  const all = groups.flatMap((g) => g.tasks)
-  return {
-    week: week.length,
-    weekPlanned: plannedTime(week).planned,
-    waiting: all.filter((t) => t.status === 'waiting').length,
-    noDate: of('nodate').length,
-    total: all.length,
-  }
+/** Days from today to a task's due date (tomorrow = 1). */
+export const daysLeft = (task, today) => daysBetween(today, task.dueDate)
+
+/** The cards on top: the soonest open Critical / High tasks due after today (at most `count`). */
+export function urgentTasks(tasks, today, count = 4) {
+  return tasks
+    .filter((t) => isOpen(t) && t.dueDate && t.dueDate > today && (t.priority === 'critical' || t.priority === 'high'))
+    .sort(byDate)
+    .slice(0, count)
+}
+
+/** Open tasks with no due date, most important first. */
+export const noDateTasks = (tasks) => tasks.filter((t) => isOpen(t) && !t.dueDate).sort(compareTasks)
+
+/** Tasks marked Waiting (any date, including today, late or none): dated first, by date. */
+export function waitingTasks(tasks) {
+  return tasks
+    .filter((t) => isOpen(t) && t.status === 'waiting')
+    .sort((a, b) => (!a.dueDate ? (b.dueDate ? 1 : compareTasks(a, b)) : !b.dueDate ? -1 : byDate(a, b)))
 }
