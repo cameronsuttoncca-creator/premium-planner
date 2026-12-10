@@ -273,3 +273,80 @@ export function parseWorkoutFile(text) {
 export function applyWorkoutImport(workout, days) {
   return { ...workout, days: workout.days.map((d, i) => days[i] ?? d) }
 }
+
+// ---------- The Health page as trend tiles (Step 72) ----------
+
+/**
+ * The four tiles and the Strength card, for the 28 days ending today:
+ * { sleep: { avg7, lastNight, goodNights, nightsLogged, series }, energy: { avg7, today, best7, series },
+ *   weight: { latest, change, series }, running: { miles7, runs7, pace7, series },
+ *   strength: { pushups, situps, plankSeconds } }
+ * series: 28 values (oldest first; null for a day with nothing). goodNights: nights of 7 hours or more
+ * in the last 7 days. weight.change: latest minus the first weigh-in of the 28 days (null with fewer than 2).
+ * pace7: average seconds per mile of the week's timed runs. strength: the best of the 28 days.
+ */
+export function healthTiles(entries, today) {
+  const from28 = addDays(today, -27)
+  const from7 = addDays(today, -6)
+  const month = entries.filter((e) => e.date >= from28 && e.date <= today)
+  const week = month.filter((e) => e.date >= from7)
+  const s = healthSummary(entries, today)
+  const sleeps7 = week.map(sleepHours).filter((h) => h !== null)
+  const energy7 = week.map((e) => e.energy).filter((v) => v !== null)
+  const weighed = month.filter((e) => e.weight !== null).sort((a, b) => (a.date < b.date ? -1 : 1))
+  const runs = week.filter((e) => e.runMiles)
+  const paces = runs.map(paceSeconds).filter(Boolean)
+  const best = (key) => {
+    const v = month.map((e) => e[key]).filter((x) => x !== null)
+    return v.length ? Math.max(...v) : null
+  }
+  const series = (pick) => dailySeries(entries, today, 28, pick).map((d) => d.value)
+  return {
+    sleep: { avg7: s.avgSleep, lastNight: s.lastNight, goodNights: sleeps7.filter((h) => h >= 7).length, nightsLogged: sleeps7.length, series: series(sleepHours) },
+    energy: { avg7: s.avgEnergy, today: entryFor(entries, today)?.energy ?? null, best7: energy7.length ? Math.max(...energy7) : null, series: series((e) => e.energy) },
+    weight: {
+      latest: weighed.length ? weighed[weighed.length - 1].weight : null,
+      change: weighed.length > 1 ? Math.round((weighed[weighed.length - 1].weight - weighed[0].weight) * 10) / 10 : null,
+      series: series((e) => e.weight),
+    },
+    running: { miles7: s.miles, runs7: s.runs, pace7: paces.length ? Math.round(paces.reduce((a, b) => a + b, 0) / paces.length) : null, series: series((e) => e.runMiles) },
+    strength: { pushups: best('pushups'), situps: best('situps'), plankSeconds: best('plankSeconds') },
+  }
+}
+
+/**
+ * This week's Workout Routine, Monday to Sunday: [{ index, date, day, rest, status }].
+ * status: 'done' | 'missed' | 'today' | 'coming' | 'rest' | 'none' (nothing planned).
+ * Returns null when the routine is off.
+ */
+export function weekPlan(workout, entries, today) {
+  if (!workout.enabled) return null
+  const monday = addDays(today, -weekdayIndex(today))
+  return workout.days.map((day, index) => {
+    const date = addDays(monday, index)
+    const planned = hasPlan(day)
+    const rest = planned && isRestDay(day)
+    const done = Boolean(entryFor(entries, date)?.workoutDone)
+    let status
+    if (!planned) status = 'none'
+    else if (rest) status = 'rest'
+    else if (done) status = 'done'
+    else if (date === today) status = 'today'
+    else status = date < today ? 'missed' : 'coming'
+    return { index, date, day, rest, status }
+  })
+}
+
+/** Planned workouts (not rest days) in the 28 days ending today, and how many were done: { done, planned }. */
+export function workoutTally(workout, entries, today) {
+  let planned = 0
+  let done = 0
+  for (let i = 27; i >= 0; i--) {
+    const date = addDays(today, -i)
+    const day = workout.days[weekdayIndex(date)]
+    if (!hasPlan(day) || isRestDay(day)) continue
+    planned++
+    if (entryFor(entries, date)?.workoutDone) done++
+  }
+  return { done, planned }
+}

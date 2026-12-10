@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  healthTiles,
+  normalizeEntry,
+  weekPlan,
+  workoutTally,
   applyWorkoutImport,
   dailySeries,
   emptyWorkout,
@@ -129,5 +133,54 @@ describe('workout routine', () => {
 
   it('normalizes bad data safely', () => {
     expect(normalizeHealth(null)).toEqual({ entries: [], workout: emptyWorkout() })
+  })
+})
+
+describe('the Health page as trend tiles (Step 72)', () => {
+  const today = '2026-12-10' // a Thursday
+  const e = (date, f) => normalizeEntry({ date, ...f })
+  const entries = [
+    e('2026-12-10', { bedtime: '00:30', wake: '06:30', energy: 4, weight: 181.4, runMiles: 2, runSeconds: 1116 }),
+    e('2026-12-09', { bedtime: '23:00', wake: '06:30', energy: 8, pushups: 51 }),
+    e('2026-12-08', { bedtime: '23:30', wake: '06:00', runMiles: 2.5, runSeconds: 1400, workoutDone: true }),
+    e('2026-11-20', { weight: 184.6, pushups: 30, plankSeconds: 90 }),
+    e('2026-11-01', { weight: 190, pushups: 80 }),
+  ].filter(Boolean)
+  it('works out the four tiles and the strength bests', () => {
+    const t = healthTiles(entries, today)
+    expect([t.sleep.lastNight, t.sleep.goodNights, t.sleep.nightsLogged]).toEqual([6, 1, 3])
+    expect([t.energy.avg7, t.energy.today, t.energy.best7]).toEqual([6, 4, 8])
+    expect([t.weight.latest, t.weight.change]).toEqual([181.4, -3.2])
+    expect([t.running.miles7, t.running.runs7, t.running.pace7]).toEqual([4.5, 2, Math.round((558 + 560) / 2)])
+    expect(t.strength).toEqual({ pushups: 51, situps: null, plankSeconds: 90 })
+    expect(t.sleep.series.length).toBe(28)
+    expect(t.sleep.series.slice(-3)).toEqual([6.5, 7.5, 6])
+  })
+  it('lays out this week, Monday to Sunday, with done, missed, today, coming and rest', () => {
+    const blank = { title: '', run: '', exercises: [] }
+    const workout = {
+      enabled: true,
+      days: [
+        { title: 'Strength A', run: '', exercises: ['Push-ups'] },
+        { title: 'Easy run', run: '2 mi', exercises: [] },
+        { title: 'Strength B', run: '', exercises: ['Squats'] },
+        { title: 'Tempo', run: '3 mi', exercises: [] },
+        { title: 'Strength A', run: '', exercises: ['Push-ups'] },
+        blank,
+        { title: 'Rest', run: '', exercises: [] },
+      ],
+    }
+    const plan = weekPlan(workout, entries, today)
+    expect(plan.map((d) => [d.date, d.status])).toEqual([
+      ['2026-12-07', 'missed'],
+      ['2026-12-08', 'done'],
+      ['2026-12-09', 'missed'],
+      ['2026-12-10', 'today'],
+      ['2026-12-11', 'coming'],
+      ['2026-12-12', 'none'],
+      ['2026-12-13', 'rest'],
+    ])
+    expect(weekPlan({ ...workout, enabled: false }, entries, today)).toBeNull()
+    expect(workoutTally(workout, entries, today)).toEqual({ done: 1, planned: 20 })
   })
 })

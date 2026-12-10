@@ -2404,7 +2404,8 @@ const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Satu
 await step('Health: log today (sleep, energy, weight, a run, push-ups); sleep hours and pace work themselves out', async () => {
   await goHealth()
   await page.getByRole('heading', { level: 1, name: 'Health' }).waitFor()
-  assert.match(await page.getByTestId('health-days').textContent(), /No days logged yet/)
+  await page.getByText(/No days logged yet/).waitFor()
+  assert.equal(await page.getByTestId('health-days').count(), 0, 'no tiles or table before anything is logged')
   assert.equal(await page.getByTestId('workout-today').count(), 0, 'the workout routine starts off')
   await page.getByRole('button', { name: 'Log today' }).click()
   const form = healthForm()
@@ -2430,11 +2431,20 @@ await step('Health: log today (sleep, energy, weight, a run, push-ups); sleep ho
     [entry.date, entry.bedtime, entry.wake, entry.energy, entry.weight, entry.runMiles, entry.runSeconds, entry.pushups, entry.situps],
     [plus(0), '23:00', '06:15', 7, 182.5, 2, 1110, 30, null],
   )
-  assert.match(await page.getByTestId('health-row').first().textContent(), /Today.*7h 15m sleep · Energy 7 · 182.5 lb · 2 mi run in 18:30 · 30 push-ups/)
+  // The recent-days table: Day | Sleep | Energy | Weight | Run | Push-ups | Notes
+  const cells = await page.getByTestId('health-row').first().locator('th, td').allTextContents()
+  assert.deepEqual(cells, ['Today', '7h 15m', '7', '182.5 lb', '2 mi · 18:30', '30', ''])
+  // The four tiles
+  assert.match(await page.getByTestId('stat-avg-sleep').textContent(), /last 7 days7h 15mLast night 7h 15m · 7\+ hours on 1 of 1 night/)
   assert.match(await page.getByTestId('health-last-night').textContent(), /7h 15m/)
-  assert.match(await page.getByTestId('stat-runs').textContent(), /1 · 2 mi/)
+  assert.match(await page.getByTestId('stat-avg-energy').textContent(), /7 \/ 10Today 7 · best this week 7/)
+  assert.match(await page.getByTestId('stat-weight').textContent(), /182.5 lbNo change to show yet/)
+  assert.match(await page.getByTestId('stat-runs').textContent(), /2 mi1 run · average 9:15 \/mi/)
+  assert.equal(await page.getByTestId('stat-runs').locator('svg rect').count(), 1, 'one bar for the one run')
   assert.match(await page.getByTestId('sleep-chart').textContent(), /average 7h 15m/)
-  assert.match(await page.getByTestId('weight-chart').textContent(), /latest 182.5 lb/)
+  assert.match(await page.getByTestId('health-strength').textContent(), /Push-ups30Sit-ups—Longest plank—/)
+  assert.equal(await page.getByTestId('stat-workouts').count(), 0, 'no workout tally while the routine is off')
+  assert.equal(await page.getByTestId('health-week-plan').count(), 0)
   await page.getByRole('button', { name: 'Edit today' }).waitFor()
   await page.screenshot({ path: `${OUT}/99d-health.png`, fullPage: true })
 })
@@ -2498,7 +2508,13 @@ await step('Workout routine: kept off until switched on; import a plan, then tod
   await workout.getByRole('button', { name: /Done · Undo/ }).waitFor()
   const entry = (await storedHealth()).entries.find((e) => e.date === plus(0))
   assert.deepEqual([entry.workoutDone, entry.weight], [true, 182.5], 'keeps the rest of the day')
-  assert.match(await page.getByTestId('stat-workouts').textContent(), /1/)
+  assert.match(await page.getByTestId('stat-workouts').textContent(), /Workouts done1 of 4 planned/)
+  // This week's plan: Monday to Sunday, today outlined, days with no plan say so.
+  const plan = page.getByTestId('health-week-plan')
+  assert.equal(await plan.locator('ol > li').count(), 7)
+  assert.equal(await plan.locator('ol > li').nth(todayIdx).getAttribute('data-testid'), 'workout-today')
+  if (todayIdx < 6) assert.match(await plan.locator('ol > li').nth(todayIdx + 1).textContent(), /Rest DayRest day/)
+  if (todayIdx > 0) assert.match(await plan.locator('ol > li').nth(todayIdx - 1).textContent(), /Nothing planned/)
   // The day's form shows the planned workout too.
   await page.getByRole('button', { name: 'Edit today' }).click()
   assert.equal(await healthForm().getByRole('checkbox', { name: /Did the planned workout/ }).isChecked(), true)

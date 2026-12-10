@@ -1,25 +1,25 @@
-// The Health page (Step 43): log a day's sleep, energy, weight and exercise, see the last
-// 7 days at a glance, and charts of sleep and weight. The Workout Routine (each weekday's
-// planned workout) only shows once it's switched on in Settings; its card is here too.
+// The Health page (Step 43, laid out as trend tiles in Step 72): log a day's sleep, energy,
+// weight and exercise; four tiles with 28-day lines, this week's plan from the Workout
+// Routine (only once it's switched on in Settings), sleep night by night, strength bests
+// and a table of recent days.
 
 import { useEffect, useRef, useState } from 'react'
 import { formatLongDate, fromDateKey, todayKey } from '../lib/dates'
-import { niceTicks } from '../lib/chart'
 import {
   WEEKDAY_NAMES,
   dailySeries,
   entryFor,
-  entryHighlights,
   formatHours,
   formatPace,
   formatRunTime,
-  healthSummary,
-  isRestDay,
+  healthTiles,
   parseRunTime,
   parseWorkoutFile,
   plannedWorkout,
   sleepHours,
+  weekPlan,
   workoutHasPlan,
+  workoutTally,
 } from '../lib/health'
 import { formatTime } from '../lib/time'
 import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
@@ -39,13 +39,16 @@ export function HealthView({ health, now, actions }) {
   const narrow = useNarrowScreen()
   const [form, setForm] = useState(null) // null | { date }
   const [toDelete, setToDelete] = useState(null)
+  const [showAll, setShowAll] = useState(false)
   const { entries, workout } = health
   const todays = entryFor(entries, today)
-  const planned = plannedWorkout(workout, today)
-  const summary = healthSummary(entries, today)
+  const tiles = healthTiles(entries, today)
+  const plan = weekPlan(workout, entries, today)
+  const tally = workout.enabled ? workoutTally(workout, entries, today) : null
+  const shown = showAll ? entries : entries.slice(0, 14)
 
   return (
-    <div className={`view health-view ${narrow ? '' : 'is-wide'}`}>
+    <div className="view health-view health-tiles-view">
       <header className="view-header">
         <div>
           <p className="eyebrow">{formatLongDate(now)}</p>
@@ -59,52 +62,86 @@ export function HealthView({ health, now, actions }) {
         </button>
       </header>
 
-      <div className={narrow ? undefined : 'budget-layout'}>
-        <div className="budget-main">
-          {planned && <TodaysWorkout day={planned} done={Boolean(todays?.workoutDone)} onDone={(done) => actions.setWorkoutDone(today, done)} />}
-          {narrow && <WeekCard summary={summary} showWorkouts={workout.enabled} />}
+      {entries.length === 0 && (
+        <p className="empty-state health-start">
+          No days logged yet. Press &ldquo;Log today&rdquo; to start; fill in only what you want. Your trends, sleep chart and strength bests appear here as you log.
+        </p>
+      )}
 
-          <section className="task-section" aria-labelledby="health-charts-title">
-            <h2 className="section-title" id="health-charts-title">
-              Trends
-            </h2>
-            <div className="health-charts">
-              <SleepChart entries={entries} today={today} />
-              <WeightChart entries={entries} today={today} />
-            </div>
-          </section>
+      {entries.length > 0 && <HealthTiles tiles={tiles} />}
 
-          <section className="task-section" aria-labelledby="health-days-title" data-testid="health-days">
-            <h2 className="section-title" id="health-days-title">
-              Logged days <span className="section-count">{entries.length}</span>
-            </h2>
-            {entries.length === 0 ? (
-              <p className="empty-state">No days logged yet. Press &ldquo;Log today&rdquo; to start; fill in only what you want.</p>
-            ) : (
-              <div className="bill-table-wrap">
-                <ul className="bill-list">
-                  {entries.slice(0, 60).map((e) => (
-                    <li key={e.date} className="bill-row health-row" data-testid="health-row">
-                      <span className="bill-date">{dayLabel(e.date, today)}</span>
-                      <span className="sub-name">
-                        <button type="button" className="bill-name" onClick={() => setForm({ date: e.date })}>
-                          {entryHighlights(e).join(' · ') || 'Notes only'}
-                        </button>
-                        {e.notes && <span className="sub-detail">{e.notes}</span>}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </section>
+      {plan && <WeekPlan plan={plan} today={today} onDone={(done) => actions.setWorkoutDone(today, done)} />}
+
+      {entries.length > 0 && (
+        <div className="health-pair">
+          <SleepChart entries={entries} today={today} />
+          <StrengthCard strength={tiles.strength} tally={tally} />
         </div>
-        {!narrow && (
-          <aside className="budget-side" aria-label="Health at a glance">
-            <WeekCard summary={summary} showWorkouts={workout.enabled} />
-          </aside>
-        )}
-      </div>
+      )}
+
+      {entries.length > 0 && (
+        <section className="card health-recent" aria-labelledby="health-days-title" data-testid="health-days">
+          <header className="health-card-head">
+            <h2 id="health-days-title">
+              Recent days <span className="section-count">{entries.length}</span>
+            </h2>
+            {entries.length > 14 && (
+              <button type="button" className="button button-ghost button-small" onClick={() => setShowAll(!showAll)}>
+                {showAll ? 'Show last 14' : `Show all ${entries.length}`}
+              </button>
+            )}
+          </header>
+          {narrow ? (
+            <ul className="health-day-list">
+              {shown.map((e) => (
+                <li key={e.date} className="health-row" data-testid="health-row">
+                  <button type="button" className="health-day-button" onClick={() => setForm({ date: e.date })}>
+                    <b>{dayLabel(e.date, today)}</b>
+                    <span>{phoneLine(e) || 'Notes only'}</span>
+                    {dayNotes(e) && <span className="health-day-note">{dayNotes(e)}</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="health-table-wrap">
+              <table className="health-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Day</th>
+                    <th scope="col">Sleep</th>
+                    <th scope="col">Energy</th>
+                    <th scope="col">Weight</th>
+                    <th scope="col">Run</th>
+                    <th scope="col">Push-ups</th>
+                    <th scope="col">Notes</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((e) => {
+                    const sleep = sleepHours(e)
+                    return (
+                      <tr key={e.date} className="health-row" data-testid="health-row">
+                        <th scope="row">
+                          <button type="button" className="bill-name" onClick={() => setForm({ date: e.date })}>
+                            {dayLabel(e.date, today)}
+                          </button>
+                        </th>
+                        <td className={sleep !== null && sleep < 7 ? 'is-short' : ''}>{sleep === null ? '—' : formatHours(sleep)}</td>
+                        <td>{e.energy ?? '—'}</td>
+                        <td>{e.weight === null ? '—' : `${e.weight} lb`}</td>
+                        <td>{runText(e) || '—'}</td>
+                        <td>{e.pushups ?? '—'}</td>
+                        <td className="health-notes">{dayNotes(e) || ''}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
 
       {form && (
         <HealthForm
@@ -139,125 +176,199 @@ export function HealthView({ health, now, actions }) {
   )
 }
 
-/** The last 7 days: last night's sleep as the big number, then the averages. */
-function WeekCard({ summary, showWorkouts }) {
-  const s = summary
+const runText = (e) => (e.runMiles ? `${e.runMiles} mi${e.runSeconds ? ` · ${formatRunTime(e.runSeconds)}` : ''}` : '')
+function dayNotes(e) {
+  const extra = []
+  if (e.workoutDone) extra.push('Workout done')
+  if (e.situps !== null && e.situps !== undefined) extra.push(`${e.situps} sit-ups`)
+  if (e.plankSeconds) extra.push(`${formatRunTime(e.plankSeconds)} plank`)
+  if (e.notes) extra.push(e.notes)
+  return extra.join(' · ')
+}
+function phoneLine(e) {
+  const sleep = sleepHours(e)
+  return [
+    sleep !== null && `${formatHours(sleep)} sleep`,
+    e.energy !== null && e.energy !== undefined && `Energy ${e.energy}`,
+    e.weight !== null && e.weight !== undefined && `${e.weight} lb`,
+    runText(e) && `${runText(e)} run`,
+    e.pushups !== null && e.pushups !== undefined && `${e.pushups} push-ups`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+// ---------- The four tiles ----------
+
+/** A small line through the last 28 days (gaps where nothing was logged), or bars for running. */
+function Sparkline({ values, bars = false }) {
+  const W = 200
+  const H = 40
+  const nums = values.filter((v) => v !== null && v !== undefined)
+  if (nums.length === 0) return <div className="health-spark is-empty" aria-hidden="true" />
+  const lo = bars ? 0 : Math.min(...nums)
+  const hi = Math.max(...nums)
+  const span = hi - lo || 1
+  const x = (i) => (i / (values.length - 1)) * W
+  const y = (v) => H - 4 - ((v - lo) / span) * (H - 8)
+  if (bars) {
+    const bw = W / values.length - 2
+    return (
+      <svg className="health-spark" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+        {values.map((v, i) => (v ? <rect key={i} x={(i * W) / values.length + 1} y={y(v)} width={bw} height={H - y(v)} rx="1" /> : null))}
+      </svg>
+    )
+  }
+  const pts = values.map((v, i) => (v === null || v === undefined ? null : `${x(i).toFixed(1)},${y(v).toFixed(1)}`)).filter(Boolean)
+  const last = values.reduce((acc, v, i) => (v === null || v === undefined ? acc : i), -1)
   return (
-    <section className="dash-card budget-side-card" aria-label="Last 7 days" data-testid="health-week-card">
-      <header className="dash-card-head">
-        <h2>Last 7 days</h2>
+    <svg className="health-spark" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+      <polyline points={pts.join(' ')} vectorEffect="non-scaling-stroke" />
+      <circle cx={x(last)} cy={y(values[last])} r="2.5" vectorEffect="non-scaling-stroke" />
+    </svg>
+  )
+}
+
+function HealthTiles({ tiles: t }) {
+  const weightChange = t.weight.change
+  return (
+    <section className="health-tiles" aria-label="The last 7 days">
+      <article className="card health-tile" data-testid="stat-avg-sleep">
+        <h2 className="health-tile-label">Sleep · last 7 days</h2>
+        <p className="health-tile-value">{formatHours(t.sleep.avg7)}</p>
+        <p className="health-tile-note">
+          Last night <b data-testid="health-last-night">{formatHours(t.sleep.lastNight)}</b>
+          {t.sleep.nightsLogged > 0 && ` · 7+ hours on ${t.sleep.goodNights} of ${plural(t.sleep.nightsLogged, 'night')}`}
+        </p>
+        <Sparkline values={t.sleep.series} />
+      </article>
+      <article className="card health-tile" data-testid="stat-avg-energy">
+        <h2 className="health-tile-label">Energy · last 7 days</h2>
+        <p className="health-tile-value">
+          {t.energy.avg7 === null ? '—' : t.energy.avg7}
+          {t.energy.avg7 !== null && <small> / 10</small>}
+        </p>
+        <p className="health-tile-note">
+          {t.energy.today === null ? 'Not logged today' : `Today ${t.energy.today}`}
+          {t.energy.best7 !== null && ` · best this week ${t.energy.best7}`}
+        </p>
+        <Sparkline values={t.energy.series} />
+      </article>
+      <article className="card health-tile" data-testid="stat-weight">
+        <h2 className="health-tile-label">Weight · latest</h2>
+        <p className="health-tile-value">
+          {t.weight.latest === null ? '—' : t.weight.latest}
+          {t.weight.latest !== null && <small> lb</small>}
+        </p>
+        <p className="health-tile-note">
+          {weightChange === null || weightChange === undefined ? 'No change to show yet' : `${signed(weightChange)} lb over 4 weeks`}
+        </p>
+        <Sparkline values={t.weight.series} />
+      </article>
+      <article className="card health-tile" data-testid="stat-runs">
+        <h2 className="health-tile-label">Running · this week</h2>
+        <p className="health-tile-value">
+          {t.running.miles7 || 0}
+          <small> mi</small>
+        </p>
+        <p className="health-tile-note">
+          {plural(t.running.runs7 || 0, 'run')}
+          {t.running.pace7 ? ` · average ${formatPace(t.running.pace7)}` : ''}
+        </p>
+        <Sparkline values={t.running.series} bars />
+      </article>
+    </section>
+  )
+}
+
+// ---------- This week's plan (only with the Workout Routine on) ----------
+
+const PLAN_TEXT = { done: '✓ Done', missed: 'Missed', coming: 'Coming up', rest: 'Rest day', none: 'Nothing planned' }
+
+function WeekPlan({ plan, today, onDone }) {
+  const list = useRef(null)
+  // On a phone the days scroll sideways: start with today in view.
+  useEffect(() => {
+    const el = list.current
+    const now = el?.querySelector('.is-today')
+    if (el && now && el.scrollWidth > el.clientWidth) el.scrollLeft = now.offsetLeft - el.offsetLeft
+  }, [today])
+  return (
+    <section className="card health-plan" aria-labelledby="health-plan-title" data-testid="health-week-plan">
+      <header className="health-card-head">
+        <h2 id="health-plan-title">This week&rsquo;s plan</h2>
+        <span className="health-card-sub">From your Workout Routine</span>
       </header>
-      <div className="dash-hero">
-        <span className="dash-hero-label">Last night&rsquo;s sleep</span>
-        <span className="dash-hero-value" data-testid="health-last-night">
-          {formatHours(s.lastNight)}
-        </span>
-      </div>
-      <HealthFacts summary={s} showWorkouts={showWorkouts} />
+      <ol className="health-plan-days" ref={list}>
+        {plan.map((d) => {
+          const isToday = d.date === today
+          const done = d.status === 'done'
+          const title = d.day.title || (d.rest ? 'Rest day' : d.status !== 'none' ? 'Workout' : '')
+          return (
+            <li
+              key={d.date}
+              className={`health-plan-day is-${d.status} ${isToday ? 'is-today workout-today' : ''}`}
+              data-testid={isToday && d.status !== 'none' ? 'workout-today' : 'health-plan-day'}
+            >
+              <span className="health-plan-dow">
+                {WEEKDAY_NAMES[d.index].slice(0, 3)} {fromDateKey(d.date).getDate()}
+                {isToday && ' · Today'}
+              </span>
+              <b className="health-plan-title">{title || '—'}</b>
+              {d.day.run && <span className="health-plan-run">Run: {d.day.run}</span>}
+              {isToday && d.day.exercises.length > 0 && (
+                <ul className="workout-exercises">
+                  {d.day.exercises.map((x, i) => (
+                    <li key={i}>{x}</li>
+                  ))}
+                </ul>
+              )}
+              {isToday && !d.rest && d.status !== 'none' ? (
+                <button type="button" className={`button ${done ? 'button-ghost' : 'button-primary'} button-small`} onClick={() => onDone(!done)} aria-pressed={done}>
+                  {done ? (
+                    <>
+                      <CheckIcon size={14} /> Done · Undo
+                    </>
+                  ) : (
+                    'Mark done'
+                  )}
+                </button>
+              ) : (
+                d.status !== 'today' && <span className="health-plan-status">{PLAN_TEXT[d.status]}</span>
+              )}
+            </li>
+          )
+        })}
+      </ol>
     </section>
   )
 }
 
-/** The numbers shared by the Health page and the Dashboard card. */
-export function HealthFacts({ summary: s, showWorkouts }) {
-  return (
-    <dl className="finance-facts">
-      <div className="finance-fact" data-testid="stat-avg-sleep">
-        <dt>Average sleep</dt>
-        <dd>{formatHours(s.avgSleep)}</dd>
-      </div>
-      <div className="finance-fact" data-testid="stat-avg-energy">
-        <dt>Average energy</dt>
-        <dd>{s.avgEnergy === null ? '—' : `${s.avgEnergy} / 10`}</dd>
-      </div>
-      <div className="finance-fact" data-testid="stat-weight">
-        <dt>Weight</dt>
-        <dd>
-          {s.weight ? `${s.weight.value} lb` : '—'}
-          {s.weight?.change != null && <span className="health-change"> ({signed(s.weight.change)} in 30 days)</span>}
-        </dd>
-      </div>
-      <div className="finance-fact" data-testid="stat-runs">
-        <dt>Runs</dt>
-        <dd>{s.runs ? `${s.runs} · ${s.miles} mi` : '0'}</dd>
-      </div>
-      {showWorkouts && (
-        <div className="finance-fact" data-testid="stat-workouts">
-          <dt>Workouts done</dt>
-          <dd>{s.workouts}</dd>
-        </div>
-      )}
-    </dl>
-  )
-}
+// ---------- Sleep, night by night ----------
 
-/** Today's planned workout (only when the Workout Routine is switched on). */
-function TodaysWorkout({ day, done, onDone }) {
-  const rest = isRestDay(day)
-  return (
-    <section className={`card workout-today ${done ? 'is-done' : ''}`} aria-labelledby="workout-today-title" data-testid="workout-today">
-      <div className="workout-today-head">
-        <div>
-          <p className="eyebrow">Today&rsquo;s workout</p>
-          <h2 className="workout-title" id="workout-today-title">
-            {day.title || (rest ? 'Rest day' : 'Workout')}
-          </h2>
-          {day.run && <p className="card-text">Run: {day.run}</p>}
-        </div>
-        {!rest && (
-          <button
-            type="button"
-            className={`button ${done ? 'button-ghost' : 'button-primary'} button-small`}
-            onClick={() => onDone(!done)}
-            aria-pressed={done}
-          >
-            {done ? (
-              <>
-                <CheckIcon size={14} /> Done · Undo
-              </>
-            ) : (
-              'Mark done'
-            )}
-          </button>
-        )}
-      </div>
-      {day.exercises.length > 0 && (
-        <ul className="workout-exercises">
-          {day.exercises.map((x, i) => (
-            <li key={i}>{x}</li>
-          ))}
-        </ul>
-      )}
-    </section>
-  )
-}
-
-// ---------- Charts ----------
-
-/** Hours slept each night, last 14 days. One series: no legend; hover a day for its value. */
 function SleepChart({ entries, today }) {
   const [active, setActive] = useState(null)
-  const days = dailySeries(entries, today, 14, sleepHours)
+  const days = dailySeries(entries, today, 28, sleepHours)
   const logged = days.filter((d) => d.value !== null)
   const max = Math.max(10, ...logged.map((d) => d.value))
+  const pct = (h) => `${(h / max) * 100}%`
   const label = (d) => `${dayLabel(d.key, today)}: ${d.value === null ? 'not logged' : `${formatHours(d.value)} sleep`}`
   return (
-    <figure className="chart dash-card health-chart" data-testid="sleep-chart">
+    <figure className="card chart health-chart health-sleep" data-testid="sleep-chart">
       <figcaption className="chart-title">
-        Sleep, last 14 days{' '}
+        Sleep, night by night{' '}
         <span className="chart-total">{logged.length ? `average ${formatHours(logged.reduce((n, d) => n + d.value, 0) / logged.length)}` : 'nothing logged yet'}</span>
       </figcaption>
-      <div className="chart-plot" onMouseLeave={() => setActive(null)}>
-        <span className="chart-max" aria-hidden="true">
-          {max}h
-        </span>
-        <div className="chart-gridline" aria-hidden="true" />
+      <div className="chart-plot health-sleep-plot" onMouseLeave={() => setActive(null)}>
+        <div className="health-sleep-band" style={{ bottom: pct(7), height: `calc(${pct(9)} - ${pct(7)})` }} aria-hidden="true">
+          <span>7–9h</span>
+        </div>
         <div className="chart-cols" aria-hidden="true">
           {days.map((d, i) => (
             <div key={d.key} className={`chart-col ${active === i ? 'is-active' : ''}`} onMouseEnter={() => setActive(i)}>
               <div
-                className={`chart-bar ${d.value === null ? 'is-zero' : ''} ${d.key === today ? 'is-today' : ''}`}
-                style={{ height: d.value === null ? '2px' : `${(d.value / max) * 100}%` }}
+                className={`chart-bar health-night ${d.value === null ? 'is-zero' : d.value >= 7 ? 'is-good' : 'is-short'}`}
+                style={{ height: d.value === null ? '2px' : pct(d.value) }}
               />
               {active === i && <div className="chart-tip">{label(d)}</div>}
             </div>
@@ -268,8 +379,11 @@ function SleepChart({ entries, today }) {
         <span>{fmt(days[0].key, { month: 'short', day: 'numeric' })}</span>
         <span>Today</span>
       </div>
+      <p className="health-sleep-key" aria-hidden="true">
+        <span className="is-good" /> 7 hours or more <span className="is-short" /> under 7 hours
+      </p>
       <table className="visually-hidden">
-        <caption>Hours slept each night, last 14 days</caption>
+        <caption>Hours slept each night, last 28 days</caption>
         <tbody>
           {days.map((d) => (
             <tr key={d.key}>
@@ -283,134 +397,38 @@ function SleepChart({ entries, today }) {
   )
 }
 
-const W_HEIGHT = 160
-const W_PAD = { top: 18, right: 16, bottom: 26, left: 40 }
+// ---------- Strength ----------
 
-/** Weight over the last 90 days, a line through each day you weighed in. */
-function WeightChart({ entries, today }) {
-  const wrap = useRef(null)
-  const [width, setWidth] = useState(320)
-  const [active, setActive] = useState(null)
-  const from = fmtKeyDaysAgo(today, 89)
-  const points = entries.filter((e) => e.weight !== null && e.date >= from && e.date <= today).sort((a, b) => (a.date < b.date ? -1 : 1))
-  const has = points.length > 0
-
-  useEffect(() => {
-    const el = wrap.current
-    if (!el || typeof ResizeObserver === 'undefined') return
-    const ro = new ResizeObserver(([entry]) => setWidth(Math.max(220, Math.floor(entry.contentRect.width))))
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [has])
-
-  if (!has)
-    return (
-      <figure className="chart dash-card health-chart" data-testid="weight-chart">
-        <figcaption className="chart-title">Weight, last 90 days</figcaption>
-        <p className="dash-empty">Log your weight to see it here.</p>
-      </figure>
-    )
-
-  const values = points.map((p) => p.weight)
-  const ticks = niceTicks(Math.floor(Math.min(...values)) - 2, Math.ceil(Math.max(...values)) + 2, 3)
-  const yMin = ticks[0]
-  const yMax = ticks[ticks.length - 1]
-  const plotW = width - W_PAD.left - W_PAD.right
-  const plotH = W_HEIGHT - W_PAD.top - W_PAD.bottom
-  const span = 89
-  const x = (key) => W_PAD.left + ((span - daysFrom(key, today)) / span) * plotW
-  const y = (v) => W_PAD.top + ((yMax - v) / (yMax - yMin || 1)) * plotH
-  const xy = points.map((p) => [x(p.date), y(p.weight)])
-  const line = xy.map(([px, py], i) => `${i ? 'L' : 'M'}${px},${py}`).join(' ')
-  const last = points.length - 1
-  const pick = (clientX) => {
-    const px = clientX - wrap.current.getBoundingClientRect().left
-    let best = 0
-    xy.forEach(([pxi], i) => {
-      if (Math.abs(pxi - px) < Math.abs(xy[best][0] - px)) best = i
-    })
-    setActive(best)
-  }
-  const onKey = (e) => {
-    if (e.key === 'ArrowLeft') setActive((a) => Math.max(0, (a ?? last) - 1))
-    else if (e.key === 'ArrowRight') setActive((a) => Math.min(last, (a ?? last) + 1))
-    else if (e.key === 'Escape') setActive(null)
-    else return
-    e.preventDefault()
-  }
-  const shown = active == null ? null : points[active]
-
+function StrengthCard({ strength: s, tally }) {
+  const rows = [
+    ['Push-ups', s.pushups === null ? '—' : s.pushups],
+    ['Sit-ups', s.situps === null ? '—' : s.situps],
+    ['Longest plank', s.plankSeconds ? formatRunTime(s.plankSeconds) : '—'],
+  ]
   return (
-    <figure className="chart dash-card health-chart" data-testid="weight-chart">
-      <figcaption className="chart-title">
-        Weight, last 90 days <span className="chart-total">latest {points[last].weight} lb</span>
-      </figcaption>
-      <div className="chart-wrap" ref={wrap}>
-        <svg
-          width="100%"
-          height={W_HEIGHT}
-          viewBox={`0 0 ${width} ${W_HEIGHT}`}
-          role="img"
-          aria-label={`Weight over the last 90 days: from ${points[0].weight} lb to ${points[last].weight} lb.`}
-          tabIndex={0}
-          onKeyDown={onKey}
-          onFocus={() => setActive((a) => a ?? last)}
-          onBlur={() => setActive(null)}
-          onPointerMove={(e) => pick(e.clientX)}
-          onPointerDown={(e) => pick(e.clientX)}
-          onPointerLeave={(e) => e.pointerType === 'mouse' && setActive(null)}
-        >
-          {ticks.map((t) => (
-            <g key={t}>
-              <line className="chart-grid" x1={W_PAD.left} x2={width - W_PAD.right} y1={y(t)} y2={y(t)} />
-              <text className="chart-axis" x={W_PAD.left - 8} y={y(t)} dy="0.35em" textAnchor="end">
-                {t}
-              </text>
-            </g>
-          ))}
-          <text className="chart-axis" x={W_PAD.left} y={W_HEIGHT - 6} textAnchor="start">
-            {fmt(from, { month: 'short', day: 'numeric' })}
-          </text>
-          <text className="chart-axis" x={width - W_PAD.right} y={W_HEIGHT - 6} textAnchor="end">
-            Today
-          </text>
-          {points.length > 1 && <path className="chart-line" d={line} />}
-          {shown && <line className="chart-crosshair" x1={xy[active][0]} x2={xy[active][0]} y1={W_PAD.top} y2={W_PAD.top + plotH} />}
-          {xy.map(([px, py], i) => (
-            <circle key={points[i].date} className={`chart-dot ${i === active ? 'is-active' : ''}`} cx={px} cy={py} r={i === active ? 6 : 4} />
-          ))}
-        </svg>
-        {shown && (
-          <div
-            className="chart-tooltip"
-            role="status"
-            style={{ left: Math.min(Math.max(xy[active][0], 70), width - 70), top: Math.max(0, xy[active][1] - 60) }}
-          >
-            <strong>{dayLabel(shown.date, today)}</strong>
-            <span>{shown.weight} lb</span>
+    <section className="card health-strength" aria-labelledby="health-strength-title" data-testid="health-strength">
+      <header className="health-card-head">
+        <h2 id="health-strength-title">Strength</h2>
+        <span className="health-card-sub">Best in the last 4 weeks</span>
+      </header>
+      <dl className="health-strength-list">
+        {rows.map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+        {tally && (
+          <div data-testid="stat-workouts">
+            <dt>Workouts done</dt>
+            <dd>
+              {tally.done} <small>of {tally.planned} planned</small>
+            </dd>
           </div>
         )}
-      </div>
-      <table className="visually-hidden">
-        <caption>Weight, last 90 days</caption>
-        <tbody>
-          {points.map((p) => (
-            <tr key={p.date}>
-              <th scope="row">{dayLabel(p.date, today)}</th>
-              <td>{p.weight} lb</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </figure>
+      </dl>
+    </section>
   )
-}
-
-const daysFrom = (key, today) => Math.round((fromDateKey(today) - fromDateKey(key)) / 86400000)
-function fmtKeyDaysAgo(today, n) {
-  const d = fromDateKey(today)
-  d.setDate(d.getDate() - n)
-  return todayKey(d)
 }
 
 // ---------- Log a day ----------

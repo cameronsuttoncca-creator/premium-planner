@@ -111,6 +111,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D90 | The **Travel page is laid out like a passport** (design T4, picked from four new mock-ups; no extras) | Left: a navy **passport card** ("[name]'s travels", from Settings, else "Your travels") with U.S. states of 50, countries of 195 (+ territories), the 7 continents as circles (gold when visited) and "Trips this year: N completed · $X spent" (completed trips counted by the year they end; final cost, else the estimate); **Stamps**, one per country/territory showing its continent (the app doesn't store visit years), with an Add stamp that opens Places; and the Travel goals card. Right: the **Itinerary** (upcoming trips soonest first, undated last) with a date block, status, where/days/transport/stay/who, next step, days to go, and a **cost bar** (each cost line, excursions, then what's left in green; costs written out under it); the cost tables still fold out under each trip. **Been there** lists completed and cancelled trips with the final cost and how far over/under budget. The old Next trip side card was removed. On a phone: passport, itinerary, Been there, stamps, goals in one column. Data unchanged. |
 | D91 | The **Bucket List page is laid out as "category rooms"** (design B2, picked from four new mock-ups; no extras) | A navy summary: an overall ring (% done), "N goals crossed off, M to go", a line naming the latest finished goal (by its done date) and the next open high-priority goal (in progress first), plus counts in progress and open high priority. Then one card per category (in the order they first appear; no category → "Other"), each with a coloured top edge, its own ring and "X of Y done"; goals can be ticked off there, open ones show In progress or High, done ones are crossed out with the month finished. "+ Add to [category]" opens the Add goal form with the category filled in; a dashed "+ New category" card opens it blank. Three cards across, two on narrower screens, one on a phone. Data unchanged. |
 | D92 | The **Places tab shows "what's left"** (design P3, picked from four new mock-ups; no extras) | Four cards for the U.S. Census regions (Northeast 9, Midwest 12, South 16, West 13 states), each with a ring, "X of Y states", **Been** (navy) and **Still to go · N** (dashed); tapping a state marks it visited or takes it off, so the old A–Z state grid is gone. Then a Continents card (all 7, gold circle when visited, "N countries + N territories" or "still to go") and a Countries card (chips with continent or "Territory", ✕ to remove, the same add box and duplicate check). A one-line summary sits above. Four regions across, two on narrower screens, one on a phone. Data unchanged. |
+| D93 | The **Health page shows trend tiles** (design H2, picked from four new mock-ups, plus H4's week plan) | Four tiles (Sleep and Energy as last-7-day averages, Weight latest with its 4-week change, Running miles this week with runs and average pace), each with a 28-day line (bars for running). Then **This week's plan** (only with the Workout Routine on): Monday to Sunday, today outlined in gold with its exercises and Mark done; past days ✓ Done or Missed, later days Coming up, rest days and days with nothing planned say so; on a phone it scrolls sideways and starts at today. Then **Sleep, night by night** (28 nights, navy 7h+, gold under 7h, a 7–9h band) beside **Strength** (best push-ups, sit-ups and plank in 4 weeks, plus "Workouts done N of M planned" with the routine on). Last, **Recent days** as a table (Day, Sleep, Energy, Weight, Run, Push-ups, Notes; Notes adds Workout done, sit-ups and plank), 14 days with Show all; a list on a phone. The 90-day weight chart, Last 7 days card and Today's workout card are gone. Data unchanged. |
 **Small decisions Claude made (please review; easy to change):**
 - Tasks with **no due date** appear in **Upcoming → "No due date"**.
 - **Add task** on the Today page pre-fills **today's date**; on Upcoming it pre-fills **tomorrow**.
@@ -287,6 +288,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | 67c | The Travel page laid out like a passport: passport card, stamps, itinerary with cost bars, Been there (Step 69) | ✅ Done |
 | 67d | The Bucket List page as category rooms: navy summary with a ring, one card per category (Step 70) | ✅ Done |
 | 67e | The Places tab as "what's left": U.S. regions with rings, continents and countries (Step 71) | ✅ Done |
+| 67f | The Health page as trend tiles, this week's plan, sleep night by night, strength and recent days (Step 72) | ✅ Done |
 | 68 | Ideas discussed but not approved: a phone version of the computer Financial Dashboard and Budget page | ⏳ Discuss first |
 
 ---
@@ -333,7 +335,7 @@ premium-planner/
     │   ├── DeskDashboard.jsx ← the one-screen computer Dashboard (Step 51): header row, month picker, the fixed grid, shrink-to-fit
     │   ├── Transactions.jsx ← the Transactions tab on the Budget page (search, filters, table on a computer, compact rows on a phone)
     │   ├── Travel.jsx      ← Travel page (passport card, stamps, itinerary with cost bars, Been there, Places tab, Travel goals card), the Bucket List page (Step 68; category rooms in Step 70), trip and goal forms, "Import travel" preview
-    │   ├── Health.jsx      ← Health page, log form, sleep and weight charts, Last 7 days card, Today's workout, the Workout routine card in Settings (edit plan, import)
+    │   ├── Health.jsx      ← Health page (four trend tiles, this week's plan with Mark done, sleep night by night, strength, recent days table), log form, the Workout routine card in Settings (edit plan, import)
     │   ├── ImportantDates.jsx ← Important Dates page, date form, Next up card, the strip on Today, "Import important dates" preview
     │   ├── Budget.jsx      ← Budget page, import pop-ups, Dashboard budget summary
     │   ├── Sync.jsx        ← sync status line, Settings card, phone notice, "which copy?" pop-up
@@ -374,7 +376,7 @@ premium-planner/
         ├── look.test.js    ← tests for the Look setting (4 checks)
         ├── travel.js       ← travel rules (trip budgets and costs, excursion discounts, countdown, next trip, bucket list totals, travel goals, states and countries counts, cost bar pieces, trips this year, the Bucket List summary line, U.S. regions and continent counts, import)
         ├── travel.test.js  ← tests for trips, the bucket list, places and the travel import (9 checks)
-        ├── health.js       ← health log rules (one log per day, sleep hours, pace, last 7 days, chart series) and the workout routine (on/off, weekday plans, import)
+        ├── health.js       ← health log rules (one log per day, sleep hours, pace, last 7 days, chart series, the four tiles, this week's plan, workouts done vs planned) and the workout routine (on/off, weekday plans, import)
         ├── health.test.js  ← tests for the health log and workout routine (11 checks)
         ├── chores.js       ← reading a chores import file and working out what it adds (routine steps, repeating tasks)
         ├── chores.test.js  ← tests for the chores import (3 checks)
@@ -611,12 +613,14 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 69 | Dec 10, 2026 | The Travel page redesigned as a passport (design T4): passport card, country stamps, itinerary with cost bars, Been there; 369 logic checks, 218 browser checks |
 | Step 70 | Dec 10, 2026 | The Bucket List page redesigned as category rooms (design B2): a navy summary with an overall ring, one card per category with its own ring, add-to-category links; 371 logic checks, 218 browser checks |
 | Step 71 | Dec 10, 2026 | The Places tab redesigned as "what's left" (design P3): the four U.S. regions with Been / Still to go, continents and countries; 374 logic checks, 218 browser checks |
+| Step 72 | Dec 10, 2026 | The Health page redesigned as trend tiles (design H2) with this week's plan from the Workout Routine (H4); 376 logic checks, 218 browser checks |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
 
 ## 7. Outstanding issues & limitations
 
+- **Health page (Step 72):** the weight tile only looks at weigh-ins from the last 4 weeks, so an older weight no longer shows; the 90-day weight chart is gone. "Workouts done N of M planned" counts the last 28 days including today, so today counts as planned before you mark it done. Strength bests are the highest in 4 weeks, not all time.
 - **Places regions (Step 71):** states are grouped by the U.S. Census regions, so Delaware, Maryland and Oklahoma count as the South. D.C. and U.S. territories aren't on the state list.
 - **Bucket List rooms (Step 70):** category colours follow the order categories first appear (5 colours, then they repeat), so a colour can change if you rename or remove a category. Categories are matched by exact name, so "Travel" and "travel" make two cards.
 - **Travel passport (Step 69):** stamps show each country's continent, not when you went (the app doesn't store visit dates). "Trips this year" counts completed trips by the year they end and uses the final cost when it's entered, otherwise the estimate. Only 5 stamp colours repeat in order.
