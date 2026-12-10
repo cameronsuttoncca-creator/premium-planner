@@ -17452,3 +17452,224 @@ span.of-card-title {
     display: none;
   }
 }
+
+/* ==========================================================================
+   STEP 77: Completed as a done journal (navy strip, one card per day)
+   ========================================================================== */
+
+.journal-strip {
+  --journal-gold: var(--gold, var(--warning));
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin: 0 0 18px;
+  padding: 18px 22px;
+  border-radius: var(--radius);
+  background: #14213d;
+  color: #fff;
+}
+
+.journal-strip dl {
+  display: flex;
+  gap: 40px;
+  margin: 0;
+}
+
+.journal-strip dt {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #cbbd9d;
+}
+
+.journal-strip dd {
+  margin: 4px 0 0;
+  font-family: var(--font-serif);
+  font-size: 30px;
+  line-height: 1.1;
+}
+
+.journal-busiest {
+  margin: 0 0 0 auto;
+  font-size: 13px;
+  color: #c8cfdf;
+}
+
+.journal-days {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.completed-view .journal-day {
+  display: flex;
+  gap: 16px;
+  margin: 0;
+  padding: 16px 18px;
+}
+
+.journal-stamp {
+  flex: none;
+  width: 56px;
+  align-self: flex-start;
+  padding: 6px 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  text-align: center;
+}
+
+.journal-stamp span {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.journal-stamp b {
+  display: block;
+  font-family: var(--font-serif);
+  font-size: 20px;
+  line-height: 1.3;
+}
+
+.journal-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.journal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-top: 0;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 15px;
+  color: var(--text);
+}
+
+.journal-count {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.journal-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.journal-time {
+  min-width: 58px;
+  text-align: right;
+}
+
+.journal-timing {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.journal-timing.is-late {
+  background: color-mix(in srgb, var(--danger) 14%, var(--surface));
+  color: var(--danger);
+}
+
+.journal-timing.is-early {
+  background: color-mix(in srgb, var(--success) 14%, var(--surface));
+  color: var(--success);
+}
+
+.journal-more {
+  margin-top: 14px;
+}
+
+@media (max-width: 760px) {
+  .journal-strip {
+    display: block;
+    padding: 16px;
+  }
+
+  .journal-strip dl {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+
+  .journal-strip dd {
+    font-size: 24px;
+  }
+
+  .journal-busiest {
+    margin: 12px 0 0;
+  }
+
+  .completed-view .journal-day {
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+  }
+
+  .journal-stamp {
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+    width: auto;
+    padding: 4px 10px;
+  }
+
+  .journal-stamp b {
+    font-size: 15px;
+  }
+
+  .journal-day .chip {
+    width: 9px;
+    height: 9px;
+    padding: 0;
+    overflow: hidden;
+    font-size: 0;
+    border-radius: 50%;
+    background: var(--chip);
+  }
+
+  .journal-note .journal-timing {
+    display: none;
+  }
+}
+
+/* Inside a journal day the rows are simple divided lines, not cards. */
+.completed-view .journal-day .task-list {
+  gap: 0;
+}
+
+.completed-view .journal-day .task {
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.completed-view .journal-day .task:first-child {
+  border-top: 0;
+}
+
+.completed-view .journal-day .task-row {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+:root[data-look='navy'] .journal-strip,
+[data-look='navy'] .journal-strip {
+  border: 1px solid var(--border);
+}

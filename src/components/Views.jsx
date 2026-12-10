@@ -2,7 +2,8 @@
 
 import { useRef, useState } from 'react'
 import { formatLongDate, fromDateKey, greetingFor, todayKey } from '../lib/dates'
-import { countCompletedThisWeek, getHistoryGroups, getTodayGroups, getUpcomingGroups } from '../lib/tasks'
+import { countCompletedThisWeek, getTodayGroups, getUpcomingGroups } from '../lib/tasks'
+import { finishNote, journalDays, journalStats } from '../lib/journal'
 import { parseBackupText, toBackupText } from '../lib/storage'
 import { formatDuration, plannedTime } from '../lib/time'
 import { TaskItem, TaskSection } from './TaskItem'
@@ -24,8 +25,7 @@ import { useFolds } from '../hooks/useFolds'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { DayRibbon, TodaySide } from './TodaySide'
 import { todayList } from '../lib/timegrid'
-import { CompletionChart } from './Dashboard'
-import { completedPerDay, streak } from '../lib/dashboard'
+import { streak } from '../lib/dashboard'
 import { UpcomingSide } from './UpcomingSide'
 import { splitByDay } from '../lib/upcoming'
 
@@ -192,8 +192,10 @@ function DaySplitSection({ group, today, ...itemProps }) {
 export function CompletedView({ tasks, now, toolbar, ...itemProps }) {
   const today = todayKey(now)
   const narrow = useNarrowScreen()
-  const groups = getHistoryGroups(tasks, today)
-  const total = groups.reduce((n, g) => n + g.tasks.length, 0)
+  const [shown, setShown] = useState(JOURNAL_PAGE)
+  const days = journalDays(tasks, today)
+  const stats = journalStats(tasks, today)
+  const streakDays = streak(tasks, today)
   const thisWeek = countCompletedThisWeek(tasks, today)
 
   return (
@@ -209,51 +211,89 @@ export function CompletedView({ tasks, now, toolbar, ...itemProps }) {
       </header>
       {toolbar}
 
-      <div className={narrow ? undefined : 'budget-layout'}>
-        <div className="budget-main">
-          {total === 0 && <p className="empty-state">Tasks you complete or cancel will be listed here.</p>}
-          {groups.map((g) => (
-            <TaskSection key={g.id} title={g.label} tasks={g.tasks} today={today} {...itemProps} />
-          ))}
-        </div>
-        {!narrow && <CompletedSide tasks={tasks} today={today} thisWeek={thisWeek} />}
+      <section className="journal-strip" aria-label="Completed at a glance" data-testid="completed-strip">
+        <dl>
+          <div data-testid="stat-today-done">
+            <dt>Done today</dt>
+            <dd>{stats.today}</dd>
+          </div>
+          <div data-testid="stat-week-done">
+            <dt>Last 7 days</dt>
+            <dd>{stats.week}</dd>
+          </div>
+          <div data-testid="stat-streak">
+            <dt>Streak</dt>
+            <dd>{streakDays === 1 ? '1 day' : `${streakDays} days`}</dd>
+          </div>
+          <div data-testid="stat-on-time" title="Finished on or before the due date, in the last 30 days (tasks with a due date)">
+            <dt>On time</dt>
+            <dd>{stats.onTime === null ? '—' : `${stats.onTime}%`}</dd>
+          </div>
+        </dl>
+        {stats.busiest && (
+          <p className="journal-busiest" data-testid="journal-busiest">
+            Busiest this week: {stats.busiest.label} · {stats.busiest.count} done
+          </p>
+        )}
+      </section>
+
+      {days.length === 0 && <p className="empty-state">Tasks you complete or cancel will be listed here.</p>}
+      <div className="journal-days">
+        {days.slice(0, shown).map((d) => (
+          <JournalDay key={d.key} day={d} today={today} itemProps={itemProps} />
+        ))}
       </div>
+      {days.length > shown && (
+        <button type="button" className="button button-ghost button-small journal-more" onClick={() => setShown((n) => n + JOURNAL_PAGE)}>
+          Show earlier days
+        </button>
+      )}
     </div>
   )
 }
 
-/** Computer only: This week (done, streak, done today) and the last 14 days as a small chart. */
-function CompletedSide({ tasks, today, thisWeek }) {
-  const days = completedPerDay(tasks, today)
-  const streakDays = streak(tasks, today)
+const JOURNAL_PAGE = 7
+
+/** One day of the done journal: a date stamp and that day's finished and cancelled tasks. */
+function JournalDay({ day, today, itemProps }) {
+  const date = fromDateKey(day.key)
   return (
-    <aside className="budget-side" aria-label="Completed at a glance">
-      <section className="dash-card budget-side-card" aria-label="This week" data-testid="completed-week">
-        <header className="dash-card-head">
-          <h2>This week</h2>
-        </header>
-        <div className="dash-hero" data-testid="stat-week-done">
-          <span className="dash-hero-label">Done in the last 7 days</span>
-          <span className="dash-hero-value">{thisWeek}</span>
-        </div>
-        <dl className="finance-facts">
-          <div className="finance-fact" data-testid="stat-today-done">
-            <dt>Done today</dt>
-            <dd>{days.at(-1).count}</dd>
-          </div>
-          <div className="finance-fact" data-testid="stat-streak">
-            <dt>Streak</dt>
-            <dd>{streakDays === 1 ? '1 day' : `${streakDays} days`}</dd>
-          </div>
-        </dl>
-      </section>
-      <section className="dash-card budget-side-card" aria-label="Last 14 days" data-testid="completed-days">
-        <header className="dash-card-head">
-          <h2>Last 14 days</h2>
-        </header>
-        <CompletionChart days={days} today={today} />
-      </section>
-    </aside>
+    <section className="task-section journal-day dash-card" data-testid="journal-day" data-day={day.key}>
+      <div className="journal-stamp" aria-hidden="true">
+        <span>{date.toLocaleDateString('en-US', { weekday: 'short' })}</span>
+        <b>{date.getDate()}</b>
+        <span>{date.toLocaleDateString('en-US', { month: 'short' })}</span>
+      </div>
+      <div className="journal-body">
+        <h3 className="section-title journal-head">
+          {day.label}
+          <span className="journal-count">{day.done} done</span>
+        </h3>
+        <ul className="task-list">
+          {day.tasks.map((t) => {
+            const note = finishNote(t)
+            return (
+              <TaskItem
+                key={t.id}
+                task={t}
+                today={today}
+                {...itemProps}
+                aside={
+                  <span className="journal-note" data-testid="finish-note">
+                    {note.timing && (
+                      <span className={`journal-timing is-${note.timing.kind}`}>
+                        {note.timing.days} {note.timing.days === 1 ? 'day' : 'days'} {note.timing.kind}
+                      </span>
+                    )}
+                    <span className="journal-time">{note.time}</span>
+                  </span>
+                }
+              />
+            )
+          })}
+        </ul>
+      </div>
+    </section>
   )
 }
 

@@ -504,20 +504,19 @@ await step('Cancel: task leaves Today and appears on Completed marked Cancelled'
   await page.screenshot({ path: `${OUT}/14-completed-page.png` })
 })
 
-await step('Completed (computer): This week and Last 14 days cards beside the lists (above them on a laptop-size screen)', async () => {
-  assert.equal(await page.getByTestId('stat-week-done').locator('.dash-hero-value').textContent(), '1')
+await step('Completed (Step 77): a navy strip of figures, then one card per day with a date stamp and finish times', async () => {
+  assert.equal(await page.getByTestId('stat-week-done').locator('dd').textContent(), '1')
   assert.equal(await page.getByTestId('stat-today-done').locator('dd').textContent(), '1')
   assert.match(await page.getByTestId('stat-streak').locator('dd').textContent(), /^\d+ days?$/)
-  assert.equal(await page.getByTestId('completed-days').locator('.chart-col').count(), 14)
-  const side = await page.getByTestId('completed-week').boundingBox()
-  const lists = await page.locator('.completed-view .budget-main').boundingBox()
-  assert.ok(side.y + side.height <= lists.y + 1, 'cards above the lists at 1280px')
-  await page.setViewportSize({ width: 1600, height: 900 })
-  const side2 = await page.getByTestId('completed-week').boundingBox()
-  const lists2 = await page.locator('.completed-view .budget-main').boundingBox()
-  assert.ok(side2.x >= lists2.x + lists2.width, 'cards beside the lists at 1600px')
+  assert.match(await page.getByTestId('stat-on-time').locator('dd').textContent(), /^(\d+%|—)$/)
+  assert.match(await page.getByTestId('journal-busiest').textContent(), /^Busiest this week: Today · 1 done$/)
+  const day = page.getByTestId('journal-day').first()
+  assert.equal(await day.getAttribute('data-day'), plus(0))
+  assert.match(await day.locator('.journal-head').textContent(), /^Today1 done$/)
+  // Each row ends with the time it was finished (or cancelled).
+  for (const t of await day.getByTestId('finish-note').allTextContents()) assert.match(t, /\d{1,2}:\d{2} (am|pm)$/)
+  assert.match(await taskByTitle('Bring documents to MEPS').textContent(), /Cancelled/)
   await page.screenshot({ path: `${OUT}/96-completed-wide.png` })
-  await page.setViewportSize({ width: 1280, height: 820 })
 })
 
 await step('Completed: Restore brings a cancelled task back', async () => {
@@ -3233,6 +3232,18 @@ await step('A finished task shows the date it was due, not "N days overdue"', as
   const row = await taskByTitle('Return library book').textContent()
   assert.match(row, /Due /)
   assert.doesNotMatch(row, /overdue/)
+})
+
+await step('Completed (Step 77): finished late or early is labelled; older days load with "Show earlier days"', async () => {
+  // "Return library book" was due 4 days ago and finished today.
+  assert.match(await taskByTitle('Return library book').getByTestId('finish-note').textContent(), /^4 days late\d{1,2}:\d{2} (am|pm)$/)
+  const before = await page.getByTestId('journal-day').count()
+  assert.ok(before <= 7, `at most 7 days at first, got ${before}`)
+  const more = page.getByRole('button', { name: 'Show earlier days' })
+  if (await more.count()) {
+    await more.click()
+    assert.ok((await page.getByTestId('journal-day').count()) > before)
+  }
 })
 
 // ---------- Sync across devices (with a pretend Google sign-in and Google Drive) ----------

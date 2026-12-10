@@ -23,6 +23,7 @@ export function TaskItem({
   onEdit,
   onDelete,
   group,
+  aside,
 }) {
   const category = useCategories().get(task.category)
   const priority = getPriority(task.priority)
@@ -120,6 +121,7 @@ export function TaskItem({
             <ChevronIcon size={16} />
           </button>
         )}
+        {aside}
         <div className="task-actions">
           {cancelled && onSetStatus && (
             <button
