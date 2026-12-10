@@ -32,3 +32,27 @@ export function CategoryFilter({ value, onChange }) {
     </div>
   )
 }
+
+/** The Planner's category filter (Step 76): a row of chips, one per category, each in its colour. */
+export function CategoryChips({ value, onChange }) {
+  const categories = useCategories()
+  const chip = (id, label, color) => (
+    <button
+      key={id}
+      type="button"
+      className="category-chip"
+      style={color ? { '--chip': color } : undefined}
+      aria-pressed={value === id}
+      onClick={() => onChange(value === id && id !== 'all' ? 'all' : id)}
+    >
+      {color && <span className="category-chip-dot" aria-hidden="true" />}
+      {label}
+    </button>
+  )
+  return (
+    <div className="category-chips" role="group" aria-label="Show category">
+      {chip('all', 'All')}
+      {categories.list.map((c) => chip(c.id, c.label, c.color))}
+    </div>
+  )
+}

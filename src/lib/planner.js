@@ -117,3 +117,43 @@ export function periodSummary(days, keys, today) {
   }
   return out
 }
+
+// ---------- Month view: important dates that last several days (Step 76) ----------
+
+const lastedDays = (d) => Boolean(d.endDate && d.endDate !== d.date)
+
+/**
+ * Bars for important dates with an end date, one list per week row of the month grid.
+ * A bar runs across the days it covers and is cut at the end of a week or of a month.
+ * `dateMap` is datesByDay() for the grid. Each week: { lanes, bars: [{ item, key, col, span, lane, cutStart, cutEnd }] }.
+ */
+export function dateBars(grid, dateMap) {
+  const on = (key, d) => (dateMap[key] ?? []).includes(d)
+  return grid.map((week) => {
+    const bars = []
+    week.forEach((key, col) => {
+      for (const d of dateMap[key] ?? []) {
+        if (!lastedDays(d)) continue
+        const prev = week[col - 1]
+        if (prev && on(prev, d) && prev.slice(0, 7) === key.slice(0, 7)) continue // carries on from the day before
+        let span = 1
+        while (col + span < 7 && on(week[col + span], d) && week[col + span].slice(0, 7) === key.slice(0, 7)) span++
+        const last = week[col + span - 1]
+        bars.push({ item: d, key, col, span, cutStart: on(addDays(key, -1), d), cutEnd: on(addDays(last, 1), d) })
+      }
+    })
+    // Longer bars first, then give each the first free lane.
+    bars.sort((a, b) => a.col - b.col || b.span - a.span || a.item.title.localeCompare(b.item.title))
+    const ends = []
+    for (const bar of bars) {
+      let lane = ends.findIndex((end) => end < bar.col)
+      if (lane === -1) lane = ends.length
+      ends[lane] = bar.col + bar.span - 1
+      bar.lane = lane
+    }
+    return { lanes: ends.length, bars }
+  })
+}
+
+/** Is this important date shown as a bar (it lasts more than one day)? */
+export const isDateBar = lastedDays

@@ -115,6 +115,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D94 | **Habits & Routines is a week sheet** (design HB2, picked from four new mock-ups; no extras) | One card for the week (Monday to Sunday, ‹ This week › to look back; never past this week) with "habits on target" and "routine steps today". A row per habit: name, category and target, a square per day (navy ✓ when a daily habit hit its target or anything was logged for a weekly/monthly one; gold with the amount when a daily habit is partly done; faded for days to come), **So far** (this period on this week; days hit, that week's total or the amount logged on an earlier week), a quick +1 for today and the streak. A Routines section in the same columns (navy ✓ for a full day, gold "2/3" when partly done, "·" on days it isn't scheduled; today's count, "next Saturday" and full days since it was made), sorted by time of day. **Tapping a square opens a panel for that day** (−1, +1, amount, or that day's steps to tick) with Edit, Archive, Delete and Move up/down; tapping it again closes it. Tapping a name opens the panel too (a habit's today, a routine's latest scheduled day) so a routine not on today can still be edited or deleted. The habit cards, 8-dot history and routine cards are gone. On a phone each row is the name and So far with the seven squares underneath. Data unchanged. |
 | D95 | **Important Dates is an agenda by month** (design ID2, picked from four new mock-ups; no extras) | Open dates are listed under "Past, still open" and then one heading per month. Each has a date block (gold while its reminder is on, red when past and still open), a reminder bar that fills as the day nears with "On your Today list since…" / "Shows on Today from…", the countdown and Done. Counts, Needs a date and Done (with Undo) sit on the right. A date that is on now goes under this month. First 10 shown, then "Show N more". |
 | D96 | **Today is a day ribbon** (design TD3, picked from four new mock-ups; no extras) | On a computer a timeline runs across the top from 6 am to 10 pm (wider if a task is earlier or later), with a block per timed task coloured by priority, a red "now" line and planned / done / day-left totals; clicking a block opens the task. Below it is one list: late tasks first, then timed tasks in time order, then the rest; tasks done today stay in place, crossed off. The side has a Progress ring, the important-date reminders and Waiting on others. A phone hides the timeline. |
+| D97 | **The Planner's month is full width, with the day below** (design M1, picked from ten new month mock-ups; extras: M8's category colours and chips, M6's multi-day bars) | Tabs are now Hours · Week · Month; a computer still opens on Month, a phone on Week. The month uses the whole width and task names wrap to two lines instead of being cut off; up to 5 items show per day. Clicking a day opens it in a wide panel underneath: the day's facts and Add, then Important dates, With a time (in time order) and Any time, plus repeats coming up. A month chip's colour is its category's, not its priority's. On the Planner the category filter is a row of chips in the toolbar (tap the chosen one again to show all); other pages keep the drop-down. An important date with an end date runs as one bar across its days in the month, cut at a week or month edge. |
 **Small decisions Claude made (please review; easy to change):**
 - Tasks with **no due date** appear in **Upcoming → "No due date"**.
 - **Add task** on the Today page pre-fills **today's date**; on Upcoming it pre-fills **tomorrow**.
@@ -295,6 +296,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | 67g | Habits & Routines as a week tracker sheet with a day panel (Step 73) | ✅ Done |
 | 67h | Important Dates as an agenda by month with reminder bars (Step 74) | ✅ Done |
 | 67i | Today as a day ribbon with one list (Step 75) | ✅ Done |
+| 67j | Planner month at full width with the day below, category chips and colours, multi-day bars (Step 76) | ✅ Done |
 | 68 | Ideas discussed but not approved: a phone version of the computer Financial Dashboard and Budget page | ⏳ Discuss first |
 
 ---
@@ -326,7 +328,7 @@ premium-planner/
     │   ├── Views.jsx       ← Today, Upcoming, Completed, Settings & Backup screens
     │   ├── TaskItem.jsx    ← one task row + a section of tasks
     │   ├── TaskForm.jsx    ← add / edit pop-up
-    │   ├── Planner.jsx     ← Planner page: Week and Month views, drag to move
+    │   ├── Planner.jsx     ← Planner page: Hours, Week and Month views (month full width, day panel below, date bars), drag to move
     │   ├── HoursGrid.jsx   ← Planner's Hours view: time grid, drag to move / resize, click to add
     │   ├── Projects.jsx    ← project page + new/edit project pop-up
     │   ├── StatusMenu.jsx  ← quick status pop-up menu on a task
@@ -623,12 +625,14 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 73 | Dec 10, 2026 | Habits & Routines redesigned as a week tracker sheet (design HB2); 379 logic checks, 218 browser checks |
 | Step 74 | Dec 10, 2026 | Important Dates redesigned as an agenda by month (design ID2); 381 logic checks, 218 browser checks |
 | Step 75 | Dec 10, 2026 | Today redesigned as a day ribbon with one list (design TD3); 383 logic checks, 218 browser checks |
+| Step 76 | Dec 10, 2026 | Planner month view at full width with the day below (design M1), category chips and colours, multi-day date bars, tabs Hours · Week · Month; 384 logic checks, 219 browser checks |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
 
 ## 7. Outstanding issues & limitations
 
+- **Planner month (Step 76):** on a narrower computer screen only a few category chips fit beside the arrows; the rest scroll sideways. On a phone, month days show coloured dots rather than names. Dragging a task to a day that's off screen needs the page scrolled first. The browser check for dragging in the month uses a taller window for this reason.
 - **Today (Step 75):** the timeline only shows on a computer; "Completed today" is no longer a separate section (done tasks stay in the list, crossed off); waiting tasks have their own card instead of being in the list. The Financial Dashboard's one-screen check now waits a moment for the page to finish shrinking itself before measuring.
 - **Important Dates (Step 74):** the reminder bar is hidden on a phone to keep rows short; "Within a month" counts dates from today up to the same day next month; the agenda shows the first 10 dates until you press "Show N more".
 - **Habits week sheet (Step 73):** logging a day now takes a tap on its square, then +1 in the panel (the row's +1 only logs today). The old 8-period history dots are gone; look back with ‹ instead. On an earlier week, a monthly habit's "So far" is only what was logged that week. Archived habits aren't on the sheet.

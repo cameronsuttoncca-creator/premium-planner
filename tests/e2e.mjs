@@ -899,8 +899,11 @@ await step('Planner: drag in month view moves the task', async () => {
     // keep the test inside this month's grid: the grid includes some days of next month
     if ((await cell(target).count()) === 0) return
   }
+  // The full-width month has taller rows: use a taller window so both days are on screen while dragging.
+  await page.setViewportSize({ width: 1280, height: 1300 })
   await cell(TODAY).getByTestId('plan-card').filter({ hasText: 'Critical thing' }).dragTo(cell(target))
   await cell(target).getByTestId('plan-card').filter({ hasText: 'Critical thing' }).waitFor()
+  await page.setViewportSize({ width: 1280, height: 820 })
   assert.equal((await storedTask('Critical thing')).dueDate, target)
 })
 
@@ -913,7 +916,7 @@ await step('Planner: next month shows a preview of a monthly bill', async () => 
   await page.getByRole('button', { name: 'This month' }).click()
 })
 
-await step('Planner (computer): summary row, day panel beside the calendar (below it on a small screen)', async () => {
+await step('Planner (computer): summary row, day panel below the full-width calendar', async () => {
   const summary = page.getByTestId('planner-summary')
   const monthName = new Date().toLocaleDateString(undefined, { month: 'long' })
   assert.match(await summary.textContent(), new RegExp(`^${monthName}\\d+ tasks?`))
@@ -921,7 +924,8 @@ await step('Planner (computer): summary row, day panel beside the calendar (belo
   if (plus(-1).slice(0, 7) === TODAY.slice(0, 7)) assert.match(await page.getByTestId('summary-overdue').textContent(), /^\d+ overdue$/)
   const grid = await page.locator('.month-grid').boundingBox()
   let panel = await page.locator('.day-panel').boundingBox()
-  assert.ok(panel.x >= grid.x + grid.width, 'panel beside the calendar at 1280px')
+  assert.ok(panel.y >= grid.y + grid.height, 'panel below the full-width calendar at 1280px')
+  assert.ok(grid.width > 900, `the month uses the full width, got ${grid.width}`)
   await page.setViewportSize({ width: 1100, height: 820 })
   panel = await page.locator('.day-panel').boundingBox()
   const grid2 = await page.locator('.month-grid').boundingBox()
@@ -933,6 +937,36 @@ await step('Planner (computer): summary row, day panel beside the calendar (belo
   await page.screenshot({ path: `${OUT}/93-planner-week-wide.png` })
   await page.getByRole('button', { name: 'Month', exact: true }).click()
   await page.setViewportSize({ width: 1280, height: 820 })
+})
+
+await step('Planner (Step 76): tabs Hours · Week · Month; category chips and colours; the day panel in parts', async () => {
+  assert.deepEqual(await page.getByRole('group', { name: 'Planner view' }).getByRole('button').allTextContents(), ['Hours', 'Week', 'Month'])
+  // A month chip's colour is its category's colour, not its priority's.
+  const chip = cell(TODAY).getByTestId('plan-card').first()
+  const [prio, cat] = await chip.evaluate((el) => [el.style.getPropertyValue('--prio'), el.dataset.category])
+  const color = await page.evaluate((id) => {
+    const data = JSON.parse(localStorage.getItem('premium-planner:data'))
+    return (data.categories ?? []).find((c) => c.id === id)?.color
+  }, cat)
+  if (color) assert.equal(prio.toLowerCase(), color.toLowerCase())
+  // Chips filter by category; tapping the chosen chip again shows everything.
+  const chips = page.getByRole('group', { name: 'Show category' })
+  const before = await page.locator('.month-grid').getByTestId('plan-card').count()
+  await chips.getByRole('button', { name: 'Errands', exact: true }).click()
+  assert.equal(await chips.getByRole('button', { name: 'Errands', exact: true }).getAttribute('aria-pressed'), 'true')
+  assert.equal(await page.locator('.month-grid').getByTestId('plan-card').count(), 0)
+  await chips.getByRole('button', { name: 'Errands', exact: true }).click()
+  assert.equal(await chips.getByRole('button', { name: 'All', exact: true }).getAttribute('aria-pressed'), 'true')
+  assert.equal(await page.locator('.month-grid').getByTestId('plan-card').count(), before)
+  // The day panel: facts, Important dates, then With a time / Any time.
+  await cell(TODAY).locator('.month-date').click()
+  const panel = page.locator('.day-panel')
+  assert.match(await panel.getByTestId('day-panel-facts').textContent(), /^\d+ tasks? · \d+ done$/)
+  assert.match(await panel.getByTestId('day-panel-dates').textContent(), /Important dates/)
+  assert.match(await panel.getByTestId('day-panel-anytime').textContent(), /Any time/)
+  assert.match(await panel.getByTestId('day-panel-timed').textContent(), /With a time/)
+  // Long names wrap instead of being cut off with "…".
+  assert.equal(await cell(TODAY).locator('.month-chip .plan-text').first().evaluate((el) => getComputedStyle(el).whiteSpace), 'normal')
 })
 
 // ---------- Times & duration ----------
@@ -1193,7 +1227,10 @@ await step('Filter: stays on across Upcoming, Planner and Search', async () => {
   await page.getByTestId('filter-chip').waitFor()
   assert.deepEqual(await page.locator('.task-title').allTextContents(), ['Card bill'])
   await page.locator('.nav-item', { hasText: 'Planner' }).click()
-  await page.getByTestId('filter-chip').waitFor()
+  // On the Planner the filter is a row of category chips (Step 76).
+  const chips = page.getByRole('group', { name: 'Show category' })
+  assert.equal(await chips.getByRole('button', { name: 'Finance', exact: true }).getAttribute('aria-pressed'), 'true')
+  assert.equal(await chips.getByRole('button', { name: 'All', exact: true }).getAttribute('aria-pressed'), 'false')
   assert.equal(await card('Grocery run').count(), 0)
   assert.equal(await card('Pay off AMEX').count(), 1)
   await searchBox().fill('amex')
@@ -2316,13 +2353,18 @@ await step('Important Dates: an optional end date — "on now" until its last da
   await page.screenshot({ path: `${OUT}/99-important-dates-end-date.png`, fullPage: true })
   // On the Planner it shows on each of its days.
   await page.locator('.nav-item', { hasText: 'Planner' }).click()
-  for (const n of [0, 1, 2]) {
+  // On the Planner's month it runs as one bar across its days (Step 76), cut where a week or the month ends.
+  const bars = page.getByTestId('date-bar').filter({ hasText: 'Conference' })
+  const pieces = await bars.evaluateAll((els) => els.map((e) => [e.dataset.from, Number(e.dataset.span)]))
+  const covered = pieces.flatMap(([from, n]) => Array.from({ length: n }, (_, i) => { const d = new Date(from + 'T12:00:00'); d.setDate(d.getDate() + i); return d.toLocaleDateString('en-CA') }))
+  for (const n of [-1, 0, 1, 2]) {
     if (plus(n).slice(0, 7) !== plus(0).slice(0, 7)) continue
-    assert.match(await page.locator(`.month-cell[data-day="${plus(n)}"]`).getByTestId('date-marker').allTextContents().then((t) => t.join(' ')), /Conference/)
+    assert.ok(covered.includes(plus(n)), `bar covers ${plus(n)}: ${JSON.stringify(pieces)}`)
   }
-  if (plus(3).slice(0, 7) === plus(0).slice(0, 7)) {
-    assert.equal(await page.locator(`.month-cell[data-day="${plus(3)}"]`).getByTestId('date-marker').filter({ hasText: 'Conference' }).count(), 0)
-  }
+  assert.ok(!covered.includes(plus(3)), 'not past its last day')
+  assert.equal(await page.locator('.month-cell').getByTestId('date-marker').filter({ hasText: 'Conference' }).count(), 0, 'a bar, not a marker per day')
+  // The day panel still lists it.
+  assert.match(await page.getByTestId('day-panel-dates').textContent(), /Conference/)
   // An end date needs a start date; clearing the end date makes it a one-day date again.
   await goDates()
   await dateRow('Conference').getByRole('button', { name: 'Conference', exact: true }).click()

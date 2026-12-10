@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from 'vitest'
 import {
+  dateBars,
   addMonthsToKey,
   getPlannerDays,
   matchesProject,
@@ -12,6 +13,7 @@ import {
   startOfWeek,
   weekDays,
 } from './planner'
+import { datesByDay } from './importantDates'
 import { createTask } from './tasks'
 
 const TODAY = '2026-12-03' // a Thursday
@@ -128,5 +130,32 @@ describe('the summary row above the calendar', () => {
     const december = grid.filter((k) => k.startsWith('2026-12'))
     // gym previews on Dec 11, 18, 25 (Jan 1 is outside December)
     expect(periodSummary(days, december, TODAY)).toEqual({ tasks: 4, done: 1, overdue: 1, planned: 135 + 180, repeats: 3 })
+  })
+})
+
+describe('month view bars for dates that last several days (Step 76)', () => {
+  it('runs a bar across its days, cut at the week and month edges, with lanes for overlaps', () => {
+    // December 2026: Tue 1 … Thu 31; weeks start on Monday (Nov 30).
+    const grid = monthGrid('2026-12-10')
+    const trip = { id: 't', title: 'Beach trip', date: '2026-12-11', endDate: '2026-12-15' } // Fri 11 – Tue 15
+    const conf = { id: 'c', title: 'Conference', date: '2026-12-12', endDate: '2026-12-13' } // Sat 12 – Sun 13
+    const one = { id: 'o', title: 'Birthday', date: '2026-12-12' }
+    const turn = { id: 'n', title: 'New year trip', date: '2026-12-30', endDate: '2027-01-02' }
+    const map = datesByDay([trip, conf, one, turn], grid[0][0], grid.at(-1)[6])
+    const weeks = dateBars(grid, map)
+    const w2 = weeks[1] // Dec 7 – 13
+    expect(w2.lanes).toBe(2)
+    expect(w2.bars.map((b) => [b.item.title, b.key, b.col, b.span, b.lane, b.cutStart, b.cutEnd])).toEqual([
+      ['Beach trip', '2026-12-11', 4, 3, 0, false, true],
+      ['Conference', '2026-12-12', 5, 2, 1, false, false],
+    ])
+    expect(weeks[2].bars.map((b) => [b.key, b.span, b.cutStart, b.cutEnd])).toEqual([['2026-12-14', 2, true, false]])
+    // The last week holds Dec 30–31 and Jan 1–3: the bar is cut where the month changes.
+    const last = weeks.at(-1).bars.map((b) => [b.key, b.span, b.cutStart, b.cutEnd])
+    expect(last).toEqual([
+      ['2026-12-30', 2, false, true],
+      ['2027-01-01', 2, true, false],
+    ])
+    expect(weeks[0]).toEqual({ lanes: 0, bars: [] })
   })
 })
