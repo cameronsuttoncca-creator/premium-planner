@@ -1343,6 +1343,13 @@ await step('Categories: changes are saved after reload', async () => {
 const goHabits = () => page.locator('.nav-item', { hasText: 'Habits & Routines' }).click()
 const habitCard = (name) => page.getByTestId('habit').filter({ has: page.getByRole('heading', { name, exact: true }) })
 const routineCard = (name) => page.getByTestId('routine').filter({ has: page.getByRole('heading', { name, exact: true }) })
+// The week sheet (Step 73): a square per day; tapping one opens a panel for that day.
+const sheetPanel = () => page.getByTestId('sheet-panel')
+const square = (row, key) => row.locator(`.sheet-sq[data-day="${key}"]`)
+const openDay = async (row, key) => {
+  await square(row, key).click()
+  await sheetPanel().waitFor()
+}
 const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('premium-planner:data')))
 
 await step('Habits: page opens from the sidebar, empty at first', async () => {
@@ -1374,11 +1381,17 @@ await step('Habits: the form checks the name and target', async () => {
 
 await step('Habits: +1, −1 and typed amounts update progress', async () => {
   const card = habitCard('Run')
+  // The quick +1 on the row logs today; the day panel has −1, +1 and an amount box.
   await card.getByRole('button', { name: 'Add 1 to "Run" for today' }).click()
-  await card.getByRole('button', { name: 'Add 1 to "Run" for today' }).click()
+  await openDay(card, plus(0))
+  await sheetPanel().getByRole('button', { name: /^Add 1 to "Run" for / }).click()
   assert.match(await card.getByTestId('habit-progress').textContent(), /2 \/ 3 this week/)
-  await card.getByRole('button', { name: 'Take 1 off "Run" for today' }).click()
+  assert.match(await sheetPanel().getByTestId('sheet-day-amount').textContent(), /2 times/)
+  await sheetPanel().getByRole('button', { name: /^Take 1 off "Run" for / }).click()
   assert.match(await card.getByTestId('habit-progress').textContent(), /1 \/ 3 this week/)
+  assert.match(await square(card, plus(0)).getAttribute('class'), /is-met/)
+  await square(card, plus(0)).click() // tapping the same square again closes the panel
+  await sheetPanel().waitFor({ state: 'detached' })
   // Water: 8 glasses per day, typed amounts
   await page.getByRole('button', { name: 'Add habit' }).click()
   const dialog = page.getByRole('dialog')
@@ -1388,27 +1401,29 @@ await step('Habits: +1, −1 and typed amounts update progress', async () => {
   await dialog.locator('.segment', { hasText: 'per day' }).click()
   await dialog.getByRole('button', { name: 'Add habit' }).click()
   const water = habitCard('Water')
-  await water.getByLabel('Amount for "Water"').fill('5')
-  await water.getByRole('button', { name: 'Add', exact: true }).click()
-  await water.getByLabel('Amount for "Water"').fill('3')
-  await water.getByLabel('Amount for "Water"').press('Enter')
+  await openDay(water, plus(0))
+  await sheetPanel().getByLabel('Amount for "Water"').fill('5')
+  await sheetPanel().getByRole('button', { name: 'Add', exact: true }).click()
+  assert.match(await square(water, plus(0)).getAttribute('class'), /is-part/, 'partly done shows gold')
+  assert.equal((await square(water, plus(0)).textContent()).trim(), '5')
+  await sheetPanel().getByLabel('Amount for "Water"').fill('3')
+  await sheetPanel().getByLabel('Amount for "Water"').press('Enter')
   assert.match(await water.getByTestId('habit-progress').textContent(), /8 \/ 8 today/)
   await water.getByText('Target hit').waitFor()
-  assert.match(await water.locator(`.habit-day[data-day="${plus(0)}"]`).getAttribute('class'), /is-met/)
+  assert.match(await square(water, plus(0)).getAttribute('class'), /is-met/)
+  assert.match(await page.getByTestId('sheet-habits-on-target').textContent(), /1\/2/)
 })
 
 await step('Habits: you can log a past day this week, but not a future day', async () => {
   const card = habitCard('Run')
-  if (todayIdx < 6) assert.equal(await card.locator(`.habit-day[data-day="${plus(1)}"]`).isDisabled(), true)
+  if (todayIdx < 6) assert.equal(await square(card, plus(1)).isDisabled(), true)
   if (todayIdx > 0) {
     const yesterday = plus(-1)
-    await card.locator(`.habit-day[data-day="${yesterday}"]`).click()
-    await card.getByRole('button', { name: /^Add 1 to "Run" for (?!today)/ }).click()
+    await openDay(card, yesterday)
+    await sheetPanel().getByRole('button', { name: /^Add 1 to "Run" for / }).click()
     assert.equal((await stored()).habits.find((h) => h.name === 'Run').log[yesterday], 1)
     assert.match(await card.getByTestId('habit-progress').textContent(), /2 \/ 3 this week/)
-    await card.locator(`.habit-day[data-day="${yesterday}"]`).click() // back off: undo
-    await card.getByRole('button', { name: /^Take 1 off "Run"/ }).click()
-    await card.locator(`.habit-day[data-day="${plus(0)}"]`).click()
+    await sheetPanel().getByRole('button', { name: /^Take 1 off "Run"/ }).click()
   }
   assert.match(await card.getByTestId('habit-progress').textContent(), /1 \/ 3 this week/)
 })
@@ -1425,13 +1440,20 @@ await step('Habits: streak and history come from past weeks', async () => {
   await page.reload()
   await goHabits()
   const card = habitCard('Run')
-  assert.match(await card.getByTestId('habit-streak').textContent(), /Streak: 2 weeks/)
-  assert.equal(await card.locator('.history-dot').count(), 8)
-  assert.equal(await card.locator('.history-dot.is-hit').count(), 2)
-  assert.equal(await card.locator('.history-dot.is-missed').count(), 6)
+  assert.match(await card.getByTestId('habit-streak').textContent(), /2 weeks/)
+  // Look back a week: that week's squares and total; you can't go past this week.
+  assert.equal(await page.getByRole('button', { name: 'Next week' }).isDisabled(), true)
+  await page.getByRole('button', { name: 'Previous week' }).click()
+  assert.match(await card.getByTestId('habit-progress').textContent(), /3 \/ 3 that week/)
+  assert.equal((await square(card, plus(-todayIdx - 7)).textContent()).trim(), '3')
+  assert.match(await habitCard('Water').getByTestId('habit-progress').textContent(), /0 \/ 7 days hit/)
+  assert.equal(await card.getByRole('button', { name: 'Add 1 to "Run" for today' }).count(), 0, 'no quick +1 on an earlier week')
+  await page.getByRole('button', { name: 'This week' }).click()
+  assert.match(await card.getByTestId('habit-progress').textContent(), /1 \/ 3 this week/)
 })
 
 await step('Habits: edit, reorder, archive and restore', async () => {
+  await habitCard('Run').getByRole('button', { name: 'Run', exact: true }).click() // the name opens today's panel
   await page.getByRole('button', { name: 'Edit "Run"' }).click()
   await page.getByRole('dialog').getByLabel('Habit name').fill('Morning run')
   await page.getByRole('dialog').getByRole('button', { name: 'Save changes' }).click()
@@ -1442,7 +1464,9 @@ await step('Habits: edit, reorder, archive and restore', async () => {
   await page.getByRole('button', { name: 'Move "Morning run" down' }).click()
   assert.deepEqual(await names(), ['Water', 'Morning run'])
   await page.getByRole('button', { name: 'Move "Morning run" up' }).click()
+  await openDay(habitCard('Water'), plus(0))
   await page.getByRole('button', { name: 'Archive "Water"' }).click()
+  await sheetPanel().waitFor({ state: 'detached' })
   assert.deepEqual(await names(), ['Morning run'])
   await page.getByRole('button', { name: 'Show archived habits (1)' }).click()
   await page.getByTestId('archived-habit').filter({ hasText: 'Water' }).waitFor()
@@ -1467,21 +1491,25 @@ await step('Routines: the form needs a step; steps can be added with Enter', asy
   await dialog.getByRole('button', { name: 'Add routine' }).click()
   const card = routineCard('Morning')
   await card.waitFor()
-  assert.equal(await card.locator('.routine-step').count(), 3)
-  assert.match(await card.getByTestId('routine-count').textContent(), /0\/3/)
-  assert.equal(await page.getByTestId('routine-group').locator('.routine-group-title').first().textContent(), 'Morning')
+  assert.match(await card.textContent(), /Morning · Every day · 3 steps/)
+  assert.match(await card.getByTestId('routine-count').textContent(), /0\/3 today/)
+  await openDay(card, plus(0))
+  assert.equal(await sheetPanel().locator('.routine-step').count(), 3)
 })
 
 await step('Routines: ticking steps; a routine for another day waits under "Not scheduled today"', async () => {
   const card = routineCard('Morning')
-  await card.getByRole('button', { name: 'Tick "Make bed" (Morning)' }).click()
-  await card.getByRole('button', { name: 'Tick "Stretch" (Morning)' }).click()
+  const panel = sheetPanel()
+  await panel.getByRole('button', { name: 'Tick "Make bed" (Morning)' }).click()
+  await panel.getByRole('button', { name: 'Tick "Stretch" (Morning)' }).click()
   assert.match(await card.getByTestId('routine-count').textContent(), /2\/3/)
-  await card.getByRole('button', { name: 'Tick "Vitamins" (Morning)' }).click()
-  assert.match(await card.getAttribute('class'), /is-complete/)
-  assert.match(await card.textContent(), /done 1 of the last 1 day/)
-  await card.getByRole('button', { name: 'Untick "Vitamins" (Morning)' }).click()
+  assert.equal((await square(card, plus(0)).textContent()).trim(), '2/3')
+  await panel.getByRole('button', { name: 'Tick "Vitamins" (Morning)' }).click()
+  assert.match(await square(card, plus(0)).getAttribute('class'), /is-met/)
+  assert.match(await card.getByTestId('routine-full').textContent(), /1 of 1 full day/)
+  await panel.getByRole('button', { name: 'Untick "Vitamins" (Morning)' }).click()
   assert.match(await card.getByTestId('routine-count').textContent(), /2\/3/)
+  assert.match(await page.getByTestId('sheet-steps-today').textContent(), /2\/3/)
 
   const other = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][(todayIdx + 2) % 7]
   await page.getByRole('button', { name: 'Add routine' }).click()
@@ -1491,26 +1519,25 @@ await step('Routines: ticking steps; a routine for another day waits under "Not 
   for (const d of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']) if (d !== other) await dialog.getByRole('button', { name: d, exact: true }).click()
   await dialog.getByLabel('New step').fill('Lift')
   await dialog.getByRole('button', { name: 'Add routine' }).click()
-  const later = page.getByTestId('routine-later').filter({ hasText: 'Gym' })
-  await later.waitFor()
-  assert.match(await later.textContent(), /next/)
-  assert.equal(await routineCard('Gym').count(), 0)
+  const gym = routineCard('Gym')
+  await gym.waitFor()
+  assert.match(await gym.getByTestId('routine-next').textContent(), /next /)
+  assert.equal(await gym.getByTestId('routine-count').count(), 0, 'not scheduled today')
+  assert.equal(await gym.locator('.sheet-sq').count(), todayIdx + 2 <= 6 ? 1 : 0, 'one square, on its day')
+  assert.deepEqual(await page.getByTestId('routine').locator('h3').allTextContents(), ['Morning', 'Gym'], 'morning routines first')
   await page.screenshot({ path: `${OUT}/27-habits-page.png`, fullPage: true })
 })
 
-await step('Habits (computer): habit cards in a grid, routines in a column beside them (below on a small screen)', async () => {
-  const habitsBox = await page.locator('.habits-main').boundingBox()
-  const routinesBox = await page.locator('.habits-side').boundingBox()
-  assert.ok(routinesBox.x >= habitsBox.x + habitsBox.width, 'routines beside the habits at 1280px')
-  const cards = page.locator('.habits-main .habit-grid > li')
-  if ((await cards.count()) >= 2) {
-    const [a, b] = [await cards.nth(0).boundingBox(), await cards.nth(1).boundingBox()]
-    assert.ok(Math.abs(a.y - b.y) < 2, 'two habit cards side by side')
-  }
+await step('Habits (computer): one week sheet, Monday to Sunday, today\'s column marked; squares line up across rows', async () => {
+  const heads = page.locator('.sheet-table thead th.sheet-cell')
+  assert.equal(await heads.count(), 7)
+  assert.match(await heads.nth(todayIdx).getAttribute('class'), /is-today/)
+  const a = await square(habitCard('Morning run'), plus(0)).boundingBox()
+  const b = await square(routineCard('Morning'), plus(0)).boundingBox()
+  assert.ok(Math.abs(a.x - b.x) < 2, 'today\'s squares in one column')
   await page.setViewportSize({ width: 1100, height: 820 })
-  const h2 = await page.locator('.habits-main').boundingBox()
-  const r2 = await page.locator('.habits-side').boundingBox()
-  assert.ok(r2.y >= h2.y + h2.height, 'routines below the habits at 1100px')
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  assert.ok(overflow <= 0, `page is ${overflow}px too wide at 1100px`)
   await page.setViewportSize({ width: 1600, height: 900 })
   await page.screenshot({ path: `${OUT}/98-habits-wide.png` })
   await page.setViewportSize({ width: 1280, height: 820 })
@@ -1544,6 +1571,7 @@ await step('Habits: deleting a category moves habits that use it', async () => {
 })
 
 await step('Habits: deleting asks first; everything is saved after reload', async () => {
+  await routineCard('Gym').getByRole('button', { name: 'Gym', exact: true }).click() // opens its latest day
   await page.getByRole('button', { name: 'Delete "Gym"' }).click()
   await page.getByText('"Gym" and its history will be permanently deleted.').waitFor()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
@@ -1552,13 +1580,19 @@ await step('Habits: deleting asks first; everything is saved after reload', asyn
   assert.deepEqual(await page.getByTestId('habit').locator('h3').allTextContents(), ['Morning run', 'Water'])
   assert.match(await habitCard('Morning run').getByTestId('habit-progress').textContent(), /2 \/ 3 this week/)
   assert.match(await routineCard('Morning').getByTestId('routine-count').textContent(), /2\/3/)
-  assert.equal(await page.getByTestId('routine-later').count(), 0)
+  assert.equal(await routineCard('Gym').count(), 0)
 })
 
 await step('Habits: phone layout fits the screen', async () => {
   await page.setViewportSize({ width: 390, height: 844 })
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
+  // On a phone each row is the name and "So far", with the seven squares underneath.
+  const run = habitCard('Morning run')
+  const name = await run.locator('.sheet-name').boundingBox()
+  const sq = await square(run, plus(0)).boundingBox()
+  assert.ok(sq.y >= name.y + name.height - 1, 'squares sit under the name')
+  assert.match(await run.textContent(), /streak 2 weeks/)
   await page.screenshot({ path: `${OUT}/31-habits-phone.png`, fullPage: true })
   await page.setViewportSize({ width: 1280, height: 820 })
 })

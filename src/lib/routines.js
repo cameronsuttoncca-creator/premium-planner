@@ -166,3 +166,20 @@ export function routinesForDay(routines, key) {
     (g) => g.routines.length,
   )
 }
+
+// ---------- The week sheet (Step 73) ----------
+
+/**
+ * A routine across one week (Monday first): [{ key, scheduled, future, done, total, complete }],
+ * plus fullDays (scheduled days up to today with every step ticked) and scheduledSoFar
+ * (both only from the day the routine was made).
+ */
+export function routineWeek(routine, monday, today) {
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const key = addDays(monday, i)
+    return { key, scheduled: isScheduled(routine, key), future: key > today, ...dayProgress(routine, key) }
+  })
+  const created = todayKey(new Date(routine.createdAt))
+  const past = days.filter((d) => d.scheduled && !d.future && d.key >= created)
+  return { days, fullDays: past.filter((d) => d.complete).length, scheduledSoFar: past.length }
+}

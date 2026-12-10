@@ -1,24 +1,25 @@
-// The "Habits & Routines" page, its two pop-up forms, and the small summary card
-// used on the Dashboard.
+// The "Habits & Routines" page (a week tracker sheet since Step 73: a row per habit and
+// routine, a square per day; tap a square to log that day), its two pop-up forms, and the
+// small summary card used on the Dashboard.
 //
 // Habits: track an amount against a target (e.g. "Run 3 times per week").
 // Routines: a checklist of steps for scheduled days. They never become overdue.
 
 import { useState } from 'react'
-import { formatLongDate, fromDateKey, todayKey } from '../lib/dates'
-import { weekDays } from '../lib/planner'
+import { addDays, formatLongDate, fromDateKey, todayKey } from '../lib/dates'
+import { startOfWeek } from '../lib/planner'
 import {
   HABIT_PERIODS,
   MAX_HABIT_NAME,
   MAX_TARGET,
   MAX_UNIT,
-  dayMet,
   describeStreak,
   describeTarget,
-  habitHistory,
   habitProgress,
   habitStreak,
+  habitSquare,
   habitsSummary,
+  weekSoFar,
 } from '../lib/habits'
 import {
   ALL_DAYS,
@@ -29,195 +30,332 @@ import {
   describeDays,
   isScheduled,
   nextScheduledDay,
-  routineHistory,
+  routineWeek,
   routinesForDay,
 } from '../lib/routines'
 import { useCategories } from '../hooks/useCategories'
 import { ArchiveIcon, ArrowIcon, CheckIcon, CloseIcon, PencilIcon, PlusIcon, RestoreIcon, TrashIcon } from './Icons'
 import { ConfirmDialog, Modal } from './Modal'
-import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
+import { wideScreen } from '../hooks/useNarrowScreen'
 
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
 /** 2, 2.5, 0.25 — never long decimals. */
 const num = (n) => String(Math.round(n * 100) / 100)
 const periodNoun = (habit) => HABIT_PERIODS.find((p) => p.id === habit.period).noun
 const thisPeriod = (habit) => (habit.period === 'day' ? 'today' : `this ${periodNoun(habit)}`)
-const historyLabel = (habit, h) =>
-  habit.period === 'day'
-    ? fmt(h.start, { weekday: 'short', month: 'short', day: 'numeric' })
-    : habit.period === 'week'
-      ? `Week of ${fmt(h.start, { month: 'short', day: 'numeric' })}`
-      : fmt(h.start, { month: 'long', year: 'numeric' })
+// ---------------------------------------------------------------- The week sheet (Step 73)
 
-// ---------------------------------------------------------------- Habit card
+const longDay = (key) => fmt(key, { weekday: 'long', month: 'long', day: 'numeric' })
+const unitOf = (habit) => habit.unit || (habit.target === 1 ? 'time' : 'times')
+const TIME_ORDER = Object.fromEntries(TIMES_OF_DAY.map((t, i) => [t.id, i]))
+const timeLabel = (id) => TIMES_OF_DAY.find((t) => t.id === id)?.label ?? 'Any time'
 
-function HabitCard({ habit, today, isFirst, isLast, actions, onEdit, onDelete }) {
+function HabitRow({ habit, days, monday, today, selected, onSelect, onQuickAdd }) {
   const categories = useCategories()
-  const [day, setDay] = useState(today)
-  const [amount, setAmount] = useState('')
-  const selected = day > today ? today : day // if the date changes overnight
-  const prog = habitProgress(habit, today)
-  const streakN = habitStreak(habit, today)
-  const history = habitHistory(habit, today)
   const category = habit.category ? categories.get(habit.category) : null
-  const unit = habit.unit || (habit.target === 1 ? 'time' : 'times')
-  const dayAmount = habit.log[selected] ?? 0
-  const forDay = selected === today ? 'today' : fmt(selected, { weekday: 'short', month: 'short', day: 'numeric' })
-
-  const addTyped = (e) => {
-    e.preventDefault()
-    const n = Number(amount)
-    if (!amount.trim() || !Number.isFinite(n) || n === 0) return
-    actions.log(habit.id, selected, n)
-    setAmount('')
-  }
-
+  const soFar = weekSoFar(habit, monday, today)
+  const streakN = habitStreak(habit, today)
+  const isThisWeek = days.includes(today)
   return (
-    <li className={`habit-card ${prog.met ? 'is-met' : ''}`} data-testid="habit" aria-label={habit.name}>
-      <div className="habit-head">
-        <div className="habit-title">
-          <h3>{habit.name}</h3>
-          <p className="habit-target">
-            {category && (
-              <span className="habit-category">
-                <span className="dot" style={{ background: category.color }} />
-                {category.label}
+    <tr className={`sheet-row ${soFar.met ? 'is-met' : ''}`} data-testid="habit" aria-label={habit.name}>
+      <th scope="row" className="sheet-name">
+        <h3>
+          <button type="button" className="sheet-name-btn" onClick={() => onSelect({ kind: 'habit', id: habit.id, day: today }, true)}>
+            {habit.name}
+          </button>
+        </h3>
+        <p className="sheet-meta">
+          {category && (
+            <span className="habit-category">
+              <span className="dot" style={{ background: category.color }} />
+              {category.label}
+            </span>
+          )}
+          {category && ' · '}
+          {describeTarget(habit)}
+          <span className="sheet-meta-streak"> · streak {streakN ? describeStreak(habit, streakN) : '—'}</span>
+        </p>
+      </th>
+      {days.map((k) => {
+        const sq = habitSquare(habit, k, today)
+        const isSel = selected?.kind === 'habit' && selected.id === habit.id && selected.day === k
+        return (
+          <td key={k} className={`sheet-cell ${k === today ? 'is-today' : ''}`}>
+            <button
+              type="button"
+              className={`sheet-sq is-${sq.state} ${isSel ? 'is-selected' : ''}`}
+              disabled={sq.future}
+              onClick={() => onSelect({ kind: 'habit', id: habit.id, day: k })}
+              aria-pressed={isSel}
+              aria-label={`${habit.name}, ${longDay(k)}: ${num(sq.amount)} ${unitOf(habit)}`}
+              title={sq.future ? undefined : `${num(sq.amount)} ${unitOf(habit)}`}
+              data-day={k}
+            >
+              {sq.state === 'met' && (habit.period === 'day' || sq.amount === 1) ? <CheckIcon size={13} /> : sq.amount > 0 ? num(sq.amount) : ''}
+            </button>
+          </td>
+        )
+      })}
+      <td className="sheet-sofar">
+        <div className="sheet-sofar-in">
+          <div>
+            <span data-testid="habit-progress">
+              <strong>{soFar.target === null ? num(soFar.done) : `${num(soFar.done)} / ${num(soFar.target)}`}</strong>{' '}
+              <span className="sheet-sub">{soFar.label}</span>
+            </span>
+            {isThisWeek && soFar.met && (
+              <span className="sheet-hit">
+                <CheckIcon size={11} /> Target hit
               </span>
             )}
-            {category && ' · '}
-            {describeTarget(habit)}
-          </p>
+          </div>
+          {isThisWeek && (
+            <button type="button" className="sheet-plus" onClick={onQuickAdd} aria-label={`Add 1 to "${habit.name}" for today`}>
+              +1
+            </button>
+          )}
         </div>
-        <span className="habit-tools">
-          <button type="button" className="icon-button small" onClick={() => actions.move(habit.id, -1)} disabled={isFirst} aria-label={`Move "${habit.name}" up`}>
-            <ArrowIcon dir="left" size={15} className="rotate-90" />
+      </td>
+      <td className="sheet-streak" data-testid="habit-streak">
+        {streakN ? describeStreak(habit, streakN) : '—'}
+      </td>
+    </tr>
+  )
+}
+
+/** The latest scheduled day up to today (so a routine can always be opened). */
+function lastScheduled(routine, today) {
+  for (let i = 0; i < 7; i++) {
+    const key = addDays(today, -i)
+    if (isScheduled(routine, key)) return key
+  }
+  return today
+}
+
+function RoutineRow({ routine, monday, today, selected, onSelect }) {
+  const week = routineWeek(routine, monday, today)
+  const isThisWeek = week.days.some((d) => d.key === today)
+  const todayProg = dayProgress(routine, today)
+  const next = isThisWeek && !isScheduled(routine, today) ? nextScheduledDay(routine, today) : null
+  return (
+    <tr className="sheet-row is-routine" data-testid="routine" aria-label={routine.name}>
+      <th scope="row" className="sheet-name">
+        <h3>
+          <button
+            type="button"
+            className="sheet-name-btn"
+            onClick={() =>
+              onSelect(
+                {
+                  kind: 'routine',
+                  id: routine.id,
+                  day: lastScheduled(routine, today),
+                },
+                true,
+              )
+            }
+          >
+            {routine.name}
           </button>
-          <button type="button" className="icon-button small" onClick={() => actions.move(habit.id, 1)} disabled={isLast} aria-label={`Move "${habit.name}" down`}>
-            <ArrowIcon size={15} className="rotate-90" />
+        </h3>
+        <p className="sheet-meta">
+          {timeLabel(routine.timeOfDay)} · {describeDays(routine.days)} · {routine.steps.length} {routine.steps.length === 1 ? 'step' : 'steps'}
+        </p>
+      </th>
+      {week.days.map((d) => {
+        const isSel = selected?.kind === 'routine' && selected.id === routine.id && selected.day === d.key
+        const state = d.complete ? 'met' : d.done > 0 ? 'part' : 'empty'
+        return (
+          <td key={d.key} className={`sheet-cell ${d.key === today ? 'is-today' : ''}`}>
+            {d.scheduled ? (
+              <button
+                type="button"
+                className={`sheet-sq is-${state} ${isSel ? 'is-selected' : ''}`}
+                disabled={d.future}
+                onClick={() => onSelect({ kind: 'routine', id: routine.id, day: d.key })}
+                aria-pressed={isSel}
+                aria-label={`${routine.name}, ${longDay(d.key)}: ${d.done} of ${d.total} steps`}
+                data-day={d.key}
+              >
+                {d.complete ? <CheckIcon size={13} /> : d.done > 0 ? `${d.done}/${d.total}` : ''}
+              </button>
+            ) : (
+              <span className="sheet-off" title="Not scheduled" aria-hidden="true">
+                ·
+              </span>
+            )}
+          </td>
+        )
+      })}
+      <td className="sheet-sofar">
+        {isThisWeek && isScheduled(routine, today) && (
+          <span data-testid="routine-count">
+            <strong>
+              {todayProg.done}/{todayProg.total}
+            </strong>{' '}
+            <span className="sheet-sub">today</span>
+          </span>
+        )}
+        {next && (
+          <span data-testid="routine-next">
+            <span className="sheet-sub">next {fmt(next, { weekday: 'long' })}</span>
+          </span>
+        )}
+        {week.scheduledSoFar > 0 && (
+          <span className="sheet-sub sheet-full" data-testid="routine-full">
+            {week.fullDays} of {week.scheduledSoFar} full {week.scheduledSoFar === 1 ? 'day' : 'days'}
+          </span>
+        )}
+      </td>
+      <td className="sheet-streak" />
+    </tr>
+  )
+}
+
+/** The panel under the sheet for the square you tapped. */
+function DayPanel({ selected, habit, routine, today, isFirst, isLast, actions, onClose, onEdit, onDelete }) {
+  const [amount, setAmount] = useState('')
+  const day = selected.day
+  const dayName = day === today ? `today (${fmt(day, { weekday: 'long' })})` : longDay(day)
+  if (habit) {
+    const v = habit.log[day] ?? 0
+    const addTyped = (e) => {
+      e.preventDefault()
+      const n = Number(amount)
+      if (!amount.trim() || !Number.isFinite(n) || n === 0) return
+      actions.log(habit.id, day, n)
+      setAmount('')
+    }
+    return (
+      <section className="card sheet-panel" data-testid="sheet-panel" aria-label={`${habit.name}, ${longDay(day)}`}>
+        <header className="sheet-panel-head">
+          <div>
+            <p className="eyebrow">{dayName}</p>
+            <h2>{habit.name}</h2>
+          </div>
+          <button type="button" className="icon-button small" onClick={onClose} aria-label="Close">
+            <CloseIcon size={15} />
           </button>
-          <button type="button" className="icon-button small" onClick={onEdit} aria-label={`Edit "${habit.name}"`}>
-            <PencilIcon size={15} />
+        </header>
+        <form className="habit-log" onSubmit={addTyped}>
+          <span className="habit-log-label" data-testid="sheet-day-amount">
+            <strong>{num(v)}</strong> {unitOf(habit)}
+            {habit.period === 'day' && ` of ${num(habit.target)}`}
+          </span>
+          <button
+            type="button"
+            className="button button-ghost button-small"
+            onClick={() => actions.log(habit.id, day, -1)}
+            disabled={v <= 0}
+            aria-label={`Take 1 off "${habit.name}" for ${longDay(day)}`}
+          >
+            −1
           </button>
           <button
             type="button"
-            className="icon-button small"
+            className="button button-primary button-small"
+            onClick={() => actions.log(habit.id, day, 1)}
+            aria-label={`Add 1 to "${habit.name}" for ${longDay(day)}`}
+          >
+            +1
+          </button>
+          <input
+            type="number"
+            inputMode="decimal"
+            step="any"
+            className="habit-amount"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            placeholder="Amount"
+            aria-label={`Amount for "${habit.name}"`}
+          />
+          <button type="submit" className="button button-ghost button-small" disabled={!amount.trim()}>
+            Add
+          </button>
+        </form>
+        <div className="sheet-tools">
+          <button
+            type="button"
+            className="button button-ghost button-small"
+            onClick={() => actions.move(habit.id, -1)}
+            disabled={isFirst}
+            aria-label={`Move "${habit.name}" up`}
+          >
+            <ArrowIcon dir="left" size={14} className="rotate-90" /> Up
+          </button>
+          <button
+            type="button"
+            className="button button-ghost button-small"
+            onClick={() => actions.move(habit.id, 1)}
+            disabled={isLast}
+            aria-label={`Move "${habit.name}" down`}
+          >
+            <ArrowIcon size={14} className="rotate-90" /> Down
+          </button>
+          <button type="button" className="button button-ghost button-small" onClick={onEdit} aria-label={`Edit "${habit.name}"`}>
+            <PencilIcon size={14} /> Edit
+          </button>
+          <button
+            type="button"
+            className="button button-ghost button-small"
             onClick={() => actions.archive(habit.id)}
             aria-label={`Archive "${habit.name}"`}
             title="Archive (keeps its history)"
           >
-            <ArchiveIcon size={15} />
+            <ArchiveIcon size={14} /> Archive
           </button>
-          <button type="button" className="icon-button small danger" onClick={onDelete} aria-label={`Delete "${habit.name}"`}>
-            <TrashIcon size={15} />
+          <button type="button" className="button button-ghost button-small danger" onClick={onDelete} aria-label={`Delete "${habit.name}"`}>
+            <TrashIcon size={14} /> Delete
           </button>
-        </span>
-      </div>
-
-      <div className="habit-progress">
-        <div className="progress-text">
-          <span data-testid="habit-progress">
-            <strong>
-              {num(prog.done)} / {num(prog.target)}
-            </strong>{' '}
-            {thisPeriod(habit)}
-          </span>
-          {prog.met ? (
-            <span className="habit-met">
-              <CheckIcon size={13} /> Target hit
-            </span>
-          ) : (
-            <span>
-              {num(prog.target - prog.done)} to go
-            </span>
-          )}
         </div>
-        <div
-          className="progress-track"
-          role="progressbar"
-          aria-label={`${habit.name} progress`}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={prog.pct}
-        >
-          <div className="progress-fill" style={{ width: `${prog.pct}%` }} />
+      </section>
+    )
+  }
+  const prog = dayProgress(routine, day)
+  return (
+    <section className="card sheet-panel" data-testid="sheet-panel" aria-label={`${routine.name}, ${longDay(day)}`}>
+      <header className="sheet-panel-head">
+        <div>
+          <p className="eyebrow">{dayName}</p>
+          <h2>
+            {routine.name}{' '}
+            <span className="section-count">
+              {prog.done}/{prog.total}
+            </span>
+          </h2>
         </div>
-      </div>
-
-      <div className="habit-week" role="group" aria-label={`Choose a day to log for "${habit.name}"`}>
-        {weekDays(today).map((k) => {
-          const v = habit.log[k] ?? 0
-          const met = habit.period === 'day' && dayMet(habit, k)
+        <button type="button" className="icon-button small" onClick={onClose} aria-label="Close">
+          <CloseIcon size={15} />
+        </button>
+      </header>
+      <ul className="routine-steps sheet-steps">
+        {routine.steps.map((s) => {
+          const done = (routine.checks[day] ?? []).includes(s.id)
           return (
-            <button
-              key={k}
-              type="button"
-              className={`habit-day ${k === selected ? 'is-selected' : ''} ${k === today ? 'is-today' : ''} ${v > 0 ? 'has-value' : ''} ${met ? 'is-met' : ''}`}
-              disabled={k > today}
-              onClick={() => setDay(k)}
-              aria-pressed={k === selected}
-              aria-label={`${fmt(k, { weekday: 'long', month: 'long', day: 'numeric' })}: ${num(v)} ${unit}`}
-              data-day={k}
-            >
-              <span className="habit-day-name">{fmt(k, { weekday: 'narrow' })}</span>
-              <span className="habit-day-value">{met ? <CheckIcon size={12} /> : v > 0 ? num(v) : '·'}</span>
-            </button>
+            <li key={s.id} className={`routine-step ${done ? 'is-done' : ''}`}>
+              <button
+                type="button"
+                className="mini-check"
+                aria-pressed={done}
+                aria-label={`${done ? 'Untick' : 'Tick'} "${s.title}" (${routine.name})`}
+                onClick={() => actions.toggleStep(routine.id, day, s.id)}
+              >
+                <CheckIcon size={11} />
+              </button>
+              <span className="subtask-title">{s.title}</span>
+            </li>
           )
         })}
+      </ul>
+      <div className="sheet-tools">
+        <button type="button" className="button button-ghost button-small" onClick={onEdit} aria-label={`Edit "${routine.name}"`}>
+          <PencilIcon size={14} /> Edit
+        </button>
+        <button type="button" className="button button-ghost button-small danger" onClick={onDelete} aria-label={`Delete "${routine.name}"`}>
+          <TrashIcon size={14} /> Delete
+        </button>
       </div>
-
-      <form className="habit-log" onSubmit={addTyped}>
-        <span className="habit-log-label">
-          {forDay}: <strong>{num(dayAmount)}</strong>
-        </span>
-        <button
-          type="button"
-          className="button button-ghost button-small"
-          onClick={() => actions.log(habit.id, selected, -1)}
-          disabled={dayAmount <= 0}
-          aria-label={`Take 1 off "${habit.name}" for ${forDay}`}
-        >
-          −1
-        </button>
-        <button
-          type="button"
-          className="button button-primary button-small"
-          onClick={() => actions.log(habit.id, selected, 1)}
-          aria-label={`Add 1 to "${habit.name}" for ${forDay}`}
-        >
-          +1
-        </button>
-        <input
-          type="number"
-          inputMode="decimal"
-          step="any"
-          className="habit-amount"
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          placeholder="Amount"
-          aria-label={`Amount for "${habit.name}"`}
-        />
-        <button type="submit" className="button button-ghost button-small" disabled={!amount.trim()}>
-          Add
-        </button>
-      </form>
-
-      <div className="habit-foot">
-        <span className="habit-streak" data-testid="habit-streak">
-          Streak: <strong>{describeStreak(habit, streakN)}</strong>
-        </span>
-        <span className="habit-history" aria-label={`Last ${history.length} ${periodNoun(habit)}s`}>
-          {history.map((h) => (
-            <span
-              key={h.start}
-              className={`history-dot is-${h.state}`}
-              title={`${historyLabel(habit, h)}: ${num(h.done)} of ${num(habit.target)}${h.state === 'before' ? ' (before this habit)' : ''}`}
-              aria-label={`${historyLabel(habit, h)}: ${h.state === 'hit' ? 'hit' : h.state === 'missed' ? 'missed' : 'not tracked yet'}`}
-              role="img"
-            />
-          ))}
-        </span>
-      </div>
-    </li>
+    </section>
   )
 }
 
@@ -236,73 +374,38 @@ function ArchivedHabit({ habit, onRestore, onDelete }) {
   )
 }
 
-// ---------------------------------------------------------------- Routine card
-
-function RoutineCard({ routine, today, onToggleStep, onEdit, onDelete }) {
-  const prog = dayProgress(routine, today)
-  const hist = routineHistory(routine, today)
-  return (
-    <li className={`routine-card ${prog.complete ? 'is-complete' : ''}`} data-testid="routine" aria-label={routine.name}>
-      <div className="routine-head">
-        <div>
-          <h3>{routine.name}</h3>
-          <p className="routine-meta">
-            {describeDays(routine.days)}
-            {hist.total > 0 && ` · done ${hist.done} of the last ${hist.total} ${hist.total === 1 ? 'day' : 'days'}`}
-          </p>
-        </div>
-        <span className={`routine-count ${prog.complete ? 'is-complete' : ''}`} data-testid="routine-count">
-          {prog.complete && <CheckIcon size={13} />} {prog.done}/{prog.total}
-        </span>
-        <span className="habit-tools">
-          <button type="button" className="icon-button small" onClick={onEdit} aria-label={`Edit "${routine.name}"`}>
-            <PencilIcon size={15} />
-          </button>
-          <button type="button" className="icon-button small danger" onClick={onDelete} aria-label={`Delete "${routine.name}"`}>
-            <TrashIcon size={15} />
-          </button>
-        </span>
-      </div>
-      <ul className="routine-steps">
-        {routine.steps.map((s) => {
-          const done = (routine.checks[today] ?? []).includes(s.id)
-          return (
-            <li key={s.id} className={`routine-step ${done ? 'is-done' : ''}`}>
-              <button
-                type="button"
-                className="mini-check"
-                aria-pressed={done}
-                aria-label={`${done ? 'Untick' : 'Tick'} "${s.title}" (${routine.name})`}
-                onClick={() => onToggleStep(routine.id, today, s.id)}
-              >
-                <CheckIcon size={11} />
-              </button>
-              <span className="subtask-title">{s.title}</span>
-            </li>
-          )
-        })}
-      </ul>
-    </li>
-  )
-}
-
 // ---------------------------------------------------------------- Page
 
 export function HabitsView({ habits, routines, now, actions }) {
   const today = todayKey(now)
+  const thisMonday = startOfWeek(today)
   const [habitForm, setHabitForm] = useState(null) // null | {} new | { habit }
   const [routineForm, setRoutineForm] = useState(null)
   const [toDelete, setToDelete] = useState(null) // { kind: 'habit' | 'routine', item }
   const [showArchived, setShowArchived] = useState(false)
+  const [mondayPick, setMonday] = useState(thisMonday)
+  const [selected, setSelected] = useState(null) // { kind, id, day }
+  const monday = mondayPick > thisMonday ? thisMonday : mondayPick
+  const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i))
 
   const active = habits.filter((h) => !h.archived)
   const archived = habits.filter((h) => h.archived)
   const summary = habitsSummary(habits, today)
-  const groups = routinesForDay(routines, today)
-  const todays = groups.flatMap((g) => g.routines)
+  const todays = routines.filter((r) => isScheduled(r, today))
+  const stepsDone = todays.reduce((n, r) => n + dayProgress(r, today).done, 0)
+  const stepsAll = todays.reduce((n, r) => n + r.steps.length, 0)
   const routinesDone = todays.filter((r) => dayProgress(r, today).complete).length
-  const notToday = routines.filter((r) => !isScheduled(r, today))
-  const narrow = useNarrowScreen()
+  const sortedRoutines = [...routines].sort((a, b) => (TIME_ORDER[a.timeOfDay] ?? 9) - (TIME_ORDER[b.timeOfDay] ?? 9))
+
+  const selHabit = selected?.kind === 'habit' ? active.find((h) => h.id === selected.id) : null
+  const selRoutine = selected?.kind === 'routine' ? routines.find((r) => r.id === selected.id) : null
+  const showPanel = selected && (selHabit || selRoutine) && selected.day <= today
+  // Tapping the same square again closes the panel; tapping a name always opens it.
+  const pick = (s, keepOpen = false) => setSelected((cur) => (!keepOpen && cur && cur.kind === s.kind && cur.id === s.id && cur.day === s.day ? null : s))
+  const goWeek = (m) => {
+    setMonday(m)
+    setSelected(null)
+  }
 
   const subtitle = [
     summary.total > 0 && `${summary.onTrack} of ${summary.total} ${summary.total === 1 ? 'habit' : 'habits'} on target`,
@@ -310,7 +413,7 @@ export function HabitsView({ habits, routines, now, actions }) {
   ].filter(Boolean)
 
   return (
-    <div className={`view habits-view ${narrow ? '' : 'is-wide'}`}>
+    <div className="view habits-view habits-sheet-view">
       <header className="view-header">
         <div>
           <p className="eyebrow">{formatLongDate(now)}</p>
@@ -327,109 +430,141 @@ export function HabitsView({ habits, routines, now, actions }) {
         </div>
       </header>
 
-      <div className={narrow ? undefined : 'habits-layout'}>
-        <section className="task-section habits-main" aria-labelledby="habits-title">
-          <h2 className="section-title" id="habits-title">
-            Habits <span className="section-count">{active.length}</span>
-          </h2>
-          {active.length === 0 ? (
-            <p className="empty-state">No habits yet. Add one with a target, like “Run 3 times per week” or “8 glasses of water per day”.</p>
-          ) : (
-            <ul className="habit-grid">
-              {active.map((h, i) => (
-                <HabitCard
-                  key={h.id}
-                  habit={h}
-                  today={today}
-                  isFirst={i === 0}
-                  isLast={i === active.length - 1}
-                  actions={actions}
-                  onEdit={() => setHabitForm({ habit: h })}
-                  onDelete={() => setToDelete({ kind: 'habit', item: h })}
-                />
+      <section className="card sheet" aria-labelledby="sheet-week" data-testid="habit-sheet">
+        <header className="sheet-head">
+          <div>
+            <p className="eyebrow">Week of</p>
+            <h2 className="sheet-week" id="sheet-week" data-testid="sheet-week">
+              {fmt(days[0], { month: 'short', day: 'numeric' })} –{' '}
+              {fmt(days[6], days[0].slice(5, 7) === days[6].slice(5, 7) ? { day: 'numeric' } : { month: 'short', day: 'numeric' })}
+            </h2>
+          </div>
+          <div className="sheet-nav" role="group" aria-label="Choose a week">
+            <button type="button" className="icon-button small" onClick={() => goWeek(addDays(monday, -7))} aria-label="Previous week">
+              <ArrowIcon dir="left" size={15} />
+            </button>
+            <button
+              type="button"
+              className={`button button-small ${monday === thisMonday ? 'is-current' : 'button-ghost'}`}
+              onClick={() => goWeek(thisMonday)}
+              disabled={monday === thisMonday}
+            >
+              This week
+            </button>
+            <button
+              type="button"
+              className="icon-button small"
+              onClick={() => goWeek(addDays(monday, 7))}
+              disabled={monday >= thisMonday}
+              aria-label="Next week"
+            >
+              <ArrowIcon size={15} />
+            </button>
+          </div>
+          <dl className="sheet-stats">
+            <div data-testid="sheet-habits-on-target">
+              <dd>
+                {summary.onTrack}/{summary.total}
+              </dd>
+              <dt>habits on target</dt>
+            </div>
+            <div data-testid="sheet-steps-today">
+              <dd>
+                {stepsDone}/{stepsAll}
+              </dd>
+              <dt>routine steps today</dt>
+            </div>
+          </dl>
+        </header>
+
+        <div className="sheet-wrap">
+          <table className="sheet-table">
+            <thead>
+              <tr className="sheet-days">
+                <th scope="col" className="sheet-name">
+                  Habit
+                </th>
+                {days.map((k) => (
+                  <th key={k} scope="col" className={`sheet-cell ${k === today ? 'is-today' : ''}`}>
+                    {fmt(k, { weekday: 'short' })}
+                    <span>{fromDateKey(k).getDate()}</span>
+                  </th>
+                ))}
+                <th scope="col" className="sheet-sofar">
+                  So far
+                </th>
+                <th scope="col" className="sheet-streak">
+                  Streak
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {active.length === 0 ? (
+                <tr className="sheet-empty">
+                  <td colSpan={10}>No habits yet. Add one with a target, like “Run 3 times per week” or “8 glasses of water per day”.</td>
+                </tr>
+              ) : (
+                active.map((h) => (
+                  <HabitRow
+                    key={h.id}
+                    habit={h}
+                    days={days}
+                    monday={monday}
+                    today={today}
+                    selected={selected}
+                    onSelect={pick}
+                    onQuickAdd={() => actions.log(h.id, today, 1)}
+                  />
+                ))
+              )}
+              <tr className="sheet-section">
+                <th scope="rowgroup" colSpan={10}>
+                  Routines <span className="section-count">{routines.length}</span>
+                </th>
+              </tr>
+              {routines.length === 0 ? (
+                <tr className="sheet-empty">
+                  <td colSpan={10}>No routines yet. Add one as a checklist, like a morning routine. Steps reset each day.</td>
+                </tr>
+              ) : (
+                sortedRoutines.map((r) => <RoutineRow key={r.id} routine={r} monday={monday} today={today} selected={selected} onSelect={pick} />)
+              )}
+            </tbody>
+          </table>
+        </div>
+        {!showPanel && (active.length > 0 || routines.length > 0) && <p className="sheet-hint">Tap a square to log that day.</p>}
+      </section>
+
+      {showPanel && (
+        <DayPanel
+          key={`${selected.kind}-${selected.id}-${selected.day}`}
+          selected={selected}
+          habit={selHabit}
+          routine={selRoutine}
+          today={today}
+          isFirst={selHabit ? active[0].id === selHabit.id : false}
+          isLast={selHabit ? active[active.length - 1].id === selHabit.id : false}
+          actions={actions}
+          onClose={() => setSelected(null)}
+          onEdit={() => (selHabit ? setHabitForm({ habit: selHabit }) : setRoutineForm({ routine: selRoutine }))}
+          onDelete={() => setToDelete(selHabit ? { kind: 'habit', item: selHabit } : { kind: 'routine', item: selRoutine })}
+        />
+      )}
+
+      {archived.length > 0 && (
+        <div className="archived-block">
+          <button type="button" className="text-button" onClick={() => setShowArchived((s) => !s)} aria-expanded={showArchived}>
+            {showArchived ? 'Hide' : 'Show'} archived habits ({archived.length})
+          </button>
+          {showArchived && (
+            <ul className="archived-list">
+              {archived.map((h) => (
+                <ArchivedHabit key={h.id} habit={h} onRestore={() => actions.archive(h.id)} onDelete={() => setToDelete({ kind: 'habit', item: h })} />
               ))}
             </ul>
           )}
-          {archived.length > 0 && (
-            <div className="archived-block">
-              <button type="button" className="text-button" onClick={() => setShowArchived((s) => !s)} aria-expanded={showArchived}>
-                {showArchived ? 'Hide' : 'Show'} archived habits ({archived.length})
-              </button>
-              {showArchived && (
-                <ul className="archived-list">
-                  {archived.map((h) => (
-                    <ArchivedHabit
-                      key={h.id}
-                      habit={h}
-                      onRestore={() => actions.archive(h.id)}
-                      onDelete={() => setToDelete({ kind: 'habit', item: h })}
-                    />
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-        </section>
-
-        <section className="task-section habits-side" aria-labelledby="routines-title">
-          <h2 className="section-title" id="routines-title">
-            Routines today <span className="section-count">{todays.length}</span>
-          </h2>
-          {routines.length === 0 ? (
-            <p className="empty-state">No routines yet. Add one as a checklist, like a morning routine. Steps reset each day.</p>
-          ) : todays.length === 0 ? (
-            <p className="empty-state">No routines scheduled today.</p>
-          ) : (
-            groups.map((g) => (
-              <div key={g.id} className="routine-group" data-testid="routine-group">
-                <h3 className="routine-group-title">{g.label}</h3>
-                <ul className="routine-list">
-                  {g.routines.map((r) => (
-                    <RoutineCard
-                      key={r.id}
-                      routine={r}
-                      today={today}
-                      onToggleStep={actions.toggleStep}
-                      onEdit={() => setRoutineForm({ routine: r })}
-                      onDelete={() => setToDelete({ kind: 'routine', item: r })}
-                    />
-                  ))}
-                </ul>
-              </div>
-            ))
-          )}
-          {notToday.length > 0 && (
-            <div className="not-today">
-              <h3 className="routine-group-title">Not scheduled today</h3>
-              <ul className="archived-list">
-                {notToday.map((r) => {
-                  const next = nextScheduledDay(r, today)
-                  return (
-                    <li key={r.id} className="archived-habit" data-testid="routine-later">
-                      <span className="archived-name">{r.name}</span>
-                      <span className="archived-meta">
-                        {describeDays(r.days)}
-                        {next && ` · next ${fmt(next, { weekday: 'long' })}`}
-                      </span>
-                      <button type="button" className="icon-button small" onClick={() => setRoutineForm({ routine: r })} aria-label={`Edit "${r.name}"`}>
-                        <PencilIcon size={15} />
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-button small danger"
-                        onClick={() => setToDelete({ kind: 'routine', item: r })}
-                        aria-label={`Delete "${r.name}"`}
-                      >
-                        <TrashIcon size={15} />
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
-            </div>
-          )}
-        </section>
-      </div>
+        </div>
+      )}
 
       {habitForm && (
         <HabitForm
@@ -465,6 +600,7 @@ export function HabitsView({ habits, routines, now, actions }) {
           onConfirm={() => {
             if (toDelete.kind === 'habit') actions.remove(toDelete.item.id)
             else actions.removeRoutine(toDelete.item.id)
+            if (selected && selected.id === toDelete.item.id) setSelected(null)
             setToDelete(null)
           }}
         />

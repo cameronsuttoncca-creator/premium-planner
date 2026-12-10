@@ -2,6 +2,8 @@
 
 import { describe, expect, it } from 'vitest'
 import {
+  habitSquare,
+  weekSoFar,
   createHabit,
   describeTarget,
   habitHistory,
@@ -22,6 +24,7 @@ import {
   nextScheduledDay,
   normalizeRoutine,
   routineHistory,
+  routineWeek,
   routinesForDay,
   toggleRoutineStep,
 } from './routines'
@@ -170,5 +173,46 @@ describe('saved data (version 4)', () => {
     expect(d.routines).toEqual([])
     expect(d.habits[0].category).toBeNull()
     expect(normalizeData({ version: 2, tasks: [] }).habits).toEqual([])
+  })
+})
+
+describe('the week sheet (Step 73)', () => {
+  const today = '2026-12-10' // Thursday
+  const monday = '2026-12-07'
+  const water = { id: 'w', name: 'Water', target: 8, unit: 'glasses', period: 'day', log: { '2026-12-07': 8, '2026-12-08': 5, '2026-12-10': 3, '2026-11-30': 8, '2026-12-01': 9 } }
+  const run = { id: 'r', name: 'Run', target: 3, unit: '', period: 'week', log: { '2026-12-07': 1, '2026-12-09': 2, '2026-11-30': 3 } }
+  const clean = { id: 'c', name: 'Clean', target: 1, unit: '', period: 'month', log: { '2026-12-02': 1, '2026-11-30': 2 } }
+  it('colours each day square', () => {
+    expect(habitSquare(water, '2026-12-07', today).state).toBe('met')
+    expect(habitSquare(water, '2026-12-08', today)).toEqual({ key: '2026-12-08', amount: 5, future: false, state: 'part' })
+    expect(habitSquare(water, '2026-12-09', today).state).toBe('empty')
+    expect(habitSquare(water, '2026-12-11', today).future).toBe(true)
+    expect(habitSquare(run, '2026-12-09', today).state).toBe('met')
+  })
+  it('works out "So far" for this week and for an earlier week', () => {
+    expect(weekSoFar(water, monday, today)).toEqual({ done: 3, target: 8, met: false, label: 'today' })
+    expect(weekSoFar(run, monday, today)).toEqual({ done: 3, target: 3, met: true, label: 'this week' })
+    expect(weekSoFar(clean, monday, today)).toEqual({ done: 1, target: 1, met: true, label: 'this month' })
+    const last = '2026-11-30'
+    expect(weekSoFar(water, last, today)).toEqual({ done: 2, target: 7, met: false, label: 'days hit' })
+    expect(weekSoFar(run, last, today)).toEqual({ done: 3, target: 3, met: true, label: 'that week' })
+    expect(weekSoFar(clean, last, today)).toEqual({ done: 3, target: null, met: false, label: 'logged that week' })
+  })
+  it('lays a routine across the week and counts full days', () => {
+    const r = normalizeRoutine({ id: 'm', name: 'Morning', createdAt: '2026-01-01T12:00:00Z', days: [0, 1, 2, 3, 4], steps: [{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }], checks: { '2026-12-07': ['a', 'b'], '2026-12-08': ['a'], '2026-12-10': ['a', 'b'] } })
+    const w = routineWeek(r, monday, today)
+    expect(w.days.map((d) => [d.scheduled, d.future, d.done, d.complete])).toEqual([
+      [true, false, 2, true],
+      [true, false, 1, false],
+      [true, false, 0, false],
+      [true, false, 2, true],
+      [true, true, 0, false],
+      [false, true, 0, false],
+      [false, true, 0, false],
+    ])
+    expect([w.fullDays, w.scheduledSoFar]).toEqual([2, 4])
+    // Made on Wednesday: only Wednesday and Thursday count.
+    const fresh = routineWeek({ ...r, createdAt: '2026-12-09T12:00:00Z' }, monday, today)
+    expect([fresh.fullDays, fresh.scheduledSoFar]).toEqual([1, 2])
   })
 })

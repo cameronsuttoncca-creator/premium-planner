@@ -173,3 +173,40 @@ export function moveHabit(habits, id, direction) {
   ;[next[i], next[j]] = [next[j], next[i]]
   return next
 }
+
+// ---------- The week sheet (Step 73) ----------
+
+/**
+ * One habit's day square on the week sheet: { key, amount, future, state } where state is
+ * 'met' (a daily habit hit its target, or anything logged for a weekly/monthly one),
+ * 'part' (a daily habit, partly done) or 'empty'.
+ */
+export function habitSquare(habit, key, today) {
+  const amount = habit.log[key] ?? 0
+  const future = key > today
+  let state = 'empty'
+  if (amount > 0) state = habit.period === 'day' ? (amount >= habit.target ? 'met' : 'part') : 'met'
+  return { key, amount, future, state }
+}
+
+/**
+ * The sheet's "So far" for the week starting `monday`:
+ * this week → this period's progress (today / this week / this month);
+ * an earlier week → days hit (daily), that week's total (weekly) or the amount logged (monthly).
+ * { done, target, met, label }
+ */
+export function weekSoFar(habit, monday, today) {
+  const sunday = addDays(monday, 6)
+  if (today >= monday && today <= sunday) {
+    const p = habitProgress(habit, today)
+    return { done: p.done, target: p.target, met: p.met, label: habit.period === 'day' ? 'today' : habit.period === 'week' ? 'this week' : 'this month' }
+  }
+  if (habit.period === 'day') {
+    let hit = 0
+    for (let i = 0; i < 7; i++) if (dayMet(habit, addDays(monday, i))) hit++
+    return { done: hit, target: 7, met: hit === 7, label: 'days hit' }
+  }
+  const done = totalBetween(habit, monday, sunday)
+  if (habit.period === 'week') return { done, target: habit.target, met: done >= habit.target, label: 'that week' }
+  return { done, target: null, met: false, label: 'logged that week' }
+}
