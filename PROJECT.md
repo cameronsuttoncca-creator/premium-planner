@@ -110,6 +110,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D89 | The **bucket list gets its own page, Bucket List, under Life** (after Travel); Travel keeps Trips and Places (asked for; chosen from options) | Most goals aren't about travel. One list, no copies: goals whose category mentions "travel" (like Travel & Unique Journeys) are **travel goals**: they stay on the Bucket List and also show on Travel in a "Travel goals" card, where they can be ticked off. The Next trip card and the Dashboard's Travel panel now count travel goals instead of the whole list. Saved data is unchanged (goals are still kept with travel, so no upgrade is needed); the travel import file still brings in goals. Next: brand-new Travel mock-ups. |
 | D90 | The **Travel page is laid out like a passport** (design T4, picked from four new mock-ups; no extras) | Left: a navy **passport card** ("[name]'s travels", from Settings, else "Your travels") with U.S. states of 50, countries of 195 (+ territories), the 7 continents as circles (gold when visited) and "Trips this year: N completed · $X spent" (completed trips counted by the year they end; final cost, else the estimate); **Stamps**, one per country/territory showing its continent (the app doesn't store visit years), with an Add stamp that opens Places; and the Travel goals card. Right: the **Itinerary** (upcoming trips soonest first, undated last) with a date block, status, where/days/transport/stay/who, next step, days to go, and a **cost bar** (each cost line, excursions, then what's left in green; costs written out under it); the cost tables still fold out under each trip. **Been there** lists completed and cancelled trips with the final cost and how far over/under budget. The old Next trip side card was removed. On a phone: passport, itinerary, Been there, stamps, goals in one column. Data unchanged. |
 | D91 | The **Bucket List page is laid out as "category rooms"** (design B2, picked from four new mock-ups; no extras) | A navy summary: an overall ring (% done), "N goals crossed off, M to go", a line naming the latest finished goal (by its done date) and the next open high-priority goal (in progress first), plus counts in progress and open high priority. Then one card per category (in the order they first appear; no category → "Other"), each with a coloured top edge, its own ring and "X of Y done"; goals can be ticked off there, open ones show In progress or High, done ones are crossed out with the month finished. "+ Add to [category]" opens the Add goal form with the category filled in; a dashed "+ New category" card opens it blank. Three cards across, two on narrower screens, one on a phone. Data unchanged. |
+| D92 | The **Places tab shows "what's left"** (design P3, picked from four new mock-ups; no extras) | Four cards for the U.S. Census regions (Northeast 9, Midwest 12, South 16, West 13 states), each with a ring, "X of Y states", **Been** (navy) and **Still to go · N** (dashed); tapping a state marks it visited or takes it off, so the old A–Z state grid is gone. Then a Continents card (all 7, gold circle when visited, "N countries + N territories" or "still to go") and a Countries card (chips with continent or "Territory", ✕ to remove, the same add box and duplicate check). A one-line summary sits above. Four regions across, two on narrower screens, one on a phone. Data unchanged. |
 **Small decisions Claude made (please review; easy to change):**
 - Tasks with **no due date** appear in **Upcoming → "No due date"**.
 - **Add task** on the Today page pre-fills **today's date**; on Upcoming it pre-fills **tomorrow**.
@@ -285,6 +286,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | 67b | Bucket List on its own page under Life; travel goals also show on Travel (Step 68) | ✅ Done |
 | 67c | The Travel page laid out like a passport: passport card, stamps, itinerary with cost bars, Been there (Step 69) | ✅ Done |
 | 67d | The Bucket List page as category rooms: navy summary with a ring, one card per category (Step 70) | ✅ Done |
+| 67e | The Places tab as "what's left": U.S. regions with rings, continents and countries (Step 71) | ✅ Done |
 | 68 | Ideas discussed but not approved: a phone version of the computer Financial Dashboard and Budget page | ⏳ Discuss first |
 
 ---
@@ -370,7 +372,7 @@ premium-planner/
         ├── dashLayout.js   ← old Edit Dashboard layout rules (Steps 46–50; still used to tidy saved layouts, no longer shown) (starting layout, placing tiles in rows, move, nudge, resize, heights, Line up rows, hide/show)
         ├── dashLayout.test.js ← tests for the Dashboard layout (9 checks)
         ├── look.test.js    ← tests for the Look setting (4 checks)
-        ├── travel.js       ← travel rules (trip budgets and costs, excursion discounts, countdown, next trip, bucket list totals, travel goals, states and countries counts, cost bar pieces, trips this year, the Bucket List summary line, import)
+        ├── travel.js       ← travel rules (trip budgets and costs, excursion discounts, countdown, next trip, bucket list totals, travel goals, states and countries counts, cost bar pieces, trips this year, the Bucket List summary line, U.S. regions and continent counts, import)
         ├── travel.test.js  ← tests for trips, the bucket list, places and the travel import (9 checks)
         ├── health.js       ← health log rules (one log per day, sleep hours, pace, last 7 days, chart series) and the workout routine (on/off, weekday plans, import)
         ├── health.test.js  ← tests for the health log and workout routine (11 checks)
@@ -608,12 +610,14 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 68 | Dec 10, 2026 | The bucket list moved to its own Bucket List page under Life; Travel keeps Trips and Places and shows travel goals in a card; 365 logic checks, 218 browser checks |
 | Step 69 | Dec 10, 2026 | The Travel page redesigned as a passport (design T4): passport card, country stamps, itinerary with cost bars, Been there; 369 logic checks, 218 browser checks |
 | Step 70 | Dec 10, 2026 | The Bucket List page redesigned as category rooms (design B2): a navy summary with an overall ring, one card per category with its own ring, add-to-category links; 371 logic checks, 218 browser checks |
+| Step 71 | Dec 10, 2026 | The Places tab redesigned as "what's left" (design P3): the four U.S. regions with Been / Still to go, continents and countries; 374 logic checks, 218 browser checks |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
 
 ## 7. Outstanding issues & limitations
 
+- **Places regions (Step 71):** states are grouped by the U.S. Census regions, so Delaware, Maryland and Oklahoma count as the South. D.C. and U.S. territories aren't on the state list.
 - **Bucket List rooms (Step 70):** category colours follow the order categories first appear (5 colours, then they repeat), so a colour can change if you rename or remove a category. Categories are matched by exact name, so "Travel" and "travel" make two cards.
 - **Travel passport (Step 69):** stamps show each country's continent, not when you went (the app doesn't store visit dates). "Trips this year" counts completed trips by the year they end and uses the final cost when it's entered, otherwise the estimate. Only 5 stamp colours repeat in order.
 - **Desktop redesign:** every page has its new layout (Steps 27–37). Colours: Navy & gold by default (Step 48), or Dark navy in Settings → Look.

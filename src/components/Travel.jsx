@@ -1,5 +1,6 @@
 // The Travel page (Step 44): Trips (with each trip's budget, cost lines and planned excursions,
 // like the Trip Costs sheets) and Places you've been. Also the "Next trip" card and the import preview.
+// Step 71: the Places tab shows the four U.S. regions (been / still to go), continents and countries.
 // Step 70: the Bucket List page has a navy summary and one card ("room") per category, each with a ring.
 // Step 69: the Trips tab is laid out like a passport (passport card, country stamps and travel goals
 // on the left; an itinerary and "Been there" on the right). The old "Next trip" side card is gone.
@@ -16,8 +17,9 @@ import {
   CONTINENTS,
   SOVEREIGN_COUNTRIES,
   TRIP_STATUSES,
-  US_STATES,
   CONTINENT_CODES,
+  continentCounts,
+  regionProgress,
   bucketHeadline,
   bucketSummary,
   excursionCost,
@@ -33,7 +35,6 @@ import {
   travelYear,
 } from "../lib/travel";
 import { useNarrowScreen, wideScreen } from "../hooks/useNarrowScreen";
-import { Stat } from "./Budget";
 import { CloseIcon, PlusIcon } from "./Icons";
 import { ConfirmDialog, Modal } from "./Modal";
 
@@ -1424,8 +1425,11 @@ function BucketForm({ item, category = "", today, onSave, onDelete, onClose }) {
 
 // ---------- Places ----------
 
+/** Step 71: "what's left": the four U.S. regions (tap a state to mark it), then continents and countries. */
 function PlacesTab({ places, actions }) {
   const s = placesSummary(places);
+  const regions = regionProgress(places.states);
+  const continents = continentCounts(places.countries);
   const [name, setName] = useState("");
   const [continent, setContinent] = useState(CONTINENTS[0]);
   const [territory, setTerritory] = useState(false);
@@ -1444,132 +1448,165 @@ function PlacesTab({ places, actions }) {
     setTerritory(false);
     setError("");
   };
+  const stateButton = (st, been) => (
+    <li key={st}>
+      <button
+        type="button"
+        className={`place-state ${been ? "is-visited" : ""}`}
+        aria-pressed={been}
+        onClick={() => actions.toggleState(st)}
+      >
+        {st}
+      </button>
+    </li>
+  );
   return (
-    <>
-      <section className="bill-stats" aria-label="Places at a glance">
-        <Stat
-          label="U.S. states"
-          value={`${s.states} of 50`}
-          testId="stat-states"
-        />
-        <Stat
-          label="Countries"
-          value={`${s.countries} of ${SOVEREIGN_COUNTRIES}`}
-          testId="stat-countries"
-        />
-        <Stat
-          label="Continents"
-          value={`${s.continents.length} of 7`}
-          testId="stat-continents"
-        />
-      </section>
-
-      <section
-        className="task-section"
-        aria-labelledby="places-countries-title"
-        data-testid="places-countries"
-      >
-        <h2 className="section-title" id="places-countries-title">
-          Countries &amp; territories{" "}
-          <span className="section-count">{places.countries.length}</span>
-        </h2>
-        <p className="card-text">
-          {s.continents.length
-            ? `Continents: ${s.continents.join(", ")}.`
-            : "No countries yet."}
-          {s.territories
-            ? ` Territories (like the Cayman Islands) count as places, not countries: ${s.territories}.`
-            : ""}
-        </p>
-        {places.countries.length > 0 && (
-          <ul className="place-chips">
-            {places.countries.map((c) => (
-              <li
-                key={c.name}
-                className="place-chip"
-                data-testid="country-chip"
-              >
-                <span>
-                  {c.name}
-                  <span className="place-chip-sub">
-                    {c.territory ? `${c.continent} · territory` : c.continent}
-                  </span>
-                </span>
-                <button
-                  type="button"
-                  className="icon-button"
-                  onClick={() => actions.removeCountry(c.name)}
-                  aria-label={`Remove ${c.name}`}
-                >
-                  <CloseIcon size={12} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <form className="place-add" onSubmit={add} noValidate>
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => (setName(e.target.value), setError(""))}
-            placeholder="Country visited"
-            aria-label="Country visited"
-            maxLength={80}
-          />
-          <select
-            value={continent}
-            onChange={(e) => setContinent(e.target.value)}
-            aria-label="Continent"
+    <div className="places-tab">
+      <p className="places-intro" data-testid="places-intro">
+        <span data-testid="stat-states">{s.states} of 50 states</span> ·{" "}
+        <span data-testid="stat-countries">
+          {s.countries} of {SOVEREIGN_COUNTRIES} countries
+          {s.territories ? ` + ${plural(s.territories, "territory", "territories")}` : ""}
+        </span>{" "}
+        · <span data-testid="stat-continents">{s.continents.length} of 7 continents</span>. Tap a state to mark it
+        visited, or tap it again to take it off.
+      </p>
+      <div className="places-regions" data-testid="places-states">
+        {regions.map((r, i) => (
+          <section
+            key={r.name}
+            className={`dash-card place-region is-r${i}`}
+            aria-label={r.name}
+            data-testid="place-region"
           >
-            {CONTINENTS.map((k) => (
-              <option key={k} value={k}>
-                {k}
-              </option>
-            ))}
-          </select>
-          <label className="checkbox-inline">
-            <input
-              type="checkbox"
-              checked={territory}
-              onChange={(e) => setTerritory(e.target.checked)}
-            />{" "}
-            Territory
-          </label>
-          <button type="submit" className="button button-ghost button-small">
-            <PlusIcon size={14} /> Add
-          </button>
-        </form>
-        {error && (
-          <p className="field-error" role="alert">
-            {error}
-          </p>
-        )}
-      </section>
+            <header className="place-region-head">
+              <Ring pct={r.percent} size={72} stroke={7} />
+              <div>
+                <h2>{r.name}</h2>
+                <span className="section-count" data-testid="place-region-count">
+                  {r.been.length} of {r.total} states
+                </span>
+              </div>
+            </header>
+            <p className="place-region-label">Been</p>
+            {r.been.length ? (
+              <ul className="place-states" data-testid="place-region-been">
+                {r.been.map((st) => stateButton(st, true))}
+              </ul>
+            ) : (
+              <p className="place-none">None yet</p>
+            )}
+            <p className="place-region-label">
+              {r.left.length ? `Still to go · ${r.left.length}` : "Every state visited"}
+            </p>
+            {r.left.length > 0 && (
+              <ul className="place-states" data-testid="place-region-left">
+                {r.left.map((st) => stateButton(st, false))}
+              </ul>
+            )}
+          </section>
+        ))}
+      </div>
 
-      <section
-        className="task-section"
-        aria-labelledby="places-states-title"
-        data-testid="places-states"
-      >
-        <h2 className="section-title" id="places-states-title">
-          U.S. states <span className="section-count">{s.states}</span>
-        </h2>
-        <p className="card-text">Tap a state to mark it visited (or not).</p>
-        <div className="state-grid">
-          {US_STATES.map((st) => (
-            <button
-              key={st}
-              type="button"
-              className={`state-chip ${places.states.includes(st) ? "is-visited" : ""}`}
-              aria-pressed={places.states.includes(st)}
-              onClick={() => actions.toggleState(st)}
+      <div className="places-world">
+        <section className="dash-card" aria-labelledby="places-continents-title" data-testid="places-continents">
+          <header className="dash-card-head">
+            <h2 id="places-continents-title">Continents</h2>
+            <span className="section-count">{s.continents.length} of 7</span>
+          </header>
+          <ul className="place-continents">
+            {continents.map((c) => {
+              const been = c.countries + c.territories > 0;
+              return (
+                <li key={c.name} className={been ? "is-on" : undefined} data-testid="place-continent">
+                  <span className="place-continent-code" aria-hidden="true">{c.code}</span>
+                  <span className="place-continent-name">{c.name}</span>
+                  <span className="place-continent-count">
+                    {been
+                      ? [
+                          c.countries && plural(c.countries, "country", "countries"),
+                          c.territories && plural(c.territories, "territory", "territories"),
+                        ]
+                          .filter(Boolean)
+                          .join(" + ")
+                      : "still to go"}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+
+        <section className="dash-card" aria-labelledby="places-countries-title" data-testid="places-countries">
+          <header className="dash-card-head">
+            <h2 id="places-countries-title">Countries</h2>
+            <span className="section-count">
+              {s.countries} of {SOVEREIGN_COUNTRIES}
+              {s.territories ? ` · ${plural(s.territories, "territory", "territories")}` : ""}
+            </span>
+          </header>
+          {places.countries.length > 0 ? (
+            <ul className="place-chips">
+              {places.countries.map((c) => (
+                <li key={c.name} className="place-chip" data-testid="country-chip">
+                  <span>
+                    {c.name}
+                    <span className="place-chip-sub">{c.territory ? "Territory" : c.continent}</span>
+                  </span>
+                  <button
+                    type="button"
+                    className="icon-button"
+                    onClick={() => actions.removeCountry(c.name)}
+                    aria-label={`Remove ${c.name}`}
+                  >
+                    <CloseIcon size={12} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="dash-empty">No countries yet. Add the first one below.</p>
+          )}
+          <form className="place-add" onSubmit={add} noValidate>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => (setName(e.target.value), setError(""))}
+              placeholder="Country visited"
+              aria-label="Country visited"
+              maxLength={80}
+            />
+            <select
+              value={continent}
+              onChange={(e) => setContinent(e.target.value)}
+              aria-label="Continent"
             >
-              {st}
+              {CONTINENTS.map((k) => (
+                <option key={k} value={k}>
+                  {k}
+                </option>
+              ))}
+            </select>
+            <label className="checkbox-inline">
+              <input
+                type="checkbox"
+                checked={territory}
+                onChange={(e) => setTerritory(e.target.checked)}
+              />{" "}
+              Territory
+            </label>
+            <button type="submit" className="button button-ghost button-small">
+              <PlusIcon size={14} /> Add
             </button>
-          ))}
-        </div>
-      </section>
-    </>
+          </form>
+          {error && (
+            <p className="field-error" role="alert">
+              {error}
+            </p>
+          )}
+        </section>
+      </div>
+    </div>
   );
 }
 

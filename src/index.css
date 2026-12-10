@@ -15452,3 +15452,188 @@ span.of-card-title {
     min-height: 96px;
   }
 }
+
+/* ==========================================================================
+   STEP 71: the Places tab — the four U.S. regions (been / still to go),
+   then continents and countries
+   ========================================================================== */
+
+.places-tab {
+  --b-serif: var(--font-serif, var(--font));
+  --b-track: var(--surface-2);
+  --b-ink: var(--text);
+  display: grid;
+  gap: 18px;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+:root[data-look='wealth'] .places-tab {
+  --b-track: #ece5d6;
+}
+
+.places-intro {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.places-regions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.place-region.is-r0 { --ring: var(--accent); }
+.place-region.is-r1 { --ring: var(--gold, #d4b06a); }
+.place-region.is-r2 { --ring: var(--success); }
+.place-region.is-r3 { --ring: #7b93bd; }
+
+:root[data-look='wealth'] .place-region.is-r0 { --ring: #14213d; }
+:root[data-look='wealth'] .place-region.is-r3 { --ring: #3b4d75; }
+
+.place-region-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 6px;
+}
+
+.place-region-head h2 {
+  margin: 0;
+  font-family: var(--b-serif);
+  font-size: 20px;
+  font-weight: 400;
+}
+
+.place-region-head .section-count {
+  padding: 0;
+  background: none;
+  font-size: 12.5px;
+}
+
+.place-region-label {
+  margin: 14px 0 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold-text, var(--accent));
+}
+
+.place-none {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.place-states {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.place-state {
+  min-height: 26px;
+  padding: 3px 8px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.place-state:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.place-state.is-visited {
+  border: 1px solid var(--sidebar);
+  background: var(--sidebar);
+  color: #f3ecdc;
+}
+
+:root:not([data-look='wealth']) .place-state.is-visited {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #0e1830;
+}
+
+.places-world {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+.place-continents {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.place-continents li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.place-continents li:first-child {
+  border-top: 0;
+}
+
+.place-continent-code {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.place-continents li.is-on .place-continent-code {
+  border-color: var(--gold, #d4b06a);
+  background: var(--gold, #d4b06a);
+  color: #14213d;
+}
+
+.place-continent-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.place-continent-count {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.place-continents li.is-on .place-continent-count {
+  color: var(--text);
+}
+
+@media (max-width: 1180px) {
+  .places-regions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .places-regions,
+  .places-world {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+}

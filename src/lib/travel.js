@@ -418,3 +418,31 @@ export function bucketHeadline(items) {
   const next = high.find((i) => i.status === 'in-progress') ?? high[0] ?? null
   return { latest, next, highOpen: high.length }
 }
+
+// ---------- The Places tab: "what's left" (Step 71) ----------
+
+/** The U.S. Census Bureau's four regions (50 states; D.C. isn't on the list). */
+export const US_REGIONS = [
+  { name: 'Northeast', states: ['Connecticut', 'Maine', 'Massachusetts', 'New Hampshire', 'New Jersey', 'New York', 'Pennsylvania', 'Rhode Island', 'Vermont'] },
+  { name: 'Midwest', states: ['Illinois', 'Indiana', 'Iowa', 'Kansas', 'Michigan', 'Minnesota', 'Missouri', 'Nebraska', 'North Dakota', 'Ohio', 'South Dakota', 'Wisconsin'] },
+  { name: 'South', states: ['Alabama', 'Arkansas', 'Delaware', 'Florida', 'Georgia', 'Kentucky', 'Louisiana', 'Maryland', 'Mississippi', 'North Carolina', 'Oklahoma', 'South Carolina', 'Tennessee', 'Texas', 'Virginia', 'West Virginia'] },
+  { name: 'West', states: ['Alaska', 'Arizona', 'California', 'Colorado', 'Hawaii', 'Idaho', 'Montana', 'Nevada', 'New Mexico', 'Oregon', 'Utah', 'Washington', 'Wyoming'] },
+]
+
+/** Each region: { name, been: [state], left: [state], total, percent } (states A–Z). */
+export function regionProgress(visited) {
+  return US_REGIONS.map((r) => {
+    const been = r.states.filter((s) => visited.includes(s))
+    return { name: r.name, been, left: r.states.filter((s) => !visited.includes(s)), total: r.states.length, percent: Math.round((been.length / r.states.length) * 100) }
+  })
+}
+
+/** Each of the 7 continents: { name, code, countries, territories } (sovereign countries and territories counted apart). */
+export function continentCounts(countries) {
+  return CONTINENTS.map((name) => ({
+    name,
+    code: CONTINENT_CODES[name],
+    countries: countries.filter((c) => c.continent === name && !c.territory).length,
+    territories: countries.filter((c) => c.continent === name && c.territory).length,
+  }))
+}

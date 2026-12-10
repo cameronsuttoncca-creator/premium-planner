@@ -2682,9 +2682,16 @@ await step('Places: tick states and add countries; territories and continents ar
   await page.getByRole('button', { name: 'Ohio', exact: true }).click()
   await page.getByRole('button', { name: 'Ohio', exact: true }).click()
   assert.equal(await page.getByRole('button', { name: 'Texas', exact: true }).getAttribute('aria-pressed'), 'true')
+  // Step 71: states sit in their Census region, under Been or Still to go.
+  const south = page.getByRole('region', { name: 'South', exact: true })
+  assert.equal(await south.getByTestId('place-region-count').textContent(), '1 of 16 states')
+  assert.deepEqual(await south.getByTestId('place-region-been').locator('button').allTextContents(), ['Texas'])
+  assert.match(await south.textContent(), /Still to go · 15/)
+  assert.deepEqual(await page.getByTestId('place-region').locator('h2').allTextContents(), ['Northeast', 'Midwest', 'South', 'West'])
+  assert.equal(await page.getByRole('region', { name: 'Midwest', exact: true }).getByTestId('place-region-count').textContent(), '0 of 12 states', 'Ohio was ticked and unticked')
   const addCountry = async (name, continent, territory) => {
     await page.getByLabel('Country visited').fill(name)
-    await page.getByLabel('Continent').selectOption(continent)
+    await page.getByLabel('Continent', { exact: true }).selectOption(continent)
     if (territory) await page.getByRole('checkbox', { name: 'Territory' }).check()
     await page.getByTestId('places-countries').getByRole('button', { name: 'Add' }).click()
   }
@@ -2695,6 +2702,7 @@ await step('Places: tick states and add countries; territories and continents ar
   assert.match(await page.getByTestId('stat-states').textContent(), /1 of 50/)
   assert.match(await page.getByTestId('stat-countries').textContent(), /1 of 195/)
   assert.match(await page.getByTestId('stat-continents').textContent(), /2 of 7/)
+  assert.deepEqual(await page.getByTestId('place-continent').filter({ has: page.locator('.place-continent-count', { hasNotText: 'still to go' }) }).allTextContents(), ['NANorth America1 territory', 'EUEurope1 country'])
   assert.deepEqual((await storedTravel()).places.states, ['Texas'])
   await page.getByRole('button', { name: 'Remove Test Isle' }).click()
   assert.match(await page.getByTestId('stat-continents').textContent(), /1 of 7/)

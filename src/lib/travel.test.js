@@ -23,6 +23,10 @@ import {
   tripMoney,
   updateTrip,
   CONTINENT_CODES,
+  US_REGIONS,
+  US_STATES,
+  continentCounts,
+  regionProgress,
   bucketHeadline,
   CONTINENTS,
   tripCostBar,
@@ -243,5 +247,33 @@ describe('the Bucket List summary line (Step 70)', () => {
   })
   it('has nothing to name on an empty list', () => {
     expect(bucketHeadline([])).toEqual({ latest: null, next: null, highOpen: 0 })
+  })
+})
+
+describe('the Places tab (Step 71)', () => {
+  it('splits the 50 states into the four Census regions, once each', () => {
+    const all = US_REGIONS.flatMap((r) => r.states)
+    expect(all.length).toBe(50)
+    expect([...all].sort()).toEqual([...US_STATES].sort())
+  })
+  it('shows what has been visited and what is left in each region', () => {
+    const r = regionProgress(['Texas', 'Ohio', 'Florida', 'Utah'])
+    expect(r.map((x) => [x.name, x.been.length, x.left.length, x.percent])).toEqual([
+      ['Northeast', 0, 9, 0],
+      ['Midwest', 1, 11, 8],
+      ['South', 2, 14, 13],
+      ['West', 1, 12, 8],
+    ])
+    expect(r[2].been).toEqual(['Florida', 'Texas'])
+  })
+  it('counts countries and territories per continent', () => {
+    const c = continentCounts([
+      { name: 'Mexico', continent: 'North America', territory: false },
+      { name: 'Cayman Islands', continent: 'North America', territory: true },
+      { name: 'Italy', continent: 'Europe', territory: false },
+    ])
+    expect(c.length).toBe(7)
+    expect(c[0]).toEqual({ name: 'North America', code: 'NA', countries: 1, territories: 1 })
+    expect(c.find((x) => x.name === 'Asia')).toEqual({ name: 'Asia', code: 'AS', countries: 0, territories: 0 })
   })
 })
