@@ -15156,3 +15156,299 @@ span.of-card-title {
     margin-left: auto;
   }
 }
+
+/* ==========================================================================
+   STEP 70: the Bucket List page as "category rooms" — a navy summary with an
+   overall ring, then one card per category with its own ring
+   ========================================================================== */
+
+.bucket-view {
+  --b-serif: var(--font-serif, var(--font));
+  --b-track: var(--surface-2);
+  --b-ink: var(--text);
+  --c0: var(--danger);
+  --c1: var(--accent);
+  --c2: var(--gold, #d4b06a);
+  --c3: var(--success);
+  --c4: #7b93bd;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+:root[data-look='wealth'] .bucket-view {
+  --b-track: #ece5d6;
+  --c0: #9b2c2c;
+  --c1: #14213d;
+  --c3: #2f6b4f;
+  --c4: #3b4d75;
+}
+
+.bucket-ring-track {
+  stroke: var(--b-track);
+}
+
+.bucket-ring-fill {
+  stroke: var(--ring, var(--c2));
+}
+
+.bucket-ring text {
+  fill: var(--b-ink);
+  font-family: var(--b-serif);
+}
+
+/* The navy summary */
+.bucket-hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 26px;
+  align-items: center;
+  margin-bottom: 18px;
+  padding: 22px 26px;
+  border-radius: 12px;
+  background: var(--sidebar);
+  color: #f3ecdc;
+}
+
+:root:not([data-look='wealth']) .bucket-hero {
+  border: 1px solid var(--border-strong);
+}
+
+.bucket-hero-ring {
+  display: grid;
+  padding: 6px;
+  border-radius: 50%;
+  background: #fffdf8;
+  --b-ink: #14213d;
+  --b-track: #ece5d6;
+  --ring: #b08d57;
+}
+
+.bucket-hero-eyebrow {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--gold, #d4b06a);
+}
+
+.bucket-hero-title {
+  margin: 6px 0 4px;
+  font-family: var(--b-serif);
+  font-size: 30px;
+  font-weight: 400;
+  color: #f3ecdc;
+}
+
+.bucket-hero-line {
+  margin: 0;
+  font-size: 14px;
+  color: #b3bccd;
+}
+
+.bucket-hero-stats {
+  display: flex;
+  gap: 26px;
+  margin: 0;
+}
+
+.bucket-hero-stats div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.bucket-hero-stats dd {
+  margin: 0;
+  font-family: var(--b-serif);
+  font-size: 26px;
+  color: #f3ecdc;
+}
+
+.bucket-hero-stats dt {
+  font-size: 12.5px;
+  color: #b3bccd;
+}
+
+/* The rooms */
+.bucket-rooms {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.bucket-room {
+  border-top: 4px solid var(--ring);
+}
+
+.bucket-room.is-c0 { --ring: var(--c0); }
+.bucket-room.is-c1 { --ring: var(--c1); }
+.bucket-room.is-c2 { --ring: var(--c2); }
+.bucket-room.is-c3 { --ring: var(--c3); }
+.bucket-room.is-c4 { --ring: var(--c4); }
+
+.bucket-room-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 8px;
+}
+
+.bucket-room-title {
+  min-width: 0;
+}
+
+.bucket-room-title h2 {
+  margin: 0;
+  font-family: var(--b-serif);
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.bucket-room-title .section-count {
+  padding: 0;
+  background: none;
+  font-size: 12px;
+}
+
+.bucket-room-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bucket-room .bucket-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.bucket-room .bucket-row .bill-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.bucket-room .bucket-row .bill-name:hover {
+  color: var(--accent);
+}
+
+.bucket-row-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.bucket-row-place {
+  margin-left: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.bucket-room .bucket-row.is-done .bill-name {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.bucket-row-when {
+  flex: none;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.chip-tag.is-soon {
+  background: color-mix(in srgb, var(--gold, #d4b06a) 18%, transparent);
+  color: var(--gold-text, #d4b06a);
+}
+
+.bucket-room-add {
+  margin-top: 8px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold-text, var(--accent));
+  cursor: pointer;
+  text-align: left;
+}
+
+.bucket-room-add:hover {
+  text-decoration: underline;
+}
+
+.bucket-room-new {
+  display: grid;
+  place-content: center;
+  gap: 4px;
+  min-height: 180px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.bucket-room-new span {
+  font-family: var(--b-serif);
+  font-size: 20px;
+}
+
+.bucket-room-new small {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.bucket-room-new:hover {
+  border-color: var(--accent);
+}
+
+@media (max-width: 1180px) {
+  .bucket-rooms {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .bucket-rooms {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .bucket-hero {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 16px;
+    padding: 18px;
+  }
+
+  .bucket-hero-ring svg {
+    width: 72px;
+    height: 72px;
+  }
+
+  .bucket-hero-title {
+    font-size: 22px;
+  }
+
+  .bucket-hero-stats {
+    grid-column: 1 / -1;
+  }
+
+  .bucket-room-new {
+    min-height: 96px;
+  }
+}

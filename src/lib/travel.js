@@ -403,3 +403,18 @@ export function travelYear(trips, today) {
   const spent = cents(done.reduce((n, t) => { const m = tripMoney(t); return n + (m.final ?? m.estimated) }, 0))
   return { completed: done.length, spent }
 }
+
+// ---------- The Bucket List page as category rooms (Step 70) ----------
+
+/**
+ * The navy summary's line: { latest (the goal finished most recently, by its done date), next (the first open
+ * high-priority goal: in progress first), highOpen (open high-priority goals) }.
+ */
+export function bucketHeadline(items) {
+  const latest = items
+    .filter((i) => i.status === 'done' && i.doneOn)
+    .sort((a, b) => (a.doneOn < b.doneOn ? 1 : a.doneOn > b.doneOn ? -1 : 0))[0] ?? null
+  const high = items.filter((i) => i.status !== 'done' && i.priority === 'high')
+  const next = high.find((i) => i.status === 'in-progress') ?? high[0] ?? null
+  return { latest, next, highOpen: high.length }
+}

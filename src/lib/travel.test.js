@@ -23,6 +23,7 @@ import {
   tripMoney,
   updateTrip,
   CONTINENT_CODES,
+  bucketHeadline,
   CONTINENTS,
   tripCostBar,
   travelYear,
@@ -223,5 +224,24 @@ describe('the Travel page as a passport (Step 69)', () => {
   })
   it('has a short mark for every continent', () => {
     expect(Object.keys(CONTINENT_CODES).sort()).toEqual([...CONTINENTS].sort())
+  })
+})
+
+describe('the Bucket List summary line (Step 70)', () => {
+  const g = (title, status, priority, doneOn = null) => ({ title, status, priority, doneOn })
+  it('names the latest finished goal and the next high-priority one', () => {
+    const items = [
+      g('Skydive', 'not-started', 'high'),
+      g('Zip line', 'done', 'medium', '2026-03-02'),
+      g('Swim', 'done', 'medium', '2026-10-05'),
+      g('No date', 'done', 'high'),
+      g('Northern lights', 'in-progress', 'high'),
+      g('Balloon', 'not-started', 'low'),
+    ]
+    const h = bucketHeadline(items)
+    expect([h.latest.title, h.next.title, h.highOpen]).toEqual(['Swim', 'Northern lights', 2])
+  })
+  it('has nothing to name on an empty list', () => {
+    expect(bucketHeadline([])).toEqual({ latest: null, next: null, highOpen: 0 })
   })
 })

@@ -1,5 +1,6 @@
 // The Travel page (Step 44): Trips (with each trip's budget, cost lines and planned excursions,
 // like the Trip Costs sheets) and Places you've been. Also the "Next trip" card and the import preview.
+// Step 70: the Bucket List page has a navy summary and one card ("room") per category, each with a ring.
 // Step 69: the Trips tab is laid out like a passport (passport card, country stamps and travel goals
 // on the left; an itinerary and "Been there" on the right). The old "Next trip" side card is gone.
 // Step 68: the bucket list moved to its own page (BucketListView, under Life). Its travel goals
@@ -17,6 +18,7 @@ import {
   TRIP_STATUSES,
   US_STATES,
   CONTINENT_CODES,
+  bucketHeadline,
   bucketSummary,
   excursionCost,
   groupBucket,
@@ -235,10 +237,16 @@ export function BucketListView({ items, now, actions }) {
           <PlusIcon size={16} /> <span className="fab-label">Add goal</span>
         </button>
       </header>
-      <BucketTab items={items} onEdit={(item) => setItemForm({ item })} onToggle={actions.toggleItem} />
+      <BucketTab
+        items={items}
+        onEdit={(item) => setItemForm({ item })}
+        onToggle={actions.toggleItem}
+        onAdd={(category) => setItemForm({ category })}
+      />
       {itemForm && (
         <BucketForm
           item={itemForm.item}
+          category={itemForm.category}
           today={today}
           onClose={() => setItemForm(null)}
           onSave={(fields) => {
@@ -1100,51 +1108,112 @@ function TripForm({ trip, onSave, onDelete, onClose }) {
 
 // ---------- Bucket list ----------
 
-function BucketTab({ items, onEdit, onToggle }) {
+/** A progress ring (for the Bucket List): the percent in the middle. */
+function Ring({ pct, size = 58, stroke = 6, className = "" }) {
+  const r = (size - stroke) / 2;
+  const len = 2 * Math.PI * r;
+  return (
+    <svg
+      className={`bucket-ring ${className}`}
+      width={size}
+      height={size}
+      viewBox={`0 0 ${size} ${size}`}
+      aria-hidden="true"
+    >
+      <circle className="bucket-ring-track" cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} />
+      {pct > 0 && (
+        <circle
+          className="bucket-ring-fill"
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={`${(len * Math.min(pct, 100)) / 100} ${len}`}
+          transform={`rotate(-90 ${size / 2} ${size / 2})`}
+        />
+      )}
+      <text x="50%" y="52%" textAnchor="middle" dominantBaseline="middle" fontSize={size / 4.2}>
+        {pct}%
+      </text>
+    </svg>
+  );
+}
+
+const monthYear = (key) => fmt(key, { month: "short", year: "numeric" });
+
+/** Step 70: a navy summary, then one card ("room") per category with its own ring. */
+function BucketTab({ items, onEdit, onToggle, onAdd }) {
   const s = bucketSummary(items);
+  const h = bucketHeadline(items);
+  const line = [
+    h.latest && `Latest: ${h.latest.title} (${monthYear(h.latest.doneOn)})`,
+    h.next && `next up: ${h.next.title} (high priority)`,
+  ].filter(Boolean);
   return (
     <>
-      <section className="bill-stats bucket-stats" aria-label="Bucket list at a glance">
-        <Stat label="Goals" value={s.total} testId="stat-bucket-total" />
-        <Stat
-          label="Done"
-          value={s.done}
-          tone="success"
-          testId="stat-bucket-done"
-        />
-        <Stat
-          label="In progress"
-          value={s.inProgress}
-          testId="stat-bucket-progress"
-        />
-        <Stat
-          label="Complete"
-          value={`${s.percent}%`}
-          testId="stat-bucket-percent"
-        />
+      <section className="bucket-hero" aria-label="Bucket list at a glance" data-testid="bucket-hero">
+        <span className="bucket-hero-ring" data-testid="stat-bucket-percent">
+          <Ring pct={s.percent} size={96} stroke={9} />
+        </span>
+        <div className="bucket-hero-text">
+          <p className="bucket-hero-eyebrow">Your bucket list</p>
+          <h2 className="bucket-hero-title" data-testid="bucket-hero-title">
+            {s.total === 0
+              ? "Nothing on your list yet"
+              : s.done === s.total
+                ? `All ${plural(s.total, "goal")} crossed off`
+                : `${plural(s.done, "goal")} crossed off, ${s.total - s.done} to go`}
+          </h2>
+          {line.length > 0 && (
+            <p className="bucket-hero-line" data-testid="bucket-hero-line">
+              {line.join(" · ")}
+            </p>
+          )}
+        </div>
+        <dl className="bucket-hero-stats">
+          <div data-testid="stat-bucket-progress">
+            <dt>in progress</dt>
+            <dd>{s.inProgress}</dd>
+          </div>
+          <div data-testid="stat-bucket-high">
+            <dt>high priority</dt>
+            <dd>{h.highOpen}</dd>
+          </div>
+        </dl>
       </section>
-      {items.length === 0 ? (
+      {items.length === 0 && (
         <p className="empty-state">
           No goals yet. Add experiences, places and milestones you want to
           reach.
         </p>
-      ) : (
-        groupBucket(items).map((g) => (
-          <section
-            key={g.name}
-            className="task-section"
-            aria-label={g.name}
-            data-testid="bucket-group"
-          >
-            <h2 className="section-title">
-              {g.name} <span className="section-count">{g.items.length}</span>
-            </h2>
-            <div className="bill-table-wrap">
-              <ul className="bill-list">
+      )}
+      <div className="bucket-rooms">
+        {groupBucket(items).map((g, gi) => {
+          const done = g.items.filter((i) => i.status === "done").length;
+          const pct = Math.round((done / g.items.length) * 100);
+          return (
+            <section
+              key={g.name}
+              className={`dash-card bucket-room is-c${gi % 5}`}
+              aria-label={g.name}
+              data-testid="bucket-group"
+            >
+              <header className="bucket-room-head">
+                <Ring pct={pct} />
+                <div className="bucket-room-title">
+                  <h2>{g.name}</h2>
+                  <span className="section-count" data-testid="bucket-group-count">
+                    {done} of {g.items.length} done
+                  </span>
+                </div>
+              </header>
+              <ul className="bucket-room-list">
                 {g.items.map((item) => (
                   <li
                     key={item.id}
-                    className={`bill-row bucket-row ${item.status === "done" ? "is-paid" : ""}`}
+                    className={`bucket-row ${item.status === "done" ? "is-done" : ""}`}
                     data-testid="bucket-row"
                   >
                     <input
@@ -1154,7 +1223,7 @@ function BucketTab({ items, onEdit, onToggle }) {
                       onChange={() => onToggle(item.id)}
                       aria-label={`Done: ${item.title}`}
                     />
-                    <span className="sub-name">
+                    <span className="bucket-row-name">
                       <button
                         type="button"
                         className="bill-name"
@@ -1162,37 +1231,42 @@ function BucketTab({ items, onEdit, onToggle }) {
                       >
                         {item.title}
                       </button>
-                      <span className="sub-detail">
-                        {[
-                          item.status === "in-progress" && "In progress",
-                          item.location,
-                          item.doneOn &&
-                            `Done ${fmt(item.doneOn, { month: "short", day: "numeric", year: "numeric" })}`,
-                          item.notes,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </span>
+                      {item.location && <span className="bucket-row-place">{item.location}</span>}
                     </span>
-                    <span className={`bucket-priority is-${item.priority}`}>
-                      {label(BUCKET_PRIORITIES, item.priority)}
-                    </span>
+                    {item.status === "done" ? (
+                      item.doneOn && <span className="bucket-row-when">{monthYear(item.doneOn)}</span>
+                    ) : item.status === "in-progress" ? (
+                      <span className="chip-tag is-soon">In progress</span>
+                    ) : item.priority === "high" ? (
+                      <span className="chip-tag is-bad">High</span>
+                    ) : null}
                   </li>
                 ))}
               </ul>
-            </div>
-          </section>
-        ))
-      )}
+              <button
+                type="button"
+                className="bucket-room-add"
+                onClick={() => onAdd(g.name === "Other" ? "" : g.name)}
+              >
+                + Add to {g.name}
+              </button>
+            </section>
+          );
+        })}
+        <button type="button" className="bucket-room-new" onClick={() => onAdd("")}>
+          <span>+ New category</span>
+          <small>Type any category when you add a goal</small>
+        </button>
+      </div>
     </>
   );
 }
 
-function BucketForm({ item, today, onSave, onDelete, onClose }) {
+function BucketForm({ item, category = "", today, onSave, onDelete, onClose }) {
   const editing = Boolean(item);
   const [f, setF] = useState(() => ({
     title: item?.title ?? "",
-    category: item?.category ?? "",
+    category: item?.category ?? category,
     priority: item?.priority ?? "medium",
     status: item?.status ?? "not-started",
     location: item?.location ?? "",
