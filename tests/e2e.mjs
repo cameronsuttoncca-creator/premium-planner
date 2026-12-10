@@ -119,17 +119,16 @@ await step('Overdue, upcoming and undated tasks go to the right place', async ()
   await addTask({ title: 'Book dentist', due: plus(4), category: 'Health & Fitness' })
   await addTask({ title: 'Plan summer trip', due: plus(30) })
   await addTask({ title: 'Someday idea', due: '' })
-  const overdue = page.locator('.task-section', { has: page.getByRole('heading', { name: /Overdue/ }) })
-  assert.match(await overdue.textContent(), /Renew registration/)
-  assert.match(await overdue.textContent(), /3 days overdue/)
+  const overdue = await page.getByTestId('task').filter({ hasText: 'Renew registration' }).first().textContent()
+  assert.match(overdue, /3 days overdue/)
+  assert.match(await page.getByTestId('today-list').locator('[data-testid=task]').first().textContent(), /Renew registration/, 'late tasks come first')
   assert.equal(await tasks().count(), 4) // 3 today + 1 overdue
   assert.match(await page.locator('.nav-item', { hasText: 'Today' }).textContent(), /4/)
 })
 
 await step('Complete a task: moves to Completed today and updates progress', async () => {
   await page.getByRole('button', { name: 'Mark "Pay music streaming" as done' }).click()
-  const done = page.locator('.task-section', { has: page.getByRole('heading', { name: /Completed today/ }) })
-  assert.match(await done.textContent(), /Pay music streaming/)
+  assert.match(await page.getByTestId('task').filter({ hasText: 'Pay music streaming' }).getAttribute('data-group'), /done/)
   assert.equal(await page.getByTestId('stat-done').locator('.dash-hero-value').textContent(), '1 of 4')
   await page.screenshot({ path: `${OUT}/02-today-with-tasks.png` })
 })
@@ -310,6 +309,9 @@ const lifePanel = (name) => page.getByTestId('life-panel').filter({ has: page.ge
 const goDashboard = () => page.locator('.nav-item', { hasText: 'Dashboard' }).first().click()
 const deskAgain = () => page.setViewportSize({ width: 1280, height: 820 })
 const section = (name) => page.locator('.task-section', { has: page.getByRole('heading', { name: new RegExp(`^${name}`) }) })
+// Today (Step 75) is one list; each row says which group it's in: overdue, today or done.
+const todayRows = (group) => page.getByTestId('today-list').locator(`[data-testid=task][data-group=${group}]`)
+const rowsText = async (rows) => (await rows.allTextContents()).join(' | ')
 
 async function deleteAll(title) {
   for (const view of ['Today', 'Upcoming']) {
@@ -330,13 +332,13 @@ await step('Repeat: add a monthly task (overdue) and it shows "Monthly"', async 
   await page.getByText('When you complete this task, the next one is added right away.').waitFor()
   await page.screenshot({ path: `${OUT}/10-repeat-form.png` })
   await page.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
-  assert.match(await section('Overdue').textContent(), /Pay rent/)
+  assert.match(await rowsText(todayRows('overdue')), /Pay rent/)
   assert.match(await taskByTitle('Pay rent').textContent(), /Monthly/)
 })
 
 await step('Repeat: completing it adds next month\'s copy right away', async () => {
   await page.getByRole('button', { name: 'Mark "Pay rent" as done' }).click()
-  assert.match(await section('Completed today').textContent(), /Pay rent/)
+  assert.match(await rowsText(todayRows('done')), /Pay rent/)
   await goTo('Upcoming')
   assert.equal(await taskByTitle('Pay rent').count(), 1)
   assert.match(await taskByTitle('Pay rent').textContent(), /Monthly/)
@@ -354,7 +356,7 @@ await step('Repeat: completing it adds next month\'s copy right away', async () 
 await step('Repeat: unticking by mistake removes the copy again', async () => {
   await goTo('Today')
   await page.getByRole('button', { name: 'Mark "Pay rent" as not done' }).click()
-  assert.match(await section('Overdue').textContent(), /Pay rent/)
+  assert.match(await rowsText(todayRows('overdue')), /Pay rent/)
   await goTo('Upcoming')
   assert.equal(await taskByTitle('Pay rent').count(), 0)
 })
@@ -439,7 +441,7 @@ await step('Repeat: clean up test tasks', async () => {
 await step('Critical: shows first with a red edge', async () => {
   await goTo('Today')
   await addTask({ title: 'Bring documents to MEPS', priority: 'Critical', category: 'Air Force Prep' })
-  assert.match(await section('Today').locator('[data-testid=task]').first().textContent(), /Bring documents to MEPS/)
+  assert.match(await todayRows('today').first().textContent(), /Bring documents to MEPS/)
   assert.match(await taskByTitle('Bring documents to MEPS').getAttribute('class'), /is-critical/)
   assert.match(await taskByTitle('Bring documents to MEPS').textContent(), /Critical/)
 })
@@ -458,7 +460,7 @@ await step('Status: clicking the label changes it to Waiting (moves to Waiting g
   await page.getByRole('button', { name: 'Status of "Run 2 miles": In progress. Change status' }).click()
   await page.getByRole('menuitemradio', { name: 'Waiting' }).click()
   assert.match(await section('Waiting').textContent(), /Run 2 miles/)
-  assert.doesNotMatch(await section('Today').textContent(), /Run 2 miles/)
+  assert.doesNotMatch(await rowsText(todayRows('today')), /Run 2 miles/)
   assert.equal(await countOf(), before - 1)
   assert.match(await page.locator('.subtitle').textContent(), /1 waiting on someone else/)
   await page.screenshot({ path: `${OUT}/12-critical-status-waiting.png` })
@@ -477,7 +479,7 @@ await step('Status: back to Not started removes the label', async () => {
   await page.getByRole('button', { name: 'Status of "Run 2 miles": Waiting. Change status' }).click()
   await page.getByRole('menuitemradio', { name: 'Not started' }).click()
   assert.doesNotMatch(await taskByTitle('Run 2 miles').textContent(), /Waiting|In progress|Not started/)
-  assert.match(await section('Today').textContent(), /Run 2 miles/)
+  assert.match(await rowsText(todayRows('today')), /Run 2 miles/)
 })
 
 await step('Status: can be set in the Edit form', async () => {
@@ -522,7 +524,7 @@ await step('Completed: Restore brings a cancelled task back', async () => {
   await page.getByRole('button', { name: 'Restore "Bring documents to MEPS"' }).click({ force: true })
   assert.equal(await taskByTitle('Bring documents to MEPS').count(), 0)
   await goTo('Today')
-  assert.match(await section('Today').textContent(), /Bring documents to MEPS/)
+  assert.match(await rowsText(todayRows('today')), /Bring documents to MEPS/)
 })
 
 await step('Completed: un-completing from the Completed page puts it back on Today', async () => {
@@ -530,7 +532,7 @@ await step('Completed: un-completing from the Completed page puts it back on Tod
   await page.getByRole('button', { name: 'Mark "Pay music streaming" as not done' }).click()
   assert.equal(await taskByTitle('Pay music streaming').count(), 0)
   await goTo('Today')
-  assert.match(await section('Today').textContent(), /Pay music streaming/)
+  assert.match(await rowsText(todayRows('today')), /Pay music streaming/)
   await page.getByRole('button', { name: 'Mark "Pay music streaming" as done' }).click()
 })
 
@@ -935,7 +937,7 @@ await step('Planner (computer): summary row, day panel beside the calendar (belo
 
 // ---------- Times & duration ----------
 const durationButton = (label) => page.getByRole('dialog').locator('label.segment').filter({ hasText: new RegExp(`^${label}$`) })
-const todaySection = () => page.locator('.task-section').filter({ has: page.locator('h3', { hasText: /^Today\d/ }) })
+const todaySection = () => page.getByTestId('today-list')
 
 await step('Times: add a task with a time and a quick duration', async () => {
   await page.locator('.nav-item', { hasText: 'Today' }).click()
@@ -965,7 +967,8 @@ await step('Times: custom duration (and a bad one is rejected)', async () => {
 })
 
 await step('Times: timed tasks come first in time order', async () => {
-  const titles = await todaySection().getByTestId('task').locator('.task-title').allTextContents()
+  // (late tasks come first; after them, the ones with a time in time order)
+  const titles = await todaySection().locator('[data-testid=task]:not([data-group=overdue]) .task-title').allTextContents()
   assert.deepEqual(titles.slice(0, 2), ['Morning workout', 'Evening study'])
 })
 
@@ -976,29 +979,30 @@ await step('Times: Today shows planned time', async () => {
   await page.getByRole('button', { name: 'Mark "Morning workout" as not done' }).click()
 })
 
-await step('Today (computer): Progress and Your day cards beside the lists (above them on a laptop-size screen)', async () => {
-  const items = page.getByTestId('your-day-item')
-  assert.deepEqual(await items.locator('.your-day-title').allTextContents(), ['Morning workout', 'Evening study'])
-  assert.equal(await page.getByTestId('your-day-now').count(), 1)
+await step('Today (computer): a timeline of the day above one list, with Progress beside it', async () => {
+  const blocks = page.getByTestId('ribbon-block')
+  assert.deepEqual(await blocks.locator('.today-ribbon-label').allTextContents(), ['Morning workout', 'Evening study'])
   const mins = new Date().getHours() * 60 + new Date().getMinutes()
-  const nowIndex = await page.locator('.your-day > li').evaluateAll((els) => els.findIndex((e) => e.dataset.testid === 'your-day-now'))
-  assert.equal(nowIndex, (mins >= 7 * 60 ? 1 : 0) + (mins >= 19 * 60 + 30 ? 1 : 0), 'now line between the right tasks')
-  if (mins >= 8 * 60 && mins < 19 * 60 + 30) assert.match(await items.first().getAttribute('class'), /is-missed/)
+  assert.equal(await page.getByTestId('ribbon-now').count(), mins >= 6 * 60 && mins <= 22 * 60 ? 1 : 0)
+  assert.match(await page.getByTestId('ribbon-stats').textContent(), /^2h 15m planned · 0m done · .* of day left$/)
+  if (mins >= 8 * 60 && mins < 19 * 60 + 30) assert.match(await blocks.first().getAttribute('class'), /is-missed/)
   await page.getByRole('button', { name: 'Mark "Morning workout" as done' }).click()
-  assert.match(await items.first().getAttribute('class'), /is-done/)
-  await items.first().getByRole('button').click()
+  assert.match(await blocks.first().getAttribute('class'), /is-done/)
+  // Done tasks stay in the list, in time order, crossed off.
+  // (late tasks come first; after them, the ones with a time in time order)
+  const titles = await todaySection().locator('[data-testid=task]:not([data-group=overdue]) .task-title').allTextContents()
+  assert.deepEqual(titles.slice(0, 2), ['Morning workout', 'Evening study'])
+  assert.equal(await todaySection().locator('[data-testid=task]:not([data-group=overdue])').first().getAttribute('data-group'), 'done')
+  await blocks.first().click()
   await page.getByRole('dialog').getByText('Edit task').waitFor()
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Mark "Morning workout" as not done' }).click()
-  assert.equal(await page.locator('.progress-card').count(), 0, 'the old progress bar is phone-only')
-  // 1280px wide: the cards sit in a row above the lists; at 1600 they sit beside them
-  const lists = await page.locator('.today-view .budget-main').boundingBox()
-  let side = await page.getByTestId('today-progress-card').boundingBox()
-  assert.ok(side.y + side.height <= lists.y + 1, 'cards above the lists at 1280px')
+  assert.equal(await page.locator('.progress-card').count(), 0, 'the old progress bar is gone')
+  // The Progress card sits beside the list on a computer.
+  const list = await todaySection().boundingBox()
+  const side = await page.getByTestId('today-progress-card').boundingBox()
+  assert.ok(side.x >= list.x + list.width, 'Progress beside the list')
   await page.setViewportSize({ width: 1600, height: 900 })
-  side = await page.getByTestId('today-progress-card').boundingBox()
-  const lists2 = await page.locator('.today-view .budget-main').boundingBox()
-  assert.ok(side.x >= lists2.x + lists2.width, 'cards beside the lists at 1600px')
   await page.screenshot({ path: `${OUT}/94-today-wide.png` })
   await page.setViewportSize({ width: 1280, height: 820 })
 })
@@ -4645,6 +4649,13 @@ await step('Desktop Dashboard (Step 51): one screen, laid out like the design; t
   assert.deepEqual(await page.locator('.sidebar .nav-heading').allTextContents(), ['Money', 'Planner', 'Life', 'Projects'])
   // Nothing scrolls: the page and the main area both fit the window.
   const fits = async () => {
+    // The page shrinks itself to fit just after it opens; give that a moment before measuring.
+    await page
+      .waitForFunction(() => {
+        const g = document.querySelector('[data-testid="dash-grid"]').getBoundingClientRect()
+        return g.bottom - innerHeight <= 1 && g.right - innerWidth <= 1
+      }, null, { timeout: 2000 })
+      .catch(() => {})
     const r = await page.evaluate(() => {
       const main = document.querySelector('main')
       const grid = document.querySelector('[data-testid="dash-grid"]').getBoundingClientRect()

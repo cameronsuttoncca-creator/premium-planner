@@ -1,7 +1,7 @@
 // Automatic checks for the Planner's Hours view. Run with: npm test
 
 import { describe, expect, it } from 'vitest'
-import { blockSpan, hourLabel, layoutDay, rescheduleTask, snap, toClock, toMinutes, yourDay } from './timegrid'
+import { blockSpan, hourLabel, layoutDay, rescheduleTask, ribbonSpan, snap, toClock, toMinutes, todayList, yourDay } from './timegrid'
 import { getTodayGroups } from './tasks'
 import { createTask } from './tasks'
 
@@ -99,5 +99,33 @@ describe('the Today page\'s "Your day" card', () => {
   it('puts the now line first early in the morning, and last at night', () => {
     expect(yourDay(getTodayGroups(tasks, T), T, 6 * 60).nowAt).toBe(0)
     expect(yourDay(getTodayGroups(tasks, T), T, 23 * 60).nowAt).toBe(5)
+  })
+})
+
+describe('the Today page as a day ribbon (Step 75)', () => {
+  const T = '2026-12-05'
+  const tasks = [
+    task({ id: 'lunch', dueDate: T, time: '12:00', duration: 60 }),
+    task({ id: 'gym', dueDate: T, time: '07:00', duration: 45 }),
+    task({ id: 'done', dueDate: T, time: '08:00', duration: 15, completed: true, completedAt: '2026-12-05T08:10:00' }),
+    task({ id: 'doneUntimed', dueDate: T, priority: 'low', completed: true, completedAt: '2026-12-05T09:00:00' }),
+    task({ id: 'wait', dueDate: T, time: '16:00', status: 'waiting' }),
+    task({ id: 'old', dueDate: '2026-12-04', time: '10:00' }),
+    task({ id: 'untimed', dueDate: T, priority: 'high' }),
+  ]
+  it('one list: late first, then by time, then the rest; done ones stay in place; waiting ones are left out', () => {
+    expect(todayList(getTodayGroups(tasks, T)).map((r) => [r.task.id, r.group])).toEqual([
+      ['old', 'overdue'],
+      ['gym', 'today'],
+      ['done', 'done'],
+      ['lunch', 'today'],
+      ['untimed', 'today'],
+      ['doneUntimed', 'done'],
+    ])
+  })
+  it('the strip runs 6 am to 10 pm, and stretches to fit a task outside those hours', () => {
+    expect(ribbonSpan(yourDay(getTodayGroups(tasks, T), T, 600))).toEqual({ from: 360, to: 1320 })
+    const early = [task({ id: 'a', dueDate: T, time: '05:15', duration: 30 }), task({ id: 'b', dueDate: T, time: '22:30', duration: 60 })]
+    expect(ribbonSpan(yourDay(getTodayGroups(early, T), T, 600))).toEqual({ from: 300, to: 1440 })
   })
 })

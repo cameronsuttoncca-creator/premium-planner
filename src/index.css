@@ -16893,3 +16893,305 @@ span.of-card-title {
     font-size: 12px;
   }
 }
+
+/* ==========================================================================
+   STEP 75: Today as a day ribbon — a timeline of today across the top, one
+   list (late, then by time, done ones crossed off in place), progress ring,
+   important dates and waiting on the side.
+   ========================================================================== */
+.today-view {
+  --today-gold: var(--gold, var(--warning));
+}
+
+.today-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 20px;
+  align-items: start;
+}
+
+.today-stack {
+  display: grid;
+  gap: 16px;
+}
+
+.today-side {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* The timeline */
+.today-ribbon {
+  padding: 16px 22px 12px;
+  margin-bottom: 18px;
+}
+
+.today-ribbon-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.today-ribbon-head h2,
+.today-list-head h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.today-ribbon-stats,
+.today-list-note {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.today-ribbon-area {
+  position: relative;
+  height: calc(var(--rows) * 18px + 48px);
+  margin: 0 8px;
+}
+
+.today-ribbon-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 40px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.today-ribbon-past {
+  height: 100%;
+  background: color-mix(in srgb, var(--text-muted) 12%, transparent);
+}
+
+.today-ribbon-block {
+  position: absolute;
+  bottom: 4px;
+  height: 32px;
+  min-width: 8px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: var(--prio);
+  cursor: pointer;
+}
+
+.today-ribbon-block.is-done {
+  background: var(--success);
+  opacity: 0.55;
+}
+
+.today-ribbon-block.is-missed {
+  opacity: 0.7;
+}
+
+.today-ribbon-block:hover,
+.today-ribbon-block:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.today-ribbon-label {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px + var(--lane) * 18px);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.today-ribbon-block.is-done .today-ribbon-label {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.today-ribbon-now {
+  position: absolute;
+  top: 0;
+  bottom: -6px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--danger);
+  pointer-events: none;
+}
+
+.today-ribbon-now span {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--danger);
+  white-space: nowrap;
+}
+
+.today-ribbon-hours {
+  position: relative;
+  height: 18px;
+  margin: 4px 8px 0;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.today-ribbon-hours span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+/* One list */
+.today-list {
+  padding: 14px 20px 10px;
+  margin: 0;
+}
+
+.today-list-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.today-list .task-list {
+  gap: 0;
+}
+
+.today-list .task[data-group] {
+  position: relative;
+  border-left: 4px solid var(--prio);
+}
+
+.today-list .task[data-group='done'] {
+  border-left-color: var(--border-strong);
+}
+
+.today-list .task[data-group='done'] .task-title {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+/* Progress */
+.today-progress {
+  padding: 16px 18px;
+}
+
+.today-progress-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.today-ring-track {
+  fill: none;
+  stroke: var(--surface-2);
+  stroke-width: 8;
+}
+
+.today-ring-fill {
+  fill: none;
+  stroke: var(--success);
+  stroke-width: 8;
+  stroke-linecap: round;
+}
+
+.today-ring-text {
+  font-family: var(--font-serif);
+  font-size: 17px;
+  font-weight: 700;
+  fill: var(--text);
+}
+
+.today-progress .dash-hero-value {
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.today-progress-done {
+  font-family: var(--font-serif);
+  font-size: 22px;
+  color: var(--text);
+}
+
+.today-progress-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.today-progress-facts {
+  display: flex;
+  gap: 24px;
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.today-progress-facts dt {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.today-progress-facts dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+}
+
+/* Important dates and Waiting as side cards */
+.today-side .date-strip,
+.today-side .task-section {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 12px);
+  background: var(--surface);
+}
+
+.today-side .date-chips {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 0;
+}
+
+.today-side .date-chip {
+  width: 100%;
+  justify-content: space-between;
+  padding: 8px 0;
+  border: none;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+}
+
+.today-side .date-chips li:first-child .date-chip {
+  border-top: none;
+}
+
+@media (max-width: 760px) {
+  .today-list {
+    padding: 12px 12px 6px;
+  }
+
+  .today-list-note {
+    display: none;
+  }
+}

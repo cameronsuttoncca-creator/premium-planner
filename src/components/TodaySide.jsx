@@ -1,111 +1,146 @@
-// The Today page's side cards on a computer: Progress, and Your day (a short timeline of
-// today's tasks that have a time). A phone shows the progress bar above the lists instead.
+// The Today page (Step 75, design TD3 "Day ribbon"): a timeline of today across the top
+// (computer only), and the Progress card with a ring.
 
 import { getPriority } from '../lib/constants'
 import { formatDuration, formatTime } from '../lib/time'
-import { yourDay } from '../lib/timegrid'
-
-function SideCard({ title, children, testId }) {
-  return (
-    <section className="dash-card budget-side-card" aria-label={title} data-testid={testId}>
-      <header className="dash-card-head">
-        <h2>{title}</h2>
-      </header>
-      {children}
-    </section>
-  )
-}
+import { ribbonSpan, yourDay } from '../lib/timegrid'
 
 const STATE_LABEL = { done: 'Done', now: 'Now', missed: 'Time passed', later: null }
+const clock = (minutes) => formatTime(`${String(Math.floor(minutes / 60) % 24).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`)
+const hourText = (h) => `${((h + 11) % 12) + 1}${h % 24 < 12 ? 'a' : 'p'}`
+const isHigh = (t) => t.priority === 'high' || t.priority === 'critical'
 
-/** `groups`: getTodayGroups(); `time`: plannedTime() for today's tasks. */
-export function TodaySide({ groups, today, now, time, onEdit }) {
+/** The Progress card: a ring with "N of M done", what's left and planned time. */
+export function TodaySide({ groups, time }) {
   const { overdue, dueToday, doneToday } = groups
   const left = overdue.length + dueToday.length
   const total = left + doneToday.length
   const pct = total === 0 ? 0 : Math.round((doneToday.length / total) * 100)
-  const nowMinutes = now.getHours() * 60 + now.getMinutes()
-  const day = yourDay(groups, today, nowMinutes)
-  const nowText = formatTime(`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`)
+  const high = [...overdue, ...dueToday].filter(isHigh).length
+  const r = 32
+  const c = 2 * Math.PI * r
 
   return (
-    <aside className="budget-side" aria-label="Today at a glance">
-      <SideCard title="Progress" testId="today-progress-card">
-        {total === 0 ? (
-          <p className="dash-empty">Nothing scheduled for today.</p>
-        ) : (
-          <>
-            <div className="dash-hero" data-testid="stat-done">
-              <span className="dash-hero-label">Done today</span>
+    <section className="dash-card today-progress" aria-label="Progress" data-testid="today-progress-card">
+      {total === 0 ? (
+        <p className="dash-empty">Nothing scheduled for today.</p>
+      ) : (
+        <>
+          <div className="today-progress-top">
+            <svg className="today-ring" width="80" height="80" viewBox="0 0 80 80" role="img" aria-label={`${pct}% of today's tasks done`}>
+              <circle cx="40" cy="40" r={r} className="today-ring-track" />
+              {pct > 0 && <circle
+                cx="40"
+                cy="40"
+                r={r}
+                className="today-ring-fill"
+                strokeDasharray={`${(c * pct) / 100} ${c}`}
+                transform="rotate(-90 40 40)"
+              />}
+              <text x="40" y="45" textAnchor="middle" className="today-ring-text">
+                {pct}%
+              </text>
+            </svg>
+            <div data-testid="stat-done">
               <span className="dash-hero-value">
                 {doneToday.length} of {total}
+              </span>{' '}
+              <span className="today-progress-done">done</span>
+              <span className="today-progress-sub">
+                {left} left{high > 0 && ` · ${high} ${high === 1 ? 'is' : 'are'} high priority`}
               </span>
             </div>
-            <div className="progress-track today-side-track" aria-label={`${pct}% of today's tasks done`}>
-              <div className="progress-fill" style={{ width: `${pct}%` }} />
+          </div>
+          <dl className="today-progress-facts">
+            <div data-testid="stat-left">
+              <dt>Left to do</dt>
+              <dd>{left}</dd>
             </div>
-            <dl className="finance-facts">
-              <div className="finance-fact" data-testid="stat-left">
-                <dt>Left to do</dt>
-                <dd>{left}</dd>
+            {time.planned > 0 && (
+              <div data-testid="stat-planned">
+                <dt>Time planned · done</dt>
+                <dd>
+                  {formatDuration(time.planned)} · {formatDuration(time.done)}
+                </dd>
               </div>
-              {time.planned > 0 && (
-                <div className="finance-fact" data-testid="stat-planned">
-                  <dt>Time planned · done</dt>
-                  <dd>
-                    {formatDuration(time.planned)} · {formatDuration(time.done)}
-                  </dd>
-                </div>
-              )}
-            </dl>
-          </>
-        )}
-      </SideCard>
-
-      <SideCard title="Your day" testId="today-your-day">
-        {day.items.length === 0 ? (
-          <p className="dash-empty">No tasks with a time today. Give a task a time and it shows up here.</p>
-        ) : (
-          <ol className="your-day">
-            {day.items.map((item, i) => (
-              <DayItem key={item.task.id} item={item} nowLine={i === day.nowAt ? nowText : null} onEdit={onEdit} />
-            ))}
-            {day.nowAt === day.items.length && <NowLine text={nowText} />}
-          </ol>
-        )}
-      </SideCard>
-    </aside>
+            )}
+          </dl>
+        </>
+      )}
+    </section>
   )
 }
 
-function NowLine({ text }) {
-  return (
-    <li className="your-day-now" data-testid="your-day-now">
-      <span className="visually-hidden">Now, </span>
-      {text}
-    </li>
-  )
-}
+/** Computer only: today from 6 am to 10 pm (or wider), a block per task with a time, and a now line. */
+export function DayRibbon({ groups, today, now, time, onEdit }) {
+  const nowMinutes = now.getHours() * 60 + now.getMinutes()
+  const day = yourDay(groups, today, nowMinutes)
+  const { from, to } = ribbonSpan(day)
+  const pos = (m) => ((m - from) / (to - from)) * 100
+  const dayLeft = Math.max(0, to - Math.max(nowMinutes, from))
 
-function DayItem({ item, nowLine, onEdit }) {
-  const { task, state } = item
-  const length = item.noDuration ? 'no duration set' : formatDuration(item.end - item.start)
-  const label = STATE_LABEL[state]
+  // Names sit above their blocks; a name that would run into the one before it moves up a row.
+  const lanes = []
+  const items = day.items.map((item) => {
+    const start = pos(item.start)
+    const end = Math.max(pos(item.end), start + item.task.title.length * 0.75 + 2)
+    let lane = lanes.findIndex((laneEnd) => laneEnd <= start)
+    if (lane === -1) lane = lanes.length
+    lanes[lane] = end
+    return { ...item, lane }
+  })
+  const rows = Math.max(1, lanes.length)
+
+  const hours = []
+  // Hour labels every 2 hours, leaving room for the "now" label.
+  for (let h = from / 60; h <= to / 60; h += 2) if (Math.abs(h * 60 - nowMinutes) > 50) hours.push(h)
+
   return (
-    <>
-      {nowLine && <NowLine text={nowLine} />}
-      <li className={`your-day-item is-${state}`} style={{ '--prio': getPriority(task.priority).color }} data-testid="your-day-item">
-        <button type="button" onClick={() => onEdit(task)} aria-label={`${task.title}, ${formatTime(task.time)}, ${length}${label ? `, ${label.toLowerCase()}` : ''}`}>
-          <span className="your-day-time">{formatTime(task.time)}</span>
-          <span className="your-day-body">
-            <span className="your-day-title">{task.title}</span>
-            <span className="your-day-meta">
-              {length}
-              {label && <span className={`your-day-state is-${state}`}>{label}</span>}
-            </span>
+    <section className="dash-card today-ribbon" aria-label="Today's timeline" data-testid="today-ribbon">
+      <div className="today-ribbon-head">
+        <h2>Today&apos;s timeline</h2>
+        <span className="today-ribbon-stats" data-testid="ribbon-stats">
+          {[time.planned > 0 && `${formatDuration(time.planned)} planned`, time.planned > 0 && `${formatDuration(time.done)} done`, `${formatDuration(dayLeft)} of day left`]
+            .filter(Boolean)
+            .join(' · ')}
+        </span>
+      </div>
+      {items.length === 0 && <p className="dash-empty">No tasks with a time today. Give a task a time and it shows up here.</p>}
+      <div className="today-ribbon-area" style={{ '--rows': rows }}>
+        <div className="today-ribbon-track">
+          {nowMinutes > from && <div className="today-ribbon-past" style={{ width: `${Math.min(100, pos(nowMinutes))}%` }} />}
+        </div>
+        {items.map((item) => {
+          const { task, state } = item
+          const length = item.noDuration ? 'no duration set' : formatDuration(item.end - item.start)
+          const label = STATE_LABEL[state]
+          return (
+            <button
+              key={task.id}
+              type="button"
+              className={`today-ribbon-block is-${state}`}
+              style={{ left: `${pos(item.start)}%`, width: `${Math.max(0.8, pos(item.end) - pos(item.start))}%`, '--prio': getPriority(task.priority).color, '--lane': item.lane }}
+              onClick={() => onEdit(task)}
+              aria-label={`${task.title}, ${formatTime(task.time)}, ${length}${label ? `, ${label.toLowerCase()}` : ''}`}
+              data-testid="ribbon-block"
+            >
+              <span className="today-ribbon-label">{task.title}</span>
+            </button>
+          )
+        })}
+        {nowMinutes >= from && nowMinutes <= to && (
+          <div className="today-ribbon-now" style={{ left: `${pos(nowMinutes)}%` }} data-testid="ribbon-now">
+            <span>now · {clock(nowMinutes)}</span>
+          </div>
+        )}
+      </div>
+      <div className="today-ribbon-hours" aria-hidden="true">
+        {hours.map((h) => (
+          <span key={h} style={{ left: `${pos(h * 60)}%` }}>
+            {hourText(h)}
           </span>
-        </button>
-      </li>
-    </>
+        ))}
+      </div>
+    </section>
   )
 }

@@ -22,7 +22,8 @@ import { SettingsCard } from './SettingsCard'
 import { SETTINGS_FOLDED_AT_FIRST, SETTINGS_FOLD_KEY, SettingsFoldContext } from '../hooks/settingsFolds'
 import { useFolds } from '../hooks/useFolds'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
-import { TodaySide } from './TodaySide'
+import { DayRibbon, TodaySide } from './TodaySide'
+import { todayList } from '../lib/timegrid'
 import { CompletionChart } from './Dashboard'
 import { completedPerDay, streak } from '../lib/dashboard'
 import { UpcomingSide } from './UpcomingSide'
@@ -43,8 +44,10 @@ export function TodayView({ tasks, dates = [], onOpenDates, name, now, onAdd, on
   const { overdue, dueToday, waiting, doneToday } = groups
   const remaining = overdue.length + dueToday.length
   const total = remaining + doneToday.length
-  const pct = total === 0 ? 0 : Math.round((doneToday.length / total) * 100)
   const time = plannedTime([...overdue, ...dueToday, ...waiting, ...doneToday])
+  const rows = todayList(groups)
+  const reminders = remindersFor(dates, today)
+
 
   return (
     <div className={`view today-view ${narrow ? '' : 'is-wide compact-tasks'}`}>
@@ -55,13 +58,13 @@ export function TodayView({ tasks, dates = [], onOpenDates, name, now, onAdd, on
             {greetingFor(now)}
             {name ? `, ${name}` : ''}
           </h1>
-          <p className="subtitle">
+          <p className="subtitle" data-testid="today-subtitle">
             {remaining === 0
               ? total === 0
                 ? 'Nothing scheduled for today.'
                 : 'Everything for today is done. Nice work.'
-              : `You have ${remaining} ${remaining === 1 ? 'task' : 'tasks'} left today.`}
-            {waiting.length > 0 && ` ${waiting.length} waiting on someone else.`}
+              : [`${remaining} left`, `${doneToday.length} done`, time.planned > 0 && `${formatDuration(time.planned)} planned`].filter(Boolean).join(' · ')}
+            {waiting.length > 0 && ` · ${waiting.length} waiting on someone else`}
           </p>
         </div>
         <AddButton onClick={() => onAdd(today)} />
@@ -77,38 +80,30 @@ export function TodayView({ tasks, dates = [], onOpenDates, name, now, onAdd, on
         </div>
       )}
 
-      {narrow && total > 0 && (
-        <div className="progress-card" aria-label={`${pct}% of today's tasks done`}>
-          <div className="progress-text">
-            <span>Today&apos;s progress</span>
-            <strong>
-              {doneToday.length} of {total} done
-              {time.planned > 0 && ` · ${formatDuration(time.planned)} planned · ${formatDuration(time.done)} done`}
-            </strong>
-          </div>
-          <div className="progress-track">
-            <div className="progress-fill" style={{ width: `${pct}%` }} />
-          </div>
-        </div>
-      )}
+      {!narrow && <DayRibbon groups={groups} today={today} now={now} time={time} onEdit={itemProps.onEdit} />}
 
-      <DateReminders reminders={remindersFor(dates, today)} today={today} onOpen={onOpenDates} />
-
-      <div className={narrow ? undefined : 'budget-layout'}>
-        <div className="budget-main">
-          <TaskSection title="Overdue" tone="danger" tasks={overdue} today={today} {...itemProps} />
-          <TaskSection
-            title="Today"
-            tasks={dueToday}
-            today={today}
-            showDate={false}
-            emptyText={overdue.length ? 'Nothing else due today.' : 'No tasks due today. Add one to get started.'}
-            {...itemProps}
-          />
-          <TaskSection title="Waiting" tone="waiting" tasks={waiting} today={today} {...itemProps} />
-          <TaskSection title="Completed today" tone="success" tasks={doneToday} today={today} {...itemProps} />
+      <div className={narrow ? 'today-stack' : 'today-layout'}>
+        {narrow && <TodaySide groups={groups} time={time} />}
+        <section className="task-section dash-card today-list" aria-labelledby="today-list-title" data-testid="today-list">
+          <div className="today-list-head">
+            <h2 id="today-list-title">One list for today</h2>
+            {rows.length > 0 && <span className="today-list-note">Late first · then by time · done ones stay, crossed off</span>}
+          </div>
+          {rows.length === 0 ? (
+            <p className="section-empty">No tasks due today. Add one to get started.</p>
+          ) : (
+            <ul className="task-list">
+              {rows.map(({ task, group }) => (
+                <TaskItem key={task.id} task={task} group={group} today={today} showDate={group === 'overdue'} {...itemProps} />
+              ))}
+            </ul>
+          )}
+        </section>
+        <div className="today-side">
+          {!narrow && <TodaySide groups={groups} time={time} />}
+          <DateReminders reminders={reminders} today={today} onOpen={onOpenDates} />
+          <TaskSection title="Waiting on others" tone="waiting" tasks={waiting} today={today} {...itemProps} />
         </div>
-        {!narrow && <TodaySide groups={groups} today={today} now={now} time={time} onEdit={itemProps.onEdit} />}
       </div>
     </div>
   )

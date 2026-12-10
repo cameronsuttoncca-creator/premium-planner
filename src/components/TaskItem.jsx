@@ -22,6 +22,7 @@ export function TaskItem({
   onSetStatus,
   onEdit,
   onDelete,
+  group,
 }) {
   const category = useCategories().get(task.category)
   const priority = getPriority(task.priority)
@@ -41,6 +42,8 @@ export function TaskItem({
         active && task.priority === 'critical' ? 'is-critical' : ''
       }`}
       data-testid="task"
+      data-group={group}
+      style={group ? { '--prio': priority.color } : undefined}
     >
       <div className="task-row">
         {cancelled ? (

@@ -4,7 +4,7 @@
 import { isValidDateKey } from './dates'
 import { MAX_DURATION, isValidTime, normalizeDuration } from './time'
 import { withAnchor } from './repeat'
-import { isOpen } from './tasks'
+import { compareTasks, isOpen } from './tasks'
 
 export const DAY_MINUTES = 24 * 60
 export const SNAP = 15 // drag and resize snap to 15 minutes
@@ -118,4 +118,32 @@ export function yourDay(groups, today, nowMinutes) {
     })
     .sort((a, b) => a.start - b.start || a.end - b.end)
   return { items, nowAt: items.filter((i) => i.start <= nowMinutes).length }
+}
+
+// ---------- The Today page as a day ribbon (Step 75) ----------
+
+/**
+ * One list for today: late tasks first, then tasks with a time (in time order), then the rest.
+ * Tasks done today stay in their place (crossed off). Returns [{ task, group: 'overdue' | 'today' | 'done' }].
+ */
+export function todayList(groups) {
+  const { overdue, dueToday, doneToday } = groups
+  const rows = [...dueToday.map((task) => ({ task, group: 'today' })), ...doneToday.map((task) => ({ task, group: 'done' }))]
+  const timed = rows.filter((r) => r.task.time && isValidTime(r.task.time)).sort((a, b) => toMinutes(a.task.time) - toMinutes(b.task.time))
+  const rest = rows.filter((r) => !timed.includes(r)).sort((a, b) => compareTasks(a.task, b.task))
+  return [...overdue.map((task) => ({ task, group: 'overdue' })), ...timed, ...rest]
+}
+
+/**
+ * The timeline strip: 6 am to 10 pm, stretched to fit a task outside those hours.
+ * `day`: yourDay(). Returns { from, to } in minutes, on whole hours.
+ */
+export function ribbonSpan(day) {
+  let from = 6 * 60
+  let to = 22 * 60
+  for (const i of day.items) {
+    from = Math.min(from, Math.floor(i.start / 60) * 60)
+    to = Math.max(to, Math.ceil(i.end / 60) * 60)
+  }
+  return { from, to }
 }
