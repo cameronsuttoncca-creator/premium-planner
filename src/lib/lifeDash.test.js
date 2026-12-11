@@ -1,7 +1,7 @@
 // Automatic checks for the Planner & Life Dashboard (Step 67). Run with: npm test
 
 import { describe, expect, it } from 'vitest'
-import { datesPanel, habitsPanel, healthPanel, heroFacts, heroLine, projectsPanel, tasksPanel, travelPanel } from './lifeDash'
+import { datesPanel, habitsPanel, healthPanel, heroFacts, heroLine, projectsPanel, readingLine, tasksPanel, travelPanel } from './lifeDash'
 import { createTask } from './tasks'
 import { createHabit } from './habits'
 import { normalizeRoutine } from './routines'
@@ -153,5 +153,18 @@ describe('the greeting', () => {
     const done = heroFacts({ tasks: [task({ id: 'd', dueDate: TODAY, completed: true, completedAt: new Date(`${TODAY}T08:00:00`).toISOString() })], habits: [], routines: [], travel: null }, TODAY)
     expect(heroLine(done)).toBe('Every task for today is done')
     expect(done.streak).toBe(1)
+  })
+})
+
+describe('the Reading line (Step 84)', () => {
+  const book = (title, status, extra = {}) => ({ id: title, title, author: '', status, progress: null, rating: null, finishedOn: null, notes: '', createdAt: '', ...extra })
+  it('names the book furthest through, how many more, and the year against the goal', () => {
+    const books = {
+      items: [book('Half', 'reading', { progress: 50 }), book('Nearly', 'reading', { progress: 90 }), book('Done', 'finished', { finishedOn: '2026-03-01' }), book('Old', 'finished', { finishedOn: '2025-03-01' })],
+      goals: { 2026: 12 },
+    }
+    expect(readingLine(books, '2026-12-11')).toBe('Nearly (90%) +1 more · 1 of 12 this year')
+    expect(readingLine({ items: [book('Want', 'want')], goals: {} }, '2026-12-11')).toBe('nothing right now · 0 this year')
+    expect(readingLine({ items: [], goals: {} }, '2026-12-11')).toBe(null)
   })
 })

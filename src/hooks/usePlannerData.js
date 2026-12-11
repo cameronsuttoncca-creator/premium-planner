@@ -21,6 +21,7 @@ import * as dateRules from '../lib/importantDates'
 import * as healthRules from '../lib/health'
 import * as travelRules from '../lib/travel'
 import * as noteRules from '../lib/notes'
+import * as bookRules from '../lib/books'
 import { applyChoresImport, planChoresImport } from '../lib/chores'
 import { isValidDateKey } from '../lib/dates'
 import { createHabit, logHabit as logHabitOn, moveHabit as moveHabitIn, normalizeHabit } from '../lib/habits'
@@ -182,6 +183,28 @@ export function usePlannerData() {
   const importDates = useCallback(
     (entries) => updateDates((ds) => dateRules.applyDatesImport(ds, dateRules.planDatesImport(ds, entries))),
     [updateDates],
+  )
+
+  // ---------- Books (Step 84) ----------
+  const updateBooks = useCallback((fn) => setData((d) => ({ ...d, books: fn(d.books ?? { items: [], goals: {} }) })), [])
+  const addBook = useCallback(
+    (fields) => updateBooks((b) => ({ ...b, items: [...b.items, bookRules.createBook(fields, todayKey())] })),
+    [updateBooks],
+  )
+  const editBook = useCallback(
+    (id, fields) => updateBooks((b) => ({ ...b, items: b.items.map((x) => (x.id === id ? bookRules.updateBook(x, fields, todayKey()) : x)) })),
+    [updateBooks],
+  )
+  const deleteBook = useCallback((id) => updateBooks((b) => ({ ...b, items: b.items.filter((x) => x.id !== id) })), [updateBooks])
+  const setBookGoal = useCallback(
+    (year, n) =>
+      updateBooks((b) => {
+        const goals = { ...b.goals }
+        if (n) goals[year] = n
+        else delete goals[year]
+        return { ...b, goals }
+      }),
+    [updateBooks],
   )
 
   // ---------- Notes (Step 80) ----------
@@ -490,6 +513,10 @@ export function usePlannerData() {
     editCategory,
     moveCategory,
     deleteCategory,
+    addBook,
+    editBook,
+    deleteBook,
+    setBookGoal,
     addNote,
     editNote,
     deleteNote,

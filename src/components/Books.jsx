@@ -1,0 +1,403 @@
+// Books (Step 84, design BK2 "Reading list"): one table of every book with tabs and search,
+// and a side card with this year's reading goal, the average rating and favourite authors.
+
+import { useState } from 'react'
+import { BOOK_STATUSES, bookCounts, bookYear, filterBooks, sortBooks } from '../lib/books'
+import { formatLongDate, fromDateKey, todayKey } from '../lib/dates'
+import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
+import { PlusIcon, SearchIcon } from './Icons'
+import { ConfirmDialog, Modal } from './Modal'
+
+const TABS = [{ id: 'all', label: 'All' }, ...BOOK_STATUSES]
+const statusLabel = (id) => BOOK_STATUSES.find((s) => s.id === id)?.label ?? id
+const monthYear = (key) => fromDateKey(key).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+
+export function Stars({ value, label = true }) {
+  if (!value) return null
+  return (
+    <span className="book-stars" aria-label={label ? `${value} out of 5 stars` : undefined} role={label ? 'img' : undefined}>
+      {'★'.repeat(value)}
+      <span className="book-stars-off">{'★'.repeat(5 - value)}</span>
+    </span>
+  )
+}
+
+function GoalRing({ pct }) {
+  const r = 40
+  const c = 2 * Math.PI * r
+  return (
+    <svg width="96" height="96" viewBox="0 0 96 96" aria-hidden="true" className="book-ring">
+      <circle cx="48" cy="48" r={r} className="book-ring-track" />
+      <circle cx="48" cy="48" r={r} className="book-ring-fill" strokeDasharray={`${(c * pct) / 100} ${c}`} transform="rotate(-90 48 48)" />
+    </svg>
+  )
+}
+
+export function BooksView({ books, now, actions, startAdding = false }) {
+  const today = todayKey(now)
+  const narrow = useNarrowScreen()
+  const [tab, setTab] = useState('all')
+  const [query, setQuery] = useState('')
+  const [form, setForm] = useState(startAdding ? {} : null) // null | {} new | { book }
+  const [goalForm, setGoalForm] = useState(false)
+  const [toDelete, setToDelete] = useState(null)
+  const { items, goals } = books
+  const counts = bookCounts(items)
+  const shown = filterBooks(sortBooks(items), tab, query)
+  const y = bookYear(items, goals, today)
+
+  const goalCard = (
+    <section className="dash-card book-goal" data-testid="book-goal">
+      <div className="book-goal-top">
+        {y.goal ? <GoalRing pct={y.percent} /> : null}
+        <p className="eyebrow">{y.year} reading goal</p>
+        <p className="book-goal-big" data-testid="book-goal-big">
+          {y.goal ? `${y.done} of ${y.goal} books` : `${y.done} ${y.done === 1 ? 'book' : 'books'} finished`}
+        </p>
+        <p className="book-goal-sub" data-testid="book-goal-sub">
+          {y.goal
+            ? y.toGo === 0
+              ? `Goal reached${y.reading ? ` · ${y.reading} reading now` : ''}`
+              : `${y.toGo} to go with ${y.daysLeft} ${y.daysLeft === 1 ? 'day' : 'days'} left${y.reading ? ` · ${y.reading} reading now` : ''}`
+            : 'No goal set for this year'}
+        </p>
+        <button type="button" className="text-button book-goal-edit" onClick={() => setGoalForm(true)}>
+          {y.goal ? 'Change goal' : 'Set a goal'}
+        </button>
+      </div>
+      {(y.avgRating !== null || y.topAuthors.length > 0) && (
+        <div className="book-goal-facts">
+          {y.topAuthors.length > 0 && (
+            <>
+              <p className="book-fact-label">Favourite authors</p>
+              <p className="book-fact" data-testid="book-authors">
+                {y.topAuthors.map((a) => `${a.name} (${a.count})`).join(' · ')}
+              </p>
+            </>
+          )}
+          {y.avgRating !== null && (
+            <>
+              <p className="book-fact-label">Average rating</p>
+              <p className="book-fact book-avg" data-testid="book-avg">
+                <b>{y.avgRating}</b> <Stars value={Math.round(y.avgRating)} label={false} />
+              </p>
+            </>
+          )}
+        </div>
+      )}
+    </section>
+  )
+
+  return (
+    <div className={`view books-view ${narrow ? '' : 'is-wide'}`}>
+      <header className="view-header">
+        <div>
+          <p className="eyebrow">{formatLongDate(now)}</p>
+          <h1>Books</h1>
+          <p className="subtitle" data-testid="books-subtitle">
+            {items.length === 0
+              ? 'A simple reading list: what you’re reading, what’s next and what you’ve finished.'
+              : `${counts.reading} reading · ${counts.want} to read · ${y.done} finished this year`}
+          </p>
+        </div>
+        <button type="button" className="button button-primary fab" onClick={() => setForm({})}>
+          <PlusIcon size={16} /> <span className="fab-label">Add book</span>
+        </button>
+      </header>
+
+      <div className="books-layout">
+        {narrow && goalCard}
+        <section className="dash-card books-list" aria-label="Reading list">
+          <div className="books-toolbar">
+            <div className="books-tabs" role="tablist" aria-label="Show books">
+              {TABS.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === t.id}
+                  className={`books-tab ${tab === t.id ? 'is-active' : ''}`}
+                  onClick={() => setTab(t.id)}
+                >
+                  {t.label} <span className="books-tab-count">{counts[t.id]}</span>
+                </button>
+              ))}
+            </div>
+            <label className="notes-search books-search">
+              <SearchIcon size={15} />
+              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search books" aria-label="Search books" />
+            </label>
+          </div>
+          {shown.length === 0 ? (
+            <p className="books-empty">
+              {items.length === 0 ? (
+                <>
+                  No books yet.{' '}
+                  <button type="button" className="text-button" onClick={() => setForm({})}>
+                    Add your first book
+                  </button>
+                </>
+              ) : query.trim() ? (
+                'No books match.'
+              ) : (
+                'No books here yet.'
+              )}
+            </p>
+          ) : (
+            <table className="books-table">
+              <thead>
+                <tr>
+                  <th>Book</th>
+                  <th>Status</th>
+                  <th className="books-col-rating">Rating</th>
+                  <th className="books-col-when">Finished</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((b) => (
+                  <tr key={b.id} data-testid="book-row">
+                    <td>
+                      <button type="button" className="book-title" onClick={() => setForm({ book: b })}>
+                        {b.title}
+                      </button>
+                      {b.author && <span className="book-author">{b.author}</span>}
+                      {b.notes && <span className="book-note">{b.notes}</span>}
+                    </td>
+                    <td>
+                      <span className={`book-status is-${b.status}`}>{statusLabel(b.status)}</span>
+                      {b.status === 'reading' && b.progress !== null && (
+                        <span className="book-progress" role="img" aria-label={`${b.progress}% read`}>
+                          <span className="book-progress-bar">
+                            <i style={{ width: `${b.progress}%` }} />
+                          </span>
+                          <span className="book-progress-num">{b.progress}%</span>
+                        </span>
+                      )}
+                    </td>
+                    <td className="books-col-rating">
+                      <Stars value={b.rating} />
+                    </td>
+                    <td className="books-col-when">{b.finishedOn ? monthYear(b.finishedOn) : ''}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+        {!narrow && goalCard}
+      </div>
+
+      {form && (
+        <BookForm
+          book={form.book}
+          today={today}
+          onClose={() => setForm(null)}
+          onDelete={() => {
+            setToDelete(form.book)
+            setForm(null)
+          }}
+          onSave={(fields) => {
+            if (form.book) actions.edit(form.book.id, fields)
+            else actions.add(fields)
+            setForm(null)
+          }}
+        />
+      )}
+      {goalForm && (
+        <GoalForm
+          year={y.year}
+          goal={y.goal}
+          onClose={() => setGoalForm(false)}
+          onSave={(n) => {
+            actions.setGoal(y.year, n)
+            setGoalForm(false)
+          }}
+        />
+      )}
+      {toDelete && (
+        <ConfirmDialog
+          title="Delete this book?"
+          message={`"${toDelete.title}" will be deleted. This can't be undone.`}
+          onCancel={() => setToDelete(null)}
+          onConfirm={() => {
+            actions.remove(toDelete.id)
+            setToDelete(null)
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+function BookForm({ book, today, onSave, onDelete, onClose }) {
+  const editing = Boolean(book)
+  const [title, setTitle] = useState(book?.title ?? '')
+  const [author, setAuthor] = useState(book?.author ?? '')
+  const [status, setStatus] = useState(book?.status ?? 'want')
+  const [progress, setProgress] = useState(book?.status === 'reading' && book.progress !== null ? String(book.progress) : '')
+  const [rating, setRating] = useState(book?.rating ?? 0)
+  const [finishedOn, setFinishedOn] = useState(book?.finishedOn ?? today)
+  const [notes, setNotes] = useState(book?.notes ?? '')
+  const [error, setError] = useState('')
+
+  const submit = (e) => {
+    e.preventDefault()
+    if (!title.trim()) return setError('Please give the book a title.')
+    if (status === 'reading' && progress !== '') {
+      const n = Number(progress)
+      if (!Number.isFinite(n) || n < 0 || n > 100) return setError('How far through must be a number from 0 to 100.')
+    }
+    onSave({ title, author, status, progress: progress === '' ? null : progress, rating: rating || null, finishedOn, notes })
+  }
+
+  return (
+    <Modal title={editing ? 'Edit book' : 'New book'} onClose={onClose} labelledBy="book-form-title">
+      <form onSubmit={submit} className="task-form" noValidate data-testid="book-form">
+        <label className="field">
+          <span className="field-label">Title</span>
+          <input
+            type="text"
+            value={title}
+            onChange={(e) => {
+              setTitle(e.target.value)
+              setError('')
+            }}
+            maxLength={200}
+            autoFocus={wideScreen()}
+          />
+        </label>
+        <label className="field">
+          <span className="field-label">Author (optional)</span>
+          <input type="text" value={author} onChange={(e) => setAuthor(e.target.value)} maxLength={120} />
+        </label>
+        <div className="field">
+          <span className="field-label" id="book-status-label">
+            Status
+          </span>
+          <div className="segmented book-status-pick" role="radiogroup" aria-labelledby="book-status-label">
+            {BOOK_STATUSES.map((s) => (
+              <button key={s.id} type="button" role="radio" aria-checked={status === s.id} className={`segment ${status === s.id ? 'is-selected' : ''}`} onClick={() => setStatus(s.id)}>
+                {s.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        {status === 'reading' && (
+          <label className="field">
+            <span className="field-label">How far through (%, optional)</span>
+            <input
+              type="number"
+              min={0}
+              max={100}
+              inputMode="numeric"
+              value={progress}
+              onChange={(e) => {
+                setProgress(e.target.value)
+                setError('')
+              }}
+              aria-label="How far through (%)"
+            />
+          </label>
+        )}
+        {status === 'finished' && (
+          <div className="field-row">
+            <label className="field">
+              <span className="field-label">Finished on</span>
+              <input type="date" value={finishedOn} onChange={(e) => setFinishedOn(e.target.value)} aria-label="Finished on" />
+            </label>
+            <div className="field">
+              <span className="field-label" id="book-rating-label">
+                Rating (optional)
+              </span>
+              <div className="book-rate" role="radiogroup" aria-labelledby="book-rating-label">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    role="radio"
+                    aria-checked={rating === n}
+                    aria-label={`${n} ${n === 1 ? 'star' : 'stars'}`}
+                    className={n <= rating ? 'is-on' : ''}
+                    onClick={() => setRating(rating === n ? 0 : n)}
+                  >
+                    ★
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+        <label className="field">
+          <span className="field-label">Notes (optional)</span>
+          <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} maxLength={2000} placeholder="Thoughts, who recommended it, a favourite line" />
+        </label>
+        {error && (
+          <p className="field-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="modal-actions">
+          {editing && (
+            <button type="button" className="button button-danger-ghost form-delete" onClick={onDelete}>
+              Delete
+            </button>
+          )}
+          <button type="button" className="button button-ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="button button-primary">
+            {editing ? 'Save' : 'Add book'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+function GoalForm({ year, goal, onSave, onClose }) {
+  const [value, setValue] = useState(goal ? String(goal) : '')
+  const [error, setError] = useState('')
+  const submit = (e) => {
+    e.preventDefault()
+    if (value === '') return onSave(null)
+    const n = Number(value)
+    if (!Number.isInteger(n) || n < 1 || n > 999) return setError('The goal must be a whole number from 1 to 999.')
+    onSave(n)
+  }
+  return (
+    <Modal title={`${year} reading goal`} onClose={onClose} width={400} labelledBy="book-goal-title">
+      <form onSubmit={submit} className="task-form" noValidate>
+        <label className="field">
+          <span className="field-label">Books to finish in {year}</span>
+          <input
+            type="number"
+            min={1}
+            max={999}
+            inputMode="numeric"
+            value={value}
+            onChange={(e) => {
+              setValue(e.target.value)
+              setError('')
+            }}
+            aria-label="Books to finish"
+            autoFocus={wideScreen()}
+          />
+        </label>
+        <p className="field-hint">Leave it empty for no goal.</p>
+        {error && (
+          <p className="field-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="modal-actions">
+          <button type="button" className="button button-ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="button button-primary">
+            Save goal
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}

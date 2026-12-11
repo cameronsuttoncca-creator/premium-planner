@@ -19269,3 +19269,329 @@ span.of-card-title {
     min-height: 52px;
   }
 }
+
+/* ================= STEP 84: Books (reading list) ================= */
+.books-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 18px;
+  align-items: start;
+}
+
+.books-list {
+  padding: 16px 20px 8px;
+}
+
+.books-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 6px;
+}
+
+.books-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+}
+
+.books-tab {
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.books-tab.is-active {
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.books-tab-count {
+  margin-left: 2px;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.books-search {
+  width: 220px;
+  margin: 0;
+}
+
+.books-empty {
+  padding: 22px 0;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.books-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.books-table th {
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.books-table td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.books-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.books-col-when {
+  width: 96px;
+  color: var(--text-muted);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.books-table th.books-col-when {
+  text-align: right;
+}
+
+.books-col-rating {
+  width: 96px;
+  white-space: nowrap;
+}
+
+.book-title {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.book-title:hover {
+  text-decoration: underline;
+}
+
+.book-author,
+.book-note {
+  display: block;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.book-note {
+  margin-top: 2px;
+  overflow: hidden;
+  font-style: italic;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 440px;
+}
+
+.books-table td:first-child {
+  max-width: 0;
+  width: 100%;
+}
+
+.book-status {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.book-status.is-reading {
+  background: color-mix(in srgb, var(--gold, var(--warning)) 18%, transparent);
+  color: var(--gold-text, var(--warning));
+}
+
+.book-status.is-finished {
+  background: color-mix(in srgb, var(--success) 14%, transparent);
+  color: var(--success);
+}
+
+.book-progress {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.book-progress-bar {
+  width: 80px;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--surface-2);
+}
+
+.book-progress-bar i {
+  display: block;
+  height: 100%;
+  background: var(--gold, var(--warning));
+}
+
+.book-progress-num {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.book-stars {
+  color: var(--gold, var(--warning));
+  letter-spacing: 1px;
+}
+
+.book-stars-off {
+  color: var(--border-strong);
+}
+
+.book-goal {
+  padding: 0;
+  overflow: hidden;
+}
+
+.book-goal-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 22px 20px 18px;
+  background: var(--sidebar, #14213d);
+  color: #f3ecdc;
+  text-align: center;
+}
+
+.book-goal-top .eyebrow {
+  margin: 10px 0 0;
+  color: var(--gold, var(--accent));
+}
+
+.book-ring-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.16);
+  stroke-width: 9;
+}
+
+.book-ring-fill {
+  fill: none;
+  stroke: var(--gold, var(--accent));
+  stroke-linecap: round;
+  stroke-width: 9;
+}
+
+.book-goal-big {
+  margin: 2px 0 0;
+  font-family: var(--font-serif);
+  font-size: 26px;
+}
+
+.book-goal-sub {
+  margin: 4px 0 0;
+  opacity: 0.8;
+  font-size: 13px;
+}
+
+.book-goal-edit {
+  margin-top: 8px;
+  color: var(--gold, #f3ecdc);
+  font-size: 12.5px;
+}
+
+.book-goal-facts {
+  padding: 14px 20px 16px;
+}
+
+.book-fact-label {
+  margin: 0;
+  color: var(--gold-text, var(--text-muted));
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.book-fact {
+  margin: 4px 0 12px;
+  font-size: 13px;
+}
+
+.book-fact:last-child {
+  margin-bottom: 0;
+}
+
+.book-avg b {
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 500;
+}
+
+.book-rate {
+  display: flex;
+  gap: 2px;
+}
+
+.book-rate button {
+  padding: 2px 3px;
+  border: 0;
+  background: none;
+  color: var(--border-strong);
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.book-rate button.is-on {
+  color: var(--gold, var(--warning));
+}
+
+@media (max-width: 1100px) {
+  .books-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .books-list {
+    padding: 12px 12px 4px;
+  }
+
+  .books-search {
+    width: 100%;
+  }
+
+  .books-col-rating {
+    display: none;
+  }
+
+  .books-col-when {
+    width: auto;
+  }
+
+  .book-note {
+    max-width: 180px;
+  }
+}

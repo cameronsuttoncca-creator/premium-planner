@@ -8,6 +8,7 @@ import { countTodayRemaining, getUpcomingGroups } from './lib/tasks'
 import { countOpenInProject, splitProjects } from './lib/projects'
 import { SearchBox, Sidebar } from './components/Sidebar'
 import { NewMenu } from './components/NewMenu'
+import { BooksView } from './components/Books'
 import { CompletedView, TodayView, UpcomingView, SettingsView } from './components/Views'
 import { TaskForm } from './components/TaskForm'
 import { ConfirmDialog } from './components/Modal'
@@ -253,6 +254,7 @@ export default function App() {
               dates={data.dates}
               health={data.health}
               travel={data.travel}
+              books={data.books}
               name={data.settings.name}
               now={now}
               onNavigate={selectView}
@@ -405,6 +407,15 @@ export default function App() {
                 },
                 openDay,
               }}
+            />
+          )}
+          {shownView === 'books' && (
+            <BooksView
+              key={addKey('books')}
+              startAdding={addReq?.view === 'books'}
+              books={data.books}
+              now={now}
+              actions={{ add: planner.addBook, edit: planner.editBook, remove: planner.deleteBook, setGoal: planner.setBookGoal }}
             />
           )}
           {shownView === 'health' && (

@@ -56,7 +56,7 @@ describe('notes (Step 80)', () => {
   })
 
   it('is saved data from version 16; older data starts with no notes; unknown categories are cleared', () => {
-    expect(SCHEMA_VERSION).toBe(16)
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(16)
     expect(emptyData().notes).toEqual([])
     expect(normalizeData({ version: 15, tasks: [] }).notes).toEqual([])
     const d = normalizeData({ version: 16, tasks: [], notes: [{ id: 'n1', title: 'A', category: 'gone' }, { bad: true }] })

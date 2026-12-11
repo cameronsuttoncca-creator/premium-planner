@@ -1423,7 +1423,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByRole('heading', { name: 'Habits & Routines', level: 1 }).waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 16)
+  assert.equal((await stored()).version, 17)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -2843,7 +2843,7 @@ await step('Travel: finishing a trip with its final cost moves it to Past and sh
 })
 
 await step('Bucket List (its own page under Life): add goals, tick one done (records today), and the numbers update', async () => {
-  assert.deepEqual(await page.getByRole('group', { name: 'Life' }).locator('.nav-item').allTextContents(), ['Health', 'Travel', 'Bucket List', 'Settings'])
+  assert.deepEqual(await page.getByRole('group', { name: 'Life' }).locator('.nav-item').allTextContents(), ['Health', 'Travel', 'Bucket List', 'Books', 'Settings'])
   assert.deepEqual(await page.locator('.finance-tabs button').allTextContents(), ['Trips', 'Places'], 'Travel no longer has a bucket list tab')
   await goTo('Bucket List')
   await page.getByRole('heading', { name: 'Bucket List', level: 1 }).waitFor()
@@ -4976,6 +4976,74 @@ await step('Desktop Dashboard (Step 51): search icon and "/" open search; your i
   await page.getByRole('menuitem', { name: /^Task/ }).click()
   await page.getByRole('dialog').getByPlaceholder('What needs to get done?').waitFor()
   await page.keyboard.press('Escape')
+  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+})
+
+await step('Books (Step 84): add, progress, goal, finish with a rating, tabs, search, Dashboard Reading line, delete', async () => {
+  await goTo('Books')
+  await page.getByRole('heading', { name: 'Books', level: 1 }).waitFor()
+  const form = page.getByTestId('book-form')
+  const rows = page.getByTestId('book-row')
+  // A title is required; % read must be 0–100.
+  await page.getByRole('button', { name: 'Add book' }).click()
+  await form.getByRole('button', { name: 'Add book' }).click()
+  await form.getByText('Please give the book a title.').waitFor()
+  await form.getByLabel('Title').fill('Test Book One')
+  await form.getByLabel('Author (optional)').fill('T. Author')
+  await form.getByRole('radio', { name: 'Reading' }).click()
+  await form.getByLabel('How far through (%)').fill('150')
+  await form.getByRole('button', { name: 'Add book' }).click()
+  await form.getByText('How far through must be a number from 0 to 100.').waitFor()
+  await form.getByLabel('How far through (%)').fill('40')
+  await form.getByRole('button', { name: 'Add book' }).click()
+  await form.waitFor({ state: 'detached' })
+  assert.equal(await rows.count(), 1)
+  assert.match(await rows.first().innerText(), /Test Book One\s+T\. Author\s+Reading\s+40%/)
+  assert.equal(await rows.first().getByRole('img', { name: '40% read' }).count(), 1)
+
+  // A goal for this year.
+  const year = String(new Date().getFullYear())
+  await page.getByRole('button', { name: 'Set a goal' }).click()
+  await page.getByLabel('Books to finish').fill('3')
+  await page.getByRole('button', { name: 'Save goal' }).click()
+  assert.equal(await page.getByTestId('book-goal-big').textContent(), '0 of 3 books')
+  assert.match(await page.getByTestId('book-goal-sub').textContent(), /^3 to go with \d+ days? left · 1 reading now$/)
+  assert.match(await page.getByTestId('book-goal').textContent(), new RegExp(`${year} reading goal`))
+
+  // Finish it with 4 stars: the goal, average rating and the Finished column update.
+  await rows.first().getByRole('button', { name: 'Test Book One' }).click()
+  await form.getByRole('radio', { name: 'Finished' }).click()
+  await form.getByRole('radio', { name: '4 stars' }).click()
+  await form.getByLabel('Notes (optional)').fill('A made-up note')
+  await form.getByRole('button', { name: 'Save' }).click()
+  assert.equal(await page.getByTestId('book-goal-big').textContent(), '1 of 3 books')
+  assert.equal(await page.getByTestId('book-avg').textContent(), '4 ★★★★★')
+  assert.equal(await rows.first().getByRole('img', { name: '4 out of 5 stars' }).count(), 1)
+  assert.match(await rows.first().innerText(), new RegExp(`A made-up note[\\s\\S]*Finished[\\s\\S]*${year}`))
+
+  // Tabs and search.
+  await page.getByRole('button', { name: 'Add book' }).click()
+  await form.getByLabel('Title').fill('Test Book Two')
+  await form.getByRole('button', { name: 'Add book' }).click()
+  assert.deepEqual(await page.getByRole('tab').allInnerTexts(), ['All 2', 'Reading 0', 'Want to read 1', 'Finished 1'])
+  await page.getByRole('tab', { name: /^Want to read/ }).click()
+  assert.deepEqual(await rows.getByRole('button').allTextContents(), ['Test Book Two'])
+  await page.getByRole('tab', { name: /^All/ }).click()
+  await page.getByLabel('Search books').fill('made-up note')
+  assert.deepEqual(await rows.getByRole('button').allTextContents(), ['Test Book One'])
+  await page.getByLabel('Search books').fill('')
+
+  // The Dashboard's Reading line, which opens Books.
+  await goDashboard()
+  assert.equal((await page.getByTestId('life-reading').innerText()).replace(/\s+/g, ' ').trim(), 'Reading · nothing right now · 1 of 3 this year')
+  await page.getByTestId('life-reading').click()
+  await page.getByRole('heading', { name: 'Books', level: 1 }).waitFor()
+
+  // Delete.
+  await rows.getByRole('button', { name: 'Test Book Two' }).click()
+  await form.getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  assert.equal(await rows.count(), 1)
   await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
 })
 

@@ -123,6 +123,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D102 | Step 81: a batch of fixes from the owner's list: hover values on the Profit & loss lines; a taller Financial Calendar (up to 6 things a day, names on two lines); fuller Card of the month, Debt-free and Investments cards on the Other Financials Overview; the Savings tab is just accounts and balances; the Monthly Report drops the Net Worth Statement and Debt Summary and packs its cards in two columns; the Planner's category filter is a drop-down again; Other Financials' Refresh now is a blue button; long excursion names wrap; the Dashboard's Important dates shows its countdown once. | Small, clear fixes released together; the design questions on the same list (Budget graphs, workout layout, trip cost bar) get mock-ups next. |
 | D103 | Step 82: four clearer charts. Budget month: one bar splitting the month's plan into bills paid, bills to come, everyday spent and everyday left (or over), with a plain sentence against an even pace (replaces the pace line). Budget Year: one bar per month for what was kept, green or red, with the average line and a one-line summary (replaces the running-total line). Health workout routine: today's workout first (run, exercises, Mark done) with the week as 7 small day chips and a progress bar. Trip cost bar: labels inside pieces of 12% or more, a $ scale, small pieces listed under it; on a phone every cost is listed and the in-bar labels are hidden. The old line of cost text is gone. | Dec 11, 2026 |
 | D104 | Step 83: the + New button opens a short menu (NM1) of seven things to add: Task, Note, Important date, Habit, Bill, Trip, Health log, each with an icon and a one-line hint. A task opens its form where you are; the others open their page with its add form already showing (a page already on screen opens it again); a note is created and opened with the cursor in its title, and thrown away if left empty. Esc or clicking outside closes it; arrow keys move. On a phone a new + in the top bar opens the same list as a bottom panel; each page's own add button stays. | Dec 11, 2026 |
+| D105 | Step 84: a Books page under Life (design BK2, Reading list). Each book has a title, optional author, status (Want to read / Reading / Finished), % read while reading, a 1–5 star rating and finish date once finished, and a note. A table with All / Reading / Want to read / Finished tabs and search (title, author, note); reading first, then finished newest first, then want to read. A navy side card shows this year's goal (set per year, optional), books to go and days left, favourite authors (2+ finished) and the average rating. The Dashboard's Travel panel gets a Reading line. Saved data version 17 adds books: { items, goals }; older data starts empty. | Dec 11, 2026 |
 **Small decisions Claude made (please review; easy to change):**
 - Tasks with **no due date** appear in **Upcoming → "No due date"**.
 - **Add task** on the Today page pre-fills **today's date**; on Upcoming it pre-fills **tomorrow**.
@@ -311,6 +312,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | 67o | Fixes from the owner's list (Step 81): P&L hover values, bigger Financial Calendar, tidier Other Financials Overview cards, simple Savings tab, Monthly Report without Net Worth Statement / Debt Summary and with no gaps, Planner category drop-down, blue Refresh now, wrapping excursion names, one countdown on the Dashboard's Important dates | Done |
 | 67p | Budget one-bar month, Budget Year kept-per-month bars, today-first workout plan, labelled trip cost bar | Done (Step 82) |
 | 67q | + New menu: Task, Note, Important date, Habit, Bill, Trip, Health log (computer and phone) | Done (Step 83) |
+| 67r | Books: reading list with % read, ratings, notes, a yearly goal and a Dashboard line | Done (Step 84) |
 | 68 | Ideas discussed but not approved: a phone version of the computer Financial Dashboard and Budget page | ⏳ Discuss first |
 
 ---
@@ -649,12 +651,14 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 81 | Dec 11, 2026 | Fixes from the owner's list: P&L hover values, a bigger Financial Calendar, tidier Other Financials Overview cards, a simple Savings tab, Monthly Report without Net Worth Statement / Debt Summary and with no gaps, the Planner category drop-down back, a blue Refresh now, wrapping excursion names, one countdown on the Dashboard. 394 logic checks, 222 browser checks. |
 | Step 82 | Dec 11, 2026 | New Budget month and Year charts, today-first workout routine, labelled trip cost bar. 396 logic checks, 222 browser checks. |
 | Step 83 | Dec 11, 2026 | + New menu for seven kinds of things, and a + in the phone's top bar. 396 logic checks, 223 browser checks. |
+| Step 84 | Dec 11, 2026 | Books page (reading list, goal, ratings, notes) and a Dashboard Reading line; saved data v17. 402 logic checks, 224 browser checks. |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
 
 ## 7. Outstanding issues & limitations
 
+- Books has no covers (nothing is fetched from the internet), no import, and isn't in the + New menu or the top-bar search yet. Saved data is version 17, so an older copy of the app can't open it.
 - The + New menu has no Project, Routine or bucket-list goal yet; those are still added from their own pages.
 - The trip cost bar only writes a label inside a piece that's at least 12% of the bar; smaller pieces are listed under it. Workout names in the week chips stop after two lines.
 - The Monthly Report hides any section titled Net Worth Statement or Debt Summary (by title), and the Savings tab no longer shows what was added or interest (Step 81). The Financial Calendar shows up to 6 things a day on a computer before "+N more".

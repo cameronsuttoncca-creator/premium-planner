@@ -8,7 +8,7 @@ import { formatLongDate, fromDateKey, greetingFor, todayKey } from '../lib/dates
 import { formatTime } from '../lib/time'
 import { formatMoney } from '../lib/money'
 import { formatHours } from '../lib/health'
-import { datesPanel, healthPanel, heroFacts, heroLine, projectsPanel, travelPanel } from '../lib/lifeDash'
+import { datesPanel, healthPanel, heroFacts, heroLine, projectsPanel, readingLine, travelPanel } from '../lib/lifeDash'
 import { ArrowIcon, CheckIcon, PencilIcon, PlusIcon } from './Icons'
 import { Modal } from './Modal'
 import { useFolds } from '../hooks/useFolds'
@@ -105,6 +105,7 @@ export function LifeDashboard({
   dates = [],
   health = null,
   travel = null,
+  books = null,
   name,
   now,
   onNavigate,
@@ -123,6 +124,7 @@ export function LifeDashboard({
   const hp = healthPanel(health, today)
   const dp = datesPanel(dates, tasks, today)
   const tp = travelPanel(travel, today)
+  const reading = readingLine(books, today)
   const pp = projectsPanel(projects, tasks, bills, today)
   const maxSleep = Math.max(9, ...(hp?.nights ?? []).map((n) => n.value ?? 0))
 
@@ -332,6 +334,14 @@ export function LifeDashboard({
                   </ul>
                 )}
               </>
+            )}
+            {reading && (
+              <button type="button" className="ld-money" data-testid="life-reading" onClick={() => onNavigate('books')}>
+                <span>
+                  <strong>Reading</strong> · {reading}
+                </span>
+                <ArrowIcon size={12} />
+              </button>
             )}
           </Panel>
         )}

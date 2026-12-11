@@ -155,3 +155,22 @@ export function heroLine(f) {
   if (f.routinesLeft) parts.push(`${f.routinesLeft} ${f.routinesLeft === 1 ? 'routine' : 'routines'} to finish`)
   return parts.join(' · ')
 }
+
+/**
+ * The Dashboard's Reading line (Step 84), at the bottom of the Travel panel: the book you're
+ * furthest through (and how many others you're reading) and this year's count against the goal.
+ * null when there are no books.
+ */
+export function readingLine(books, today) {
+  const items = books?.items ?? []
+  if (items.length === 0) return null
+  const reading = items.filter((b) => b.status === 'reading').sort((a, b) => (b.progress ?? -1) - (a.progress ?? -1))
+  const year = today.slice(0, 4)
+  const done = items.filter((b) => b.status === 'finished' && b.finishedOn?.startsWith(year)).length
+  const goal = books.goals?.[year] ?? null
+  const first = reading[0]
+  const now = first
+    ? `${first.title}${first.progress !== null ? ` (${first.progress}%)` : ''}${reading.length > 1 ? ` +${reading.length - 1} more` : ''}`
+    : 'nothing right now'
+  return `${now} · ${goal ? `${done} of ${goal}` : done} this year`
+}

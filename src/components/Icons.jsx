@@ -199,6 +199,12 @@ export const RepeatIcon = (p) => (
   </Icon>
 )
 
+export const BookIcon = (p) => (
+  <Icon {...p}>
+    <path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2zM4 20a2 2 0 0 0 2 1h13v-3M8 7h7" />
+  </Icon>
+)
+
 export const FlagIcon = (p) => (
   <Icon {...p}>
     <path d="M5 21V4M5 4h11l-2 4 2 4H5" />
