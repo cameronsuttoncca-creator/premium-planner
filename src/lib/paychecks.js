@@ -1,17 +1,14 @@
 // Paychecks (Step 85): each month's paychecks and where every dollar goes.
-// Read from the month's tab of your spreadsheet (read-only): the "Income | Projected Amount |
-// Actual Amount | Date | Notes" block (Paycheck 1–5, Other Income; the Notes cell holds lines
-// like "- $512.40: Card bill") and the "Distribution Accounts" block. Once you edit a month in
-// the app, your copy is kept and the spreadsheet no longer replaces it (unless you ask).
+// Read (read-only) from the Paycheck Log on your spreadsheet's Income Tracker tab:
+// "Month | Pay # | Pay Date | Projected | Actual | Variance | Allocation Notes", one row per
+// paycheck; the Allocation Notes cell holds lines like "- $512.40: Card bill". Once you edit a
+// month in the app, your copy is kept and the spreadsheet no longer replaces it (unless you ask).
 
 import { daysBetween, isValidDateKey } from './dates'
 import { normalizeAmount, parseSignedAmount } from './money'
 import { parseDate } from './budget'
 
-export const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-
-/** "2026-12" → "December" (the spreadsheet tab to read). */
-export const paycheckTab = (month) => MONTH_NAMES[Number(month.slice(5, 7)) - 1]
+const MONTH_SHORT = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 
 export const LINE_KINDS = [
   { id: 'bills', label: 'Bills' },
@@ -41,9 +38,12 @@ export function guessKind(name) {
   return 'other'
 }
 
-/** "- $356.62: Travel Fund ($89.38 planned + $267.24 overtime)" → { amount, name, note } or null. */
+/**
+ * One allocation line → { amount, name, note } or null. The amount and name can be split by
+ * ":" or "-": "- $356.62: Travel Fund ($89 planned + $267 overtime)", "-$40: Card bill", "- $165 - Family".
+ */
 export function parseLine(text) {
-  const m = cell(text).match(/^[-•*]?\s*\$?\s*([\d,]+(?:\.\d+)?)\s*:\s*(.+)$/)
+  const m = cell(text).match(/^[-•*–]?\s*\$\s*([\d,]+(?:\.\d+)?)\s*(?::|-|–)\s*(.+)$/) ?? cell(text).match(/^[-•*–]?\s*([\d,]+(?:\.\d+)?)\s*:\s*(.+)$/)
   if (!m) return null
   const amount = normalizeAmount(Number(m[1].replace(/,/g, '')))
   if (amount === null) return null
@@ -54,61 +54,55 @@ export function parseLine(text) {
   return { amount, name: name.slice(0, 80), note: note.slice(0, 120) }
 }
 
-/** Find a header cell: [row, col] where the cell reads `label` and the next reads `next`. */
-function findHeader(rows, label, next) {
-  for (let r = 0; r < rows.length; r++)
-    for (let c = 0; c < (rows[r]?.length ?? 0); c++)
-      if (low(rows[r][c]) === label && (!next || low(rows[r][c + 1]) === next)) return [r, c]
-  return null
+/** "Dec 2026" / "December 2026" → "2026-12" (null if it isn't a month). */
+export function monthKeyOf(text) {
+  const m = low(text).match(/^([a-z]+)\.?\s+(\d{4})$/)
+  const i = m ? MONTH_SHORT.indexOf(m[1].slice(0, 3)) : -1
+  return i >= 0 ? `${m[2]}-${String(i + 1).padStart(2, '0')}` : null
 }
 
 /**
- * Read a month tab. Returns { checks, other, distribution } or { error }.
+ * Read the Income Tracker tab's Paycheck Log. Returns { months: { 'YYYY-MM': { checks, other, distribution } } } or { error }.
  * checks: [{ id, name, projected, actual, date, lines: [{ id, name, amount, kind, note }] }]
  */
-export function parsePaycheckRows(rows) {
-  const head = findHeader(rows, 'income', 'projected amount')
-  if (!head) return { error: 'No paychecks found on this month’s tab (looking for an “Income | Projected Amount” heading).' }
+export function parsePaycheckLog(rows) {
+  let head = null
+  for (let r = 0; r < rows.length && !head; r++) {
+    const c = (rows[r] ?? []).findIndex((v) => low(v) === 'pay #')
+    if (c >= 1 && low(rows[r][c - 1]) === 'month') head = [r, c - 1]
+  }
+  if (!head) return { error: 'No Paycheck Log found on the Income Tracker tab (looking for a “Month | Pay # | Pay Date” heading).' }
   const [r0, c] = head
-  const checks = []
-  let other = null
+  const col = {}
+  rows[r0].forEach((v, i) => (col[low(v)] = i))
+  const at = (row, name, fallback) => row[col[name] ?? fallback]
+  const months = {}
   for (let r = r0 + 1; r < rows.length; r++) {
     const row = rows[r] ?? []
-    const name = cell(row[c])
-    if (!name) break
-    if (/^other income/i.test(name)) {
-      other = { projected: amt(row[c + 1]) ?? 0, actual: amt(row[c + 2]) ?? 0 }
-      continue
-    }
-    if (!/paycheck/i.test(name)) continue
-    const lines = String(row[c + 4] ?? '')
+    const name = cell(row[c + 1])
+    if (!cell(row[c]) && !name) break
+    if (!name) continue
+    const date = parseDate(at(row, 'pay date', c + 2))
+    const key = monthKeyOf(row[c]) ?? date?.slice(0, 7)
+    if (!key) continue
+    const month = (months[key] ??= { checks: [], other: null, distribution: [] })
+    const n = month.checks.length + 1
+    const lines = String(at(row, 'allocation notes', c + 6) ?? '')
       .split(/\n/)
       .map(parseLine)
       .filter(Boolean)
-      .map((l, i) => ({ id: `l${checks.length + 1}-${i + 1}`, ...l, kind: guessKind(l.name) }))
-    checks.push({
-      id: `p${checks.length + 1}`,
+      .map((l, i) => ({ id: `l${n}-${i + 1}`, ...l, kind: guessKind(l.name) }))
+    month.checks.push({
+      id: `p${n}`,
       name: name.slice(0, 40),
-      projected: amt(row[c + 1]) ?? 0,
-      actual: amt(row[c + 2]) ?? 0,
-      date: parseDate(row[c + 3]),
+      projected: amt(at(row, 'projected', c + 3)) ?? 0,
+      actual: amt(at(row, 'actual', c + 4)) ?? 0,
+      date,
       lines,
     })
   }
-  if (!checks.length) return { error: 'No “Paycheck” rows found under the Income heading on this month’s tab.' }
-
-  const distribution = []
-  const dist = findHeader(rows, 'distribution accounts')
-  if (dist) {
-    const [d0, dc] = dist
-    for (let r = d0 + 1; r < rows.length; r++) {
-      const row = rows[r] ?? []
-      const name = cell(row[dc])
-      if (!name) break
-      distribution.push({ name: name.slice(0, 60), projected: amt(row[dc + 1]) ?? 0, actual: amt(row[dc + 2]) ?? 0, extra: amt(row[dc + 3]) ?? 0 })
-    }
-  }
-  return { checks, other, distribution }
+  if (!Object.keys(months).length) return { error: 'The Paycheck Log on the Income Tracker tab has no paychecks yet.' }
+  return { months }
 }
 
 // ---------- Saved data ----------
@@ -175,6 +169,13 @@ export function mergeSheetMonth(paychecks, month, parsed, readAt, { force = fals
   const body = (m) => JSON.stringify([m.checks, m.other, m.distribution])
   if (had && !had.edited && body(had) === body(next)) return paychecks // nothing new: keep it as it is
   return { ...paychecks, months: { ...paychecks.months, [month]: next } }
+}
+
+/** Put every month from the Paycheck Log in. `forceMonth` also replaces your edits to that one month. */
+export function mergeSheetLog(paychecks, months, readAt, { forceMonth = null } = {}) {
+  let next = paychecks
+  for (const [key, m] of Object.entries(months)) next = mergeSheetMonth(next, key, m, readAt, { force: key === forceMonth })
+  return next
 }
 
 // ---------- Editing (marks the month as yours) ----------

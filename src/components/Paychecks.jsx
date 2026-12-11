@@ -1,5 +1,5 @@
 // Paychecks (Step 85, design PY1 "A card per paycheck"): the month's paychecks and where every
-// dollar goes. Read from the month's tab of your spreadsheet (read-only); edits are kept in the app.
+// dollar goes. Read from the Paycheck Log on your spreadsheet's Income Tracker tab (read-only); edits are kept in the app.
 
 import { useState } from 'react'
 import { LINE_KINDS, nextPayday, paycheckMonth } from '../lib/paychecks'
@@ -160,7 +160,7 @@ export function PaychecksView({ paychecks, sheets, now, actions }) {
               Read {monthLabel(month).split(' ')[0]} from your spreadsheet
             </button>
           ) : (
-            <p className="pay-empty-sub">Link your spreadsheet on the Budget page, and each month’s paychecks are read from its month tab.</p>
+            <p className="pay-empty-sub">Link your spreadsheet on the Budget page, and your paychecks are read from the Paycheck Log on its Income Tracker tab.</p>
           )}
         </section>
       ) : (

@@ -125,6 +125,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D104 | Step 83: the + New button opens a short menu (NM1) of seven things to add: Task, Note, Important date, Habit, Bill, Trip, Health log, each with an icon and a one-line hint. A task opens its form where you are; the others open their page with its add form already showing (a page already on screen opens it again); a note is created and opened with the cursor in its title, and thrown away if left empty. Esc or clicking outside closes it; arrow keys move. On a phone a new + in the top bar opens the same list as a bottom panel; each page's own add button stays. | Dec 11, 2026 |
 | D105 | Step 84: a Books page under Life (design BK2, Reading list). Each book has a title, optional author, status (Want to read / Reading / Finished), % read while reading, a 1–5 star rating and finish date once finished, and a note. A table with All / Reading / Want to read / Finished tabs and search (title, author, note); reading first, then finished newest first, then want to read. A navy side card shows this year's goal (set per year, optional), books to go and days left, favourite authors (2+ finished) and the average rating. The Dashboard's Travel panel gets a Reading line. Saved data version 17 adds books: { items, goals }; older data starts empty. | Dec 11, 2026 |
 | D106 | Step 85: a Paychecks page under Money (design PY1, a card per paycheck), plus the Distribution Accounts block and a Next payday pill on the Financial Dashboard. Each month's paychecks are read (read-only) from that month's tab of the linked spreadsheet: the "Income \| Projected Amount \| Actual Amount \| Date \| Notes" block (Paycheck rows, Other Income; Notes lines like "- $512.40: Card bill", with a trailing "(…)" kept as a note) and the "Distribution Accounts" block. The current month is read with the other tabs; other months on demand. Lines get a kind (Bills / Savings / Loans / Other) guessed from their name. Editing anything (amounts, payday, lines) marks the month as yours: later reads leave it alone, and "Refresh from spreadsheet" asks before replacing your edits. The spreadsheet is never changed. Status: Received (money in), Next, Expected, Not in yet (date passed). Saved data version 18 adds paychecks: { months: { 'YYYY-MM': … } }, synced like everything else. | Dec 11, 2026 |
+| D107 | Step 85.1: Paychecks now read the Paycheck Log on the linked spreadsheet's Income Tracker tab ("Month \| Pay # \| Pay Date \| Projected \| Actual \| Variance \| Allocation Notes", one row per paycheck, every month at once), not a month tab. Step 85 read a "December"-style month tab, which exists only in the older yearly spreadsheet, not the linked one. Allocation lines may use ":" or "-" between amount and name. The log has no Distribution Accounts, so that card only shows if a stored month has them. Every month in the log is stored; months you've edited are kept; Refresh from spreadsheet replaces only the month on screen (after asking). | Dec 11, 2026 |
 **Small decisions Claude made (please review; easy to change):**
 - Tasks with **no due date** appear in **Upcoming → "No due date"**.
 - **Add task** on the Today page pre-fills **today's date**; on Upcoming it pre-fills **tomorrow**.
@@ -314,7 +315,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | 67p | Budget one-bar month, Budget Year kept-per-month bars, today-first workout plan, labelled trip cost bar | Done (Step 82) |
 | 67q | + New menu: Task, Note, Important date, Habit, Bill, Trip, Health log (computer and phone) | Done (Step 83) |
 | 67r | Books: reading list with % read, ratings, notes, a yearly goal and a Dashboard line | Done (Step 84) |
-| 67s | Paychecks: each paycheck's lines from the month tab, editable in the app, with Distribution Accounts and a Next payday pill | Done (Step 85) |
+| 67s | Paychecks: each paycheck's lines from the Income Tracker's Paycheck Log, editable in the app, with Distribution Accounts and a Next payday pill | Done (Step 85) |
 | 68 | Ideas discussed but not approved: a phone version of the computer Financial Dashboard and Budget page | ⏳ Discuss first |
 
 ---
@@ -655,13 +656,14 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 83 | Dec 11, 2026 | + New menu for seven kinds of things, and a + in the phone's top bar. 396 logic checks, 223 browser checks. |
 | Step 84 | Dec 11, 2026 | Books page (reading list, goal, ratings, notes) and a Dashboard Reading line; saved data v17. 402 logic checks, 224 browser checks. |
 | Step 85 | Dec 11, 2026 | Paychecks page (read from each month's tab, edited in the app), Distribution Accounts, Next payday on the Financial Dashboard; saved data v18. 411 logic checks, 225 browser checks. |
+| Step 85.1 | Dec 11, 2026 | Paychecks read the Income Tracker's Paycheck Log instead of a month tab. 412 logic checks, 225 browser checks. |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
 
 ## 7. Outstanding issues & limitations
 
-- **Paychecks (Step 85):** only the current month is read automatically; other months are read when you open them and press the button. Distribution Accounts are read-only in the app. The month tab must keep its "Income | Projected Amount" heading and "Paycheck" row names. Line kinds are a guess from the name; change them in the app.
+- **Paychecks (Step 85.1):** read from the Paycheck Log on the Income Tracker tab; it needs its "Month | Pay # | Pay Date" heading. Distribution Accounts aren't in the linked spreadsheet, so that card doesn't show. Line kinds are a guess from the name (a lender's name without "loan" starts as Other); change them in the app.
 - Books has no covers (nothing is fetched from the internet), no import, and isn't in the + New menu or the top-bar search yet. Saved data is version 17, so an older copy of the app can't open it.
 - The + New menu has no Project, Routine or bucket-list goal yet; those are still added from their own pages.
 - The trip cost bar only writes a label inside a piece that's at least 12% of the bar; smaller pieces are listed under it. Workout names in the week chips stop after two lines.

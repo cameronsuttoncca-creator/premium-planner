@@ -3382,24 +3382,19 @@ await step('Completed (Step 77): finished late or early is labelled; older days 
 // ---------- Sync across devices (with a pretend Google sign-in and Google Drive) ----------
 const fakeDrive = { file: null, writes: 0 }
 // A pretend spreadsheet (made-up numbers), laid out like the Transactions tab.
-// Step 85: a made-up month tab with the paychecks block, dated in the current month so statuses are predictable.
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+// Step 85: a made-up Paycheck Log (added under the Income Tracker tab), dated in the current month so statuses are predictable.
 const payToday = new Date()
 const payM = payToday.getMonth() + 1
 const payY = payToday.getFullYear()
 const payLast = new Date(payY, payM, 0).getDate()
-const payRows = () => [
-  ['', '', '', '', '', '', '', '', 'Income', 'Projected Amount', 'Actual Amount', 'Date', 'Notes'],
-  ['', '', '', '', '', '', '', '', 'Paycheck 1', '$500.00', '$520.00', `${payM}/1/${payY}`, '- $400: Test Card Bill\n- $120: Test Fund'],
-  ['', '', '', '', '', '', '', '', 'Paycheck 2', '$500.00', '$0.00', `${payM}/${payLast}/${payY}`, '- $250: Test Car Loan\n- $250: Test Fund'],
-  ['', '', '', '', '', '', '', '', 'Paycheck 3', '$600.00', '$0.00', `${payM}/${payLast}/${payY}`, '- $350: Test Card Bill\n- $250: Test Fund (extra)'],
-  ['', '', '', '', '', '', '', '', 'Other Income', '$0.00', '$5.00'],
-  ['', '', '', '', '', '', '', '', '', '$1,600.00', '$525.00'],
+const payLabel = `${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][payM - 1]} ${payY}`
+const payLogRows = () => [
   [],
-  ['', '', '', '', '', '', '', '', 'Distribution Accounts', 'Projected Distribution', 'Actual Distribution', 'Additional Contributions', 'Time Period'],
-  ['', '', '', '', '', '', '', '', 'Test Fund', '$620.00', '$120.00', '$0.00', 'Dec'],
-  ['', '', '', '', '', '', '', '', 'Test IRA', '$10.00', '$0.00', '$0.00', 'Dec'],
-  ['', '', '', '', '', '', '', '', '', '$630.00', '$120.00'],
+  ['  PAYCHECK LOG  ·  PROJECTED VS ACTUAL, WITH YOUR ALLOCATION NOTES'],
+  ['Month', 'Pay #', 'Pay Date', 'Projected', 'Actual', 'Variance', 'Allocation Notes'],
+  [payLabel, 'Paycheck 1', `${payM}/1/${payY}`, '$500.00', '$520.00', '$20.00', '- $400: Test Card Bill\n- $120 - Test Fund'],
+  [payLabel, 'Paycheck 2', `${payM}/${payLast}/${payY}`, '$500.00', '', '', '- $250: Test Car Loan\n- $250: Test Fund'],
+  [payLabel, 'Paycheck 3', `${payM}/${payLast}/${payY}`, '$600.00', '', '', '- $350: Test Card Bill\n- $250: Test Fund (extra)'],
 ]
 const fakeSheet = {
   id: '1FakeSheetIdForTestsOnly_abcdefghijklmnop',
@@ -3659,11 +3654,11 @@ async function useFakeGoogle(ctx) {
       'Monthly Reports': fakeSheet.reportRows,
       'Account Balances': fakeSheet.accountRows,
       'Financial Overview': fakeSheet.overviewRows,
-      'Income Tracker': fakeSheet.incomeRows,
+      'Income Tracker': [...fakeSheet.incomeRows, ...payLogRows()],
       'Expense Tracker': fakeSheet.expenseRows,
       'Annual Financial Summary': fakeSheet.annualRows,
       'Main Dashboard': fakeSheet.mainRows,
-    }[tab] ?? (MONTHS.includes(tab) ? payRows() : fakeSheet.rows)
+    }[tab] ?? fakeSheet.rows
     return json(route, { range: `'${tab}'!A1:Z`, values })
   })
 }
@@ -4396,11 +4391,11 @@ await step('Other Financials: the Dashboard card shows net worth, total debt, de
   await goBudget()
 })
 
-await step('Paychecks (Step 85): read from the month tab, edit a line, add a line, refresh asks first, distribution accounts, Dashboard next payday', async () => {
+await step('Paychecks (Step 85): read from the Paycheck Log, edit a line, add a line, refresh asks first, Dashboard next payday', async () => {
   await goTo('Paychecks')
   await page.getByRole('heading', { name: 'Paychecks', level: 1 }).waitFor()
   const cards = page.getByTestId('pay-card')
-  // Read this month (the button is "Read <Month> …" when nothing is stored yet, else "Refresh from spreadsheet").
+  // Read this month from the Income Tracker's Paycheck Log (the button shows when nothing is stored yet).
   if (await page.getByTestId('pay-empty').count()) await page.getByTestId('pay-empty').getByRole('button').click()
   await cards.first().waitFor()
   assert.equal(await cards.count(), 3)
@@ -4409,12 +4404,12 @@ await step('Paychecks (Step 85): read from the month tab, edit a line, add a lin
   assert.match(await card(1).textContent(), /Paycheck 2Next/)
   assert.match(await card(2).textContent(), /Paycheck 3Expected/)
   const strip = await page.getByTestId('pay-strip').textContent()
-  assert.match(strip, /Came in so far\$525\.001 of 3 paychecks · \$20\.00 more than planned · \$5\.00 other/)
+  assert.match(strip, /Came in so far\$520\.001 of 3 paychecks · \$20\.00 more than planned/)
   assert.match(strip, /Still to come\$1,100\.002 paychecks/)
   assert.match(strip, /To savings\$620\.00bills \$750\.00 · loans \$250\.00/)
   assert.match(await card(2).getByTestId('pay-line').nth(1).textContent(), /Test Fundextra\$250\.00/)
   assert.match(await page.getByTestId('pay-source').textContent(), /^As in your spreadsheet/)
-  assert.match(await page.getByTestId('pay-dist').textContent(), /Test Fund\$620\.00\$120\.00/)
+  assert.equal(await page.getByTestId('pay-dist').count(), 0) // no Distribution Accounts in the log
   // Edit a line: the card now has money not assigned, and the month counts as yours.
   await card(2).getByTestId('pay-line').nth(1).click()
   const lineForm = page.getByTestId('pay-line-form')

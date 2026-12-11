@@ -36,8 +36,7 @@ import {
   parseOverviewRows,
 } from '../lib/moneyTabs'
 import { stableStringify } from '../lib/sync'
-import { paycheckTab, parsePaycheckRows } from '../lib/paychecks'
-import { todayKey } from '../lib/dates'
+import { parsePaycheckLog } from '../lib/paychecks'
 
 export const REFRESH_EVERY_MS = 10 * 60 * 1000
 const CHECKED_KEY = 'premium-planner:sheet-checked'
@@ -75,6 +74,25 @@ export function useSheets(budget, actions, google) {
     }
   }, [])
 
+  /** The Paycheck Log on the Income Tracker tab (Step 85). Months you've edited in the app are kept. */
+  const readPaycheckLog = useCallback(
+    (rows, { month = null, force = false } = {}) => {
+      const result = parsePaycheckLog(rows)
+      if (result.error) {
+        setPaycheckError(result.error)
+        return false
+      }
+      if (month && !result.months[month]) {
+        setPaycheckError('The Paycheck Log on your Income Tracker tab has no paychecks for this month yet.')
+        return false
+      }
+      actions.mergePaychecks(result.months, { forceMonth: force ? month : null })
+      setPaycheckError(null)
+      return true
+    },
+    [actions],
+  )
+
   /** Read the Debt, Savings, Goals, Net Worth, Investment and Monthly Reports tabs; a problem with one doesn't stop the others. */
   const readFinance = useCallback(
     async (token, id) => {
@@ -95,7 +113,9 @@ export function useSheets(budget, actions, google) {
         [MAIN_TAB, parseInsightRows, 'insights'],
       ]) {
         try {
-          const result = parse(await tabRows(token, id, tab))
+          const rows = await tabRows(token, id, tab)
+          if (tab === INCOME_TAB) readPaycheckLog(rows)
+          const result = parse(rows)
           if (result.error) problems.push(result.error)
           else if (stableStringify(result[field]) !== stableStringify(budgetRef.current[field])) found[field] = result[field]
         } catch (e) {
@@ -104,22 +124,9 @@ export function useSheets(budget, actions, google) {
         }
       }
       if (Object.keys(found).length) actions.replaceFinance(found)
-      // This month's paychecks (Step 85), from the month's tab. A month you've edited in the app is kept.
-      const month = todayKey().slice(0, 7)
-      try {
-        const result = parsePaycheckRows(await tabRows(token, id, paycheckTab(month)))
-        if (result.error) setPaycheckError(result.error)
-        else {
-          actions.mergePaychecks(month, result)
-          setPaycheckError(null)
-        }
-      } catch (e) {
-        if (e instanceof SignInNeeded) throw e
-        setPaycheckError(e.message)
-      }
       setFinanceError(problems.length ? `${problems.join(' ')} The last numbers from that tab are kept.` : null)
     },
-    [actions],
+    [actions, readPaycheckLog],
   )
 
   /** Read the tabs again. Without `force`, at most every 10 minutes. */
@@ -195,7 +202,7 @@ export function useSheets(budget, actions, google) {
     [google],
   )
 
-  /** Read one month's paychecks now (the Paychecks page's "Refresh from spreadsheet"). `force` replaces your edits. */
+  /** Read the Paycheck Log now (the Paychecks page's "Refresh from spreadsheet"). `force` replaces your edits to `month`. */
   const loadPaychecks = useCallback(
     async (month, { force = false } = {}) => {
       const sheet = budgetRef.current.sheet
@@ -203,11 +210,7 @@ export function useSheets(budget, actions, google) {
       let token = google.getToken(SHEETS_SCOPE)
       try {
         if (!token) token = (await google.signIn()).token
-        const result = parsePaycheckRows(await tabRows(token, sheet.id, paycheckTab(month)))
-        if (result.error) throw new Error(result.error)
-        actions.mergePaychecks(month, result, { force })
-        setPaycheckError(null)
-        return true
+        return readPaycheckLog(await tabRows(token, sheet.id, INCOME_TAB), { month, force })
       } catch (e) {
         if (e instanceof SignInNeeded) {
           google.expire()
@@ -216,7 +219,7 @@ export function useSheets(budget, actions, google) {
         return false
       }
     },
-    [actions, google],
+    [google, readPaycheckLog],
   )
 
   const connect = useCallback(

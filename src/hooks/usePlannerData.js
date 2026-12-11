@@ -189,7 +189,7 @@ export function usePlannerData() {
   // ---------- Paychecks (Step 85) ----------
   const updatePaychecks = useCallback((fn) => setData((d) => ({ ...d, paychecks: fn(d.paychecks ?? { months: {} }) })), [])
   const mergePaychecks = useCallback(
-    (month, parsed, opts) => updatePaychecks((pc) => payRules.mergeSheetMonth(pc, month, parsed, new Date().toISOString(), opts)),
+    (months, opts) => updatePaychecks((pc) => payRules.mergeSheetLog(pc, months, new Date().toISOString(), opts)),
     [updatePaychecks],
   )
   const editPaycheck = useCallback((month, id, fields) => updatePaychecks((pc) => payRules.editCheck(pc, month, id, fields)), [updatePaychecks])
