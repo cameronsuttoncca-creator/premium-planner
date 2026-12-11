@@ -1,11 +1,11 @@
-// The Budget page's Year view (Step 55, design A "Year at a glance"): what you kept this year with a
-// running total, a tile for each month (click one to open it), where the money went (with the change
+// The Budget page's Year view (Step 55, design A "Year at a glance"): what you kept this year with a bar per month (Step 82),
+// a tile for each month (click one to open it), where the money went (with the change
 // from last year) and where it came from. Read-only, from the spreadsheet's Income Tracker, Expense
 // Tracker and Annual Financial Summary tabs. On a phone the same parts stack in one column.
 
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { yearSummary } from '../lib/budgetYear'
-import { niceTicks, short } from '../lib/chart'
+import { short } from '../lib/chart'
 import { formatMoney } from '../lib/money'
 
 const whole = (v) => formatMoney(v, { whole: true })
@@ -91,77 +91,75 @@ function YearHero({ y, soFar }) {
       {y.running.length > 0 && (
         <figure className="by-pace">
           <figcaption>
-            What you&apos;ve kept, adding up month by month <b>{whole(y.kept)}{soFar ? ' so far' : ''}</b>
+            What you kept each month <b>average {signed(average(y.months))}</b>
           </figcaption>
-          <KeptChart running={y.running} worst={y.worst} />
+          <KeptBars months={y.months} best={y.best} />
         </figure>
       )}
     </section>
   )
 }
 
-/** The running total of what's been kept, across the 12 months of the year. */
-function KeptChart({ running, worst }) {
-  const wrap = useRef(null)
-  const [width, setWidth] = useState(560)
-  useEffect(() => {
-    const el = wrap.current
-    if (!el || typeof ResizeObserver === 'undefined') return
-    const ro = new ResizeObserver(([entry]) => setWidth(Math.max(240, Math.floor(entry.contentRect.width))))
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
-  const H = 200
-  const PAD = { top: 18, right: 14, bottom: 24, left: 44 }
-  const totals = running.map((r) => r.total)
-  const ticks = niceTicks(Math.min(0, ...totals), Math.max(0, ...totals))
-  const lo = ticks[0]
-  const hi = ticks[ticks.length - 1]
-  const px = (i) => PAD.left + (i / 11) * (width - PAD.left - PAD.right)
-  const py = (v) => PAD.top + ((hi - v) / (hi - lo || 1)) * (H - PAD.top - PAD.bottom)
-  const at = (r) => Number(r.key.slice(5)) - 1
-  const pts = running.map((r) => `${px(at(r)).toFixed(1)},${py(r.total).toFixed(1)}`)
-  const doneUpTo = running.findIndex((r) => r.current)
-  const solid = doneUpTo < 0 ? pts : pts.slice(0, doneUpTo)
-  const dashed = doneUpTo < 0 ? [] : pts.slice(Math.max(0, doneUpTo - 1))
-  const first = running[0]
-  const last = running[running.length - 1]
-  const area = `M${px(at(first))},${py(0)} L${pts.join(' L')} L${px(at(last))},${py(0)}Z`
-  const dip = worst && running.find((r) => r.key === worst.key)
-  const label = `What you've kept, adding up: ${running.map((r) => `${r.name} ${whole(r.total)}`).join(', ')}.`
+const withNumbers = (months) => months.filter((m) => m.state !== 'empty' && m.kept != null)
+const average = (months) => {
+  const done = withNumbers(months)
+  return done.length ? done.reduce((c, m) => c + m.kept, 0) / done.length : 0
+}
+
+/** Step 82: what was kept each month as a bar, green above the line and red below, with the average dashed. */
+function KeptBars({ months, best }) {
+  const done = withNumbers(months)
+  const top = Math.max(1, ...done.map((m) => Math.abs(m.kept)))
+  const pos = Math.max(0, ...done.map((m) => m.kept))
+  const neg = Math.max(0, ...done.map((m) => -m.kept))
+  const up = pos / (pos + neg || 1) // share of the height above the line
+  const avg = average(months)
+  const over = done.filter((m) => m.kept < 0)
+  const H = 190
+  const zero = Math.round(H * (neg ? Math.max(0.35, up) : 1))
+  const scale = (v) => (Math.abs(v) / top) * (v >= 0 ? zero - 18 : H - zero - 18)
+  const label = `What you kept each month: ${done.map((m) => `${m.name} ${signed(m.kept)}`).join(', ')}.`
   return (
-    <div className="by-chart" ref={wrap} data-testid="year-chart">
-      <svg width="100%" height={H} viewBox={`0 0 ${width} ${H}`} role="img" aria-label={label}>
-        {ticks.map((t) => (
-          <g key={t}>
-            <line className={`by-grid ${t === 0 ? 'is-zero' : ''}`} x1={PAD.left} x2={width - PAD.right} y1={py(t)} y2={py(t)} />
-            <text className="by-axis" x={PAD.left - 8} y={py(t)} dy="0.35em" textAnchor="end">
-              {short(t)}
-            </text>
-          </g>
+    <div className="by-kept" data-testid="year-chart">
+      <div className="by-kept-plot" style={{ height: H }} role="img" aria-label={label}>
+        <span className="by-kept-zero" style={{ top: zero }} aria-hidden="true" />
+        {avg > 0 && <span className="by-kept-avg" style={{ top: zero - scale(avg) }} aria-hidden="true" />}
+        {months.map((m) => {
+          const has = m.state !== 'empty' && m.kept != null
+          const h = has ? Math.max(2, scale(m.kept)) : 0
+          const neg = has && m.kept < 0
+          return (
+            <div key={m.key} className="by-kept-col" data-testid="year-kept-bar">
+              {has && (
+                <>
+                  <span className={`by-kept-bar ${neg ? 'is-neg' : ''} ${m.state === 'current' ? 'is-now' : ''}`} style={neg ? { top: zero, height: h } : { top: zero - h, height: h }} />
+                  <span className={`by-kept-val ${neg ? 'is-neg' : ''}`} style={neg ? { top: zero + h + 3 } : { top: zero - h - 17 }}>
+                    {signed(m.kept)}
+                  </span>
+                </>
+              )}
+            </div>
+          )
+        })}
+      </div>
+      <div className="by-kept-months" aria-hidden="true">
+        {months.map((m) => (
+          <span key={m.key}>{m.name}</span>
         ))}
-        {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((m, i) =>
-          width > 420 || i % 2 === 0 ? (
-            <text key={m} className="by-axis" x={px(i)} y={H - 6} textAnchor="middle">
-              {m}
-            </text>
-          ) : null,
+      </div>
+      <p className="by-kept-say" data-testid="year-kept-say">
+        {over.length === 0
+          ? `Every month so far ended with money left over.`
+          : over.length === done.length
+            ? `Every month so far went over.`
+            : `Every month but ${over.map((m) => m.longName.split(' ')[0]).join(' and ')} ended with money left over.`}
+        {best && (
+          <>
+            {' '}
+            Best: <b>{best.name}, {signed(best.kept)}</b>.
+          </>
         )}
-        <path className="by-area" d={area} />
-        {solid.length > 1 && <polyline className="by-line" points={solid.join(' ')} />}
-        {dashed.length > 1 && <polyline className="by-line is-going" points={dashed.join(' ')} />}
-        {running.map((r) => (
-          <circle key={r.key} className={`by-dot ${dip?.key === r.key ? 'is-dip' : ''}`} cx={px(at(r))} cy={py(r.total)} r={dip?.key === r.key ? 4 : 2.5} />
-        ))}
-        {dip && (
-          <text className="by-dip" x={px(at(dip))} y={py(dip.total) + 18} textAnchor="middle">
-            {dip.name} {signed(dip.kept)}
-          </text>
-        )}
-        <text className="by-end" x={px(at(last)) - 4} y={py(last.total) - 10} textAnchor="end">
-          {whole(last.total)}
-        </text>
-      </svg>
+      </p>
     </div>
   )
 }

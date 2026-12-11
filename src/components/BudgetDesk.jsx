@@ -1,12 +1,12 @@
 // The computer Budget page for one month (Step 52), laid out like the design Cameron chose:
-// a navy "left to spend" panel with the pace of everyday spending, everyday envelopes,
+// a navy "left to spend" panel with the month's plan as one bar (Step 82), everyday envelopes,
 // bills & fixed costs, categories not planned yet, and this month's spending down the right.
 // An "Envelopes | Calendar" switch shows the month as a calendar instead.
 // The header row, month picker and links live in Budget.jsx (BudgetView).
 
 import { useState } from 'react'
 import { budgetMonth } from '../lib/budget'
-import { budgetHeadline, envelopes, everydayPace, fixedCosts, monthPosition, notPlanned, spendingByDay, worthKnowing } from '../lib/budgetDesk'
+import { budgetHeadline, envelopes, fixedCosts, monthBar, monthPosition, notPlanned, spendingByDay, worthKnowing } from '../lib/budgetDesk'
 import { money, monthName } from '../lib/dashMoney'
 import { fromDateKey } from '../lib/dates'
 import { parseAmount } from '../lib/money'
@@ -20,77 +20,53 @@ const TAGS = { ok: 'On track', near: 'Near limit', over: 'Over', untouched: 'Unt
 
 // ---------- The navy panel ----------
 
-function PaceChart({ pace, today }) {
-  const W = 520
-  const H = 190
-  const top = Math.max(pace.planned, pace.spent, 1) * 1.08
-  const step = top > 2000 ? 1000 : top > 800 ? 400 : top > 400 ? 200 : top > 100 ? 50 : 20
-  const ticks = []
-  for (let v = 0; v <= top; v += step) ticks.push(v)
-  const x = (day) => 40 + ((day - 1) / Math.max(1, pace.total - 1)) * (W - 50)
-  const y = (v) => 160 - (v / top) * 140
-  const last = pace.days.at(-1)
-  const line = pace.days.map((d, i) => `${i ? 'L' : 'M'}${x(d.day).toFixed(1)} ${y(d.total).toFixed(1)}`).join(' ')
-  const big = pace.biggest && pace.days.find((d) => d.day === pace.biggest.day)
-  const labelLeft = last && x(last.day) > W * 0.6
-  const month = today.slice(0, 7)
+/** Step 82: the month's plan as one bar, with a plain sentence about everyday spending. */
+function MonthBar({ bar, name, when }) {
+  const total = Math.max(bar.total, 0.01)
+  const pace = bar.vsPace
   return (
-    <figure className="bd-pace">
+    <figure className="bd-mbar" data-testid="budget-month-bar">
       <figcaption className="bd-pace-head">
-        <span>Everyday spending vs an even pace</span>
-        <b>
-          {money(pace.spent, true)} of {money(pace.planned, true)}
-        </b>
-      </figcaption>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Everyday spending ${money(pace.spent, true)} of ${money(pace.planned, true)}; an even pace would be ${money(pace.even, true)} by now`}>
-        {ticks.map((t) => (
-          <g key={t}>
-            <line x1="40" x2={W} y1={y(t)} y2={y(t)} className="bd-grid" />
-            <text x="0" y={y(t) + 4} className="bd-axis">
-              {money(t, true)}
-            </text>
-          </g>
-        ))}
-        {[1, 8, 15, 22, pace.total].map((d) => (
-          <text key={d} x={x(d)} y="182" className="bd-axis" textAnchor={d === 1 ? 'start' : d === pace.total ? 'end' : 'middle'}>
-            {d === 1 ? `${monthName(month, 'short')} 1` : d}
-          </text>
-        ))}
-        <line x1={x(1)} y1={y(0)} x2={x(pace.total)} y2={y(pace.planned)} className="bd-even" />
-        {last && (
-          <>
-            {pace.days.length < pace.total && (
-              <>
-                <line x1={x(last.day)} x2={x(last.day)} y1="14" y2="166" className="bd-today" />
-                <text x={x(last.day) + 4} y="12" className="bd-today-label">
-                  today
-                </text>
-              </>
-            )}
-            <path d={line} className="bd-line" />
-            {big && big.day !== last.day && <circle cx={x(big.day)} cy={y(big.total)} r="4" className="bd-big" />}
-            <circle cx={x(last.day)} cy={y(last.total)} r="4.5" className="bd-dot" />
-            <text x={x(last.day) + (labelLeft ? -12 : 12)} y={Math.max(30, y(last.total) - 10)} className="bd-note" textAnchor={labelLeft ? 'end' : 'start'}>
-              {money(last.total, true)} spent
-            </text>
-            {pace.biggest && (
-              <text x={x(last.day) + (labelLeft ? -12 : 12)} y={Math.max(30, y(last.total) - 10) + 16} className="bd-note-gold" textAnchor={labelLeft ? 'end' : 'start'}>
-                {shortDate(`${month}-${String(pace.biggest.day).padStart(2, '0')}`)}: {pace.biggest.category.toLowerCase()} {money(pace.biggest.amount)}
-              </text>
-            )}
-            {pace.days.length < pace.total && (
-              <text x={x(Math.min(pace.total, last.day + 2))} y="152" className="bd-note-even">
-                even pace would be {money(pace.even, true)}
-              </text>
-            )}
-          </>
+        <span>Where {name}&apos;s {money(bar.total, true)} is going</span>
+        {when === 'current' && (
+          <span>
+            Day {bar.day} of {bar.days}
+          </span>
         )}
-      </svg>
+      </figcaption>
+      <div className="bd-mbar-track" role="img" aria-label={bar.parts.map((p) => `${p.label} ${money(p.value, true)}`).join(', ')}>
+        {bar.parts.map((p) =>
+          p.value > 0 ? <span key={p.key} className={`bd-mbar-part is-${p.key}`} style={{ width: `${(p.value / total) * 100}%` }} /> : null,
+        )}
+      </div>
+      <div className="bd-mbar-keys">
+        {bar.parts.map((p) => (
+          <div key={p.key} data-testid="budget-month-part">
+            <span className="bd-mbar-key">
+              <i className={`bd-mbar-dot is-${p.key}`} aria-hidden="true" />
+              {p.label}
+            </span>
+            <b>{money(p.value, true)}</b>
+          </div>
+        ))}
+      </div>
+      <p className="bd-mbar-say" data-testid="budget-month-say">
+        You&apos;ve spent <b>{money(bar.everydaySpent, true)}</b> of your <b>{money(bar.everydayPlanned, true)}</b> everyday money
+        {pace != null &&
+          (Math.abs(pace) < 1 ? (
+            <> — right on an even pace by today.</>
+          ) : (
+            <>
+              {' '}— <b className={pace > 0 ? 'is-good' : 'is-bad'}>{money(Math.abs(pace), true)} {pace > 0 ? 'less' : 'more'}</b> than an even pace by today.
+            </>
+          ))}
+        {pace == null && '.'}
+      </p>
     </figure>
   )
 }
 
-function Hero({ m, head, pace, pos, today }) {
+function Hero({ m, head, bar, pos }) {
   const name = monthName(m.month)
   const over = head.left < 0
   const title = pos.when === 'past' ? (over ? `Over plan in ${name}` : `Left over in ${name}`) : over ? `Over plan in ${name}` : `Left to spend in ${name}`
@@ -124,11 +100,11 @@ function Hero({ m, head, pace, pos, today }) {
         </div>
       </div>
       {pos.when === 'future' ? (
-        <p className="bd-sub bd-pace-empty">The pace of everyday spending shows here once {name} starts.</p>
-      ) : head.everydayPlanned > 0 ? (
-        <PaceChart pace={pace} today={pos.when === 'current' ? today : `${m.month}-${pos.total}`} />
+        <p className="bd-sub bd-pace-empty">Where {name}&apos;s money is going shows here once it starts.</p>
+      ) : head.planned > 0 ? (
+        <MonthBar bar={bar} name={name} when={pos.when} />
       ) : (
-        <p className="bd-sub bd-pace-empty">Plan your everyday categories (Edit plan) to see your pace here.</p>
+        <p className="bd-sub bd-pace-empty">Plan your categories (Edit plan) to see where the month&apos;s money is going.</p>
       )}
     </section>
   )
@@ -335,7 +311,7 @@ export function BudgetDesk({ budget, bills, month, today, onSetPlanned, onShowCa
   const m = budgetMonth(budget, month)
   const pos = monthPosition(month, today)
   const head = budgetHeadline(m, today)
-  const pace = everydayPace(m, budget.transactions, today)
+  const bar = monthBar(m, budget.transactions, today)
   const envs = envelopes(m, budget.transactions)
   const fc = fixedCosts(m, bills, budget.transactions, today)
   const open = notPlanned(m)
@@ -343,7 +319,7 @@ export function BudgetDesk({ budget, bills, month, today, onSetPlanned, onShowCa
   const note = worthKnowing(budget, month, today)
   return (
     <div className="bd">
-      <Hero m={m} head={head} pace={pace} pos={pos} today={today} />
+      <Hero m={m} head={head} bar={bar} pos={pos} />
       <div className="bd-row">
         <div className="bd-main">
           <h2 className="bd-h2">

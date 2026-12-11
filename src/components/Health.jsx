@@ -3,7 +3,7 @@
 // Routine (only once it's switched on in Settings), sleep night by night, strength bests
 // and a table of recent days.
 
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { formatLongDate, fromDateKey, todayKey } from '../lib/dates'
 import {
   WEEKDAY_NAMES,
@@ -283,63 +283,83 @@ function HealthTiles({ tiles: t }) {
 
 // ---------- This week's plan (only with the Workout Routine on) ----------
 
-const PLAN_TEXT = { done: '✓ Done', missed: 'Missed', coming: 'Coming up', rest: 'Rest day', none: 'Nothing planned' }
+const PLAN_TEXT = { done: 'Done', missed: 'Missed', coming: 'Coming up', rest: 'Rest day', none: 'Nothing planned', today: 'Today' }
+const PLAN_MARK = { done: '✓', missed: '✕', coming: '○', rest: '–', none: '·', today: '●' }
 
+/** Step 82 ("Today first"): today's workout as the main part, the week as a strip of marks beside it. */
 function WeekPlan({ plan, today, onDone }) {
-  const list = useRef(null)
-  // On a phone the days scroll sideways: start with today in view.
-  useEffect(() => {
-    const el = list.current
-    const now = el?.querySelector('.is-today')
-    if (el && now && el.scrollWidth > el.clientWidth) el.scrollLeft = now.offsetLeft - el.offsetLeft
-  }, [today])
+  const t = plan.find((d) => d.date === today)
+  const done = t?.status === 'done'
+  const workouts = plan.filter((d) => d.status !== 'rest' && d.status !== 'none')
+  const n = (s) => workouts.filter((d) => d.status === s).length
+  const toGo = n('coming') + n('today')
+  const summary = [`${n('done')} done`, n('missed') ? `${n('missed')} missed` : null, toGo ? `${toGo} to go` : null].filter(Boolean).join(' · ')
+  const tTitle = t && (t.day.title || (t.rest ? 'Rest day' : t.status !== 'none' ? 'Workout' : ''))
   return (
-    <section className="card health-plan" aria-labelledby="health-plan-title" data-testid="health-week-plan">
-      <header className="health-card-head">
-        <h2 id="health-plan-title">This week&rsquo;s plan</h2>
-        <span className="health-card-sub">From your Workout Routine</span>
-      </header>
-      <ol className="health-plan-days" ref={list}>
-        {plan.map((d) => {
-          const isToday = d.date === today
-          const done = d.status === 'done'
-          const title = d.day.title || (d.rest ? 'Rest day' : d.status !== 'none' ? 'Workout' : '')
-          return (
-            <li
-              key={d.date}
-              className={`health-plan-day is-${d.status} ${isToday ? 'is-today workout-today' : ''}`}
-              data-testid={isToday && d.status !== 'none' ? 'workout-today' : 'health-plan-day'}
-            >
-              <span className="health-plan-dow">
-                {WEEKDAY_NAMES[d.index].slice(0, 3)} {fromDateKey(d.date).getDate()}
-                {isToday && ' · Today'}
-              </span>
-              <b className="health-plan-title">{title || '—'}</b>
-              {d.day.run && <span className="health-plan-run">Run: {d.day.run}</span>}
-              {isToday && d.day.exercises.length > 0 && (
-                <ul className="workout-exercises">
-                  {d.day.exercises.map((x, i) => (
-                    <li key={i}>{x}</li>
-                  ))}
-                </ul>
-              )}
-              {isToday && !d.rest && d.status !== 'none' ? (
-                <button type="button" className={`button ${done ? 'button-ghost' : 'button-primary'} button-small`} onClick={() => onDone(!done)} aria-pressed={done}>
-                  {done ? (
-                    <>
-                      <CheckIcon size={14} /> Done · Undo
-                    </>
-                  ) : (
-                    'Mark done'
-                  )}
-                </button>
+    <section className="card health-plan health-plan-w1" aria-label="This week’s plan" data-testid="health-week-plan">
+      <div className="health-plan-main">
+        <p className="health-plan-eyebrow">Today&rsquo;s workout · {WEEKDAY_NAMES[t.index].slice(0, 3)} {fromDateKey(today).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</p>
+        {t.status === 'none' ? (
+          <p className="health-plan-free">Nothing planned today.</p>
+        ) : t.rest ? (
+          <>
+            <h2 className="health-plan-name">{tTitle}</h2>
+            <p className="health-plan-free">A rest day: nothing to mark.</p>
+          </>
+        ) : (
+          <div data-testid="workout-today">
+            <h2 className="health-plan-name">{tTitle}</h2>
+            {t.day.run && <p className="health-plan-run">Run: {t.day.run}{t.day.exercises.length > 0 && ' · then:'}</p>}
+            {t.day.exercises.length > 0 && (
+              <ul className="health-plan-list">
+                {t.day.exercises.map((x, i) => (
+                  <li key={i}>{x}</li>
+                ))}
+              </ul>
+            )}
+            <button type="button" className={`button ${done ? 'button-ghost' : 'button-primary'}`} onClick={() => onDone(!done)} aria-pressed={done}>
+              {done ? (
+                <>
+                  <CheckIcon size={14} /> Done · Undo
+                </>
               ) : (
-                d.status !== 'today' && <span className="health-plan-status">{PLAN_TEXT[d.status]}</span>
+                'Mark done'
               )}
-            </li>
-          )
-        })}
-      </ol>
+            </button>
+          </div>
+        )}
+      </div>
+      <div className="health-plan-week">
+        <header className="health-card-head">
+          <h2 className="health-plan-eyebrow">This week</h2>
+          <span className="health-card-sub" data-testid="health-plan-summary">
+            {workouts.length ? summary : 'No workouts planned'}
+          </span>
+        </header>
+        <ol className="health-plan-strip">
+          {plan.map((d) => {
+            const isToday = d.date === today
+            const title = d.day.title || (d.rest ? 'Rest day' : d.status !== 'none' ? 'Workout' : '—')
+            return (
+              <li key={d.date} className={`health-plan-chip is-${d.status} ${isToday ? 'is-today' : ''}`} data-testid={isToday ? 'health-plan-today' : 'health-plan-day'} title={title}>
+                <span className="health-plan-dow">
+                  {WEEKDAY_NAMES[d.index].slice(0, 3)} {fromDateKey(d.date).getDate()}
+                </span>
+                <span className="health-plan-mark" aria-hidden="true">
+                  {PLAN_MARK[isToday && d.status === 'done' ? 'done' : d.status]}
+                </span>
+                <span className="health-plan-chip-title">{title}</span>
+                <span className="visually-hidden">{isToday && d.status !== 'rest' && d.status !== 'none' ? (done ? 'Done' : 'Today') : PLAN_TEXT[d.status]}</span>
+              </li>
+            )
+          })}
+        </ol>
+        {workouts.length > 0 && (
+          <div className="health-plan-bar" role="img" aria-label={`${n('done')} of ${workouts.length} workouts done this week`}>
+            <i style={{ width: `${(n('done') / workouts.length) * 100}%` }} />
+          </div>
+        )}
+      </div>
     </section>
   )
 }

@@ -8,6 +8,7 @@
 // (a category that mentions travel) also show on Travel, in a "Travel goals" card.
 
 import { useState } from "react";
+import { niceTicks } from "../lib/chart";
 import { daysBetween, formatLongDate, fromDateKey, todayKey } from "../lib/dates";
 import { formatMoney, parseAmount } from "../lib/money";
 import {
@@ -344,56 +345,66 @@ function DateBlock({ trip }) {
   );
 }
 
-/** The trip's planned costs as one split bar, with the costs written out under it. */
+/**
+ * Step 82 ("labels inside the bar"): the trip's planned costs as one bar on a $0-to-budget scale, with
+ * names and amounts written inside the bigger pieces and the small ones listed under it.
+ */
 function CostBar({ trip }) {
   const bar = tripCostBar(trip);
   if (bar.budget === null && bar.total === 0) return null;
   const whole = Math.max(bar.budget ?? 0, bar.total) || 1;
   const costs = bar.pieces.filter((p) => p.kind !== "left");
   const over = bar.left !== null && bar.left < 0;
+  const shade = (p, i) => (p.kind === "cost" ? `is-cost is-c${i % 4}` : `is-${p.kind}`);
+  const fits = (p) => p.amount / whole >= 0.12;
+  const small = costs.filter((p) => !fits(p));
+  const ticks = niceTicks(0, whole, 3).filter((t) => t <= whole + 0.5);
   return (
     <div className="trip-money" data-testid="trip-money">
-      {bar.total > 0 || bar.budget ? (
-        <div className="cost-bar" role="img" aria-label={`${money(bar.total)} of ${bar.budget === null ? "no budget" : money(bar.budget)}`}>
-          {bar.pieces.map((p, i) => (
-            <span
-              key={`${p.label}-${i}`}
-              className={`cost-piece is-${p.kind}`}
-              style={{ flexGrow: p.amount / whole }}
-              title={`${p.label} ${money(p.amount)}`}
-            >
-              {p.kind === "left"
-                ? p.amount / whole > 0.14 && `${money(p.amount)} left`
-                : p.amount / whole > 0.22 && `${p.label} ${money(p.amount)}`}
+      <p className="cost-head">
+        <span>
+          {bar.total > 0 ? (
+            <>
+              Planned so far <b>{money(bar.total)}</b>
+              {bar.budget !== null ? <> of {money(bar.budget)} budget</> : " · no budget set"}
+            </>
+          ) : (
+            <>No costs yet · {money(bar.budget)} budget</>
+          )}
+        </span>
+        {over ? (
+          <b className="tone-danger">{money(-bar.left)} over</b>
+        ) : (
+          bar.left !== null && bar.total > 0 && <b className="tone-success">{money(bar.left)} left</b>
+        )}
+      </p>
+      <div className="cost-bar" role="img" aria-label={`${money(bar.total)} of ${bar.budget === null ? "no budget" : money(bar.budget)}: ${costs.map((p) => `${p.label} ${money(p.amount)}`).join(", ")}`}>
+        {bar.pieces.map((p, i) => (
+          <span key={`${p.label}-${i}`} className={`cost-piece ${shade(p, i)}`} style={{ flexGrow: p.amount / whole }} title={`${p.label} ${money(p.amount)}`}>
+            {p.kind === "left" ? fits(p) && `${money(p.amount)} left` : fits(p) && `${p.label} ${money(p.amount)}`}
+          </span>
+        ))}
+        {over && <span className="cost-budget-line" style={{ left: `${(bar.budget / whole) * 100}%` }} aria-hidden="true" />}
+      </div>
+      {ticks.length > 1 && (
+        <div className="cost-scale" aria-hidden="true">
+          {ticks.map((t) => (
+            <span key={t} style={{ left: `${(t / whole) * 100}%` }}>
+              {money(t).replace(/\.00$/, "")}
             </span>
           ))}
         </div>
-      ) : null}
-      <p className="cost-legend">
-        {[
-          ...costs.map((p) => `${p.label} ${money(p.amount)}`),
-          bar.budget === null
-            ? "no budget set"
-            : over
-              ? null
-              : `budget ${money(bar.budget)}`,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-        {bar.total === 0 && bar.budget !== null && <> · no costs yet</>}
-        {over && (
-          <>
-            {" · "}
-            <span className="tone-danger">{money(-bar.left)} over a {money(bar.budget)} budget</span>
-          </>
-        )}
-        {bar.left !== null && bar.left >= 0 && bar.total > 0 && (
-          <>
-            {" · "}
-            <span className="tone-success">{money(bar.left)} left</span>
-          </>
-        )}
-      </p>
+      )}
+      {costs.length > 0 && (
+        <p className={`cost-small${small.length ? "" : " is-phone-only"}`} data-testid="cost-small">
+          {costs.map((p, i) => (
+            <span key={`${p.label}-${i}`} className={fits(p) ? "is-phone-only" : undefined}>
+              <i className={`cost-dot ${shade(p, i)}`} aria-hidden="true" />
+              {p.label} <b>{money(p.amount)}</b>
+            </span>
+          ))}
+        </p>
+      )}
     </div>
   );
 }

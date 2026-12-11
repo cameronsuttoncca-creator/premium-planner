@@ -277,3 +277,26 @@ export function worthKnowing(budget, month, today) {
   }
   return parts.join(' ')
 }
+
+/**
+ * Step 82: the month's plan as one bar: bills paid, bills still to come, everyday spent and
+ * everyday left (or over plan), plus how everyday spending compares with an even pace by today.
+ * { parts: [{ key, label, value }], total, everydaySpent, everydayPlanned, vsPace }
+ * vsPace is even pace minus spent (positive = less than an even pace), or null for a past/future month.
+ */
+export function monthBar(m, transactions, today) {
+  const fixed = m.groups.find((g) => g.id === 'fixed')?.rows ?? []
+  const head = budgetHeadline(m, today)
+  const paid = fixed.reduce((c, r) => c + Math.min(cents(r.spent), Math.max(cents(r.planned), cents(r.spent))), 0)
+  const spent = cents(head.everydaySpent)
+  const planned = cents(head.everydayPlanned)
+  const parts = [
+    { key: 'paid', label: 'Bills paid', value: dollars(paid) },
+    { key: 'toCome', label: 'Bills still to come', value: head.billsLeft },
+    { key: 'spent', label: 'Everyday spent', value: dollars(Math.max(0, spent)) },
+    spent > planned ? { key: 'over', label: 'Everyday over plan', value: dollars(spent - planned) } : { key: 'left', label: 'Everyday left', value: dollars(planned - spent) },
+  ]
+  const pos = monthPosition(m.month, today)
+  const vsPace = pos.when === 'current' && planned > 0 ? Math.round(everydayPace(m, transactions, today).even - head.everydaySpent) : null
+  return { parts, total: dollars(parts.reduce((c, p) => c + cents(p.value), 0)), everydaySpent: head.everydaySpent, everydayPlanned: head.everydayPlanned, vsPace, day: pos.day, days: pos.total }
+}

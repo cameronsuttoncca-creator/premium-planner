@@ -18660,3 +18660,474 @@ span.of-card-title {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+/* ==========================================================================
+   STEP 82: Budget month bar, Budget Year kept bars, workout "today first", trip cost bar
+   ========================================================================== */
+.bd-mbar {
+  align-self: center;
+  margin: 0;
+}
+
+.bd-mbar-track {
+  display: flex;
+  height: 34px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.bd-mbar-part,
+.bd-mbar-dot {
+  background: #c9d2e6;
+}
+
+.bd-mbar-part + .bd-mbar-part {
+  border-left: 1px solid rgba(20, 33, 61, 0.35);
+}
+
+.is-toCome.bd-mbar-part,
+.is-toCome.bd-mbar-dot {
+  background: #55678f;
+}
+
+.is-spent.bd-mbar-part,
+.is-spent.bd-mbar-dot {
+  background: #b08d57;
+}
+
+.is-left.bd-mbar-part,
+.is-left.bd-mbar-dot {
+  background: #e7d6b3;
+}
+
+.is-over.bd-mbar-part,
+.is-over.bd-mbar-dot {
+  background: #d88f86;
+}
+
+.bd-mbar-keys {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.bd-mbar-keys div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bd-mbar-key {
+  color: #a9b2c4;
+  font-size: 11.5px;
+}
+
+.bd-mbar-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 2px;
+}
+
+.bd-mbar-keys b {
+  color: #f3ecdc;
+  font-family: var(--d-serif);
+  font-size: 20px;
+  font-weight: 400;
+}
+
+.bd-mbar-say {
+  margin: 16px 0 0;
+  color: #e9e1cf;
+  font-size: 14px;
+}
+
+.bd-mbar-say b {
+  color: #fff;
+}
+
+.bd-mbar-say .is-good {
+  color: #9adbb3;
+}
+
+.bd-mbar-say .is-bad {
+  color: #f0a8a0;
+}
+
+@media (max-width: 760px) {
+  .bd-mbar-keys {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Budget Year: what was kept each month as bars */
+.by-kept-plot {
+  position: relative;
+  display: flex;
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.by-kept-zero,
+.by-kept-avg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.28);
+}
+
+.by-kept-avg {
+  border-top: 1.5px dashed var(--d-gold);
+}
+
+.by-kept-col {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.by-kept-bar {
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  border-radius: 3px 3px 0 0;
+  background: #9adbb3;
+}
+
+.by-kept-bar.is-neg {
+  border-radius: 0 0 3px 3px;
+  background: #d88f86;
+}
+
+.by-kept-bar.is-now {
+  opacity: 0.5;
+}
+
+.by-kept-val {
+  position: absolute;
+  left: -6px;
+  right: -6px;
+  color: #f3ecdc;
+  font-size: 10.5px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.by-kept-months {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.by-kept-months span {
+  flex: 1;
+  color: #a9b2c4;
+  font-size: 10.5px;
+  text-align: center;
+}
+
+.by-kept-say {
+  margin: 12px 0 0;
+  color: #e9e1cf;
+  font-size: 14px;
+}
+
+.by-kept-say b {
+  color: #fff;
+}
+
+@media (max-width: 760px) {
+  .by-kept-val {
+    display: none;
+  }
+}
+
+/* Health: workout routine, "today first" */
+.health-plan-w1 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 28px;
+  align-items: start;
+  padding: 20px 22px;
+}
+
+.health-plan-eyebrow {
+  margin: 0;
+  color: var(--gold-text, var(--text-muted));
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.health-plan-name {
+  margin: 6px 0 4px;
+  font-family: var(--font-serif, inherit);
+  font-size: 28px;
+  font-weight: 400;
+}
+
+.health-plan-run,
+.health-plan-free {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.health-plan-free {
+  margin-top: 8px;
+}
+
+.health-plan-list {
+  margin: 8px 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.health-plan-list li {
+  padding: 7px 0;
+  border-top: 1px solid var(--border);
+}
+
+.health-plan-list li:first-child {
+  border-top: 0;
+}
+
+.health-plan-list li::before {
+  content: '•';
+  margin-right: 10px;
+  color: var(--gold, var(--warning));
+}
+
+.health-plan-w1 [data-testid='workout-today'] > .button {
+  margin-top: 12px;
+}
+
+.health-plan-week .health-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.health-plan-strip {
+  display: flex;
+  gap: 4px;
+  margin: 10px 0 0;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  list-style: none;
+}
+
+.health-plan-chip {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 4px;
+  border-radius: 5px;
+  text-align: center;
+}
+
+.health-plan-chip .health-plan-dow {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.health-plan-mark {
+  font-size: 17px;
+  line-height: 1.2;
+  color: var(--text-muted);
+}
+
+.health-plan-chip.is-done .health-plan-mark {
+  color: var(--success);
+}
+
+.health-plan-chip.is-missed .health-plan-mark {
+  color: var(--danger);
+}
+
+.health-plan-chip-title {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 11.5px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.health-plan-chip.is-today {
+  background: var(--accent);
+  color: #fff;
+}
+
+.health-plan-chip.is-today .health-plan-dow {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.health-plan-chip.is-today .health-plan-mark {
+  color: var(--gold, #f3ecdc);
+}
+
+.health-plan-bar {
+  height: 8px;
+  margin-top: 14px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--surface-2);
+}
+
+.health-plan-bar i {
+  display: block;
+  height: 100%;
+  background: var(--success);
+}
+
+@media (max-width: 760px) {
+  .health-plan-w1 {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .health-plan-chip-title {
+    display: none;
+  }
+}
+
+/* Travel: each trip's cost bar, labels inside and a $ scale under it */
+.cost-small .is-phone-only,
+.cost-small.is-phone-only {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .cost-small .is-phone-only {
+    display: inline;
+  }
+
+  .cost-small.is-phone-only {
+    display: flex;
+  }
+
+}
+
+.cost-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.cost-head b:not([class]) {
+  color: var(--text);
+}
+
+.cost-head .tone-success {
+  color: var(--success);
+}
+
+.travel-view .cost-bar {
+  position: relative;
+  height: 30px;
+  margin-top: 0;
+  border-radius: 5px;
+}
+
+.travel-view .cost-piece {
+  font-size: 11.5px;
+}
+
+.travel-view .cost-piece.is-c0,
+.cost-dot.is-c0 {
+  background: var(--t-navy);
+}
+
+.travel-view .cost-piece.is-c1,
+.cost-dot.is-c1 {
+  background: #55678f;
+}
+
+.travel-view .cost-piece.is-c2,
+.cost-dot.is-c2 {
+  background: #8a9bb8;
+  color: #14213d;
+}
+
+.travel-view .cost-piece.is-c3,
+.cost-dot.is-c3 {
+  background: #c9b48d;
+  color: #14213d;
+}
+
+.cost-dot.is-excursions {
+  background: var(--t-gold);
+}
+
+.cost-budget-line {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  border-left: 2px solid var(--danger);
+}
+
+.cost-scale {
+  position: relative;
+  height: 16px;
+  margin: 3px 8px 0 0;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+
+.cost-scale span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.cost-scale span:first-child {
+  transform: none;
+}
+
+.cost-scale span:last-child {
+  transform: translateX(-100%);
+}
+
+.cost-small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 6px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.cost-small b {
+  color: var(--text);
+}
+
+.cost-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 2px;
+}
+
+@media (max-width: 760px) {
+  .travel-view .cost-bar .cost-piece {
+    font-size: 0;
+  }
+}

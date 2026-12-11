@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { budgetMonth, emptyBudget, setPlanned } from './budget'
-import { budgetHeadline, envelopes, everydayPace, fixedCosts, monthCalendar, monthPosition, notPlanned, spendingByDay, worthKnowing } from './budgetDesk'
+import { budgetHeadline, envelopes, everydayPace, fixedCosts, monthBar, monthCalendar, monthPosition, notPlanned, spendingByDay, worthKnowing } from './budgetDesk'
 
 const TODAY = '2026-12-07'
 const tx = (date, category, amount, description = 'Shop', o = {}) => ({ date, category, amount, description, type: 'expense', account: '', notes: '', ...o })
@@ -97,6 +97,24 @@ describe('bills & fixed costs', () => {
     const row = fixedCosts(budgetMonth(b, '2026-12'), paid, b.transactions, TODAY).rows.find((r) => r.name === 'Debt Payments')
     expect(row.paid).toBe(true)
     expect(row.bills.every((x) => x.paid)).toBe(true)
+  })
+})
+
+describe('the month as one bar (Step 82)', () => {
+  it('splits the plan into bills paid, bills to come, everyday spent and left, and compares with an even pace', () => {
+    const b = sample()
+    const bar = monthBar(budgetMonth(b, '2026-12'), b.transactions, TODAY)
+    expect(bar.parts.map((p) => [p.key, p.value])).toEqual([['paid', 120], ['toCome', 90], ['spent', 240], ['left', 150]])
+    expect(bar.total).toBe(600)
+    expect(bar.vsPace).toBe(Math.round((390 * 7) / 31 - 240)) // spent more than an even pace: negative
+    expect(bar.vsPace).toBeLessThan(0)
+  })
+  it('shows "over plan" when everyday spending passes its plan, and no pace for a past month', () => {
+    let b = sample()
+    b = setPlanned(setPlanned(b, '2026-12', 'gifts', 0), '2026-12', 'miscellaneous', 50)
+    const bar = monthBar(budgetMonth(b, '2026-12'), b.transactions, '2027-01-05')
+    expect(bar.parts.at(-1)).toMatchObject({ key: 'over' })
+    expect(bar.vsPace).toBe(null)
   })
 })
 

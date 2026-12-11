@@ -2720,9 +2720,12 @@ await step('Workout routine: kept off until switched on; import a plan, then tod
   assert.deepEqual([entry.workoutDone, entry.weight], [true, 182.5], 'keeps the rest of the day')
   assert.match(await page.getByTestId('stat-workouts').textContent(), /Workouts done1 of 4 planned/)
   // This week's plan: Monday to Sunday, today outlined, days with no plan say so.
+  // Step 82: today's workout first, the week as a strip of 7 marks beside it.
   const plan = page.getByTestId('health-week-plan')
   assert.equal(await plan.locator('ol > li').count(), 7)
-  assert.equal(await plan.locator('ol > li').nth(todayIdx).getAttribute('data-testid'), 'workout-today')
+  assert.equal(await plan.locator('ol > li').nth(todayIdx).getAttribute('data-testid'), 'health-plan-today')
+  assert.match(await plan.locator('ol > li').nth(todayIdx).textContent(), /✓Test LegsDone$/)
+  assert.match(await page.getByTestId('health-plan-summary').textContent(), /^1 done/)
   if (todayIdx < 6) assert.match(await plan.locator('ol > li').nth(todayIdx + 1).textContent(), /Rest DayRest day/)
   if (todayIdx > 0) assert.match(await plan.locator('ol > li').nth(todayIdx - 1).textContent(), /Nothing planned/)
   // The day's form shows the planned workout too.
@@ -2803,10 +2806,15 @@ await step('Travel: add a trip with a budget, cost lines and excursions; the car
   await form.getByRole('button', { name: 'Add trip' }).click()
   await form.waitFor({ state: 'detached' })
   const card = tripCard('Test Beach Trip')
-  assert.match(await card.textContent(), /Test Beach TripBooked.*Test Coast · 4 days.*Hotel \$450\.50 · Gas \$80\.00 · Excursions \$100\.00 · budget \$1,000\.00 · \$369\.50 left/)
+  // Step 82: the cost bar has its totals above, names inside the big pieces, a $ scale, and the small pieces listed.
+  assert.match(await card.textContent(), /Test Beach TripBooked.*Test Coast · 4 days/)
+  assert.equal(await card.locator('.cost-head').textContent(), 'Planned so far $630.50 of $1,000.00 budget$369.50 left')
+  assert.deepEqual(await card.locator('.cost-piece').allTextContents(), ['Hotel $450.50', '', '', '$369.50 left'])
+  assert.equal((await card.getByTestId('cost-small').innerText()).replace(/\s+/g, ' '), 'Gas $80.00 Excursions $100.00')
+  assert.deepEqual(await card.locator('.cost-scale span').allTextContents(), ['$0', '$500', '$1,000'])
   assert.equal(await card.getByTestId('trip-countdown').textContent(), '30days to go')
   assert.equal(await card.locator('.cost-piece').count(), 4, 'hotel, gas, excursions and what is left')
-  assert.equal(await card.locator('.cost-bar').getAttribute('aria-label'), '$630.50 of $1,000.00')
+  assert.equal(await card.locator('.cost-bar').getAttribute('aria-label'), '$630.50 of $1,000.00: Hotel $450.50, Gas $80.00, Excursions $100.00')
   await card.getByText(/Costs and 1 excursion/).click()
   assert.match(await card.getByTestId('trip-costs').textContent(), /Hotel\$450\.50 ?3 nights.*Gas\$80\.00.*Excursions\$100\.00.*Total estimated cost\$630\.50/)
   assert.match(await card.getByTestId('trip-excursions').textContent(), /Test kayak tour ?Test Bay · 2 hrs\$120\.00−\$20\.00\$100\.00/)
@@ -4229,8 +4237,11 @@ await step('Budget: the Year view (Step 55) shows what was kept, a tile per mont
   ])
   // The running total: Jan +200, Feb +405, Mar 105 (March went over).
   const chart = page.getByTestId('year-chart')
-  assert.equal(await chart.locator('svg').getAttribute('aria-label'), "What you've kept, adding up: Jan $200, Feb $405, Mar $105.")
-  assert.match(await chart.textContent(), /Mar −\$300/)
+  // Step 82: a bar per month for what was kept (green above the line, red below), with a plain summary.
+  assert.equal(await chart.getByRole('img').getAttribute('aria-label'), 'What you kept each month: Jan +$200, Feb +$205, Mar −$300.')
+  assert.equal(await chart.getByTestId('year-kept-bar').count(), 12)
+  assert.equal(await chart.locator('.by-kept-bar.is-neg').count(), 1)
+  assert.equal(await page.getByTestId('year-kept-say').textContent(), 'Every month but March ended with money left over. Best: Feb, +$205.')
   // A tile for every month: kept, overspent, or nothing yet.
   const tiles = page.getByTestId('year-month')
   assert.equal(await tiles.count(), 12)
