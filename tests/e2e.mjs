@@ -1423,7 +1423,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByRole('heading', { name: 'Habits & Routines', level: 1 }).waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 17)
+  assert.equal((await stored()).version, 18)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -3382,6 +3382,25 @@ await step('Completed (Step 77): finished late or early is labelled; older days 
 // ---------- Sync across devices (with a pretend Google sign-in and Google Drive) ----------
 const fakeDrive = { file: null, writes: 0 }
 // A pretend spreadsheet (made-up numbers), laid out like the Transactions tab.
+// Step 85: a made-up month tab with the paychecks block, dated in the current month so statuses are predictable.
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const payToday = new Date()
+const payM = payToday.getMonth() + 1
+const payY = payToday.getFullYear()
+const payLast = new Date(payY, payM, 0).getDate()
+const payRows = () => [
+  ['', '', '', '', '', '', '', '', 'Income', 'Projected Amount', 'Actual Amount', 'Date', 'Notes'],
+  ['', '', '', '', '', '', '', '', 'Paycheck 1', '$500.00', '$520.00', `${payM}/1/${payY}`, '- $400: Test Card Bill\n- $120: Test Fund'],
+  ['', '', '', '', '', '', '', '', 'Paycheck 2', '$500.00', '$0.00', `${payM}/${payLast}/${payY}`, '- $250: Test Car Loan\n- $250: Test Fund'],
+  ['', '', '', '', '', '', '', '', 'Paycheck 3', '$600.00', '$0.00', `${payM}/${payLast}/${payY}`, '- $350: Test Card Bill\n- $250: Test Fund (extra)'],
+  ['', '', '', '', '', '', '', '', 'Other Income', '$0.00', '$5.00'],
+  ['', '', '', '', '', '', '', '', '', '$1,600.00', '$525.00'],
+  [],
+  ['', '', '', '', '', '', '', '', 'Distribution Accounts', 'Projected Distribution', 'Actual Distribution', 'Additional Contributions', 'Time Period'],
+  ['', '', '', '', '', '', '', '', 'Test Fund', '$620.00', '$120.00', '$0.00', 'Dec'],
+  ['', '', '', '', '', '', '', '', 'Test IRA', '$10.00', '$0.00', '$0.00', 'Dec'],
+  ['', '', '', '', '', '', '', '', '', '$630.00', '$120.00'],
+]
 const fakeSheet = {
   id: '1FakeSheetIdForTestsOnly_abcdefghijklmnop',
   title: 'Test finances',
@@ -3644,7 +3663,7 @@ async function useFakeGoogle(ctx) {
       'Expense Tracker': fakeSheet.expenseRows,
       'Annual Financial Summary': fakeSheet.annualRows,
       'Main Dashboard': fakeSheet.mainRows,
-    }[tab] ?? fakeSheet.rows
+    }[tab] ?? (MONTHS.includes(tab) ? payRows() : fakeSheet.rows)
     return json(route, { range: `'${tab}'!A1:Z`, values })
   })
 }
@@ -4375,6 +4394,80 @@ await step('Other Financials: the Dashboard card shows net worth, total debt, de
   await page.getByTestId('overview-tab').waitFor()
   await deskAgain()
   await goBudget()
+})
+
+await step('Paychecks (Step 85): read from the month tab, edit a line, add a line, refresh asks first, distribution accounts, Dashboard next payday', async () => {
+  await goTo('Paychecks')
+  await page.getByRole('heading', { name: 'Paychecks', level: 1 }).waitFor()
+  const cards = page.getByTestId('pay-card')
+  // Read this month (the button is "Read <Month> …" when nothing is stored yet, else "Refresh from spreadsheet").
+  if (await page.getByTestId('pay-empty').count()) await page.getByTestId('pay-empty').getByRole('button').click()
+  await cards.first().waitFor()
+  assert.equal(await cards.count(), 3)
+  const card = (i) => cards.nth(i)
+  assert.match(await card(0).textContent(), /Paycheck 1Received.*\$520\.00planned \$500\.00 · \+\$20\.00/)
+  assert.match(await card(1).textContent(), /Paycheck 2Next/)
+  assert.match(await card(2).textContent(), /Paycheck 3Expected/)
+  const strip = await page.getByTestId('pay-strip').textContent()
+  assert.match(strip, /Came in so far\$525\.001 of 3 paychecks · \$20\.00 more than planned · \$5\.00 other/)
+  assert.match(strip, /Still to come\$1,100\.002 paychecks/)
+  assert.match(strip, /To savings\$620\.00bills \$750\.00 · loans \$250\.00/)
+  assert.match(await card(2).getByTestId('pay-line').nth(1).textContent(), /Test Fundextra\$250\.00/)
+  assert.match(await page.getByTestId('pay-source').textContent(), /^As in your spreadsheet/)
+  assert.match(await page.getByTestId('pay-dist').textContent(), /Test Fund\$620\.00\$120\.00/)
+  // Edit a line: the card now has money not assigned, and the month counts as yours.
+  await card(2).getByTestId('pay-line').nth(1).click()
+  const lineForm = page.getByTestId('pay-line-form')
+  await lineForm.getByLabel('Amount').fill('200')
+  await lineForm.getByRole('button', { name: 'Save' }).click()
+  await lineForm.waitFor({ state: 'detached' })
+  assert.equal(await card(2).getByTestId('pay-left').textContent(), '$50.00 not assigned yet')
+  assert.match(await page.getByTestId('pay-source').textContent(), /^Edited in the app/)
+  // Add a line: every dollar has a job again. A name and amount are needed.
+  await card(2).getByRole('button', { name: '+ Add a line' }).click()
+  await lineForm.getByRole('button', { name: 'Add line' }).click()
+  await lineForm.getByText('Please say where this money goes.').waitFor()
+  await lineForm.getByLabel('Goes to').fill('Test Gym')
+  await lineForm.getByLabel('Amount').fill('50')
+  await lineForm.getByRole('radio', { name: 'Other' }).click()
+  await lineForm.getByRole('button', { name: 'Add line' }).click()
+  await lineForm.waitFor({ state: 'detached' })
+  assert.equal(await card(2).getByTestId('pay-left').textContent(), '✓ Every dollar has a job')
+  // Mark Paycheck 2 as arrived.
+  await card(1).getByRole('button', { name: 'Edit Paycheck 2 amount and date' }).click()
+  const checkForm = page.getByTestId('pay-check-form')
+  await checkForm.getByLabel(/Amount that came in/).fill('510')
+  await checkForm.getByRole('button', { name: 'Save' }).click()
+  await checkForm.waitFor({ state: 'detached' })
+  assert.match(await card(1).textContent(), /Paycheck 2Received/)
+  assert.match(await card(2).textContent(), /Paycheck 3Next/)
+  await page.screenshot({ path: `${OUT}/85-paychecks.png` })
+  const saved = (await stored()).paychecks.months
+  const key = `${payY}-${String(payM).padStart(2, '0')}`
+  assert.equal(saved[key].edited, true)
+  // The Financial Dashboard shows the next payday and opens Paychecks.
+  await goTo('Financial Dashboard')
+  const pill = page.getByTestId('next-payday')
+  assert.match(await pill.textContent(), /^Next payday .* · \$600\.00 · (today|tomorrow|in \d+ days)$/)
+  await pill.click()
+  await page.getByRole('heading', { name: 'Paychecks', level: 1 }).waitFor()
+  // Refresh asks before replacing your edits; Cancel keeps them, Replace brings the spreadsheet's back.
+  await page.getByRole('button', { name: 'Refresh from spreadsheet' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('heading', { name: 'Replace your edits?' }).waitFor()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  assert.equal(await card(2).getByTestId('pay-line').count(), 3)
+  await page.getByRole('button', { name: 'Refresh from spreadsheet' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Replace' }).click()
+  await page.getByTestId('pay-source').getByText(/^As in your spreadsheet/).waitFor()
+  assert.equal(await card(2).getByTestId('pay-line').count(), 2)
+  assert.match(await card(1).textContent(), /Paycheck 2Next/)
+  // Other months: nothing stored yet.
+  await page.getByRole('button', { name: 'Next month' }).click()
+  await page.getByTestId('pay-empty').waitFor()
+  await page.getByRole('button', { name: 'Previous month' }).click()
+  await cards.first().waitFor()
+  await goBudget() // the next step starts on Budget
 })
 
 await step('Budget: disconnecting keeps the transactions and brings back file import', async () => {

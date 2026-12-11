@@ -26,6 +26,7 @@ import {
   Statement,
   WhereItWent,
 } from './DashHeadline'
+import { NextPayday } from './Paychecks'
 
 const DESIGN_WIDTH = 1180 // below this the page is shrunk to keep the four columns
 
@@ -60,7 +61,7 @@ function useFitToParent(ref) {
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-export function DeskDashboard({ tasks, routines, bills, dates, travel, budget, name, now, onNavigate, onEdit, onOpenSearch }) {
+export function DeskDashboard({ tasks, routines, bills, dates, travel, paychecks = null, budget, name, now, onNavigate, onEdit, onOpenSearch }) {
   const today = todayKey(now)
   const thisMonth = today.slice(0, 7)
   const [month, setMonth] = useState(thisMonth)
@@ -104,6 +105,7 @@ export function DeskDashboard({ tasks, routines, bills, dates, travel, budget, n
             </option>
           ))}
         </select>
+        <NextPayday paychecks={paychecks} today={today} onOpen={() => onNavigate('paychecks')} />
         <div className="desk-dash-right">
           <span className="desk-greeting" data-testid="dash-greeting">
             {greeting}

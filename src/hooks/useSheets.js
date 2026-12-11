@@ -36,6 +36,8 @@ import {
   parseOverviewRows,
 } from '../lib/moneyTabs'
 import { stableStringify } from '../lib/sync'
+import { paycheckTab, parsePaycheckRows } from '../lib/paychecks'
+import { todayKey } from '../lib/dates'
 
 export const REFRESH_EVERY_MS = 10 * 60 * 1000
 const CHECKED_KEY = 'premium-planner:sheet-checked'
@@ -56,6 +58,7 @@ export function useSheets(budget, actions, google) {
   const [status, setStatus] = useState('idle') // idle | refreshing | sign-in | error
   const [error, setError] = useState(null)
   const [financeError, setFinanceError] = useState(null) // a problem with the Net Worth, Debt, Savings or Goals tab
+  const [paycheckError, setPaycheckError] = useState(null) // a problem reading a month's paychecks
   const forceNext = useRef(false) // read everything right after linking a spreadsheet
   const financeTried = useRef(false) // read the other tabs once even within 10 minutes, if never read before
   const [checkedAt, setCheckedAt] = useState(loadChecked)
@@ -101,6 +104,19 @@ export function useSheets(budget, actions, google) {
         }
       }
       if (Object.keys(found).length) actions.replaceFinance(found)
+      // This month's paychecks (Step 85), from the month's tab. A month you've edited in the app is kept.
+      const month = todayKey().slice(0, 7)
+      try {
+        const result = parsePaycheckRows(await tabRows(token, id, paycheckTab(month)))
+        if (result.error) setPaycheckError(result.error)
+        else {
+          actions.mergePaychecks(month, result)
+          setPaycheckError(null)
+        }
+      } catch (e) {
+        if (e instanceof SignInNeeded) throw e
+        setPaycheckError(e.message)
+      }
       setFinanceError(problems.length ? `${problems.join(' ')} The last numbers from that tab are kept.` : null)
     },
     [actions],
@@ -179,6 +195,30 @@ export function useSheets(budget, actions, google) {
     [google],
   )
 
+  /** Read one month's paychecks now (the Paychecks page's "Refresh from spreadsheet"). `force` replaces your edits. */
+  const loadPaychecks = useCallback(
+    async (month, { force = false } = {}) => {
+      const sheet = budgetRef.current.sheet
+      if (!sheet) return false
+      let token = google.getToken(SHEETS_SCOPE)
+      try {
+        if (!token) token = (await google.signIn()).token
+        const result = parsePaycheckRows(await tabRows(token, sheet.id, paycheckTab(month)))
+        if (result.error) throw new Error(result.error)
+        actions.mergePaychecks(month, result, { force })
+        setPaycheckError(null)
+        return true
+      } catch (e) {
+        if (e instanceof SignInNeeded) {
+          google.expire()
+          setStatus('sign-in')
+        } else setPaycheckError(e.message)
+        return false
+      }
+    },
+    [actions, google],
+  )
+
   const connect = useCallback(
     ({ sheet, result }) => {
       actions.connect(sheet, result.transactions)
@@ -195,6 +235,7 @@ export function useSheets(budget, actions, google) {
     markChecked(null)
     setError(null)
     setFinanceError(null)
+    setPaycheckError(null)
     setStatus('idle')
   }, [actions, markChecked])
 
@@ -214,6 +255,8 @@ export function useSheets(budget, actions, google) {
     status: budget.sheet ? status : 'off',
     error,
     financeError,
+    paycheckError,
+    loadPaychecks,
     checkedAt,
     refresh,
     preview,

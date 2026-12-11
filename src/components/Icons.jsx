@@ -205,6 +205,14 @@ export const BookIcon = (p) => (
   </Icon>
 )
 
+export const PaycheckIcon = (p) => (
+  <Icon {...p}>
+    <rect x="3" y="6" width="18" height="12" rx="2" />
+    <circle cx="12" cy="12" r="2.5" />
+    <path d="M6.5 9.5v.01M17.5 14.5v.01" />
+  </Icon>
+)
+
 export const FlagIcon = (p) => (
   <Icon {...p}>
     <path d="M5 21V4M5 4h11l-2 4 2 4H5" />

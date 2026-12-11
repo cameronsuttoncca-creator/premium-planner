@@ -19,6 +19,7 @@ import { LifeDashboard } from './components/LifeDashboard'
 import { SearchView } from './components/Search'
 import { HabitsView } from './components/Habits'
 import { BillsView } from './components/Bills'
+import { PaychecksView } from './components/Paychecks'
 import { ImportantDatesView } from './components/ImportantDates'
 import { NotesView } from './components/Notes'
 import { HealthView, WorkoutSettingsCard } from './components/Health'
@@ -47,10 +48,10 @@ export default function App() {
   const google = useGoogleAuth()
   const app = useAppInstall()
   const sync = useSync(data, planner.replaceAll, google, Boolean(data.budget.sheet))
-  const { connectSheet, importTransactions, disconnectSheet, replaceFinance } = planner
+  const { connectSheet, importTransactions, disconnectSheet, replaceFinance, mergePaychecks } = planner
   const sheetActions = useMemo(
-    () => ({ connect: connectSheet, replace: importTransactions, replaceFinance, disconnect: disconnectSheet }),
-    [connectSheet, importTransactions, disconnectSheet, replaceFinance],
+    () => ({ connect: connectSheet, replace: importTransactions, replaceFinance, mergePaychecks, disconnect: disconnectSheet }),
+    [connectSheet, importTransactions, disconnectSheet, replaceFinance, mergePaychecks],
   )
   const sheets = useSheets(data.budget, sheetActions, google)
   const today = todayKey(now)
@@ -274,6 +275,7 @@ export default function App() {
               dates={data.dates}
               health={data.health}
               travel={data.travel}
+              paychecks={data.paychecks}
               onOpenSearch={openDeskSearch}
               routines={data.routines}
               budget={data.budget}
@@ -407,6 +409,14 @@ export default function App() {
                 },
                 openDay,
               }}
+            />
+          )}
+          {shownView === 'paychecks' && (
+            <PaychecksView
+              paychecks={data.paychecks}
+              sheets={sheets}
+              now={now}
+              actions={{ editPaycheck: planner.editPaycheck, addPayLine: planner.addPayLine, editPayLine: planner.editPayLine, deletePayLine: planner.deletePayLine }}
             />
           )}
           {shownView === 'books' && (

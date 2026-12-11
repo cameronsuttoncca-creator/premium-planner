@@ -1,12 +1,13 @@
 // The navigation bar on the left side of the screen.
 
 import { forwardRef, useRef, useState } from 'react'
-import { ArchiveIcon, BookIcon, FlagIcon, HomeIcon, CalendarIcon, MoneyCalendarIcon, CloseIcon, GaugeIcon, GearIcon, GridIcon, HeartPulseIcon, PlaneIcon, NoteIcon, PencilIcon, PlusIcon, SearchIcon, ReceiptIcon, StarDateIcon, SunIcon, TargetIcon, TrendIcon, WalletIcon } from './Icons'
+import { ArchiveIcon, BookIcon, FlagIcon, HomeIcon, CalendarIcon, MoneyCalendarIcon, CloseIcon, GaugeIcon, GearIcon, GridIcon, HeartPulseIcon, PlaneIcon, NoteIcon, PaycheckIcon, PencilIcon, PlusIcon, SearchIcon, ReceiptIcon, StarDateIcon, SunIcon, TargetIcon, TrendIcon, WalletIcon } from './Icons'
 
 // Step 51: grouped like the Dashboard design: Money, Planner, Life (Settings is in Life).
 // Step 66: the Dashboard is now the Financial Dashboard, first under Money.
 // Step 67: a Planner & Life Dashboard ("home") takes the top spot, above the groups.
 // Step 68: the Bucket List has its own page under Life.
+// Step 85: Paychecks under Money, after Bills.
 const GROUPS = [
   {
     title: 'Money',
@@ -14,6 +15,7 @@ const GROUPS = [
       { id: 'dashboard', label: 'Financial Dashboard', Icon: GaugeIcon },
       { id: 'budget', label: 'Budget', Icon: WalletIcon },
       { id: 'bills', label: 'Bills', Icon: ReceiptIcon },
+      { id: 'paychecks', label: 'Paychecks', Icon: PaycheckIcon },
       { id: 'fincal', label: 'Financial Calendar', Icon: MoneyCalendarIcon },
       { id: 'finance', label: 'Other Financials', Icon: TrendIcon },
       { id: 'report', label: 'Monthly Report', Icon: NoteIcon },

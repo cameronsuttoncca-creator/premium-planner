@@ -22,6 +22,7 @@ import * as healthRules from '../lib/health'
 import * as travelRules from '../lib/travel'
 import * as noteRules from '../lib/notes'
 import * as bookRules from '../lib/books'
+import * as payRules from '../lib/paychecks'
 import { applyChoresImport, planChoresImport } from '../lib/chores'
 import { isValidDateKey } from '../lib/dates'
 import { createHabit, logHabit as logHabitOn, moveHabit as moveHabitIn, normalizeHabit } from '../lib/habits'
@@ -184,6 +185,20 @@ export function usePlannerData() {
     (entries) => updateDates((ds) => dateRules.applyDatesImport(ds, dateRules.planDatesImport(ds, entries))),
     [updateDates],
   )
+
+  // ---------- Paychecks (Step 85) ----------
+  const updatePaychecks = useCallback((fn) => setData((d) => ({ ...d, paychecks: fn(d.paychecks ?? { months: {} }) })), [])
+  const mergePaychecks = useCallback(
+    (month, parsed, opts) => updatePaychecks((pc) => payRules.mergeSheetMonth(pc, month, parsed, new Date().toISOString(), opts)),
+    [updatePaychecks],
+  )
+  const editPaycheck = useCallback((month, id, fields) => updatePaychecks((pc) => payRules.editCheck(pc, month, id, fields)), [updatePaychecks])
+  const addPayLine = useCallback((month, id, fields) => updatePaychecks((pc) => payRules.addLine(pc, month, id, fields)), [updatePaychecks])
+  const editPayLine = useCallback(
+    (month, id, lineId, fields) => updatePaychecks((pc) => payRules.editLine(pc, month, id, lineId, fields)),
+    [updatePaychecks],
+  )
+  const deletePayLine = useCallback((month, id, lineId) => updatePaychecks((pc) => payRules.deleteLine(pc, month, id, lineId)), [updatePaychecks])
 
   // ---------- Books (Step 84) ----------
   const updateBooks = useCallback((fn) => setData((d) => ({ ...d, books: fn(d.books ?? { items: [], goals: {} }) })), [])
@@ -513,6 +528,11 @@ export function usePlannerData() {
     editCategory,
     moveCategory,
     deleteCategory,
+    mergePaychecks,
+    editPaycheck,
+    addPayLine,
+    editPayLine,
+    deletePayLine,
     addBook,
     editBook,
     deleteBook,

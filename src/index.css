@@ -19595,3 +19595,368 @@ span.of-card-title {
     max-width: 180px;
   }
 }
+
+/* ================================================================
+   STEP 85: Paychecks (design PY1 "A card per paycheck")
+   ================================================================ */
+.paychecks-view {
+  --kind-bills: var(--accent);
+  --kind-savings: var(--success);
+  --kind-loans: var(--danger);
+  --kind-other: var(--gold, var(--warning));
+}
+.pay-head-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.pay-month {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  font-size: 13px;
+}
+.pay-month span {
+  min-width: 118px;
+  text-align: center;
+  font-weight: 600;
+}
+.pay-month button {
+  padding: 6px 10px;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+.pay-month button:hover {
+  color: var(--text);
+}
+.pay-error {
+  margin-bottom: 14px;
+}
+.pay-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+  margin-bottom: 16px;
+  padding: 18px 22px;
+  border-radius: 6px;
+  background: var(--sidebar, #16213a);
+  color: #fff;
+}
+.pay-strip-label {
+  margin: 0;
+  color: var(--gold, #d8b778);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.pay-strip-big {
+  margin: 4px 0 2px;
+  font-family: var(--font-serif);
+  font-size: 26px;
+}
+.pay-strip-sub {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 12px;
+}
+.pay-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.pay-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 14px 12px;
+  border-top: 3px solid var(--border-strong);
+}
+.pay-card.is-received {
+  border-top-color: var(--success);
+}
+.pay-card.is-next {
+  border-top-color: var(--gold, var(--warning));
+  box-shadow: 0 0 0 1px var(--gold, var(--warning));
+}
+.pay-card.is-late {
+  border-top-color: var(--danger);
+}
+.pay-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pay-card-top h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.pay-status {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pay-status.is-received {
+  background: color-mix(in srgb, var(--success) 15%, transparent);
+  color: var(--success);
+}
+.pay-status.is-next {
+  background: color-mix(in srgb, var(--gold, var(--warning)) 22%, transparent);
+  color: var(--gold-text, var(--text));
+}
+.pay-status.is-late {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  color: var(--danger);
+}
+.pay-card-date {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.pay-amount {
+  align-self: flex-start;
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 24px;
+  cursor: pointer;
+}
+.pay-amount:hover {
+  text-decoration: underline dotted;
+}
+.pay-planned {
+  margin: 0 0 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.pay-up {
+  color: var(--success);
+}
+.pay-down {
+  color: var(--danger);
+}
+.pay-bar {
+  display: flex;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--surface-2);
+}
+.pay-bar-piece {
+  height: 100%;
+  border-right: 1px solid var(--surface);
+}
+.pay-bar-piece.is-open {
+  background: repeating-linear-gradient(45deg, var(--border) 0 3px, transparent 3px 6px);
+}
+.kind-bills {
+  background: var(--kind-bills);
+}
+.kind-savings {
+  background: var(--kind-savings);
+}
+.kind-loans {
+  background: var(--kind-loans);
+}
+.kind-other {
+  background: var(--kind-other);
+}
+.pay-lines {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pay-line {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: baseline;
+  width: 100%;
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.pay-line:hover {
+  background: var(--surface-2);
+}
+.pay-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.pay-line-name {
+  overflow-wrap: anywhere;
+}
+.pay-line-name small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.pay-line-amount {
+  font-variant-numeric: tabular-nums;
+}
+.pay-add {
+  align-self: flex-start;
+  margin-top: 4px;
+  font-size: 12px;
+}
+.pay-left {
+  margin: 6px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+.pay-left.is-done {
+  color: var(--success);
+}
+.pay-left.is-open {
+  color: var(--gold-text, var(--warning));
+}
+.pay-left.is-over {
+  color: var(--danger);
+}
+.pay-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 12px 0 16px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.pay-legend {
+  display: flex;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pay-source {
+  margin: 0;
+}
+.pay-dist {
+  max-width: 760px;
+}
+.pay-dist-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.pay-dist-table th,
+.pay-dist-table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.pay-dist-table th:first-child {
+  text-align: left;
+  font-weight: 500;
+}
+.pay-dist-table thead th {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.pay-dist-barcol {
+  width: 28%;
+}
+.pay-dist-bar {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--surface-2);
+}
+.pay-dist-bar span {
+  display: block;
+  height: 100%;
+  background: var(--success);
+}
+.pay-dist-note {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.pay-empty {
+  padding: 28px;
+  text-align: center;
+}
+.pay-empty-sub {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.next-payday {
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.next-payday:hover {
+  border-color: var(--gold, var(--accent));
+}
+.next-payday-label {
+  color: var(--gold-text, var(--text-muted));
+  font-weight: 700;
+}
+.next-payday.is-phone {
+  margin-top: 6px;
+  white-space: normal;
+  text-align: left;
+}
+@media (max-width: 1280px) {
+  .pay-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .pay-strip {
+    gap: 14px;
+    padding: 14px 16px;
+  }
+  .pay-strip-big {
+    font-size: 21px;
+  }
+  .pay-cards {
+    grid-template-columns: 1fr;
+  }
+  .pay-head-right {
+    width: 100%;
+  }
+  .pay-refresh {
+    flex: 1;
+  }
+  .pay-legend {
+    flex-wrap: wrap;
+  }
+}

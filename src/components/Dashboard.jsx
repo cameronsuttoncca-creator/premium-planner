@@ -14,6 +14,7 @@ import { ArrowIcon, PencilIcon, RepeatIcon } from './Icons'
 import { Modal } from './Modal'
 import { useFolds } from '../hooks/useFolds'
 import { DeskDashboard } from './DeskDashboard'
+import { NextPayday } from './Paychecks'
 
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
@@ -127,7 +128,7 @@ export function CompletionChart({ days, today }) {
   )
 }
 
-export function DashboardView({ bills: billList = [], dates = [], travel = null, budget, tasks, routines = [], name, now, onNavigate, onOpenSearch, onEdit }) {
+export function DashboardView({ bills: billList = [], dates = [], travel = null, paychecks = null, budget, tasks, routines = [], name, now, onNavigate, onOpenSearch, onEdit }) {
   const today = todayKey(now)
   const bills = billsComingUp(billList, today)
   const hidden = useFolds(HIDDEN_KEY, [])
@@ -142,6 +143,7 @@ export function DashboardView({ bills: billList = [], dates = [], travel = null,
         bills={billList}
         dates={dates}
         travel={travel}
+        paychecks={paychecks}
         budget={budget}
         name={name}
         now={now}
@@ -159,6 +161,7 @@ export function DashboardView({ bills: billList = [], dates = [], travel = null,
           <div>
             <p className="eyebrow">{formatLongDate(now)}</p>
             <h1>Financial Dashboard</h1>
+            <NextPayday paychecks={paychecks} today={today} onOpen={() => onNavigate('paychecks')} className="is-phone" />
           </div>
         </header>
 

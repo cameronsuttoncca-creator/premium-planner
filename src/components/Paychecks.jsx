@@ -1,0 +1,415 @@
+// Paychecks (Step 85, design PY1 "A card per paycheck"): the month's paychecks and where every
+// dollar goes. Read from the month's tab of your spreadsheet (read-only); edits are kept in the app.
+
+import { useState } from 'react'
+import { LINE_KINDS, nextPayday, paycheckMonth } from '../lib/paychecks'
+import { addMonths } from '../lib/budget'
+import { formatLongDate, fromDateKey, todayKey } from '../lib/dates'
+import { formatMoney, parseAmount } from '../lib/money'
+import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
+import { PlusIcon } from './Icons'
+import { ConfirmDialog, Modal } from './Modal'
+
+const STATUS = { received: 'Received', next: 'Next', expected: 'Expected', late: 'Not in yet' }
+const monthLabel = (key) => fromDateKey(`${key}-01`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+const shortDate = (key) => fromDateKey(key).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+const dayWord = (n) => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`)
+const money = (n) => formatMoney(n)
+
+function SplitBar({ check }) {
+  const total = Math.max(check.amount, check.assigned)
+  if (!total) return <div className="pay-bar is-empty" aria-hidden="true" />
+  return (
+    <div className="pay-bar" aria-hidden="true">
+      {check.lines.map((l) => (
+        <span key={l.id} className={`pay-bar-piece kind-${l.kind}`} style={{ width: `${(l.amount / total) * 100}%` }} />
+      ))}
+      {check.unassigned > 0 && <span className="pay-bar-piece is-open" style={{ width: `${(check.unassigned / total) * 100}%` }} />}
+    </div>
+  )
+}
+
+function CheckCard({ check, onEditCheck, onAddLine, onEditLine }) {
+  const received = check.status === 'received'
+  return (
+    <article className={`dash-card pay-card is-${check.status}`} data-testid="pay-card" aria-label={check.name}>
+      <div className="pay-card-top">
+        <h3>{check.name}</h3>
+        <span className={`pay-status is-${check.status}`}>
+          {STATUS[check.status]}
+          {check.status === 'next' && check.days !== null ? ` · ${dayWord(check.days)}` : ''}
+        </span>
+      </div>
+      <p className="pay-card-date">{check.date ? shortDate(check.date) : 'No date'}</p>
+      <button type="button" className="pay-amount" onClick={onEditCheck} aria-label={`Edit ${check.name} amount and date`}>
+        {money(check.amount)}
+      </button>
+      <p className="pay-planned">
+        {received ? (
+          <>
+            planned {money(check.projected)}
+            {check.actual !== check.projected && (
+              <span className={check.actual > check.projected ? 'pay-up' : 'pay-down'}>
+                {' '}
+                · {check.actual > check.projected ? '+' : '−'}
+                {money(Math.abs(check.actual - check.projected))}
+              </span>
+            )}
+          </>
+        ) : (
+          'planned'
+        )}
+      </p>
+      <SplitBar check={check} />
+      <ul className="pay-lines">
+        {check.lines.map((l) => (
+          <li key={l.id}>
+            <button type="button" className="pay-line" onClick={() => onEditLine(l)} data-testid="pay-line">
+              <span className={`pay-dot kind-${l.kind}`} aria-hidden="true" />
+              <span className="pay-line-name">
+                {l.name}
+                {l.note && <small>{l.note}</small>}
+              </span>
+              <span className="pay-line-amount">{money(l.amount)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button type="button" className="text-button pay-add" onClick={onAddLine}>
+        + Add a line
+      </button>
+      <p className={`pay-left ${check.unassigned === 0 ? 'is-done' : check.unassigned < 0 ? 'is-over' : 'is-open'}`} data-testid="pay-left">
+        {check.unassigned === 0
+          ? '✓ Every dollar has a job'
+          : check.unassigned > 0
+            ? `${money(check.unassigned)} not assigned yet`
+            : `${money(-check.unassigned)} more than this paycheck`}
+      </p>
+    </article>
+  )
+}
+
+/** "Next payday Wed, Dec 16 · $600.00 · in 5 days" for the Financial Dashboard (Step 85). */
+export function NextPayday({ paychecks, today, onOpen, className = '' }) {
+  const next = nextPayday(paychecks, today)
+  if (!next) return null
+  const day = fromDateKey(next.date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+  return (
+    <button type="button" className={`next-payday ${className}`} onClick={onOpen} data-testid="next-payday" aria-label={`Next payday: ${next.name}, ${day}, ${money(next.amount)}, ${dayWord(next.days)}. Open Paychecks`}>
+      <span className="next-payday-label">Next payday</span> {day} · <b>{money(next.amount)}</b> · {dayWord(next.days)}
+    </button>
+  )
+}
+
+export function PaychecksView({ paychecks, sheets, now, actions }) {
+  const today = todayKey(now)
+  const narrow = useNarrowScreen()
+  const [month, setMonth] = useState(today.slice(0, 7))
+  const [checkForm, setCheckForm] = useState(null) // the paycheck being edited
+  const [lineForm, setLineForm] = useState(null) // { check, line? }
+  const [confirmRefresh, setConfirmRefresh] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const m = paychecks?.months?.[month] ?? null
+  const view = paycheckMonth(m, today)
+  const linked = Boolean(sheets?.connected)
+
+  const read = async (force = false) => {
+    setLoading(true)
+    await sheets.loadPaychecks(month, { force })
+    setLoading(false)
+  }
+  const refresh = () => (m?.edited ? setConfirmRefresh(true) : read(false))
+
+  return (
+    <div className={`view paychecks-view ${narrow ? '' : 'is-wide'}`}>
+      <header className="view-header">
+        <div>
+          <p className="eyebrow">{formatLongDate(now)}</p>
+          <h1>Paychecks</h1>
+          <p className="subtitle">Where each paycheck goes, from your spreadsheet, edited here</p>
+        </div>
+        <div className="pay-head-right">
+          <div className="pay-month" role="group" aria-label="Month">
+            <button type="button" onClick={() => setMonth(addMonths(month, -1))} aria-label="Previous month">
+              ‹
+            </button>
+            <span data-testid="pay-month">{monthLabel(month)}</span>
+            <button type="button" onClick={() => setMonth(addMonths(month, 1))} aria-label="Next month">
+              ›
+            </button>
+          </div>
+          {linked && (
+            <button type="button" className="button button-primary pay-refresh" onClick={refresh} disabled={loading}>
+              {loading ? 'Reading…' : 'Refresh from spreadsheet'}
+            </button>
+          )}
+        </div>
+      </header>
+
+      {sheets?.paycheckError && (
+        <p className="notice tone-danger pay-error" role="alert">
+          {sheets.paycheckError}
+        </p>
+      )}
+
+      {!view ? (
+        <section className="dash-card pay-empty" data-testid="pay-empty">
+          <p>No paychecks for {monthLabel(month)} yet.</p>
+          {linked ? (
+            <button type="button" className="button button-primary" onClick={() => read(false)} disabled={loading}>
+              Read {monthLabel(month).split(' ')[0]} from your spreadsheet
+            </button>
+          ) : (
+            <p className="pay-empty-sub">Link your spreadsheet on the Budget page, and each month’s paychecks are read from its month tab.</p>
+          )}
+        </section>
+      ) : (
+        <>
+          <section className="pay-strip" data-testid="pay-strip" aria-label="This month in numbers">
+            <div>
+              <p className="pay-strip-label">Came in so far</p>
+              <p className="pay-strip-big">{money(view.cameIn)}</p>
+              <p className="pay-strip-sub">
+                {view.receivedCount} of {view.checks.length} paychecks
+                {view.overProjected !== 0 && ` · ${money(Math.abs(view.overProjected))} ${view.overProjected > 0 ? 'more' : 'less'} than planned`}
+                {view.otherIn > 0 && ` · ${money(view.otherIn)} other`}
+              </p>
+            </div>
+            <div>
+              <p className="pay-strip-label">Still to come</p>
+              <p className="pay-strip-big">{money(view.stillToCome)}</p>
+              <p className="pay-strip-sub">
+                {view.toComeCount} {view.toComeCount === 1 ? 'paycheck' : 'paychecks'}
+                {view.toComeDates.length > 0 && ` · ${view.toComeDates.map((d) => shortDate(d)).join(', ')}`}
+              </p>
+            </div>
+            <div>
+              <p className="pay-strip-label">For the month</p>
+              <p className="pay-strip-big">{money(view.planned)}</p>
+              <p className="pay-strip-sub">what came in plus what’s still planned</p>
+            </div>
+            <div>
+              <p className="pay-strip-label">To savings</p>
+              <p className="pay-strip-big">{money(view.byKind.savings)}</p>
+              <p className="pay-strip-sub">
+                bills {money(view.byKind.bills)} · loans {money(view.byKind.loans)}
+              </p>
+            </div>
+          </section>
+
+          <div className="pay-cards">
+            {view.checks.map((c) => (
+              <CheckCard
+                key={c.id}
+                check={c}
+                onEditCheck={() => setCheckForm(c)}
+                onAddLine={() => setLineForm({ check: c })}
+                onEditLine={(line) => setLineForm({ check: c, line })}
+              />
+            ))}
+          </div>
+
+          <div className="pay-foot">
+            <ul className="pay-legend" aria-label="Colour key">
+              {LINE_KINDS.map((k) => (
+                <li key={k.id}>
+                  <span className={`pay-dot kind-${k.id}`} aria-hidden="true" /> {k.label}
+                </li>
+              ))}
+            </ul>
+            <p className="pay-source" data-testid="pay-source">
+              {m.edited ? 'Edited in the app · your spreadsheet isn’t changed' : 'As in your spreadsheet · edit anything here; your spreadsheet isn’t changed'}
+            </p>
+          </div>
+
+          {view.distribution.length > 0 && (
+            <section className="dash-card pay-dist" data-testid="pay-dist" aria-labelledby="pay-dist-title">
+              <h2 id="pay-dist-title" className="card-title">
+                Distribution accounts
+              </h2>
+              <table className="pay-dist-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Account</th>
+                    <th scope="col">Planned</th>
+                    <th scope="col">So far</th>
+                    <th scope="col" className="pay-dist-barcol">
+                      <span className="visually-hidden">Progress</span>
+                    </th>
+                    {!narrow && <th scope="col">Extra</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {view.distribution.map((d) => (
+                    <tr key={d.name}>
+                      <th scope="row">{d.name}</th>
+                      <td>{money(d.projected)}</td>
+                      <td>{money(d.actual)}</td>
+                      <td className="pay-dist-barcol">
+                        <span className="pay-dist-bar" aria-hidden="true">
+                          <span style={{ width: `${d.projected > 0 ? Math.min(100, (d.actual / d.projected) * 100) : d.actual > 0 ? 100 : 0}%` }} />
+                        </span>
+                      </td>
+                      {!narrow && <td>{money(d.extra)}</td>}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="pay-dist-note">From your spreadsheet’s Distribution Accounts block (read-only here).</p>
+            </section>
+          )}
+        </>
+      )}
+
+      {checkForm && (
+        <CheckForm
+          check={checkForm}
+          onClose={() => setCheckForm(null)}
+          onSave={(fields) => {
+            actions.editPaycheck(month, checkForm.id, fields)
+            setCheckForm(null)
+          }}
+        />
+      )}
+      {lineForm && (
+        <LineForm
+          check={lineForm.check}
+          line={lineForm.line}
+          onClose={() => setLineForm(null)}
+          onSave={(fields) => {
+            if (lineForm.line) actions.editPayLine(month, lineForm.check.id, lineForm.line.id, fields)
+            else actions.addPayLine(month, lineForm.check.id, fields)
+            setLineForm(null)
+          }}
+          onDelete={() => {
+            actions.deletePayLine(month, lineForm.check.id, lineForm.line.id)
+            setLineForm(null)
+          }}
+        />
+      )}
+      {confirmRefresh && (
+        <ConfirmDialog
+          title="Replace your edits?"
+          message={`You’ve edited ${monthLabel(month)} here. Reading it again from your spreadsheet replaces those edits.`}
+          confirmLabel="Replace"
+          onCancel={() => setConfirmRefresh(false)}
+          onConfirm={() => {
+            setConfirmRefresh(false)
+            read(true)
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+const asText = (n) => (n ? String(n) : '')
+
+function CheckForm({ check, onSave, onClose }) {
+  const [projected, setProjected] = useState(asText(check.projected))
+  const [actual, setActual] = useState(asText(check.actual))
+  const [date, setDate] = useState(check.date ?? '')
+  const [error, setError] = useState('')
+  const submit = (e) => {
+    e.preventDefault()
+    const p = parseAmount(projected)
+    const a = parseAmount(actual)
+    if (Number.isNaN(p) || Number.isNaN(a)) return setError('Amounts must look like 600.00.')
+    onSave({ projected: p ?? 0, actual: a ?? 0, date: date || null })
+  }
+  return (
+    <Modal title={`Edit ${check.name}`} onClose={onClose} width={420} labelledBy="pay-check-title">
+      <form onSubmit={submit} className="task-form" noValidate data-testid="pay-check-form">
+        <label className="field">
+          <span className="field-label">Planned amount</span>
+          <input type="text" inputMode="decimal" value={projected} onChange={(e) => (setProjected(e.target.value), setError(''))} autoFocus={wideScreen()} />
+        </label>
+        <label className="field">
+          <span className="field-label">Amount that came in (leave empty until it arrives)</span>
+          <input type="text" inputMode="decimal" value={actual} onChange={(e) => (setActual(e.target.value), setError(''))} />
+        </label>
+        <label className="field">
+          <span className="field-label">Payday</span>
+          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        </label>
+        {error && (
+          <p className="field-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="modal-actions">
+          <button type="button" className="button button-ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="button button-primary">
+            Save
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+function LineForm({ check, line, onSave, onDelete, onClose }) {
+  const [name, setName] = useState(line?.name ?? '')
+  const [amount, setAmount] = useState(line ? String(line.amount) : '')
+  const [kind, setKind] = useState(line?.kind ?? 'bills')
+  const [note, setNote] = useState(line?.note ?? '')
+  const [error, setError] = useState('')
+  const submit = (e) => {
+    e.preventDefault()
+    if (!name.trim()) return setError('Please say where this money goes.')
+    const a = parseAmount(amount)
+    if (a === null || Number.isNaN(a)) return setError('Please enter an amount, like 512.40.')
+    onSave({ name: name.trim(), amount: a, kind, note: note.trim() })
+  }
+  return (
+    <Modal title={line ? 'Edit line' : `Add a line to ${check.name}`} onClose={onClose} width={440} labelledBy="pay-line-title">
+      <form onSubmit={submit} className="task-form" noValidate data-testid="pay-line-form">
+        <label className="field">
+          <span className="field-label">Goes to</span>
+          <input type="text" value={name} onChange={(e) => (setName(e.target.value), setError(''))} maxLength={80} placeholder="Card bill, Travel Fund, Rent…" autoFocus={wideScreen()} />
+        </label>
+        <label className="field">
+          <span className="field-label">Amount</span>
+          <input type="text" inputMode="decimal" value={amount} onChange={(e) => (setAmount(e.target.value), setError(''))} />
+        </label>
+        <div className="field">
+          <span className="field-label" id="pay-kind-label">
+            Kind
+          </span>
+          <div className="segmented" role="radiogroup" aria-labelledby="pay-kind-label">
+            {LINE_KINDS.map((k) => (
+              <button key={k.id} type="button" role="radio" aria-checked={kind === k.id} className={`segment ${kind === k.id ? 'is-selected' : ''}`} onClick={() => setKind(k.id)}>
+                {k.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <label className="field">
+          <span className="field-label">Note (optional)</span>
+          <input type="text" value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} />
+        </label>
+        {error && (
+          <p className="field-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="modal-actions">
+          {line && (
+            <button type="button" className="button button-danger-ghost form-delete" onClick={onDelete}>
+              Delete
+            </button>
+          )}
+          <button type="button" className="button button-ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="button button-primary">
+            {line ? 'Save' : 'Add line'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
