@@ -40,9 +40,9 @@ export function Countdown({ item, today }) {
 }
 
 /** `actions`: { add, edit, remove, done, undo } */
-export function ImportantDatesView({ dates, now, actions }) {
+export function ImportantDatesView({ dates, now, actions, startAdding = false }) {
   const today = todayKey(now)
-  const [form, setForm] = useState(null) // null | {} (new) | { item }
+  const [form, setForm] = useState(startAdding ? {} : null) // null | {} (new) | { item }
   const [toDelete, setToDelete] = useState(null)
   const [showAll, setShowAll] = useState(false)
   const narrow = useNarrowScreen()

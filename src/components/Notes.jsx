@@ -33,7 +33,7 @@ function PinMark({ size = 14 }) {
  * `actions`: { add, edit, remove, makeTask, openTask, openDay }
  * `taskIds`: ids of tasks that still exist (a note's "Open task" link hides once its task is deleted).
  */
-export function NotesView({ notes, now, taskIds, initialId, actions }) {
+export function NotesView({ notes, now, taskIds, initialId, actions, focusTitle: focusFirst = false }) {
   const today = todayKey(now)
   const narrow = useNarrowScreen()
   const categories = useCategories()
@@ -42,7 +42,7 @@ export function NotesView({ notes, now, taskIds, initialId, actions }) {
   const [selectedId, setSelectedId] = useState(() => initialId ?? (narrow ? null : sortNotes(notes)[0]?.id ?? null))
   const [toDelete, setToDelete] = useState(null)
   const titleRef = useRef(null)
-  const [focusTitle, setFocusTitle] = useState(false)
+  const [focusTitle, setFocusTitle] = useState(focusFirst)
 
   const sorted = sortNotes(notes)
   const shown = filterNotes(sorted, query, category)

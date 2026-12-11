@@ -2,7 +2,7 @@
 // (On a computer these are hidden and the sidebar on the left is used instead.)
 // "More" opens the full menu (the sidebar) as a panel that slides up from the bottom.
 
-import { CloseIcon, GridIcon, HomeIcon, MenuIcon, ReceiptIcon, SearchIcon, SunIcon } from './Icons'
+import { CloseIcon, GridIcon, HomeIcon, MenuIcon, PlusIcon, ReceiptIcon, SearchIcon, SunIcon } from './Icons'
 
 const TABS = [
   { id: 'home', label: 'Home', Icon: HomeIcon },
@@ -52,7 +52,7 @@ export function TabBar({ view, counts, moreOpen, onSelect, onMore }) {
 
 // The magnifying glass turns the bar into a search box; results show on the page as you type.
 // Cancel closes it and goes back to the page you were on.
-export function TopBar({ searching, query, onQueryChange, onSearch, onCancel }) {
+export function TopBar({ searching, query, onQueryChange, onSearch, onCancel, onNew }) {
   if (searching)
     return (
       <header className="top-bar is-searching">
@@ -96,6 +96,11 @@ export function TopBar({ searching, query, onQueryChange, onSearch, onCancel }) 
         </svg>
         Premium Planner
       </span>
+      {onNew && (
+        <button type="button" className="icon-button top-new" onClick={onNew} aria-label="Add new" aria-haspopup="menu">
+          <PlusIcon size={20} />
+        </button>
+      )}
       <button type="button" className="icon-button top-search" onClick={onSearch} aria-label="Search">
         <SearchIcon size={20} />
       </button>

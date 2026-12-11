@@ -75,11 +75,11 @@ const TABS = [
 ];
 
 /** `actions`: { addTrip, editTrip, deleteTrip, toggleItem, toggleState, addCountry, removeCountry } */
-export function TravelView({ travel, now, actions, onOpenBucket, name = "" }) {
+export function TravelView({ travel, now, actions, onOpenBucket, name = "", startAdding = false }) {
   const today = todayKey(now);
   const narrow = useNarrowScreen();
   const [tab, setTab] = useState("trips");
-  const [tripForm, setTripForm] = useState(null); // null | {} | { trip }
+  const [tripForm, setTripForm] = useState(startAdding ? {} : null); // null | {} | { trip }
   const [toDelete, setToDelete] = useState(null); // { kind, id, name }
   const next = nextTrip(travel.trips, today);
   const goalsCard = (

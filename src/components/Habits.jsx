@@ -376,10 +376,10 @@ function ArchivedHabit({ habit, onRestore, onDelete }) {
 
 // ---------------------------------------------------------------- Page
 
-export function HabitsView({ habits, routines, now, actions }) {
+export function HabitsView({ habits, routines, now, actions, startAdding = false }) {
   const today = todayKey(now)
   const thisMonday = startOfWeek(today)
-  const [habitForm, setHabitForm] = useState(null) // null | {} new | { habit }
+  const [habitForm, setHabitForm] = useState(startAdding ? {} : null) // null | {} new | { habit }
   const [routineForm, setRoutineForm] = useState(null)
   const [toDelete, setToDelete] = useState(null) // { kind: 'habit' | 'routine', item }
   const [showArchived, setShowArchived] = useState(false)

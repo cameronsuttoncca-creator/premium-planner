@@ -58,10 +58,10 @@ function StatusChip({ status }) {
 const lateText = (date, today) => `${plural(daysBetween(date, today), 'day')} late`
 
 /** `actions`: { add, edit, remove, pay, undo, move } */
-export function BillsView({ bills, tasks, billsMoved, now, actions, budgetCategories = [] }) {
+export function BillsView({ bills, tasks, billsMoved, now, actions, budgetCategories = [], startAdding = false }) {
   const today = todayKey(now)
   const [view, setView] = useState('overview')
-  const [form, setForm] = useState(null) // null | {} (new) | { bill }
+  const [form, setForm] = useState(startAdding ? {} : null) // null | {} (new) | { bill }
   const [toDelete, setToDelete] = useState(null)
   const [moveLater, setMoveLater] = useState(false)
   const month = monthSummary(bills, today)

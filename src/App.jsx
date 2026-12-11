@@ -1,12 +1,13 @@
 // The top-level app: puts the sidebar, the current screen, and pop-ups together.
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePlannerData } from './hooks/usePlannerData'
 import { useNow } from './hooks/useNow'
 import { todayKey } from './lib/dates'
 import { countTodayRemaining, getUpcomingGroups } from './lib/tasks'
 import { countOpenInProject, splitProjects } from './lib/projects'
 import { SearchBox, Sidebar } from './components/Sidebar'
+import { NewMenu } from './components/NewMenu'
 import { CompletedView, TodayView, UpcomingView, SettingsView } from './components/Views'
 import { TaskForm } from './components/TaskForm'
 import { ConfirmDialog } from './components/Modal'
@@ -122,6 +123,12 @@ export default function App() {
     currentProjectId: currentProject?.id,
   }
   const onAdd = (defaultDueDate, defaultTime) => setForm({ defaultDueDate, defaultTime })
+  // The + New menu: which page should open with its add form showing ({ view, n }), so a page
+  // already on screen opens its form again on a second pick.
+  const [newOpen, setNewOpen] = useState(false)
+  const [addReq, setAddReq] = useState(null)
+  const closeNew = useCallback(() => setNewOpen(false), [])
+  const ADD_VIEWS = { date: 'dates', habit: 'habits', bill: 'bills', trip: 'travel', health: 'health' }
   // Phone: the magnifying glass turns the top bar into a search box and shows the results page;
   // Cancel (or picking another page) closes it and clears the search.
   const [phoneSearch, setPhoneSearch] = useState(null) // null, or { from: the page to go back to }
@@ -157,6 +164,7 @@ export default function App() {
     if (id === 'notes') setNoteToOpen(null)
     setView(nextView)
     setMoreOpen(false)
+    setAddReq(null)
     if (phoneSearch) {
       setPhoneSearch(null)
       setQuery('')
@@ -166,6 +174,21 @@ export default function App() {
     setPlannerDate(key)
     setView('planner')
   }
+  const pickNew = (kind) => {
+    setNewOpen(false)
+    if (kind === 'task') return onAdd(today)
+    if (kind === 'note') {
+      const note = planner.addNote({})
+      selectView('notes')
+      setNoteToOpen(note.id)
+      setAddReq({ view: 'notes', n: Date.now() })
+      return
+    }
+    const target = ADD_VIEWS[kind]
+    selectView(target)
+    setAddReq({ view: target, n: Date.now() })
+  }
+  const addKey = (v) => (addReq?.view === v ? `${v}-add-${addReq.n}` : v)
   const openNote = (id) => {
     setNoteToOpen(id)
     setView('notes')
@@ -178,7 +201,8 @@ export default function App() {
   return (
     <CategoriesContext.Provider value={categoriesValue}>
       <div className="app">
-        <TopBar searching={Boolean(phoneSearch)} query={query} onQueryChange={setQuery} onSearch={openSearch} onCancel={closeSearch} />
+        <TopBar searching={Boolean(phoneSearch)} query={query} onQueryChange={setQuery} onSearch={openSearch} onCancel={closeSearch} onNew={() => setNewOpen(true)} />
+        {newOpen && <NewMenu onPick={pickNew} onClose={closeNew} />}
         <Sidebar
           view={shownView}
           onSelect={selectView}
@@ -187,7 +211,8 @@ export default function App() {
           projectCounts={projectCounts}
           open={moreOpen}
           onClose={() => setMoreOpen(false)}
-          onNew={() => onAdd(today)}
+          onNew={() => setNewOpen((o) => !o)}
+          newOpen={newOpen}
           onNewProject={() => {
             setMoreOpen(false)
             setProjectForm({})
@@ -308,6 +333,8 @@ export default function App() {
           )}
           {shownView === 'habits' && (
             <HabitsView
+              key={addKey('habits')}
+              startAdding={addReq?.view === 'habits'}
               habits={data.habits}
               routines={data.routines}
               now={now}
@@ -327,6 +354,8 @@ export default function App() {
           )}
           {shownView === 'bills' && (
             <BillsView
+              key={addKey('bills')}
+              startAdding={addReq?.view === 'bills'}
               bills={data.bills}
               tasks={data.tasks}
               billsMoved={data.settings.billsMoved}
@@ -344,6 +373,8 @@ export default function App() {
           )}
           {shownView === 'dates' && (
             <ImportantDatesView
+              key={addKey('dates')}
+              startAdding={addReq?.view === 'dates'}
               dates={data.dates}
               now={now}
               actions={{
@@ -358,6 +389,7 @@ export default function App() {
           {shownView === 'notes' && (
             <NotesView
               key={noteToOpen ?? 'notes'}
+              focusTitle={addReq?.view === 'notes'}
               notes={data.notes}
               now={now}
               initialId={noteToOpen}
@@ -377,6 +409,8 @@ export default function App() {
           )}
           {shownView === 'health' && (
             <HealthView
+              key={addKey('health')}
+              startAdding={addReq?.view === 'health'}
               health={data.health}
               now={now}
               actions={{ save: planner.saveHealthDay, remove: planner.deleteHealthDay, setWorkoutDone: planner.setWorkoutDone }}
@@ -384,6 +418,8 @@ export default function App() {
           )}
           {shownView === 'travel' && (
             <TravelView
+              key={addKey('travel')}
+              startAdding={addReq?.view === 'travel'}
               travel={data.travel}
               now={now}
               actions={{

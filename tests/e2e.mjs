@@ -4960,7 +4960,7 @@ await step('Desktop Dashboard (Step 51): one screen, laid out like the design; t
   await page.setViewportSize({ width: 1280, height: 820 })
 })
 
-await step('Desktop Dashboard (Step 51): search icon and "/" open search; your initial opens Settings; + New adds a task', async () => {
+await step('Desktop Dashboard (Step 51): search icon and "/" open search; your initial opens Settings; + New → Task adds a task', async () => {
   await page.getByTestId('dash-grid').getByRole('button').first().waitFor()
   await page.locator('.desk-dash-head').getByRole('button', { name: 'Search tasks' }).click()
   await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Search tasks')
@@ -4973,8 +4973,72 @@ await step('Desktop Dashboard (Step 51): search icon and "/" open search; your i
   await page.getByRole('button', { name: 'Settings', exact: true }).and(page.locator('.desk-avatar')).click()
   await page.getByTestId('look-card').waitFor()
   await page.locator('.sidebar').getByRole('button', { name: 'New', exact: true }).click()
+  await page.getByRole('menuitem', { name: /^Task/ }).click()
   await page.getByRole('dialog').getByPlaceholder('What needs to get done?').waitFor()
   await page.keyboard.press('Escape')
+  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+})
+
+await step('+ New menu (Step 83): seven choices; each opens its page with the add form showing; Esc closes; phone bottom panel', async () => {
+  const newButton = page.locator('.sidebar').getByRole('button', { name: 'New', exact: true })
+  const menu = page.getByRole('menu', { name: 'Add new' })
+  const pick = async (name) => {
+    await newButton.click()
+    await menu.getByRole('menuitem', { name: new RegExp(`^${name}`) }).click()
+  }
+  await newButton.click()
+  assert.equal(await newButton.getAttribute('aria-expanded'), 'true')
+  assert.deepEqual(
+    await menu.getByRole('menuitem').locator('b').allTextContents(),
+    ['Task', 'Note', 'Important date', 'Habit', 'Bill', 'Trip', 'Health log'],
+  )
+  // The first choice has the focus; arrow keys move, Esc closes without adding anything.
+  await page.waitForFunction(() => document.activeElement?.textContent?.startsWith('Task'))
+  await page.keyboard.press('ArrowDown')
+  await page.waitForFunction(() => document.activeElement?.textContent?.startsWith('Note'))
+  await page.keyboard.press('Escape')
+  await menu.waitFor({ state: 'detached' })
+
+  await pick('Task')
+  await page.getByRole('dialog').getByPlaceholder('What needs to get done?').waitFor()
+  await page.keyboard.press('Escape')
+
+  for (const [name, heading, title] of [
+    ['Important date', 'Important Dates', 'New important date'],
+    ['Habit', 'Habits & Routines', 'New habit'],
+    ['Bill', 'Bills', 'New bill'],
+    ['Trip', 'Travel', 'New trip'],
+    ['Health log', 'Health', /^(Log health|Edit health log)$/],
+  ]) {
+    await pick(name)
+    await page.getByRole('heading', { name: heading, level: 1 }).waitFor()
+    await page.getByRole('dialog').getByRole('heading', { name: title }).waitFor()
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'detached' })
+  }
+  // Picking the same page again (already open) shows its form again.
+  await pick('Health log')
+  await page.getByRole('dialog').getByRole('heading', { name: /^(Log health|Edit health log)$/ }).waitFor()
+  await page.keyboard.press('Escape')
+
+  // Note: a new, empty note opens with the cursor in its title; leaving it empty throws it away.
+  await goTo('Notes')
+  const before = await page.locator('.note-item').count()
+  await pick('Note')
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Note title')
+  await goTo('Today')
+  await goTo('Notes')
+  assert.equal(await page.locator('.note-item').count(), before)
+
+  // Phone: the + in the top bar slides the same list up from the bottom.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Add new' }).click()
+  const box = await menu.boundingBox()
+  assert.ok(Math.abs(box.y + box.height - 844) <= 1 && box.width >= 389, JSON.stringify(box))
+  await menu.getByRole('menuitem', { name: /^Bill/ }).click()
+  await page.getByRole('dialog').getByRole('heading', { name: 'New bill' }).waitFor()
+  await page.keyboard.press('Escape')
+  await deskAgain()
   await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
 })
 

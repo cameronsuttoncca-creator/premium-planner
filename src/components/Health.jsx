@@ -34,10 +34,10 @@ const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`
 const signed = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}`
 
 /** `actions`: { save(date, values), remove(date), setWorkoutDone(date, done) } */
-export function HealthView({ health, now, actions }) {
+export function HealthView({ health, now, actions, startAdding = false }) {
   const today = todayKey(now)
   const narrow = useNarrowScreen()
-  const [form, setForm] = useState(null) // null | { date }
+  const [form, setForm] = useState(startAdding ? { date: todayKey(now) } : null) // null | { date }
   const [toDelete, setToDelete] = useState(null)
   const [showAll, setShowAll] = useState(false)
   const { entries, workout } = health

@@ -19131,3 +19131,141 @@ span.of-card-title {
     font-size: 0;
   }
 }
+
+/* ================= STEP 83: the + New menu ================= */
+.new-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(20, 33, 61, 0.18);
+  animation: fade-in 0.12s ease-out;
+}
+
+.new-menu {
+  position: fixed;
+  z-index: 61;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 18px 40px rgba(20, 33, 61, 0.22);
+}
+
+.new-menu-grab,
+.new-menu-title {
+  display: none;
+}
+
+.new-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.new-menu-item:hover,
+.new-menu-item:focus-visible {
+  outline: none;
+  background: var(--surface-2);
+}
+
+.new-menu-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--accent);
+}
+
+.new-menu-item:hover .new-menu-icon,
+.new-menu-item:focus-visible .new-menu-icon {
+  background: var(--surface);
+}
+
+.new-menu-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.new-menu-text b {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.new-menu-text span {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+@media (min-width: 761px) {
+  .new-menu {
+    top: 116px;
+    left: 18px;
+    width: 330px;
+    animation: pop 0.12s ease-out;
+  }
+
+  .nav-new.is-open {
+    position: relative;
+    z-index: 62;
+    background: var(--gold, var(--accent));
+    color: var(--sidebar, #14213d);
+    font-weight: 700;
+  }
+}
+
+@media (max-width: 760px) {
+  .top-bar .top-new {
+    width: 44px;
+    height: 44px;
+    margin-left: auto;
+    margin-right: -10px;
+  }
+
+  .new-menu {
+    right: 0;
+    bottom: 0;
+    left: 0;
+    padding: 10px 10px calc(16px + env(safe-area-inset-bottom, 0px));
+    border-width: 1px 0 0;
+    border-radius: 16px 16px 0 0;
+    animation: slide-up 0.2s ease-out;
+  }
+
+  .new-menu-grab {
+    display: block;
+    width: 40px;
+    height: 4px;
+    margin: 0 auto 6px;
+    border-radius: 2px;
+    background: var(--border);
+  }
+
+  .new-menu-title {
+    display: block;
+    margin: 4px 12px 4px;
+    color: var(--gold-text, var(--text-muted));
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .new-menu-item {
+    min-height: 52px;
+  }
+}

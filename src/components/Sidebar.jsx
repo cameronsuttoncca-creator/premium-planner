@@ -123,7 +123,7 @@ export const SearchBox = forwardRef(function SearchBox({ query, onChange, onSubm
   )
 })
 
-export function Sidebar({ view, onSelect, counts, projects, projectCounts, onNewProject, onNew, syncStatus, open = false, onClose }) {
+export function Sidebar({ view, onSelect, counts, projects, projectCounts, onNewProject, onNew, newOpen = false, syncStatus, open = false, onClose }) {
   const [showDone, setShowDone] = useState(false)
   const swipeFrom = useRef(null)
   return (
@@ -149,7 +149,7 @@ export function Sidebar({ view, onSelect, counts, projects, projectCounts, onNew
 
       {/* Computer only: add a task from any page. */}
       {onNew && (
-        <button type="button" className="nav-new" onClick={onNew}>
+        <button type="button" className={`nav-new ${newOpen ? 'is-open' : ''}`} onClick={onNew} aria-haspopup="menu" aria-expanded={newOpen}>
           <PlusIcon size={13} /> New
         </button>
       )}
