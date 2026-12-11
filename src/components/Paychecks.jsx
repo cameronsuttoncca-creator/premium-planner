@@ -276,6 +276,16 @@ export function PaychecksView({ paychecks, savings = null, sheets, now, actions 
           <p className="pay-dist-note">From the planned and actual contributions by month on your Savings Tracker tab (read-only here).</p>
         </section>
       )}
+      {!dist && linked && (
+        <p className="pay-dist-note pay-dist-missing" data-testid="pay-dist-missing">
+          Distribution accounts:{' '}
+          {month.slice(0, 4) !== today.slice(0, 4)
+            ? 'your Savings Tracker tab has no year, so they only show for this year’s months.'
+            : !savings?.flows?.length
+              ? 'not read from your Savings Tracker tab yet. Press Refresh from spreadsheet to read it.'
+              : 'nothing planned or put in this month on your Savings Tracker tab.'}
+        </p>
+      )}
 
       {checkForm && (
         <CheckForm

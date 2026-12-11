@@ -4477,8 +4477,13 @@ await step('Paychecks (Step 85): read from the Paycheck Log, distribution accoun
   // Other months: nothing stored yet.
   await page.getByRole('button', { name: 'Next month' }).click()
   await page.getByTestId('pay-empty').waitFor()
+  // Step 85.3: no Distribution card there, but a line saying why.
+  const sameYear = await page.evaluate(() => new Date().getMonth() < 11)
+  if (sameYear) await page.getByTestId('pay-dist').waitFor() // the test tracker has amounts every month
+  else assert.match(await page.getByTestId('pay-dist-missing').textContent(), /only show for this year/)
   await page.getByRole('button', { name: 'Previous month' }).click()
   await cards.first().waitFor()
+  assert.equal(await page.getByTestId('pay-dist-missing').count(), 0)
   await goBudget() // the next step starts on Budget
 })
 

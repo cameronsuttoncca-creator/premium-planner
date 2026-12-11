@@ -135,7 +135,8 @@ export function useSheets(budget, actions, google) {
       const sheet = budgetRef.current.sheet
       if (!sheet) return
       const b = budgetRef.current
-      const neverRead = !financeTried.current && FINANCE_FIELDS.some((f) => !b[f])
+      // Step 85.3: savings read before Step 85.2 has no monthly contributions yet, so read it once more.
+      const neverRead = !financeTried.current && (FINANCE_FIELDS.some((f) => !b[f]) || (b.savings && !b.savings.flows?.length))
       force = force || forceNext.current || neverRead
       const token = google.getToken(SHEETS_SCOPE)
       if (!token) return setStatus('sign-in')
@@ -210,7 +211,15 @@ export function useSheets(budget, actions, google) {
       let token = google.getToken(SHEETS_SCOPE)
       try {
         if (!token) token = (await google.signIn()).token
-        return readPaycheckLog(await tabRows(token, sheet.id, INCOME_TAB), { month, force })
+        const ok = readPaycheckLog(await tabRows(token, sheet.id, INCOME_TAB), { month, force })
+        // Step 85.3: also re-read the Savings Tracker, for the Distribution accounts card.
+        try {
+          const saved = parseSavingsRows(await tabRows(token, sheet.id, SAVINGS_TAB))
+          if (!saved.error && stableStringify(saved.savings) !== stableStringify(budgetRef.current.savings)) actions.replaceFinance({ savings: saved.savings })
+        } catch (e) {
+          if (e instanceof SignInNeeded) throw e
+        }
+        return ok
       } catch (e) {
         if (e instanceof SignInNeeded) {
           google.expire()
@@ -219,7 +228,7 @@ export function useSheets(budget, actions, google) {
         return false
       }
     },
-    [google, readPaycheckLog],
+    [actions, google, readPaycheckLog],
   )
 
   const connect = useCallback(
