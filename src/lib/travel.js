@@ -12,6 +12,7 @@
 import { daysBetween, isValidDateKey } from './dates'
 import { normalizeAmount } from './money'
 import { makeId } from './tasks'
+import { normalizeItinerary } from './itinerary'
 
 const MAX_TEXT = 200
 const MAX_NOTES = 2000
@@ -101,6 +102,7 @@ function tripFields(raw) {
     finalCost: normalizeAmount(raw.finalCost),
     nextStep: text(raw.nextStep),
     notes: text(raw.notes, MAX_NOTES),
+    itinerary: normalizeItinerary(raw.itinerary), // Step 86
   }
 }
 

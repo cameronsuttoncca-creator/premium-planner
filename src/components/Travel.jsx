@@ -38,6 +38,7 @@ import {
 import { useNarrowScreen, wideScreen } from "../hooks/useNarrowScreen";
 import { CloseIcon, PlusIcon } from "./Icons";
 import { ConfirmDialog, Modal } from "./Modal";
+import { ItineraryView } from "./Itinerary";
 
 const fmt = (key, options) =>
   fromDateKey(key).toLocaleDateString(undefined, options);
@@ -81,7 +82,11 @@ export function TravelView({ travel, now, actions, onOpenBucket, name = "", star
   const [tab, setTab] = useState("trips");
   const [tripForm, setTripForm] = useState(startAdding ? {} : null); // null | {} | { trip }
   const [toDelete, setToDelete] = useState(null); // { kind, id, name }
+  const [itineraryId, setItineraryId] = useState(null); // Step 86: the trip whose itinerary is open
   const next = nextTrip(travel.trips, today);
+  const itineraryTrip = itineraryId && travel.trips.find((t) => t.id === itineraryId);
+  if (itineraryTrip)
+    return <ItineraryView trip={itineraryTrip} actions={actions} now={now} onBack={() => setItineraryId(null)} />;
   const goalsCard = (
     <TravelGoalsCard items={travel.bucket} onToggle={actions.toggleItem} onOpenBucket={onOpenBucket} />
   );
@@ -134,6 +139,7 @@ export function TravelView({ travel, now, actions, onOpenBucket, name = "", star
               trips={travel.trips}
               today={today}
               onEdit={(trip) => setTripForm({ trip })}
+              onItinerary={(trip) => setItineraryId(trip.id)}
             />
             {narrow && <StampsCard places={travel.places} onAdd={() => setTab("places")} />}
             {narrow && goalsCard}
@@ -279,7 +285,7 @@ export function BucketListView({ items, now, actions }) {
 
 // ---------- Trips ----------
 
-function TripsTab({ trips, today, onEdit }) {
+function TripsTab({ trips, today, onEdit, onItinerary }) {
   const { upcoming, past } = groupTrips(trips);
   return (
     <>
@@ -301,7 +307,7 @@ function TripsTab({ trips, today, onEdit }) {
         ) : (
           <div className="itin-list">
             {upcoming.map((t) => (
-              <TripRow key={t.id} trip={t} today={today} onEdit={() => onEdit(t)} />
+              <TripRow key={t.id} trip={t} today={today} onEdit={() => onEdit(t)} onItinerary={() => onItinerary(t)} />
             ))}
           </div>
         )}
@@ -318,7 +324,7 @@ function TripsTab({ trips, today, onEdit }) {
           </header>
           <ul className="been-list">
             {past.map((t) => (
-              <PastRow key={t.id} trip={t} onEdit={() => onEdit(t)} />
+              <PastRow key={t.id} trip={t} onEdit={() => onEdit(t)} onItinerary={() => onItinerary(t)} />
             ))}
           </ul>
         </section>
@@ -409,7 +415,7 @@ function CostBar({ trip }) {
   );
 }
 
-function TripRow({ trip, today, onEdit }) {
+function TripRow({ trip, today, onEdit, onItinerary }) {
   const status = tripCountdown(trip, today);
   const days = tripDays(trip);
   const m = tripMoney(trip);
@@ -447,6 +453,7 @@ function TripRow({ trip, today, onEdit }) {
           <TripCostTables trip={trip} m={m} />
         )}
         {trip.notes && <p className="trip-notes">{trip.notes}</p>}
+        <ItineraryButton trip={trip} onClick={onItinerary} />
       </div>
       <div className="itin-count" data-testid="trip-countdown">
         {status.key === "soon" || status.key === "later" ? (
@@ -462,8 +469,17 @@ function TripRow({ trip, today, onEdit }) {
   );
 }
 
+/** Step 86: opens the trip's itinerary (or starts one). */
+function ItineraryButton({ trip, onClick }) {
+  return (
+    <button type="button" className="text-button trip-itin-button" onClick={onClick} aria-label={`${trip.itinerary ? "Open" : "Start"} itinerary for ${trip.name}`}>
+      {trip.itinerary ? "Itinerary ›" : "+ Itinerary"}
+    </button>
+  );
+}
+
 /** A finished (or cancelled) trip in "Been there". */
-function PastRow({ trip, onEdit }) {
+function PastRow({ trip, onEdit, onItinerary }) {
   const m = tripMoney(trip);
   const spent = m.final ?? m.estimated;
   const left = m.final !== null ? m.leftAtFinal : m.left;
@@ -477,6 +493,7 @@ function PastRow({ trip, onEdit }) {
         <span className="trip-sub">
           {[trip.destination, trip.startDate && tripDates(trip)].filter(Boolean).join(" · ")}
         </span>
+        {trip.itinerary && <ItineraryButton trip={trip} onClick={onItinerary} />}
       </span>
       {cancelled ? (
         <span className="chip-tag">Cancelled</span>

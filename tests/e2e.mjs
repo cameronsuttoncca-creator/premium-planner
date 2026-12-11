@@ -1423,7 +1423,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByRole('heading', { name: 'Habits & Routines', level: 1 }).waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 18)
+  assert.equal((await stored()).version, 19)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -2829,8 +2829,69 @@ await step('Travel: add a trip with a budget, cost lines and excursions; the car
   await page.screenshot({ path: `${OUT}/99g-travel.png`, fullPage: true })
 })
 
+await step('Travel (Step 86): a trip itinerary, laid out like the Google Docs, updates as you type and prints as a PDF', async () => {
+  const card = tripCard('Test Beach Trip')
+  await card.getByRole('button', { name: 'Start itinerary for Test Beach Trip' }).click()
+  await page.getByRole('heading', { level: 1, name: 'Itinerary' }).waitFor()
+  const paper = page.getByTestId('itin-page')
+  // Starts from the trip: its destination, and every day of the trip in the schedule.
+  assert.equal(await page.getByLabel('Location').inputValue(), 'Test Coast')
+  assert.equal(await page.getByTestId('itin-day').count(), 4)
+  assert.match(await paper.textContent(), /Test Beach Trip Itinerary.*General information.*Location: Test Coast/)
+  await page.getByLabel('Flight airline').fill('Test Air')
+  await page.getByLabel('Hotel', { exact: true }).fill('Test Inn')
+  await page.getByRole('button', { name: 'Add a flight' }).click()
+  await page.getByLabel('Route & flight').fill('AAA to BBB – Flight 12')
+  await page.getByLabel('Depart').fill('9:00 AM')
+  await page.getByLabel('Reservation').fill('XYZ789')
+  await page.getByRole('button', { name: 'Add a price' }).click()
+  const price = page.getByTestId('itin-price').first()
+  await price.getByLabel('What').fill('Hotel')
+  await price.getByLabel('Amount').fill('450.50')
+  await price.getByLabel('Amount').blur()
+  await price.getByLabel('Booked').check()
+  await page.getByRole('button', { name: 'Add a price' }).click()
+  await page.getByTestId('itin-price').nth(1).getByLabel('What').fill('Food')
+  await page.getByTestId('itin-price').nth(1).getByLabel('Amount').fill('100')
+  await page.getByTestId('itin-price').nth(1).getByLabel('Amount').blur()
+  assert.equal(await page.getByTestId('itin-total').textContent(), 'Total $550.50')
+  await page.getByRole('button', { name: 'Add an activity' }).click()
+  await page.getByTestId('itin-activity').getByRole('textbox', { name: 'Activity' }).fill('Test kayak tour')
+  await page.getByTestId('itin-day').first().getByRole('button', { name: 'Add a time' }).click()
+  const item = page.getByTestId('itin-item').first()
+  await item.getByLabel('Time').fill('10:00 AM')
+  await item.getByLabel('What').fill('Kayak tour')
+  await item.getByLabel('Booked').check()
+  // The live page, in the Google Docs' order, with booked items in bold.
+  const text = await paper.textContent()
+  assert.match(text, /Flight airline: Test Air.*Hotel: Test Inn.*Activities: Test kayak tour/)
+  assert.match(text, /Flight information.*AAA to BBB – Flight 12.*Depart: 9:00 AM.*Test Air \(reservation number: XYZ789\)/)
+  assert.match(text, /Prices.*Hotel: \$450\.50.*Food: \$100\.00.*Total = \$550\.50.*Activities.*Daily schedule.*10:00 AM – Kayak tour/)
+  assert.ok(!/Transportation|Hotel information/.test(text), 'empty sections are left out')
+  assert.deepEqual(await paper.locator('li.is-booked').allTextContents(), ['Hotel: $450.50', 'Total = $550.50', '10:00 AM – Kayak tour'])
+  // Saved on the trip.
+  const [saved] = (await storedTravel()).trips
+  assert.deepEqual([saved.itinerary.airline, saved.itinerary.prices.length, saved.itinerary.prices[0].booked], ['Test Air', 2, true])
+  // Save as PDF prints only the page, named after the trip.
+  const printed = await page.evaluate(() => {
+    let seen = null
+    const real = window.print
+    window.print = () => {
+      seen = { title: document.title, marked: document.body.classList.contains('print-itinerary'), copy: document.querySelector('.itin-print .itin-paper')?.textContent.includes('Kayak tour') }
+    }
+    document.querySelector('[data-testid="itin-pdf"]').click()
+    window.print = real
+    window.dispatchEvent(new Event('afterprint'))
+    return { seen, after: document.body.classList.contains('print-itinerary') }
+  })
+  assert.deepEqual(printed, { seen: { title: 'Test Beach Trip Itinerary', marked: true, copy: true }, after: false })
+  await page.screenshot({ path: `${OUT}/99g-itinerary.png`, fullPage: true })
+  await page.getByRole('button', { name: '‹ Back to Travel' }).click()
+  await tripCard('Test Beach Trip').getByRole('button', { name: 'Open itinerary for Test Beach Trip' }).waitFor()
+})
+
 await step('Travel: finishing a trip with its final cost moves it to Past and shows if it went over budget', async () => {
-  await tripCard('Test Beach Trip').getByRole('button', { name: 'Test Beach Trip' }).click()
+  await tripCard('Test Beach Trip').getByRole('button', { name: 'Test Beach Trip', exact: true }).click()
   const form = page.getByTestId('trip-form')
   assert.equal(await form.getByLabel('Cost amount').first().inputValue(), '450.5')
   await form.getByLabel('Status').selectOption('completed')

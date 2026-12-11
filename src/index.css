@@ -19968,3 +19968,252 @@ span.of-card-title {
     flex-wrap: wrap;
   }
 }
+
+/* ===================== STEP 86: trip itineraries (IT4 side by side) ===================== */
+.trip-itin-button {
+  display: inline-flex;
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.been-name .trip-itin-button {
+  margin-top: 2px;
+  font-size: 12px;
+}
+.itin-back {
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+.itin-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.itinerary-view.is-wide .itin-layout {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.itin-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.itin-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.itin-card .field-row {
+  gap: 10px 14px;
+}
+.itin-fixed {
+  margin: 0;
+  padding: 9px 0;
+  font-size: 14px;
+}
+.itin-hint {
+  margin: 0;
+  font-size: 12px;
+}
+.itin-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.itin-group-top,
+.itin-line {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.itin-group-top input,
+.itin-line input[type='text'] {
+  flex: 1;
+  min-width: 0;
+}
+.itin-line input[aria-label='Amount'] {
+  flex: 0 0 110px;
+}
+.itin-line.is-time input[aria-label='Time'] {
+  flex: 0 0 96px;
+}
+.itin-flight {
+  display: grid;
+  grid-template-columns: minmax(140px, 1.2fr) repeat(3, minmax(0, 1fr)) 30px;
+  gap: 8px;
+  align-items: end;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.itin-flight > :nth-child(2) {
+  grid-column: span 3;
+}
+.itin-flight > .itin-remove {
+  grid-column: 5;
+  grid-row: 1;
+  align-self: end;
+  margin-bottom: 6px;
+}
+.itin-booked {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex: none;
+}
+.itin-booked.is-on {
+  color: var(--gold, var(--warning));
+}
+.itin-remove {
+  flex: none;
+}
+.itin-add {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.itin-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+}
+.itin-day h3 {
+  margin: 4px 0 8px;
+  font-size: 14px;
+}
+.itin-day {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.itin-day:last-child {
+  border-bottom: 0;
+}
+.itinerary-view.is-wide .itin-preview {
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+}
+.itin-preview-label {
+  margin: 0 0 8px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.itin-paper {
+  background: #fff;
+  color: #1d2433;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  box-shadow: 0 6px 24px rgba(20, 33, 61, 0.08);
+  padding: 40px 46px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.itin-paper-title {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 24px;
+  font-weight: 400;
+  color: #14213d;
+  margin: 0;
+}
+.itin-paper-sub,
+.itin-paper-empty {
+  margin: 2px 0 16px;
+  font-size: 12px;
+  color: #6b6455;
+}
+.itin-paper h2 {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-size: 16px;
+  font-weight: 700;
+  color: #14213d;
+  margin: 18px 0 6px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid #e6dfcf;
+}
+.itin-paper h3 {
+  font-size: 13.5px;
+  font-style: italic;
+  margin: 10px 0 2px;
+}
+.itin-paper ul {
+  margin: 0;
+  padding-left: 20px;
+}
+.itin-paper li {
+  margin: 2px 0;
+  overflow-wrap: anywhere;
+}
+.itin-paper .is-booked {
+  font-weight: 700;
+}
+@media (max-width: 760px) {
+  .itin-flight {
+    grid-template-columns: 1fr 1fr;
+  }
+  .itin-flight > :nth-child(2) {
+    grid-column: 1 / -1;
+  }
+  .itin-flight > .itin-remove {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+  .itin-paper {
+    padding: 24px 20px;
+  }
+  .itin-line {
+    flex-wrap: wrap;
+  }
+  .itin-line.is-time input[aria-label='What'],
+  .itin-line.is-act input[type='text'] {
+    flex-basis: 60%;
+  }
+}
+/* Save as PDF: print only the copy of the page that sits outside the app. */
+.itin-print {
+  display: none;
+}
+@media print {
+  body.print-itinerary #root {
+    display: none !important;
+  }
+  html:has(body.print-itinerary),
+  body.print-itinerary {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  body.print-itinerary .itin-print {
+    display: block;
+  }
+  body.print-itinerary .itin-paper {
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+    font-size: 12pt;
+  }
+  body.print-itinerary .itin-paper h2,
+  body.print-itinerary .itin-paper h3 {
+    break-after: avoid;
+  }
+  body.print-itinerary .itin-paper li {
+    break-inside: avoid;
+  }
+}
