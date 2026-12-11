@@ -53,8 +53,18 @@ const SAVINGS_ROWS = [
   ['New Goal', '–', '–', '–', '–', 'Big trip', '$5,000', '0%'],
   ['Total', '$1,750.25', '$1,150.00', '$21.25'],
   [],
-  ['  ACTUAL CONTRIBUTIONS BY MONTH'],
-  ['Destination', 'Jan', 'Feb'],
+  ['  ACTUAL CONTRIBUTIONS BY MONTH (YOUR "ACTUAL DISTRIBUTION")'],
+  ['Destination', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Total'],
+  ['Rainy Day', '-$100', '$50', '–', '', '', '', '', '', '', '', '', '$0', '-$50'],
+  ['Vacation', '', '', '', '', '', '', '', '', '', '', '$300', '$442', '$742'],
+  ['', '', '', '', '', '', '', '', '', '', '', '', '', '–'],
+  ['Total', '-$100', '$50'],
+  [],
+  ['  PLANNED CONTRIBUTIONS BY MONTH (YOUR "PROJECTED DISTRIBUTION")'],
+  ['Destination', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Total'],
+  ['Vacation', '', '', '', '', '', '', '', '', '', '', '$500', '$1,864', '$2,364'],
+  ['Retirement', '$9', '$9', '', '', '', '', '', '', '', '', '', '', '$18'],
+  ['Total', '$9', '$9'],
 ]
 
 describe('reading cells', () => {
@@ -133,6 +143,18 @@ describe('the Savings Tracker tab', () => {
     expect(savings.total).toBe(1750.25)
     expect(savings.interest).toBe(21.25)
     expect(parseSavingsRows([]).error).toMatch(/no table with Account and Current Balance/)
+  })
+
+  it('reads planned and actual contributions by month (Step 85.2)', () => {
+    const { flows } = parseSavingsRows(SAVINGS_ROWS).savings
+    expect(flows.map((f) => f.name)).toEqual(['Vacation', 'Retirement', 'Rainy Day'])
+    expect(flows[0].planned[11]).toBe(1864)
+    expect(flows[0].actual[11]).toBe(442)
+    expect(flows[1].actual.every((x) => x === null)).toBe(true)
+    expect(flows[2].actual.slice(0, 3)).toEqual([-100, 50, null])
+    expect(flows[2].planned[0]).toBeNull()
+    expect(normalizeSavings(parseSavingsRows(SAVINGS_ROWS).savings).flows).toEqual(flows)
+    expect(parseSavingsRows(SAVINGS_ROWS.slice(0, 10)).savings.flows).toEqual([])
   })
 })
 

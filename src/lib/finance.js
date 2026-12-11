@@ -190,8 +190,40 @@ export function parseSavingsRows(rows) {
       accounts,
       total: total(accounts.map((a) => a.balance)),
       interest: total(accounts.map((a) => a.interest)),
+      flows: savingsFlows(rows),
     },
   }
+}
+
+const MONTH_COLS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+
+/** One "… CONTRIBUTIONS BY MONTH" table: { name: [12 amounts or null] } (empty if it isn't there). */
+function contributionTable(rows, title) {
+  const start = rows.findIndex((row) => row.some((c) => key(c).includes(title)))
+  if (start < 0) return {}
+  const rest = rows.slice(start + 1)
+  const table = findTable(rest, ['destination', 'jan'])
+  if (!table || table.at > 2) return {}
+  const name = table.col('destination')
+  const months = MONTH_COLS.map((m) => table.col(m))
+  const out = {}
+  for (const row of tableBody(rest, table.at, name)) {
+    const n = text(cell(row, name))
+    if (n) out[n] = months.map((i) => money(cell(row, i)))
+  }
+  return out
+}
+
+/**
+ * Step 85.2: the Savings Tracker's planned ("projected distribution") and actual ("actual
+ * distribution") contributions by month: [{ name, planned: [12], actual: [12] }].
+ */
+function savingsFlows(rows) {
+  const actual = contributionTable(rows, 'actual contributions by month')
+  const planned = contributionTable(rows, 'planned contributions by month')
+  const names = [...new Set([...Object.keys(planned), ...Object.keys(actual)])]
+  const none = Array(12).fill(null)
+  return names.map((name) => ({ name, planned: planned[name] ?? none, actual: actual[name] ?? none }))
 }
 
 /** Adds up amounts in cents (skipping empty ones). */
@@ -473,8 +505,14 @@ export function normalizeSavings(raw) {
       })),
     total: num(raw.total) ?? 0,
     interest: num(raw.interest) ?? 0,
+    flows: list(raw.flows)
+      .filter((f) => str(f.name))
+      .map((f) => ({ name: str(f.name), planned: twelve(f.planned), actual: twelve(f.actual) })),
   }
 }
+
+/** Exactly 12 monthly amounts (null where empty). */
+const twelve = (xs) => Array.from({ length: 12 }, (_, i) => (Array.isArray(xs) ? num(xs[i]) : null))
 
 /** Cleans saved goals data. null if there is none. */
 export function normalizeGoals(raw) {

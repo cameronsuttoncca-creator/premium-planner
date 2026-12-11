@@ -414,6 +414,7 @@ export default function App() {
           {shownView === 'paychecks' && (
             <PaychecksView
               paychecks={data.paychecks}
+              savings={data.budget.savings}
               sheets={sheets}
               now={now}
               actions={{ editPaycheck: planner.editPaycheck, addPayLine: planner.addPayLine, editPayLine: planner.editPayLine, deletePayLine: planner.deletePayLine }}

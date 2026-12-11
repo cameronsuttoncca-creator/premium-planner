@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   addLine,
+  distributionFor,
   deleteLine,
   editCheck,
   editLine,
@@ -128,5 +129,32 @@ describe('paychecks: the month view', () => {
     expect(nextPayday(pc, '2026-12-11')).toEqual({ month: '2026-12', name: 'Paycheck 2', date: '2026-12-16', amount: 600, days: 5 })
     expect(nextPayday(pc, '2026-12-31')).toBeNull()
     expect(nextPayday(null, '2026-12-11')).toBeNull()
+  })
+})
+
+describe('paychecks: distribution accounts from the Savings Tracker', () => {
+  const none = Array(12).fill(null)
+  const at = (i, v) => none.map((x, j) => (j === i ? v : x))
+  const savings = {
+    flows: [
+      { name: 'Trip Fund', planned: at(11, 1864), actual: at(11, 442) },
+      { name: 'Retirement', planned: at(0, 9), actual: none },
+      { name: 'Rainy Day', planned: none, actual: at(11, -50) },
+    ],
+  }
+  it('lists the month’s planned vs actual with the difference', () => {
+    expect(distributionFor(savings, '2026-12', '2026-12-11')).toEqual({
+      rows: [
+        { name: 'Trip Fund', planned: 1864, actual: 442, diff: -1422 },
+        { name: 'Rainy Day', planned: null, actual: -50, diff: -50 },
+      ],
+      planned: 1864,
+      actual: 392,
+    })
+  })
+  it('is null for another year, an empty month or no data', () => {
+    expect(distributionFor(savings, '2025-12', '2026-12-11')).toBeNull()
+    expect(distributionFor(savings, '2026-05', '2026-12-11')).toBeNull()
+    expect(distributionFor(null, '2026-12', '2026-12-11')).toBeNull()
   })
 })

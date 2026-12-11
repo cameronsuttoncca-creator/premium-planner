@@ -3426,6 +3426,18 @@ const fakeSheet = {
     ['Rainy Day', '$1,500.00', '$1,200.00', '$20.10', '$100.00', 'Cushion', '$3,000', '50%'],
     ['Vacation', '$250.25', '-$50.00', '$1.15', '-$4.17'],
     ['Total', '$1,750.25'],
+    [],
+    // Step 85.2: planned and actual contributions by month (the same every month, so any test date works).
+    ['  ACTUAL CONTRIBUTIONS BY MONTH (YOUR "ACTUAL DISTRIBUTION")'],
+    ['Destination', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Total'],
+    ['Test Fund', ...Array(12).fill('$120'), '$1,440'],
+    ['Total', ...Array(12).fill('$120')],
+    [],
+    ['  PLANNED CONTRIBUTIONS BY MONTH (YOUR "PROJECTED DISTRIBUTION")'],
+    ['Destination', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Total'],
+    ['Test Fund', ...Array(12).fill('$300'), '$3,600'],
+    ['Test IRA', ...Array(12).fill('$10'), '$120'],
+    ['Total', ...Array(12).fill('$310')],
   ],
   goalsRows: [
     ['  FINANCIAL GOALS'],
@@ -4391,7 +4403,7 @@ await step('Other Financials: the Dashboard card shows net worth, total debt, de
   await goBudget()
 })
 
-await step('Paychecks (Step 85): read from the Paycheck Log, edit a line, add a line, refresh asks first, Dashboard next payday', async () => {
+await step('Paychecks (Step 85): read from the Paycheck Log, distribution accounts from the Savings Tracker, edit a line, add a line, refresh asks first, Dashboard next payday', async () => {
   await goTo('Paychecks')
   await page.getByRole('heading', { name: 'Paychecks', level: 1 }).waitFor()
   const cards = page.getByTestId('pay-card')
@@ -4409,7 +4421,12 @@ await step('Paychecks (Step 85): read from the Paycheck Log, edit a line, add a 
   assert.match(strip, /To savings\$620\.00bills \$750\.00 · loans \$250\.00/)
   assert.match(await card(2).getByTestId('pay-line').nth(1).textContent(), /Test Fundextra\$250\.00/)
   assert.match(await page.getByTestId('pay-source').textContent(), /^As in your spreadsheet/)
-  assert.equal(await page.getByTestId('pay-dist').count(), 0) // no Distribution Accounts in the log
+  // Distribution accounts: this month's planned vs actual from the Savings Tracker.
+  assert.deepEqual(
+    (await page.getByTestId('pay-dist-row').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()),
+    ['Test Fund $300.00 $120.00 −$180.00', 'Test IRA $10.00 — −$10.00'],
+  )
+  assert.match((await page.getByTestId('pay-dist').locator('tfoot').innerText()).replace(/\s+/g, ' '), /Total \$310\.00 \$120\.00 −\$190\.00/)
   // Edit a line: the card now has money not assigned, and the month counts as yours.
   await card(2).getByTestId('pay-line').nth(1).click()
   const lineForm = page.getByTestId('pay-line-form')

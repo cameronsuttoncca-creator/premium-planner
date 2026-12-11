@@ -19898,6 +19898,14 @@ span.of-card-title {
   height: 100%;
   background: var(--success);
 }
+.pay-dist-table tfoot th,
+.pay-dist-table tfoot td {
+  border-bottom: 0;
+  font-weight: 600;
+}
+.pay-dist {
+  margin-top: 4px;
+}
 .pay-dist-note {
   margin: 8px 0 0;
   color: var(--text-muted);

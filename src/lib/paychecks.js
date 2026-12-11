@@ -271,3 +271,24 @@ export function nextPayday(paychecks, today) {
   }
   return null
 }
+
+/**
+ * Step 85.2: Distribution accounts for a month, from the Savings Tracker's planned and actual
+ * contributions by month: [{ name, planned, actual, diff }] or null. The tab has no year, so it
+ * only applies to months in this year. Accounts with nothing planned or moved that month are left out.
+ */
+export function distributionFor(savings, month, today) {
+  const flows = savings?.flows
+  if (!flows?.length || month.slice(0, 4) !== today.slice(0, 4)) return null
+  const i = Number(month.slice(5, 7)) - 1
+  const rows = flows
+    .map((f) => ({ name: f.name, planned: f.planned[i] ?? null, actual: f.actual[i] ?? null }))
+    .filter((r) => r.planned || r.actual)
+    .map((r) => ({ ...r, diff: round((r.actual ?? 0) - (r.planned ?? 0)) }))
+  if (!rows.length) return null
+  return {
+    rows,
+    planned: sum(rows.map((r) => r.planned)),
+    actual: sum(rows.map((r) => r.actual)),
+  }
+}

@@ -2,7 +2,7 @@
 // dollar goes. Read from the Paycheck Log on your spreadsheet's Income Tracker tab (read-only); edits are kept in the app.
 
 import { useState } from 'react'
-import { LINE_KINDS, nextPayday, paycheckMonth } from '../lib/paychecks'
+import { LINE_KINDS, distributionFor, nextPayday, paycheckMonth } from '../lib/paychecks'
 import { addMonths } from '../lib/budget'
 import { formatLongDate, fromDateKey, todayKey } from '../lib/dates'
 import { formatMoney, parseAmount } from '../lib/money'
@@ -15,6 +15,7 @@ const monthLabel = (key) => fromDateKey(`${key}-01`).toLocaleDateString('en-US',
 const shortDate = (key) => fromDateKey(key).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const dayWord = (n) => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`)
 const money = (n) => formatMoney(n)
+const signed = (n) => (n > 0 ? `+${money(n)}` : n < 0 ? `−${money(-n)}` : money(0))
 
 function SplitBar({ check }) {
   const total = Math.max(check.amount, check.assigned)
@@ -101,7 +102,7 @@ export function NextPayday({ paychecks, today, onOpen, className = '' }) {
   )
 }
 
-export function PaychecksView({ paychecks, sheets, now, actions }) {
+export function PaychecksView({ paychecks, savings = null, sheets, now, actions }) {
   const today = todayKey(now)
   const narrow = useNarrowScreen()
   const [month, setMonth] = useState(today.slice(0, 7))
@@ -112,6 +113,7 @@ export function PaychecksView({ paychecks, sheets, now, actions }) {
   const m = paychecks?.months?.[month] ?? null
   const view = paycheckMonth(m, today)
   const linked = Boolean(sheets?.connected)
+  const dist = distributionFor(savings, month, today)
 
   const read = async (force = false) => {
     setLoading(true)
@@ -222,43 +224,57 @@ export function PaychecksView({ paychecks, sheets, now, actions }) {
             </p>
           </div>
 
-          {view.distribution.length > 0 && (
-            <section className="dash-card pay-dist" data-testid="pay-dist" aria-labelledby="pay-dist-title">
-              <h2 id="pay-dist-title" className="card-title">
-                Distribution accounts
-              </h2>
-              <table className="pay-dist-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Account</th>
-                    <th scope="col">Planned</th>
-                    <th scope="col">So far</th>
-                    <th scope="col" className="pay-dist-barcol">
-                      <span className="visually-hidden">Progress</span>
-                    </th>
-                    {!narrow && <th scope="col">Extra</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {view.distribution.map((d) => (
-                    <tr key={d.name}>
-                      <th scope="row">{d.name}</th>
-                      <td>{money(d.projected)}</td>
-                      <td>{money(d.actual)}</td>
-                      <td className="pay-dist-barcol">
-                        <span className="pay-dist-bar" aria-hidden="true">
-                          <span style={{ width: `${d.projected > 0 ? Math.min(100, (d.actual / d.projected) * 100) : d.actual > 0 ? 100 : 0}%` }} />
-                        </span>
-                      </td>
-                      {!narrow && <td>{money(d.extra)}</td>}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <p className="pay-dist-note">From your spreadsheet’s Distribution Accounts block (read-only here).</p>
-            </section>
-          )}
         </>
+      )}
+
+      {dist && (
+        <section className="dash-card pay-dist" data-testid="pay-dist" aria-labelledby="pay-dist-title">
+          <h2 id="pay-dist-title" className="card-title">
+            Distribution accounts · {monthLabel(month).split(' ')[0]}
+          </h2>
+          <table className="pay-dist-table">
+            <thead>
+              <tr>
+                <th scope="col">Account</th>
+                <th scope="col">Planned</th>
+                <th scope="col">Actual</th>
+                {!narrow && (
+                  <th scope="col" className="pay-dist-barcol">
+                    <span className="visually-hidden">Actual as a share of planned</span>
+                  </th>
+                )}
+                <th scope="col">Difference</th>
+              </tr>
+            </thead>
+            <tbody>
+              {dist.rows.map((d) => (
+                <tr key={d.name} data-testid="pay-dist-row">
+                  <th scope="row">{d.name}</th>
+                  <td>{d.planned === null ? '—' : money(d.planned)}</td>
+                  <td>{d.actual === null ? '—' : money(d.actual)}</td>
+                  {!narrow && (
+                    <td className="pay-dist-barcol">
+                      <span className="pay-dist-bar" aria-hidden="true">
+                        <span style={{ width: `${d.planned > 0 ? Math.max(0, Math.min(100, ((d.actual ?? 0) / d.planned) * 100)) : (d.actual ?? 0) > 0 ? 100 : 0}%` }} />
+                      </span>
+                    </td>
+                  )}
+                  <td className={d.diff < 0 ? 'pay-down' : d.diff > 0 ? 'pay-up' : ''}>{signed(d.diff)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row">Total</th>
+                <td>{money(dist.planned)}</td>
+                <td>{money(dist.actual)}</td>
+                {!narrow && <td />}
+                <td className={dist.actual - dist.planned < 0 ? 'pay-down' : 'pay-up'}>{signed(Math.round((dist.actual - dist.planned) * 100) / 100)}</td>
+              </tr>
+            </tfoot>
+          </table>
+          <p className="pay-dist-note">From the planned and actual contributions by month on your Savings Tracker tab (read-only here).</p>
+        </section>
       )}
 
       {checkForm && (
