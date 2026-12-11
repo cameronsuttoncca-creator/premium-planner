@@ -119,6 +119,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D98 | **Completed is a done journal** (design C1, picked from four new mock-ups; no extras) | A navy strip shows Done today, Last 7 days, Streak and On time (finished on or before the due date, last 30 days, only tasks with a due date), plus the busiest day this week. Below it is one card per day, newest first, with a date stamp; each task shows its category, its due date, the time it was finished and, when it had a due date, "N days late" or "N days early". Cancelled tasks stay in their day, marked Cancelled. Seven days show at first, then Show earlier days. The This week and Last 14 days side cards are gone. On a phone the figures go two across and the date stamp sits above each day's list. |
 | D99 | **Upcoming is a countdown** (design U3, picked from four new mock-ups, plus the Waiting on others card from U1). Open tasks due after today are listed in date order under **This week / Next week / Later** (weeks start on Monday; empty groups are left out), each with a big days-left number and its date, which opens that day in the Planner. The four soonest High / Critical tasks show as cards on top (the first in navy). **No due date** and **Waiting on others** are side cards (under the list below 1360px, beside it above). Replaces the Tomorrow / Next 7 days / Later lists, At a glance and the Next 14 days chart. | Dec 10, 2026 |
 | D100 | **Settings is one list** (design S3, picked from four new mock-ups). The page (now titled "Settings") is five groups under gold headings: **You** (name, look), **Categories** (default category, the list), **Devices** (sync, install), **Health** (workout routine, the plan) and **Your data** (download a backup, restore, the four imports). Each group is one card of rows: the name and a short note on the left, the control on the right (under the words on a phone, except a lone switch). Sync is now a switch (on = sign in and sync, off = turn off). The look is two pills. On a phone the **groups** fold (You open; the rest folded at first), kept under a new key, so earlier fold choices start fresh. Replaces the two-column cards of Step 37. | Dec 10, 2026 |
+| D101 | **Notes page** (design N2 "List and page" plus N1's category chips, picked from four new mock-ups). Its own page under Planner (Notes, pencil icon; under More on a phone). A searchable list on the left (pinned first, then newest edit) and the chosen note open on the right as a page: title, category, an optional **day** (the note then also shows on that day in the Planner: a marker in Week, a small mark in Month cells and a Notes list in the day panel), the text, **Pin to top**, **Make a task** (title, text, day and category become a task; the note keeps a link, "Open task") and Delete (asks first). Chips above filter by category and only show categories that have notes. Edits save as you type; a new note left empty is thrown away when you move on. Search (the top bar) finds notes too. On a phone the list and the note are two screens with "‹ All notes". Saved data version 16 adds `notes` (older data starts with none); a deleted category's notes move with its tasks. | Dec 11, 2026 |
 **Small decisions Claude made (please review; easy to change):**
 - Tasks with **no due date** appear in **Upcoming → "No due date"**.
 - **Add task** on the Today page pre-fills **today's date**; on Upcoming it pre-fills **tomorrow**.
@@ -303,6 +304,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | 67k | Completed as a done journal (Step 77) | ✅ Done |
 | 67l | Upcoming as a countdown (Step 78) | ✅ Done |
 | 67m | Settings as one list (Step 79) | ✅ Done |
+| 67n | Notes page with pins, category chips, days in the Planner and Make a task (Step 80) | ✅ Done |
 | 68 | Ideas discussed but not approved: a phone version of the computer Financial Dashboard and Budget page | ⏳ Discuss first |
 
 ---
@@ -350,6 +352,7 @@ premium-planner/
     │   ├── Transactions.jsx ← the Transactions tab on the Budget page (search, filters, table on a computer, compact rows on a phone)
     │   ├── Travel.jsx      ← Travel page (passport card, stamps, itinerary with cost bars, Been there, Places tab, Travel goals card), the Bucket List page (Step 68; category rooms in Step 70), trip and goal forms, "Import travel" preview
     │   ├── Health.jsx      ← Health page (four trend tiles, this week's plan with Mark done, sleep night by night, strength, recent days table), log form, the Workout routine card in Settings (edit plan, import)
+    │   ├── Notes.jsx ← Notes page (list + page, category chips, pin, day, Make a task) and the note marker used in the Planner
     │   ├── ImportantDates.jsx ← Important Dates page (agenda by month with reminder bars, counts, Needs a date and Done cards), date form, the strip on Today, "Import important dates" preview
     │   ├── Budget.jsx      ← Budget page, import pop-ups, Dashboard budget summary
     │   ├── Sync.jsx        ← sync status line, Settings card, phone notice, "which copy?" pop-up
@@ -393,6 +396,7 @@ premium-planner/
         ├── health.test.js  ← tests for the health log and workout routine (11 checks)
         ├── chores.js       ← reading a chores import file and working out what it adds (routine steps, repeating tasks)
         ├── chores.test.js  ← tests for the chores import (3 checks)
+        ├── notes.js ← note rules (create/edit/clean, title and preview, sort, search, counts, notes by day, note → task)
         ├── importantDates.js ← important date rules (countdown, reminders, Done/Undo, yearly, Planner days, import, month agenda and reminder bar)
         ├── bills.test.js   ← tests for bills & money (12 checks)
         ├── billsOverview.js ← numbers for the Bills page (Step 56): Next up, autopay vs by hand, the All bills table with filters and search, subscription price rises
@@ -635,12 +639,14 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 77 | Dec 10, 2026 | Completed redesigned as a done journal (design C1); 388 logic checks, 220 browser checks |
 | Step 78 | Dec 10, 2026 | Upcoming redesigned as a countdown (design U3 + the Waiting card from U1): urgent High / Critical cards, This week / Next week / Later with days left, No due date and Waiting on others on the side. 389 logic checks, 220 browser checks. |
 | Step 79 | Dec 10, 2026 | Settings redesigned as one list (design S3): You, Categories, Devices, Health and Your data, each a card of rows with the control on the right; sync is a switch; groups fold on a phone. 389 logic checks, 220 browser checks. |
+| Step 80 | Dec 11, 2026 | New Notes page (design N2 + N1's chips): a searchable list and the note as a page; pin, category, a day that shows in the Planner, Make a task; Search finds notes; data version 16. 394 logic checks, 222 browser checks. |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
 
 ## 7. Outstanding issues & limitations
 
+- **Notes are plain text** (no bold, lists or pictures), save as you type with no undo, and a note's day is one day (no end date or repeat). Notes don't show on the Dashboard or the Today page.
 - **Settings (Step 79):** on a phone, which groups you had folded before this version is forgotten once (groups start as You open, the rest folded). The four imports are four rows rather than one "Import" row that opens a list.
 - **Upcoming (Step 78):** the waiting card also lists late and today's waiting tasks (they aren't on the countdown). The urgent cards only count High and Critical tasks. On a phone, a row's date shows under its title instead of next to the countdown.
 - **Completed (Step 77):** the finish time is when the task was ticked. If you change a task's "Completed on" day, the time stays the same and only the day moves. On time only counts the last 30 days and tasks with a due date.

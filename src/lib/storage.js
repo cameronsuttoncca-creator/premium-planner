@@ -12,6 +12,7 @@ import { normalizeBill } from './bills'
 import { normalizeDate } from './importantDates'
 import { normalizeHealth } from './health'
 import { normalizeTravel } from './travel'
+import { normalizeNote } from './notes'
 
 export const STORAGE_KEY = 'premium-planner:data'
 const RESCUE_KEY = 'premium-planner:unreadable-copy'
@@ -19,7 +20,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // Version history: 1 = tasks only; 2 = adds projects; 3 = categories editable in Settings;
 // 4 = habits & routines; 5 = budget; 6 = bills separate from tasks; 7 = subscriptions on bills;
 // 8 = important dates; 9 = health log and workout routine; 10 = travel (trips, bucket list, places).
-export const SCHEMA_VERSION = 15
+// 16 = notes (Step 80).
+export const SCHEMA_VERSION = 16
 
 /** The colour looks you can pick in Settings. Older data gets the default. */
 export const LOOKS = ['wealth', 'navy']
@@ -37,6 +39,7 @@ export function emptyData() {
     budget: normalizeBudget(null),
     bills: [],
     dates: [],
+    notes: [],
     health: normalizeHealth(null),
     travel: normalizeTravel(null),
     dashboard: null,
@@ -130,6 +133,8 @@ export function normalizeData(raw) {
     bills: cleanList(raw.bills, normalizeBill),
     // Important dates (version 8; older data starts with none). Version 15: an optional end date (older dates have none).
     dates: cleanList(raw.dates, normalizeDate),
+    // Notes (version 16; older data starts with none). A note whose category was deleted keeps no category.
+    notes: cleanList(raw.notes, normalizeNote).map((n) => (n.category && !categoryIds.has(n.category) ? { ...n, category: null } : n)),
     // Health log and workout routine (version 9; older data starts empty, routine off).
     health: normalizeHealth(raw.health),
     // Travel (version 10; older data starts empty).

@@ -1,7 +1,7 @@
 // The navigation bar on the left side of the screen.
 
 import { forwardRef, useRef, useState } from 'react'
-import { ArchiveIcon, FlagIcon, HomeIcon, CalendarIcon, MoneyCalendarIcon, CloseIcon, GaugeIcon, GearIcon, GridIcon, HeartPulseIcon, PlaneIcon, NoteIcon, PlusIcon, SearchIcon, ReceiptIcon, StarDateIcon, SunIcon, TargetIcon, TrendIcon, WalletIcon } from './Icons'
+import { ArchiveIcon, FlagIcon, HomeIcon, CalendarIcon, MoneyCalendarIcon, CloseIcon, GaugeIcon, GearIcon, GridIcon, HeartPulseIcon, PlaneIcon, NoteIcon, PencilIcon, PlusIcon, SearchIcon, ReceiptIcon, StarDateIcon, SunIcon, TargetIcon, TrendIcon, WalletIcon } from './Icons'
 
 // Step 51: grouped like the Dashboard design: Money, Planner, Life (Settings is in Life).
 // Step 66: the Dashboard is now the Financial Dashboard, first under Money.
@@ -28,6 +28,7 @@ const GROUPS = [
       { id: 'habits', label: 'Habits & Routines', Icon: TargetIcon },
       { id: 'dates', label: 'Important Dates', Icon: StarDateIcon },
       { id: 'completed', label: 'Completed', Icon: ArchiveIcon },
+      { id: 'notes', label: 'Notes', Icon: PencilIcon },
     ],
   },
   {
@@ -105,7 +106,7 @@ export const SearchBox = forwardRef(function SearchBox({ query, onChange, onSubm
             e.currentTarget.blur()
           }
         }}
-        placeholder="Search tasks"
+        placeholder="Search tasks & notes"
         aria-label="Search tasks"
         maxLength={200}
       />

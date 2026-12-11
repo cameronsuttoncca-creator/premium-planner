@@ -1217,7 +1217,7 @@ await step('Search: results update as you type; no-match message', async () => {
   await searchBox().fill('amex statement')
   assert.deepEqual(await page.locator('.task-title').allTextContents(), ['Card bill'])
   await searchBox().fill('zzzz')
-  await page.getByText('No tasks match.').waitFor()
+  await page.getByText('No tasks or notes match.').waitFor()
 })
 
 await step('Search: tick a task from the results', async () => {
@@ -1426,7 +1426,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByRole('heading', { name: 'Habits & Routines', level: 1 }).waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 15)
+  assert.equal((await stored()).version, 16)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -2458,6 +2458,95 @@ await step('Import important dates: wrong files refused; a preview, then matchin
 })
 
 // ---------- Chores (Step 42; made-up chores) ----------
+await step('Notes (Step 80): write notes, pin, filter by category, search, link to a day in the Planner, make a task, delete', async () => {
+  await goTo('Notes')
+  await page.getByRole('heading', { level: 1, name: 'Notes' }).waitFor()
+  assert.equal(await page.getByTestId('notes-subtitle').textContent(), 'A place to jot things down.')
+  const header = page.locator('.notes-view .view-header')
+  const list = page.getByTestId('note-item')
+  const pageCard = page.getByTestId('note-page')
+  // A new note opens with its title ready for typing.
+  await header.getByRole('button', { name: 'New note' }).click()
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Note title')
+  await pageCard.getByLabel('Note title').fill('Plumber questions')
+  await pageCard.getByLabel('Note text').fill('Ask about the sink\nCan they come Saturday?')
+  await pageCard.getByLabel('Category').selectOption({ label: 'Household' })
+  await pageCard.getByLabel('Day in the Planner').fill(plus(2))
+  assert.match(await pageCard.getByTestId('note-day-link').textContent(), /in the Planner$/)
+  assert.equal(await list.count(), 1)
+  assert.match(await list.first().textContent(), /Plumber questions.*Ask about the sink/)
+  // A second note, pinned: it goes to the top.
+  await header.getByRole('button', { name: 'New note' }).click()
+  await pageCard.getByLabel('Note title').fill('Gift ideas')
+  await pageCard.getByLabel('Note text').fill('A good pen')
+  await pageCard.getByLabel('Category').selectOption({ label: 'Personal' })
+  await pageCard.getByRole('button', { name: 'Pin to top' }).click()
+  assert.equal(await pageCard.getByRole('button', { name: 'Unpin' }).getAttribute('aria-pressed'), 'true')
+  await pageCard.getByTestId('note-meta').getByText('Pinned').waitFor()
+  assert.match(await list.nth(0).textContent(), /^Pinned: Gift ideas/)
+  assert.match(await list.nth(1).textContent(), /^Plumber questions/)
+  assert.equal(await page.getByTestId('notes-subtitle').textContent(), '2 notes · 1 pinned')
+  // A new note left empty is thrown away when you pick another note.
+  await header.getByRole('button', { name: 'New note' }).click()
+  assert.equal(await list.count(), 3)
+  await list.filter({ hasText: 'Plumber questions' }).click()
+  assert.equal(await list.count(), 2)
+  // Category chips show only categories that have notes, with counts; tapping one filters.
+  const chips = page.locator('.notes-chips .category-chip')
+  assert.deepEqual(await chips.allTextContents(), ['All2', 'Personal1', 'Household1'])
+  await chips.filter({ hasText: 'Household' }).click()
+  assert.deepEqual(await list.allTextContents().then((t) => t.map((x) => x.split('Ask')[0])), ['Plumber questions'])
+  await chips.filter({ hasText: 'Household' }).click()
+  assert.equal(await list.count(), 2)
+  // Search looks through titles and text.
+  await page.getByLabel('Search notes').fill('PEN')
+  assert.equal(await list.count(), 1)
+  assert.match(await list.first().textContent(), /Gift ideas/)
+  await page.getByLabel('Search notes').fill('nothing like this')
+  await page.getByText('No notes match.').waitFor()
+  await page.getByLabel('Search notes').fill('')
+  // Make a task: the note keeps a link to it, and the task has the note's title, text and day.
+  await list.filter({ hasText: 'Plumber questions' }).click()
+  await pageCard.getByRole('button', { name: 'Make a task' }).click()
+  await pageCard.getByRole('button', { name: '✓ Task made · Open task' }).click()
+  const form = page.getByRole('dialog')
+  await form.getByRole('heading', { name: 'Edit task' }).waitFor()
+  assert.equal(await form.getByLabel('Title').inputValue(), 'Plumber questions')
+  assert.match(await form.locator('textarea').first().inputValue(), /Can they come Saturday\?/)
+  await form.getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  // With the task deleted, the note offers "Make a task" again.
+  await pageCard.getByRole('button', { name: 'Make a task' }).waitFor()
+  // The note shows on its day in the Planner, and opens from there.
+  await pageCard.getByTestId('note-day-link').click()
+  await col(plus(2)).getByTestId('note-marker').filter({ hasText: 'Plumber questions' }).waitFor()
+  await col(plus(2)).getByTestId('note-marker').click()
+  await page.getByRole('heading', { level: 1, name: 'Notes' }).waitFor()
+  assert.equal(await page.getByTestId('note-page').getByLabel('Note title').inputValue(), 'Plumber questions')
+  // The month shows a note mark on that day, and the day panel lists the note.
+  await goTo('Planner')
+  const cell = page.locator(`.month-cell[data-day="${plus(2)}"]`)
+  if (await cell.count()) {
+    await cell.getByTestId('month-note-mark').waitFor()
+    await cell.locator('.month-date').click()
+    await page.getByTestId('day-panel-notes').getByText('Plumber questions').waitFor()
+  }
+  // The search box finds notes too.
+  await searchBox().fill('sink')
+  await searchBox().press('Enter')
+  await page.getByTestId('search-notes').getByRole('button', { name: /Plumber questions/ }).click()
+  await page.getByRole('heading', { level: 1, name: 'Notes' }).waitFor()
+  assert.equal(await page.getByTestId('note-page').getByLabel('Note title').inputValue(), 'Plumber questions')
+  await searchBox().fill('')
+  await page.screenshot({ path: `${OUT}/80-notes.png` })
+  // Delete asks first.
+  await list.filter({ hasText: 'Gift ideas' }).click()
+  await page.getByTestId('note-page').getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  assert.equal(await list.count(), 1)
+  assert.equal(await page.getByTestId('notes-subtitle').textContent(), '1 note')
+})
+
 await step('Chores: "Count from when it\'s done" makes a late chore\'s next copy due one repeat after today', async () => {
   await goTo('Today')
   await page.getByRole('button', { name: 'Add task' }).first().click()
@@ -3768,8 +3857,10 @@ await step('Financial Calendar: shows your Google calendars (read-only) next to 
   assert.ok(fits, 'every calendar name stays inside the Calendars box')
   const dayOf = (d) => page.locator(`[data-testid="fincal-day"][data-day="${thisMonthKey}-${d}"]`)
   assert.match(await dayOf('09').textContent(), /Test dentist/)
-  // Five meetings on one day: three show, then "+2 more" opens them all.
-  assert.match(await dayOf('16').textContent(), /8am Test meeting 1.*Test meeting 3.*\+2 more/)
+  // Five meetings on one day: the first few show, then "+N more" opens them all. (N depends on what
+  // else falls on the 16th this month, such as a test date set a few days from today.)
+  assert.match(await dayOf('16').textContent(), /8am Test meeting 1.*\+\d+ more/)
+  const moreLabel = (await dayOf('16').textContent()).match(/\+\d+ more/)[0]
   await page.screenshot({ path: `${OUT}/55b-financial-calendar-google.png` })
   // Kept in memory (Step 54.2): leaving and coming back shows the events at once without asking Google again,
   // and the months either side were read in the background, so the arrows don't wait either.
@@ -3791,7 +3882,7 @@ await step('Financial Calendar: shows your Google calendars (read-only) next to 
   await settled()
   assert.equal(new Set(fakeCal.asked).size, fakeCal.asked.length, 'no month is read twice')
   assert.ok(fakeCal.asked.length <= 2, 'only the month after next was read (both calendars)')
-  await dayOf('16').getByRole('button', { name: '+2 more' }).click()
+  await dayOf('16').getByRole('button', { name: moreLabel }).click()
   const dialog = page.getByRole('dialog')
   assert.match(await dialog.textContent(), /Test meeting 5/)
   await page.keyboard.press('Escape')
@@ -4439,7 +4530,7 @@ await step('Phone: "More" slides up from the bottom with every other page, proje
   })
   assert.equal(await menu.isVisible(), false, 'closed by swiping down')
   await mobile.getByRole('button', { name: 'More pages' }).click()
-  for (const name of ['Financial Dashboard', 'Upcoming', 'Habits & Routines', 'Budget', 'Other Financials', 'Completed', 'Garden project', 'Settings']) {
+  for (const name of ['Financial Dashboard', 'Upcoming', 'Habits & Routines', 'Budget', 'Other Financials', 'Completed', 'Notes', 'Garden project', 'Settings']) {
     assert.equal(await menu.locator('.nav-item', { hasText: name }).isVisible(), true, name)
   }
   for (const name of ['Dashboard', 'Today', 'Planner', 'Bills']) {
@@ -4487,6 +4578,29 @@ await step('Phone: compact task rows; tap a task to edit, delete is inside the f
   await form.getByRole('button', { name: 'Delete' }).click()
   await mobile.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   assert.equal(await mobile.getByTestId('task').filter({ hasText: 'Email the landlord' }).count(), 0)
+})
+
+await step('Phone: Notes are a list, then the note as its own screen with a way back', async () => {
+  await mobile.getByRole('button', { name: 'More pages' }).click()
+  await mobile.locator('.sidebar .nav-item', { hasText: 'Notes' }).click()
+  await mobile.getByRole('heading', { level: 1, name: 'Notes' }).waitFor()
+  await mobile.locator('.notes-view .view-header').getByRole('button', { name: 'New note' }).click()
+  const pageCard = mobile.getByTestId('note-page')
+  await pageCard.getByLabel('Note title').fill('Phone note')
+  await pageCard.getByLabel('Note text').fill('Written on a phone')
+  assert.equal(await mobile.getByTestId('note-item').count(), 0, 'the list is hidden while a note is open')
+  const overflow = await mobile.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
+  await mobile.screenshot({ path: `${OUT}/80-phone-note.png` })
+  await pageCard.getByRole('button', { name: 'All notes' }).click()
+  await mobile.getByTestId('note-item').filter({ hasText: 'Phone note' }).waitFor()
+  assert.equal(await mobile.getByTestId('note-page').count(), 0)
+  await mobile.getByTestId('note-item').filter({ hasText: 'Phone note' }).click()
+  assert.equal(await mobile.getByTestId('note-page').getByLabel('Note title').inputValue(), 'Phone note')
+  // Back to Today, where the next checks start.
+  await tab('Today').click()
+  await mobile.locator('.tab.is-active', { hasText: 'Today' }).waitFor()
+  await mobile.getByTestId('task').first().waitFor()
 })
 
 await step('Phone: the round + button opens a short form in a panel that slides up from the bottom', async () => {

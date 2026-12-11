@@ -20,6 +20,7 @@ import * as billRules from '../lib/bills'
 import * as dateRules from '../lib/importantDates'
 import * as healthRules from '../lib/health'
 import * as travelRules from '../lib/travel'
+import * as noteRules from '../lib/notes'
 import { applyChoresImport, planChoresImport } from '../lib/chores'
 import { isValidDateKey } from '../lib/dates'
 import { createHabit, logHabit as logHabitOn, moveHabit as moveHabitIn, normalizeHabit } from '../lib/habits'
@@ -183,6 +184,35 @@ export function usePlannerData() {
     [updateDates],
   )
 
+  // ---------- Notes (Step 80) ----------
+  const updateNotes = useCallback((fn) => setData((d) => ({ ...d, notes: fn(d.notes ?? []) })), [])
+  const addNote = useCallback(
+    (fields) => {
+      const note = noteRules.createNote(fields)
+      updateNotes((ns) => [...ns, note])
+      return note
+    },
+    [updateNotes],
+  )
+  const editNote = useCallback(
+    (id, fields) => updateNotes((ns) => ns.map((n) => (n.id === id ? noteRules.updateNote(n, fields) : n))),
+    [updateNotes],
+  )
+  const deleteNote = useCallback((id) => updateNotes((ns) => ns.filter((n) => n.id !== id)), [updateNotes])
+  /** Make a task from a note (its title, text, day and category); the note remembers the task. */
+  const makeTaskFromNote = useCallback(
+    (note) => {
+      const task = createTask(noteRules.noteToTaskFields(note))
+      setData((d) => ({
+        ...d,
+        tasks: [...d.tasks, task],
+        notes: (d.notes ?? []).map((n) => (n.id === note.id ? noteRules.updateNote(n, { taskId: task.id }) : n)),
+      }))
+      return task
+    },
+    [],
+  )
+
   // ---------- Health log & workout routine (Step 43) ----------
   const updateHealth = useCallback((fn) => setData((d) => ({ ...d, health: fn(d.health) })), [])
   const saveHealthDay = useCallback(
@@ -314,7 +344,8 @@ export function usePlannerData() {
       if (result.categories === d.categories) return d
       // Habits using the deleted category move too.
       const habits = d.habits.map((h) => (h.category === id ? { ...h, category: moveTo } : h))
-      return { ...d, ...result, habits }
+      const notes = (d.notes ?? []).map((n) => (n.category === id ? { ...n, category: moveTo } : n))
+      return { ...d, ...result, habits, notes }
     })
   }, [])
 
@@ -459,6 +490,10 @@ export function usePlannerData() {
     editCategory,
     moveCategory,
     deleteCategory,
+    addNote,
+    editNote,
+    deleteNote,
+    makeTaskFromNote,
     addHabit,
     editHabit,
     logHabit,

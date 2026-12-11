@@ -8,12 +8,14 @@ import { getPriority, getStatus } from '../lib/constants'
 import { addDays, fromDateKey, todayKey } from '../lib/dates'
 import { addMonthsToKey, dateBars, getPlannerDays, isDateBar, monthGrid, periodSummary, startOfMonth, weekDays } from '../lib/planner'
 import { datesByDay } from '../lib/importantDates'
+import { notesByDay } from '../lib/notes'
 import { describeRepeat } from '../lib/repeat'
 import { formatDuration, formatTimeShort, plannedTime } from '../lib/time'
 import { isOpen } from '../lib/tasks'
 import { splitProjects } from '../lib/projects'
 import { TaskSection } from './TaskItem'
-import { ArrowIcon, CheckIcon, PlusIcon, RepeatIcon } from './Icons'
+import { ArrowIcon, CheckIcon, NoteIcon, PlusIcon, RepeatIcon } from './Icons'
+import { NoteMarker } from './Notes'
 import { HoursGrid } from './HoursGrid'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { useCategories } from '../hooks/useCategories'
@@ -203,7 +205,7 @@ export function DateMarker({ item, onOpen, chip = false }) {
 }
 
 /** Month view: the chosen day, in a wide panel under the calendar (Step 76). */
-function DayPanel({ dayKey, day, today, narrow, dateItems, markers, onAdd, itemProps }) {
+function DayPanel({ dayKey, day, today, narrow, dateItems, markers, noteItems, noteMarkers, onAdd, itemProps }) {
   const planned = dayPlanned(day)
   const done = day.tasks.filter((t) => t.completed).length
   const timed = day.tasks.filter((t) => t.time).sort((a, b) => a.time.localeCompare(b.time))
@@ -234,6 +236,14 @@ function DayPanel({ dayKey, day, today, narrow, dateItems, markers, onAdd, itemP
           </h3>
           {dateItems ? <ul className="plan-list">{markers}</ul> : <p className="day-panel-empty">None on this day.</p>}
         </section>
+        {noteItems && (
+          <section className="task-section day-panel-part" data-testid="day-panel-notes">
+            <h3 className="section-title">
+              Notes <span className="section-count">{noteItems.length}</span>
+            </h3>
+            <ul className="plan-list">{noteMarkers}</ul>
+          </section>
+        )}
         {day.tasks.length === 0 ? (
           <div className="day-panel-part day-panel-tasks">
             <TaskSection title="Tasks" tasks={[]} today={today} emptyText="Nothing planned for this day." {...itemProps} />
@@ -266,7 +276,7 @@ function DayPanel({ dayKey, day, today, narrow, dateItems, markers, onAdd, itemP
   )
 }
 
-export function PlannerView({ tasks, dates = [], onOpenDates, projects, now, initialDate, onAdd, onMove, onReschedule, toolbar, ...itemProps }) {
+export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpenNote, projects, now, initialDate, onAdd, onMove, onReschedule, toolbar, ...itemProps }) {
   const today = todayKey(now)
   // A computer opens on Month, a phone on Week; a day from the Dashboard always opens its week.
   const [mode, setMode] = useState(() =>
@@ -291,6 +301,8 @@ export function PlannerView({ tasks, dates = [], onOpenDates, projects, now, ini
   const [from, to] = isMonth ? [grid[0][0], grid.at(-1)[6]] : [week[0], week[6]]
   const days = getPlannerDays(tasks, from, to, today, shownFilter)
   const dateMap = datesByDay(dates, from, to)
+  const noteMap = notesByDay(notes)
+  const noteMarkers = (key) => (noteMap[key] ?? []).map((n) => <NoteMarker key={n.id} note={n} onOpen={onOpenNote} />)
   const markers = (key, chip) => (dateMap[key] ?? []).map((d) => <DateMarker key={d.id} item={d} onOpen={onOpenDates} chip={chip} />)
   const categories = useCategories()
   const catColor = (task) => categories.get(task.category)?.color
@@ -451,6 +463,7 @@ export function PlannerView({ tasks, dates = [], onOpenDates, projects, now, ini
                 )}
                 <ul className="plan-list">
                   {markers(key)}
+                  {noteMarkers(key)}
                   {day.tasks.map((t) => (
                     <PlanCard key={t.id} task={t} {...cardProps} />
                   ))}
@@ -509,11 +522,17 @@ export function PlannerView({ tasks, dates = [], onOpenDates, projects, now, ini
                       }}
                       aria-label={`Show ${longDay(key)}${items.length ? `, ${items.length} ${items.length === 1 ? 'item' : 'items'}` : ''}${
                         dateMap[key] ? `, ${dateMap[key].length} important ${dateMap[key].length === 1 ? 'date' : 'dates'}` : ''
-                      }`}
+                      }${noteMap[key] ? `, ${noteMap[key].length} ${noteMap[key].length === 1 ? 'note' : 'notes'}` : ''}`}
                       aria-pressed={key === selectedDay}
                     >
                       {Number(key.slice(8))}
                     </button>
+                    {noteMap[key] && (
+                      <span className="month-note-mark" title={`${noteMap[key].length} ${noteMap[key].length === 1 ? 'note' : 'notes'}`} data-testid="month-note-mark">
+                        <NoteIcon size={13} />
+                        {noteMap[key].length > 1 && noteMap[key].length}
+                      </span>
+                    )}
                     {bars
                       .filter((b) => b.key === key)
                       .map((b) => (
@@ -562,6 +581,8 @@ export function PlannerView({ tasks, dates = [], onOpenDates, projects, now, ini
             narrow={narrow}
             dateItems={dateMap[selectedDay]}
             markers={markers(selectedDay)}
+            noteItems={noteMap[selectedDay]}
+            noteMarkers={noteMarkers(selectedDay)}
             onAdd={onAdd}
             itemProps={itemProps}
           />

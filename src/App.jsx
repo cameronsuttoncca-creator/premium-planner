@@ -18,6 +18,7 @@ import { SearchView } from './components/Search'
 import { HabitsView } from './components/Habits'
 import { BillsView } from './components/Bills'
 import { ImportantDatesView } from './components/ImportantDates'
+import { NotesView } from './components/Notes'
 import { HealthView, WorkoutSettingsCard } from './components/Health'
 import { BucketListView, TravelView } from './components/Travel'
 import { remindersFor } from './lib/importantDates'
@@ -54,6 +55,7 @@ export default function App() {
 
   const [view, setView] = useState('home') // the app always opens on the (Planner & Life) Dashboard
   const [plannerDate, setPlannerDate] = useState(null) // a day to open the Planner on (from the Dashboard)
+  const [noteToOpen, setNoteToOpen] = useState(null) // a note to open on the Notes page (from the Planner or Search)
   const [form, setForm] = useState(null) // null | { task } | { defaultDueDate }
   const [toDelete, setToDelete] = useState(null)
   const [projectForm, setProjectForm] = useState(null) // null | { project } | {} for new
@@ -152,6 +154,7 @@ export default function App() {
     const nextView = id === 'finance' ? 'finance' : target
     if (id === 'finance') setFinanceTab(tab ?? null)
     if (id === 'planner') setPlannerDate(null) // the sidebar always opens the Planner on this month
+    if (id === 'notes') setNoteToOpen(null)
     setView(nextView)
     setMoreOpen(false)
     if (phoneSearch) {
@@ -162,6 +165,14 @@ export default function App() {
   const openDay = (key) => {
     setPlannerDate(key)
     setView('planner')
+  }
+  const openNote = (id) => {
+    setNoteToOpen(id)
+    setView('notes')
+    if (phoneSearch) {
+      setPhoneSearch(null)
+      setQuery('')
+    }
   }
 
   return (
@@ -252,6 +263,8 @@ export default function App() {
           {shownView === 'search' && (
             <SearchView
               tasks={data.tasks}
+              notes={data.notes}
+              onOpenNote={openNote}
               query={query}
               categoryFilter={activeFilter}
               now={now}
@@ -282,6 +295,8 @@ export default function App() {
               tasks={visibleTasks}
               dates={data.dates}
               onOpenDates={() => selectView('dates')}
+              notes={data.notes}
+              onOpenNote={openNote}
               toolbar={<CategoryChips value={activeFilter} onChange={setCategoryFilter} />}
               projects={data.projects}
               now={now}
@@ -337,6 +352,26 @@ export default function App() {
                 remove: planner.deleteDate,
                 done: planner.markDateDone,
                 undo: planner.undoDateDone,
+              }}
+            />
+          )}
+          {shownView === 'notes' && (
+            <NotesView
+              key={noteToOpen ?? 'notes'}
+              notes={data.notes}
+              now={now}
+              initialId={noteToOpen}
+              taskIds={new Set(data.tasks.map((t) => t.id))}
+              actions={{
+                add: planner.addNote,
+                edit: planner.editNote,
+                remove: planner.deleteNote,
+                makeTask: planner.makeTaskFromNote,
+                openTask: (id) => {
+                  const task = data.tasks.find((t) => t.id === id)
+                  if (task) setForm({ task })
+                },
+                openDay,
               }}
             />
           )}
