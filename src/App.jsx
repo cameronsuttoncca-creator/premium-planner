@@ -23,7 +23,7 @@ import { HealthView, WorkoutSettingsCard } from './components/Health'
 import { BucketListView, TravelView } from './components/Travel'
 import { remindersFor } from './lib/importantDates'
 import { BudgetView } from './components/Budget'
-import { CategoryChips, CategoryFilter } from './components/Filters'
+import { CategoryFilter } from './components/Filters'
 import { matchesCategory } from './lib/search'
 import { CategoriesContext } from './hooks/useCategories'
 import { useSync } from './hooks/useSync'
@@ -297,7 +297,7 @@ export default function App() {
               onOpenDates={() => selectView('dates')}
               notes={data.notes}
               onOpenNote={openNote}
-              toolbar={<CategoryChips value={activeFilter} onChange={setCategoryFilter} />}
+              toolbar={toolbar}
               projects={data.projects}
               now={now}
               onAdd={onAdd}

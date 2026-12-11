@@ -58,9 +58,6 @@ export function ReportTable({ section }) {
   )
 }
 
-/** Computer only: a report table with many columns or rows takes the full width; short ones sit two across. */
-const isWideSection = (s) => s.columns.length > 4 || s.rows.length > 8
-
 export function ReportView({ report, annual, sheets, now, onOpenBudget }) {
   const [span, setSpan] = useState('month') // 'month' or 'year'
   const updated = sheets.connected
@@ -148,48 +145,36 @@ export function ReportView({ report, annual, sheets, now, onOpenBudget }) {
           <p className="field-hint">
             {report.prepared ? `${report.prepared}. ` : ''}To see a different month, change the month on your spreadsheet&apos;s Main Dashboard, then press Refresh now.
           </p>
-          <div className={`rp-main ${board.budget ? '' : 'is-single'}`}>
+          <div className="rp-cards">
             {board.budget && <BudgetCard title={board.budgetTitle} budget={board.budget} />}
-            <div className="rp-side">
-              {board.income && (
-                <section className="bl-card report-section" aria-label="Where the money came from" data-testid="report-section">
-                  <h2 className="rp-card-title">Where the money came from</h2>
-                  <div className="table-scroll">
-                    <ReportTable section={keep(board.income, ['this month', 'prior month', 'change'])} />
-                  </div>
-                </section>
-              )}
-              {board.bullets.length > 0 && (
-                <section className="bl-card report-section" aria-label="Worth knowing" data-testid="report-section">
-                  <h2 className="rp-card-title">Worth knowing</h2>
-                  <ul className="rp-insights">
-                    {board.bullets.map((b, i) => (
-                      <li key={i}>{b}</li>
-                    ))}
-                  </ul>
-                  {report.prepared && <p className="bl-muted rp-prepared">{report.prepared}</p>}
-                </section>
-              )}
-            </div>
+            {board.income && (
+              <section className="bl-card report-section" aria-label="Where the money came from" data-testid="report-section">
+                <h2 className="rp-card-title">Where the money came from</h2>
+                <div className="table-scroll">
+                  <ReportTable section={keep(board.income, ['this month', 'prior month', 'change'])} />
+                </div>
+              </section>
+            )}
+            {board.bullets.length > 0 && (
+              <section className="bl-card report-section" aria-label="Worth knowing" data-testid="report-section">
+                <h2 className="rp-card-title">Worth knowing</h2>
+                <ul className="rp-insights">
+                  {board.bullets.map((b, i) => (
+                    <li key={i}>{b}</li>
+                  ))}
+                </ul>
+                {report.prepared && <p className="bl-muted rp-prepared">{report.prepared}</p>}
+              </section>
+            )}
+            {board.others.map((s) => (
+              <section key={s.title} className="bl-card report-section" aria-label={s.title} data-testid="report-section">
+                <h2 className="rp-card-title">{s.title}</h2>
+                <div className="table-scroll">
+                  <ReportTable section={s} />
+                </div>
+              </section>
+            ))}
           </div>
-          {board.others.length > 0 && (
-            <>
-              <p className="bl-eyebrow rp-more">More from the report</p>
-              <div className={narrow ? undefined : 'report-grid'}>
-                {board.others.map((s) => (
-                  <section
-                    key={s.title}
-                    className={`bl-card report-section ${!narrow && isWideSection(s) ? 'is-full' : ''}`}
-                    aria-label={s.title}
-                    data-testid="report-section"
-                  >
-                    <h2 className="rp-card-title">{s.title}</h2>
-                    <ReportTable section={s} />
-                  </section>
-                ))}
-              </div>
-            </>
-          )}
         </>
       )}
     </div>

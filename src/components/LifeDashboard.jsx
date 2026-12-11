@@ -274,7 +274,6 @@ export function LifeDashboard({
             <Big
               value={dp.next.status.label}
               caption={`${dp.next.item.title} · ${range(dp.next.item.date, dp.next.item.endDate)}`}
-              visual={dp.next.days > 0 && <span className="ld-count">{dp.next.days}</span>}
               testId="life-dates-big"
             />
           ) : (

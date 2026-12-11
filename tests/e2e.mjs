@@ -977,14 +977,12 @@ await step('Planner (Step 76): tabs Hours · Week · Month; category chips and c
     return (data.categories ?? []).find((c) => c.id === id)?.color
   }, cat)
   if (color) assert.equal(prio.toLowerCase(), color.toLowerCase())
-  // Chips filter by category; tapping the chosen chip again shows everything.
-  const chips = page.getByRole('group', { name: 'Show category' })
+  // The category dropdown filters (back from chips in Step 81); "All categories" shows everything.
+  const catSelect = page.getByLabel('Category filter', { exact: true })
   const before = await page.locator('.month-grid').getByTestId('plan-card').count()
-  await chips.getByRole('button', { name: 'Errands', exact: true }).click()
-  assert.equal(await chips.getByRole('button', { name: 'Errands', exact: true }).getAttribute('aria-pressed'), 'true')
+  await catSelect.selectOption({ label: 'Errands' })
   assert.equal(await page.locator('.month-grid').getByTestId('plan-card').count(), 0)
-  await chips.getByRole('button', { name: 'Errands', exact: true }).click()
-  assert.equal(await chips.getByRole('button', { name: 'All', exact: true }).getAttribute('aria-pressed'), 'true')
+  await catSelect.selectOption({ label: 'All categories' })
   assert.equal(await page.locator('.month-grid').getByTestId('plan-card').count(), before)
   // The day panel: facts, Important dates, then With a time / Any time.
   await cell(TODAY).locator('.month-date').click()
@@ -1243,7 +1241,7 @@ await step('Search: "/" types normally inside the task form', async () => {
 
 await step('Filter: choosing a category filters Today and shows a chip', async () => {
   assert.equal(await tasks().count(), 4) // 3 due today + 1 completed today
-  await page.getByLabel('Category filter').selectOption({ label: 'Finance' })
+  await page.getByLabel('Category filter', { exact: true }).selectOption({ label: 'Finance' })
   assert.match(await page.getByTestId('filter-chip').textContent(), /Showing: Finance/)
   assert.deepEqual(await page.locator('.task-title').allTextContents(), ['Pay off AMEX', 'Paid AMEX October'])
   assert.match(await page.locator('.nav-item', { hasText: 'Today' }).textContent(), /3/, 'sidebar count unfiltered')
@@ -1255,10 +1253,9 @@ await step('Filter: stays on across Upcoming, Planner and Search', async () => {
   await page.getByTestId('filter-chip').waitFor()
   assert.deepEqual(await page.locator('.task-title').allTextContents(), ['Card bill'])
   await page.locator('.nav-item', { hasText: 'Planner' }).click()
-  // On the Planner the filter is a row of category chips (Step 76).
-  const chips = page.getByRole('group', { name: 'Show category' })
-  assert.equal(await chips.getByRole('button', { name: 'Finance', exact: true }).getAttribute('aria-pressed'), 'true')
-  assert.equal(await chips.getByRole('button', { name: 'All', exact: true }).getAttribute('aria-pressed'), 'false')
+  // On the Planner the filter is the same dropdown again (Step 81).
+  await page.getByTestId('filter-chip').waitFor()
+  assert.equal(await page.getByLabel('Category filter', { exact: true }).inputValue(), 'finance')
   assert.equal(await card('Grocery run').count(), 0)
   assert.equal(await card('Pay off AMEX').count(), 1)
   await searchBox().fill('amex')
@@ -1276,10 +1273,10 @@ await step('Filter: the chip clears it; reopening the app resets it', async () =
   await page.locator('.nav-item', { hasText: 'Today' }).click()
   await page.getByRole('button', { name: 'Clear category filter' }).click()
   assert.equal(await tasks().count(), 4)
-  await page.getByLabel('Category filter').selectOption({ label: 'Errands' })
+  await page.getByLabel('Category filter', { exact: true }).selectOption({ label: 'Errands' })
   await page.reload()
   await page.locator('.nav-item', { hasText: 'Today' }).click()
-  assert.equal(await page.getByLabel('Category filter').inputValue(), 'all')
+  assert.equal(await page.getByLabel('Category filter', { exact: true }).inputValue(), 'all')
 })
 
 // ---------- Editable categories ----------
@@ -1344,7 +1341,7 @@ await step('Categories: add one (name required, no duplicates); it appears in th
   assert.equal(await page.getByTestId('category-row').count(), 12)
   const { options } = await formCategoryOptions()
   assert.equal(options.at(-1), 'Fitness goals')
-  const filterOptions = await page.getByLabel('Category filter').locator('option').allTextContents()
+  const filterOptions = await page.getByLabel('Category filter', { exact: true }).locator('option').allTextContents()
   assert.ok(filterOptions.includes('Fitness goals'))
 })
 
@@ -1390,12 +1387,12 @@ await step('Categories: deleting one moves its tasks to the category you choose'
 })
 
 await step('Categories: deleting the filtered category switches the filter off', async () => {
-  await page.getByLabel('Category filter').selectOption({ label: 'Travel' })
+  await page.getByLabel('Category filter', { exact: true }).selectOption({ label: 'Travel' })
   await goSettings()
   await page.getByRole('button', { name: 'Delete "Travel"' }).click()
   await page.getByRole('button', { name: 'Delete category' }).click()
   await page.locator('.nav-item', { hasText: 'Today' }).click()
-  assert.equal(await page.getByLabel('Category filter').inputValue(), 'all')
+  assert.equal(await page.getByLabel('Category filter', { exact: true }).inputValue(), 'all')
   assert.equal(await page.getByTestId('filter-chip').count(), 0)
 })
 
@@ -3294,6 +3291,16 @@ await step('Dashboard (computer): Spending, Where it went and Profit & loss show
   const rows = await page.getByTestId('dash-where-row').allTextContents()
   assert.ok(rows.length >= 2 && rows.length <= 5, `${rows.length} rows`)
   await page.getByTestId('dash-pl').waitFor()
+  // Step 81: hovering a month on the Profit & loss lines shows its numbers.
+  const hits = page.getByTestId('dash-pl-hit')
+  if ((await hits.count()) > 1) {
+    await hits.last().hover()
+    assert.match(await page.getByTestId('dash-pl-tip').textContent(), /so far.*Income \$[\d,.]+Spending \$[\d,.]+Net/)
+    await hits.first().hover()
+    assert.doesNotMatch(await page.getByTestId('dash-pl-tip').textContent(), /so far/)
+    await page.mouse.move(5, 5)
+    assert.equal(await page.getByTestId('dash-pl-tip').count(), 0)
+  }
   // The month picker starts on this month.
   const picker = page.getByLabel('Month', { exact: true })
   assert.equal(await picker.inputValue(), key(now).slice(0, 7))
@@ -3567,7 +3574,7 @@ const fakeCal = {
   ],
   events: [
     { cal: 'me@test', id: 'e1', summary: 'Test dentist', start: { date: `${thisMonthKey}-09` }, end: { date: `${thisMonthKey}-10` } },
-    ...['08', '09', '10', '11', '12'].map((h, i) => ({ cal: 'work', id: `w${i}`, summary: `Test meeting ${i + 1}`, start: { dateTime: new Date(`${thisMonthKey}-16T${h}:00:00`).toISOString() }, end: { dateTime: new Date(`${thisMonthKey}-16T${h}:30:00`).toISOString() } })),
+    ...['08', '09', '10', '11', '12', '13', '14', '15'].map((h, i) => ({ cal: 'work', id: `w${i}`, summary: `Test meeting ${i + 1}`, start: { dateTime: new Date(`${thisMonthKey}-16T${h}:00:00`).toISOString() }, end: { dateTime: new Date(`${thisMonthKey}-16T${h}:30:00`).toISOString() } })),
   ],
 }
 let driveClock = 0
@@ -3933,10 +3940,10 @@ await step('Other Financials (Step 57): linking the spreadsheet also read the ot
   assert.equal(await page.getByRole('group', { name: 'Show' }).locator('[aria-pressed="true"]').textContent(), 'Overview')
   assert.match(await page.getByTestId('overview-net-worth').textContent(), /^Net worthDetails-\$1,000\.00\+\$500\.00 at the last month-endOwn\$4,000Owe\$5,000Debt to assets125%/)
   assert.match(await page.getByTestId('overview-cash').textContent(), /\$1,500\.00in 2 accountsTest Checking\$500Test Savings\$1,000/)
-  assert.match(await page.getByTestId('overview-card').textContent(), /Test Rewards Card\$100.*2% of \$5,000 used.*Rewards \$7\.50/)
+  assert.match(await page.getByTestId('overview-card').textContent(), /Test Rewards Card\$100.*Credit limit\$5,000Available\$4,900Used2%Rewards.*\$7\.50/)
   assert.match(await page.getByTestId('overview-debt').textContent(), /Mar 2029.*27 months · \$6,000 left · \$300 a month/)
   assert.equal(await page.getByTestId('overview-goals').locator('.of-ring').count(), 2)
-  assert.match(await page.getByTestId('overview-investments').textContent(), /\$1,300\.75\$300 added this year.*Test Brokerage 8% · Test IRA 92%/)
+  assert.match(await page.getByTestId('overview-investments').textContent(), /\$1,300\.75\$300 added this year.*Test Brokerage\$101.*8%.*Test IRA\$1,200.*92%/)
   // Needs a look: the goal that's behind, the one with nothing going in, and a balance not updated for over 14 days.
   assert.deepEqual(await page.getByTestId('look-item').allTextContents(), [
     'Cushion goal is behindneeds $250 a month to reach $3,000 by Jun 2027',
@@ -4084,22 +4091,14 @@ await step('Other Financials: the Debt tab', async () => {
   await page.screenshot({ path: `${OUT}/60-debt.png`, fullPage: true })
 })
 
-await step('Other Financials: the Savings tab shows where the money came from (January, you, interest)', async () => {
+await step('Other Financials: the Savings tab (Step 81) is just the accounts and their balances, biggest first', async () => {
   await financeTab('Savings', 'savings-tab')
   assert.equal(await page.getByTestId('stat-total-savings').textContent(), '$1,750.25')
-  // Already there in January is worked out: balance − added − interest.
-  assert.equal(await page.getByTestId('stat-savings-start').textContent(), '$579')
-  assert.equal(await page.getByTestId('stat-savings-added').textContent(), '$1,150')
-  assert.equal(await page.getByTestId('stat-savings-interest').textContent(), '$21.25')
-  assert.equal(await page.getByTestId('savings-shares').textContent(), '33% was already there66% you put in1% interest')
   const rows = page.getByTestId('savings-row')
   assert.equal(await rows.count(), 2)
   assert.equal(await rows.first().locator('.of-sv-name').textContent(), 'Rainy Dayfor Cushion')
-  assert.equal(await rows.first().locator('.of-sv-num').allTextContents().then((t) => t.join('|')), '$280 in Jan|+$1,200 you|+$20.10 interest|$1,500.00')
-  assert.match(await rows.first().getByRole('img').getAttribute('aria-label'), /Rainy Day: \$280 already there in January, \+\$1,200 added, \$20\.10 interest/)
-  // More came out than went in: shown in red, with a note.
-  assert.equal(await rows.last().locator('.of-sv-added.is-neg').textContent(), '−$50 you')
-  assert.match(await page.getByTestId('savings-took-out').textContent(), /Vacation: you took out \$50 more than you put in this year, so its bar shows only what's left\./)
+  assert.equal(await rows.first().locator('.of-sv-bal').textContent(), '$1,500.00')
+  assert.match(await rows.last().textContent(), /^Vacation/)
   await page.screenshot({ path: `${OUT}/61-savings.png`, fullPage: true })
 })
 
@@ -4162,10 +4161,15 @@ await step('Monthly Report: the Month view (Step 64) is a scoreboard — four fi
   await page.setViewportSize({ width: 1600, height: 900 })
   await page.screenshot({ path: `${OUT}/99-monthly-report-wide.png`, fullPage: true })
   await page.setViewportSize({ width: 1280, height: 820 })
-  // Budget on the left, income and insights on the right.
-  const budgetBox = await sections.first().boundingBox()
-  const incomeBox = await income.boundingBox()
-  assert.ok(incomeBox.x > budgetBox.x + budgetBox.width - 1, 'income sits to the right of the budget')
+  // Step 81: the cards sit together in two columns (no Net Worth Statement or Debt Summary), with no big empty gap.
+  assert.equal(await page.locator('.rp-cards').count(), 1)
+  assert.doesNotMatch(await page.locator('.rp-cards').textContent(), /Net Worth Statement|Debt Summary/i)
+  const boxes = await page.locator('.rp-cards > *').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.x), top: r.top, bottom: r.bottom } }))
+  assert.equal(new Set(boxes.map((b) => b.x)).size, 2, 'two columns')
+  for (const col of new Set(boxes.map((b) => b.x))) {
+    const inCol = boxes.filter((b) => b.x === col).sort((a, b) => a.top - b.top)
+    for (let i = 1; i < inCol.length; i++) assert.ok(inCol[i].top - inCol[i - 1].bottom < 40, 'no big gap between cards')
+  }
   await page.screenshot({ path: `${OUT}/68-monthly-report.png`, fullPage: true })
   // A change in the spreadsheet shows after Refresh now.
   fakeSheet.reportRows[5][2] = '$1,100.00'

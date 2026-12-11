@@ -100,6 +100,8 @@ export function budgetLines(section) {
  * The Month view, all in one: the figures, the income table, the budget lines, the insight bullets and
  * every other section of the report (shown as tables underneath, so nothing is lost).
  */
+const HIDDEN_SECTIONS = /net worth statement|debt summary/i
+
 export function monthScoreboard(report) {
   if (!report) return null
   const income = incomeSection(report)
@@ -112,7 +114,8 @@ export function monthScoreboard(report) {
     budget: budgetLines(budget),
     budgetTitle: budget?.title ?? null,
     bullets: insights.flatMap((s) => s.bullets),
-    others: report.sections.filter((s) => !used.has(s) && s.rows.length > 0),
+    // Step 81: the Net Worth Statement and Debt Summary are left out (they're on Other Financials).
+    others: report.sections.filter((s) => !used.has(s) && s.rows.length > 0 && !HIDDEN_SECTIONS.test(s.title)),
   }
 }
 

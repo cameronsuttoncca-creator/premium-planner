@@ -18388,3 +18388,275 @@ span.of-card-title {
     min-height: 200px;
   }
 }
+
+/* ==========================================================================
+   STEP 81: fixes from the list
+   ========================================================================== */
+/* Monthly Report: every card in one packed layout, two columns on a computer, no gaps. */
+.rp-cards {
+  columns: 2;
+  column-gap: 16px;
+  margin-top: 12px;
+}
+
+.rp-cards > *,
+.report-view .rp-cards > .bl-card.report-section {
+  break-inside: avoid;
+  margin: 0 0 16px;
+  width: 100%;
+  display: inline-block;
+}
+
+@media (max-width: 1100px) {
+  .rp-cards {
+    columns: 1;
+  }
+}
+
+/* Other Financials Overview: the card of the month fills its tile; debts and investments as rows. */
+[data-testid='overview-card'] {
+  display: flex;
+  flex-direction: column;
+}
+
+[data-testid='overview-card'] .of-plastic {
+  flex: 1 1 auto;
+  min-height: 110px;
+  max-height: 150px;
+}
+
+.of-card-rows,
+.of-debt-rows,
+.of-share-rows {
+  margin-top: 6px;
+}
+
+.of-card-rows li,
+.of-debt-rows li,
+.of-share-rows li {
+  padding: 6px 0;
+  align-items: baseline;
+}
+
+.of-card-rows li span,
+.of-row-name {
+  color: var(--text-muted);
+}
+
+.of-row-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.of-row-val {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  flex: none;
+  overflow: visible !important;
+}
+
+.of-row-val small {
+  color: var(--text-faint);
+  font-size: 11.5px;
+}
+
+.of-share-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--of-navy);
+}
+
+.of-share-dot.is-1 {
+  background: var(--d-gold);
+}
+
+.of-share-dot.is-2 {
+  background: var(--d-pos);
+}
+
+/* Other Financials Savings (Step 81): the accounts and their balances. */
+.of-sv-simple {
+  max-width: 760px;
+}
+
+.of-sv-simple-head {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.of-sv-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.of-sv-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(80px, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.of-sv-list li:last-child {
+  border-bottom: 0;
+}
+
+.of-sv-list .of-sv-name {
+  display: flex;
+  flex-direction: column;
+  font-weight: 600;
+  min-width: 0;
+}
+
+.of-sv-list .of-sv-name small {
+  color: var(--text-muted);
+  font-weight: 400;
+  font-size: 12.5px;
+}
+
+.of-sv-meter {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--d-track, var(--surface-2));
+  overflow: hidden;
+}
+
+.of-sv-meter span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--of-navy, var(--accent));
+}
+
+.of-sv-bal {
+  font-family: var(--d-serif, var(--font-serif));
+  font-size: 17px;
+  font-weight: 500;
+}
+
+@media (max-width: 760px) {
+  .of-sv-list li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .of-sv-meter {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+/* Step 81 (#15): long excursion names wrap inside their own column */
+.trip-table td:first-child {
+  display: table-cell;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 160px;
+  max-width: 280px;
+}
+
+.trip-table .trip-port {
+  display: block;
+  margin: 2px 0 0;
+}
+
+/* Step 81 (#5): a bigger Financial Calendar: up to 6 things a day, names wrap to two lines */
+.fincal-view.is-desk .fc-day {
+  min-height: 150px;
+}
+
+.fincal-view.is-desk .fc-ev {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+/* Step 81 (#1): hover a month on the Profit & loss lines to see its numbers */
+.desk-trend-hits {
+  position: absolute;
+  inset: 0;
+}
+
+.desk-trend-hit {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: crosshair;
+}
+
+.desk-trend-hit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.desk-trend-guide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1px dashed var(--border-strong);
+  pointer-events: none;
+}
+
+.desk-trend-dot {
+  pointer-events: none;
+  z-index: 1;
+}
+
+.desk-trend-dot.is-spending {
+  border-color: var(--d-gold);
+}
+
+.desk-trend-tip {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 150px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: 0 6px 18px rgba(15, 30, 60, 0.16);
+  font-size: 12px;
+  white-space: nowrap;
+  transform: translate(12px, -50%);
+  pointer-events: none;
+}
+
+.desk-trend-tip.is-left {
+  transform: translate(calc(-100% - 12px), -50%);
+}
+
+.desk-trend-tip b {
+  font-size: 12.5px;
+}
+
+/* Debt-free rows: the payoff date sits under the balance, so the loan name has room */
+.of-debt-rows .of-row-val {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0;
+  line-height: 1.25;
+}
+
+.of-debt-rows li > span:first-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

@@ -21,7 +21,7 @@ const APP_LAYERS = [
   { id: 'spending', name: 'Daily spending', cls: 'is-spend' },
 ]
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-const MAX_IN_CELL = 4
+const MAX_IN_CELL = 6
 
 const loadHidden = () => {
   try {
@@ -230,7 +230,7 @@ export function FinancialCalendarView({ budget, bills, dates, google, now }) {
         )}
 
         <div className="fc-main">
-          <div className="fc-grid" role="grid" aria-label={label(month)} data-testid="fincal-grid" style={{ gridTemplateRows: `auto repeat(${weeks.length}, minmax(0, 1fr))` }}>
+          <div className="fc-grid" role="grid" aria-label={label(month)} data-testid="fincal-grid" style={{ gridTemplateRows: narrow ? `auto repeat(${weeks.length}, minmax(0, 1fr))` : `auto repeat(${weeks.length}, minmax(150px, auto))` }}>
             {DOW.map((d) => (
               <div key={d} className="fc-dow" role="columnheader">
                 {narrow ? d[0] : d.toUpperCase()}

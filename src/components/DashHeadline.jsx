@@ -2,7 +2,7 @@
 // numbers, Profit & loss, Where it went, the adviser's note above Goals, Bills to pay,
 // the Statement and Today's agenda. Everything fits on one screen (see DeskDashboard).
 
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { budgetAlerts } from '../lib/budget'
 import { niceTicks } from '../lib/chart'
 import { goalProgress, money, monthName, parseMonthLabel, topSpending } from '../lib/dashMoney'
@@ -164,6 +164,9 @@ export function TrendLines({ months, current }) {
   const y = (v) => H - (v / top) * H
   const line = (key) => months.map((m, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(m[key]).toFixed(1)}`).join(' ')
   const last = months.length - 1
+  const [hover, setHover] = useState(null) // Step 81: the month the pointer (or keyboard) is on
+  const pct = (v, total) => `${(v / total) * 100}%`
+  const hm = hover != null ? months[hover] : null
   return (
     <figure className="desk-trend">
       <div className="desk-trend-plot">
@@ -187,7 +190,36 @@ export function TrendLines({ months, current }) {
           <path d={line('spending')} className="desk-trend-line is-spending" vectorEffect="non-scaling-stroke" />
           <path d={line('income')} className="desk-trend-line is-income" vectorEffect="non-scaling-stroke" />
         </svg>
-        <span className="desk-trend-dot" style={{ left: `${(x(last) / W) * 100}%`, top: `${(y(months[last].income) / H) * 100}%` }} aria-hidden="true" />
+        {hm ? (
+          <>
+            <span className="desk-trend-guide" style={{ left: pct(x(hover), W) }} aria-hidden="true" />
+            <span className="desk-trend-dot" style={{ left: pct(x(hover), W), top: pct(y(hm.income), H) }} aria-hidden="true" />
+            <span className="desk-trend-dot is-spending" style={{ left: pct(x(hover), W), top: pct(y(hm.spending), H) }} aria-hidden="true" />
+            <span className={`desk-trend-tip ${hover > last / 2 ? 'is-left' : ''}`} style={{ left: pct(x(hover), W), top: pct(Math.min(y(hm.income), y(hm.spending)), H) }} data-testid="dash-pl-tip">
+              <b>{hover === last && current ? `${hm.month} so far` : hm.month}</b>
+              <span>Income {money(hm.income)}</span>
+              <span>Spending {money(hm.spending)}</span>
+              <span className={hm.income - hm.spending < 0 ? 'tone-down' : 'tone-up'}>Net {money(hm.income - hm.spending)}</span>
+            </span>
+          </>
+        ) : (
+          <span className="desk-trend-dot" style={{ left: pct(x(last), W), top: pct(y(months[last].income), H) }} aria-hidden="true" />
+        )}
+        <div className="desk-trend-hits" onMouseLeave={() => setHover(null)}>
+          {months.map((m, i) => (
+            <button
+              key={m.key}
+              type="button"
+              className="desk-trend-hit"
+              style={{ left: pct(i === 0 ? 0 : (x(i - 1) + x(i)) / 2, W), right: pct(W - (i === last ? W : (x(i) + x(i + 1)) / 2), W) }}
+              onMouseEnter={() => setHover(i)}
+              onFocus={() => setHover(i)}
+              onBlur={() => setHover(null)}
+              aria-label={`${m.month}: income ${money(m.income)}, spending ${money(m.spending)}`}
+              data-testid="dash-pl-hit"
+            />
+          ))}
+        </div>
       </div>
       <div className="desk-trend-months" aria-hidden="true">
         {months.map((m, i) => (
