@@ -520,6 +520,7 @@ export default function App() {
               onImportDates={planner.importDates}
               onImportChores={planner.importChores}
               onImportTravel={planner.importTravel}
+              onImportBooks={planner.importBooks}
               syncCard={<SyncCard sync={sync} now={now} />}
               installCard={<InstallCard app={app} />}
               workoutCard={

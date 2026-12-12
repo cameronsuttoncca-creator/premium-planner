@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bookCounts, bookYear, createBook, filterBooks, normalizeBooks, sortBooks, updateBook } from './books'
+import { applyBooksImport, bookCounts, bookYear, createBook, filterBooks, normalizeBooks, parseBooksFile, planBooksImport, sortBooks, updateBook } from './books'
 import { SCHEMA_VERSION, emptyData, normalizeData } from './storage'
 
 const TODAY = '2026-12-11'
@@ -58,5 +58,59 @@ describe('books (Step 84)', () => {
     expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(17)
     expect(emptyData().books).toEqual({ items: [], goals: {} })
     expect(normalizeData({ version: 16, tasks: [] }).books).toEqual({ items: [], goals: {} })
+  })
+})
+
+describe('importing books (Step 89)', () => {
+  const file = (books, goals = {}) => JSON.stringify({ app: 'premium-planner', kind: 'books', books, goals })
+
+  it('reads a books file and rejects other files', () => {
+    expect(parseBooksFile('nope').error).toMatch(/could not be read/)
+    expect(parseBooksFile(JSON.stringify({ app: 'premium-planner', kind: 'travel' })).error).toMatch(/not a Premium Planner books/)
+    expect(parseBooksFile(file([])).error).toMatch(/nothing to import/)
+    const r = parseBooksFile(
+      file(
+        [
+          { title: 'Test Book One', author: 'A. Writer', status: 'finished', rating: 5, finishedOn: '2026-01-29', notes: 'Loved it', addedOn: '2026-01-27' },
+          { title: 'Test Book Two', author: 'B. Writer', status: 'finished', rating: 4 },
+          { title: 'Test Book Three', author: 'A. Writer', status: 'reading', progress: 3 },
+          { title: 'Test Book Four', author: '', status: 'want', addedOn: 'not a date' },
+          { title: '  ', author: 'Nobody' },
+          { title: 'test book one', author: 'a. writer', status: 'want' },
+        ],
+        { 2026: 15 },
+      ),
+    )
+    expect(r.books.map((b) => b.title)).toEqual(['Test Book One', 'Test Book Two', 'Test Book Three', 'Test Book Four'])
+    expect(r.books[0]).toMatchObject({ status: 'finished', rating: 5, finishedOn: '2026-01-29', progress: 100, notes: 'Loved it', addedOn: '2026-01-27' })
+    expect(r.books[1].finishedOn).toBe(null)
+    expect(r.books[2]).toMatchObject({ status: 'reading', progress: 3, rating: null })
+    expect(r.books[3].addedOn).toBe(null)
+    expect(r.goals).toEqual({ 2026: 15 })
+  })
+
+  it('adds new books, updates ones with the same title and author, and keeps the rest', () => {
+    const mine = createBook({ title: 'Test Book One', author: 'A. Writer', status: 'want', notes: 'old' }, '2026-12-01')
+    const other = createBook({ title: 'Only In The App', author: 'C. Writer' }, '2026-12-01')
+    const current = { items: [mine, other], goals: { 2025: 10, 2026: 12 } }
+    const parsed = parseBooksFile(
+      file(
+        [
+          { title: 'TEST BOOK ONE', author: 'a. writer', status: 'finished', rating: 4, finishedOn: '2026-02-01', notes: '' },
+          { title: 'Test Book Two', author: 'B. Writer', status: 'want', addedOn: '2021-01-18' },
+        ],
+        { 2026: 15 },
+      ),
+    )
+    const plan = planBooksImport(current, parsed)
+    expect(plan.update.map((u) => u.book.id)).toEqual([mine.id])
+    expect(plan.add.map((b) => b.title)).toEqual(['Test Book Two'])
+    const next = normalizeBooks(applyBooksImport(current, plan, new Date('2026-12-12T10:00:00Z')))
+    expect(next.items).toHaveLength(3)
+    const one = next.items.find((b) => b.id === mine.id)
+    expect(one).toMatchObject({ title: 'Test Book One', status: 'finished', rating: 4, finishedOn: '2026-02-01', createdAt: mine.createdAt })
+    expect(next.items.find((b) => b.id === other.id)).toEqual(other)
+    expect(next.items.find((b) => b.title === 'Test Book Two').createdAt).toBe('2021-01-18T12:00:00.000Z')
+    expect(next.goals).toEqual({ 2025: 10, 2026: 15 })
   })
 })

@@ -211,6 +211,8 @@ export function usePlannerData() {
     [updateBooks],
   )
   const deleteBook = useCallback((id) => updateBooks((b) => ({ ...b, items: b.items.filter((x) => x.id !== id) })), [updateBooks])
+  /** Import books (Step 89), worked out against the latest data. */
+  const importBooks = useCallback((file) => updateBooks((b) => bookRules.applyBooksImport(b, bookRules.planBooksImport(b, file))), [updateBooks])
   const setBookGoal = useCallback(
     (year, n) =>
       updateBooks((b) => {
@@ -513,6 +515,7 @@ export function usePlannerData() {
     addVisitedCountry,
     removeVisitedCountry,
     importTravel,
+    importBooks,
     setDashboard,
     saveHealthDay,
     deleteHealthDay,

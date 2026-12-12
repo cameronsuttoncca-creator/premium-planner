@@ -136,3 +136,66 @@ export function bookYear(books, goals, today) {
     topAuthors,
   }
 }
+
+// ---------- Importing books from a file (Step 89) ----------
+
+const bookKey = (title, author) => `${simplify(title).replace(/\s+/g, ' ').trim()}|${simplify(author).replace(/\s+/g, ' ').trim()}`
+
+/**
+ * Read a books import file: { app: 'premium-planner', kind: 'books', books: [{ title, author, status,
+ * progress, rating, finishedOn, notes, addedOn }], goals: { '2026': 15 } }.
+ * Returns { books, goals } or { error }. A finished book with no finish date keeps no date.
+ */
+export function parseBooksFile(raw) {
+  let file
+  try {
+    file = JSON.parse(raw)
+  } catch {
+    return { error: 'This file could not be read. Choose a books import (.json) file.' }
+  }
+  if (!file || file.app !== 'premium-planner' || file.kind !== 'books') return { error: 'This is not a Premium Planner books import file.' }
+  const seen = new Set()
+  const books = []
+  for (const b of Array.isArray(file.books) ? file.books : []) {
+    if (!b || !text(b.title).trim()) continue
+    const fields = bookFields(b, null)
+    const key = bookKey(fields.title, fields.author)
+    if (seen.has(key)) continue
+    seen.add(key)
+    books.push({ ...fields, addedOn: isValidDateKey(b.addedOn) ? b.addedOn : null })
+  }
+  const goals = normalizeBooks({ goals: file.goals }).goals
+  if (!books.length && !Object.keys(goals).length) return { error: 'This file has nothing to import.' }
+  return { books, goals }
+}
+
+/** What an import would do: { add, update: [{ entry, book }], goals }. A book with the same title and author is updated. */
+export function planBooksImport(current, file) {
+  const byKey = new Map(current.items.map((b) => [bookKey(b.title, b.author), b]))
+  const add = []
+  const update = []
+  for (const entry of file.books) {
+    const book = byKey.get(bookKey(entry.title, entry.author))
+    if (book) update.push({ entry, book })
+    else add.push(entry)
+  }
+  return { add, update, goals: file.goals }
+}
+
+/** Apply a planned import. Nothing is removed; the file's goals replace those years' goals. */
+export function applyBooksImport(current, plan, now = new Date()) {
+  const changes = new Map(plan.update.map(({ entry, book }) => [book.id, entry]))
+  const fieldsOf = (entry) => {
+    const fields = { ...entry }
+    delete fields.addedOn
+    return fields
+  }
+  // An updated book keeps the title and author as spelled in the app.
+  const items = current.items.map((b) => (changes.has(b.id) ? { ...b, ...bookFields({ ...fieldsOf(changes.get(b.id)), title: b.title, author: b.author }, null) } : b))
+  const added = plan.add.map((e) => ({
+    id: `book-${makeId()}`,
+    ...bookFields(fieldsOf(e), null),
+    createdAt: e.addedOn ? `${e.addedOn}T12:00:00.000Z` : now.toISOString(),
+  }))
+  return { items: [...items, ...added], goals: { ...current.goals, ...plan.goals } }
+}

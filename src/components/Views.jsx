@@ -15,6 +15,7 @@ import { DateReminders, DatesImportDialog } from './ImportantDates'
 import { parseDatesFile, planDatesImport, remindersFor } from '../lib/importantDates'
 import { parseChoresFile, planChoresImport } from '../lib/chores'
 import { parseTravelFile, planTravelImport } from '../lib/travel'
+import { parseBooksFile, planBooksImport } from '../lib/books'
 import { TravelImportDialog } from './Travel'
 import { describeRepeat } from '../lib/repeat'
 import { parseBillsFile, planBillsImport } from '../lib/bills'
@@ -359,7 +360,19 @@ function JournalDay({ day, today, itemProps }) {
   )
 }
 
-export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, onImportTravel, categoryActions, syncCard, installCard, workoutCard }) {
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
+
+/** The books import confirm message (Step 89). */
+function booksMessage({ add, update, goals }) {
+  const finished = add.filter((b) => b.status === 'finished').length
+  const reading = add.filter((b) => b.status === 'reading').length
+  const parts = [`This adds ${plural(add.length, 'book', 'books')} (${finished} finished, ${reading} reading, ${add.length - finished - reading} want to read)`]
+  if (update.length) parts.push(`and updates ${plural(update.length, 'book', 'books')} already in the app with the same title and author`)
+  const years = Object.entries(goals).map(([y, n]) => `${y}: ${n} books`)
+  return `${parts.join(' ')}. Nothing is removed.${years.length ? ` Reading goal ${years.join(', ')}.` : ''}`
+}
+
+export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, onImportTravel, onImportBooks, categoryActions, syncCard, installCard, workoutCard }) {
   const [nameDraft, setNameDraft] = useState(data.settings.name)
   const [message, setMessage] = useState(null)
   const [pendingImport, setPendingImport] = useState(null)
@@ -371,6 +384,8 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
   const choresInput = useRef(null)
   const [choresImport, setChoresImport] = useState(null) // { file, plan }
   const travelInput = useRef(null)
+  const booksInput = useRef(null)
+  const [booksImport, setBooksImport] = useState(null) // { file, plan }
   const [travelImport, setTravelImport] = useState(null) // { file, plan }
   const folds = useFolds(SETTINGS_FOLD_KEY, SETTINGS_FOLDED_AT_FIRST)
   const narrow = useNarrowScreen()
@@ -409,6 +424,15 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
     const result = parseTravelFile(await file.text())
     if (result.error) return setMessage({ tone: 'danger', text: result.error })
     setTravelImport({ file: result, plan: planTravelImport(data.travel, result) })
+  }
+
+  const chooseBooksFile = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    const result = parseBooksFile(await file.text())
+    if (result.error) return setMessage({ tone: 'danger', text: result.error })
+    setBooksImport({ file: result, plan: planBooksImport(data.books ?? { items: [], goals: {} }, result) })
   }
 
   const saveName = (e) => {
@@ -569,6 +593,16 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
         }
       />
       <input ref={travelInput} type="file" accept="application/json,.json" onChange={chooseTravelFile} hidden data-testid="travel-import-input" />
+      <SettingsRow
+        title="Import books"
+        note="Your reading list: status, rating, finish date, notes and yearly goal."
+        control={
+          <button type="button" className="button button-ghost button-small" onClick={() => booksInput.current?.click()}>
+            Import books…
+          </button>
+        }
+      />
+      <input ref={booksInput} type="file" accept="application/json,.json" onChange={chooseBooksFile} hidden data-testid="books-import-input" />
     </SettingsGroup>
   )
 
@@ -659,6 +693,22 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
               tone: 'success',
               text: `Travel imported: ${n} ${n === 1 ? 'trip' : 'trips'}, ${bucket.add.length} bucket list ${bucket.add.length === 1 ? 'goal' : 'goals'}, ${places} ${places === 1 ? 'place' : 'places'}.`,
             })
+          }}
+        />
+      )}
+
+      {booksImport && (
+        <ConfirmDialog
+          title="Import books?"
+          message={booksMessage(booksImport.plan)}
+          confirmLabel="Import books"
+          danger={false}
+          onCancel={() => setBooksImport(null)}
+          onConfirm={() => {
+            const { add, update } = booksImport.plan
+            onImportBooks(booksImport.file)
+            setBooksImport(null)
+            setMessage({ tone: 'success', text: `Books imported: ${add.length} added, ${update.length} updated.` })
           }}
         />
       )}

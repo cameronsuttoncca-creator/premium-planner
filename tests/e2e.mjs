@@ -675,7 +675,7 @@ await step('Settings: save name and it appears in the greeting', async () => {
   assert.ok(nameBox.x > nameRow.x + nameRow.width / 2, 'the control sits on the right of its row')
   assert.deepEqual(
     await page.getByRole('region', { name: 'Your data' }).locator('.setting-title').allTextContents(),
-    ['Download a backup', 'Restore from a backup', 'Import bills', 'Import important dates', 'Import chores', 'Import travel'],
+    ['Download a backup', 'Restore from a backup', 'Import bills', 'Import important dates', 'Import chores', 'Import travel', 'Import books'],
   )
   await page.setViewportSize({ width: 1600, height: 900 })
   await page.screenshot({ path: `${OUT}/100-settings-wide.png` })
@@ -5296,6 +5296,43 @@ await step('Books (Step 84): add, progress, goal, finish with a rating, tabs, se
   await form.getByRole('button', { name: 'Delete' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   assert.equal(await rows.count(), 1)
+  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+})
+
+await step('Import books (Step 89): a wrong file is refused; a preview, then new books are added and a matching one updated', async () => {
+  await goSettings()
+  await page.getByTestId('books-import-input').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"premium-planner","kind":"travel"}') })
+  await page.getByText('This is not a Premium Planner books import file.').waitFor()
+  const year = String(new Date().getFullYear())
+  const file = {
+    app: 'premium-planner',
+    kind: 'books',
+    books: [
+      { title: 'test book one', author: 't. author', status: 'finished', rating: 5, finishedOn: `${year}-01-05`, notes: 'Re-read it' },
+      { title: 'Test Import Reading', author: 'I. Writer', status: 'reading', progress: 25, addedOn: '2021-01-18' },
+      { title: 'Test Import Wish', author: 'I. Writer', status: 'want', addedOn: '2021-01-19' },
+    ],
+    goals: { [year]: 5 },
+  }
+  await page.getByTestId('books-import-input').setInputFiles({ name: 'books.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) })
+  const dialog = page.getByRole('dialog')
+  assert.equal(
+    await dialog.locator('.modal-message').textContent(),
+    `This adds 2 books (0 finished, 1 reading, 1 want to read) and updates 1 book already in the app with the same title and author. Nothing is removed. Reading goal ${year}: 5 books.`,
+  )
+  await dialog.getByRole('button', { name: 'Import books' }).click()
+  await page.getByText('Books imported: 2 added, 1 updated.').waitFor()
+  const books = (await stored()).books
+  assert.equal(books.items.length, 3)
+  assert.deepEqual(books.goals[year], 5)
+  const one = books.items.find((b) => b.title === 'Test Book One')
+  assert.equal(one.author, 'T. Author')
+  assert.equal(one.rating, 5)
+  assert.equal(one.notes, 'Re-read it')
+  await goTo('Books')
+  await page.getByRole('heading', { name: 'Books', level: 1 }).waitFor()
+  assert.match(await page.getByTestId('book-row').first().innerText(), /Test Import Reading\s+I\. Writer\s+Reading\s+25%/)
+  assert.equal(await page.getByTestId('book-goal-big').textContent(), '1 of 5 books')
   await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
 })
 
