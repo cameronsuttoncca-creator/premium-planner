@@ -20238,25 +20238,22 @@ span.of-card-title {
 .itin-budget {
   max-width: 220px;
 }
-.itin-line.is-cost input[aria-label='Notes'] {
+.itin-line.is-cost .itin-grow[aria-label='Notes'] {
   flex: 0.8 1 0;
 }
 .itin-act {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr)) 30px;
+  grid-template-columns: minmax(140px, 1.3fr) repeat(3, minmax(0, 1fr));
   gap: 8px;
   align-items: end;
   padding-bottom: 12px;
   border-bottom: 1px solid var(--border);
 }
-.itin-act > .itin-act-name {
-  grid-column: 1 / span 4;
-  min-width: 0;
-}
-.itin-act > .itin-remove {
-  grid-column: 5;
-  grid-row: 1;
-  align-self: center;
+.itin-act > .itin-act-top {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px;
+  align-items: center;
 }
 .itin-act > .itin-booked {
   align-self: center;
@@ -20311,13 +20308,7 @@ span.of-card-title {
 }
 @media (max-width: 760px) {
   .itin-act {
-    grid-template-columns: 1fr 1fr 30px;
-  }
-  .itin-act > .itin-act-name {
-    grid-column: 1 / span 2;
-  }
-  .itin-act > .itin-remove {
-    grid-column: 3;
+    grid-template-columns: 1fr 1fr;
   }
   .trip-plan-facts {
     grid-template-columns: 1fr;
@@ -20329,5 +20320,43 @@ span.of-card-title {
   .trip-plan-button {
     width: 100%;
     justify-content: center;
+  }
+}
+
+/* ===================== STEP 88.1: trip plan text shows in full ===================== */
+.itin-grow {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  resize: none;
+  overflow: hidden;
+  line-height: 1.4;
+  min-height: 0;
+  font: inherit;
+}
+.itin-line {
+  align-items: flex-start;
+}
+.itin-line > .itin-booked,
+.itin-line > .itin-remove {
+  align-self: center;
+}
+@media (max-width: 760px) {
+  .itin-line.is-cost {
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1fr);
+    gap: 8px;
+  }
+  .itin-line.is-cost > .itin-grow[aria-label='What'] {
+    grid-column: 1 / -1;
+  }
+  .itin-line.is-cost > .itin-booked {
+    justify-self: start;
+  }
+  .itin-line.is-cost > .itin-remove {
+    justify-self: end;
+  }
+  .itin-line.is-time > .itin-grow {
+    flex: 1 1 60%;
   }
 }

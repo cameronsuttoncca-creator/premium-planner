@@ -5,7 +5,7 @@
 // one place a trip's details are typed in; the trip card on Travel shows what's here. "Save to Drive" (Step 87, design DS1) saves it
 // as a Google Doc in a "Premium Planner Itineraries" folder; saving again updates the same doc.
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { formatMoney, parseAmount } from '../lib/money'
 import { makeId } from '../lib/tasks'
@@ -194,9 +194,9 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now =
             </label>
             {trip.costs.map((c) => (
               <div key={c.id} className="itin-line is-cost" data-testid="itin-price">
-                <input type="text" aria-label="What" value={c.category} placeholder="Flights" maxLength={200} onChange={(e) => setList('costs', c.id, { category: e.target.value })} />
+                <Grow label="What" value={c.category} placeholder="Flights" maxLength={200} onChange={(v) => setList('costs', c.id, { category: v })} />
                 <Amount value={c.amount || null} onChange={(amount) => setList('costs', c.id, { amount: amount ?? 0 })} />
-                <input type="text" aria-label="Notes" value={c.notes} placeholder="Notes" maxLength={500} onChange={(e) => setList('costs', c.id, { notes: e.target.value })} />
+                <Grow label="Notes" value={c.notes} placeholder="Notes" maxLength={500} onChange={(v) => setList('costs', c.id, { notes: v })} />
                 <Booked on={c.booked} onChange={(booked) => setList('costs', c.id, { booked })} />
                 <Remove label={`Remove ${c.category.trim() || 'cost'}`} onClick={() => dropFrom('costs', c.id)} />
               </div>
@@ -215,7 +215,10 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now =
             <h2 id="itin-acts" className="card-title">Activities &amp; excursions</h2>
             {trip.excursions.map((x) => (
               <div key={x.id} className="itin-act" data-testid="itin-activity">
-                <input type="text" className="itin-act-name" aria-label="Activity" value={x.name} placeholder="Museum visit" maxLength={200} onChange={(e) => setList('excursions', x.id, { name: e.target.value })} />
+                <div className="itin-act-top">
+                  <Grow label="Activity" value={x.name} placeholder="Museum visit" maxLength={200} onChange={(v) => setList('excursions', x.id, { name: v })} />
+                  <Remove label={`Remove ${x.name.trim() || 'activity'}`} onClick={() => dropFrom('excursions', x.id)} />
+                </div>
                 <Text label="Day" type="date" value={x.day ?? ''} onChange={(v) => setList('excursions', x.id, { day: v || null })} />
                 <Text label="Time" value={x.time} onChange={(v) => setList('excursions', x.id, { time: v })} placeholder="10:00 AM" />
                 <Text label="Place" value={x.port} onChange={(v) => setList('excursions', x.id, { port: v })} placeholder="Port or area" />
@@ -229,7 +232,6 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now =
                   <Amount label="Discount" value={x.discount || null} onChange={(v) => setList('excursions', x.id, { discount: v ?? 0 })} />
                 </label>
                 <Booked on={x.booked} onChange={(booked) => setList('excursions', x.id, { booked })} />
-                <Remove label={`Remove ${x.name.trim() || 'activity'}`} onClick={() => dropFrom('excursions', x.id)} />
               </div>
             ))}
             <Add onClick={() => addTo('excursions', { name: '', port: '', listPrice: 0, discount: 0, duration: '', day: null, time: '', booked: false })}>Add an activity</Add>
@@ -244,7 +246,7 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now =
                 {d.items.map((x) => (
                   <div key={x.id} className="itin-line is-time" data-testid="itin-item">
                     <input type="text" aria-label="Time" value={x.time} placeholder="9:00 AM" onChange={(e) => setDay(d.key, d.items.map((y) => (y.id === x.id ? { ...y, time: e.target.value } : y)))} />
-                    <input type="text" aria-label="What" value={x.text} placeholder="What's happening" onChange={(e) => setDay(d.key, d.items.map((y) => (y.id === x.id ? { ...y, text: e.target.value } : y)))} />
+                    <Grow label="What" value={x.text} placeholder="What's happening" onChange={(v) => setDay(d.key, d.items.map((y) => (y.id === x.id ? { ...y, text: v } : y)))} />
                     <Booked on={x.booked} onChange={(booked) => setDay(d.key, d.items.map((y) => (y.id === x.id ? { ...y, booked } : y)))} />
                     <Remove label={`Remove ${x.text || 'item'}`} onClick={() => setDay(d.key, d.items.filter((y) => y.id !== x.id))} />
                   </div>
@@ -442,6 +444,38 @@ function Text({ label, value, onChange, type = 'text', placeholder }) {
       <span className="field-label">{label}</span>
       <input type={type} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
     </label>
+  )
+}
+
+/** A one-line text box that wraps and grows so long text is always shown in full (Step 88.1). */
+function Grow({ label, value, onChange, placeholder, maxLength }) {
+  const ref = useRef(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return undefined
+    const fit = () => {
+      el.style.height = 'auto'
+      el.style.height = `${el.scrollHeight + 2}px`
+    }
+    fit()
+    const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null
+    watch?.observe(el)
+    return () => watch?.disconnect()
+  }, [value])
+  return (
+    <textarea
+      ref={ref}
+      rows={1}
+      className="itin-grow"
+      aria-label={label}
+      value={value}
+      placeholder={placeholder}
+      maxLength={maxLength}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.preventDefault()
+      }}
+      onChange={(e) => onChange(e.target.value.replace(/[\r\n]+/g, ' '))}
+    />
   )
 }
 
