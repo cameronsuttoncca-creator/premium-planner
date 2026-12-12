@@ -19,6 +19,12 @@ const whole = (v, lo, hi) => {
   return Number.isFinite(n) && v !== '' && v !== null ? Math.min(hi, Math.max(lo, n)) : null
 }
 
+/** An ISBN-10 or ISBN-13 with only its digits (and a final X), or '' (Step 90). */
+export function cleanIsbn(v) {
+  const s = text(v).replace(/[^0-9Xx]/g, '').toUpperCase()
+  return /^(\d{9}[\dX]|\d{13})$/.test(s) ? s : ''
+}
+
 /** Clean the form's fields into a book's fields (title is required, checked by the form). */
 function bookFields(fields, today) {
   const status = STATUS_IDS.includes(fields.status) ? fields.status : 'want'
@@ -32,6 +38,7 @@ function bookFields(fields, today) {
     rating: finished ? whole(fields.rating, 1, 5) : null,
     finishedOn: finished ? (isValidDateKey(fields.finishedOn) ? fields.finishedOn : today) : null,
     notes: text(fields.notes).trim(),
+    isbn: cleanIsbn(fields.isbn),
   }
 }
 
@@ -198,4 +205,38 @@ export function applyBooksImport(current, plan, now = new Date()) {
     createdAt: e.addedOn ? `${e.addedOn}T12:00:00.000Z` : now.toISOString(),
   }))
   return { items: [...items, ...added], goals: { ...current.goals, ...plan.goals } }
+}
+
+// ---------- Book covers from Open Library (Step 90) ----------
+// The viewer's browser asks Open Library (a free public book catalogue) for covers: by ISBN when a
+// book has one, otherwise by searching its title and author once and remembering the answer.
+
+export const COVER_HOST = 'https://covers.openlibrary.org'
+export const SEARCH_URL = 'https://openlibrary.org/search.json'
+
+/** The cover picture for an ISBN or an Open Library cover id; size 'S' | 'M' | 'L'. */
+export const isbnCoverUrl = (isbn, size = 'M') => `${COVER_HOST}/b/isbn/${isbn}-${size}.jpg?default=false`
+export const idCoverUrl = (id, size = 'M') => `${COVER_HOST}/b/id/${id}-${size}.jpg`
+
+/** The key a looked-up cover is remembered under. */
+export const coverKey = (book) => bookKey(book.title, book.author)
+
+/** The search address for a book with no ISBN: its title (without a "(Series, #1)" part) and author. */
+export function coverSearchUrl(book) {
+  const title = book.title.replace(/\s*\([^)]*#\s*\d[^)]*\)\s*$/, '').trim()
+  const q = new URLSearchParams({ title, limit: '1', fields: 'cover_i' })
+  if (book.author) q.set('author', book.author)
+  return `${SEARCH_URL}?${q}`
+}
+
+/** The cover id in a search answer, or 0 when there isn't one. */
+export function coverIdFrom(json) {
+  const id = json?.docs?.[0]?.cover_i
+  return Number.isInteger(id) && id > 0 ? id : 0
+}
+
+/** A steady colour for a book with no cover, picked from its title. */
+export function coverTone(title, tones) {
+  const n = [...title].reduce((a, c) => a + c.charCodeAt(0), 0)
+  return tones[n % tones.length]
 }

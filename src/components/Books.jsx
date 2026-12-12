@@ -2,11 +2,23 @@
 // and a side card with this year's reading goal, the average rating and favourite authors.
 
 import { useState } from 'react'
-import { BOOK_STATUSES, bookCounts, bookYear, filterBooks, sortBooks } from '../lib/books'
+import { BookCover } from './BookCover'
+import { BOOK_STATUSES, bookCounts, cleanIsbn, bookYear, filterBooks, sortBooks } from '../lib/books'
 import { formatLongDate, fromDateKey, todayKey } from '../lib/dates'
 import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
 import { PlusIcon, SearchIcon } from './Icons'
 import { ConfirmDialog, Modal } from './Modal'
+
+const VIEW_KEY = 'premium-planner:books-view'
+const PAGE = 60
+const coverId = (b) => `${b.id}|${b.isbn}|${b.title}|${b.author}`
+const readView = () => {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'covers' ? 'covers' : 'list'
+  } catch {
+    return 'list'
+  }
+}
 
 const TABS = [{ id: 'all', label: 'All' }, ...BOOK_STATUSES]
 const statusLabel = (id) => BOOK_STATUSES.find((s) => s.id === id)?.label ?? id
@@ -41,6 +53,16 @@ export function BooksView({ books, now, actions, startAdding = false }) {
   const [form, setForm] = useState(startAdding ? {} : null) // null | {} new | { book }
   const [goalForm, setGoalForm] = useState(false)
   const [toDelete, setToDelete] = useState(null)
+  const [view, setViewState] = useState(readView)
+  const [limit, setLimit] = useState(PAGE)
+  const setView = (v) => {
+    setViewState(v)
+    try {
+      localStorage.setItem(VIEW_KEY, v)
+    } catch {
+      // Not remembered on this device.
+    }
+  }
   const { items, goals } = books
   const counts = bookCounts(items)
   const shown = filterBooks(sortBooks(items), tab, query)
@@ -117,16 +139,40 @@ export function BooksView({ books, now, actions, startAdding = false }) {
                   role="tab"
                   aria-selected={tab === t.id}
                   className={`books-tab ${tab === t.id ? 'is-active' : ''}`}
-                  onClick={() => setTab(t.id)}
+                  onClick={() => {
+                    setTab(t.id)
+                    setLimit(PAGE)
+                  }}
                 >
                   {t.label} <span className="books-tab-count">{counts[t.id]}</span>
                 </button>
               ))}
             </div>
-            <label className="notes-search books-search">
-              <SearchIcon size={15} />
-              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search books" aria-label="Search books" />
-            </label>
+            <div className="books-tools">
+              <div className="books-view-switch" role="group" aria-label="Show as">
+                {[
+                  ['list', 'List'],
+                  ['covers', 'Covers'],
+                ].map(([id, label]) => (
+                  <button key={id} type="button" aria-pressed={view === id} className={view === id ? 'is-on' : ''} onClick={() => setView(id)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <label className="notes-search books-search">
+                <SearchIcon size={15} />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value)
+                    setLimit(PAGE)
+                  }}
+                  placeholder="Search books"
+                  aria-label="Search books"
+                />
+              </label>
+            </div>
           </div>
           {shown.length === 0 ? (
             <p className="books-empty">
@@ -143,6 +189,42 @@ export function BooksView({ books, now, actions, startAdding = false }) {
                 'No books here yet.'
               )}
             </p>
+          ) : view === 'covers' ? (
+            <>
+              <ul className="books-grid" data-testid="books-grid">
+                {shown.slice(0, limit).map((b) => (
+                  <li key={b.id} data-testid="book-tile">
+                    <button type="button" className="book-tile" onClick={() => setForm({ book: b })} aria-label={`${b.title}${b.author ? `, ${b.author}` : ''}, ${statusLabel(b.status)}`}>
+                      <span className="book-tile-cover">
+                        <BookCover key={coverId(b)} book={b} />
+                        {b.status === 'reading' && <span className="book-tile-tag">Reading</span>}
+                      </span>
+                      <span className="book-tile-title">{b.title}</span>
+                      {b.author && <span className="book-tile-author">{b.author}</span>}
+                      <span className="book-tile-foot">
+                        {b.status === 'finished' ? (
+                          b.rating ? <Stars value={b.rating} /> : <span className="book-tile-note">Finished</span>
+                        ) : b.status === 'reading' ? (
+                          b.progress !== null ? (
+                            <span className="book-progress-bar" role="img" aria-label={`${b.progress}% read`}>
+                              <i style={{ width: `${b.progress}%` }} />
+                            </span>
+                          ) : null
+                        ) : (
+                          <span className="book-tile-note">Want to read</span>
+                        )}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {shown.length > limit && (
+                <button type="button" className="button button-ghost books-more" onClick={() => setLimit(limit + PAGE)}>
+                  Show more ({shown.length - limit} left)
+                </button>
+              )}
+              <p className="books-cover-note">Covers come from Open Library, a free public book catalogue.</p>
+            </>
           ) : (
             <table className="books-table">
               <thead>
@@ -157,11 +239,16 @@ export function BooksView({ books, now, actions, startAdding = false }) {
                 {shown.map((b) => (
                   <tr key={b.id} data-testid="book-row">
                     <td>
-                      <button type="button" className="book-title" onClick={() => setForm({ book: b })}>
-                        {b.title}
-                      </button>
-                      {b.author && <span className="book-author">{b.author}</span>}
-                      {b.notes && <span className="book-note">{b.notes}</span>}
+                      <div className="book-cell">
+                        <BookCover key={coverId(b)} book={b} size="small" />
+                        <div className="book-cell-text">
+                          <button type="button" className="book-title" onClick={() => setForm({ book: b })}>
+                            {b.title}
+                          </button>
+                          {b.author && <span className="book-author">{b.author}</span>}
+                          {b.notes && <span className="book-note">{b.notes}</span>}
+                        </div>
+                      </div>
                     </td>
                     <td>
                       <span className={`book-status is-${b.status}`}>{statusLabel(b.status)}</span>
@@ -238,6 +325,7 @@ function BookForm({ book, today, onSave, onDelete, onClose }) {
   const [rating, setRating] = useState(book?.rating ?? 0)
   const [finishedOn, setFinishedOn] = useState(book?.finishedOn ?? today)
   const [notes, setNotes] = useState(book?.notes ?? '')
+  const [isbn, setIsbn] = useState(book?.isbn ?? '')
   const [error, setError] = useState('')
 
   const submit = (e) => {
@@ -247,7 +335,9 @@ function BookForm({ book, today, onSave, onDelete, onClose }) {
       const n = Number(progress)
       if (!Number.isFinite(n) || n < 0 || n > 100) return setError('How far through must be a number from 0 to 100.')
     }
-    onSave({ title, author, status, progress: progress === '' ? null : progress, rating: rating || null, finishedOn, notes })
+    const digits = isbn.replace(/[^0-9Xx]/g, '')
+    if (digits && !cleanIsbn(isbn)) return setError('An ISBN has 10 or 13 digits.')
+    onSave({ title, author, status, progress: progress === '' ? null : progress, rating: rating || null, finishedOn, notes, isbn })
   }
 
   return (
@@ -327,6 +417,20 @@ function BookForm({ book, today, onSave, onDelete, onClose }) {
             </div>
           </div>
         )}
+        <label className="field">
+          <span className="field-label">ISBN (optional, for the cover)</span>
+          <input
+            type="text"
+            inputMode="numeric"
+            value={isbn}
+            onChange={(e) => {
+              setIsbn(e.target.value)
+              setError('')
+            }}
+            maxLength={20}
+            placeholder="10 or 13 digits"
+          />
+        </label>
         <label className="field">
           <span className="field-label">Notes (optional)</span>
           <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} maxLength={2000} placeholder="Thoughts, who recommended it, a favourite line" />

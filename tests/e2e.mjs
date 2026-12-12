@@ -53,10 +53,13 @@ const browser = await chromium.launch()
 const context = await browser.newContext({ viewport: { width: 1280, height: 820 }, acceptDownloads: true, reducedMotion: 'reduce', deviceScaleFactor: 2, serviceWorkers: 'block' })
 const page = await context.newPage()
 page.setDefaultTimeout(8000)
+// Book covers (Step 90) come from Open Library; the checks never reach the internet.
+await context.route(/openlibrary\.org/, (route) => route.abort().catch(() => {}))
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
-// (The pretend Google Sheets answers "not found" on purpose in some tests; the browser logs those.)
-page.on('console', (m) => m.type() === 'error' && !m.location().url.includes('sheets.googleapis.com') && !m.location().url.includes('/calendar/v3/') && errors.push(m.text()))
+// (The pretend Google Sheets answers "not found" on purpose in some tests, and book covers that
+// aren't found are expected (Step 90); the browser logs those.)
+page.on('console', (m) => m.type() === 'error' && !m.location().url.includes('sheets.googleapis.com') && !m.location().url.includes('/calendar/v3/') && !m.location().url.includes('openlibrary.org') && errors.push(m.text()))
 
 const tasks = () => page.getByTestId('task')
 const taskByTitle = (t) => tasks().filter({ hasText: t })
@@ -1423,7 +1426,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByRole('heading', { name: 'Habits & Routines', level: 1 }).waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 20)
+  assert.equal((await stored()).version, 21)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -5333,6 +5336,102 @@ await step('Import books (Step 89): a wrong file is refused; a preview, then new
   await page.getByRole('heading', { name: 'Books', level: 1 }).waitFor()
   assert.match(await page.getByTestId('book-row').first().innerText(), /Test Import Reading\s+I\. Writer\s+Reading\s+25%/)
   assert.equal(await page.getByTestId('book-goal-big').textContent(), '1 of 5 books')
+  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+})
+
+await step('Book covers (Step 90): ISBN field, list thumbnails, Covers grid with a picture by ISBN, a looked-up picture and a letter; Show more', async () => {
+  // A 2x3 PNG stands in for a cover; one ISBN has a cover, a search finds another, the rest have none.
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAIAAAA2iEnWAAAAEElEQVR4nGMQUbQFIgYUCgAbLQKtdvScyQAAAABJRU5ErkJggg==', 'base64')
+  const searched = []
+  await page.route('https://covers.openlibrary.org/**', (route) => {
+    const url = route.request().url()
+    if (url.includes('/isbn/9780000000002-') || url.includes('/id/777-')) return route.fulfill({ status: 200, contentType: 'image/png', body: png }).catch(() => {})
+    return route.fulfill({ status: 404, body: '' }).catch(() => {})
+  })
+  await page.route('https://openlibrary.org/search.json**', (route) => {
+    const q = new globalThis.URL(route.request().url()).searchParams
+    searched.push(q.get('title'))
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ docs: q.get('title') === 'Test Import Wish' ? [{ cover_i: 777 }] : [] }) }).catch(() => {})
+  })
+  await page.evaluate(() => {
+    localStorage.removeItem('premium-planner:covers')
+    localStorage.removeItem('premium-planner:books-view')
+  })
+  await page.reload()
+  await goTo('Books')
+  const form = page.getByTestId('book-form')
+  // A wrong ISBN is refused; a good one is kept without its dashes.
+  await page.getByTestId('book-row').getByRole('button', { name: 'Test Import Reading' }).click()
+  await form.getByLabel('ISBN (optional, for the cover)').fill('12345')
+  await form.getByRole('button', { name: 'Save' }).click()
+  await form.getByText('An ISBN has 10 or 13 digits.').waitFor()
+  await form.getByLabel('ISBN (optional, for the cover)').fill('978-0-00-000000-2')
+  await form.getByRole('button', { name: 'Save' }).click()
+  await form.waitFor({ state: 'detached' })
+  assert.equal((await stored()).books.items.find((b) => b.title === 'Test Import Reading').isbn, '9780000000002')
+  searched.length = 0 // from here, a book with an ISBN that has a cover is never searched
+  // List: each row has a small cover.
+  const rowCover = (title) => page.getByTestId('book-row').filter({ hasText: title }).getByTestId('book-cover')
+  await page.waitForFunction(() => document.querySelector('[data-testid="book-row"] img')?.naturalWidth > 0)
+  assert.equal(await rowCover('Test Import Reading').getAttribute('data-cover'), 'picture')
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="book-row"]')].find((r) => r.textContent.includes('Test Book One'))?.querySelector('[data-cover="letter"]'))
+  assert.equal((await rowCover('Test Book One').textContent()).trim(), 'T')
+  // Covers view, remembered after a reload.
+  await page.getByRole('group', { name: 'Show as' }).getByRole('button', { name: 'Covers' }).click()
+  const tiles = page.getByTestId('book-tile')
+  assert.equal(await tiles.count(), 3)
+  const reading = tiles.filter({ hasText: 'Test Import Reading' })
+  assert.match(await reading.innerText(), /Reading\s+Test Import Reading\s+I\. Writer/)
+  assert.equal(await reading.getByRole('img', { name: '25% read' }).count(), 1)
+  assert.equal(await tiles.filter({ hasText: 'Test Book One' }).getByRole('img', { name: '5 out of 5 stars' }).count(), 1)
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="book-tile"]')].find((t) => t.textContent.includes('Test Import Wish'))?.querySelector('img')?.naturalWidth > 0)
+  assert.match(await tiles.filter({ hasText: 'Test Import Wish' }).locator('img').getAttribute('src'), /\/b\/id\/777-M\.jpg/, 'a book with no ISBN gets the cover its title search found')
+  assert.ok(!searched.includes('Test Import Reading'), 'a book whose ISBN has a cover is not searched')
+  await page.screenshot({ path: `${OUT}/90-book-covers.png` })
+  await page.reload()
+  await goTo('Books')
+  await tiles.first().waitFor()
+  // The search answer is remembered: no second search after a reload.
+  const before = searched.length
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="book-tile"]')].find((t) => t.textContent.includes('Test Import Wish'))?.querySelector('img')?.naturalWidth > 0)
+  assert.ok(!searched.slice(before).includes('Test Import Wish'), 'the found cover is remembered on this device')
+  // Clicking a cover opens the book.
+  await tiles.filter({ hasText: 'Test Import Wish' }).getByRole('button').click()
+  await form.waitFor()
+  assert.equal(await form.getByLabel('Title').inputValue(), 'Test Import Wish')
+  await form.getByRole('button', { name: 'Cancel' }).click()
+  // Show more after 60 covers.
+  await page.evaluate(() => {
+    const d = JSON.parse(localStorage.getItem('premium-planner:data'))
+    for (let i = 0; i < 62; i++) d.books.items.push({ id: `bulk-${i}`, title: `Bulk Test Book ${i}`, author: '', status: 'want', createdAt: `2020-01-01T00:00:${String(i % 60).padStart(2, '0')}.000Z` })
+    localStorage.setItem('premium-planner:data', JSON.stringify(d))
+  })
+  await page.reload()
+  await goTo('Books')
+  assert.equal(await tiles.count(), 60)
+  await page.getByRole('button', { name: 'Show more (5 left)' }).click()
+  assert.equal(await tiles.count(), 65)
+  // A phone shows 3 covers across.
+  await page.setViewportSize({ width: 390, height: 844 })
+  try {
+    const xs = await tiles.evaluateAll((els) => els.slice(0, 4).map((e) => Math.round(e.getBoundingClientRect().top)))
+    assert.equal(new Set(xs.slice(0, 3)).size, 1, 'first three covers share a row')
+    assert.notEqual(xs[3], xs[0], 'the fourth starts a new row')
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 820 })
+  }
+  // Tidy up: back to the list and the three test books.
+  await page.evaluate(() => {
+    const d = JSON.parse(localStorage.getItem('premium-planner:data'))
+    d.books.items = d.books.items.filter((b) => !b.id.startsWith('bulk-'))
+    localStorage.setItem('premium-planner:data', JSON.stringify(d))
+    localStorage.setItem('premium-planner:books-view', 'list')
+  })
+  await page.unroute('https://covers.openlibrary.org/**', { behavior: 'ignoreErrors' })
+  await page.unroute('https://openlibrary.org/search.json**', { behavior: 'ignoreErrors' })
+  await page.reload()
   await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
 })
 

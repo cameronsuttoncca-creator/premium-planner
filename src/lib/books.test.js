@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyBooksImport, bookCounts, bookYear, createBook, filterBooks, normalizeBooks, parseBooksFile, planBooksImport, sortBooks, updateBook } from './books'
+import { applyBooksImport, bookCounts, bookYear, cleanIsbn, coverIdFrom, coverKey, coverSearchUrl, createBook, filterBooks, idCoverUrl, isbnCoverUrl, normalizeBooks, parseBooksFile, planBooksImport, sortBooks, updateBook } from './books'
 import { SCHEMA_VERSION, emptyData, normalizeData } from './storage'
 
 const TODAY = '2026-12-11'
@@ -112,5 +112,36 @@ describe('importing books (Step 89)', () => {
     expect(next.items.find((b) => b.id === other.id)).toEqual(other)
     expect(next.items.find((b) => b.title === 'Test Book Two').createdAt).toBe('2021-01-18T12:00:00.000Z')
     expect(next.goals).toEqual({ 2025: 10, 2026: 15 })
+  })
+})
+
+describe('book covers (Step 90)', () => {
+  it('keeps a valid ISBN-10 or ISBN-13 and drops anything else', () => {
+    expect(cleanIsbn('978-0-12-345678-6')).toBe('9780123456786')
+    expect(cleanIsbn('012345678x')).toBe('012345678X')
+    expect(cleanIsbn('12345')).toBe('')
+    expect(cleanIsbn(undefined)).toBe('')
+    expect(createBook({ title: 'Test', isbn: ' 978 0123456786 ' }, '2026-12-12').isbn).toBe('9780123456786')
+    expect(normalizeBooks({ items: [{ id: 'b1', title: 'Old book' }] }).items[0].isbn).toBe('')
+  })
+
+  it('builds cover and search addresses, and reads a search answer', () => {
+    expect(isbnCoverUrl('9780123456786')).toBe('https://covers.openlibrary.org/b/isbn/9780123456786-M.jpg?default=false')
+    expect(idCoverUrl(42, 'S')).toBe('https://covers.openlibrary.org/b/id/42-S.jpg')
+    const url = new URL(coverSearchUrl({ title: 'Test Tale (Test Series, #2)', author: 'A. Writer' }))
+    expect(url.origin + url.pathname).toBe('https://openlibrary.org/search.json')
+    expect(Object.fromEntries(url.searchParams)).toEqual({ title: 'Test Tale', author: 'A. Writer', limit: '1', fields: 'cover_i' })
+    expect(new URL(coverSearchUrl({ title: 'No Author', author: '' })).searchParams.has('author')).toBe(false)
+    expect(coverIdFrom({ docs: [{ cover_i: 99 }] })).toBe(99)
+    expect(coverIdFrom({ docs: [] })).toBe(0)
+    expect(coverIdFrom(null)).toBe(0)
+    expect(coverKey({ title: 'Test  Tale', author: 'A. WRITER' })).toBe(coverKey({ title: 'test tale', author: 'a. writer' }))
+  })
+
+  it('an import adds ISBNs to books already in the app', () => {
+    const mine = createBook({ title: 'Test Book One', author: 'A. Writer' }, '2026-12-01')
+    const parsed = parseBooksFile(JSON.stringify({ app: 'premium-planner', kind: 'books', books: [{ title: 'Test Book One', author: 'A. Writer', status: 'want', isbn: '9780123456786' }] }))
+    const next = applyBooksImport({ items: [mine], goals: {} }, planBooksImport({ items: [mine], goals: {} }, parsed))
+    expect(next.items[0].isbn).toBe('9780123456786')
   })
 })

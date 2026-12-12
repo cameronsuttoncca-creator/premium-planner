@@ -24,7 +24,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 8 = important dates; 9 = health log and workout routine; 10 = travel (trips, bucket list, places).
 // 16 = notes (Step 80). 17 = books (Step 84). 18 = paychecks (Step 85). 19 = trip itineraries (Step 86).
 // 20 = the trip plan holds the trip's details; costs and activities can be booked (Step 88).
-export const SCHEMA_VERSION = 20
+// 21 = books can have an ISBN for their cover (Step 90).
+export const SCHEMA_VERSION = 21
 
 /** The colour looks you can pick in Settings. Older data gets the default. */
 export const LOOKS = ['wealth', 'navy']

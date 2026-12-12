@@ -50,7 +50,7 @@ describe('itineraries (Step 86)', () => {
 
 describe('the trip plan is the source (Step 88)', () => {
   it('moves an old itinerary’s location, hotel, transport, prices and activities onto the trip (saved data v20)', () => {
-    expect(SCHEMA_VERSION).toBe(20)
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(20)
     const old = {
       id: 't2',
       name: 'Old Trip',
