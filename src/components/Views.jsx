@@ -31,6 +31,7 @@ import { streak } from '../lib/dashboard'
 import { countdownGroups, daysLeft, noDateTasks, urgentTasks, waitingTasks } from '../lib/upcoming'
 import { getPriority } from '../lib/constants'
 import { useCategories } from '../hooks/useCategories'
+import { PHONE_SIZES, applyPhoneSize, readPhoneSize, savePhoneSize } from '../lib/phoneSize'
 import { PhoneCompleted, PhoneToday, PhoneUpcoming } from './PlannerPhone'
 
 function AddButton({ onClick }) {
@@ -397,6 +398,7 @@ function recipesMessage({ add, update, usePlan }) {
 
 export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, onImportTravel, onImportBooks, onImportRecipes, categoryActions, syncCard, installCard, workoutCard }) {
   const [nameDraft, setNameDraft] = useState(data.settings.name)
+  const [phoneSize, setPhoneSize] = useState(readPhoneSize)
   const [message, setMessage] = useState(null)
   const [pendingImport, setPendingImport] = useState(null)
   const fileInput = useRef(null)
@@ -538,6 +540,31 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
                   onChange={() => onUpdateSettings({ look: id })}
                 />
                 {label}
+              </label>
+            ))}
+          </div>
+        }
+      />
+      <SettingsRow
+        title="Size on a phone"
+        testId="phone-size"
+        note="Smaller fits more on a phone's screen. Kept on this device only; computers stay at 100%."
+        control={
+          <div className="look-pills" role="radiogroup" aria-label="Size on a phone">
+            {PHONE_SIZES.map((n) => (
+              <label key={n} className={`look-pill ${phoneSize === n ? 'is-selected' : ''}`}>
+                <input
+                  type="radio"
+                  name="phone-size"
+                  value={n}
+                  checked={phoneSize === n}
+                  onChange={() => {
+                    savePhoneSize(n)
+                    applyPhoneSize(n)
+                    setPhoneSize(n)
+                  }}
+                />
+                {n}%
               </label>
             ))}
           </div>

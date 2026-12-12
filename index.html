@@ -4,6 +4,17 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // Phone size (Step 95, Settings → You → Size): start the page zoomed out on phones.
+      // Computers ignore this. Keep in step with src/lib/phoneSize.js.
+      try {
+        var s = Number(localStorage.getItem('premium-planner:phone-size') || 85)
+        if ([100, 90, 85, 80].indexOf(s) < 0) s = 85
+        document.querySelector('meta[name="viewport"]').setAttribute('content', 'width=device-width, initial-scale=' + s / 100)
+      } catch (e) {
+        document.querySelector('meta[name="viewport"]').setAttribute('content', 'width=device-width, initial-scale=0.85')
+      }
+    </script>
     <meta name="theme-color" content="#0b1324" />
     <meta name="description" content="Your tasks, habits, bills and budget in one place." />
     <link rel="manifest" href="./manifest.webmanifest" />
