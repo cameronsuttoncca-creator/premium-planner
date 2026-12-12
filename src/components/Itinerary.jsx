@@ -1,21 +1,27 @@
 // A trip's itinerary (Step 86, design IT4 "side by side"): fields on the left, and on the right a
 // live page laid out like the Google Docs itineraries (same sections, same order). Booked prices,
 // activities and schedule items show in bold. "Save as PDF" prints just the page; in the print
-// window, choose "Save as PDF" as the destination.
+// window, choose "Save as PDF" as the destination. "Save to Drive" (Step 87, design DS1) saves it
+// as a Google Doc in a "Premium Planner Itineraries" folder; saving again updates the same doc.
 
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { formatMoney, parseAmount } from '../lib/money'
 import { makeId } from '../lib/tasks'
-import { filledSections, itineraryTitle, linesOf, longDay, newItinerary, priceTotal, scheduleDays, travelDates } from '../lib/itinerary'
+import { changedSinceDrive, filledSections, itineraryTitle, linesOf, longDay, newItinerary, priceTotal, scheduleDays, travelDates } from '../lib/itinerary'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
+import { FILE_SCOPE, SignInNeeded } from '../lib/googleApi'
+import { FOLDER_NAME, saveItineraryDoc } from '../lib/itineraryDrive'
 import { CloseIcon, PlusIcon } from './Icons'
 
 const money = (n) => formatMoney(n)
 
-export function ItineraryView({ trip, actions, onBack, now = new Date() }) {
+export function ItineraryView({ trip, actions, onBack, google, now = new Date() }) {
   const narrow = useNarrowScreen()
   const it = trip.itinerary ?? newItinerary(trip, now)
+  const latest = useRef(it)
+  latest.current = it
+  const [driveState, setDriveState] = useState({ busy: false, error: '' })
   const save = (changes) => actions.editTrip(trip.id, { itinerary: { ...it, ...changes, updatedAt: new Date().toISOString() } })
   const setRow = (field, rowId, changes) => save({ [field]: it[field].map((r) => (r.id === rowId ? { ...r, ...changes } : r)) })
   const addRow = (field, row) => save({ [field]: [...it[field], { id: makeId(), ...row }] })
@@ -43,6 +49,26 @@ export function ItineraryView({ trip, actions, onBack, now = new Date() }) {
     window.print()
   }
 
+  // Save to Drive: needs the "files this app creates" permission, asked for the first time only.
+  const saveToDrive = async () => {
+    if (!google || driveState.busy) return
+    setDriveState({ busy: true, error: '' })
+    try {
+      let token = google.getToken(FILE_SCOPE)
+      if (!token) {
+        const next = await google.signIn([FILE_SCOPE])
+        if (!next.scopes.includes(FILE_SCOPE)) throw new Error('Google didn\u2019t give permission to save files. Try again and tick the Drive box.')
+        token = next.token
+      }
+      const drive = await saveItineraryDoc(token, trip, latest.current)
+      actions.editTrip(trip.id, { itinerary: { ...latest.current, drive, updatedAt: drive.savedAt } })
+      setDriveState({ busy: false, error: '' })
+    } catch (e) {
+      if (e instanceof SignInNeeded) google.expire()
+      setDriveState({ busy: false, error: e instanceof SignInNeeded ? 'Google needs you to sign in again. Press Save to Drive to try again.' : e.message || 'Could not save to Drive.' })
+    }
+  }
+
   return (
     <div className={`view itinerary-view ${narrow ? '' : 'is-wide'}`}>
       <header className="view-header">
@@ -56,10 +82,16 @@ export function ItineraryView({ trip, actions, onBack, now = new Date() }) {
             {trip.startDate ? ` · ${travelDates(trip)}` : ''}
           </p>
         </div>
-        <button type="button" className="button button-primary" onClick={printPdf} data-testid="itin-pdf">
-          Save as PDF
-        </button>
+        <div className="itin-actions">
+          <button type="button" className="button" onClick={saveToDrive} disabled={driveState.busy} data-testid="itin-drive">
+            {driveState.busy ? 'Saving…' : 'Save to Drive'}
+          </button>
+          <button type="button" className="button button-primary" onClick={printPdf} data-testid="itin-pdf">
+            Save as PDF
+          </button>
+        </div>
       </header>
+      <DriveStatus it={it} error={driveState.error} now={now} />
 
       <div className="itin-layout">
         <div className="itin-fields">
@@ -384,4 +416,33 @@ function Add({ onClick, children }) {
       <PlusIcon size={14} /> {children}
     </button>
   )
+}
+
+/** The line under the header: when it was last saved to Drive, with a link, or what went wrong. */
+function DriveStatus({ it, error, now }) {
+  if (error) return <p className="itin-drive-status is-error" role="alert" data-testid="itin-drive-status">{error}</p>
+  if (!it.drive?.savedAt) {
+    return (
+      <p className="itin-drive-status" data-testid="itin-drive-status">
+        Save to Drive makes a Google Doc in a “{FOLDER_NAME}” folder in your Drive. Saving again updates the same doc.
+      </p>
+    )
+  }
+  return (
+    <p className="itin-drive-status is-saved" data-testid="itin-drive-status">
+      ✓ Saved to Drive {savedWhen(it.drive.savedAt, now)} ·{' '}
+      <a href={it.drive.link} target="_blank" rel="noopener noreferrer">Open in Drive ↗</a>
+      {changedSinceDrive(it) && <span className="itin-drive-changed"> · Changed since — save again to update it</span>}
+    </p>
+  )
+}
+
+function savedWhen(iso, now) {
+  const d = new Date(iso)
+  const mins = Math.round((now.getTime() - d.getTime()) / 60000)
+  if (mins < 1) return 'just now'
+  if (mins < 60) return `${mins} min ago`
+  const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+  if (d.toDateString() === now.toDateString()) return `today at ${time}`
+  return `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} at ${time}`
 }

@@ -17,8 +17,8 @@ export function useGoogleAuth() {
   }, [])
 
   /** Open Google's sign-in (must be started by a click). */
-  const signIn = useCallback(async () => {
-    const next = await googleApi.signIn()
+  const signIn = useCallback(async (extraScopes = []) => {
+    const next = await googleApi.signIn(Array.isArray(extraScopes) ? extraScopes : [])
     store(next)
     return next
   }, [store])

@@ -3,6 +3,7 @@ import {
   isTravelGoal,
   travelGoals,
   applyTravelImport,
+  normalizeTrip,
   bucketSummary,
   createBucketItem,
   createTrip,
@@ -179,6 +180,16 @@ describe('saving and importing', () => {
     const again = planTravelImport(after, file)
     expect(again.trips.update).toHaveLength(2) // trips with the same name are refreshed from the file
     expect(isEmptyTravelPlan({ ...again, trips: { add: [], update: [] } })).toBe(true)
+  })
+
+  it('importing a file keeps the itinerary of a trip it updates (Step 87 fix)', () => {
+    const file = parseTravelFile(JSON.stringify({ app: 'premium-planner', kind: 'travel', trips: [{ name: 'Test Island Cruise', budget: 3500 }] }))
+    const trip = { ...testTrip(), itinerary: { location: 'Test Island', drive: { fileId: 'doc-12345' } } }
+    const before = { ...emptyTravel(), trips: [normalizeTrip(trip)] }
+    const after = applyTravelImport(before, planTravelImport(before, file), at)
+    expect(after.trips[0].budget).toBe(3500)
+    expect(after.trips[0].itinerary.location).toBe('Test Island')
+    expect(after.trips[0].itinerary.drive.fileId).toBe('doc-12345')
   })
 })
 

@@ -76,7 +76,7 @@ const TABS = [
 ];
 
 /** `actions`: { addTrip, editTrip, deleteTrip, toggleItem, toggleState, addCountry, removeCountry } */
-export function TravelView({ travel, now, actions, onOpenBucket, name = "", startAdding = false }) {
+export function TravelView({ travel, now, actions, onOpenBucket, google, name = "", startAdding = false }) {
   const today = todayKey(now);
   const narrow = useNarrowScreen();
   const [tab, setTab] = useState("trips");
@@ -86,7 +86,7 @@ export function TravelView({ travel, now, actions, onOpenBucket, name = "", star
   const next = nextTrip(travel.trips, today);
   const itineraryTrip = itineraryId && travel.trips.find((t) => t.id === itineraryId);
   if (itineraryTrip)
-    return <ItineraryView trip={itineraryTrip} actions={actions} now={now} onBack={() => setItineraryId(null)} />;
+    return <ItineraryView trip={itineraryTrip} actions={actions} google={google} now={now} onBack={() => setItineraryId(null)} />;
   const goalsCard = (
     <TravelGoalsCard items={travel.bucket} onToggle={actions.toggleItem} onOpenBucket={onOpenBucket} />
   );

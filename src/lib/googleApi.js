@@ -3,12 +3,15 @@
 //   - Sync across devices: "drive.appdata" (only the app's own hidden Drive folder)
 //   - Live budget from your spreadsheet: "spreadsheets.readonly" (read-only; can't change anything)
 //   - Financial Calendar: "calendar.readonly" (Step 54; read-only; can't change anything)
+//   - Itineraries in Drive: "drive.file" (Step 87; only files this app creates). Asked for only
+//     the first time you press Save to Drive, not at every sign-in.
 
 // The app's public sign-in ID from Google Cloud (not a secret).
 export const GOOGLE_CLIENT_ID = '285990648395-ht62n7lcaonpmjhsh44c9k5tcfglt8iq.apps.googleusercontent.com'
 export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata'
 export const SHEETS_SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly'
 export const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.readonly'
+export const FILE_SCOPE = 'https://www.googleapis.com/auth/drive.file'
 const SCOPES = [DRIVE_SCOPE, SHEETS_SCOPE, CALENDAR_SCOPE]
 const GSI_URL = 'https://accounts.google.com/gsi/client'
 export const AUTH_KEY = 'premium-planner:google'
@@ -39,12 +42,12 @@ function loadGoogleScript() {
  * Open Google's sign-in window (must be started by a click).
  * Resolves to { token, expiresAt, scopes }.
  */
-export async function signIn() {
+export async function signIn(extraScopes = []) {
   await loadGoogleScript()
   return new Promise((resolve, reject) => {
     const client = globalThis.google.accounts.oauth2.initTokenClient({
       client_id: GOOGLE_CLIENT_ID,
-      scope: SCOPES.join(' '),
+      scope: [...SCOPES, ...extraScopes].join(' '),
       include_granted_scopes: true,
       callback: (r) => {
         if (r.error || !r.access_token) return reject(new Error('Google sign-in was cancelled or failed.'))

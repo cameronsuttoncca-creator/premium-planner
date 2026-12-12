@@ -48,9 +48,25 @@ export function normalizeItinerary(raw) {
     prices: rows(r.prices, cleanPrice),
     activities: rows(r.activities, cleanItem),
     days,
+    drive: cleanDrive(r.drive), // Step 87: the Google Doc it was saved to
     updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt : null,
   }
 }
+
+/** Where the itinerary was saved in Google Drive: { fileId, folderId, link, savedAt }, or null. */
+function cleanDrive(d) {
+  if (!obj(d) || typeof d.fileId !== 'string' || !/^[\w-]{5,200}$/.test(d.fileId)) return null
+  const link = typeof d.link === 'string' && d.link.startsWith('https://docs.google.com/') ? d.link : `https://docs.google.com/document/d/${d.fileId}/edit`
+  return {
+    fileId: d.fileId,
+    folderId: typeof d.folderId === 'string' && /^[\w-]{5,200}$/.test(d.folderId) ? d.folderId : null,
+    link,
+    savedAt: typeof d.savedAt === 'string' && !Number.isNaN(Date.parse(d.savedAt)) ? d.savedAt : null,
+  }
+}
+
+/** True when the itinerary changed after it was last saved to Drive. */
+export const changedSinceDrive = (it) => Boolean(it?.drive?.savedAt && it.updatedAt && it.updatedAt > it.drive.savedAt)
 
 /** A new itinerary for a trip: the location, where you're staying and how you're getting there come from the trip. */
 export function newItinerary(trip, now = new Date()) {

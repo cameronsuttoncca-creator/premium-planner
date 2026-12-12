@@ -361,7 +361,8 @@ export function planTravelImport(travel, file) {
 /** Apply a planned import. An updated trip keeps its own name and id. */
 export function applyTravelImport(travel, plan, now = new Date()) {
   const changes = new Map(plan.trips.update.map(({ entry, trip }) => [trip.id, entry]))
-  const trips = travel.trips.map((t) => (changes.has(t.id) ? updateTrip(t, { ...changes.get(t.id), name: t.name }, now) : t))
+  // A file never carries an itinerary, so an updated trip keeps the one it has (Step 87 fix).
+  const trips = travel.trips.map((t) => (changes.has(t.id) ? updateTrip(t, { ...changes.get(t.id), name: t.name, itinerary: t.itinerary }, now) : t))
   return {
     trips: [...trips, ...plan.trips.add.map((e) => createTrip(e, now))],
     bucket: [...travel.bucket, ...plan.bucket.add.map((e) => createBucketItem(e, now))],

@@ -1589,7 +1589,7 @@ await step('Routines: ticking steps; a routine for another day waits under "Not 
   await gym.waitFor()
   assert.match(await gym.getByTestId('routine-next').textContent(), /next /)
   assert.equal(await gym.getByTestId('routine-count').count(), 0, 'not scheduled today')
-  assert.equal(await gym.locator('.sheet-sq').count(), todayIdx + 2 <= 6 ? 1 : 0, 'one square, on its day')
+  assert.equal(await gym.locator('.sheet-sq').count(), 1, 'one square, on its day (it is always in this Monday-to-Sunday week)')
   assert.deepEqual(await page.getByTestId('routine').locator('h3').allTextContents(), ['Morning', 'Gym'], 'morning routines first')
   await page.screenshot({ path: `${OUT}/27-habits-page.png`, fullPage: true })
 })
@@ -3442,6 +3442,8 @@ await step('Completed (Step 77): finished late or early is labelled; older days 
 
 // ---------- Sync across devices (with a pretend Google sign-in and Google Drive) ----------
 const fakeDrive = { file: null, writes: 0 }
+// Step 87: the itinerary folder and Google Docs the app saves (separate from the sync file).
+const fakeItin = { folder: null, docs: {}, creates: 0, updates: 0, scopes: [] }
 // A pretend spreadsheet (made-up numbers), laid out like the Transactions tab.
 // Step 85: a made-up Paycheck Log (added under the Income Tracker tab), dated in the current month so statuses are predictable.
 const payToday = new Date()
@@ -3675,7 +3677,7 @@ const fakeCal = {
 let driveClock = 0
 const driveStamp = () => new Date(Date.UTC(2026, 11, 3, 12, 0, ++driveClock)).toISOString()
 const FAKE_GSI = `window.google = { accounts: { oauth2: {
-  initTokenClient: (c) => ({ requestAccessToken: () => setTimeout(() => c.callback({ access_token: 'fake-token', expires_in: 3600, scope: c.scope }), 10) }),
+  initTokenClient: (c) => ({ requestAccessToken: () => { window.__askedScopes = c.scope; setTimeout(() => c.callback({ access_token: 'fake-token', expires_in: 3600, scope: c.scope }), 10) } }),
   revoke: (t, cb) => cb && cb(),
 } } }`
 async function useFakeGoogle(ctx) {
@@ -3694,6 +3696,29 @@ async function useFakeGoogle(ctx) {
       const id = decodeURIComponent(path.match(/^\/calendar\/v3\/calendars\/([^/]+)\/events$/)?.[1] ?? '')
       fakeCal.asked.push(`${id} ${new globalThis.URL(req.url()).searchParams.get('timeMin')}`)
       return json(route, { items: fakeCal.events.filter((e) => e.cal === id).map(({ cal, ...e }) => e) })
+    }
+    // Step 87: itinerary docs. Kept apart from the sync file's handlers below.
+    const qs = new globalThis.URL(req.url()).searchParams
+    const auth = req.headers().authorization ?? ''
+    const docId = path.match(/^\/(?:upload\/)?drive\/v3\/files\/([^/]+)$/)?.[1]
+    if (req.method() === 'GET' && path === '/drive/v3/files' && (qs.get('q') ?? '').includes('Premium Planner Itineraries'))
+      return json(route, { files: fakeItin.folder ? [{ id: fakeItin.folder }] : [] })
+    if (req.method() === 'POST' && path === '/drive/v3/files' && (req.postData() ?? '').includes('application/vnd.google-apps.folder')) {
+      fakeItin.folder = 'itin-folder-1'
+      return json(route, { id: fakeItin.folder })
+    }
+    if (req.method() === 'POST' && path === '/upload/drive/v3/files' && qs.get('uploadType') === 'multipart') {
+      const id = `itin-doc-${++fakeItin.creates}`
+      fakeItin.docs[id] = { body: req.postData(), auth }
+      return json(route, { id, webViewLink: `https://docs.google.com/document/d/${id}/edit`, trashed: false })
+    }
+    if (docId && (fakeItin.docs[docId] || docId === fakeItin.folder)) {
+      if (req.method() === 'GET') return json(route, { id: docId, trashed: false })
+      if (req.method() === 'PATCH' && qs.get('uploadType') === 'multipart') {
+        fakeItin.docs[docId] = { body: req.postData(), auth }
+        fakeItin.updates++
+        return json(route, { id: docId, webViewLink: `https://docs.google.com/document/d/${docId}/edit`, trashed: false })
+      }
     }
     if (req.method() === 'GET' && path === '/drive/v3/files') return json(route, { files: f ? [{ id: f.id, modifiedTime: f.modifiedTime }] : [] })
     if (req.method() === 'GET') return route.fulfill({ status: 200, headers: cors, body: f.content })
@@ -4545,6 +4570,42 @@ await step('Paychecks (Step 85): read from the Paycheck Log, distribution accoun
   await page.getByRole('button', { name: 'Previous month' }).click()
   await cards.first().waitFor()
   assert.equal(await page.getByTestId('pay-dist-missing').count(), 0)
+  await goBudget() // the next step starts on Budget
+})
+
+await step('Travel (Step 87): Save to Drive makes a Google Doc in the app folder, asks for the Drive permission once, and saving again updates it', async () => {
+  await page.locator('.nav-item', { hasText: 'Travel' }).click()
+  await tripCard('Test Beach Trip').getByRole('button', { name: 'Open itinerary for Test Beach Trip' }).click()
+  await page.getByRole('heading', { level: 1, name: 'Itinerary' }).waitFor()
+  const status = page.getByTestId('itin-drive-status')
+  assert.match(await status.textContent(), /Google Doc in a “Premium Planner Itineraries” folder/)
+  await page.getByTestId('itin-drive').click()
+  await status.getByText('Saved to Drive just now').waitFor()
+  // The first save asked Google for the "files this app creates" permission, on top of the usual ones.
+  assert.match(await page.evaluate(() => window.__askedScopes), /auth\/drive\.file/)
+  assert.equal(fakeItin.folder, 'itin-folder-1')
+  assert.equal(fakeItin.creates, 1)
+  const doc = fakeItin.docs['itin-doc-1'].body
+  assert.match(doc, /"mimeType":"application\/vnd\.google-apps\.document"/)
+  assert.match(doc, /"parents":\["itin-folder-1"\]/)
+  assert.match(doc, /"name":"Test Beach Trip Itinerary"/)
+  assert.match(doc, /<b>Location:<\/b> Test Coast/)
+  assert.match(doc, /<li><b>Hotel: \$450\.50<\/b><\/li>/) // booked, so bold like the Google Docs
+  assert.match(doc, /<li>Food: \$100\.00<\/li>/) // not booked
+  assert.equal(await status.getByRole('link', { name: 'Open in Drive ↗' }).getAttribute('href'), 'https://docs.google.com/document/d/itin-doc-1/edit')
+  assert.equal((await stored()).travel.trips.find((t) => t.name === 'Test Beach Trip').itinerary.drive.fileId, 'itin-doc-1')
+  // A change shows "changed since"; saving again updates the same doc, without asking to sign in again.
+  await page.getByLabel('Flight airline').fill('Test Air Two')
+  await status.getByText('Changed since').waitFor()
+  await page.evaluate(() => { window.__askedScopes = null })
+  await page.getByTestId('itin-drive').click()
+  await page.waitForFunction(() => !document.querySelector('[data-testid="itin-drive-status"]')?.textContent.includes('Changed since'))
+  assert.equal(await page.evaluate(() => window.__askedScopes), null)
+  assert.equal(fakeItin.creates, 1)
+  assert.equal(fakeItin.updates, 1)
+  assert.match(fakeItin.docs['itin-doc-1'].body, /Test Air Two/)
+  await page.screenshot({ path: `${OUT}/87-itinerary-drive.png` })
+  await page.getByRole('button', { name: '‹ Back to Travel' }).click()
   await goBudget() // the next step starts on Budget
 })
 

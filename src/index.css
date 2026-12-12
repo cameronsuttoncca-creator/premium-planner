@@ -20217,3 +20217,12 @@ span.of-card-title {
     break-inside: avoid;
   }
 }
+
+/* ================================= STEP 87: save an itinerary to Google Drive */
+.itin-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start; }
+.itin-drive-status { margin: -6px 0 14px; font-size: 13px; color: var(--text-muted); }
+.itin-drive-status.is-saved { color: var(--success); }
+.itin-drive-status.is-saved a { font-weight: 600; color: inherit; text-decoration: underline; }
+.itin-drive-status .itin-drive-changed { color: var(--text-muted); }
+.itin-drive-status.is-error { color: var(--danger); }
+@media (max-width: 760px) { .itin-actions { width: 100%; } .itin-actions .button { flex: 1; } }
