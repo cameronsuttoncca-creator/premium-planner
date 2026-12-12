@@ -23,7 +23,6 @@ import {
   regionProgress,
   bucketHeadline,
   bucketSummary,
-  excursionCost,
   groupBucket,
   groupTrips,
   nextTrip,
@@ -39,6 +38,8 @@ import { useNarrowScreen, wideScreen } from "../hooks/useNarrowScreen";
 import { CloseIcon, PlusIcon } from "./Icons";
 import { ConfirmDialog, Modal } from "./Modal";
 import { ItineraryView } from "./Itinerary";
+import { firstFlight } from "../lib/itinerary";
+import { makeId } from "../lib/tasks";
 
 const fmt = (key, options) =>
   fromDateKey(key).toLocaleDateString(undefined, options);
@@ -85,8 +86,46 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, name = 
   const [itineraryId, setItineraryId] = useState(null); // Step 86: the trip whose itinerary is open
   const next = nextTrip(travel.trips, today);
   const itineraryTrip = itineraryId && travel.trips.find((t) => t.id === itineraryId);
+  const tripFormEl = tripForm && (
+    <TripForm
+      trip={tripForm.trip}
+      onClose={() => setTripForm(null)}
+      onSave={(fields) => {
+        if (tripForm.trip) actions.editTrip(tripForm.trip.id, fields);
+        else {
+          // Step 88: a new trip opens its trip plan, where its details are filled in.
+          const id = makeId();
+          actions.addTrip({ ...fields, id });
+          setItineraryId(id);
+        }
+        setTripForm(null);
+      }}
+      onDelete={() => {
+        setToDelete({ kind: "trip", id: tripForm.trip.id, name: tripForm.trip.name });
+        setTripForm(null);
+      }}
+    />
+  );
+  const deleteEl = toDelete && (
+    <ConfirmDialog
+      title="Delete this trip?"
+      message={`"${toDelete.name}" will be deleted, with its trip plan, costs and activities. This can't be undone.`}
+      onCancel={() => setToDelete(null)}
+      onConfirm={() => {
+        actions.deleteTrip(toDelete.id);
+        if (toDelete.id === itineraryId) setItineraryId(null);
+        setToDelete(null);
+      }}
+    />
+  );
   if (itineraryTrip)
-    return <ItineraryView trip={itineraryTrip} actions={actions} google={google} now={now} onBack={() => setItineraryId(null)} />;
+    return (
+      <>
+        <ItineraryView trip={itineraryTrip} actions={actions} google={google} now={now} onBack={() => setItineraryId(null)} onEditTrip={() => setTripForm({ trip: itineraryTrip })} />
+        {tripFormEl}
+        {deleteEl}
+      </>
+    );
   const goalsCard = (
     <TravelGoalsCard items={travel.bucket} onToggle={actions.toggleItem} onOpenBucket={onOpenBucket} />
   );
@@ -149,36 +188,8 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, name = 
         <PlacesTab places={travel.places} actions={actions} />
       )}
 
-      {tripForm && (
-        <TripForm
-          trip={tripForm.trip}
-          onClose={() => setTripForm(null)}
-          onSave={(fields) => {
-            if (tripForm.trip) actions.editTrip(tripForm.trip.id, fields);
-            else actions.addTrip(fields);
-            setTripForm(null);
-          }}
-          onDelete={() => {
-            setToDelete({
-              kind: "trip",
-              id: tripForm.trip.id,
-              name: tripForm.trip.name,
-            });
-            setTripForm(null);
-          }}
-        />
-      )}
-      {toDelete && (
-        <ConfirmDialog
-          title="Delete this trip?"
-          message={`"${toDelete.name}" will be deleted, with its costs and excursions. This can't be undone.`}
-          onCancel={() => setToDelete(null)}
-          onConfirm={() => {
-            actions.deleteTrip(toDelete.id);
-            setToDelete(null);
-          }}
-        />
-      )}
+      {tripFormEl}
+      {deleteEl}
     </div>
   );
 }
@@ -295,14 +306,14 @@ function TripsTab({ trips, today, onEdit, onItinerary }) {
         data-testid="trips-upcoming"
       >
         <header className="dash-card-head">
-          <h2 id="trips-upcoming-title">Itinerary</h2>
+          <h2 id="trips-upcoming-title">Upcoming trips</h2>
           <span className="section-count">
             {upcoming.length ? `${plural(upcoming.length, "trip")} · soonest first` : ""}
           </span>
         </header>
         {upcoming.length === 0 ? (
           <p className="dash-empty">
-            No trips planned. Add one to track its dates, budget and costs.
+            No trips planned. Add one, then plan its dates, costs and activities in its trip plan.
           </p>
         ) : (
           <div className="itin-list">
@@ -418,23 +429,21 @@ function CostBar({ trip }) {
 function TripRow({ trip, today, onEdit, onItinerary }) {
   const status = tripCountdown(trip, today);
   const days = tripDays(trip);
-  const m = tripMoney(trip);
   const until = trip.startDate ? daysBetween(today, trip.startDate) : null;
-  const facts = [
-    trip.destination,
-    days && plural(days, "day"),
-    trip.transport,
-    trip.stay,
-    trip.companions && `with ${trip.companions}`,
-  ].filter(Boolean);
+  const facts = [trip.destination.trim(), days && plural(days, "day"), trip.companions.trim() && `with ${trip.companions.trim()}`].filter(Boolean);
+  const nights = days && days > 1 ? ` · ${plural(days - 1, "night")}` : "";
+  // Step 88 (design TP1): everything here comes from the trip plan.
+  const plan = [
+    ["Flights", firstFlight(trip.itinerary)],
+    ["Hotel", trip.stay.trim() && `${trip.stay.trim()}${nights}`],
+    ["Getting around", trip.transport.trim()],
+  ].filter(([, v]) => v);
   return (
     <article className={`itin-row is-${status.key}`} data-testid="trip-card">
       <DateBlock trip={trip} />
       <div className="itin-body">
         <div className="itin-title">
-          <button type="button" className="trip-name" onClick={onEdit}>
-            {trip.name}
-          </button>
+          <span className="trip-name">{trip.name}</span>
           <span className={`trip-status is-${trip.status}`}>
             {label(TRIP_STATUSES, trip.status)}
           </span>
@@ -443,17 +452,32 @@ function TripRow({ trip, today, onEdit, onItinerary }) {
           {trip.startDate ? `${tripDates(trip)}${facts.length ? " · " : ""}` : ""}
           {facts.join(" · ")}
         </p>
-        {trip.nextStep && (
+        {plan.length > 0 && (
+          <dl className="trip-plan-facts" data-testid="trip-plan-facts">
+            {plan.map(([k, v]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        {trip.nextStep.trim() && (
           <p className="trip-next">
-            <span>Next:</span> {trip.nextStep}
+            <span>Next:</span> {trip.nextStep.trim()}
           </p>
         )}
         <CostBar trip={trip} />
-        {(trip.costs.length > 0 || trip.excursions.length > 0) && (
-          <TripCostTables trip={trip} m={m} />
-        )}
-        {trip.notes && <p className="trip-notes">{trip.notes}</p>}
-        <ItineraryButton trip={trip} onClick={onItinerary} />
+        <div className="trip-card-foot">
+          <span className="trip-card-note">
+            {trip.itinerary ? "Everything above comes from the trip plan" : "Plan dates, flights, hotel and costs in the trip plan"}
+            {" · "}
+            <button type="button" className="text-button" onClick={onEdit} aria-label={`Edit trip ${trip.name}`}>
+              Edit trip
+            </button>
+          </span>
+          <PlanButton trip={trip} onClick={onItinerary} />
+        </div>
       </div>
       <div className="itin-count" data-testid="trip-countdown">
         {status.key === "soon" || status.key === "later" ? (
@@ -469,11 +493,17 @@ function TripRow({ trip, today, onEdit, onItinerary }) {
   );
 }
 
-/** Step 86: opens the trip's itinerary (or starts one). */
-function ItineraryButton({ trip, onClick }) {
+/** Step 88: the trip card's main button, which opens (or starts) the trip plan. */
+function PlanButton({ trip, onClick, small = false }) {
+  const verb = trip.itinerary ? "Open" : "Start";
   return (
-    <button type="button" className="text-button trip-itin-button" onClick={onClick} aria-label={`${trip.itinerary ? "Open" : "Start"} itinerary for ${trip.name}`}>
-      {trip.itinerary ? "Itinerary ›" : "+ Itinerary"}
+    <button
+      type="button"
+      className={small ? "text-button trip-itin-button" : "button button-primary trip-plan-button"}
+      onClick={onClick}
+      aria-label={`${verb} trip plan for ${trip.name}`}
+    >
+      {small ? "Trip plan ›" : `${verb} trip plan →`}
     </button>
   );
 }
@@ -487,13 +517,13 @@ function PastRow({ trip, onEdit, onItinerary }) {
   return (
     <li className="been-row" data-testid="trip-card">
       <span className="been-name">
-        <button type="button" className="trip-name" onClick={onEdit}>
+        <button type="button" className="trip-name" onClick={onEdit} aria-label={`Edit trip ${trip.name}`}>
           {trip.name}
         </button>
         <span className="trip-sub">
-          {[trip.destination, trip.startDate && tripDates(trip)].filter(Boolean).join(" · ")}
+          {[trip.destination.trim(), trip.startDate && tripDates(trip)].filter(Boolean).join(" · ")}
         </span>
-        {trip.itinerary && <ItineraryButton trip={trip} onClick={onItinerary} />}
+        {trip.itinerary && <PlanButton trip={trip} onClick={onItinerary} small />}
       </span>
       {cancelled ? (
         <span className="chip-tag">Cancelled</span>
@@ -515,102 +545,6 @@ function PastRow({ trip, onEdit, onItinerary }) {
         </>
       )}
     </li>
-  );
-}
-
-/** The cost lines and planned excursions, folded away under each trip. */
-function TripCostTables({ trip, m }) {
-  return (
-    <details className="trip-details">
-      <summary>
-        Costs
-        {trip.excursions.length
-          ? ` and ${plural(trip.excursions.length, "excursion")}`
-          : ""}
-      </summary>
-      <div className="trip-table-wrap">
-        <table className="bill-table trip-table" data-testid="trip-costs">
-          <thead>
-            <tr>
-              <th scope="col">Category</th>
-              <th scope="col" className="num">
-                Amount
-              </th>
-              <th scope="col">Notes</th>
-            </tr>
-          </thead>
-          <tbody>
-            {trip.costs.map((c) => (
-              <tr key={c.id}>
-                <td>{c.category}</td>
-                <td className="num">{money(c.amount)}</td>
-                <td className="muted">{c.notes}</td>
-              </tr>
-            ))}
-            {trip.excursions.length > 0 && (
-              <tr>
-                <td>Excursions</td>
-                <td className="num">{money(m.excursions.cost)}</td>
-                <td className="muted">
-                  {plural(trip.excursions.length, "planned excursion")}, below
-                </td>
-              </tr>
-            )}
-            <tr className="trip-total">
-              <th scope="row">Total estimated cost</th>
-              <td className="num">{money(m.estimated)}</td>
-              <td />
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      {trip.excursions.length > 0 && (
-        <div className="trip-table-wrap">
-          <table className="bill-table trip-table" data-testid="trip-excursions">
-            <caption className="trip-caption">Planned excursions</caption>
-            <thead>
-              <tr>
-                <th scope="col">Excursion</th>
-                <th scope="col" className="num">
-                  Price
-                </th>
-                <th scope="col" className="num">
-                  Discount
-                </th>
-                <th scope="col" className="num">
-                  Your cost
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {trip.excursions.map((x) => (
-                <tr key={x.id}>
-                  <td>
-                    {x.name}
-                    <span className="trip-port">
-                      {[x.port, x.duration].filter(Boolean).join(" · ")}
-                    </span>
-                  </td>
-                  <td className="num">{money(x.listPrice)}</td>
-                  <td className="num">
-                    {x.discount ? `−${money(x.discount)}` : "—"}
-                  </td>
-                  <td className="num">{money(excursionCost(x))}</td>
-                </tr>
-              ))}
-              <tr className="trip-total">
-                <th scope="row">Total</th>
-                <td className="num">{money(m.excursions.list)}</td>
-                <td className="num">
-                  {m.excursions.discount ? `−${money(m.excursions.discount)}` : "—"}
-                </td>
-                <td className="num">{money(m.excursions.cost)}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      )}
-    </details>
   );
 }
 
@@ -713,181 +647,40 @@ function StampsCard({ places, onAdd }) {
 // ---------- Trip form ----------
 
 const amountText = (n) => (n === null || n === undefined ? "" : String(n));
-const blankCost = () => ({
-  key: Math.random(),
-  category: "",
-  amount: "",
-  notes: "",
-});
-const blankExcursion = () => ({
-  key: Math.random(),
-  port: "",
-  name: "",
-  listPrice: "",
-  discount: "",
-  duration: "",
-});
 
+/**
+ * Step 88: Edit trip only has the name, the status and the final cost (after the trip). Everything
+ * else (dates, destination, who's going, budget, costs, activities, notes) is in the trip plan.
+ */
 function TripForm({ trip, onSave, onDelete, onClose }) {
   const editing = Boolean(trip);
   const [f, setF] = useState(() => ({
     name: trip?.name ?? "",
-    destination: trip?.destination ?? "",
-    startDate: trip?.startDate ?? "",
-    endDate: trip?.endDate ?? "",
     status: trip?.status ?? "idea",
-    budget: amountText(trip?.budget),
     finalCost: amountText(trip?.finalCost),
-    companions: trip?.companions ?? "",
-    transport: trip?.transport ?? "",
-    stay: trip?.stay ?? "",
-    nextStep: trip?.nextStep ?? "",
-    notes: trip?.notes ?? "",
   }));
-  const [costs, setCosts] = useState(() =>
-    (trip?.costs ?? []).map((c) => ({
-      ...c,
-      key: c.id,
-      amount: amountText(c.amount),
-    })),
-  );
-  const [excursions, setExcursions] = useState(() =>
-    (trip?.excursions ?? []).map((x) => ({
-      ...x,
-      key: x.id,
-      listPrice: amountText(x.listPrice),
-      discount: x.discount ? amountText(x.discount) : "",
-    })),
-  );
   const [error, setError] = useState("");
   const set = (key) => (e) => {
     setF((old) => ({ ...old, [key]: e.target.value }));
     setError("");
   };
-  const editRow = (setList, key, field) => (e) => {
-    const value = e.target.value;
-    setList((list) =>
-      list.map((r) => (r.key === key ? { ...r, [field]: value } : r)),
-    );
-    setError("");
-  };
-  const num = (t) => {
-    const n = parseAmount(t);
-    return Number.isNaN(n) ? 0 : (n ?? 0);
-  };
-  const estimate =
-    costs.reduce((n, c) => n + num(c.amount), 0) +
-    excursions.reduce(
-      (n, x) => n + Math.max(0, num(x.listPrice) - num(x.discount)),
-      0,
-    );
-
   const submit = (e) => {
     e.preventDefault();
     if (!f.name.trim()) return setError("Please give the trip a name.");
-    if (f.startDate && f.endDate && f.endDate < f.startDate)
-      return setError("The end date is before the start date.");
-    const amounts = [
-      ["Budget", f.budget],
-      ["Final cost", f.finalCost],
-      ...costs.map((c) => [
-        `The amount for "${c.category || "a cost"}"`,
-        c.amount,
-      ]),
-      ...excursions.flatMap((x) => [
-        [`The price of "${x.name || "an excursion"}"`, x.listPrice],
-        [`The discount on "${x.name || "an excursion"}"`, x.discount],
-      ]),
-    ];
-    const bad = amounts.find(([, t]) => Number.isNaN(parseAmount(t)));
-    if (bad) return setError(`${bad[0]} isn't a valid amount.`);
-    if (costs.some((c) => !c.category.trim() && c.amount !== ""))
-      return setError("Each cost needs a category.");
-    if (excursions.some((x) => !x.name.trim() && x.listPrice !== ""))
-      return setError("Each excursion needs a name.");
-    onSave({
-      ...f,
-      startDate: f.startDate || null,
-      endDate: f.endDate || null,
-      budget: parseAmount(f.budget),
-      finalCost: parseAmount(f.finalCost),
-      costs: costs.map((c) => ({
-        id: c.id,
-        category: c.category,
-        amount: parseAmount(c.amount) ?? 0,
-        notes: c.notes,
-      })),
-      excursions: excursions.map((x) => ({
-        id: x.id,
-        port: x.port,
-        name: x.name,
-        listPrice: parseAmount(x.listPrice) ?? 0,
-        discount: parseAmount(x.discount) ?? 0,
-        duration: x.duration,
-      })),
-    });
+    if (Number.isNaN(parseAmount(f.finalCost))) return setError("Final cost isn't a valid amount.");
+    onSave({ name: f.name, status: f.status, finalCost: parseAmount(f.finalCost) });
   };
-
   return (
-    <Modal
-      title={editing ? "Edit trip" : "New trip"}
-      onClose={onClose}
-      width={720}
-      labelledBy="trip-form-title"
-    >
-      <form
-        onSubmit={submit}
-        className="task-form trip-form"
-        noValidate
-        data-testid="trip-form"
-      >
+    <Modal title={editing ? "Edit trip" : "New trip"} onClose={onClose} width={460} labelledBy="trip-form-title">
+      <form onSubmit={submit} className="task-form trip-form" noValidate data-testid="trip-form">
         <label className="field">
           <span className="field-label">Trip name</span>
-          <input
-            type="text"
-            value={f.name}
-            onChange={set("name")}
-            maxLength={200}
-            placeholder="e.g. Spring beach trip"
-            autoFocus={wideScreen()}
-          />
+          <input type="text" value={f.name} onChange={set("name")} maxLength={200} placeholder="e.g. Spring beach trip" autoFocus={wideScreen()} />
         </label>
-        <label className="field">
-          <span className="field-label">Destination (optional)</span>
-          <input
-            type="text"
-            value={f.destination}
-            onChange={set("destination")}
-            maxLength={200}
-            placeholder="e.g. Cozumel · Roatán"
-          />
-        </label>
-        <div className="field-row trip-row-3">
-          <label className="field">
-            <span className="field-label">Start date</span>
-            <input
-              type="date"
-              value={f.startDate}
-              onChange={set("startDate")}
-              aria-label="Start date"
-            />
-          </label>
-          <label className="field">
-            <span className="field-label">End date</span>
-            <input
-              type="date"
-              value={f.endDate}
-              onChange={set("endDate")}
-              aria-label="End date"
-            />
-          </label>
+        <div className="field-row">
           <label className="field">
             <span className="field-label">Status</span>
-            <select
-              value={f.status}
-              onChange={set("status")}
-              aria-label="Status"
-            >
+            <select value={f.status} onChange={set("status")} aria-label="Status">
               {TRIP_STATUSES.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.label}
@@ -895,215 +688,18 @@ function TripForm({ trip, onSave, onDelete, onClose }) {
               ))}
             </select>
           </label>
-        </div>
-        <div className="field-row trip-row-3">
-          <label className="field">
-            <span className="field-label">With</span>
-            <input
-              type="text"
-              value={f.companions}
-              onChange={set("companions")}
-              maxLength={200}
-              placeholder="e.g. Solo"
-              aria-label="Travelling with"
-            />
-          </label>
-          <label className="field">
-            <span className="field-label">Getting there</span>
-            <input
-              type="text"
-              value={f.transport}
-              onChange={set("transport")}
-              maxLength={200}
-              placeholder="e.g. Plane + Cruise"
-              aria-label="Getting there"
-            />
-          </label>
-          <label className="field">
-            <span className="field-label">Staying at</span>
-            <input
-              type="text"
-              value={f.stay}
-              onChange={set("stay")}
-              maxLength={200}
-              placeholder="e.g. Hotel"
-              aria-label="Staying at"
-            />
-          </label>
-        </div>
-
-        <fieldset className="health-group">
-          <legend>Budget</legend>
-          <div className="field-row">
+          {editing && (
             <label className="field">
-              <span className="field-label">Trip budget ($)</span>
-              <input
-                type="text"
-                inputMode="decimal"
-                value={f.budget}
-                onChange={set("budget")}
-                placeholder="0.00"
-                aria-label="Trip budget"
-              />
+              <span className="field-label">Final cost (after the trip)</span>
+              <input type="text" inputMode="decimal" value={f.finalCost} onChange={set("finalCost")} placeholder="0.00" aria-label="Final cost" />
             </label>
-            <label className="field">
-              <span className="field-label">
-                Final cost ($, after the trip)
-              </span>
-              <input
-                type="text"
-                inputMode="decimal"
-                value={f.finalCost}
-                onChange={set("finalCost")}
-                placeholder="0.00"
-                aria-label="Final cost"
-              />
-            </label>
-          </div>
-
-          <div className="trip-lines" data-testid="trip-cost-lines">
-            <p className="trip-lines-title">Costs</p>
-            {costs.map((c) => (
-              <div key={c.key} className="trip-line">
-                <input
-                  type="text"
-                  value={c.category}
-                  onChange={editRow(setCosts, c.key, "category")}
-                  placeholder="Category, e.g. Hotel"
-                  aria-label="Cost category"
-                  maxLength={200}
-                />
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={c.amount}
-                  onChange={editRow(setCosts, c.key, "amount")}
-                  placeholder="0.00"
-                  aria-label="Cost amount"
-                  className="trip-amount"
-                />
-                <input
-                  type="text"
-                  value={c.notes}
-                  onChange={editRow(setCosts, c.key, "notes")}
-                  placeholder="Notes"
-                  aria-label="Cost notes"
-                  maxLength={500}
-                />
-                <button
-                  type="button"
-                  className="icon-button"
-                  onClick={() =>
-                    setCosts((l) => l.filter((r) => r.key !== c.key))
-                  }
-                  aria-label={c.category ? `Remove cost ${c.category}` : 'Remove this cost'}
-                >
-                  <CloseIcon size={14} />
-                </button>
-              </div>
-            ))}
-            <button
-              type="button"
-              className="button button-ghost button-small"
-              onClick={() => setCosts((l) => [...l, blankCost()])}
-            >
-              <PlusIcon size={14} /> Add cost
-            </button>
-          </div>
-
-          <div className="trip-lines" data-testid="trip-excursion-lines">
-            <p className="trip-lines-title">Planned excursions</p>
-            {excursions.map((x) => (
-              <div key={x.key} className="trip-line is-excursion">
-                <input
-                  type="text"
-                  value={x.name}
-                  onChange={editRow(setExcursions, x.key, "name")}
-                  placeholder="Excursion"
-                  aria-label="Excursion"
-                  maxLength={200}
-                />
-                <input
-                  type="text"
-                  value={x.port}
-                  onChange={editRow(setExcursions, x.key, "port")}
-                  placeholder="Port / place"
-                  aria-label="Port"
-                  maxLength={200}
-                />
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={x.listPrice}
-                  onChange={editRow(setExcursions, x.key, "listPrice")}
-                  placeholder="Price"
-                  aria-label="List price"
-                  className="trip-amount"
-                />
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={x.discount}
-                  onChange={editRow(setExcursions, x.key, "discount")}
-                  placeholder="Discount"
-                  aria-label="Discount"
-                  className="trip-amount"
-                />
-                <input
-                  type="text"
-                  value={x.duration}
-                  onChange={editRow(setExcursions, x.key, "duration")}
-                  placeholder="Length"
-                  aria-label="Duration"
-                  maxLength={40}
-                  className="trip-amount"
-                />
-                <button
-                  type="button"
-                  className="icon-button"
-                  onClick={() =>
-                    setExcursions((l) => l.filter((r) => r.key !== x.key))
-                  }
-                  aria-label={x.name ? `Remove excursion ${x.name}` : 'Remove this excursion'}
-                >
-                  <CloseIcon size={14} />
-                </button>
-              </div>
-            ))}
-            <button
-              type="button"
-              className="button button-ghost button-small"
-              onClick={() => setExcursions((l) => [...l, blankExcursion()])}
-            >
-              <PlusIcon size={14} /> Add excursion
-            </button>
-          </div>
-          <p className="field-hint" data-testid="trip-form-estimate">
-            Estimated cost: {money(Math.round(estimate * 100) / 100)}
-            {parseAmount(f.budget) > 0 &&
-              ` · ${parseAmount(f.budget) - estimate >= 0 ? "left" : "over"}: ${money(Math.abs(Math.round((parseAmount(f.budget) - estimate) * 100) / 100))}`}
-          </p>
-        </fieldset>
-
-        <label className="field">
-          <span className="field-label">Next step (optional)</span>
-          <input
-            type="text"
-            value={f.nextStep}
-            onChange={set("nextStep")}
-            maxLength={200}
-            placeholder="e.g. Book the excursions"
-          />
-        </label>
-        <label className="field">
-          <span className="field-label">Notes (optional)</span>
-          <textarea
-            value={f.notes}
-            onChange={set("notes")}
-            rows={2}
-            maxLength={2000}
-          />
-        </label>
+          )}
+        </div>
+        <p className="field-hint trip-form-hint" data-testid="trip-form-hint">
+          {editing
+            ? "Dates, who’s going, flights, hotel, budget and costs are planned in the trip plan."
+            : "Next, the trip plan opens so you can add its dates, flights, hotel, budget and costs."}
+        </p>
         {error && (
           <p className="field-error" role="alert">
             {error}
@@ -1111,19 +707,11 @@ function TripForm({ trip, onSave, onDelete, onClose }) {
         )}
         <div className="modal-actions">
           {editing && (
-            <button
-              type="button"
-              className="button button-danger-ghost form-delete"
-              onClick={onDelete}
-            >
-              Delete
+            <button type="button" className="button button-danger-ghost form-delete" onClick={onDelete}>
+              Delete trip
             </button>
           )}
-          <button
-            type="button"
-            className="button button-ghost"
-            onClick={onClose}
-          >
+          <button type="button" className="button button-ghost" onClick={onClose}>
             Cancel
           </button>
           <button type="submit" className="button button-primary">

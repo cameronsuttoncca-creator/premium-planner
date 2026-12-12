@@ -20226,3 +20226,108 @@ span.of-card-title {
 .itin-drive-status .itin-drive-changed { color: var(--text-muted); }
 .itin-drive-status.is-error { color: var(--danger); }
 @media (max-width: 760px) { .itin-actions { width: 100%; } .itin-actions .button { flex: 1; } }
+
+/* ===================== STEP 88: the trip plan is the source; TP1 trip card ===================== */
+.itin-eyebrow {
+  margin-top: 6px;
+}
+.itin-edit-trip {
+  font-size: inherit;
+  font-weight: 600;
+}
+.itin-budget {
+  max-width: 220px;
+}
+.itin-line.is-cost input[aria-label='Notes'] {
+  flex: 0.8 1 0;
+}
+.itin-act {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) 30px;
+  gap: 8px;
+  align-items: end;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.itin-act > .itin-act-name {
+  grid-column: 1 / span 4;
+  min-width: 0;
+}
+.itin-act > .itin-remove {
+  grid-column: 5;
+  grid-row: 1;
+  align-self: center;
+}
+.itin-act > .itin-booked {
+  align-self: center;
+  margin-top: 18px;
+}
+.trip-plan-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 18px;
+  margin: 10px 0 4px;
+}
+.trip-plan-facts dt {
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.trip-plan-facts dd {
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.trip-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.trip-card-note {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.trip-card-note .text-button {
+  font-size: inherit;
+}
+.trip-plan-button {
+  font-size: 15px;
+  padding: 11px 20px;
+}
+.itin-body span.trip-name {
+  font-size: 17px;
+  font-weight: 700;
+  cursor: default;
+}
+.itin-body span.trip-name:hover {
+  color: var(--text);
+}
+@media (max-width: 760px) {
+  .itin-act {
+    grid-template-columns: 1fr 1fr 30px;
+  }
+  .itin-act > .itin-act-name {
+    grid-column: 1 / span 2;
+  }
+  .itin-act > .itin-remove {
+    grid-column: 3;
+  }
+  .trip-plan-facts {
+    grid-template-columns: 1fr;
+  }
+  .trip-card-foot {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .trip-plan-button {
+    width: 100%;
+    justify-content: center;
+  }
+}

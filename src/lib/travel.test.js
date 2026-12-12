@@ -3,6 +3,7 @@ import {
   isTravelGoal,
   travelGoals,
   applyTravelImport,
+  filledCost,
   normalizeTrip,
   bucketSummary,
   createBucketItem,
@@ -49,7 +50,7 @@ const testTrip = (o = {}) =>
       costs: [
         { category: 'Cruise', amount: 1000 },
         { category: 'Parking', amount: 150.5, notes: 'Lot B' },
-        { category: '', amount: 5 }, // no name: dropped
+        { category: '', amount: 0 }, // a blank row (kept while typing in the trip plan; adds nothing)
       ],
       excursions: [
         { port: 'Port A', name: 'Ruins tour', listPrice: 80, discount: 20, duration: '3.5 hrs' },
@@ -63,7 +64,7 @@ const testTrip = (o = {}) =>
 describe('trips', () => {
   it('adds up costs and excursions like the Trip Costs sheet', () => {
     const t = testTrip()
-    expect(t.costs).toHaveLength(2)
+    expect(t.costs.filter(filledCost)).toHaveLength(2) // Step 88: a blank row is kept, and adds nothing
     expect(tripMoney(t)).toEqual({
       costsTotal: 1150.5,
       excursions: { list: 140, discount: 40, cost: 100 },
@@ -174,7 +175,7 @@ describe('saving and importing', () => {
     expect(plan.bucket.skip).toEqual(['Ride a zip line'])
     const after = applyTravelImport(before, plan, at)
     expect(after.trips.map((t) => [t.name, t.budget])).toEqual([['Test Island Cruise', 3500], ['New trip', null]])
-    expect(after.trips[0].costs).toHaveLength(0) // the file's trip replaces the details, keeping the app's name
+    expect(after.trips[0].costs.filter(filledCost)).toHaveLength(2) // Step 88: only what the file has (the budget) is updated; the plan's costs stay
     expect(after.bucket.map((b) => [b.title, b.status, b.doneOn])).toEqual([['Ride a Zip Line', 'not-started', null], ['Fly first class', 'done', '2025-05-01']])
     expect(after.places).toEqual({ states: ['Texas'], countries: [{ name: 'Mexico', continent: 'North America', territory: false }] })
     const again = planTravelImport(after, file)
@@ -184,11 +185,11 @@ describe('saving and importing', () => {
 
   it('importing a file keeps the itinerary of a trip it updates (Step 87 fix)', () => {
     const file = parseTravelFile(JSON.stringify({ app: 'premium-planner', kind: 'travel', trips: [{ name: 'Test Island Cruise', budget: 3500 }] }))
-    const trip = { ...testTrip(), itinerary: { location: 'Test Island', drive: { fileId: 'doc-12345' } } }
+    const trip = { ...testTrip(), itinerary: { airline: 'Test Air', drive: { fileId: 'doc-12345' } } }
     const before = { ...emptyTravel(), trips: [normalizeTrip(trip)] }
     const after = applyTravelImport(before, planTravelImport(before, file), at)
     expect(after.trips[0].budget).toBe(3500)
-    expect(after.trips[0].itinerary.location).toBe('Test Island')
+    expect(after.trips[0].itinerary.airline).toBe('Test Air')
     expect(after.trips[0].itinerary.drive.fileId).toBe('doc-12345')
   })
 })
@@ -216,7 +217,7 @@ describe('the Travel page as a passport (Step 69)', () => {
     expect(bar.pieces).toEqual([
       { label: 'Hotel', amount: 450.5, kind: 'cost' },
       { label: 'Gas', amount: 80, kind: 'cost' },
-      { label: 'Excursions', amount: 100, kind: 'excursions' },
+      { label: 'Activities', amount: 100, kind: 'excursions' },
       { label: 'Left', amount: 369.5, kind: 'left' },
     ])
     expect([bar.total, bar.budget, bar.left]).toEqual([630.5, 1000, 369.5])

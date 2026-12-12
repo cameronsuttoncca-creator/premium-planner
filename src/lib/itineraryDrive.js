@@ -4,8 +4,7 @@
 // doc. You can move or rename the folder or the doc in Drive and saving keeps working.
 
 import { call } from './googleApi'
-import { filledSections, itineraryTitle, linesOf, longDay, priceTotal, scheduleDays, travelDates } from './itinerary'
-import { formatMoney } from './money'
+import { activityText, filledSections, generalLines, itineraryTitle, linesOf, longDay, planActivities, priceLines, scheduleDays, travelDates } from './itinerary'
 
 const API = 'https://www.googleapis.com/drive/v3/files'
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files'
@@ -24,22 +23,9 @@ const ul = (items) => `<ul>${items.join('')}</ul>`
  */
 export function itineraryHtml(trip, it) {
   const shown = new Set(filledSections(it, trip))
-  const acts = it.activities.filter((a) => a.text)
   const out = [`<h1>${esc(itineraryTitle(trip))}</h1>`, '<p><i>Bold items are booked.</i></p>']
   const section = (name, body) => shown.has(name) && out.push(`<h2><b><i>${name}</i></b></h2>${body}`)
-  section(
-    'General information',
-    ul(
-      [
-        it.location && li(`<b>Location:</b> ${esc(it.location)}`),
-        trip.startDate && li(`<b>Travel dates:</b> ${esc(travelDates(trip))}`),
-        it.airline && li(`<b>Flight airline:</b> ${esc(it.airline)}`),
-        it.hotel && li(`<b>Hotel:</b> ${esc(it.hotel)}`),
-        acts.length && li(`<b>Activities:</b> ${esc(acts.map((a) => a.text).join(', '))}`),
-        it.modes && li(`<b>Mode of transportation:</b> ${esc(it.modes)}`),
-      ].filter(Boolean),
-    ),
-  )
+  section('General information', ul(generalLines(it, trip).map(([k, v]) => li(`<b>${esc(k)}:</b> ${esc(v)}`))))
   section(
     'Transportation',
     ul(it.transport.filter((g) => linesOf(g.lines).length).map((g) => li(`${g.heading ? `<b>${esc(g.heading)}</b>` : ''}${ul(linesOf(g.lines).map((l) => li(esc(l))))}`))),
@@ -68,7 +54,7 @@ export function itineraryHtml(trip, it) {
     'Hotel information',
     ul(
       [
-        li(`Hotel name: ${esc(it.hotel)}`),
+        li(`Hotel name: ${esc(trip.stay.trim())}`),
         trip.startDate && li(`Reservation dates: ${esc(travelDates(trip))}`),
         it.checkIn && li(`Check in time: ${esc(it.checkIn)}`),
         it.checkOut && li(`Check out time: ${esc(it.checkOut)}`),
@@ -76,14 +62,8 @@ export function itineraryHtml(trip, it) {
       ].filter(Boolean),
     ),
   )
-  section(
-    'Prices',
-    ul([
-      ...it.prices.filter((p) => p.name).map((p) => li(`${esc(p.name)}${p.amount !== null ? `: ${formatMoney(p.amount)}` : ''}`, p.booked)),
-      li(`Total = ${formatMoney(priceTotal(it))}`, true),
-    ]),
-  )
-  section('Activities', ul(acts.map((a) => li(esc(a.text), a.booked))))
+  section('Prices', ul(priceLines(trip).map((p) => li(esc(p.text), p.booked))))
+  section('Activities', ul(planActivities(trip).map((x) => li(esc(activityText(x)), x.booked))))
   section(
     'Daily schedule',
     scheduleDays(it, trip)
@@ -91,6 +71,7 @@ export function itineraryHtml(trip, it) {
       .map((d) => `<h3><b><i>${esc(longDay(d.key))}</i></b></h3>${ul(d.items.filter((x) => x.text).map((x) => li(`${x.time ? `${esc(x.time)} – ` : ''}${esc(x.text)}`, x.booked)))}`)
       .join(''),
   )
+  section('Notes', ul(linesOf(trip.notes).map((l) => li(esc(l)))))
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(itineraryTitle(trip))}</title></head><body>${out.join('')}</body></html>`
 }
 

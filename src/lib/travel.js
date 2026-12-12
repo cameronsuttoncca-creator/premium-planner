@@ -3,9 +3,11 @@
 //
 // Saved as data.travel = { trips: [trip], bucket: [item], places: { states: [name], countries: [country] } }
 // trip:    { id, name, destination, startDate, endDate, status, companions, transport, stay, budget,
-//            costs: [{ id, category, amount, notes }],
-//            excursions: [{ id, port, name, listPrice, discount, duration }],
-//            finalCost, nextStep, notes, createdAt, updatedAt }
+//            costs: [{ id, category, amount, notes, booked }],
+//            excursions: [{ id, port, name, listPrice, discount, duration, day, time, booked }],
+//            finalCost, nextStep, notes, itinerary, createdAt, updatedAt }
+// Step 88: the trip plan (the itinerary page) edits all of these except name, status and final
+// cost. Rows can be blank while you type; blank ones are left out wherever they're shown.
 // item:    { id, title, category, priority, status, location, doneOn, notes, createdAt }
 // country: { name, continent, territory }
 
@@ -62,53 +64,96 @@ export const SOVEREIGN_COUNTRIES = 195
 
 // ---------- Trips ----------
 
+// Step 88: rows are kept while blank (so a new row can be typed into), and text the trip plan
+// edits as you type isn't trimmed (trimming would swallow the space between two words).
+const raw_ = (v, max = MAX_TEXT) => (typeof v === 'string' ? v.slice(0, max) : '')
+
 function cleanCost(raw) {
-  const r = raw && typeof raw === 'object' ? raw : {}
-  const category = text(r.category)
-  if (!category) return null
-  return { id: typeof r.id === 'string' && r.id ? r.id : makeId(), category, amount: normalizeAmount(r.amount) ?? 0, notes: text(r.notes, 500) }
+  if (!raw || typeof raw !== 'object') return null
+  return {
+    id: typeof raw.id === 'string' && raw.id ? raw.id : makeId(),
+    category: raw_(raw.category),
+    amount: normalizeAmount(raw.amount) ?? 0,
+    notes: raw_(raw.notes, 500),
+    booked: raw.booked === true,
+  }
 }
 
 function cleanExcursion(raw) {
-  const r = raw && typeof raw === 'object' ? raw : {}
-  const name = text(r.name)
-  if (!name) return null
-  const listPrice = normalizeAmount(r.listPrice) ?? 0
+  if (!raw || typeof raw !== 'object') return null
+  const listPrice = normalizeAmount(raw.listPrice) ?? 0
   return {
-    id: typeof r.id === 'string' && r.id ? r.id : makeId(),
-    port: text(r.port),
-    name,
+    id: typeof raw.id === 'string' && raw.id ? raw.id : makeId(),
+    port: raw_(raw.port),
+    name: raw_(raw.name),
     listPrice,
-    discount: Math.min(normalizeAmount(r.discount) ?? 0, listPrice),
-    duration: text(r.duration, 40),
+    discount: Math.min(normalizeAmount(raw.discount) ?? 0, listPrice),
+    duration: raw_(raw.duration, 40),
+    day: isValidDateKey(raw.day) ? raw.day : null,
+    time: raw_(raw.time, 40),
+    booked: raw.booked === true,
+  }
+}
+
+/** A cost or excursion row with something in it (blank rows are left out of totals and lists). */
+export const filledCost = (c) => Boolean(c.category.trim() || c.amount)
+export const filledExcursion = (x) => Boolean(x.name.trim() || x.listPrice)
+
+/**
+ * Step 88: before, an itinerary kept its own location, hotel, transport, prices and activities.
+ * Now the trip holds them, so move them over once (the itinerary's are newer, so they win).
+ */
+function fromOldItinerary(raw) {
+  const it = raw.itinerary && typeof raw.itinerary === 'object' ? raw.itinerary : {}
+  const costs = (Array.isArray(raw.costs) ? raw.costs : []).map(cleanCost).filter(Boolean)
+  const excursions = (Array.isArray(raw.excursions) ? raw.excursions : []).map(cleanExcursion).filter(Boolean)
+  for (const p of Array.isArray(it.prices) ? it.prices : []) {
+    const name = text(p?.name)
+    if (!name) continue
+    const match = costs.find((c) => same(c.category, name))
+    if (match) match.booked = match.booked || p.booked === true
+    else costs.push(cleanCost({ id: p.id, category: name, amount: p.amount, booked: p.booked }))
+  }
+  for (const a of Array.isArray(it.activities) ? it.activities : []) {
+    const name = text(a?.text)
+    if (name && !excursions.some((x) => same(x.name, name))) excursions.push(cleanExcursion({ id: a.id, name, time: a.time, booked: a.booked }))
+  }
+  return {
+    destination: text(it.location) || raw_(raw.destination),
+    stay: text(it.hotel) || raw_(raw.stay),
+    transport: text(it.modes) || raw_(raw.transport),
+    costs,
+    excursions,
   }
 }
 
 function tripFields(raw) {
   const start = isValidDateKey(raw.startDate) ? raw.startDate : null
   const end = isValidDateKey(raw.endDate) && (!start || raw.endDate >= start) ? raw.endDate : null
+  const moved = fromOldItinerary(raw)
   return {
     name: text(raw.name),
-    destination: text(raw.destination),
+    destination: moved.destination,
     startDate: start,
     endDate: end,
     status: TRIP_STATUS_IDS.includes(raw.status) ? raw.status : 'idea',
-    companions: text(raw.companions),
-    transport: text(raw.transport),
-    stay: text(raw.stay),
+    companions: raw_(raw.companions),
+    transport: moved.transport,
+    stay: moved.stay,
     budget: normalizeAmount(raw.budget),
-    costs: (Array.isArray(raw.costs) ? raw.costs : []).map(cleanCost).filter(Boolean),
-    excursions: (Array.isArray(raw.excursions) ? raw.excursions : []).map(cleanExcursion).filter(Boolean),
+    costs: moved.costs,
+    excursions: moved.excursions,
     finalCost: normalizeAmount(raw.finalCost),
-    nextStep: text(raw.nextStep),
-    notes: text(raw.notes, MAX_NOTES),
+    nextStep: raw_(raw.nextStep),
+    notes: raw_(raw.notes, MAX_NOTES),
     itinerary: normalizeItinerary(raw.itinerary), // Step 86
   }
 }
 
 export function createTrip(raw, now = new Date()) {
   const stamp = now.toISOString()
-  return { id: makeId(), ...tripFields(raw), createdAt: stamp, updatedAt: stamp }
+  const id = typeof raw.id === 'string' && /^[\w-]{4,80}$/.test(raw.id) ? raw.id : makeId() // Step 88: so a new trip's plan can open
+  return { id, ...tripFields(raw), createdAt: stamp, updatedAt: stamp }
 }
 
 export function updateTrip(trip, changes, now = new Date()) {
@@ -133,7 +178,7 @@ export const excursionCost = (x) => cents(x.listPrice - x.discount)
  * leftAtFinal = budget − final cost (once the final cost is known).
  */
 export function tripMoney(trip) {
-  const costsTotal = cents(trip.costs.reduce((n, c) => n + c.amount, 0))
+  const costsTotal = cents(trip.costs.reduce((n, c) => n + c.amount, 0)) // blank rows add 0
   const list = cents(trip.excursions.reduce((n, x) => n + x.listPrice, 0))
   const discount = cents(trip.excursions.reduce((n, x) => n + x.discount, 0))
   const excursions = { list, discount, cost: cents(list - discount) }
@@ -325,7 +370,8 @@ export function parseTravelFile(raw) {
     return { error: 'This file could not be read. Choose a travel import (.json) file.' }
   }
   if (!file || file.app !== 'premium-planner' || file.kind !== 'travel') return { error: 'This is not a Premium Planner travel import file.' }
-  const trips = (Array.isArray(file.trips) ? file.trips : []).filter((t) => t && text(t.name)).map(tripFields)
+  // Step 88: `given` remembers which details the file has, so updating a trip leaves the rest of its plan alone.
+  const trips = (Array.isArray(file.trips) ? file.trips : []).filter((t) => t && text(t.name)).map((t) => ({ ...tripFields(t), given: Object.keys(tripFields({})).filter((k) => k in t) }))
   const bucket = (Array.isArray(file.bucket) ? file.bucket : []).filter((b) => b && text(b.title)).map(bucketFields)
   const places = normalizePlaces(file.places)
   if (trips.length + bucket.length + places.states.length + places.countries.length === 0) return { error: 'This file has nothing to import.' }
@@ -361,8 +407,10 @@ export function planTravelImport(travel, file) {
 /** Apply a planned import. An updated trip keeps its own name and id. */
 export function applyTravelImport(travel, plan, now = new Date()) {
   const changes = new Map(plan.trips.update.map(({ entry, trip }) => [trip.id, entry]))
-  // A file never carries an itinerary, so an updated trip keeps the one it has (Step 87 fix).
-  const trips = travel.trips.map((t) => (changes.has(t.id) ? updateTrip(t, { ...changes.get(t.id), name: t.name, itinerary: t.itinerary }, now) : t))
+  // Step 88: only the details the file has are updated; the rest of the trip plan (and its
+  // itinerary, which a file never has) is kept.
+  const picked = (entry) => Object.fromEntries((entry.given ?? Object.keys(entry)).filter((k) => k !== 'name' && k !== 'itinerary').map((k) => [k, entry[k]]))
+  const trips = travel.trips.map((t) => (changes.has(t.id) ? updateTrip(t, picked(changes.get(t.id)), now) : t))
   return {
     trips: [...trips, ...plan.trips.add.map((e) => createTrip(e, now))],
     bucket: [...travel.bucket, ...plan.bucket.add.map((e) => createBucketItem(e, now))],
@@ -390,8 +438,8 @@ export function tripCostBar(trip) {
   if (m.final !== null) {
     pieces.push({ label: 'Final cost', amount: m.final, kind: 'cost' })
   } else {
-    for (const c of trip.costs) if (c.amount > 0) pieces.push({ label: c.category, amount: c.amount, kind: 'cost' })
-    if (m.excursions.cost > 0) pieces.push({ label: 'Excursions', amount: m.excursions.cost, kind: 'excursions' })
+    for (const c of trip.costs) if (c.amount > 0) pieces.push({ label: c.category.trim() || 'Other', amount: c.amount, kind: 'cost' })
+    if (m.excursions.cost > 0) pieces.push({ label: 'Activities', amount: m.excursions.cost, kind: 'excursions' })
   }
   const total = m.final ?? m.estimated
   const left = m.final !== null ? m.leftAtFinal : m.left

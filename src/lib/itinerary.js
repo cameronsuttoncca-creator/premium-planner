@@ -2,10 +2,13 @@
 // sections in the same order: General information, Transportation, Flight information,
 // Hotel information, Prices, Activities and Daily schedule. Saved on the trip itself.
 // Prices, activities and schedule items can be marked booked; booked ones print in bold.
+// Step 88: the itinerary page is now the "trip plan" and the trip is the one place its details
+// live: destination, dates, who's going, hotel, transport, costs (the Prices) and activities
+// (the trip's excursions) are trip fields. The itinerary keeps only what the trip doesn't have.
 
 import { addDays, daysBetween, fromDateKey, isValidDateKey } from './dates'
-import { normalizeAmount } from './money'
 import { makeId } from './tasks'
+import { formatMoney } from './money'
 
 const MAX = 300
 const MAX_LONG = 2000
@@ -17,12 +20,11 @@ const rows = (v, clean) => (Array.isArray(v) ? v : []).slice(0, MAX_ROWS).map(cl
 const id = (r) => (typeof r?.id === 'string' && r.id ? r.id : makeId())
 const obj = (r) => (r && typeof r === 'object' ? r : null)
 
-export const SECTIONS = ['General information', 'Transportation', 'Flight information', 'Hotel information', 'Prices', 'Activities', 'Daily schedule']
+export const SECTIONS = ['General information', 'Transportation', 'Flight information', 'Hotel information', 'Prices', 'Activities', 'Daily schedule', 'Notes']
 
 const cleanGroup = (r) => obj(r) && { id: id(r), heading: text(r.heading), lines: text(r.lines, MAX_LONG) }
 const cleanFlight = (r) =>
   obj(r) && { id: id(r), date: isValidDateKey(r.date) ? r.date : null, route: text(r.route), depart: text(r.depart, 40), arrive: text(r.arrive, 40), seat: text(r.seat, 40), reservation: text(r.reservation, 60) }
-const cleanPrice = (r) => obj(r) && { id: id(r), name: text(r.name), amount: normalizeAmount(r.amount), booked: r.booked === true }
 const cleanItem = (r) => obj(r) && { id: id(r), time: text(r.time, 40), text: text(r.text), booked: r.booked === true }
 
 /** A clean itinerary, or null when there's none. */
@@ -36,17 +38,12 @@ export function normalizeItinerary(raw) {
     if (items.length) days[key] = items
   }
   return {
-    location: text(r.location),
     airline: text(r.airline),
-    hotel: text(r.hotel),
-    modes: text(r.modes),
     transport: rows(r.transport, cleanGroup),
     flights: rows(r.flights, cleanFlight),
     checkIn: text(r.checkIn, 40),
     checkOut: text(r.checkOut, 40),
     amenities: text(r.amenities, MAX_LONG),
-    prices: rows(r.prices, cleanPrice),
-    activities: rows(r.activities, cleanItem),
     days,
     drive: cleanDrive(r.drive), // Step 87: the Google Doc it was saved to
     updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt : null,
@@ -68,12 +65,9 @@ function cleanDrive(d) {
 /** True when the itinerary changed after it was last saved to Drive. */
 export const changedSinceDrive = (it) => Boolean(it?.drive?.savedAt && it.updatedAt && it.updatedAt > it.drive.savedAt)
 
-/** A new itinerary for a trip: the location, where you're staying and how you're getting there come from the trip. */
+/** A new itinerary: two empty transportation groups to start from. */
 export function newItinerary(trip, now = new Date()) {
   return normalizeItinerary({
-    location: trip.destination,
-    hotel: trip.stay,
-    modes: trip.transport,
     transport: [
       { heading: 'Leaving home', lines: '' },
       { heading: 'Coming home', lines: '' },
@@ -93,8 +87,47 @@ export function scheduleDays(it, trip) {
   return [...keys].sort().map((key) => ({ key, items: it?.days?.[key] ?? [] }))
 }
 
-/** Total of the price lines that have an amount. */
-export const priceTotal = (it) => Math.round((it?.prices ?? []).reduce((n, p) => n + (p.amount ?? 0), 0) * 100) / 100
+/** The trip's cost lines and activities that have something in them (for the page and the Doc). */
+export const planCosts = (trip) => trip.costs.filter((c) => c.category.trim() || c.amount)
+export const planActivities = (trip) => trip.excursions.filter((x) => x.name.trim())
+/** What an activity costs after its discount. */
+export const activityCost = (x) => Math.round((x.listPrice - x.discount) * 100) / 100
+
+/** "Ferry ride – Sat, Mar 13, 10:00 AM (Port B): $45.00" for the page and the Doc. */
+export function activityText(x) {
+  const when = [x.day && fromDateKey(x.day).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }), x.time.trim()].filter(Boolean).join(', ')
+  const extra = [x.port.trim(), x.duration.trim()].filter(Boolean).join(', ')
+  return `${x.name.trim()}${when ? ` – ${when}` : ''}${extra ? ` (${extra})` : ''}${x.listPrice ? `: ${formatMoney(activityCost(x))}` : ''}`
+}
+
+/**
+ * The Prices list: each cost line, then the activities' total, then the total.
+ * [{ key, text, booked }]; the total is always bold, like the Google Docs.
+ */
+export function priceLines(trip) {
+  const lines = planCosts(trip).map((c) => ({ key: c.id, text: `${c.category.trim() || 'Other'}: ${formatMoney(c.amount)}`, booked: c.booked }))
+  const priced = planActivities(trip).filter((x) => x.listPrice)
+  if (priced.length) {
+    const sum = Math.round(priced.reduce((n, x) => n + activityCost(x), 0) * 100) / 100
+    lines.push({ key: 'activities', text: `Activities: ${formatMoney(sum)}`, booked: priced.every((x) => x.booked) })
+  }
+  const total = Math.round((planCosts(trip).reduce((n, c) => n + c.amount, 0) + priced.reduce((n, x) => n + activityCost(x), 0)) * 100) / 100
+  lines.push({ key: 'total', text: `Total = ${formatMoney(total)}${trip.budget !== null ? ` (budget ${formatMoney(trip.budget)})` : ''}`, booked: true })
+  return lines
+}
+
+/** The General information lines: [label, value]. */
+export function generalLines(it, trip) {
+  return [
+    ['Location', trip.destination.trim()],
+    ['Travel dates', trip.startDate ? travelDates(trip) : ''],
+    ["Who's going", trip.companions.trim()],
+    ['Flight airline', it.airline],
+    ['Hotel', trip.stay.trim()],
+    ['Activities', planActivities(trip).map((x) => x.name.trim()).join(', ')],
+    ['Mode of transportation', trip.transport.trim()],
+  ].filter(([, v]) => v)
+}
 
 /** Non-empty lines of a text box. */
 export const linesOf = (s) =>
@@ -116,15 +149,24 @@ export function travelDates(trip) {
 /** Which sections have something in them (for the page and the PDF, empty sections are left out). */
 export function filledSections(it, trip) {
   const has = {
-    'General information': Boolean(it.location || it.airline || it.hotel || it.modes || trip.startDate || it.activities.length),
+    'General information': Boolean(trip.destination.trim() || it.airline || trip.stay.trim() || trip.transport.trim() || trip.companions.trim() || trip.startDate || planActivities(trip).length),
     Transportation: it.transport.some((g) => linesOf(g.lines).length),
     'Flight information': it.flights.some((f) => f.route || f.depart || f.arrive),
-    'Hotel information': Boolean(it.hotel && (it.checkIn || it.checkOut || linesOf(it.amenities).length)),
-    Prices: it.prices.some((p) => p.name),
-    Activities: it.activities.some((a) => a.text),
+    'Hotel information': Boolean(trip.stay.trim() && (it.checkIn || it.checkOut || linesOf(it.amenities).length)),
+    Prices: planCosts(trip).length > 0 || planActivities(trip).some((x) => x.listPrice),
+    Activities: planActivities(trip).length > 0,
     'Daily schedule': scheduleDays(it, trip).some((d) => d.items.some((x) => x.text)),
+    Notes: Boolean(trip.notes.trim()),
   }
   return SECTIONS.filter((s) => has[s])
+}
+
+/** "Mar 12 – 15" style flight line for the trip card: the first flight with a route. */
+export function firstFlight(it) {
+  const f = (it?.flights ?? []).find((x) => x.route.trim())
+  if (!f) return ''
+  const when = [f.date && fromDateKey(f.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), f.depart].filter(Boolean).join(', ')
+  return when ? `${f.route} · ${when}` : f.route
 }
 
 /** The itinerary's file name: "Mar 2027 Seattle Trip Itinerary" */

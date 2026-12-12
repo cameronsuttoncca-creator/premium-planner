@@ -1,14 +1,16 @@
 // A trip's itinerary (Step 86, design IT4 "side by side"): fields on the left, and on the right a
 // live page laid out like the Google Docs itineraries (same sections, same order). Booked prices,
 // activities and schedule items show in bold. "Save as PDF" prints just the page; in the print
-// window, choose "Save as PDF" as the destination. "Save to Drive" (Step 87, design DS1) saves it
+// window, choose "Save as PDF" as the destination. Step 88: this is now the "trip plan", the
+// one place a trip's details are typed in; the trip card on Travel shows what's here. "Save to Drive" (Step 87, design DS1) saves it
 // as a Google Doc in a "Premium Planner Itineraries" folder; saving again updates the same doc.
 
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { formatMoney, parseAmount } from '../lib/money'
 import { makeId } from '../lib/tasks'
-import { changedSinceDrive, filledSections, itineraryTitle, linesOf, longDay, newItinerary, priceTotal, scheduleDays, travelDates } from '../lib/itinerary'
+import { activityText, changedSinceDrive, filledSections, generalLines, itineraryTitle, linesOf, longDay, newItinerary, planActivities, priceLines, scheduleDays, travelDates } from '../lib/itinerary'
+import { TRIP_STATUSES, tripMoney } from '../lib/travel'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { FILE_SCOPE, SignInNeeded } from '../lib/googleApi'
 import { FOLDER_NAME, saveItineraryDoc } from '../lib/itineraryDrive'
@@ -16,7 +18,7 @@ import { CloseIcon, PlusIcon } from './Icons'
 
 const money = (n) => formatMoney(n)
 
-export function ItineraryView({ trip, actions, onBack, google, now = new Date() }) {
+export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now = new Date() }) {
   const narrow = useNarrowScreen()
   const it = trip.itinerary ?? newItinerary(trip, now)
   const latest = useRef(it)
@@ -28,6 +30,21 @@ export function ItineraryView({ trip, actions, onBack, google, now = new Date() 
   const dropRow = (field, rowId) => save({ [field]: it[field].filter((r) => r.id !== rowId) })
   const days = scheduleDays(it, trip)
   const setDay = (key, items) => save({ days: { ...it.days, [key]: items } })
+  // Step 88: trip fields (dates, destination, costs, activities…) are saved on the trip itself,
+  // and the itinerary's time is moved on so "Changed since" shows for Drive.
+  const saveTrip = (changes) => actions.editTrip(trip.id, { ...changes, itinerary: { ...it, updatedAt: new Date().toISOString() } })
+  const setList = (field, rowId, changes) => saveTrip({ [field]: trip[field].map((r) => (r.id === rowId ? { ...r, ...changes } : r)) })
+  const addTo = (field, row) => saveTrip({ [field]: [...trip[field], { id: makeId(), ...row }] })
+  const dropFrom = (field, rowId) => saveTrip({ [field]: trip[field].filter((r) => r.id !== rowId) })
+  const [dateError, setDateError] = useState('')
+  const setDate = (field, value) => {
+    const next = { startDate: trip.startDate, endDate: trip.endDate, [field]: value || null }
+    if (next.startDate && next.endDate && next.endDate < next.startDate) return setDateError('The end date is before the start date.')
+    setDateError('')
+    saveTrip({ [field]: value || null })
+  }
+  const m = tripMoney(trip)
+  const statusLabel = TRIP_STATUSES.find((x) => x.id === trip.status)?.label ?? ''
 
   // Save the first version so the trip shows "Itinerary started" even before you type.
   useEffect(() => {
@@ -76,10 +93,18 @@ export function ItineraryView({ trip, actions, onBack, google, now = new Date() 
           <button type="button" className="text-button itin-back" onClick={onBack}>
             ‹ Back to Travel
           </button>
-          <h1>Itinerary</h1>
-          <p className="subtitle">
-            {trip.name}
-            {trip.startDate ? ` · ${travelDates(trip)}` : ''}
+          <p className="eyebrow itin-eyebrow">Trip plan</p>
+          <h1>{trip.name}</h1>
+          <p className="subtitle" data-testid="plan-subtitle">
+            {[statusLabel, trip.startDate && travelDates(trip), trip.budget !== null && `budget ${money(trip.budget)}`].filter(Boolean).join(' · ')}
+            {onEditTrip && (
+              <>
+                {' · '}
+                <button type="button" className="text-button itin-edit-trip" onClick={onEditTrip}>
+                  Edit trip
+                </button>
+              </>
+            )}
           </p>
         </div>
         <div className="itin-actions">
@@ -95,19 +120,27 @@ export function ItineraryView({ trip, actions, onBack, google, now = new Date() 
 
       <div className="itin-layout">
         <div className="itin-fields">
+          <section className="dash-card itin-card" aria-labelledby="itin-basics">
+            <h2 id="itin-basics" className="card-title">Trip basics</h2>
+            <div className="field-row">
+              <Text label="Start date" type="date" value={trip.startDate ?? ''} onChange={(v) => setDate('startDate', v)} />
+              <Text label="End date" type="date" value={trip.endDate ?? ''} onChange={(v) => setDate('endDate', v)} />
+            </div>
+            {dateError && <p className="field-error" role="alert">{dateError}</p>}
+            <div className="field-row">
+              <Text label="Destination" value={trip.destination} onChange={(v) => saveTrip({ destination: v })} placeholder="City, state or ports" />
+              <Text label="Who's going" value={trip.companions} onChange={(v) => saveTrip({ companions: v })} placeholder="e.g. Solo, or names" />
+            </div>
+          </section>
+
           <section className="dash-card itin-card" aria-labelledby="itin-general">
             <h2 id="itin-general" className="card-title">General information</h2>
             <div className="field-row">
-              <Text label="Location" value={it.location} onChange={(v) => save({ location: v })} />
-              <div className="field">
-                <span className="field-label">Travel dates</span>
-                <p className="itin-fixed">{trip.startDate ? travelDates(trip) : 'Add dates on the trip'}</p>
-              </div>
               <Text label="Flight airline" value={it.airline} onChange={(v) => save({ airline: v })} />
-              <Text label="Hotel" value={it.hotel} onChange={(v) => save({ hotel: v })} />
+              <Text label="Hotel" value={trip.stay} onChange={(v) => saveTrip({ stay: v })} placeholder="Where you're staying" />
             </div>
-            <Text label="Mode of transportation" value={it.modes} onChange={(v) => save({ modes: v })} placeholder="Plane, train, Uber…" />
-            <p className="field-hint itin-hint">Activities come from the Activities section below.</p>
+            <Text label="Mode of transportation" value={trip.transport} onChange={(v) => saveTrip({ transport: v })} placeholder="Plane, train, Uber…" />
+            <p className="field-hint itin-hint">Location, dates and who's going come from Trip basics; activities from Activities &amp; excursions.</p>
           </section>
 
           <section className="dash-card itin-card" aria-labelledby="itin-transport">
@@ -150,35 +183,56 @@ export function ItineraryView({ trip, actions, onBack, google, now = new Date() 
               <span className="field-label">Amenities (one per line)</span>
               <textarea rows={3} value={it.amenities} onChange={(e) => save({ amenities: e.target.value })} />
             </label>
-            <p className="field-hint itin-hint">The hotel name and dates come from General information and the trip.</p>
+            <p className="field-hint itin-hint">The hotel name comes from General information, and the dates from Trip basics.</p>
           </section>
 
           <section className="dash-card itin-card" aria-labelledby="itin-prices">
-            <h2 id="itin-prices" className="card-title">Prices</h2>
-            {it.prices.map((p) => (
-              <div key={p.id} className="itin-line" data-testid="itin-price">
-                <input type="text" aria-label="What" value={p.name} placeholder="Flights" onChange={(e) => setRow('prices', p.id, { name: e.target.value })} />
-                <Amount value={p.amount} onChange={(amount) => setRow('prices', p.id, { amount })} />
-                <Booked on={p.booked} onChange={(booked) => setRow('prices', p.id, { booked })} />
-                <Remove label={`Remove ${p.name || 'price'}`} onClick={() => dropRow('prices', p.id)} />
+            <h2 id="itin-prices" className="card-title">Costs &amp; budget</h2>
+            <label className="field itin-budget">
+              <span className="field-label">Trip budget</span>
+              <Amount label="Trip budget" value={trip.budget} onChange={(budget) => saveTrip({ budget })} />
+            </label>
+            {trip.costs.map((c) => (
+              <div key={c.id} className="itin-line is-cost" data-testid="itin-price">
+                <input type="text" aria-label="What" value={c.category} placeholder="Flights" maxLength={200} onChange={(e) => setList('costs', c.id, { category: e.target.value })} />
+                <Amount value={c.amount || null} onChange={(amount) => setList('costs', c.id, { amount: amount ?? 0 })} />
+                <input type="text" aria-label="Notes" value={c.notes} placeholder="Notes" maxLength={500} onChange={(e) => setList('costs', c.id, { notes: e.target.value })} />
+                <Booked on={c.booked} onChange={(booked) => setList('costs', c.id, { booked })} />
+                <Remove label={`Remove ${c.category.trim() || 'cost'}`} onClick={() => dropFrom('costs', c.id)} />
               </div>
             ))}
             <div className="itin-foot">
-              <Add onClick={() => addRow('prices', { name: '', amount: null, booked: false })}>Add a price</Add>
-              <span data-testid="itin-total">Total {money(priceTotal(it))}</span>
+              <Add onClick={() => addTo('costs', { category: '', amount: 0, notes: '', booked: false })}>Add a cost</Add>
+              <span data-testid="itin-total">
+                Planned {money(m.estimated)}
+                {m.left !== null && (m.left < 0 ? <b className="tone-danger"> · {money(-m.left)} over</b> : <b className="tone-success"> · {money(m.left)} left</b>)}
+              </span>
             </div>
+            <p className="field-hint itin-hint">Activities with a price are added in too.</p>
           </section>
 
           <section className="dash-card itin-card" aria-labelledby="itin-acts">
-            <h2 id="itin-acts" className="card-title">Activities</h2>
-            {it.activities.map((a) => (
-              <div key={a.id} className="itin-line is-act" data-testid="itin-activity">
-                <input type="text" aria-label="Activity" value={a.text} placeholder="Museum visit" onChange={(e) => setRow('activities', a.id, { text: e.target.value })} />
-                <Booked on={a.booked} onChange={(booked) => setRow('activities', a.id, { booked })} />
-                <Remove label={`Remove ${a.text || 'activity'}`} onClick={() => dropRow('activities', a.id)} />
+            <h2 id="itin-acts" className="card-title">Activities &amp; excursions</h2>
+            {trip.excursions.map((x) => (
+              <div key={x.id} className="itin-act" data-testid="itin-activity">
+                <input type="text" className="itin-act-name" aria-label="Activity" value={x.name} placeholder="Museum visit" maxLength={200} onChange={(e) => setList('excursions', x.id, { name: e.target.value })} />
+                <Text label="Day" type="date" value={x.day ?? ''} onChange={(v) => setList('excursions', x.id, { day: v || null })} />
+                <Text label="Time" value={x.time} onChange={(v) => setList('excursions', x.id, { time: v })} placeholder="10:00 AM" />
+                <Text label="Place" value={x.port} onChange={(v) => setList('excursions', x.id, { port: v })} placeholder="Port or area" />
+                <Text label="Length" value={x.duration} onChange={(v) => setList('excursions', x.id, { duration: v })} placeholder="3 hours" />
+                <label className="field">
+                  <span className="field-label">Price</span>
+                  <Amount label="Price" value={x.listPrice || null} onChange={(v) => setList('excursions', x.id, { listPrice: v ?? 0, discount: Math.min(x.discount, v ?? 0) })} />
+                </label>
+                <label className="field">
+                  <span className="field-label">Discount</span>
+                  <Amount label="Discount" value={x.discount || null} onChange={(v) => setList('excursions', x.id, { discount: v ?? 0 })} />
+                </label>
+                <Booked on={x.booked} onChange={(booked) => setList('excursions', x.id, { booked })} />
+                <Remove label={`Remove ${x.name.trim() || 'activity'}`} onClick={() => dropFrom('excursions', x.id)} />
               </div>
             ))}
-            <Add onClick={() => addRow('activities', { time: '', text: '', booked: false })}>Add an activity</Add>
+            <Add onClick={() => addTo('excursions', { name: '', port: '', listPrice: 0, discount: 0, duration: '', day: null, time: '', booked: false })}>Add an activity</Add>
           </section>
 
           <section className="dash-card itin-card" aria-labelledby="itin-days">
@@ -198,6 +252,16 @@ export function ItineraryView({ trip, actions, onBack, google, now = new Date() 
                 <Add onClick={() => setDay(d.key, [...d.items, { id: makeId(), time: '', text: '', booked: false }])}>Add a time</Add>
               </div>
             ))}
+          </section>
+
+          <section className="dash-card itin-card" aria-labelledby="itin-notes">
+            <h2 id="itin-notes" className="card-title">Notes</h2>
+            <Text label="Next step" value={trip.nextStep} onChange={(v) => saveTrip({ nextStep: v })} placeholder="e.g. Book the excursions" />
+            <label className="field">
+              <span className="field-label">Notes</span>
+              <textarea rows={3} value={trip.notes} maxLength={2000} onChange={(e) => saveTrip({ notes: e.target.value })} />
+            </label>
+            <p className="field-hint itin-hint">The next step shows on the trip card.</p>
           </section>
         </div>
 
@@ -220,7 +284,6 @@ export function ItineraryView({ trip, actions, onBack, google, now = new Date() 
 /** The printed page, laid out like the Google Docs itineraries. Empty sections are left out. */
 export function ItineraryPage({ trip, it, print = false }) {
   const shown = new Set(filledSections(it, trip))
-  const acts = it.activities.filter((a) => a.text)
   const b = (on) => (on ? 'is-booked' : undefined)
   return (
     <article className="itin-paper" data-testid={print ? undefined : 'itin-page'}>
@@ -232,12 +295,11 @@ export function ItineraryPage({ trip, it, print = false }) {
         <section>
           <h2>General information</h2>
           <ul>
-            {it.location && <li><b>Location:</b> {it.location}</li>}
-            {trip.startDate && <li><b>Travel dates:</b> {travelDates(trip)}</li>}
-            {it.airline && <li><b>Flight airline:</b> {it.airline}</li>}
-            {it.hotel && <li><b>Hotel:</b> {it.hotel}</li>}
-            {acts.length > 0 && <li><b>Activities:</b> {acts.map((a) => a.text).join(', ')}</li>}
-            {it.modes && <li><b>Mode of transportation:</b> {it.modes}</li>}
+            {generalLines(it, trip).map(([k, v]) => (
+              <li key={k}>
+                <b>{k}:</b> {v}
+              </li>
+            ))}
           </ul>
         </section>
       )}
@@ -293,7 +355,7 @@ export function ItineraryPage({ trip, it, print = false }) {
         <section>
           <h2>Hotel information</h2>
           <ul>
-            <li>Hotel name: {it.hotel}</li>
+            <li>Hotel name: {trip.stay.trim()}</li>
             {trip.startDate && <li>Reservation dates: {travelDates(trip)}</li>}
             {it.checkIn && <li>Check in time: {it.checkIn}</li>}
             {it.checkOut && <li>Check out time: {it.checkOut}</li>}
@@ -315,15 +377,11 @@ export function ItineraryPage({ trip, it, print = false }) {
         <section>
           <h2>Prices</h2>
           <ul>
-            {it.prices
-              .filter((p) => p.name)
-              .map((p) => (
-                <li key={p.id} className={b(p.booked)}>
-                  {p.name}
-                  {p.amount !== null ? `: ${money(p.amount)}` : ''}
-                </li>
-              ))}
-            <li className="is-booked">Total = {money(priceTotal(it))}</li>
+            {priceLines(trip).map((p) => (
+              <li key={p.key} className={b(p.booked)}>
+                {p.text}
+              </li>
+            ))}
           </ul>
         </section>
       )}
@@ -332,9 +390,9 @@ export function ItineraryPage({ trip, it, print = false }) {
         <section>
           <h2>Activities</h2>
           <ul>
-            {acts.map((a) => (
-              <li key={a.id} className={b(a.booked)}>
-                {a.text}
+            {planActivities(trip).map((x) => (
+              <li key={x.id} className={b(x.booked)}>
+                {activityText(x)}
               </li>
             ))}
           </ul>
@@ -363,6 +421,17 @@ export function ItineraryPage({ trip, it, print = false }) {
             ))}
         </section>
       )}
+
+      {shown.has('Notes') && (
+        <section>
+          <h2>Notes</h2>
+          <ul>
+            {linesOf(trip.notes).map((l, i) => (
+              <li key={i}>{l}</li>
+            ))}
+          </ul>
+        </section>
+      )}
     </article>
   )
 }
@@ -377,12 +446,12 @@ function Text({ label, value, onChange, type = 'text', placeholder }) {
 }
 
 /** An amount box that keeps what you type until you leave it. */
-function Amount({ value, onChange }) {
+function Amount({ value, onChange, label = 'Amount' }) {
   return (
     <input
       type="text"
       inputMode="decimal"
-      aria-label="Amount"
+      aria-label={label}
       placeholder="$0.00"
       defaultValue={value === null ? '' : String(value)}
       onBlur={(e) => {

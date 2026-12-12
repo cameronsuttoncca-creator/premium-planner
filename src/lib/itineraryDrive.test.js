@@ -1,13 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FOLDER_NAME, itineraryHtml, multipart, saveItineraryDoc } from './itineraryDrive'
 import { changedSinceDrive, normalizeItinerary } from './itinerary'
+import { normalizeTrip } from './travel'
 
-const trip = { id: 't1', name: 'Test Trip', destination: 'Test City', startDate: '2027-03-12', endDate: '2027-03-13' }
-const it1 = normalizeItinerary({
-  location: 'Test City <Old Town>',
-  prices: [{ name: 'Hotel', amount: 100, booked: true }, { name: 'Food', amount: 50 }],
-  days: { '2027-03-12': [{ time: '9:00 AM', text: 'Museum', booked: true }] },
+const trip = normalizeTrip({
+  id: 't1',
+  name: 'Test Trip',
+  destination: 'Test City <Old Town>',
+  startDate: '2027-03-12',
+  endDate: '2027-03-13',
+  costs: [{ category: 'Hotel', amount: 100, booked: true }, { category: 'Food', amount: 50 }],
 })
+const it1 = normalizeItinerary({ days: { '2027-03-12': [{ time: '9:00 AM', text: 'Museum', booked: true }] } })
 
 describe('itineraries in Google Drive (Step 87)', () => {
   afterEach(() => vi.unstubAllGlobals())
