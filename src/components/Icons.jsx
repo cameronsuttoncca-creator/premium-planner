@@ -205,6 +205,12 @@ export const BookIcon = (p) => (
   </Icon>
 )
 
+export const RecipeIcon = (p) => (
+  <Icon {...p}>
+    <path d="M6 3v7a3 3 0 0 0 6 0V3M9 3v18M17 3c-2 2-2.5 5-2.5 7.5S15.5 13 17 13v8" />
+  </Icon>
+)
+
 export const PaycheckIcon = (p) => (
   <Icon {...p}>
     <rect x="3" y="6" width="18" height="12" rx="2" />

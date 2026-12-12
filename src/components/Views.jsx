@@ -16,6 +16,7 @@ import { parseDatesFile, planDatesImport, remindersFor } from '../lib/importantD
 import { parseChoresFile, planChoresImport } from '../lib/chores'
 import { parseTravelFile, planTravelImport } from '../lib/travel'
 import { parseBooksFile, planBooksImport } from '../lib/books'
+import { normalizeRecipes, parseRecipesFile, planRecipesImport } from '../lib/recipes'
 import { TravelImportDialog } from './Travel'
 import { describeRepeat } from '../lib/repeat'
 import { parseBillsFile, planBillsImport } from '../lib/bills'
@@ -372,7 +373,14 @@ function booksMessage({ add, update, goals }) {
   return `${parts.join(' ')}. Nothing is removed.${years.length ? ` Reading goal ${years.join(', ')}.` : ''}`
 }
 
-export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, onImportTravel, onImportBooks, categoryActions, syncCard, installCard, workoutCard }) {
+/** The recipes import confirm message (Step 91). */
+function recipesMessage({ add, update, usePlan }) {
+  const parts = [`This adds ${plural(add.length, 'recipe', 'recipes')}`]
+  if (update.length) parts.push(`and updates ${plural(update.length, 'recipe', 'recipes')} already in the app with the same name (keeping your stars and notes)`)
+  return `${parts.join(' ')}. Nothing is removed.${usePlan ? ' Your empty meal plan gets the file’s sample week.' : ''}`
+}
+
+export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, onImportTravel, onImportBooks, onImportRecipes, categoryActions, syncCard, installCard, workoutCard }) {
   const [nameDraft, setNameDraft] = useState(data.settings.name)
   const [message, setMessage] = useState(null)
   const [pendingImport, setPendingImport] = useState(null)
@@ -386,6 +394,8 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
   const travelInput = useRef(null)
   const booksInput = useRef(null)
   const [booksImport, setBooksImport] = useState(null) // { file, plan }
+  const recipesInput = useRef(null)
+  const [recipesImport, setRecipesImport] = useState(null) // { file, plan }
   const [travelImport, setTravelImport] = useState(null) // { file, plan }
   const folds = useFolds(SETTINGS_FOLD_KEY, SETTINGS_FOLDED_AT_FIRST)
   const narrow = useNarrowScreen()
@@ -433,6 +443,15 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
     const result = parseBooksFile(await file.text())
     if (result.error) return setMessage({ tone: 'danger', text: result.error })
     setBooksImport({ file: result, plan: planBooksImport(data.books ?? { items: [], goals: {} }, result) })
+  }
+
+  const chooseRecipesFile = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    const result = parseRecipesFile(await file.text())
+    if (result.error) return setMessage({ tone: 'danger', text: result.error })
+    setRecipesImport({ file: result, plan: planRecipesImport(data.recipes ?? normalizeRecipes(null), result) })
   }
 
   const saveName = (e) => {
@@ -603,6 +622,16 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
         }
       />
       <input ref={booksInput} type="file" accept="application/json,.json" onChange={chooseBooksFile} hidden data-testid="books-import-input" />
+      <SettingsRow
+        title="Import recipes"
+        note="Your cookbook: recipes with nutrition, steps, storage and swaps, and a sample week for the meal plan."
+        control={
+          <button type="button" className="button button-ghost button-small" onClick={() => recipesInput.current?.click()}>
+            Import recipes…
+          </button>
+        }
+      />
+      <input ref={recipesInput} type="file" accept="application/json,.json" onChange={chooseRecipesFile} hidden data-testid="recipes-import-input" />
     </SettingsGroup>
   )
 
@@ -709,6 +738,22 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
             onImportBooks(booksImport.file)
             setBooksImport(null)
             setMessage({ tone: 'success', text: `Books imported: ${add.length} added, ${update.length} updated.` })
+          }}
+        />
+      )}
+
+      {recipesImport && (
+        <ConfirmDialog
+          title="Import recipes?"
+          message={recipesMessage(recipesImport.plan)}
+          confirmLabel="Import recipes"
+          danger={false}
+          onCancel={() => setRecipesImport(null)}
+          onConfirm={() => {
+            const { add, update } = recipesImport.plan
+            onImportRecipes(recipesImport.file)
+            setRecipesImport(null)
+            setMessage({ tone: 'success', text: `Recipes imported: ${add.length} added, ${update.length} updated.` })
           }}
         />
       )}

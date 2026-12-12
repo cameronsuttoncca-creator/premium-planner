@@ -678,7 +678,7 @@ await step('Settings: save name and it appears in the greeting', async () => {
   assert.ok(nameBox.x > nameRow.x + nameRow.width / 2, 'the control sits on the right of its row')
   assert.deepEqual(
     await page.getByRole('region', { name: 'Your data' }).locator('.setting-title').allTextContents(),
-    ['Download a backup', 'Restore from a backup', 'Import bills', 'Import important dates', 'Import chores', 'Import travel', 'Import books'],
+    ['Download a backup', 'Restore from a backup', 'Import bills', 'Import important dates', 'Import chores', 'Import travel', 'Import books', 'Import recipes'],
   )
   await page.setViewportSize({ width: 1600, height: 900 })
   await page.screenshot({ path: `${OUT}/100-settings-wide.png` })
@@ -1426,7 +1426,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByRole('heading', { name: 'Habits & Routines', level: 1 }).waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 21)
+  assert.equal((await stored()).version, 22)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -2928,7 +2928,7 @@ await step('Travel: finishing a trip with its final cost moves it to Past and sh
 })
 
 await step('Bucket List (its own page under Life): add goals, tick one done (records today), and the numbers update', async () => {
-  assert.deepEqual(await page.getByRole('group', { name: 'Life' }).locator('.nav-item').allTextContents(), ['Health', 'Travel', 'Bucket List', 'Books', 'Settings'])
+  assert.deepEqual(await page.getByRole('group', { name: 'Life' }).locator('.nav-item').allTextContents(), ['Health', 'Travel', 'Bucket List', 'Books', 'Recipes', 'Settings'])
   assert.deepEqual(await page.locator('.finance-tabs button').allTextContents(), ['Trips', 'Places'], 'Travel no longer has a bucket list tab')
   await goTo('Bucket List')
   await page.getByRole('heading', { name: 'Bucket List', level: 1 }).waitFor()
@@ -5432,6 +5432,162 @@ await step('Book covers (Step 90): ISBN field, list thumbnails, Covers grid with
   await page.unroute('https://covers.openlibrary.org/**', { behavior: 'ignoreErrors' })
   await page.unroute('https://openlibrary.org/search.json**', { behavior: 'ignoreErrors' })
   await page.reload()
+  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+})
+
+await step('Recipes (Step 91): import, list and page, star and notes, grocery list, meal plan, cooking mode, add/edit/delete, phone screens', async () => {
+  await goSettings()
+  await page.getByTestId('recipes-import-input').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"premium-planner","kind":"books"}') })
+  await page.getByText('This is not a Premium Planner recipes import file.').waitFor()
+  const file = {
+    app: 'premium-planner',
+    kind: 'recipes',
+    recipes: [
+      {
+        name: 'Test Pepper Chicken', section: 'dinner', summary: 'A made-up test recipe.', prepMin: 10, cookMin: 20, serves: '4', difficulty: 'easy',
+        calories: 410, protein: 46, carbs: 6, fat: 22, ingredients: ['For the chicken:', '1 lb chicken breasts', '1 tbsp olive oil', '1 lemon, sliced'],
+        steps: ['Heat the oven.', 'Season the chicken.', 'Bake until done.'], storage: 'Fridge up to 4 days.', reheating: 'Microwave 1 minute.',
+        swaps: ['Use thighs.'], tip: 'Rest it before slicing.', freezerLife: '3 months', freezerReheat: 'Thaw overnight',
+      },
+      { name: 'Test Oat Jars', section: 'breakfast', prepMin: 5, calories: 300, protein: 12, ingredients: ['1/2 cup rolled oats', '1 tbsp olive oil'], steps: ['Mix.', 'Chill.'] },
+    ],
+    plan: { mon: { breakfast: { recipe: 'Test Oat Jars', text: 'Test Oat Jars' }, snack: { recipe: null, text: 'Apple + almonds' } } },
+  }
+  await page.getByTestId('recipes-import-input').setInputFiles({ name: 'recipes.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) })
+  const dialog = page.getByRole('dialog')
+  assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
+  await dialog.getByRole('button', { name: 'Import recipes' }).click()
+  await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
+  assert.equal((await stored()).version, 22)
+
+  await goTo('Recipes')
+  await page.getByRole('heading', { name: 'Recipes', level: 1 }).waitFor()
+  assert.equal(await page.getByTestId('recipes-subtitle').textContent(), '2 recipes')
+  // Breakfast comes first, and the first recipe is open.
+  assert.deepEqual(await page.locator('.recipe-item-name').allTextContents(), ['Test Oat Jars', 'Test Pepper Chicken'])
+  await page.getByTestId('recipe-item').filter({ hasText: 'Test Pepper Chicken' }).click()
+  const pg = page.getByTestId('recipe-page')
+  await pg.getByRole('heading', { name: 'Test Pepper Chicken' }).waitFor()
+  assert.match(await pg.getByTestId('recipe-facts').innerText(), /^Prep 10 min · Cook 20 min · Total 30 min · Serves 4 · Easy\s*❄ Freezes 3 months$/)
+  assert.deepEqual(await pg.getByTestId('recipe-nutrition').locator('dd').allTextContents(), ['410', '46 g', '6 g', '22 g'])
+  assert.equal(await pg.locator('.recipe-ing-heading').textContent(), 'For the chicken')
+  assert.equal(await pg.locator('.recipe-steps li').count(), 3)
+  assert.match(await pg.getByTestId('recipe-freezer').textContent(), /keeps 3 months\. Thaw overnight\./)
+  // Ticking an ingredient crosses it off (not saved).
+  await pg.getByLabel('1 tbsp olive oil').check()
+  assert.equal(await pg.locator('label.is-ticked').count(), 1)
+  // Star and notes are saved.
+  await pg.getByRole('button', { name: 'Add to favourites' }).click()
+  await pg.getByRole('button', { name: 'Favourite', exact: true }).waitFor()
+  await pg.getByLabel('Your notes').fill('Extra lemon')
+  let rec = (await stored()).recipes.items.find((r) => r.name === 'Test Pepper Chicken')
+  assert.equal(rec.favorite, true)
+  assert.equal(rec.notes, 'Extra lemon')
+  // Filters: favourites, high protein, search by ingredient.
+  await page.getByRole('group', { name: 'Show recipes' }).getByRole('button', { name: /Favourites/ }).click()
+  assert.deepEqual(await page.locator('.recipe-item-name').allTextContents(), ['Test Pepper Chicken'])
+  await page.getByRole('group', { name: 'Show recipes' }).getByRole('button', { name: /Favourites/ }).click()
+  await page.getByLabel('Search recipes').fill('oats')
+  assert.deepEqual(await page.locator('.recipe-item-name').allTextContents(), ['Test Oat Jars'])
+  await page.getByLabel('Search recipes').fill('')
+
+  // Grocery list: add a recipe, then the week's meals; the shared olive oil is listed once.
+  await pg.getByRole('button', { name: 'Add to grocery list' }).click()
+  await page.getByText('3 items added to your grocery list.').waitFor()
+  await page.getByRole('button', { name: /Grocery list \(3\)/ }).click()
+  const gp = page.getByTestId('grocery-pane')
+  assert.deepEqual(await gp.locator('.grocery-text').allTextContents(), ['1 lemon', '1 lb chicken breasts', '1 tbsp olive oil'])
+  await gp.getByRole('button', { name: "Add this week's meals (1 recipe)" }).click()
+  await page.getByText('1 item added to your grocery list.').waitFor()
+  assert.equal(await gp.getByTestId('grocery-item').count(), 4)
+  await gp.getByLabel('Add a grocery item').fill('Paper towels')
+  await gp.getByLabel('Add a grocery item').press('Enter')
+  await gp.getByTestId('grocery-item').filter({ hasText: 'Paper towels' }).waitFor()
+  await gp.getByTestId('grocery-item').filter({ hasText: '1 lemon' }).getByRole('checkbox').check()
+  await gp.getByText('1 of 5 ticked').waitFor()
+  await gp.getByRole('button', { name: 'Clear ticked' }).click()
+  assert.equal((await stored()).recipes.grocery.length, 4)
+
+  // Meal plan: the sample week came in; typing a recipe's name links it, other text stays text.
+  await page.getByRole('button', { name: 'Meal plan' }).click()
+  const pp = page.getByTestId('plan-pane')
+  assert.equal(await pp.getByLabel('Mon Breakfast').inputValue(), 'Test Oat Jars')
+  assert.equal(await pp.getByLabel('Mon Snack').inputValue(), 'Apple + almonds')
+  await pp.getByLabel('Tue Dinner').fill('test pepper chicken')
+  await pp.getByLabel('Tue Dinner').press('Enter')
+  await pp.getByRole('button', { name: 'Open Test Pepper Chicken' }).waitFor()
+  await pp.getByLabel('Wed Lunch').fill('Leftovers')
+  await pp.getByLabel('Wed Lunch').press('Enter')
+  const plan = (await stored()).recipes.plan
+  assert.equal(plan.tue.dinner.recipeId, rec.id)
+  assert.deepEqual(plan.wed.lunch, { recipeId: null, text: 'Leftovers' })
+  assert.match(await pp.getByTestId('plan-summary').textContent(), /^4 of 28 meals planned · about 355 cal and 29 g protein a day from recipes$/)
+  await pp.getByRole('button', { name: 'Open Test Pepper Chicken' }).click()
+
+  // Cooking mode: one step at a time; Done closes it.
+  await pg.getByRole('button', { name: 'Start cooking' }).click()
+  const cook = page.getByTestId('cooking-mode')
+  await cook.getByText('Heat the oven.').waitFor()
+  await cook.getByRole('button', { name: 'Next step →' }).click()
+  await cook.getByText('Season the chicken.').waitFor()
+  await page.keyboard.press('ArrowRight')
+  await cook.getByText('Bake until done.').waitFor()
+  await cook.getByText('Step 3 of 3').waitFor()
+  await cook.getByRole('button', { name: 'Done ✓' }).click()
+  await cook.waitFor({ state: 'detached' })
+
+  // Add: a name is needed and can't repeat; numbers must be numbers; total = prep + cook.
+  await page.getByRole('button', { name: 'Add recipe' }).first().click()
+  const form = page.getByTestId('recipe-form')
+  await form.getByRole('button', { name: 'Add recipe' }).click()
+  await form.getByText('Please give the recipe a name.').waitFor()
+  await form.getByLabel('Name').fill('Test Oat Jars')
+  await form.getByRole('button', { name: 'Add recipe' }).click()
+  await form.getByText('You already have a recipe with this name.').waitFor()
+  await form.getByLabel('Name').fill('Test Side Salad')
+  await form.getByLabel('Section').selectOption('sides')
+  await form.getByLabel('Prep (min)').fill('8')
+  await form.getByLabel('Cook (min)').fill('2')
+  await form.getByLabel('Calories').fill('-3')
+  await form.getByRole('button', { name: 'Add recipe' }).click()
+  await form.getByText('Calories must be a number (0 or more).').waitFor()
+  await form.getByLabel('Calories').fill('120')
+  await form.getByLabel('Ingredients (one per line)').fill('2 cups lettuce\n1 tomato')
+  await form.getByLabel('Steps (one per line)').fill('Toss.')
+  await form.getByRole('button', { name: 'Add recipe' }).click()
+  await pg.getByRole('heading', { name: 'Test Side Salad' }).waitFor()
+  assert.equal(await pg.getByTestId('recipe-facts').innerText(), 'Prep 8 min · Cook 2 min · Total 10 min')
+  // Edit, then delete: the meal plan keeps a deleted recipe's name as text.
+  await pg.getByRole('button', { name: 'Edit' }).click()
+  await form.getByLabel('Serves').fill('2')
+  await form.getByRole('button', { name: 'Save' }).click()
+  await pg.getByText(/Serves 2/).waitFor()
+  await page.getByTestId('recipe-item').filter({ hasText: 'Test Pepper Chicken' }).click()
+  await pg.getByRole('button', { name: 'Edit' }).click()
+  await form.getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('dialog', { name: 'Delete this recipe?' }).getByRole('button', { name: 'Delete' }).click()
+  const after = (await stored()).recipes
+  assert.equal(after.items.length, 2)
+  assert.deepEqual(after.plan.tue.dinner, { recipeId: null, text: 'Test Pepper Chicken' })
+
+  // Phone: the list and the recipe are two screens.
+  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+  await page.setViewportSize({ width: 390, height: 844 })
+  try {
+    await page.getByRole('button', { name: 'More pages' }).click()
+    await page.locator('.sidebar .nav-item', { hasText: 'Recipes' }).click()
+    await page.getByTestId('recipe-item').first().waitFor()
+    assert.equal(await page.getByTestId('recipe-page').count(), 0)
+    await page.getByTestId('recipe-item').filter({ hasText: 'Test Oat Jars' }).click()
+    await pg.getByRole('heading', { name: 'Test Oat Jars' }).waitFor()
+    assert.equal(await page.getByTestId('recipe-item').count(), 0)
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
+    await pg.getByRole('button', { name: 'All recipes' }).click()
+    await page.getByTestId('recipe-item').first().waitFor()
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 820 })
+  }
   await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
 })
 

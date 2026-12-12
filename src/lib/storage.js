@@ -14,6 +14,7 @@ import { normalizeHealth } from './health'
 import { normalizeTravel } from './travel'
 import { normalizeNote } from './notes'
 import { normalizeBooks } from './books'
+import { normalizeRecipes } from './recipes'
 import { normalizePaychecks } from './paychecks'
 
 export const STORAGE_KEY = 'premium-planner:data'
@@ -24,8 +25,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 8 = important dates; 9 = health log and workout routine; 10 = travel (trips, bucket list, places).
 // 16 = notes (Step 80). 17 = books (Step 84). 18 = paychecks (Step 85). 19 = trip itineraries (Step 86).
 // 20 = the trip plan holds the trip's details; costs and activities can be booked (Step 88).
-// 21 = books can have an ISBN for their cover (Step 90).
-export const SCHEMA_VERSION = 21
+// 21 = books can have an ISBN for their cover (Step 90). 22 = recipes, meal plan and grocery list (Step 91).
+export const SCHEMA_VERSION = 22
 
 /** The colour looks you can pick in Settings. Older data gets the default. */
 export const LOOKS = ['wealth', 'navy']
@@ -45,6 +46,7 @@ export function emptyData() {
     dates: [],
     notes: [],
     books: normalizeBooks(null),
+    recipes: normalizeRecipes(null),
     paychecks: normalizePaychecks(null),
     health: normalizeHealth(null),
     travel: normalizeTravel(null),
@@ -143,6 +145,7 @@ export function normalizeData(raw) {
     notes: cleanList(raw.notes, normalizeNote).map((n) => (n.category && !categoryIds.has(n.category) ? { ...n, category: null } : n)),
     // Books (version 17; older data starts with an empty reading list and no goals).
     books: normalizeBooks(raw.books),
+    recipes: normalizeRecipes(raw.recipes),
     paychecks: normalizePaychecks(raw.paychecks),
     // Health log and workout routine (version 9; older data starts empty, routine off).
     health: normalizeHealth(raw.health),

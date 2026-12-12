@@ -22,6 +22,7 @@ import * as healthRules from '../lib/health'
 import * as travelRules from '../lib/travel'
 import * as noteRules from '../lib/notes'
 import * as bookRules from '../lib/books'
+import * as recipeRules from '../lib/recipes'
 import * as payRules from '../lib/paychecks'
 import { applyChoresImport, planChoresImport } from '../lib/chores'
 import { isValidDateKey } from '../lib/dates'
@@ -222,6 +223,55 @@ export function usePlannerData() {
         return { ...b, goals }
       }),
     [updateBooks],
+  )
+
+  // ---------- Recipes (Step 91) ----------
+  const updateRecipes = useCallback((fn) => setData((d) => ({ ...d, recipes: fn(d.recipes ?? recipeRules.normalizeRecipes(null)) })), [])
+  const addRecipe = useCallback(
+    (fields) => {
+      const recipe = recipeRules.createRecipe(fields)
+      updateRecipes((r) => ({ ...r, items: [...r.items, recipe] }))
+      return recipe
+    },
+    [updateRecipes],
+  )
+  const editRecipe = useCallback(
+    (id, fields) => updateRecipes((r) => ({ ...r, items: r.items.map((x) => (x.id === id ? recipeRules.updateRecipe(x, fields) : x)) })),
+    [updateRecipes],
+  )
+  const deleteRecipe = useCallback(
+    (id) =>
+      updateRecipes((r) => {
+        // Meal plan cells that used it keep its name as plain text.
+        const name = r.items.find((x) => x.id === id)?.name ?? ''
+        let plan = r.plan
+        for (const d of recipeRules.DAYS)
+          for (const m of recipeRules.MEALS) if (plan[d.id][m.id].recipeId === id) plan = recipeRules.setPlanCell(plan, d.id, m.id, { text: name })
+        return { ...r, items: r.items.filter((x) => x.id !== id), plan }
+      }),
+    [updateRecipes],
+  )
+  const setMealPlanCell = useCallback((day, meal, cell) => updateRecipes((r) => ({ ...r, plan: recipeRules.setPlanCell(r.plan, day, meal, cell) })), [updateRecipes])
+  const clearMealPlan = useCallback(() => updateRecipes((r) => ({ ...r, plan: recipeRules.clearPlan() })), [updateRecipes])
+  const addRecipesToGrocery = useCallback(
+    (ids) =>
+      updateRecipes((r) => ({ ...r, grocery: recipeRules.addToGrocery(r.grocery, ids.map((id) => r.items.find((x) => x.id === id)).filter(Boolean)).grocery })),
+    [updateRecipes],
+  )
+  const addGroceryItem = useCallback((t) => updateRecipes((r) => ({ ...r, grocery: recipeRules.addGroceryItem(r.grocery, t) })), [updateRecipes])
+  const toggleGroceryItem = useCallback(
+    (id) => updateRecipes((r) => ({ ...r, grocery: r.grocery.map((g) => (g.id === id ? { ...g, done: !g.done } : g)) })),
+    [updateRecipes],
+  )
+  const removeGroceryItem = useCallback((id) => updateRecipes((r) => ({ ...r, grocery: r.grocery.filter((g) => g.id !== id) })), [updateRecipes])
+  const clearGrocery = useCallback(
+    (onlyTicked) => updateRecipes((r) => ({ ...r, grocery: onlyTicked ? r.grocery.filter((g) => !g.done) : [] })),
+    [updateRecipes],
+  )
+  /** Import recipes (Step 91), worked out against the latest data. */
+  const importRecipes = useCallback(
+    (file) => updateRecipes((r) => recipeRules.applyRecipesImport(r, recipeRules.planRecipesImport(r, file), file)),
+    [updateRecipes],
   )
 
   // ---------- Notes (Step 80) ----------
@@ -516,6 +566,17 @@ export function usePlannerData() {
     removeVisitedCountry,
     importTravel,
     importBooks,
+    addRecipe,
+    editRecipe,
+    deleteRecipe,
+    setMealPlanCell,
+    clearMealPlan,
+    addRecipesToGrocery,
+    addGroceryItem,
+    toggleGroceryItem,
+    removeGroceryItem,
+    clearGrocery,
+    importRecipes,
     setDashboard,
     saveHealthDay,
     deleteHealthDay,

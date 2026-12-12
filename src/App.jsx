@@ -9,6 +9,7 @@ import { countOpenInProject, splitProjects } from './lib/projects'
 import { SearchBox, Sidebar } from './components/Sidebar'
 import { NewMenu } from './components/NewMenu'
 import { BooksView } from './components/Books'
+import { RecipesView } from './components/Recipes'
 import { CompletedView, TodayView, UpcomingView, SettingsView } from './components/Views'
 import { TaskForm } from './components/TaskForm'
 import { ConfirmDialog } from './components/Modal'
@@ -429,6 +430,25 @@ export default function App() {
               actions={{ add: planner.addBook, edit: planner.editBook, remove: planner.deleteBook, setGoal: planner.setBookGoal }}
             />
           )}
+          {shownView === 'recipes' && (
+            <RecipesView
+              key={addKey('recipes')}
+              startAdding={addReq?.view === 'recipes'}
+              recipes={data.recipes}
+              actions={{
+                add: planner.addRecipe,
+                edit: planner.editRecipe,
+                remove: planner.deleteRecipe,
+                setCell: planner.setMealPlanCell,
+                clearPlan: planner.clearMealPlan,
+                addToGrocery: planner.addRecipesToGrocery,
+                addGroceryItem: planner.addGroceryItem,
+                toggleGrocery: planner.toggleGroceryItem,
+                removeGrocery: planner.removeGroceryItem,
+                clearGrocery: planner.clearGrocery,
+              }}
+            />
+          )}
           {shownView === 'health' && (
             <HealthView
               key={addKey('health')}
@@ -521,6 +541,7 @@ export default function App() {
               onImportChores={planner.importChores}
               onImportTravel={planner.importTravel}
               onImportBooks={planner.importBooks}
+              onImportRecipes={planner.importRecipes}
               syncCard={<SyncCard sync={sync} now={now} />}
               installCard={<InstallCard app={app} />}
               workoutCard={
