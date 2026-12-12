@@ -9,6 +9,7 @@ import { formatMoney } from '../lib/money'
 import { keep } from '../lib/moneyTabs'
 import { monthScoreboard, yearFigures, yearMonths } from '../lib/reportView'
 import { YearBars } from './YearBars'
+import { Modal } from './Modal'
 
 const whole = (n) => formatMoney(n, { whole: true }).replace('-', '−')
 const cents = (n) => formatMoney(n).replace('-', '−')
@@ -142,6 +143,10 @@ export function ReportView({ report, annual, sheets, now, onOpenBudget }) {
       ) : (
         <>
           <Scoreboard figures={board.figures} />
+          {narrow ? (
+            <PhoneReport board={board} report={report} />
+          ) : (
+          <>
           <p className="field-hint">
             {report.prepared ? `${report.prepared}. ` : ''}To see a different month, change the month on your spreadsheet&apos;s Main Dashboard, then press Refresh now.
           </p>
@@ -175,9 +180,78 @@ export function ReportView({ report, annual, sheets, now, onOpenBudget }) {
               </section>
             ))}
           </div>
+          </>
+          )}
         </>
       )}
     </div>
+  )
+}
+
+/**
+ * Step 93 (design MR1): on a phone the four figures come first, then the insights, then each of the
+ * report's tables as one row that opens it in a bottom panel.
+ */
+function PhoneReport({ board, report }) {
+  const [open, setOpen] = useState(null) // a row's id
+  const income = board.income && keep(board.income, ['this month', 'prior month', 'change'])
+  const incomeTotal = income?.rows.find((r) => /^total income/i.test(r.label))
+  const tally = board.budget && ['over', 'near', 'on', 'under'].filter((k) => board.budget.counts[k]).map((k) => `${board.budget.counts[k]} ${STATE_WORD[k]}`)
+  const rows = [
+    board.budget && { id: 'budget', title: 'Budget by category', sub: tally.join(' · ') || 'No budget lines', num: board.budget.total?.actualText || null },
+    income && { id: 'income', title: 'Where the money came from', sub: `${income.rows.length} ${income.rows.length === 1 ? 'line' : 'lines'}`, num: incomeTotal?.values[0] || null },
+    ...board.others.map((sec, i) => ({ id: `s${i}`, title: sec.title, sub: `${sec.rows.length} ${sec.rows.length === 1 ? 'line' : 'lines'}`, section: sec })),
+  ].filter(Boolean)
+  const shown = rows.find((r) => r.id === open)
+  return (
+    <>
+      {board.bullets.length > 0 && (
+        <section className="phone-card is-static" aria-label="Worth knowing" data-testid="report-phone-insights">
+          <span className="phone-eyebrow">Worth knowing</span>
+          {board.bullets.map((b, i) => (
+            <p key={i} className="phone-card-line">
+              {b}
+            </p>
+          ))}
+        </section>
+      )}
+      {rows.length > 0 && (
+        <ul className="phone-list" aria-label="The report's tables" data-testid="report-phone-rows">
+          {rows.map((r) => (
+            <li key={r.id}>
+              <button type="button" className="phone-row" onClick={() => setOpen(r.id)} data-testid="report-phone-row">
+                <span className="phone-row-text">
+                  <span className="phone-row-title">{r.title}</span>
+                  <span className="phone-row-sub">{r.sub}</span>
+                </span>
+                {r.num && <span className="phone-row-num">{r.num}</span>}
+                <span className="phone-row-chevron" aria-hidden="true">
+                  ›
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="phone-note">{report.prepared ? `${report.prepared}. ` : ''}To see a different month, change it on your spreadsheet&apos;s Main Dashboard.</p>
+      {shown && (
+        <Modal title={shown.title} onClose={() => setOpen(null)}>
+          <div className="report-sheet">
+            {shown.id === 'budget' && <BudgetCard title={board.budgetTitle} budget={board.budget} />}
+            {shown.id === 'income' && (
+              <section className="report-section" aria-label="Where the money came from" data-testid="report-section">
+                <ReportTable section={income} />
+              </section>
+            )}
+            {shown.section && (
+              <section className="report-section" aria-label={shown.title} data-testid="report-section">
+                <ReportTable section={shown.section} />
+              </section>
+            )}
+          </div>
+        </Modal>
+      )}
+    </>
   )
 }
 

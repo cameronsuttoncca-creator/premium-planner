@@ -29,6 +29,7 @@ import {
   sortAccounts,
 } from '../lib/financeOverview'
 import { GapChart } from './GapChart'
+import { PhoneFinanceHome } from './MoneyPhone'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 
 const money = (n, opts) => (n == null ? '—' : formatMoney(n, opts))
@@ -71,7 +72,15 @@ export function FinanceView({ budget, sheets, now, startTab, onOpenBudget }) {
     </button>
   )
 
-  const tabs = hasData && (
+  // Step 93 (design OF1): on a phone the overview is net worth plus one row per area; each row opens
+  // its tab, with a back link instead of the strip of tabs (which used to scroll sideways).
+  const tabLabel = TABS.find((t) => t.id === tab)?.label
+  const phoneBack = narrow && hasData && tab !== 'overview' && (
+    <button type="button" className="phone-back-link" onClick={() => setTab('overview')} data-testid="finance-back">
+      ‹ Other Financials
+    </button>
+  )
+  const tabs = hasData && !narrow && (
     <div className="bl-tabs of-tabs" role="group" aria-label="Show">
       {TABS.map((t) => (
         <button key={t.id} type="button" className={`bl-tab ${tab === t.id ? 'is-on' : ''}`} aria-pressed={tab === t.id} onClick={() => setTab(t.id)}>
@@ -87,7 +96,8 @@ export function FinanceView({ budget, sheets, now, startTab, onOpenBudget }) {
         <header className="view-header">
           <div>
             <p className="eyebrow">{formatLongDate(now)}</p>
-            <h1>Other Financials</h1>
+            {phoneBack}
+            <h1>{phoneBack ? tabLabel : 'Other Financials'}</h1>
             <p className="subtitle" data-testid="finance-updated">
               {updated}
             </p>
@@ -143,7 +153,7 @@ export function FinanceView({ budget, sheets, now, startTab, onOpenBudget }) {
         </section>
       ) : (
         <>
-          {tab === 'overview' && <OverviewTab budget={budget} accounts={accounts} onOpen={setTab} />}
+          {tab === 'overview' && (narrow ? <PhoneFinanceHome budget={budget} accounts={accounts} onOpen={setTab} /> : <OverviewTab budget={budget} accounts={accounts} onOpen={setTab} />)}
           {tab === 'accounts' && <AccountsTab accounts={accounts} />}
           {tab === 'netWorth' && <NetWorthTab netWorth={budget.netWorth} />}
           {tab === 'debt' && <DebtTab debt={budget.debt} today={today} />}

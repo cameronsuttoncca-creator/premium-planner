@@ -5,13 +5,14 @@ import { useMemo, useState } from 'react'
 import { addMonths } from '../lib/budget'
 import { monthCalendar, monthStart } from '../lib/budgetDesk'
 import { money, monthName } from '../lib/dashMoney'
-import { fromDateKey, todayKey } from '../lib/dates'
+import { addDays, fromDateKey, todayKey } from '../lib/dates'
 import { eventsByDay } from '../lib/googleCalendar'
 import { datesByDay } from '../lib/importantDates'
 import { useGoogleCalendar } from '../hooks/useGoogleCalendar'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { ArrowIcon } from './Icons'
 import { Modal } from './Modal'
+import { PhoneAgenda } from './MoneyPhone'
 
 const HIDDEN_KEY = 'premium-planner:fincal-hidden'
 const APP_LAYERS = [
@@ -130,7 +131,7 @@ function GoogleList({ cal, hidden, onToggle }) {
   ))
 }
 
-export function FinancialCalendarView({ budget, bills, dates, google, now }) {
+export function FinancialCalendarView({ budget, bills, dates, paychecks = null, google, now }) {
   const today = todayKey(now)
   const thisMonth = today.slice(0, 7)
   const [month, setMonth] = useState(thisMonth)
@@ -138,6 +139,8 @@ export function FinancialCalendarView({ budget, bills, dates, google, now }) {
   const [openDay, setOpenDay] = useState(null) // computer: "+N more"
   const [picked, setPicked] = useState(today) // phone: the day listed under the grid
   const narrow = useNarrowScreen()
+  const [phoneMode, setPhoneMode] = useState('days') // phone (Step 93, design FC2): 'days' (next 14) or 'month'
+  const agenda = narrow && phoneMode === 'days'
 
   const weeks = useMemo(() => monthCalendar(month, budget.transactions, bills, today), [month, budget.transactions, bills, today])
   const from = weeks[0][0].date
@@ -183,6 +186,51 @@ export function FinancialCalendarView({ budget, bills, dates, google, now }) {
     </>
   )
 
+  const phoneSwitch = narrow && (
+    <div className="phone-tabs fc-phone-switch" role="group" aria-label="Show">
+      <button type="button" className={agenda ? 'is-active' : ''} aria-pressed={agenda} onClick={() => {
+          setPhoneMode('days')
+          go(thisMonth)
+        }}
+      >
+        Next 14 days
+      </button>
+      <button type="button" className={agenda ? '' : 'is-active'} aria-pressed={!agenda} onClick={() => setPhoneMode('month')}>
+        Month
+      </button>
+    </div>
+  )
+
+  if (agenda) {
+    const end = addDays(today, 13)
+    return (
+      <div className="view fincal-view is-agenda">
+        <header className="fc-head">
+          <h1>Financial Calendar</h1>
+          {cal.status === 'ready' && (
+            <div className="fc-head-right">
+              <button type="button" className="button button-ghost button-small" onClick={cal.refresh}>
+                Refresh
+              </button>
+            </div>
+          )}
+        </header>
+        {phoneSwitch}
+        <PhoneAgenda
+          bills={hidden.has('bills') ? [] : bills}
+          paychecks={hidden.has('paydays') ? null : paychecks}
+          datesMap={hidden.has('dates') ? {} : datesByDay(dates, today, end)}
+          eventsMap={eventsByDay(cal.events.filter((e) => !hidden.has(e.calendarId)).map((e) => ({ ...e, color: calendars.get(e.calendarId)?.color })), today, end)}
+          today={today}
+        />
+        <details className="card fc-side">
+          <summary>Calendars</summary>
+          {side}
+        </details>
+      </div>
+    )
+  }
+
   return (
     <div className={`view fincal-view ${narrow ? '' : 'is-desk'}`}>
       <header className="fc-head">
@@ -217,6 +265,7 @@ export function FinancialCalendarView({ budget, bills, dates, google, now }) {
         </div>
       </header>
 
+      {phoneSwitch}
       <div className="fc-body">
         {narrow ? (
           <details className="card fc-side">

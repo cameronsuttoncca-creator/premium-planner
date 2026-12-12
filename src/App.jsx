@@ -516,7 +516,7 @@ export default function App() {
           {shownView === 'finance' && (
             <FinanceView key={financeTab ?? 'start'} budget={data.budget} sheets={sheets} now={now} startTab={financeTab} onOpenBudget={() => setView('budget')} />
           )}
-          {shownView === 'fincal' && <FinancialCalendarView budget={data.budget} bills={data.bills} dates={data.dates} google={google} now={now} />}
+          {shownView === 'fincal' && <FinancialCalendarView budget={data.budget} bills={data.bills} dates={data.dates} paychecks={data.paychecks} google={google} now={now} />}
           {shownView === 'report' && (
             <ReportView report={data.budget.report} annual={data.budget.annual} sheets={sheets} now={now} onOpenBudget={() => setView('budget')} />
           )}

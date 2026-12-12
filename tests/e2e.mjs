@@ -2089,14 +2089,16 @@ await step('Bills: click a bill to edit it; delete asks first', async () => {
   assert.equal(await storedBill('Laundry card'), undefined)
 })
 
-await step('Dashboard: bills card reads from Bills, with amounts and a 14-day total', async () => {
+await step('Financial Dashboard (phone, Step 93 FD1): this month first, then Bills with its 14-day total; tapping it opens Bills', async () => {
   await phoneMoney()
-  const card = page.getByRole('region', { name: 'Bills and payments, next 14 days' })
-  assert.match(await card.getByTestId('bills-total').textContent(), /\$\d[\d,]*\.\d\d due in the next 14 days/)
-  assert.match(await card.getByTestId('bill').filter({ hasText: 'Phone' }).first().textContent(), /\$40\.00/)
-  await card.scrollIntoViewIfNeeded()
+  await page.getByTestId('findash-phone-summary').waitFor()
+  const row = page.getByTestId('findash-bills')
+  assert.match(await row.textContent(), /^Bills\$\d[\d,]*\.\d\d due in the next 14 days\d+ bills?/)
+  assert.deepEqual(await page.getByTestId('findash-phone-rows').locator('.phone-row-title').allTextContents(), ['Bills', 'Budget', 'Net worth', 'Next payday'])
+  const fits = await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight * 1.5)
+  assert.ok(fits, 'the phone Financial Dashboard is at most 1½ screens')
   await page.screenshot({ path: `${OUT}/38-dashboard-bills.png` })
-  await card.getByRole('button', { name: 'Phone' }).click()
+  await row.click()
   await page.getByRole('heading', { name: 'Bills', level: 1 }).waitFor()
   await deskAgain()
 })
@@ -2138,14 +2140,19 @@ await step('Bills: everything is saved after reload; phone layout fits', async (
   assert.match(await billRow('Streaming service').textContent(), /Autopay.*\$9\.99/)
   await page.setViewportSize({ width: 390, height: 844 })
   const tooWide = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-  for (const view of ['Overview', 'All bills', 'Subscriptions', 'History']) {
+  // Step 93 (BL1): the phone has Due · All bills · Subscriptions; History stays on the computer.
+  assert.deepEqual(await page.getByRole('navigation', { name: 'Bills views' }).getByRole('button').allTextContents(), ['Due', 'All bills', 'Subscriptions'])
+  for (const view of ['Due', 'All bills', 'Subscriptions']) {
     await goView(view)
     const overflow = await tooWide()
     assert.ok(overflow <= 0, `${view}: page is ${overflow}px too wide`)
-    if (view === 'Overview') {
-      // One column: each tile below the one before.
-      const ys = await Promise.all(['bills-next', 'bills-month-card', 'bills-autopay'].map(async (id) => (await page.getByTestId(id).boundingBox()).y))
-      assert.ok(ys[0] < ys[1] && ys[1] < ys[2], 'tiles stack on a phone')
+    if (view === 'Due') {
+      // Next up with Mark paid, the month's bar, then this week and later.
+      const next = page.getByTestId('bills-phone-next')
+      await next.getByRole('button', { name: /^Mark ".*" paid$/ }).waitFor()
+      assert.ok((await next.boundingBox()).y < (await page.getByTestId('bills-phone-month').boundingBox()).y, 'next up comes first')
+      assert.match(await page.getByTestId('bills-phone-month').textContent(), /still to pay in/)
+      assert.ok((await page.getByTestId('bills-phone-row').count()) > 0)
       await page.screenshot({ path: `${OUT}/39b-bills-phone.png`, fullPage: true })
     }
     if (view === 'All bills') await page.screenshot({ path: `${OUT}/39c-bills-phone-all.png`, fullPage: true })
@@ -3115,7 +3122,13 @@ await step('Import travel: a preview, then trips, bucket list goals and places a
 const goBudget = () => page.locator('.nav-item', { hasText: 'Budget' }).click()
 const goFinance = () => page.locator('.nav-item', { hasText: 'Other Financials' }).click()
 const financeTab = async (name, testId) => {
-  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name, exact: true }).click()
+  // Step 93: a phone has no tabs; go back to the list and tap the area's row.
+  if ((page.viewportSize()?.width ?? 1280) <= 760) {
+    await page.locator('[data-testid="finance-back"], [data-testid="finance-phone-rows"]').first().waitFor()
+    if (await page.getByTestId('finance-back').count()) await page.getByTestId('finance-back').click()
+    const row = { Accounts: 'accounts', 'Net worth': 'netWorth', Debt: 'debt', Savings: 'savings', Goals: 'goals', Investments: 'investments' }[name]
+    if (row) await page.getByTestId(`finance-row-${row}`).click()
+  } else await page.getByRole('group', { name: 'Show' }).getByRole('button', { name, exact: true }).click()
   await page.getByTestId(testId).waitFor()
 }
 const budgetRow = (name) => page.getByTestId('budget-row').filter({ has: page.getByRole('rowheader', { name, exact: true }) })
@@ -4096,13 +4109,21 @@ await step('Financial Calendar: shows your Google calendars (read-only) next to 
   assert.notEqual(await page.getByLabel('Month', { exact: true }).inputValue(), thisMonthKey)
   await page.locator('.fc-head').getByRole('button', { name: 'Today', exact: true }).click()
   assert.equal(await page.getByLabel('Month', { exact: true }).inputValue(), thisMonthKey)
-  // Phone: dots in the grid; tapping a day lists it below; nothing scrolls sideways.
+  // Phone (Step 93, FC2): the next 14 days as a list first, starting today, with money out / in.
   await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByTestId('fincal-agenda').waitFor()
+  assert.equal(await page.getByTestId('fincal-agenda-day').first().getAttribute('data-day'), key(new Date()))
+  assert.match(await page.getByTestId('fincal-phone-totals').textContent(), /^Going out\$[\d,]+Coming in\$[\d,]+Events\d+$/)
+  assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight * 1.6), 'the 14-day list starts with one week')
+  await page.screenshot({ path: `${OUT}/55b-financial-calendar-phone-days.png`, fullPage: true })
+  // The month grid is one tap away: dots in the grid; tapping a day lists it below; nothing scrolls sideways.
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Month', exact: true }).click()
   await dayOf('16').click()
   const list = page.getByTestId('fincal-daylist')
   assert.match(await list.textContent(), /Test meeting 1.*Test meeting 5/)
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'no sideways scroll on a phone')
   await page.screenshot({ path: `${OUT}/55c-financial-calendar-phone.png`, fullPage: true })
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Next 14 days', exact: true }).click()
   await page.setViewportSize({ width: 1280, height: 820 })
 })
 
@@ -4444,6 +4465,22 @@ await step('Other Financials: Refresh now picks up changes; a missing tab keeps 
 
 await step('Other Financials: phone layout fits the screen', async () => {
   await page.setViewportSize({ width: 390, height: 844 })
+  await page.locator('[data-testid="finance-back"], [data-testid="finance-phone-summary"]').first().waitFor()
+  if (await page.getByTestId('finance-back').count()) await page.getByTestId('finance-back').click()
+  // Step 93 (OF1): net worth on top, then one row per area; no strip of tabs to scroll sideways.
+  await page.getByTestId('finance-phone-summary').waitFor()
+  assert.equal(await page.getByRole('group', { name: 'Show' }).count(), 0)
+  assert.deepEqual(await page.getByTestId('finance-phone-rows').locator('.phone-row-title').allTextContents(), [
+    'Net worth over time',
+    'Accounts',
+    'Card of the month',
+    'Debt-free',
+    'Savings',
+    'Goals',
+    'Investments',
+  ])
+  assert.match(await page.getByTestId('finance-row-debt').textContent(), /Debt-free\$6,000 left · \$300 a monthMar 2029/)
+  await page.screenshot({ path: `${OUT}/61b-finance-phone.png`, fullPage: true })
   await financeTab('Debt', 'debt-tab')
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
@@ -4475,6 +4512,17 @@ await step('Other Financials: phone layout fits the screen', async () => {
   await page.screenshot({ path: `${OUT}/84-accounts-cards-phone.png` })
   // The Budget Year view: the month tables become short lists.
   await phoneGo(page, 'Budget')
+  // Step 93 (BU1): everyday money left on top, then each everyday category with a bar; a row opens its plan.
+  await page.getByTestId('budget-phone-summary').waitFor()
+  assert.equal(await page.locator('.budget-view table').count(), 0, 'no tables on the phone Budget')
+  const firstCat = page.getByTestId('budget-phone-row').first()
+  const catName = await firstCat.locator('.phone-row-title').textContent()
+  await firstCat.click()
+  await page.getByRole('dialog').getByLabel(`Planned for ${catName}`).waitFor()
+  await page.screenshot({ path: `${OUT}/84b-budget-phone-plan.png` })
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
+  await page.screenshot({ path: `${OUT}/84c-budget-phone.png`, fullPage: true })
   await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Year' }).click()
   await page.getByTestId('budget-year').waitFor()
   const year = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
@@ -4489,7 +4537,15 @@ await step('Other Financials: phone layout fits the screen', async () => {
   await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Month' }).click()
   // The Monthly Report's tables become stacked rows on a phone.
   await phoneGo(page, 'Monthly Report')
-  await page.getByTestId('report-section').first().waitFor()
+  // Step 93 (MR1): the figures, the insights, then each table as a row that opens it in a panel.
+  await page.getByTestId('report-phone-row').first().waitFor()
+  assert.equal(await page.getByTestId('report-section').count(), 0)
+  await page.getByTestId('report-phone-row').filter({ hasText: 'Where the money came from' }).click()
+  await page.getByRole('dialog').getByTestId('report-section').waitFor()
+  assert.ok((await page.getByRole('dialog').getByTestId('report-row').count()) > 0)
+  await page.screenshot({ path: `${OUT}/69b-report-phone-table.png` })
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
   // The four figures go two across.
   const scoreTops = await Promise.all(['stat-report-income', 'stat-report-spending', 'stat-report-net'].map(async (id) => (await page.getByTestId(id).boundingBox()).y))
   assert.ok(Math.abs(scoreTops[0] - scoreTops[1]) < 2 && scoreTops[2] > scoreTops[0] + 20, 'figures sit two across')
@@ -4520,21 +4576,18 @@ await step('Other Financials: the Dashboard card shows net worth, total debt, de
   // The Statement runs from the last month-end (Nov 30: −$1,500) to today's −$1,000.
   assert.match(await page.getByTestId('dash-statement').textContent(), /^Opening net worthNovember 30−\$1,500Income/)
   assert.equal(await page.getByTestId('dash-statement-total').textContent(), '−$1,000')
-  // The phone's Home keeps the Other Financials and Money insights cards.
+  // The phone's Financial Dashboard (Step 93, FD1): net worth with own/owe, and two insight lines.
   await phoneMoney()
-  const card = page.getByTestId('finance-summary')
-  await card.waitFor()
-  assert.match(await card.textContent(), /Net worth-\$1,000Total debt\$6,000Debt-freeMar 2029Savings\$1,850Investments\$1,301/)
-  // Money insights: two key ratios and the spreadsheet's insight lines.
-  const insights = page.getByTestId('money-insights')
-  assert.match(await insights.textContent(), /^Emergency cover3\.0 moDebt payments ÷ income20%For March 2027/)
-  assert.deepEqual(await page.getByTestId('money-insight').allTextContents(), ['Cash flow: March net -$300.', 'Budget: Snacks is over budget.'])
-  await page.locator('section.dash-card', { has: insights }).screenshot({ path: `${OUT}/88-money-insights.png` })
-  await page.getByRole('button', { name: 'Open Monthly Report' }).first().click()
+  const nw = page.getByTestId('findash-networth')
+  assert.match(await nw.textContent(), /^Net worthOwn \$4,000 · owe \$5,000−\$1,000▲ \$500/)
+  const insights = page.getByTestId('findash-insights')
+  assert.match(await insights.textContent(), /^Worth knowingCash flow: March net -\$300\.Budget: Snacks is over budget\./)
+  await insights.screenshot({ path: `${OUT}/88-money-insights.png` })
+  await insights.getByRole('button', { name: 'Monthly Report ›' }).click()
   await page.getByRole('heading', { name: /Monthly Report: March 2027/, level: 1 }).waitFor()
   await phoneMoney()
-  await page.getByRole('button', { name: 'Open Other Financials' }).first().click()
-  await page.getByTestId('overview-tab').waitFor()
+  await nw.click()
+  await page.getByTestId('finance-phone-summary').waitFor()
   await deskAgain()
   await goBudget()
 })
@@ -4999,31 +5052,20 @@ await step('Phone: Home is the new Dashboard, one panel under another; "Edit Das
   assert.equal(await panel('Health').count(), 1)
 })
 
-await step('Phone: the Financial Dashboard is in the Money hub, with the money cards and its own Edit switches', async () => {
-  const open = async () => {
-    await phoneGo(mobile, 'Financial Dashboard')
-    await mobile.getByRole('heading', { name: 'Financial Dashboard', level: 1 }).waitFor()
-  }
-  await open()
-  const card = (name) => mobile.locator('section.dash-card', { has: mobile.locator('h2', { hasText: name }) })
-  assert.deepEqual(await mobile.locator('section.dash-card h2').allTextContents(), ['Bills & payments', 'Budget', 'Other Financials', 'Money insights'])
+await step('Phone: the Financial Dashboard is in the Money hub, as a one-screen snapshot (Step 93, FD1)', async () => {
+  await phoneGo(mobile, 'Financial Dashboard')
+  await mobile.getByRole('heading', { name: 'Financial Dashboard', level: 1 }).waitFor()
+  await mobile.getByTestId('findash-phone-summary').waitFor()
+  assert.deepEqual(await mobile.getByTestId('findash-phone-rows').locator('.phone-row-title').allTextContents(), ['Bills', 'Budget', 'Net worth', 'Next payday'])
+  assert.equal(await mobile.locator('section.dash-card').count(), 0, 'the old cards are gone')
+  assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'nothing scrolls sideways')
   await mobile.screenshot({ path: `${OUT}/73b-phone-financial-dashboard.png`, fullPage: true })
-  await mobile.getByRole('button', { name: 'Edit Financial Dashboard' }).click()
-  const dialog = mobile.getByRole('dialog', { name: 'Edit Financial Dashboard' })
-  await dialog.getByRole('switch', { name: 'Budget' }).click()
-  await dialog.getByRole('button', { name: 'Done' }).click()
-  assert.equal(await card('Budget').count(), 0, 'Budget is hidden')
-  await mobile.reload()
-  await open()
-  assert.equal(await card('Budget').count(), 0, 'remembered')
-  await mobile.getByRole('button', { name: 'Edit Financial Dashboard' }).click()
-  await dialog.getByRole('switch', { name: 'Budget' }).click()
-  await dialog.getByRole('button', { name: 'Done' }).click()
-  assert.equal(await card('Budget').count(), 1)
+  await mobile.getByTestId('findash-budget').click()
+  await mobile.getByRole('heading', { name: 'Budget', level: 1 }).waitFor()
   await tab('Home').click()
 })
 
-await step('Phone: Budget numbers sit side by side and its table fits without sideways scrolling', async () => {
+await step('Phone: Budget is everyday money left, then a row per category; tapping one changes its plan (Step 93, BU1)', async () => {
   const month = plus(0).slice(0, 7)
   await mobile.evaluate((m) => {
     const d = JSON.parse(localStorage.getItem('premium-planner:data'))
@@ -5044,15 +5086,26 @@ await step('Phone: Budget numbers sit side by side and its table fits without si
   }, month)
   await mobile.reload()
   await phoneGo(mobile, 'Budget')
-  const tiles = mobile.locator('.budget-view .bill-stat')
-  const [a, b] = [await tiles.nth(0).boundingBox(), await tiles.nth(1).boundingBox()]
-  assert.equal(Math.round(a.y), Math.round(b.y), 'tiles on one row')
-  const overflow = await mobile.evaluate(() => Math.max(...[...document.querySelectorAll('.bill-table-wrap')].map((w) => w.scrollWidth - w.clientWidth)))
-  assert.ok(overflow <= 0, `table is ${overflow}px too wide`)
-  const groceries = mobile.getByTestId('budget-row').filter({ hasText: 'Groceries' })
-  assert.equal(await groceries.getAttribute('data-status'), 'over')
-  assert.match(await groceries.locator('.budget-left').textContent(), /-\$934\.56, Over/)
-  assert.equal(await groceries.getByText('Over', { exact: true }).isVisible(), false, 'the Status column is left out on a phone')
+  // Step 93 (BU1): everyday money left on top, then a row per everyday category with a bar.
+  assert.match(await mobile.getByTestId('budget-phone-summary').textContent(), /\$925 over plan, everyday.*\$1,325 of \$400 everyday/)
+  const rows = mobile.getByTestId('budget-phone-row')
+  assert.deepEqual(await rows.locator('.phone-row-title').allTextContents(), ['Groceries', 'Gas'])
+  assert.match(await rows.nth(0).textContent(), /Groceries\$935 over\$1,235 of \$300/)
+  const more = mobile.locator('.phone-more', { hasText: 'with nothing planned or spent' })
+  if (await more.count()) {
+    await more.click()
+    assert.equal(await rows.count(), 3)
+  }
+  // Tap Gas to change its plan.
+  await rows.nth(1).click()
+  const sheet = mobile.getByRole('dialog', { name: 'Gas' })
+  await sheet.getByLabel('Planned for Gas').fill('120')
+  await sheet.getByRole('button', { name: 'Save plan' }).click()
+  assert.match(await rows.nth(1).textContent(), /Gas\$30 left\$90 of \$120/)
+  const plan = await mobile.evaluate((m) => JSON.parse(localStorage.getItem('premium-planner:data')).budget.plans[m].gas, month)
+  assert.equal(plan, 120)
+  const overflow = await mobile.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  assert.ok(overflow <= 0, `the page is ${overflow}px too wide`)
   await mobile.screenshot({ path: `${OUT}/75-phone-budget.png` })
 })
 

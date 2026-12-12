@@ -22,7 +22,8 @@ import { TransactionsList } from './Transactions'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { BudgetYear } from './BudgetYear'
 import { BudgetDesk } from './BudgetDesk'
-import { monthPosition } from '../lib/budgetDesk'
+import { budgetHeadline, monthPosition } from '../lib/budgetDesk'
+import { PhoneBudgetMonth } from './MoneyPhone'
 
 /** The months in the computer's month picker: up to 3 ahead, back to the first month with transactions (at most 3 years). */
 function budgetMonthOptions(budget, thisMonth, selected) {
@@ -641,11 +642,6 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCal
             This month
           </button>
         </div>
-        {span === 'month' && (
-        <button type="button" className="button button-ghost button-small" onClick={() => setEditing(!editing)} aria-pressed={editing}>
-          <PencilIcon size={14} /> {editing ? 'Done editing' : 'Edit categories'}
-        </button>
-        )}
       </div>
       )}
       </div>
@@ -688,24 +684,18 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCal
             setSpan('transactions')
           }}
         />
+      ) : narrow ? (
+        // Step 93 (design BU1): everyday money left on top, then each everyday category with a bar.
+        <PhoneBudgetMonth
+          m={m}
+          head={budgetHeadline(m, today)}
+          today={today}
+          month={month}
+          onSetPlanned={(id, value) => actions.setPlanned(month, id, value)}
+          onShowCategory={showCategory}
+        />
       ) : (
       <>
-
-      {narrow && (
-      <>
-      <section className="bill-stats budget-stats" aria-label={`${monthLabel(month)} at a glance`}>
-        <Stat label="Planned" value={formatMoney(m.planned)} testId="stat-planned" />
-        <Stat label={m.percent == null ? 'Spent' : `Spent · ${m.percent}%`} value={formatMoney(m.spent)} testId="stat-spent" />
-        <Stat label="Remaining" value={formatMoney(m.remaining)} tone={m.remaining < 0 ? 'danger' : 'success'} testId="stat-remaining" />
-      </section>
-      <p className="budget-income" data-testid="budget-income">
-        Income <strong>{formatMoney(m.income)}</strong>
-        <span aria-hidden="true">·</span>
-        Net <strong className={m.net < 0 ? 'is-negative' : ''}>{formatMoney(m.net)}</strong>
-        <span className="muted">(income minus spending; transfers aren't counted)</span>
-      </p>
-      </>
-      )}
       {!hasPlans && (
         <p className="field-hint">Type a planned amount next to each category, or use "Import plan…". Each new month starts as a copy of the month before.</p>
       )}

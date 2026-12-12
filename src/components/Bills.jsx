@@ -26,6 +26,7 @@ import { MAX_INTERVAL, REPEAT_PRESETS, REPEAT_UNITS, describeRepeat, presetFor }
 import { PlusIcon } from './Icons'
 import { ConfirmDialog, Modal } from './Modal'
 import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
+import { PhoneBillsDue } from './MoneyPhone'
 
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
 const money = (amount) => (amount == null ? '—' : formatMoney(amount))
@@ -39,6 +40,12 @@ const VIEWS = [
   { id: 'all', label: 'All bills' },
   { id: 'subs', label: 'Subscriptions' },
   { id: 'history', label: 'History' },
+]
+// Step 93 (design BL1): the phone's three tabs. History stays on the computer.
+const PHONE_VIEWS = [
+  { id: 'overview', label: 'Due' },
+  { id: 'all', label: 'All bills' },
+  { id: 'subs', label: 'Subscriptions' },
 ]
 
 const STATUS = {
@@ -60,7 +67,7 @@ const lateText = (date, today) => `${plural(daysBetween(date, today), 'day')} la
 /** `actions`: { add, edit, remove, pay, undo, move } */
 export function BillsView({ bills, tasks, billsMoved, now, actions, budgetCategories = [], startAdding = false }) {
   const today = todayKey(now)
-  const [view, setView] = useState('overview')
+  const [picked, setView] = useState('overview')
   const [form, setForm] = useState(startAdding ? {} : null) // null | {} (new) | { bill }
   const [toDelete, setToDelete] = useState(null)
   const [moveLater, setMoveLater] = useState(false)
@@ -70,10 +77,11 @@ export function BillsView({ bills, tasks, billsMoved, now, actions, budgetCatego
   const moveList = billsMoved || moveLater ? [] : planBillMove(tasks)
   const edit = (bill) => setForm({ bill })
   const narrow = useNarrowScreen()
+  const view = narrow && picked === 'history' ? 'overview' : picked // History is computer-only
 
   const nav = (
     <nav className="bl-tabs" aria-label="Bills views">
-      {VIEWS.map((v) => (
+      {(narrow ? PHONE_VIEWS : VIEWS).map((v) => (
         <button
           key={v.id}
           type="button"
@@ -124,7 +132,8 @@ export function BillsView({ bills, tasks, billsMoved, now, actions, budgetCatego
         </p>
       )}
 
-      {view === 'overview' && (
+      {view === 'overview' && narrow && <PhoneBillsDue bills={bills} today={today} actions={actions} onEdit={edit} />}
+      {view === 'overview' && !narrow && (
         <Overview bills={bills} today={today} month={month} monthName={monthName} subs={subs} actions={actions} onEdit={edit} onView={setView} />
       )}
       {view === 'all' && <AllBills bills={bills} today={today} monthName={monthName} actions={actions} onEdit={edit} />}
@@ -134,7 +143,7 @@ export function BillsView({ bills, tasks, billsMoved, now, actions, budgetCatego
           {subs.past.length > 0 && <PastSubscriptions past={subs.past} onOpen={edit} />}
         </>
       )}
-      {view === 'history' && <PaidHistory history={paidHistory(bills, today)} actions={actions} onEdit={edit} />}
+      {view === 'history' && !narrow && <PaidHistory history={paidHistory(bills, today)} actions={actions} onEdit={edit} />}
 
       {form && (
         <BillForm

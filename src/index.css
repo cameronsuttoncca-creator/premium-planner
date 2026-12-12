@@ -21713,3 +21713,344 @@ span.of-card-title {
     flex: none;
   }
 }
+
+/* ---- Step 93: the phone Money pages (FD1, BU1, BL1, FC2, OF1, MR1) ----
+   The same pattern as Step 92: a navy summary, then two-line rows that open the details. */
+@media (max-width: 760px) {
+  .findash-phone .view-header .eyebrow,
+  .budget-view .view-header .eyebrow,
+  .budget-view .view-header .subtitle,
+  .bills-view .view-header .eyebrow,
+  .finance-view .view-header .eyebrow,
+  .finance-view .view-header .subtitle,
+  .report-view .view-header .eyebrow,
+  .report-view .view-header .subtitle,
+  .report-view .field-hint {
+    display: none;
+  }
+
+  .phone-summary.is-over .phone-meter i {
+    background: var(--danger);
+  }
+
+  .phone-big-unit {
+    color: #c9cfdb;
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .phone-big-link {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-family: inherit;
+    text-align: left;
+  }
+
+  .phone-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 22px;
+    margin: 10px 0 0;
+  }
+
+  .phone-facts dt {
+    color: #a9b2c4;
+    font-size: 12px;
+  }
+
+  .phone-facts dd {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .phone-facts .is-up,
+  .phone-trio .is-up,
+  .phone-agenda .is-up {
+    color: var(--success);
+  }
+
+  .phone-facts .is-down {
+    color: #ff9a8f;
+  }
+
+  .phone-meter {
+    height: 8px;
+    margin-top: 12px;
+    overflow: hidden;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.16);
+  }
+
+  .phone-meter i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--gold, var(--accent));
+  }
+
+  .phone-group-title {
+    margin: 18px 4px 0;
+    color: var(--text-muted);
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .phone-group-title + .phone-list,
+  .phone-group-title + .phone-note {
+    margin-top: 8px;
+  }
+
+  .phone-row.is-static {
+    min-height: 54px;
+  }
+
+  .phone-row-end {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: flex-end;
+    max-width: 48%;
+    text-align: right;
+  }
+
+  .phone-row-numsub {
+    color: var(--text-faint);
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+
+  .phone-row-num.is-danger,
+  .phone-row-numsub.is-danger,
+  .phone-row-sub.is-danger {
+    color: var(--danger);
+  }
+
+  .phone-row-num.is-success,
+  .phone-row-numsub.is-success {
+    color: var(--success);
+  }
+
+  .phone-minibar {
+    display: block;
+    width: 130px;
+    max-width: 100%;
+    height: 6px;
+    margin-top: 6px;
+    overflow: hidden;
+    border-radius: 99px;
+    background: var(--surface-2);
+  }
+
+  .phone-minibar.is-wide {
+    width: 100%;
+    margin-top: 10px;
+  }
+
+  .phone-minibar i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--sidebar, var(--accent));
+  }
+
+  .phone-minibar.is-over i {
+    background: var(--danger);
+  }
+
+  .phone-minibar.is-good i {
+    background: var(--success);
+  }
+
+  .phone-card.is-static {
+    cursor: default;
+  }
+
+  .phone-card-line {
+    margin: 6px 0 0;
+    font-size: 14.5px;
+    line-height: 1.45;
+  }
+
+  .phone-text-link,
+  .phone-back-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--gold-text, var(--accent));
+    font: inherit;
+    font-size: 14px;
+    font-weight: 650;
+  }
+
+  .phone-text-link {
+    margin-top: 8px;
+  }
+
+  .phone-back-link {
+    display: block;
+    min-height: 32px;
+    margin-bottom: 2px;
+  }
+
+  .phone-more {
+    display: block;
+    width: 100%;
+    min-height: 40px;
+    margin-top: 6px;
+    border: 0;
+    background: none;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 13.5px;
+  }
+
+  .phone-gold-pill {
+    flex: none;
+    min-height: 40px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--gold, var(--accent));
+    color: var(--sidebar, #14213d);
+    font: inherit;
+    font-size: 14.5px;
+    font-weight: 700;
+  }
+
+  .phone-split {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 12px;
+    margin: 0;
+    font-size: 14.5px;
+  }
+
+  .phone-trio {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .phone-trio span {
+    display: block;
+    color: var(--text-muted);
+    font-size: 12.5px;
+  }
+
+  .phone-trio b {
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .fc-phone-switch {
+    margin: 4px 0 12px;
+  }
+
+  .fincal-view.is-agenda .fc-side {
+    margin-top: 14px;
+  }
+
+  .phone-agenda {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .phone-agenda > li {
+    display: flex;
+    gap: 12px;
+  }
+
+  .phone-agenda-date {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    width: 46px;
+    padding-top: 8px;
+  }
+
+  .phone-agenda-date small {
+    color: var(--text-faint);
+    font-size: 12px;
+  }
+
+  .phone-agenda-date b {
+    font-size: 19px;
+  }
+
+  .phone-agenda > li.is-today .phone-agenda-date small {
+    color: var(--gold-text, var(--accent));
+    font-weight: 700;
+  }
+
+  .phone-agenda-items {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: 2px 14px;
+    list-style: none;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+  }
+
+  .phone-agenda-items > li {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 40px;
+    font-size: 14.5px;
+  }
+
+  .phone-agenda-items > li + li {
+    border-top: 1px solid var(--border);
+  }
+
+  .phone-agenda-items > li.is-empty {
+    color: var(--text-faint);
+  }
+
+  .phone-agenda-items .fc-dot {
+    flex: none;
+  }
+
+  .phone-agenda-text {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .phone-agenda-items b {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .plan-sheet-form .modal-actions {
+    margin-top: 14px;
+  }
+
+  .report-sheet .report-section,
+  .report-sheet .rp-budget {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    background: none;
+  }
+
+  .report-sheet .rp-budget .rp-card-title {
+    display: none;
+  }
+}
