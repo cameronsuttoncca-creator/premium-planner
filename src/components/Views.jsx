@@ -31,6 +31,7 @@ import { streak } from '../lib/dashboard'
 import { countdownGroups, daysLeft, noDateTasks, urgentTasks, waitingTasks } from '../lib/upcoming'
 import { getPriority } from '../lib/constants'
 import { useCategories } from '../hooks/useCategories'
+import { PhoneCompleted, PhoneToday, PhoneUpcoming } from './PlannerPhone'
 
 function AddButton({ onClick }) {
   return (
@@ -83,10 +84,13 @@ export function TodayView({ tasks, dates = [], onOpenDates, name, now, onAdd, on
         </div>
       )}
 
-      {!narrow && <DayRibbon groups={groups} today={today} now={now} time={time} onEdit={itemProps.onEdit} />}
+      {narrow ? (
+        <PhoneToday groups={groups} rows={rows} reminders={reminders} time={time} today={today} now={now} onOpenDates={onOpenDates} itemProps={itemProps} />
+      ) : (
+        <>
+      <DayRibbon groups={groups} today={today} now={now} time={time} onEdit={itemProps.onEdit} />
 
-      <div className={narrow ? 'today-stack' : 'today-layout'}>
-        {narrow && <TodaySide groups={groups} time={time} />}
+      <div className="today-layout">
         <section className="task-section dash-card today-list" aria-labelledby="today-list-title" data-testid="today-list">
           <div className="today-list-head">
             <h2 id="today-list-title">One list for today</h2>
@@ -103,11 +107,13 @@ export function TodayView({ tasks, dates = [], onOpenDates, name, now, onAdd, on
           )}
         </section>
         <div className="today-side">
-          {!narrow && <TodaySide groups={groups} time={time} />}
+          <TodaySide groups={groups} time={time} />
           <DateReminders reminders={reminders} today={today} onOpen={onOpenDates} />
           <TaskSection title="Waiting on others" tone="waiting" tasks={waiting} today={today} {...itemProps} />
         </div>
       </div>
+        </>
+      )}
     </div>
   )
 }
@@ -167,7 +173,8 @@ export function UpcomingView({ tasks, now, onAdd, onOpenDay, toolbar, ...itemPro
       </header>
       {toolbar}
 
-      {urgent.length > 0 && (
+      {narrow && <PhoneUpcoming groups={groups} urgent={urgent} noDate={noDate} waiting={waiting} today={today} itemProps={itemProps} />}
+      {!narrow && urgent.length > 0 && (
         <section className="urgent-cards" aria-label="Most urgent" data-testid="urgent-cards">
           {urgent.map((t, i) => {
             const n = daysLeft(t, today)
@@ -195,7 +202,8 @@ export function UpcomingView({ tasks, now, onAdd, onOpenDay, toolbar, ...itemPro
         </section>
       )}
 
-      <div className={narrow ? 'upcoming-cols' : 'upcoming-cols budget-layout'}>
+      {!narrow && (
+      <div className="upcoming-cols budget-layout">
         <div className="budget-main">
           <section className="dash-card countdown-card" aria-label="Countdown" data-testid="countdown-list">
             {groups.length === 0 && <p className="empty-state">Tasks with a future due date will show up here.</p>}
@@ -249,6 +257,7 @@ export function UpcomingView({ tasks, now, onAdd, onOpenDay, toolbar, ...itemPro
           </section>
         </aside>
       </div>
+      )}
     </div>
   )
 }
@@ -275,6 +284,10 @@ export function CompletedView({ tasks, now, toolbar, ...itemProps }) {
       </header>
       {toolbar}
 
+      {narrow ? (
+        <PhoneCompleted days={days} stats={stats} streakDays={streakDays} renderDay={(d) => <JournalDay day={d} today={today} itemProps={itemProps} />} />
+      ) : (
+        <>
       <section className="journal-strip" aria-label="Completed at a glance" data-testid="completed-strip">
         <dl>
           <div data-testid="stat-today-done">
@@ -311,6 +324,8 @@ export function CompletedView({ tasks, now, toolbar, ...itemProps }) {
         <button type="button" className="button button-ghost button-small journal-more" onClick={() => setShown((n) => n + JOURNAL_PAGE)}>
           Show earlier days
         </button>
+      )}
+        </>
       )}
     </div>
   )

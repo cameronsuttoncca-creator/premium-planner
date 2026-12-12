@@ -1667,16 +1667,31 @@ await step('Habits: deleting asks first; everything is saved after reload', asyn
 
 await step('Habits: phone layout fits the screen', async () => {
   await page.setViewportSize({ width: 390, height: 844 })
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-  assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
-  // On a phone each row is the name and "So far", with the seven squares underneath.
-  const run = habitCard('Morning run')
-  const name = await run.locator('.sheet-name').boundingBox()
-  const sq = await square(run, plus(0)).boundingBox()
-  assert.ok(sq.y >= name.y + name.height - 1, 'squares sit under the name')
-  assert.match(await run.textContent(), /streak 2 weeks/)
-  await page.screenshot({ path: `${OUT}/31-habits-phone.png`, fullPage: true })
-  await page.setViewportSize({ width: 1280, height: 820 })
+  try {
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
+    // Step 94 (HB1): Habits and Routines are two tabs; each habit is a row with this week's squares under its name.
+    await page.getByRole('tab', { name: /^Habits/ }).waitFor()
+    assert.equal(await page.locator('.sheet-table').count(), 0, 'no week table on a phone')
+    const run = habitCard('Morning run')
+    const name = await run.locator('.hb-name').boundingBox()
+    const sq = await run.locator(`.hb-sq[data-day="${plus(0)}"]`).boundingBox()
+    assert.ok(sq.y >= name.y + name.height - 1, 'squares sit under the name')
+    assert.match(await run.textContent(), /streak 2 weeks/)
+    // Tapping a square opens that day in a bottom panel.
+    await run.locator(`.hb-sq[data-day="${plus(0)}"]`).click()
+    const sheet = page.getByRole('dialog', { name: 'Morning run' })
+    await sheet.getByTestId('sheet-day-amount').waitFor()
+    await page.keyboard.press('Escape')
+    await sheet.waitFor({ state: 'detached' })
+    // Routines: the one due now is a checklist; the rest are rows.
+    await page.getByRole('tab', { name: /^Routines/ }).click()
+    assert.ok((await page.getByTestId('routine-due').count()) + (await page.getByTestId('routine').count()) > 0, 'routines are listed')
+    await page.screenshot({ path: `${OUT}/31-habits-phone.png`, fullPage: true })
+    await page.getByRole('tab', { name: /^Habits/ }).click()
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 820 })
+  }
 })
 
 // ---------- Planner: Hours view ----------
@@ -1840,20 +1855,24 @@ await step('Hours (computer): "Anytime" isn\'t cut off; a 15-minute task is tall
   await page.getByRole('button', { name: 'Save changes' }).click()
 })
 
-await step('Hours: phone shows one day at a time with day arrows', async () => {
+await step('Planner (phone, Step 94 PN1): no Hours view; the week is 7 day chips with the chosen day listed under them', async () => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.waitForFunction(() => document.querySelectorAll('[data-testid="hour-col"]').length === 1)
-  assert.equal(await page.getByTestId('hour-col').getAttribute('data-hour-col'), plus(0))
-  assert.equal(await page.getByRole('button', { name: 'Today', exact: true }).isDisabled(), true)
-  await page.getByRole('button', { name: 'Next day' }).click()
-  assert.equal(await page.getByTestId('hour-col').getAttribute('data-hour-col'), plus(1))
-  await page.getByRole('button', { name: 'Today', exact: true }).click()
-  assert.equal(await page.getByTestId('hour-col').getAttribute('data-hour-col'), plus(0))
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-  assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
-  await centerOn(14 * 60)
-  await page.screenshot({ path: `${OUT}/34-hours-phone.png` })
-  await page.setViewportSize({ width: 1280, height: 820 })
+  try {
+    await page.getByTestId('planner-strip').waitFor()
+    assert.equal(await page.getByRole('button', { name: 'Hours', exact: true }).count(), 0, 'no Hours button on a phone')
+    assert.equal(await page.locator('section.day-col').count(), 0, 'no tall day columns')
+    assert.equal(await page.getByTestId('planner-strip').getByRole('button').count(), 7)
+    const day = page.getByTestId('planner-phone-day')
+    assert.equal(await day.getAttribute('data-day'), plus(0), 'today is chosen first')
+    await page.getByTestId('planner-strip').locator(`[data-day="${dragDay}"]`).click()
+    assert.equal(await day.getAttribute('data-day'), dragDay)
+    assert.match(await day.getByRole('button', { name: /^Add to / }).textContent(), /Add to \w+day/)
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
+    await page.screenshot({ path: `${OUT}/34-planner-phone.png` })
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 820 })
+  }
 })
 
 await step('Hours: Week and Month views still work', async () => {
@@ -4880,8 +4899,8 @@ await step('Phone: bottom tabs Home · Planner · Money · Life · Search; a sec
   await mobile.getByTestId('hub-planner').waitFor()
   assert.match(await mobile.getByTestId('hub-summary').textContent(), /3\s*tasks left/)
   await mobile.getByTestId('hub-row-planner').click()
-  // On a phone the Planner opens on Week (a computer opens on Month).
-  await mobile.locator('section.day-col').first().waitFor()
+  // On a phone the Planner opens on Week (a computer opens on Month): a strip of 7 days (Step 94).
+  await mobile.getByTestId('planner-strip').waitFor()
   assert.equal(await mobile.getByRole('button', { name: 'Week', exact: true }).getAttribute('aria-pressed'), 'true')
   const box = await mobile.locator('.tab-bar').boundingBox()
   assert.ok(box.y + box.height <= 844 && box.y > 700, 'tabs sit at the bottom of the screen')
@@ -4966,6 +4985,49 @@ await step('Phone: Notes are a list, then the note as its own screen with a way 
   await mobile.getByTestId('task').first().waitFor()
 })
 
+await step('Phone: Today, Upcoming, Completed, Important Dates and Notes are short pages (Step 94: TD1, UP1, CO1, ID1, NT1)', async () => {
+  const fits = async (name) => {
+    const r = await mobile.evaluate(() => ({ over: document.documentElement.scrollWidth - document.documentElement.clientWidth, h: document.documentElement.scrollHeight }))
+    assert.ok(r.over <= 0, `${name} is ${r.over}px too wide`)
+    assert.ok(r.h <= 844 * 1.6, `${name} is ${(r.h / 844).toFixed(1)} screens long`)
+  }
+  // Today: a navy summary, then one list; no day ribbon.
+  await phoneGo(mobile, 'Today')
+  const sum = mobile.getByTestId('today-phone-summary')
+  await sum.waitFor()
+  assert.match(await sum.textContent(), /\d+ left|All done|Nothing due/)
+  assert.equal(await mobile.locator('.today-ribbon-head').count(), 0, 'no day ribbon on a phone')
+  await fits('Today')
+  // Upcoming: no row of urgent cards; groups and rows instead.
+  await phoneGo(mobile, 'Upcoming')
+  await mobile.getByRole('heading', { level: 1, name: 'Upcoming' }).waitFor()
+  assert.equal(await mobile.getByTestId('urgent-cards').count(), 0)
+  await fits('Upcoming')
+  // Completed: four figures, then a row per day that opens in a panel.
+  await phoneGo(mobile, 'Completed')
+  await mobile.getByTestId('completed-strip').waitFor()
+  assert.equal(await mobile.getByTestId('journal-day').count(), 0, 'days are rows, not cards')
+  if (await mobile.getByTestId('completed-day-row').count()) {
+    await mobile.getByTestId('completed-day-row').first().click()
+    await mobile.getByRole('dialog').getByTestId('journal-day').waitFor()
+    await mobile.keyboard.press('Escape')
+    await mobile.getByRole('dialog').waitFor({ state: 'detached' })
+  }
+  await fits('Completed')
+  // Important Dates: no month headings on a phone.
+  await phoneGo(mobile, 'Important Dates')
+  await mobile.getByRole('heading', { level: 1, name: 'Important Dates' }).waitFor()
+  assert.equal(await mobile.getByTestId('dates-month').count(), 0)
+  await fits('Important Dates')
+  // Notes: one category menu beside search instead of chips that scroll sideways.
+  await phoneGo(mobile, 'Notes')
+  await mobile.getByLabel('Show category').waitFor()
+  assert.equal(await mobile.locator('.notes-chips').count(), 0)
+  await fits('Notes')
+  await phoneGo(mobile, 'Today')
+  await mobile.getByTestId('task').first().waitFor()
+})
+
 await step('Phone: the round + button opens a short form in a panel that slides up from the bottom', async () => {
   const fab = mobile.getByRole('button', { name: 'Add task' })
   const b = await fab.boundingBox()
@@ -5022,7 +5084,7 @@ await step('Phone: the + button on Bills adds a bill; Home and Planner screensho
   await mobile.getByRole('heading', { name: /Good (morning|afternoon|evening), Sam/ }).waitFor()
   await mobile.screenshot({ path: `${OUT}/73-phone-home.png` })
   await phoneGo(mobile, 'Planner')
-  await mobile.locator('section.day-col').first().waitFor()
+  await mobile.getByTestId('planner-phone-day').waitFor()
   await mobile.screenshot({ path: `${OUT}/74-phone-planner.png` })
 })
 

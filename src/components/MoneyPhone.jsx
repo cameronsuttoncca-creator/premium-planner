@@ -40,7 +40,7 @@ export function PhoneRow({ title, sub, num, numSub, numTone, subTone, onClick, t
   )
 }
 
-const Rows = ({ label, testId, children }) => (
+export const Rows = ({ label, testId, children }) => (
   <ul className="phone-list" aria-label={label} data-testid={testId}>
     {[children].flat().filter(Boolean).map((c, i) => (
       <li key={i}>{c}</li>
@@ -48,7 +48,7 @@ const Rows = ({ label, testId, children }) => (
   </ul>
 )
 
-const GroupTitle = ({ children }) => <h2 className="phone-group-title">{children}</h2>
+export const GroupTitle = ({ children }) => <h2 className="phone-group-title">{children}</h2>
 
 // ---------- FD1: the Financial Dashboard ----------
 

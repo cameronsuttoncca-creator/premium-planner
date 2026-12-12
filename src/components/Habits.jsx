@@ -36,7 +36,8 @@ import {
 import { useCategories } from '../hooks/useCategories'
 import { ArchiveIcon, ArrowIcon, CheckIcon, CloseIcon, PencilIcon, PlusIcon, RestoreIcon, TrashIcon } from './Icons'
 import { ConfirmDialog, Modal } from './Modal'
-import { wideScreen } from '../hooks/useNarrowScreen'
+import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
+import { PhoneRow } from './MoneyPhone'
 
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
 /** 2, 2.5, 0.25 — never long decimals. */
@@ -213,7 +214,7 @@ function RoutineRow({ routine, monday, today, selected, onSelect }) {
 }
 
 /** The panel under the sheet for the square you tapped. */
-function DayPanel({ selected, habit, routine, today, isFirst, isLast, actions, onClose, onEdit, onDelete }) {
+function DayPanel({ selected, habit, routine, today, isFirst, isLast, actions, onClose, onEdit, onDelete, bare = false }) {
   const [amount, setAmount] = useState('')
   const day = selected.day
   const dayName = day === today ? `today (${fmt(day, { weekday: 'long' })})` : longDay(day)
@@ -227,15 +228,17 @@ function DayPanel({ selected, habit, routine, today, isFirst, isLast, actions, o
       setAmount('')
     }
     return (
-      <section className="card sheet-panel" data-testid="sheet-panel" aria-label={`${habit.name}, ${longDay(day)}`}>
+      <section className={`card sheet-panel ${bare ? 'is-bare' : ''}`} data-testid="sheet-panel" aria-label={`${habit.name}, ${longDay(day)}`}>
         <header className="sheet-panel-head">
           <div>
             <p className="eyebrow">{dayName}</p>
-            <h2>{habit.name}</h2>
+            {!bare && <h2>{habit.name}</h2>}
           </div>
-          <button type="button" className="icon-button small" onClick={onClose} aria-label="Close">
-            <CloseIcon size={15} />
-          </button>
+          {!bare && (
+            <button type="button" className="icon-button small" onClick={onClose} aria-label="Close">
+              <CloseIcon size={15} />
+            </button>
+          )}
         </header>
         <form className="habit-log" onSubmit={addTyped}>
           <span className="habit-log-label" data-testid="sheet-day-amount">
@@ -313,20 +316,27 @@ function DayPanel({ selected, habit, routine, today, isFirst, isLast, actions, o
   }
   const prog = dayProgress(routine, day)
   return (
-    <section className="card sheet-panel" data-testid="sheet-panel" aria-label={`${routine.name}, ${longDay(day)}`}>
+    <section className={`card sheet-panel ${bare ? 'is-bare' : ''}`} data-testid="sheet-panel" aria-label={`${routine.name}, ${longDay(day)}`}>
       <header className="sheet-panel-head">
         <div>
-          <p className="eyebrow">{dayName}</p>
-          <h2>
-            {routine.name}{' '}
-            <span className="section-count">
-              {prog.done}/{prog.total}
-            </span>
-          </h2>
+          <p className="eyebrow">
+            {dayName}
+            {bare && ` · ${prog.done}/${prog.total} done`}
+          </p>
+          {!bare && (
+            <h2>
+              {routine.name}{' '}
+              <span className="section-count">
+                {prog.done}/{prog.total}
+              </span>
+            </h2>
+          )}
         </div>
-        <button type="button" className="icon-button small" onClick={onClose} aria-label="Close">
-          <CloseIcon size={15} />
-        </button>
+        {!bare && (
+          <button type="button" className="icon-button small" onClick={onClose} aria-label="Close">
+            <CloseIcon size={15} />
+          </button>
+        )}
       </header>
       <ul className="routine-steps sheet-steps">
         {routine.steps.map((s) => {
@@ -376,6 +386,50 @@ function ArchivedHabit({ habit, onRestore, onDelete }) {
 
 // ---------------------------------------------------------------- Page
 
+/** Phones (Step 94, HB1): one habit as a two-line row with this week's 7 squares and a +1. */
+function PhoneHabit({ habit, days, monday, today, onSelect, onQuickAdd }) {
+  const soFar = weekSoFar(habit, monday, today)
+  const streakN = habitStreak(habit, today)
+  return (
+    <li className={`hb-row ${soFar.met ? 'is-met' : ''}`} data-testid="habit" aria-label={habit.name}>
+      <div className="hb-main">
+        <h3 className="hb-title">
+          <button type="button" className="hb-name" onClick={() => onSelect({ kind: 'habit', id: habit.id, day: today }, true)}>
+            {habit.name}
+          </button>
+        </h3>
+        <span className="hb-sub">
+          {describeTarget(habit)} · streak {streakN ? describeStreak(habit, streakN) : '—'}
+        </span>
+        <span className="hb-squares">
+          {days.map((k) => {
+            const sq = habitSquare(habit, k, today)
+            return (
+              <button
+                key={k}
+                type="button"
+                className={`hb-sq is-${sq.state} ${k === today ? 'is-today' : ''}`}
+                disabled={sq.future}
+                onClick={() => onSelect({ kind: 'habit', id: habit.id, day: k }, true)}
+                aria-label={`${habit.name}, ${longDay(k)}: ${num(sq.amount)} ${unitOf(habit)}`}
+                data-day={k}
+              />
+            )
+          })}
+        </span>
+      </div>
+      <div className="hb-end">
+        <span data-testid="habit-progress">
+          <strong>{soFar.target === null ? num(soFar.done) : `${num(soFar.done)} / ${num(soFar.target)}`}</strong> <span className="sheet-sub">{soFar.label}</span>
+        </span>
+        <button type="button" className={`hb-plus ${soFar.met ? 'is-met' : ''}`} onClick={onQuickAdd} aria-label={`Add 1 to "${habit.name}" for today`}>
+          {soFar.met ? <CheckIcon size={13} /> : '+1'}
+        </button>
+      </div>
+    </li>
+  )
+}
+
 export function HabitsView({ habits, routines, now, actions, startAdding = false }) {
   const today = todayKey(now)
   const thisMonday = startOfWeek(today)
@@ -385,6 +439,8 @@ export function HabitsView({ habits, routines, now, actions, startAdding = false
   const [showArchived, setShowArchived] = useState(false)
   const [mondayPick, setMonday] = useState(thisMonday)
   const [selected, setSelected] = useState(null) // { kind, id, day }
+  const narrow = useNarrowScreen()
+  const [phoneTab, setPhoneTab] = useState('habits')
   const monday = mondayPick > thisMonday ? thisMonday : mondayPick
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i))
 
@@ -430,6 +486,34 @@ export function HabitsView({ habits, routines, now, actions, startAdding = false
         </div>
       </header>
 
+      {narrow && (
+        <PhoneHabits
+          tab={phoneTab}
+          onTab={setPhoneTab}
+          active={active}
+          routines={sortedRoutines}
+          days={days}
+          monday={monday}
+          today={today}
+          summary={summary}
+          onSelect={pick}
+          actions={actions}
+          renderPanel={(sel) => (
+            <DayPanel
+              key={`${sel.kind}-${sel.id}-${sel.day}`}
+              selected={sel}
+              routine={routines.find((r) => r.id === sel.id)}
+              today={today}
+              actions={actions}
+              bare
+              onEdit={() => setRoutineForm({ routine: routines.find((r) => r.id === sel.id) })}
+              onDelete={() => setToDelete({ kind: 'routine', item: routines.find((r) => r.id === sel.id) })}
+            />
+          )}
+        />
+      )}
+
+      {!narrow && (
       <section className="card sheet" aria-labelledby="sheet-week" data-testid="habit-sheet">
         <header className="sheet-head">
           <div>
@@ -534,8 +618,28 @@ export function HabitsView({ habits, routines, now, actions, startAdding = false
         </div>
         {!showPanel && (active.length > 0 || routines.length > 0) && <p className="sheet-hint">Tap a square to log that day.</p>}
       </section>
+      )}
 
-      {showPanel && (
+      {narrow && showPanel && (
+        <Modal title={selHabit ? selHabit.name : selRoutine.name} onClose={() => setSelected(null)}>
+          <DayPanel
+            key={`${selected.kind}-${selected.id}-${selected.day}`}
+            selected={selected}
+            habit={selHabit}
+            routine={selRoutine}
+            today={today}
+            isFirst={selHabit ? active[0].id === selHabit.id : false}
+            isLast={selHabit ? active[active.length - 1].id === selHabit.id : false}
+            actions={actions}
+            bare
+            onClose={() => setSelected(null)}
+            onEdit={() => (selHabit ? setHabitForm({ habit: selHabit }) : setRoutineForm({ routine: selRoutine }))}
+            onDelete={() => setToDelete(selHabit ? { kind: 'habit', item: selHabit } : { kind: 'routine', item: selRoutine })}
+          />
+        </Modal>
+      )}
+
+      {!narrow && showPanel && (
         <DayPanel
           key={`${selected.kind}-${selected.id}-${selected.day}`}
           selected={selected}
@@ -604,6 +708,97 @@ export function HabitsView({ habits, routines, now, actions, startAdding = false
             setToDelete(null)
           }}
         />
+      )}
+    </div>
+  )
+}
+
+/** Phones (Step 94, HB1 + HB2): Habits and Routines as two tabs. */
+function PhoneHabits({ tab, onTab, active, routines, days, monday, today, summary, onSelect, actions, renderPanel }) {
+  const best = active
+    .map((h) => ({ h, n: habitStreak(h, today) }))
+    .filter((x) => x.n > 0)
+    .sort((a, b) => b.n - a.n)[0]
+  const dueNow = routines.find((r) => isScheduled(r, today) && r.steps.length > 0 && !dayProgress(r, today).complete)
+  const others = routines.filter((r) => r !== dueNow)
+  return (
+    <div className="habits-phone">
+      <div className="phone-tabs" role="tablist" aria-label="Show">
+        {[
+          ['habits', 'Habits', active.length],
+          ['routines', 'Routines', routines.length],
+        ].map(([id, label, n]) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'is-active' : ''} onClick={() => onTab(id)}>
+            {label} <span className="phone-tab-count">{n}</span>
+          </button>
+        ))}
+      </div>
+      {tab === 'habits' ? (
+        <>
+          {active.length > 0 && (
+            <section className="phone-summary" data-testid="habits-phone-summary" aria-label="Habits today">
+              <div className="phone-summary-top">
+                <div>
+                  <span className="phone-eyebrow">On target</span>
+                  <p className="phone-big">
+                    {summary.onTrack} of {summary.total}
+                  </p>
+                  <p className="phone-summary-line">{summary.total === 1 ? 'habit' : 'habits'} this period</p>
+                </div>
+                {best && (
+                  <div className="phone-summary-side">
+                    <span>Best streak</span>
+                    <b>{describeStreak(best.h, best.n)}</b>
+                    <span>{best.h.name}</span>
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+          {active.length === 0 ? (
+            <p className="phone-note">No habits yet. Tap ＋ to add one with a target, like “Run 3 times per week”.</p>
+          ) : (
+            <>
+              <ul className="phone-list hb-list" aria-label="Habits" data-testid="habit-sheet">
+                {active.map((h) => (
+                  <PhoneHabit key={h.id} habit={h} days={days} monday={monday} today={today} onSelect={onSelect} onQuickAdd={() => actions.log(h.id, today, 1)} />
+                ))}
+              </ul>
+              <p className="phone-note">Squares are Mon–Sun this week. Tap one to log that day.</p>
+            </>
+          )}
+        </>
+      ) : routines.length === 0 ? (
+        <p className="phone-note">No routines yet. Add one as a checklist, like a morning routine. Steps reset each day.</p>
+      ) : (
+        <>
+          {dueNow && (
+            <div className="hb-due" data-testid="routine-due">
+              <h2 className="phone-group-title">{dueNow.name} · now</h2>
+              {renderPanel({ kind: 'routine', id: dueNow.id, day: today })}
+            </div>
+          )}
+          {others.length > 0 && (
+            <ul className="phone-list" aria-label="Routines">
+              {others.map((r) => {
+                const on = isScheduled(r, today)
+                const prog = dayProgress(r, today)
+                const next = nextScheduledDay(r, today)
+                return (
+                  <li key={r.id} data-testid="routine" aria-label={r.name}>
+                    <PhoneRow
+                      title={r.name}
+                      sub={`${describeDays(r.days)} · ${r.steps.length} ${r.steps.length === 1 ? 'step' : 'steps'}${!on && next ? ` · next ${fmt(next, { weekday: 'short', month: 'short', day: 'numeric' })}` : ''}`}
+                      num={on ? `${prog.done} / ${prog.total}` : '—'}
+                      numTone={on && prog.complete ? 'success' : null}
+                      onClick={() => onSelect({ kind: 'routine', id: r.id, day: lastScheduled(r, today) }, true)}
+                    />
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </>
       )}
     </div>
   )

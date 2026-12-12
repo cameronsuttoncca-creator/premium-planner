@@ -31,7 +31,8 @@ function weekTitle(days) {
   const sameMonth = first.slice(0, 7) === last.slice(0, 7)
   const sameYear = first.slice(0, 4) === last.slice(0, 4)
   const start = fmt(first, { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) })
-  const end = fmt(last, sameMonth ? { day: 'numeric', year: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' })
+  // "day + year" alone prints as "2026 (day: 13)" in some browsers, so that case is built by hand.
+  const end = sameMonth ? `${Number(last.slice(8))}, ${last.slice(0, 4)}` : fmt(last, { month: 'short', day: 'numeric', year: 'numeric' })
   return `${start} – ${end}`
 }
 
@@ -276,6 +277,67 @@ function DayPanel({ dayKey, day, today, narrow, dateItems, markers, noteItems, n
   )
 }
 
+/** Phones (Step 94, PN1): seven day chips with a dot per item, and the chosen day listed under them. */
+function PhoneWeek({ week, days, today, selected, onSelect, dateMap, noteMap, markers, noteMarkers, cardProps, onAdd }) {
+  const pick = selected && week.includes(selected) ? selected : week.includes(today) ? today : week[0]
+  const count = (key) => days[key].tasks.length + days[key].previews.length + (dateMap[key]?.length ?? 0) + (noteMap[key]?.length ?? 0)
+  const day = days[pick]
+  const open = day.tasks.filter((t) => isOpen(t)).length
+  const planned = dayPlanned(day)
+  const empty = count(pick) === 0
+  return (
+    <div className="pn-week">
+      <div className="pn-strip" role="group" aria-label="Choose a day" data-testid="planner-strip">
+        {week.map((key) => {
+          const n = count(key)
+          return (
+            <button
+              key={key}
+              type="button"
+              className={`pn-chip ${key === today ? 'is-today' : ''}`}
+              aria-pressed={key === pick}
+              onClick={() => onSelect(key)}
+              data-day={key}
+              aria-label={`${longDay(key)}${n ? `, ${n} ${n === 1 ? 'item' : 'items'}` : ', free'}`}
+            >
+              <span className="pn-chip-day">{fmt(key, { weekday: 'short' })}</span>
+              <b>{Number(key.slice(8))}</b>
+              <span className="pn-dots" aria-hidden="true">
+                {Array.from({ length: Math.min(n, 3) }, (_, i) => (
+                  <i key={i} />
+                ))}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+      <section className="pn-day" aria-label={longDay(pick)} data-day={pick} data-testid="planner-phone-day">
+        <header className="pn-day-head">
+          <h2>{longDay(pick)}</h2>
+          <span>{[`${open} open`, planned > 0 && `${formatDuration(planned)} planned`].filter(Boolean).join(' · ')}</span>
+        </header>
+        {empty ? (
+          <p className="day-empty">Free</p>
+        ) : (
+          <ul className="plan-list">
+            {markers(pick)}
+            {noteMarkers(pick)}
+            {day.tasks.map((t) => (
+              <PlanCard key={t.id} task={t} {...cardProps} />
+            ))}
+            {day.previews.map((p) => (
+              <PreviewCard key={p.id} preview={p} />
+            ))}
+          </ul>
+        )}
+        <button type="button" className="phone-more pn-add" onClick={() => onAdd(pick)}>
+          <PlusIcon size={14} /> Add to {fmt(pick, { weekday: 'long' })}
+        </button>
+      </section>
+    </div>
+  )
+}
+
 export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpenNote, projects, now, initialDate, onAdd, onMove, onReschedule, toolbar, ...itemProps }) {
   const today = todayKey(now)
   // A computer opens on Month, a phone on Week; a day from the Dashboard always opens its week.
@@ -288,8 +350,10 @@ export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpen
   const [dragId, setDragId] = useState(null)
   const [dropKey, setDropKey] = useState(null)
   const narrow = useNarrowScreen()
-  const oneDay = mode === 'hours' && narrow // phones: the Hours view shows one day at a time
+  // Phones (Step 94, PN1): no Hours view; the week is a strip of 7 days with the chosen day under it.
+  const oneDay = false
   const isMonth = mode === 'month'
+  const phoneWeek = narrow && !isMonth
 
   const { projectsById } = itemProps
   const { active, done } = splitProjects(projects)
@@ -361,7 +425,7 @@ export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpen
 
       <div className="planner-toolbar">
         <div className="view-switch" role="group" aria-label="Planner view">
-          {MODES.map((m) => (
+          {MODES.filter((m) => !narrow || m.id !== 'hours').map((m) => (
             <button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => setMode(m.id)}>
               {m.label}
             </button>
@@ -397,6 +461,7 @@ export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpen
           </button>
         </div>
         {toolbar}
+        {!narrow && (
         <select
           className="planner-filter"
           value={shownFilter}
@@ -412,11 +477,26 @@ export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpen
           ))}
           <option value="none">No project</option>
         </select>
+        )}
       </div>
 
       {!narrow && <PlannerSummary summary={periodSummary(days, shownKeys, today)} period={isMonth ? fmt(`${month}-01`, { month: 'long' }) : `Week of ${fmt(week[0], { month: 'short', day: 'numeric' })}`} />}
 
-      {mode === 'hours' ? (
+      {phoneWeek ? (
+        <PhoneWeek
+          week={week}
+          days={days}
+          today={today}
+          selected={selected}
+          onSelect={setSelected}
+          dateMap={dateMap}
+          noteMap={noteMap}
+          markers={markers}
+          noteMarkers={noteMarkers}
+          cardProps={cardProps}
+          onAdd={onAdd}
+        />
+      ) : mode === 'hours' ? (
         <HoursGrid
           dayKeys={oneDay ? [anchor] : week}
           days={days}

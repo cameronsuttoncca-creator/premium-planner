@@ -18,6 +18,7 @@ import {
 import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
 import { PlusIcon, RepeatIcon } from './Icons'
 import { ConfirmDialog, Modal } from './Modal'
+import { GroupTitle, PhoneRow, Rows } from './MoneyPhone'
 
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
 const longDate = (key, today) =>
@@ -145,8 +146,21 @@ export function ImportantDatesView({ dates, now, actions, startAdding = false })
         </button>
       </header>
 
-      {narrow && stats}
-      <div className={narrow ? 'dates-agenda-stack' : 'dates-agenda-layout'}>
+      {narrow && (
+        <PhoneDates
+          upcoming={upcoming}
+          next={next}
+          today={today}
+          needsCard={needsCard}
+          doneCard={doneCard}
+          needsCount={needsDate.length}
+          doneCount={done.length}
+          onEdit={edit}
+          onDone={(item) => actions.done(item.id)}
+        />
+      )}
+      {!narrow && (
+      <div className="dates-agenda-layout">
         <section className="dash-card dates-agenda" aria-labelledby="dates-coming-title" data-testid="dates-coming-up">
           <h2 className="visually-hidden" id="dates-coming-title">
             Coming up
@@ -174,11 +188,12 @@ export function ImportantDatesView({ dates, now, actions, startAdding = false })
           )}
         </section>
         <div className="dates-side">
-          {!narrow && stats}
+          {stats}
           {needsCard}
           {doneCard}
         </div>
       </div>
+      )}
 
       {form && (
         <DateForm
@@ -212,6 +227,99 @@ export function ImportantDatesView({ dates, now, actions, startAdding = false })
 }
 
 const AGENDA_LIMIT = 10
+const PHONE_SHOWN = 4
+
+/** Phones (Step 94, ID1): the next date with Done, rows for what needs a look, then the next few dates. */
+function PhoneDates({ upcoming, next, today, needsCard, doneCard, needsCount, doneCount, onEdit, onDone }) {
+  const [sheet, setSheet] = useState(null) // 'past' | 'reminding' | 'needs' | 'done'
+  const [more, setMore] = useState(false)
+  const past = upcoming.filter((d) => dateStatus(d, today).key === 'overdue')
+  const reminding = upcoming.filter((d) => d !== next && dateStatus(d, today).key !== 'overdue' && reminderWindow(d, today).started)
+  const coming = upcoming.filter((d) => d !== next && dateStatus(d, today).key !== 'overdue')
+  const shown = more ? coming : coming.slice(0, PHONE_SHOWN)
+  const names = (list) => list.slice(0, 3).map((d) => d.title).join(', ') + (list.length > 3 ? '…' : '')
+  const row = (item) => <AgendaRow key={item.id} item={item} today={today} narrow onEdit={() => onEdit(item)} onDone={() => onDone(item)} />
+  const sheetList = sheet === 'past' ? past : sheet === 'reminding' ? reminding : null
+  return (
+    <>
+      {next ? (
+        <section className="phone-summary" data-testid="dates-phone-next" aria-label="Next date">
+          <div className="phone-summary-top">
+            <div>
+              <span className="phone-eyebrow">Next up</span>
+              <p className="phone-big phone-big-title">
+                <button type="button" className="phone-big-link" onClick={() => onEdit(next)}>
+                  {next.title}
+                </button>
+              </p>
+              <p className="phone-summary-line">
+                {[dateStatus(next, today).label, dateText(next, today), next.yearly && 'every year'].filter(Boolean).join(' · ')}
+              </p>
+            </div>
+            <button type="button" className="phone-gold-pill" onClick={() => onDone(next)} aria-label={`Mark "${next.title}" done`}>
+              Done
+            </button>
+          </div>
+        </section>
+      ) : (
+        <p className="phone-note">{upcoming.length ? 'Nothing coming up.' : 'No dates yet. Tap ＋ to add a renewal, deadline, birthday or event.'}</p>
+      )}
+
+      {(past.length > 0 || reminding.length > 0) && (
+        <Rows label="Needs a look" testId="dates-phone-rows">
+          {past.length > 0 && (
+            <PhoneRow title="Past, still open" sub={names(past)} num={past.length} numTone="danger" onClick={() => setSheet('past')} testId="stat-overdue-dates" />
+          )}
+          {reminding.length > 0 && <PhoneRow title="Reminding now" sub={names(reminding)} num={reminding.length} onClick={() => setSheet('reminding')} testId="stat-reminding" />}
+        </Rows>
+      )}
+
+      {coming.length > 0 && (
+        <>
+          <GroupTitle>Coming up · {coming.length}</GroupTitle>
+          <ul className="phone-list dates-phone-list" aria-label="Coming up" data-testid="dates-coming-up">
+            {shown.map(row)}
+          </ul>
+        </>
+      )}
+      {(coming.length > PHONE_SHOWN || needsCount > 0 || doneCount > 0) && (
+        <p className="phone-links">
+          {coming.length > PHONE_SHOWN && (
+            <button type="button" className="phone-text-link" onClick={() => setMore(!more)}>
+              {more ? 'Show fewer' : `Show ${coming.length - PHONE_SHOWN} more`}
+            </button>
+          )}
+          {needsCount > 0 && (
+            <button type="button" className="phone-text-link" onClick={() => setSheet('needs')} data-testid="stat-needs-date">
+              Needs a date ({needsCount})
+            </button>
+          )}
+          {doneCount > 0 && (
+            <button type="button" className="phone-text-link" onClick={() => setSheet('done')}>
+              Done ({doneCount})
+            </button>
+          )}
+        </p>
+      )}
+
+      {sheetList && (
+        <Modal title={sheet === 'past' ? 'Past, still open' : 'Reminding now'} onClose={() => setSheet(null)}>
+          <ul className="phone-list dates-phone-list">{sheetList.map(row)}</ul>
+        </Modal>
+      )}
+      {sheet === 'needs' && (
+        <Modal title="Needs a date" onClose={() => setSheet(null)}>
+          {needsCard}
+        </Modal>
+      )}
+      {sheet === 'done' && (
+        <Modal title="Done" onClose={() => setSheet(null)}>
+          {doneCard}
+        </Modal>
+      )}
+    </>
+  )
+}
 
 /** One date in the agenda: date block, title and details, reminder bar, countdown and Done. */
 function AgendaRow({ item, today, narrow, onEdit, onDone }) {

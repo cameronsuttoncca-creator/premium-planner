@@ -110,10 +110,21 @@ export function NotesView({ notes, now, taskIds, initialId, actions, focusTitle:
 
   const list = (
     <section className="dash-card notes-list-card" aria-label="All notes">
-      <label className="notes-search">
-        <SearchIcon size={15} />
-        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search notes" aria-label="Search notes" />
-      </label>
+      <div className="notes-search-row">
+        <label className="notes-search">
+          <SearchIcon size={15} />
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search notes" aria-label="Search notes" />
+        </label>
+        {narrow && (
+          <select className="notes-cat-select" value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Show category">
+            {[{ id: 'all', label: 'All' }, ...categories.list.filter((c) => counts[c.id] || category === c.id)].map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.label} ({counts[c.id] ?? 0})
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
       {shown.length === 0 ? (
         <p className="notes-empty-list">
           {notes.length === 0 ? 'No notes yet.' : query.trim() ? 'No notes match.' : 'No notes in this category.'}
@@ -254,7 +265,7 @@ export function NotesView({ notes, now, taskIds, initialId, actions, focusTitle:
           <PlusIcon size={15} /> New note
         </button>
       </header>
-      {(!narrow || !selected) && chips}
+      {!narrow && chips}
       {narrow ? (selected ? page : list) : (
         <div className="notes-layout">
           {list}
