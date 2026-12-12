@@ -40,6 +40,7 @@ export function HealthView({ health, now, actions, startAdding = false }) {
   const [form, setForm] = useState(startAdding ? { date: todayKey(now) } : null) // null | { date }
   const [toDelete, setToDelete] = useState(null)
   const [showAll, setShowAll] = useState(false)
+  const [panel, setPanel] = useState(null) // phone: which detail is open in a bottom panel
   const { entries, workout } = health
   const todays = entryFor(entries, today)
   const tiles = healthTiles(entries, today)
@@ -57,10 +58,24 @@ export function HealthView({ health, now, actions, startAdding = false }) {
             {todays ? 'Today is logged. Tap a day to change it.' : 'Nothing logged today yet. Every field is optional.'}
           </p>
         </div>
-        <button type="button" className="button button-primary fab" onClick={() => setForm({ date: today })}>
-          <PlusIcon size={16} /> <span className="fab-label">{todays ? 'Edit today' : 'Log today'}</span>
-        </button>
+        {!narrow && (
+          <button type="button" className="button button-primary fab" onClick={() => setForm({ date: today })}>
+            <PlusIcon size={16} /> <span className="fab-label">{todays ? 'Edit today' : 'Log today'}</span>
+          </button>
+        )}
       </header>
+
+      {narrow && (
+        <PhoneHealth
+          tiles={tiles}
+          plan={plan}
+          today={today}
+          logged={Boolean(todays)}
+          entries={entries}
+          onLog={() => setForm({ date: today })}
+          onOpen={setPanel}
+        />
+      )}
 
       {entries.length === 0 && (
         <p className="empty-state health-start">
@@ -68,18 +83,19 @@ export function HealthView({ health, now, actions, startAdding = false }) {
         </p>
       )}
 
-      {entries.length > 0 && <HealthTiles tiles={tiles} />}
+      {!narrow && entries.length > 0 && <HealthTiles tiles={tiles} />}
 
-      {plan && <WeekPlan plan={plan} today={today} onDone={(done) => actions.setWorkoutDone(today, done)} />}
+      {!narrow && plan && <WeekPlan plan={plan} today={today} onDone={(done) => actions.setWorkoutDone(today, done)} />}
 
-      {entries.length > 0 && (
+      {!narrow && entries.length > 0 && (
         <div className="health-pair">
           <SleepChart entries={entries} today={today} />
           <StrengthCard strength={tiles.strength} tally={tally} />
         </div>
       )}
 
-      {entries.length > 0 && (
+      {(!narrow || panel === 'days') && entries.length > 0 && (
+        <InPanel open={narrow} title="Recent days" onClose={() => setPanel(null)}>
         <section className="card health-recent" aria-labelledby="health-days-title" data-testid="health-days">
           <header className="health-card-head">
             <h2 id="health-days-title">
@@ -141,8 +157,29 @@ export function HealthView({ health, now, actions, startAdding = false }) {
             </div>
           )}
         </section>
+        </InPanel>
       )}
 
+      {narrow && panel === 'trends' && (
+        <Modal title="Last 7 days" onClose={() => setPanel(null)}>
+          <HealthTiles tiles={tiles} />
+        </Modal>
+      )}
+      {narrow && panel === 'workout' && plan && (
+        <Modal title="This week’s workouts" onClose={() => setPanel(null)}>
+          <WeekPlan plan={plan} today={today} onDone={(done) => actions.setWorkoutDone(today, done)} />
+        </Modal>
+      )}
+      {narrow && panel === 'sleep' && (
+        <Modal title="Sleep, night by night" onClose={() => setPanel(null)}>
+          <SleepChart entries={entries} today={today} />
+        </Modal>
+      )}
+      {narrow && panel === 'strength' && (
+        <Modal title="Strength bests" onClose={() => setPanel(null)}>
+          <StrengthCard strength={tiles.strength} tally={tally} />
+        </Modal>
+      )}
       {form && (
         <HealthForm
           key={form.date}
@@ -173,6 +210,72 @@ export function HealthView({ health, now, actions, startAdding = false }) {
         />
       )}
     </div>
+  )
+}
+
+/** On a phone, a detail opens in a bottom panel; on a computer it sits on the page. */
+function InPanel({ open, title, onClose, children }) {
+  return open ? (
+    <Modal title={title} onClose={onClose}>
+      {children}
+    </Modal>
+  ) : (
+    children
+  )
+}
+
+// ---------- Phone (Step 92): last night and "Log today" on top; everything else opens on tap ----------
+
+function PhoneHealth({ tiles: t, plan, today, logged, entries, onLog, onOpen }) {
+  const night = t.sleep.lastNight
+  const diff = night !== null && t.sleep.avg7 !== null ? Math.round((night - t.sleep.avg7) * 60) : null
+  const facts = [t.energy.today !== null ? `Energy ${t.energy.today}` : null, t.weight.latest !== null ? `${t.weight.latest} lb` : null].filter(Boolean).join(' · ')
+  const todayPlan = plan?.find((d) => d.date === today)
+  const workoutTitle = todayPlan && todayPlan.status !== 'none' ? todayPlan.day.title || (todayPlan.rest ? 'Rest day' : 'Workout') : null
+  const rows = entries.length
+    ? [
+        { id: 'trends', title: 'Last 7 days', sub: `Sleep ${formatHours(t.sleep.avg7)} · energy ${t.energy.avg7 ?? '—'} · ${t.running.miles7 || 0} mi run` },
+        workoutTitle && { id: 'workout', title: `Today’s workout · ${workoutTitle}`, pill: todayPlan.rest ? null : todayPlan.status === 'done' ? 'Done' : 'To do', done: todayPlan.status === 'done' },
+        { id: 'sleep', title: 'Sleep, night by night', sub: `7+ hours on ${t.sleep.goodNights} of ${plural(t.sleep.nightsLogged, 'night')}` },
+        { id: 'strength', title: 'Strength bests', sub: t.strength.pushups !== null ? `${t.strength.pushups} push-ups · last 4 weeks` : 'Last 4 weeks' },
+        { id: 'days', title: 'Recent days', sub: `${plural(entries.length, 'day')} logged` },
+      ].filter(Boolean)
+    : []
+  return (
+    <>
+      <section className="phone-summary health-phone-summary" data-testid="health-phone-summary">
+        <div className="phone-summary-top">
+          <div>
+            <p className="phone-eyebrow">Last night</p>
+            <p className="phone-big" data-testid="health-last-night">{formatHours(night)}</p>
+          </div>
+          {facts && <p className="phone-summary-side">{facts}</p>}
+        </div>
+        {diff !== null && diff !== 0 && (
+          <p className="phone-summary-line">
+            {diff > 0 ? '▲' : '▼'} {Math.abs(diff) >= 60 ? formatHours(Math.abs(diff) / 60) : `${Math.abs(diff)} min`} {diff > 0 ? 'more' : 'less'} than your 7-day average
+          </p>
+        )}
+        <button type="button" className="button phone-gold-button" onClick={onLog}>
+          {logged ? 'Edit today' : 'Log today'}
+        </button>
+      </section>
+      {rows.length > 0 && (
+        <ul className="phone-list is-cards" aria-label="Health details">
+          {rows.map((r) => (
+            <li key={r.id}>
+              <button type="button" className="phone-row" onClick={() => onOpen(r.id)} data-testid={`health-open-${r.id}`}>
+                <span className="phone-row-text">
+                  <span className="phone-row-title">{r.title}</span>
+                  {r.sub && <span className="phone-row-sub">{r.sub}</span>}
+                </span>
+                {r.pill ? <span className={`phone-pill ${r.done ? 'is-done' : 'is-todo'}`}>{r.pill}</span> : <span className="phone-row-chevron" aria-hidden="true">›</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   )
 }
 

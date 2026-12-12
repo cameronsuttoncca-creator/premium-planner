@@ -90,6 +90,95 @@ function CheckCard({ check, onEditCheck, onAddLine, onEditLine }) {
   )
 }
 
+// ---------- Phone (Step 92): one line per paycheck; tap one to see and edit it in a bottom panel ----------
+
+const lineSub = (c) =>
+  c.status !== 'received'
+    ? `${money(c.amount)} planned`
+    : c.unassigned === 0
+      ? 'Every dollar has a job'
+      : c.unassigned > 0
+        ? `${money(c.unassigned)} not assigned`
+        : `${money(-c.unassigned)} over`
+
+function PhoneChecks({ view, dist, onOpen, onOpenDist }) {
+  return (
+    <>
+      <section className="pay-phone-summary" data-testid="pay-strip" aria-label="This month in numbers">
+        <div>
+          <p className="pay-strip-label">Came in so far</p>
+          <p className="pay-strip-big">{money(view.cameIn)}</p>
+        </div>
+        <div className="is-right">
+          <p className="pay-strip-label">Still to come</p>
+          <p className="pay-strip-big">{money(view.stillToCome)}</p>
+        </div>
+        <p className="pay-phone-savings">To savings {money(view.byKind.savings)} · bills {money(view.byKind.bills)}</p>
+      </section>
+      <ul className="phone-list" aria-label="Paychecks">
+        {view.checks.map((c) => (
+          <li key={c.id}>
+            <button type="button" className="phone-row" onClick={() => onOpen(c.id)} data-testid="pay-row">
+              <span className="phone-row-text">
+                <span className="phone-row-title">
+                  {c.name} · {c.date ? shortDate(c.date) : 'No date'}
+                </span>
+                <span className={`phone-row-sub ${c.status === 'received' && c.unassigned !== 0 ? 'is-warn' : ''}`}>{lineSub(c)}</span>
+              </span>
+              <span className={`pay-status is-${c.status}`}>{STATUS[c.status]}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {dist && (
+        <ul className="phone-list">
+          <li>
+            <button type="button" className="phone-row" onClick={onOpenDist} data-testid="pay-dist-open">
+              <span className="phone-row-text">
+                <span className="phone-row-title">Savings: planned vs actual</span>
+                <span className="phone-row-sub">
+                  {money(dist.actual)} of {money(dist.planned)} put in
+                </span>
+              </span>
+              <span className="phone-row-chevron" aria-hidden="true">›</span>
+            </button>
+          </li>
+        </ul>
+      )}
+    </>
+  )
+}
+
+function PhoneDist({ dist, month, onClose }) {
+  return (
+    <Modal title={`Savings · ${monthLabel(month).split(' ')[0]}`} onClose={onClose}>
+      <ul className="phone-list is-flat" data-testid="pay-dist">
+        {dist.rows.map((d) => (
+          <li key={d.name} className="phone-row is-static" data-testid="pay-dist-row">
+            <span className="phone-row-text">
+              <span className="phone-row-title">{d.name}</span>
+              <span className="phone-row-sub">
+                {d.actual === null ? '—' : money(d.actual)} of {d.planned === null ? '—' : money(d.planned)} planned
+              </span>
+            </span>
+            <span className={`phone-row-num ${d.diff < 0 ? 'pay-down' : d.diff > 0 ? 'pay-up' : ''}`}>{signed(d.diff)}</span>
+          </li>
+        ))}
+        <li className="phone-row is-static is-total">
+          <span className="phone-row-text">
+            <span className="phone-row-title">Total</span>
+            <span className="phone-row-sub">
+              {money(dist.actual)} of {money(dist.planned)} planned
+            </span>
+          </span>
+          <span className={`phone-row-num ${dist.actual - dist.planned < 0 ? 'pay-down' : 'pay-up'}`}>{signed(Math.round((dist.actual - dist.planned) * 100) / 100)}</span>
+        </li>
+      </ul>
+      <p className="pay-dist-note">From your Savings Tracker tab (read-only here).</p>
+    </Modal>
+  )
+}
+
 /** "Next payday Wed, Dec 16 · $600.00 · in 5 days" for the Financial Dashboard (Step 85). */
 export function NextPayday({ paychecks, today, onOpen, className = '' }) {
   const next = nextPayday(paychecks, today)
@@ -110,6 +199,8 @@ export function PaychecksView({ paychecks, savings = null, sheets, now, actions 
   const [lineForm, setLineForm] = useState(null) // { check, line? }
   const [confirmRefresh, setConfirmRefresh] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [openId, setOpenId] = useState(null) // phone: the paycheck open in a bottom panel
+  const [distOpen, setDistOpen] = useState(false) // phone: savings planned vs actual
   const m = paychecks?.months?.[month] ?? null
   const view = paycheckMonth(m, today)
   const linked = Boolean(sheets?.connected)
@@ -165,6 +256,8 @@ export function PaychecksView({ paychecks, savings = null, sheets, now, actions 
             <p className="pay-empty-sub">Link your spreadsheet on the Budget page, and your paychecks are read from the Paycheck Log on its Income Tracker tab.</p>
           )}
         </section>
+      ) : narrow ? (
+        <PhoneChecks view={view} dist={dist} onOpen={setOpenId} onOpenDist={() => setDistOpen(true)} />
       ) : (
         <>
           <section className="pay-strip" data-testid="pay-strip" aria-label="This month in numbers">
@@ -227,7 +320,7 @@ export function PaychecksView({ paychecks, savings = null, sheets, now, actions 
         </>
       )}
 
-      {dist && (
+      {dist && !narrow && (
         <section className="dash-card pay-dist" data-testid="pay-dist" aria-labelledby="pay-dist-title">
           <h2 id="pay-dist-title" className="card-title">
             Distribution accounts · {monthLabel(month).split(' ')[0]}
@@ -287,6 +380,24 @@ export function PaychecksView({ paychecks, savings = null, sheets, now, actions 
         </p>
       )}
 
+      {narrow && openId && view?.checks.find((c) => c.id === openId) && (
+        <Modal title={view.checks.find((c) => c.id === openId).name} onClose={() => setOpenId(null)}>
+          <div className="pay-phone-card">
+            {(() => {
+              const c = view.checks.find((x) => x.id === openId)
+              return (
+                <CheckCard
+                  check={c}
+                  onEditCheck={() => setCheckForm(c)}
+                  onAddLine={() => setLineForm({ check: c })}
+                  onEditLine={(line) => setLineForm({ check: c, line })}
+                />
+              )
+            })()}
+          </div>
+        </Modal>
+      )}
+      {narrow && distOpen && dist && <PhoneDist dist={dist} month={month} onClose={() => setDistOpen(false)} />}
       {checkForm && (
         <CheckForm
           check={checkForm}

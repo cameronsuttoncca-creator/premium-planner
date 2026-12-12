@@ -1,0 +1,47 @@
+// The app's pages, grouped Money, Planner and Life: used by the sidebar on a computer and by the
+// phone's section hubs (Step 92).
+
+import { BookIcon, RecipeIcon, FlagIcon, ArchiveIcon, CalendarIcon, MoneyCalendarIcon, GaugeIcon, GearIcon, GridIcon, HeartPulseIcon, PlaneIcon, NoteIcon, PaycheckIcon, PencilIcon, ReceiptIcon, StarDateIcon, SunIcon, TargetIcon, TrendIcon, WalletIcon } from './Icons'
+
+// Step 51: grouped like the Dashboard design: Money, Planner, Life (Settings is in Life).
+// Step 66: the Dashboard is now the Financial Dashboard, first under Money.
+// Step 67: a Planner & Life Dashboard ("home") takes the top spot, above the groups.
+// Step 68: the Bucket List has its own page under Life.
+// Step 85: Paychecks under Money, after Bills.
+export const GROUPS = [
+  {
+    title: 'Money',
+    items: [
+      { id: 'dashboard', label: 'Financial Dashboard', Icon: GaugeIcon },
+      { id: 'budget', label: 'Budget', Icon: WalletIcon },
+      { id: 'bills', label: 'Bills', Icon: ReceiptIcon },
+      { id: 'paychecks', label: 'Paychecks', Icon: PaycheckIcon },
+      { id: 'fincal', label: 'Financial Calendar', Icon: MoneyCalendarIcon },
+      { id: 'finance', label: 'Other Financials', Icon: TrendIcon },
+      { id: 'report', label: 'Monthly Report', Icon: NoteIcon },
+    ],
+  },
+  {
+    title: 'Planner',
+    items: [
+      { id: 'today', label: 'Today', Icon: SunIcon },
+      { id: 'upcoming', label: 'Upcoming', Icon: CalendarIcon },
+      { id: 'planner', label: 'Planner', Icon: GridIcon },
+      { id: 'habits', label: 'Habits & Routines', Icon: TargetIcon },
+      { id: 'dates', label: 'Important Dates', Icon: StarDateIcon },
+      { id: 'completed', label: 'Completed', Icon: ArchiveIcon },
+      { id: 'notes', label: 'Notes', Icon: PencilIcon },
+    ],
+  },
+  {
+    title: 'Life',
+    items: [
+      { id: 'health', label: 'Health', Icon: HeartPulseIcon },
+      { id: 'travel', label: 'Travel', Icon: PlaneIcon },
+      { id: 'bucket', label: 'Bucket List', Icon: FlagIcon },
+      { id: 'books', label: 'Books', Icon: BookIcon },
+      { id: 'recipes', label: 'Recipes', Icon: RecipeIcon },
+      { id: 'settings', label: 'Settings', Icon: GearIcon },
+    ],
+  },
+]

@@ -45,6 +45,89 @@ function GoalRing({ pct }) {
   )
 }
 
+// ---------- Phone (Step 92): Reading / Want / Finished tabs, a small goal card and two-line rows ----------
+
+const PHONE_TABS = [
+  { id: 'reading', label: 'Reading' },
+  { id: 'want', label: 'Want' },
+  { id: 'finished', label: 'Finished' },
+]
+
+function PhoneBooks({ items, counts, y, tab, query, limit, onTab, onQuery, onMore, onOpen, onAdd, onGoal }) {
+  const shown = filterBooks(sortBooks(items), tab, query)
+  return (
+    <div className="books-phone">
+      <div className="phone-tabs" role="tablist" aria-label="Show books">
+        {PHONE_TABS.map((t) => (
+          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'is-active' : ''} onClick={() => onTab(t.id)}>
+            {t.label} <span className="phone-tab-count">{counts[t.id]}</span>
+          </button>
+        ))}
+      </div>
+      <button type="button" className="phone-card book-phone-goal" onClick={onGoal} data-testid="book-goal" aria-label={`${y.year} reading goal. ${y.goal ? 'Change goal' : 'Set a goal'}`}>
+        <span className="phone-eyebrow">{y.year} goal</span>
+        <span className="book-phone-goal-row">
+          <span className="book-phone-big" data-testid="book-goal-big">
+            <b>{y.done}</b> {y.goal ? `of ${y.goal} books` : y.done === 1 ? 'book finished' : 'books finished'}
+          </span>
+          <span className={`phone-pill ${y.goal && y.toGo === 0 ? 'is-done' : 'is-todo'}`} data-testid="book-goal-sub">
+            {y.goal ? (y.toGo === 0 ? 'Goal met' : `${y.toGo} to go`) : 'Set a goal'}
+          </span>
+        </span>
+      </button>
+      {(counts[tab] > 8 || query) && (
+        <label className="notes-search books-search">
+          <SearchIcon size={15} />
+          <input type="search" value={query} onChange={(e) => onQuery(e.target.value)} placeholder="Search books" aria-label="Search books" />
+        </label>
+      )}
+      {shown.length === 0 ? (
+        <p className="books-empty">
+          {items.length === 0 ? (
+            <>
+              No books yet.{' '}
+              <button type="button" className="text-button" onClick={onAdd}>
+                Add your first book
+              </button>
+            </>
+          ) : query.trim() ? (
+            'No books match.'
+          ) : (
+            'No books here yet.'
+          )}
+        </p>
+      ) : (
+        <ul className="phone-list" aria-label="Books">
+          {shown.slice(0, limit).map((b) => (
+            <li key={b.id}>
+              <button type="button" className="phone-row book-phone-row" onClick={() => onOpen(b)} data-testid="book-row">
+                <BookCover key={coverId(b)} book={b} size="small" />
+                <span className="phone-row-text">
+                  <span className="phone-row-title">{b.title}</span>
+                  <span className="phone-row-sub">
+                    {[b.author, b.status === 'finished' && b.finishedOn ? monthYear(b.finishedOn) : null].filter(Boolean).join(' · ') || statusLabel(b.status)}
+                  </span>
+                </span>
+                {b.status === 'reading' && b.progress !== null ? (
+                  <span className="phone-row-num">{b.progress}%</span>
+                ) : b.status === 'finished' && b.rating ? (
+                  <Stars value={b.rating} />
+                ) : null}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {shown.length > limit && (
+        <button type="button" className="button button-ghost books-more" onClick={onMore}>
+          Show more ({shown.length - limit} left)
+        </button>
+      )}
+      <p className="phone-note">The ratings table and the Covers grid stay on the computer.</p>
+    </div>
+  )
+}
+
 export function BooksView({ books, now, actions, startAdding = false }) {
   const today = todayKey(now)
   const narrow = useNarrowScreen()
@@ -55,6 +138,7 @@ export function BooksView({ books, now, actions, startAdding = false }) {
   const [toDelete, setToDelete] = useState(null)
   const [view, setViewState] = useState(readView)
   const [limit, setLimit] = useState(PAGE)
+  const [phoneTab, setPhoneTab] = useState(() => (books.items.some((b) => b.status === 'reading') ? 'reading' : 'want'))
   const setView = (v) => {
     setViewState(v)
     try {
@@ -127,8 +211,29 @@ export function BooksView({ books, now, actions, startAdding = false }) {
         </button>
       </header>
 
+      {narrow ? (
+        <PhoneBooks
+          items={items}
+          counts={counts}
+          y={y}
+          tab={phoneTab}
+          query={query}
+          limit={limit}
+          onTab={(t) => {
+            setPhoneTab(t)
+            setLimit(PAGE)
+          }}
+          onQuery={(q) => {
+            setQuery(q)
+            setLimit(PAGE)
+          }}
+          onMore={() => setLimit(limit + PAGE)}
+          onOpen={(b) => setForm({ book: b })}
+          onAdd={() => setForm({})}
+          onGoal={() => setGoalForm(true)}
+        />
+      ) : (
       <div className="books-layout">
-        {narrow && goalCard}
         <section className="dash-card books-list" aria-label="Reading list">
           <div className="books-toolbar">
             <div className="books-tabs" role="tablist" aria-label="Show books">
@@ -271,8 +376,9 @@ export function BooksView({ books, now, actions, startAdding = false }) {
             </table>
           )}
         </section>
-        {!narrow && goalCard}
+        {goalCard}
       </div>
+      )}
 
       {form && (
         <BookForm

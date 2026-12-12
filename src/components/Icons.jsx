@@ -243,3 +243,16 @@ export const MenuIcon = (p) => (
     <path d="M4 7h16M4 12h16M4 17h16" />
   </Icon>
 )
+
+// Step 92: the phone's Money and Life section tabs.
+export const DollarIcon = (p) => (
+  <Icon {...p}>
+    <path d="M12 3v18M16.5 7.5C16 6 14.3 5 12 5c-2.6 0-4.5 1.3-4.5 3.3 0 4.4 9 2.6 9 7.2 0 2-1.9 3.5-4.5 3.5-2.4 0-4.2-1-4.8-2.7" />
+  </Icon>
+)
+
+export const HeartIcon = (p) => (
+  <Icon {...p}>
+    <path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z" />
+  </Icon>
+)

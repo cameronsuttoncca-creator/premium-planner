@@ -39,6 +39,7 @@ import { FinanceView } from './components/Finance'
 import { FinancialCalendarView } from './components/FinancialCalendar'
 import { ReportView } from './components/Report'
 import { TabBar, TopBar } from './components/TabBar'
+import { Hub } from './components/Hub'
 import { useAppInstall } from './hooks/useAppInstall'
 import { warmUpCalendar } from './hooks/useGoogleCalendar'
 
@@ -65,7 +66,6 @@ export default function App() {
   const [projectForm, setProjectForm] = useState(null) // null | { project } | {} for new
   const [projectToDelete, setProjectToDelete] = useState(null)
   const [query, setQuery] = useState('')
-  const [moreOpen, setMoreOpen] = useState(false) // phone: the full-screen "More" menu
   const [categoryFilter, setCategoryFilter] = useState('all') // shared by all task pages; resets when the app reopens
   const searchRef = useRef(null)
 
@@ -136,8 +136,8 @@ export default function App() {
   // Cancel (or picking another page) closes it and clears the search.
   const [phoneSearch, setPhoneSearch] = useState(null) // null, or { from: the page to go back to }
   const openSearch = () => {
+    if (phoneSearch) return
     setPhoneSearch({ from: shownView === 'search' ? 'home' : shownView })
-    setMoreOpen(false)
     setView('search')
   }
   const closeSearch = () => {
@@ -166,7 +166,6 @@ export default function App() {
     if (id === 'planner') setPlannerDate(null) // the sidebar always opens the Planner on this month
     if (id === 'notes') setNoteToOpen(null)
     setView(nextView)
-    setMoreOpen(false)
     setAddReq(null)
     if (phoneSearch) {
       setPhoneSearch(null)
@@ -204,7 +203,7 @@ export default function App() {
   return (
     <CategoriesContext.Provider value={categoriesValue}>
       <div className="app">
-        <TopBar searching={Boolean(phoneSearch)} query={query} onQueryChange={setQuery} onSearch={openSearch} onCancel={closeSearch} onNew={() => setNewOpen(true)} />
+        <TopBar view={shownView} searching={Boolean(phoneSearch)} query={query} onQueryChange={setQuery} onCancel={closeSearch} onNew={() => setNewOpen(true)} onBack={selectView} />
         {newOpen && <NewMenu onPick={pickNew} onClose={closeNew} />}
         <Sidebar
           view={shownView}
@@ -212,18 +211,12 @@ export default function App() {
           counts={counts}
           projects={projects}
           projectCounts={projectCounts}
-          open={moreOpen}
-          onClose={() => setMoreOpen(false)}
           onNew={() => setNewOpen((o) => !o)}
           newOpen={newOpen}
-          onNewProject={() => {
-            setMoreOpen(false)
-            setProjectForm({})
-          }}
+          onNewProject={() => setProjectForm({})}
           syncStatus={<SyncStatus sync={sync} now={now} onOpenSettings={() => selectView('settings')} />}
         />
-        {moreOpen && <div className="more-backdrop" onClick={() => setMoreOpen(false)} aria-hidden="true" />}
-        <TabBar view={shownView} counts={counts} moreOpen={moreOpen} onSelect={selectView} onMore={() => setMoreOpen((o) => !o)} />
+        <TabBar view={shownView} counts={counts} searching={Boolean(phoneSearch)} onSelect={selectView} onSearch={openSearch} />
 
         <main className={`main ${shownView === 'dashboard' ? 'is-dashboard' : ''}`}>
           {/* Computer only: the slim bar along the top of the page, with search. */}
@@ -246,6 +239,19 @@ export default function App() {
             </div>
           )}
 
+          {shownView.startsWith('hub:') && (
+            <Hub
+              hub={shownView.slice(4)}
+              data={data}
+              today={today}
+              upcoming={counts.upcoming}
+              syncOn={sync.status !== 'off'}
+              projects={projects}
+              projectCounts={projectCounts}
+              onSelect={selectView}
+              onNewProject={() => setProjectForm({})}
+            />
+          )}
           {shownView === 'home' && (
             <LifeDashboard
               tasks={data.tasks}

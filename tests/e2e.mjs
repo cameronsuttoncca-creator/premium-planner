@@ -317,6 +317,20 @@ await step('Delete from inside the edit form', async () => {
 })
 
 
+// Step 92: on a phone, pages are reached through a section hub: tap Planner, Money or Life in the
+// bottom bar, then the page's row in the hub.
+const HUB_FOR = {
+  'Financial Dashboard': 'Money', Budget: 'Money', Bills: 'Money', Paychecks: 'Money', 'Financial Calendar': 'Money', 'Other Financials': 'Money', 'Monthly Report': 'Money',
+  Today: 'Planner', Upcoming: 'Planner', Planner: 'Planner', 'Habits & Routines': 'Planner', 'Important Dates': 'Planner', Completed: 'Planner', Notes: 'Planner',
+  Health: 'Life', Travel: 'Life', 'Bucket List': 'Life', Books: 'Life', Recipes: 'Life', Settings: 'Life',
+}
+async function phoneGo(pg, label) {
+  const hub = HUB_FOR[label]
+  await pg.locator('.tab-bar .tab', { hasText: hub }).click()
+  await pg.getByTestId(`hub-${hub.toLowerCase()}`).waitFor()
+  await pg.locator('.hub-row', { has: pg.locator('.hub-label', { hasText: new RegExp(`^${label.replace(/[&]/g, '.')}$`) }) }).click()
+}
+
 async function reloadToToday() {
   await page.reload()
   await page.locator('.nav-item', { hasText: 'Today' }).click()
@@ -327,8 +341,7 @@ const goTo = (name) => page.locator('.nav-item', { hasText: name }).click()
 // deskAgain() goes back to computer size. lifePanel() is a panel on the new (Planner & Life) Dashboard.
 async function phoneMoney() {
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.getByRole('button', { name: 'More pages' }).click()
-  await page.locator('.sidebar .nav-item', { hasText: 'Financial Dashboard' }).click()
+  await phoneGo(page, 'Financial Dashboard')
   await page.getByRole('heading', { name: 'Financial Dashboard', level: 1 }).waitFor()
 }
 const lifePanel = (name) => page.getByTestId('life-panel').filter({ has: page.getByRole('heading', { name, exact: true, level: 2 }) })
@@ -2736,6 +2749,23 @@ await step('Workout routine: kept off until switched on; import a plan, then tod
   assert.equal(await healthForm().getByRole('checkbox', { name: /Did the planned workout/ }).isChecked(), true)
   await healthForm().getByRole('button', { name: 'Cancel' }).click()
   await page.screenshot({ path: `${OUT}/99e-health-workout.png`, fullPage: true })
+  // Step 92: on a phone, last night and "Edit today" on top; everything else opens in a bottom panel.
+  await page.setViewportSize({ width: 390, height: 844 })
+  try {
+    const summary = page.getByTestId('health-phone-summary')
+    assert.match(await summary.textContent(), /Last night.*Edit today/)
+    assert.equal(await page.getByTestId('health-week-plan').count(), 0, 'the plan waits behind its row')
+    assert.match(await page.getByTestId('health-open-workout').textContent(), /Today’s workout · Test LegsDone/)
+    await page.getByTestId('health-open-workout').click()
+    await page.getByRole('dialog').getByTestId('workout-today').waitFor()
+    await page.keyboard.press('Escape')
+    await page.getByTestId('health-open-days').click()
+    assert.ok((await page.getByRole('dialog').getByTestId('health-row').count()) >= 1)
+    await page.keyboard.press('Escape')
+    await page.screenshot({ path: `${OUT}/99f-health-phone.png` })
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 820 })
+  }
 })
 
 await step('Workout routine: edit a day\'s plan in Settings; switching it off hides it but keeps the plan', async () => {
@@ -4444,8 +4474,7 @@ await step('Other Financials: phone layout fits the screen', async () => {
   }
   await page.screenshot({ path: `${OUT}/84-accounts-cards-phone.png` })
   // The Budget Year view: the month tables become short lists.
-  await page.getByRole('button', { name: 'More pages' }).click()
-  await page.locator('.sidebar .nav-item', { hasText: 'Budget' }).click()
+  await phoneGo(page, 'Budget')
   await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Year' }).click()
   await page.getByTestId('budget-year').waitFor()
   const year = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
@@ -4459,8 +4488,7 @@ await step('Other Financials: phone layout fits the screen', async () => {
   await page.screenshot({ path: `${OUT}/86-budget-year-lists-phone.png` })
   await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Month' }).click()
   // The Monthly Report's tables become stacked rows on a phone.
-  await page.getByRole('button', { name: 'More pages' }).click()
-  await page.locator('.sidebar .nav-item', { hasText: 'Monthly Report' }).click()
+  await phoneGo(page, 'Monthly Report')
   await page.getByTestId('report-section').first().waitFor()
   // The four figures go two across.
   const scoreTops = await Promise.all(['stat-report-income', 'stat-report-spending', 'stat-report-net'].map(async (id) => (await page.getByTestId(id).boundingBox()).y))
@@ -4478,8 +4506,7 @@ await step('Other Financials: phone layout fits the screen', async () => {
   assert.ok(yearReport <= 0, `the year summary is ${yearReport}px too wide`)
   await page.screenshot({ path: `${OUT}/87-report-year-phone.png` })
   await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Month' }).click()
-  await page.getByRole('button', { name: 'More pages' }).click()
-  await page.locator('.sidebar .nav-item', { hasText: 'Other Financials' }).click()
+  await phoneGo(page, 'Other Financials')
   await financeTab('Debt', 'debt-tab')
   await page.setViewportSize({ width: 1280, height: 820 })
 })
@@ -4536,6 +4563,29 @@ await step('Paychecks (Step 85): read from the Paycheck Log, distribution accoun
     ['Test Fund $300.00 $120.00 −$180.00', 'Test IRA $10.00 — −$10.00'],
   )
   assert.match((await page.getByTestId('pay-dist').locator('tfoot').innerText()).replace(/\s+/g, ' '), /Total \$310\.00 \$120\.00 −\$190\.00/)
+  // Step 92: on a phone, one line per paycheck; tap one to see it in a bottom panel; savings open on tap.
+  await page.setViewportSize({ width: 390, height: 844 })
+  try {
+    const rows = page.getByTestId('pay-row')
+    assert.equal(await rows.count(), 3)
+    assert.match(await rows.nth(0).textContent(), /Paycheck 1 · .*Every dollar has a job|Paycheck 1 · .*not assigned|Paycheck 1 · .*Received/)
+    assert.match(await rows.nth(2).textContent(), /Paycheck 3 · .*\$\d.*plannedExpected/)
+    assert.equal(await page.getByTestId('pay-card').count(), 0, 'no cards on the page itself')
+    await rows.nth(2).click()
+    const panel = page.getByRole('dialog')
+    assert.equal(await panel.getByTestId('pay-line').count(), 2)
+    await page.keyboard.press('Escape')
+    await page.getByTestId('pay-dist-open').click()
+    assert.deepEqual(
+      (await page.getByTestId('pay-dist-row').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()),
+      ['Test Fund $120.00 of $300.00 planned −$180.00', 'Test IRA — of $10.00 planned −$10.00'],
+    )
+    await page.keyboard.press('Escape')
+    const h = await page.locator('.paychecks-view').evaluate((el) => el.scrollHeight)
+    assert.ok(h < 844 * 1.2, `the phone page is short (${h}px)`)
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 820 })
+  }
   // Edit a line: the card now has money not assigned, and the month counts as yours.
   await card(2).getByTestId('pay-line').nth(1).click()
   const lineForm = page.getByTestId('pay-line-form')
@@ -4677,14 +4727,13 @@ await step('Install: after the first visit, the app opens with no internet and i
   await appPage.getByRole('heading', { name: /Good (morning|afternoon|evening)/ }).waitFor()
   await appPage.screenshot({ path: `${OUT}/56-offline-phone.png` })
   // Pages still work offline.
-  await appPage.locator('.tab', { hasText: 'Today' }).click()
-  await appPage.locator('.tab.is-active', { hasText: 'Today' }).waitFor()
+  await phoneGo(appPage, 'Today')
+  await appPage.locator('.top-back', { hasText: 'Planner' }).waitFor()
   await appContext.setOffline(false)
 })
 
 await step('Install: Settings explains how to install on Android when there is no Install button', async () => {
-  await appPage.getByRole('button', { name: 'More pages' }).click()
-  await appPage.locator('.nav-item', { hasText: 'Settings' }).click()
+  await phoneGo(appPage, 'Settings')
   // On a phone the Devices group starts folded: open it like a person would.
   await appPage.getByRole('button', { name: 'Devices', exact: true }).click()
   const card = appPage.getByTestId('install-card')
@@ -4741,7 +4790,7 @@ const mobile = await mobileContext.newPage()
 mobile.on('pageerror', (e) => errors.push(`phone: ${e.message}`))
 const tab = (name) => mobile.locator('.tab', { hasText: name })
 
-await step('Phone: bottom tabs replace the menu; the sidebar is hidden until "More"', async () => {
+await step('Phone: bottom tabs Home · Planner · Money · Life · Search; a section tab opens its hub', async () => {
   await mobile.goto(URL)
   const t = (id, title, o = {}) => ({ id, title, dueDate: plus(0), createdAt: '2026-12-01T12:00:00', ...o })
   await mobile.evaluate(
@@ -4761,12 +4810,23 @@ await step('Phone: bottom tabs replace the menu; the sidebar is hidden until "Mo
   await mobile.reload()
   await mobile.getByRole('heading', { name: /Good (morning|afternoon|evening), Sam/ }).waitFor()
   assert.equal(await mobile.locator('.sidebar').isVisible(), false)
-  assert.deepEqual(await mobile.locator('.tab .tab-label').allTextContents(), ['Home', 'Today', 'Planner', 'Bills', 'More'])
+  assert.deepEqual(await mobile.locator('.tab .tab-label').allTextContents(), ['Home', 'Planner', 'Money', 'Life', 'Search'])
   assert.match(await tab('Home').getAttribute('class'), /is-active/)
-  assert.equal(await tab('Today').locator('.tab-badge').textContent(), '3')
-  await tab('Bills').click()
+  assert.equal(await tab('Planner').locator('.tab-badge').textContent(), '3', 'tasks left today')
+  // A section tab opens its hub; a row opens the page; the top bar's back button returns to the hub.
+  await tab('Money').click()
+  await mobile.getByTestId('hub-money').waitFor()
+  assert.equal(await mobile.locator('.top-bar .top-title').textContent(), 'Money')
+  assert.match(await mobile.getByTestId('hub-row-bills').textContent(), /1 bill due this week/)
+  await mobile.getByTestId('hub-row-bills').click()
   await mobile.getByRole('heading', { name: 'Bills', level: 1 }).waitFor()
+  assert.match(await tab('Money').getAttribute('class'), /is-active/, 'Money stays lit on its pages')
+  await mobile.getByRole('button', { name: 'Back to Money' }).click()
+  await mobile.getByTestId('hub-money').waitFor()
   await tab('Planner').click()
+  await mobile.getByTestId('hub-planner').waitFor()
+  assert.match(await mobile.getByTestId('hub-summary').textContent(), /3\s*tasks left/)
+  await mobile.getByTestId('hub-row-planner').click()
   // On a phone the Planner opens on Week (a computer opens on Month).
   await mobile.locator('section.day-col').first().waitFor()
   assert.equal(await mobile.getByRole('button', { name: 'Week', exact: true }).getAttribute('aria-pressed'), 'true')
@@ -4776,44 +4836,26 @@ await step('Phone: bottom tabs replace the menu; the sidebar is hidden until "Mo
   assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
 })
 
-await step('Phone: "More" slides up from the bottom with every other page, projects and Settings; choosing one closes it', async () => {
-  await mobile.getByRole('button', { name: 'More pages' }).click()
-  const menu = mobile.locator('.sidebar')
-  await menu.waitFor()
-  await mobile.waitForTimeout(300) // let it finish sliding up
-  assert.equal(await mobile.getByRole('button', { name: 'More pages' }).getAttribute('aria-expanded'), 'true')
-  // A panel resting on the tabs, with the page still showing (dimmed) above it.
-  const panel = await menu.boundingBox()
-  const tabs = await mobile.locator('.tab-bar').boundingBox()
-  assert.ok(Math.abs(panel.y + panel.height - tabs.y) <= 1, 'sits right above the tabs')
-  assert.ok(panel.y > 40, `the page shows above it (top at ${panel.y})`)
-  assert.equal(await mobile.locator('.more-backdrop').isVisible(), true)
-  assert.equal(await menu.locator('.search-box').isVisible(), false, 'search is not in the menu')
-  // Tapping the dimmed page closes it; so does swiping down on its top.
-  await mobile.locator('.more-backdrop').click({ position: { x: 200, y: 20 } })
-  assert.equal(await menu.isVisible(), false)
-  await mobile.getByRole('button', { name: 'More pages' }).click()
-  await menu.locator('.brand').evaluate((el) => {
-    const touch = (y) => new Touch({ identifier: 1, target: el, clientX: 100, clientY: y })
-    el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [touch(300)], changedTouches: [touch(300)] }))
-    el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [touch(420)] }))
-  })
-  assert.equal(await menu.isVisible(), false, 'closed by swiping down')
-  await mobile.getByRole('button', { name: 'More pages' }).click()
-  for (const name of ['Financial Dashboard', 'Upcoming', 'Habits & Routines', 'Budget', 'Other Financials', 'Completed', 'Notes', 'Garden project', 'Settings']) {
-    assert.equal(await menu.locator('.nav-item', { hasText: name }).isVisible(), true, name)
-  }
-  for (const name of ['Dashboard', 'Today', 'Planner', 'Bills']) {
-    assert.equal(await menu.locator('.nav-item', { hasText: name }).first().isVisible(), false, `${name} has a tab, so More leaves it out`)
-  }
-  await mobile.screenshot({ path: `${OUT}/70-phone-more.png` })
-  await menu.locator('.nav-item', { hasText: 'Garden project' }).click()
+await step('Phone: the Planner, Money and Life hubs list every page; projects are in the Planner hub and Settings in Life', async () => {
+  await tab('Planner').click()
+  const rows = async () => (await mobile.locator('.hub-row .hub-label').allTextContents())
+  assert.deepEqual(await rows(), ['Today', 'Upcoming', 'Planner', 'Habits & Routines', 'Important Dates', 'Completed', 'Notes', 'Garden project', 'New project'])
+  await mobile.screenshot({ path: `${OUT}/70-phone-hub-planner.png` })
+  await tab('Money').click()
+  assert.deepEqual(await rows(), ['Financial Dashboard', 'Budget', 'Bills', 'Paychecks', 'Financial Calendar', 'Other Financials', 'Monthly Report'])
+  await tab('Life').click()
+  assert.deepEqual(await rows(), ['Health', 'Travel', 'Bucket List', 'Books', 'Recipes', 'Settings'])
+  await mobile.screenshot({ path: `${OUT}/70-phone-hub-life.png` })
+  const h = await mobile.locator('.hub').evaluate((el) => el.getBoundingClientRect().bottom)
+  assert.ok(h < 844 - 60, `the Life hub fits on one screen (ends at ${h})`)
+  await tab('Planner').click()
+  await mobile.locator('.hub-row', { hasText: 'Garden project' }).click()
   await mobile.getByRole('heading', { name: 'Garden project', level: 1 }).waitFor()
-  assert.equal(await menu.isVisible(), false)
-  assert.match(await tab('More').getAttribute('class'), /is-active/, 'More is lit while on one of its pages')
+  assert.match(await tab('Planner').getAttribute('class'), /is-active/, 'Planner is lit while on a project')
+  assert.equal(await mobile.locator('.sidebar').isVisible(), false, 'no slide-up menu any more')
 })
 
-await step('Phone: search lives in the top bar, separate from the menu; results show as you type; Cancel goes back', async () => {
+await step('Phone: Search in the bottom bar opens a search box in the top bar; results show as you type; Cancel goes back', async () => {
   await mobile.getByRole('button', { name: 'Search', exact: true }).click()
   const box = mobile.locator('.top-bar').getByRole('searchbox', { name: 'Search tasks' })
   assert.equal(await box.evaluate((el) => el === document.activeElement), true, 'ready to type')
@@ -4829,12 +4871,12 @@ await step('Phone: search lives in the top bar, separate from the menu; results 
   // Picking a tab while searching also closes the search.
   await mobile.getByRole('button', { name: 'Search', exact: true }).click()
   await mobile.keyboard.type('plants')
-  await tab('Today').click()
+  await tab('Home').click()
   assert.equal(await mobile.locator('.top-bar').getByRole('searchbox').count(), 0)
 })
 
 await step('Phone: compact task rows; tap a task to edit, delete is inside the form', async () => {
-  await tab('Today').click()
+  await phoneGo(mobile, 'Today')
   const row = mobile.getByTestId('task').filter({ hasText: 'Email the landlord' })
   await row.waitFor()
   assert.equal(await row.getByRole('button', { name: 'Delete "Email the landlord"' }).isVisible(), false)
@@ -4851,8 +4893,7 @@ await step('Phone: compact task rows; tap a task to edit, delete is inside the f
 })
 
 await step('Phone: Notes are a list, then the note as its own screen with a way back', async () => {
-  await mobile.getByRole('button', { name: 'More pages' }).click()
-  await mobile.locator('.sidebar .nav-item', { hasText: 'Notes' }).click()
+  await phoneGo(mobile, 'Notes')
   await mobile.getByRole('heading', { level: 1, name: 'Notes' }).waitFor()
   await mobile.locator('.notes-view .view-header').getByRole('button', { name: 'New note' }).click()
   const pageCard = mobile.getByTestId('note-page')
@@ -4868,8 +4909,7 @@ await step('Phone: Notes are a list, then the note as its own screen with a way 
   await mobile.getByTestId('note-item').filter({ hasText: 'Phone note' }).click()
   assert.equal(await mobile.getByTestId('note-page').getByLabel('Note title').inputValue(), 'Phone note')
   // Back to Today, where the next checks start.
-  await tab('Today').click()
-  await mobile.locator('.tab.is-active', { hasText: 'Today' }).waitFor()
+  await phoneGo(mobile, 'Today')
   await mobile.getByTestId('task').first().waitFor()
 })
 
@@ -4920,7 +4960,7 @@ await step('Phone: the round + button opens a short form in a panel that slides 
 })
 
 await step('Phone: the + button on Bills adds a bill; Home and Planner screenshots', async () => {
-  await tab('Bills').click()
+  await phoneGo(mobile, 'Bills')
   await mobile.getByRole('button', { name: 'Add bill' }).click()
   await mobile.getByTestId('bill-form').waitFor()
   assert.notEqual(await mobile.evaluate(() => document.activeElement?.tagName), 'INPUT', 'the bill form does not open the keyboard either')
@@ -4928,7 +4968,7 @@ await step('Phone: the + button on Bills adds a bill; Home and Planner screensho
   await tab('Home').click()
   await mobile.getByRole('heading', { name: /Good (morning|afternoon|evening), Sam/ }).waitFor()
   await mobile.screenshot({ path: `${OUT}/73-phone-home.png` })
-  await tab('Planner').click()
+  await phoneGo(mobile, 'Planner')
   await mobile.locator('section.day-col').first().waitFor()
   await mobile.screenshot({ path: `${OUT}/74-phone-planner.png` })
 })
@@ -4959,10 +4999,9 @@ await step('Phone: Home is the new Dashboard, one panel under another; "Edit Das
   assert.equal(await panel('Health').count(), 1)
 })
 
-await step('Phone: the Financial Dashboard is under More, with the money cards and its own Edit switches', async () => {
+await step('Phone: the Financial Dashboard is in the Money hub, with the money cards and its own Edit switches', async () => {
   const open = async () => {
-    await mobile.getByRole('button', { name: 'More pages' }).click()
-    await mobile.locator('.sidebar .nav-item', { hasText: 'Financial Dashboard' }).click()
+    await phoneGo(mobile, 'Financial Dashboard')
     await mobile.getByRole('heading', { name: 'Financial Dashboard', level: 1 }).waitFor()
   }
   await open()
@@ -5004,8 +5043,7 @@ await step('Phone: Budget numbers sit side by side and its table fits without si
     localStorage.setItem('premium-planner:data', JSON.stringify(d))
   }, month)
   await mobile.reload()
-  await mobile.getByRole('button', { name: 'More pages' }).click()
-  await mobile.locator('.sidebar .nav-item', { hasText: 'Budget' }).click()
+  await phoneGo(mobile, 'Budget')
   const tiles = mobile.locator('.budget-view .bill-stat')
   const [a, b] = [await tiles.nth(0).boundingBox(), await tiles.nth(1).boundingBox()]
   assert.equal(Math.round(a.y), Math.round(b.y), 'tiles on one row')
@@ -5043,8 +5081,7 @@ await step('Phone: Budget import buttons sit behind one "Import & sync" button t
 })
 
 await step('Phone: Settings groups start folded (You stays open) so the page fits on one screen; the choice is remembered', async () => {
-  await mobile.getByRole('button', { name: 'More pages' }).click()
-  await mobile.locator('.sidebar .nav-item', { hasText: 'Settings' }).click()
+  await phoneGo(mobile, 'Settings')
   assert.equal(await mobile.getByLabel('Your name').isVisible(), true, 'Your name stays open')
   assert.equal(await mobile.getByRole('button', { name: 'You', exact: true }).getAttribute('aria-expanded'), 'true')
   for (const name of ['Categories', 'Devices', 'Health', 'Your data']) {
@@ -5064,8 +5101,7 @@ await step('Phone: Settings groups start folded (You stays open) so the page fit
   await mobile.getByRole('button', { name: 'Health', exact: true }).click()
   await mobile.getByRole('button', { name: 'Categories', exact: true }).click()
   await mobile.reload()
-  await mobile.getByRole('button', { name: 'More pages' }).click()
-  await mobile.locator('.sidebar .nav-item', { hasText: 'Settings' }).click()
+  await phoneGo(mobile, 'Settings')
   assert.equal(await mobile.getByRole('button', { name: 'Categories', exact: true }).getAttribute('aria-expanded'), 'true', 'remembered after reload')
 })
 
@@ -5411,12 +5447,15 @@ await step('Book covers (Step 90): ISBN field, list thumbnails, Covers grid with
   assert.equal(await tiles.count(), 60)
   await page.getByRole('button', { name: 'Show more (5 left)' }).click()
   assert.equal(await tiles.count(), 65)
-  // A phone shows 3 covers across.
+  // A phone shows two-line rows with small covers (Step 92); the Covers grid stays on the computer.
   await page.setViewportSize({ width: 390, height: 844 })
   try {
-    const xs = await tiles.evaluateAll((els) => els.slice(0, 4).map((e) => Math.round(e.getBoundingClientRect().top)))
-    assert.equal(new Set(xs.slice(0, 3)).size, 1, 'first three covers share a row')
-    assert.notEqual(xs[3], xs[0], 'the fourth starts a new row')
+    await page.getByRole('tab', { name: /Want/ }).click()
+    const rows = page.getByTestId('book-row')
+    assert.equal(await rows.count(), 60, 'the first 60, then Show more')
+    assert.equal(await page.getByTestId('books-grid').count(), 0)
+    assert.equal(await rows.first().locator('.book-cover').count(), 1, 'each row has its cover')
+    await page.getByText('The ratings table and the Covers grid stay on the computer.').waitFor()
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
   } finally {
@@ -5574,8 +5613,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
   await page.setViewportSize({ width: 390, height: 844 })
   try {
-    await page.getByRole('button', { name: 'More pages' }).click()
-    await page.locator('.sidebar .nav-item', { hasText: 'Recipes' }).click()
+    await phoneGo(page, 'Recipes')
     await page.getByTestId('recipe-item').first().waitFor()
     assert.equal(await page.getByTestId('recipe-page').count(), 0)
     await page.getByTestId('recipe-item').filter({ hasText: 'Test Oat Jars' }).click()

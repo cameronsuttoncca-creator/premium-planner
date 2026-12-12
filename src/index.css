@@ -21138,3 +21138,578 @@ span.of-card-title {
     columns: 1;
   }
 }
+
+/* ============================================================
+   STEP 92: phone navigation — section hubs (design NV1)
+   Bottom bar: Home · Planner · Money · Life · Search. Each section opens a hub:
+   a navy summary card, then one row per page with its key number.
+   ============================================================ */
+@media (max-width: 760px) {
+  .top-bar .top-new {
+    margin-right: 0;
+  }
+
+  .top-title {
+    margin: 0;
+    font-family: var(--font-serif, inherit);
+    font-size: 21px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+
+  .top-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    min-height: 44px;
+    margin-left: -8px;
+    padding: 0 10px 0 4px;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .top-back svg {
+    color: var(--accent);
+  }
+
+  .hub {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding-bottom: 8px;
+  }
+
+  .hub-summary {
+    padding: 16px 18px 15px;
+    border-radius: 16px;
+    background: var(--sidebar, #14213d);
+    color: #f3ecdc;
+    box-shadow: 0 6px 18px rgba(20, 33, 61, 0.18);
+  }
+
+  .hub-eyebrow {
+    margin: 0 0 4px;
+    color: var(--gold, var(--accent));
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .hub-big {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+  }
+
+  .hub-big strong {
+    font-size: 32px;
+    line-height: 1.05;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hub-big > span {
+    color: #c9cfdb;
+    font-size: 14px;
+  }
+
+  .hub-summary.tone-danger .hub-big strong {
+    color: #ff9a9a;
+  }
+
+  .hub-badge {
+    margin-left: auto;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: rgba(255, 120, 120, 0.18);
+    color: #ffb4b4 !important;
+    font-size: 12.5px !important;
+    font-weight: 700;
+  }
+
+  .hub-bar {
+    display: block;
+    height: 6px;
+    margin: 12px 0 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    overflow: hidden;
+  }
+
+  .hub-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--gold, var(--accent));
+  }
+
+  .hub-line {
+    margin: 4px 0 0;
+    color: #c9cfdb;
+    font-size: 13px;
+  }
+
+  .hub-heading {
+    margin: 4px 4px -4px;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .hub-list {
+    margin: 0;
+    padding: 0 14px;
+    list-style: none;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+  }
+
+  .hub-list > li + li {
+    border-top: 1px solid var(--border);
+  }
+
+  .hub-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 64px;
+    padding: 10px 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+  }
+
+  .hub-row:active {
+    opacity: 0.7;
+  }
+
+  .hub-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    background: var(--surface-2);
+    color: var(--accent);
+  }
+
+  .hub-row.is-project .diamond {
+    width: 11px;
+    height: 11px;
+    background: var(--project);
+    transform: rotate(45deg);
+    border-radius: 2px;
+  }
+
+  .hub-row.is-add .hub-label {
+    color: var(--accent);
+  }
+
+  .hub-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .hub-label {
+    font-size: 16px;
+    font-weight: 650;
+  }
+
+  .hub-sub {
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: 13.5px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hub-value {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: flex-end;
+    max-width: 42%;
+  }
+
+  .hub-num {
+    font-size: 16px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .hub-num-sub {
+    color: var(--text-muted);
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+
+  .hub-num.tone-danger,
+  .hub-num-sub.tone-danger {
+    color: var(--danger);
+  }
+
+  .hub-chevron {
+    flex: none;
+    color: var(--text-faint);
+  }
+}
+
+/* ---- Step 92: the phone page pattern (Health, Paychecks, Books for now) ----
+   A summary that fits the first screen, details behind tap-to-open rows or tabs,
+   and two-line rows instead of tables. */
+@media (max-width: 760px) {
+  .health-view .view-header .eyebrow,
+  .health-view .view-header .subtitle,
+  .paychecks-view .view-header .eyebrow,
+  .paychecks-view .view-header .subtitle,
+  .books-view .view-header .eyebrow,
+  .books-view .view-header .subtitle {
+    display: none;
+  }
+
+  .phone-summary,
+  .pay-phone-summary {
+    padding: 16px 18px;
+    border-radius: 16px;
+    background: var(--sidebar, #14213d);
+    color: #f3ecdc;
+    box-shadow: 0 6px 18px rgba(20, 33, 61, 0.18);
+  }
+
+  .phone-summary-top {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .phone-eyebrow {
+    display: block;
+    margin: 0 0 2px;
+    color: var(--gold-text, var(--accent));
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .phone-summary .phone-eyebrow,
+  .pay-phone-summary .pay-strip-label {
+    color: var(--gold, var(--accent));
+  }
+
+  .phone-big {
+    margin: 0;
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .phone-summary-side {
+    margin: 0 0 4px;
+    color: #c9cfdb;
+    font-size: 14px;
+    text-align: right;
+  }
+
+  .phone-summary-line {
+    margin: 6px 0 0;
+    color: #c9cfdb;
+    font-size: 13.5px;
+  }
+
+  .phone-gold-button {
+    width: 100%;
+    min-height: 46px;
+    margin-top: 14px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--gold, var(--accent));
+    color: var(--sidebar, #14213d);
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .phone-list {
+    margin: 12px 0 0;
+    padding: 0 14px;
+    list-style: none;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+  }
+
+  .phone-list > li + li {
+    border-top: 1px solid var(--border);
+  }
+
+  /* Each row its own card (Health). */
+  .phone-list.is-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .phone-list.is-cards > li {
+    padding: 0 16px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+  }
+
+  .phone-list.is-cards > li + li {
+    border-top: 1px solid var(--border);
+  }
+
+  /* Inside a bottom panel. */
+  .phone-list.is-flat {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .phone-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 60px;
+    padding: 10px 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+  }
+
+  button.phone-row:active {
+    opacity: 0.7;
+  }
+
+  .phone-row.is-total .phone-row-title {
+    font-weight: 750;
+  }
+
+  .phone-row-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .phone-row-title {
+    overflow: hidden;
+    font-size: 15.5px;
+    font-weight: 650;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .phone-row-sub {
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: 13.5px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .phone-row-sub.is-warn {
+    color: var(--warning);
+  }
+
+  .phone-row-num {
+    flex: none;
+    font-size: 15.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .phone-row-chevron {
+    flex: none;
+    color: var(--text-faint);
+    font-size: 22px;
+    line-height: 1;
+  }
+
+  .phone-pill {
+    flex: none;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+
+  .phone-pill.is-done {
+    background: var(--success-soft, rgba(47, 107, 79, 0.12));
+    color: var(--success);
+  }
+
+  .phone-pill.is-todo {
+    background: color-mix(in srgb, var(--gold, var(--accent)) 18%, transparent);
+    color: var(--gold-text, var(--accent));
+  }
+
+  .phone-tabs {
+    display: grid;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 12px;
+    background: var(--surface-2);
+  }
+
+  .phone-tabs button {
+    min-height: 40px;
+    border: 0;
+    border-radius: 9px;
+    background: none;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 650;
+  }
+
+  .phone-tabs button.is-active {
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  }
+
+  .phone-tab-count {
+    color: var(--text-faint);
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+
+  .phone-card {
+    display: block;
+    width: 100%;
+    margin-top: 12px;
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+  }
+
+  .phone-note {
+    margin: 12px 4px 0;
+    color: var(--text-faint);
+    font-size: 13px;
+    text-align: center;
+  }
+
+  /* Paychecks */
+  .pay-phone-summary {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 12px;
+  }
+
+  .pay-phone-summary .is-right {
+    text-align: right;
+  }
+
+  .pay-phone-summary .pay-strip-label {
+    margin: 0;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .pay-phone-summary .pay-strip-big {
+    margin: 2px 0 0;
+    font-size: 26px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pay-phone-savings {
+    grid-column: 1 / -1;
+    margin: 6px 0 0;
+    color: #c9cfdb;
+    font-size: 13px;
+  }
+
+  .paychecks-view .pay-head-right {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .paychecks-view .pay-refresh {
+    min-height: 38px;
+    padding: 0 12px;
+    font-size: 13.5px;
+  }
+
+  .pay-phone-card .pay-card {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    background: none;
+  }
+
+  .pay-phone-card .pay-card-top h3 {
+    display: none;
+  }
+
+  /* Books */
+  .books-phone .books-search {
+    display: flex;
+    margin-top: 12px;
+  }
+
+  .book-phone-goal-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .book-phone-big {
+    color: var(--text-muted);
+    font-size: 15px;
+  }
+
+  .book-phone-big b {
+    color: var(--text);
+    font-size: 28px;
+    font-weight: 700;
+  }
+
+  .book-phone-row .book-cover {
+    flex: none;
+  }
+}
