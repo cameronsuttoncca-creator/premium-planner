@@ -63,6 +63,9 @@ export function moneyHub({ budget, bills, paychecks }, today) {
   const month = today.slice(0, 7)
   const m = budgetMonth(budget, month)
   const head = budgetHeadline(m, today)
+  // Step 98: the phone has no Financial Dashboard row, so the month's came in · went out · kept
+  // line moves into this summary (and stands alone when there's no budget plan yet).
+  const kept = m.hasData ? `${money(m.income)} in · ${money(m.spent)} out · kept ${m.net < 0 ? '−' : ''}${money(Math.abs(m.net))}` : null
   const summary = m.planned
     ? {
         eyebrow: monthLabel(month),
@@ -70,9 +73,18 @@ export function moneyHub({ budget, bills, paychecks }, today) {
         unit: head.left < 0 ? 'over plan' : 'left this month',
         pct: Math.min(100, Math.round((m.spent / m.planned) * 100)),
         line: `${money(m.spent)} of ${money(m.planned)} spent · ${plural(head.daysLeft, 'day')} to go`,
+        line2: kept,
         tone: head.left < 0 ? 'danger' : null,
       }
-    : null
+    : m.hasData
+      ? {
+          eyebrow: monthLabel(month),
+          big: `${m.net < 0 ? '−' : ''}${money(Math.abs(m.net))}`,
+          unit: m.net < 0 ? 'more out than in' : 'kept this month',
+          line: `${money(m.income)} came in · ${money(m.spent)} went out`,
+          tone: m.net < 0 ? 'danger' : null,
+        }
+      : null
 
   const week = billsBetween(bills, today, addDays(today, 6), today, { includeOverdue: false })
   const late = billsBetween(bills, addDays(today, -400), addDays(today, -1), today).length
@@ -82,13 +94,7 @@ export function moneyHub({ budget, bills, paychecks }, today) {
   const nw = budget.netWorth?.netWorth ?? null
 
   const rows = [
-    {
-      id: 'dashboard',
-      sub: 'Profit & loss, net worth',
-      value: m.hasData ? `${m.net >= 0 ? '+' : '−'}${money(Math.abs(m.net))}` : null,
-      valueSub: m.hasData ? 'this month' : null,
-      tone: m.hasData && m.net < 0 ? 'danger' : null,
-    },
+    // Step 98: no Financial Dashboard row on a phone; it repeated this hub. It stays on the computer.
     {
       id: 'budget',
       sub: m.planned ? 'Everyday spending' : 'No plan for this month yet',

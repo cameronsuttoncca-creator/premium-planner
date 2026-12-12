@@ -55,6 +55,11 @@ function Summary({ s }) {
         </span>
       )}
       {s.line && <p className="hub-line">{s.line}</p>}
+      {s.line2 && (
+        <p className="hub-line" data-testid="hub-kept">
+          {s.line2}
+        </p>
+      )}
     </section>
   )
 }

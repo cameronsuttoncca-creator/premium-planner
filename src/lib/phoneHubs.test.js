@@ -47,7 +47,7 @@ describe('the Money hub', () => {
   it('has no summary without a budget plan, and a row per money page', () => {
     const h = moneyHub({ budget: emptyBudget(), bills: [], paychecks: normalizePaychecks(null) }, TODAY)
     expect(h.summary).toBe(null)
-    expect(h.rows.map((r) => r.id)).toEqual(['dashboard', 'budget', 'bills', 'paychecks', 'fincal', 'finance', 'report'])
+    expect(h.rows.map((r) => r.id)).toEqual(['budget', 'bills', 'paychecks', 'fincal', 'finance', 'report'])
     expect(h.rows.find((r) => r.id === 'bills').sub).toBe('Nothing due this week')
   })
   it('shows the next payday', () => {
@@ -66,5 +66,18 @@ describe('the Life hub', () => {
     expect(row.travel.sub).toBe('No trips planned')
     expect(row.recipes.sub).toBe('Add or import recipes')
     expect(h.settings).toEqual({ id: 'settings', sub: 'Sync on · backup & import' })
+  })
+})
+
+describe('the Money hub (Step 98)', () => {
+  it('has no Financial Dashboard row; with no plan the summary is what was kept this month', () => {
+    const budget = { ...emptyBudget(), transactions: [
+      { date: '2026-12-02', description: 'pay', category: 'Pay', type: 'income', amount: 1000 },
+      { date: '2026-12-03', description: 'gas', category: 'Gas', type: 'expense', amount: -250 },
+    ] }
+    const h = moneyHub({ budget, bills: [], paychecks: normalizePaychecks(null) }, TODAY)
+    expect(h.rows.some((r) => r.id === 'dashboard')).toBe(false)
+    expect(h.summary.unit).toBe('kept this month')
+    expect(h.summary.line).toMatch(/came in · .* went out/)
   })
 })

@@ -340,8 +340,10 @@ const goTo = (name) => page.locator('.nav-item', { hasText: name }).click()
 // Budget, Other Financials and Money insights. phoneMoney() switches to phone size and opens it;
 // deskAgain() goes back to computer size. lifePanel() is a panel on the new (Planner & Life) Dashboard.
 async function phoneMoney() {
+  // Step 98: the phone's Money hub has no Financial Dashboard row, so open it on the computer first.
+  await deskAgain()
+  await goTo('Financial Dashboard')
   await page.setViewportSize({ width: 390, height: 844 })
-  await phoneGo(page, 'Financial Dashboard')
   await page.getByRole('heading', { name: 'Financial Dashboard', level: 1 }).waitFor()
 }
 const lifePanel = (name) => page.getByTestId('life-panel').filter({ has: page.getByRole('heading', { name, exact: true, level: 2 }) })
@@ -4916,7 +4918,7 @@ await step('Phone: the Planner, Money and Life hubs list every page; projects ar
   assert.deepEqual(await rows(), ['Today', 'Upcoming', 'Planner', 'Habits & Routines', 'Important Dates', 'Completed', 'Notes', 'Garden project', 'New project'])
   await mobile.screenshot({ path: `${OUT}/70-phone-hub-planner.png` })
   await tab('Money').click()
-  assert.deepEqual(await rows(), ['Financial Dashboard', 'Budget', 'Bills', 'Paychecks', 'Financial Calendar', 'Other Financials', 'Monthly Report'])
+  assert.deepEqual(await rows(), ['Budget', 'Bills', 'Paychecks', 'Financial Calendar', 'Other Financials', 'Monthly Report'], 'no Financial Dashboard on a phone (Step 98)')
   await tab('Life').click()
   assert.deepEqual(await rows(), ['Health', 'Travel', 'Bucket List', 'Books', 'Recipes', 'Settings'])
   await mobile.screenshot({ path: `${OUT}/70-phone-hub-life.png` })
@@ -5136,17 +5138,15 @@ await step('Phone: Home is a curved navy band, then plain lists (Today, Habits, 
   }
 })
 
-await step('Phone: the Financial Dashboard is in the Money hub, as a one-screen snapshot (Step 93, FD1)', async () => {
-  await phoneGo(mobile, 'Financial Dashboard')
-  await mobile.getByRole('heading', { name: 'Financial Dashboard', level: 1 }).waitFor()
-  await mobile.getByTestId('findash-phone-summary').waitFor()
-  assert.deepEqual(await mobile.getByTestId('findash-phone-rows').locator('.phone-row-title').allTextContents(), ['Bills', 'Budget', 'Net worth', 'Next payday'])
-  assert.equal(await mobile.locator('section.dash-card').count(), 0, 'the old cards are gone')
-  assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'nothing scrolls sideways')
-  await mobile.screenshot({ path: `${OUT}/73b-phone-financial-dashboard.png`, fullPage: true })
-  await mobile.getByTestId('findash-budget').click()
-  await mobile.getByRole('heading', { name: 'Budget', level: 1 }).waitFor()
-  await tab('Home').click()
+await step('Phone: the Financial Dashboard still works at phone size when opened (Step 93, FD1), though the Money hub no longer lists it (Step 98)', async () => {
+  await phoneMoney()
+  await page.getByTestId('findash-phone-summary').waitFor()
+  assert.deepEqual(await page.getByTestId('findash-phone-rows').locator('.phone-row-title').allTextContents(), ['Bills', 'Budget', 'Net worth', 'Next payday'])
+  assert.equal(await page.locator('section.dash-card').count(), 0, 'the old cards are gone')
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'nothing scrolls sideways')
+  await page.screenshot({ path: `${OUT}/73b-phone-financial-dashboard.png`, fullPage: true })
+  await deskAgain()
+  await goDashboard()
 })
 
 await step('Phone: Budget is everyday money left, then a row per category; tapping one changes its plan (Step 93, BU1)', async () => {
