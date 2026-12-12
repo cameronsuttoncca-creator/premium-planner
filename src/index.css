@@ -22441,3 +22441,67 @@ span.of-card-title {
     min-height: 40px;
   }
 }
+
+/* ---------- Step 96: snappy movement (phone and computer) ----------
+   Pages appear straight away (no fade/slide-in). Panels, menus and the phone sidebar still
+   slide or pop, but in about 0.12s with a quick-start curve. No blur behind panels (heavy on
+   phones). Taps get instant feedback, and taps on controls skip the phone's double-tap wait. */
+:root {
+  --snap: 0.12s;
+  --snap-ease: cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.view {
+  animation: none;
+}
+
+.modal-backdrop,
+.more-backdrop,
+.new-menu-backdrop {
+  backdrop-filter: none;
+  animation-duration: 0.1s;
+}
+
+.modal,
+.new-menu {
+  animation-duration: var(--snap);
+  animation-timing-function: var(--snap-ease);
+}
+
+@media (max-width: 760px) {
+  .sidebar.is-open,
+  .modal.is-sheet,
+  .new-menu {
+    animation-duration: var(--snap);
+    animation-timing-function: var(--snap-ease);
+  }
+}
+
+a,
+button,
+input,
+select,
+textarea,
+label,
+summary,
+[role='button'],
+[role='tab'],
+[role='radio'] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:not(:disabled):active,
+a:active,
+[role='button']:active,
+summary:active {
+  filter: brightness(0.92);
+  transition: none;
+}
+
+:root:not([data-look='wealth']) button:not(:disabled):active,
+:root:not([data-look='wealth']) a:active,
+:root:not([data-look='wealth']) [role='button']:active,
+:root:not([data-look='wealth']) summary:active {
+  filter: brightness(1.18);
+}
