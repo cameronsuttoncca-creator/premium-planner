@@ -1,7 +1,7 @@
 // Automatic checks for the Planner & Life Dashboard (Step 67). Run with: npm test
 
 import { describe, expect, it } from 'vitest'
-import { datesPanel, habitsPanel, healthPanel, heroFacts, heroLine, projectsPanel, readingLine, tasksPanel, travelPanel } from './lifeDash'
+import { datesPanel, habitsPanel, healthPanel, heroFacts, heroLine, phoneBandLine, phoneComingUp, projectsPanel, readingLine, tasksPanel, travelPanel } from './lifeDash'
 import { createTask } from './tasks'
 import { createHabit } from './habits'
 import { normalizeRoutine } from './routines'
@@ -166,5 +166,28 @@ describe('the Reading line (Step 84)', () => {
     expect(readingLine(books, '2026-12-11')).toBe('Nearly (90%) +1 more · 1 of 12 this year')
     expect(readingLine({ items: [book('Want', 'want')], goals: {} }, '2026-12-11')).toBe('nothing right now · 0 this year')
     expect(readingLine({ items: [], goals: {} }, '2026-12-11')).toBe(null)
+  })
+})
+
+describe('phone Home (Step 97)', () => {
+  const f = (o) => ({ tasks: { overdue: 0, ...o.tasks }, habits: { met: 0, total: 0, ...o.habits }, routinesLeft: o.routinesLeft ?? 0 })
+  it('the band line covers overdue tasks, habits and routines, or says nothing else needs you', () => {
+    expect(phoneBandLine(f({ tasks: { overdue: 1 }, habits: { met: 1, total: 4 }, routinesLeft: 2 }))).toBe('1 overdue · 1 of 4 habits on target · 2 routines to finish')
+    expect(phoneBandLine(f({ routinesLeft: 1 }))).toBe('1 routine to finish')
+    expect(phoneBandLine(f({}))).toBe('Nothing else needs you today')
+  })
+  it('Coming up lists dates, then bills due this week as one line, then the next trip', () => {
+    const dp = { next: { item: { id: 'a', title: 'Birthday' }, status: { label: 'Today' } }, more: [{ item: { id: 'b', title: 'Renewal' }, status: { label: 'In 5 days' } }], passed: 1 }
+    const pp = { bills: { count: 2, total: 50.5 } }
+    const tp = { trip: { name: 'Cruise' }, status: { label: 'In 48 days' } }
+    const c = phoneComingUp(dp, pp, tp)
+    expect(c.passed).toBe(1)
+    expect(c.rows.map((r) => [r.label, r.value, r.view])).toEqual([
+      ['Birthday', 'Today', 'dates'],
+      ['Renewal', 'In 5 days', 'dates'],
+      ['2 bills due · $50.50', 'Next 7 days', 'bills'],
+      ['Cruise', 'In 48 days', 'travel'],
+    ])
+    expect(phoneComingUp({ next: null, more: [], passed: 0 }, { bills: { count: 1, total: 0 } }, null).rows).toEqual([{ id: 'bills', label: '1 bill due', value: 'Next 7 days', view: 'bills' }])
   })
 })

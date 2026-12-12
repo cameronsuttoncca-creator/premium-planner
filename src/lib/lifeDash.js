@@ -13,6 +13,7 @@ import { dateStatus, lastDay, nextDates } from './importantDates'
 import { projectProgress, splitProjects } from './projects'
 import { billsComingUp, totalOf } from './bills'
 import { dayProgress, routinesForDay } from './routines'
+import { formatMoney } from './money'
 
 const pct = (done, total) => (total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0)
 
@@ -174,3 +175,33 @@ export function readingLine(books, today) {
     : 'nothing right now'
   return `${now} · ${goal ? `${done} of ${goal}` : done} this year`
 }
+
+/**
+ * Phone Home (Step 97, HM1 "plain list"): the line under the greeting in the navy band.
+ * Tasks left are a number in the band, so this line covers habits, routines and anything overdue.
+ */
+export function phoneBandLine(f) {
+  const parts = []
+  if (f.tasks.overdue) parts.push(`${f.tasks.overdue} overdue`)
+  if (f.habits.total) parts.push(`${f.habits.met} of ${f.habits.total} habits on target`)
+  if (f.routinesLeft) parts.push(`${f.routinesLeft} ${f.routinesLeft === 1 ? 'routine' : 'routines'} to finish`)
+  return parts.length ? parts.join(' · ') : 'Nothing else needs you today'
+}
+
+/**
+ * Phone Home's "Coming up" list: important dates (next three), bills due in the next 7 days
+ * as one line, and the next trip. Each row says which page it opens. Past dates that are
+ * still open come back separately as `passed`, shown as a red line at the top.
+ */
+export function phoneComingUp(dp, pp, tp) {
+  const rows = []
+  if (dp.next) rows.push({ id: `date-${dp.next.item.id}`, label: dp.next.item.title, value: dp.next.status.label, view: 'dates' })
+  for (const m of dp.more) rows.push({ id: `date-${m.item.id}`, label: m.item.title, value: m.status.label, view: 'dates' })
+  if (pp.bills.count > 0) {
+    const n = pp.bills.count
+    rows.push({ id: 'bills', label: `${n} ${n === 1 ? 'bill' : 'bills'} due${pp.bills.total > 0 ? ` · ${formatMoney(pp.bills.total)}` : ''}`, value: 'Next 7 days', view: 'bills' })
+  }
+  if (tp?.trip) rows.push({ id: 'trip', label: tp.trip.name, value: tp.status.label, view: 'travel' })
+  return { passed: dp.passed, rows }
+}
+

@@ -22505,3 +22505,262 @@ summary:active {
 :root:not([data-look='wealth']) summary:active {
   filter: brightness(1.18);
 }
+
+/* ---------- Step 97: phone Home (NB curved band + HM1 plain list) ---------- */
+.phone-home {
+  padding-bottom: 8px;
+}
+
+.ph-band {
+  margin: -18px -16px 6px;
+  padding: 6px 20px 22px;
+  background: var(--sidebar);
+  color: #f3ecdc;
+  border-radius: 0 0 32px 32px;
+}
+
+.app:has(.phone-home) .top-bar {
+  position: relative;
+  z-index: 2;
+  border-bottom: 0;
+  box-shadow: 0 1px 0 0 var(--sidebar); /* covers the hairline seam at 85% size */
+}
+
+/* In Dark navy the page is almost as dark as the band, so the band gets a soft edge. */
+:root:not([data-look='wealth']) .ph-band {
+  background: var(--surface-2, var(--sidebar));
+  box-shadow: 0 1px 0 var(--border);
+}
+
+:root:not([data-look='wealth']) .app:has(.phone-home) .top-bar {
+  background: var(--surface-2, var(--sidebar));
+  box-shadow: 0 1px 0 0 var(--surface-2, var(--sidebar));
+}
+
+.ph-date {
+  margin: 0;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold, #d4b06a);
+}
+
+.ph-band h1 {
+  margin: 2px 0 4px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 500;
+  font-size: 1.6rem;
+  line-height: 1.2;
+  color: #f3ecdc;
+}
+
+.ph-line {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #b8c0d0;
+}
+
+.ph-stats {
+  display: flex;
+  gap: 20px;
+  margin: 12px 0 0;
+}
+
+.ph-stats div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.ph-stats dt {
+  font-size: 0.72rem;
+  color: #b8c0d0;
+}
+
+.ph-stats dd {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.25rem;
+  line-height: 1.2;
+  color: #f3ecdc;
+}
+
+.ph-note {
+  margin: 10px 2px 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.ph-sec {
+  margin-top: 16px;
+}
+
+.ph-sec-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 2px;
+}
+
+.ph-sec-head h2 {
+  margin: 0;
+  font-family: inherit;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold-text, var(--accent));
+}
+
+.ph-sec-link {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.8rem;
+  color: var(--text-faint, var(--text-muted));
+  cursor: pointer;
+}
+
+.ph-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ph-list > li + li {
+  border-top: 1px solid var(--border);
+}
+
+.ph-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 0;
+}
+
+.ph-row-link {
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ph-row .ld-check {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+}
+
+.ph-row-label {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 550;
+  color: var(--text);
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ph-row-value {
+  flex-shrink: 0;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.ph-more {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.ph-empty {
+  margin: 6px 0;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+.ph-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 6px;
+}
+
+.ph-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.ph-chip-count {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.ph-chip.is-met {
+  background: color-mix(in srgb, var(--success, #2f6b4f) 14%, var(--surface));
+  border-color: color-mix(in srgb, var(--success, #2f6b4f) 28%, var(--surface));
+  color: var(--success, #2f6b4f);
+  cursor: default;
+}
+
+.ph-chip.is-more {
+  color: var(--text-muted);
+}
+
+.ph-alert {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--danger, #b4232f);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ph-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 18px 0 0;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  cursor: pointer;
+}

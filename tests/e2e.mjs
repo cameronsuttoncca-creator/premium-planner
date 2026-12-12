@@ -5092,30 +5092,48 @@ await step('Phone: the + button on Bills adds a bill; Home and Planner screensho
   await mobile.screenshot({ path: `${OUT}/74-phone-planner.png` })
 })
 
-await step('Phone: Home is the new Dashboard, one panel under another; "Edit Dashboard" switches hide panels, and are remembered', async () => {
+await step('Phone: Home is a curved navy band, then plain lists (Today, Habits, Coming up, You) with no cards; "Edit Dashboard" hides sections and is remembered (Step 97)', async () => {
   await tab('Home').click()
-  const panel = (name) => mobile.getByTestId('life-panel').filter({ has: mobile.getByRole('heading', { name, exact: true, level: 2 }) })
-  assert.equal(await mobile.getByTestId('life-panel').count(), 6, 'every panel shows to start with')
-  const [a, b] = [await panel('Tasks').boundingBox(), await panel('Habits').boundingBox()]
-  assert.ok(b.y >= a.y + a.height, 'one under another')
+  const section = (name) => mobile.getByTestId('phone-home-section').filter({ has: mobile.getByRole('heading', { name, exact: true, level: 2 }) })
+  await mobile.getByTestId('life-hero').waitFor()
+  // Habits and You only show once there's something in them (this test phone has neither yet).
+  assert.deepEqual(await mobile.getByTestId('phone-home-section').locator('h2').allTextContents(), ['Today', 'Coming up'])
+  assert.equal(await mobile.getByTestId('life-panel').count(), 0, 'no cards on a phone')
+  // The band joins the top bar and has rounded bottom corners only.
+  const [bar, band] = [await mobile.locator('.top-bar').boundingBox(), await mobile.getByTestId('life-hero').boundingBox()]
+  assert.ok(Math.abs(band.y - (bar.y + bar.height)) <= 1, 'the band starts right under the top bar')
+  assert.equal(await mobile.getByTestId('life-hero').evaluate((el) => getComputedStyle(el).borderTopLeftRadius), '0px')
+  assert.notEqual(await mobile.getByTestId('life-hero').evaluate((el) => getComputedStyle(el).borderBottomLeftRadius), '0px')
+  assert.equal(await mobile.getByTestId('life-stat-left').locator('dd').textContent(), '3')
   const overflow = await mobile.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
-  assert.equal(await panel('Tasks').getByTestId('life-task').count(), 3, 'the next three tasks')
-  assert.equal(await panel('Tasks').getByTestId('life-task').locator('.ld-title').first().textContent(), 'Water the plants')
+  assert.equal(await section('Today').getByTestId('life-task').count(), 3, 'the next three tasks')
+  assert.equal(await section('Today').getByTestId('life-task').locator('.ld-title').first().textContent(), 'Water the plants')
+  assert.ok((await section('Coming up').getByTestId('life-coming').count()) > 0)
+  const h = await mobile.evaluate(() => document.querySelector('.main').scrollHeight / window.innerHeight)
+  assert.ok(h < 1.4, `Home is short (${h.toFixed(2)} screens)`)
   await mobile.screenshot({ path: `${OUT}/73a-phone-dashboard.png`, fullPage: true })
   await mobile.getByRole('button', { name: 'Edit Dashboard' }).click()
   const dialog = mobile.getByRole('dialog', { name: 'Edit Dashboard' })
-  assert.equal(await dialog.getByRole('switch').count(), 6)
-  await dialog.getByRole('switch', { name: 'Health' }).click()
+  assert.equal(await dialog.getByRole('switch').count(), 4)
+  await dialog.getByRole('switch', { name: 'Coming up' }).click()
   await dialog.getByRole('button', { name: 'Done' }).click()
-  assert.equal(await panel('Health').count(), 0, 'Health is hidden')
+  assert.equal(await section('Coming up').count(), 0, 'Coming up is hidden')
   await mobile.reload()
   await mobile.getByRole('heading', { name: /Good (morning|afternoon|evening), Sam/ }).waitFor()
-  assert.equal(await panel('Health').count(), 0, 'remembered')
+  assert.equal(await section('Coming up').count(), 0, 'remembered')
   await mobile.getByRole('button', { name: 'Edit Dashboard' }).click()
-  await dialog.getByRole('switch', { name: 'Health' }).click()
+  await dialog.getByRole('switch', { name: 'Coming up' }).click()
   await dialog.getByRole('button', { name: 'Done' }).click()
-  assert.equal(await panel('Health').count(), 1)
+  assert.equal(await section('Coming up').count(), 1)
+  // Tapping a habit chip adds 1 for today.
+  const chip = section('Habits').locator('button.ph-chip:not(.is-more)').first()
+  if (await chip.count()) {
+    const before = await chip.textContent()
+    await chip.click()
+    await mobile.waitForFunction((b) => document.querySelector('.ph-chips')?.textContent !== b, await section('Habits').locator('.ph-chips').textContent())
+    assert.notEqual(await section('Habits').locator('.ph-chips').textContent(), before)
+  }
 })
 
 await step('Phone: the Financial Dashboard is in the Money hub, as a one-screen snapshot (Step 93, FD1)', async () => {
