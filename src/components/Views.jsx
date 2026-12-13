@@ -396,7 +396,7 @@ function recipesMessage({ add, update, usePlan }) {
   return `${parts.join(' ')}. Nothing is removed.${usePlan ? ' Your empty meal plan gets the file’s sample week.' : ''}`
 }
 
-export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, onImportTravel, onImportBooks, onImportRecipes, categoryActions, syncCard, installCard, workoutCard }) {
+export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, onImportTravel, onImportBooks, onImportRecipes, categoryActions, syncCard, installCard, workoutCard, moneyGroup }) {
   const [nameDraft, setNameDraft] = useState(data.settings.name)
   const [phoneSize, setPhoneSize] = useState(readPhoneSize)
   const [message, setMessage] = useState(null)
@@ -684,7 +684,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
         <div>
           <p className="eyebrow">Your app</p>
           <h1>Settings</h1>
-          <p className="subtitle">Your name and look, categories, devices, and your data.</p>
+          <p className="subtitle">Your name and look, categories, money, devices, and your data.</p>
         </div>
       </header>
 
@@ -697,6 +697,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
       <div className="settings-list">
         {youGroup}
         {categoriesGroup}
+        {moneyGroup}
         {(syncCard || installCard) && (
           <SettingsGroup title="Devices">
             {syncCard}

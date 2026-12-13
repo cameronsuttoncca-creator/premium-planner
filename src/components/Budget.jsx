@@ -440,7 +440,9 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCal
     else onOk(result)
   }
 
-  const imported = sheets.connected
+  const imported = sheets.appMode
+    ? `Kept in the app${budget.copiedAt ? ` · copied ${new Date(budget.copiedAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}` : ''} · ${budget.transactions.length.toLocaleString()} transactions`
+    : sheets.connected
     ? `Live from "${sheets.sheet.title || 'your spreadsheet'}" · ${
         sheets.status === 'refreshing' ? 'Updating…' : sheets.checkedAt ? `Updated ${timeAgo(sheets.checkedAt, now)}` : 'Not updated yet'
       } · ${budget.transactions.length.toLocaleString()} transactions`
@@ -452,7 +454,9 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCal
   // The import and sync actions, listed behind one "Import & sync" button (in the header on a computer).
   const refreshNow = () => (sheets.status === 'sign-in' ? sheets.signIn() : sheets.refresh({ force: true }))
   const menuActions = [
-    ...(sheets.connected
+    ...(sheets.appMode
+      ? []
+      : sheets.connected
       ? [
           {
             label: sheets.status === 'sign-in' ? 'Sign in to update' : 'Refresh now',
@@ -596,7 +600,7 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCal
         </p>
       )}
 
-      {!budget.importedAt && !sheets.connected && (
+      {!budget.importedAt && !sheets.connected && !sheets.appMode && (
         <div className="card budget-howto">
           <h3 className="card-title">Bring in your spending</h3>
           <p className="card-text">

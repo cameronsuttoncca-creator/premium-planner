@@ -50,10 +50,13 @@ const loadChecked = () => {
 }
 
 /** `actions`: { connect(sheet, transactions), replace(transactions), replaceFinance({ debt, savings }), disconnect() } */
-export function useSheets(budget, actions, google) {
+/** Step 101: with `appMode` (Money source: App) nothing is read automatically; only Copy reads the spreadsheet. */
+export function useSheets(budget, actions, google, { appMode = false } = {}) {
   const budgetRef = useRef(budget)
   budgetRef.current = budget
   const busy = useRef(false)
+  const appRef = useRef(appMode)
+  appRef.current = appMode
   const [status, setStatus] = useState('idle') // idle | refreshing | sign-in | error
   const [error, setError] = useState(null)
   const [financeError, setFinanceError] = useState(null) // a problem with the Net Worth, Debt, Savings or Goals tab
@@ -125,25 +128,30 @@ export function useSheets(budget, actions, google) {
       }
       if (Object.keys(found).length) actions.replaceFinance(found)
       setFinanceError(problems.length ? `${problems.join(' ')} The last numbers from that tab are kept.` : null)
+      return problems
     },
     [actions, readPaycheckLog],
   )
 
   /** Read the tabs again. Without `force`, at most every 10 minutes. */
   const refresh = useCallback(
-    async ({ force = false } = {}) => {
+    async ({ force = false, copy = false } = {}) => {
       const sheet = budgetRef.current.sheet
-      if (!sheet) return
+      if (!sheet) return null
+      if (appRef.current && !copy) return null
       const b = budgetRef.current
       // Step 85.3: savings read before Step 85.2 has no monthly contributions yet, so read it once more.
       const neverRead = !financeTried.current && (FINANCE_FIELDS.some((f) => !b[f]) || (b.savings && !b.savings.flows?.length))
-      force = force || forceNext.current || neverRead
+      force = force || copy || forceNext.current || neverRead
       const token = google.getToken(SHEETS_SCOPE)
-      if (!token) return setStatus('sign-in')
-      if (globalThis.navigator?.onLine === false) return
+      if (!token) {
+        setStatus('sign-in')
+        return null
+      }
+      if (globalThis.navigator?.onLine === false) return { error: 'You’re offline. Copy again when you’re back online.' }
       const last = checkedRef.current ? new Date(checkedRef.current).getTime() : 0
-      if (!force && Date.now() - last < REFRESH_EVERY_MS) return
-      if (busy.current) return
+      if (!force && Date.now() - last < REFRESH_EVERY_MS) return null
+      if (busy.current) return copy ? { error: 'Already reading your spreadsheet. Try again in a moment.' } : null
       busy.current = true
       forceNext.current = false
       financeTried.current = true
@@ -152,18 +160,22 @@ export function useSheets(budget, actions, google) {
         const result = parseTransactionRows(await transactionRows(token, sheet.id), 'sheet')
         if (result.error) throw new Error(result.error)
         if (!sameTransactions(result.transactions, budgetRef.current.transactions)) actions.replace(result.transactions)
-        await readFinance(token, sheet.id)
-        markChecked(new Date().toISOString())
+        const problems = await readFinance(token, sheet.id)
+        const when = new Date().toISOString()
+        markChecked(when)
+        if (copy) actions.markCopied(when)
         setError(null)
         setStatus('idle')
+        return { problems }
       } catch (e) {
         if (e instanceof SignInNeeded) {
           google.expire()
           setStatus('sign-in')
-        } else {
-          setError(`${e.message} Your last transactions are kept.`)
-          setStatus('error')
+          return { error: 'Google sign-in ran out. Press Copy again to sign in.' }
         }
+        setError(`${e.message} Your last transactions are kept.`)
+        setStatus('error')
+        return { error: `${e.message} Your last copy is kept.` }
       } finally {
         busy.current = false
       }
@@ -174,7 +186,7 @@ export function useSheets(budget, actions, google) {
   // When the app opens, after signing in, and when a spreadsheet is linked.
   useEffect(() => {
     refresh()
-  }, [refresh, budget.sheet?.id])
+  }, [refresh, budget.sheet?.id, appMode])
 
   // When you come back to the app, or the internet comes back.
   useEffect(() => {
@@ -251,6 +263,17 @@ export function useSheets(budget, actions, google) {
     setStatus('idle')
   }, [actions, markChecked])
 
+  /** Step 101: read every tab once more and keep it in the app (Settings → Copy). Must start from a click. */
+  const copyAll = useCallback(async () => {
+    if (!budgetRef.current.sheet) return { error: 'No spreadsheet is linked. Link it on the Budget page first.' }
+    try {
+      if (!google.getToken(SHEETS_SCOPE)) await google.signIn()
+    } catch (e) {
+      return { error: e.message }
+    }
+    return refresh({ copy: true })
+  }, [google, refresh])
+
   /** Sign in again after the hourly sign-in ran out, then refresh. */
   const signIn = useCallback(async () => {
     try {
@@ -262,9 +285,13 @@ export function useSheets(budget, actions, google) {
   }, [google, refresh])
 
   return {
-    connected: Boolean(budget.sheet),
+    // Step 101: on App, the money pages act as if nothing is linked (no Refresh, no sign-in prompts).
+    connected: Boolean(budget.sheet) && !appMode,
+    linked: Boolean(budget.sheet),
+    appMode,
+    copyAll,
     sheet: budget.sheet,
-    status: budget.sheet ? status : 'off',
+    status: budget.sheet && !appMode ? status : 'off',
     error,
     financeError,
     paycheckError,

@@ -128,7 +128,7 @@ export function FinanceView({ budget, sheets, now, startTab, onOpenBudget }) {
           {sheets.financeError || sheets.error}
         </div>
       )}
-      {!sheets.connected && hasData && (
+      {!sheets.connected && !sheets.appMode && hasData && (
         <div className="notice" data-testid="finance-disconnected">
           Your spreadsheet isn&apos;t connected, so these numbers aren&apos;t updating.{' '}
           <button type="button" className="text-button" onClick={onOpenBudget}>

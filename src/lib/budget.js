@@ -42,7 +42,7 @@ export function defaultBudgetCategories() {
 }
 
 export function emptyBudget() {
-  return { categories: defaultBudgetCategories(), plans: {}, transactions: [], importedAt: null, sheet: null, debt: null, savings: null, goals: null, netWorth: null, investments: null, report: null, accounts: null, overview: null, income: null, expenses: null, annual: null, insights: null }
+  return { categories: defaultBudgetCategories(), plans: {}, transactions: [], importedAt: null, copiedAt: null, sheet: null, debt: null, savings: null, goals: null, netWorth: null, investments: null, report: null, accounts: null, overview: null, income: null, expenses: null, annual: null, insights: null }
 }
 
 const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
@@ -101,6 +101,8 @@ export function normalizeBudget(raw) {
     plans,
     transactions: (Array.isArray(raw.transactions) ? raw.transactions : []).map(normalizeTransaction).filter(Boolean),
     importedAt: typeof raw.importedAt === 'string' ? raw.importedAt : null,
+    // Step 101: when everything was last copied from the spreadsheet ("Copy from spreadsheet").
+    copiedAt: typeof raw.copiedAt === 'string' ? raw.copiedAt : null,
     // The linked Google spreadsheet ({ id, title }), or null.
     sheet:
       raw.sheet && typeof raw.sheet.id === 'string' && SHEET_ID.test(raw.sheet.id)
@@ -492,6 +494,7 @@ export function replaceFinance(budget, found) {
 
 /** Unlink the spreadsheet. The transactions and other numbers already brought in are kept. */
 export const disconnectSheet = (budget) => ({ ...budget, sheet: null })
+export const markCopied = (budget, when) => ({ ...budget, copiedAt: when })
 
 // ---------- Importing a budget plan (a private file made from the Monthly Budget tab) ----------
 //

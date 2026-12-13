@@ -106,7 +106,7 @@ export function ReportView({ report, annual, sheets, now, onOpenBudget }) {
           {sheets.financeError || sheets.error}
         </div>
       )}
-      {!sheets.connected && report && (
+      {!sheets.connected && !sheets.appMode && report && (
         <div className="notice">
           Your spreadsheet isn&apos;t connected, so this report isn&apos;t updating.{' '}
           <button type="button" className="text-button" onClick={onOpenBudget}>

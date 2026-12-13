@@ -685,7 +685,7 @@ await step('Settings: save name and it appears in the greeting', async () => {
   await page.locator('.nav-item', { hasText: 'Settings' }).click()
   // Step 79: one list of groups (You, Categories, Devices, Health, Your data), each a card of rows.
   await page.getByRole('heading', { level: 1, name: 'Settings' }).waitFor()
-  assert.deepEqual(await page.locator('.settings-group-title').allTextContents(), ['You', 'Categories', 'Devices', 'Health', 'Your data'])
+  assert.deepEqual(await page.locator('.settings-group-title').allTextContents(), ['You', 'Categories', 'Money', 'Devices', 'Health', 'Your data'])
   const you = page.getByRole('region', { name: 'You', exact: true })
   assert.deepEqual(await you.locator('.setting-title').allTextContents(), ['Your name', 'Look', 'Size on a phone'])
   const nameRow = await you.locator('.setting-row').first().boundingBox()
@@ -4456,6 +4456,48 @@ await step('Which card? (Step 100): a cheat sheet of the best card per purchase,
   }
 })
 
+await step('Money source (Step 101): Copy reads every tab once; on App the spreadsheet is no longer read and Refresh goes away', async () => {
+  await goTo('Settings')
+  const source = page.getByTestId('money-source')
+  await source.waitFor()
+  assert.equal(await source.getByRole('radio', { name: 'Spreadsheet' }).isChecked(), true)
+  assert.match(await page.getByTestId('money-copy').textContent(), /Not copied yet/)
+  // Copy: everything is read once more, and a panel lists what the app now holds.
+  const before = fakeSheet.reads
+  await page.getByTestId('money-copy').getByRole('button', { name: 'Copy' }).click()
+  const result = page.getByTestId('money-copy-result')
+  await result.waitFor()
+  assert.ok(fakeSheet.reads > before, 'Copy read the spreadsheet')
+  assert.match(await result.textContent(), /Transactions\d+.*Accounts\d+.*Cards2/)
+  await page.screenshot({ path: `${OUT}/100c-money-copy.png` })
+  await result.getByRole('button', { name: 'Done' }).click()
+  assert.match(await page.getByTestId('money-copy').textContent(), /Last copied .*Copy again/)
+  assert.ok((await stored()).budget.copiedAt, 'the copy time is saved')
+  await page.getByTestId('money-held').getByRole('button', { name: 'Show' }).click()
+  await page.getByTestId('money-held-list').getByRole('button', { name: 'Done' }).click()
+  // Switch to App: saved with your settings (so it syncs), and the money pages stop offering Refresh.
+  await source.getByText('App', { exact: true }).click()
+  assert.equal((await stored()).settings.moneySource, 'app')
+  await page.getByRole('region', { name: 'Money' }).screenshot({ path: `${OUT}/100d-money-settings.png` })
+  const reads = fakeSheet.reads
+  await page.reload()
+  await goTo('Budget')
+  await page.getByTestId('budget-imported').getByText(/^Kept in the app · copied/).waitFor()
+  await page.getByRole('button', { name: 'Import & sync' }).click()
+  assert.equal(await page.getByRole('dialog').getByRole('button', { name: /Refresh now|Connect spreadsheet/ }).count(), 0)
+  await page.keyboard.press('Escape')
+  await goFinance()
+  await page.getByTestId('overview-tab').waitFor()
+  assert.equal(await page.getByRole('button', { name: /Refresh now/ }).count(), 0)
+  assert.equal(await page.getByTestId('finance-disconnected').count(), 0)
+  assert.equal(fakeSheet.reads, reads, 'nothing was read from the spreadsheet on App')
+  // Back to Spreadsheet: reading starts again.
+  await goTo('Settings')
+  await source.getByText('Spreadsheet', { exact: true }).click()
+  await goTo('Budget')
+  await page.getByTestId('budget-imported').getByText(/^Live from/).waitFor()
+})
+
 await step('Monthly Report: the Month view (Step 64) is a scoreboard — four figures against last month, the budget lines, income and insights', async () => {
   await page.locator('.nav-item', { hasText: 'Monthly Report' }).click()
   await page.getByRole('heading', { name: 'Monthly Report: March 2027', level: 1 }).waitFor()
@@ -5332,8 +5374,8 @@ await step('Phone: Settings groups start folded (You stays open) so the page fit
   await phoneGo(mobile, 'Settings')
   assert.equal(await mobile.getByLabel('Your name').isVisible(), true, 'Your name stays open')
   assert.equal(await mobile.getByRole('button', { name: 'You', exact: true }).getAttribute('aria-expanded'), 'true')
-  for (const name of ['Categories', 'Devices', 'Health', 'Your data']) {
-    assert.equal(await mobile.getByRole('button', { name, exact: true }).getAttribute('aria-expanded'), 'false', `${name} starts folded`)
+  for (const name of ['Categories', 'Money', 'Devices', 'Health', 'Your data']) {
+    assert.equal(await mobile.locator('.settings-list').getByRole('button', { name, exact: true }).getAttribute('aria-expanded'), 'false', `${name} starts folded`)
   }
   assert.equal(await mobile.locator('.category-list').count(), 0)
   const last = await mobile.getByRole('button', { name: 'Your data', exact: true }).boundingBox()

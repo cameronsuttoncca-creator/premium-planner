@@ -22,6 +22,7 @@ import { HabitsView } from './components/Habits'
 import { BillsView } from './components/Bills'
 import { PaychecksView } from './components/Paychecks'
 import { WhichCardView } from './components/WhichCard'
+import { MoneySourceGroup } from './components/MoneySource'
 import { ImportantDatesView } from './components/ImportantDates'
 import { NotesView } from './components/Notes'
 import { HealthView, WorkoutSettingsCard } from './components/Health'
@@ -51,12 +52,12 @@ export default function App() {
   const google = useGoogleAuth()
   const app = useAppInstall()
   const sync = useSync(data, planner.replaceAll, google, Boolean(data.budget.sheet))
-  const { connectSheet, importTransactions, disconnectSheet, replaceFinance, mergePaychecks } = planner
+  const { connectSheet, importTransactions, disconnectSheet, replaceFinance, mergePaychecks, markMoneyCopied } = planner
   const sheetActions = useMemo(
-    () => ({ connect: connectSheet, replace: importTransactions, replaceFinance, mergePaychecks, disconnect: disconnectSheet }),
-    [connectSheet, importTransactions, disconnectSheet, replaceFinance, mergePaychecks],
+    () => ({ connect: connectSheet, replace: importTransactions, replaceFinance, mergePaychecks, disconnect: disconnectSheet, markCopied: markMoneyCopied }),
+    [connectSheet, importTransactions, disconnectSheet, replaceFinance, mergePaychecks, markMoneyCopied],
   )
-  const sheets = useSheets(data.budget, sheetActions, google)
+  const sheets = useSheets(data.budget, sheetActions, google, { appMode: data.settings.moneySource === 'app' })
   const today = todayKey(now)
 
   const [view, setView] = useState('home') // the app always opens on the (Planner & Life) Dashboard
@@ -557,6 +558,9 @@ export default function App() {
               onImportTravel={planner.importTravel}
               onImportBooks={planner.importBooks}
               onImportRecipes={planner.importRecipes}
+              moneyGroup={
+                <MoneySourceGroup budget={data.budget} paychecks={data.paychecks} settings={data.settings} sheets={sheets} onUpdateSettings={planner.updateSettings} />
+              }
               syncCard={<SyncCard sync={sync} now={now} />}
               installCard={<InstallCard app={app} />}
               workoutCard={

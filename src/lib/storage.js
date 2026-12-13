@@ -37,7 +37,7 @@ export const DEFAULT_LOOK = 'wealth'
 export function emptyData() {
   return {
     version: SCHEMA_VERSION,
-    settings: { name: '', lastBackupAt: null, defaultCategory: 'personal', billsMoved: false, look: DEFAULT_LOOK },
+    settings: { name: '', lastBackupAt: null, defaultCategory: 'personal', billsMoved: false, look: DEFAULT_LOOK, moneySource: 'sheet' },
     categories: normalizeCategories(null),
     projects: starterProjects(),
     tasks: [],
@@ -130,6 +130,8 @@ export function normalizeData(raw) {
       billsMoved: s.billsMoved === true,
       // The app's colours: 'wealth' (navy, cream and gold) or 'navy' (the original dark navy).
       look: LOOKS.includes(s.look) ? s.look : DEFAULT_LOOK,
+      // Step 101: where money numbers come from: 'sheet' (read from the spreadsheet) or 'app' (kept in the app).
+      moneySource: s.moneySource === 'app' ? 'app' : 'sheet',
     },
     categories,
     projects,

@@ -252,6 +252,8 @@ export function PaychecksView({ paychecks, savings = null, sheets, now, actions 
             <button type="button" className="button button-primary" onClick={() => read(false)} disabled={loading}>
               Read {monthLabel(month).split(' ')[0]} from your spreadsheet
             </button>
+          ) : sheets?.appMode ? (
+            <p className="pay-empty-sub">Money is kept in the app (Settings → Money), and no paychecks were copied for this month.</p>
           ) : (
             <p className="pay-empty-sub">Link your spreadsheet on the Budget page, and your paychecks are read from the Paycheck Log on its Income Tracker tab.</p>
           )}
