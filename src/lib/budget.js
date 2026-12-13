@@ -13,6 +13,7 @@ import { normalizeAmount, parseSignedAmount } from './money'
 
 export { parseSignedAmount }
 import { isValidDateKey } from './dates'
+import { makeId } from './tasks'
 import { normalizeDebt, normalizeGoals, normalizeInvestments, normalizeNetWorth, normalizeReport, normalizeSavings } from './finance'
 import { normalizeAccounts, normalizeAnnual, normalizeExpenses, normalizeIncome, normalizeInsights, normalizeOverview } from './moneyTabs'
 
@@ -42,7 +43,7 @@ export function defaultBudgetCategories() {
 }
 
 export function emptyBudget() {
-  return { categories: defaultBudgetCategories(), plans: {}, transactions: [], importedAt: null, copiedAt: null, sheet: null, debt: null, savings: null, goals: null, netWorth: null, investments: null, report: null, accounts: null, overview: null, income: null, expenses: null, annual: null, insights: null }
+  return { categories: defaultBudgetCategories(), plans: {}, transactions: [], importedAt: null, copiedAt: null, bankMaps: {}, sheet: null, debt: null, savings: null, goals: null, netWorth: null, investments: null, report: null, accounts: null, overview: null, income: null, expenses: null, annual: null, insights: null }
 }
 
 const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
@@ -74,7 +75,34 @@ function normalizeTransaction(t) {
     amount: Math.round(amount * 100) / 100,
     account: typeof t.account === 'string' ? t.account.trim() : '',
     notes: typeof t.notes === 'string' ? t.notes.trim() : '',
+    // Step 102: every transaction has an id (so it can be changed or deleted) and says where it
+    // came from: 'sheet' (read from the spreadsheet), 'manual' (added in the app), 'bank' (a bank
+    // file) or 'bill' (a bill marked paid). Older ones are from the spreadsheet.
+    id: typeof t.id === 'string' && t.id ? t.id : makeId(),
+    origin: ORIGINS.includes(t.origin) ? t.origin : 'sheet',
   }
+}
+
+export const ORIGINS = ['sheet', 'manual', 'bank', 'bill']
+
+/** Step 102: remembered bank file layouts, by the file's heading row. */
+function normalizeBankMaps(raw) {
+  const out = {}
+  const col = (v) => (Number.isInteger(v) && v >= 0 && v < 100 ? v : -1)
+  for (const [key, m] of Object.entries(raw && typeof raw === 'object' ? raw : {})) {
+    if (!m || typeof m !== 'object' || typeof key !== 'string' || key.length > 2000) continue
+    out[key] = {
+      name: typeof m.name === 'string' ? m.name.trim().slice(0, 60) : '',
+      date: col(m.date),
+      amount: col(m.amount),
+      out: col(m.out),
+      in: col(m.in),
+      description: col(m.description),
+      account: typeof m.account === 'string' ? m.account.trim().slice(0, 60) : '',
+      flip: m.flip === true,
+    }
+  }
+  return out
 }
 
 /** Check and clean saved budget data. Data from before budgets existed gets the defaults. */
@@ -101,6 +129,7 @@ export function normalizeBudget(raw) {
     plans,
     transactions: (Array.isArray(raw.transactions) ? raw.transactions : []).map(normalizeTransaction).filter(Boolean),
     importedAt: typeof raw.importedAt === 'string' ? raw.importedAt : null,
+    bankMaps: normalizeBankMaps(raw.bankMaps),
     // Step 101: when everything was last copied from the spreadsheet ("Copy from spreadsheet").
     copiedAt: typeof raw.copiedAt === 'string' ? raw.copiedAt : null,
     // The linked Google spreadsheet ({ id, title }), or null.
@@ -456,9 +485,14 @@ export function parseTransactionRows(rows, source = 'csv') {
   return { transactions, skipped, from: dates[0], to: dates[dates.length - 1] }
 }
 
-/** Replace all transactions with a new import. */
+/**
+ * Replace the spreadsheet's transactions with a new read or import. Step 102: ones added in the
+ * app (typed, from a bank file or from a paid bill) are kept.
+ */
 export function replaceTransactions(budget, transactions, now = new Date()) {
-  return { ...budget, transactions, importedAt: now.toISOString() }
+  const kept = budget.transactions.filter((t) => t.origin && t.origin !== 'sheet')
+  const read = transactions.map((t) => ({ ...t, id: t.id ?? makeId(), origin: 'sheet' }))
+  return { ...budget, transactions: [...read, ...kept], importedAt: now.toISOString() }
 }
 
 // ---------- The live Google Sheets connection ----------
@@ -475,7 +509,13 @@ export function parseSheetLink(text) {
 }
 
 /** True if two transaction lists are exactly the same. */
-export const sameTransactions = (a, b) => a.length === b.length && JSON.stringify(a) === JSON.stringify(b)
+// Step 102: compares a fresh read with the spreadsheet's transactions already kept (ignoring their
+// ids, and the ones added in the app).
+const plainTx = ({ date, description, category, type, amount, account, notes }) => ({ date, description, category, type, amount, account, notes })
+export function sameTransactions(read, current) {
+  const fromSheet = current.filter((t) => !t.origin || t.origin === 'sheet')
+  return read.length === fromSheet.length && JSON.stringify(read.map(plainTx)) === JSON.stringify(fromSheet.map(plainTx))
+}
 
 /** Link a spreadsheet and bring in its transactions. */
 export function connectSheet(budget, sheet, transactions, now = new Date()) {

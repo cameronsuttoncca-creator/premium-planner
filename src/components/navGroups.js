@@ -1,7 +1,7 @@
 // The app's pages, grouped Money, Planner and Life: used by the sidebar on a computer and by the
 // phone's section hubs (Step 92).
 
-import { BookIcon, CardIcon, RecipeIcon, FlagIcon, ArchiveIcon, CalendarIcon, MoneyCalendarIcon, GaugeIcon, GearIcon, GridIcon, HeartPulseIcon, PlaneIcon, NoteIcon, PaycheckIcon, PencilIcon, ReceiptIcon, StarDateIcon, SunIcon, TargetIcon, TrendIcon, WalletIcon } from './Icons'
+import { BookIcon, CardIcon, ChecklistIcon, RecipeIcon, FlagIcon, ArchiveIcon, CalendarIcon, MoneyCalendarIcon, GaugeIcon, GearIcon, GridIcon, HeartPulseIcon, PlaneIcon, NoteIcon, PaycheckIcon, PencilIcon, ReceiptIcon, StarDateIcon, SunIcon, TargetIcon, TrendIcon, WalletIcon } from './Icons'
 
 // Step 51: grouped like the Dashboard design: Money, Planner, Life (Settings is in Life).
 // Step 66: the Dashboard is now the Financial Dashboard, first under Money.
@@ -9,12 +9,14 @@ import { BookIcon, CardIcon, RecipeIcon, FlagIcon, ArchiveIcon, CalendarIcon, Mo
 // Step 68: the Bucket List has its own page under Life.
 // Step 85: Paychecks under Money, after Bills.
 // Step 100: "Which card?" under Money, after Paychecks.
+// Step 102: Transactions under Money, after Budget.
 export const GROUPS = [
   {
     title: 'Money',
     items: [
       { id: 'dashboard', label: 'Financial Dashboard', Icon: GaugeIcon },
       { id: 'budget', label: 'Budget', Icon: WalletIcon },
+      { id: 'transactions', label: 'Transactions', Icon: ChecklistIcon },
       { id: 'bills', label: 'Bills', Icon: ReceiptIcon },
       { id: 'paychecks', label: 'Paychecks', Icon: PaycheckIcon },
       { id: 'whichcard', label: 'Which card?', Icon: CardIcon },

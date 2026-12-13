@@ -28,7 +28,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 20 = the trip plan holds the trip's details; costs and activities can be booked (Step 88).
 // 21 = books can have an ISBN for their cover (Step 90). 22 = recipes, meal plan and grocery list (Step 91).
 // 23 = your card reward rates and this quarter's 5% categories (Step 100).
-export const SCHEMA_VERSION = 23
+// 24 = transactions have an id and say where they came from; remembered bank file layouts (Step 102).
+export const SCHEMA_VERSION = 24
 
 /** The colour looks you can pick in Settings. Older data gets the default. */
 export const LOOKS = ['wealth', 'navy']

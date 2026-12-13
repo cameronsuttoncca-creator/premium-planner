@@ -320,7 +320,7 @@ await step('Delete from inside the edit form', async () => {
 // Step 92: on a phone, pages are reached through a section hub: tap Planner, Money or Life in the
 // bottom bar, then the page's row in the hub.
 const HUB_FOR = {
-  'Financial Dashboard': 'Money', Budget: 'Money', Bills: 'Money', Paychecks: 'Money', 'Which card?': 'Money', 'Financial Calendar': 'Money', 'Other Financials': 'Money', 'Monthly Report': 'Money',
+  'Financial Dashboard': 'Money', Budget: 'Money', Bills: 'Money', Paychecks: 'Money', 'Which card?': 'Money', Transactions: 'Money', 'Financial Calendar': 'Money', 'Other Financials': 'Money', 'Monthly Report': 'Money',
   Today: 'Planner', Upcoming: 'Planner', Planner: 'Planner', 'Habits & Routines': 'Planner', 'Important Dates': 'Planner', Completed: 'Planner', Notes: 'Planner',
   Health: 'Life', Travel: 'Life', 'Bucket List': 'Life', Books: 'Life', Recipes: 'Life', Settings: 'Life',
 }
@@ -1441,7 +1441,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByRole('heading', { name: 'Habits & Routines', level: 1 }).waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 23)
+  assert.equal((await stored()).version, 24)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -4498,6 +4498,147 @@ await step('Money source (Step 101): Copy reads every tab once; on App the sprea
   await page.getByTestId('budget-imported').getByText(/^Live from/).waitFor()
 })
 
+await step('Transactions (Step 102): add with the keypad panel, change, sort, import a bank file, and bills add their payment on App', async () => {
+  const txs = async () => (await stored()).budget.transactions
+  await goTo('Transactions')
+  await page.getByRole('heading', { name: 'Transactions', level: 1 }).waitFor()
+  await page.getByTestId('tx-sheet-note').waitFor()
+  // Add one: amount, where, a category chip, an account.
+  await page.getByRole('button', { name: '＋ Add' }).click()
+  let form = page.getByTestId('tx-form')
+  await form.getByLabel('Amount').fill('24.6')
+  await form.getByLabel('Where or what').fill('Test Grocer')
+  const chip = form.getByRole('group', { name: 'Category' }).getByRole('button').first()
+  const chipName = (await chip.textContent()).trim()
+  await chip.click()
+  await form.getByPlaceholder('Card or bank').fill('Test Card')
+  await form.getByRole('button', { name: 'Save $24.60' }).click()
+  await form.waitFor({ state: 'detached' })
+  let t = (await txs()).find((x) => x.description === 'Test Grocer')
+  assert.deepEqual({ amount: t.amount, origin: t.origin, category: t.category, account: t.account }, { amount: -24.6, origin: 'manual', category: chipName, account: 'Test Card' })
+  // Change it: tap the row, new amount.
+  await page.getByTestId('tx-item').filter({ hasText: 'Test Grocer' }).click()
+  form = page.getByTestId('tx-form')
+  await form.getByLabel('Amount').fill('30')
+  await form.getByRole('button', { name: 'Save $30.00' }).click()
+  await form.waitFor({ state: 'detached' })
+  assert.equal((await txs()).find((x) => x.description === 'Test Grocer').amount, -30)
+  // The same place again fills its category by itself; a new place needs one ("Sort them").
+  await page.getByRole('button', { name: '＋ Add' }).click()
+  form = page.getByTestId('tx-form')
+  await form.getByLabel('Amount').fill('5')
+  await form.getByLabel('Where or what').fill('Mystery Shop')
+  await form.getByRole('button', { name: 'Save $5.00' }).click()
+  await form.waitFor({ state: 'detached' })
+  await page.getByTestId('tx-unsorted').click()
+  const sort = page.getByTestId('tx-sort')
+  await sort.getByText('Mystery Shop').waitFor()
+  await sort.getByRole('button', { name: chipName, exact: true }).click()
+  assert.equal((await txs()).find((x) => x.description === 'Mystery Shop').category, chipName)
+  await page.keyboard.press('Escape')
+  // A spreadsheet read keeps what was added in the app.
+  await page.reload()
+  await goTo('Transactions')
+  await page.getByTestId('tx-item').filter({ hasText: 'Mystery Shop' }).waitFor()
+  assert.equal((await txs()).filter((x) => x.origin === 'manual').length, 2)
+  // Bank file: one already in the app (skipped), one guessed, one without a category, one paycheck.
+  const d = plus(0)
+  const us = `${d.slice(5, 7)}/${d.slice(8, 10)}/${d.slice(0, 4)}`
+  const csv = `Posted Date,Description,Amount,Balance\n${us},Test Grocer,-30.00,100\n${us},TEST GROCER #12,-12.00,88\n${us},Unknown Place,-7.00,81\n${us},Payroll,900.00,981\n`
+  await page.getByRole('button', { name: 'Import bank file' }).click()
+  const bank = page.getByTestId('bank-import')
+  await bank.getByLabel('Bank file').setInputFiles({ name: 'test-bank.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
+  await bank.getByTestId('bank-file').getByText(/new layout/).waitFor()
+  await bank.getByPlaceholder('e.g. Bank A').fill('Bank A')
+  await bank.getByPlaceholder('e.g. Checking').fill('Checking')
+  assert.match(await bank.getByTestId('bank-plan').textContent(), /New3Already in the app \(skipped\)1Category guessed1Need a category1/)
+  await page.screenshot({ path: `${OUT}/101a-bank-import.png` })
+  await bank.getByRole('button', { name: 'Add 3 transactions' }).click()
+  await page.getByText('Added 3 transactions from Bank A.').waitFor()
+  const fromBank = (await txs()).filter((x) => x.origin === 'bank')
+  assert.deepEqual(fromBank.map((x) => [x.description, x.amount, x.category, x.account]), [
+    ['TEST GROCER #12', -12, chipName, 'Checking'],
+    ['Unknown Place', -7, '', 'Checking'],
+    ['Payroll', 900, 'Income', 'Checking'],
+  ])
+  assert.equal(Object.keys((await stored()).budget.bankMaps).length, 1, 'the layout is remembered')
+  // The same file again: the layout is remembered and nothing is new.
+  await page.getByRole('button', { name: 'Import bank file' }).click()
+  await bank.getByLabel('Bank file').setInputFiles({ name: 'test-bank.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
+  await bank.getByTestId('bank-file').getByText(/looks like Bank A \(remembered\)/).waitFor()
+  await bank.getByRole('button', { name: 'Nothing new to add' }).waitFor()
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 1280, height: 1000 })
+  await page.screenshot({ path: `${OUT}/101b-transactions.png` })
+  await page.setViewportSize({ width: 1280, height: 820 })
+  // Delete asks once more.
+  for (const name of ['Mystery Shop', 'Unknown Place', 'TEST GROCER #12', 'Payroll', 'Test Grocer']) {
+    await page.getByTestId('tx-item').filter({ hasText: name }).first().click()
+    form = page.getByTestId('tx-form')
+    await form.getByRole('button', { name: 'Delete' }).click()
+    await form.getByRole('button', { name: 'Delete for sure' }).click()
+    await form.waitFor({ state: 'detached' })
+  }
+  assert.equal((await txs()).filter((x) => x.origin !== 'sheet').length, 0)
+  // + New → Transaction opens the same panel from any page.
+  await goTo('Today')
+  await page.locator('.sidebar').getByRole('button', { name: 'New', exact: true }).click()
+  await page.getByRole('menu', { name: 'Add new' }).getByRole('menuitem', { name: /^Transaction/ }).click()
+  await page.getByRole('dialog').getByRole('heading', { name: 'Add a transaction' }).waitFor()
+  await page.keyboard.press('Escape')
+  // On App, marking a bill paid adds its payment to Transactions; the note's Undo takes both back.
+  await goTo('Settings')
+  await page.getByTestId('money-source').getByText('App', { exact: true }).click()
+  try {
+  await goTo('Bills')
+  await goView('All bills')
+  // The first bill with an amount that is still to pay.
+  const bills = (await stored()).bills
+  const payButtons = page.getByRole('button', { name: /^Mark ".*" paid$/ })
+  let billName = null
+  for (const label of await payButtons.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))) {
+    const name = label.slice(6, -6)
+    if (bills.find((b) => b.name === name)?.amount > 0) {
+      billName = name
+      break
+    }
+  }
+  assert.ok(billName, 'a bill to pay')
+  const bill = bills.find((b) => b.name === billName)
+  await page.getByRole('button', { name: `Mark "${billName}" paid`, exact: true }).first().click()
+  const toast = page.getByTestId('app-toast')
+  await toast.getByText(`Paid ${billName} · added to Transactions`).waitFor()
+  await page.screenshot({ path: `${OUT}/101d-bill-paid.png` })
+  t = (await txs()).find((x) => x.origin === 'bill')
+  assert.deepEqual({ amount: t.amount, type: t.type, description: t.description }, { amount: -bill.amount, type: 'bill', description: billName })
+  assert.match(t.id, /^bill-/)
+  await toast.getByRole('button', { name: 'Undo' }).click()
+  assert.equal((await txs()).filter((x) => x.origin === 'bill').length, 0)
+  assert.equal((await storedBill(billName)).payments.length, bill.payments.length)
+  } finally {
+    await goTo('Settings')
+    await page.getByTestId('money-source').getByText('Spreadsheet', { exact: true }).click()
+  }
+  // Phone: the keypad panel, and Transactions on the Money hub.
+  await page.setViewportSize({ width: 390, height: 844 })
+  try {
+    await phoneGo(page, 'Transactions')
+    await page.getByRole('button', { name: '＋ Add' }).click()
+    form = page.getByTestId('tx-form')
+    const pad = form.getByRole('group', { name: 'Number pad' })
+    for (const k of ['1', '2', '.', '5']) await pad.getByRole('button', { name: k, exact: true }).click()
+    assert.equal(await form.getByTestId('tx-amount').textContent(), '$12.50')
+    await pad.getByRole('button', { name: 'Delete last digit' }).click()
+    assert.equal(await form.getByTestId('tx-amount').textContent(), '$12.00')
+    await page.screenshot({ path: `${OUT}/101c-keypad-phone.png` })
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'no sideways scroll on a phone')
+    await page.keyboard.press('Escape')
+    await form.waitFor({ state: 'detached' })
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 820 })
+  }
+})
+
 await step('Monthly Report: the Month view (Step 64) is a scoreboard — four figures against last month, the budget lines, income and insights', async () => {
   await page.locator('.nav-item', { hasText: 'Monthly Report' }).click()
   await page.getByRole('heading', { name: 'Monthly Report: March 2027', level: 1 }).waitFor()
@@ -5071,7 +5212,7 @@ await step('Phone: the Planner, Money and Life hubs list every page; projects ar
   assert.deepEqual(await rows(), ['Today', 'Upcoming', 'Planner', 'Habits & Routines', 'Important Dates', 'Completed', 'Notes', 'Garden project', 'New project'])
   await mobile.screenshot({ path: `${OUT}/70-phone-hub-planner.png` })
   await tab('Money').click()
-  assert.deepEqual(await rows(), ['Budget', 'Bills', 'Paychecks', 'Which card?', 'Financial Calendar', 'Other Financials', 'Monthly Report'], 'no Financial Dashboard on a phone (Step 98)')
+  assert.deepEqual(await rows(), ['Budget', 'Transactions', 'Bills', 'Paychecks', 'Which card?', 'Financial Calendar', 'Other Financials', 'Monthly Report'], 'no Financial Dashboard on a phone (Step 98)')
   await tab('Life').click()
   assert.deepEqual(await rows(), ['Health', 'Travel', 'Bucket List', 'Books', 'Recipes', 'Settings'])
   await mobile.screenshot({ path: `${OUT}/70-phone-hub-life.png` })
@@ -5806,7 +5947,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 23)
+  assert.equal((await stored()).version, 24)
 
   await goTo('Recipes')
   await page.getByRole('heading', { name: 'Recipes', level: 1 }).waitFor()
@@ -5960,7 +6101,7 @@ await step('+ New menu (Step 83): seven choices; each opens its page with the ad
   assert.equal(await newButton.getAttribute('aria-expanded'), 'true')
   assert.deepEqual(
     await menu.getByRole('menuitem').locator('b').allTextContents(),
-    ['Task', 'Note', 'Important date', 'Habit', 'Bill', 'Trip', 'Health log'],
+    ['Task', 'Note', 'Important date', 'Habit', 'Transaction', 'Bill', 'Trip', 'Health log'],
   )
   // The first choice has the focus; arrow keys move, Esc closes without adding anything.
   await page.waitForFunction(() => document.activeElement?.textContent?.startsWith('Task'))

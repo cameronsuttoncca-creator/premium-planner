@@ -22,6 +22,7 @@ import { HabitsView } from './components/Habits'
 import { BillsView } from './components/Bills'
 import { PaychecksView } from './components/Paychecks'
 import { WhichCardView } from './components/WhichCard'
+import { TransactionForm, TransactionsView } from './components/MoneyEntry'
 import { MoneySourceGroup } from './components/MoneySource'
 import { ImportantDatesView } from './components/ImportantDates'
 import { NotesView } from './components/Notes'
@@ -178,8 +179,24 @@ export default function App() {
     setPlannerDate(key)
     setView('planner')
   }
+  // Step 102: "+ New → Transaction" opens the keypad panel over whatever page you're on.
+  const [quickAdd, setQuickAdd] = useState(false)
+  // Step 102: a short note after paying a bill adds its transaction (with Undo).
+  const [toast, setToast] = useState(null)
+  useEffect(() => {
+    if (!toast) return
+    const t = setTimeout(() => setToast(null), 6000)
+    return () => clearTimeout(t)
+  }, [toast])
+  const payBill = (id) => {
+    const bill = data.bills.find((b) => b.id === id)
+    planner.payBill(id)
+    if (data.settings.moneySource === 'app' && bill?.amount > 0)
+      setToast({ text: `Paid ${bill.name} · added to Transactions`, undo: () => planner.undoBillPayment(id) })
+  }
   const pickNew = (kind) => {
     setNewOpen(false)
+    if (kind === 'transaction') return setQuickAdd(true)
     if (kind === 'task') return onAdd(today)
     if (kind === 'note') {
       const note = planner.addNote({})
@@ -207,6 +224,47 @@ export default function App() {
       <div className="app">
         <TopBar view={shownView} searching={Boolean(phoneSearch)} query={query} onQueryChange={setQuery} onCancel={closeSearch} onNew={() => setNewOpen(true)} onBack={selectView} />
         {newOpen && <NewMenu onPick={pickNew} onClose={closeNew} />}
+        {quickAdd && (
+          <TransactionForm
+            budget={data.budget}
+            today={today}
+            onClose={() => setQuickAdd(false)}
+            onSave={(fields) => {
+              planner.addTransaction(fields)
+              setQuickAdd(false)
+              setToast({ text: 'Added to Transactions', go: 'transactions' })
+            }}
+          />
+        )}
+        {toast && (
+          <div className="app-toast" role="status" data-testid="app-toast">
+            <span>{toast.text}</span>
+            {toast.undo && (
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => {
+                  toast.undo()
+                  setToast(null)
+                }}
+              >
+                Undo
+              </button>
+            )}
+            {toast.go && shownView !== toast.go && (
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => {
+                  selectView(toast.go)
+                  setToast(null)
+                }}
+              >
+                View
+              </button>
+            )}
+          </div>
+        )}
         <Sidebar
           view={shownView}
           onSelect={selectView}
@@ -378,7 +436,7 @@ export default function App() {
                 add: planner.addBill,
                 edit: planner.editBill,
                 remove: planner.deleteBill,
-                pay: planner.payBill,
+                pay: payBill,
                 undo: planner.undoBillPayment,
                 move: planner.moveBills,
               }}
@@ -427,6 +485,14 @@ export default function App() {
               sheets={sheets}
               now={now}
               actions={{ editPaycheck: planner.editPaycheck, addPayLine: planner.addPayLine, editPayLine: planner.editPayLine, deletePayLine: planner.deletePayLine }}
+            />
+          )}
+          {shownView === 'transactions' && (
+            <TransactionsView
+              budget={data.budget}
+              settings={data.settings}
+              today={today}
+              actions={{ add: planner.addTransaction, edit: planner.editTransaction, remove: planner.deleteTransaction, addBank: planner.addBankTransactions }}
             />
           )}
           {shownView === 'whichcard' && (

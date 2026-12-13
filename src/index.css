@@ -23355,3 +23355,428 @@ summary:active {
   font-size: 0.8rem;
   color: var(--text-muted);
 }
+
+/* ---------- Step 102: entering money in the app ---------- */
+
+/* QA1: the keypad panel */
+.txf {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.txf-kinds {
+  align-self: center;
+}
+.txf-amount {
+  margin: 4px 0 0;
+  text-align: center;
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.txf-amount.is-empty {
+  color: var(--text-faint);
+}
+.txf-amount-field {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 34px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.txf-amount-field input {
+  width: 190px;
+  font-size: 34px;
+  font-weight: 700;
+  text-align: center;
+  border: none;
+  border-bottom: 2px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  padding: 2px 4px;
+}
+.txf-amount-field input:focus {
+  outline: none;
+  border-bottom-color: var(--gold);
+}
+.txf-what,
+.txf-line input,
+.txf-note input,
+.bank-col input,
+.bank-col select {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14.5px;
+}
+.txf-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.txf-chip {
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.txf-chip.is-on {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #14213d;
+}
+.txf-more {
+  color: var(--text-muted);
+}
+.txf-line {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.txf-line label,
+.txf-note,
+.bank-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  min-width: 0;
+}
+.txf-add-note {
+  align-self: flex-start;
+}
+.txf-pad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.txf-key {
+  padding: 11px 0;
+  border: none;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 20px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.txf-actions {
+  display: flex;
+  gap: 10px;
+}
+.txf-save {
+  flex: 1;
+  padding: 12px;
+  font-size: 15px;
+}
+
+/* TL1: the Transactions page */
+.tx-page-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.tx-page-buttons {
+  display: flex;
+  gap: 8px;
+}
+.tx-page-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 6px 0 14px;
+}
+.tx-page-bar .tx-search {
+  flex: 1;
+  min-width: 160px;
+  padding: 8px 11px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.tx-month-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.tx-month-nav span {
+  min-width: 120px;
+  text-align: center;
+}
+.tx-unsorted {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 14px;
+  padding: 11px 14px;
+  border: 1px solid var(--gold);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gold) 14%, var(--surface));
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  text-align: left;
+}
+.tx-unsorted-go {
+  font-weight: 700;
+  color: var(--gold-text);
+}
+.tx-days {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 760px;
+}
+.tx-day-head {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 4px;
+  padding: 0 4px;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+.tx-day-head .is-in,
+.tx-item-amount.is-in {
+  color: var(--success);
+}
+.tx-day-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.tx-day-list li + li {
+  border-top: 1px solid var(--border);
+}
+.tx-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 14px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tx-item:hover {
+  background: var(--surface-2);
+}
+.tx-item-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tx-item-name {
+  font-weight: 600;
+  font-size: 14.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tx-item-sub {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.tx-item-sub.is-gold {
+  color: var(--gold-text);
+  font-weight: 600;
+}
+.tx-item-amount {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tx-sheet-note {
+  max-width: 760px;
+}
+.tx-added {
+  margin: 0 0 12px;
+  font-weight: 600;
+  color: var(--success);
+}
+.tx-sort {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.tx-sort-count {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.tx-sort-what {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+.tx-sort-what span {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.tx-sort-amount {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+}
+.tx-sort .txf-chips {
+  justify-content: center;
+}
+
+/* IM1: bank file import */
+.bank-import {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.bank-step {
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.bank-step h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+.bank-num {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #14213d;
+  color: #fff;
+  font-size: 12px;
+}
+.bank-pick {
+  display: inline-block;
+  margin-bottom: 8px;
+  cursor: pointer;
+}
+.bank-step .field-hint {
+  margin-top: 0;
+}
+.bank-file {
+  margin: 8px 0 10px;
+  font-size: 13.5px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.bank-file b {
+  color: var(--text);
+}
+.bank-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.tx-check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13.5px;
+}
+.tx-error {
+  color: var(--danger);
+  font-weight: 600;
+}
+.bank-counts {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+.bank-counts li {
+  display: flex;
+  justify-content: space-between;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+.bank-counts li.is-gold b {
+  color: var(--gold-text);
+}
+
+/* Bill paid / added note */
+.app-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: calc(100vw - 32px);
+  padding: 11px 16px;
+  border-radius: 12px;
+  background: #14213d;
+  color: #fff;
+  font-size: 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+.app-toast .text-button {
+  color: var(--gold);
+  font-weight: 700;
+}
+.hub-num-sub.tone-gold {
+  color: var(--gold-text);
+}
+
+@media (max-width: 760px) {
+  .tx-page-head h1 {
+    font-size: 22px;
+  }
+  .tx-page-buttons .button {
+    padding: 8px 12px;
+  }
+  .tx-month-nav span {
+    min-width: 0;
+  }
+  .tx-page-bar .tx-search {
+    flex-basis: 100%;
+  }
+  .app-toast {
+    bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+}

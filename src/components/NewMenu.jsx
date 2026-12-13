@@ -3,7 +3,7 @@
 // Picking an item opens that page with its add form already open (a task opens where you are).
 
 import { useEffect, useRef } from 'react'
-import { CheckIcon, HeartPulseIcon, NoteIcon, PlaneIcon, ReceiptIcon, RepeatIcon, StarDateIcon } from './Icons'
+import { CheckIcon, DollarIcon, HeartPulseIcon, NoteIcon, PlaneIcon, ReceiptIcon, RepeatIcon, StarDateIcon } from './Icons'
 
 const NEW_ITEMS = [
   {
@@ -24,6 +24,13 @@ const NEW_ITEMS = [
     label: 'Habit',
     hint: 'Something to do every day, week or month',
     Icon: RepeatIcon,
+  },
+  // Step 102: a transaction opens the keypad panel.
+  {
+    kind: 'transaction',
+    label: 'Transaction',
+    hint: 'Money spent or received',
+    Icon: DollarIcon,
   },
   {
     kind: 'bill',

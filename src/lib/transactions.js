@@ -1,0 +1,278 @@
+// Entering money in the app (Step 102): adding, changing and deleting transactions, guessing a
+// category from where you spent before, bills adding their payment when marked paid, and reading
+// a bank's downloaded file of transactions (CSV).
+//
+// Money out is a negative amount, money in positive (the same as the spreadsheet's transactions).
+
+import { makeId } from './tasks'
+import { parseCsv, parseDate, TYPES } from './budget'
+import { parseSignedAmount } from './money'
+import { toDateKey } from './dates'
+
+const round = (n) => Math.round(n * 100) / 100
+
+// ---------- Adding, changing, deleting ----------
+
+/** The quick-add kinds: Spent, Came in, Moved. */
+export const KINDS = [
+  { id: 'expense', label: 'Spent' },
+  { id: 'income', label: 'Came in' },
+  { id: 'transfer', label: 'Moved' },
+]
+
+/** The signed amount for a kind: spending and bills are money out (negative). */
+export function signedAmount(type, amount) {
+  const a = Math.abs(Number(amount) || 0)
+  return round(type === 'income' ? a : -a)
+}
+
+/**
+ * Build a transaction from form fields { type, amount (positive), date, description, category,
+ * account, notes }. Returns null if the amount isn't more than $0.
+ */
+export function makeTransaction(fields, origin = 'manual') {
+  const amount = Math.abs(Number(fields.amount))
+  if (!Number.isFinite(amount) || amount <= 0) return null
+  const type = TYPES.includes(fields.type) ? fields.type : 'expense'
+  return {
+    date: fields.date || toDateKey(new Date()),
+    description: String(fields.description ?? '').trim().slice(0, 120),
+    category: type === 'transfer' ? String(fields.category ?? '').trim() : String(fields.category ?? '').trim().slice(0, 60),
+    type,
+    amount: signedAmount(type, amount),
+    account: String(fields.account ?? '').trim().slice(0, 60),
+    notes: String(fields.notes ?? '').trim().slice(0, 300),
+    id: fields.id || makeId(),
+    origin,
+  }
+}
+
+// The phone's number pad.
+/** Typing on the keypad: at most 2 numbers after the point and 7 before it. */
+export function pressKey(text, key) {
+  if (key === '⌫') return text.slice(0, -1)
+  if (key === '.') return text.includes('.') ? text : `${text || '0'}.`
+  const [whole, cents] = text.split('.')
+  if (cents !== undefined && cents.length >= 2) return text
+  if (cents === undefined && whole.length >= 7) return text
+  return text === '0' ? key : text + key
+}
+
+export function addTransaction(budget, fields) {
+  const t = makeTransaction(fields)
+  return t ? { ...budget, transactions: [...budget.transactions, t] } : budget
+}
+
+/** Change one transaction (it keeps its id and where it came from). */
+export function editTransaction(budget, id, fields) {
+  return {
+    ...budget,
+    transactions: budget.transactions.map((t) => {
+      if (t.id !== id) return t
+      const next = makeTransaction({ ...t, ...fields, amount: fields.amount ?? Math.abs(t.amount), id }, t.origin)
+      return next ?? t
+    }),
+  }
+}
+
+export const deleteTransaction = (budget, id) => ({ ...budget, transactions: budget.transactions.filter((t) => t.id !== id) })
+
+// ---------- Guessing categories ----------
+
+/** "AMAZON MKTPLACE #4421 SEATTLE" → "amazon mktplace seattle": ignore numbers, symbols and capitals. */
+export function placeKey(description) {
+  return String(description ?? '')
+    .toLowerCase()
+    .replace(/[0-9#*]+/g, ' ')
+    .replace(/[^a-z& ]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/**
+ * The category (and account) last used for the same place, or for a place that starts with the
+ * same words. Returns { category, account } or null.
+ */
+export function guessCategory(transactions, description) {
+  const key = placeKey(description)
+  if (!key) return null
+  const first = key.split(' ').slice(0, 2).join(' ')
+  let loose = null
+  for (let i = transactions.length - 1; i >= 0; i--) {
+    const t = transactions[i]
+    if (!t.category || t.type === 'transfer') continue
+    const k = placeKey(t.description)
+    if (k === key) return { category: t.category, account: t.account }
+    if (!loose && first.length >= 4 && k.startsWith(first)) loose = { category: t.category, account: t.account }
+  }
+  return loose
+}
+
+/** Categories for the quick-add chips: most used in the last 90 days first, then the rest of the plan's. */
+export function categoryChoices(budget, type, today) {
+  const since = shiftDate(today, -90)
+  const wanted = type === 'income' ? (t) => t.amount > 0 : (t) => t.amount < 0
+  const counts = new Map()
+  for (const t of budget.transactions) {
+    if (t.date < since || !t.category || t.type === 'transfer' || !wanted(t)) continue
+    const k = t.category.toLowerCase()
+    const c = counts.get(k) ?? { name: t.category, n: 0 }
+    c.n++
+    counts.set(k, c)
+  }
+  const used = [...counts.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)).map((c) => c.name)
+  const plan = type === 'income' ? ['Income'] : budget.categories.map((c) => c.name)
+  const seen = new Set(used.map((n) => n.toLowerCase()))
+  return [...used, ...plan.filter((n) => !seen.has(n.toLowerCase()) && seen.add(n.toLowerCase()))]
+}
+
+/** Accounts used before, most recent first. */
+export function accountChoices(budget) {
+  const seen = new Map()
+  for (let i = budget.transactions.length - 1; i >= 0; i--) {
+    const a = budget.transactions[i].account
+    if (a && !seen.has(a.toLowerCase())) seen.set(a.toLowerCase(), a)
+  }
+  return [...seen.values()]
+}
+
+/** Spending and bills that have no category yet ("need a category"). */
+export const needsCategory = (list) => list.filter((t) => t.type !== 'transfer' && t.amount < 0 && !t.category)
+
+function shiftDate(key, days) {
+  const d = new Date(`${key}T12:00:00`)
+  d.setDate(d.getDate() + days)
+  return toDateKey(d)
+}
+
+// ---------- The Transactions page ----------
+
+/** A list grouped by day, newest first: [{ date, total, items }]. */
+export function byDay(list) {
+  const days = new Map()
+  for (const t of list) {
+    if (!days.has(t.date)) days.set(t.date, [])
+    days.get(t.date).push(t)
+  }
+  return [...days.entries()]
+    .sort((a, b) => (a[0] < b[0] ? 1 : -1))
+    .map(([date, items]) => ({ date, items: [...items].reverse(), total: round(items.reduce((n, t) => n + (t.type === 'transfer' ? 0 : t.amount), 0)) }))
+}
+
+// ---------- Bills add their payment ----------
+
+/** The id of the transaction a bill payment adds (so Undo can find it). */
+export const billTxId = (paymentId) => `bill-${paymentId}`
+
+/** The transaction for a bill payment, or null if the bill has no amount. */
+export function billTransaction(bill, payment, categoryName = '') {
+  if (payment.amount == null || payment.amount <= 0) return null
+  return makeTransaction(
+    { type: 'bill', amount: payment.amount, date: payment.paidOn, description: bill.name, category: categoryName, id: billTxId(payment.id) },
+    'bill',
+  )
+}
+
+// ---------- Bank files ----------
+
+/** A file's heading row as one key, so a bank's layout can be remembered. */
+export const headerKey = (header) => header.map((h) => String(h ?? '').trim().toLowerCase()).join('|')
+
+/**
+ * Find the heading row of a bank file and guess which column is which.
+ * Returns { headerAt, header, map: { date, amount, out, in, description } } (−1 = none) or { error }.
+ */
+export function guessBankColumns(rows) {
+  const norm = (c) => String(c ?? '').trim().toLowerCase()
+  const headerAt = rows.slice(0, 15).findIndex((r) => r.some((c) => /date/.test(norm(c))) && r.some((c) => /amount|debit|credit|withdraw|deposit/.test(norm(c))))
+  if (headerAt === -1) return { error: 'This file has no Date and Amount columns. Download your transactions from your bank as a CSV file and try again.' }
+  const header = rows[headerAt].map((c) => String(c ?? '').trim())
+  const h = header.map(norm)
+  const find = (...tests) => {
+    for (const test of tests) {
+      const i = h.findIndex((x) => test.test(x))
+      if (i !== -1) return i
+    }
+    return -1
+  }
+  const date = find(/^(transaction |trans\.? |posted |posting )?date$/, /date/)
+  const amount = find(/^amount$/, /amount/)
+  const out = amount === -1 ? find(/debit/, /withdraw/, /money out/) : -1
+  const inn = amount === -1 ? find(/credit/, /deposit/, /money in/) : -1
+  const description = find(/^description$/, /description|payee|merchant|name|memo|details/)
+  return { headerAt, header, map: { date, amount, out, in: inn, description } }
+}
+
+/**
+ * Read a bank file with a column map. `flip` is for banks that show spending as a positive amount
+ * (credit cards). Returns { transactions, skipped } (amounts signed, no category yet).
+ */
+export function readBankRows(rows, headerAt, map, { account = '', flip = false } = {}) {
+  const transactions = []
+  let skipped = 0
+  for (const r of rows.slice(headerAt + 1)) {
+    if (r.every((c) => !String(c ?? '').trim())) continue
+    const date = parseDate(r[map.date])
+    let amount
+    if (map.amount >= 0) amount = parseSignedAmount(r[map.amount]) * (flip ? -1 : 1)
+    else {
+      const o = parseSignedAmount(r[map.out] || '0')
+      const i = parseSignedAmount(r[map.in] || '0')
+      amount = (Number.isFinite(i) ? Math.abs(i) : 0) - (Number.isFinite(o) ? Math.abs(o) : 0)
+    }
+    if (!date || !Number.isFinite(amount) || amount === 0) {
+      skipped++
+      continue
+    }
+    transactions.push({
+      date,
+      description: map.description >= 0 ? String(r[map.description] ?? '').trim().slice(0, 120) : '',
+      category: '',
+      type: amount > 0 ? 'income' : 'expense',
+      amount: round(amount),
+      account,
+      notes: '',
+    })
+  }
+  return { transactions, skipped }
+}
+
+/** Parse CSV text into rows (re-exported for the import screen). */
+export const readCsv = (text) => parseCsv(String(text ?? ''))
+
+const dupKey = (t) => `${t.date}|${Math.round(t.amount * 100)}|${placeKey(t.description)}`
+
+/**
+ * What adding a bank file would do: skip ones already in the app (same day, amount and place),
+ * guess categories from past transactions.
+ * Returns { fresh (with guesses filled in), already, guessed, missing }.
+ */
+export function planBankImport(budget, incoming) {
+  const have = new Map()
+  for (const t of budget.transactions) have.set(dupKey(t), (have.get(dupKey(t)) ?? 0) + 1)
+  const fresh = []
+  let already = 0
+  let guessed = 0
+  for (const t of incoming) {
+    const k = dupKey(t)
+    if (have.get(k)) {
+      have.set(k, have.get(k) - 1)
+      already++
+      continue
+    }
+    const g = t.amount < 0 ? guessCategory(budget.transactions, t.description) : null
+    if (g) guessed++
+    fresh.push({ ...t, category: g?.category ?? (t.amount > 0 ? 'Income' : '') })
+  }
+  return { fresh, already, guessed, missing: needsCategory(fresh).length }
+}
+
+/** Add a bank file's new transactions and remember its layout. */
+export function addBankTransactions(budget, fresh, layoutKey, layout) {
+  const added = fresh.map((t) => ({ ...t, id: makeId(), origin: 'bank' }))
+  return {
+    ...budget,
+    transactions: [...budget.transactions, ...added],
+    bankMaps: layoutKey ? { ...budget.bankMaps, [layoutKey]: layout } : budget.bankMaps,
+  }
+}

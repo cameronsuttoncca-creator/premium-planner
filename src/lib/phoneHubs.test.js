@@ -47,7 +47,7 @@ describe('the Money hub', () => {
   it('has no summary without a budget plan, and a row per money page', () => {
     const h = moneyHub({ budget: emptyBudget(), bills: [], paychecks: normalizePaychecks(null) }, TODAY)
     expect(h.summary).toBe(null)
-    expect(h.rows.map((r) => r.id)).toEqual(['budget', 'bills', 'paychecks', 'whichcard', 'fincal', 'finance', 'report'])
+    expect(h.rows.map((r) => r.id)).toEqual(['budget', 'transactions', 'bills', 'paychecks', 'whichcard', 'fincal', 'finance', 'report'])
     expect(h.rows.find((r) => r.id === 'bills').sub).toBe('Nothing due this week')
   })
   it('shows the next payday', () => {

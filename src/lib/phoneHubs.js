@@ -9,6 +9,7 @@ import { budgetMonth } from './budget'
 import { budgetHeadline } from './budgetDesk'
 import { billsBetween, monthSummary } from './bills'
 import { nextPayday, paycheckMonth } from './paychecks'
+import { needsCategory } from './transactions'
 import { datesPanel, habitsPanel, healthPanel, tasksPanel } from './lifeDash'
 import { journalStats } from './journal'
 import { bookYear } from './books'
@@ -22,6 +23,7 @@ const minutesText = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 
 export const HUB_OF = {
   dashboard: 'money',
   budget: 'money',
+  transactions: 'money',
   bills: 'money',
   paychecks: 'money',
   whichcard: 'money',
@@ -93,6 +95,7 @@ export function moneyHub({ budget, bills, paychecks }, today) {
   const pc = paycheckMonth(paychecks?.months?.[month], today)
   const next = nextPayday(paychecks, today)
   const nw = budget.netWorth?.netWorth ?? null
+  const unsorted = needsCategory(budget.transactions).length
 
   const rows = [
     // Step 98: no Financial Dashboard row on a phone; it repeated this hub. It stays on the computer.
@@ -101,6 +104,14 @@ export function moneyHub({ budget, bills, paychecks }, today) {
       sub: m.planned ? 'Everyday spending' : 'No plan for this month yet',
       value: m.planned ? `${money(Math.abs(head.everydayLeft))} ${head.everydayLeft < 0 ? 'over' : 'left'}` : null,
       tone: head.everydayLeft < 0 ? 'danger' : null,
+    },
+    // Step 102: Transactions, with how many this month and how many need a category.
+    {
+      id: 'transactions',
+      sub: `${plural(budget.transactions.filter((t) => t.date.slice(0, 7) === month).length, 'transaction')} this month`,
+      value: unsorted ? `${unsorted}` : null,
+      valueSub: unsorted ? 'to sort' : null,
+      valueTone: unsorted ? 'gold' : null,
     },
     {
       id: 'bills',

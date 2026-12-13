@@ -29,6 +29,7 @@ import { applyChoresImport, planChoresImport } from '../lib/chores'
 import { isValidDateKey } from '../lib/dates'
 import { createHabit, logHabit as logHabitOn, moveHabit as moveHabitIn, normalizeHabit } from '../lib/habits'
 import * as budgetRules from '../lib/budget'
+import * as txRules from '../lib/transactions'
 import { createRoutine, editRoutine as editRoutineIn, toggleRoutineStep as toggleStepOn } from '../lib/routines'
 
 export function usePlannerData() {
@@ -150,8 +151,34 @@ export function usePlannerData() {
   const addBill = useCallback((fields) => updateBills((bs) => [...bs, billRules.createBill(fields)]), [updateBills])
   const editBill = useCallback((id, fields) => changeBill(id, (b) => billRules.updateBill(b, fields)), [changeBill])
   const deleteBill = useCallback((id) => updateBills((bs) => bs.filter((b) => b.id !== id)), [updateBills])
-  const payBill = useCallback((id) => changeBill(id, (b) => billRules.payBill(b, todayKey())), [changeBill])
-  const undoBillPayment = useCallback((id) => changeBill(id, (b) => billRules.undoLastPayment(b)), [changeBill])
+  // Step 102: when money is kept in the app (Settings → Money → App), paying a bill also adds its
+  // payment to Transactions (in the bill's budget category), and Undo takes that back out.
+  const payBill = useCallback((id) => {
+    setData((d) => {
+      const bill = d.bills.find((b) => b.id === id)
+      if (!bill) return d
+      const paid = billRules.payBill(bill, todayKey())
+      const next = { ...d, bills: d.bills.map((b) => (b.id === id ? paid : b)) }
+      const payment = paid.payments.length > bill.payments.length ? paid.payments.at(-1) : null
+      if (d.settings.moneySource !== 'app' || !payment) return next
+      const category = d.budget.categories.find((c) => c.id === bill.budgetCategory)?.name ?? ''
+      const t = txRules.billTransaction(bill, payment, category)
+      return t ? { ...next, budget: { ...d.budget, transactions: [...d.budget.transactions, t] } } : next
+    })
+  }, [])
+  const undoBillPayment = useCallback((id) => {
+    setData((d) => {
+      const bill = d.bills.find((b) => b.id === id)
+      const last = bill?.payments.at(-1)
+      if (!last) return d
+      const txId = txRules.billTxId(last.id)
+      return {
+        ...d,
+        bills: d.bills.map((b) => (b.id === id ? billRules.undoLastPayment(b) : b)),
+        budget: { ...d.budget, transactions: d.budget.transactions.filter((t) => t.id !== txId) },
+      }
+    })
+  }, [])
 
   /** Move the chosen Finance tasks into bills (one time). Keeps an untouched copy of the data first. */
   const moveBills = useCallback((taskIds) => {
@@ -531,6 +558,15 @@ export function usePlannerData() {
 
   const importBudgetPlan = useCallback((file) => updateBudget((b) => budgetRules.applyPlanFile(b, file)), [updateBudget])
 
+  // Step 102: entering money in the app.
+  const addTransaction = useCallback((fields) => updateBudget((b) => txRules.addTransaction(b, fields)), [updateBudget])
+  const editTransaction = useCallback((id, fields) => updateBudget((b) => txRules.editTransaction(b, id, fields)), [updateBudget])
+  const deleteTransaction = useCallback((id) => updateBudget((b) => txRules.deleteTransaction(b, id)), [updateBudget])
+  const addBankTransactions = useCallback(
+    (fresh, layoutKey, layout) => updateBudget((b) => txRules.addBankTransactions(b, fresh, layoutKey, layout)),
+    [updateBudget],
+  )
+
   const updateSettings = useCallback((changes) => {
     setData((d) => ({ ...d, settings: { ...d.settings, ...changes } }))
   }, [])
@@ -637,6 +673,10 @@ export function usePlannerData() {
     deleteBudgetCategory,
     importTransactions,
     importBudgetPlan,
+    addTransaction,
+    editTransaction,
+    deleteTransaction,
+    addBankTransactions,
     connectSheet,
     disconnectSheet,
     markMoneyCopied,

@@ -144,7 +144,7 @@ export function TransactionsList({ budget, month, filters, onFilters, narrow }) 
           </table>
         </div>
       )}
-      <p className="field-hint">View only: add or change transactions in your spreadsheet. Money in shows with a +.</p>
+      <p className="field-hint">To add or change a transaction, use the Transactions page (under Money). Money in shows with a +.</p>
     </section>
   )
 }
