@@ -219,6 +219,13 @@ export const PaycheckIcon = (p) => (
   </Icon>
 )
 
+export const CardIcon = (p) => (
+  <Icon {...p}>
+    <rect x="2.5" y="5.5" width="19" height="13" rx="2" />
+    <path d="M2.5 10h19M6 15h4" />
+  </Icon>
+)
+
 export const FlagIcon = (p) => (
   <Icon {...p}>
     <path d="M5 21V4M5 4h11l-2 4 2 4H5" />

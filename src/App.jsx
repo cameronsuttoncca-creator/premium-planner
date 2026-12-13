@@ -21,6 +21,7 @@ import { SearchView } from './components/Search'
 import { HabitsView } from './components/Habits'
 import { BillsView } from './components/Bills'
 import { PaychecksView } from './components/Paychecks'
+import { WhichCardView } from './components/WhichCard'
 import { ImportantDatesView } from './components/ImportantDates'
 import { NotesView } from './components/Notes'
 import { HealthView, WorkoutSettingsCard } from './components/Health'
@@ -425,6 +426,14 @@ export default function App() {
               sheets={sheets}
               now={now}
               actions={{ editPaycheck: planner.editPaycheck, addPayLine: planner.addPayLine, editPayLine: planner.editPayLine, deletePayLine: planner.deletePayLine }}
+            />
+          )}
+          {shownView === 'whichcard' && (
+            <WhichCardView
+              budget={data.budget}
+              cardRewards={data.cardRewards}
+              now={now}
+              actions={{ setRates: planner.setCardRates, setRotating: planner.setRotatingCategories, markChecked: planner.markRatesChecked }}
             />
           )}
           {shownView === 'books' && (

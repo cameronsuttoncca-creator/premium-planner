@@ -24,6 +24,7 @@ export const HUB_OF = {
   budget: 'money',
   bills: 'money',
   paychecks: 'money',
+  whichcard: 'money',
   fincal: 'money',
   finance: 'money',
   report: 'money',
@@ -113,6 +114,7 @@ export function moneyHub({ budget, bills, paychecks }, today) {
       sub: next ? `Next: ${shortDate(next.date)}` : pc ? `${money(pc.cameIn)} came in` : 'No paychecks this month',
       value: next ? money(next.amount) : null,
     },
+    { id: 'whichcard', sub: 'Best card for each purchase' },
     { id: 'fincal', sub: 'Bills, paydays & events by day' },
     {
       id: 'finance',

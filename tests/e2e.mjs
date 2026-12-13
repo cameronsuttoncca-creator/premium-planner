@@ -320,7 +320,7 @@ await step('Delete from inside the edit form', async () => {
 // Step 92: on a phone, pages are reached through a section hub: tap Planner, Money or Life in the
 // bottom bar, then the page's row in the hub.
 const HUB_FOR = {
-  'Financial Dashboard': 'Money', Budget: 'Money', Bills: 'Money', Paychecks: 'Money', 'Financial Calendar': 'Money', 'Other Financials': 'Money', 'Monthly Report': 'Money',
+  'Financial Dashboard': 'Money', Budget: 'Money', Bills: 'Money', Paychecks: 'Money', 'Which card?': 'Money', 'Financial Calendar': 'Money', 'Other Financials': 'Money', 'Monthly Report': 'Money',
   Today: 'Planner', Upcoming: 'Planner', Planner: 'Planner', 'Habits & Routines': 'Planner', 'Important Dates': 'Planner', Completed: 'Planner', Notes: 'Planner',
   Health: 'Life', Travel: 'Life', 'Bucket List': 'Life', Books: 'Life', Recipes: 'Life', Settings: 'Life',
 }
@@ -328,7 +328,7 @@ async function phoneGo(pg, label) {
   const hub = HUB_FOR[label]
   await pg.locator('.tab-bar .tab', { hasText: hub }).click()
   await pg.getByTestId(`hub-${hub.toLowerCase()}`).waitFor()
-  await pg.locator('.hub-row', { has: pg.locator('.hub-label', { hasText: new RegExp(`^${label.replace(/[&]/g, '.')}$`) }) }).click()
+  await pg.locator('.hub-row', { has: pg.locator('.hub-label', { hasText: new RegExp(`^${label.replace(/[&?]/g, '.')}$`) }) }).click()
 }
 
 async function reloadToToday() {
@@ -1441,7 +1441,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByRole('heading', { name: 'Habits & Routines', level: 1 }).waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 22)
+  assert.equal((await stored()).version, 23)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -4409,6 +4409,53 @@ await step('Other Financials: the Investments tab is an accordion: a row per acc
   assert.equal(await brokerage.getByTestId('investment-panel').count(), 0)
 })
 
+await step('Which card? (Step 100): a cheat sheet of the best card per purchase, with rates you can check and change', async () => {
+  await page.locator('.nav-item', { hasText: 'Which card?' }).click()
+  const sheet = page.getByTestId('which-sheet')
+  await sheet.waitFor()
+  // The made-up spreadsheet has two cards the app doesn't know, so every rate starts at 1% and ties go to the first card.
+  assert.equal(await page.getByTestId('which-row').count(), 8)
+  assert.match(await page.getByTestId('which-row').first().textContent(), /Groceries.*Rewards Card.*1%/)
+  assert.match(await page.getByTestId('which-month').textContent(), /Card of the month: Rewards Card.*keep it active/)
+  assert.equal(await page.getByTestId('which-quarter').count(), 0, 'no rotating 5% card, so no quarter card')
+  assert.match(await page.getByTestId('which-cards').textContent(), /Plain Card.*Not a card the app knows/)
+  assert.match(await page.getByTestId('which-checked').textContent(), /pre-filled/)
+  // Change one rate: Plain Card earns 4% on groceries, so it becomes the best grocery card.
+  await page.getByRole('button', { name: 'Edit rates for Plain Card' }).click()
+  const editor = page.getByTestId('which-rates')
+  await editor.getByLabel('Groceries rate for Plain Card').fill('4')
+  await editor.getByRole('button', { name: 'Save Plain Card' }).click()
+  await editor.getByRole('status').waitFor()
+  await editor.getByRole('button', { name: 'All look right' }).click()
+  await editor.waitFor({ state: 'detached' })
+  const groceries = page.getByTestId('which-row').first()
+  assert.match(await groceries.textContent(), /Plain Card.*4%/)
+  assert.match(await page.getByTestId('which-checked').textContent(), /Rates last checked/)
+  assert.match(await page.getByTestId('which-cards').textContent(), /Plain Card.*Your rates/)
+  await page.screenshot({ path: `${OUT}/100-which-card.png`, fullPage: true })
+  // Saved in the app: still there after a reload.
+  await page.reload()
+  await page.locator('.nav-item', { hasText: 'Which card?' }).click()
+  assert.match(await page.getByTestId('which-row').first().textContent(), /Plain Card.*4%/)
+  const saved = (await page.evaluate(() => JSON.parse(localStorage.getItem('premium-planner:data')))).cardRewards
+  assert.deepEqual(saved.cards['plain card'].rates, { groceries: 4 })
+  // Phone: a row on the Money hub; the page is one short list with a "Check your rates" button.
+  await page.setViewportSize({ width: 390, height: 844 })
+  try {
+    await phoneGo(page, 'Which card?')
+    await sheet.waitFor()
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'no sideways scroll on a phone')
+    assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight * 1.5), 'about one screen')
+    await page.screenshot({ path: `${OUT}/100b-which-card-phone.png`, fullPage: true })
+    await page.getByRole('button', { name: 'Check your rates' }).click()
+    await page.getByTestId('which-rates').waitFor()
+    await page.keyboard.press('Escape')
+    await page.getByTestId('which-rates').waitFor({ state: 'detached' })
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 820 })
+  }
+})
+
 await step('Monthly Report: the Month view (Step 64) is a scoreboard — four figures against last month, the budget lines, income and insights', async () => {
   await page.locator('.nav-item', { hasText: 'Monthly Report' }).click()
   await page.getByRole('heading', { name: 'Monthly Report: March 2027', level: 1 }).waitFor()
@@ -4982,7 +5029,7 @@ await step('Phone: the Planner, Money and Life hubs list every page; projects ar
   assert.deepEqual(await rows(), ['Today', 'Upcoming', 'Planner', 'Habits & Routines', 'Important Dates', 'Completed', 'Notes', 'Garden project', 'New project'])
   await mobile.screenshot({ path: `${OUT}/70-phone-hub-planner.png` })
   await tab('Money').click()
-  assert.deepEqual(await rows(), ['Budget', 'Bills', 'Paychecks', 'Financial Calendar', 'Other Financials', 'Monthly Report'], 'no Financial Dashboard on a phone (Step 98)')
+  assert.deepEqual(await rows(), ['Budget', 'Bills', 'Paychecks', 'Which card?', 'Financial Calendar', 'Other Financials', 'Monthly Report'], 'no Financial Dashboard on a phone (Step 98)')
   await tab('Life').click()
   assert.deepEqual(await rows(), ['Health', 'Travel', 'Bucket List', 'Books', 'Recipes', 'Settings'])
   await mobile.screenshot({ path: `${OUT}/70-phone-hub-life.png` })
@@ -5717,7 +5764,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 22)
+  assert.equal((await stored()).version, 23)
 
   await goTo('Recipes')
   await page.getByRole('heading', { name: 'Recipes', level: 1 }).waitFor()

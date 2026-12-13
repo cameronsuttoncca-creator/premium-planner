@@ -15,6 +15,7 @@ import { normalizeTravel } from './travel'
 import { normalizeNote } from './notes'
 import { normalizeBooks } from './books'
 import { normalizeRecipes } from './recipes'
+import { normalizeCardRewards } from './cardRewards'
 import { normalizePaychecks } from './paychecks'
 
 export const STORAGE_KEY = 'premium-planner:data'
@@ -26,7 +27,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 16 = notes (Step 80). 17 = books (Step 84). 18 = paychecks (Step 85). 19 = trip itineraries (Step 86).
 // 20 = the trip plan holds the trip's details; costs and activities can be booked (Step 88).
 // 21 = books can have an ISBN for their cover (Step 90). 22 = recipes, meal plan and grocery list (Step 91).
-export const SCHEMA_VERSION = 22
+// 23 = your card reward rates and this quarter's 5% categories (Step 100).
+export const SCHEMA_VERSION = 23
 
 /** The colour looks you can pick in Settings. Older data gets the default. */
 export const LOOKS = ['wealth', 'navy']
@@ -47,6 +49,7 @@ export function emptyData() {
     notes: [],
     books: normalizeBooks(null),
     recipes: normalizeRecipes(null),
+    cardRewards: normalizeCardRewards(null),
     paychecks: normalizePaychecks(null),
     health: normalizeHealth(null),
     travel: normalizeTravel(null),
@@ -146,6 +149,7 @@ export function normalizeData(raw) {
     // Books (version 17; older data starts with an empty reading list and no goals).
     books: normalizeBooks(raw.books),
     recipes: normalizeRecipes(raw.recipes),
+    cardRewards: normalizeCardRewards(raw.cardRewards),
     paychecks: normalizePaychecks(raw.paychecks),
     // Health log and workout routine (version 9; older data starts empty, routine off).
     health: normalizeHealth(raw.health),

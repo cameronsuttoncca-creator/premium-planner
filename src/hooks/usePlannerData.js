@@ -23,6 +23,7 @@ import * as travelRules from '../lib/travel'
 import * as noteRules from '../lib/notes'
 import * as bookRules from '../lib/books'
 import * as recipeRules from '../lib/recipes'
+import * as cardRules from '../lib/cardRewards'
 import * as payRules from '../lib/paychecks'
 import { applyChoresImport, planChoresImport } from '../lib/chores'
 import { isValidDateKey } from '../lib/dates'
@@ -226,6 +227,17 @@ export function usePlannerData() {
   )
 
   // ---------- Recipes (Step 91) ----------
+  // Step 100: "Which card?" rates and this quarter's 5% categories (saved in the app only).
+  const updateCardRewards = useCallback((fn) => setData((d) => ({ ...d, cardRewards: fn(d.cardRewards ?? cardRules.normalizeCardRewards(null)) })), [])
+  const setCardRates = useCallback(
+    (name, rates, checkedAt) => updateCardRewards((c) => ({ ...cardRules.setCardRates(c, name, rates), checkedAt: checkedAt ?? c.checkedAt })),
+    [updateCardRewards],
+  )
+  const setRotatingCategories = useCallback(
+    (name, quarter, categories) => updateCardRewards((c) => cardRules.setRotating(c, name, quarter, categories)),
+    [updateCardRewards],
+  )
+  const markRatesChecked = useCallback((day) => updateCardRewards((c) => ({ ...c, checkedAt: day })), [updateCardRewards])
   const updateRecipes = useCallback((fn) => setData((d) => ({ ...d, recipes: fn(d.recipes ?? recipeRules.normalizeRecipes(null)) })), [])
   const addRecipe = useCallback(
     (fields) => {
@@ -567,6 +579,9 @@ export function usePlannerData() {
     importTravel,
     importBooks,
     addRecipe,
+    setCardRates,
+    setRotatingCategories,
+    markRatesChecked,
     editRecipe,
     deleteRecipe,
     setMealPlanCell,
