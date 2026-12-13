@@ -273,6 +273,48 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now =
     },
   ]
 
+  // Step 99.1: a short header on a phone; the buttons sit under the section rows.
+  if (narrow)
+    return (
+      <div className="view itinerary-view is-phone">
+        <header className="view-header itin-phone-head">
+          <div>
+            <button type="button" className="text-button itin-back" onClick={onBack}>
+              ‹ Travel
+            </button>
+            <p className="eyebrow itin-eyebrow" data-testid="plan-subtitle">
+              {['Trip plan', statusLabel].filter(Boolean).join(' · ')}
+            </p>
+            <h1>{trip.name}</h1>
+          </div>
+        </header>
+        <PhonePlan trip={trip} it={it} days={days} m={m} sections={sections} />
+        <button type="button" className="button button-primary phone-wide-button" onClick={printPdf} data-testid="itin-pdf">
+          Save as PDF
+        </button>
+        <p className="itin-phone-links">
+          <button type="button" className="text-button" onClick={saveToDrive} disabled={driveState.busy} data-testid="itin-drive">
+            {driveState.busy ? 'Saving…' : 'Save to Drive'}
+          </button>
+          {onEditTrip && (
+            <>
+              <span aria-hidden="true"> · </span>
+              <button type="button" className="text-button" onClick={onEditTrip}>
+                Edit trip
+              </button>
+            </>
+          )}
+        </p>
+        {(driveState.error || it.drive?.savedAt) && <DriveStatus it={it} error={driveState.error} now={now} />}
+        {createPortal(
+          <div className="itin-print" aria-hidden="true">
+            <ItineraryPage trip={trip} it={it} print />
+          </div>,
+          document.body,
+        )}
+      </div>
+    )
+
   return (
     <div className={`view itinerary-view ${narrow ? '' : 'is-wide'}`}>
       <header className="view-header">
@@ -307,24 +349,20 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now =
 
       <div className="itin-layout">
         <div className="itin-fields">
-          {narrow ? (
-            <PhonePlan trip={trip} it={it} days={days} m={m} sections={sections} />
-          ) : (
-            sections.map((sec) => (
-              <section key={sec.id} className="dash-card itin-card" aria-labelledby={sec.id}>
-                <h2 id={sec.id} className="card-title">
-                  {sec.title}
-                </h2>
-                {sec.body}
-              </section>
-            ))
-          )}
+          {sections.map((sec) => (
+            <section key={sec.id} className="dash-card itin-card" aria-labelledby={sec.id}>
+              <h2 id={sec.id} className="card-title">
+                {sec.title}
+              </h2>
+              {sec.body}
+            </section>
+          ))}
         </div>
 
-        {!narrow && <div className="itin-preview">
-          <p className="itin-preview-label">{narrow ? 'The page' : 'Live page · updates as you type'}</p>
+        <div className="itin-preview">
+          <p className="itin-preview-label">Live page · updates as you type</p>
           <ItineraryPage trip={trip} it={it} />
-        </div>}
+        </div>
       </div>
       {/* A copy outside the app, which is the only thing printed by "Save as PDF". */}
       {createPortal(

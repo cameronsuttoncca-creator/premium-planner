@@ -3130,7 +3130,13 @@ await step('Phone Life pages (Step 99): Travel shows the next trip first, the tr
     await sheet.getByRole('button', { name: 'Done' }).click()
     await sheet.waitFor({ state: 'detached' })
     assert.ok((await overflow()) <= 0, 'the trip plan does not scroll sideways')
-    await page.getByRole('button', { name: '‹ Back to Travel' }).click()
+    // Step 99.1: a short header; Save as PDF and the links come after the rows.
+    assert.match(await page.getByTestId('plan-subtitle').textContent(), /^Trip plan/)
+    assert.equal(await page.locator('.itinerary-view .itin-actions').count(), 0)
+    const below = await page.evaluate(() => document.querySelector('[data-testid="itin-pdf"]').getBoundingClientRect().top > document.querySelector('[data-testid="plan-phone-rows"]').getBoundingClientRect().bottom)
+    assert.ok(below, 'Save as PDF sits under the rows')
+    await page.screenshot({ path: `${OUT}/99-phone-trip-plan.png` })
+    await page.getByRole('button', { name: '‹ Travel' }).click()
     await next.waitFor()
 
     // BK1: Bucket List
