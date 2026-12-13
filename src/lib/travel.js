@@ -497,3 +497,34 @@ export function continentCounts(countries) {
     territories: countries.filter((c) => c.continent === name && c.territory).length,
   }))
 }
+
+// ---------- Phone Life pages (Step 99) ----------
+
+/** BK1: one row per category: { name, total, done, percent, next } (next = an in-progress goal, else the first open one). */
+export function bucketCategoryRows(items) {
+  return groupBucket(items).map((g) => {
+    const done = g.items.filter((i) => i.status === 'done').length
+    return {
+      name: g.name,
+      total: g.items.length,
+      done,
+      percent: g.items.length ? Math.round((done / g.items.length) * 100) : 0,
+      next: (g.items.find((i) => i.status === 'in-progress') ?? g.items.find((i) => i.status !== 'done'))?.title ?? null,
+    }
+  })
+}
+
+/** BK1 "Up next": open goals that are in progress or high priority (in progress first), up to `limit`. */
+export function bucketUpNext(items, limit = 4) {
+  const rank = (i) => (i.status === 'in-progress' ? 0 : 1)
+  return items
+    .filter((i) => i.status !== 'done' && (i.status === 'in-progress' || i.priority === 'high'))
+    .sort((a, b) => rank(a) - rank(b) || PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority])
+    .slice(0, limit)
+}
+
+/** TR1: the trips under the next-trip card: other upcoming trips, then the latest `pastLimit` past ones. */
+export function otherTrips(trips, next, pastLimit = 3) {
+  const { upcoming, past } = groupTrips(trips)
+  return [...upcoming.filter((t) => t.id !== next?.id), ...past.slice(0, pastLimit)]
+}

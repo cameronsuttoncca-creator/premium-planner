@@ -28,6 +28,7 @@ import {
 import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
 import { PlusIcon, RecipeIcon, SearchIcon } from './Icons'
 import { ConfirmDialog, Modal } from './Modal'
+import { GroupTitle, PhoneRow, Rows } from './MoneyPhone'
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 const difficultyLabel = (id) => DIFFICULTIES.find((d) => d.id === id)?.label ?? ''
@@ -103,10 +104,10 @@ export function RecipesView({ recipes, startAdding = false, actions }) {
   const groups = RECIPE_SECTIONS.map((s) => ({ ...s, list: shown.filter((r) => r.section === s.id) })).filter((g) => g.list.length)
   const list = (
     <section className="dash-card recipe-list-card" aria-label="All recipes">
-      <label className="notes-search">
+      {!narrow && <label className="notes-search">
         <SearchIcon size={15} />
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search recipes or ingredients" aria-label="Search recipes" />
-      </label>
+      </label>}
       {shown.length === 0 ? (
         <p className="notes-empty-list">{items.length === 0 ? 'No recipes yet.' : 'No recipes match.'}</p>
       ) : (
@@ -150,6 +151,79 @@ export function RecipesView({ recipes, startAdding = false, actions }) {
     </section>
   )
 
+  // Step 99 (RC1): on a phone with no search or filter, the list starts with sections as rows.
+  const phoneHome = narrow && !pane && filter === 'all' && !query
+  const favourites = sorted.filter((r) => r.favorite)
+  const phoneTop = narrow && !pane && (
+    <div className="recipe-phone-top">
+      <label className="notes-search">
+        <SearchIcon size={15} />
+        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Search ${plural(items.length, 'recipe')} or ingredients`} aria-label="Search recipes" />
+      </label>
+      <div className="recipe-phone-buttons">
+        <button type="button" className="button button-ghost" onClick={() => setPane({ kind: 'grocery' })}>
+          <span aria-hidden="true">🛒</span> Grocery list{groceryLeft ? ` · ${groceryLeft}` : ''}
+        </button>
+        <button type="button" className="button button-ghost" onClick={() => setPane({ kind: 'plan' })}>
+          <span aria-hidden="true">📅</span> This week
+        </button>
+      </div>
+    </div>
+  )
+  const phoneSections = phoneHome && (
+    <div className="recipe-phone-home" data-testid="recipe-phone-home">
+      {favourites.length > 0 && (
+        <>
+          <div className="phone-group-head">
+            <GroupTitle>Favourites</GroupTitle>
+            <span className="phone-group-note">{favourites.length}</span>
+          </div>
+          <Rows label="Favourites" testId="recipe-phone-favourites">
+            {favourites.slice(0, 4).map((r) => (
+              <PhoneRow
+                key={r.id}
+                title={`★ ${r.name}`}
+                sub={[sectionLabel(r.section), minutesText(r.totalMin), r.protein !== null && `${r.protein} g protein`, r.freezerLife && '❄ freezes'].filter(Boolean).join(' · ')}
+                onClick={() => setPane({ kind: 'recipe', id: r.id })}
+                testId="recipe-item"
+              />
+            ))}
+          </Rows>
+          {favourites.length > 4 && (
+            <button type="button" className="text-button phone-more" onClick={() => setFilter('favorite')}>
+              All {favourites.length} favourites ›
+            </button>
+          )}
+        </>
+      )}
+      <GroupTitle>Sections</GroupTitle>
+      {items.length === 0 ? (
+        <p className="phone-empty">No recipes yet. Add your own, or load your cookbook in Settings → Your data → Import recipes.</p>
+      ) : (
+        <Rows label="Sections" testId="recipe-phone-sections">
+          {RECIPE_SECTIONS.filter((sec) => counts[sec.id]).map((sec) => (
+            <PhoneRow key={sec.id} title={sec.label} num={counts[sec.id]} onClick={() => setFilter(sec.id)} testId="recipe-phone-section" />
+          ))}
+        </Rows>
+      )}
+      <button type="button" className="button button-primary phone-wide-button" onClick={() => setForm({ recipe: null })}>
+        <PlusIcon size={15} /> Add recipe
+      </button>
+    </div>
+  )
+  const phoneFilterBack = narrow && !pane && !phoneHome && (
+    <button
+      type="button"
+      className="button button-ghost button-small note-back"
+      onClick={() => {
+        setFilter('all')
+        setQuery('')
+      }}
+    >
+      <span aria-hidden="true">‹</span> {filter === 'all' ? 'Clear search' : `${chipList.find((c) => c.id === filter)?.label ?? 'All'} · all sections`}
+    </button>
+  )
+
   const back = narrow && (
     <button type="button" className="button button-ghost button-small note-back" onClick={() => setPane(null)}>
       <span aria-hidden="true">‹</span> All recipes
@@ -166,6 +240,7 @@ export function RecipesView({ recipes, startAdding = false, actions }) {
       <RecipePage
         key={selected.id}
         recipe={selected}
+        narrow={narrow}
         back={back}
         onEdit={() => setForm({ recipe: selected })}
         onFavorite={() => actions.edit(selected.id, { favorite: !selected.favorite })}
@@ -219,8 +294,10 @@ export function RecipesView({ recipes, startAdding = false, actions }) {
           {flash}
         </p>
       )}
-      {showList && chips}
-      {narrow ? (showList ? list : page) : (
+      {narrow && showList && phoneTop}
+      {narrow && showList && phoneFilterBack}
+      {!narrow && showList && chips}
+      {narrow ? (showList ? phoneSections || list : page) : (
         <div className="recipes-layout">
           {list}
           {page}
@@ -261,8 +338,9 @@ export function RecipesView({ recipes, startAdding = false, actions }) {
   )
 }
 
-function RecipePage({ recipe: r, back, onEdit, onFavorite, onNotes, onCook, onShop }) {
+function RecipePage({ recipe: r, back, narrow = false, onEdit, onFavorite, onNotes, onCook, onShop }) {
   const [ticked, setTicked] = useState(() => new Set())
+  const [tab, setTab] = useState('ingredients') // Step 99: the phone shows one part at a time
   const [notes, setNotes] = useState(r.notes)
   const times = [
     r.prepMin !== null && `Prep ${minutesText(r.prepMin)}`,
@@ -285,93 +363,51 @@ function RecipePage({ recipe: r, back, onEdit, onFavorite, onNotes, onCook, onSh
       return n
     })
 
-  return (
-    <article className="dash-card recipe-page" aria-label={`Recipe: ${r.name}`} data-testid="recipe-page">
-      {back}
-      <div className="recipe-page-head">
-        <div>
-          <p className="recipe-section-label">{sectionLabel(r.section)}</p>
-          <h2 className="recipe-title">{r.name}</h2>
-          {r.summary && <p className="recipe-summary">{r.summary}</p>}
-          <p className="recipe-facts" data-testid="recipe-facts">
-            {times.join(' · ')}
-            {r.freezerLife && <span className="recipe-freezer-pill">❄ Freezes {r.freezerLife}</span>}
-          </p>
-        </div>
-        <div className="recipe-page-actions">
-          <button type="button" className="button button-primary" onClick={onCook} disabled={!r.steps.length}>
-            <span aria-hidden="true">▶</span> Start cooking
-          </button>
-          <div className="recipe-small-actions">
-            <button type="button" className="button button-ghost button-small" aria-pressed={r.favorite} onClick={onFavorite}>
-              <Star on={r.favorite} /> {r.favorite ? 'Favourite' : 'Add to favourites'}
-            </button>
-            <button type="button" className="button button-ghost button-small" onClick={onShop} disabled={!r.ingredients.length}>
-              <span aria-hidden="true">🛒</span> Add to grocery list
-            </button>
-            <button type="button" className="button button-ghost button-small" onClick={onEdit}>
-              Edit
-            </button>
-          </div>
-        </div>
-      </div>
-      {nutrition.length > 0 && (
-        <>
-          <dl className="recipe-nutrition" data-testid="recipe-nutrition">
-            {nutrition.map(([k, v, unit]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>
-                  {v}
-                  {unit}
-                </dd>
-              </div>
-            ))}
-          </dl>
-          <p className="recipe-fine">{r.nutritionNote || 'Per serving.'}</p>
-        </>
+  const ingredients = (
+    <section aria-labelledby={`ing-${r.id}`}>
+      <h3 className="recipe-h" id={`ing-${r.id}`}>
+        Ingredients
+      </h3>
+      {r.ingredients.length === 0 ? (
+        <p className="recipe-fine">No ingredients yet.</p>
+      ) : (
+        <ul className="recipe-ingredients">
+          {r.ingredients.map((line, i) =>
+            isHeading(line) ? (
+              <li key={i} className="recipe-ing-heading">
+                {line.replace(/:\s*$/, '')}
+              </li>
+            ) : (
+              <li key={i}>
+                <label className={ticked.has(i) ? 'is-ticked' : ''}>
+                  <input type="checkbox" checked={ticked.has(i)} onChange={() => toggle(i)} />
+                  <span>{line}</span>
+                </label>
+              </li>
+            ),
+          )}
+        </ul>
       )}
-      <div className="recipe-columns">
-        <section aria-labelledby={`ing-${r.id}`}>
-          <h3 className="recipe-h" id={`ing-${r.id}`}>
-            Ingredients
-          </h3>
-          {r.ingredients.length === 0 ? (
-            <p className="recipe-fine">No ingredients yet.</p>
-          ) : (
-            <ul className="recipe-ingredients">
-              {r.ingredients.map((line, i) =>
-                isHeading(line) ? (
-                  <li key={i} className="recipe-ing-heading">
-                    {line.replace(/:\s*$/, '')}
-                  </li>
-                ) : (
-                  <li key={i}>
-                    <label className={ticked.has(i) ? 'is-ticked' : ''}>
-                      <input type="checkbox" checked={ticked.has(i)} onChange={() => toggle(i)} />
-                      <span>{line}</span>
-                    </label>
-                  </li>
-                ),
-              )}
-            </ul>
-          )}
-        </section>
-        <section aria-labelledby={`steps-${r.id}`}>
-          <h3 className="recipe-h" id={`steps-${r.id}`}>
-            Instructions
-          </h3>
-          {r.steps.length === 0 ? (
-            <p className="recipe-fine">No steps yet.</p>
-          ) : (
-            <ol className="recipe-steps">
-              {r.steps.map((s, i) => (
-                <li key={i}>{s}</li>
-              ))}
-            </ol>
-          )}
-        </section>
-      </div>
+    </section>
+  )
+  const instructions = (
+    <section aria-labelledby={`steps-${r.id}`}>
+      <h3 className="recipe-h" id={`steps-${r.id}`}>
+        Instructions
+      </h3>
+      {r.steps.length === 0 ? (
+        <p className="recipe-fine">No steps yet.</p>
+      ) : (
+        <ol className="recipe-steps">
+          {r.steps.map((s, i) => (
+            <li key={i}>{s}</li>
+          ))}
+        </ol>
+      )}
+    </section>
+  )
+  const more = (
+    <>
       {(r.storage || r.reheating || r.swaps.length > 0) && (
         <div className="recipe-columns is-even">
           {(r.storage || r.reheating) && (
@@ -423,6 +459,109 @@ function RecipePage({ recipe: r, back, onEdit, onFavorite, onNotes, onCook, onSh
           aria-label="Your notes"
         />
       </label>
+    </>
+  )
+
+  if (narrow)
+    return (
+      <article className="dash-card recipe-page is-phone" aria-label={`Recipe: ${r.name}`} data-testid="recipe-page">
+        {back}
+        <p className="recipe-section-label">{sectionLabel(r.section)}</p>
+        <h2 className="recipe-title">{r.name}</h2>
+        <p className="recipe-facts" data-testid="recipe-facts">
+          {times.join(' · ')}
+        </p>
+        {(nutrition.length > 0 || r.freezerLife) && (
+          <p className="recipe-phone-chips" data-testid="recipe-nutrition">
+            {nutrition.map(([k, v, unit]) => (
+              <span key={k}>
+                {v}
+                {unit} {k === 'calories' ? 'cal' : k}
+              </span>
+            ))}
+            {r.freezerLife && <span>❄ {r.freezerLife}</span>}
+          </p>
+        )}
+        <div className="phone-tabs" role="tablist" aria-label="Show">
+          {[
+            ['ingredients', 'Ingredients'],
+            ['steps', 'Steps'],
+            ['notes', 'Notes'],
+          ].map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'is-active' : ''} onClick={() => setTab(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="recipe-phone-tab">{tab === 'ingredients' ? ingredients : tab === 'steps' ? instructions : more}</div>
+        <button type="button" className="phone-gold-button" onClick={onCook} disabled={!r.steps.length}>
+          <span aria-hidden="true">▶</span> Start cooking
+        </button>
+        <div className="recipe-phone-links">
+          <button type="button" className="text-button" aria-pressed={r.favorite} onClick={onFavorite}>
+            <Star on={r.favorite} /> {r.favorite ? 'Favourite' : 'Add to favourites'}
+          </button>
+          <button type="button" className="text-button" onClick={onShop} disabled={!r.ingredients.length}>
+            🛒 Add to grocery list
+          </button>
+          <button type="button" className="text-button" onClick={onEdit}>
+            Edit
+          </button>
+        </div>
+      </article>
+    )
+
+  return (
+    <article className="dash-card recipe-page" aria-label={`Recipe: ${r.name}`} data-testid="recipe-page">
+      {back}
+      <div className="recipe-page-head">
+        <div>
+          <p className="recipe-section-label">{sectionLabel(r.section)}</p>
+          <h2 className="recipe-title">{r.name}</h2>
+          {r.summary && <p className="recipe-summary">{r.summary}</p>}
+          <p className="recipe-facts" data-testid="recipe-facts">
+            {times.join(' · ')}
+            {r.freezerLife && <span className="recipe-freezer-pill">❄ Freezes {r.freezerLife}</span>}
+          </p>
+        </div>
+        <div className="recipe-page-actions">
+          <button type="button" className="button button-primary" onClick={onCook} disabled={!r.steps.length}>
+            <span aria-hidden="true">▶</span> Start cooking
+          </button>
+          <div className="recipe-small-actions">
+            <button type="button" className="button button-ghost button-small" aria-pressed={r.favorite} onClick={onFavorite}>
+              <Star on={r.favorite} /> {r.favorite ? 'Favourite' : 'Add to favourites'}
+            </button>
+            <button type="button" className="button button-ghost button-small" onClick={onShop} disabled={!r.ingredients.length}>
+              <span aria-hidden="true">🛒</span> Add to grocery list
+            </button>
+            <button type="button" className="button button-ghost button-small" onClick={onEdit}>
+              Edit
+            </button>
+          </div>
+        </div>
+      </div>
+      {nutrition.length > 0 && (
+        <>
+          <dl className="recipe-nutrition" data-testid="recipe-nutrition">
+            {nutrition.map(([k, v, unit]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>
+                  {v}
+                  {unit}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <p className="recipe-fine">{r.nutritionNote || 'Per serving.'}</p>
+        </>
+      )}
+      <div className="recipe-columns">
+        {ingredients}
+        {instructions}
+      </div>
+      {more}
     </article>
   )
 }

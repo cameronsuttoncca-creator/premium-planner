@@ -3096,6 +3096,64 @@ await step('Places: tick states and add countries; territories and continents ar
   await page.getByRole('button', { name: 'Remove Test Isle' }).click()
 })
 
+await step('Phone Life pages (Step 99): Travel shows the next trip first, the trip plan is rows that open panels, and the Bucket List is categories as rows', async () => {
+  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+  await page.setViewportSize({ width: 390, height: 844 })
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  try {
+    // TR1: Travel
+    await phoneGo(page, 'Travel')
+    const next = page.getByTestId('trip-phone-next')
+    await next.waitFor()
+    assert.equal(await page.locator('.passport-layout').count(), 0, 'no passport on a phone')
+    assert.equal(await page.locator('.travel-view .finance-tabs').count(), 0, 'no Trips/Places tabs on a phone')
+    const places = page.getByTestId('trip-phone-places')
+    assert.deepEqual(await places.locator('.phone-row-title').allTextContents(), ['U.S. states', 'Countries', 'Continents'])
+    assert.match(await places.textContent(), /U\.S\. states1 of 50/)
+    assert.ok((await overflow()) <= 0, 'Travel does not scroll sideways')
+    await places.getByText('Countries').click()
+    await page.getByTestId('places-countries').waitFor()
+    await page.locator('.travel-view .note-back').click()
+    await next.waitFor()
+
+    // The trip plan: one row per section; tapping one opens its fields in a bottom panel.
+    const open = next.getByRole('button', { name: 'Open trip plan →' })
+    if (await open.count()) await open.click()
+    else await page.getByTestId('trip-phone-row').first().click()
+    const rows = page.getByTestId('plan-phone-row')
+    await rows.first().waitFor()
+    assert.deepEqual(await rows.locator('.phone-row-title').allTextContents(), ['Trip basics', 'General information', 'Transportation', 'Flight information', 'Hotel information', 'Costs & budget', 'Activities & excursions', 'Daily schedule', 'Notes'])
+    assert.equal(await page.getByTestId('itin-page').count(), 0, 'the live page preview stays on the computer')
+    await rows.filter({ hasText: 'Costs & budget' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Costs & budget' })
+    await sheet.getByLabel('Trip budget').first().waitFor()
+    await sheet.getByRole('button', { name: 'Done' }).click()
+    await sheet.waitFor({ state: 'detached' })
+    assert.ok((await overflow()) <= 0, 'the trip plan does not scroll sideways')
+    await page.getByRole('button', { name: '‹ Back to Travel' }).click()
+    await next.waitFor()
+
+    // BK1: Bucket List
+    await phoneGo(page, 'Bucket List')
+    await page.getByTestId('bucket-hero').waitFor()
+    const cats = page.getByTestId('bucket-phone-category')
+    assert.ok((await cats.count()) >= 1, 'a row per category')
+    const first = (await cats.first().locator('.phone-row-title').textContent()).trim()
+    await cats.first().click()
+    const catSheet = page.getByRole('dialog', { name: first })
+    await catSheet.getByTestId('bucket-phone-goal').first().waitFor()
+    await catSheet.getByRole('button', { name: `Add a goal to ${first}` }).click()
+    const form = page.getByTestId('bucket-form')
+    assert.equal(await form.getByLabel('Category').inputValue(), first, 'adding from a category fills it in')
+    await form.getByRole('button', { name: 'Cancel' }).click()
+    assert.ok((await overflow()) <= 0, 'the Bucket List does not scroll sideways')
+    await page.screenshot({ path: `${OUT}/99-phone-bucket.png` })
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 820 })
+  }
+  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+})
+
 await step('Import travel: a preview, then trips, bucket list goals and places are added (a trip with the same name is updated)', async () => {
   await goSettings()
   await page.getByTestId('travel-import-input').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"premium-planner","kind":"chores"}') })
@@ -5770,11 +5828,22 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   await page.setViewportSize({ width: 390, height: 844 })
   try {
     await phoneGo(page, 'Recipes')
-    await page.getByTestId('recipe-item').first().waitFor()
+    // Step 99 (RC1): sections first; tapping one lists its recipes.
+    await page.getByTestId('recipe-phone-home').waitFor()
     assert.equal(await page.getByTestId('recipe-page').count(), 0)
+    assert.ok((await page.getByTestId('recipe-phone-section').count()) >= 1, 'a row per section')
+    await page.getByTestId('recipe-phone-section').first().click()
+    await page.getByTestId('recipe-item').first().waitFor()
+    await page.locator('.recipes-view .note-back').click()
+    await page.getByTestId('recipe-phone-home').waitFor()
+    await page.getByLabel('Search recipes').fill('Oat Jars')
     await page.getByTestId('recipe-item').filter({ hasText: 'Test Oat Jars' }).click()
     await pg.getByRole('heading', { name: 'Test Oat Jars' }).waitFor()
     assert.equal(await page.getByTestId('recipe-item').count(), 0)
+    // A recipe shows one part at a time: Ingredients, Steps or Notes.
+    assert.ok((await pg.locator('.recipe-ingredients').count()) === 1 && (await pg.locator('.recipe-steps').count()) === 0)
+    await pg.getByRole('tab', { name: 'Steps' }).click()
+    assert.ok((await pg.locator('.recipe-steps').count()) === 1 && (await pg.locator('.recipe-ingredients').count()) === 0)
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
     await pg.getByRole('button', { name: 'All recipes' }).click()

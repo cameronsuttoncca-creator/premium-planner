@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  bucketCategoryRows,
+  bucketUpNext,
+  otherTrips,
   isTravelGoal,
   travelGoals,
   applyTravelImport,
@@ -287,5 +290,33 @@ describe('the Places tab (Step 71)', () => {
     expect(c.length).toBe(7)
     expect(c[0]).toEqual({ name: 'North America', code: 'NA', countries: 1, territories: 1 })
     expect(c.find((x) => x.name === 'Asia')).toEqual({ name: 'Asia', code: 'AS', countries: 0, territories: 0 })
+  })
+})
+
+describe('phone Life pages (Step 99)', () => {
+  const goal = (id, category, status, priority = 'medium') => ({ id, title: `Goal ${id}`, category, status, priority })
+  const items = [
+    goal('a', 'Adventure', 'done'),
+    goal('b', 'Adventure', 'not-started', 'high'),
+    goal('c', 'Travel', 'in-progress', 'low'),
+    goal('d', 'Travel', 'not-started'),
+    goal('e', '', 'not-started', 'high'),
+  ]
+  it('makes one row per category with its percent and next open goal', () => {
+    expect(bucketCategoryRows(items)).toEqual([
+      { name: 'Adventure', total: 2, done: 1, percent: 50, next: 'Goal b' },
+      { name: 'Travel', total: 2, done: 0, percent: 0, next: 'Goal c' },
+      { name: 'Other', total: 1, done: 0, percent: 0, next: 'Goal e' },
+    ])
+  })
+  it('lists in-progress goals, then high priority ones, as up next', () => {
+    expect(bucketUpNext(items).map((i) => i.id)).toEqual(['c', 'b', 'e'])
+    expect(bucketUpNext(items, 1).map((i) => i.id)).toEqual(['c'])
+  })
+  it('lists the other trips under the next one', () => {
+    const t = (id, status, startDate) => ({ id, name: id, status, startDate, endDate: startDate })
+    const trips = [t('soon', 'booked', '2027-01-10'), t('later', 'idea', null), t('old', 'completed', '2026-05-01'), t('older', 'completed', '2025-05-01')]
+    expect(otherTrips(trips, trips[0]).map((x) => x.id)).toEqual(['later', 'old', 'older'])
+    expect(otherTrips(trips, trips[0], 1).map((x) => x.id)).toEqual(['later', 'old'])
   })
 })

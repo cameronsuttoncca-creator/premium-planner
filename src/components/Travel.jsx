@@ -4,6 +4,7 @@
 // Step 70: the Bucket List page has a navy summary and one card ("room") per category, each with a ring.
 // Step 69: the Trips tab is laid out like a passport (passport card, country stamps and travel goals
 // on the left; an itinerary and "Been there" on the right). The old "Next trip" side card is gone.
+// Step 99: on a phone, Travel is TR1 "next trip first" and the Bucket List is BK1 "categories as rows".
 // Step 68: the bucket list moved to its own page (BucketListView, under Life). Its travel goals
 // (a category that mentions travel) also show on Travel, in a "Travel goals" card.
 
@@ -21,8 +22,11 @@ import {
   CONTINENT_CODES,
   continentCounts,
   regionProgress,
+  bucketCategoryRows,
   bucketHeadline,
   bucketSummary,
+  bucketUpNext,
+  otherTrips,
   groupBucket,
   groupTrips,
   nextTrip,
@@ -40,11 +44,13 @@ import { ConfirmDialog, Modal } from "./Modal";
 import { ItineraryView } from "./Itinerary";
 import { firstFlight } from "../lib/itinerary";
 import { makeId } from "../lib/tasks";
+import { PhoneRow, Rows, GroupTitle } from "./MoneyPhone";
 
 const fmt = (key, options) =>
   fromDateKey(key).toLocaleDateString(undefined, options);
 const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 const money = (n) => formatMoney(n);
+const usd = (n) => formatMoney(n, { whole: true }); // Step 99: whole dollars on the phone
 const label = (list, id) => list.find((x) => x.id === id)?.label ?? id;
 
 /** "Jan 23 – 30, 2027", "Aug 27 – Sep 2, 2026", or "Jan 23, 2027" */
@@ -153,7 +159,7 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, name = 
         )}
       </header>
 
-      <div className="view-switch finance-tabs" role="group" aria-label="Show">
+      {!narrow && <div className="view-switch finance-tabs" role="group" aria-label="Show">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -164,9 +170,25 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, name = 
             {t.label}
           </button>
         ))}
-      </div>
+      </div>}
 
-      {tab === "trips" ? (
+      {narrow && tab === "places" && (
+        <button type="button" className="button button-ghost button-small note-back" onClick={() => setTab("trips")}>
+          <span aria-hidden="true">‹</span> Travel
+        </button>
+      )}
+      {narrow && tab === "trips" ? (
+        <PhoneTravel
+          travel={travel}
+          today={today}
+          next={next}
+          onPlan={(trip) => setItineraryId(trip.id)}
+          onNew={() => setTripForm({})}
+          onPlaces={() => setTab("places")}
+          onToggleGoal={actions.toggleItem}
+          onOpenBucket={onOpenBucket}
+        />
+      ) : tab === "trips" ? (
         <div className={`passport-layout ${narrow ? "is-narrow" : ""}`}>
           <div className="passport-side">
             <PassportCard places={travel.places} trips={travel.trips} today={today} name={name} />
@@ -256,12 +278,21 @@ export function BucketListView({ items, now, actions }) {
           <PlusIcon size={16} /> <span className="fab-label">Add goal</span>
         </button>
       </header>
-      <BucketTab
-        items={items}
-        onEdit={(item) => setItemForm({ item })}
-        onToggle={actions.toggleItem}
-        onAdd={(category) => setItemForm({ category })}
-      />
+      {narrow ? (
+        <PhoneBucket
+          items={items}
+          onEdit={(item) => setItemForm({ item })}
+          onToggle={actions.toggleItem}
+          onAdd={(category) => setItemForm(category ? { category } : {})}
+        />
+      ) : (
+        <BucketTab
+          items={items}
+          onEdit={(item) => setItemForm({ item })}
+          onToggle={actions.toggleItem}
+          onAdd={(category) => setItemForm({ category })}
+        />
+      )}
       {itemForm && (
         <BucketForm
           item={itemForm.item}
@@ -289,6 +320,238 @@ export function BucketListView({ items, now, actions }) {
             setToDelete(null);
           }}
         />
+      )}
+    </div>
+  );
+}
+
+// ---------- Phone (Step 99) ----------
+
+/** TR1: the next trip in a rounded navy card, then other trips, Places as three numbers, travel goals. */
+function PhoneTravel({ travel, today, next, onPlan, onNew, onPlaces, onToggleGoal, onOpenBucket }) {
+  const others = otherTrips(travel.trips, next);
+  const p = placesSummary(travel.places);
+  const goals = travelGoals(travel.bucket);
+  const goalsDone = goals.filter((g) => g.status === "done").length;
+  const openGoals = goals.filter((g) => g.status !== "done").slice(0, 3);
+  const bar = next && tripCostBar(next);
+  const whole = bar ? Math.max(bar.budget ?? 0, bar.total) || 1 : 1;
+  return (
+    <div className="travel-phone">
+      {next ? (
+        <section className="phone-summary trip-phone-next" aria-label="Next trip" data-testid="trip-phone-next">
+          <span className="phone-eyebrow">Next trip · {tripCountdown(next, today).label.toLowerCase()}</span>
+          <h2 className="trip-phone-name">{next.name}</h2>
+          <p className="phone-summary-line">
+            {[tripDates(next), next.destination, label(TRIP_STATUSES, next.status)].filter(Boolean).join(" · ")}
+          </p>
+          {bar && (bar.total > 0 || bar.budget !== null) && (
+            <>
+              <div className="trip-phone-bar" aria-hidden="true">
+                {bar.pieces.map((piece, i) => (
+                  <span
+                    key={`${piece.label}-${i}`}
+                    className={`cost-piece ${piece.kind === "cost" ? `is-cost is-c${i % 4}` : `is-${piece.kind}`}`}
+                    style={{ width: `${(piece.amount / whole) * 100}%` }}
+                  />
+                ))}
+              </div>
+              <p className="phone-summary-line" data-testid="trip-phone-money">
+                {usd(bar.total)} planned{bar.budget !== null ? ` of ${usd(bar.budget)}` : ""}
+                {bar.left !== null && bar.total > 0 && (
+                  <b className={bar.left < 0 ? "trip-phone-over" : "trip-phone-left"}>
+                    {" · "}
+                    {bar.left < 0 ? `${usd(-bar.left)} over` : `${usd(bar.left)} left`}
+                  </b>
+                )}
+              </p>
+            </>
+          )}
+          <button type="button" className="phone-gold-button" onClick={() => onPlan(next)}>
+            Open trip plan →
+          </button>
+        </section>
+      ) : (
+        <section className="phone-summary" aria-label="Next trip" data-testid="trip-phone-next">
+          <span className="phone-eyebrow">Next trip</span>
+          <p className="phone-summary-line">No trip with dates yet. Add one, then plan it in its trip plan.</p>
+          <button type="button" className="phone-gold-button" onClick={onNew}>
+            + New trip
+          </button>
+        </section>
+      )}
+
+      <div className="phone-group-head">
+        <GroupTitle>Trips</GroupTitle>
+        <button type="button" className="text-button phone-group-link" onClick={onNew}>
+          + New trip
+        </button>
+      </div>
+      {others.length ? (
+        <Rows label="Other trips" testId="trip-phone-rows">
+          {others.map((t) => {
+            const m = tripMoney(t);
+            const total = m.final ?? m.estimated;
+            const left = m.final !== null ? m.leftAtFinal : m.left;
+            return (
+              <PhoneRow
+                key={t.id}
+                title={t.name}
+                sub={`${label(TRIP_STATUSES, t.status)} · ${t.startDate ? tripDates(t) : "no dates yet"}`}
+                num={total > 0 ? usd(total) : null}
+                numSub={left !== null && left < 0 && total > 0 ? `${usd(-left)} over` : null}
+                numTone={left !== null && left < 0 && total > 0 ? "danger" : null}
+                onClick={() => onPlan(t)}
+                testId="trip-phone-row"
+              />
+            );
+          })}
+        </Rows>
+      ) : (
+        <p className="phone-empty">{next ? "No other trips." : "No trips yet."}</p>
+      )}
+
+      <div className="phone-group-head">
+        <GroupTitle>Places</GroupTitle>
+        <button type="button" className="text-button phone-group-link" onClick={onPlaces}>
+          Places ›
+        </button>
+      </div>
+      <Rows label="Places" testId="trip-phone-places">
+        <PhoneRow title="U.S. states" num={`${p.states} of 50`} onClick={onPlaces} chevron={false} />
+        <PhoneRow
+          title="Countries"
+          num={`${p.countries}${p.territories ? ` + ${plural(p.territories, "territory", "territories")}` : ""}`}
+          onClick={onPlaces}
+          chevron={false}
+        />
+        <PhoneRow title="Continents" num={`${p.continents.length} of 7`} onClick={onPlaces} chevron={false} />
+      </Rows>
+
+      <div className="phone-group-head">
+        <GroupTitle>Travel goals</GroupTitle>
+        <button type="button" className="text-button phone-group-link" onClick={onOpenBucket}>
+          {goals.length ? `${goalsDone} of ${goals.length} done ›` : "Bucket List ›"}
+        </button>
+      </div>
+      {openGoals.length ? (
+        <ul className="phone-list phone-checks" aria-label="Travel goals" data-testid="travel-goals-card">
+          {openGoals.map((g) => (
+            <li key={g.id} className="phone-check" data-testid="travel-goal">
+              <input type="checkbox" className="bucket-check" checked={false} onChange={() => onToggleGoal(g.id)} aria-label={`Done: ${g.title}`} />
+              <span className="phone-check-title">{g.title}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="phone-empty" data-testid="travel-goals-card">
+          {goals.length ? "Every travel goal is crossed off." : "No travel goals yet. Add one on the Bucket List."}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** BK1: a navy summary, one row per category (tap to see and tick its goals), and "Up next". */
+function PhoneBucket({ items, onEdit, onToggle, onAdd }) {
+  const s = bucketSummary(items);
+  const h = bucketHeadline(items);
+  const rows = bucketCategoryRows(items);
+  const upNext = bucketUpNext(items);
+  const [open, setOpen] = useState(null); // a category name
+  const openItems = open ? groupBucket(items).find((g) => g.name === open)?.items ?? [] : [];
+  const checkRow = (item, sub) => (
+    <li key={item.id} className={`phone-check ${item.status === "done" ? "is-done" : ""}`} data-testid="bucket-phone-goal">
+      <input
+        type="checkbox"
+        className="bucket-check"
+        checked={item.status === "done"}
+        onChange={() => onToggle(item.id)}
+        aria-label={`Done: ${item.title}`}
+      />
+      <button type="button" className="phone-check-text" onClick={() => onEdit(item)}>
+        <span className="phone-check-title">{item.title}</span>
+        {sub && <span className="phone-check-sub">{sub}</span>}
+      </button>
+    </li>
+  );
+  const statusOf = (i) => (i.status === "in-progress" ? "In progress" : i.priority === "high" ? "High" : "");
+  return (
+    <div className="bucket-phone">
+      <section className="phone-summary" aria-label="Bucket list at a glance" data-testid="bucket-hero">
+        <span className="phone-eyebrow">Your bucket list</span>
+        <p className="phone-big" data-testid="bucket-hero-title">
+          {s.done} of {s.total} <span className="phone-big-unit">crossed off · {s.percent}%</span>
+        </p>
+        <div className="phone-progress" aria-hidden="true">
+          <span style={{ width: `${s.percent}%` }} />
+        </div>
+        <p className="phone-summary-line" data-testid="bucket-hero-line">
+          {s.total === 0
+            ? "Nothing on your list yet."
+            : [h.next && `Up next: ${h.next.title}`, s.inProgress > 0 && `${s.inProgress} in progress`].filter(Boolean).join(" · ") ||
+              "Every goal is crossed off."}
+        </p>
+      </section>
+
+      {rows.length > 0 && (
+        <>
+          <GroupTitle>Categories</GroupTitle>
+          <ul className="phone-list" aria-label="Categories" data-testid="bucket-phone-categories">
+            {rows.map((r) => (
+              <li key={r.name}>
+                <button type="button" className="phone-row bucket-phone-cat" onClick={() => setOpen(r.name)} data-testid="bucket-phone-category">
+                  <Ring pct={r.percent} size={40} stroke={4} />
+                  <span className="phone-row-text">
+                    <span className="phone-row-title">{r.name}</span>
+                    <span className="phone-row-sub">
+                      {r.done} of {r.total}
+                      {r.next && r.done < r.total ? ` · ${r.next} next` : ""}
+                    </span>
+                  </span>
+                  <span className="phone-row-chevron" aria-hidden="true">
+                    ›
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {upNext.length > 0 && (
+        <>
+          <div className="phone-group-head">
+            <GroupTitle>Up next</GroupTitle>
+            <span className="phone-group-note">High priority &amp; in progress</span>
+          </div>
+          <ul className="phone-list phone-checks" aria-label="Up next" data-testid="bucket-phone-next">
+            {upNext.map((i) => checkRow(i, [i.category || "Other", statusOf(i)].filter(Boolean).join(" · ")))}
+          </ul>
+        </>
+      )}
+
+      <button type="button" className="button button-primary phone-wide-button" onClick={() => onAdd()}>
+        <PlusIcon size={15} /> Add goal
+      </button>
+
+      {open && (
+        <Modal title={open} onClose={() => setOpen(null)} labelledBy="bucket-cat-title">
+          <ul className="phone-list phone-checks is-flat" aria-label={`${open} goals`}>
+            {openItems.map((i) => checkRow(i, i.status === "done" ? (i.doneOn ? `Done ${monthYear(i.doneOn)}` : "Done") : statusOf(i)))}
+          </ul>
+          <button
+            type="button"
+            className="button button-ghost phone-wide-button"
+            onClick={() => {
+              const c = open;
+              setOpen(null);
+              onAdd(c === "Other" ? "" : c);
+            }}
+          >
+            <PlusIcon size={15} /> Add a goal to {open}
+          </button>
+        </Modal>
       )}
     </div>
   );

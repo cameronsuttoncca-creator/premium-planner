@@ -22764,3 +22764,310 @@ summary:active {
   color: var(--text-muted);
   cursor: pointer;
 }
+
+/* ---------- Step 99: phone Life pages (TR1 Travel, BK1 Bucket List, RC1 Recipes, trip plan) ---------- */
+@media (max-width: 760px) {
+  .travel-view .view-header .eyebrow,
+  .travel-view .view-header .subtitle,
+  .travel-view .view-header .fab,
+  .bucket-view .view-header .eyebrow,
+  .bucket-view .view-header .subtitle,
+  .bucket-view .view-header .fab,
+  .recipes-view .view-header .eyebrow,
+  .recipes-view .view-header .subtitle,
+  .recipes-view .recipe-header-actions {
+    display: none;
+  }
+
+  .travel-phone,
+  .bucket-phone,
+  .recipe-phone-home {
+    padding-bottom: 8px;
+  }
+
+  .trip-phone-name {
+    margin: 2px 0 0;
+    color: #fff;
+    font-family: var(--font-display, Georgia, serif);
+    font-size: 24px;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  .trip-phone-bar {
+    display: flex;
+    gap: 2px;
+    height: 8px;
+    margin-top: 12px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+  }
+
+  .trip-phone-bar .cost-piece {
+    display: block;
+    min-width: 3px;
+    padding: 0;
+    font-size: 0;
+  }
+
+  .trip-phone-over {
+    color: #f2a7a0;
+  }
+
+  .trip-phone-left {
+    color: #9fd3b0;
+  }
+
+  .phone-group-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .phone-group-head .phone-group-title {
+    margin-right: 0;
+  }
+
+  .phone-group-link {
+    min-height: 32px;
+    color: var(--text-muted);
+    font-size: 13.5px;
+  }
+
+  .phone-group-note {
+    color: var(--text-faint);
+    font-size: 12.5px;
+  }
+
+  .phone-empty {
+    margin: 10px 4px 0;
+    color: var(--text-muted);
+    font-size: 14px;
+  }
+
+  .phone-row-sub.is-empty {
+    color: var(--text-faint);
+    font-style: italic;
+  }
+
+  .phone-check {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+  }
+
+  .phone-check .bucket-check {
+    flex: none;
+    width: 22px;
+    height: 22px;
+  }
+
+  .phone-check-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    padding: 8px 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+  }
+
+  .phone-check-title {
+    color: var(--text);
+    font-size: 15.5px;
+    font-weight: 600;
+  }
+
+  .phone-check-sub {
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+
+  .phone-check.is-done .phone-check-title {
+    color: var(--text-faint);
+    text-decoration: line-through;
+  }
+
+  .phone-list.is-flat.phone-checks {
+    margin-top: 0;
+  }
+
+  .phone-progress {
+    height: 7px;
+    margin-top: 10px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+  }
+
+  .phone-progress span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--gold, var(--accent));
+  }
+
+  .bucket-phone-cat {
+    gap: 12px;
+  }
+
+  .bucket-phone-cat .bucket-ring {
+    flex: none;
+  }
+
+  .phone-wide-button {
+    width: 100%;
+    min-height: 46px;
+    margin-top: 16px;
+    justify-content: center;
+  }
+
+  /* Recipes */
+  .recipe-phone-top {
+    display: grid;
+    gap: 10px;
+  }
+
+  .recipe-phone-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .recipe-phone-buttons .button {
+    justify-content: center;
+    min-height: 42px;
+  }
+
+  .recipes-view .note-back {
+    margin-top: 10px;
+  }
+
+  .recipe-page.is-phone {
+    display: grid;
+    gap: 10px;
+  }
+
+  .recipe-page.is-phone .recipe-title {
+    margin: 0;
+  }
+
+  .recipe-page.is-phone .recipe-facts {
+    margin: 0;
+  }
+
+  .recipe-phone-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+  }
+
+  .recipe-phone-chips span {
+    padding: 5px 11px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+
+  .recipe-phone-tab .recipe-h:first-child {
+    display: none;
+  }
+
+  .recipe-phone-tab .recipe-columns {
+    display: grid;
+    gap: 12px;
+  }
+
+  .recipe-page.is-phone .phone-gold-button {
+    margin-top: 4px;
+  }
+
+  .recipe-page.is-phone .phone-gold-button:disabled {
+    opacity: 0.5;
+  }
+
+  .recipe-phone-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 16px;
+    font-size: 14px;
+  }
+
+  .recipe-phone-links .text-button {
+    min-height: 36px;
+    color: var(--text-muted);
+  }
+
+  /* Trip plan: each section is a row; its fields open in a bottom panel. */
+  .itinerary-view .itin-layout {
+    display: block;
+  }
+
+  .itin-sheet .field-row {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .itin-sheet .itin-flight,
+  .itin-sheet .itin-act,
+  .itin-sheet .itin-line.is-cost {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+@media (max-width: 760px) {
+  .trip-phone-bar {
+    gap: 0;
+  }
+
+  .trip-phone-bar .cost-piece {
+    flex: none;
+    min-width: 0;
+    height: 100%;
+    margin: 0;
+    border: 0;
+    border-right: 2px solid var(--sidebar, #14213d);
+  }
+}
+
+@media (max-width: 760px) {
+  /* On the navy card the usual navy cost colours disappear, so use gold and light tones. */
+  .trip-phone-bar .cost-piece.is-c0 {
+    background: var(--gold, #b08d57);
+  }
+
+  .trip-phone-bar .cost-piece.is-c1 {
+    background: #e7d3ac;
+  }
+
+  .trip-phone-bar .cost-piece.is-c2 {
+    background: #8fa3c7;
+  }
+
+  .trip-phone-bar .cost-piece.is-c3 {
+    background: #c9cfdb;
+  }
+
+  .trip-phone-bar .cost-piece.is-excursions {
+    background: #9fd3b0;
+  }
+
+  .trip-phone-bar .cost-piece.is-left {
+    background: transparent;
+  }
+}
