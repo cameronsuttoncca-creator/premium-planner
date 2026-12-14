@@ -230,7 +230,8 @@ describe('the Annual Financial Summary and Main Dashboard tabs', () => {
 describe('saving the new tabs with your data', () => {
   it('survives saving and loading, and is kept with the budget', () => {
     const found = {
-      accounts: parseAccountRows(ACCOUNT_ROWS).accounts,
+      // Step 103: saved accounts get an id the first time they are cleaned.
+      accounts: normalizeAccounts(parseAccountRows(ACCOUNT_ROWS).accounts),
       overview: parseOverviewRows(OVERVIEW_ROWS).overview,
       income: parseIncomeRows(INCOME_ROWS).income,
       expenses: parseExpenseRows(EXPENSE_ROWS).expenses,

@@ -1,0 +1,198 @@
+// Keeping accounts in the app (Step 103): the "Balances are N days old · Check in" line with
+// "+ Add account", the monthly check-in panel (design CK1: every account on one list, type the new
+// balance or tap Same, net worth updates as you go) and the add / change / close account panel.
+import { useState } from 'react'
+import { formatMoney } from '../lib/money'
+import { CHECK_IN_DAYS, KINDS, balancesAge, checkInGroups, monthLabelOf, previewNet, totalsOf } from '../lib/accountsApp'
+import { Modal } from './Modal'
+
+const whole = (n) => formatMoney(n ?? 0, { whole: true })
+const owedGroup = (g) => g === 'cards' || g === 'loans'
+
+export function BalancesBar({ budget, today, actions }) {
+  const [checking, setChecking] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const age = balancesAge(budget, today)
+  const open = (budget.accounts?.list ?? []).filter((a) => !a.closed)
+  const stale = open.length > 0 && (age == null || age > CHECK_IN_DAYS)
+  return (
+    <>
+      {stale && (
+        <button type="button" className="ac-stale" onClick={() => setChecking(true)} data-testid="balances-stale">
+          <span>
+            Balances are <b>{age == null ? 'not checked in yet' : `${age} days old`}</b>
+          </span>
+          <span className="ac-stale-go">Check in ›</span>
+        </button>
+      )}
+      <div className="ac-bar" data-testid="balances-bar">
+        <button type="button" className="button button-ghost" onClick={() => setAdding(true)}>
+          ＋ Add account
+        </button>
+        {open.length > 0 && (
+          <button type="button" className="button ac-check-button" onClick={() => setChecking(true)}>
+            Check in
+          </button>
+        )}
+      </div>
+      {checking && (
+        <CheckInPanel
+          budget={budget}
+          today={today}
+          onClose={() => setChecking(false)}
+          onSave={(values) => {
+            actions.checkIn(values)
+            setChecking(false)
+          }}
+        />
+      )}
+      {adding && <AccountForm onClose={() => setAdding(false)} onSave={(fields) => actions.add(fields)} />}
+    </>
+  )
+}
+
+export function CheckInPanel({ budget, today, onSave, onClose }) {
+  const [values, setValues] = useState({})
+  const groups = checkInGroups(budget)
+  const all = groups.flatMap((g) => g.accounts)
+  const done = all.filter((a) => a.id in values && values[a.id] !== '').length
+  const before = totalsOf(all).net
+  const after = previewNet(budget, values).net
+  const lastMonth = budget.netWorth?.history?.filter((h) => h.month !== monthLabelOf(today)).at(-1)
+  const change = lastMonth ? after - lastMonth.netWorth : after - before
+  const month = monthLabelOf(today).split(' ')[0]
+  const fullMonth = new Date(`${today}T12:00:00`).toLocaleDateString(undefined, { month: 'long' })
+  return (
+    <Modal title={`${fullMonth} check-in`} onClose={onClose} labelledBy="checkin-title" width={520}>
+      <div className="ac-checkin" data-testid="checkin">
+        <div className="ac-preview">
+          <span className="ac-eyebrow">Net worth after this check-in</span>
+          <b data-testid="checkin-net">{whole(after)}</b>
+          {change !== 0 && (
+            <span className={`ac-change ${change < 0 ? 'is-down' : ''}`}>
+              {change < 0 ? '▼' : '▲'} {whole(Math.abs(change))} {lastMonth ? `since ${lastMonth.month.split(' ')[0]}` : 'from before'}
+            </span>
+          )}
+        </div>
+        <p className="ac-progress" data-testid="checkin-progress">
+          {done} of {all.length} updated · accounts you leave stay as they are
+        </p>
+        {groups.map((g) => (
+          <section key={g.group} className="ac-group">
+            <h3>{g.label}</h3>
+            {g.accounts.map((a) => {
+              const typed = a.id in values && values[a.id] !== ''
+              return (
+                <div key={a.id} className="ac-row" data-testid="checkin-row">
+                  <div className="ac-row-text">
+                    <b>{a.name}</b>
+                    <span>
+                      {[a.institution, owedGroup(a.group) ? 'owed' : null, `last ${whole(a.balance)}`].filter(Boolean).join(' · ')}
+                    </span>
+                  </div>
+                  <button type="button" className="text-button ac-same" onClick={() => setValues((v) => ({ ...v, [a.id]: String(a.balance ?? 0) }))}>
+                    Same
+                  </button>
+                  <label className={`ac-input ${typed ? 'is-done' : ''}`}>
+                    <span aria-hidden="true">$</span>
+                    <input
+                      inputMode="decimal"
+                      aria-label={`${a.name} balance`}
+                      placeholder={String(a.balance ?? 0)}
+                      value={values[a.id] ?? ''}
+                      onChange={(e) => setValues((v) => ({ ...v, [a.id]: e.target.value.replace(/[^0-9.]/g, '') }))}
+                    />
+                  </label>
+                </div>
+              )
+            })}
+          </section>
+        ))}
+        <button type="button" className="button button-primary phone-wide-button" onClick={() => onSave(Object.fromEntries(Object.entries(values).filter(([, v]) => v !== '')))}>
+          Save {month} check-in
+        </button>
+      </div>
+    </Modal>
+  )
+}
+
+export function AccountForm({ account = null, onSave, onClose, onCloseAccount }) {
+  const [f, setF] = useState({
+    name: account?.name ?? '',
+    institution: account?.institution ?? '',
+    group: account?.group ?? 'cash',
+    balance: account ? String(account.balance ?? 0) : '',
+    limit: account?.limit != null ? String(account.limit) : '',
+  })
+  const [error, setError] = useState('')
+  const [sure, setSure] = useState(false)
+  const set = (k) => (e) => setF({ ...f, [k]: k === 'balance' || k === 'limit' ? e.target.value.replace(/[^0-9.]/g, '') : e.target.value })
+  const save = (e) => {
+    e.preventDefault()
+    const problem = onSave({ ...f, balance: f.balance || 0 })
+    if (problem) setError(problem)
+    else onClose()
+  }
+  return (
+    <Modal title={account ? account.name : 'Add an account'} onClose={onClose} labelledBy="account-form-title" width={460}>
+      <form className="ac-form" onSubmit={save} data-testid="account-form">
+        <label>
+          <span>Name</span>
+          <input value={f.name} onChange={set('name')} placeholder="e.g. Checking" autoFocus={!account} />
+        </label>
+        <div className="ac-form-two">
+          <label>
+            <span>Bank</span>
+            <input value={f.institution} onChange={set('institution')} placeholder="e.g. Bank A" />
+          </label>
+          <label>
+            <span>Kind</span>
+            <select value={f.group} onChange={set('group')}>
+              {KINDS.map((k) => (
+                <option key={k.group} value={k.group}>
+                  {k.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="ac-form-two">
+          <label>
+            <span>{owedGroup(f.group) ? 'Owed now' : 'Balance now'}</span>
+            <input inputMode="decimal" value={f.balance} onChange={set('balance')} placeholder="0" />
+          </label>
+          {f.group === 'cards' && (
+            <label>
+              <span>Limit</span>
+              <input inputMode="decimal" value={f.limit} onChange={set('limit')} placeholder="Optional" />
+            </label>
+          )}
+        </div>
+        {error && (
+          <p className="tx-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="txf-actions">
+          {account && onCloseAccount && (
+            <button
+              type="button"
+              className={`button ${sure ? 'button-danger' : 'button-ghost'}`}
+              onClick={() => {
+                if (!sure) return setSure(true)
+                onCloseAccount()
+                onClose()
+              }}
+            >
+              {sure ? 'Close it for sure' : 'Close account'}
+            </button>
+          )}
+          <button type="submit" className="button button-primary txf-save">
+            {account ? 'Save' : 'Add account'}
+          </button>
+        </div>
+        {account && <p className="field-hint">Closing hides the account. Past months in your net worth history don&apos;t change.</p>}
+      </form>
+    </Modal>
+  )
+}

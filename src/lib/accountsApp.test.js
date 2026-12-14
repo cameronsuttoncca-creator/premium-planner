@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest'
+import { emptyBudget, normalizeBudget } from './budget'
+import { withRewards } from './moneyTabs'
+import { addAccount, applyCheckIn, balancesAge, checkInGroups, editAccount, monthLabelOf, needsCheckIn, previewNet, setClosed, totalsOf } from './accountsApp'
+
+const base = () =>
+  normalizeBudget({
+    ...emptyBudget(),
+    accounts: { totals: [], list: [{ name: 'Checking', group: 'cash', balance: 2000, daysSince: 40 }, { name: 'Card A', group: 'cards', balance: 400, limit: 2000 }] },
+    netWorth: { assets: 2000, liabilities: 400, netWorth: 1600, assetItems: [], liabilityItems: [], history: [{ month: 'Nov 2026', assets: 1900, liabilities: 500, netWorth: 1400, change: null }] },
+  })
+
+describe('accounts kept in the app', () => {
+  it('adds, changes and closes accounts, with names checked', () => {
+    let b = addAccount(base(), { name: 'Savings', group: 'cash', balance: '6200', institution: 'Bank A' }, '2026-12-14').budget
+    const s = b.accounts.list.at(-1)
+    expect(s).toMatchObject({ name: 'Savings', group: 'cash', balance: 6200, updatedOn: '2026-12-14', type: 'Cash or savings', closed: false })
+    expect(addAccount(b, { name: 'savings' }, '2026-12-14').error).toMatch(/already/)
+    expect(addAccount(b, { name: ' ' }, '2026-12-14').error).toMatch(/name/)
+    const card = b.accounts.list.find((a) => a.name === 'Card A')
+    b = editAccount(b, card.id, { balance: 300 }, '2026-12-14').budget
+    expect(b.accounts.list.find((a) => a.id === card.id)).toMatchObject({ balance: 300, used: 15, updatedOn: '2026-12-14' })
+    b = setClosed(b, s.id, true)
+    expect(withRewards(b.accounts, null).list.map((a) => a.name)).toEqual(['Checking', 'Card A'])
+    expect(normalizeBudget(b).accounts.list.find((a) => a.id === s.id).closed).toBe(true)
+    expect(totalsOf(b.accounts.list)).toEqual({ own: 2000, owe: 300, net: 1700 })
+  })
+})
+
+describe('the monthly check-in', () => {
+  it('updates balances, records the month and works out the change', () => {
+    const b0 = base()
+    const [cash, card] = b0.accounts.list
+    expect(checkInGroups(b0).map((g) => g.group)).toEqual(['cash', 'cards'])
+    expect(previewNet(b0, { [cash.id]: '2500' })).toEqual({ own: 2500, owe: 400, net: 2100 })
+    const b = applyCheckIn(b0, { [cash.id]: 2500, [card.id]: 350 }, '2026-12-14')
+    expect(b.accounts.list.map((a) => [a.balance, a.updatedOn])).toEqual([
+      [2500, '2026-12-14'],
+      [350, '2026-12-14'],
+    ])
+    expect(b.netWorth.netWorth).toBe(2150)
+    expect(b.netWorth.history.at(-1)).toEqual({ month: 'Dec 2026', assets: 2500, liabilities: 350, netWorth: 2150, change: 750, checkIn: '2026-12-14' })
+    // A second check-in the same month replaces it.
+    const again = applyCheckIn(b, { [cash.id]: 2600 }, '2026-12-20')
+    expect(again.netWorth.history.map((h) => h.month)).toEqual(['Nov 2026', 'Dec 2026'])
+    expect(normalizeBudget(again).netWorth.history.at(-1).checkIn).toBe('2026-12-20')
+    expect(monthLabelOf('2027-01-03')).toBe('Jan 2027')
+  })
+  it('knows when balances are over 30 days old', () => {
+    const b0 = base()
+    expect(balancesAge(b0, '2026-12-14')).toBe(40)
+    expect(needsCheckIn(b0, '2026-12-14')).toBe(true)
+    const b = applyCheckIn(b0, {}, '2026-12-14')
+    expect(balancesAge(b, '2027-01-10')).toBe(27)
+    expect(needsCheckIn(b, '2027-01-10')).toBe(false)
+    expect(needsCheckIn(b, '2027-01-20')).toBe(true)
+    expect(needsCheckIn(emptyBudget(), '2027-01-20')).toBe(false)
+  })
+})

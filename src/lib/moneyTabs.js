@@ -5,6 +5,8 @@
 // are kept exactly as the spreadsheet shows them (e.g. "$1,670" or "46.4%").
 
 import { money, percent } from './finance'
+import { makeId } from './tasks'
+import { isValidDateKey } from './dates'
 
 export const ACCOUNTS_TAB = 'Account Balances'
 export const OVERVIEW_TAB = 'Financial Overview'
@@ -182,6 +184,8 @@ export function parseOverviewRows(rows) {
 /** Puts each card's rewards (from the Financial Overview) on its account. */
 export function withRewards(accounts, overview) {
   if (!accounts) return null
+  // Step 103: closed accounts are hidden everywhere (their history is kept).
+  if (accounts.list.some((a) => a.closed)) accounts = { ...accounts, list: accounts.list.filter((a) => !a.closed) }
   if (!overview) return accounts
   const find = (a) => overview.cards.find((c) => c.account === a.name) ?? overview.cards.find((c) => a.name.toLowerCase().startsWith(c.card.toLowerCase()))
   const list = accounts.list.map((a) => {
@@ -285,6 +289,11 @@ export function normalizeAccounts(raw) {
         used: num(a.used),
         updated: str(a.updated),
         daysSince: num(a.daysSince),
+        // Step 103: accounts kept in the app have an id, the day their balance was last checked in,
+        // and can be closed (hidden, history kept).
+        id: str(a.id, 80) ?? makeId(),
+        updatedOn: isValidDateKey(a.updatedOn) ? a.updatedOn : null,
+        closed: a.closed === true,
         rewards:
           a.rewards && typeof a.rewards === 'object'
             ? { type: str(a.rewards.type), balance: str(a.rewards.balance), value: num(a.rewards.value), month: str(a.rewards.month), card: str(a.rewards.card) ?? '' }

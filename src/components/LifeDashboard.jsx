@@ -109,6 +109,7 @@ export function LifeDashboard({
   health = null,
   travel = null,
   books = null,
+  balancesDue = null,
   name,
   now,
   onNavigate,
@@ -134,7 +135,7 @@ export function LifeDashboard({
   if (hidden.narrow) {
     return (
       <PhoneHome
-        {...{ f, hp, dp, pp, tp, reading, name, now, today, onNavigate, onToggle, onEdit, onLogHabit, onGoToSettings }}
+        {...{ f, hp, dp, pp, tp, reading, name, now, today, onNavigate, onToggle, onEdit, onLogHabit, onGoToSettings, balancesDue }}
       />
     )
   }
@@ -170,6 +171,15 @@ export function LifeDashboard({
           <PlusIcon size={16} /> Add task
         </button>
       </section>
+
+      {balancesDue && (
+        <button type="button" className="ld-balances" onClick={() => onNavigate('finance')} data-testid="home-balances">
+          <span>
+            Check in your balances · <b>{balancesDue.age == null ? 'not done yet' : `${balancesDue.age} days old`}</b>
+          </span>
+          <span className="ld-balances-go">Check in ›</span>
+        </button>
+      )}
 
       {!name && (
         <div className="notice">
@@ -425,12 +435,12 @@ function PhoneSection({ title, link, onLink, hidden, children }) {
  * the top bar and ends in a wide curve, with the greeting and four numbers. Below it, no
  * cards: Today (tick tasks off), Habits as chips (tap to add 1), Coming up and You.
  */
-function PhoneHome({ f, hp, dp, pp, tp, reading, name, now, today, onNavigate, onToggle, onEdit, onLogHabit, onGoToSettings }) {
+function PhoneHome({ f, hp, dp, pp, tp, reading, name, now, today, onNavigate, onToggle, onEdit, onLogHabit, onGoToSettings, balancesDue }) {
   const hidden = useFolds(PHONE_HIDDEN_KEY, [])
   const [editing, setEditing] = useState(false)
   const t = f.tasks
   const h = f.habits
-  const coming = phoneComingUp(dp, pp, tp)
+  const coming = phoneComingUp(dp, pp, tp, balancesDue)
   const stats = [
     ['left today', t.left, 'life-stat-left'],
     ['done this week', f.doneWeek, 'life-stat-week'],
@@ -539,7 +549,7 @@ function PhoneHome({ f, hp, dp, pp, tp, reading, name, now, today, onNavigate, o
           <ul className="ph-list">
             {coming.rows.map((r) => (
               <li key={r.id}>
-                <button type="button" className="ph-row ph-row-link" onClick={() => onNavigate(r.view)} data-testid="life-coming">
+                <button type="button" className={`ph-row ph-row-link ${r.tone ? `is-${r.tone}` : ''}`} onClick={() => onNavigate(r.view)} data-testid="life-coming">
                   <span className="ph-row-label">{r.label}</span>
                   <span className="ph-row-value">{r.value}</span>
                 </button>

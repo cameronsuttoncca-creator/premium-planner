@@ -554,7 +554,7 @@ export function normalizeNetWorth(raw) {
     liabilityItems: items(raw.liabilityItems),
     history: list(raw.history)
       .filter((m) => str(m.month) && num(m.netWorth) != null)
-      .map((m) => ({ month: str(m.month), assets: num(m.assets), liabilities: num(m.liabilities), netWorth: num(m.netWorth), change: num(m.change) })),
+      .map((m) => ({ month: str(m.month), assets: num(m.assets), liabilities: num(m.liabilities), netWorth: num(m.netWorth), change: num(m.change), ...(/^\d{4}-\d{2}-\d{2}$/.test(m.checkIn ?? '') ? { checkIn: m.checkIn } : {}) })),
   }
 }
 

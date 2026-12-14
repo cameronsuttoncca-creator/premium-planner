@@ -189,5 +189,7 @@ describe('phone Home (Step 97)', () => {
       ['Cruise', 'In 48 days', 'travel'],
     ])
     expect(phoneComingUp({ next: null, more: [], passed: 0 }, { bills: { count: 1, total: 0 } }, null).rows).toEqual([{ id: 'bills', label: '1 bill due', value: 'Next 7 days', view: 'bills' }])
+    // Step 103: a reminder when balances kept in the app are over 30 days old.
+    expect(phoneComingUp({ next: null, more: [], passed: 0 }, { bills: { count: 0 } }, null, { age: 34 }).rows).toEqual([{ id: 'balances', label: 'Check in your balances', value: '34 days old', view: 'finance', tone: 'gold' }])
   })
 })

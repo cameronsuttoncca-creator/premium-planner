@@ -23,6 +23,7 @@ import { BillsView } from './components/Bills'
 import { PaychecksView } from './components/Paychecks'
 import { WhichCardView } from './components/WhichCard'
 import { TransactionForm, TransactionsView } from './components/MoneyEntry'
+import { balancesAge, needsCheckIn } from './lib/accountsApp'
 import { MoneySourceGroup } from './components/MoneySource'
 import { ImportantDatesView } from './components/ImportantDates'
 import { NotesView } from './components/Notes'
@@ -179,6 +180,8 @@ export default function App() {
     setPlannerDate(key)
     setView('planner')
   }
+  // Step 103: money kept in the app (Settings → Money → App).
+  const appMoney = data.settings.moneySource === 'app'
   // Step 102: "+ New → Transaction" opens the keypad panel over whatever page you're on.
   const [quickAdd, setQuickAdd] = useState(false)
   // Step 102: a short note after paying a bill adds its transaction (with Undo).
@@ -323,6 +326,7 @@ export default function App() {
               health={data.health}
               travel={data.travel}
               books={data.books}
+              balancesDue={appMoney && needsCheckIn(data.budget, today) ? { age: balancesAge(data.budget, today) } : null}
               name={data.settings.name}
               now={now}
               onNavigate={selectView}
@@ -590,7 +594,15 @@ export default function App() {
             />
           )}
           {shownView === 'finance' && (
-            <FinanceView key={financeTab ?? 'start'} budget={data.budget} sheets={sheets} now={now} startTab={financeTab} onOpenBudget={() => setView('budget')} />
+            <FinanceView
+              key={financeTab ?? 'start'}
+              budget={data.budget}
+              sheets={sheets}
+              now={now}
+              startTab={financeTab}
+              onOpenBudget={() => setView('budget')}
+              accountActions={appMoney ? { add: planner.addAccount, edit: planner.editAccount, close: planner.closeAccount, checkIn: planner.checkInBalances } : null}
+            />
           )}
           {shownView === 'fincal' && <FinancialCalendarView budget={data.budget} bills={data.bills} dates={data.dates} paychecks={data.paychecks} google={google} now={now} />}
           {shownView === 'report' && (

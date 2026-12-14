@@ -5,7 +5,7 @@
 // Debt Payoff Planner, Savings Tracker, Financial Goals and Investment Tracker tabs, read-only.
 
 import { useState } from 'react'
-import { formatLongDate, timeAgo, todayKey } from '../lib/dates'
+import { daysBetween, formatLongDate, timeAgo, todayKey } from '../lib/dates'
 import { formatMoney } from '../lib/money'
 import { withRewards } from '../lib/moneyTabs'
 import {
@@ -30,6 +30,7 @@ import {
 } from '../lib/financeOverview'
 import { GapChart } from './GapChart'
 import { PhoneFinanceHome } from './MoneyPhone'
+import { AccountForm, BalancesBar } from './AccountsEdit'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 
 const money = (n, opts) => (n == null ? '—' : formatMoney(n, opts))
@@ -48,12 +49,18 @@ const TABS = [
   { id: 'investments', label: 'Investments' },
 ]
 
-export function FinanceView({ budget, sheets, now, startTab, onOpenBudget }) {
+export function FinanceView({ budget, sheets, now, startTab, onOpenBudget, accountActions = null }) {
   const [tab, setTab] = useState(TABS.some((t) => t.id === startTab) ? startTab : 'overview')
   const narrow = useNarrowScreen()
-  const hasData = Boolean(budget.accounts || budget.debt || budget.savings || budget.goals || budget.netWorth || budget.investments)
-  const accounts = withRewards(budget.accounts, budget.overview)
+  // Step 103: on App (Settings → Money), accounts can be added and checked in here.
+  const hasData = Boolean(accountActions || budget.accounts || budget.debt || budget.savings || budget.goals || budget.netWorth || budget.investments)
   const today = todayKey(now)
+  const withAge = budget.accounts && {
+    ...budget.accounts,
+    list: budget.accounts.list.map((a) => (a.updatedOn ? { ...a, daysSince: daysBetween(a.updatedOn, today) } : a)),
+  }
+  const accounts = withRewards(withAge, budget.overview)
+  const [editing, setEditing] = useState(null)
 
   const updated = sheets.connected
     ? `Live from "${sheets.sheet.title || 'your spreadsheet'}" · ${
@@ -154,7 +161,16 @@ export function FinanceView({ budget, sheets, now, startTab, onOpenBudget }) {
       ) : (
         <>
           {tab === 'overview' && (narrow ? <PhoneFinanceHome budget={budget} accounts={accounts} onOpen={setTab} /> : <OverviewTab budget={budget} accounts={accounts} onOpen={setTab} />)}
-          {tab === 'accounts' && <AccountsTab accounts={accounts} />}
+          {accountActions && (tab === 'overview' || tab === 'accounts') && <BalancesBar budget={budget} today={today} actions={accountActions} />}
+          {tab === 'accounts' && <AccountsTab accounts={accounts} onEdit={accountActions ? setEditing : null} />}
+          {editing && (
+            <AccountForm
+              account={editing}
+              onClose={() => setEditing(null)}
+              onSave={(fields) => accountActions.edit(editing.id, fields)}
+              onCloseAccount={() => accountActions.close(editing.id)}
+            />
+          )}
           {tab === 'netWorth' && <NetWorthTab netWorth={budget.netWorth} />}
           {tab === 'debt' && <DebtTab debt={budget.debt} today={today} />}
           {tab === 'savings' && <SavingsTab savings={budget.savings} />}
@@ -483,7 +499,7 @@ const SORTS = [
   { key: 'updated', label: 'Updated' },
 ]
 
-function AccountsTab({ accounts }) {
+function AccountsTab({ accounts, onEdit = null }) {
   const [filter, setFilter] = useState('all')
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState({ key: 'order', dir: 'asc' })
@@ -603,10 +619,16 @@ function AccountsTab({ accounts }) {
                       .filter(Boolean)
                       .join(' · ')
                     return (
-                      <tr key={a.name} className={`of-reg-row is-${a.group}`} data-testid="account-row">
+                      <tr key={a.id ?? a.name} className={`of-reg-row is-${a.group}`} data-testid="account-row">
                         <td>
                           <span className={`of-dot is-${a.group}`} aria-hidden="true" />
-                          <span className="of-reg-name">{a.name}</span>
+                          {onEdit ? (
+                            <button type="button" className="of-reg-name text-button of-reg-edit" onClick={() => onEdit(a)} aria-label={`Change ${a.name}`}>
+                              {a.name}
+                            </button>
+                          ) : (
+                            <span className="of-reg-name">{a.name}</span>
+                          )}
                           {a.name === accounts.cardOfMonth && (
                             <span className="card-of-month" data-testid="card-of-month">
                               Card of the month

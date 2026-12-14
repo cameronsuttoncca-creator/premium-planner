@@ -30,6 +30,7 @@ import { isValidDateKey } from '../lib/dates'
 import { createHabit, logHabit as logHabitOn, moveHabit as moveHabitIn, normalizeHabit } from '../lib/habits'
 import * as budgetRules from '../lib/budget'
 import * as txRules from '../lib/transactions'
+import * as accountRules from '../lib/accountsApp'
 import { createRoutine, editRoutine as editRoutineIn, toggleRoutineStep as toggleStepOn } from '../lib/routines'
 
 export function usePlannerData() {
@@ -558,6 +559,12 @@ export function usePlannerData() {
 
   const importBudgetPlan = useCallback((file) => updateBudget((b) => budgetRules.applyPlanFile(b, file)), [updateBudget])
 
+  // Step 103: accounts and the monthly check-in. Add and change return an error message or null.
+  const addAccount = (fields) => applyCategoryChange(accountRules.addAccount(data.budget, fields, todayKey()))
+  const editAccount = (id, fields) => applyCategoryChange(accountRules.editAccount(data.budget, id, fields, todayKey()))
+  const closeAccount = useCallback((id, closed = true) => updateBudget((b) => accountRules.setClosed(b, id, closed)), [updateBudget])
+  const checkInBalances = useCallback((values) => updateBudget((b) => accountRules.applyCheckIn(b, values, todayKey())), [updateBudget])
+
   // Step 102: entering money in the app.
   const addTransaction = useCallback((fields) => updateBudget((b) => txRules.addTransaction(b, fields)), [updateBudget])
   const editTransaction = useCallback((id, fields) => updateBudget((b) => txRules.editTransaction(b, id, fields)), [updateBudget])
@@ -675,6 +682,10 @@ export function usePlannerData() {
     importBudgetPlan,
     addTransaction,
     editTransaction,
+    addAccount,
+    editAccount,
+    closeAccount,
+    checkInBalances,
     deleteTransaction,
     addBankTransactions,
     connectSheet,

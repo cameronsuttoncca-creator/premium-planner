@@ -1,0 +1,143 @@
+// Keeping accounts and balances in the app (Step 103): adding, changing and closing accounts, and
+// the monthly check-in (design CK1) that updates every balance at once and records the month's
+// net worth. Cards and loans hold what's owed, as a positive number (the same as the spreadsheet).
+
+import { makeId } from './tasks'
+import { daysBetween } from './dates'
+
+export const KINDS = [
+  { group: 'cash', label: 'Cash or savings' },
+  { group: 'cards', label: 'Credit card' },
+  { group: 'investments', label: 'Investment or retirement' },
+  { group: 'loans', label: 'Loan' },
+]
+export const CHECK_IN_DAYS = 30
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const round = (n) => Math.round(n * 100) / 100
+const owed = (a) => a.group === 'cards' || a.group === 'loans'
+const emptyAccounts = () => ({ totals: [], list: [], cardOfMonth: null })
+
+/** "2026-12-14" → "Dec 2026" (the Net Worth Tracker's month labels). */
+export const monthLabelOf = (dateKey) => `${MONTHS[Number(dateKey.slice(5, 7)) - 1]} ${dateKey.slice(0, 4)}`
+
+function clean(fields, today) {
+  const balance = Number(fields.balance)
+  const limit = fields.limit === '' || fields.limit == null ? null : Number(fields.limit)
+  const group = KINDS.some((k) => k.group === fields.group) ? fields.group : 'cash'
+  return {
+    name: String(fields.name ?? '').trim().slice(0, 80),
+    institution: String(fields.institution ?? '').trim().slice(0, 80) || null,
+    type: KINDS.find((k) => k.group === group).label,
+    group,
+    balance: Number.isFinite(balance) ? round(Math.abs(balance)) : 0,
+    limit: group === 'cards' && Number.isFinite(limit) && limit > 0 ? round(limit) : null,
+    updatedOn: today,
+  }
+}
+const withUsed = (a) => ({ ...a, used: a.limit ? Math.round((a.balance / a.limit) * 100) : null, daysSince: 0, updated: null })
+
+/** Add an account. Returns { budget } or { error }. */
+export function addAccount(budget, fields, today) {
+  const a = clean(fields, today)
+  if (!a.name) return { error: 'Give the account a name.' }
+  const accounts = budget.accounts ?? emptyAccounts()
+  if (accounts.list.some((x) => !x.closed && x.name.toLowerCase() === a.name.toLowerCase())) return { error: `You already have an account called "${a.name}".` }
+  return { budget: { ...budget, accounts: { ...accounts, list: [...accounts.list, withUsed({ ...a, id: makeId(), closed: false, rewards: null })] } } }
+}
+
+/** Change an account. Returns { budget } or { error }. */
+export function editAccount(budget, id, fields, today) {
+  const accounts = budget.accounts
+  const old = accounts?.list.find((x) => x.id === id)
+  if (!old) return { error: 'That account is no longer there.' }
+  const a = clean({ ...old, ...fields }, today)
+  if (!a.name) return { error: 'Give the account a name.' }
+  if (accounts.list.some((x) => x.id !== id && !x.closed && x.name.toLowerCase() === a.name.toLowerCase())) return { error: `You already have an account called "${a.name}".` }
+  const changedBalance = a.balance !== old.balance
+  const next = withUsed({ ...old, ...a, updatedOn: changedBalance ? today : old.updatedOn })
+  return { budget: { ...budget, accounts: { ...accounts, list: accounts.list.map((x) => (x.id === id ? next : x)) } } }
+}
+
+/** Close (hide) an account or open it again. Its past check-ins stay in the net worth history. */
+export const setClosed = (budget, id, closed) =>
+  budget.accounts ? { ...budget, accounts: { ...budget.accounts, list: budget.accounts.list.map((x) => (x.id === id ? { ...x, closed } : x)) } } : budget
+
+/** Own, owe and net worth of the open accounts. */
+export function totalsOf(list) {
+  let own = 0
+  let owe = 0
+  for (const a of list) {
+    if (a.closed) continue
+    if (owed(a)) owe += a.balance ?? 0
+    else own += a.balance ?? 0
+  }
+  return { own: round(own), owe: round(owe), net: round(own - owe) }
+}
+
+/** Days since balances were last brought up to date (the newest check-in or change), or null. */
+export function balancesAge(budget, today) {
+  const dates = (budget.accounts?.list ?? []).filter((a) => !a.closed && a.updatedOn).map((a) => a.updatedOn)
+  if (!dates.length) {
+    // Copied from the spreadsheet only: go by the spreadsheet's own "days since updated".
+    const ages = (budget.accounts?.list ?? []).filter((a) => !a.closed && a.daysSince != null).map((a) => a.daysSince)
+    return ages.length ? Math.min(...ages) : null
+  }
+  return daysBetween(dates.sort().at(-1), today)
+}
+
+export const needsCheckIn = (budget, today) => {
+  const age = balancesAge(budget, today)
+  return (budget.accounts?.list ?? []).some((a) => !a.closed) && (age == null || age > CHECK_IN_DAYS)
+}
+
+/**
+ * The check-in: `values` is { [account id]: new balance } (accounts left out keep theirs). Every
+ * open account counts as checked today, and the month's net worth is recorded (replacing an
+ * earlier check-in in the same month).
+ */
+export function applyCheckIn(budget, values, today) {
+  const accounts = budget.accounts
+  if (!accounts) return budget
+  const list = accounts.list.map((a) => {
+    if (a.closed) return a
+    const v = Number(values[a.id])
+    const balance = a.id in values && Number.isFinite(v) ? round(Math.abs(v)) : a.balance
+    return withUsed({ ...a, balance, updatedOn: today })
+  })
+  const t = totalsOf(list)
+  const month = monthLabelOf(today)
+  const nw = budget.netWorth ?? { assets: null, liabilities: null, netWorth: null, ratio: null, assetItems: [], liabilityItems: [], history: [] }
+  const earlier = nw.history.filter((h) => h.month !== month)
+  const prev = earlier.at(-1)
+  const entry = { month, assets: t.own, liabilities: t.owe, netWorth: t.net, change: prev ? round(t.net - prev.netWorth) : null, checkIn: today }
+  const items = (wantOwed) => list.filter((a) => !a.closed && owed(a) === wantOwed).map((a) => ({ name: a.name, amount: a.balance ?? 0 }))
+  return {
+    ...budget,
+    accounts: { ...accounts, list },
+    netWorth: {
+      ...nw,
+      assets: t.own,
+      liabilities: t.owe,
+      netWorth: t.net,
+      ratio: t.owe ? round(t.own / t.owe) : null,
+      assetItems: items(false),
+      liabilityItems: items(true),
+      history: [...earlier, entry],
+    },
+  }
+}
+
+/** The check-in list: open accounts by group, with last balance. */
+export function checkInGroups(budget) {
+  const list = (budget.accounts?.list ?? []).filter((a) => !a.closed)
+  return KINDS.map((k) => ({ ...k, accounts: list.filter((a) => a.group === k.group) })).filter((g) => g.accounts.length)
+}
+
+/** Net worth if the check-in were saved now (for the panel's live number). */
+export function previewNet(budget, values) {
+  const list = (budget.accounts?.list ?? []).map((a) => {
+    const v = Number(values[a.id])
+    return a.id in values && values[a.id] !== '' && Number.isFinite(v) ? { ...a, balance: Math.abs(v) } : a
+  })
+  return totalsOf(list)
+}

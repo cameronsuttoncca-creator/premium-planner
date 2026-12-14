@@ -4639,6 +4639,94 @@ await step('Transactions (Step 102): add with the keypad panel, change, sort, im
   }
 })
 
+await step('Accounts (Step 103): on App, add and change an account, check in every balance at once, net worth recorded, close an account', async () => {
+  const budget = async () => (await stored()).budget
+  await goTo('Settings')
+  await page.getByTestId('money-source').getByText('App', { exact: true }).click()
+  try {
+    await goFinance()
+    await page.getByTestId('balances-bar').waitFor()
+    await financeTab('Accounts', 'accounts-tab')
+    // Add one.
+    await page.getByRole('button', { name: '＋ Add account' }).click()
+    let form = page.getByTestId('account-form')
+    await form.getByPlaceholder('e.g. Checking').fill('Test Vault')
+    await form.getByPlaceholder('e.g. Bank A').fill('Bank T')
+    await form.getByPlaceholder('0').fill('500')
+    await form.getByRole('button', { name: 'Add account' }).click()
+    await form.waitFor({ state: 'detached' })
+    let acct = (await budget()).accounts.list.find((a) => a.name === 'Test Vault')
+    assert.deepEqual({ group: acct.group, balance: acct.balance, institution: acct.institution }, { group: 'cash', balance: 500, institution: 'Bank T' })
+    // A name that's taken is refused.
+    await page.getByRole('button', { name: '＋ Add account' }).click()
+    await form.getByPlaceholder('e.g. Checking').fill('test vault')
+    await form.getByRole('button', { name: 'Add account' }).click()
+    await form.getByRole('alert').getByText(/already have an account/).waitFor()
+    await page.keyboard.press('Escape')
+    // Change it from its row.
+    await page.getByRole('button', { name: 'Change Test Vault' }).click()
+    form = page.getByTestId('account-form')
+    await form.getByPlaceholder('0').fill('600')
+    await form.getByRole('button', { name: 'Save' }).click()
+    await form.waitFor({ state: 'detached' })
+    assert.equal((await budget()).accounts.list.find((a) => a.name === 'Test Vault').balance, 600)
+    // The check-in: every open account, net worth updates as you type, one save records the month.
+    await page.getByTestId('balances-bar').getByRole('button', { name: 'Check in' }).click()
+    const panel = page.getByTestId('checkin')
+    const rows = panel.getByTestId('checkin-row')
+    const open = (await budget()).accounts.list.filter((a) => !a.closed)
+    assert.equal(await rows.count(), open.length)
+    const netBefore = await panel.getByTestId('checkin-net').textContent()
+    await panel.getByLabel('Test Vault balance').fill('650')
+    assert.notEqual(await panel.getByTestId('checkin-net').textContent(), netBefore, 'net worth updates as you type')
+    await rows.first().getByRole('button', { name: 'Same' }).click()
+    assert.match(await panel.getByTestId('checkin-progress').textContent(), /^2 of \d+ updated/)
+    await page.screenshot({ path: `${OUT}/102a-check-in.png` })
+    await panel.getByRole('button', { name: /^Save \w+ check-in$/ }).click()
+    await panel.waitFor({ state: 'detached' })
+    const b = await budget()
+    const today = plus(0)
+    assert.equal(b.accounts.list.find((a) => a.name === 'Test Vault').balance, 650)
+    assert.ok(b.accounts.list.filter((a) => !a.closed).every((a) => a.updatedOn === today), 'every open account counts as checked today')
+    const last = b.netWorth.history.at(-1)
+    assert.equal(last.checkIn, today)
+    assert.equal(last.netWorth, b.netWorth.netWorth)
+    assert.equal(await page.getByTestId('balances-stale').count(), 0, 'no reminder right after a check-in')
+    await page.setViewportSize({ width: 1280, height: 1000 })
+    await page.screenshot({ path: `${OUT}/102b-accounts.png` })
+    await page.setViewportSize({ width: 1280, height: 820 })
+    // Close it: hidden from the list, kept in saved data.
+    await page.getByRole('button', { name: 'Change Test Vault' }).click()
+    form = page.getByTestId('account-form')
+    await form.getByRole('button', { name: 'Close account' }).click()
+    await form.getByRole('button', { name: 'Close it for sure' }).click()
+    await form.waitFor({ state: 'detached' })
+    assert.equal(await page.getByRole('button', { name: 'Change Test Vault' }).count(), 0)
+    assert.equal((await budget()).accounts.list.find((a) => a.name === 'Test Vault').closed, true)
+    // Home has no "Check in your balances" line, as balances are up to date.
+    await goDashboard()
+    await page.getByTestId('life-hero').waitFor()
+    assert.equal(await page.getByTestId('home-balances').count(), 0)
+    // Phone: the check-in fits the screen.
+    await page.setViewportSize({ width: 390, height: 844 })
+    try {
+      await phoneGo(page, 'Other Financials')
+      await page.getByTestId('balances-bar').getByRole('button', { name: 'Check in' }).click()
+      await page.getByTestId('checkin').waitFor()
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'no sideways scroll on a phone')
+      await page.screenshot({ path: `${OUT}/102c-check-in-phone.png` })
+      await page.keyboard.press('Escape')
+    } finally {
+      await page.setViewportSize({ width: 1280, height: 820 })
+    }
+  } finally {
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await goTo('Settings')
+    await page.getByTestId('money-source').getByText('Spreadsheet', { exact: true }).click()
+  }
+})
+
 await step('Monthly Report: the Month view (Step 64) is a scoreboard — four figures against last month, the budget lines, income and insights', async () => {
   await page.locator('.nav-item', { hasText: 'Monthly Report' }).click()
   await page.getByRole('heading', { name: 'Monthly Report: March 2027', level: 1 }).waitFor()
