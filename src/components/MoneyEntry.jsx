@@ -13,6 +13,7 @@ import {
   accountChoices,
   flowTotals,
   isMoneyBack,
+  TRANSFER_KINDS,
   byDay,
   categoryChoices,
   guessBankColumns,
@@ -40,7 +41,7 @@ export function TransactionForm({ budget, tx = null, today, onSave, onDelete, on
   const accounts = accountChoices(budget)
   const [type, setType] = useState(tx ? (tx.type === 'bill' ? 'expense' : tx.type) : 'expense')
   const [amount, setAmount] = useState(tx ? String(Math.abs(tx.amount)) : '')
-  const [back, setBack] = useState(tx ? isMoneyBack(tx) : false)
+  const [back, setBack] = useState(tx ? isMoneyBack(tx) || (tx.type === 'transfer' && tx.amount > 0) : false)
   const [description, setDescription] = useState(tx?.description ?? '')
   const [category, setCategory] = useState(tx?.category ?? '')
   const [account, setAccount] = useState(tx?.account ?? accounts[0] ?? '')
@@ -64,7 +65,7 @@ export function TransactionForm({ budget, tx = null, today, onSave, onDelete, on
   const save = (e) => {
     e?.preventDefault()
     if (value <= 0) return
-    onSave({ type: tx?.type === 'bill' && type === 'expense' ? 'bill' : type, back: type === 'expense' && back, amount: value, description, category: type === 'transfer' ? '' : category, account, date, notes })
+    onSave({ type: tx?.type === 'bill' && type === 'expense' ? 'bill' : type, back: (type === 'expense' || type === 'transfer') && back, amount: value, description, category, account, date, notes })
   }
 
   return (
@@ -91,6 +92,29 @@ export function TransactionForm({ budget, tx = null, today, onSave, onDelete, on
               </label>
             ))}
           </div>
+        )}
+        {type === 'transfer' && (
+          <>
+            <div className="segmented txf-back" role="radiogroup" aria-label="Out of or into this account" data-testid="tx-direction">
+              {[
+                [false, 'Out of this account'],
+                [true, 'Into this account'],
+              ].map(([v, label]) => (
+                <label key={label} className={`segment ${back === v ? 'is-selected' : ''}`}>
+                  <input type="radio" name="tx-direction" checked={back === v} onChange={() => setBack(v)} />
+                  {label}
+                </label>
+              ))}
+            </div>
+            <div className="txf-chips" role="group" aria-label="What kind of move">
+              {[...new Set([...TRANSFER_KINDS, ...(category ? [category] : [])])].map((c) => (
+                <button key={c} type="button" className={`txf-chip ${category === c ? 'is-on' : ''}`} aria-pressed={category === c} onClick={() => setCategory(category === c ? '' : c)}>
+                  {c}
+                </button>
+              ))}
+            </div>
+            <p className="field-hint txf-back-hint">Money moving between your own accounts, like paying a card from checking. It isn't counted as spending or income: the purchases were already counted when you made them on the card.</p>
+          </>
         )}
         {type === 'expense' && back && <p className="field-hint txf-back-hint">A refund or someone paying you back. It stays in its category and takes that much off what you spent.</p>}
 
@@ -515,7 +539,7 @@ export function TransactionsView({ budget, settings, today, actions, startAdding
                       <span className="tx-item-text">
                         <span className="tx-item-name">{t.description || t.category || 'No description'}</span>
                         <span className={`tx-item-sub ${!t.category && t.type !== 'transfer' && t.amount < 0 ? 'is-gold' : ''}`}>
-                          {[t.type === 'transfer' ? 'Moved' : t.category || 'Needs a category', isMoneyBack(t) && 'Money back', t.account].filter(Boolean).join(' · ')}
+                          {[t.type === 'transfer' ? t.category || 'Moved' : t.category || 'Needs a category', isMoneyBack(t) && 'Money back', t.account].filter(Boolean).join(' · ')}
                         </span>
                       </span>
                       <span className={`tx-item-amount ${t.amount > 0 ? 'is-in' : ''}`}>{signed(t.amount)}</span>

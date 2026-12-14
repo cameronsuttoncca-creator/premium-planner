@@ -27,11 +27,14 @@ export const KINDS = [
  */
 export function signedAmount(type, amount, back = false) {
   const a = Math.abs(Number(amount) || 0)
-  return round(type === 'income' || (back && (type === 'expense' || type === 'bill')) ? a : -a)
+  return round(type === 'income' || (back && type !== 'income') ? a : -a)
 }
 
 /** Money back on spending: an expense or bill with a + amount. */
 export const isMoneyBack = (t) => (t.type === 'expense' || t.type === 'bill') && t.amount > 0
+
+/** The kinds of money moved between your own accounts (as your spreadsheet names them). */
+export const TRANSFER_KINDS = ['Credit Card Payment', 'Account Transfer']
 
 /**
  * What came in and went out, worked out the same way as the Budget and the Financial Dashboard:
@@ -91,7 +94,7 @@ export function editTransaction(budget, id, fields) {
     ...budget,
     transactions: budget.transactions.map((t) => {
       if (t.id !== id) return t
-      const next = makeTransaction({ ...t, back: isMoneyBack(t), ...fields, amount: fields.amount ?? Math.abs(t.amount), id }, t.origin)
+      const next = makeTransaction({ ...t, back: t.amount > 0 && t.type !== 'income', ...fields, amount: fields.amount ?? Math.abs(t.amount), id }, t.origin)
       return next ?? t
     }),
   }

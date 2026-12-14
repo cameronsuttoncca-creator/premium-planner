@@ -149,6 +149,19 @@ describe('the number pad', () => {
     expect(flowTotals(b.transactions)).toEqual({ moneyIn: 500, moneyOut: 24, back: 16 })
   })
 
+  it('keeps a card payment as two moves: out of checking and into the card, kind kept, never counted (Step 107.1)', () => {
+    let b = emptyBudget()
+    b = addTransaction(b, { type: 'transfer', amount: 200, description: 'Credit Card Payment', category: 'Credit Card Payment', account: 'Test Checking', date: '2026-12-10' })
+    b = addTransaction(b, { type: 'transfer', back: true, amount: 200, description: 'Credit Card Payment', category: 'Credit Card Payment', account: 'Test Card', date: '2026-12-10' })
+    const [out, into] = b.transactions
+    expect([out.amount, into.amount]).toEqual([-200, 200])
+    expect(into.category).toBe('Credit Card Payment')
+    // Changing the card's side keeps it + and keeps its kind.
+    b = editTransaction(b, into.id, { notes: 'Test note' })
+    expect(b.transactions.find((t) => t.id === into.id)).toMatchObject({ amount: 200, category: 'Credit Card Payment' })
+    expect(flowTotals(b.transactions)).toEqual({ moneyIn: 0, moneyOut: 0, back: 0 })
+  })
+
   it('offers every open account, then others used before', () => {
     let b = { ...emptyBudget(), accounts: { list: [{ name: 'Test Checking' }, { name: 'Test Card' }, { name: 'Test Old', closed: true }] } }
     b = addTransaction(b, { type: 'expense', amount: 5, account: 'Test Cash Jar', date: '2026-12-01' })
