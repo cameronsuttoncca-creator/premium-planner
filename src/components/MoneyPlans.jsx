@@ -214,44 +214,85 @@ export function DebtControls({ debt, onPlan }) {
   )
 }
 
-export function DebtForm({ debt, details, today, onSave, onClose }) {
+const DEBT_KINDS = ['Student loan', 'Auto loan', 'Personal loan', 'Mortgage', 'Medical', 'Other']
+
+/** Add or change one debt (Step 107: debts are their own list, so loan groups stay separate). */
+export function DebtForm({ loan = null, today, onSave, onDelete, onClose }) {
   const [f, setF] = useState({
-    apr: details?.apr != null ? String(details.apr) : '',
-    minimum: details?.minimum != null ? String(details.minimum) : '',
-    promoEnd: details?.promoEnd ?? '',
-    include: details?.include !== false,
+    name: loan?.name ?? '',
+    lender: loan?.lender ?? '',
+    type: loan?.type ?? 'Student loan',
+    balance: loan?.balance != null ? String(loan.balance) : '',
+    apr: loan?.apr != null ? String(loan.apr) : '',
+    minimum: loan?.minimum != null ? String(loan.minimum) : '',
+    promoEnd: loan?.promoEnd ?? '',
+    last: loan?.last === true,
   })
-  const set = (k) => (e) => setF({ ...f, [k]: k === 'promoEnd' ? e.target.value : digits(e.target.value) })
+  const [error, setError] = useState(null)
+  const set = (k, clean = false) => (e) => setF({ ...f, [k]: clean ? digits(e.target.value) : e.target.value })
   const save = (e) => {
     e.preventDefault()
-    onSave({ apr: f.apr === '' ? null : Number(f.apr), minimum: f.minimum === '' ? null : Number(f.minimum), promoEnd: f.promoEnd || null, include: f.include })
-    onClose()
+    const r = onSave({
+      ...f,
+      balance: f.balance === '' ? null : Number(f.balance),
+      apr: f.apr === '' ? null : Number(f.apr),
+      minimum: f.minimum === '' ? null : Number(f.minimum),
+      promoEnd: f.promoEnd || null,
+    })
+    if (r) setError(r)
+    else onClose()
   }
+  const kinds = f.type && !DEBT_KINDS.includes(f.type) ? [f.type, ...DEBT_KINDS] : DEBT_KINDS
   return (
-    <Modal title={debt.name} onClose={onClose} labelledBy="debt-form-title" width={440}>
+    <Modal title={loan ? loan.name : 'Add a debt'} onClose={onClose} labelledBy="debt-form-title" width={460}>
       <form className="ac-form" onSubmit={save} data-testid="debt-form">
-        <p className="field-hint">
-          Balance from your check-in: <b>{whole(debt.balance)}</b>
-        </p>
+        <label>
+          <span>Name</span>
+          <input value={f.name} onChange={set('name')} placeholder="e.g. Direct Subsidized (AA)" autoFocus={!loan} />
+        </label>
         <div className="ac-form-two">
           <label>
-            <span>Interest rate (APR %)</span>
-            <input inputMode="decimal" value={f.apr} onChange={set('apr')} placeholder="e.g. 24.9" autoFocus />
+            <span>Lender</span>
+            <input value={f.lender} onChange={set('lender')} placeholder="e.g. Nelnet" />
           </label>
           <label>
-            <span>Minimum a month</span>
-            <input inputMode="decimal" value={f.minimum} onChange={set('minimum')} placeholder="0" />
+            <span>Kind</span>
+            <select value={f.type} onChange={set('type')}>
+              {kinds.map((k) => (
+                <option key={k} value={k}>
+                  {k}
+                </option>
+              ))}
+            </select>
           </label>
         </div>
-        <label>
-          <span>0% offer ends (optional)</span>
-          <input type="month" value={f.promoEnd} onChange={set('promoEnd')} min={addMonths(today.slice(0, 7), -24)} />
-        </label>
+        <div className="ac-form-two">
+          <label>
+            <span>Still owed</span>
+            <input inputMode="decimal" value={f.balance} onChange={set('balance', true)} placeholder="0.00" autoFocus={Boolean(loan)} />
+          </label>
+          <label>
+            <span>Interest rate (APR %)</span>
+            <input inputMode="decimal" value={f.apr} onChange={set('apr', true)} placeholder="e.g. 3.99" />
+          </label>
+        </div>
+        <div className="ac-form-two">
+          <label>
+            <span>Minimum a month</span>
+            <input inputMode="decimal" value={f.minimum} onChange={set('minimum', true)} placeholder="0" />
+          </label>
+          <label>
+            <span>0% offer ends (optional)</span>
+            <input type="month" value={f.promoEnd} onChange={set('promoEnd')} min={addMonths(today.slice(0, 7), -24)} />
+          </label>
+        </div>
         <label className="tx-check">
-          <input type="checkbox" checked={f.include} onChange={(e) => setF({ ...f, include: e.target.checked })} />
-          <span>Count it in the payoff plan (untick a card you pay in full each month)</span>
+          <input type="checkbox" checked={f.last} onChange={(e) => setF({ ...f, last: e.target.checked })} />
+          <span>Pay this one last (it never gets the extra, like your auto loan)</span>
         </label>
-        <Actions saveLabel="Save" />
+        <p className="field-hint">An account from the same lender (like a Nelnet account) shows the total of its debts.</p>
+        <Problem text={error} />
+        <Actions saveLabel={loan ? 'Save' : 'Add debt'} onDelete={loan && onDelete ? () => (onDelete(), onClose()) : null} deleteLabel="Delete" />
       </form>
     </Modal>
   )

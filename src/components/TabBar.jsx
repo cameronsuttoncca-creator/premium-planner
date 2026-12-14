@@ -67,7 +67,7 @@ export function TopBar({ view, searching, query, onQueryChange, onCancel, onNew,
             value={query}
             onChange={(e) => onQueryChange(e.target.value)}
             onKeyDown={(e) => e.key === 'Escape' && onCancel()}
-            placeholder="Search tasks & notes"
+            placeholder="Search everything"
             aria-label="Search tasks"
             maxLength={200}
             autoFocus

@@ -52,9 +52,9 @@ export function MoneySourceGroup({ budget, paychecks, settings, sheets, onUpdate
         testId="money-source"
         note={
           source === 'app'
-            ? 'Kept in the app: your spreadsheet isn’t read any more, and the money pages show the last copy. You can switch back any time.'
+            ? 'Your money is kept in the app: the spreadsheet is no longer read, and Budget, Other Financials and reports work from what you enter here. You can switch back at any time.'
             : canApp
-              ? 'Budget, Other Financials, reports and Paychecks read your spreadsheet. On App, the app stops reading it and keeps the copy. Your spreadsheet is never changed.'
+              ? 'Budget, Other Financials, reports and Paychecks currently read your spreadsheet. Choosing App stops reading it and works from the copy kept here instead. Your spreadsheet is never changed either way.'
               : 'Budget, Other Financials, reports and Paychecks read your spreadsheet. Copy it into the app first to be able to choose App.'
         }
         control={
@@ -83,7 +83,7 @@ export function MoneySourceGroup({ budget, paychecks, settings, sheets, onUpdate
         <SettingsRow
           title="Switch off spreadsheet"
           testId="money-off"
-          note="Ready to stop using the spreadsheet? The app keeps everything it has, and a backup is saved to your Google Drive first. Your spreadsheet isn’t changed or deleted."
+          note="Makes the app your only source for money. A full backup is saved to your Google Drive first, the app keeps everything it already holds, and your spreadsheet stays exactly as it is."
           control={
             <button type="button" className="button button-primary button-small" onClick={() => setSwitching(true)}>
               Switch off spreadsheet
@@ -95,7 +95,7 @@ export function MoneySourceGroup({ budget, paychecks, settings, sheets, onUpdate
       <SettingsRow
         title="Copy from spreadsheet"
         testId="money-copy"
-        note={sheets.linked ? <span className="setting-when">{copiedText(budget.copiedAt)}</span> : 'Link your spreadsheet on the Budget page to copy from it.'}
+        note={sheets.linked ? <span className="setting-when">{copiedText(budget.copiedAt)}</span> : 'Takes a one-time copy of your transactions, accounts, goals and reports from the spreadsheet. Link the spreadsheet on the Budget page first.'}
         control={
           <button type="button" className="button button-ghost button-small" onClick={copy} disabled={!sheets.linked || copying}>
             {copying ? 'Copying…' : budget.copiedAt ? 'Copy again' : 'Copy'}

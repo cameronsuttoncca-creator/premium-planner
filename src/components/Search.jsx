@@ -1,18 +1,21 @@
 // The Search results page. The search box itself lives in the sidebar.
 
 import { todayKey } from '../lib/dates'
-import { searchTasks, searchWords } from '../lib/search'
+import { searchEverything, searchTasks, searchWords } from '../lib/search'
 import { TaskSection } from './TaskItem'
 import { filterNotes, notePreview, noteTitle, sortNotes } from '../lib/notes'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 
-export function SearchView({ tasks, notes = [], onOpenNote, query, categoryFilter, now, toolbar, ...itemProps }) {
+export function SearchView({ tasks, notes = [], data = null, onOpenNote, onOpenPage, query, categoryFilter, now, toolbar, ...itemProps }) {
   const today = todayKey(now)
   const hasQuery = searchWords(query).length > 0
   const { open, closed } = searchTasks(tasks, query, categoryFilter)
   const foundNotes = hasQuery ? filterNotes(sortNotes(notes), query, categoryFilter) : []
   const taskTotal = open.length + closed.length
-  const total = taskTotal + foundNotes.length
+  // Step 107: everything else (bills, dates, money, trips, books, recipes…), in groups.
+  const others = hasQuery && data ? searchEverything(data, query) : []
+  const otherTotal = others.reduce((n, g) => n + g.items.length, 0)
+  const total = taskTotal + foundNotes.length + otherTotal
   const narrow = useNarrowScreen()
 
   return (
@@ -24,14 +27,15 @@ export function SearchView({ tasks, notes = [], onOpenNote, query, categoryFilte
           <p className="subtitle">
             {hasQuery
               ? total === 0
-                ? 'No tasks or notes match.'
-                : [
+                ? 'Nothing matches.'
+                : `${total} ${total === 1 ? 'result' : 'results'}: ${[
                     taskTotal > 0 && `${taskTotal} ${taskTotal === 1 ? 'task' : 'tasks'}`,
                     foundNotes.length > 0 && `${foundNotes.length} ${foundNotes.length === 1 ? 'note' : 'notes'}`,
+                    ...others.map((g) => `${g.items.length} in ${g.title.toLowerCase()}`),
                   ]
                     .filter(Boolean)
-                    .join(' and ') + (total === 1 ? ' matches.' : ' match.')
-              : 'Type in the search box to find tasks and notes. It looks through titles, notes, subtasks and your Notes page.'}
+                    .join(', ')}.`
+              : 'Type in the search box to search everything: tasks, notes, bills, important dates, transactions, money goals, habits, routines, trips, places, your bucket list, books and recipes.'}
           </p>
         </div>
       </header>
@@ -61,6 +65,23 @@ export function SearchView({ tasks, notes = [], onOpenNote, query, categoryFilte
           </ul>
         </section>
       )}
+      {others.map((g) => (
+        <section key={g.id} className="task-section" data-testid={`search-${g.id}`}>
+          <h2 className="section-title">
+            {g.title} <span className="section-count">{g.items.length}</span>
+          </h2>
+          <ul className="search-notes">
+            {g.items.map((it) => (
+              <li key={it.id}>
+                <button type="button" className="search-note" onClick={() => onOpenPage?.(g.view)} data-testid="search-hit">
+                  <strong>{it.title}</strong>
+                  {it.sub && <span>{it.sub}</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   )
 }

@@ -68,7 +68,7 @@ export const SearchBox = forwardRef(function SearchBox({ query, onChange, onSubm
             e.currentTarget.blur()
           }
         }}
-        placeholder="Search tasks & notes"
+        placeholder="Search everything"
         aria-label="Search tasks"
         maxLength={200}
       />

@@ -504,7 +504,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
     <SettingsGroup title="You">
       <SettingsRow
         title="Your name"
-        note="Used for the greeting on your Dashboard and Today page."
+        note="How the app addresses you. It appears in the greeting at the top of your Dashboard and Today page, and is kept with your other settings."
         control={
           <form className="inline-form" onSubmit={saveName}>
             <input
@@ -524,7 +524,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
       <SettingsRow
         title="Look"
         testId="look-card"
-        note="The app’s colours, on this and your other devices."
+        note="The colour scheme used throughout the app. Your choice syncs with your other settings, so every signed-in device shows the same look."
         control={
           <div className="look-pills" role="radiogroup" aria-label="Look">
             {[
@@ -548,7 +548,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
       <SettingsRow
         title="Size on a phone"
         testId="phone-size"
-        note="Smaller fits more on a phone's screen. Kept on this device only; computers stay at 100%."
+        note="Scales the whole app on a phone so more fits on each screen. Remembered on this device only, so your computer always stays at full size."
         control={
           <div className="look-pills" role="radiogroup" aria-label="Size on a phone">
             {PHONE_SIZES.map((n) => (
@@ -595,8 +595,9 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
         testId="backup-row"
         note={
           <>
-            Your data is saved in this browser{syncCard ? ' (and in your Google Drive when sync is on)' : ''}; a backup file
-            kept somewhere safe is still a good idea. <span className="setting-when">Last backup: {lastBackup}</span>
+            Saves everything in the app (tasks, money, health, trips, books and more) as a single file you can keep
+            anywhere. Your data already lives in this browser{syncCard ? ' and, with sync on, in your Google Drive' : ''}, but an
+            offline copy is the safest insurance. <span className="setting-when">Last backup: {lastBackup}</span>
           </>
         }
         control={
@@ -607,7 +608,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
       />
       <SettingsRow
         title="Restore from a backup"
-        note="Replaces everything in the app with the backup file's copy. You'll be asked first."
+        note="Loads a backup file you saved earlier and replaces everything currently in the app with it. You’ll see what the file holds and confirm before anything changes."
         control={
           <button type="button" className="button button-ghost button-small" onClick={() => fileInput.current?.click()}>
             Restore from backup…
@@ -617,7 +618,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
       <input ref={fileInput} type="file" accept="application/json,.json" onChange={chooseFile} hidden data-testid="import-input" />
       <SettingsRow
         title="Import bills"
-        note="Add bills, or fill in amounts and autopay for ones you have. You see what changes first; nothing is removed."
+        note="Reads a bills file to add new bills or fill in amounts and autopay details on existing ones. You review every change first, and nothing already in the app is removed."
         control={
           <button type="button" className="button button-ghost button-small" onClick={() => billsInput.current?.click()}>
             Import bills…
@@ -627,7 +628,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
       <input ref={billsInput} type="file" accept="application/json,.json" onChange={chooseBillsFile} hidden data-testid="bills-import-input" />
       <SettingsRow
         title="Import important dates"
-        note="Matching titles are updated and the rest are added."
+        note="Reads a file of birthdays, renewals and deadlines. Dates whose titles already exist are updated in place; everything else is added as new."
         control={
           <button type="button" className="button button-ghost button-small" onClick={() => datesInput.current?.click()}>
             Import important dates…
@@ -637,7 +638,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
       <input ref={datesInput} type="file" accept="application/json,.json" onChange={chooseDatesFile} hidden data-testid="dates-import-input" />
       <SettingsRow
         title="Import chores"
-        note="Daily chores become a routine's steps; the rest become repeating tasks."
+        note="Turns a chore list into planner items: daily chores become the steps of a routine, and weekly or monthly ones become repeating tasks with their own schedule."
         control={
           <button type="button" className="button button-ghost button-small" onClick={() => choresInput.current?.click()}>
             Import chores…
@@ -647,7 +648,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
       <input ref={choresInput} type="file" accept="application/json,.json" onChange={chooseChoresFile} hidden data-testid="chores-import-input" />
       <SettingsRow
         title="Import travel"
-        note="Trips with their budgets, your bucket list and the places you've been."
+        note="Brings in your trips with their budgets and costs, your bucket list goals, and the states and countries you have already visited."
         control={
           <button type="button" className="button button-ghost button-small" onClick={() => travelInput.current?.click()}>
             Import travel…
@@ -657,7 +658,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
       <input ref={travelInput} type="file" accept="application/json,.json" onChange={chooseTravelFile} hidden data-testid="travel-import-input" />
       <SettingsRow
         title="Import books"
-        note="Your reading list: status, rating, finish date, notes and yearly goal."
+        note="Loads your reading list with each book’s status, rating, finish date and notes, plus your yearly reading goal. Covers are looked up automatically."
         control={
           <button type="button" className="button button-ghost button-small" onClick={() => booksInput.current?.click()}>
             Import books…
@@ -667,7 +668,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
       <input ref={booksInput} type="file" accept="application/json,.json" onChange={chooseBooksFile} hidden data-testid="books-import-input" />
       <SettingsRow
         title="Import recipes"
-        note="Your cookbook: recipes with nutrition, steps, storage and swaps, and a sample week for the meal plan."
+        note="Loads your cookbook: every recipe with its ingredients, steps, nutrition, storage notes and swaps, plus a sample week to start your meal plan."
         control={
           <button type="button" className="button button-ghost button-small" onClick={() => recipesInput.current?.click()}>
             Import recipes…
@@ -685,7 +686,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
         <div>
           <p className="eyebrow">Your app</p>
           <h1>Settings</h1>
-          <p className="subtitle">Your name and look, categories, money, devices, and your data.</p>
+          {!narrow && <p className="subtitle">Your name and look, categories, money, devices, and your data.</p>}
         </div>
       </header>
 

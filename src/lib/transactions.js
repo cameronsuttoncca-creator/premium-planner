@@ -20,10 +20,32 @@ export const KINDS = [
   { id: 'transfer', label: 'Moved' },
 ]
 
-/** The signed amount for a kind: spending and bills are money out (negative). */
-export function signedAmount(type, amount) {
+/**
+ * The signed amount for a kind: spending and bills are money out (negative). `back` is money
+ * back on spending (a refund or a reimbursement, like a friend paying you back): it stays in its
+ * category as a + amount and takes that much off the spending (Step 107).
+ */
+export function signedAmount(type, amount, back = false) {
   const a = Math.abs(Number(amount) || 0)
-  return round(type === 'income' ? a : -a)
+  return round(type === 'income' || (back && (type === 'expense' || type === 'bill')) ? a : -a)
+}
+
+/** Money back on spending: an expense or bill with a + amount. */
+export const isMoneyBack = (t) => (t.type === 'expense' || t.type === 'bill') && t.amount > 0
+
+/**
+ * What came in and went out, worked out the same way as the Budget and the Financial Dashboard:
+ * in = income; out = spending and bills, less any money back. Transfers are left out.
+ */
+export function flowTotals(list) {
+  let inC = 0
+  let outC = 0
+  for (const t of list) {
+    const c = Math.round(t.amount * 100)
+    if (t.type === 'income') inC += c
+    else if (t.type === 'expense' || t.type === 'bill') outC -= c
+  }
+  return { moneyIn: inC / 100, moneyOut: outC / 100, back: round(list.filter(isMoneyBack).reduce((n, t) => n + t.amount, 0)) }
 }
 
 /**
@@ -39,7 +61,7 @@ export function makeTransaction(fields, origin = 'manual') {
     description: String(fields.description ?? '').trim().slice(0, 120),
     category: type === 'transfer' ? String(fields.category ?? '').trim() : String(fields.category ?? '').trim().slice(0, 60),
     type,
-    amount: signedAmount(type, amount),
+    amount: signedAmount(type, amount, fields.back === true),
     account: String(fields.account ?? '').trim().slice(0, 60),
     notes: String(fields.notes ?? '').trim().slice(0, 300),
     id: fields.id || makeId(),
@@ -69,7 +91,7 @@ export function editTransaction(budget, id, fields) {
     ...budget,
     transactions: budget.transactions.map((t) => {
       if (t.id !== id) return t
-      const next = makeTransaction({ ...t, ...fields, amount: fields.amount ?? Math.abs(t.amount), id }, t.origin)
+      const next = makeTransaction({ ...t, back: isMoneyBack(t), ...fields, amount: fields.amount ?? Math.abs(t.amount), id }, t.origin)
       return next ?? t
     }),
   }
@@ -126,9 +148,10 @@ export function categoryChoices(budget, type, today) {
   return [...used, ...plan.filter((n) => !seen.has(n.toLowerCase()) && seen.add(n.toLowerCase()))]
 }
 
-/** Accounts used before, most recent first. */
+/** Every open account (from Accounts), then any other account used before, most recent first. */
 export function accountChoices(budget) {
   const seen = new Map()
+  for (const a of budget.accounts?.list ?? []) if (!a.closed && a.name && !seen.has(a.name.toLowerCase())) seen.set(a.name.toLowerCase(), a.name)
   for (let i = budget.transactions.length - 1; i >= 0; i--) {
     const a = budget.transactions[i].account
     if (a && !seen.has(a.toLowerCase())) seen.set(a.toLowerCase(), a)

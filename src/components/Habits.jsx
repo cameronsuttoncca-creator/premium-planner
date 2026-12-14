@@ -480,7 +480,12 @@ export function HabitsView({ habits, routines, now, actions, startAdding = false
           <button type="button" className="button button-ghost" onClick={() => setRoutineForm({})}>
             <PlusIcon size={16} /> Add routine
           </button>
-          <button type="button" className="button button-primary fab" onClick={() => setHabitForm({})}>
+          <button
+            type="button"
+            className="button button-primary fab"
+            onClick={() => (narrow && phoneTab === 'routines' ? setRoutineForm({}) : setHabitForm({}))}
+            aria-label={narrow && phoneTab === 'routines' ? 'Add routine' : undefined}
+          >
             <PlusIcon size={16} /> <span className="fab-label">Add habit</span>
           </button>
         </div>
@@ -498,6 +503,7 @@ export function HabitsView({ habits, routines, now, actions, startAdding = false
           summary={summary}
           onSelect={pick}
           actions={actions}
+          onAddRoutine={() => setRoutineForm({})}
           renderPanel={(sel) => (
             <DayPanel
               key={`${sel.kind}-${sel.id}-${sel.day}`}
@@ -714,7 +720,7 @@ export function HabitsView({ habits, routines, now, actions, startAdding = false
 }
 
 /** Phones (Step 94, HB1 + HB2): Habits and Routines as two tabs. */
-function PhoneHabits({ tab, onTab, active, routines, days, monday, today, summary, onSelect, actions, renderPanel }) {
+function PhoneHabits({ tab, onTab, active, routines, days, monday, today, summary, onSelect, actions, renderPanel, onAddRoutine }) {
   const best = active
     .map((h) => ({ h, n: habitStreak(h, today) }))
     .filter((x) => x.n > 0)
@@ -769,7 +775,12 @@ function PhoneHabits({ tab, onTab, active, routines, days, monday, today, summar
           )}
         </>
       ) : routines.length === 0 ? (
-        <p className="phone-note">No routines yet. Add one as a checklist, like a morning routine. Steps reset each day.</p>
+        <>
+          <p className="phone-note">No routines yet. Add one as a checklist, like a morning routine. Steps reset each day.</p>
+          <button type="button" className="button button-ghost hb-add-routine" onClick={onAddRoutine} data-testid="phone-add-routine">
+            <PlusIcon size={16} /> Add routine
+          </button>
+        </>
       ) : (
         <>
           {dueNow && (
@@ -798,6 +809,9 @@ function PhoneHabits({ tab, onTab, active, routines, days, monday, today, summar
               })}
             </ul>
           )}
+          <button type="button" className="button button-ghost hb-add-routine" onClick={onAddRoutine} data-testid="phone-add-routine">
+            <PlusIcon size={16} /> Add routine
+          </button>
         </>
       )}
     </div>

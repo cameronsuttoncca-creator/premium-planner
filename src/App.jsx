@@ -373,7 +373,9 @@ export default function App() {
             <SearchView
               tasks={data.tasks}
               notes={data.notes}
+              data={{ ...data, budget: moneyBudget }}
               onOpenNote={openNote}
+              onOpenPage={selectView}
               query={query}
               categoryFilter={activeFilter}
               now={now}

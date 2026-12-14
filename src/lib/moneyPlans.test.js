@@ -7,8 +7,9 @@ import {
   parseMonthText,
   saveGoal,
   saveHolding,
+  deleteLoan,
+  saveLoan,
   seedMoneyPlans,
-  setDebtDetails,
   setDebtPlan,
   setRotation,
   simulatePayoff,
@@ -40,7 +41,9 @@ describe('money plans (Step 104)', () => {
       ['seed-goal-0', 's', 0, '2027-06'],
       ['seed-goal-1', null, 300, null],
     ])
-    expect(p.debt).toEqual({ strategy: 'snowball', extra: 25, details: { c: { apr: 20, minimum: 30, promoEnd: null, include: true } } })
+    expect(p.debt).toMatchObject({ strategy: 'snowball', extra: 25, details: { c: { apr: 20, minimum: 30, promoEnd: null, include: true } } })
+    // Step 107: the debt list is the spreadsheet's (cards left out); here it only has a card, so it falls back to loan accounts (none).
+    expect(p.debt.loans).toEqual([])
     expect(p.invest.r.contributions).toBe(600)
     expect(p.holdings).toEqual([{ id: 'seed-holding-0', accountId: 'r', ticker: 'VTI', name: 'Total', shares: 2 }])
     expect(p.rotation).toEqual({ 12: 'Test Card' })
@@ -72,13 +75,21 @@ describe('money plans (Step 104)', () => {
   })
 
   it('pays debts in order, rolls freed-up money on, and shows what extra saves', () => {
-    let b = budgetWith([acct('a', 'Test Card A', 'cards', 1000), acct('b', 'Test Loan', 'loans', 2000), acct('z', 'Test Paid Card', 'cards', 0)])
-    b = setDebtDetails(b, 'a', { apr: 24, minimum: 50 }, TODAY)
-    b = setDebtDetails(b, 'b', { apr: 6, minimum: 100 }, TODAY)
+    // An empty debt list saved already (otherwise the loan account itself is copied in as a debt).
+    let b = budgetWith([acct('n', 'Test Nelnet Loans', 'loans', 9999, { institution: 'Test Nelnet' })], {
+      moneyPlans: normalizeMoneyPlans({ debt: { loans: [] } }),
+    })
+    expect(seedMoneyPlans(budgetWith([acct('n', 'Test Nelnet Loans', 'loans', 9999)]), TODAY).debt.loans.map((l) => l.name)).toEqual(['Test Nelnet Loans'])
+    b = saveLoan(b, null, { name: 'Group A', lender: 'Test Nelnet', balance: 1000, apr: 24, minimum: 50 }, TODAY).budget
+    b = saveLoan(b, null, { name: 'Group B', lender: 'Test Nelnet', balance: 2000, apr: 6, minimum: 100 }, TODAY).budget
+    expect(saveLoan(b, null, { name: 'group b', balance: 1 }, TODAY).error).toMatch(/already have a debt/)
+    expect(saveLoan(b, null, { name: 'X', balance: -1 }, TODAY).error).toMatch(/still owe/)
+    // The Nelnet account follows its groups.
+    expect(b.accounts.list[0].balance).toBe(3000)
     let d = appMoneyView(b, TODAY).debt
     expect(d.debts.map((x) => [x.name, x.priority, x.payment])).toEqual([
-      ['Test Card A', 1, 50],
-      ['Test Loan', 2, 100],
+      ['Group A', 1, 50],
+      ['Group B', 2, 100],
     ])
     expect(d.summary.totalDebt).toBe(3000)
     expect(d.summary.monthlyPayment).toBe(150)
@@ -89,17 +100,42 @@ describe('money plans (Step 104)', () => {
     expect(Number(d.summary.monthsLeft)).toBeLessThan(noExtra)
     expect(d.savedByExtra.months).toBe(noExtra - Number(d.summary.monthsLeft))
     expect(d.savedByExtra.interest).toBeGreaterThan(0)
-    // Smallest first puts the card first anyway; a 0% offer moves it last on highest interest first.
-    b = setDebtDetails(b, 'a', { promoEnd: '2027-06' }, TODAY)
-    expect(appMoneyView(b, TODAY).debt.debts[0].name).toBe('Test Loan')
+    const a = b.moneyPlans.debt.loans.find((l) => l.name === 'Group A')
+    // A 0% offer moves it after the 6% group on highest interest first; smallest first puts it first.
+    b = saveLoan(b, a.id, { ...a, promoEnd: '2027-06' }, TODAY).budget
+    expect(appMoneyView(b, TODAY).debt.debts[0].name).toBe('Group B')
     b = setDebtPlan(b, { strategy: 'snowball' }, TODAY)
-    expect(appMoneyView(b, TODAY).debt.debts[0].name).toBe('Test Card A')
-    // Left out of the plan.
-    b = setDebtDetails(b, 'b', { include: false }, TODAY)
+    expect(appMoneyView(b, TODAY).debt.debts[0].name).toBe('Group A')
+    // "Pay this one last" wins over the order.
+    b = saveLoan(b, a.id, { ...a, last: true }, TODAY).budget
     d = appMoneyView(b, TODAY).debt
-    expect(d.debts.map((x) => x.name)).toEqual(['Test Card A'])
-    expect(d.left).toEqual([{ id: 'b', name: 'Test Loan' }])
-    expect(d.summary.totalDebt).toBe(3000)
+    expect(d.debts.map((x) => x.name)).toEqual(['Group B', 'Group A'])
+    expect(d.debts[1].notes).toBe('Paid last')
+    b = deleteLoan(b, a.id, TODAY)
+    expect(appMoneyView(b, TODAY).debt.debts.map((x) => x.name)).toEqual(['Group B'])
+  })
+
+  it('copies the debt list from the spreadsheet once, keeping loan groups and leaving cards off', () => {
+    const b = budgetWith([acct('c', 'Test Card', 'cards', 500), acct('n', 'Test Loans', 'loans', 3000)], {
+      debt: {
+        summary: {},
+        debts: [
+          { name: 'Group A', lender: 'Test Nelnet', type: 'Student Loan', balance: 1000, apr: 4, minimum: 20 },
+          { name: 'Group B', lender: 'Test Nelnet', type: 'Student Loan', balance: 2000, apr: 3, minimum: 30 },
+          { name: 'Auto', lender: 'Test Auto', type: 'Auto Loan', balance: 5000, apr: 14, minimum: 350 },
+          { name: 'Test Card', lender: 'Test Bank', type: 'Credit Card', balance: 500, apr: 25, minimum: 25 },
+        ],
+      },
+    })
+    const v = appMoneyView(b, TODAY).debt
+    expect(v.debts.map((x) => [x.name, x.type])).toEqual([
+      ['Group A', 'Student Loan'],
+      ['Group B', 'Student Loan'],
+      ['Auto', 'Auto Loan'],
+    ])
+    // Plans saved before Step 107 (no loan list) get it copied on first use.
+    const old = { ...b, moneyPlans: normalizeMoneyPlans({ goals: [], debt: { strategy: 'avalanche', extra: 0, details: {} } }) }
+    expect(seedMoneyPlans(old, TODAY).debt.loans.map((l) => l.name)).toEqual(['Group A', 'Group B', 'Auto'])
   })
 
   it('says when payments never cover the interest', () => {
@@ -127,7 +163,7 @@ describe('money plans (Step 104)', () => {
     expect(normalizeBudget({}).moneyPlans).toBeNull()
     const p = normalizeMoneyPlans({ goals: [{ name: 'G', target: -5, targetMonth: '2027-13' }], debt: { strategy: 'odd', extra: -1, details: { x: { apr: 500, minimum: -3 } } }, rotation: { 13: 'X', 2: 'Card' } })
     expect(p.goals[0]).toMatchObject({ target: 0, targetMonth: null })
-    expect(p.debt).toEqual({ strategy: 'avalanche', extra: 0, details: { x: { apr: null, minimum: null, promoEnd: null, include: true } } })
+    expect(p.debt).toEqual({ strategy: 'avalanche', extra: 0, details: { x: { apr: null, minimum: null, promoEnd: null, include: true } }, loans: null })
     expect(p.rotation).toEqual({ 2: 'Card' })
     expect(normalizeBudget({ moneyPlans: p }).moneyPlans).toEqual(p)
   })

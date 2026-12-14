@@ -1222,7 +1222,7 @@ await step('Search: "/" jumps to the search box; Enter shows results from titles
   await page.keyboard.type('amex')
   await page.keyboard.press('Enter')
   assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Results for “amex”')
-  assert.match(await page.locator('.subtitle').first().textContent(), /4 tasks match/)
+  assert.match(await page.locator('.subtitle').first().textContent(), /4 results: 4 tasks/)
   assert.deepEqual(await resultSection('Open').locator('.task-title').allTextContents(), ['Pay off AMEX', 'Bank stuff', 'Card bill'])
   assert.deepEqual(await resultSection('Completed').locator('.task-title').allTextContents(), ['Paid AMEX October'])
   assert.match(await page.locator('.search-view').getAttribute('class'), /compact-tasks/, 'compact rows on a computer')
@@ -1233,7 +1233,7 @@ await step('Search: results update as you type; no-match message', async () => {
   await searchBox().fill('amex statement')
   assert.deepEqual(await page.locator('.task-title').allTextContents(), ['Card bill'])
   await searchBox().fill('zzzz')
-  await page.getByText('No tasks or notes match.').waitFor()
+  await page.getByText('Nothing matches.').waitFor()
 })
 
 await step('Search: tick a task from the results', async () => {
@@ -4537,11 +4537,13 @@ await step('Transactions (Step 102): add with the keypad panel, change, sort, im
   const chip = form.getByRole('group', { name: 'Category' }).getByRole('button').first()
   const chipName = (await chip.textContent()).trim()
   await chip.click()
-  await form.getByPlaceholder('Card or bank').fill('Test Card')
+  const acct = await form.getByTestId('tx-account').locator('option').nth(1).getAttribute('value')
+  assert.ok(acct, 'every account is in the list')
+  await form.getByTestId('tx-account').selectOption(acct)
   await form.getByRole('button', { name: 'Save $24.60' }).click()
   await form.waitFor({ state: 'detached' })
   let t = (await txs()).find((x) => x.description === 'Test Grocer')
-  assert.deepEqual({ amount: t.amount, origin: t.origin, category: t.category, account: t.account }, { amount: -24.6, origin: 'manual', category: chipName, account: 'Test Card' })
+  assert.deepEqual({ amount: t.amount, origin: t.origin, category: t.category, account: t.account }, { amount: -24.6, origin: 'manual', category: chipName, account: acct })
   // Change it: tap the row, new amount.
   await page.getByTestId('tx-item').filter({ hasText: 'Test Grocer' }).click()
   form = page.getByTestId('tx-form')
@@ -4794,17 +4796,27 @@ await step('Goals, debt and investments (Step 104): on App, goals follow account
     await form.waitFor({ state: 'detached' })
     assert.equal((await plans()).goals.some((x) => x.name === 'Test Gadget'), false)
 
-    // Debt: rates and minimums, then an extra amount and the order.
+    // Debt (Step 107): its own list copied from the Debt Payoff Planner. Cards never show, loan
+    // groups stay separate, and the auto loan is paid last.
     await financeTab('Debt', 'debt-tab')
     await page.getByTestId('debt-plan').waitFor()
-    for (const [name, apr, min] of [['Test Car Loan', '6', '250'], ['Test Rewards Card', '24', '35'], ['Test Plain Card', '20', '25']]) {
-      await page.getByRole('button', { name: `Rate and minimum for ${name}` }).click()
-      const df = page.getByTestId('debt-form')
-      await df.getByLabel('Interest rate (APR %)').fill(apr)
-      await df.getByLabel('Minimum a month').fill(min)
-      await df.getByRole('button', { name: 'Save' }).click()
-      await df.waitFor({ state: 'detached' })
-    }
+    const debtNames = async () => page.getByTestId('debt-card').locator('.of-name').allTextContents()
+    assert.deepEqual((await debtNames()).sort(), ['Car loan', 'School loan'], 'cards are not debts here')
+    await page.getByRole('button', { name: 'Change School loan' }).click()
+    let df = page.getByTestId('debt-form')
+    await df.getByLabel('Still owed').fill('1500')
+    await df.getByRole('button', { name: 'Save' }).click()
+    await df.waitFor({ state: 'detached' })
+    assert.equal((await plans()).debt.loans.find((l) => l.name === 'School loan').balance, 1500)
+    await page.getByTestId('debt-add').click()
+    df = page.getByTestId('debt-form')
+    await df.getByLabel('Name').fill('Test Group B')
+    await df.getByLabel('Lender').fill('Test Bank')
+    await df.getByLabel('Still owed').fill('2500')
+    await df.getByLabel('Interest rate (APR %)').fill('5')
+    await df.getByLabel('Minimum a month').fill('30')
+    await df.getByRole('button', { name: 'Add debt' }).click()
+    await df.waitFor({ state: 'detached' })
     assert.equal(await page.getByTestId('debt-missing').count(), 0)
     const before = await page.getByTestId('stat-debt-free').textContent()
     assert.match(before, /^[A-Z][a-z]{2} \d{4}$/)
@@ -4813,12 +4825,14 @@ await step('Goals, debt and investments (Step 104): on App, goals follow account
     await page.getByTestId('debt-saves').getByText(/^Saves \$\d+ interest · \d+ months? sooner$/).waitFor()
     assert.notEqual(await page.getByTestId('stat-debt-free').textContent(), before, 'paying extra brings the date closer')
     assert.equal((await plans()).debt.extra, 100)
-    // Highest interest first puts the 24% card first; smallest first puts the $40 card first.
+    // Highest interest first: the 5% group first; smallest first: the $1,500 loan first. The car loan
+    // (9.5%) stays last either way.
     await page.getByTestId('debt-plan').getByRole('button', { name: 'Highest interest first' }).click()
-    await page.getByTestId('debt-card').first().getByText('Test Rewards Card').waitFor()
-    assert.equal((await plans()).debt.strategy, 'avalanche')
+    await page.getByTestId('debt-card').first().getByText('Test Group B').waitFor()
+    assert.equal((await debtNames()).at(-1), 'Car loan')
     await page.getByTestId('debt-plan').getByRole('button', { name: 'Smallest first' }).click()
-    await page.getByTestId('debt-card').first().getByText('Test Plain Card').waitFor()
+    await page.getByTestId('debt-card').first().getByText('School loan').waitFor()
+    assert.equal((await debtNames()).at(-1), 'Car loan')
     assert.equal((await plans()).debt.strategy, 'snowball')
     await page.setViewportSize({ width: 1280, height: 1000 })
     await page.screenshot({ path: `${OUT}/104b-debt.png` })
@@ -4845,6 +4859,7 @@ await step('Goals, debt and investments (Step 104): on App, goals follow account
     // Phone: the rotation fits with no sideways scroll.
     await page.setViewportSize({ width: 390, height: 844 })
     try {
+      await page.locator('.tab-bar').waitFor() // the phone layout has replaced the computer one
       await page.getByTestId('rotation').waitFor()
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'no sideways scroll on a phone')
       await page.getByTestId('rotation').scrollIntoViewIfNeeded()
@@ -5053,6 +5068,55 @@ await step('Switch off the spreadsheet (Step 106): a backup goes to Drive first,
     await page.getByRole('button', { name: 'Refresh now' }).click()
     await page.getByRole('heading', { name: 'Monthly Report: March 2027', level: 1 }).waitFor()
   }
+})
+
+await step('Step 107: money back stays a +, totals count it as less spent, the account list, wider search, and no jump when switching the money source', async () => {
+  const txs = async () => (await stored()).budget.transactions
+  await goTo('Transactions')
+  await page.getByRole('heading', { name: 'Transactions', level: 1 }).waitFor()
+  await page.getByRole('button', { name: '＋ Add' }).click()
+  let form = page.getByTestId('tx-form')
+  await form.getByLabel('Amount').fill('16')
+  await form.getByLabel('Where or what').fill('Test Payback')
+  await form.getByTestId('tx-back').getByText('Money back', { exact: true }).click()
+  await form.getByRole('group', { name: 'Category' }).getByRole('button').first().click()
+  assert.ok((await form.getByTestId('tx-account').locator('option').count()) > 1, 'accounts are listed')
+  await form.getByRole('button', { name: 'Save $16.00' }).click()
+  await form.waitFor({ state: 'detached' })
+  assert.equal((await txs()).find((x) => x.description === 'Test Payback').amount, 16, 'money back is a +')
+  try {
+  // Change it: it stays money back.
+  await page.getByTestId('tx-item').filter({ hasText: 'Test Payback' }).click()
+  form = page.getByTestId('tx-form')
+  assert.equal(await form.getByTestId('tx-back').getByRole('radio', { name: 'Money back' }).isChecked(), true)
+  await form.getByLabel('Amount').fill('17')
+  await form.getByRole('button', { name: 'Save $17.00' }).click()
+  await form.waitFor({ state: 'detached' })
+  assert.equal((await txs()).find((x) => x.description === 'Test Payback').amount, 17, 'still a + after a change')
+  // Search finds transactions, not only tasks and notes.
+  await page.locator('main').click({ position: { x: 5, y: 5 } })
+  await page.keyboard.press('/')
+  await page.keyboard.type('Test Payback')
+  await page.keyboard.press('Enter')
+  await page.getByTestId('search-transactions').waitFor()
+  assert.match(await page.getByTestId('search-transactions').textContent(), /Test Payback/)
+  } finally {
+    await page.keyboard.press('Escape')
+    await goTo('Transactions')
+    await page.getByTestId('tx-item').filter({ hasText: 'Test Payback' }).click()
+    await page.getByTestId('tx-form').getByRole('button', { name: 'Delete' }).click()
+    await page.getByTestId('tx-form').getByRole('button', { name: 'Delete for sure' }).click()
+    await page.getByTestId('tx-form').waitFor({ state: 'detached' })
+  }
+  // Switching the money source keeps the page still.
+  await goTo('Settings')
+  const box = page.getByTestId('money-source')
+  await box.scrollIntoViewIfNeeded()
+  const y0 = await page.evaluate(() => [scrollY, document.scrollingElement.scrollHeight - innerHeight])
+  await box.getByText('App', { exact: true }).click()
+  await box.getByText('Spreadsheet', { exact: true }).click()
+  const y1 = await page.evaluate(() => [scrollY, document.scrollingElement.scrollHeight - innerHeight])
+  assert.deepEqual(y1, y0, 'no jump')
 })
 
 await step('Monthly Report: the Month view (Step 64) is a scoreboard — four figures against last month, the budget lines, income and insights', async () => {
@@ -5925,6 +5989,16 @@ await step('Phone: Budget import buttons sit behind one "Import & sync" button t
   await menu.getByRole('button', { name: /Connect spreadsheet/ }).click()
   assert.equal(await menu.count(), 0)
   await mobile.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+})
+
+await step('Phone (Step 107): Habits & Routines has an Add routine button on the Routines tab', async () => {
+  await phoneGo(mobile, 'Habits & Routines')
+  await mobile.getByRole('tab', { name: 'Routines' }).click()
+  await mobile.getByTestId('phone-add-routine').click()
+  const dlg = mobile.getByRole('dialog', { name: 'New routine' })
+  await dlg.waitFor()
+  await dlg.getByRole('button', { name: 'Cancel' }).click()
+  await dlg.waitFor({ state: 'detached' })
 })
 
 await step('Phone: Settings groups start folded (You stays open) so the page fits on one screen; the choice is remembered', async () => {

@@ -226,9 +226,11 @@ function DayPanel({ dayKey, day, today, narrow, dateItems, markers, noteItems, n
         <p className="day-panel-facts" data-testid="day-panel-facts">
           {facts.join(' · ')}
         </p>
-        <button type="button" className="button button-ghost button-small" onClick={() => onAdd(dayKey)}>
-          <PlusIcon size={14} /> Add task on this day
-        </button>
+        {!narrow && (
+          <button type="button" className="button button-ghost button-small" onClick={() => onAdd(dayKey)}>
+            <PlusIcon size={14} /> Add task on this day
+          </button>
+        )}
       </header>
       <div className="day-panel-parts">
         <section className="task-section day-panel-part" data-testid="day-panel-dates">

@@ -44,3 +44,79 @@ export function searchTasks(tasks, query, categoryFilter = 'all') {
   const closed = found.filter((t) => !isOpen(t)).sort((a, b) => ((closedAt(a) ?? '') < (closedAt(b) ?? '') ? 1 : -1))
   return { open, closed }
 }
+
+// ---------- Step 107: searching everything, not just tasks and notes ----------
+
+const hit = (words, ...fields) => {
+  const hay = simplify(fields.filter(Boolean).join('\n'))
+  return words.length > 0 && words.every((w) => hay.includes(w))
+}
+const signedMoney = (n) => `${n < 0 ? '-' : '+'}$${Math.abs(n).toFixed(2)}`
+
+/**
+ * Everything else that matches a search, in groups: [{ id, title, view, items: [{ id, title, sub }] }].
+ * `view` is the page a result opens. Empty groups are left out; transactions show the newest 20.
+ */
+export function searchEverything(data, query) {
+  const words = searchWords(query)
+  if (!words.length) return []
+  const groups = []
+  const add = (id, title, view, items) => {
+    if (items.length) groups.push({ id, title, view, items })
+  }
+
+  add(
+    'bills',
+    'Bills',
+    'bills',
+    (data.bills ?? []).filter((b) => hit(words, b.name, b.notes, b.category)).map((b) => ({ id: b.id, title: b.name, sub: b.amount != null ? `$${b.amount.toFixed(2)}` : null })),
+  )
+  add('dates', 'Important dates', 'dates', (data.dates ?? []).filter((d) => hit(words, d.title, d.notes, d.category)).map((d) => ({ id: d.id, title: d.title, sub: d.date ?? null })))
+  const tx = (data.budget?.transactions ?? []).filter((t) => hit(words, t.description, t.category, t.account, t.notes))
+  add(
+    'transactions',
+    'Transactions',
+    'transactions',
+    [...tx]
+      .sort((a, b) => (a.date < b.date ? 1 : -1))
+      .slice(0, 20)
+      .map((t) => ({ id: t.id, title: t.description || t.category || 'Transaction', sub: [t.date, t.category, signedMoney(t.amount)].filter(Boolean).join(' · ') })),
+  )
+  const goals = data.budget?.moneyPlans?.goals ?? data.budget?.goals?.items ?? []
+  add(
+    'goals',
+    'Money goals',
+    'finance',
+    goals.filter((g) => hit(words, g.name, g.notes)).map((g, i) => ({ id: g.id ?? `goal-${i}`, title: g.name, sub: g.target ? `Target $${Math.round(g.target).toLocaleString('en-US')}` : null })),
+  )
+  add('habits', 'Habits', 'habits', (data.habits ?? []).filter((h) => hit(words, h.name, h.unit)).map((h) => ({ id: h.id, title: h.name, sub: 'Habit' })))
+  add(
+    'routines',
+    'Routines',
+    'habits',
+    (data.routines ?? []).filter((r) => hit(words, r.name, ...(r.steps ?? []).map((s) => (typeof s === 'string' ? s : s.title)))).map((r) => ({ id: r.id, title: r.name, sub: 'Routine' })),
+  )
+  const travel = data.travel ?? {}
+  add(
+    'trips',
+    'Trips',
+    'travel',
+    (travel.trips ?? []).filter((t) => hit(words, t.name, t.destination, t.notes)).map((t) => ({ id: t.id, title: t.name, sub: [t.destination, t.startDate].filter(Boolean).join(' · ') || null })),
+  )
+  const places = [
+    ...(travel.places?.states ?? []).map((s) => ({ id: `state-${s}`, title: s, sub: 'U.S. state you’ve been to' })),
+    ...(travel.places?.countries ?? []).map((c) => ({ id: `country-${c.name}`, title: c.name, sub: c.continent ? `Country · ${c.continent}` : 'Country you’ve been to' })),
+  ]
+  add('places', 'Places', 'travel', places.filter((p) => hit(words, p.title)))
+  add('bucket', 'Bucket list', 'bucket', (travel.bucket ?? []).filter((b) => hit(words, b.title, b.notes, b.category)).map((b) => ({ id: b.id, title: b.title, sub: b.category ?? null })))
+  add('books', 'Books', 'books', (data.books?.items ?? []).filter((b) => hit(words, b.title, b.author, b.notes)).map((b) => ({ id: b.id, title: b.title, sub: b.author ?? null })))
+  add(
+    'recipes',
+    'Recipes',
+    'recipes',
+    (data.recipes?.items ?? [])
+      .filter((r) => hit(words, r.name, r.summary, ...(r.ingredients ?? [])))
+      .map((r) => ({ id: r.id, title: r.name, sub: r.summary ? r.summary.slice(0, 80) : null })),
+  )
+  return groups
+}

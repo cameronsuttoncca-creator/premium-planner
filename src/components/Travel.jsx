@@ -731,16 +731,6 @@ function TripRow({ trip, today, onEdit, onItinerary }) {
           </p>
         )}
         <CostBar trip={trip} />
-        <div className="trip-card-foot">
-          <span className="trip-card-note">
-            {trip.itinerary ? "Everything above comes from the trip plan" : "Plan dates, flights, hotel and costs in the trip plan"}
-            {" · "}
-            <button type="button" className="text-button" onClick={onEdit} aria-label={`Edit trip ${trip.name}`}>
-              Edit trip
-            </button>
-          </span>
-          <PlanButton trip={trip} onClick={onItinerary} />
-        </div>
       </div>
       <div className="itin-count" data-testid="trip-countdown">
         {status.key === "soon" || status.key === "later" ? (
@@ -752,6 +742,17 @@ function TripRow({ trip, today, onEdit, onItinerary }) {
           <span className={`itin-count-label is-${status.key}`}>{status.label}</span>
         )}
       </div>
+        {/* Step 107: under the body and the countdown, so the button lines up with the card's right edge. */}
+        <div className="trip-card-foot">
+          <span className="trip-card-note">
+            {trip.itinerary ? "Everything above comes from the trip plan" : "Plan dates, flights, hotel and costs in the trip plan"}
+            {" · "}
+            <button type="button" className="text-button" onClick={onEdit} aria-label={`Edit trip ${trip.name}`}>
+              Edit trip
+            </button>
+          </span>
+          <PlanButton trip={trip} onClick={onItinerary} />
+        </div>
     </article>
   );
 }

@@ -20595,8 +20595,12 @@ span.of-card-title {
   font: inherit;
   cursor: pointer;
 }
-.recipe-item:hover {
-  background: var(--surface-2);
+/* Step 107 (#9): only a real mouse highlights on hover; on a phone a tap left the recipe under
+   your finger highlighted after opening a section. */
+@media (hover: hover) {
+  .recipe-item:hover {
+    background: var(--surface-2);
+  }
 }
 .recipe-item.is-selected {
   background: var(--surface-hover);
@@ -22946,7 +22950,7 @@ summary:active {
   }
 
   .recipes-view .note-back {
-    margin-top: 10px;
+    margin: 14px 0 14px;
   }
 
   .recipe-page.is-phone {
@@ -23405,6 +23409,7 @@ summary:active {
 }
 .txf-what,
 .txf-line input,
+.txf-line select,
 .txf-note input,
 .bank-col input,
 .bank-col select {
@@ -24254,4 +24259,92 @@ button.rp-check-foot {
 
 .money-backup-error {
   color: var(--danger);
+}
+
+/* ---------- Step 107 fixes ---------- */
+@media (max-width: 760px) {
+  /* #3: room between the tabs and the navy box */
+  .habits-phone .phone-summary {
+    margin-top: 14px;
+  }
+  /* #2: add a routine on the phone */
+  .hb-add-routine {
+    display: flex;
+    width: 100%;
+    justify-content: center;
+    margin-top: 12px;
+  }
+}
+
+/* #17: Spent / Money back */
+.txf-back {
+  margin: 4px 0 0;
+}
+.txf-back-hint {
+  margin: 0;
+}
+.txf-line select {
+  width: 100%;
+}
+
+/* #11: the sleep chart — bars, band and hour lines share one fixed-height box */
+.health-sleep .health-sleep-plot {
+  flex: none;
+  height: 170px;
+  min-height: 0;
+  margin: 6px 0 0 26px;
+  padding: 0;
+}
+.health-sleep-cols {
+  position: absolute;
+  inset: 0;
+}
+.health-sleep-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  pointer-events: none;
+}
+.health-sleep-line span {
+  position: absolute;
+  left: -26px;
+  top: -7px;
+  width: 22px;
+  text-align: right;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+.health-sleep-band {
+  z-index: 0;
+  pointer-events: none;
+}
+.health-sleep .chart-axis {
+  margin-left: 26px;
+}
+
+/* #12: the trip card's button row spans the body and the countdown column */
+.itin-row > .trip-card-foot {
+  grid-column: 2 / -1;
+  margin-top: 0;
+}
+@media (max-width: 760px) {
+  .itin-row > .trip-card-foot {
+    grid-column: 1 / -1;
+  }
+}
+
+/* #14: hidden radios inside pills and segments are anchored to their own pill. Before, they had
+   nothing to anchor to, sat far down the page and made the whole window scrollable, so tapping
+   App / Spreadsheet (or any pill) made the screen jump. */
+.look-pill,
+.segment {
+  position: relative;
+}
+.look-pill input,
+.segment input {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
 }

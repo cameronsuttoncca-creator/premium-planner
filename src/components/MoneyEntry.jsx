@@ -11,6 +11,8 @@ import { monthOf, addMonths } from '../lib/budget'
 import {
   KINDS,
   accountChoices,
+  flowTotals,
+  isMoneyBack,
   byDay,
   categoryChoices,
   guessBankColumns,
@@ -38,6 +40,7 @@ export function TransactionForm({ budget, tx = null, today, onSave, onDelete, on
   const accounts = accountChoices(budget)
   const [type, setType] = useState(tx ? (tx.type === 'bill' ? 'expense' : tx.type) : 'expense')
   const [amount, setAmount] = useState(tx ? String(Math.abs(tx.amount)) : '')
+  const [back, setBack] = useState(tx ? isMoneyBack(tx) : false)
   const [description, setDescription] = useState(tx?.description ?? '')
   const [category, setCategory] = useState(tx?.category ?? '')
   const [account, setAccount] = useState(tx?.account ?? accounts[0] ?? '')
@@ -61,7 +64,7 @@ export function TransactionForm({ budget, tx = null, today, onSave, onDelete, on
   const save = (e) => {
     e?.preventDefault()
     if (value <= 0) return
-    onSave({ type: tx?.type === 'bill' && type === 'expense' ? 'bill' : type, amount: value, description, category: type === 'transfer' ? '' : category, account, date, notes })
+    onSave({ type: tx?.type === 'bill' && type === 'expense' ? 'bill' : type, back: type === 'expense' && back, amount: value, description, category: type === 'transfer' ? '' : category, account, date, notes })
   }
 
   return (
@@ -75,6 +78,21 @@ export function TransactionForm({ budget, tx = null, today, onSave, onDelete, on
             </label>
           ))}
         </div>
+
+        {type === 'expense' && (
+          <div className="segmented txf-back" role="radiogroup" aria-label="Spent or money back" data-testid="tx-back">
+            {[
+              [false, 'Spent'],
+              [true, 'Money back'],
+            ].map(([v, label]) => (
+              <label key={label} className={`segment ${back === v ? 'is-selected' : ''}`}>
+                <input type="radio" name="tx-back" checked={back === v} onChange={() => setBack(v)} />
+                {label}
+              </label>
+            ))}
+          </div>
+        )}
+        {type === 'expense' && back && <p className="field-hint txf-back-hint">A refund or someone paying you back. It stays in its category and takes that much off what you spent.</p>}
 
         {narrow ? (
           <p className={`txf-amount ${value ? '' : 'is-empty'}`} aria-live="polite" data-testid="tx-amount">
@@ -121,13 +139,16 @@ export function TransactionForm({ budget, tx = null, today, onSave, onDelete, on
         <div className="txf-line">
           <label>
             <span>Account</span>
-            <input list="tx-accounts" value={account} onChange={(e) => setAccount(e.target.value)} placeholder="Card or bank" />
+            <select value={account} onChange={(e) => setAccount(e.target.value)} data-testid="tx-account">
+              <option value="">No account</option>
+              {account && !accounts.some((a) => a.toLowerCase() === account.toLowerCase()) && <option value={account}>{account}</option>}
+              {accounts.map((a) => (
+                <option key={a} value={a}>
+                  {a}
+                </option>
+              ))}
+            </select>
           </label>
-          <datalist id="tx-accounts">
-            {accounts.map((a) => (
-              <option key={a} value={a} />
-            ))}
-          </datalist>
           <label>
             <span>Date</span>
             <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
@@ -407,8 +428,8 @@ export function TransactionsView({ budget, settings, today, actions, startAdding
     shown += d.items.length
   }
   const unsorted = needsCategory(budget.transactions).length
-  const moneyIn = list.filter((t) => t.amount > 0 && t.type !== 'transfer').reduce((n, t) => n + t.amount, 0)
-  const moneyOut = list.filter((t) => t.amount < 0 && t.type !== 'transfer').reduce((n, t) => n - t.amount, 0)
+  // Step 107: worked out like the Budget and the Financial Dashboard (money back takes spending down).
+  const { moneyIn, moneyOut } = flowTotals(list)
 
   return (
     <div className="view tx-page" data-testid="tx-page">
@@ -494,7 +515,7 @@ export function TransactionsView({ budget, settings, today, actions, startAdding
                       <span className="tx-item-text">
                         <span className="tx-item-name">{t.description || t.category || 'No description'}</span>
                         <span className={`tx-item-sub ${!t.category && t.type !== 'transfer' && t.amount < 0 ? 'is-gold' : ''}`}>
-                          {[t.type === 'transfer' ? 'Moved' : t.category || 'Needs a category', t.account].filter(Boolean).join(' · ')}
+                          {[t.type === 'transfer' ? 'Moved' : t.category || 'Needs a category', isMoneyBack(t) && 'Money back', t.account].filter(Boolean).join(' · ')}
                         </span>
                       </span>
                       <span className={`tx-item-amount ${t.amount > 0 ? 'is-in' : ''}`}>{signed(t.amount)}</span>

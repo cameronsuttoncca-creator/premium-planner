@@ -163,8 +163,8 @@ export function FinanceView({ budget, sheets, now, startTab, onOpenBudget, accou
         </section>
       ) : (
         <>
-          {tab === 'overview' && (narrow ? <PhoneFinanceHome budget={budget} accounts={accounts} onOpen={setTab} /> : <OverviewTab budget={budget} accounts={accounts} onOpen={setTab} />)}
           {accountActions && (tab === 'overview' || tab === 'accounts') && <BalancesBar budget={budget} today={today} actions={accountActions} />}
+          {tab === 'overview' && (narrow ? <PhoneFinanceHome budget={budget} accounts={accounts} onOpen={setTab} /> : <OverviewTab budget={budget} accounts={accounts} onOpen={setTab} />)}
           {tab === 'accounts' && <AccountsTab accounts={accounts} onEdit={accountActions ? setEditing : null} />}
           {editing && (
             <AccountForm
@@ -909,12 +909,25 @@ function DebtTab({ debt, today, plans = null, actions = null }) {
         aside={plan && <PayoffBars plan={plan} />}
       />
       {actions && <DebtControls debt={debt} onPlan={actions.setDebtPlan} />}
+      {actions && (
+        <div className="ac-bar">
+          <button type="button" className="button button-ghost" onClick={() => setEditing('new')} data-testid="debt-add">
+            ＋ Add a debt
+          </button>
+        </div>
+      )}
       {editing && (
-        <DebtForm debt={editing} details={plans?.debt.details[editing.id]} today={today} onSave={(f) => actions.setDebtDetails(editing.id, f)} onClose={() => setEditing(null)} />
+        <DebtForm
+          loan={editing === 'new' ? null : (plans?.debt.loans ?? []).find((l) => l.id === editing.id) ?? null}
+          today={today}
+          onSave={(f) => actions.saveLoan(editing === 'new' ? null : editing.id, f)}
+          onDelete={editing === 'new' ? null : () => actions.deleteLoan(editing.id)}
+          onClose={() => setEditing(null)}
+        />
       )}
 
       {debt.debts.length === 0 ? (
-        <p className="bl-muted">{actions ? 'No cards or loans with a balance. Nice!' : 'No debts listed. Nice!'}</p>
+        <p className="bl-muted">{actions ? 'No loans with a balance. Nice!' : 'No debts listed. Nice!'}</p>
       ) : (
         <div className="of-cards of-debt-grid">
           {debt.debts.map((d) => (
@@ -935,8 +948,8 @@ function DebtTab({ debt, today, plans = null, actions = null }) {
               </dl>
               {d.notes && <p className="of-note">{d.notes}</p>}
               {actions && (
-                <button type="button" className="text-button mp-edit" onClick={() => setEditing(d)} aria-label={`Rate and minimum for ${d.name}`}>
-                  {d.apr == null || d.minimum == null ? 'Add rate & minimum' : 'Change rate & minimum'}
+                <button type="button" className="text-button mp-edit" onClick={() => setEditing(d)} aria-label={`Change ${d.name}`}>
+                  {d.apr == null || d.minimum == null ? 'Add rate & minimum' : 'Change balance, rate & minimum'}
                 </button>
               )}
             </section>

@@ -105,9 +105,30 @@ export function normalizeMoneyPlans(raw) {
     if (/^(1[0-2]|[1-9])$/.test(k) && str(v, 80)) rotation[k] = str(v, 80)
   }
   const extra = num(d.extra)
+  // Step 107: the debts are their own list (not your accounts), so loan groups stay separate and
+  // credit cards stay off. null = not made yet (it's then copied from the spreadsheet once).
+  const loans = Array.isArray(d.loans)
+    ? d.loans
+        .filter((l) => l && str(l.name, 80))
+        .map((l) => {
+          const apr = num(l.apr)
+          const minimum = num(l.minimum)
+          return {
+            id: str(l.id, 80) ?? makeId(),
+            name: str(l.name, 80),
+            lender: str(l.lender, 80),
+            type: str(l.type, 40),
+            balance: Math.max(0, cents(Math.abs(num(l.balance) ?? 0))),
+            apr: apr != null && apr >= 0 && apr <= 100 ? cents(apr) : null,
+            minimum: minimum != null && minimum >= 0 ? cents(minimum) : null,
+            promoEnd: isMonth(l.promoEnd) ? l.promoEnd : null,
+            last: l.last === true,
+          }
+        })
+    : null
   return {
     goals,
-    debt: { strategy: d.strategy === 'snowball' ? 'snowball' : 'avalanche', extra: extra != null && extra > 0 ? cents(extra) : 0, details },
+    debt: { strategy: d.strategy === 'snowball' ? 'snowball' : 'avalanche', extra: extra != null && extra > 0 ? cents(extra) : 0, details, loans },
     invest,
     holdings,
     rotation,
@@ -119,8 +140,48 @@ export function normalizeMoneyPlans(raw) {
  * spreadsheet, matching goals, debts and investments to accounts by name. Ids made here are fixed
  * (seed-…) so the same item keeps the same id until it is first saved.
  */
+const isCard = (type) => /credit|card/i.test(type ?? '')
+
+/** The debt list to start from: the spreadsheet's Debt Payoff Planner (cards left out), else your loan accounts. */
+export function seedLoans(budget, details = {}) {
+  const copied = (budget?.debt?.debts ?? []).filter((d) => !isCard(d.type) && Math.abs(d.balance ?? 0) > 0)
+  if (copied.length) {
+    return copied.map((d, i) => ({
+      id: `seed-loan-${i}`,
+      name: d.name,
+      lender: d.lender ?? null,
+      type: d.type ?? null,
+      balance: Math.abs(d.balance),
+      apr: d.apr ?? null,
+      minimum: d.minimum ?? d.payment ?? null,
+      promoEnd: null,
+      // Your spreadsheet keeps the auto loan last, so the extra goes to the student loans.
+      last: /auto/i.test(d.type ?? d.name),
+    }))
+  }
+  return openAccounts(budget)
+    .filter((a) => a.group === 'loans' && Math.abs(a.balance ?? 0) > 0)
+    .map((a, i) => ({
+      id: `seed-loan-a${i}`,
+      name: a.name,
+      lender: a.institution ?? null,
+      type: a.type ?? null,
+      balance: Math.abs(a.balance),
+      apr: details[a.id]?.apr ?? null,
+      minimum: details[a.id]?.minimum ?? null,
+      promoEnd: details[a.id]?.promoEnd ?? null,
+      last: /auto/i.test(a.type ?? a.name),
+    }))
+}
+
+const withLoans = (budget, plans) => (plans.debt.loans ? plans : { ...plans, debt: { ...plans.debt, loans: seedLoans(budget, plans.debt.details) } })
+
 export function seedMoneyPlans(budget, today) {
-  if (budget?.moneyPlans) return budget.moneyPlans
+  if (budget?.moneyPlans) return withLoans(budget, budget.moneyPlans)
+  return withLoans(budget, firstPlans(budget, today))
+}
+
+function firstPlans(budget, today) {
   const accts = openAccounts(budget)
   const goals = (budget?.goals?.items ?? []).map((g, i) => {
     const acct = g.account ? byName(accts, g.account) : null
@@ -213,6 +274,47 @@ export function setDebtDetails(budget, accountId, fields, today) {
   return withPlans(budget, { ...plans, debt: { ...plans.debt, details: { ...plans.debt.details, [accountId]: { ...plans.debt.details[accountId], ...fields } } } })
 }
 
+/** Each loan account's balance follows the debts from the same lender (e.g. the Nelnet groups add up to "Nelnet Student Loans"). */
+function syncLoanAccounts(budget, loans) {
+  if (!budget.accounts?.list) return budget
+  const list = budget.accounts.list.map((a) => {
+    if (a.closed || a.group !== 'loans') return a
+    const mine = loans.filter((l) => l.lender && (lower(a.name).includes(lower(l.lender)) || lower(a.institution) === lower(l.lender)))
+    if (!mine.length) return a
+    const total = cents(mine.reduce((n, l) => n + l.balance, 0))
+    return { ...a, balance: (a.balance ?? 0) < 0 ? -total : total }
+  })
+  return { ...budget, accounts: { ...budget.accounts, list } }
+}
+
+/** Add (id null) or change a debt. Returns { budget } or { error }. */
+export function saveLoan(budget, id, fields, today) {
+  const plans = seedMoneyPlans(budget, today)
+  const name = str(fields.name, 80)
+  if (!name) return { error: 'Give the debt a name.' }
+  const balance = num(fields.balance)
+  if (balance == null || balance < 0) return { error: 'Type what you still owe (0 or more).' }
+  if (plans.debt.loans.some((l) => l.id !== id && lower(l.name) === lower(name))) return { error: `You already have a debt called "${name}".` }
+  const loan = {
+    name,
+    lender: str(fields.lender, 80),
+    type: str(fields.type, 40),
+    balance,
+    apr: num(fields.apr),
+    minimum: num(fields.minimum),
+    promoEnd: isMonth(fields.promoEnd) ? fields.promoEnd : null,
+    last: fields.last === true,
+  }
+  const loans = id ? plans.debt.loans.map((l) => (l.id === id ? { ...l, ...loan } : l)) : [...plans.debt.loans, { id: makeId(), ...loan }]
+  const next = withPlans(budget, { ...plans, debt: { ...plans.debt, loans } })
+  return { budget: syncLoanAccounts(next, next.moneyPlans.debt.loans) }
+}
+
+export function deleteLoan(budget, id, today) {
+  const plans = seedMoneyPlans(budget, today)
+  return withPlans(budget, { ...plans, debt: { ...plans.debt, loans: plans.debt.loans.filter((l) => l.id !== id) } })
+}
+
 export function setInvestDetails(budget, accountId, fields, today) {
   const plans = seedMoneyPlans(budget, today)
   return withPlans(budget, { ...plans, invest: { ...plans.invest, [accountId]: { ...plans.invest[accountId], ...fields } } })
@@ -284,21 +386,20 @@ export function goalsFrom(budget, plans, today) {
   return { items, target, saved, percent: target ? Math.round((saved / target) * 100) : null, behind: items.filter((g) => g.status === 'Behind').length }
 }
 
-/** The debts in the plan's order, with what each pays a month. */
+/** The debts in the plan's order, with what each pays a month. Ones marked "pay last" go last. */
 function debtOrder(budget, plans, extra) {
-  const all = openAccounts(budget).filter((a) => (a.group === 'cards' || a.group === 'loans') && Math.abs(a.balance ?? 0) > 0)
-  const list = all
-    .map((a) => ({ a, d: plans.debt.details[a.id] ?? { apr: null, minimum: null, promoEnd: null, include: true } }))
-    .filter((x) => x.d.include !== false)
+  const list = (plans.debt.loans ?? [])
+    .filter((l) => l.balance > 0)
+    .map((l) => ({ a: { id: l.id, name: l.name, institution: l.lender, type: l.type, balance: l.balance }, d: { apr: l.apr, minimum: l.minimum, promoEnd: l.promoEnd }, last: l.last }))
   const now = budget.__today
   const rateNow = (x) => (x.d.promoEnd && now && x.d.promoEnd >= now ? 0 : (x.d.apr ?? 0))
-  list.sort((x, y) =>
-    plans.debt.strategy === 'snowball'
-      ? Math.abs(x.a.balance) - Math.abs(y.a.balance)
-      : rateNow(y) - rateNow(x) || Math.abs(x.a.balance) - Math.abs(y.a.balance),
+  list.sort(
+    (x, y) =>
+      Number(x.last) - Number(y.last) ||
+      (plans.debt.strategy === 'snowball' ? x.a.balance - y.a.balance : rateNow(y) - rateNow(x) || x.a.balance - y.a.balance),
   )
   return {
-    left: all.filter((a) => !list.some((x) => x.a.id === a.id)),
+    left: [],
     order: list.map((x, i) => ({ ...x, pay: cents((x.d.minimum ?? 0) + (i === 0 ? extra : 0)) })),
   }
 }
@@ -362,7 +463,8 @@ export function debtFrom(budget, plans, today) {
     id: x.a.id,
     name: x.a.name,
     lender: x.a.institution ?? null,
-    type: x.a.group === 'cards' ? 'Credit card' : 'Loan',
+    type: x.a.type ?? 'Loan',
+    last: x.last,
     balance: Math.abs(x.a.balance),
     apr: x.d.apr,
     minimum: x.d.minimum,
@@ -372,7 +474,7 @@ export function debtFrom(budget, plans, today) {
     months: run?.payoff[k] ? String(run.payoff[k]) : null,
     payoffDate: run?.payoff[k] ? monthText(addMonths(start, run.payoff[k] - 1)) : null,
     interest: run ? run.interest[k] : null,
-    notes: x.d.promoEnd ? `0% until ${monthText(x.d.promoEnd)}` : null,
+    notes: [x.d.promoEnd && `0% until ${monthText(x.d.promoEnd)}`, x.last && 'Paid last'].filter(Boolean).join(' · ') || null,
     promoEnd: x.d.promoEnd,
   }))
   const projectedInterest = run ? cents(run.interest.reduce((a, c) => a + c, 0)) : null

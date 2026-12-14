@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { emptyBudget, normalizeBudget, replaceTransactions, sameTransactions } from './budget'
 import {
+  accountChoices,
   addBankTransactions,
   addTransaction,
+  flowTotals,
+  isMoneyBack,
   billTransaction,
   byDay,
   categoryChoices,
@@ -126,5 +129,30 @@ describe('the number pad', () => {
     expect(pressKey('24.60', '⌫')).toBe('24.6')
     expect(pressKey('', '.')).toBe('0.')
     expect(pressKey('0', '5')).toBe('5')
+  })
+
+  it('keeps money back on spending as a + amount, and totals match the Budget (Step 107)', () => {
+    let b = emptyBudget()
+    b = addTransaction(b, { type: 'expense', amount: 40, description: 'Test Diner', category: 'Dining', date: '2026-12-10' })
+    b = addTransaction(b, { type: 'expense', back: true, amount: 16, description: 'Test Friend paid back', category: 'Dining', date: '2026-12-12' })
+    b = addTransaction(b, { type: 'income', amount: 500, description: 'Test Pay', category: 'Income', date: '2026-12-12' })
+    b = addTransaction(b, { type: 'transfer', amount: 100, description: 'To savings', date: '2026-12-12' })
+    const back = b.transactions.find((t) => t.description === 'Test Friend paid back')
+    expect(back.amount).toBe(16)
+    expect(isMoneyBack(back)).toBe(true)
+    // Changing its note doesn't flip it to −$16.
+    b = editTransaction(b, back.id, { notes: 'Gran' })
+    expect(b.transactions.find((t) => t.id === back.id).amount).toBe(16)
+    // Switching it back to spending does.
+    expect(editTransaction(b, back.id, { back: false }).transactions.find((t) => t.id === back.id).amount).toBe(-16)
+    // In: income only. Out: spending less money back ($40 − $16). Transfers are left out.
+    expect(flowTotals(b.transactions)).toEqual({ moneyIn: 500, moneyOut: 24, back: 16 })
+  })
+
+  it('offers every open account, then others used before', () => {
+    let b = { ...emptyBudget(), accounts: { list: [{ name: 'Test Checking' }, { name: 'Test Card' }, { name: 'Test Old', closed: true }] } }
+    b = addTransaction(b, { type: 'expense', amount: 5, account: 'Test Cash Jar', date: '2026-12-01' })
+    b = addTransaction(b, { type: 'expense', amount: 5, account: 'test card', date: '2026-12-02' })
+    expect(accountChoices(b)).toEqual(['Test Checking', 'Test Card', 'Test Cash Jar'])
   })
 })

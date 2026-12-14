@@ -473,8 +473,10 @@ function SleepChart({ entries, today }) {
   const [active, setActive] = useState(null)
   const days = dailySeries(entries, today, 28, sleepHours)
   const logged = days.filter((d) => d.value !== null)
-  const max = Math.max(10, ...logged.map((d) => d.value))
-  const pct = (h) => `${(h / max) * 100}%`
+  // Step 107: a fixed 0–10 hour scale (longer nights stop at the top), with the 7–9 hour band and
+  // hour lines drawn on the same scale as the bars.
+  const max = 10
+  const pct = (h) => `${(Math.min(h, max) / max) * 100}%`
   const label = (d) => `${dayLabel(d.key, today)}: ${d.value === null ? 'not logged' : `${formatHours(d.value)} sleep`}`
   return (
     <figure className="card chart health-chart health-sleep" data-testid="sleep-chart">
@@ -483,10 +485,15 @@ function SleepChart({ entries, today }) {
         <span className="chart-total">{logged.length ? `average ${formatHours(logged.reduce((n, d) => n + d.value, 0) / logged.length)}` : 'nothing logged yet'}</span>
       </figcaption>
       <div className="chart-plot health-sleep-plot" onMouseLeave={() => setActive(null)}>
+        {[2, 4, 6, 8, 10].map((h) => (
+          <div key={h} className="health-sleep-line" style={{ bottom: pct(h) }} aria-hidden="true">
+            <span>{h}h</span>
+          </div>
+        ))}
         <div className="health-sleep-band" style={{ bottom: pct(7), height: `calc(${pct(9)} - ${pct(7)})` }} aria-hidden="true">
           <span>7–9h</span>
         </div>
-        <div className="chart-cols" aria-hidden="true">
+        <div className="chart-cols health-sleep-cols" aria-hidden="true">
           {days.map((d, i) => (
             <div key={d.key} className={`chart-col ${active === i ? 'is-active' : ''}`} onMouseEnter={() => setActive(i)}>
               <div
@@ -750,7 +757,7 @@ export function WorkoutSettingsCard({ workout, actions }) {
     <div data-testid="workout-settings">
       <SettingsRow
         title="Workout routine"
-        note={workout.enabled ? "On: each day's planned workout shows on the Health page." : 'Off: the plan is kept but hidden, so nothing shows as missed.'}
+        note={workout.enabled ? "On: each day’s planned workout appears on the Health page, where you can mark it done and see how the week is going." : 'Off: your plan is kept but hidden, so no workout is ever shown as missed. Turn it on to see each day’s planned workout on the Health page.'}
         control={
           <input
             type="checkbox"
