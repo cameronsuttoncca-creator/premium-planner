@@ -2,12 +2,14 @@
 // from its "Annual Financial Summary" tab. The spreadsheet does all the math and picks the month (on its
 // Main Dashboard); the app only shows it, read-only.
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { formatLongDate, timeAgo } from '../lib/dates'
 import { formatMoney } from '../lib/money'
 import { keep } from '../lib/moneyTabs'
 import { monthScoreboard, yearFigures, yearMonths } from '../lib/reportView'
+import { addMonths } from '../lib/budget'
+import { appAnnual, appReport, compareWithSheet, copiedReportMonth, longMonth, startMonth } from '../lib/appReport'
 import { YearBars } from './YearBars'
 import { Modal } from './Modal'
 
@@ -59,9 +61,30 @@ export function ReportTable({ section }) {
   )
 }
 
-export function ReportView({ report, annual, sheets, now, onOpenBudget }) {
+export function ReportView({ report: sheetReport, annual: sheetAnnual, sheets, now, onOpenBudget, appBudget = null, today = '' }) {
   const [span, setSpan] = useState('month') // 'month' or 'year'
-  const updated = sheets.connected
+  // Step 105: when money is kept in the app, the report is worked out from transactions, for a month
+  // you pick with the arrows (it opens on the month of the copied spreadsheet report, so they can be checked).
+  const [month, setMonth] = useState(() => (appBudget ? startMonth(appBudget, today) : null))
+  const app = useMemo(() => {
+    if (!appBudget || !month) return null
+    return {
+      report: appReport(appBudget, month),
+      annual: appAnnual(appBudget, Number(month.slice(0, 4)), today),
+      check: compareWithSheet(appBudget, month),
+      copyMonth: [copiedReportMonth(appBudget.report)].find((m) => m && m <= today.slice(0, 7)) ?? null,
+    }
+  }, [appBudget, month, today])
+  const report = app ? app.report : sheetReport
+  const annual = app ? app.annual : sheetAnnual
+  const thisMonth = today.slice(0, 7)
+  const step = (n) => setMonth((m) => {
+    const next = addMonths(m, n)
+    return next > thisMonth ? thisMonth : next
+  })
+  const updated = app
+    ? 'Worked out from your transactions'
+    : sheets.connected
     ? `Live from "${sheets.sheet.title || 'your spreadsheet'}" · ${
         sheets.status === 'refreshing' ? 'Updating…' : sheets.checkedAt ? `Updated ${timeAgo(sheets.checkedAt, now)}` : 'Not updated yet'
       }`
@@ -74,11 +97,31 @@ export function ReportView({ report, annual, sheets, now, onOpenBudget }) {
       <header className="view-header">
         <div>
           <p className="eyebrow">{formatLongDate(now)}</p>
-          <h1>{span === 'year' ? `Year summary${annual?.year ? `: ${annual.year}` : ''}` : `Monthly Report${report?.month ? `: ${report.month}` : ''}`}</h1>
+          <h1>
+            {span === 'year'
+              ? `Year summary${app ? `: ${month.slice(0, 4)}` : annual?.year ? `: ${annual.year}` : ''}`
+              : `Monthly Report${app ? `: ${longMonth(month)}` : report?.month ? `: ${report.month}` : ''}`}
+          </h1>
           <p className="subtitle" data-testid="report-updated">
             {updated}
           </p>
         </div>
+        {app && (
+          <div className="button-row rp-step" role="group" aria-label={span === 'year' ? 'Pick a year' : 'Pick a month'}>
+            <button type="button" className="button" aria-label={span === 'year' ? 'Earlier year' : 'Earlier month'} onClick={() => step(span === 'year' ? -12 : -1)}>
+              ‹
+            </button>
+            <button
+              type="button"
+              className="button"
+              aria-label={span === 'year' ? 'Later year' : 'Later month'}
+              disabled={span === 'year' ? month.slice(0, 4) >= thisMonth.slice(0, 4) : month >= thisMonth}
+              onClick={() => step(span === 'year' ? 12 : 1)}
+            >
+              ›
+            </button>
+          </div>
+        )}
         {sheets.connected && (
           <div className="button-row">
             <button
@@ -125,7 +168,17 @@ export function ReportView({ report, annual, sheets, now, onOpenBudget }) {
       </div>
 
       {span === 'year' ? (
-        <YearSummary annual={annual} connected={sheets.connected} onOpenBudget={onOpenBudget} />
+        <YearSummary annual={annual} connected={sheets.connected} onOpenBudget={onOpenBudget} appYear={app ? month.slice(0, 4) : null} />
+      ) : !report && app ? (
+        <section className="card finance-empty" data-testid="report-empty">
+          <h3 className="card-title">Nothing in {longMonth(month)} yet</h3>
+          <p className="card-text">The report is worked out from your transactions. Add some on the Transactions page, or pick another month with the arrows.</p>
+          {app.copyMonth && app.copyMonth !== month && (
+            <button type="button" className="button button-primary" onClick={() => setMonth(app.copyMonth)}>
+              Go to {longMonth(app.copyMonth)}
+            </button>
+          )}
+        </section>
       ) : !report ? (
         <section className="card finance-empty" data-testid="report-empty">
           <h3 className="card-title">{sheets.connected ? 'Nothing read yet' : 'Connect your spreadsheet'}</h3>
@@ -143,12 +196,15 @@ export function ReportView({ report, annual, sheets, now, onOpenBudget }) {
       ) : (
         <>
           <Scoreboard figures={board.figures} />
+          {app && <CheckCard check={app.check} month={month} copyMonth={app.copyMonth} onGo={setMonth} />}
           {narrow ? (
-            <PhoneReport board={board} report={report} />
+            <PhoneReport board={board} report={report} app={Boolean(app)} />
           ) : (
           <>
           <p className="field-hint">
-            {report.prepared ? `${report.prepared}. ` : ''}To see a different month, change the month on your spreadsheet&apos;s Main Dashboard, then press Refresh now.
+            {app
+              ? 'Worked out from your transactions. Use the arrows at the top to see another month.'
+              : `${report.prepared ? `${report.prepared}. ` : ''}To see a different month, change the month on your spreadsheet's Main Dashboard, then press Refresh now.`}
           </p>
           <div className="rp-cards">
             {board.budget && <BudgetCard title={board.budgetTitle} budget={board.budget} />}
@@ -192,7 +248,7 @@ export function ReportView({ report, annual, sheets, now, onOpenBudget }) {
  * Step 93 (design MR1): on a phone the four figures come first, then the insights, then each of the
  * report's tables as one row that opens it in a bottom panel.
  */
-function PhoneReport({ board, report }) {
+function PhoneReport({ board, report, app }) {
   const [open, setOpen] = useState(null) // a row's id
   const income = board.income && keep(board.income, ['this month', 'prior month', 'change'])
   const incomeTotal = income?.rows.find((r) => /^total income/i.test(r.label))
@@ -233,7 +289,9 @@ function PhoneReport({ board, report }) {
           ))}
         </ul>
       )}
-      <p className="phone-note">{report.prepared ? `${report.prepared}. ` : ''}To see a different month, change it on your spreadsheet&apos;s Main Dashboard.</p>
+      <p className="phone-note">
+        {app ? 'Worked out from your transactions. Use the arrows at the top for another month.' : `${report.prepared ? `${report.prepared}. ` : ''}To see a different month, change it on your spreadsheet's Main Dashboard.`}
+      </p>
       {shown && (
         <Modal title={shown.title} onClose={() => setOpen(null)}>
           <div className="report-sheet">
@@ -280,6 +338,102 @@ function Scoreboard({ figures }) {
   )
 }
 
+/**
+ * Step 105 (design CK1): while you try the app out, its figures for the month next to the copied
+ * spreadsheet report's, each with ✓ or ≠. A difference opens the transactions only in the app.
+ */
+function CheckCard({ check, month, copyMonth, onGo }) {
+  const [open, setOpen] = useState(false)
+  if (!copyMonth) return null
+  if (!check)
+    return (
+      <p className="rp-check-note" data-testid="report-check-other">
+        Your spreadsheet&apos;s report was copied for {longMonth(copyMonth)}.{' '}
+        <button type="button" className="text-button" onClick={() => onGo(copyMonth)}>
+          Compare {longMonth(copyMonth)}
+        </button>
+      </p>
+    )
+  const all = check.matches === check.count
+  const n = check.onlyInApp.length
+  return (
+    <section className="bl-card rp-check" aria-label="App vs spreadsheet" data-testid="report-check">
+      <div className="rp-check-head">
+        <h2 className="rp-card-title">App vs spreadsheet</h2>
+        <span className={`rp-check-pill ${all ? 'is-all' : ''}`} data-testid="report-check-count">
+          {check.matches} of {check.count} match
+        </span>
+      </div>
+      <table className="rp-check-table">
+        <thead>
+          <tr>
+            <th scope="col">
+              <span className="visually-hidden">Figure</span>
+            </th>
+            <th scope="col" className="num">
+              App
+            </th>
+            <th scope="col" className="num">
+              Sheet
+            </th>
+            <th scope="col">
+              <span className="visually-hidden">Same?</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {check.rows.map((r) => (
+            <tr key={r.key} className={r.same ? 'is-same' : 'is-diff'} data-testid="report-check-row">
+              <th scope="row">{r.label}</th>
+              <td className="num">{r.app}</td>
+              <td className="num">{r.sheet}</td>
+              <td className="rp-check-mark" aria-label={r.same ? 'Matches' : 'Differs'}>
+                {r.same ? '✓' : '≠'}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {all ? (
+        <p className="rp-check-foot is-all">Everything matches your spreadsheet for {longMonth(month)}.</p>
+      ) : n > 0 ? (
+        <button type="button" className="rp-check-foot" onClick={() => setOpen(true)} data-testid="report-check-why">
+          <span>
+            {check.apart > 0 ? `${whole(check.apart)} apart: ` : ''}
+            <b>
+              {n} {n === 1 ? 'transaction is' : 'transactions are'}
+            </b>{' '}
+            only in the app
+          </span>
+          <span aria-hidden="true">›</span>
+        </button>
+      ) : (
+        <p className="rp-check-foot">No transactions are only in the app, so your spreadsheet may count something differently, such as transfers or refunds.</p>
+      )}
+      {open && (
+        <Modal title={`Only in the app · ${longMonth(month)}`} onClose={() => setOpen(false)}>
+          <p className="field-hint">Added in the app (by hand, from a bank file or a bill marked paid), so your spreadsheet&apos;s copy doesn&apos;t have them.</p>
+          <ul className="rp-check-list" data-testid="report-check-list">
+            {check.onlyInApp.map((t) => (
+              <li key={t.id}>
+                <span>
+                  <b>{t.description || t.category || 'Transaction'}</b>
+                  <span className="bl-muted">
+                    {' '}
+                    · {t.date.slice(5).replace('-', '/')}
+                    {t.category ? ` · ${t.category}` : ''}
+                  </span>
+                </span>
+                <b className={t.amount < 0 ? '' : 'is-in'}>{cents(t.amount)}</b>
+              </li>
+            ))}
+          </ul>
+        </Modal>
+      )}
+    </section>
+  )
+}
+
 const STATE_WORD = { over: 'over', near: 'near limit', on: 'on budget', under: 'under' }
 
 /** Every budget line with a coloured dot: red over, amber near its limit, gold on budget, green under. */
@@ -321,8 +475,15 @@ function BudgetCard({ title, budget }) {
 }
 
 /** The Year view: the spreadsheet's "Annual Financial Summary" tab as four cards, paired bars and two tables. */
-function YearSummary({ annual, connected, onOpenBudget }) {
+function YearSummary({ annual, connected, onOpenBudget, appYear }) {
   const narrow = useNarrowScreen()
+  if (!annual && appYear)
+    return (
+      <section className="card finance-empty" data-testid="year-empty">
+        <h3 className="card-title">Nothing in {appYear} yet</h3>
+        <p className="card-text">The year is worked out from your transactions. Pick another year with the arrows.</p>
+      </section>
+    )
   if (!annual)
     return (
       <section className="card finance-empty" data-testid="year-empty">
@@ -416,7 +577,11 @@ function YearSummary({ annual, connected, onOpenBudget }) {
           </dl>
         </section>
       )}
-      <p className="field-hint">So far this year, from your spreadsheet&apos;s Annual Financial Summary.</p>
+      <p className="field-hint" data-testid="year-source">
+        {appYear
+          ? `Worked out from your transactions.${annual.copied?.length ? ' Paler months were copied from your spreadsheet.' : ''}`
+          : "So far this year, from your spreadsheet's Annual Financial Summary."}
+      </p>
     </div>
   )
 }

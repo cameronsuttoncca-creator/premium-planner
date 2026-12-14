@@ -619,7 +619,16 @@ export default function App() {
           )}
           {shownView === 'fincal' && <FinancialCalendarView budget={data.budget} bills={data.bills} dates={data.dates} paychecks={data.paychecks} google={google} now={now} />}
           {shownView === 'report' && (
-            <ReportView report={data.budget.report} annual={data.budget.annual} sheets={sheets} now={now} onOpenBudget={() => setView('budget')} />
+            <ReportView
+              key={sheets.appMode ? 'app' : 'sheet'}
+              report={data.budget.report}
+              annual={data.budget.annual}
+              sheets={sheets}
+              now={now}
+              onOpenBudget={() => setView('budget')}
+              appBudget={sheets.appMode ? data.budget : null}
+              today={today}
+            />
           )}
           {shownView === 'completed' && (
             <CompletedView tasks={visibleTasks} now={now} toolbar={toolbar} {...itemProps} />

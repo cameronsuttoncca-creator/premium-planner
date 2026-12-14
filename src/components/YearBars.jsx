@@ -92,7 +92,7 @@ export function YearBars({ months, height: HEIGHT = 300 }) {
             const has = m.kept != null
             const pillW = narrow ? Math.min(slot - 4, 18) : Math.min(slot - 6, 64)
             return (
-              <g key={m.month} className={has ? 'rp-bars-month' : 'rp-bars-month is-empty'} data-testid="year-chart-month">
+              <g key={m.month} className={`rp-bars-month ${has ? '' : 'is-empty'} ${m.copied ? 'is-copied' : ''}`} data-testid="year-chart-month">
                 {has ? (
                   <>
                     <rect className="rp-bars-in" x={cx(i) - bar - 1} y={y(m.income)} width={bar} height={base - y(m.income)} rx="2" />

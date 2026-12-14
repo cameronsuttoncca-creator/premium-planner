@@ -24069,3 +24069,129 @@ summary:active {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+/* ---------- Step 105: the Monthly Report worked out by the app ---------- */
+
+.rp-step .button {
+  min-width: 40px;
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.rp-check {
+  margin-bottom: 16px;
+}
+
+.rp-check-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rp-check-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--d-gold) 22%, transparent);
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.rp-check-pill.is-all {
+  background: color-mix(in srgb, var(--d-pos) 18%, transparent);
+  color: var(--d-pos);
+}
+
+.rp-check-table {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.rp-check-table th,
+.rp-check-table td {
+  padding: 7px 4px;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+  text-align: left;
+}
+
+.rp-check-table thead th {
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.rp-check-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.rp-check-table tbody th {
+  font-weight: 600;
+}
+
+.rp-check-mark {
+  width: 28px;
+  text-align: center !important;
+  font-weight: 800;
+  color: var(--d-pos);
+}
+
+.is-diff .rp-check-mark {
+  color: var(--d-neg);
+}
+
+.rp-check-foot {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 10px 0 0;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--d-gold) 16%, transparent);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.rp-check-foot {
+  cursor: pointer;
+}
+
+.rp-check-foot.is-all {
+  background: color-mix(in srgb, var(--d-pos) 12%, transparent);
+}
+
+.rp-check-note {
+  margin: 0 0 14px;
+}
+
+.rp-check-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rp-check-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+
+.rp-check-list .is-in {
+  color: var(--d-pos);
+}
+
+.rp-bars-month.is-copied .rp-bars-in,
+.rp-bars-month.is-copied .rp-bars-out {
+  opacity: 0.4;
+}

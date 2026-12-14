@@ -4833,6 +4833,107 @@ await step('Goals, debt and investments (Step 104): on App, goals follow account
   }
 })
 
+await step('Monthly Report on App (Step 105): worked out from transactions, a check card against the spreadsheet copy, written insights and the Year view', async () => {
+  const LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+  const longName = `${LONG[Number(thisMonthKey.slice(5)) - 1]} ${thisMonthKey.slice(0, 4)}`
+  const saved = fakeSheet.reportRows.map((r) => [...r])
+  const dollars = (n) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  try {
+    // Make the spreadsheet's report about this month, with the same totals as its own transactions.
+    const mine = (await stored()).budget.transactions.filter((t) => t.date.startsWith(thisMonthKey) && t.origin === 'sheet')
+    const inc = mine.filter((t) => t.type === 'income').reduce((a, t) => a + t.amount, 0)
+    const sp = -mine.filter((t) => t.type === 'expense' || t.type === 'bill').reduce((a, t) => a + t.amount, 0)
+    const groceries = -mine.filter((t) => t.category === 'Groceries' && t.type !== 'income').reduce((a, t) => a + t.amount, 0)
+    fakeSheet.reportRows[0][1] = `MONTHLY FINANCIAL REPORT — ${longName.toUpperCase()}`
+    fakeSheet.reportRows[5] = ['', 'Paychecks', dollars(inc), '', '']
+    fakeSheet.reportRows[6] = ['', 'Total income', dollars(inc), '', '']
+    fakeSheet.reportRows[10] = ['', 'Total spending', dollars(sp), '']
+    fakeSheet.reportRows[14] = ['', 'Groceries', dollars(groceries), '$200', 'On Track']
+    fakeSheet.reportRows[15] = ['', 'All categories', dollars(sp), '$400', 'On Track']
+    fakeSheet.reportRows[19] = ['', 'Net cash flow (income − spending)', dollars(inc - sp)]
+    fakeSheet.reportRows[20] = ['', 'Savings rate', `${(((inc - sp) / inc) * 100).toFixed(1)}%`]
+    await goTo('Settings')
+    await page.getByTestId('money-copy').getByRole('button', { name: /^Copy/ }).click()
+    await page.getByTestId('money-copy-result').getByRole('button', { name: 'Done' }).click()
+    await page.getByTestId('money-source').getByText('App', { exact: true }).click()
+
+    // Add one transaction in the app, so it's only in the app.
+    await goTo('Transactions')
+    await page.getByRole('button', { name: '＋ Add' }).click()
+    const form = page.getByTestId('tx-form')
+    await form.getByLabel('Amount').fill('25')
+    await form.getByLabel('Where or what').fill('Test Cafe')
+    await form.getByRole('group', { name: 'Category' }).getByRole('button').first().click()
+    await form.getByRole('button', { name: 'Save $25.00' }).click()
+    await form.waitFor({ state: 'detached' })
+
+    await page.locator('.nav-item', { hasText: 'Monthly Report' }).click()
+    await page.getByRole('heading', { name: `Monthly Report: ${longName}`, level: 1 }).waitFor()
+    assert.equal(await page.getByTestId('report-updated').textContent(), 'Worked out from your transactions')
+    assert.equal(await page.getByRole('button', { name: 'Refresh now' }).count(), 0)
+    assert.match(await page.getByTestId('stat-report-spending').textContent(), new RegExp(`^Went out${dollars(sp + 25).replace('$', '\\$')}`))
+    // The check card: "Went out" differs by the $25 only in the app; "Came in" matches.
+    const check = page.getByTestId('report-check')
+    await check.waitFor()
+    const rows = await check.getByTestId('report-check-row').allTextContents()
+    assert.ok(rows.some((r) => r.startsWith('Came in') && r.endsWith('✓')), rows.join(' | '))
+    assert.ok(rows.some((r) => r.startsWith('Went out') && r.endsWith('≠')), rows.join(' | '))
+    assert.match(await check.getByTestId('report-check-why').textContent(), /\$25 apart: 1 transaction is only in the app/)
+    await page.screenshot({ path: `${OUT}/105a-report-check.png` })
+    await check.getByTestId('report-check-why').click()
+    await page.getByTestId('report-check-list').getByText('Test Cafe').waitFor()
+    await page.keyboard.press('Escape')
+    // Insights are written from the transactions.
+    const insights = await page.getByLabel('Worth knowing').locator('li').allTextContents()
+    assert.ok(insights.length >= 2 && insights.length <= 5, insights.join(' | '))
+    assert.ok(insights.some((x) => /^You kept \$|^You spent \$/.test(x)), insights.join(' | '))
+    assert.ok(insights.some((x) => x.startsWith('Biggest single purchase:')), insights.join(' | '))
+    // The arrows: last month (no transactions there) and back; no later month than this one.
+    assert.equal(await page.getByRole('button', { name: 'Later month' }).isDisabled(), true)
+    await page.getByRole('button', { name: 'Earlier month' }).click()
+    // Last month has nothing in this made-up data, so it says so and offers to go back.
+    await page.getByTestId('report-empty').getByRole('button', { name: `Go to ${longName}` }).click()
+    await page.getByTestId('report-check').waitFor()
+
+    // The Year view, worked out from transactions.
+    await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Year' }).click()
+    await page.getByRole('heading', { name: `Year summary: ${thisMonthKey.slice(0, 4)}`, level: 1 }).waitFor()
+    await page.getByTestId('year-chart').waitFor()
+    assert.match(await page.getByTestId('year-source').textContent(), /^Worked out from your transactions\./)
+    await page.screenshot({ path: `${OUT}/105b-report-year.png` })
+    await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Month' }).click()
+
+    // Phone: the check card fits with no sideways scroll.
+    await page.setViewportSize({ width: 390, height: 844 })
+    try {
+      await page.getByTestId('report-check').scrollIntoViewIfNeeded()
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'no sideways scroll on a phone')
+      await page.screenshot({ path: `${OUT}/105c-report-phone.png` })
+    } finally {
+      await page.setViewportSize({ width: 1280, height: 820 })
+    }
+
+  } finally {
+    await page.keyboard.press('Escape')
+    // Tidy up: delete the added transaction.
+    await goTo('Transactions')
+    const cafe = page.getByTestId('tx-item').filter({ hasText: 'Test Cafe' })
+    if (await cafe.count()) {
+      await cafe.click()
+      const form = page.getByTestId('tx-form')
+      await form.getByRole('button', { name: 'Delete' }).click()
+      await form.getByRole('button', { name: 'Delete for sure' }).click()
+      await form.waitFor({ state: 'detached' })
+    }
+    fakeSheet.reportRows.splice(0, fakeSheet.reportRows.length, ...saved)
+    await goTo('Settings')
+    await page.getByTestId('money-source').getByText('Spreadsheet', { exact: true }).click()
+    await page.locator('.nav-item', { hasText: 'Monthly Report' }).click()
+    await page.getByRole('button', { name: 'Refresh now' }).click()
+    await page.getByRole('heading', { name: 'Monthly Report: March 2027', level: 1 }).waitFor()
+  }
+})
+
 await step('Monthly Report: the Month view (Step 64) is a scoreboard — four figures against last month, the budget lines, income and insights', async () => {
   await page.locator('.nav-item', { hasText: 'Monthly Report' }).click()
   await page.getByRole('heading', { name: 'Monthly Report: March 2027', level: 1 }).waitFor()

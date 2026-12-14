@@ -115,7 +115,7 @@ export function monthScoreboard(report) {
     budgetTitle: budget?.title ?? null,
     bullets: insights.flatMap((s) => s.bullets),
     // Step 81: the Net Worth Statement and Debt Summary are left out (they're on Other Financials).
-    others: report.sections.filter((s) => !used.has(s) && s.rows.length > 0 && !HIDDEN_SECTIONS.test(s.title)),
+    others: report.sections.filter((s) => !used.has(s) && s.rows.length > 0 && !s.hidden && !HIDDEN_SECTIONS.test(s.title)),
   }
 }
 
@@ -134,7 +134,9 @@ export function yearMonths(annual) {
     const income = i >= 0 && inc ? money(inc.values[i]) : null
     const spending = i >= 0 && sp ? money(sp.values[i]) : null
     const has = income != null && spending != null
-    return { month: m, income, spending, kept: has ? Math.round((income - spending) * 100) / 100 : null }
+    // Step 105: months the app copied from the spreadsheet (rather than worked out) are drawn paler.
+    const row = { month: m, income, spending, kept: has ? Math.round((income - spending) * 100) / 100 : null }
+    return annual.copied?.includes(m) ? { ...row, copied: true } : row
   })
 }
 

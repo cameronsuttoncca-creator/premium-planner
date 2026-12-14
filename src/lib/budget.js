@@ -256,8 +256,9 @@ export function budgetMonth(budget, month) {
   const before = spendingByName(budget.transactions, addMonths(month, -1))
   const known = new Set()
 
-  const makeRow = ({ id, name, group }, planned) => {
-    const key = name.toLowerCase()
+  // `key` is given for spending with no category (shown as "No category" but stored as "").
+  const makeRow = ({ id, name, group, key: given }, planned) => {
+    const key = given ?? name.toLowerCase()
     known.add(key)
     const spent = (now.get(key) ?? 0) / 100
     return {
@@ -285,7 +286,7 @@ export function budgetMonth(budget, month) {
   }
   const unbudgeted = [...names.entries()]
     .filter(([key]) => !known.has(key) && (now.get(key) ?? 0) !== 0)
-    .map(([key, name]) => makeRow({ id: `unbudgeted:${key}`, name: name || 'No category', group: null }, null))
+    .map(([key, name]) => makeRow({ id: `unbudgeted:${key}`, name: name || 'No category', group: null, key }, null))
     .sort((a, b) => b.spent - a.spent)
 
   const allRows = [...groups.flatMap((g) => g.rows), ...unbudgeted]
