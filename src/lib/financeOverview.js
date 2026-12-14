@@ -344,7 +344,6 @@ export function daysFrom(sheetDate, today) {
 
 /**
  * Each investment account with its share of the total, its holdings, and how old its balance is.
- * `openFirst` is the name of the biggest account (the row that starts open).
  */
 export function investmentRows(investments, today) {
   const accounts = investments?.accounts ?? []
@@ -360,7 +359,6 @@ export function investmentRows(investments, today) {
       stale: days != null && days > STALE_DAYS,
     }
   })
-  const biggest = rows.filter((r) => r.balance != null).sort((a, b) => b.balance - a.balance)[0]
   const added = rows.some((r) => r.contributions != null) ? cents(rows.reduce((s, r) => s + (r.contributions ?? 0), 0)) : null
-  return { rows, total, added, openFirst: biggest?.name ?? null }
+  return { rows, total, added }
 }

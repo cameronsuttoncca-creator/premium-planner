@@ -4415,10 +4415,11 @@ await step('Other Financials: the Investments tab is an accordion: a row per acc
   assert.equal(await rows.count(), 2)
   const brokerage = rows.filter({ hasText: 'Test Brokerage' })
   const ira = rows.filter({ hasText: 'Test IRA' })
-  // The biggest account starts open; the others start closed.
-  assert.equal(await ira.getByRole('button').getAttribute('aria-expanded'), 'true')
+  // Every account starts folded; tap one to open it.
+  assert.equal(await ira.getByRole('button').getAttribute('aria-expanded'), 'false')
   assert.equal(await brokerage.getByRole('button').getAttribute('aria-expanded'), 'false')
-  assert.equal(await brokerage.getByTestId('investment-panel').count(), 0)
+  assert.equal(await page.getByTestId('investment-panel').count(), 0)
+  await ira.getByRole('button').click()
   assert.match(await ira.getByRole('button').textContent(), /Test IRATest Broker · updated 11\/02\/202692\.3%\$1,200\.25/)
   // A balance not updated for more than 14 days is marked.
   assert.equal(await ira.locator('.of-inv-stale').textContent(), ' · updated 11/02/2026')
@@ -4839,6 +4840,8 @@ await step('Goals, debt and investments (Step 104): on App, goals follow account
 
     // Investments: add a holding to Test Roth.
     await financeTab('Investments', 'investments-tab')
+    assert.equal(await page.getByTestId('investment-panel').count(), 0, 'every account starts folded')
+    await page.getByTestId('investment-row').filter({ hasText: 'Test Roth' }).getByRole('button').first().click()
     await page.getByTestId('investment-panel').getByRole('button', { name: '＋ Add holding' }).click()
     const hf = page.getByTestId('holding-form')
     await hf.getByLabel('Ticker').fill('tstx')

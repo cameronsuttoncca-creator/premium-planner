@@ -1183,8 +1183,8 @@ const formatShares = (n) => n.toLocaleString(undefined, { maximumFractionDigits:
 const INVEST_COLORS = 6 // colours cycle after this many accounts
 
 function InvestmentsTab({ investments, actions = null }) {
-  const { rows, total, added, openFirst } = investmentRows(investments, todayKey())
-  const [open, setOpen] = useState(() => new Set(openFirst ? [openFirst] : []))
+  const { rows, total, added } = investmentRows(investments, todayKey())
+  const [open, setOpen] = useState(() => new Set()) // every account starts folded
   const [editing, setEditing] = useState(null) // an account row
   const [holding, setHolding] = useState(null) // { row, holding }
   if (!investments) return <Missing what="investment" />

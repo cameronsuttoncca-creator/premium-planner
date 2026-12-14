@@ -232,15 +232,14 @@ describe('the Investments accordion (Step 63)', () => {
   })
 
   it('gives each account its share, holdings and age, and opens the biggest', () => {
-    const { rows, total, added, openFirst } = investmentRows(investments, '2026-12-09')
+    const { rows, total, added } = investmentRows(investments, '2026-12-09')
     expect(total).toBe(1300.75)
     expect(added).toBe(300)
-    expect(openFirst).toBe('IRA')
     expect(rows.map((r) => [r.name, r.share, r.holdings.map((h) => h.ticker), r.daysSince, r.stale])).toEqual([
       ['Brokerage', 7.7, ['AAA'], 38, true],
       ['IRA', 92.3, ['BBB', 'CCC'], 8, false],
       ['Old', null, [], null, false],
     ])
-    expect(investmentRows(null, '2026-12-09')).toEqual({ rows: [], total: 0, added: null, openFirst: null })
+    expect(investmentRows(null, '2026-12-09')).toEqual({ rows: [], total: 0, added: null })
   })
 })
