@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  placeLinks,
+  regionOf,
   bucketCategoryRows,
   bucketUpNext,
   otherTrips,
@@ -318,5 +320,34 @@ describe('phone Life pages (Step 99)', () => {
     const trips = [t('soon', 'booked', '2027-01-10'), t('later', 'idea', null), t('old', 'completed', '2026-05-01'), t('older', 'completed', '2025-05-01')]
     expect(otherTrips(trips, trips[0]).map((x) => x.id)).toEqual(['later', 'old', 'older'])
     expect(otherTrips(trips, trips[0], 1).map((x) => x.id)).toEqual(['later', 'old'])
+  })
+})
+
+describe('a place\'s own page (Step 108, PL2)', () => {
+  const trips = [
+    { id: 't1', name: 'Test Beach Week', destination: 'Miami, Florida' },
+    { id: 't2', name: 'Test City Trip', destination: 'Testland' },
+    { id: 't3', name: 'Test Ski', destination: 'West Virginia' },
+  ]
+  const bucket = [
+    { id: 'b1', title: 'See the Everglades', location: 'Florida' },
+    { id: 'b2', title: 'Visit Testland castle', location: '' },
+    { id: 'b3', title: 'Learn to bake', location: '' },
+  ]
+  const countries = [{ name: 'Testland', continent: 'Europe', territory: false }]
+
+  it('finds trips and goals that mention a state or country', () => {
+    const fl = placeLinks('state', 'Florida', { trips, bucket })
+    expect(fl.trips.map((t) => t.id)).toEqual(['t1'])
+    expect(fl.goals.map((g) => g.id)).toEqual(['b1'])
+    expect(placeLinks('country', 'Testland', { trips, bucket }).goals.map((g) => g.id)).toEqual(['b2'])
+  })
+
+  it('matches whole words only, and a continent through its countries', () => {
+    expect(placeLinks('state', 'Virginia', { trips }).trips.map((t) => t.id)).toEqual(['t3'])
+    expect(placeLinks('state', 'Texas', { trips }).trips).toEqual([])
+    expect(placeLinks('continent', 'Europe', { trips, bucket, countries }).trips.map((t) => t.id)).toEqual(['t2'])
+    expect(regionOf('Florida')).toBe('South')
+    expect(regionOf('Testland')).toBe(null)
   })
 })

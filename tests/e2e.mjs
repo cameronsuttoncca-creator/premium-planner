@@ -3111,8 +3111,29 @@ await step('Phone Life pages (Step 99): Travel shows the next trip first, the tr
     assert.deepEqual(await places.locator('.phone-row-title').allTextContents(), ['U.S. states', 'Countries', 'Continents'])
     assert.match(await places.textContent(), /U\.S\. states1 of 50/)
     assert.ok((await overflow()) <= 0, 'Travel does not scroll sideways')
+    // Step 108 (PL2): each Places row opens its own list, and each place opens its own page.
     await places.getByText('Countries').click()
-    await page.getByTestId('places-countries').waitFor()
+    await page.getByTestId('places-phone-countries').waitFor()
+    await page.locator('.travel-view .note-back').click()
+    await page.getByTestId('places-phone-rows').waitFor()
+    assert.deepEqual(await page.getByTestId('places-phone-rows').locator('.phone-row-title').allTextContents(), ['U.S. states', 'Countries', 'Continents'])
+    await page.getByTestId('places-row-states').click()
+    await page.getByTestId('places-phone-states').getByRole('button', { name: 'Texas' }).click()
+    await page.getByTestId('place-page').waitFor()
+    assert.match(await page.getByTestId('place-page-sub').textContent(), /^U\.S\. state · South · Visited/)
+    assert.match(await page.getByTestId('place-page').textContent(), /Trips there.*Bucket list goals there/)
+    assert.equal(await page.locator('.pl-title').textContent(), 'Texas')
+    assert.ok((await overflow()) <= 0, 'a place page does not scroll sideways')
+    await page.screenshot({ path: `${OUT}/108a-place-phone.png` })
+    await page.locator('.travel-view .note-back').click() // to the states
+    await page.locator('.travel-view .note-back').click() // to Places
+    await page.getByTestId('places-row-continents').click()
+    await page.getByTestId('places-phone-continents').getByRole('button', { name: /^Antarctica/ }).click()
+    assert.match(await page.getByTestId('place-page-sub').textContent(), /still to go/)
+    await page.locator('.travel-view .note-back').click()
+    await page.locator('.travel-view .note-back').click()
+    await page.getByTestId('places-phone').waitFor()
+    await page.screenshot({ path: `${OUT}/108b-places-phone.png` })
     await page.locator('.travel-view .note-back').click()
     await next.waitFor()
 
@@ -3450,11 +3471,14 @@ await step('Budget (computer): envelopes, bills & fixed costs with a linked bill
     await page.getByTestId('budget-envelope').evaluateAll((els) => els.map((e) => `${e.getAttribute('aria-label')}:${e.dataset.status}`)),
     ['Groceries:near', 'Gas:over', 'Haircuts:untouched'],
   )
-  assert.match(await envelope('Groceries').textContent(), /\$30left of \$300 · \$270 spent/)
+  // Step 108 (DB1): each everyday category is a table row: plan, spent, left.
+  assert.equal(await envelope('Groceries').textContent(), 'GroceriesNear limit$300$270$30')
+  assert.match(await page.getByTestId('budget-envelopes').locator('tfoot').textContent(), /^Total/)
   // Fixed costs: Storage used in full and Pet Care over plan both count as paid.
   assert.equal(await fixedRow('Storage').getByRole('img').getAttribute('aria-label'), 'Paid')
   assert.match(await page.getByTestId('budget-fixed-summary').textContent(), /^2 of 2 paid/)
-  // A chip plans a category on the spot.
+  // "Not planned" is one line; "Plan one" shows the chips, and a chip plans a category on the spot.
+  await page.getByRole('button', { name: 'Plan one', exact: true }).click()
   await page.getByRole('button', { name: 'Plan Insurance' }).click()
   await page.getByLabel('Planned for Insurance').fill('90')
   await page.getByLabel('Planned for Insurance').press('Enter')
@@ -5284,106 +5308,113 @@ await step('Other Financials: Refresh now picks up changes; a missing tab keeps 
 
 await step('Other Financials: phone layout fits the screen', async () => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.locator('[data-testid="finance-back"], [data-testid="finance-phone-summary"]').first().waitFor()
-  if (await page.getByTestId('finance-back').count()) await page.getByTestId('finance-back').click()
-  // Step 93 (OF1): net worth on top, then one row per area; no strip of tabs to scroll sideways.
-  await page.getByTestId('finance-phone-summary').waitFor()
-  assert.equal(await page.getByRole('group', { name: 'Show' }).count(), 0)
-  assert.deepEqual(await page.getByTestId('finance-phone-rows').locator('.phone-row-title').allTextContents(), [
-    'Net worth over time',
-    'Accounts',
-    'Card of the month',
-    'Debt-free',
-    'Savings',
-    'Goals',
-    'Investments',
-  ])
-  assert.match(await page.getByTestId('finance-row-debt').textContent(), /Debt-free\$6,000 left · \$300 a monthMar 2029/)
-  await page.screenshot({ path: `${OUT}/61b-finance-phone.png`, fullPage: true })
-  await financeTab('Debt', 'debt-tab')
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-  assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
-  await page.getByTestId('milestones').scrollIntoViewIfNeeded()
-  await page.screenshot({ path: `${OUT}/62-debt-phone.png` })
-  await financeTab('Net worth', 'networth-tab')
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-  assert.ok(wide <= 0, `net worth page is ${wide}px too wide`)
-  const chartBox = await page.getByTestId('networth-chart').locator('svg').boundingBox()
-  assert.ok(chartBox.width <= 390, `chart is ${chartBox.width}px wide`)
-  await page.getByTestId('networth-chart').scrollIntoViewIfNeeded()
-  await page.screenshot({ path: `${OUT}/66-networth-phone.png` })
-  await financeTab('Investments', 'investments-tab')
-  const tabs = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-  assert.ok(tabs <= 0, `with six tabs the page is ${tabs}px too wide`)
-  await financeTab('Accounts', 'accounts-tab')
-  const accounts = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-  assert.ok(accounts <= 0, `the Accounts tab is ${accounts}px too wide`)
-  await page.screenshot({ path: `${OUT}/83-accounts-phone.png` })
-  await page.getByTestId('account-group-cards').scrollIntoViewIfNeeded()
-  {
-    // Phone: each row is the name (with a small line under it), the balance and when it was updated.
-    const box = await page.getByTestId('account-row').first().boundingBox()
-    const reg = await page.getByTestId('register').boundingBox()
-    assert.ok(box.width > reg.width - 2, `rows fill the table (${box.width} of ${reg.width})`)
-    assert.equal(await page.getByTestId('account-row').first().locator('.of-c-wide').first().isVisible(), false)
-    assert.ok(await page.getByTestId('account-row').first().locator('.of-reg-sub').isVisible())
+  try {
+    await page.locator('[data-testid="finance-back"], [data-testid="finance-phone-summary"]').first().waitFor()
+    if (await page.getByTestId('finance-back').count()) await page.getByTestId('finance-back').click()
+    // Step 93 (OF1): net worth on top, then one row per area; no strip of tabs to scroll sideways.
+    await page.getByTestId('finance-phone-summary').waitFor()
+    assert.equal(await page.getByRole('group', { name: 'Show' }).count(), 0)
+    assert.deepEqual(await page.getByTestId('finance-phone-rows').locator('.phone-row-title').allTextContents(), [
+      'Net worth over time',
+      'Accounts',
+      'Card of the month',
+      'Debt-free',
+      'Savings',
+      'Goals',
+      'Investments',
+    ])
+    assert.match(await page.getByTestId('finance-row-debt').textContent(), /Debt-free\$6,000 left · \$300 a monthMar 2029/)
+    await page.screenshot({ path: `${OUT}/61b-finance-phone.png`, fullPage: true })
+    await financeTab('Debt', 'debt-tab')
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
+    // Step 108 (OP1): a plain card with the debt-free date, then one row per debt in payoff order.
+    assert.equal(await page.getByTestId('stat-debt-free').textContent(), 'Mar 2029')
+    assert.ok((await page.getByTestId('debt-card').count()) > 0)
+    assert.equal(await page.locator('.of-view .of-hero, .of-view table').count(), 0, 'no navy box or table on a phone')
+    await page.screenshot({ path: `${OUT}/62-debt-phone.png` })
+    await financeTab('Net worth', 'networth-tab')
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    assert.ok(wide <= 0, `net worth page is ${wide}px too wide`)
+    // Step 108 (OP1): net worth in a card, then month rows (no chart or table on a phone).
+    assert.equal(await page.getByTestId('networth-chart').count(), 0)
+    assert.ok((await page.getByTestId('networth-months').locator('li').count()) > 0)
+    await page.screenshot({ path: `${OUT}/66-networth-phone.png` })
+    await financeTab('Investments', 'investments-tab')
+    const tabs = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    assert.ok(tabs <= 0, `with six tabs the page is ${tabs}px too wide`)
+    await financeTab('Accounts', 'accounts-tab')
+    const accounts = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    assert.ok(accounts <= 0, `the Accounts tab is ${accounts}px too wide`)
+    await page.screenshot({ path: `${OUT}/83-accounts-phone.png` })
+    await page.getByTestId('account-group-cards').scrollIntoViewIfNeeded()
+    {
+      // Step 108 (OP1): net worth in a card, then two-line rows grouped by kind; no table.
+      assert.equal(await page.getByTestId('register').count(), 0)
+      assert.ok(await page.getByTestId('account-row').first().locator('.phone-row-sub').isVisible())
+      assert.match(await page.getByTestId('account-group-cards').locator('.phone-group-title').textContent(), /^Credit cards · /)
+    }
+    await page.screenshot({ path: `${OUT}/84-accounts-cards-phone.png` })
+    // The Budget Year view: the month tables become short lists.
+    await phoneGo(page, 'Budget')
+    // Step 93 (BU1): everyday money left on top, then each everyday category with a bar; a row opens its plan.
+    await page.getByTestId('budget-phone-summary').waitFor()
+    assert.equal(await page.locator('.budget-view table').count(), 0, 'no tables on the phone Budget')
+    const firstCat = page.getByTestId('budget-phone-row').first()
+    const catName = await firstCat.locator('.phone-row-title').textContent()
+    await firstCat.click()
+    await page.getByRole('dialog').getByLabel(`Planned for ${catName}`).waitFor()
+    await page.screenshot({ path: `${OUT}/84b-budget-phone-plan.png` })
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'detached' })
+    await page.screenshot({ path: `${OUT}/84c-budget-phone.png`, fullPage: true })
+    await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Year' }).click()
+    await page.getByTestId('budget-year').waitFor()
+    const year = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    assert.ok(year <= 0, `the Budget Year view is ${year}px too wide`)
+    // Step 108 (BY1): what you kept on top, then a row per month with a green or red bar; no chart or tables.
+    await page.getByTestId('year-hero').waitFor()
+    assert.match(await page.getByTestId('year-kept-sub').textContent(), / in · .* out · [\d.]+% saved$/)
+    const monthTops = await page.getByTestId('year-month').evaluateAll((els) => els.slice(0, 2).map((e) => Math.round(e.getBoundingClientRect().top)))
+    assert.ok(monthTops[1] > monthTops[0], 'one month per row')
+    assert.equal(await page.getByTestId('year-categories').count(), 0, 'the category tables stay on the computer')
+    await page.screenshot({ path: `${OUT}/85-budget-year-phone.png`, fullPage: true })
+    await page.getByTestId('year-month').first().locator('button').click()
+    await page.getByTestId('budget-phone-summary').waitFor() // a month row opens that month
+    // The Monthly Report's tables become stacked rows on a phone.
+    await phoneGo(page, 'Monthly Report')
+    // Step 93 (MR1): the figures, the insights, then each table as a row that opens it in a panel.
+    await page.getByTestId('report-phone-row').first().waitFor()
+    assert.equal(await page.getByTestId('report-section').count(), 0)
+    await page.getByTestId('report-phone-row').filter({ hasText: 'Where the money came from' }).click()
+    await page.getByRole('dialog').getByTestId('report-section').waitFor()
+    assert.ok((await page.getByRole('dialog').getByTestId('report-row').count()) > 0)
+    await page.screenshot({ path: `${OUT}/69b-report-phone-table.png` })
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'detached' })
+    // The four figures go two across.
+    const scoreTops = await Promise.all(['stat-report-income', 'stat-report-spending', 'stat-report-net'].map(async (id) => (await page.getByTestId(id).boundingBox()).y))
+    assert.ok(Math.abs(scoreTops[0] - scoreTops[1]) < 2 && scoreTops[2] > scoreTops[0] + 20, 'figures sit two across')
+    const report = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    assert.ok(report <= 0, `the report is ${report}px too wide`)
+    await page.screenshot({ path: `${OUT}/69-report-phone.png` })
+    await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Year' }).click()
+    await page.getByTestId('year-summary').waitFor()
+    // Step 108 (RY1): four figures two across, an "In short" sentence and the three biggest costs; no chart.
+    const cardTops = await Promise.all(['stat-year-income', 'stat-year-spending', 'stat-year-net'].map(async (id) => (await page.getByTestId(id).boundingBox()).y))
+    assert.ok(Math.abs(cardTops[0] - cardTops[1]) < 2 && cardTops[2] > cardTops[0] + 20, 'year cards sit two across')
+    assert.equal(await page.locator('.rp-bars-label').count(), 0, 'the chart stays on the computer')
+    assert.ok((await page.getByTestId('year-in-short').textContent()).length > 20)
+    assert.ok((await page.getByTestId('year-top-cost').count()) >= 1)
+    const yearReport = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    assert.ok(yearReport <= 0, `the year summary is ${yearReport}px too wide`)
+    await page.screenshot({ path: `${OUT}/87-report-year-phone.png` })
+    await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Month' }).click()
+    await phoneGo(page, 'Other Financials')
+    await financeTab('Debt', 'debt-tab')
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 820 })
   }
-  await page.screenshot({ path: `${OUT}/84-accounts-cards-phone.png` })
-  // The Budget Year view: the month tables become short lists.
-  await phoneGo(page, 'Budget')
-  // Step 93 (BU1): everyday money left on top, then each everyday category with a bar; a row opens its plan.
-  await page.getByTestId('budget-phone-summary').waitFor()
-  assert.equal(await page.locator('.budget-view table').count(), 0, 'no tables on the phone Budget')
-  const firstCat = page.getByTestId('budget-phone-row').first()
-  const catName = await firstCat.locator('.phone-row-title').textContent()
-  await firstCat.click()
-  await page.getByRole('dialog').getByLabel(`Planned for ${catName}`).waitFor()
-  await page.screenshot({ path: `${OUT}/84b-budget-phone-plan.png` })
-  await page.keyboard.press('Escape')
-  await page.getByRole('dialog').waitFor({ state: 'detached' })
-  await page.screenshot({ path: `${OUT}/84c-budget-phone.png`, fullPage: true })
-  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Year' }).click()
-  await page.getByTestId('budget-year').waitFor()
-  const year = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-  assert.ok(year <= 0, `the Budget Year view is ${year}px too wide`)
-  // Phone: the hero stacks above the chart and the tiles sit 3 to a row.
-  const tileBoxes = await page.getByTestId('year-month').evaluateAll((els) => els.slice(0, 4).map((e) => Math.round(e.getBoundingClientRect().top)))
-  assert.equal(new Set(tileBoxes.slice(0, 3)).size, 1, 'three tiles on the first row')
-  assert.ok(tileBoxes[3] > tileBoxes[0], 'the fourth tile starts a new row')
-  await page.screenshot({ path: `${OUT}/85-budget-year-phone.png` })
-  await page.getByTestId('year-categories').scrollIntoViewIfNeeded()
-  await page.screenshot({ path: `${OUT}/86-budget-year-lists-phone.png` })
-  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Month' }).click()
-  // The Monthly Report's tables become stacked rows on a phone.
-  await phoneGo(page, 'Monthly Report')
-  // Step 93 (MR1): the figures, the insights, then each table as a row that opens it in a panel.
-  await page.getByTestId('report-phone-row').first().waitFor()
-  assert.equal(await page.getByTestId('report-section').count(), 0)
-  await page.getByTestId('report-phone-row').filter({ hasText: 'Where the money came from' }).click()
-  await page.getByRole('dialog').getByTestId('report-section').waitFor()
-  assert.ok((await page.getByRole('dialog').getByTestId('report-row').count()) > 0)
-  await page.screenshot({ path: `${OUT}/69b-report-phone-table.png` })
-  await page.keyboard.press('Escape')
-  await page.getByRole('dialog').waitFor({ state: 'detached' })
-  // The four figures go two across.
-  const scoreTops = await Promise.all(['stat-report-income', 'stat-report-spending', 'stat-report-net'].map(async (id) => (await page.getByTestId(id).boundingBox()).y))
-  assert.ok(Math.abs(scoreTops[0] - scoreTops[1]) < 2 && scoreTops[2] > scoreTops[0] + 20, 'figures sit two across')
-  const report = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-  assert.ok(report <= 0, `the report is ${report}px too wide`)
-  await page.screenshot({ path: `${OUT}/69-report-phone.png` })
-  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Year' }).click()
-  await page.getByTestId('year-summary').waitFor()
-  // On a phone: the cards go two across and the chart labels each month with one letter.
-  const cardTops = await Promise.all(['stat-year-income', 'stat-year-spending', 'stat-year-net'].map(async (id) => (await page.getByTestId(id).boundingBox()).y))
-  assert.ok(Math.abs(cardTops[0] - cardTops[1]) < 2 && cardTops[2] > cardTops[0] + 20, 'year cards sit two across')
-  assert.deepEqual((await page.locator('.rp-bars-label').allTextContents()).slice(0, 3), ['J', 'F', 'M'])
-  const yearReport = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-  assert.ok(yearReport <= 0, `the year summary is ${yearReport}px too wide`)
-  await page.screenshot({ path: `${OUT}/87-report-year-phone.png` })
-  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Month' }).click()
-  await phoneGo(page, 'Other Financials')
-  await financeTab('Debt', 'debt-tab')
-  await page.setViewportSize({ width: 1280, height: 820 })
 })
 
 await step('Other Financials: the Dashboard card shows net worth, total debt, debt-free date, savings and investments', async () => {

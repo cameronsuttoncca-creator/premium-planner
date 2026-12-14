@@ -29,7 +29,7 @@ import {
   sortAccounts,
 } from '../lib/financeOverview'
 import { GapChart } from './GapChart'
-import { PhoneFinanceHome } from './MoneyPhone'
+import { PhoneFinanceHome, PhoneRow } from './MoneyPhone'
 import { AccountForm, BalancesBar } from './AccountsEdit'
 import { AddMoneyForm, DebtControls, DebtForm, GoalForm, HoldingForm, InvestForm } from './MoneyPlans'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
@@ -513,7 +513,9 @@ function AccountsTab({ accounts, onEdit = null }) {
   const [filter, setFilter] = useState('all')
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState({ key: 'order', dir: 'asc' })
+  const narrow = useNarrowScreen()
   if (!accounts) return <Missing what="account" />
+  if (narrow) return <PhoneAccounts accounts={accounts} onEdit={onEdit} />
   const list = accounts.list
   const t = registerTotals(list)
   const counts = accountFilterCounts(list)
@@ -745,7 +747,9 @@ function Breakdown({ title, items, sum, testId, tone }) {
 }
 
 function NetWorthTab({ netWorth }) {
+  const narrow = useNarrowScreen()
   if (!netWorth) return <Missing what="net worth" />
+  if (narrow) return <PhoneNetWorth netWorth={netWorth} />
   const h = netWorth.history
   const last = h.at(-1)
   const story = netWorthStory(netWorth)
@@ -883,9 +887,26 @@ function PayoffBars({ plan }) {
 
 function DebtTab({ debt, today, plans = null, actions = null }) {
   const [editing, setEditing] = useState(null)
+  const narrow = useNarrowScreen()
   if (!debt) return <Missing what="debt" />
   const s = debt.summary
   const plan = debtPayoff(debt, today)
+  const form = editing && (
+    <DebtForm
+      loan={editing === 'new' ? null : (plans?.debt.loans ?? []).find((l) => l.id === editing.id) ?? null}
+      today={today}
+      onSave={(f) => actions.saveLoan(editing === 'new' ? null : editing.id, f)}
+      onDelete={editing === 'new' ? null : () => actions.deleteLoan(editing.id)}
+      onClose={() => setEditing(null)}
+    />
+  )
+  if (narrow)
+    return (
+      <div data-testid="debt-tab">
+        <PhoneDebt debt={debt} actions={actions} onAdd={() => setEditing('new')} onEdit={setEditing} />
+        {form}
+      </div>
+    )
   const sub = [
     s.monthsLeft && `${s.monthsLeft} months`,
     s.strategy && `Strategy: ${s.strategy}`,
@@ -916,15 +937,7 @@ function DebtTab({ debt, today, plans = null, actions = null }) {
           </button>
         </div>
       )}
-      {editing && (
-        <DebtForm
-          loan={editing === 'new' ? null : (plans?.debt.loans ?? []).find((l) => l.id === editing.id) ?? null}
-          today={today}
-          onSave={(f) => actions.saveLoan(editing === 'new' ? null : editing.id, f)}
-          onDelete={editing === 'new' ? null : () => actions.deleteLoan(editing.id)}
-          onClose={() => setEditing(null)}
-        />
-      )}
+      {form}
 
       {debt.debts.length === 0 ? (
         <p className="bl-muted">{actions ? 'No loans with a balance. Nice!' : 'No debts listed. Nice!'}</p>
@@ -1119,10 +1132,40 @@ function GoalCard({ g, onEdit, onAddMoney }) {
 function GoalsTab({ goals, actions = null, today, accounts = [] }) {
   const [editing, setEditing] = useState(null) // a goal, or 'new'
   const [adding, setAdding] = useState(null)
+  const narrow = useNarrowScreen()
   if (!goals && !actions) return <Missing what="goals" />
   goals = goals ?? { items: [], target: 0, saved: 0 }
   const board = goalBoard(goals)
   const n = goals.items.length
+  const forms = (
+    <>
+      {editing && (
+        <GoalForm
+          goal={editing === 'new' ? null : editing}
+          accounts={accounts}
+          today={today}
+          onSave={(f) => actions.saveGoal(editing === 'new' ? null : editing.id, f)}
+          onDelete={() => actions.deleteGoal(editing.id)}
+          onClose={() => setEditing(null)}
+        />
+      )}
+      {adding && <AddMoneyForm goal={adding} onSave={(n) => actions.addToGoal(adding.id, n)} onClose={() => setAdding(null)} />}
+    </>
+  )
+  if (narrow)
+    return (
+      <div data-testid="goals-tab">
+        <PhoneGoals
+          goals={goals}
+          board={board}
+          actions={actions}
+          onAdd={() => setEditing('new')}
+          onEdit={actions ? setEditing : null}
+          onAddMoney={actions ? setAdding : null}
+        />
+        {forms}
+      </div>
+    )
   return (
     <div data-testid="goals-tab">
       <div className="of-board-head">
@@ -1140,17 +1183,7 @@ function GoalsTab({ goals, actions = null, today, accounts = [] }) {
           <p className="bl-muted">Grouped by the Status column in your sheet</p>
         )}
       </div>
-      {editing && (
-        <GoalForm
-          goal={editing === 'new' ? null : editing}
-          accounts={accounts}
-          today={today}
-          onSave={(f) => actions.saveGoal(editing === 'new' ? null : editing.id, f)}
-          onDelete={() => actions.deleteGoal(editing.id)}
-          onClose={() => setEditing(null)}
-        />
-      )}
-      {adding && <AddMoneyForm goal={adding} onSave={(n) => actions.addToGoal(adding.id, n)} onClose={() => setAdding(null)} />}
+      {forms}
       <div className="of-board" data-testid="goals-board">
         {board.map((c) => (
           <section key={c.state} className={`of-board-col is-${c.state}`} aria-labelledby={`goals-col-${c.state}`} data-testid={`goals-col-${c.state}`}>
@@ -1414,5 +1447,220 @@ export function MoneyInsights({ budget }) {
         </>
       )}
     </div>
+  )
+}
+
+// ---------- Step 108 (design OP1): the phone's inner pages ----------
+// Every page: one number in a plain card, then two-line rows grouped by kind. No tables, tabs or charts.
+
+function PhoneNumCard({ eyebrow, value, valueTestId, sub, children, testId }) {
+  return (
+    <section className="card of-ph-card" aria-label={eyebrow} data-testid={testId}>
+      <span className="phone-eyebrow">{eyebrow}</span>
+      <p className="phone-big" data-testid={valueTestId}>
+        {value}
+      </p>
+      {sub && <p className="of-ph-sub">{sub}</p>}
+      {children}
+    </section>
+  )
+}
+
+function PhoneAccounts({ accounts, onEdit }) {
+  const list = accounts.list
+  const t = registerTotals(list)
+  const groups = registerGroups(sortAccounts(list, 'order', 'asc', accounts.cardOfMonth))
+  return (
+    <div data-testid="accounts-tab">
+      <PhoneNumCard eyebrow="Net worth" value={money(t.net)} valueTestId="reg-net" sub={`${whole(t.own)} own · ${whole(t.owe)} owe`} />
+      {groups.map((g) => (
+        <section key={g.id} data-testid={`account-group-${g.id}`} aria-label={g.title}>
+          <h2 className="phone-group-title">
+            {g.title} · {g.owed && g.subtotal ? '−' : ''}
+            {whole(g.subtotal)}
+          </h2>
+          <ul className="phone-list">
+            {g.rows.map((a) => {
+              const owed = isOwed(a)
+              const stale = a.daysSince != null && a.daysSince > STALE_DAYS
+              const sub = [a.limit != null ? `${a.used ?? 0}% of ${whole(a.limit)} used` : a.institution, daysAgo(a.daysSince) !== '—' && `updated ${daysAgo(a.daysSince).toLowerCase()}`]
+                .filter(Boolean)
+                .join(' · ')
+              return (
+                <li key={a.id ?? a.name} data-testid="account-row">
+                  <PhoneRow
+                    title={
+                      <>
+                        {a.name}
+                        {a.name === accounts.cardOfMonth && (
+                          <span className="card-of-month" data-testid="card-of-month">
+                            Card of the month
+                          </span>
+                        )}
+                      </>
+                    }
+                    sub={sub || null}
+                    subTone={stale ? 'warn' : null}
+                    num={a.balance == null ? (owed ? formatMoney(0) : '—') : `${owed && a.balance ? '−' : ''}${formatMoney(a.balance)}`}
+                    numTone={owed && a.balance ? 'neg' : null}
+                    onClick={onEdit ? () => onEdit(a) : null}
+                  />
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      ))}
+    </div>
+  )
+}
+
+const PHONE_MONTHS = 12
+
+function PhoneNetWorth({ netWorth }) {
+  const h = netWorth.history
+  const last = h.at(-1)
+  const story = netWorthStory(netWorth)
+  return (
+    <div data-testid="networth-tab">
+      <PhoneNumCard
+        eyebrow={last ? `Net worth · ${last.month}` : 'Net worth'}
+        value={money(netWorth.netWorth)}
+        valueTestId="stat-net-worth"
+        sub={
+          <>
+            <span data-testid="stat-assets">{whole(netWorth.assets)}</span> own · <span data-testid="stat-liabilities">{whole(netWorth.liabilities)}</span> owe
+            {netWorth.ratio != null ? ` · ${netWorth.ratio}% debt to assets` : ''}
+          </>
+        }
+      >
+        {story[0] && (
+          <p className="of-ph-note" data-testid="networth-story">
+            {story[0]}
+          </p>
+        )}
+      </PhoneNumCard>
+      {h.length > 0 && (
+        <>
+          <h2 className="phone-group-title">Month by month</h2>
+          <ul className="phone-list" data-testid="networth-months">
+            {[...h]
+              .reverse()
+              .slice(0, PHONE_MONTHS)
+              .map((m) => (
+                <li key={m.month}>
+                  <PhoneRow
+                    title={m.month}
+                    sub={`${whole(m.assets)} own · ${whole(m.liabilities)} owe`}
+                    num={money(m.netWorth)}
+                    numSub={m.change == null ? null : signed(m.change)}
+                    numTone={m.change == null ? null : m.change < 0 ? 'neg' : 'pos'}
+                  />
+                </li>
+              ))}
+          </ul>
+          {h.length > PHONE_MONTHS && <p className="phone-note">Earlier months and the chart are on the computer.</p>}
+        </>
+      )}
+    </div>
+  )
+}
+
+function PhoneDebt({ debt, actions, onAdd, onEdit }) {
+  const s = debt.summary
+  return (
+    <>
+      <PhoneNumCard
+        eyebrow="Debt-free"
+        value={s.debtFreeDate ?? '—'}
+        valueTestId="stat-debt-free"
+        sub={
+          <>
+            <span data-testid="stat-total-debt">{money(s.totalDebt)}</span> left
+            {s.monthlyPayment != null && (
+              <>
+                {' · '}
+                <span data-testid="stat-monthly">{whole(s.monthlyPayment)}</span> a month
+              </>
+            )}
+            {s.projectedInterest != null && ` · ${whole(s.projectedInterest)} interest left`}
+          </>
+        }
+      />
+      {debt.debts.length === 0 ? (
+        <p className="phone-note">{actions ? 'No loans with a balance. Nice!' : 'No debts listed. Nice!'}</p>
+      ) : (
+        <>
+          <h2 className="phone-group-title">In the order they get paid</h2>
+          <ul className="phone-list" data-testid="debt-list">
+            {debt.debts.map((d) => (
+              <li key={d.id ?? d.name} data-testid="debt-card" aria-label={d.name}>
+                <PhoneRow
+                  title={`${d.priority != null ? `${d.priority}. ` : ''}${d.name}`}
+                  sub={[d.apr != null ? `${d.apr}%` : actions && 'Add rate & minimum', d.payment != null && `${whole(d.payment)} a month`].filter(Boolean).join(' · ') || null}
+                  num={money(d.balance)}
+                  numSub={d.payoffDate ?? null}
+                  onClick={actions ? () => onEdit(d) : null}
+                />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {actions && (
+        <>
+          <DebtControls debt={debt} onPlan={actions.setDebtPlan} />
+          <button type="button" className="button button-ghost of-ph-add" onClick={onAdd} data-testid="debt-add">
+            ＋ Add a debt
+          </button>
+        </>
+      )}
+    </>
+  )
+}
+
+function PhoneGoals({ goals, board, actions, onAdd, onEdit, onAddMoney }) {
+  return (
+    <>
+      <PhoneNumCard
+        eyebrow={`Goals · ${goals.items.length}`}
+        value={whole(goals.saved ?? 0)}
+        sub={`saved of ${whole(goals.target ?? 0)}${goals.percent != null ? ` · ${goals.percent}%` : ''}`}
+      >
+        {actions && (
+          <button type="button" className="button button-primary of-ph-add" onClick={onAdd}>
+            ＋ Add a goal
+          </button>
+        )}
+      </PhoneNumCard>
+      {board
+        .filter((c) => c.goals.length > 0)
+        .map((c) => (
+          <section key={c.state} data-testid={`goals-col-${c.state}`} aria-label={c.title}>
+            <h2 className="phone-group-title">
+              {c.title} · {c.goals.length}
+            </h2>
+            <ul className="phone-list">
+              {c.goals.map((g) => (
+                <li key={g.id ?? g.name} data-testid="goal-card" className="of-ph-goal">
+                  <PhoneRow
+                    title={g.name}
+                    sub={[`${whole(g.current ?? 0)} of ${whole(g.target)}`, g.targetDate, g.account].filter(Boolean).join(' · ')}
+                    num={g.pct != null ? `${g.pct}%` : null}
+                    numTone={g.state === 'behind' ? 'neg' : g.state === 'reached' ? 'pos' : null}
+                    onClick={onEdit ? () => onEdit(g) : null}
+                  />
+                  {onAddMoney && g.manual && (
+                    <button type="button" className="text-button of-ph-money" onClick={() => onAddMoney(g)} aria-label={`Add money to ${g.name}`}>
+                      ＋ Add money
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      {goals.items.length === 0 && <p className="phone-note">No goals yet.</p>}
+    </>
   )
 }

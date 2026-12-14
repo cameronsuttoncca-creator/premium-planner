@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { budgetLines, monthFigures, monthScoreboard, yearFigures, yearMonths } from './reportView'
+import { budgetLines, monthFigures, monthScoreboard, phoneYear, yearFigures, yearMonths } from './reportView'
 
 const report = {
   month: 'November 2026',
@@ -142,5 +142,27 @@ describe('the Year view (Step 64)', () => {
     const f = yearFigures({ ...annual, compare: null })
     expect(f).toMatchObject({ income: 3005, spending: 2900, kept: 105, rate: 3.5, incomePrior: null })
     expect(yearFigures(null)).toBeNull()
+  })
+})
+
+describe('the phone Year view (Step 108, RY1)', () => {
+  it('says how the year compares with last year and picks the three biggest costs', () => {
+    const cats = grid(['This Year', 'Prior Year'], [
+      ['Rent', '$1,200', '$1,200'],
+      ['Groceries', '$500', '$400'],
+      ['Gas', '$100', ''],
+      ['Shopping', '$300', '$600'],
+      ['Total', '$2,100', '$2,200'],
+    ])
+    const y = phoneYear({ ...annual, categories: cats })
+    expect(y.inShort).toBe('You earned 50% more than last year and spent 16% more than last year, so you kept more. March was the only month you spent more than came in.')
+    expect(y.top).toEqual([
+      { name: 'Rent', amount: 1200, change: 0 },
+      { name: 'Groceries', amount: 500, change: 25 },
+      { name: 'Shopping', amount: 300, change: -50 },
+    ])
+    expect(y.incomeChange).toBe(50)
+    expect(phoneYear({ ...annual, compare: null }).inShort).toBe('March was the only month you spent more than came in.')
+    expect(phoneYear(null)).toBeNull()
   })
 })

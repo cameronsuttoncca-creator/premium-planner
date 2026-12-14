@@ -31,6 +31,9 @@ import {
   groupTrips,
   nextTrip,
   placesSummary,
+  placeLinks,
+  regionOf,
+  US_STATES,
   tripCostBar,
   tripCountdown,
   tripDays,
@@ -87,6 +90,7 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, name = 
   const today = todayKey(now);
   const narrow = useNarrowScreen();
   const [tab, setTab] = useState("trips");
+  const [placesStart, setPlacesStart] = useState(null); // Step 108: which list the phone's Places opens on
   const [tripForm, setTripForm] = useState(startAdding ? {} : null); // null | {} | { trip }
   const [toDelete, setToDelete] = useState(null); // { kind, id, name }
   const [itineraryId, setItineraryId] = useState(null); // Step 86: the trip whose itinerary is open
@@ -172,19 +176,26 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, name = 
         ))}
       </div>}
 
-      {narrow && tab === "places" && (
-        <button type="button" className="button button-ghost button-small note-back" onClick={() => setTab("trips")}>
-          <span aria-hidden="true">‹</span> Travel
-        </button>
-      )}
-      {narrow && tab === "trips" ? (
+      {narrow && tab === "places" ? (
+        <PhonePlaces
+          key={placesStart ?? "home"}
+          travel={travel}
+          actions={actions}
+          start={placesStart}
+          onExit={() => setTab("trips")}
+          onPlan={(trip) => setItineraryId(trip.id)}
+        />
+      ) : narrow && tab === "trips" ? (
         <PhoneTravel
           travel={travel}
           today={today}
           next={next}
           onPlan={(trip) => setItineraryId(trip.id)}
           onNew={() => setTripForm({})}
-          onPlaces={() => setTab("places")}
+          onPlaces={(list = null) => {
+            setPlacesStart(list);
+            setTab("places");
+          }}
           onToggleGoal={actions.toggleItem}
           onOpenBucket={onOpenBucket}
         />
@@ -413,19 +424,19 @@ function PhoneTravel({ travel, today, next, onPlan, onNew, onPlaces, onToggleGoa
 
       <div className="phone-group-head">
         <GroupTitle>Places</GroupTitle>
-        <button type="button" className="text-button phone-group-link" onClick={onPlaces}>
+        <button type="button" className="text-button phone-group-link" onClick={() => onPlaces()}>
           Places ›
         </button>
       </div>
       <Rows label="Places" testId="trip-phone-places">
-        <PhoneRow title="U.S. states" num={`${p.states} of 50`} onClick={onPlaces} chevron={false} />
+        <PhoneRow title="U.S. states" num={`${p.states} of 50`} onClick={() => onPlaces("states")} chevron={false} />
         <PhoneRow
           title="Countries"
           num={`${p.countries}${p.territories ? ` + ${plural(p.territories, "territory", "territories")}` : ""}`}
-          onClick={onPlaces}
+          onClick={() => onPlaces("countries")}
           chevron={false}
         />
-        <PhoneRow title="Continents" num={`${p.continents.length} of 7`} onClick={onPlaces} chevron={false} />
+        <PhoneRow title="Continents" num={`${p.continents.length} of 7`} onClick={() => onPlaces("continents")} chevron={false} />
       </Rows>
 
       <div className="phone-group-head">
@@ -1601,3 +1612,344 @@ function describeTrip(t) {
     .filter(Boolean)
     .join(" · ");
 }
+
+// ---------- Step 108 (design PL2): the phone's Places ----------
+// Three numbers, then States, Countries and Continents as rows with rings; each opens its list, and
+// each place opens its own page with the trips and bucket list goals there.
+
+const PLACE_LISTS = { states: "U.S. states", countries: "Countries", continents: "Continents" };
+
+function RingRow({ pct, title, sub, onClick, testId }) {
+  return (
+    <button type="button" className="phone-row pl-ring-row" onClick={onClick} data-testid={testId}>
+      <Ring pct={pct} size={38} stroke={4} />
+      <span className="phone-row-text">
+        <span className="phone-row-title">{title}</span>
+        <span className="phone-row-sub">{sub}</span>
+      </span>
+      <span className="phone-row-chevron" aria-hidden="true">
+        ›
+      </span>
+    </button>
+  );
+}
+
+function PhonePlaces({ travel, actions, start = null, onExit, onPlan }) {
+  const { places } = travel;
+  const [list, setList] = useState(start); // null | 'states' | 'countries' | 'continents'
+  const [place, setPlace] = useState(null); // { kind, name, from }
+  const [adding, setAdding] = useState(false);
+  const s = placesSummary(places);
+  const regions = regionProgress(places.states);
+  const continents = continentCounts(places.countries);
+  const open = (kind, name) => setPlace({ kind, name });
+  const back = place
+    ? () => setPlace(null)
+    : list
+      ? () => setList(null)
+      : onExit;
+  const backLabel = place ? (list ? PLACE_LISTS[list] : "Places") : list ? "Places" : "Travel";
+  const title = place ? place.name : list ? PLACE_LISTS[list] : "Places";
+  const countryLabel = `${s.countries}${s.territories ? ` + ${plural(s.territories, "territory", "territories")}` : ""}`;
+
+  let body;
+  if (place) {
+    const links = placeLinks(place.kind, place.name, { trips: travel.trips, bucket: travel.bucket, countries: places.countries });
+    const country = place.kind === "country" && places.countries.find((c) => c.name === place.name);
+    const inContinent = place.kind === "continent" ? places.countries.filter((c) => c.continent === place.name) : [];
+    const been = place.kind === "state" ? places.states.includes(place.name) : place.kind === "country" ? Boolean(country) : inContinent.length > 0;
+    body = (
+      <div data-testid="place-page">
+        <p className="pl-place-sub" data-testid="place-page-sub">
+          {place.kind === "state"
+            ? `U.S. state · ${regionOf(place.name) ?? ""} · ${been ? "Visited" : "Not visited yet"}`
+            : place.kind === "country"
+              ? `${country?.territory ? "Territory" : "Country"} · ${country?.continent ?? ""}`
+              : been
+                ? `Continent · ${plural(inContinent.length, "place")} visited`
+                : "Continent · still to go"}
+        </p>
+        {place.kind === "continent" && inContinent.length > 0 && (
+          <>
+            <GroupTitle>Countries you&apos;ve been to</GroupTitle>
+            <Rows label={`Countries in ${place.name}`}>
+              {inContinent.map((c) => (
+                <PhoneRow key={c.name} title={c.name} sub={c.territory ? "Territory" : null} onClick={() => open("country", c.name)} />
+              ))}
+            </Rows>
+          </>
+        )}
+        <GroupTitle>Trips there</GroupTitle>
+        {links.trips.length ? (
+          <Rows label="Trips there" testId="place-trips">
+            {links.trips.map((t) => (
+              <PhoneRow key={t.id} title={t.name} sub={tripDates(t)} onClick={() => onPlan(t)} />
+            ))}
+          </Rows>
+        ) : (
+          <p className="phone-empty">No trips mention {place.name} yet.</p>
+        )}
+        <GroupTitle>Bucket list goals there</GroupTitle>
+        {links.goals.length ? (
+          <Rows label="Bucket list goals there" testId="place-goals">
+            {links.goals.map((g) => (
+              <PhoneRow key={g.id} title={g.title} sub={g.status === "done" ? "Done" : label(BUCKET_STATUSES, g.status)} chevron={false} />
+            ))}
+          </Rows>
+        ) : (
+          <p className="phone-empty">No bucket list goals mention {place.name}.</p>
+        )}
+        {place.kind === "state" && (
+          <button
+            type="button"
+            className={`button ${been ? "button-ghost" : "button-primary"} pl-wide`}
+            onClick={() => actions.toggleState(place.name)}
+          >
+            {been ? "Mark as not visited" : "Mark as visited"}
+          </button>
+        )}
+        {place.kind === "country" && country && (
+          <button
+            type="button"
+            className="button button-ghost pl-wide"
+            onClick={() => {
+              actions.removeCountry(place.name);
+              setPlace(null);
+            }}
+          >
+            Mark as not visited
+          </button>
+        )}
+      </div>
+    );
+  } else if (list === "states") {
+    const left = regions.flatMap((r) => r.left);
+    body = (
+      <div data-testid="places-phone-states">
+        {regions
+          .filter((r) => r.been.length)
+          .map((r) => (
+            <section key={r.name} aria-label={r.name}>
+              <GroupTitle>
+                {r.name} · {r.been.length} of {r.total}
+              </GroupTitle>
+              <Rows label={r.name}>
+                {r.been.map((st) => (
+                  <PhoneRow key={st} title={st} onClick={() => open("state", st)} />
+                ))}
+              </Rows>
+            </section>
+          ))}
+        {s.states === 0 && <p className="phone-empty">No states yet.</p>}
+        {left.length > 0 && (
+          <label className="field pl-mark">
+            <span>Mark another state as visited · {left.length} to go</span>
+            <select value="" onChange={(e) => e.target.value && actions.toggleState(e.target.value)} aria-label="Mark a state as visited">
+              <option value="">Choose a state…</option>
+              {[...left].sort().map((st) => (
+                <option key={st} value={st}>
+                  {st}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+    );
+  } else if (list === "countries") {
+    body = (
+      <div data-testid="places-phone-countries">
+        {continents
+          .filter((c) => c.countries + c.territories > 0)
+          .map((c) => (
+            <section key={c.name} aria-label={c.name}>
+              <GroupTitle>{c.name}</GroupTitle>
+              <Rows label={c.name}>
+                {places.countries
+                  .filter((x) => x.continent === c.name)
+                  .map((x) => (
+                    <PhoneRow key={x.name} title={x.name} sub={x.territory ? "Territory" : null} onClick={() => open("country", x.name)} />
+                  ))}
+              </Rows>
+            </section>
+          ))}
+        {places.countries.length === 0 && <p className="phone-empty">No countries yet.</p>}
+        <PlaceAdd places={places} actions={actions} kind="country" />
+      </div>
+    );
+  } else if (list === "continents") {
+    body = (
+      <Rows label="Continents" testId="places-phone-continents">
+        {continents.map((c) => {
+          const n = c.countries + c.territories;
+          return (
+            <PhoneRow
+              key={c.name}
+              title={c.name}
+              sub={n ? plural(n, "place") : "Still to go"}
+              subTone={n ? null : "muted"}
+              onClick={() => open("continent", c.name)}
+            />
+          );
+        })}
+      </Rows>
+    );
+  } else {
+    const recent = places.countries.slice(-3).reverse();
+    body = (
+      <div data-testid="places-phone">
+        <section className="phone-summary pl-summary" aria-label="Where you've been">
+          <span className="phone-eyebrow">Where you&apos;ve been</span>
+          <dl className="pl-nums">
+            <div>
+              <dt>states</dt>
+              <dd data-testid="stat-states">{s.states}</dd>
+            </div>
+            <div>
+              <dt>countries</dt>
+              <dd data-testid="stat-countries">{s.countries}</dd>
+            </div>
+            <div>
+              <dt>continents</dt>
+              <dd data-testid="stat-continents">{s.continents.length}</dd>
+            </div>
+          </dl>
+        </section>
+        <ul className="phone-list" aria-label="Places" data-testid="places-phone-rows">
+          <li>
+            <RingRow pct={Math.round((s.states / 50) * 100)} title="U.S. states" sub={`${s.states} of 50 · ${50 - s.states} to go`} onClick={() => setList("states")} testId="places-row-states" />
+          </li>
+          <li>
+            <RingRow
+              pct={Math.round((s.countries / SOVEREIGN_COUNTRIES) * 100)}
+              title="Countries"
+              sub={`${countryLabel} of ${SOVEREIGN_COUNTRIES}`}
+              onClick={() => setList("countries")}
+              testId="places-row-countries"
+            />
+          </li>
+          <li>
+            <RingRow
+              pct={Math.round((s.continents.length / 7) * 100)}
+              title="Continents"
+              sub={`${s.continents.length} of 7 · ${7 - s.continents.length} to go`}
+              onClick={() => setList("continents")}
+              testId="places-row-continents"
+            />
+          </li>
+        </ul>
+        {recent.length > 0 && (
+          <>
+            <GroupTitle>Recently added</GroupTitle>
+            <Rows label="Recently added" testId="places-recent">
+              {recent.map((c) => (
+                <PhoneRow key={c.name} title={c.name} sub={c.territory ? `Territory · ${c.continent}` : c.continent} onClick={() => open("country", c.name)} />
+              ))}
+            </Rows>
+          </>
+        )}
+        {adding ? (
+          <PlaceAdd places={places} actions={actions} onDone={() => setAdding(false)} />
+        ) : (
+          <button type="button" className="button button-ghost pl-wide" onClick={() => setAdding(true)} data-testid="places-add">
+            <PlusIcon size={14} /> Add a place
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="pl-phone">
+      <button type="button" className="button button-ghost button-small note-back" onClick={back}>
+        <span aria-hidden="true">‹</span> {backLabel}
+      </button>
+      <h2 className="pl-title">{title}</h2>
+      {body}
+    </div>
+  );
+}
+
+/** Add a country (or, from the Places home, a state). */
+function PlaceAdd({ places, actions, kind: fixed = null, onDone = null }) {
+  const [kind, setKind] = useState(fixed ?? "state");
+  const [name, setName] = useState("");
+  const [continent, setContinent] = useState(CONTINENTS[0]);
+  const [territory, setTerritory] = useState(false);
+  const [error, setError] = useState("");
+  const left = US_STATES_LEFT(places);
+  const submit = (e) => {
+    e.preventDefault();
+    if (kind === "state") {
+      if (!name) return setError("Choose a state.");
+      actions.toggleState(name);
+    } else {
+      if (!name.trim()) return setError("Type a country name.");
+      if (places.countries.some((c) => c.name.toLowerCase() === name.trim().toLowerCase())) return setError(`${name.trim()} is already on your list.`);
+      actions.addCountry({ name, continent, territory });
+    }
+    setName("");
+    setTerritory(false);
+    setError("");
+    onDone?.();
+  };
+  return (
+    <form className="card pl-add" onSubmit={submit} noValidate data-testid="place-add">
+      {!fixed && (
+        <div className="phone-tabs" role="group" aria-label="Kind of place">
+          {[
+            ["state", "U.S. state"],
+            ["country", "Country"],
+          ].map(([id, text]) => (
+            <button key={id} type="button" className={kind === id ? "is-active" : ""} aria-pressed={kind === id} onClick={() => (setKind(id), setName(""), setError(""))}>
+              {text}
+            </button>
+          ))}
+        </div>
+      )}
+      {kind === "state" ? (
+        <select value={name} onChange={(e) => (setName(e.target.value), setError(""))} aria-label="State visited">
+          <option value="">Choose a state…</option>
+          {left.map((st) => (
+            <option key={st} value={st}>
+              {st}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <>
+          <input type="text" value={name} onChange={(e) => (setName(e.target.value), setError(""))} placeholder="Country visited" aria-label="Country visited" maxLength={80} />
+          <div className="pl-add-row">
+            <select value={continent} onChange={(e) => setContinent(e.target.value)} aria-label="Continent">
+              {CONTINENTS.map((k) => (
+                <option key={k} value={k}>
+                  {k}
+                </option>
+              ))}
+            </select>
+            <label className="checkbox-inline">
+              <input type="checkbox" checked={territory} onChange={(e) => setTerritory(e.target.checked)} /> Territory
+            </label>
+          </div>
+        </>
+      )}
+      {error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="pl-add-row">
+        <button type="submit" className="button button-primary">
+          Add
+        </button>
+        {onDone && (
+          <button type="button" className="button button-ghost" onClick={onDone}>
+            Cancel
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+const US_STATES_LEFT = (places) => US_STATES.filter((s) => !places.states.includes(s));

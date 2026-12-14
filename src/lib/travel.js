@@ -528,3 +528,25 @@ export function otherTrips(trips, next, pastLimit = 3) {
   const { upcoming, past } = groupTrips(trips)
   return [...upcoming.filter((t) => t.id !== next?.id), ...past.slice(0, pastLimit)]
 }
+
+// ---------- Step 108 (PL2): each place's own page on the phone ----------
+
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/**
+ * The trips and bucket list goals that mention a place. A state or country matches by its name in
+ * the trip's destination or name, or the goal's location or title; a continent matches its own name
+ * and the names of the countries you've marked in it.
+ */
+export function placeLinks(kind, name, { trips = [], bucket = [], countries = [] } = {}) {
+  const names = [name, ...(kind === 'continent' ? countries.filter((c) => c.continent === name).map((c) => c.name) : [])]
+  const res = names.filter(Boolean).map((n) => new RegExp(`(^|[^a-z])${escapeRe(n.toLowerCase())}([^a-z]|$)`))
+  const has = (...texts) => texts.some((t) => typeof t === 'string' && res.some((re) => re.test(t.toLowerCase())))
+  return {
+    trips: trips.filter((t) => has(t.destination, t.name)),
+    goals: bucket.filter((b) => has(b.location, b.title)),
+  }
+}
+
+/** Which U.S. region a state is in ("South"), or null. */
+export const regionOf = (state) => US_REGIONS.find((r) => r.states.includes(state))?.name ?? null

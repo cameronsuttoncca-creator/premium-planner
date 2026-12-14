@@ -15010,7 +15010,8 @@ span.of-card-title {
    overall ring, then one card per category with its own ring
    ========================================================================== */
 
-.bucket-view {
+.bucket-view,
+.pl-phone {
   --b-serif: var(--font-serif, var(--font));
   --b-track: var(--surface-2);
   --b-ink: var(--text);
@@ -15022,7 +15023,8 @@ span.of-card-title {
   font-variant-numeric: tabular-nums lining-nums;
 }
 
-:root[data-look='wealth'] .bucket-view {
+:root[data-look='wealth'] .bucket-view,
+:root[data-look='wealth'] .pl-phone {
   --b-track: #ece5d6;
   --c0: #9b2c2c;
   --c1: #14213d;
@@ -24347,4 +24349,363 @@ button.rp-check-foot {
   width: 100%;
   height: 100%;
   margin: 0;
+}
+
+/* ---------- Step 108: phone Budget Year (BY1) and Report Year (RY1) ---------- */
+.by-phone-head {
+  padding: 14px 16px;
+  margin-bottom: 10px;
+}
+.by-phone-big {
+  font-size: 30px;
+  font-weight: 650;
+  margin: 2px 0;
+  color: var(--d-ink, var(--text));
+}
+.by-phone-sub,
+.by-phone-note {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.by-phone-note {
+  text-align: center;
+  margin-top: 6px;
+}
+.by-phone-months {
+  list-style: none;
+  padding: 2px 14px;
+  margin: 0;
+}
+.by-phone-months li + li {
+  border-top: 1px solid var(--border);
+}
+.by-pm-row {
+  display: grid;
+  grid-template-columns: 38px 1fr 84px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 0;
+  background: none;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+.by-pm-name {
+  font-weight: 600;
+}
+.by-pm-track {
+  display: flex;
+  height: 8px;
+}
+.by-pm-track.is-neg {
+  justify-content: flex-end;
+}
+.by-pm-track i {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--d-pos, #2f6b4f);
+}
+.by-pm-track i.is-neg {
+  background: var(--d-neg, #b4232f);
+}
+.by-pm-track i.is-now {
+  opacity: 0.45;
+}
+.by-pm-val {
+  text-align: right;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.by-pm-val.is-neg {
+  color: var(--d-neg, #b4232f);
+}
+.rp-phone-year .rp-year-cards {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.rp-in-short p {
+  font-size: 14px;
+  line-height: 1.45;
+  margin: 4px 0 0;
+}
+.rp-in-short,
+.rp-top-costs {
+  margin-bottom: 10px;
+}
+.rp-top-costs ul {
+  list-style: none;
+  padding: 0;
+  margin: 4px 0 0;
+}
+.rp-top-costs li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid var(--border);
+}
+.rp-top-costs li:first-child {
+  border-top: 0;
+}
+.rp-top-costs small {
+  margin-left: 8px;
+  font-size: 12px;
+}
+.rp-top-costs small.is-up {
+  color: var(--d-neg, #b4232f);
+}
+.rp-top-costs small.is-down {
+  color: var(--d-pos, #2f6b4f);
+}
+
+/* Step 108 (OP1): the phone's Other Financials inner pages: a plain number card, then rows. */
+.of-ph-card {
+  padding: 14px 16px;
+  margin-bottom: 4px;
+}
+.of-ph-card .phone-big {
+  color: var(--d-ink, var(--text));
+}
+.of-ph-sub {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  font-size: 13.5px;
+}
+.of-ph-note {
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 13.5px;
+}
+.of-ph-add {
+  width: 100%;
+  justify-content: center;
+  margin-top: 12px;
+}
+.of-ph-goal {
+  display: flex;
+  flex-direction: column;
+}
+.of-ph-money {
+  align-self: flex-start;
+  margin: -4px 0 8px 16px;
+  font-size: 13px;
+}
+.of-view .phone-row-title .card-of-month {
+  margin-left: 6px;
+}
+.phone-row-sub.is-warn {
+  color: var(--gold-text, var(--accent));
+}
+
+/* Step 108 (PL2): the phone's Places */
+.pl-phone .note-back {
+  margin-bottom: 4px;
+}
+.pl-title {
+  margin: 0 0 10px;
+  font-family: var(--font-display, inherit);
+  font-size: 22px;
+  font-weight: 600;
+}
+.pl-summary {
+  margin-bottom: 12px;
+}
+.pl-nums {
+  display: flex;
+  gap: 26px;
+  margin: 6px 0 0;
+}
+.pl-nums div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.pl-nums dd {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.pl-nums dt {
+  color: #c9cfdb;
+  font-size: 12.5px;
+}
+.pl-ring-row {
+  gap: 12px;
+}
+.pl-ring-row .bucket-ring {
+  flex: none;
+}
+.pl-wide {
+  display: flex;
+  width: 100%;
+  justify-content: center;
+  margin-top: 14px;
+}
+.pl-place-sub {
+  margin: -6px 0 4px;
+  color: var(--text-muted);
+  font-size: 13.5px;
+}
+.pl-mark,
+.pl-add {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+.pl-add {
+  padding: 14px;
+}
+.pl-add select,
+.pl-add input[type='text'],
+.pl-mark select {
+  width: 100%;
+  min-height: 42px;
+}
+.pl-add-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Step 108 (DB1): the computer Budget page as a plain ledger */
+.bd-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 18px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(20, 33, 61, 0.05);
+}
+.bd-strip > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 18px;
+  border-left: 1px solid var(--border);
+}
+.bd-strip > div:first-child {
+  border-left: 0;
+}
+.bd-strip-label {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.bd-strip b {
+  color: var(--d-ink, var(--text));
+  font-size: 24px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.bd-strip small {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+.bd-strip .is-bad,
+.bd-ledger .is-bad {
+  color: var(--danger);
+}
+.bd-card {
+  margin-bottom: 18px;
+  padding: 6px 18px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(20, 33, 61, 0.05);
+}
+.bd-card-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 8px 0 4px;
+  font-size: 15px;
+  font-weight: 650;
+}
+.bd-card-title small {
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.bd-card-title .bd-cal-link {
+  margin-left: auto;
+}
+.bd-card .bd-bills {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+.bd-ledger {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+.bd-ledger th,
+.bd-ledger td {
+  padding: 9px 8px;
+  border-top: 1px solid var(--border);
+  text-align: left;
+}
+.bd-ledger thead th {
+  border-top: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.bd-ledger th:first-child,
+.bd-ledger td:first-child {
+  padding-left: 0;
+}
+.bd-ledger .num {
+  text-align: right;
+  white-space: nowrap;
+}
+.bd-ledger tbody th {
+  font-weight: 600;
+}
+.bd-ledger tbody th .bd-tag {
+  margin-left: 8px;
+}
+.bd-ledger-bar {
+  width: 22%;
+}
+.bd-ledger tfoot th,
+.bd-ledger tfoot td {
+  border-top: 1.5px solid var(--border-strong);
+  font-weight: 650;
+}
+.bd-meter.is-over i {
+  background: var(--danger);
+}
+.bd-meter.is-near i,
+.bd-meter.is-unbudgeted i {
+  background: var(--gold, #c9a45c);
+}
+.bd-np-line {
+  margin: 0 0 10px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.bd.is-ledger .bd-rail-card {
+  border-radius: 6px;
+}
+.bd-ledger .bd-meter {
+  display: block;
+}
+.bd.is-ledger .bd-note-card {
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+}
+.bd.is-ledger .bd-note-card p:last-child {
+  font-family: inherit;
+  font-size: 13.5px;
 }

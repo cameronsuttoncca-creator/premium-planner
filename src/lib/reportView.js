@@ -178,3 +178,43 @@ export function yearFigures(annual) {
     best,
   }
 }
+
+/**
+ * Step 108 (design RY1): the phone Year view's extras. `inShort` is one or two plain sentences
+ * comparing the year with last year; `top` is the three biggest costs ({ name, amount, change })
+ * from the "Where it went" table, where `change` is the % against last year (or null).
+ */
+export function phoneYear(annual) {
+  const f = yearFigures(annual)
+  if (!f) return null
+  const pctOf = (now, then) => (now != null && then ? Math.round(((now - then) / then) * 100) : null)
+  const inc = pctOf(f.income, f.incomePrior)
+  const sp = pctOf(f.spending, f.spendingPrior)
+  const word = (p, more, less) => (p === 0 ? 'the same as' : `${Math.abs(p)}% ${p > 0 ? more : less} than`)
+  const parts = []
+  if (inc != null && sp != null) {
+    const keptMore = f.income - f.spending > f.incomePrior - f.spendingPrior
+    parts.push(`You earned ${word(inc, 'more', 'less')} last year and spent ${word(sp, 'more', 'less')} last year, so you kept ${keptMore ? 'more' : 'less'}.`)
+  }
+  const over = yearMonths(annual).filter((m) => m.kept != null && m.kept < 0)
+  if (over.length === 1) parts.push(`${LONG_MONTH[over[0].month] ?? over[0].month} was the only month you spent more than came in.`)
+  else if (over.length > 1) parts.push(`You spent more than came in during ${over.length} months.`)
+  else if (yearMonths(annual).some((m) => m.kept != null)) parts.push('Every month so far ended with money left over.')
+  const cats = annual.categories
+  let top = []
+  if (cats?.rows?.length) {
+    const col = (re) => cats.columns.findIndex((c) => re.test(c))
+    const now = col(/this year/i)
+    const prior = col(/prior year|last year/i)
+    if (now >= 0)
+      top = cats.rows
+        .map((r) => ({ name: r.label, amount: money(r.values[now]), was: prior >= 0 ? money(r.values[prior]) : null }))
+        .filter((r) => r.amount != null && r.amount > 0 && !/^total/i.test(r.name))
+        .sort((a, b) => b.amount - a.amount)
+        .slice(0, 3)
+        .map(({ name, amount, was }) => ({ name, amount, change: pctOf(amount, was) }))
+  }
+  return { ...f, incomeChange: inc, spendingChange: sp, inShort: parts.join(' '), top }
+}
+
+const LONG_MONTH = { Jan: 'January', Feb: 'February', Mar: 'March', Apr: 'April', May: 'May', Jun: 'June', Jul: 'July', Aug: 'August', Sep: 'September', Oct: 'October', Nov: 'November', Dec: 'December' }

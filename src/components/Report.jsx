@@ -7,7 +7,7 @@ import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { formatLongDate, timeAgo } from '../lib/dates'
 import { formatMoney } from '../lib/money'
 import { keep } from '../lib/moneyTabs'
-import { monthScoreboard, yearFigures, yearMonths } from '../lib/reportView'
+import { monthScoreboard, phoneYear, yearFigures, yearMonths } from '../lib/reportView'
 import { addMonths } from '../lib/budget'
 import { appAnnual, appReport, compareWithSheet, copiedReportMonth, longMonth, startMonth } from '../lib/appReport'
 import { YearBars } from './YearBars'
@@ -501,6 +501,7 @@ function YearSummary({ annual, connected, onOpenBudget, appYear }) {
         )}
       </section>
     )
+  if (narrow) return <PhoneYearSummary annual={annual} appYear={appYear} />
   const f = yearFigures(annual)
   const months = yearMonths(annual)
   const cards = [
@@ -582,6 +583,56 @@ function YearSummary({ annual, connected, onOpenBudget, appYear }) {
         {appYear
           ? `Worked out from your transactions.${annual.copied?.length ? ' Paler months were copied from your spreadsheet.' : ''}`
           : "So far this year, from your spreadsheet's Annual Financial Summary."}
+      </p>
+    </div>
+  )
+}
+
+/** Step 108 (design RY1): on a phone, four numbers against last year, a plain "in short" line and the three biggest costs. */
+function PhoneYearSummary({ annual, appYear }) {
+  const y = phoneYear(annual)
+  const vs = (p) => (p == null ? null : `${p > 0 ? '▲' : p < 0 ? '▼' : ''} ${Math.abs(p)}% vs last year`.trim())
+  const cards = [
+    y.income != null && { id: 'stat-year-income', label: 'Came in', value: whole(y.income), sub: vs(y.incomeChange) },
+    y.spending != null && { id: 'stat-year-spending', label: 'Went out', value: whole(y.spending), sub: vs(y.spendingChange) },
+    y.kept != null && { id: 'stat-year-net', label: y.kept < 0 ? 'Short' : 'Kept', value: whole(y.kept), sub: y.rate != null ? `${y.rate.toFixed(1)}% saved` : null },
+    y.best && { id: 'stat-year-best', label: 'Best month', value: y.best.month, sub: `${whole(y.best.kept)} ${y.best.kept < 0 ? 'short' : 'kept'}` },
+  ].filter(Boolean)
+  return (
+    <div data-testid="year-summary" className="rp-phone-year">
+      <section className="rp-year-cards" aria-label="This year at a glance">
+        {cards.map((c) => (
+          <div key={c.id} className="bl-card rp-year-card" data-testid={c.id}>
+            <p className="bl-eyebrow">{c.label}</p>
+            <p className={`rp-year-value ${c.value.startsWith('−') ? 'is-neg' : ''}`}>{c.value}</p>
+            {c.sub && <p className="rp-year-sub">{c.sub}</p>}
+          </div>
+        ))}
+      </section>
+      {y.inShort && (
+        <section className="bl-card rp-in-short" data-testid="year-in-short">
+          <h2 className="rp-card-title">In short</h2>
+          <p>{y.inShort}</p>
+        </section>
+      )}
+      {y.top.length > 0 && (
+        <section className="bl-card rp-top-costs" aria-label="Biggest costs" data-testid="year-top-costs">
+          <h2 className="rp-card-title">Biggest costs</h2>
+          <ul>
+            {y.top.map((t) => (
+              <li key={t.name} data-testid="year-top-cost">
+                <span>{t.name}</span>
+                <span>
+                  <b>{whole(t.amount)}</b>
+                  {t.change != null && t.change !== 0 && <small className={t.change > 0 ? 'is-up' : 'is-down'}>{t.change > 0 ? '▲' : '▼'} {Math.abs(t.change)}%</small>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <p className="field-hint" data-testid="year-source">
+        {appYear ? 'Worked out from your transactions.' : "From your spreadsheet's Annual Financial Summary."} The month chart and full tables are on the computer.
       </p>
     </div>
   )

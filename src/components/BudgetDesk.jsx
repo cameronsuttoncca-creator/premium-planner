@@ -1,12 +1,11 @@
-// The computer Budget page for one month (Step 52), laid out like the design Cameron chose:
-// a navy "left to spend" panel with the month's plan as one bar (Step 82), everyday envelopes,
-// bills & fixed costs, categories not planned yet, and this month's spending down the right.
-// An "Envelopes | Calendar" switch shows the month as a calendar instead.
+// The computer Budget page for one month. Step 108 (design DB1, a plain ledger): a strip of four
+// numbers, everyday spending as a table, bills & fixed costs as a checklist, categories not planned
+// yet as one line, and the latest spending down the right.
 // The header row, month picker and links live in Budget.jsx (BudgetView).
 
 import { useState } from 'react'
 import { budgetMonth } from '../lib/budget'
-import { budgetHeadline, envelopes, fixedCosts, monthBar, monthPosition, notPlanned, spendingByDay, worthKnowing } from '../lib/budgetDesk'
+import { budgetHeadline, envelopes, fixedCosts, monthPosition, notPlanned, spendingByDay, worthKnowing } from '../lib/budgetDesk'
 import { money, monthName } from '../lib/dashMoney'
 import { fromDateKey } from '../lib/dates'
 import { parseAmount } from '../lib/money'
@@ -18,148 +17,108 @@ const dayLabel = (key) => {
 const shortDate = (key) => fromDateKey(key).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const TAGS = { ok: 'On track', near: 'Near limit', over: 'Over', untouched: 'Untouched', unbudgeted: 'No plan' }
 
-// ---------- The navy panel ----------
+// ---------- Step 108 (design DB1): a plain ledger ----------
 
-/** Step 82: the month's plan as one bar, with a plain sentence about everyday spending. */
-function MonthBar({ bar, name, when }) {
-  const total = Math.max(bar.total, 0.01)
-  const pace = bar.vsPace
-  return (
-    <figure className="bd-mbar" data-testid="budget-month-bar">
-      <figcaption className="bd-pace-head">
-        <span>Where {name}&apos;s {money(bar.total, true)} is going</span>
-        {when === 'current' && (
-          <span>
-            Day {bar.day} of {bar.days}
-          </span>
-        )}
-      </figcaption>
-      <div className="bd-mbar-track" role="img" aria-label={bar.parts.map((p) => `${p.label} ${money(p.value, true)}`).join(', ')}>
-        {bar.parts.map((p) =>
-          p.value > 0 ? <span key={p.key} className={`bd-mbar-part is-${p.key}`} style={{ width: `${(p.value / total) * 100}%` }} /> : null,
-        )}
-      </div>
-      <div className="bd-mbar-keys">
-        {bar.parts.map((p) => (
-          <div key={p.key} data-testid="budget-month-part">
-            <span className="bd-mbar-key">
-              <i className={`bd-mbar-dot is-${p.key}`} aria-hidden="true" />
-              {p.label}
-            </span>
-            <b>{money(p.value, true)}</b>
-          </div>
-        ))}
-      </div>
-      <p className="bd-mbar-say" data-testid="budget-month-say">
-        You&apos;ve spent <b>{money(bar.everydaySpent, true)}</b> of your <b>{money(bar.everydayPlanned, true)}</b> everyday money
-        {pace != null &&
-          (Math.abs(pace) < 1 ? (
-            <> — right on an even pace by today.</>
-          ) : (
-            <>
-              {' '}— <b className={pace > 0 ? 'is-good' : 'is-bad'}>{money(Math.abs(pace), true)} {pace > 0 ? 'less' : 'more'}</b> than an even pace by today.
-            </>
-          ))}
-        {pace == null && '.'}
-      </p>
-    </figure>
-  )
-}
-
-function Hero({ m, head, bar, pos }) {
+/** A thin strip of four numbers: left to spend, spent so far, bills still to come, and a day's money. */
+function Strip({ m, head, pos }) {
   const name = monthName(m.month)
   const over = head.left < 0
   const title = pos.when === 'past' ? (over ? `Over plan in ${name}` : `Left over in ${name}`) : over ? `Over plan in ${name}` : `Left to spend in ${name}`
   return (
-    <section className="bd-hero" aria-label={title} data-testid="budget-hero">
+    <section className="bd-strip" aria-label={title} data-testid="budget-hero">
       <div>
-        <p className="bd-eyebrow">{title}</p>
-        <p className="bd-big" data-testid="stat-remaining">
+        <span className="bd-strip-label">{title}</span>
+        <b className={over ? 'is-bad' : undefined} data-testid="stat-remaining">
           {money(Math.abs(head.left), true)}
-        </p>
-        <p className="bd-sub" data-testid="budget-hero-sub">
-          of {money(head.planned, true)} planned · {money(head.spent, true)} spent{pos.when === 'current' ? ' so far' : ''}
-        </p>
-        <div className="bd-split">
-          <div>
-            <b>{money(head.billsLeft, true)}</b>
-            <span>Bills still to come</span>
-          </div>
-          <div>
-            <b>{money(head.everydayLeft, true)}</b>
-            <span>Everyday money left</span>
-          </div>
-          {head.perDay != null && pos.when !== 'past' && (
-            <div data-testid="budget-per-day">
-              <b>{money(head.perDay)}</b>
-              <span>
-                a day for {head.daysLeft} {head.daysLeft === 1 ? 'day' : 'days'}
-              </span>
-            </div>
-          )}
-        </div>
+        </b>
+        <small data-testid="budget-hero-sub">of {money(head.planned, true)} planned</small>
       </div>
-      {pos.when === 'future' ? (
-        <p className="bd-sub bd-pace-empty">Where {name}&apos;s money is going shows here once it starts.</p>
-      ) : head.planned > 0 ? (
-        <MonthBar bar={bar} name={name} when={pos.when} />
-      ) : (
-        <p className="bd-sub bd-pace-empty">Plan your categories (Edit plan) to see where the month&apos;s money is going.</p>
-      )}
+      <div>
+        <span className="bd-strip-label">Spent{pos.when === 'current' ? ' so far' : ''}</span>
+        <b>{money(head.spent, true)}</b>
+      </div>
+      <div>
+        <span className="bd-strip-label">Bills still to come</span>
+        <b>{money(head.billsLeft, true)}</b>
+      </div>
+      <div data-testid={head.perDay != null && pos.when !== 'past' ? 'budget-per-day' : undefined}>
+        {head.perDay != null && pos.when !== 'past' ? (
+          <>
+            <span className="bd-strip-label">A day to spend</span>
+            <b>{money(head.perDay)}</b>
+            <small>
+              for {head.daysLeft} {head.daysLeft === 1 ? 'day' : 'days'}
+            </small>
+          </>
+        ) : (
+          <>
+            <span className="bd-strip-label">Everyday money left</span>
+            <b>{money(head.everydayLeft, true)}</b>
+          </>
+        )}
+      </div>
     </section>
   )
 }
 
-// ---------- Envelopes ----------
-
-function Envelope({ e, onShowCategory }) {
-  const of =
-    e.status === 'unbudgeted'
-      ? `${money(e.spent, true)} spent · no plan`
-      : e.status === 'over'
-      ? `over · ${money(e.spent, true)} of ${money(e.planned, true)}`
-      : `left of ${money(e.planned, true)} · ${e.spent > 0 ? `${money(e.spent, true)} spent` : 'nothing yet'}`
-  let foot
-  if (e.mostly)
-    foot = (
-      <>
-        Mostly: <b>{e.mostly.name}</b> ×{e.mostly.count}
-        <br />
-        {money(e.mostly.total, true)} there
-      </>
-    )
-  else if (e.last)
-    foot = (
-      <>
-        Last: <b>{e.last.description || 'No description'}</b> · {shortDate(e.last.date)}
-        <br />
-        {[e.last.notes, e.lastMonth ? `last month ${money(e.lastMonth, true)}` : ''].filter(Boolean).join(' · ') || ' '}
-      </>
-    )
-  else
-    foot = (
-      <>
-        Last month: <b>{e.lastMonth ? money(e.lastMonth, true) : 'nothing'}</b>
-        <br />
-      </>
-    )
-  const tone = e.status === 'near' || e.status === 'over' || e.status === 'unbudgeted' ? 'is-low' : ''
+/** Everyday spending as a table: plan, spent, left and a thin bar per category, with a total. */
+function EverydayTable({ envs, onShowCategory }) {
+  const sum = (k) => envs.reduce((c, e) => c + (e[k] ?? 0), 0)
+  const planned = sum('planned')
+  const spent = sum('spent')
   return (
-    <article className={`bd-env ${tone}`} data-testid="budget-envelope" data-status={e.status} aria-label={e.name}>
-      <svg className="bd-flap" viewBox="0 0 100 42" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M0 0 L50 38 L100 0" />
-      </svg>
-      <span className="bd-fill" style={{ height: `${Math.round(e.fill * 100)}%` }} aria-hidden="true" />
-      <div className="bd-env-name">
-        <button type="button" className="bd-plain" onClick={() => onShowCategory(e.name)} title="Show its transactions">
-          {e.name}
-        </button>
-        <span className={`bd-tag is-${e.status}`}>{TAGS[e.status]}</span>
-      </div>
-      <p className="bd-env-left">{e.status === 'unbudgeted' ? money(e.spent, true) : money(Math.abs(e.left), true)}</p>
-      <p className="bd-env-of">{of}</p>
-      <p className="bd-env-foot">{foot}</p>
-    </article>
+    <table className="bd-ledger" data-testid="budget-envelopes">
+      <thead>
+        <tr>
+          <th scope="col">Category</th>
+          <th scope="col" className="num">
+            Plan
+          </th>
+          <th scope="col" className="num">
+            Spent
+          </th>
+          <th scope="col" className="num">
+            Left
+          </th>
+          <th scope="col" className="bd-ledger-bar">
+            <span className="visually-hidden">Used</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {envs.map((e) => {
+          const over = e.status === 'over'
+          const used = e.planned > 0 ? Math.min(1, e.spent / e.planned) : e.spent > 0 ? 1 : 0
+          return (
+            <tr key={e.id} data-testid="budget-envelope" data-status={e.status} aria-label={e.name}>
+              <th scope="row">
+                <button type="button" className="bd-plain" onClick={() => onShowCategory(e.name)} title="Show its transactions">
+                  {e.name}
+                </button>
+                {e.status !== 'ok' && e.status !== 'untouched' && <span className={`bd-tag is-${e.status}`}>{TAGS[e.status]}</span>}
+              </th>
+              <td className="num">{e.planned > 0 ? money(e.planned, true) : '—'}</td>
+              <td className="num">{e.spent > 0 ? money(e.spent, true) : '—'}</td>
+              <td className={`num ${over ? 'is-bad' : ''}`}>{e.status === 'unbudgeted' ? '—' : `${over ? '−' : ''}${money(Math.abs(e.left), true)}`}</td>
+              <td className="bd-ledger-bar">
+                <span className={`bd-meter is-${e.status}`} aria-hidden="true">
+                  <i style={{ width: `${Math.round(used * 100)}%` }} />
+                </span>
+              </td>
+            </tr>
+          )
+        })}
+      </tbody>
+      <tfoot>
+        <tr>
+          <th scope="row">Total</th>
+          <td className="num">{money(planned, true)}</td>
+          <td className="num">{money(spent, true)}</td>
+          <td className={`num ${planned - spent < 0 ? 'is-bad' : ''}`}>{`${planned - spent < 0 ? '−' : ''}${money(Math.abs(planned - spent), true)}`}</td>
+          <td />
+        </tr>
+      </tfoot>
+    </table>
   )
 }
 
@@ -258,6 +217,35 @@ function PlanChip({ row, onSetPlanned }) {
   )
 }
 
+/** Step 108: "Not planned this month: A, B, C and 9 more · Plan one"; the chips open on demand. */
+function NotPlanned({ open, onSetPlanned, startOpen }) {
+  const [shown, setShown] = useState(startOpen)
+  if (!open.length) return null
+  const names = open.slice(0, 3).map((r) => r.name)
+  return (
+    <div className="bd-np">
+      {!shown ? (
+        <p className="bd-np-line">
+          Not planned this month: {names.join(', ')}
+          {open.length > 3 ? ` and ${open.length - 3} more` : ''} ·{' '}
+          <button type="button" className="desk-link" onClick={() => setShown(true)}>
+            Plan one
+          </button>
+        </p>
+      ) : (
+        <>
+          <p className="bd-np-line">Not planned this month · click one to give it a plan</p>
+          <div className="bd-chips" data-testid="budget-not-planned">
+            {open.map((r) => (
+              <PlanChip key={r.id} row={r} onSetPlanned={onSetPlanned} />
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
 // ---------- This month's spending ----------
 
 function SpendingRail({ days, onShowAll, note }) {
@@ -266,9 +254,9 @@ function SpendingRail({ days, onShowAll, note }) {
     <aside className="bd-rail" aria-label="This month’s spending">
       <div className="bd-rail-card">
         <h2>
-          This month’s spending
+          Latest spending
           <button type="button" className="desk-link" onClick={onShowAll} aria-label="All transactions">
-            All
+            All ›
           </button>
         </h2>
         {shown.length === 0 && <p className="dash-empty">No spending yet this month.</p>}
@@ -311,53 +299,41 @@ export function BudgetDesk({ budget, bills, month, today, onSetPlanned, onShowCa
   const m = budgetMonth(budget, month)
   const pos = monthPosition(month, today)
   const head = budgetHeadline(m, today)
-  const bar = monthBar(m, budget.transactions, today)
   const envs = envelopes(m, budget.transactions)
   const fc = fixedCosts(m, bills, budget.transactions, today)
   const open = notPlanned(m)
   const days = spendingByDay(budget.transactions, month)
   const note = worthKnowing(budget, month, today)
   return (
-    <div className="bd">
-      <Hero m={m} head={head} bar={bar} pos={pos} />
+    <div className="bd is-ledger">
+      <Strip m={m} head={head} pos={pos} />
       <div className="bd-row">
         <div className="bd-main">
-          <h2 className="bd-h2">
-            Everyday envelopes <small>What’s left in each, filled to scale</small>
-            {onOpenCalendar && (
-              <button type="button" className="desk-link bd-cal-link" onClick={onOpenCalendar}>
-                Financial Calendar
-              </button>
+          <section className="bd-card" aria-labelledby="bd-everyday">
+            <h2 className="bd-card-title" id="bd-everyday">
+              Everyday spending
+              {onOpenCalendar && (
+                <button type="button" className="desk-link bd-cal-link" onClick={onOpenCalendar}>
+                  Financial Calendar
+                </button>
+              )}
+            </h2>
+            {envs.length ? (
+              <EverydayTable envs={envs} onShowCategory={onShowCategory} />
+            ) : (
+              <p className="dash-empty">No everyday categories planned for {monthName(month)}. Use Edit plan, or Plan one below.</p>
             )}
-          </h2>
-          {envs.length ? (
-            <div className="bd-envs" data-testid="budget-envelopes">
-              {envs.map((e) => (
-                <Envelope key={e.id} e={e} onShowCategory={onShowCategory} />
-              ))}
-            </div>
-          ) : (
-            <p className="dash-empty bd-gap">No everyday categories planned for {monthName(month)}. Use Edit plan, or a + button below.</p>
-          )}
-          <h2 className="bd-h2">
-            Bills &amp; fixed costs{' '}
-            <small data-testid="budget-fixed-summary">
-              {fc.paidCount} of {fc.rows.length} paid · {money(fc.spent, true)} of {money(fc.planned, true)}
-            </small>
-          </h2>
-          <FixedCosts fc={fc} onShowCategory={onShowCategory} />
-          {open.length > 0 && (
-            <>
-              <h2 className="bd-h2 is-small">
-                Not planned this month <small>Click one to give it a plan</small>
-              </h2>
-              <div className="bd-chips" data-testid="budget-not-planned">
-                {open.map((r) => (
-                  <PlanChip key={r.id} row={r} onSetPlanned={onSetPlanned} />
-                ))}
-              </div>
-            </>
-          )}
+          </section>
+          <section className="bd-card" aria-labelledby="bd-fixed">
+            <h2 className="bd-card-title" id="bd-fixed">
+              Bills &amp; fixed costs{' '}
+              <small data-testid="budget-fixed-summary">
+                {fc.paidCount} of {fc.rows.length} paid · {money(fc.spent, true)} of {money(fc.planned, true)}
+              </small>
+            </h2>
+            <FixedCosts fc={fc} onShowCategory={onShowCategory} />
+          </section>
+          <NotPlanned open={open} onSetPlanned={onSetPlanned} startOpen={!envs.length && !fc.rows.length} />
           {!m.hasData && budget.transactions.length > 0 && <p className="field-hint">No transactions for {monthName(month)} yet.</p>}
         </div>
         <SpendingRail days={days} onShowAll={onShowTransactions} note={note} />

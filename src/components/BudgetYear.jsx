@@ -4,6 +4,7 @@
 // Tracker and Annual Financial Summary tabs. On a phone the same parts stack in one column.
 
 import { useState } from 'react'
+import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { yearSummary } from '../lib/budgetYear'
 import { short } from '../lib/chart'
 import { formatMoney } from '../lib/money'
@@ -15,6 +16,7 @@ const SHOWN = 7 // categories before "All"
 const SOURCE_COLOURS = ['var(--by-income)', 'var(--d-gold)', 'var(--d-pos)', '#8a9bb8', '#c9bfa9', '#6f6a5f']
 
 export function BudgetYear({ budget, now, onOpenMonth }) {
+  const narrow = useNarrowScreen()
   const y = yearSummary(budget, now)
   if (!y)
     return (
@@ -27,6 +29,7 @@ export function BudgetYear({ budget, now, onOpenMonth }) {
       </section>
     )
   const soFar = y.months.some((m) => m.state === 'empty' || m.state === 'current')
+  if (narrow) return <PhoneYear y={y} soFar={soFar} onOpenMonth={onOpenMonth} />
   return (
     <div className="by-view" data-testid="budget-year">
       <YearHero y={y} soFar={soFar} />
@@ -307,5 +310,57 @@ function IncomeSources({ sources }) {
         </p>
       )}
     </section>
+  )
+}
+
+/** Step 108 (design BY1): on a phone, what you kept this year, then one row per month with a green or red bar. */
+function PhoneYear({ y, soFar, onOpenMonth }) {
+  const done = withNumbers(y.months)
+  const top = Math.max(1, ...done.map((m) => Math.abs(m.kept)))
+  return (
+    <div className="by-phone" data-testid="budget-year">
+      <section className="card by-phone-head" data-testid="year-hero">
+        <p className="bd-eyebrow">
+          {y.kept < 0 ? 'Overspent' : 'Kept'} in {y.year}
+          {soFar ? ' so far' : ''}
+        </p>
+        <p className="by-phone-big" data-testid="year-kept">
+          {whole(Math.abs(y.kept))}
+        </p>
+        <p className="by-phone-sub" data-testid="year-kept-sub">
+          {whole(y.earned)} in · {whole(y.spent)} out{y.savingsRate != null ? ` · ${pct(y.savingsRate)} saved` : ''}
+        </p>
+      </section>
+      <ul className="card by-phone-months" data-testid="year-months">
+        {y.months.map((m) => {
+          const has = m.state !== 'empty' && m.kept != null
+          const neg = has && m.kept < 0
+          const inner = (
+            <>
+              <b className="by-pm-name">{m.name}</b>
+              <span className={`by-pm-track ${neg ? 'is-neg' : ''}`} aria-hidden="true">
+                {has && <i className={`${neg ? 'is-neg' : ''} ${m.state === 'current' ? 'is-now' : ''}`} style={{ width: `${Math.max(3, (Math.abs(m.kept) / top) * 100)}%` }} />}
+              </span>
+              <span className={`by-pm-val ${neg ? 'is-neg' : ''}`}>{has ? signed(m.kept) : '—'}</span>
+            </>
+          )
+          const label = has ? `${m.longName}: ${neg ? 'overspent by' : 'kept'} ${whole(Math.abs(m.kept))}${m.state === 'current' ? ' so far' : ''}` : `${m.longName}: nothing yet`
+          return (
+            <li key={m.key} data-testid="year-month" data-state={m.state}>
+              {has && onOpenMonth ? (
+                <button type="button" className="by-pm-row" onClick={() => onOpenMonth(m.key)} aria-label={label}>
+                  {inner}
+                </button>
+              ) : (
+                <div className="by-pm-row" aria-label={label}>
+                  {inner}
+                </div>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      <p className="by-phone-note">{onOpenMonth ? 'Tap a month to open it.' : ''}{y.months.some((m) => m.state === 'current') ? ' This month is still going.' : ''}</p>
+    </div>
   )
 }
