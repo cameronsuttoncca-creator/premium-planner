@@ -4060,9 +4060,13 @@ await step('Sync: when the Google sign-in runs out, the sidebar asks to sign in 
   await status.getByText('Sync paused').waitFor()
   assert.match(await page.getByTestId('sync-status').getAttribute('class'), /is-sign-in/)
   await page.screenshot({ path: `${OUT}/49-sync-sign-in.png` })
-  assert.equal(await page.getByTestId('sync-phone-notice').isVisible(), false) // desktop uses the sidebar
+  assert.equal(await page.getByTestId('sync-phone-button').isVisible(), false) // desktop uses the sidebar
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.getByTestId('sync-phone-notice').getByText('Sync is paused until you sign in with Google again.').waitFor()
+  // Step 108.2: on a phone, a sync icon in the top bar (next to ＋) instead of a notice on the page.
+  const syncButton = page.locator('.top-bar').getByRole('button', { name: 'Sync is paused: sign in with Google' })
+  await syncButton.waitFor()
+  const [syncBox, newBox] = [await syncButton.boundingBox(), await page.locator('.top-bar .top-new').boundingBox()]
+  assert.ok(Math.abs(syncBox.y - newBox.y) < 2 && syncBox.x < newBox.x, 'the sync icon sits just left of ＋')
   await page.screenshot({ path: `${OUT}/50-sync-phone.png` })
   await page.setViewportSize({ width: 1280, height: 820 })
   await status.getByRole('button', { name: 'Sign in', exact: true }).click()

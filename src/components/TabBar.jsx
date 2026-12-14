@@ -49,7 +49,7 @@ export function TabBar({ view, counts, searching, onSelect, onSearch }) {
 
 // The magnifying glass turns the bar into a search box; results show on the page as you type.
 // Cancel closes it and goes back to the page you were on.
-export function TopBar({ view, searching, query, onQueryChange, onCancel, onNew, onBack }) {
+export function TopBar({ view, searching, query, onQueryChange, onCancel, onNew, onBack, alert = null }) {
   if (searching)
     return (
       <header className="top-bar is-searching">
@@ -107,6 +107,7 @@ export function TopBar({ view, searching, query, onQueryChange, onCancel, onNew,
           Premium Planner
         </span>
       )}
+      {alert}
       {onNew && (
         <button type="button" className="icon-button top-new" onClick={onNew} aria-label="Add new" aria-haspopup="menu">
           <PlusIcon size={20} />

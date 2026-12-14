@@ -2,6 +2,7 @@
 // "which copy do you want to keep?" pop-up.
 
 import { describeCopy, statusText } from '../lib/sync'
+import { SyncIcon } from './Icons'
 import { Modal } from './Modal'
 import { SettingsRow } from './SettingsCard'
 
@@ -30,17 +31,25 @@ export function SyncStatus({ sync, now, onOpenSettings }) {
   )
 }
 
-/** On phones the sidebar status is out of sight, so a notice shows when sync needs you. */
-export function SyncPhoneNotice({ sync }) {
+/**
+ * On phones the sidebar status is out of sight. Step 108.2: while sync needs you, a small sync icon
+ * with a gold dot sits in the top bar next to ＋; tapping it signs in or opens the choice.
+ */
+export function SyncPhoneButton({ sync }) {
   if (!sync.enabled || !['sign-in', 'choice'].includes(sync.status)) return null
   const signIn = sync.status === 'sign-in'
   return (
-    <div className="notice tone-warning sync-phone-notice" data-testid="sync-phone-notice">
-      {signIn ? 'Sync is paused until you sign in with Google again.' : 'Sync is paused: choose which copy to keep.'}{' '}
-      <button type="button" className="text-button" onClick={signIn ? sync.signIn : sync.openChoice}>
-        {signIn ? 'Sign in' : 'Choose'}
-      </button>
-    </div>
+    <button
+      type="button"
+      className="icon-button top-sync"
+      onClick={signIn ? sync.signIn : sync.openChoice}
+      aria-label={signIn ? 'Sync is paused: sign in with Google' : 'Sync is paused: choose which copy to keep'}
+      title={signIn ? 'Sync is paused: sign in with Google' : 'Sync is paused: choose which copy to keep'}
+      data-testid="sync-phone-button"
+    >
+      <SyncIcon size={20} />
+      <span className="top-sync-dot" aria-hidden="true" />
+    </button>
   )
 }
 

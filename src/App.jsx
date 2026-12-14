@@ -39,7 +39,7 @@ import { CategoriesContext } from './hooks/useCategories'
 import { useSync } from './hooks/useSync'
 import { useGoogleAuth } from './hooks/useGoogleAuth'
 import { useSheets } from './hooks/useSheets'
-import { SyncCard, SyncChoiceDialog, SyncPhoneNotice, SyncStatus } from './components/Sync'
+import { SyncCard, SyncChoiceDialog, SyncPhoneButton, SyncStatus } from './components/Sync'
 import { InstallCard, UpdateNotice } from './components/Install'
 import { FinanceView } from './components/Finance'
 import { FinancialCalendarView } from './components/FinancialCalendar'
@@ -234,7 +234,7 @@ export default function App() {
   return (
     <CategoriesContext.Provider value={categoriesValue}>
       <div className="app">
-        <TopBar view={shownView} searching={Boolean(phoneSearch)} query={query} onQueryChange={setQuery} onCancel={closeSearch} onNew={() => setNewOpen(true)} onBack={selectView} />
+        <TopBar view={shownView} searching={Boolean(phoneSearch)} query={query} onQueryChange={setQuery} onCancel={closeSearch} onNew={() => setNewOpen(true)} onBack={selectView} alert={<SyncPhoneButton sync={sync} />} />
         {newOpen && <NewMenu onPick={pickNew} onClose={closeNew} />}
         {quickAdd && (
           <TransactionForm
@@ -304,7 +304,6 @@ export default function App() {
             </div>
           )}
           <UpdateNotice app={app} />
-          <SyncPhoneNotice sync={sync} />
           {planner.saveFailed && (
             <div className="notice tone-danger" role="alert">
               Your latest change could not be saved in this browser. Download a backup from Settings to be safe.

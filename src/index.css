@@ -3455,14 +3455,26 @@ button.bill-name:hover {
   flex-wrap: wrap;
 }
 
-.sync-phone-notice {
-  display: none;
+/* Step 108.2: on a phone, a sync icon in the top bar while sync is paused */
+.top-bar .top-sync {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+  color: var(--gold, #d4b06a);
 }
-
-@media (max-width: 760px) {
-  .sync-phone-notice {
-    display: block;
-  }
+.top-bar .top-sync + .top-new {
+  margin-left: 0;
+}
+.top-sync-dot {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--sidebar, #14213d);
+  border-radius: 50%;
+  background: var(--gold, #d4b06a);
 }
 
 /* ---------- Planner: Hours view (time grid) ---------- */
