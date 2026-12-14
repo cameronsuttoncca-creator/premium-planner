@@ -163,7 +163,7 @@ export function FinanceView({ budget, sheets, now, startTab, onOpenBudget, accou
         </section>
       ) : (
         <>
-          {accountActions && (tab === 'overview' || tab === 'accounts') && <BalancesBar budget={budget} today={today} actions={accountActions} />}
+          {accountActions && tab === 'accounts' && <BalancesBar budget={budget} today={today} actions={accountActions} />}
           {tab === 'overview' && (narrow ? <PhoneFinanceHome budget={budget} accounts={accounts} onOpen={setTab} /> : <OverviewTab budget={budget} accounts={accounts} onOpen={setTab} />)}
           {tab === 'accounts' && <AccountsTab accounts={accounts} onEdit={accountActions ? setEditing : null} />}
           {editing && (

@@ -395,8 +395,8 @@ function debtOrder(budget, plans, extra) {
   const rateNow = (x) => (x.d.promoEnd && now && x.d.promoEnd >= now ? 0 : (x.d.apr ?? 0))
   list.sort(
     (x, y) =>
-      Number(x.last) - Number(y.last) ||
-      (plans.debt.strategy === 'snowball' ? x.a.balance - y.a.balance : rateNow(y) - rateNow(x) || x.a.balance - y.a.balance),
+      // Highest interest first; with the same rate, the highest balance first. "Pay last" ones go last.
+      Number(x.last) - Number(y.last) || rateNow(y) - rateNow(x) || y.a.balance - x.a.balance,
   )
   return {
     left: [],
@@ -485,7 +485,7 @@ export function debtFrom(budget, plans, today) {
       debtFreeDate: run && order.length ? monthText(addMonths(start, run.months - 1)) : order.length ? null : 'Debt-free',
       projectedInterest,
       monthsLeft: run ? String(run.months) : null,
-      strategy: STRATEGIES.find((s) => s.id === plans.debt.strategy).label,
+      strategy: 'Highest interest first, then highest balance',
       extraPayment: extra,
       projectionStarts: monthText(start),
     },

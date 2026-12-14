@@ -4673,8 +4673,10 @@ await step('Accounts (Step 103): on App, add and change an account, check in eve
   await page.getByTestId('money-source').getByText('App', { exact: true }).click()
   try {
     await goFinance()
-    await page.getByTestId('balances-bar').waitFor()
+    await page.getByTestId('overview-tab').waitFor()
+    assert.equal(await page.getByTestId('balances-bar').count(), 0, 'no Add account / Check in on the Overview')
     await financeTab('Accounts', 'accounts-tab')
+    await page.getByTestId('balances-bar').waitFor()
     // Add one.
     await page.getByRole('button', { name: '＋ Add account' }).click()
     let form = page.getByTestId('account-form')
@@ -4739,6 +4741,7 @@ await step('Accounts (Step 103): on App, add and change an account, check in eve
     await page.setViewportSize({ width: 390, height: 844 })
     try {
       await phoneGo(page, 'Other Financials')
+      await financeTab('Accounts', 'accounts-tab')
       await page.getByTestId('balances-bar').getByRole('button', { name: 'Check in' }).click()
       await page.getByTestId('checkin').waitFor()
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'no sideways scroll on a phone')
@@ -4825,15 +4828,11 @@ await step('Goals, debt and investments (Step 104): on App, goals follow account
     await page.getByTestId('debt-saves').getByText(/^Saves \$\d+ interest · \d+ months? sooner$/).waitFor()
     assert.notEqual(await page.getByTestId('stat-debt-free').textContent(), before, 'paying extra brings the date closer')
     assert.equal((await plans()).debt.extra, 100)
-    // Highest interest first: the 5% group first; smallest first: the $1,500 loan first. The car loan
-    // (9.5%) stays last either way.
-    await page.getByTestId('debt-plan').getByRole('button', { name: 'Highest interest first' }).click()
+    // Highest interest first (the 5% group), with no order switch; the car loan (9.5%) is paid last.
+    assert.equal(await page.getByTestId('debt-plan').getByRole('button', { name: 'Smallest first' }).count(), 0)
+    await page.getByTestId('debt-order-rule').getByText(/highest interest first/i).waitFor()
     await page.getByTestId('debt-card').first().getByText('Test Group B').waitFor()
     assert.equal((await debtNames()).at(-1), 'Car loan')
-    await page.getByTestId('debt-plan').getByRole('button', { name: 'Smallest first' }).click()
-    await page.getByTestId('debt-card').first().getByText('School loan').waitFor()
-    assert.equal((await debtNames()).at(-1), 'Car loan')
-    assert.equal((await plans()).debt.strategy, 'snowball')
     await page.setViewportSize({ width: 1280, height: 1000 })
     await page.screenshot({ path: `${OUT}/104b-debt.png` })
     await page.setViewportSize({ width: 1280, height: 820 })

@@ -173,7 +173,7 @@ export function LifeDashboard({
       </section>
 
       {balancesDue && (
-        <button type="button" className="ld-balances" onClick={() => onNavigate('finance')} data-testid="home-balances">
+        <button type="button" className="ld-balances" onClick={() => onNavigate('finance:accounts')} data-testid="home-balances">
           <span>
             Check in your balances · <b>{balancesDue.age == null ? 'not done yet' : `${balancesDue.age} days old`}</b>
           </span>

@@ -4,7 +4,7 @@
 // each month", each debt's rate and minimum, holdings, and a 12-month card-of-the-month rotation.
 import { useState } from 'react'
 import { formatMoney } from '../lib/money'
-import { STRATEGIES, addMonths, monthText, monthsBetween } from '../lib/moneyPlans'
+import { addMonths, monthText, monthsBetween } from '../lib/moneyPlans'
 import { Modal } from './Modal'
 
 const whole = (n) => formatMoney(n ?? 0, { whole: true })
@@ -158,17 +158,10 @@ const STEP = 25
 export function DebtControls({ debt, onPlan }) {
   const s = debt.summary
   const [extra, setExtra] = useState(String(s.extraPayment ?? 0))
-  const strategy = STRATEGIES.find((x) => x.label === s.strategy)?.id ?? 'avalanche'
   const commit = (v) => onPlan({ extra: Math.max(0, Number(v) || 0) })
   return (
     <section className="bl-card mp-debt" data-testid="debt-plan">
-      <div className="look-pills mp-seg" role="group" aria-label="Pay off order">
-        {STRATEGIES.map((x) => (
-          <button key={x.id} type="button" className={`look-pill ${strategy === x.id ? 'is-selected' : ''}`} aria-pressed={strategy === x.id} onClick={() => onPlan({ strategy: x.id })}>
-            {x.label}
-          </button>
-        ))}
-      </div>
+      <p className="mp-order-note" data-testid="debt-order-rule">Paid highest interest first; with the same rate, the highest balance first.</p>
       <div className="mp-extra">
         <label htmlFor="debt-extra">Extra each month</label>
         <input

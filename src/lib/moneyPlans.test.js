@@ -101,13 +101,14 @@ describe('money plans (Step 104)', () => {
     expect(d.savedByExtra.months).toBe(noExtra - Number(d.summary.monthsLeft))
     expect(d.savedByExtra.interest).toBeGreaterThan(0)
     const a = b.moneyPlans.debt.loans.find((l) => l.name === 'Group A')
-    // A 0% offer moves it after the 6% group on highest interest first; smallest first puts it first.
-    b = saveLoan(b, a.id, { ...a, promoEnd: '2027-06' }, TODAY).budget
-    expect(appMoneyView(b, TODAY).debt.debts[0].name).toBe('Group B')
+    // A 0% offer moves it after the 6% group.
+    expect(appMoneyView(saveLoan(b, a.id, { ...a, promoEnd: '2027-06' }, TODAY).budget, TODAY).debt.debts[0].name).toBe('Group B')
+    // The same rate: the highest balance first ($2,000 Group B before $1,000 Group A), whatever the saved strategy.
+    b = saveLoan(b, a.id, { ...a, apr: 6 }, TODAY).budget
     b = setDebtPlan(b, { strategy: 'snowball' }, TODAY)
-    expect(appMoneyView(b, TODAY).debt.debts[0].name).toBe('Group A')
+    expect(appMoneyView(b, TODAY).debt.debts.map((x) => x.name)).toEqual(['Group B', 'Group A'])
     // "Pay this one last" wins over the order.
-    b = saveLoan(b, a.id, { ...a, last: true }, TODAY).budget
+    b = saveLoan(b, a.id, { ...a, apr: 24, last: true }, TODAY).budget
     d = appMoneyView(b, TODAY).debt
     expect(d.debts.map((x) => x.name)).toEqual(['Group B', 'Group A'])
     expect(d.debts[1].notes).toBe('Paid last')
