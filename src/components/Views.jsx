@@ -396,7 +396,7 @@ function recipesMessage({ add, update, usePlan }) {
   return `${parts.join(' ')}. Nothing is removed.${usePlan ? ' Your empty meal plan gets the file’s sample week.' : ''}`
 }
 
-export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, onImportTravel, onImportBooks, onImportRecipes, categoryActions, syncCard, installCard, workoutCard, moneyGroup }) {
+export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, onImportTravel, onImportBooks, onImportRecipes, categoryActions, syncCard, installCard, workoutCard, moneyGroup, driveBackupRows }) {
   const [nameDraft, setNameDraft] = useState(data.settings.name)
   const [phoneSize, setPhoneSize] = useState(readPhoneSize)
   const [message, setMessage] = useState(null)
@@ -589,6 +589,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
   )
   const dataGroup = (
     <SettingsGroup title="Your data">
+      {driveBackupRows?.(setPendingImport)}
       <SettingsRow
         title="Download a backup"
         testId="backup-row"

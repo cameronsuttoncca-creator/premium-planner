@@ -539,6 +539,11 @@ export function replaceFinance(budget, found) {
 export const disconnectSheet = (budget) => ({ ...budget, sheet: null })
 export const markCopied = (budget, when) => ({ ...budget, copiedAt: when })
 
+/** Step 106: the copied report, year summary and tracker tabs, which only describe past months. */
+export const SHEET_ONLY_FIELDS = ['report', 'annual', 'insights', 'income', 'expenses']
+export const clearSheetCopies = (budget) => ({ ...budget, ...Object.fromEntries(SHEET_ONLY_FIELDS.map((k) => [k, null])) })
+export const hasSheetCopies = (budget) => SHEET_ONLY_FIELDS.some((k) => budget?.[k])
+
 // ---------- Importing a budget plan (a private file made from the Monthly Budget tab) ----------
 //
 // { "app": "premium-planner", "kind": "budget-plan",

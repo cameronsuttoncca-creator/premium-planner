@@ -38,7 +38,7 @@ export const DEFAULT_LOOK = 'wealth'
 export function emptyData() {
   return {
     version: SCHEMA_VERSION,
-    settings: { name: '', lastBackupAt: null, defaultCategory: 'personal', billsMoved: false, look: DEFAULT_LOOK, moneySource: 'sheet' },
+    settings: { name: '', lastBackupAt: null, defaultCategory: 'personal', billsMoved: false, look: DEFAULT_LOOK, moneySource: 'sheet', sheetOffAt: null, backupAuto: true, driveBackupAt: null, driveBackupSize: null, driveBackupFolder: null },
     categories: normalizeCategories(null),
     projects: starterProjects(),
     tasks: [],
@@ -133,6 +133,13 @@ export function normalizeData(raw) {
       look: LOOKS.includes(s.look) ? s.look : DEFAULT_LOOK,
       // Step 101: where money numbers come from: 'sheet' (read from the spreadsheet) or 'app' (kept in the app).
       moneySource: s.moneySource === 'app' ? 'app' : 'sheet',
+      // Step 106: when the spreadsheet was switched off (money then stays in the app until "Link again").
+      sheetOffAt: s.moneySource === 'app' && typeof s.sheetOffAt === 'string' ? s.sheetOffAt : null,
+      // Step 106: monthly backup files in Google Drive (on unless switched off), and the last one saved.
+      backupAuto: s.backupAuto !== false,
+      driveBackupAt: typeof s.driveBackupAt === 'string' ? s.driveBackupAt : null,
+      driveBackupSize: Number.isFinite(s.driveBackupSize) && s.driveBackupSize >= 0 ? s.driveBackupSize : null,
+      driveBackupFolder: typeof s.driveBackupFolder === 'string' && s.driveBackupFolder.length < 200 ? s.driveBackupFolder : null,
     },
     categories,
     projects,

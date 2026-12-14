@@ -693,7 +693,7 @@ await step('Settings: save name and it appears in the greeting', async () => {
   assert.ok(nameBox.x > nameRow.x + nameRow.width / 2, 'the control sits on the right of its row')
   assert.deepEqual(
     await page.getByRole('region', { name: 'Your data' }).locator('.setting-title').allTextContents(),
-    ['Download a backup', 'Restore from a backup', 'Import bills', 'Import important dates', 'Import chores', 'Import travel', 'Import books', 'Import recipes'],
+    ['Back up to Google Drive', 'Restore from Google Drive', 'Download a backup', 'Restore from a backup', 'Import bills', 'Import important dates', 'Import chores', 'Import travel', 'Import books', 'Import recipes'],
   )
   await page.setViewportSize({ width: 1600, height: 900 })
   await page.screenshot({ path: `${OUT}/100-settings-wide.png` })
@@ -3595,6 +3595,8 @@ await step('Completed (Step 77): finished late or early is labelled; older days 
 const fakeDrive = { file: null, writes: 0 }
 // Step 87: the itinerary folder and Google Docs the app saves (separate from the sync file).
 const fakeItin = { folder: null, docs: {}, creates: 0, updates: 0, scopes: [] }
+// Step 106: the backups folder and backup files (made-up data only).
+const fakeBackups = { folder: null, files: [], made: 0 }
 // A pretend spreadsheet (made-up numbers), laid out like the Transactions tab.
 // Step 85: a made-up Paycheck Log (added under the Income Tracker tab), dated in the current month so statuses are predictable.
 const payToday = new Date()
@@ -3832,7 +3834,7 @@ const FAKE_GSI = `window.google = { accounts: { oauth2: {
   revoke: (t, cb) => cb && cb(),
 } } }`
 async function useFakeGoogle(ctx) {
-  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, PATCH, OPTIONS' }
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, PATCH, DELETE, OPTIONS' }
   const json = (route, body) => route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(body) })
   await ctx.route('https://accounts.google.com/gsi/client', (route) => route.fulfill({ contentType: 'text/javascript', body: FAKE_GSI }))
   await ctx.route('https://www.googleapis.com/**', (route) => {
@@ -3852,6 +3854,30 @@ async function useFakeGoogle(ctx) {
     const qs = new globalThis.URL(req.url()).searchParams
     const auth = req.headers().authorization ?? ''
     const docId = path.match(/^\/(?:upload\/)?drive\/v3\/files\/([^/]+)$/)?.[1]
+    // Step 106: backup files.
+    const q = qs.get('q') ?? ''
+    const body = req.postData() ?? ''
+    if (req.method() === 'GET' && path === '/drive/v3/files' && q.includes('Premium Planner Backups')) return json(route, { files: fakeBackups.folder ? [{ id: fakeBackups.folder }] : [] })
+    if (req.method() === 'POST' && path === '/drive/v3/files' && body.includes('Premium Planner Backups')) {
+      fakeBackups.folder = 'backup-folder-1'
+      return json(route, { id: fakeBackups.folder })
+    }
+    if (fakeBackups.folder && req.method() === 'GET' && path === '/drive/v3/files' && q.includes(`'${fakeBackups.folder}' in parents`))
+      return json(route, { files: fakeBackups.files.map(({ id, name, createdTime, content }) => ({ id, name, createdTime, size: String(content.length) })) })
+    if (fakeBackups.folder && req.method() === 'POST' && path === '/upload/drive/v3/files' && body.includes(`"parents":["${fakeBackups.folder}"]`)) {
+      const parts = body.split('--premium-planner-backup')
+      const content = parts[2].split('\r\n\r\n').slice(1).join('\r\n\r\n').replace(/\r\n$/, '')
+      const id = `backup-${++fakeBackups.made}`
+      fakeBackups.files.push({ id, name: JSON.parse(parts[1].split('\r\n\r\n')[1]).name, createdTime: driveStamp(), content })
+      return json(route, { id })
+    }
+    if (docId && docId === fakeBackups.folder && req.method() === 'GET') return json(route, { id: docId, trashed: false })
+    const backupFile = docId && fakeBackups.files.find((x) => x.id === docId)
+    if (backupFile && req.method() === 'DELETE') {
+      fakeBackups.files = fakeBackups.files.filter((x) => x !== backupFile)
+      return route.fulfill({ status: 204, headers: cors })
+    }
+    if (backupFile && req.method() === 'GET') return route.fulfill({ status: 200, headers: cors, body: backupFile.content })
     if (req.method() === 'GET' && path === '/drive/v3/files' && (qs.get('q') ?? '').includes('Premium Planner Itineraries'))
       return json(route, { files: fakeItin.folder ? [{ id: fakeItin.folder }] : [] })
     if (req.method() === 'POST' && path === '/drive/v3/files' && (req.postData() ?? '').includes('application/vnd.google-apps.folder')) {
@@ -4927,6 +4953,101 @@ await step('Monthly Report on App (Step 105): worked out from transactions, a ch
     }
     fakeSheet.reportRows.splice(0, fakeSheet.reportRows.length, ...saved)
     await goTo('Settings')
+    await page.getByTestId('money-source').getByText('Spreadsheet', { exact: true }).click()
+    await page.locator('.nav-item', { hasText: 'Monthly Report' }).click()
+    await page.getByRole('button', { name: 'Refresh now' }).click()
+    await page.getByRole('heading', { name: 'Monthly Report: March 2027', level: 1 }).waitFor()
+  }
+})
+
+await step('Switch off the spreadsheet (Step 106): a backup goes to Drive first, then App only; Back up now keeps the newest 12; restore from Drive; remove the old numbers; Link again', async () => {
+  await goTo('Settings')
+  await page.getByTestId('money-source').getByText('App', { exact: true }).click()
+  try {
+    // The panel says what will happen; Switch off saves a backup to Drive first.
+    await page.getByTestId('money-off').getByRole('button', { name: 'Switch off spreadsheet' }).click()
+    const panel = page.getByTestId('money-off-panel')
+    await panel.getByText('A backup file is saved to your Google Drive first.').waitFor()
+    await page.screenshot({ path: `${OUT}/106a-switch-off.png` })
+    await panel.getByRole('button', { name: 'Not yet' }).click()
+    await panel.waitFor({ state: 'detached' })
+    // On a phone: open the Money group, and the panel comes up from the bottom.
+    await page.setViewportSize({ width: 390, height: 844 })
+    const moneyFold = page.locator('.settings-list').getByRole('button', { name: 'Money', exact: true })
+    try {
+      await moneyFold.click()
+      await page.getByTestId('money-off').getByRole('button', { name: 'Switch off spreadsheet' }).click()
+      await panel.getByRole('button', { name: 'Switch off' }).waitFor()
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'no sideways scroll on a phone')
+      await page.screenshot({ path: `${OUT}/106b-switch-off-phone.png` })
+      await panel.getByRole('button', { name: 'Not yet' }).click()
+      await panel.waitFor({ state: 'detached' })
+      await moneyFold.click() // folded again, as phones start
+    } finally {
+      await page.setViewportSize({ width: 1280, height: 820 })
+    }
+    await page.getByTestId('money-off').getByRole('button', { name: 'Switch off spreadsheet' }).click()
+    const before = fakeBackups.files.length
+    await panel.getByRole('button', { name: 'Switch off' }).click()
+    await panel.waitFor({ state: 'detached' })
+    assert.equal(fakeBackups.files.length, before + 1, 'a backup was saved first')
+    const saved = JSON.parse(fakeBackups.files.at(-1).content)
+    assert.equal(saved.app, 'premium-planner')
+    assert.ok(Array.isArray(saved.tasks) && saved.budget.transactions.length > 0, 'the backup holds everything')
+    assert.match(fakeBackups.files.at(-1).name, /^Premium Planner backup \d{4}-\d{2}-\d{2}\.json$/)
+    let s = (await stored()).settings
+    assert.ok(s.sheetOffAt, 'the switch-off date is saved')
+    assert.deepEqual([s.moneySource, s.driveBackupFolder], ['app', 'backup-folder-1'])
+    // After: App only, no Copy row, old numbers kept with a Remove button.
+    assert.match(await page.getByTestId('money-source').textContent(), /App only.*Link again/)
+    assert.equal(await page.getByTestId('money-copy').count(), 0)
+    await page.getByTestId('money-old').waitFor()
+    assert.match(await page.getByTestId('drive-backup-last').textContent(), /^Last: .* · \d+ KB$/)
+    await page.getByTestId('money-source').scrollIntoViewIfNeeded()
+    await page.screenshot({ path: `${OUT}/106c-settings-after.png` })
+
+    // The Monthly Report no longer compares with the spreadsheet.
+    await page.locator('.nav-item', { hasText: 'Monthly Report' }).click()
+    await page.getByTestId('report-updated').getByText('Worked out from your transactions').waitFor()
+    assert.equal(await page.getByTestId('report-check').count(), 0)
+    assert.equal(await page.getByTestId('report-check-other').count(), 0)
+
+    // Back up now, with 12 older backups already there: only the newest 12 are kept.
+    for (let i = 1; i <= 12; i++) fakeBackups.files.unshift({ id: `old-${i}`, name: `Premium Planner backup 2025-${String(i).padStart(2, '0')}-01.json`, createdTime: `2025-${String(i).padStart(2, '0')}-01T00:00:00Z`, content: '{}' })
+    await goTo('Settings')
+    await page.getByTestId('drive-backup').getByRole('button', { name: 'Back up now' }).click()
+    await page.getByTestId('drive-backup').getByRole('button', { name: 'Back up now' }).waitFor()
+    for (let i = 0; i < 40 && fakeBackups.files.length !== 12; i++) await page.waitForTimeout(100)
+    assert.equal(fakeBackups.files.length, 12, 'the oldest backups were removed')
+    assert.equal(fakeBackups.files.some((f) => f.id === 'old-1'), false)
+    assert.equal(fakeBackups.files.filter((f) => f.id.startsWith('backup-')).length, before + 2)
+
+    // Restore from Drive: lists the backups; picking one asks first (cancelled here).
+    await page.getByRole('button', { name: 'Restore from Drive…' }).click()
+    const list = page.getByTestId('drive-backup-list')
+    await list.getByRole('button', { name: 'Restore' }).first().waitFor()
+    assert.equal(await list.getByRole('button', { name: 'Restore' }).count(), 12)
+    await list.getByRole('button', { name: 'Restore' }).first().click()
+    await page.getByRole('heading', { name: 'Restore this backup?' }).waitFor()
+    await page.getByRole('button', { name: 'Cancel' }).click()
+
+    // Remove the old spreadsheet numbers.
+    await page.getByTestId('money-old').getByRole('button', { name: 'Remove…' }).click()
+    await page.getByRole('button', { name: 'Remove them' }).click()
+    await page.getByTestId('money-old').waitFor({ state: 'detached' })
+    const b = (await stored()).budget
+    assert.deepEqual([b.report, b.annual], [null, null])
+    assert.ok(b.transactions.length > 0, 'transactions are kept')
+
+    // Link again: back to reading the spreadsheet.
+    await page.getByTestId('money-source').getByRole('button', { name: 'Link again' }).click()
+    s = (await stored()).settings
+    assert.deepEqual([s.moneySource, s.sheetOffAt], ['sheet', null])
+  } finally {
+    await page.keyboard.press('Escape')
+    await goTo('Settings')
+    const again = page.getByTestId('money-source').getByRole('button', { name: 'Link again' })
+    if (await again.count()) await again.click()
     await page.getByTestId('money-source').getByText('Spreadsheet', { exact: true }).click()
     await page.locator('.nav-item', { hasText: 'Monthly Report' }).click()
     await page.getByRole('button', { name: 'Refresh now' }).click()

@@ -25,7 +25,8 @@ import { WhichCardView } from './components/WhichCard'
 import { TransactionForm, TransactionsView } from './components/MoneyEntry'
 import { balancesAge, needsCheckIn } from './lib/accountsApp'
 import { appMoneyView } from './lib/moneyPlans'
-import { MoneySourceGroup } from './components/MoneySource'
+import { DriveBackupRows, MoneySourceGroup } from './components/MoneySource'
+import { useDriveBackup } from './hooks/useDriveBackup'
 import { ImportantDatesView } from './components/ImportantDates'
 import { NotesView } from './components/Notes'
 import { HealthView, WorkoutSettingsCard } from './components/Health'
@@ -61,6 +62,7 @@ export default function App() {
     [connectSheet, importTransactions, disconnectSheet, replaceFinance, mergePaychecks, markMoneyCopied],
   )
   const sheets = useSheets(data.budget, sheetActions, google, { appMode: data.settings.moneySource === 'app' })
+  const driveBackup = useDriveBackup(data, google, planner.updateSettings)
   const today = todayKey(now)
   // Step 104: on App (Settings → Money) the money pages show goals, debt, investments and the card
   // of the month worked out from your accounts and plans instead of the spreadsheet's copy.
@@ -627,6 +629,7 @@ export default function App() {
               now={now}
               onOpenBudget={() => setView('budget')}
               appBudget={sheets.appMode ? data.budget : null}
+              sheetOff={Boolean(data.settings.sheetOffAt)}
               today={today}
             />
           )}
@@ -659,8 +662,17 @@ export default function App() {
               onImportBooks={planner.importBooks}
               onImportRecipes={planner.importRecipes}
               moneyGroup={
-                <MoneySourceGroup budget={data.budget} paychecks={data.paychecks} settings={data.settings} sheets={sheets} onUpdateSettings={planner.updateSettings} />
+                <MoneySourceGroup
+                  budget={data.budget}
+                  paychecks={data.paychecks}
+                  settings={data.settings}
+                  sheets={sheets}
+                  onUpdateSettings={planner.updateSettings}
+                  backup={driveBackup}
+                  onClearOld={planner.clearSheetCopies}
+                />
               }
+              driveBackupRows={(onRestore) => <DriveBackupRows settings={data.settings} backup={driveBackup} onUpdateSettings={planner.updateSettings} onRestore={onRestore} />}
               syncCard={<SyncCard sync={sync} now={now} />}
               installCard={<InstallCard app={app} />}
               workoutCard={

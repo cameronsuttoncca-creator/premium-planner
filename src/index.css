@@ -24195,3 +24195,63 @@ button.rp-check-foot {
 .rp-bars-month.is-copied .rp-bars-out {
   opacity: 0.4;
 }
+
+/* ---------- Step 106: switching off the spreadsheet, and backups in Google Drive ---------- */
+
+.money-off-control {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.money-only-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--success) 16%, transparent);
+  color: var(--success);
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.money-off-list {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  line-height: 1.5;
+}
+
+.money-off-list li {
+  margin: 6px 0;
+}
+
+.money-off-list li::marker {
+  color: var(--gold);
+}
+
+.money-off-actions {
+  flex-wrap: wrap;
+}
+
+.money-off-later {
+  margin-top: 10px;
+  text-align: center;
+}
+
+.money-remove {
+  color: var(--danger);
+}
+
+.money-auto {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.money-backup-error {
+  color: var(--danger);
+}

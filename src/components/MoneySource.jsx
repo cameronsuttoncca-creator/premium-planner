@@ -2,12 +2,19 @@
 // Copy from spreadsheet, and what the app holds. Your spreadsheet is only ever read, never changed.
 
 import { useState } from 'react'
+import { hasSheetCopies } from '../lib/budget'
+import { sizeText } from '../lib/driveBackup'
 import { canKeepInApp, copiedText, copySummary } from '../lib/moneySource'
-import { Modal } from './Modal'
+import { ConfirmDialog, Modal } from './Modal'
 import { SettingsGroup, SettingsRow } from './SettingsCard'
 
-export function MoneySourceGroup({ budget, paychecks, settings, sheets, onUpdateSettings }) {
+const day = (iso) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+
+export function MoneySourceGroup({ budget, paychecks, settings, sheets, onUpdateSettings, backup, onClearOld }) {
   const [copying, setCopying] = useState(false)
+  const [switching, setSwitching] = useState(false) // the "Switch off the spreadsheet?" panel
+  const [clearing, setClearing] = useState(false)
+  const off = settings.moneySource === 'app' && Boolean(settings.sheetOffAt)
   const [result, setResult] = useState(null) // { problems, error } after Copy
   const [showing, setShowing] = useState(false) // "What's in the app"
   const source = settings.moneySource
@@ -25,6 +32,21 @@ export function MoneySourceGroup({ budget, paychecks, settings, sheets, onUpdate
 
   return (
     <SettingsGroup title="Money">
+      {off ? (
+        <SettingsRow
+          title="Money comes from"
+          testId="money-source"
+          note={`The app only. Your spreadsheet was switched off on ${day(settings.sheetOffAt)} and isn’t read any more; it hasn’t been changed. Link again to go back to reading it.`}
+          control={
+            <span className="money-off-control">
+              <span className="money-only-pill">App only</span>
+              <button type="button" className="button button-ghost button-small" onClick={() => onUpdateSettings({ moneySource: 'sheet', sheetOffAt: null })}>
+                Link again
+              </button>
+            </span>
+          }
+        />
+      ) : (
       <SettingsRow
         title="Money comes from"
         testId="money-source"
@@ -56,6 +78,20 @@ export function MoneySourceGroup({ budget, paychecks, settings, sheets, onUpdate
           </div>
         }
       />
+      )}
+      {source === 'app' && !off && (
+        <SettingsRow
+          title="Switch off spreadsheet"
+          testId="money-off"
+          note="Ready to stop using the spreadsheet? The app keeps everything it has, and a backup is saved to your Google Drive first. Your spreadsheet isn’t changed or deleted."
+          control={
+            <button type="button" className="button button-primary button-small" onClick={() => setSwitching(true)}>
+              Switch off spreadsheet
+            </button>
+          }
+        />
+      )}
+      {!off && (
       <SettingsRow
         title="Copy from spreadsheet"
         testId="money-copy"
@@ -66,6 +102,19 @@ export function MoneySourceGroup({ budget, paychecks, settings, sheets, onUpdate
           </button>
         }
       />
+      )}
+      {off && hasSheetCopies(budget) && (
+        <SettingsRow
+          title="Old spreadsheet numbers"
+          testId="money-old"
+          note={`Kept from your last copy for months before you switched off: the paler months in the Year view${budget.report?.month ? ` and the ${budget.report.month} report` : ''}.`}
+          control={
+            <button type="button" className="button button-ghost button-small money-remove" onClick={() => setClearing(true)}>
+              Remove…
+            </button>
+          }
+        />
+      )}
       <SettingsRow
         title="What's in the app"
         testId="money-held"
@@ -79,6 +128,54 @@ export function MoneySourceGroup({ budget, paychecks, settings, sheets, onUpdate
         }
       />
 
+      {switching && (
+        <Modal title="Switch off the spreadsheet?" onClose={() => !backup.busy && setSwitching(false)} labelledBy="money-off-title">
+          <div data-testid="money-off-panel">
+            <ul className="money-off-list">
+              <li>The app stops reading your spreadsheet. It isn’t changed or deleted.</li>
+              <li>Refresh buttons and the App vs spreadsheet card go away.</li>
+              <li>All your money stays in the app and keeps syncing.</li>
+              <li>A backup file is saved to your Google Drive first.</li>
+            </ul>
+            {backup.error && (
+              <p className="notice tone-danger" role="alert">
+                {backup.error} Nothing was switched off.
+              </p>
+            )}
+            <div className="modal-actions money-off-actions">
+              <button
+                type="button"
+                className="button button-primary"
+                disabled={backup.busy}
+                onClick={async () => {
+                  if (await backup.backupNow()) {
+                    onUpdateSettings({ sheetOffAt: new Date().toISOString() })
+                    setSwitching(false)
+                  }
+                }}
+              >
+                {backup.busy ? 'Saving a backup…' : 'Switch off'}
+              </button>
+              <button type="button" className="button button-ghost" disabled={backup.busy} onClick={() => setSwitching(false)}>
+                Not yet
+              </button>
+            </div>
+            <p className="setting-note money-off-later">You can link it again later in Settings.</p>
+          </div>
+        </Modal>
+      )}
+      {clearing && (
+        <ConfirmDialog
+          title="Remove old spreadsheet numbers?"
+          message="The copied monthly report and year summary are removed. Months before you switched off are then worked out only from the transactions in the app. Your spreadsheet isn’t changed."
+          confirmLabel="Remove them"
+          onCancel={() => setClearing(false)}
+          onConfirm={() => {
+            onClearOld()
+            setClearing(false)
+          }}
+        />
+      )}
       {result && (
         <Modal title={result.error ? 'Couldn’t copy' : `Copied from ${budget.sheet?.title || 'your spreadsheet'}`} onClose={() => setResult(null)} labelledBy="money-copy-title">
           <div data-testid="money-copy-result">
@@ -133,5 +230,93 @@ function SummaryList({ rows, problems }) {
         </li>
       ))}
     </ul>
+  )
+}
+
+/**
+ * Step 106 (design BK1): Settings → Your data rows for backup files in Google Drive: monthly by
+ * itself (while money is kept in the app), Back up now, and Restore from one of them.
+ */
+export function DriveBackupRows({ settings, backup, onUpdateSettings, onRestore }) {
+  const [picking, setPicking] = useState(null) // null, or { loading, files, error }
+  const last = settings.driveBackupAt ? `Last: ${day(settings.driveBackupAt)}${settings.driveBackupSize != null ? ` · ${sizeText(settings.driveBackupSize)}` : ''}` : 'No backup in Drive yet'
+  const open = async () => {
+    setPicking({ loading: true, files: [], error: '' })
+    try {
+      setPicking({ loading: false, files: await backup.list(), error: '' })
+    } catch (e) {
+      setPicking({ loading: false, files: [], error: backup.friendly(e) })
+    }
+  }
+  const restore = async (id) => {
+    try {
+      const parsed = await backup.read(id)
+      setPicking(null)
+      onRestore(parsed)
+    } catch (e) {
+      setPicking((p) => ({ ...p, error: backup.friendly(e) }))
+    }
+  }
+  return (
+    <>
+      <SettingsRow
+        title="Back up to Google Drive"
+        testId="drive-backup"
+        note={
+          <>
+            Once a month while your money is kept in the app, a backup file goes into a “Premium Planner Backups” folder in your Drive. The last 12 are kept.{' '}
+            <span className="setting-when" data-testid="drive-backup-last">
+              {last}
+            </span>
+            {backup.error && !backup.busy && <span className="money-backup-error"> {backup.error}</span>}
+          </>
+        }
+        control={
+          <span className="money-off-control">
+            <label className="money-auto">
+              <input type="checkbox" checked={settings.backupAuto} onChange={(e) => onUpdateSettings({ backupAuto: e.target.checked })} /> Monthly
+            </label>
+            <button type="button" className="button button-primary button-small" onClick={backup.backupNow} disabled={backup.busy}>
+              {backup.busy ? 'Backing up…' : 'Back up now'}
+            </button>
+          </span>
+        }
+      />
+      <SettingsRow
+        title="Restore from Google Drive"
+        note="Pick one of your Drive backups. It replaces everything in the app; you'll be asked first."
+        control={
+          <button type="button" className="button button-ghost button-small" onClick={open} disabled={!settings.driveBackupFolder}>
+            Restore from Drive…
+          </button>
+        }
+      />
+      {picking && (
+        <Modal title="Your backups in Drive" onClose={() => setPicking(null)} labelledBy="drive-backups-title">
+          <div data-testid="drive-backup-list">
+            {picking.error && <p className="notice tone-danger">{picking.error}</p>}
+            {picking.loading ? (
+              <p className="setting-note">Looking in your Drive…</p>
+            ) : picking.files.length ? (
+              <ul className="money-copy-list">
+                {picking.files.map((f) => (
+                  <li key={f.id}>
+                    <span>
+                      {day(f.createdTime)}
+                      <span className="money-problem-note"> · {sizeText(f.size)}</span>
+                    </span>
+                    <button type="button" className="button button-ghost button-small" onClick={() => restore(f.id)}>
+                      Restore
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              !picking.error && <p className="setting-note">No backups found in the “Premium Planner Backups” folder.</p>
+            )}
+          </div>
+        </Modal>
+      )}
+    </>
   )
 }

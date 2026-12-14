@@ -61,7 +61,7 @@ export function ReportTable({ section }) {
   )
 }
 
-export function ReportView({ report: sheetReport, annual: sheetAnnual, sheets, now, onOpenBudget, appBudget = null, today = '' }) {
+export function ReportView({ report: sheetReport, annual: sheetAnnual, sheets, now, onOpenBudget, appBudget = null, today = '', sheetOff = false }) {
   const [span, setSpan] = useState('month') // 'month' or 'year'
   // Step 105: when money is kept in the app, the report is worked out from transactions, for a month
   // you pick with the arrows (it opens on the month of the copied spreadsheet report, so they can be checked).
@@ -71,10 +71,11 @@ export function ReportView({ report: sheetReport, annual: sheetAnnual, sheets, n
     return {
       report: appReport(appBudget, month),
       annual: appAnnual(appBudget, Number(month.slice(0, 4)), today),
-      check: compareWithSheet(appBudget, month),
-      copyMonth: [copiedReportMonth(appBudget.report)].find((m) => m && m <= today.slice(0, 7)) ?? null,
+      // Step 106: once the spreadsheet is switched off, there's nothing to check against.
+      check: sheetOff ? null : compareWithSheet(appBudget, month),
+      copyMonth: sheetOff ? null : ([copiedReportMonth(appBudget.report)].find((m) => m && m <= today.slice(0, 7)) ?? null),
     }
-  }, [appBudget, month, today])
+  }, [appBudget, month, today, sheetOff])
   const report = app ? app.report : sheetReport
   const annual = app ? app.annual : sheetAnnual
   const thisMonth = today.slice(0, 7)
