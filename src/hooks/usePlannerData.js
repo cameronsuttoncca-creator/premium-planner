@@ -31,6 +31,7 @@ import { createHabit, logHabit as logHabitOn, moveHabit as moveHabitIn, normaliz
 import * as budgetRules from '../lib/budget'
 import * as txRules from '../lib/transactions'
 import * as accountRules from '../lib/accountsApp'
+import * as planRules from '../lib/moneyPlans'
 import { createRoutine, editRoutine as editRoutineIn, toggleRoutineStep as toggleStepOn } from '../lib/routines'
 
 export function usePlannerData() {
@@ -565,6 +566,19 @@ export function usePlannerData() {
   const closeAccount = useCallback((id, closed = true) => updateBudget((b) => accountRules.setClosed(b, id, closed)), [updateBudget])
   const checkInBalances = useCallback((values) => updateBudget((b) => accountRules.applyCheckIn(b, values, todayKey())), [updateBudget])
 
+  // Step 104: goals, debt, investments and the card rotation kept in the app.
+  const moneyPlans = {
+    saveGoal: (id, fields) => applyCategoryChange(planRules.saveGoal(data.budget, id, fields, todayKey())),
+    deleteGoal: (id) => updateBudget((b) => planRules.deleteGoal(b, id, todayKey())),
+    addToGoal: (id, amount) => updateBudget((b) => planRules.addToGoal(b, id, amount, todayKey())),
+    setDebtPlan: (fields) => updateBudget((b) => planRules.setDebtPlan(b, fields, todayKey())),
+    setDebtDetails: (accountId, fields) => updateBudget((b) => planRules.setDebtDetails(b, accountId, fields, todayKey())),
+    setInvestDetails: (accountId, fields) => updateBudget((b) => planRules.setInvestDetails(b, accountId, fields, todayKey())),
+    saveHolding: (id, fields) => applyCategoryChange(planRules.saveHolding(data.budget, id, fields, todayKey())),
+    deleteHolding: (id) => updateBudget((b) => planRules.deleteHolding(b, id, todayKey())),
+    setRotation: (month, card) => updateBudget((b) => planRules.setRotation(b, month, card, todayKey())),
+  }
+
   // Step 102: entering money in the app.
   const addTransaction = useCallback((fields) => updateBudget((b) => txRules.addTransaction(b, fields)), [updateBudget])
   const editTransaction = useCallback((id, fields) => updateBudget((b) => txRules.editTransaction(b, id, fields)), [updateBudget])
@@ -686,6 +700,7 @@ export function usePlannerData() {
     editAccount,
     closeAccount,
     checkInBalances,
+    moneyPlans,
     deleteTransaction,
     addBankTransactions,
     connectSheet,

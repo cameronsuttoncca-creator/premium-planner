@@ -24,6 +24,7 @@ import { PaychecksView } from './components/Paychecks'
 import { WhichCardView } from './components/WhichCard'
 import { TransactionForm, TransactionsView } from './components/MoneyEntry'
 import { balancesAge, needsCheckIn } from './lib/accountsApp'
+import { appMoneyView } from './lib/moneyPlans'
 import { MoneySourceGroup } from './components/MoneySource'
 import { ImportantDatesView } from './components/ImportantDates'
 import { NotesView } from './components/Notes'
@@ -61,6 +62,12 @@ export default function App() {
   )
   const sheets = useSheets(data.budget, sheetActions, google, { appMode: data.settings.moneySource === 'app' })
   const today = todayKey(now)
+  // Step 104: on App (Settings → Money) the money pages show goals, debt, investments and the card
+  // of the month worked out from your accounts and plans instead of the spreadsheet's copy.
+  const moneyBudget = useMemo(
+    () => (data.settings.moneySource === 'app' ? appMoneyView(data.budget, today) : data.budget),
+    [data.settings.moneySource, data.budget, today],
+  )
 
   const [view, setView] = useState('home') // the app always opens on the (Planner & Life) Dashboard
   const [plannerDate, setPlannerDate] = useState(null) // a day to open the Planner on (from the Dashboard)
@@ -349,7 +356,7 @@ export default function App() {
               paychecks={data.paychecks}
               onOpenSearch={openDeskSearch}
               routines={data.routines}
-              budget={data.budget}
+              budget={moneyBudget}
               onLogHabit={planner.logHabit}
               name={data.settings.name}
               now={now}
@@ -501,10 +508,15 @@ export default function App() {
           )}
           {shownView === 'whichcard' && (
             <WhichCardView
-              budget={data.budget}
+              budget={moneyBudget}
               cardRewards={data.cardRewards}
               now={now}
-              actions={{ setRates: planner.setCardRates, setRotating: planner.setRotatingCategories, markChecked: planner.markRatesChecked }}
+              actions={{
+                setRates: planner.setCardRates,
+                setRotating: planner.setRotatingCategories,
+                markChecked: planner.markRatesChecked,
+                setRotation: appMoney ? planner.moneyPlans.setRotation : null,
+              }}
             />
           )}
           {shownView === 'books' && (
@@ -596,12 +608,13 @@ export default function App() {
           {shownView === 'finance' && (
             <FinanceView
               key={financeTab ?? 'start'}
-              budget={data.budget}
+              budget={moneyBudget}
               sheets={sheets}
               now={now}
               startTab={financeTab}
               onOpenBudget={() => setView('budget')}
               accountActions={appMoney ? { add: planner.addAccount, edit: planner.editAccount, close: planner.closeAccount, checkIn: planner.checkInBalances } : null}
+              planActions={appMoney ? planner.moneyPlans : null}
             />
           )}
           {shownView === 'fincal' && <FinancialCalendarView budget={data.budget} bills={data.bills} dates={data.dates} paychecks={data.paychecks} google={google} now={now} />}

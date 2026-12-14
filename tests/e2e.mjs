@@ -4727,6 +4727,112 @@ await step('Accounts (Step 103): on App, add and change an account, check in eve
   }
 })
 
+await step('Goals, debt and investments (Step 104): on App, goals follow accounts, a payoff plan with order and extra, holdings, and the card rotation', async () => {
+  const plans = async () => (await stored()).budget.moneyPlans
+  await goTo('Settings')
+  await page.getByTestId('money-source').getByText('App', { exact: true }).click()
+  try {
+    await goFinance()
+    // Goals: one that follows Test Savings, one with money added by hand.
+    await financeTab('Goals', 'goals-tab')
+    await page.getByRole('button', { name: '＋ Add a goal' }).click()
+    let form = page.getByTestId('goal-form')
+    await form.getByPlaceholder('e.g. Emergency fund').fill('Test Rainy Day')
+    await form.getByLabel('Target').fill('2000')
+    await form.getByLabel('Counts money in').selectOption({ label: 'Test Savings ($1,000)' })
+    await form.getByLabel('You plan to add each month').fill('100')
+    assert.equal(await form.getByTestId('goal-need').count(), 0, 'no date, no "you need" line')
+    await form.getByLabel('By (optional)').fill('2027-12')
+    await form.getByTestId('goal-need').getByText('$84 a month').waitFor() // $1,000 to go over 12 months
+    await form.getByRole('button', { name: 'Add goal' }).click()
+    await form.waitFor({ state: 'detached' })
+    const savingsId = (await stored()).budget.accounts.list.find((a) => a.name === 'Test Savings').id
+    let g = (await plans()).goals.find((x) => x.name === 'Test Rainy Day')
+    assert.deepEqual([g.accountId, g.target, g.targetMonth, g.monthly], [savingsId, 2000, '2027-12', 100])
+    await page.getByTestId('goals-col-on-track').getByRole('button', { name: 'Change Test Rainy Day' }).waitFor()
+    await page.getByRole('button', { name: '＋ Add a goal' }).click()
+    await form.getByPlaceholder('e.g. Emergency fund').fill('Test Gadget')
+    await form.getByLabel('Target').fill('300')
+    await form.getByRole('button', { name: 'Add goal' }).click()
+    await form.waitFor({ state: 'detached' })
+    await page.getByRole('button', { name: 'Add money to Test Gadget' }).click()
+    const add = page.getByTestId('add-money')
+    await add.getByLabel('Amount').fill('120')
+    await add.getByRole('button', { name: 'Add $120' }).click()
+    await add.waitFor({ state: 'detached' })
+    assert.equal((await plans()).goals.find((x) => x.name === 'Test Gadget').saved, 120)
+    await page.screenshot({ path: `${OUT}/104a-goals.png` })
+    await page.getByRole('button', { name: 'Change Test Gadget' }).click()
+    await form.getByRole('button', { name: 'Delete goal' }).click()
+    await form.getByRole('button', { name: 'Delete goal for sure' }).click()
+    await form.waitFor({ state: 'detached' })
+    assert.equal((await plans()).goals.some((x) => x.name === 'Test Gadget'), false)
+
+    // Debt: rates and minimums, then an extra amount and the order.
+    await financeTab('Debt', 'debt-tab')
+    await page.getByTestId('debt-plan').waitFor()
+    for (const [name, apr, min] of [['Test Car Loan', '6', '250'], ['Test Rewards Card', '24', '35'], ['Test Plain Card', '20', '25']]) {
+      await page.getByRole('button', { name: `Rate and minimum for ${name}` }).click()
+      const df = page.getByTestId('debt-form')
+      await df.getByLabel('Interest rate (APR %)').fill(apr)
+      await df.getByLabel('Minimum a month').fill(min)
+      await df.getByRole('button', { name: 'Save' }).click()
+      await df.waitFor({ state: 'detached' })
+    }
+    assert.equal(await page.getByTestId('debt-missing').count(), 0)
+    const before = await page.getByTestId('stat-debt-free').textContent()
+    assert.match(before, /^[A-Z][a-z]{2} \d{4}$/)
+    await page.getByLabel('Extra each month, dollars').fill('100')
+    await page.getByLabel('Extra each month, dollars').press('Enter')
+    await page.getByTestId('debt-saves').getByText(/^Saves \$\d+ interest · \d+ months? sooner$/).waitFor()
+    assert.notEqual(await page.getByTestId('stat-debt-free').textContent(), before, 'paying extra brings the date closer')
+    assert.equal((await plans()).debt.extra, 100)
+    // Highest interest first puts the 24% card first; smallest first puts the $40 card first.
+    await page.getByTestId('debt-plan').getByRole('button', { name: 'Highest interest first' }).click()
+    await page.getByTestId('debt-card').first().getByText('Test Rewards Card').waitFor()
+    assert.equal((await plans()).debt.strategy, 'avalanche')
+    await page.getByTestId('debt-plan').getByRole('button', { name: 'Smallest first' }).click()
+    await page.getByTestId('debt-card').first().getByText('Test Plain Card').waitFor()
+    assert.equal((await plans()).debt.strategy, 'snowball')
+    await page.setViewportSize({ width: 1280, height: 1000 })
+    await page.screenshot({ path: `${OUT}/104b-debt.png` })
+    await page.setViewportSize({ width: 1280, height: 820 })
+
+    // Investments: add a holding to Test Roth.
+    await financeTab('Investments', 'investments-tab')
+    await page.getByTestId('investment-panel').getByRole('button', { name: '＋ Add holding' }).click()
+    const hf = page.getByTestId('holding-form')
+    await hf.getByLabel('Ticker').fill('tstx')
+    await hf.getByLabel('Shares').fill('3')
+    await hf.getByLabel('Fund name').fill('Test Index Fund')
+    await hf.getByRole('button', { name: 'Add holding' }).click()
+    await hf.waitFor({ state: 'detached' })
+    await page.getByTestId('holding').filter({ hasText: 'TSTX' }).waitFor()
+    const h = (await plans()).holdings.find((x) => x.ticker === 'TSTX')
+    assert.equal(h.shares, 3)
+
+    // Which card?: December's card comes from the rotation.
+    await page.locator('.nav-item', { hasText: 'Which card?' }).click()
+    await page.getByTestId('rotation').getByLabel('Dec card').selectOption('Test Plain Card')
+    await page.getByTestId('which-month').getByText('Card of the month: Test Plain Card').waitFor()
+    assert.equal((await plans()).rotation['12'], 'Test Plain Card')
+    // Phone: the rotation fits with no sideways scroll.
+    await page.setViewportSize({ width: 390, height: 844 })
+    try {
+      await page.getByTestId('rotation').waitFor()
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'no sideways scroll on a phone')
+      await page.getByTestId('rotation').scrollIntoViewIfNeeded()
+      await page.screenshot({ path: `${OUT}/104c-rotation-phone.png` })
+    } finally {
+      await page.setViewportSize({ width: 1280, height: 820 })
+    }
+  } finally {
+    await page.keyboard.press('Escape')
+    await goTo('Settings')
+    await page.getByTestId('money-source').getByText('Spreadsheet', { exact: true }).click()
+  }
+})
+
 await step('Monthly Report: the Month view (Step 64) is a scoreboard — four figures against last month, the budget lines, income and insights', async () => {
   await page.locator('.nav-item', { hasText: 'Monthly Report' }).click()
   await page.getByRole('heading', { name: 'Monthly Report: March 2027', level: 1 }).waitFor()

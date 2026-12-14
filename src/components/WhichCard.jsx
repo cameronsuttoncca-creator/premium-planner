@@ -7,6 +7,7 @@ import { CATEGORIES, bestByCategory, cardInfo, currentQuarter, quarterMonths, ra
 import { formatLongDate, todayKey } from '../lib/dates'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { Modal } from './Modal'
+import { RotationGrid } from './MoneyPlans'
 
 const shortDay = (key) => new Date(`${key}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 const monthName = (key) => new Date(`${key}T12:00:00`).toLocaleDateString('en-US', { month: 'long' })
@@ -41,7 +42,9 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
         <section className="dash-card pay-empty" data-testid="which-empty">
           <p>No credit cards yet.</p>
           <p className="pay-empty-sub">
-            Link your spreadsheet on the Budget page; your cards are read from the credit card table on its Financial Overview tab.
+            {actions.setRotation
+              ? 'Add your credit cards as accounts on Other Financials → Accounts, and they show up here.'
+              : 'Link your spreadsheet on the Budget page; your cards are read from the credit card table on its Financial Overview tab.'}
           </p>
         </section>
       </div>
@@ -100,6 +103,11 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
     </section>
   )
 
+  // Step 104: on App the card of the month comes from this 12-month rotation.
+  const rotation = actions.setRotation && budget?.moneyPlans && (
+    <RotationGrid rotation={budget.moneyPlans.rotation} cards={names} month={Number(today.slice(5, 7))} onSet={actions.setRotation} />
+  )
+
   const checked = (
     <p className="which-checked" data-testid="which-checked">
       {cardRewards.checkedAt ? `Rates last checked ${shortDay(cardRewards.checkedAt)}` : 'Rates are pre-filled with each card’s usual rates. Check them once.'}
@@ -114,6 +122,7 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
           {quarterCard}
           {cheat}
           {month}
+          {rotation}
           {checked}
           <button type="button" className="button phone-wide-button" onClick={() => setEditing(names[0])}>
             Check your rates
@@ -125,6 +134,7 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
           <div className="which-side">
             {quarterCard}
             {month}
+            {rotation}
             <section className="dash-card which-cards" data-testid="which-cards">
               <h2 className="card-title">Your cards</h2>
               {checked}

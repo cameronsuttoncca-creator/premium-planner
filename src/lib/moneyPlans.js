@@ -1,0 +1,449 @@
+// Goals, debt and investments kept in the app (Step 104, Step D; designs GL1, DB1, IN1).
+// On Money source App these are worked out from your accounts instead of the spreadsheet:
+//   - a goal linked to an account counts that account's balance (from the monthly check-in);
+//     a goal with no account keeps its own total that you add money to;
+//   - the debt payoff plan uses each card's and loan's balance plus the rate and minimum you add
+//     once, an order (highest interest first or smallest first) and an extra amount a month;
+//   - investment accounts' balances come from the check-in, with holdings you list yourself;
+//   - the card of the month comes from a 12-month rotation in Which card?.
+// Everything you type is kept in budget.moneyPlans. The first time it's needed it starts from what
+// was copied from the spreadsheet, so nothing has to be typed again.
+
+import { makeId } from './tasks'
+import { daysBetween } from './dates'
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const cents = (n) => Math.round(n * 100) / 100
+const num = (v) => {
+  if (v === null || v === undefined || v === '') return null
+  const n = Number(v)
+  return Number.isFinite(n) ? n : null
+}
+const str = (v, max = 120) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null)
+const isMonth = (v) => typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v)
+const lower = (s) => String(s ?? '').trim().toLowerCase()
+
+export const STRATEGIES = [
+  { id: 'avalanche', label: 'Highest interest first' },
+  { id: 'snowball', label: 'Smallest first' },
+]
+
+/** "2026-12" → "Dec 2026". */
+export const monthText = (m) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`
+/** "2026-12" plus n months. */
+export function addMonths(m, n) {
+  const i = Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) - 1 + n
+  return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`
+}
+/** Whole months from a to b ("YYYY-MM"). */
+export const monthsBetween = (a, b) => Number(b.slice(0, 4)) * 12 + Number(b.slice(5, 7)) - (Number(a.slice(0, 4)) * 12 + Number(a.slice(5, 7)))
+
+/** "Jun 2027", "06/2027", "2027-06-30" or "6/30/2027" → "2027-06", else null. */
+export function parseMonthText(v) {
+  const s = String(v ?? '').trim()
+  let m = s.match(/^([A-Za-z]{3})[a-z]*\.?\s+(\d{4})$/)
+  if (m) {
+    const i = MONTHS.findIndex((x) => x.toLowerCase() === m[1].toLowerCase())
+    return i < 0 ? null : `${m[2]}-${String(i + 1).padStart(2, '0')}`
+  }
+  m = s.match(/^(\d{4})-(\d{2})(-\d{2})?$/)
+  if (m) return isMonth(`${m[1]}-${m[2]}`) ? `${m[1]}-${m[2]}` : null
+  m = s.match(/^(\d{1,2})\/(?:\d{1,2}\/)?(\d{4})$/)
+  if (m) return isMonth(`${m[2]}-${m[1].padStart(2, '0')}`) ? `${m[2]}-${m[1].padStart(2, '0')}` : null
+  return null
+}
+
+const openAccounts = (budget) => (budget?.accounts?.list ?? []).filter((a) => !a.closed)
+const byName = (list, name) => list.find((a) => lower(a.name) === lower(name)) ?? null
+
+// ---------- Saved data ----------
+
+/** Cleans saved plans. null when nothing has been saved yet. */
+export function normalizeMoneyPlans(raw) {
+  if (!raw || typeof raw !== 'object') return null
+  const goals = (Array.isArray(raw.goals) ? raw.goals : [])
+    .filter((g) => g && str(g.name))
+    .map((g) => ({
+      id: str(g.id, 80) ?? makeId(),
+      name: str(g.name, 80),
+      target: Math.max(0, cents(num(g.target) ?? 0)),
+      targetMonth: isMonth(g.targetMonth) ? g.targetMonth : null,
+      accountId: str(g.accountId, 80),
+      saved: num(g.saved) != null ? Math.max(0, cents(num(g.saved))) : 0,
+      monthly: num(g.monthly) != null && num(g.monthly) > 0 ? cents(num(g.monthly)) : null,
+      notes: str(g.notes, 200),
+    }))
+  const d = raw.debt && typeof raw.debt === 'object' ? raw.debt : {}
+  const details = {}
+  for (const [id, x] of Object.entries(d.details && typeof d.details === 'object' ? d.details : {})) {
+    if (!x || typeof x !== 'object') continue
+    const apr = num(x.apr)
+    const minimum = num(x.minimum)
+    details[id] = {
+      apr: apr != null && apr >= 0 && apr <= 100 ? cents(apr) : null,
+      minimum: minimum != null && minimum >= 0 ? cents(minimum) : null,
+      promoEnd: isMonth(x.promoEnd) ? x.promoEnd : null,
+      include: x.include !== false,
+    }
+  }
+  const invest = {}
+  for (const [id, x] of Object.entries(raw.invest && typeof raw.invest === 'object' ? raw.invest : {})) {
+    if (!x || typeof x !== 'object') continue
+    invest[id] = { contributions: num(x.contributions) != null ? cents(num(x.contributions)) : null, notes: str(x.notes, 200) }
+  }
+  const holdings = (Array.isArray(raw.holdings) ? raw.holdings : [])
+    .filter((h) => h && str(h.accountId, 80) && (str(h.ticker, 12) || str(h.name, 80)))
+    .map((h) => ({
+      id: str(h.id, 80) ?? makeId(),
+      accountId: str(h.accountId, 80),
+      ticker: str(h.ticker, 12)?.toUpperCase() ?? null,
+      name: str(h.name, 80),
+      shares: num(h.shares) != null && num(h.shares) >= 0 ? Math.round(num(h.shares) * 10000) / 10000 : null,
+    }))
+  const rotation = {}
+  for (const [k, v] of Object.entries(raw.rotation && typeof raw.rotation === 'object' ? raw.rotation : {})) {
+    if (/^(1[0-2]|[1-9])$/.test(k) && str(v, 80)) rotation[k] = str(v, 80)
+  }
+  const extra = num(d.extra)
+  return {
+    goals,
+    debt: { strategy: d.strategy === 'snowball' ? 'snowball' : 'avalanche', extra: extra != null && extra > 0 ? cents(extra) : 0, details },
+    invest,
+    holdings,
+    rotation,
+  }
+}
+
+/**
+ * The plans to start from: what's saved, or (the first time) built from what was copied from the
+ * spreadsheet, matching goals, debts and investments to accounts by name. Ids made here are fixed
+ * (seed-…) so the same item keeps the same id until it is first saved.
+ */
+export function seedMoneyPlans(budget, today) {
+  if (budget?.moneyPlans) return budget.moneyPlans
+  const accts = openAccounts(budget)
+  const goals = (budget?.goals?.items ?? []).map((g, i) => {
+    const acct = g.account ? byName(accts, g.account) : null
+    return {
+      id: `seed-goal-${i}`,
+      name: g.name,
+      target: g.target ?? 0,
+      targetMonth: parseMonthText(g.targetDate),
+      accountId: acct?.id ?? null,
+      saved: acct ? 0 : (g.current ?? 0),
+      monthly: g.monthly ?? null,
+      notes: g.notes ?? null,
+    }
+  })
+  const s = budget?.debt?.summary ?? {}
+  const details = {}
+  for (const d of budget?.debt?.debts ?? []) {
+    const acct = byName(accts, d.name)
+    if (acct) details[acct.id] = { apr: d.apr ?? null, minimum: d.minimum ?? d.payment ?? null, promoEnd: null, include: true }
+  }
+  const invest = {}
+  const holdings = []
+  for (const a of budget?.investments?.accounts ?? []) {
+    const acct = byName(accts, a.name)
+    if (!acct) continue
+    invest[acct.id] = { contributions: a.contributions ?? null, notes: a.notes ?? null }
+  }
+  ;(budget?.investments?.holdings ?? []).forEach((h, i) => {
+    const acct = byName(accts, h.account)
+    if (acct) holdings.push({ id: `seed-holding-${i}`, accountId: acct.id, ticker: h.ticker, name: h.name, shares: h.shares })
+  })
+  const rotation = {}
+  const com = budget?.accounts?.cardOfMonth ?? budget?.overview?.cardOfMonth
+  if (com && today) rotation[String(Number(today.slice(5, 7)))] = com
+  return normalizeMoneyPlans({
+    goals,
+    debt: { strategy: /snowball|smallest/i.test(s.strategy ?? '') ? 'snowball' : 'avalanche', extra: s.extraPayment ?? 0, details },
+    invest,
+    holdings,
+    rotation,
+  })
+}
+
+const withPlans = (budget, plans) => ({ ...budget, moneyPlans: normalizeMoneyPlans(plans) })
+
+// ---------- Changes ----------
+
+/** Add (id null) or change a goal. Returns { budget } or { error }. */
+export function saveGoal(budget, id, fields, today) {
+  const plans = seedMoneyPlans(budget, today)
+  const name = str(fields.name, 80)
+  const target = num(fields.target)
+  if (!name) return { error: 'Give the goal a name.' }
+  if (!(target > 0)) return { error: 'Type a target above $0.' }
+  if (plans.goals.some((g) => g.id !== id && lower(g.name) === lower(name))) return { error: `You already have a goal called "${name}".` }
+  const accountId = str(fields.accountId, 80)
+  if (accountId && !openAccounts(budget).some((a) => a.id === accountId)) return { error: 'That account was closed. Pick another.' }
+  const goal = {
+    name,
+    target,
+    targetMonth: isMonth(fields.targetMonth) ? fields.targetMonth : null,
+    accountId,
+    monthly: num(fields.monthly),
+    notes: fields.notes,
+  }
+  const goals = id ? plans.goals.map((g) => (g.id === id ? { ...g, ...goal } : g)) : [...plans.goals, { id: makeId(), saved: 0, ...goal }]
+  return { budget: withPlans(budget, { ...plans, goals }) }
+}
+
+export function deleteGoal(budget, id, today) {
+  const plans = seedMoneyPlans(budget, today)
+  return withPlans(budget, { ...plans, goals: plans.goals.filter((g) => g.id !== id) })
+}
+
+/** Add money to (or, with a negative amount, take it out of) a goal that has no account. */
+export function addToGoal(budget, id, amount, today) {
+  const plans = seedMoneyPlans(budget, today)
+  const a = num(amount)
+  if (a == null) return budget
+  return withPlans(budget, { ...plans, goals: plans.goals.map((g) => (g.id === id && !g.accountId ? { ...g, saved: Math.max(0, cents(g.saved + a)) } : g)) })
+}
+
+export function setDebtPlan(budget, fields, today) {
+  const plans = seedMoneyPlans(budget, today)
+  return withPlans(budget, { ...plans, debt: { ...plans.debt, ...fields } })
+}
+
+export function setDebtDetails(budget, accountId, fields, today) {
+  const plans = seedMoneyPlans(budget, today)
+  return withPlans(budget, { ...plans, debt: { ...plans.debt, details: { ...plans.debt.details, [accountId]: { ...plans.debt.details[accountId], ...fields } } } })
+}
+
+export function setInvestDetails(budget, accountId, fields, today) {
+  const plans = seedMoneyPlans(budget, today)
+  return withPlans(budget, { ...plans, invest: { ...plans.invest, [accountId]: { ...plans.invest[accountId], ...fields } } })
+}
+
+/** Add (id null) or change a holding. Returns { budget } or { error }. */
+export function saveHolding(budget, id, fields, today) {
+  const plans = seedMoneyPlans(budget, today)
+  const ticker = str(fields.ticker, 12)
+  const name = str(fields.name, 80)
+  if (!ticker && !name) return { error: 'Type a ticker or a fund name.' }
+  const shares = num(fields.shares)
+  if (shares != null && shares < 0) return { error: 'Shares can’t be below 0.' }
+  const h = { accountId: fields.accountId, ticker, name, shares }
+  const holdings = id ? plans.holdings.map((x) => (x.id === id ? { ...x, ...h } : x)) : [...plans.holdings, { id: makeId(), ...h }]
+  return { budget: withPlans(budget, { ...plans, holdings }) }
+}
+
+export function deleteHolding(budget, id, today) {
+  const plans = seedMoneyPlans(budget, today)
+  return withPlans(budget, { ...plans, holdings: plans.holdings.filter((h) => h.id !== id) })
+}
+
+/** Set (or clear, with null) the card of the month for a month 1-12. */
+export function setRotation(budget, month, card, today) {
+  const plans = seedMoneyPlans(budget, today)
+  const rotation = { ...plans.rotation }
+  if (card) rotation[String(month)] = card
+  else delete rotation[String(month)]
+  return withPlans(budget, { ...plans, rotation })
+}
+
+// ---------- Worked out ----------
+
+/** Each goal with its progress, what it needs a month, when it'll be reached and its status. */
+export function goalsFrom(budget, plans, today) {
+  const accts = openAccounts(budget)
+  const now = today.slice(0, 7)
+  const items = plans.goals.map((g) => {
+    const acct = g.accountId ? accts.find((a) => a.id === g.accountId) : null
+    const current = cents(acct ? Math.abs(acct.balance ?? 0) : g.saved)
+    const remaining = cents(Math.max(0, g.target - current))
+    const percent = g.target ? Math.round((current / g.target) * 100) : null
+    const monthsLeft = g.targetMonth ? Math.max(1, monthsBetween(now, g.targetMonth)) : null
+    const needed = monthsLeft && remaining > 0 ? Math.ceil(remaining / monthsLeft) : null
+    const estimate = remaining > 0 && g.monthly ? monthText(addMonths(now, Math.ceil(remaining / g.monthly))) : null
+    const status = remaining <= 0 ? 'Reached' : !g.monthly ? 'Not funded' : needed != null && needed > g.monthly ? 'Behind' : 'On track'
+    return {
+      id: g.id,
+      accountId: g.accountId,
+      name: g.name,
+      account: acct?.name ?? null,
+      target: g.target,
+      current,
+      remaining,
+      monthly: g.monthly,
+      targetDate: g.targetMonth ? monthText(g.targetMonth) : null,
+      targetMonth: g.targetMonth,
+      percent,
+      estimate,
+      needed,
+      status,
+      notes: g.notes,
+      manual: !acct,
+    }
+  })
+  const target = cents(items.reduce((s, g) => s + g.target, 0))
+  const saved = cents(items.reduce((s, g) => s + Math.min(g.current, g.target), 0))
+  return { items, target, saved, percent: target ? Math.round((saved / target) * 100) : null, behind: items.filter((g) => g.status === 'Behind').length }
+}
+
+/** The debts in the plan's order, with what each pays a month. */
+function debtOrder(budget, plans, extra) {
+  const all = openAccounts(budget).filter((a) => (a.group === 'cards' || a.group === 'loans') && Math.abs(a.balance ?? 0) > 0)
+  const list = all
+    .map((a) => ({ a, d: plans.debt.details[a.id] ?? { apr: null, minimum: null, promoEnd: null, include: true } }))
+    .filter((x) => x.d.include !== false)
+  const now = budget.__today
+  const rateNow = (x) => (x.d.promoEnd && now && x.d.promoEnd >= now ? 0 : (x.d.apr ?? 0))
+  list.sort((x, y) =>
+    plans.debt.strategy === 'snowball'
+      ? Math.abs(x.a.balance) - Math.abs(y.a.balance)
+      : rateNow(y) - rateNow(x) || Math.abs(x.a.balance) - Math.abs(y.a.balance),
+  )
+  return {
+    left: all.filter((a) => !list.some((x) => x.a.id === a.id)),
+    order: list.map((x, i) => ({ ...x, pay: cents((x.d.minimum ?? 0) + (i === 0 ? extra : 0)) })),
+  }
+}
+
+/**
+ * Month-by-month payoff: interest is added, each debt gets its payment, and money freed up by a
+ * debt that's gone rolls to the next one in order. null when the payments don't cover the interest.
+ */
+export function simulatePayoff(order, start, maxMonths = 600) {
+  const left = order.map((x) => Math.abs(x.a.balance))
+  const interest = order.map(() => 0)
+  const done = order.map(() => null)
+  const budgetPay = order.reduce((s, x) => s + x.pay, 0)
+  if (!(budgetPay > 0)) return null
+  let first = null
+  for (let i = 0; i < maxMonths; i++) {
+    const total = left.reduce((a, b) => a + b, 0)
+    if (total < 0.005) return { months: i, payoff: done, interest: interest.map(cents) }
+    if (i === 0) first = total
+    if (i === 12 && total >= first) return null
+    const month = addMonths(start, i)
+    order.forEach((x, k) => {
+      if (left[k] <= 0) return
+      const apr = x.d.promoEnd && month <= x.d.promoEnd ? 0 : (x.d.apr ?? 0)
+      const add = left[k] * (apr / 100 / 12)
+      left[k] += add
+      interest[k] += add
+    })
+    let spare = budgetPay
+    order.forEach((x, k) => {
+      const pay = Math.min(left[k], x.pay, spare)
+      left[k] -= pay
+      spare -= pay
+    })
+    order.forEach((x, k) => {
+      const pay = Math.min(left[k], spare)
+      left[k] -= pay
+      spare -= pay
+    })
+    order.forEach((x, k) => {
+      if (left[k] < 0.005 && done[k] == null) {
+        left[k] = 0
+        done[k] = i + 1
+      }
+    })
+  }
+  return null
+}
+
+/** The Debt tab's numbers, in the same shape as the spreadsheet's Debt Payoff Planner. */
+export function debtFrom(budget, plans, today) {
+  const start = today.slice(0, 7)
+  const b = { ...budget, __today: start }
+  const extra = plans.debt.extra ?? 0
+  const { order, left } = debtOrder(b, plans, extra)
+  const run = simulatePayoff(order, start)
+  const base = extra > 0 ? simulatePayoff(debtOrder(b, plans, 0).order, start) : null
+  const totalDebt = cents([...order.map((x) => x.a), ...left].reduce((s, a) => s + Math.abs(a.balance ?? 0), 0))
+  const missing = order.filter((x) => x.d.minimum == null || x.d.apr == null).map((x) => x.a.name)
+  const debts = order.map((x, k) => ({
+    id: x.a.id,
+    name: x.a.name,
+    lender: x.a.institution ?? null,
+    type: x.a.group === 'cards' ? 'Credit card' : 'Loan',
+    balance: Math.abs(x.a.balance),
+    apr: x.d.apr,
+    minimum: x.d.minimum,
+    extra: k === 0 && extra > 0 ? extra : null,
+    payment: x.pay,
+    priority: k + 1,
+    months: run?.payoff[k] ? String(run.payoff[k]) : null,
+    payoffDate: run?.payoff[k] ? monthText(addMonths(start, run.payoff[k] - 1)) : null,
+    interest: run ? run.interest[k] : null,
+    notes: x.d.promoEnd ? `0% until ${monthText(x.d.promoEnd)}` : null,
+    promoEnd: x.d.promoEnd,
+  }))
+  const projectedInterest = run ? cents(run.interest.reduce((a, c) => a + c, 0)) : null
+  return {
+    summary: {
+      totalDebt,
+      monthlyPayment: cents(order.reduce((s, x) => s + x.pay, 0)),
+      debtFreeDate: run && order.length ? monthText(addMonths(start, run.months - 1)) : order.length ? null : 'Debt-free',
+      projectedInterest,
+      monthsLeft: run ? String(run.months) : null,
+      strategy: STRATEGIES.find((s) => s.id === plans.debt.strategy).label,
+      extraPayment: extra,
+      projectionStarts: monthText(start),
+    },
+    debts,
+    milestones: [],
+    left: left.map((a) => ({ id: a.id, name: a.name })),
+    missing,
+    noPlan: order.length > 0 && !run,
+    savedByExtra:
+      run && base ? { interest: cents(Math.max(0, base.interest.reduce((a, c) => a + c, 0) - projectedInterest)), months: Math.max(0, base.months - run.months) } : null,
+  }
+}
+
+/** Investment accounts (balances from the check-in) with the holdings you've listed. */
+export function investmentsFrom(budget, plans) {
+  const accts = openAccounts(budget).filter((a) => a.group === 'investments')
+  const accounts = accts.map((a) => ({
+    id: a.id,
+    name: a.name,
+    institution: a.institution ?? null,
+    type: a.type ?? null,
+    balance: a.balance ?? null,
+    contributions: plans.invest[a.id]?.contributions ?? null,
+    updated: a.updatedOn ? `${a.updatedOn.slice(5, 7)}/${a.updatedOn.slice(8, 10)}/${a.updatedOn.slice(0, 4)}` : null,
+    notes: plans.invest[a.id]?.notes ?? null,
+  }))
+  const holdings = plans.holdings
+    .filter((h) => accts.some((a) => a.id === h.accountId))
+    .map((h) => ({ id: h.id, accountId: h.accountId, account: accts.find((a) => a.id === h.accountId).name, ticker: h.ticker, name: h.name, shares: h.shares }))
+  return { accounts, holdings, total: cents(accounts.reduce((s, a) => s + (a.balance ?? 0), 0)) }
+}
+
+/** The card list (from your card accounts) and this month's card from the rotation. */
+export function overviewFrom(budget, plans, today) {
+  const cards = openAccounts(budget).filter((a) => a.group === 'cards')
+  const was = budget?.overview?.cards ?? []
+  return {
+    ...(budget?.overview ?? { ratios: [] }),
+    cards: cards.map((a) => was.find((c) => lower(c.card) === lower(a.name)) ?? { card: a.name, account: a.name, type: 'Credit card', balance: null, value: null, month: null }),
+    cardOfMonth: plans.rotation[String(Number(today.slice(5, 7)))] ?? null,
+  }
+}
+
+/**
+ * The budget as the money pages see it on App: goals, debt, investments and the card list worked
+ * out from your accounts and plans. On Spreadsheet the budget is shown as it is.
+ */
+export function appMoneyView(budget, today) {
+  if (!budget?.accounts) return budget
+  const plans = seedMoneyPlans(budget, today)
+  const accounts = budget.accounts.list.map((a) => (a.updatedOn ? { ...a, daysSince: daysBetween(a.updatedOn, today) } : a))
+  const b = { ...budget, accounts: { ...budget.accounts, list: accounts } }
+  const overview = overviewFrom(b, plans, today)
+  return {
+    ...b,
+    accounts: { ...b.accounts, cardOfMonth: overview.cardOfMonth },
+    goals: goalsFrom(b, plans, today),
+    debt: debtFrom(b, plans, today),
+    investments: investmentsFrom(b, plans),
+    overview,
+    moneyPlans: plans,
+  }
+}

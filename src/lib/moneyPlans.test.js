@@ -1,0 +1,134 @@
+import { describe, expect, it } from 'vitest'
+import {
+  addToGoal,
+  appMoneyView,
+  deleteGoal,
+  normalizeMoneyPlans,
+  parseMonthText,
+  saveGoal,
+  saveHolding,
+  seedMoneyPlans,
+  setDebtDetails,
+  setDebtPlan,
+  setRotation,
+  simulatePayoff,
+} from './moneyPlans'
+import { normalizeBudget } from './budget'
+
+const TODAY = '2026-12-14'
+const acct = (id, name, group, balance, extra = {}) => ({ id, name, group, balance, institution: 'Test Bank', type: group, updatedOn: TODAY, closed: false, ...extra })
+const budgetWith = (list, more = {}) => ({ accounts: { totals: [], list, cardOfMonth: null }, overview: null, ...more })
+
+describe('money plans (Step 104)', () => {
+  it('reads month words and dates', () => {
+    expect(parseMonthText('Jun 2027')).toBe('2027-06')
+    expect(parseMonthText('June 2027')).toBe('2027-06')
+    expect(parseMonthText('2027-06-30')).toBe('2027-06')
+    expect(parseMonthText('6/30/2027')).toBe('2027-06')
+    expect(parseMonthText('soon')).toBeNull()
+  })
+
+  it('starts from what was copied from the spreadsheet, matching by account name', () => {
+    const b = budgetWith([acct('s', 'Test Savings', 'cash', 900), acct('c', 'Test Card', 'cards', 500), acct('r', 'Test Roth', 'investments', 3000)], {
+      goals: { items: [{ name: 'Emergency', account: 'test savings', target: 1000, targetDate: 'Jun 2027', monthly: 50 }, { name: 'Trip', account: null, target: 2000, current: 300 }] },
+      debt: { summary: { strategy: 'Snowball', extraPayment: 25 }, debts: [{ name: 'Test Card', apr: 20, minimum: 30 }] },
+      investments: { accounts: [{ name: 'Test Roth', contributions: 600 }], holdings: [{ account: 'Test Roth', ticker: 'VTI', name: 'Total', shares: 2 }] },
+      overview: { cards: [], cardOfMonth: 'Test Card' },
+    })
+    const p = seedMoneyPlans(b, TODAY)
+    expect(p.goals.map((g) => [g.id, g.accountId, g.saved, g.targetMonth])).toEqual([
+      ['seed-goal-0', 's', 0, '2027-06'],
+      ['seed-goal-1', null, 300, null],
+    ])
+    expect(p.debt).toEqual({ strategy: 'snowball', extra: 25, details: { c: { apr: 20, minimum: 30, promoEnd: null, include: true } } })
+    expect(p.invest.r.contributions).toBe(600)
+    expect(p.holdings).toEqual([{ id: 'seed-holding-0', accountId: 'r', ticker: 'VTI', name: 'Total', shares: 2 }])
+    expect(p.rotation).toEqual({ 12: 'Test Card' })
+    // Same ids every time until something is saved.
+    expect(seedMoneyPlans(b, TODAY).goals[0].id).toBe('seed-goal-0')
+  })
+
+  it('goals follow their account; goals with no account take money added by hand', () => {
+    let b = budgetWith([acct('s', 'Test Savings', 'cash', 600)])
+    b = saveGoal(b, null, { name: 'Emergency', target: 1000, targetMonth: '2027-04', accountId: 's', monthly: 100 }, TODAY).budget
+    b = saveGoal(b, null, { name: 'Trip', target: 500, monthly: '' }, TODAY).budget
+    expect(saveGoal(b, null, { name: 'trip', target: 5 }, TODAY).error).toMatch(/already have a goal/)
+    expect(saveGoal(b, null, { name: 'X', target: 0 }, TODAY).error).toMatch(/target/)
+    const trip = b.moneyPlans.goals.find((g) => g.name === 'Trip')
+    b = addToGoal(b, trip.id, 150, TODAY)
+    b = addToGoal(b, trip.id, -500, TODAY) // never below $0
+    b = addToGoal(b, trip.id, 40, TODAY)
+    const v = appMoneyView(b, TODAY).goals
+    const em = v.items.find((g) => g.name === 'Emergency')
+    // $400 to go in 4 months (Dec → Apr) is $100 a month: on track, reached Apr 2027.
+    expect([em.current, em.percent, em.needed, em.estimate, em.status, em.account]).toEqual([600, 60, 100, 'Apr 2027', 'On track', 'Test Savings'])
+    expect(v.items.find((g) => g.name === 'Trip')).toMatchObject({ current: 40, status: 'Not funded', manual: true })
+    expect([v.target, v.saved]).toEqual([1500, 640])
+    // A check-in that lowers the balance makes it fall behind.
+    b.accounts.list[0].balance = 300
+    expect(appMoneyView(b, TODAY).goals.items[0].status).toBe('Behind')
+    b = deleteGoal(b, trip.id, TODAY)
+    expect(b.moneyPlans.goals.map((g) => g.name)).toEqual(['Emergency'])
+  })
+
+  it('pays debts in order, rolls freed-up money on, and shows what extra saves', () => {
+    let b = budgetWith([acct('a', 'Test Card A', 'cards', 1000), acct('b', 'Test Loan', 'loans', 2000), acct('z', 'Test Paid Card', 'cards', 0)])
+    b = setDebtDetails(b, 'a', { apr: 24, minimum: 50 }, TODAY)
+    b = setDebtDetails(b, 'b', { apr: 6, minimum: 100 }, TODAY)
+    let d = appMoneyView(b, TODAY).debt
+    expect(d.debts.map((x) => [x.name, x.priority, x.payment])).toEqual([
+      ['Test Card A', 1, 50],
+      ['Test Loan', 2, 100],
+    ])
+    expect(d.summary.totalDebt).toBe(3000)
+    expect(d.summary.monthlyPayment).toBe(150)
+    const noExtra = Number(d.summary.monthsLeft)
+    b = setDebtPlan(b, { extra: 100 }, TODAY)
+    d = appMoneyView(b, TODAY).debt
+    expect(d.debts[0]).toMatchObject({ payment: 150, extra: 100 })
+    expect(Number(d.summary.monthsLeft)).toBeLessThan(noExtra)
+    expect(d.savedByExtra.months).toBe(noExtra - Number(d.summary.monthsLeft))
+    expect(d.savedByExtra.interest).toBeGreaterThan(0)
+    // Smallest first puts the card first anyway; a 0% offer moves it last on highest interest first.
+    b = setDebtDetails(b, 'a', { promoEnd: '2027-06' }, TODAY)
+    expect(appMoneyView(b, TODAY).debt.debts[0].name).toBe('Test Loan')
+    b = setDebtPlan(b, { strategy: 'snowball' }, TODAY)
+    expect(appMoneyView(b, TODAY).debt.debts[0].name).toBe('Test Card A')
+    // Left out of the plan.
+    b = setDebtDetails(b, 'b', { include: false }, TODAY)
+    d = appMoneyView(b, TODAY).debt
+    expect(d.debts.map((x) => x.name)).toEqual(['Test Card A'])
+    expect(d.left).toEqual([{ id: 'b', name: 'Test Loan' }])
+    expect(d.summary.totalDebt).toBe(3000)
+  })
+
+  it('says when payments never cover the interest', () => {
+    const order = [{ a: { balance: 10000 }, d: { apr: 30 }, pay: 50 }]
+    expect(simulatePayoff(order, '2026-12')).toBeNull()
+    expect(simulatePayoff([{ a: { balance: 100 }, d: { apr: 0 }, pay: 50 }], '2026-12')).toEqual({ months: 2, payoff: [2], interest: [0] })
+  })
+
+  it('lists holdings under investment accounts and picks the card of the month from the rotation', () => {
+    let b = budgetWith([acct('r', 'Test Roth', 'investments', 3000), acct('c', 'Test Card', 'cards', 10), acct('k', 'Test Closed', 'cards', 0, { closed: true })])
+    b = saveHolding(b, null, { accountId: 'r', ticker: 'vti', name: 'Total market', shares: '1.5' }, TODAY).budget
+    expect(saveHolding(b, null, { accountId: 'r' }, TODAY).error).toMatch(/ticker/)
+    b = setRotation(b, 12, 'Test Card', TODAY)
+    b = setRotation(b, 1, 'Test Card', TODAY)
+    b = setRotation(b, 1, null, TODAY)
+    const v = appMoneyView(b, TODAY)
+    expect(v.investments.holdings).toEqual([expect.objectContaining({ account: 'Test Roth', ticker: 'VTI', shares: 1.5 })])
+    expect(v.investments.total).toBe(3000)
+    expect(v.overview.cards.map((c) => c.card)).toEqual(['Test Card'])
+    expect(v.overview.cardOfMonth).toBe('Test Card')
+    expect(b.moneyPlans.rotation).toEqual({ 12: 'Test Card' })
+  })
+
+  it('is kept with the budget and cleans bad values', () => {
+    expect(normalizeBudget({}).moneyPlans).toBeNull()
+    const p = normalizeMoneyPlans({ goals: [{ name: 'G', target: -5, targetMonth: '2027-13' }], debt: { strategy: 'odd', extra: -1, details: { x: { apr: 500, minimum: -3 } } }, rotation: { 13: 'X', 2: 'Card' } })
+    expect(p.goals[0]).toMatchObject({ target: 0, targetMonth: null })
+    expect(p.debt).toEqual({ strategy: 'avalanche', extra: 0, details: { x: { apr: null, minimum: null, promoEnd: null, include: true } } })
+    expect(p.rotation).toEqual({ 2: 'Card' })
+    expect(normalizeBudget({ moneyPlans: p }).moneyPlans).toEqual(p)
+  })
+})

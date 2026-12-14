@@ -16,6 +16,7 @@ import { isValidDateKey } from './dates'
 import { makeId } from './tasks'
 import { normalizeDebt, normalizeGoals, normalizeInvestments, normalizeNetWorth, normalizeReport, normalizeSavings } from './finance'
 import { normalizeAccounts, normalizeAnnual, normalizeExpenses, normalizeIncome, normalizeInsights, normalizeOverview } from './moneyTabs'
+import { normalizeMoneyPlans } from './moneyPlans'
 
 export const NEAR_LIMIT = 0.85
 export const GROUPS = [
@@ -43,7 +44,7 @@ export function defaultBudgetCategories() {
 }
 
 export function emptyBudget() {
-  return { categories: defaultBudgetCategories(), plans: {}, transactions: [], importedAt: null, copiedAt: null, bankMaps: {}, sheet: null, debt: null, savings: null, goals: null, netWorth: null, investments: null, report: null, accounts: null, overview: null, income: null, expenses: null, annual: null, insights: null }
+  return { categories: defaultBudgetCategories(), plans: {}, transactions: [], importedAt: null, copiedAt: null, bankMaps: {}, moneyPlans: null, sheet: null, debt: null, savings: null, goals: null, netWorth: null, investments: null, report: null, accounts: null, overview: null, income: null, expenses: null, annual: null, insights: null }
 }
 
 const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
@@ -130,6 +131,7 @@ export function normalizeBudget(raw) {
     transactions: (Array.isArray(raw.transactions) ? raw.transactions : []).map(normalizeTransaction).filter(Boolean),
     importedAt: typeof raw.importedAt === 'string' ? raw.importedAt : null,
     bankMaps: normalizeBankMaps(raw.bankMaps),
+    moneyPlans: normalizeMoneyPlans(raw.moneyPlans),
     // Step 101: when everything was last copied from the spreadsheet ("Copy from spreadsheet").
     copiedAt: typeof raw.copiedAt === 'string' ? raw.copiedAt : null,
     // The linked Google spreadsheet ({ id, title }), or null.

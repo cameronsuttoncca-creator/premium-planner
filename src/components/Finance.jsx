@@ -31,6 +31,7 @@ import {
 import { GapChart } from './GapChart'
 import { PhoneFinanceHome } from './MoneyPhone'
 import { AccountForm, BalancesBar } from './AccountsEdit'
+import { AddMoneyForm, DebtControls, DebtForm, GoalForm, HoldingForm, InvestForm } from './MoneyPlans'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 
 const money = (n, opts) => (n == null ? '—' : formatMoney(n, opts))
@@ -49,7 +50,7 @@ const TABS = [
   { id: 'investments', label: 'Investments' },
 ]
 
-export function FinanceView({ budget, sheets, now, startTab, onOpenBudget, accountActions = null }) {
+export function FinanceView({ budget, sheets, now, startTab, onOpenBudget, accountActions = null, planActions = null }) {
   const [tab, setTab] = useState(TABS.some((t) => t.id === startTab) ? startTab : 'overview')
   const narrow = useNarrowScreen()
   // Step 103: on App (Settings → Money), accounts can be added and checked in here.
@@ -66,7 +67,9 @@ export function FinanceView({ budget, sheets, now, startTab, onOpenBudget, accou
     ? `Live from "${sheets.sheet.title || 'your spreadsheet'}" · ${
         sheets.status === 'refreshing' ? 'Updating…' : sheets.checkedAt ? `Updated ${timeAgo(sheets.checkedAt, now)}` : 'Not updated yet'
       }`
-    : 'From your spreadsheet'
+    : sheets.appMode
+      ? 'Kept in the app'
+      : 'From your spreadsheet'
 
   const refresh = sheets.connected && (
     <button
@@ -172,10 +175,17 @@ export function FinanceView({ budget, sheets, now, startTab, onOpenBudget, accou
             />
           )}
           {tab === 'netWorth' && <NetWorthTab netWorth={budget.netWorth} />}
-          {tab === 'debt' && <DebtTab debt={budget.debt} today={today} />}
+          {tab === 'debt' && <DebtTab debt={budget.debt} today={today} plans={planActions && budget.moneyPlans} actions={planActions} />}
           {tab === 'savings' && <SavingsTab savings={budget.savings} />}
-          {tab === 'goals' && <GoalsTab goals={budget.goals} />}
-          {tab === 'investments' && <InvestmentsTab investments={budget.investments} />}
+          {tab === 'goals' && (
+            <GoalsTab
+              goals={budget.goals}
+              actions={planActions}
+              today={today}
+              accounts={(budget.accounts?.list ?? []).filter((a) => !a.closed && (a.group === 'cash' || a.group === 'investments'))}
+            />
+          )}
+          {tab === 'investments' && <InvestmentsTab investments={budget.investments} actions={planActions} />}
         </>
       )}
     </div>
@@ -871,7 +881,8 @@ function PayoffBars({ plan }) {
   )
 }
 
-function DebtTab({ debt, today }) {
+function DebtTab({ debt, today, plans = null, actions = null }) {
+  const [editing, setEditing] = useState(null)
   if (!debt) return <Missing what="debt" />
   const s = debt.summary
   const plan = debtPayoff(debt, today)
@@ -897,13 +908,17 @@ function DebtTab({ debt, today }) {
         ]}
         aside={plan && <PayoffBars plan={plan} />}
       />
+      {actions && <DebtControls debt={debt} onPlan={actions.setDebtPlan} />}
+      {editing && (
+        <DebtForm debt={editing} details={plans?.debt.details[editing.id]} today={today} onSave={(f) => actions.setDebtDetails(editing.id, f)} onClose={() => setEditing(null)} />
+      )}
 
       {debt.debts.length === 0 ? (
-        <p className="bl-muted">No debts listed. Nice!</p>
+        <p className="bl-muted">{actions ? 'No cards or loans with a balance. Nice!' : 'No debts listed. Nice!'}</p>
       ) : (
         <div className="of-cards of-debt-grid">
           {debt.debts.map((d) => (
-            <section key={d.name} className="bl-card of-card" data-testid="debt-card" aria-label={d.name}>
+            <section key={d.id ?? d.name} className="bl-card of-card" data-testid="debt-card" aria-label={d.name}>
               <div className="of-card-top">
                 <div className="of-card-name">
                   {d.priority != null && <span className="of-pay-no">Pay #{d.priority}</span>}
@@ -915,10 +930,15 @@ function DebtTab({ debt, today }) {
               {(d.lender || d.type) && <p className="of-sub">{[d.lender, d.type].filter(Boolean).join(' · ')}</p>}
               <dl className="of-facts">
                 <Fact label="A month" value={`${money(d.payment)}${d.extra ? ` (incl. ${formatMoney(d.extra)} extra)` : ''}`} />
-                {d.payoffDate && <Fact label="Paid off" value={`${d.payoffDate}${d.months ? ` · ${d.months} months` : ''}`} />}
+                {d.payoffDate && <Fact label="Paid off" value={`${d.payoffDate}${d.months ? ` · ${d.months} ${d.months === '1' ? 'month' : 'months'}` : ''}`} />}
                 {d.interest != null && <Fact label="Interest left" value={money(d.interest)} />}
               </dl>
               {d.notes && <p className="of-note">{d.notes}</p>}
+              {actions && (
+                <button type="button" className="text-button mp-edit" onClick={() => setEditing(d)} aria-label={`Rate and minimum for ${d.name}`}>
+                  {d.apr == null || d.minimum == null ? 'Add rate & minimum' : 'Change rate & minimum'}
+                </button>
+              )}
             </section>
           ))}
           {debt.milestones.length > 0 && (
@@ -1012,11 +1032,17 @@ function SavingsTab({ savings }) {
 
 
 /** One goal on the board: what's saved, a bar in its status colour, and its dates and amounts. */
-function GoalCard({ g }) {
+function GoalCard({ g, onEdit, onAddMoney }) {
   const pct = g.pct
   return (
     <li className={`bl-card of-goal-card is-${g.state}`} data-testid="goal-card">
-      <b className="of-goal-name">{g.name}</b>
+      {onEdit ? (
+        <button type="button" className="of-goal-name mp-name" onClick={onEdit} aria-label={`Change ${g.name}`}>
+          {g.name}
+        </button>
+      ) : (
+        <b className="of-goal-name">{g.name}</b>
+      )}
       <span className="of-goal-acct bl-muted">{g.account || 'No account linked'}</span>
       <p className="of-goal-amt">
         <span className="of-goal-saved">{whole(g.current ?? 0)}</span>
@@ -1068,12 +1094,20 @@ function GoalCard({ g }) {
         )}
         {g.notes && g.state !== 'reached' && <span className="bl-muted">{g.notes}</span>}
       </div>
+      {onAddMoney && g.manual && (
+        <button type="button" className="text-button mp-edit" onClick={onAddMoney} aria-label={`Add money to ${g.name}`}>
+          ＋ Add money
+        </button>
+      )}
     </li>
   )
 }
 
-function GoalsTab({ goals }) {
-  if (!goals) return <Missing what="goals" />
+function GoalsTab({ goals, actions = null, today, accounts = [] }) {
+  const [editing, setEditing] = useState(null) // a goal, or 'new'
+  const [adding, setAdding] = useState(null)
+  if (!goals && !actions) return <Missing what="goals" />
+  goals = goals ?? { items: [], target: 0, saved: 0 }
   const board = goalBoard(goals)
   const n = goals.items.length
   return (
@@ -1085,8 +1119,25 @@ function GoalsTab({ goals }) {
             {whole(goals.saved ?? 0)} saved of {whole(goals.target ?? 0)}
           </p>
         </div>
-        <p className="bl-muted">Grouped by the Status column in your sheet</p>
+        {actions ? (
+          <button type="button" className="button button-primary" onClick={() => setEditing('new')}>
+            ＋ Add a goal
+          </button>
+        ) : (
+          <p className="bl-muted">Grouped by the Status column in your sheet</p>
+        )}
       </div>
+      {editing && (
+        <GoalForm
+          goal={editing === 'new' ? null : editing}
+          accounts={accounts}
+          today={today}
+          onSave={(f) => actions.saveGoal(editing === 'new' ? null : editing.id, f)}
+          onDelete={() => actions.deleteGoal(editing.id)}
+          onClose={() => setEditing(null)}
+        />
+      )}
+      {adding && <AddMoneyForm goal={adding} onSave={(n) => actions.addToGoal(adding.id, n)} onClose={() => setAdding(null)} />}
       <div className="of-board" data-testid="goals-board">
         {board.map((c) => (
           <section key={c.state} className={`of-board-col is-${c.state}`} aria-labelledby={`goals-col-${c.state}`} data-testid={`goals-col-${c.state}`}>
@@ -1101,7 +1152,7 @@ function GoalsTab({ goals }) {
             ) : (
               <ul className="of-board-list">
                 {c.goals.map((g) => (
-                  <GoalCard key={g.name} g={g} />
+                  <GoalCard key={g.id ?? g.name} g={g} onEdit={actions ? () => setEditing(g) : null} onAddMoney={actions ? () => setAdding(g) : null} />
                 ))}
               </ul>
             )}
@@ -1118,9 +1169,11 @@ const formatShares = (n) => n.toLocaleString(undefined, { maximumFractionDigits:
 
 const INVEST_COLORS = 6 // colours cycle after this many accounts
 
-function InvestmentsTab({ investments }) {
+function InvestmentsTab({ investments, actions = null }) {
   const { rows, total, added, openFirst } = investmentRows(investments, todayKey())
   const [open, setOpen] = useState(() => new Set(openFirst ? [openFirst] : []))
+  const [editing, setEditing] = useState(null) // an account row
+  const [holding, setHolding] = useState(null) // { row, holding }
   if (!investments) return <Missing what="investment" />
   const toggle = (name) =>
     setOpen((was) => {
@@ -1140,7 +1193,8 @@ function InvestmentsTab({ investments }) {
             </p>
           </div>
           <p className="bl-muted of-inv-sub" data-testid="stat-investments-added">
-            {added != null ? `${added < 0 ? '−' : '+'}${whole(Math.abs(added))} added this year · ` : ''}balances you type in
+            {added != null ? `${added < 0 ? '−' : '+'}${whole(Math.abs(added))} added this year · ` : ''}
+            {actions ? 'balances from your check-in' : 'balances you type in'}
           </p>
         </div>
         {rows.length > 1 && total > 0 && (
@@ -1150,8 +1204,18 @@ function InvestmentsTab({ investments }) {
             )}
           </span>
         )}
+        {editing && <InvestForm account={editing} onSave={(f) => actions.setInvestDetails(editing.id, f)} onClose={() => setEditing(null)} />}
+        {holding && (
+          <HoldingForm
+            holding={holding.holding}
+            accountName={holding.row.name}
+            onSave={(f) => actions.saveHolding(holding.holding?.id ?? null, { ...f, accountId: holding.row.id })}
+            onDelete={() => actions.deleteHolding(holding.holding.id)}
+            onClose={() => setHolding(null)}
+          />
+        )}
         {rows.length === 0 ? (
-          <p className="bl-muted">No investment accounts listed yet.</p>
+          <p className="bl-muted">{actions ? 'No investment accounts yet. Add one on the Accounts tab.' : 'No investment accounts listed yet.'}</p>
         ) : (
           <ul className="of-inv-list">
             {rows.map((r, i) => {
@@ -1211,14 +1275,32 @@ function InvestmentsTab({ investments }) {
                           </thead>
                           <tbody>
                             {r.holdings.map((h) => (
-                              <tr key={`${h.ticker}-${h.name}`} data-testid="holding">
-                                <td className="holding-ticker">{h.ticker || '—'}</td>
+                              <tr key={h.id ?? `${h.ticker}-${h.name}`} data-testid="holding">
+                                <td className="holding-ticker">
+                                  {actions ? (
+                                    <button type="button" className="text-button" onClick={() => setHolding({ row: r, holding: h })} aria-label={`Change ${h.ticker || h.name}`}>
+                                      {h.ticker || '—'}
+                                    </button>
+                                  ) : (
+                                    h.ticker || '—'
+                                  )}
+                                </td>
                                 <td className="holding-name">{h.name || '—'}</td>
                                 <td className="num">{h.shares != null ? formatShares(h.shares) : '—'}</td>
                               </tr>
                             ))}
                           </tbody>
                         </table>
+                      )}
+                      {actions && (
+                        <div className="mp-inv-actions">
+                          <button type="button" className="text-button mp-edit" onClick={() => setHolding({ row: r, holding: null })}>
+                            ＋ Add holding
+                          </button>
+                          <button type="button" className="text-button mp-edit" onClick={() => setEditing(r)} aria-label={`Put in this year for ${r.name}`}>
+                            Put in this year &amp; notes
+                          </button>
+                        </div>
                       )}
                     </div>
                   )}

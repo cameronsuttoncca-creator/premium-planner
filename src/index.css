@@ -23956,3 +23956,116 @@ summary:active {
   color: var(--gold-text);
   font-weight: 600;
 }
+
+/* ---------- Step 104: goals, debt, investments and the card rotation kept in the app ---------- */
+.mp-banner {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--gold);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gold) 12%, var(--surface));
+  font-size: 0.9rem;
+}
+.mp-banner b {
+  color: var(--gold-text);
+}
+.mp-name {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--border);
+  text-underline-offset: 3px;
+}
+.mp-edit {
+  margin-top: 8px;
+  align-self: flex-start;
+  color: var(--gold-text);
+  font-weight: 650;
+}
+.mp-debt {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+}
+.mp-seg {
+  flex-wrap: wrap;
+}
+.mp-extra {
+  display: grid;
+  grid-template-columns: auto 1fr 90px;
+  gap: 12px;
+  align-items: center;
+  font-weight: 650;
+}
+.mp-extra input[type='range'] {
+  width: 100%;
+  accent-color: var(--gold);
+}
+.mp-extra-num {
+  text-align: right;
+}
+.mp-saves {
+  margin: 0;
+  color: var(--success);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.mp-warn {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.9rem;
+}
+.mp-left {
+  margin: 0;
+  font-size: 0.85rem;
+}
+.mp-inv-actions {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.mp-rot-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.mp-rot {
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  min-width: 0;
+}
+.mp-rot.is-now {
+  border: 2px solid var(--text);
+  color: var(--text);
+}
+.mp-rot select {
+  width: 100%;
+  min-width: 0;
+  font-size: 0.8rem;
+  padding: 4px;
+}
+@media (max-width: 760px) {
+  .mp-extra {
+    grid-template-columns: 1fr 80px;
+  }
+  .mp-extra label {
+    grid-column: 1 / -1;
+  }
+  .mp-rot-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
