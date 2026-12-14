@@ -24709,3 +24709,13 @@ button.rp-check-foot {
   font-family: inherit;
   font-size: 13.5px;
 }
+/* Step 108.1: the latest spending is one line each */
+.bd.is-ledger .bd-tx > span,
+.bd.is-ledger .bd-tx > span small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.bd.is-ledger .bd-tx > span small {
+  display: block;
+}

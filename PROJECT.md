@@ -156,6 +156,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D135 | Overview without account buttons; one payoff order (Step 107.2) | Add account and Check in show only on the Accounts tab (Home's balance reminder opens that tab). The Debt payoff order is fixed: highest interest first, and with the same rate the highest balance first; the Highest interest / Smallest first switch is gone (a saved strategy is ignored). "Pay last" debts still go last. |
 | D136 | Investments start folded (Step 107.3) | Every investment account on the Investments tab starts folded, including the biggest one that used to open by itself; tap a row to open it. |
 | D137 | Five redesigns (Step 108) | Phone Places (PL2): three numbers, then States, Countries and Continents as rows with rings; each opens its list and each place opens its own page with the trips and bucket list goals that mention it (matched by whole word in the trip's destination or name and the goal's location or title). Phone Budget Year (BY1) and Monthly Report Year (RY1): one card and short rows; charts and tables stay on the computer. Phone Other Financials pages (OP1): one number in a plain card, then two-line rows grouped by kind; no tables, tabs or charts. Computer Budget (DB1): a strip of four numbers, everyday spending as a table, bills as a checklist, 'Not planned' as one line with Plan one. |
+| D138 | Shorter latest spending (Step 108.1) | The computer Budget's Latest spending shows the newest 6 transactions, still grouped by day, one line each (category only, no notes); 'See all N this month' opens Transactions. |
 **Small decisions Claude made (please review; easy to change):**
 - Tasks with **no due date** appear in **Upcoming → "No due date"**.
 - **Add task** on the Today page pre-fills **today's date**; on Upcoming it pre-fills **tomorrow**.
@@ -717,6 +718,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 107.2 | Dec 14, 2026 | Add account / Check in only on the Accounts tab; debt paid highest interest first, then highest balance. 507 logic checks and 242 browser checks pass. |
 | Step 107.3 | Dec 14, 2026 | Investments: every account starts folded. 507 logic checks and 242 browser checks pass. |
 | Step 108 | Dec 14, 2026 | Redesigns: phone Places with a page per place, phone Budget Year and Report Year, phone Other Financials pages, and the computer Budget as a plain ledger. 510 logic checks and 242 browser checks pass. |
+| Step 108.1 | Dec 14, 2026 | Budget: Latest spending shortened to the newest 6, one line each. 510 logic checks and 242 browser checks pass. |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---

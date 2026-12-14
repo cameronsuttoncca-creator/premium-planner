@@ -248,8 +248,18 @@ function NotPlanned({ open, onSetPlanned, startOpen }) {
 
 // ---------- This month's spending ----------
 
+const RAIL_ITEMS = 6 // Step 108.1: the latest few, grouped by day
+
 function SpendingRail({ days, onShowAll, note }) {
-  const shown = days.slice(0, 8)
+  // Keep the newest RAIL_ITEMS transactions, still grouped by day (a day's total stays the whole day's).
+  let room = RAIL_ITEMS
+  const shown = []
+  for (const d of days) {
+    if (room <= 0) break
+    shown.push({ ...d, items: d.items.slice(0, room) })
+    room -= d.items.length
+  }
+  const count = days.reduce((c, d) => c + d.items.length, 0)
   return (
     <aside className="bd-rail" aria-label="This month’s spending">
       <div className="bd-rail-card">
@@ -270,16 +280,16 @@ function SpendingRail({ days, onShowAll, note }) {
               <div key={i} className="bd-tx">
                 <span>
                   {t.description || 'No description'}
-                  <small>{[t.category, t.notes].filter(Boolean).join(' · ')}</small>
+                  {t.category && <small>{t.category}</small>}
                 </span>
                 <b className={t.amount > 0 ? 'tone-up' : undefined}>{t.amount > 0 ? `+${money(t.amount)}` : money(t.amount)}</b>
               </div>
             ))}
           </section>
         ))}
-        {days.length > shown.length && (
+        {count > RAIL_ITEMS && (
           <button type="button" className="bd-more" onClick={onShowAll}>
-            See all {days.reduce((c, d) => c + d.items.length, 0)} this month
+            See all {count} this month
           </button>
         )}
         {note && (
