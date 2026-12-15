@@ -158,6 +158,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D137 | Five redesigns (Step 108) | Phone Places (PL2): three numbers, then States, Countries and Continents as rows with rings; each opens its list and each place opens its own page with the trips and bucket list goals that mention it (matched by whole word in the trip's destination or name and the goal's location or title). Phone Budget Year (BY1) and Monthly Report Year (RY1): one card and short rows; charts and tables stay on the computer. Phone Other Financials pages (OP1): one number in a plain card, then two-line rows grouped by kind; no tables, tabs or charts. Computer Budget (DB1): a strip of four numbers, everyday spending as a table, bills as a checklist, 'Not planned' as one line with Plan one. |
 | D138 | Shorter latest spending (Step 108.1) | The computer Budget's Latest spending shows the newest 6 transactions, still grouped by day, one line each (category only, no notes); 'See all N this month' opens Transactions. |
 | D139 | Phone sync icon (Step 108.2) | On a phone, paused sync shows as a gold sync icon with a dot in the navy top bar, just left of ＋, instead of a notice at the top of the page. Tapping it signs in with Google (or opens 'choose which copy to keep'). The computer keeps the sidebar status line. |
+| D140 | One-tap Reconnect (Step 108.3) | The budget now remembers the last linked spreadsheet (`lastSheet`), kept when you unlink. The "isn't connected" notes on Other Financials, Monthly Report and Budget, and the Import & sync menu, offer "Reconnect" to link it again with no pasting; it is then read fresh. Data saved before this step has no remembered spreadsheet if it was already unlinked, so that one time it must be pasted again. Reconnecting only reads the spreadsheet. |
 **Small decisions Claude made (please review; easy to change):**
 - Tasks with **no due date** appear in **Upcoming → "No due date"**.
 - **Add task** on the Today page pre-fills **today's date**; on Upcoming it pre-fills **tomorrow**.
@@ -721,6 +722,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 108 | Dec 14, 2026 | Redesigns: phone Places with a page per place, phone Budget Year and Report Year, phone Other Financials pages, and the computer Budget as a plain ledger. 510 logic checks and 242 browser checks pass. |
 | Step 108.1 | Dec 14, 2026 | Budget: Latest spending shortened to the newest 6, one line each. 510 logic checks and 242 browser checks pass. |
 | Step 108.2 | Dec 14, 2026 | Phone: paused sync is an icon in the top bar instead of a notice on the page. 510 logic checks and 242 browser checks pass. |
+| Step 108.3 | One-tap Reconnect for the last spreadsheet (v0.109.3) | Done |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---

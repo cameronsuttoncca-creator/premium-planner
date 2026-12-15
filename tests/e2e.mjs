@@ -5607,6 +5607,41 @@ await step('Other Financials: after disconnecting, the last numbers stay with a 
   assert.equal(await page.getByRole('button', { name: 'Refresh now' }).count(), 0)
 })
 
+await step('Step 108.3: one tap reconnects the last spreadsheet (Other Financials, Report, Budget)', async () => {
+  // Other Financials: the note offers Reconnect with the spreadsheet's name; one tap links and reads it again.
+  const button = page.getByTestId('finance-disconnected').getByTestId('sheet-reconnect')
+  assert.match(await button.textContent(), /^Reconnect “.+”$/)
+  await page.screenshot({ path: `${OUT}/108c-reconnect.png` })
+  await button.click()
+  await page.getByTestId('finance-disconnected').waitFor({ state: 'detached' })
+  await page.getByRole('button', { name: 'Refresh now' }).first().waitFor()
+  let saved = await stored()
+  assert.ok(saved.budget.sheet?.id, 'linked again')
+  assert.deepEqual(saved.budget.lastSheet, saved.budget.sheet)
+  // Budget: unlink again; the note and the Import & sync menu both offer Reconnect.
+  await goBudget()
+  await page.getByRole('button', { name: 'Disconnect spreadsheet' }).click()
+  await page.getByTestId('budget-disconnected').getByTestId('sheet-reconnect').waitFor()
+  await page.getByRole('button', { name: 'Import & sync' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: /Reconnect spreadsheet/ }).click()
+  await page.getByTestId('budget-disconnected').waitFor({ state: 'detached' })
+  await page.getByRole('button', { name: 'Disconnect spreadsheet' }).waitFor()
+  // Monthly Report: same note and button.
+  await page.getByRole('button', { name: 'Disconnect spreadsheet' }).click()
+  await page.locator('.nav-item', { hasText: 'Monthly Report' }).click()
+  const report = page.getByTestId('report-disconnected')
+  await report.getByTestId('sheet-reconnect').click()
+  await report.waitFor({ state: 'detached' })
+  saved = await stored()
+  assert.ok(saved.budget.sheet?.id)
+  await goBudget()
+  await page.getByRole('button', { name: 'Disconnect spreadsheet' }).click()
+  // Leave it unlinked, as the steps after this expect.
+  saved = await stored()
+  assert.equal(saved.budget.sheet, null)
+  assert.ok(saved.budget.lastSheet?.id, 'still remembered')
+})
+
 // ---------- Install on this device (Step 15) ----------
 // A fresh browser with the offline helper allowed (the tests above block it).
 const appContext = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', deviceScaleFactor: 2 })

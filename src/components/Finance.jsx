@@ -4,6 +4,7 @@
 // All numbers come from the spreadsheet's Account Balances, Financial Overview, Net Worth Tracker,
 // Debt Payoff Planner, Savings Tracker, Financial Goals and Investment Tracker tabs, read-only.
 
+import SheetReconnect from './SheetReconnect'
 import { useState } from 'react'
 import { daysBetween, formatLongDate, timeAgo, todayKey } from '../lib/dates'
 import { formatMoney } from '../lib/money'
@@ -141,9 +142,7 @@ export function FinanceView({ budget, sheets, now, startTab, onOpenBudget, accou
       {!sheets.connected && !sheets.appMode && hasData && (
         <div className="notice" data-testid="finance-disconnected">
           Your spreadsheet isn&apos;t connected, so these numbers aren&apos;t updating.{' '}
-          <button type="button" className="text-button" onClick={onOpenBudget}>
-            Connect it on the Budget page
-          </button>
+          <SheetReconnect sheets={sheets} onOpenBudget={onOpenBudget} />
         </div>
       )}
 

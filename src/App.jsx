@@ -56,10 +56,10 @@ export default function App() {
   const google = useGoogleAuth()
   const app = useAppInstall()
   const sync = useSync(data, planner.replaceAll, google, Boolean(data.budget.sheet))
-  const { connectSheet, importTransactions, disconnectSheet, replaceFinance, mergePaychecks, markMoneyCopied } = planner
+  const { connectSheet, importTransactions, disconnectSheet, reconnectSheet, replaceFinance, mergePaychecks, markMoneyCopied } = planner
   const sheetActions = useMemo(
-    () => ({ connect: connectSheet, replace: importTransactions, replaceFinance, mergePaychecks, disconnect: disconnectSheet, markCopied: markMoneyCopied }),
-    [connectSheet, importTransactions, disconnectSheet, replaceFinance, mergePaychecks, markMoneyCopied],
+    () => ({ connect: connectSheet, replace: importTransactions, replaceFinance, mergePaychecks, disconnect: disconnectSheet, reconnect: reconnectSheet, markCopied: markMoneyCopied }),
+    [connectSheet, importTransactions, disconnectSheet, reconnectSheet, replaceFinance, mergePaychecks, markMoneyCopied],
   )
   const sheets = useSheets(data.budget, sheetActions, google, { appMode: data.settings.moneySource === 'app' })
   const driveBackup = useDriveBackup(data, google, planner.updateSettings)

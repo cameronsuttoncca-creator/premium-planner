@@ -15,6 +15,7 @@ import {
   budgetMonth,
   connectSheet,
   disconnectSheet,
+  reconnectSheet,
   deleteBudgetCategory,
   editBudgetCategory,
   emptyBudget,
@@ -250,5 +251,25 @@ describe('the live spreadsheet connection', () => {
     b = disconnectSheet(b)
     expect(b.sheet).toBeNull()
     expect(b.transactions).toHaveLength(tx.length)
+  })
+  it('Step 108.3: remembers the last spreadsheet so it can be reconnected in one tap', () => {
+    const tx = parseTransactionsCsv(CSV).transactions
+    const linked = connectSheet(emptyBudget(), { id: ID, title: 'My finances' }, tx)
+    expect(linked.lastSheet).toEqual({ id: ID, title: 'My finances' })
+    const off = disconnectSheet(linked)
+    expect(off.sheet).toBeNull()
+    expect(off.lastSheet).toEqual({ id: ID, title: 'My finances' })
+    // Survives saving, and unlinking twice keeps it.
+    const saved = normalizeBudget(JSON.parse(JSON.stringify(disconnectSheet(off))))
+    expect(saved.lastSheet).toEqual({ id: ID, title: 'My finances' })
+    const back = reconnectSheet(saved)
+    expect(back.sheet).toEqual({ id: ID, title: 'My finances' })
+    expect(back.transactions).toHaveLength(tx.length)
+    // Nothing to reconnect: unchanged. Already linked: unchanged.
+    expect(reconnectSheet(emptyBudget())).toEqual(emptyBudget())
+    expect(reconnectSheet(linked)).toBe(linked)
+    // Data saved before this step: a linked sheet also counts as the last one.
+    expect(normalizeBudget({ sheet: { id: ID, title: 'X' } }).lastSheet).toEqual({ id: ID, title: 'X' })
+    expect(normalizeBudget({ lastSheet: { id: 'bad id!' } }).lastSheet).toBeNull()
   })
 })

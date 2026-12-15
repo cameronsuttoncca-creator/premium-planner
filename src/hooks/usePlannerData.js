@@ -555,6 +555,7 @@ export function usePlannerData() {
     [updateBudget],
   )
   const disconnectSheet = useCallback(() => updateBudget((b) => budgetRules.disconnectSheet(b)), [updateBudget])
+  const reconnectSheet = useCallback(() => updateBudget((b) => budgetRules.reconnectSheet(b)), [updateBudget])
   const markMoneyCopied = useCallback((when) => updateBudget((b) => budgetRules.markCopied(b, when)), [updateBudget])
   // Step 106: remove the numbers copied from the spreadsheet that only cover past months (reports and year summary).
   const clearSheetCopies = useCallback(() => updateBudget((b) => budgetRules.clearSheetCopies(b)), [updateBudget])
@@ -709,6 +710,7 @@ export function usePlannerData() {
     addBankTransactions,
     connectSheet,
     disconnectSheet,
+    reconnectSheet,
     markMoneyCopied,
     clearSheetCopies,
     replaceFinance,

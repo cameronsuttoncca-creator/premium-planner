@@ -43,8 +43,15 @@ export function defaultBudgetCategories() {
   return DEFAULTS.flatMap(([group, names]) => names.map((name) => ({ id: slug(name), name, group })))
 }
 
+/** A spreadsheet link ({ id, title }) cleaned up, or null. */
+function cleanSheetLink(link) {
+  return link && typeof link.id === 'string' && SHEET_ID.test(link.id)
+    ? { id: link.id, title: typeof link.title === 'string' ? link.title : '' }
+    : null
+}
+
 export function emptyBudget() {
-  return { categories: defaultBudgetCategories(), plans: {}, transactions: [], importedAt: null, copiedAt: null, bankMaps: {}, moneyPlans: null, sheet: null, debt: null, savings: null, goals: null, netWorth: null, investments: null, report: null, accounts: null, overview: null, income: null, expenses: null, annual: null, insights: null }
+  return { categories: defaultBudgetCategories(), plans: {}, transactions: [], importedAt: null, copiedAt: null, bankMaps: {}, moneyPlans: null, sheet: null, lastSheet: null, debt: null, savings: null, goals: null, netWorth: null, investments: null, report: null, accounts: null, overview: null, income: null, expenses: null, annual: null, insights: null }
 }
 
 const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
@@ -135,10 +142,9 @@ export function normalizeBudget(raw) {
     // Step 101: when everything was last copied from the spreadsheet ("Copy from spreadsheet").
     copiedAt: typeof raw.copiedAt === 'string' ? raw.copiedAt : null,
     // The linked Google spreadsheet ({ id, title }), or null.
-    sheet:
-      raw.sheet && typeof raw.sheet.id === 'string' && SHEET_ID.test(raw.sheet.id)
-        ? { id: raw.sheet.id, title: typeof raw.sheet.title === 'string' ? raw.sheet.title : '' }
-        : null,
+    sheet: cleanSheetLink(raw.sheet),
+    // Step 108.3: the last spreadsheet that was linked, kept after unlinking so it can be reconnected in one tap.
+    lastSheet: cleanSheetLink(raw.lastSheet) ?? cleanSheetLink(raw.sheet),
     // From the spreadsheet's Debt Payoff Planner, Savings Tracker, Financial Goals and
     // Net Worth Tracker tabs (null until read).
     debt: normalizeDebt(raw.debt),
@@ -522,7 +528,8 @@ export function sameTransactions(read, current) {
 
 /** Link a spreadsheet and bring in its transactions. */
 export function connectSheet(budget, sheet, transactions, now = new Date()) {
-  return { ...replaceTransactions(budget, transactions, now), sheet: { id: sheet.id, title: sheet.title ?? '' } }
+  const link = { id: sheet.id, title: sheet.title ?? '' }
+  return { ...replaceTransactions(budget, transactions, now), sheet: link, lastSheet: link }
 }
 
 /** Everything read from the spreadsheet's tabs other than Transactions. */
@@ -536,7 +543,10 @@ export function replaceFinance(budget, found) {
 }
 
 /** Unlink the spreadsheet. The transactions and other numbers already brought in are kept. */
-export const disconnectSheet = (budget) => ({ ...budget, sheet: null })
+export const disconnectSheet = (budget) => ({ ...budget, sheet: null, lastSheet: budget.sheet ?? budget.lastSheet ?? null })
+
+/** Step 108.3: link the last spreadsheet again (its numbers are then read fresh). */
+export const reconnectSheet = (budget) => (budget.lastSheet && !budget.sheet ? { ...budget, sheet: { ...budget.lastSheet } } : budget)
 export const markCopied = (budget, when) => ({ ...budget, copiedAt: when })
 
 /** Step 106: the copied report, year summary and tracker tabs, which only describe past months. */

@@ -24731,3 +24731,17 @@ button.rp-check-foot {
 .bd.is-ledger .bd-tx > span small {
   display: block;
 }
+
+/* Step 108.3: one-tap Reconnect inside the "not connected" notice */
+.notice .notice-action {
+  margin-left: 6px;
+  vertical-align: baseline;
+}
+@media (max-width: 760px) {
+  .notice .notice-action {
+    display: flex;
+    margin: 10px 0 0;
+    width: 100%;
+    justify-content: center;
+  }
+}

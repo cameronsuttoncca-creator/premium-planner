@@ -2,6 +2,7 @@
 // from its "Annual Financial Summary" tab. The spreadsheet does all the math and picks the month (on its
 // Main Dashboard); the app only shows it, read-only.
 
+import SheetReconnect from './SheetReconnect'
 import { useMemo, useState } from 'react'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { formatLongDate, timeAgo } from '../lib/dates'
@@ -151,11 +152,9 @@ export function ReportView({ report: sheetReport, annual: sheetAnnual, sheets, n
         </div>
       )}
       {!sheets.connected && !sheets.appMode && report && (
-        <div className="notice">
+        <div className="notice" data-testid="report-disconnected">
           Your spreadsheet isn&apos;t connected, so this report isn&apos;t updating.{' '}
-          <button type="button" className="text-button" onClick={onOpenBudget}>
-            Connect it on the Budget page
-          </button>
+          <SheetReconnect sheets={sheets} onOpenBudget={onOpenBudget} />
         </div>
       )}
 

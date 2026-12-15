@@ -2,6 +2,7 @@
 // transactions imported from the spreadsheet (a CSV download of the Transactions tab).
 // Also the import pop-ups and the small Budget card on the Dashboard.
 
+import SheetReconnect from './SheetReconnect'
 import { useRef, useState } from 'react'
 import { formatLongDate, fromDateKey, timeAgo, todayKey } from '../lib/dates'
 import {
@@ -466,6 +467,15 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCal
           },
         ]
       : [
+          ...(sheets.lastSheet
+            ? [
+                {
+                  label: 'Reconnect spreadsheet',
+                  hint: `Link ${sheets.lastSheet.title ? `\u201c${sheets.lastSheet.title}\u201d` : 'your last spreadsheet'} again in one tap. Nothing in it is changed.`,
+                  onClick: sheets.reconnect,
+                },
+              ]
+            : []),
           {
             label: 'Connect spreadsheet',
             hint: "Paste your finance spreadsheet's link. Spending then updates by itself.",
@@ -598,6 +608,13 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCal
             Disconnect spreadsheet
           </button>
         </p>
+      )}
+
+      {!sheets.connected && !sheets.appMode && sheets.lastSheet && (
+        <div className="notice" data-testid="budget-disconnected">
+          Your spreadsheet isn&apos;t connected, so spending isn&apos;t updating.{' '}
+          <SheetReconnect sheets={sheets} />
+        </div>
       )}
 
       {!budget.importedAt && !sheets.connected && !sheets.appMode && (

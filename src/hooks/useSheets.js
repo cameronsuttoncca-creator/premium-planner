@@ -49,7 +49,7 @@ const loadChecked = () => {
   }
 }
 
-/** `actions`: { connect(sheet, transactions), replace(transactions), replaceFinance({ debt, savings }), disconnect() } */
+/** `actions`: { connect(sheet, transactions), replace(transactions), replaceFinance({ debt, savings }), disconnect(), reconnect() } */
 /** Step 101: with `appMode` (Money source: App) nothing is read automatically; only Copy reads the spreadsheet. */
 export function useSheets(budget, actions, google, { appMode = false } = {}) {
   const budgetRef = useRef(budget)
@@ -263,6 +263,15 @@ export function useSheets(budget, actions, google, { appMode = false } = {}) {
     setStatus('idle')
   }, [actions, markChecked])
 
+  /** Step 108.3: link the last spreadsheet again in one tap; the effect above then reads it fresh. */
+  const reconnect = useCallback(() => {
+    forceNext.current = true
+    actions.reconnect()
+    setError(null)
+    setFinanceError(null)
+    setStatus('idle')
+  }, [actions])
+
   /** Step 101: read every tab once more and keep it in the app (Settings → Copy). Must start from a click. */
   const copyAll = useCallback(async () => {
     if (!budgetRef.current.sheet) return { error: 'No spreadsheet is linked. Link it on the Budget page first.' }
@@ -291,6 +300,7 @@ export function useSheets(budget, actions, google, { appMode = false } = {}) {
     appMode,
     copyAll,
     sheet: budget.sheet,
+    lastSheet: budget.sheet ? null : budget.lastSheet ?? null,
     status: budget.sheet && !appMode ? status : 'off',
     error,
     financeError,
@@ -301,6 +311,7 @@ export function useSheets(budget, actions, google, { appMode = false } = {}) {
     preview,
     connect,
     disconnect,
+    reconnect,
     signIn,
   }
 }
