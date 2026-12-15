@@ -162,6 +162,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D141 | Transactions page as a table (Step 108.4) | On a computer the Transactions page is a table like the Budget page's Transactions tab (Description, Category, Account, Type, Amount, with notes under the description) and Category, Account and Type filters, but keeps the day groups: a heading row per day with its total. Click a row (or press Enter) to change it. The phone keeps its two-line day list. |
 | D142 | Clean transaction window (Step 108.5, TF1) | The add/change transaction window has one kind row (Spent · Money back · Came in · Moved) instead of two toggles, a big amount, a one-line hint only for Money back and Moved, then labelled fields: What, Category (a drop-down with the 4 most used as chips), Account and Date side by side, and a note on tap. Moved shows a Kind of move drop-down and Out of / Into buttons. Delete is a quiet red link. Same on phone (with the number pad) and computer. |
 | D143 | Study page (Step 109, SD1) | A Study page under Life: subjects (8 to start) hold decks of flashcards. Spaced repetition: Again (1 min), Hard, Good, Easy set when a card comes back; a card is "known" at 7+ days. New cards count as due (no daily limit). A curved navy band shows cards due, minutes and a 7-day streak; a coloured tile per subject. Cards can be added one at a time, pasted as a list, or imported from a CSV/TSV (Quizlet/Anki exports; an optional 3rd column names the deck; duplicates skipped). Stored in saved data v25 and synced; the phone Life hub shows cards due. Notes, textbook links and exams are later steps. |
+| D144 | Learning & Education Center: Stage 1 plan (discovery) | Replaces the Study page (Step 109) when ready; flashcards start fresh (the current Study page stays until then). Library first, optional courses later. Structure: Category › Subject › Topic › Subtopic, colour by category, statuses Not started · Learning · Reviewing · Mastered · Paused. Starts with the user's 21 subjects in 5 categories (History, Mythology, Science, Mathematics, Medicine & Health). Textbooks get their own Learning library, optionally shown on Books (no second copy). Study notes are separate from planner Notes; search finds both. Study time: timer plus manual logging. Planner links: a Learning line on Home and global search. Computer designed for long note and reading sessions, phone for quick reviews and logging. Imports worth building later: Anki and Quizlet. Materials: printed books and PDFs the user owns (track chapter and page; no copyrighted text). Stages: 2 subject library and dashboard → 3 textbooks, reading progress, notes → 4 flashcards, spaced repetition, exams → 5 courses, analytics, AI tools (each discussed first). |
 **Small decisions Claude made (please review; easy to change):**
 - Tasks with **no due date** appear in **Upcoming → "No due date"**.
 - **Add task** on the Today page pre-fills **today's date**; on Upcoming it pre-fills **tomorrow**.
@@ -732,6 +733,16 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
+
+### Learning & Education Center plan (D144)
+
+| Stage | Contents | Status |
+|---|---|---|
+| 1 | Discovery and planning (questions, structure, first version) | Done |
+| 2 | Subject library (categories, subjects, topics, subtopics; difficulty, status, priority, dates, notes), study timer and session log, learning dashboard, Home line, search | Next: mock-ups |
+| 3 | Textbook and reading library (chapters, pages, progress), study notes | Later |
+| 4 | Flashcards with spaced repetition (Anki/Quizlet import), quizzes and exams | Later |
+| 5 | Courses and study plans, analytics, AI-assisted tools (discuss first) | Later |
 
 ## 7. Outstanding issues & limitations
 
