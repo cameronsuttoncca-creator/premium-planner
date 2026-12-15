@@ -1,5 +1,6 @@
 // The Learning center's exams (Step 113): question bank, exam builder, taking an exam, marking and results.
 import { useEffect, useMemo, useState } from 'react'
+import { AskClaude } from './LearningAI'
 import { Modal } from './Modal'
 import { Panel, RailSection } from './LearningParts'
 import { shortDate } from './learningFormat'
@@ -823,7 +824,7 @@ function MarkingView({ l, act, finish }) {
 
 // ---------- Results ----------
 
-export function ResultView({ l, resultId, narrow, openExams, act, onStarted, setConfirm }) {
+export function ResultView({ l, resultId, narrow, openExams, act, onStarted, setConfirm, setForm }) {
   const r = (l.results ?? []).find((x) => x.id === resultId)
   const [made, setMade] = useState(null)
   if (!r) return null
@@ -865,6 +866,7 @@ export function ResultView({ l, resultId, narrow, openExams, act, onStarted, set
           <button type="button" className="lc-btn" disabled={!!l.attempt} onClick={retake}>
             Retake
           </button>
+          {missed.length > 0 && setForm && <AskClaude tools={['explain']} label="Explain what I missed" onPick={() => setForm({ type: 'ai', src: { kind: 'result', id: r.id }, tool: 'explain' })} />}
           {missed.length > 0 && (
             <button
               type="button"

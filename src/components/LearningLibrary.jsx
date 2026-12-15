@@ -2,6 +2,8 @@
 // Library register → source record (contents, notes, reading log, details) → study notes written in
 // blocks or the Cornell layout. Only progress, page numbers and your own notes are stored, never a book's text.
 import { useEffect, useRef, useState } from 'react'
+import { AskClaude } from './LearningAI'
+import { toolsFor } from '../lib/aiHelp'
 import { createPortal } from 'react-dom'
 import { Modal } from './Modal'
 import { todayKey } from '../lib/dates'
@@ -1016,6 +1018,7 @@ export function NotePage({ l, note: n, narrow, openSubject, openTopic, openSourc
               </button>
             ))}
           </div>
+          <AskClaude tools={toolsFor({ kind: 'note' })} onPick={(tool) => setForm({ type: 'ai', src: { kind: 'note', id: n.id }, tool })} />
           <button type="button" className="lc-btn" onClick={() => setForm({ type: 'export', subjectId: n.subjectId, noteId: n.id })}>
             Export
           </button>

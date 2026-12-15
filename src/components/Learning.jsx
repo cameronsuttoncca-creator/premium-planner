@@ -14,6 +14,8 @@ import { ExamsPage, ExamsRail, AttemptView, ResultView, QuestionForm } from './L
 import { CoursesPage, CourseView, CourseRail, CourseForm } from './LearningCourses'
 import { courseOf } from '../lib/courses'
 import { AnalyticsPage, AnalyticsRail } from './LearningAnalytics'
+import { AiHelpWindow, AskClaude } from './LearningAI'
+import { toolsFor } from '../lib/aiHelp'
 import { attention } from '../lib/analytics'
 import { EMPTY_EXAM, startExam, startAttempt, questionOf } from '../lib/exams'
 import { sourceOf, noteOf, notesFor, saveSource, removeSource, logReading, addNote, removeNote, positionText } from '../lib/learningLibrary'
@@ -108,6 +110,7 @@ export function LearningView({ target, learning, now, update }) {
   const [phoneTab, setPhoneTab] = useState(target?.kind === 'analytics' ? 'analytics' : 'desk')
   const [anRange, setAnRange] = useState(6)
   const [form, setForm] = useState(() => (target?.kind === 'card' ? { type: 'card', cardId: target.id } : target?.kind === 'question' ? { type: 'question', questionId: target.id } : null))
+  const [noteRev, setNoteRev] = useState(0) // Step 119: reloads a note page after Claude's text is added to it
   const [examCfg, setExamCfg] = useState(EMPTY_EXAM)
   const [confirm, setConfirm] = useState(null)
   const [filter, setFilter] = useState('')
@@ -209,7 +212,7 @@ export function LearningView({ target, learning, now, update }) {
   } else if (view.kind === 'note') {
     main = (
       <NotePage
-        key={note.id}
+        key={`${note.id}:${noteRev}`}
         l={l}
         note={note}
         narrow={narrow}
@@ -230,7 +233,7 @@ export function LearningView({ target, learning, now, update }) {
     main = <AttemptView l={l} narrow={narrow} act={act} onFinished={(id) => (id ? openResult(id) : openExams())} onLeave={() => openExams()} />
     rail = null
   } else if (view.kind === 'result' && (l.results ?? []).some((r) => r.id === view.id)) {
-    main = <ResultView key={view.id} l={l} resultId={view.id} narrow={narrow} openExams={openExams} act={act} onStarted={() => open({ kind: 'attempt' })} setConfirm={setConfirm} />
+    main = <ResultView key={view.id} l={l} resultId={view.id} narrow={narrow} openExams={openExams} act={act} setForm={setForm} onStarted={() => open({ kind: 'attempt' })} setConfirm={setConfirm} />
     rail = narrow ? null : <ExamsRail l={l} now={nowDate} startCfg={startCfg} openResult={openResult} act={act} />
   } else if (['exams', 'attempt', 'result'].includes(view.kind) || (narrow && phoneTab === 'exams')) {
     const tab = view.kind === 'exams' ? view.tab ?? 'bank' : 'bank'
@@ -377,6 +380,23 @@ export function LearningView({ target, learning, now, update }) {
       )}
       {form?.type === 'course' && (form.courseId ? !!courseOf(l, form.courseId) : true) && <CourseForm key={form.courseId ?? 'new'} l={l} courseId={form.courseId} onClose={() => setForm(null)} onSaved={openCourse} act={act} />}
       {form?.type === 'import' && <ImportForm l={l} onClose={() => setForm(null)} act={act} />}
+      {form?.type === 'ai' && (
+        <AiHelpWindow
+          key={`${form.src.kind}:${form.src.id}`}
+          l={l}
+          src={form.src}
+          tool={form.tool}
+          onClose={() => setForm(null)}
+          act={act}
+          openCards={() => openCards()}
+          openExams={openExams}
+          onSavedNote={(id, appended) => {
+            if (!id) return
+            if (appended) setNoteRev((n) => n + 1)
+            openNote(id)
+          }}
+        />
+      )}
       {form?.type === 'export' && <ExportView l={l} subjectId={form.subjectId} noteId={form.noteId} onClose={() => setForm(null)} />}
       {confirm && (
         <ConfirmDialog
@@ -1511,6 +1531,7 @@ function TopicEntry({ l, topic: t, now, openTopic, openSubject, openNote, openDe
           <button type="button" className="lc-btn" onClick={() => setForm({ type: 'topic', topic: t, subjectId: t.subjectId })}>
             Edit
           </button>
+          <AskClaude tools={toolsFor({ kind: 'topic' })} onPick={(tool) => setForm({ type: 'ai', src: { kind: 'topic', id: t.id }, tool })} />
           <button type="button" className="lc-btn" onClick={() => setForm({ type: 'session', subjectId: t.subjectId, topicId: t.id })}>
             Log session
           </button>

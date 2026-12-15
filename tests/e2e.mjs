@@ -7344,6 +7344,96 @@ await step('Study analytics (Step 118): an idle subject needs attention, its but
   }
 })
 
+await step('Ask Claude (Step 119): copy a request from a note, paste a reply, keep cards; questions from a topic; explain a missed exam question into a new note; phone panel', async () => {
+  const before = await stored()
+  await goTo('Learning')
+  await page.getByTestId('learning-index').locator('.lc-tr-sub', { hasText: 'Anatomy' }).click()
+  await page.getByTestId('learning-subject').getByRole('tab', { name: /^Notes/ }).click()
+  await page.getByTestId('learning-subject-notes').getByRole('button', { name: 'Test skull note' }).click()
+  const note = page.getByTestId('learning-note')
+  await note.getByTestId('learning-ask-claude').click()
+  await page.getByRole('menuitem', { name: /Flashcards/ }).click()
+  const ai = page.getByTestId('learning-ai')
+  // Step 1: the request holds the note's own words and asks for JSON.
+  const req = await page.getByTestId('learning-ai-request').inputValue()
+  assert.match(req, /Make about 10 flashcards/)
+  assert.match(req, /22 bones/)
+  assert.match(req, /Do not give medical advice/)
+  await ai.getByRole('button', { name: 'Copy request' }).click()
+  await ai.getByRole('button', { name: /Next: paste answer/ }).click()
+  // Step 2: a reply that can't be read says so.
+  await ai.getByLabel('Claude’s answer').fill('Sorry, I can’t help with that.')
+  await ai.getByRole('button', { name: /Read answer/ }).click()
+  await ai.getByRole('alert').filter({ hasText: /Couldn’t find the list/ }).waitFor()
+  const reply = 'Sure:\n```json\n' + JSON.stringify({ cards: [
+    { type: 'basic', front: 'Test AI front one', back: 'Test AI back one' },
+    { type: 'cloze', text: 'Test AI {{c1::cloze}} card' },
+    { type: 'basic', front: 'Test AI front skipped', back: 'x' },
+  ], warnings: ['Test AI warning'] }) + '\n```'
+  await ai.getByLabel('Claude’s answer').fill(reply)
+  await ai.getByRole('button', { name: /Read answer/ }).click()
+  // Step 3: review, untick one, save.
+  assert.match(await page.getByTestId('learning-ai-warnings').innerText(), /Test AI warning/)
+  assert.equal(await page.getByTestId('learning-ai-item').count(), 3)
+  await ai.getByLabel('Keep: Test AI front skipped').uncheck()
+  await page.screenshot({ path: `${OUT}/119-ai-review.png` })
+  await ai.getByRole('button', { name: 'Add 2 cards' }).click()
+  await page.getByTestId('learning-ai-done').filter({ hasText: 'Added 2 cards' }).waitFor()
+  await page.getByRole('button', { name: 'Close' }).last().click()
+  const cards = (await stored()).learning.cards.filter((c) => String(c.origin).startsWith('ai:note:'))
+  assert.deepEqual(cards.map((c) => c.front).sort(), ['Test AI front one', 'Test AI {{cloze}} card'])
+  assert.equal(cards[0].subjectId, before.learning.subjects.find((x) => x.name === 'Anatomy').id)
+
+  // Exam questions from a topic page.
+  await page.getByTestId('learning-index').locator('.lc-tr-sub', { hasText: 'Anatomy' }).click()
+  await page.getByTestId('learning-subject').getByRole('tab', { name: /^Syllabus/ }).click()
+  await page.getByTestId('learning-subject').getByRole('button', { name: 'Test bones' }).first().click()
+  await page.getByTestId('learning-topic').getByTestId('learning-ask-claude').click()
+  await page.getByRole('menuitem', { name: /Exam questions/ }).click()
+  assert.match(await page.getByTestId('learning-ai-request').inputValue(), /exam questions/)
+  await ai.getByRole('button', { name: /Next: paste answer/ }).click()
+  await ai.getByLabel('Claude’s answer').fill(JSON.stringify({ questions: [
+    { type: 'mcq', level: 'easy', prompt: 'Test AI MCQ?', choices: ['A', 'B', 'C'], answer: 'B', explanation: 'Test why.' },
+    { type: 'tf', level: 'hard', prompt: 'Test AI TF?', answer: 'true' },
+  ] }))
+  await ai.getByRole('button', { name: /Read answer/ }).click()
+  await ai.getByRole('button', { name: 'Add 2 questions' }).click()
+  await page.getByTestId('learning-ai-done').getByRole('button', { name: 'Open question bank' }).click()
+  const qs = (await stored()).learning.questions.filter((q) => q.prompt.startsWith('Test AI'))
+  assert.deepEqual(qs.map((q) => [q.type, q.answer, q.level]), [['mcq', 1, 'easy'], ['tf', true, 'hard']])
+
+  // Explain a missed exam question; the explanation becomes a new note.
+  await page.getByTestId('learning-index-exams').click()
+  await page.getByRole('tab', { name: /^Results/ }).click()
+  await page.getByRole('row').filter({ hasText: 'Test exam one' }).filter({ hasText: '75%' }).first().getByRole('button', { name: 'Test exam one' }).click()
+  await page.getByTestId('learning-result').getByTestId('learning-ask-claude').click()
+  assert.match(await page.getByTestId('learning-ai-request').inputValue(), /questions I got wrong[\s\S]*My answer: False[\s\S]*Correct answer: True/)
+  await ai.getByRole('button', { name: /Next: paste answer/ }).click()
+  await ai.getByLabel('Claude’s answer').fill('## Test AI heading\nTest AI explanation with **bold**.')
+  await ai.getByRole('button', { name: /Read answer/ }).click()
+  await page.getByTestId('learning-ai-preview').getByText('Test AI heading').waitFor()
+  await ai.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByTestId('learning-note').getByRole('heading', { name: /Explained — Test exam one/ }).waitFor()
+  assert.match(await page.getByTestId('learning-note').innerText(), /From Claude[\s\S]*Test AI heading[\s\S]*Test AI explanation/)
+
+  // Phone: the window is a bottom panel with the steps.
+  await page.setViewportSize({ width: 390, height: 844 })
+  try {
+    await page.getByTestId('learning-note').getByTestId('learning-ask-claude').click()
+    await page.getByRole('menuitem', { name: /Study guide/ }).click()
+    await page.getByRole('link', { name: /Open claude.ai/ }).waitFor()
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'no sideways scrolling')
+    await page.screenshot({ path: `${OUT}/119-ai-phone.png` })
+    await page.keyboard.press('Escape')
+  } finally {
+    await deskAgain()
+  }
+
+  // Put the data back as it was.
+  await page.evaluate((x) => localStorage.setItem('premium-planner:data', JSON.stringify(x)), before)
+  await page.reload()
+})
+
 await step('+ New menu (Step 83): seven choices; each opens its page with the add form showing; Esc closes; phone bottom panel', async () => {
   const newButton = page.locator('.sidebar').getByRole('button', { name: 'New', exact: true })
   const menu = page.getByRole('menu', { name: 'Add new' })
