@@ -73,7 +73,7 @@ export function SearchView({ tasks, notes = [], data = null, onOpenNote, onOpenP
           <ul className="search-notes">
             {g.items.map((it) => (
               <li key={it.id}>
-                <button type="button" className="search-note" onClick={() => onOpenPage?.(g.view)} data-testid="search-hit">
+                <button type="button" className="search-note" onClick={() => onOpenPage?.(it.view ?? g.view)} data-testid="search-hit">
                   <strong>{it.title}</strong>
                   {it.sub && <span>{it.sub}</span>}
                 </button>

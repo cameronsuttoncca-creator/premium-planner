@@ -10,7 +10,7 @@ import { SearchBox, Sidebar } from './components/Sidebar'
 import { NewMenu } from './components/NewMenu'
 import { BooksView } from './components/Books'
 import { RecipesView } from './components/Recipes'
-import { StudyView } from './components/Study'
+import { LearningView } from './components/Learning'
 import { CompletedView, TodayView, UpcomingView, SettingsView } from './components/Views'
 import { TaskForm } from './components/TaskForm'
 import { ConfirmDialog } from './components/Modal'
@@ -171,11 +171,14 @@ export default function App() {
   useEffect(() => {
     openDeskSearchRef.current = openDeskSearch
   })
+  const [learningTarget, setLearningTarget] = useState(null)
   const [financeTab, setFinanceTab] = useState(null) // the Other Financials tab a Dashboard link asked for
   const selectView = (target) => {
     // "finance:goals" opens Other Financials on its Goals tab; plain "finance" opens it on Accounts.
-    const [id, tab] = target.split(':')
-    const nextView = id === 'finance' ? 'finance' : target
+    const [id, tab, ref] = target.split(':')
+    const nextView = id === 'finance' || id === 'learning' ? id : target
+    // Step 110: "learning:topic:<id>" opens the Learning center on that topic (from Search or Home).
+    if (id === 'learning') setLearningTarget(tab && ref ? { kind: tab, id: ref, n: Date.now() } : null)
     if (id === 'finance') setFinanceTab(tab ?? null)
     if (id === 'planner') setPlannerDate(null) // the sidebar always opens the Planner on this month
     if (id === 'notes') setNoteToOpen(null)
@@ -335,6 +338,7 @@ export default function App() {
               health={data.health}
               travel={data.travel}
               books={data.books}
+              learning={data.learning}
               balancesDue={appMoney && needsCheckIn(data.budget, today) ? { age: balancesAge(data.budget, today) } : null}
               name={data.settings.name}
               now={now}
@@ -532,7 +536,9 @@ export default function App() {
               actions={{ add: planner.addBook, edit: planner.editBook, remove: planner.deleteBook, setGoal: planner.setBookGoal }}
             />
           )}
-          {shownView === 'study' && <StudyView key={addKey('study')} startAdding={addReq?.view === 'study'} study={data.study} now={now} update={planner.updateStudy} />}
+          {shownView === 'learning' && (
+            <LearningView key={`${addKey('learning')}-${learningTarget?.n ?? 0}`} target={learningTarget} learning={data.learning} now={now} update={planner.updateLearning} />
+          )}
           {shownView === 'recipes' && (
             <RecipesView
               key={addKey('recipes')}

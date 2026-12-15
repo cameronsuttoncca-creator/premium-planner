@@ -24,6 +24,7 @@ import * as noteRules from '../lib/notes'
 import * as bookRules from '../lib/books'
 import * as recipeRules from '../lib/recipes'
 import { normalizeStudy } from '../lib/study'
+import { normalizeLearning } from '../lib/learning'
 import * as cardRules from '../lib/cardRewards'
 import * as payRules from '../lib/paychecks'
 import { applyChoresImport, planChoresImport } from '../lib/chores'
@@ -258,6 +259,7 @@ export function usePlannerData() {
 
   // ---------- Study (Step 109) ----------
   // The Study page changes its data with the helpers in lib/study.js through this one function.
+  const updateLearning = useCallback((fn) => setData((d) => ({ ...d, learning: fn(d.learning ?? normalizeLearning(null)) })), [])
   const updateStudy = useCallback((fn) => setData((d) => ({ ...d, study: fn(d.study ?? normalizeStudy(null)) })), [])
 
   // ---------- Recipes (Step 91) ----------
@@ -647,6 +649,7 @@ export function usePlannerData() {
     importTravel,
     importBooks,
     updateStudy,
+    updateLearning,
     addRecipe,
     setCardRates,
     setRotatingCategories,

@@ -12,6 +12,7 @@ import { datesPanel, healthPanel, heroFacts, heroLine, phoneBandLine, phoneComin
 import { ArrowIcon, CheckIcon, PencilIcon, PlusIcon } from './Icons'
 import { Modal } from './Modal'
 import { useFolds } from '../hooks/useFolds'
+import { learningLine } from '../lib/learning'
 
 const PANELS = ['Tasks', 'Habits', 'Health', 'Important dates', 'Travel', 'Projects']
 const HIDDEN_KEY = 'premium-planner:life-dash-hidden'
@@ -109,6 +110,7 @@ export function LifeDashboard({
   health = null,
   travel = null,
   books = null,
+  learning = null,
   balancesDue = null,
   name,
   now,
@@ -129,13 +131,14 @@ export function LifeDashboard({
   const dp = datesPanel(dates, tasks, today)
   const tp = travelPanel(travel, today)
   const reading = readingLine(books, today)
+  const study = learningLine(learning, now)
   const pp = projectsPanel(projects, tasks, bills, today)
   const maxSleep = Math.max(9, ...(hp?.nights ?? []).map((n) => n.value ?? 0))
 
   if (hidden.narrow) {
     return (
       <PhoneHome
-        {...{ f, hp, dp, pp, tp, reading, name, now, today, onNavigate, onToggle, onEdit, onLogHabit, onGoToSettings, balancesDue }}
+        {...{ f, hp, dp, pp, tp, reading, study, name, now, today, onNavigate, onToggle, onEdit, onLogHabit, onGoToSettings, balancesDue }}
       />
     )
   }
@@ -356,6 +359,15 @@ export function LifeDashboard({
                 )}
               </>
             )}
+            {study && (
+              <button type="button" className="ld-money" data-testid="life-learning" onClick={() => onNavigate(study.topicId ? `learning:topic:${study.topicId}` : 'learning')}>
+                <span>
+                  <strong>{study.running ? 'Studying now' : 'Learning'}</strong> · {study.what} · {study.week} this week
+                  {study.streak > 1 ? ` · ${study.streak}-day streak` : ''}
+                </span>
+                <ArrowIcon size={12} />
+              </button>
+            )}
             {reading && (
               <button type="button" className="ld-money" data-testid="life-reading" onClick={() => onNavigate('books')}>
                 <span>
@@ -435,7 +447,7 @@ function PhoneSection({ title, link, onLink, hidden, children }) {
  * the top bar and ends in a wide curve, with the greeting and four numbers. Below it, no
  * cards: Today (tick tasks off), Habits as chips (tap to add 1), Coming up and You.
  */
-function PhoneHome({ f, hp, dp, pp, tp, reading, name, now, today, onNavigate, onToggle, onEdit, onLogHabit, onGoToSettings, balancesDue }) {
+function PhoneHome({ f, hp, dp, pp, tp, reading, study, name, now, today, onNavigate, onToggle, onEdit, onLogHabit, onGoToSettings, balancesDue }) {
   const hidden = useFolds(PHONE_HIDDEN_KEY, [])
   const [editing, setEditing] = useState(false)
   const t = f.tasks
@@ -451,6 +463,7 @@ function PhoneHome({ f, hp, dp, pp, tp, reading, name, now, today, onNavigate, o
   if (hp && !hp.empty && hp.lastNight !== null) you.push({ id: 'sleep', label: `Slept ${formatHours(hp.lastNight)}`, value: hp.energy === null ? '' : `energy ${num(hp.energy)} of 10`, view: 'health' })
   if (hp?.workout) you.push({ id: 'workout', label: hp.workout.title, value: hp.workout.done ? 'Done' : 'Today', view: 'health' })
   if (reading) you.push({ id: 'reading', label: `Reading ${reading.split(' · ')[0]}`, value: reading.split(' · ')[1] ?? '', view: 'books' })
+  if (study) you.push({ id: 'learning', label: `${study.running ? 'Studying now' : 'Studying'} ${study.what}`, value: `${study.week} this week`, view: study.topicId ? `learning:topic:${study.topicId}` : 'learning' })
 
   return (
     <div className="view life-dash phone-home">

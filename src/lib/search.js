@@ -1,6 +1,7 @@
 // Rules for Search and the category filter.
 
 import { closedAt, compareTasks, isOpen } from './tasks'
+import { searchLearning } from './learning'
 
 /** Lowercase and remove accents, so "Café" matches "cafe". */
 export function simplify(text) {
@@ -117,6 +118,12 @@ export function searchEverything(data, query) {
     (data.recipes?.items ?? [])
       .filter((r) => hit(words, r.name, r.summary, ...(r.ingredients ?? [])))
       .map((r) => ({ id: r.id, title: r.name, sub: r.summary ? r.summary.slice(0, 80) : null })),
+  )
+  add(
+    'learning',
+    'Learning',
+    'learning',
+    searchLearning(data.learning, words).map((h) => ({ id: h.id, title: h.title, sub: h.sub, view: `learning:${h.kind === 'subject' ? 'subject' : 'topic'}:${h.topicId ?? h.id}` })),
   )
   return groups
 }

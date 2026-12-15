@@ -65,6 +65,7 @@ describe('the Life hub', () => {
     expect(row.books).toMatchObject({ sub: 'Reading: A Book', value: '0 / 10' })
     expect(row.travel.sub).toBe('No trips planned')
     expect(row.recipes.sub).toBe('Add or import recipes')
+    expect(row.learning.sub).toBe('Your subject library')
     expect(h.settings).toEqual({ id: 'settings', sub: 'Sync on · backup & import' })
   })
 })

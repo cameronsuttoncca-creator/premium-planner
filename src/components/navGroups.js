@@ -45,7 +45,7 @@ export const GROUPS = [
       { id: 'bucket', label: 'Bucket List', Icon: FlagIcon },
       { id: 'books', label: 'Books', Icon: BookIcon },
       { id: 'recipes', label: 'Recipes', Icon: RecipeIcon },
-      { id: 'study', label: 'Study', Icon: StudyIcon },
+      { id: 'learning', label: 'Learning', Icon: StudyIcon },
       { id: 'settings', label: 'Settings', Icon: GearIcon },
     ],
   },

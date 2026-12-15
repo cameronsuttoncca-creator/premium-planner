@@ -3,7 +3,7 @@
 // then one row per page with the one number that matters, so every page is two taps away.
 // Everything here is worked out from what's already in the app; nothing new is stored.
 
-import { studyQueue } from './study'
+import { formatMinutes, learningLine, timeTotals } from './learning'
 import { addDays } from './dates'
 import { formatMoney } from './money'
 import { budgetMonth } from './budget'
@@ -43,7 +43,7 @@ export const HUB_OF = {
   bucket: 'life',
   books: 'life',
   recipes: 'life',
-  study: 'life',
+  learning: 'life',
   settings: 'life',
 }
 
@@ -173,16 +173,16 @@ export function plannerHub({ tasks, habits, dates, notes }, today, { upcoming = 
   return { summary, rows }
 }
 
-/** Step 109: the Study row: cards due today, or how many cards there are. */
-function studyRow(study, now) {
-  const cards = study?.cards ?? []
-  if (!cards.length) return { id: 'study', sub: 'Add or import flashcards', value: null }
-  const due = studyQueue(study, now).length
-  return { id: 'study', sub: due ? `${due} ${due === 1 ? 'card' : 'cards'} to study today` : 'All caught up today', value: due ? String(due) : '✓' }
+/** Step 110: the Learning row: what you're studying and time this week, or how big the library is. */
+function learningRow(learning, now) {
+  const line = learning ? learningLine(learning, now) : null
+  if (!line) return { id: 'learning', sub: learning ? `${learning.subjects.length} subjects · start studying` : 'Your subject library', value: null }
+  const t = timeTotals(learning.sessions, now)
+  return { id: 'learning', sub: line.running ? `Studying now: ${line.what}` : line.what, value: formatMinutes(t.week) }
 }
 
 /** Life hub: a row per life page (no summary card) and Settings on its own. */
-export function lifeHub({ health, travel, books, recipes, study }, today, { syncOn = false, now = new Date() } = {}) {
+export function lifeHub({ health, travel, books, recipes, learning }, today, { syncOn = false, now = new Date() } = {}) {
   const hp = healthPanel(health, today)
   const healthSub = hp && !hp.empty
     ? [hp.lastNight != null ? `Slept ${formatHours(hp.lastNight)}` : null, hp.energy != null ? `energy ${hp.energy}` : null].filter(Boolean).join(' · ') || 'Log today'
@@ -206,7 +206,7 @@ export function lifeHub({ health, travel, books, recipes, study }, today, { sync
       value: by.goal ? `${by.done} / ${by.goal}` : by.done ? String(by.done) : null,
     },
     { id: 'recipes', sub: favs ? `${favs} favourites` : recipeCount ? 'Your cookbook' : 'Add or import recipes', value: recipeCount ? String(recipeCount) : null },
-    studyRow(study, now),
+    learningRow(learning, now),
   ]
   return { summary: null, rows, settings: { id: 'settings', sub: syncOn ? 'Sync on · backup & import' : 'Backup, import & sync' } }
 }
