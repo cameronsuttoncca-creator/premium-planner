@@ -7281,6 +7281,69 @@ await step('Courses (Step 117): build a course, items tick from the library (exa
   assert.equal(saved.learning.exams.length, 1)
 })
 
+await step('Study analytics (Step 118): an idle subject needs attention, its button opens it; charts, figures, range switch, Home count, phone tabs', async () => {
+  // Make a subject you're learning that hasn't been studied for 30 days.
+  const before = await stored()
+  const data = JSON.parse(JSON.stringify(before))
+  const sub = data.learning.subjects.find((x) => x.name === 'Roman Mythology')
+  sub.status = 'le'
+  const d = new Date()
+  d.setDate(d.getDate() - 30)
+  const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  data.learning.sessions.push({ id: 'sess-test-idle', subjectId: sub.id, topicId: null, date: key, minutes: 45, note: '', createdAt: `${key}T10:00:00.000Z` })
+  await page.evaluate((x) => localStorage.setItem('premium-planner:data', JSON.stringify(x)), data)
+  await page.reload()
+  try {
+    await goTo('Learning')
+    await page.getByTestId('learning-index-analytics').click()
+    const an = page.getByTestId('learning-analytics')
+    await an.getByRole('heading', { name: 'Study analytics', level: 1 }).waitFor()
+    const idle = page.getByTestId('learning-attention-item').filter({ hasText: 'Roman Mythology · not studied for 30 days' })
+    assert.match(await idle.innerText(), /Last studied/)
+    await page.getByTestId('learning-time-chart').waitFor()
+    await page.getByTestId('learning-memory-chart').waitFor()
+    assert.match(await page.getByTestId('learning-month-figures').innerText(), /studied[\s\S]*memory[\s\S]*exam average/)
+    assert.match(await page.getByTestId('learning-top-subjects').innerText(), /Roman Mythology/)
+    // Range: 12 months reaches back into last year.
+    await an.getByRole('button', { name: '12 mo' }).click()
+    assert.match(await an.locator('.lc-meta').innerText(), new RegExp(`^${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][(new Date().getMonth() + 1) % 12]} `))
+    await page.screenshot({ path: `${OUT}/118-analytics.png` })
+    // The button opens the subject.
+    await idle.getByRole('button', { name: /^Open: Roman Mythology/ }).click()
+    await page.getByRole('heading', { name: 'Roman Mythology', level: 1 }).waitFor()
+
+    // Home counts what needs attention and opens Analytics.
+    await goDashboard()
+    assert.match(await page.getByTestId('life-attention').innerText(), /Study · \d+ things? needs? attention/)
+    await page.getByTestId('life-attention').click()
+    await page.getByTestId('learning-analytics').waitFor()
+
+    // Phone: the Analytics tab with Overview / Time / Memory / Attention, no sideways scrolling.
+    await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+    await page.setViewportSize({ width: 390, height: 844 })
+    try {
+      await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
+      await phoneGo(page, 'Learning')
+      await page.getByRole('tab', { name: 'Analytics' }).click()
+      await page.getByTestId('learning-month-figures').waitFor()
+      await page.getByRole('tab', { name: 'Time' }).click()
+      await page.getByTestId('learning-time-chart').waitFor()
+      await page.getByRole('tab', { name: 'Memory' }).click()
+      await page.getByTestId('learning-memory-chart').waitFor()
+      await page.getByRole('tab', { name: /^Attention/ }).click()
+      await page.getByTestId('learning-attention-item').filter({ hasText: 'Roman Mythology' }).waitFor()
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+      assert.ok(overflow <= 1, `no sideways scrolling (${overflow}px)`)
+      await page.screenshot({ path: `${OUT}/118-analytics-phone.png` })
+    } finally {
+      await page.setViewportSize({ width: 1280, height: 820 })
+    }
+  } finally {
+    await page.evaluate((x) => localStorage.setItem('premium-planner:data', JSON.stringify(x)), before)
+    await page.reload()
+  }
+})
+
 await step('+ New menu (Step 83): seven choices; each opens its page with the add form showing; Esc closes; phone bottom panel', async () => {
   const newButton = page.locator('.sidebar').getByRole('button', { name: 'New', exact: true })
   const menu = page.getByRole('menu', { name: 'Add new' })

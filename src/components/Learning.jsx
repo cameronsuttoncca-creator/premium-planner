@@ -13,7 +13,9 @@ import { queue as cardQueue } from '../lib/flashcards'
 import { ExamsPage, ExamsRail, AttemptView, ResultView, QuestionForm } from './LearningExams'
 import { CoursesPage, CourseView, CourseRail, CourseForm } from './LearningCourses'
 import { courseOf } from '../lib/courses'
-import { EMPTY_EXAM, startExam } from '../lib/exams'
+import { AnalyticsPage, AnalyticsRail } from './LearningAnalytics'
+import { attention } from '../lib/analytics'
+import { EMPTY_EXAM, startExam, startAttempt, questionOf } from '../lib/exams'
 import { sourceOf, noteOf, notesFor, saveSource, removeSource, logReading, addNote, removeNote, positionText } from '../lib/learningLibrary'
 import {
   STATUSES,
@@ -99,9 +101,12 @@ export function LearningView({ target, learning, now, update }) {
               ? { kind: 'exams', tab: 'bank' }
               : target?.kind === 'course'
                 ? { kind: 'course', id: target.id }
-                : { kind: 'desk' }
+                : target?.kind === 'analytics'
+                  ? { kind: 'analytics' }
+                  : { kind: 'desk' }
   const [sel, setSel] = useState(initial)
-  const [phoneTab, setPhoneTab] = useState('desk')
+  const [phoneTab, setPhoneTab] = useState(target?.kind === 'analytics' ? 'analytics' : 'desk')
+  const [anRange, setAnRange] = useState(6)
   const [form, setForm] = useState(() => (target?.kind === 'card' ? { type: 'card', cardId: target.id } : target?.kind === 'question' ? { type: 'question', questionId: target.id } : null))
   const [examCfg, setExamCfg] = useState(EMPTY_EXAM)
   const [confirm, setConfirm] = useState(null)
@@ -147,6 +152,16 @@ export function LearningView({ target, learning, now, update }) {
     open({ kind: 'attempt' })
   }
   const act = (fn) => update((x) => fn(x))
+  // Step 118: an attention item's button — practise a weak topic, review a deck, open a subject or course.
+  const onAttention = (t) => {
+    if (t.kind === 'practice') {
+      const questions = t.questionIds.map((id) => questionOf(l, id)).filter(Boolean)
+      if (!l.attempt && questions.length) act((x) => startAttempt(x, { name: t.name, mode: 'practice', questions }, new Date()))
+      startCfg(null)
+    } else if (t.kind === 'review') startReview(t.deck)
+    else if (t.kind === 'course') openCourse(t.id)
+    else if (t.kind === 'subject') openSubject(t.id)
+  }
   // A course item opens what it points at: the book, the note, a review of the deck, or the exam.
   const openCourseItem = (c) => (it) => {
     if (it.kind === 'reading' && it.sourceId) openSource(it.sourceId)
@@ -252,6 +267,9 @@ export function LearningView({ target, learning, now, update }) {
   } else if (view.kind === 'courses' || (narrow && phoneTab === 'courses')) {
     main = <CoursesPage l={l} now={nowDate} narrow={narrow} openDesk={() => open({ kind: 'desk' })} openCourse={openCourse} setForm={setForm} />
     rail = null
+  } else if (view.kind === 'analytics' || (narrow && phoneTab === 'analytics')) {
+    main = <AnalyticsPage l={l} now={nowDate} narrow={narrow} range={anRange} setRange={setAnRange} onAction={onAttention} openSubject={openSubject} />
+    rail = narrow ? null : <AnalyticsRail l={l} now={nowDate} range={anRange} openSubject={openSubject} />
   } else if (view.kind === 'library' || (narrow && phoneTab === 'reading')) {
     main = <LibraryPage l={l} now={nowDate} narrow={narrow} openSource={openSource} openNote={openNote} openDesk={() => open({ kind: 'desk' })} setForm={setForm} />
     rail = narrow ? null : <LibraryRail l={l} now={nowDate} openSource={openSource} openNote={openNote} setForm={setForm} />
@@ -376,7 +394,7 @@ export function LearningView({ target, learning, now, update }) {
   )
 
   if (narrow) {
-    const top = view.kind === 'desk' || (view.kind === 'library' && phoneTab === 'reading') || (view.kind === 'cards' && phoneTab === 'cards') || (view.kind === 'exams' && phoneTab === 'exams') || (view.kind === 'courses' && phoneTab === 'courses')
+    const top = view.kind === 'desk' || (view.kind === 'library' && phoneTab === 'reading') || (view.kind === 'cards' && phoneTab === 'cards') || (view.kind === 'exams' && phoneTab === 'exams') || (view.kind === 'courses' && phoneTab === 'courses') || (view.kind === 'analytics' && phoneTab === 'analytics')
     return (
       <div className="view lc-view lc-phone" data-testid="learning-view">
         {top && (
@@ -390,6 +408,7 @@ export function LearningView({ target, learning, now, update }) {
                 ['cards', 'Cards'],
                 ['exams', 'Exams'],
                 ['courses', 'Courses'],
+                ['analytics', 'Analytics'],
               ].map(([id, label]) => (
                 <button
                   key={id}
@@ -399,7 +418,7 @@ export function LearningView({ target, learning, now, update }) {
                   className={phoneTab === id ? 'is-on' : ''}
                   onClick={() => {
                     setPhoneTab(id)
-                    if (['cards', 'library', 'exams', 'courses'].includes(view.kind)) setSel({ kind: 'desk' })
+                    if (['cards', 'library', 'exams', 'courses', 'analytics'].includes(view.kind)) setSel({ kind: 'desk' })
                   }}
                 >
                   {label}
@@ -468,6 +487,7 @@ function TimerBar({ l, tick, onOpen, onSubject, act }) {
 
 function IndexTree({ l, view, filter, setFilter, open, setForm }) {
   const q = filter.trim().toLowerCase()
+  const attentionCount = useMemo(() => attention(l, new Date()).length, [l])
   const activeSubject = view.kind === 'subject' ? view.id : view.kind === 'topic' ? topicOf(l, view.id)?.subjectId : view.kind === 'note' ? noteOf(l, view.id)?.subjectId : null
   const match = (...x) => !q || x.some((s) => String(s ?? '').toLowerCase().includes(q))
   const topicsBy = useMemo(() => {
@@ -506,6 +526,10 @@ function IndexTree({ l, view, filter, setFilter, open, setForm }) {
             <span className="lc-tr-c">{c.modules.length} mod.</span>
           </button>
         ))}
+      <button type="button" className={`lc-tr lc-tr-desk ${view.kind === 'analytics' ? 'is-on' : ''}`} onClick={() => open({ kind: 'analytics' })} data-testid="learning-index-analytics">
+        Analytics
+        <span className="lc-tr-c">{attentionCount ? `${attentionCount} to look at` : '—'}</span>
+      </button>
       {(view.kind === 'library' || view.kind === 'source') &&
         (l.sources ?? [])
           .filter((x) => x.status === 'reading' || (view.kind === 'source' && view.id === x.id))

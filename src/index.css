@@ -27601,3 +27601,179 @@ input.lc-nb-h3 {
     flex: 1;
   }
 }
+
+/* ---------- Step 118: Learning analytics (AN2 Attention first) ---------- */
+.lc-an .lc-an-range {
+  flex: none;
+  align-self: flex-start;
+}
+.lc-an .lc-an-range button {
+  padding: 5px 11px;
+  white-space: nowrap;
+}
+.lc-an-att {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.lc-an-att li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid var(--lc-hair);
+}
+.lc-an-att li:first-child {
+  border-top: 0;
+  padding-top: 2px;
+}
+.lc-an-ic {
+  width: 16px;
+  flex: none;
+  text-align: center;
+  font-weight: 700;
+  color: var(--gold, var(--accent));
+}
+.lc-an-att li.is-high .lc-an-ic {
+  color: var(--danger);
+}
+.lc-an-tx {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.lc-an-tx b {
+  font-size: 13.5px;
+}
+.lc-an-tx span {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.lc-an-att .lc-btn {
+  flex: none;
+}
+.lc-an-none {
+  margin: 4px 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.lc-an-more {
+  margin-top: 6px;
+}
+.lc-an-charts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-top: 14px;
+}
+.lc-an-tot {
+  font-weight: 600;
+  fill: var(--text-muted);
+}
+.lc-an-mem {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+}
+.lc-an-memdot {
+  fill: var(--accent);
+}
+.lc-an-exam {
+  fill: var(--gold, var(--accent));
+}
+.lc-an-leg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.lc-an-leg span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.lc-an-leg i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+.lc-an-leg i.lc-an-k-mem {
+  border-radius: 50%;
+  background: var(--accent);
+}
+.lc-an-leg i.lc-an-k-ex {
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  background: var(--gold, var(--accent));
+}
+.lc-an-figs > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 5px;
+  padding: 6px 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.lc-an-figs b {
+  font: 500 26px var(--lc-serif, var(--font));
+  color: var(--accent);
+}
+.lc-an-figs span {
+  flex-basis: 100%;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.lc-an-top {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.lc-an-top li {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 0;
+  font-size: 13px;
+}
+@media (max-width: 1100px) {
+  .lc-an-charts {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 760px) {
+  .lc-phone .lc-ph-head .lc-seg {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .lc-phone .lc-ph-head .lc-seg button:nth-child(n + 4) {
+    border-top: 0;
+  }
+  .lc-phone .lc-ph-head .lc-seg button:nth-child(n + 5) {
+    border-top: 1px solid var(--lc-rule);
+  }
+  .lc-an-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    margin: 4px 0 12px;
+  }
+  .lc-an-tabs button {
+    padding: 7px 2px;
+  }
+  .lc-an .lc-an-figs {
+    display: grid;
+    grid-template-columns: 1fr;
+    margin-bottom: 12px;
+  }
+  .lc-an-att li {
+    flex-wrap: wrap;
+  }
+  .lc-an-att .lc-btn {
+    margin-left: 26px;
+  }
+}
