@@ -332,7 +332,7 @@ export function appDistribution(month, paycheckMonth, transactions, savings) {
   }
   const otherDest = (desc, own) => names.some((n) => key(n) !== key(own) && key(desc).includes(key(n)))
   for (const t of moves) {
-    if (t.toAccount || !isDest(t.account)) continue
+    if (t.toAccount || t.pairId || !isDest(t.account)) continue
     // The other half of a move already counted from its To account side.
     const twin = paired.find((o) => !used.has(o.id) && o.date === t.date && Math.abs(o.amount) === Math.abs(t.amount) && (key(o.toAccount) === key(t.account) || key(o.account) === key(t.account)))
     if (twin) {

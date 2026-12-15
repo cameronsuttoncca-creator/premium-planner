@@ -27305,3 +27305,11 @@ input.lc-nb-h3 {
 .lc-ex-res .lc-tbl td:last-child {
   padding-right: 12px;
 }
+/* Step 116: a move's From and To; the date on its own row */
+.txf-one {
+  display: block;
+}
+.txf-two > .field-error {
+  grid-column: 1 / -1;
+  margin: 0;
+}

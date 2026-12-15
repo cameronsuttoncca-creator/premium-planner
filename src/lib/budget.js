@@ -93,6 +93,8 @@ function normalizeTransaction(t) {
     notes: typeof t.notes === 'string' ? t.notes.trim() : '',
     // Step 114: where money moved out of this account went (Moved transactions only).
     toAccount: t.type === 'transfer' && amount < 0 && typeof t.toAccount === 'string' ? t.toAccount.trim().slice(0, 60) : '',
+    // Step 116: the two rows of one move entered in the app share a pairId.
+    pairId: t.type === 'transfer' && typeof t.pairId === 'string' ? t.pairId : '',
     // Step 102: every transaction has an id (so it can be changed or deleted) and says where it
     // came from: 'sheet' (read from the spreadsheet), 'manual' (added in the app), 'bank' (a bank
     // file) or 'bill' (a bill marked paid). Older ones are from the spreadsheet.

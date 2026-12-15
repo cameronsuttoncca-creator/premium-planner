@@ -68,6 +68,7 @@ export function makeTransaction(fields, origin = 'manual') {
     account: String(fields.account ?? '').trim().slice(0, 60),
     notes: String(fields.notes ?? '').trim().slice(0, 300),
     toAccount: type === 'transfer' && fields.back !== true ? String(fields.toAccount ?? '').trim().slice(0, 60) : '',
+    pairId: type === 'transfer' && typeof fields.pairId === 'string' ? fields.pairId : '',
     id: fields.id || makeId(),
     origin,
   }
@@ -84,13 +85,68 @@ export function pressKey(text, key) {
   return text === '0' ? key : text + key
 }
 
+// ---------- Moves entered once, saved as two linked rows (Step 116) ----------
+
+/**
+ * A move { amount, from, to, date, category, description, notes } → its two rows, like your
+ * spreadsheet records them: "Transfer to <to>" (−) on the From account and "Transfer from <from>" (+)
+ * on the To account. A description you typed is used on both. ids: [fromId, toId] to keep them.
+ */
+export function makeTransferPair(fields, ids = [], origin = 'manual') {
+  const amount = Math.abs(Number(fields.amount))
+  const from = String(fields.from ?? '').trim().slice(0, 60)
+  const to = String(fields.to ?? '').trim().slice(0, 60)
+  if (!Number.isFinite(amount) || amount <= 0 || !from || !to || from.toLowerCase() === to.toLowerCase()) return null
+  const pairId = fields.pairId || makeId()
+  const typed = String(fields.description ?? '').trim()
+  const base = { type: 'transfer', amount, date: fields.date, category: fields.category || 'Account Transfer', notes: fields.notes, pairId }
+  return [
+    makeTransaction({ ...base, id: ids[0], account: from, toAccount: to, description: typed || `Transfer to ${to}` }, origin),
+    makeTransaction({ ...base, id: ids[1], account: to, back: true, description: typed || `Transfer from ${from}` }, origin),
+  ]
+}
+
+/** The two rows of a linked move, from side first ([row] if it isn't linked). */
+export function pairOf(budget, tx) {
+  if (!tx?.pairId) return [tx]
+  const both = budget.transactions.filter((t) => t.pairId === tx.pairId)
+  return both.sort((a, b) => a.amount - b.amount)
+}
+
+const isPairFields = (f) => f.type === 'transfer' && f.pair === true
+
 export function addTransaction(budget, fields) {
+  if (isPairFields(fields)) {
+    const rows = makeTransferPair(fields)
+    return rows ? { ...budget, transactions: [...budget.transactions, ...rows] } : budget
+  }
   const t = makeTransaction(fields)
   return t ? { ...budget, transactions: [...budget.transactions, t] } : budget
 }
 
-/** Change one transaction (it keeps its id and where it came from). */
+/** Change one transaction (it keeps its id and where it came from). A linked move changes both rows. */
 export function editTransaction(budget, id, fields) {
+  const t = budget.transactions.find((x) => x.id === id)
+  if (t?.pairId) {
+    const [a, b] = pairOf(budget, t)
+    if (isPairFields(fields)) {
+      const rows = makeTransferPair({ ...fields, pairId: t.pairId }, [a.id, b?.id], t.origin)
+      if (!rows) return budget
+      const byId = new Map(rows.map((r) => [r.id, r]))
+      return { ...budget, transactions: budget.transactions.map((x) => byId.get(x.id) ?? x) }
+    }
+    // No longer a move: this row changes, its other half goes.
+    const other = a.id === id ? b : a
+    const next = makeTransaction({ ...fields, id }, t.origin)
+    if (!next) return budget
+    return { ...budget, transactions: budget.transactions.filter((x) => x.id !== other?.id).map((x) => (x.id === id ? next : x)) }
+  }
+  if (t && isPairFields(fields)) {
+    // Something else turned into a move: it becomes a linked pair (keeping its id on the From side).
+    const rows = makeTransferPair(fields, [id], t.origin)
+    if (!rows) return budget
+    return { ...budget, transactions: budget.transactions.flatMap((x) => (x.id === id ? rows : [x])) }
+  }
   return {
     ...budget,
     transactions: budget.transactions.map((t) => {
@@ -101,7 +157,11 @@ export function editTransaction(budget, id, fields) {
   }
 }
 
-export const deleteTransaction = (budget, id) => ({ ...budget, transactions: budget.transactions.filter((t) => t.id !== id) })
+/** Delete a transaction (both rows of a linked move). */
+export function deleteTransaction(budget, id) {
+  const t = budget.transactions.find((x) => x.id === id)
+  return { ...budget, transactions: budget.transactions.filter((x) => x.id !== id && !(t?.pairId && x.pairId === t.pairId)) }
+}
 
 // ---------- Guessing categories ----------
 

@@ -7,6 +7,7 @@ import {
   flowTotals,
   isMoneyBack,
   makeTransaction,
+  pairOf,
   billTransaction,
   byDay,
   categoryChoices,
@@ -181,5 +182,45 @@ describe('To account on Moved transactions (Step 114)', () => {
     expect(makeTransaction({ type: 'expense', amount: 5, toAccount: 'X' }).toAccount).toBe('')
     const kept = normalizeBudget({ ...emptyBudget(), transactions: [out] })
     expect(kept.transactions[0].toAccount).toBe('Emergency Fund')
+  })
+})
+
+describe('Moves entered once, saved as two linked rows (Step 116)', () => {
+  const move = { type: 'transfer', pair: true, amount: 200, from: 'Main Checking', to: 'Travel Fund', date: '2027-01-05', category: 'Account Transfer', description: '', notes: '' }
+  it('adds both rows, worded like the spreadsheet', () => {
+    const b = addTransaction(emptyBudget(), move)
+    const [out, inn] = b.transactions
+    expect([out.account, out.amount, out.toAccount, out.description]).toEqual(['Main Checking', -200, 'Travel Fund', 'Transfer to Travel Fund'])
+    expect([inn.account, inn.amount, inn.toAccount, inn.description]).toEqual(['Travel Fund', 200, '', 'Transfer from Main Checking'])
+    expect(out.pairId).toBeTruthy()
+    expect(inn.pairId).toBe(out.pairId)
+    expect(addTransaction(emptyBudget(), { ...move, to: 'main checking' }).transactions).toEqual([])
+    expect(normalizeBudget(b).transactions.map((t) => t.pairId)).toEqual([out.pairId, out.pairId])
+  })
+  it('changing or deleting either row changes both', () => {
+    let b = addTransaction(emptyBudget(), move)
+    const [out, inn] = b.transactions
+    b = editTransaction(b, inn.id, { ...move, amount: 250, to: 'General Savings', description: 'Top up' })
+    expect(b.transactions.map((t) => [t.id, t.account, t.amount, t.description])).toEqual([
+      [out.id, 'Main Checking', -250, 'Top up'],
+      [inn.id, 'General Savings', 250, 'Top up'],
+    ])
+    expect(pairOf(b, b.transactions[1]).map((t) => t.id)).toEqual([out.id, inn.id])
+    // Turned into spending: this row stays, its other half goes.
+    const spent = editTransaction(b, out.id, { type: 'expense', amount: 9, account: 'Main Checking', category: 'Food', date: '2027-01-05' })
+    expect(spent.transactions.map((t) => [t.id, t.type, t.amount])).toEqual([[out.id, 'expense', -9]])
+    expect(deleteTransaction(b, inn.id).transactions).toEqual([])
+  })
+  it('a single copied row stays single, and spending changed into a move becomes a pair', () => {
+    let b = addTransaction(emptyBudget(), { type: 'transfer', back: true, amount: 50, account: 'Travel Fund', date: '2027-01-05' })
+    const id = b.transactions[0].id
+    b = editTransaction(b, id, { type: 'transfer', back: true, amount: 60, account: 'Travel Fund', date: '2027-01-05' })
+    expect(b.transactions.map((t) => [t.amount, t.pairId])).toEqual([[60, '']])
+    b = addTransaction(b, { type: 'expense', amount: 5, account: 'Main Checking', date: '2027-01-06' })
+    const e = b.transactions[1].id
+    b = editTransaction(b, e, { ...move, amount: 5 })
+    expect(b.transactions.length).toBe(3)
+    expect(b.transactions[1].id).toBe(e)
+    expect(b.transactions[2].pairId).toBe(b.transactions[1].pairId)
   })
 })
