@@ -295,55 +295,60 @@ export function distributionFor(savings, month, today) {
 }
 
 /**
- * Step 114: Distribution accounts worked out in the app (no spreadsheet).
- * Planned: the month's paycheck lines marked Savings, added up by name.
- * Actual: Moved transactions that month — money out of an account with a "To account", plus money
- * into an account (a Moved "into this account" entry). When both halves of one move are logged
- * (same day, same amount, the out-half's To account is the in-half's account) it counts once.
- * Credit card payments are left out. Names match whatever the case. Returns the same shape as
- * distributionFor, or null when there's nothing planned or moved.
+ * Step 114 / 115: Distribution accounts worked out in the app, following the Savings Tracker's rules.
+ * Rows: only the tracker's destinations (General Savings, Travel Fund, …), in its order.
+ * Planned: the tracker's typed-in planned amounts for the year they were copied; other years use
+ * the month's paycheck lines marked Savings (matched to a destination).
+ * Actual: like the tracker's formula, Account Transfers between a destination and Main Checking
+ * (or any account that isn't a destination) — money in is +, money taken back out is −.
+ * Moves between two destinations (savings to savings) and card payments don't count.
+ * A move entered with a To account counts once even if its other half is also logged.
  */
-export function appDistribution(month, paycheckMonth, transactions) {
-  const rows = new Map()
-  const row = (name) => {
-    const key = name.trim().toLowerCase()
-    if (!rows.has(key)) rows.set(key, { name: name.trim(), planned: null, actual: null })
-    return rows.get(key)
+export function appDistribution(month, paycheckMonth, transactions, savings) {
+  const names = (savings?.flows?.length ? savings.flows : savings?.accounts ?? []).map((f) => f.name).filter(Boolean)
+  if (!names.length) return null
+  const key = (n) => String(n ?? '').trim().toLowerCase()
+  const rows = names.map((name) => ({ name, planned: null, actual: null }))
+  const byKey = new Map(rows.map((r) => [key(r.name), r]))
+  const isDest = (n) => byKey.has(key(n))
+  const add = (n, field, v) => {
+    const r = byKey.get(key(n))
+    if (r && v) r[field] = round((r[field] ?? 0) + v)
   }
-  for (const c of paycheckMonth?.checks ?? []) {
-    for (const ln of c.lines) {
-      if (ln.kind !== 'savings' || !ln.name || !ln.amount) continue
-      const r = row(ln.name)
-      r.planned = round((r.planned ?? 0) + ln.amount)
-    }
+  const mi = Number(month.slice(5, 7)) - 1
+  const flowsYear = savings?.flowsYear ?? null
+  if (savings?.flows?.length && flowsYear === Number(month.slice(0, 4))) {
+    for (const f of savings.flows) add(f.name, 'planned', f.planned?.[mi] ?? 0)
+  } else {
+    for (const c of paycheckMonth?.checks ?? []) for (const ln of c.lines) if (ln.kind === 'savings') add(ln.name, 'planned', ln.amount)
   }
-  const moves = (transactions ?? []).filter((t) => t.type === 'transfer' && t.date.slice(0, 7) === month && t.category !== 'Credit Card Payment')
-  const outs = moves.filter((t) => t.amount < 0 && t.toAccount)
+  const moves = (transactions ?? []).filter((t) => t.type === 'transfer' && t.date.slice(0, 7) === month && t.category === 'Account Transfer')
+  const paired = moves.filter((t) => t.toAccount)
   const used = new Set()
-  for (const t of outs) {
-    const r = row(t.toAccount)
-    r.actual = round((r.actual ?? 0) - t.amount)
+  for (const t of paired) {
+    const amt = Math.abs(t.amount)
+    if (isDest(t.toAccount) && !isDest(t.account)) add(t.toAccount, 'actual', amt)
+    else if (isDest(t.account) && !isDest(t.toAccount)) add(t.account, 'actual', -amt)
   }
+  const otherDest = (desc, own) => names.some((n) => key(n) !== key(own) && key(desc).includes(key(n)))
   for (const t of moves) {
-    if (t.amount <= 0 || !t.account) continue
-    const twin = outs.find((o) => !used.has(o.id) && o.date === t.date && round(-o.amount) === t.amount && o.toAccount.toLowerCase() === t.account.toLowerCase())
+    if (t.toAccount || !isDest(t.account)) continue
+    // The other half of a move already counted from its To account side.
+    const twin = paired.find((o) => !used.has(o.id) && o.date === t.date && Math.abs(o.amount) === Math.abs(t.amount) && (key(o.toAccount) === key(t.account) || key(o.account) === key(t.account)))
     if (twin) {
       used.add(twin.id)
       continue
     }
-    const r = row(t.account)
-    r.actual = round((r.actual ?? 0) + t.amount)
+    const desc = t.description ?? ''
+    const withChecking = /^transfer\b.*\bmain checking\b/i.test(desc)
+    if (withChecking || (t.origin !== 'sheet' && !otherDest(desc, t.account))) add(t.account, 'actual', t.amount)
   }
-  const list = [...rows.values()]
-    .filter((r) => r.planned || r.actual)
-    .map((r) => ({ ...r, diff: round((r.actual ?? 0) - (r.planned ?? 0)) }))
+  const list = rows.filter((r) => r.planned || r.actual).map((r) => ({ ...r, diff: round((r.actual ?? 0) - (r.planned ?? 0)) }))
   if (!list.length) return null
   return { rows: list, planned: sum(list.map((r) => r.planned)), actual: sum(list.map((r) => r.actual)) }
 }
 
-/** Names for the "To account" box: your accounts plus the names on paycheck Savings lines. */
-export function savingsLineNames(paychecks) {
-  const seen = new Map()
-  for (const m of Object.values(paychecks?.months ?? {})) for (const c of m.checks) for (const ln of c.lines) if (ln.kind === 'savings' && ln.name && !seen.has(ln.name.toLowerCase())) seen.set(ln.name.toLowerCase(), ln.name)
-  return [...seen.values()]
+/** Names for the "To account" box besides your accounts: the Savings Tracker's destinations. */
+export function trackerNames(savings) {
+  return (savings?.flows?.length ? savings.flows : savings?.accounts ?? []).map((f) => f.name).filter(Boolean)
 }

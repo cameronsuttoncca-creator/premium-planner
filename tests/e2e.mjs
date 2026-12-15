@@ -5590,8 +5590,11 @@ await step('Paychecks (Step 85): read from the Paycheck Log, distribution accoun
     assert.match(await page.getByTestId('tx-item').filter({ hasText: 'Test to savings' }).textContent(), /→ Test Fund/)
     await goTo('Paychecks')
     const row = page.getByTestId('pay-dist-row').filter({ hasText: 'Test Fund' })
-    assert.match((await row.innerText()).replace(/\s+/g, ' '), /^Test Fund \$[\d,.]+ \$40\.00/)
-    assert.match(await page.getByTestId('pay-dist').textContent(), /Moved transactions with a To account/)
+    // Planned as copied from the Savings Tracker; actual from the move; only tracker accounts listed.
+    assert.match((await row.innerText()).replace(/\s+/g, ' '), /^Test Fund \$300\.00 \$40\.00 −\$260\.00/)
+    const names = (await page.getByTestId('pay-dist-row').locator('th').allTextContents())
+    assert.ok(names.every((x) => ['Test Fund', 'Test IRA'].includes(x)), `only tracker accounts (${names})`)
+    assert.match(await page.getByTestId('pay-dist').textContent(), /savings-to-savings moves don’t count/)
     await page.screenshot({ path: `${OUT}/114-distribution-app.png` })
     await goTo('Transactions')
     await page.getByTestId('tx-item').filter({ hasText: 'Test to savings' }).click()

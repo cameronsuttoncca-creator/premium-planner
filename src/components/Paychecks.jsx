@@ -206,9 +206,9 @@ export function PaychecksView({ paychecks, savings = null, transactions = [], ap
   const linked = Boolean(sheets?.connected)
   // Step 114: with money kept in the app, planned comes from paycheck Savings lines and actual
   // from Moved transactions; otherwise from the spreadsheet's Savings Tracker tab.
-  const dist = appMode ? appDistribution(month, m, transactions) : distributionFor(savings, month, today)
+  const dist = appMode ? appDistribution(month, m, transactions, savings) : distributionFor(savings, month, today)
   const distNote = appMode
-    ? 'Planned: this month’s paycheck lines marked Savings. Actual: Moved transactions with a To account (or moved into an account).'
+    ? 'The accounts on your Savings Tracker. Planned: as copied from it (other years: paycheck lines marked Savings). Actual: transfers between each account and Main Checking; savings-to-savings moves don’t count.'
     : 'From the planned and actual contributions by month on your Savings Tracker tab (read-only here).'
 
   const read = async (force = false) => {

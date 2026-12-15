@@ -3,7 +3,7 @@ import {
   addLine,
   appDistribution,
   distributionFor,
-  savingsLineNames,
+  trackerNames,
   deleteLine,
   editCheck,
   editLine,
@@ -161,38 +161,57 @@ describe('paychecks: distribution accounts from the Savings Tracker', () => {
   })
 })
 
-describe('Distribution accounts kept in the app (Step 114)', () => {
+describe('Distribution accounts kept in the app (Steps 114–115)', () => {
   const month = {
     checks: [
       { id: 'p1', name: 'Paycheck 1', projected: 1000, actual: 1000, date: '2027-01-02', lines: [
-        { id: 'a', name: 'Emergency Fund', amount: 100, kind: 'savings', note: '' },
-        { id: 'b', name: 'Rent', amount: 500, kind: 'bills', note: '' },
-      ] },
-      { id: 'p2', name: 'Paycheck 2', projected: 1000, actual: 1000, date: '2027-01-16', lines: [
-        { id: 'c', name: 'emergency fund', amount: 50, kind: 'savings', note: '' },
-        { id: 'd', name: 'Travel Fund', amount: 75, kind: 'savings', note: '' },
+        { id: 'a', name: 'Travel Fund', amount: 100, kind: 'savings', note: '' },
+        { id: 'b', name: 'Main Checking', amount: 500, kind: 'savings', note: '' },
       ] },
     ],
   }
-  const tx = (o) => ({ id: Math.random().toString(36), type: 'transfer', category: 'Account Transfer', account: 'Checking', toAccount: '', date: '2027-01-03', ...o })
-  it('plans from Savings lines and counts moves, with both halves of a move counted once', () => {
-    const d = appDistribution('2027-01', month, [
-      tx({ amount: -100, toAccount: 'Emergency Fund' }),
-      tx({ amount: 100, account: 'Emergency Fund' }), // the other half of the same move
-      tx({ amount: 40, account: 'Travel Fund', date: '2027-01-20' }), // moved in, logged on its own
-      tx({ amount: -300, toAccount: 'Card A', category: 'Credit Card Payment' }), // left out
-      tx({ amount: -60, toAccount: 'Emergency Fund', date: '2027-02-01' }), // another month
-    ])
-    expect(d.rows).toEqual([
-      { name: 'Emergency Fund', planned: 150, actual: 100, diff: -50 },
-      { name: 'Travel Fund', planned: 75, actual: 40, diff: -35 },
-    ])
-    expect(d.planned).toBe(225)
-    expect(d.actual).toBe(140)
-    expect(appDistribution('2027-03', null, [])).toBeNull()
+  const twelve = (v) => Array.from({ length: 12 }, (_, i) => (i === 11 ? v : null))
+  const savings = {
+    flowsYear: 2026,
+    flows: [
+      { name: 'General Savings', planned: twelve(null), actual: twelve(null) },
+      { name: 'Travel Fund', planned: twelve(1864.23), actual: twelve(null) },
+      { name: 'Fidelity Roth IRA', planned: twelve(null), actual: twelve(null) },
+    ],
+  }
+  let n = 0
+  const tx = (o) => ({ id: `t${n++}`, type: 'transfer', category: 'Account Transfer', account: 'Main Checking', toAccount: '', origin: 'sheet', description: '', date: '2026-12-03', ...o })
+  it('uses only the tracker accounts, its planned amounts, and transfers with Main Checking', () => {
+    const d = appDistribution('2026-12', null, [
+      tx({ account: 'Travel Fund', amount: 442, description: 'Transfer from Main Checking' }),
+      tx({ account: 'Main Checking', amount: -442, description: 'Transfer to Travel Fund' }), // checking side: not a tracker account
+      tx({ account: 'General Savings', amount: -300, description: 'Transfer to Travel Fund' }), // savings to savings
+      tx({ account: 'Travel Fund', amount: 300, description: 'Transfer from General Savings' }),
+      tx({ account: 'Card A', amount: 50, category: 'Credit Card Payment', description: 'Payment' }),
+      tx({ account: 'Travel Fund', amount: 99, description: 'Transfer from Main Checking', date: '2027-01-02' }), // next month
+    ], savings)
+    expect(d.rows).toEqual([{ name: 'Travel Fund', planned: 1864.23, actual: 442, diff: -1422.23 }])
   })
-  it('lists Savings line names for the To account box', () => {
-    expect(savingsLineNames({ months: { '2027-01': month } })).toEqual(['Emergency Fund', 'Travel Fund'])
+  it('counts a move made in the app with a To account once, and money taken back out as −', () => {
+    const d = appDistribution('2026-12', null, [
+      tx({ origin: 'manual', amount: -100, toAccount: 'Travel Fund', description: 'To travel' }),
+      tx({ origin: 'manual', account: 'Travel Fund', amount: 100, description: 'From checking' }), // other half
+      tx({ origin: 'manual', account: 'General Savings', amount: -40, toAccount: 'Main Checking' }),
+      tx({ origin: 'manual', account: 'General Savings', amount: -25, toAccount: 'Travel Fund' }), // savings to savings
+    ], savings)
+    expect(d.rows).toEqual([
+      { name: 'General Savings', planned: null, actual: -40, diff: -40 },
+      { name: 'Travel Fund', planned: 1864.23, actual: 100, diff: -1764.23 },
+    ])
+  })
+  it('in other years plans from paycheck Savings lines, but only for tracker accounts', () => {
+    const d = appDistribution('2027-01', month, [], savings)
+    expect(d.rows).toEqual([{ name: 'Travel Fund', planned: 100, actual: null, diff: -100 }])
+    expect(appDistribution('2027-01', month, [], null)).toBeNull()
+  })
+  it('offers the tracker accounts for the To account box', () => {
+    expect(trackerNames(savings)).toEqual(['General Savings', 'Travel Fund', 'Fidelity Roth IRA'])
+    expect(trackerNames(null)).toEqual([])
   })
   it('only shows the spreadsheet’s months for the year they were read', () => {
     const savings = { flows: [{ name: 'Emergency Fund', planned: [100, ...Array(11).fill(null)], actual: Array(12).fill(null) }], flowsYear: 2026 }
