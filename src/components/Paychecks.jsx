@@ -2,7 +2,7 @@
 // dollar goes. Read from the Paycheck Log on your spreadsheet's Income Tracker tab (read-only); edits are kept in the app.
 
 import { useState } from 'react'
-import { LINE_KINDS, distributionFor, nextPayday, paycheckMonth } from '../lib/paychecks'
+import { LINE_KINDS, appDistribution, distributionFor, nextPayday, paycheckMonth } from '../lib/paychecks'
 import { addMonths } from '../lib/budget'
 import { formatLongDate, fromDateKey, todayKey } from '../lib/dates'
 import { formatMoney, parseAmount } from '../lib/money'
@@ -149,7 +149,7 @@ function PhoneChecks({ view, dist, onOpen, onOpenDist }) {
   )
 }
 
-function PhoneDist({ dist, month, onClose }) {
+function PhoneDist({ dist, month, onClose, note }) {
   return (
     <Modal title={`Savings · ${monthLabel(month).split(' ')[0]}`} onClose={onClose}>
       <ul className="phone-list is-flat" data-testid="pay-dist">
@@ -174,7 +174,7 @@ function PhoneDist({ dist, month, onClose }) {
           <span className={`phone-row-num ${dist.actual - dist.planned < 0 ? 'pay-down' : 'pay-up'}`}>{signed(Math.round((dist.actual - dist.planned) * 100) / 100)}</span>
         </li>
       </ul>
-      <p className="pay-dist-note">From your Savings Tracker tab (read-only here).</p>
+      <p className="pay-dist-note">{note}</p>
     </Modal>
   )
 }
@@ -191,7 +191,7 @@ export function NextPayday({ paychecks, today, onOpen, className = '' }) {
   )
 }
 
-export function PaychecksView({ paychecks, savings = null, sheets, now, actions }) {
+export function PaychecksView({ paychecks, savings = null, transactions = [], appMode = false, sheets, now, actions }) {
   const today = todayKey(now)
   const narrow = useNarrowScreen()
   const [month, setMonth] = useState(today.slice(0, 7))
@@ -204,7 +204,12 @@ export function PaychecksView({ paychecks, savings = null, sheets, now, actions 
   const m = paychecks?.months?.[month] ?? null
   const view = paycheckMonth(m, today)
   const linked = Boolean(sheets?.connected)
-  const dist = distributionFor(savings, month, today)
+  // Step 114: with money kept in the app, planned comes from paycheck Savings lines and actual
+  // from Moved transactions; otherwise from the spreadsheet's Savings Tracker tab.
+  const dist = appMode ? appDistribution(month, m, transactions) : distributionFor(savings, month, today)
+  const distNote = appMode
+    ? 'Planned: this month’s paycheck lines marked Savings. Actual: Moved transactions with a To account (or moved into an account).'
+    : 'From the planned and actual contributions by month on your Savings Tracker tab (read-only here).'
 
   const read = async (force = false) => {
     setLoading(true)
@@ -368,14 +373,19 @@ export function PaychecksView({ paychecks, savings = null, sheets, now, actions 
               </tr>
             </tfoot>
           </table>
-          <p className="pay-dist-note">From the planned and actual contributions by month on your Savings Tracker tab (read-only here).</p>
+          <p className="pay-dist-note">{distNote}</p>
         </section>
       )}
-      {!dist && linked && (
+      {!dist && appMode && (
+        <p className="pay-dist-note pay-dist-missing" data-testid="pay-dist-missing">
+          Distribution accounts: nothing planned or moved into savings this month. Mark paycheck lines as Savings, and give Moved transactions a To account.
+        </p>
+      )}
+      {!dist && !appMode && linked && (
         <p className="pay-dist-note pay-dist-missing" data-testid="pay-dist-missing">
           Distribution accounts:{' '}
-          {month.slice(0, 4) !== today.slice(0, 4)
-            ? 'your Savings Tracker tab has no year, so they only show for this year’s months.'
+          {Number(month.slice(0, 4)) !== (savings?.flowsYear ?? Number(today.slice(0, 4)))
+            ? `your Savings Tracker tab has no year, so they only show for the months of ${savings?.flowsYear ?? today.slice(0, 4)}.`
             : !savings?.flows?.length
               ? 'not read from your Savings Tracker tab yet. Press Refresh from spreadsheet to read it.'
               : 'nothing planned or put in this month on your Savings Tracker tab.'}
@@ -399,7 +409,7 @@ export function PaychecksView({ paychecks, savings = null, sheets, now, actions 
           </div>
         </Modal>
       )}
-      {narrow && distOpen && dist && <PhoneDist dist={dist} month={month} onClose={() => setDistOpen(false)} />}
+      {narrow && distOpen && dist && <PhoneDist dist={dist} month={month} note={distNote} onClose={() => setDistOpen(false)} />}
       {checkForm && (
         <CheckForm
           check={checkForm}

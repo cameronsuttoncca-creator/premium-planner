@@ -279,7 +279,8 @@ export function nextPayday(paychecks, today) {
  */
 export function distributionFor(savings, month, today) {
   const flows = savings?.flows
-  if (!flows?.length || month.slice(0, 4) !== today.slice(0, 4)) return null
+  const year = savings?.flowsYear ?? Number(today.slice(0, 4))
+  if (!flows?.length || Number(month.slice(0, 4)) !== year) return null
   const i = Number(month.slice(5, 7)) - 1
   const rows = flows
     .map((f) => ({ name: f.name, planned: f.planned[i] ?? null, actual: f.actual[i] ?? null }))
@@ -291,4 +292,58 @@ export function distributionFor(savings, month, today) {
     planned: sum(rows.map((r) => r.planned)),
     actual: sum(rows.map((r) => r.actual)),
   }
+}
+
+/**
+ * Step 114: Distribution accounts worked out in the app (no spreadsheet).
+ * Planned: the month's paycheck lines marked Savings, added up by name.
+ * Actual: Moved transactions that month — money out of an account with a "To account", plus money
+ * into an account (a Moved "into this account" entry). When both halves of one move are logged
+ * (same day, same amount, the out-half's To account is the in-half's account) it counts once.
+ * Credit card payments are left out. Names match whatever the case. Returns the same shape as
+ * distributionFor, or null when there's nothing planned or moved.
+ */
+export function appDistribution(month, paycheckMonth, transactions) {
+  const rows = new Map()
+  const row = (name) => {
+    const key = name.trim().toLowerCase()
+    if (!rows.has(key)) rows.set(key, { name: name.trim(), planned: null, actual: null })
+    return rows.get(key)
+  }
+  for (const c of paycheckMonth?.checks ?? []) {
+    for (const ln of c.lines) {
+      if (ln.kind !== 'savings' || !ln.name || !ln.amount) continue
+      const r = row(ln.name)
+      r.planned = round((r.planned ?? 0) + ln.amount)
+    }
+  }
+  const moves = (transactions ?? []).filter((t) => t.type === 'transfer' && t.date.slice(0, 7) === month && t.category !== 'Credit Card Payment')
+  const outs = moves.filter((t) => t.amount < 0 && t.toAccount)
+  const used = new Set()
+  for (const t of outs) {
+    const r = row(t.toAccount)
+    r.actual = round((r.actual ?? 0) - t.amount)
+  }
+  for (const t of moves) {
+    if (t.amount <= 0 || !t.account) continue
+    const twin = outs.find((o) => !used.has(o.id) && o.date === t.date && round(-o.amount) === t.amount && o.toAccount.toLowerCase() === t.account.toLowerCase())
+    if (twin) {
+      used.add(twin.id)
+      continue
+    }
+    const r = row(t.account)
+    r.actual = round((r.actual ?? 0) + t.amount)
+  }
+  const list = [...rows.values()]
+    .filter((r) => r.planned || r.actual)
+    .map((r) => ({ ...r, diff: round((r.actual ?? 0) - (r.planned ?? 0)) }))
+  if (!list.length) return null
+  return { rows: list, planned: sum(list.map((r) => r.planned)), actual: sum(list.map((r) => r.actual)) }
+}
+
+/** Names for the "To account" box: your accounts plus the names on paycheck Savings lines. */
+export function savingsLineNames(paychecks) {
+  const seen = new Map()
+  for (const m of Object.values(paychecks?.months ?? {})) for (const c of m.checks) for (const ln of c.lines) if (ln.kind === 'savings' && ln.name && !seen.has(ln.name.toLowerCase())) seen.set(ln.name.toLowerCase(), ln.name)
+  return [...seen.values()]
 }

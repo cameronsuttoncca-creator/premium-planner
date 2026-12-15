@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   addLine,
+  appDistribution,
   distributionFor,
+  savingsLineNames,
   deleteLine,
   editCheck,
   editLine,
@@ -156,5 +158,45 @@ describe('paychecks: distribution accounts from the Savings Tracker', () => {
     expect(distributionFor(savings, '2025-12', '2026-12-11')).toBeNull()
     expect(distributionFor(savings, '2026-05', '2026-12-11')).toBeNull()
     expect(distributionFor(null, '2026-12', '2026-12-11')).toBeNull()
+  })
+})
+
+describe('Distribution accounts kept in the app (Step 114)', () => {
+  const month = {
+    checks: [
+      { id: 'p1', name: 'Paycheck 1', projected: 1000, actual: 1000, date: '2027-01-02', lines: [
+        { id: 'a', name: 'Emergency Fund', amount: 100, kind: 'savings', note: '' },
+        { id: 'b', name: 'Rent', amount: 500, kind: 'bills', note: '' },
+      ] },
+      { id: 'p2', name: 'Paycheck 2', projected: 1000, actual: 1000, date: '2027-01-16', lines: [
+        { id: 'c', name: 'emergency fund', amount: 50, kind: 'savings', note: '' },
+        { id: 'd', name: 'Travel Fund', amount: 75, kind: 'savings', note: '' },
+      ] },
+    ],
+  }
+  const tx = (o) => ({ id: Math.random().toString(36), type: 'transfer', category: 'Account Transfer', account: 'Checking', toAccount: '', date: '2027-01-03', ...o })
+  it('plans from Savings lines and counts moves, with both halves of a move counted once', () => {
+    const d = appDistribution('2027-01', month, [
+      tx({ amount: -100, toAccount: 'Emergency Fund' }),
+      tx({ amount: 100, account: 'Emergency Fund' }), // the other half of the same move
+      tx({ amount: 40, account: 'Travel Fund', date: '2027-01-20' }), // moved in, logged on its own
+      tx({ amount: -300, toAccount: 'Card A', category: 'Credit Card Payment' }), // left out
+      tx({ amount: -60, toAccount: 'Emergency Fund', date: '2027-02-01' }), // another month
+    ])
+    expect(d.rows).toEqual([
+      { name: 'Emergency Fund', planned: 150, actual: 100, diff: -50 },
+      { name: 'Travel Fund', planned: 75, actual: 40, diff: -35 },
+    ])
+    expect(d.planned).toBe(225)
+    expect(d.actual).toBe(140)
+    expect(appDistribution('2027-03', null, [])).toBeNull()
+  })
+  it('lists Savings line names for the To account box', () => {
+    expect(savingsLineNames({ months: { '2027-01': month } })).toEqual(['Emergency Fund', 'Travel Fund'])
+  })
+  it('only shows the spreadsheet’s months for the year they were read', () => {
+    const savings = { flows: [{ name: 'Emergency Fund', planned: [100, ...Array(11).fill(null)], actual: Array(12).fill(null) }], flowsYear: 2026 }
+    expect(distributionFor(savings, '2026-01', '2027-01-05')).not.toBeNull()
+    expect(distributionFor(savings, '2027-01', '2027-01-05')).toBeNull()
   })
 })

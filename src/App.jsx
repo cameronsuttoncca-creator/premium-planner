@@ -1,5 +1,6 @@
 // The top-level app: puts the sidebar, the current screen, and pop-ups together.
 
+import { savingsLineNames } from './lib/paychecks'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePlannerData } from './hooks/usePlannerData'
 import { useNow } from './hooks/useNow'
@@ -243,6 +244,7 @@ export default function App() {
         {quickAdd && (
           <TransactionForm
             budget={data.budget}
+            moreAccounts={savingsLineNames(data.paychecks)}
             today={today}
             onClose={() => setQuickAdd(false)}
             onSave={(fields) => {
@@ -501,6 +503,8 @@ export default function App() {
             <PaychecksView
               paychecks={data.paychecks}
               savings={data.budget.savings}
+              transactions={data.budget.transactions}
+              appMode={data.settings.moneySource === 'app'}
               sheets={sheets}
               now={now}
               actions={{ editPaycheck: planner.editPaycheck, addPayLine: planner.addPayLine, editPayLine: planner.editPayLine, deletePayLine: planner.deletePayLine }}
@@ -512,6 +516,7 @@ export default function App() {
               settings={data.settings}
               today={today}
               actions={{ add: planner.addTransaction, edit: planner.editTransaction, remove: planner.deleteTransaction, addBank: planner.addBankTransactions }}
+              moreAccounts={savingsLineNames(data.paychecks)}
             />
           )}
           {shownView === 'whichcard' && (

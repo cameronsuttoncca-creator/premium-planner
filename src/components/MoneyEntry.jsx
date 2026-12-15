@@ -36,9 +36,11 @@ const signed = (n) => (n > 0 ? `+${formatMoney(n)}` : formatMoney(n))
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫']
 
-export function TransactionForm({ budget, tx = null, today, onSave, onDelete, onClose }) {
+export function TransactionForm({ budget, tx = null, today, onSave, onDelete, onClose, moreAccounts = [] }) {
   const narrow = useNarrowScreen()
   const accounts = accountChoices(budget)
+  // Step 114: where a move went — your accounts plus the names on paycheck Savings lines.
+  const toChoices = [...accounts, ...moreAccounts.filter((n) => !accounts.some((a) => a.toLowerCase() === n.toLowerCase()))]
   const [type, setType] = useState(tx ? (tx.type === 'bill' ? 'expense' : tx.type) : 'expense')
   const [amount, setAmount] = useState(tx ? String(Math.abs(tx.amount)) : '')
   const [back, setBack] = useState(tx ? isMoneyBack(tx) || (tx.type === 'transfer' && tx.amount > 0) : false)
@@ -47,6 +49,7 @@ export function TransactionForm({ budget, tx = null, today, onSave, onDelete, on
   const [account, setAccount] = useState(tx?.account ?? accounts[0] ?? '')
   const [date, setDate] = useState(tx?.date ?? today)
   const [notes, setNotes] = useState(tx?.notes ?? '')
+  const [toAccount, setToAccount] = useState(tx?.toAccount ?? '')
   const [showMore, setShowMore] = useState(Boolean(tx))
   const [sure, setSure] = useState(false)
   const value = Number(amount) || 0
@@ -62,7 +65,7 @@ export function TransactionForm({ budget, tx = null, today, onSave, onDelete, on
   const save = (e) => {
     e?.preventDefault()
     if (value <= 0) return
-    onSave({ type: tx?.type === 'bill' && type === 'expense' ? 'bill' : type, back: (type === 'expense' || type === 'transfer') && back, amount: value, description, category, account, date, notes })
+    onSave({ type: tx?.type === 'bill' && type === 'expense' ? 'bill' : type, back: (type === 'expense' || type === 'transfer') && back, amount: value, description, category, account, toAccount: type === 'transfer' && !back ? toAccount : '', date, notes })
   }
 
   // Step 108.5 (TF1): one row picks the kind; "Money back" is an expense that comes back.
@@ -149,6 +152,22 @@ export function TransactionForm({ budget, tx = null, today, onSave, onDelete, on
                 </label>
               ))}
             </div>
+            {!back && (
+              <label className="txf-field">
+                <span>To account</span>
+                <select aria-label="To account" value={toAccount} onChange={(e) => setToAccount(e.target.value)} data-testid="tx-to-account">
+                  <option value="">Not set</option>
+                  {toAccount && !toChoices.some((a) => a.toLowerCase() === toAccount.toLowerCase()) && <option value={toAccount}>{toAccount}</option>}
+                  {toChoices
+                    .filter((a) => a.toLowerCase() !== account.toLowerCase())
+                    .map((a) => (
+                      <option key={a} value={a}>
+                        {a}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            )}
           </>
         ) : (
           <div className="txf-field">
@@ -444,7 +463,7 @@ function BankImport({ budget, onAdd, onClose }) {
 
 // ---------- TL1: the Transactions page ----------
 
-export function TransactionsView({ budget, settings, today, actions, startAdding = false }) {
+export function TransactionsView({ budget, settings, today, actions, startAdding = false, moreAccounts = [] }) {
   const narrow = useNarrowScreen()
   const [span, setSpan] = useState('month')
   const [month, setMonth] = useState(monthOf(today))
@@ -627,7 +646,7 @@ export function TransactionsView({ budget, settings, today, actions, startAdding
                             {t.type === 'transfer' ? t.category || 'Moved' : t.category || (sortMe ? 'Needs a category' : '—')}
                             {isMoneyBack(t) && <span className="tx-notes">Money back</span>}
                           </td>
-                          <td className="tx-wrap muted">{t.account || '—'}</td>
+                          <td className="tx-wrap muted">{t.toAccount ? `${t.account || '?'} → ${t.toAccount}` : t.account || '—'}</td>
                           <td>
                             <span className={`tx-type tx-type-${t.type}`}>{TYPE_LABELS[t.type]}</span>
                           </td>
@@ -655,7 +674,7 @@ export function TransactionsView({ budget, settings, today, actions, startAdding
                       <span className="tx-item-text">
                         <span className="tx-item-name">{t.description || t.category || 'No description'}</span>
                         <span className={`tx-item-sub ${!t.category && t.type !== 'transfer' && t.amount < 0 ? 'is-gold' : ''}`}>
-                          {[t.type === 'transfer' ? t.category || 'Moved' : t.category || 'Needs a category', isMoneyBack(t) && 'Money back', t.account].filter(Boolean).join(' · ')}
+                          {[t.type === 'transfer' ? t.category || 'Moved' : t.category || 'Needs a category', isMoneyBack(t) && 'Money back', t.toAccount ? `${t.account || '?'} → ${t.toAccount}` : t.account].filter(Boolean).join(' · ')}
                         </span>
                       </span>
                       <span className={`tx-item-amount ${t.amount > 0 ? 'is-in' : ''}`}>{signed(t.amount)}</span>
@@ -677,6 +696,7 @@ export function TransactionsView({ budget, settings, today, actions, startAdding
       {editing && (
         <TransactionForm
           budget={budget}
+          moreAccounts={moreAccounts}
           tx={editing === 'new' ? null : editing}
           today={today}
           onClose={() => setEditing(null)}

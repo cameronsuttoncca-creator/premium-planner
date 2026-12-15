@@ -5562,10 +5562,46 @@ await step('Paychecks (Step 85): read from the Paycheck Log, distribution accoun
   // Step 85.3: no Distribution card there, but a line saying why.
   const sameYear = await page.evaluate(() => new Date().getMonth() < 11)
   if (sameYear) await page.getByTestId('pay-dist').waitFor() // the test tracker has amounts every month
-  else assert.match(await page.getByTestId('pay-dist-missing').textContent(), /only show for this year/)
+  else assert.match(await page.getByTestId('pay-dist-missing').textContent(), /only show for the months of \d{4}/)
   await page.getByRole('button', { name: 'Previous month' }).click()
   await cards.first().waitFor()
   assert.equal(await page.getByTestId('pay-dist-missing').count(), 0)
+
+  // Step 114: with money kept in the app, actual comes from Moved transactions with a To account.
+  const setSource = async (label) => {
+    await goTo('Settings')
+    await page.getByTestId('money-source').getByText(label, { exact: true }).click()
+  }
+  await setSource('App')
+  try {
+    await goTo('Transactions')
+    await page.getByRole('button', { name: '＋ Add' }).click()
+    const form = page.getByTestId('tx-form')
+    await form.getByRole('radiogroup', { name: 'Kind' }).getByText('Moved', { exact: true }).click()
+    await form.getByLabel('Amount').fill('40')
+    await form.getByLabel('Where or what').fill('Test to savings')
+    await form.getByLabel('Kind of move').selectOption('Account Transfer')
+    assert.ok(await form.getByLabel('To account').locator('option', { hasText: 'Test Fund' }).count(), 'paycheck Savings names are offered')
+    await form.getByLabel('To account').selectOption('Test Fund')
+    await form.getByRole('button', { name: 'Save $40.00' }).click()
+    await form.waitFor({ state: 'detached' })
+    const moved = (await stored()).budget.transactions.find((x) => x.description === 'Test to savings')
+    assert.deepEqual([moved.amount, moved.toAccount], [-40, 'Test Fund'])
+    assert.match(await page.getByTestId('tx-item').filter({ hasText: 'Test to savings' }).textContent(), /→ Test Fund/)
+    await goTo('Paychecks')
+    const row = page.getByTestId('pay-dist-row').filter({ hasText: 'Test Fund' })
+    assert.match((await row.innerText()).replace(/\s+/g, ' '), /^Test Fund \$[\d,.]+ \$40\.00/)
+    assert.match(await page.getByTestId('pay-dist').textContent(), /Moved transactions with a To account/)
+    await page.screenshot({ path: `${OUT}/114-distribution-app.png` })
+    await goTo('Transactions')
+    await page.getByTestId('tx-item').filter({ hasText: 'Test to savings' }).click()
+    await page.getByTestId('tx-form').getByRole('button', { name: 'Delete' }).click()
+    await page.getByTestId('tx-form').getByRole('button', { name: 'Delete for sure' }).click()
+    await page.getByTestId('tx-form').waitFor({ state: 'detached' })
+  } finally {
+    await setSource('Spreadsheet')
+  }
+  assert.equal((await stored()).settings.moneySource, 'sheet')
   await goBudget() // the next step starts on Budget
 })
 

@@ -191,6 +191,8 @@ export function parseSavingsRows(rows) {
       total: total(accounts.map((a) => a.balance)),
       interest: total(accounts.map((a) => a.interest)),
       flows: savingsFlows(rows),
+      // The tab's month columns have no year: remember which year they were read in (Step 114).
+      flowsYear: new Date().getFullYear(),
     },
   }
 }
@@ -508,6 +510,7 @@ export function normalizeSavings(raw) {
     flows: list(raw.flows)
       .filter((f) => str(f.name))
       .map((f) => ({ name: str(f.name), planned: twelve(f.planned), actual: twelve(f.actual) })),
+    flowsYear: Number.isInteger(raw.flowsYear) ? raw.flowsYear : null,
   }
 }
 

@@ -6,6 +6,7 @@ import {
   addTransaction,
   flowTotals,
   isMoneyBack,
+  makeTransaction,
   billTransaction,
   byDay,
   categoryChoices,
@@ -167,5 +168,18 @@ describe('the number pad', () => {
     b = addTransaction(b, { type: 'expense', amount: 5, account: 'Test Cash Jar', date: '2026-12-01' })
     b = addTransaction(b, { type: 'expense', amount: 5, account: 'test card', date: '2026-12-02' })
     expect(accountChoices(b)).toEqual(['Test Checking', 'Test Card', 'Test Cash Jar'])
+  })
+})
+
+describe('To account on Moved transactions (Step 114)', () => {
+  it('keeps the To account only for money moved out of an account', () => {
+    const out = makeTransaction({ type: 'transfer', amount: 50, account: 'Checking', toAccount: 'Emergency Fund', date: '2027-01-02' })
+    expect(out.amount).toBe(-50)
+    expect(out.toAccount).toBe('Emergency Fund')
+    const into = makeTransaction({ type: 'transfer', back: true, amount: 50, account: 'Emergency Fund', toAccount: 'X', date: '2027-01-02' })
+    expect(into.toAccount).toBe('')
+    expect(makeTransaction({ type: 'expense', amount: 5, toAccount: 'X' }).toAccount).toBe('')
+    const kept = normalizeBudget({ ...emptyBudget(), transactions: [out] })
+    expect(kept.transactions[0].toAccount).toBe('Emergency Fund')
   })
 })

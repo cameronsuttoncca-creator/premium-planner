@@ -71,6 +71,14 @@ export const monthOf = (dateKey) => dateKey.slice(0, 7)
 
 // ---------- Cleaning saved data ----------
 
+// Savings read before Step 114 don't say which year their monthly columns are for: use the year
+// of the last spreadsheet read.
+function withFlowsYear(savings, importedAt) {
+  if (!savings || savings.flowsYear || typeof importedAt !== 'string') return savings
+  const y = Number(importedAt.slice(0, 4))
+  return Number.isInteger(y) && y > 2000 ? { ...savings, flowsYear: y } : savings
+}
+
 function normalizeTransaction(t) {
   if (!t || typeof t !== 'object' || !isValidDateKey(t.date) || !TYPES.includes(t.type)) return null
   const amount = Number(t.amount)
@@ -83,6 +91,8 @@ function normalizeTransaction(t) {
     amount: Math.round(amount * 100) / 100,
     account: typeof t.account === 'string' ? t.account.trim() : '',
     notes: typeof t.notes === 'string' ? t.notes.trim() : '',
+    // Step 114: where money moved out of this account went (Moved transactions only).
+    toAccount: t.type === 'transfer' && amount < 0 && typeof t.toAccount === 'string' ? t.toAccount.trim().slice(0, 60) : '',
     // Step 102: every transaction has an id (so it can be changed or deleted) and says where it
     // came from: 'sheet' (read from the spreadsheet), 'manual' (added in the app), 'bank' (a bank
     // file) or 'bill' (a bill marked paid). Older ones are from the spreadsheet.
@@ -148,7 +158,7 @@ export function normalizeBudget(raw) {
     // From the spreadsheet's Debt Payoff Planner, Savings Tracker, Financial Goals and
     // Net Worth Tracker tabs (null until read).
     debt: normalizeDebt(raw.debt),
-    savings: normalizeSavings(raw.savings),
+    savings: withFlowsYear(normalizeSavings(raw.savings), raw.importedAt),
     goals: normalizeGoals(raw.goals),
     netWorth: normalizeNetWorth(raw.netWorth),
     // From the Investment Tracker and Monthly Reports tabs (null until read).

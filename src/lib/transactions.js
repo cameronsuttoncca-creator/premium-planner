@@ -67,6 +67,7 @@ export function makeTransaction(fields, origin = 'manual') {
     amount: signedAmount(type, amount, fields.back === true),
     account: String(fields.account ?? '').trim().slice(0, 60),
     notes: String(fields.notes ?? '').trim().slice(0, 300),
+    toAccount: type === 'transfer' && fields.back !== true ? String(fields.toAccount ?? '').trim().slice(0, 60) : '',
     id: fields.id || makeId(),
     origin,
   }
