@@ -174,10 +174,12 @@ export default function App() {
   })
   const [learningTarget, setLearningTarget] = useState(null)
   const [financeTab, setFinanceTab] = useState(null) // the Other Financials tab a Dashboard link asked for
+  const [settingsSection, setSettingsSection] = useState(null) // Step 120: "settings:devices" opens that section
   const selectView = (target) => {
     // "finance:goals" opens Other Financials on its Goals tab; plain "finance" opens it on Accounts.
     const [id, tab, ref] = target.split(':')
-    const nextView = id === 'finance' || id === 'learning' ? id : target
+    const nextView = id === 'finance' || id === 'learning' || id === 'settings' ? id : target
+    if (id === 'settings') setSettingsSection(tab ? { id: tab, n: Date.now() } : null)
     // Step 110: "learning:topic:<id>" opens the Learning center on that topic (from Search or Home).
     if (id === 'learning') setLearningTarget(tab && ref ? { kind: tab, id: ref, n: Date.now() } : null)
     if (id === 'finance') setFinanceTab(tab ?? null)
@@ -292,7 +294,7 @@ export default function App() {
           onNew={() => setNewOpen((o) => !o)}
           newOpen={newOpen}
           onNewProject={() => setProjectForm({})}
-          syncStatus={<SyncStatus sync={sync} now={now} onOpenSettings={() => selectView('settings')} />}
+          syncStatus={<SyncStatus sync={sync} now={now} onOpenSettings={() => selectView('settings:devices')} />}
         />
         <TabBar view={shownView} counts={counts} searching={Boolean(phoneSearch)} onSelect={selectView} onSearch={openSearch} />
 
@@ -688,6 +690,8 @@ export default function App() {
               }
               driveBackupRows={(onRestore) => <DriveBackupRows settings={data.settings} backup={driveBackup} onUpdateSettings={planner.updateSettings} onRestore={onRestore} />}
               syncCard={<SyncCard sync={sync} now={now} />}
+              syncOn={Boolean(sync.enabled)}
+              openSection={settingsSection}
               installCard={<InstallCard app={app} />}
               workoutCard={
                 <WorkoutSettingsCard

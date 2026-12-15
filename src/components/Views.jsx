@@ -22,8 +22,7 @@ import { describeRepeat } from '../lib/repeat'
 import { parseBillsFile, planBillsImport } from '../lib/bills'
 import { downloadFile } from '../lib/download'
 import { SettingsGroup, SettingsRow } from './SettingsCard'
-import { SETTINGS_FOLDED_AT_FIRST, SETTINGS_FOLD_KEY, SettingsFoldContext } from '../hooks/settingsFolds'
-import { useFolds } from '../hooks/useFolds'
+import { SettingsConsole } from './SettingsConsole'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { DayRibbon, TodaySide } from './TodaySide'
 import { todayList } from '../lib/timegrid'
@@ -396,7 +395,7 @@ function recipesMessage({ add, update, usePlan }) {
   return `${parts.join(' ')}. Nothing is removed.${usePlan ? ' Your empty meal plan gets the file’s sample week.' : ''}`
 }
 
-export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, onImportTravel, onImportBooks, onImportRecipes, categoryActions, syncCard, installCard, workoutCard, moneyGroup, driveBackupRows }) {
+export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, onImportTravel, onImportBooks, onImportRecipes, categoryActions, syncCard, installCard, workoutCard, moneyGroup, driveBackupRows, syncOn = false, openSection = null }) {
   const [nameDraft, setNameDraft] = useState(data.settings.name)
   const [phoneSize, setPhoneSize] = useState(readPhoneSize)
   const [message, setMessage] = useState(null)
@@ -414,8 +413,6 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
   const recipesInput = useRef(null)
   const [recipesImport, setRecipesImport] = useState(null) // { file, plan }
   const [travelImport, setTravelImport] = useState(null) // { file, plan }
-  const folds = useFolds(SETTINGS_FOLD_KEY, SETTINGS_FOLDED_AT_FIRST)
-  const narrow = useNarrowScreen()
 
   const chooseBillsFile = async (e) => {
     const file = e.target.files?.[0]
@@ -500,11 +497,26 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
     ? new Date(data.settings.lastBackupAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
     : 'Never'
 
-  const youGroup = (
+  const ago = (iso) => (iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : null)
+  const lastAnyBackup = [data.settings.lastBackupAt, data.settings.driveBackupAt].filter(Boolean).sort().at(-1) ?? null
+  const backupDays = ago(lastAnyBackup)
+  const defaultCat = data.categories.find((c) => c.id === data.settings.defaultCategory)
+  const IMPORTS = [
+    ['bills', 'Bills', 'Adds new bills or fills in amounts and autopay on ones you have. You review every change.', billsInput],
+    ['dates', 'Important dates', 'Birthdays, renewals and deadlines. Same titles are updated; the rest are added.', datesInput],
+    ['chores', 'Chores', 'Daily chores become routine steps; weekly and monthly ones become repeating tasks.', choresInput],
+    ['travel', 'Travel', 'Trips with budgets and costs, bucket list goals, and places you have been.', travelInput],
+    ['books', 'Books', 'Your reading list with status, rating, finish date and notes, plus your yearly goal.', booksInput],
+    ['recipes', 'Recipes', 'Recipes with ingredients, steps, nutrition and swaps, plus a sample meal week.', recipesInput],
+  ]
+  const [importKind, setImportKind] = useState('bills')
+  const kind = IMPORTS.find((k) => k[0] === importKind) ?? IMPORTS[0]
+
+  const youRows = (
     <SettingsGroup title="You">
       <SettingsRow
         title="Your name"
-        note="How the app addresses you. It appears in the greeting at the top of your Dashboard and Today page, and is kept with your other settings."
+        note="Used in the greeting on Home and Today."
         control={
           <form className="inline-form" onSubmit={saveName}>
             <input
@@ -524,7 +536,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
       <SettingsRow
         title="Look"
         testId="look-card"
-        note="The colour scheme used throughout the app. Your choice syncs with your other settings, so every signed-in device shows the same look."
+        note="Colours for the whole app, on every signed-in device."
         control={
           <div className="look-pills" role="radiogroup" aria-label="Look">
             {[
@@ -548,7 +560,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
       <SettingsRow
         title="Size on a phone"
         testId="phone-size"
-        note="Scales the whole app on a phone so more fits on each screen. Remembered on this device only, so your computer always stays at full size."
+        note="Fits more on a phone screen. This device only."
         control={
           <div className="look-pills" role="radiogroup" aria-label="Size on a phone">
             {PHONE_SIZES.map((n) => (
@@ -572,32 +584,15 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
       />
     </SettingsGroup>
   )
-  const categoriesGroup = (
-    <SettingsGroup title="Categories">
-      <CategorySettings
-        categories={data.categories}
-        tasks={data.tasks}
-        defaultId={data.settings.defaultCategory}
-        onSetDefault={(id) => {
-          onUpdateSettings({ defaultCategory: id })
-          setMessage({ tone: 'success', text: 'Default category saved.' })
-        }}
-        actions={categoryActions}
-        onMessage={(text) => setMessage({ tone: 'success', text })}
-      />
-    </SettingsGroup>
-  )
-  const dataGroup = (
-    <SettingsGroup title="Your data">
+  const backupRows = (
+    <SettingsGroup title="Backups">
       {driveBackupRows?.(setPendingImport)}
       <SettingsRow
         title="Download a backup"
         testId="backup-row"
         note={
           <>
-            Saves everything in the app (tasks, money, health, trips, books and more) as a single file you can keep
-            anywhere. Your data already lives in this browser{syncCard ? ' and, with sync on, in your Google Drive' : ''}, but an
-            offline copy is the safest insurance. <span className="setting-when">Last backup: {lastBackup}</span>
+            Everything in the app as one file you can keep anywhere. <span className="setting-when">Last download: {lastBackup}</span>
           </>
         }
         control={
@@ -608,107 +603,103 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
       />
       <SettingsRow
         title="Restore from a backup"
-        note="Loads a backup file you saved earlier and replaces everything currently in the app with it. You’ll see what the file holds and confirm before anything changes."
+        note="Replaces everything in the app. You see what the file holds first."
         control={
           <button type="button" className="button button-ghost button-small" onClick={() => fileInput.current?.click()}>
             Restore from backup…
           </button>
         }
       />
-      <input ref={fileInput} type="file" accept="application/json,.json" onChange={chooseFile} hidden data-testid="import-input" />
-      <SettingsRow
-        title="Import bills"
-        note="Reads a bills file to add new bills or fill in amounts and autopay details on existing ones. You review every change first, and nothing already in the app is removed."
-        control={
-          <button type="button" className="button button-ghost button-small" onClick={() => billsInput.current?.click()}>
-            Import bills…
-          </button>
-        }
-      />
-      <input ref={billsInput} type="file" accept="application/json,.json" onChange={chooseBillsFile} hidden data-testid="bills-import-input" />
-      <SettingsRow
-        title="Import important dates"
-        note="Reads a file of birthdays, renewals and deadlines. Dates whose titles already exist are updated in place; everything else is added as new."
-        control={
-          <button type="button" className="button button-ghost button-small" onClick={() => datesInput.current?.click()}>
-            Import important dates…
-          </button>
-        }
-      />
-      <input ref={datesInput} type="file" accept="application/json,.json" onChange={chooseDatesFile} hidden data-testid="dates-import-input" />
-      <SettingsRow
-        title="Import chores"
-        note="Turns a chore list into planner items: daily chores become the steps of a routine, and weekly or monthly ones become repeating tasks with their own schedule."
-        control={
-          <button type="button" className="button button-ghost button-small" onClick={() => choresInput.current?.click()}>
-            Import chores…
-          </button>
-        }
-      />
-      <input ref={choresInput} type="file" accept="application/json,.json" onChange={chooseChoresFile} hidden data-testid="chores-import-input" />
-      <SettingsRow
-        title="Import travel"
-        note="Brings in your trips with their budgets and costs, your bucket list goals, and the states and countries you have already visited."
-        control={
-          <button type="button" className="button button-ghost button-small" onClick={() => travelInput.current?.click()}>
-            Import travel…
-          </button>
-        }
-      />
-      <input ref={travelInput} type="file" accept="application/json,.json" onChange={chooseTravelFile} hidden data-testid="travel-import-input" />
-      <SettingsRow
-        title="Import books"
-        note="Loads your reading list with each book’s status, rating, finish date and notes, plus your yearly reading goal. Covers are looked up automatically."
-        control={
-          <button type="button" className="button button-ghost button-small" onClick={() => booksInput.current?.click()}>
-            Import books…
-          </button>
-        }
-      />
-      <input ref={booksInput} type="file" accept="application/json,.json" onChange={chooseBooksFile} hidden data-testid="books-import-input" />
-      <SettingsRow
-        title="Import recipes"
-        note="Loads your cookbook: every recipe with its ingredients, steps, nutrition, storage notes and swaps, plus a sample week to start your meal plan."
-        control={
-          <button type="button" className="button button-ghost button-small" onClick={() => recipesInput.current?.click()}>
-            Import recipes…
-          </button>
-        }
-      />
-      <input ref={recipesInput} type="file" accept="application/json,.json" onChange={chooseRecipesFile} hidden data-testid="recipes-import-input" />
     </SettingsGroup>
   )
+  const importRows = (
+    <SettingsGroup title="Import">
+      <SettingsRow
+        title="What’s in the file"
+        testId="import-picker"
+        note={kind[2]}
+        control={
+          <div className="sc-import">
+            <select value={importKind} onChange={(e) => setImportKind(e.target.value)} aria-label="Kind of file">
+              {IMPORTS.map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <button type="button" className="button button-primary button-small" onClick={() => kind[3].current?.click()}>
+              Choose file…
+            </button>
+          </div>
+        }
+      />
+      <p className="sc-foot-note">Nothing already in the app is removed. Every import shows what will change before it does.</p>
+    </SettingsGroup>
+  )
+  // The file pickers stay on the page whichever section is open.
+  const fileInputs = (
+    <>
+      <input ref={fileInput} type="file" accept="application/json,.json" onChange={chooseFile} hidden data-testid="import-input" />
+      <input ref={billsInput} type="file" accept="application/json,.json" onChange={chooseBillsFile} hidden data-testid="bills-import-input" />
+      <input ref={datesInput} type="file" accept="application/json,.json" onChange={chooseDatesFile} hidden data-testid="dates-import-input" />
+      <input ref={choresInput} type="file" accept="application/json,.json" onChange={chooseChoresFile} hidden data-testid="chores-import-input" />
+      <input ref={travelInput} type="file" accept="application/json,.json" onChange={chooseTravelFile} hidden data-testid="travel-import-input" />
+      <input ref={booksInput} type="file" accept="application/json,.json" onChange={chooseBooksFile} hidden data-testid="books-import-input" />
+      <input ref={recipesInput} type="file" accept="application/json,.json" onChange={chooseRecipesFile} hidden data-testid="recipes-import-input" />
+    </>
+  )
+
+  const sections = [
+    { id: 'you', title: 'You', icon: '👤', color: '#14213d', state: `${data.settings.name || 'No name yet'} · ${data.settings.look === 'navy' ? 'Dark navy' : 'Navy & gold'}`, blurb: 'Your name, the app’s colours and its size on a phone.', settings: ['Your name', 'Look', 'Colours', 'Size on a phone', 'Zoom'], content: youRows },
+    {
+      id: 'categories', title: 'Categories', icon: '🏷', color: '#6b4fa0', state: `${data.categories.length} · new tasks: ${defaultCat?.label ?? defaultCat?.name ?? '—'}`, blurb: 'Colours and order used in every list.', settings: ['Default for new tasks', 'Add category', 'Rename', 'Colour', 'Reorder', 'Delete category'],
+      content: (
+        <SettingsGroup title="Categories">
+          <CategorySettings
+            categories={data.categories}
+            tasks={data.tasks}
+            defaultId={data.settings.defaultCategory}
+            onSetDefault={(id) => {
+              onUpdateSettings({ defaultCategory: id })
+              setMessage({ tone: 'success', text: 'Default category saved.' })
+            }}
+            actions={categoryActions}
+            onMessage={(text) => setMessage({ tone: 'success', text })}
+          />
+        </SettingsGroup>
+      ),
+    },
+    moneyGroup && { id: 'money', title: 'Money', icon: '$', color: '#2f7d55', state: data.settings.moneySource === 'app' ? 'Kept in the app' : 'Read from spreadsheet', blurb: 'Where your money pages get their numbers.', settings: ['Money comes from', 'Spreadsheet', 'Copy from spreadsheet', 'Switch off spreadsheet', 'What’s in the app'], content: moneyGroup },
+    (syncCard || installCard) && {
+      id: 'devices', title: 'Devices & sync', icon: '⟳', color: '#2b5ea8', state: syncOn ? 'Sync on' : 'Sync off', blurb: 'Keep your phone and computer the same, and install the app.', settings: ['Sync across devices', 'Google Drive', 'Sign in', 'Install on this device', 'Home screen'],
+      content: (
+        <SettingsGroup title="Devices & sync">
+          {syncCard}
+          {installCard}
+        </SettingsGroup>
+      ),
+    },
+    workoutCard && { id: 'health', title: 'Health', icon: '♥', color: '#a8222d', state: `Workout routine ${data.health?.workout?.enabled ? 'on' : 'off'}`, blurb: 'Your weekly workout plan on the Health page.', settings: ['Workout routine', 'Edit plan', 'Import workout plan'], content: <SettingsGroup title="Health">{workoutCard}</SettingsGroup> },
+    {
+      id: 'backups', title: 'Backups', icon: '⛁', color: '#a07d3c', state: backupDays == null ? 'No backup yet' : backupDays === 0 ? 'Backed up today' : `Last backup ${backupDays} day${backupDays === 1 ? '' : 's'} ago`, warn: backupDays == null || backupDays > 35, blurb: 'Copies of everything in the app, in your Google Drive or as a file.', settings: ['Back up to Google Drive', 'Back up now', 'Restore from Google Drive', 'Download a backup', 'Restore from a backup'], content: backupRows,
+    },
+    { id: 'import', title: 'Import', icon: '⇪', color: '#5b6474', state: '6 kinds of file', blurb: 'Bring in a file made for Premium Planner.', settings: ['Import bills', 'Import important dates', 'Import chores', 'Import travel', 'Import books', 'Import recipes'], content: importRows },
+  ].filter(Boolean)
 
   return (
-    <SettingsFoldContext.Provider value={folds}>
-    <div className={`view settings-view ${narrow ? '' : 'is-wide'}`}>
-      <header className="view-header">
-        <div>
-          <p className="eyebrow">Your app</p>
-          <h1>Settings</h1>
-          {!narrow && <p className="subtitle">Your name and look, categories, money, devices, and your data.</p>}
-        </div>
-      </header>
-
-      {message && (
-        <div className={`notice tone-${message.tone}`} role="status">
-          {message.text}
-        </div>
-      )}
-
-      <div className="settings-list">
-        {youGroup}
-        {categoriesGroup}
-        {moneyGroup}
-        {(syncCard || installCard) && (
-          <SettingsGroup title="Devices">
-            {syncCard}
-            {installCard}
-          </SettingsGroup>
-        )}
-        {workoutCard && <SettingsGroup title="Health">{workoutCard}</SettingsGroup>}
-        {dataGroup}
-      </div>
+    <>
+      <SettingsConsole
+        sections={sections}
+        open={openSection}
+        message={
+          message && (
+            <div className={`notice tone-${message.tone}`} role="status">
+              {message.text}
+            </div>
+          )
+        }
+      />
+      {fileInputs}
 
       {billsImport && (
         <BillsImportDialog
@@ -817,8 +808,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
           }}
         />
       )}
-    </div>
-    </SettingsFoldContext.Provider>
+    </>
   )
 }
 

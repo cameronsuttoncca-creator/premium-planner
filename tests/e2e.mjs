@@ -336,6 +336,11 @@ async function reloadToToday() {
   await page.locator('.nav-item', { hasText: 'Today' }).click()
 }
 const goTo = (name) => page.locator('.nav-item', { hasText: name }).click()
+// Step 120: Settings shows one section at a time; this opens Settings on a section.
+const openSettings = async (section, on = page) => {
+  await on.locator('.nav-item', { hasText: 'Settings' }).click()
+  await on.getByTestId('settings-section').filter({ hasText: section }).first().click()
+}
 // Step 67: the phone's Financial Dashboard (under More) keeps the money cards: Bills & payments,
 // Budget, Other Financials and Money insights. phoneMoney() switches to phone size and opens it;
 // deskAgain() goes back to computer size. lifePanel() is a panel on the new (Planner & Life) Dashboard.
@@ -682,19 +687,28 @@ await step('Projects: deleting asks first and keeps its tasks', async () => {
 })
 
 await step('Settings: save name and it appears in the greeting', async () => {
-  await page.locator('.nav-item', { hasText: 'Settings' }).click()
-  // Step 79: one list of groups (You, Categories, Devices, Health, Your data), each a card of rows.
+  await openSettings('You')
+  // Step 120: a list of sections on the left, each with its state; the chosen one opens on the right.
   await page.getByRole('heading', { level: 1, name: 'Settings' }).waitFor()
-  assert.deepEqual(await page.locator('.settings-group-title').allTextContents(), ['You', 'Categories', 'Money', 'Devices', 'Health', 'Your data'])
-  const you = page.getByRole('region', { name: 'You', exact: true })
+  const secs = page.getByTestId('settings-section')
+  assert.deepEqual(await secs.locator('b').allTextContents(), ['You', 'Categories', 'Money', 'Devices & sync', 'Health', 'Backups', 'Import'])
+  assert.match(await secs.filter({ hasText: 'Backups' }).innerText(), /No backup yet/)
+  await secs.filter({ hasText: 'You' }).first().click()
+  const you = page.getByTestId('settings-pane-you')
   assert.deepEqual(await you.locator('.setting-title').allTextContents(), ['Your name', 'Look', 'Size on a phone'])
+  assert.equal(await page.getByTestId('settings-pane-backups').isVisible(), false, 'only one section shows at a time')
   const nameRow = await you.locator('.setting-row').first().boundingBox()
   const nameBox = await page.getByLabel('Your name').boundingBox()
   assert.ok(nameBox.x > nameRow.x + nameRow.width / 2, 'the control sits on the right of its row')
-  assert.deepEqual(
-    await page.getByRole('region', { name: 'Your data' }).locator('.setting-title').allTextContents(),
-    ['Back up to Google Drive', 'Restore from Google Drive', 'Download a backup', 'Restore from a backup', 'Import bills', 'Import important dates', 'Import chores', 'Import travel', 'Import books', 'Import recipes'],
-  )
+  await secs.filter({ hasText: 'Backups' }).click()
+  assert.deepEqual(await page.getByTestId('settings-pane-backups').locator('.setting-title').allTextContents(), ['Back up to Google Drive', 'Restore from Google Drive', 'Download a backup', 'Restore from a backup'])
+  // Find a setting: typing narrows the list to sections holding a match.
+  await page.getByLabel('Find a setting').fill('recipes')
+  assert.deepEqual(await secs.locator('b').allTextContents(), ['Import'])
+  await secs.click()
+  assert.equal(await page.getByLabel('Kind of file').locator('option').count(), 6)
+  await page.getByLabel('Find a setting').waitFor()
+  await secs.filter({ hasText: 'You' }).click()
   await page.setViewportSize({ width: 1600, height: 900 })
   await page.screenshot({ path: `${OUT}/100-settings-wide.png` })
   await page.setViewportSize({ width: 1280, height: 820 })
@@ -712,7 +726,7 @@ await step('Settings: Look switches between Navy & gold and Dark navy, and is re
   assert.equal(await pageColour(), 'rgb(247, 243, 234)', 'cream page')
   assert.equal(await sideColour(), 'rgb(20, 33, 61)', 'navy sidebar')
   assert.match(await page.evaluate(() => getComputedStyle(document.querySelector('.view-header h1')).fontFamily), /Georgia/, 'serif page title')
-  await page.locator('.nav-item', { hasText: 'Settings' }).click()
+  await openSettings('You')
   const card = page.getByTestId('look-card')
   assert.equal(await card.getByRole('radio', { name: /Navy & gold/ }).isChecked(), true)
   await page.screenshot({ path: `${OUT}/101-look-wealth.png` })
@@ -723,7 +737,7 @@ await step('Settings: Look switches between Navy & gold and Dark navy, and is re
   assert.equal(await look(), 'navy', 'remembered after reopening')
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('premium-planner:data')).settings.look)
   assert.equal(saved, 'navy', 'saved with your data')
-  await page.locator('.nav-item', { hasText: 'Settings' }).click()
+  await openSettings('You')
   await page.getByTestId('look-card').getByText('Navy & gold').click()
   assert.equal(await look(), 'wealth')
   assert.equal(await pageColour(), 'rgb(247, 243, 234)')
@@ -742,7 +756,7 @@ await step('Data is still there after closing and reopening (page reload)', asyn
 })
 
 await step('Download backup creates a valid file', async () => {
-  await page.locator('.nav-item', { hasText: 'Settings' }).click()
+  await openSettings('Backups')
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Download backup' }).click(),
@@ -1299,7 +1313,7 @@ await step('Filter: the chip clears it; reopening the app resets it', async () =
 
 // ---------- Editable categories ----------
 const catRow = (name) => page.getByTestId('category-row').filter({ hasText: name })
-const goSettings = () => page.locator('.nav-item', { hasText: 'Settings' }).click()
+const goSettings = () => openSettings('Categories')
 const formCategoryOptions = async () => {
   await page.locator('.nav-item', { hasText: 'Today' }).click()
   await page.getByRole('button', { name: 'Add task' }).first().click()
@@ -1323,7 +1337,7 @@ await step('Categories: old data is upgraded with the 11 categories (copy kept)'
   }
   await page.evaluate((d) => localStorage.setItem('premium-planner:data', JSON.stringify(d)), v2)
   await page.reload()
-  await goSettings()
+  await openSettings('Categories')
   assert.equal(await page.getByTestId('category-row').count(), 11)
   assert.match(await catRow('Finance').textContent(), /1 task/)
   assert.doesNotMatch(await catRow('Finance').textContent(), /Bills/, 'Finance is a normal category now')
@@ -1347,7 +1361,7 @@ await step('Categories: rename and recolor shows everywhere', async () => {
 })
 
 await step('Categories: add one (name required, no duplicates); it appears in the form and filter', async () => {
-  await goSettings()
+  await openSettings('Categories')
   await page.getByRole('button', { name: 'Add category' }).click()
   await page.getByRole('button', { name: 'Add', exact: true }).click()
   await page.getByText('Please give the category a name.').waitFor()
@@ -1364,7 +1378,7 @@ await step('Categories: add one (name required, no duplicates); it appears in th
 })
 
 await step('Categories: reorder changes the order in every list', async () => {
-  await goSettings()
+  await openSettings('Categories')
   await page.getByRole('button', { name: 'Move "Fitness goals" up' }).click()
   await page.getByRole('button', { name: 'Move "Fitness goals" up' }).click()
   const names = await page.getByTestId('category-row').locator('.category-name').allTextContents()
@@ -1375,7 +1389,7 @@ await step('Categories: reorder changes the order in every list', async () => {
 })
 
 await step('Categories: choose the default for new tasks', async () => {
-  await goSettings()
+  await openSettings('Categories')
   await page.getByLabel('Default category for new tasks').selectOption({ label: 'Work' })
   assert.match(await catRow('Work').textContent(), /Default/)
   const { selected } = await formCategoryOptions()
@@ -1383,7 +1397,7 @@ await step('Categories: choose the default for new tasks', async () => {
 })
 
 await step('Categories: the default cannot be deleted (Finance is a normal category now)', async () => {
-  await goSettings()
+  await openSettings('Categories')
   assert.equal(await page.getByRole('button', { name: 'Delete "Finance"' }).isDisabled(), false)
   assert.equal(await page.getByRole('button', { name: 'Delete "Work"' }).isDisabled(), true)
   assert.equal(await page.getByRole('button', { name: 'Delete "Personal"' }).isDisabled(), false)
@@ -1406,7 +1420,7 @@ await step('Categories: deleting one moves its tasks to the category you choose'
 
 await step('Categories: deleting the filtered category switches the filter off', async () => {
   await page.getByLabel('Category filter', { exact: true }).selectOption({ label: 'Travel' })
-  await goSettings()
+  await openSettings('Categories')
   await page.getByRole('button', { name: 'Delete "Travel"' }).click()
   await page.getByRole('button', { name: 'Delete category' }).click()
   await page.locator('.nav-item', { hasText: 'Today' }).click()
@@ -1416,7 +1430,7 @@ await step('Categories: deleting the filtered category switches the filter off',
 
 await step('Categories: changes are saved after reload', async () => {
   await page.reload()
-  await goSettings()
+  await openSettings('Categories')
   const names = await page.getByTestId('category-row').locator('.category-name').allTextContents()
   assert.equal(names.length, 10)
   assert.ok(names.includes('Fitness goals') && !names.includes('Travel'))
@@ -1646,7 +1660,7 @@ await step('Dashboard: Habits panel with quick +1; routines count in the greetin
 })
 
 await step('Habits: deleting a category moves habits that use it', async () => {
-  await goSettings()
+  await openSettings('Categories')
   await page.getByRole('button', { name: 'Delete "Household"' }).click()
   await page.getByLabel('Move tasks to').selectOption({ label: 'Other' })
   await page.getByRole('button', { name: 'Move tasks & delete' }).click()
@@ -2730,7 +2744,7 @@ await step('Health: log an earlier day by changing the date; tap a day to edit i
 })
 
 await step('Workout routine: kept off until switched on; import a plan, then today\'s workout shows and can be marked done', async () => {
-  await goSettings()
+  await openSettings('Health')
   const card = page.getByTestId('workout-settings')
   const toggle = card.getByRole('switch', { name: 'Show my workout plan' })
   assert.equal(await toggle.isChecked(), false)
@@ -2753,7 +2767,7 @@ await step('Workout routine: kept off until switched on; import a plan, then tod
   assert.equal((await storedHealth()).workout.enabled, false, 'importing does not switch it on')
   await goHealth()
   assert.equal(await page.getByTestId('workout-today').count(), 0, 'still hidden while off')
-  await goSettings()
+  await openSettings('Health')
   await toggle.check()
   await goHealth()
   const workout = page.getByTestId('workout-today')
@@ -2797,7 +2811,7 @@ await step('Workout routine: kept off until switched on; import a plan, then tod
 })
 
 await step('Workout routine: edit a day\'s plan in Settings; switching it off hides it but keeps the plan', async () => {
-  await goSettings()
+  await openSettings('Health')
   const card = page.getByTestId('workout-settings')
   await card.getByRole('button', { name: 'Edit plan…' }).click()
   const dialog = page.getByRole('dialog')
@@ -2811,7 +2825,7 @@ await step('Workout routine: edit a day\'s plan in Settings; switching it off hi
   assert.deepEqual(day, { title: 'Test Legs & Core', run: '2 miles', exercises: ['Squats – 2×15', 'Plank – 2×30 seconds'] })
   await goDashboard()
   assert.match(await lifePanel('Health').textContent(), /7-day average 7h 15m.*Workout todayTest Legs & Core · Done/)
-  await goSettings()
+  await openSettings('Health')
   await card.getByRole('switch', { name: 'Show my workout plan' }).uncheck()
   await goHealth()
   assert.equal(await page.getByTestId('workout-today').count(), 0)
@@ -3976,7 +3990,7 @@ let phone
 
 await step('Sync: off at first; turning it on uploads everything to Google Drive', async () => {
   await useFakeGoogle(context)
-  await goSettings()
+  await openSettings('Devices & sync')
   const card = page.getByTestId('sync-card')
   await card.getByRole('switch', { name: 'Turn on sync (sign in with Google)' }).waitFor()
   assert.equal(await syncStatusOf(page).count(), 0)
@@ -3986,7 +4000,7 @@ await step('Sync: off at first; turning it on uploads everything to Google Drive
   const local = await stored()
   assert.equal(driveTitles().length, local.tasks.length)
   assert.ok(JSON.parse(fakeDrive.file.content).budget.transactions.length > 0, 'budget is synced too')
-  await card.getByText('Sync is on').waitFor()
+  await card.getByText(/^On: changes go/).waitFor()
   await page.screenshot({ path: `${OUT}/46-sync-on.png` })
 })
 
@@ -4003,7 +4017,7 @@ await step('Sync: a second device asks which copy to use, then gets everything f
   phone.setDefaultTimeout(8000)
   phone.on('pageerror', (e) => errors.push(`second device: ${e.message}`))
   await phone.goto(URL)
-  await phone.locator('.nav-item', { hasText: 'Settings' }).click()
+  await openSettings('Devices & sync', phone)
   await phone.getByRole('switch', { name: 'Turn on sync (sign in with Google)' }).click()
   const dialog = phone.getByRole('dialog')
   await dialog.getByRole('heading', { name: 'Use your Google Drive copy?' }).waitFor()
@@ -4074,7 +4088,7 @@ await step('Sync: when the Google sign-in runs out, the sidebar asks to sign in 
 })
 
 await step('Sync: turning it off keeps everything on this device', async () => {
-  await goSettings()
+  await openSettings('Devices & sync')
   const before = (await stored()).tasks.length
   await page.getByRole('switch', { name: 'Turn off sync & sign out' }).click()
   await page.getByRole('switch', { name: 'Turn on sync (sign in with Google)' }).waitFor()
@@ -4512,7 +4526,7 @@ await step('Which card? (Step 100): a cheat sheet of the best card per purchase,
 })
 
 await step('Money source (Step 101): Copy reads every tab once; on App the spreadsheet is no longer read and Refresh goes away', async () => {
-  await goTo('Settings')
+  await openSettings('Money')
   const source = page.getByTestId('money-source')
   await source.waitFor()
   assert.equal(await source.getByRole('radio', { name: 'Spreadsheet' }).isChecked(), true)
@@ -4533,7 +4547,7 @@ await step('Money source (Step 101): Copy reads every tab once; on App the sprea
   // Switch to App: saved with your settings (so it syncs), and the money pages stop offering Refresh.
   await source.getByText('App', { exact: true }).click()
   assert.equal((await stored()).settings.moneySource, 'app')
-  await page.getByRole('region', { name: 'Money' }).screenshot({ path: `${OUT}/100d-money-settings.png` })
+  await page.getByTestId('settings-pane-money').screenshot({ path: `${OUT}/100d-money-settings.png` })
   const reads = fakeSheet.reads
   await page.reload()
   await goTo('Budget')
@@ -4659,7 +4673,7 @@ await step('Transactions (Step 102): add with the keypad panel, change, sort, im
   await page.getByRole('dialog').getByRole('heading', { name: 'Add a transaction' }).waitFor()
   await page.keyboard.press('Escape')
   // On App, marking a bill paid adds its payment to Transactions; the note's Undo takes both back.
-  await goTo('Settings')
+  await openSettings('Money')
   await page.getByTestId('money-source').getByText('App', { exact: true }).click()
   try {
   await goTo('Bills')
@@ -4688,7 +4702,7 @@ await step('Transactions (Step 102): add with the keypad panel, change, sort, im
   assert.equal((await txs()).filter((x) => x.origin === 'bill').length, 0)
   assert.equal((await storedBill(billName)).payments.length, bill.payments.length)
   } finally {
-    await goTo('Settings')
+    await openSettings('Money')
     await page.getByTestId('money-source').getByText('Spreadsheet', { exact: true }).click()
   }
   // Phone: the keypad panel, and Transactions on the Money hub.
@@ -4713,7 +4727,7 @@ await step('Transactions (Step 102): add with the keypad panel, change, sort, im
 
 await step('Accounts (Step 103): on App, add and change an account, check in every balance at once, net worth recorded, close an account', async () => {
   const budget = async () => (await stored()).budget
-  await goTo('Settings')
+  await openSettings('Money')
   await page.getByTestId('money-source').getByText('App', { exact: true }).click()
   try {
     await goFinance()
@@ -4797,14 +4811,14 @@ await step('Accounts (Step 103): on App, add and change an account, check in eve
   } finally {
     await page.keyboard.press('Escape')
     await page.keyboard.press('Escape')
-    await goTo('Settings')
+    await openSettings('Money')
     await page.getByTestId('money-source').getByText('Spreadsheet', { exact: true }).click()
   }
 })
 
 await step('Goals, debt and investments (Step 104): on App, goals follow accounts, a payoff plan with order and extra, holdings, and the card rotation', async () => {
   const plans = async () => (await stored()).budget.moneyPlans
-  await goTo('Settings')
+  await openSettings('Money')
   await page.getByTestId('money-source').getByText('App', { exact: true }).click()
   try {
     await goFinance()
@@ -4914,7 +4928,7 @@ await step('Goals, debt and investments (Step 104): on App, goals follow account
     }
   } finally {
     await page.keyboard.press('Escape')
-    await goTo('Settings')
+    await openSettings('Money')
     await page.getByTestId('money-source').getByText('Spreadsheet', { exact: true }).click()
   }
 })
@@ -4938,7 +4952,7 @@ await step('Monthly Report on App (Step 105): worked out from transactions, a ch
     fakeSheet.reportRows[15] = ['', 'All categories', dollars(sp), '$400', 'On Track']
     fakeSheet.reportRows[19] = ['', 'Net cash flow (income − spending)', dollars(inc - sp)]
     fakeSheet.reportRows[20] = ['', 'Savings rate', `${(((inc - sp) / inc) * 100).toFixed(1)}%`]
-    await goTo('Settings')
+    await openSettings('Money')
     await page.getByTestId('money-copy').getByRole('button', { name: /^Copy/ }).click()
     await page.getByTestId('money-copy-result').getByRole('button', { name: 'Done' }).click()
     await page.getByTestId('money-source').getByText('App', { exact: true }).click()
@@ -5012,7 +5026,7 @@ await step('Monthly Report on App (Step 105): worked out from transactions, a ch
       await form.waitFor({ state: 'detached' })
     }
     fakeSheet.reportRows.splice(0, fakeSheet.reportRows.length, ...saved)
-    await goTo('Settings')
+    await openSettings('Money')
     await page.getByTestId('money-source').getByText('Spreadsheet', { exact: true }).click()
     await page.locator('.nav-item', { hasText: 'Monthly Report' }).click()
     await page.getByRole('button', { name: 'Refresh now' }).click()
@@ -5021,7 +5035,7 @@ await step('Monthly Report on App (Step 105): worked out from transactions, a ch
 })
 
 await step('Switch off the spreadsheet (Step 106): a backup goes to Drive first, then App only; Back up now keeps the newest 12; restore from Drive; remove the old numbers; Link again', async () => {
-  await goTo('Settings')
+  await openSettings('Money')
   await page.getByTestId('money-source').getByText('App', { exact: true }).click()
   try {
     // The panel says what will happen; Switch off saves a backup to Drive first.
@@ -5033,16 +5047,15 @@ await step('Switch off the spreadsheet (Step 106): a backup goes to Drive first,
     await panel.waitFor({ state: 'detached' })
     // On a phone: open the Money group, and the panel comes up from the bottom.
     await page.setViewportSize({ width: 390, height: 844 })
-    const moneyFold = page.locator('.settings-list').getByRole('button', { name: 'Money', exact: true })
     try {
-      await moneyFold.click()
+      if (await page.locator('[data-testid="settings-back"]:visible').isVisible()) await page.locator('[data-testid="settings-back"]:visible').click()
+      await page.getByTestId('settings-section').filter({ hasText: 'Money' }).first().click()
       await page.getByTestId('money-off').getByRole('button', { name: 'Switch off spreadsheet' }).click()
       await panel.getByRole('button', { name: 'Switch off' }).waitFor()
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'no sideways scroll on a phone')
       await page.screenshot({ path: `${OUT}/106b-switch-off-phone.png` })
       await panel.getByRole('button', { name: 'Not yet' }).click()
       await panel.waitFor({ state: 'detached' })
-      await moneyFold.click() // folded again, as phones start
     } finally {
       await page.setViewportSize({ width: 1280, height: 820 })
     }
@@ -5074,7 +5087,7 @@ await step('Switch off the spreadsheet (Step 106): a backup goes to Drive first,
 
     // Back up now, with 12 older backups already there: only the newest 12 are kept.
     for (let i = 1; i <= 12; i++) fakeBackups.files.unshift({ id: `old-${i}`, name: `Premium Planner backup 2025-${String(i).padStart(2, '0')}-01.json`, createdTime: `2025-${String(i).padStart(2, '0')}-01T00:00:00Z`, content: '{}' })
-    await goTo('Settings')
+    await openSettings('Backups')
     await page.getByTestId('drive-backup').getByRole('button', { name: 'Back up now' }).click()
     await page.getByTestId('drive-backup').getByRole('button', { name: 'Back up now' }).waitFor()
     for (let i = 0; i < 40 && fakeBackups.files.length !== 12; i++) await page.waitForTimeout(100)
@@ -5092,6 +5105,7 @@ await step('Switch off the spreadsheet (Step 106): a backup goes to Drive first,
     await page.getByRole('button', { name: 'Cancel' }).click()
 
     // Remove the old spreadsheet numbers.
+    await openSettings('Money')
     await page.getByTestId('money-old').getByRole('button', { name: 'Remove…' }).click()
     await page.getByRole('button', { name: 'Remove them' }).click()
     await page.getByTestId('money-old').waitFor({ state: 'detached' })
@@ -5105,7 +5119,7 @@ await step('Switch off the spreadsheet (Step 106): a backup goes to Drive first,
     assert.deepEqual([s.moneySource, s.sheetOffAt], ['sheet', null])
   } finally {
     await page.keyboard.press('Escape')
-    await goTo('Settings')
+    await openSettings('Money')
     const again = page.getByTestId('money-source').getByRole('button', { name: 'Link again' })
     if (await again.count()) await again.click()
     await page.getByTestId('money-source').getByText('Spreadsheet', { exact: true }).click()
@@ -5187,7 +5201,7 @@ await step('Step 107: money back stays a +, totals count it as less spent, the a
     await page.getByTestId('tx-form').waitFor({ state: 'detached' })
   }
   // Switching the money source keeps the page still.
-  await goTo('Settings')
+  await openSettings('Money')
   const box = page.getByTestId('money-source')
   await box.scrollIntoViewIfNeeded()
   const y0 = await page.evaluate(() => [scrollY, document.scrollingElement.scrollHeight - innerHeight])
@@ -5580,7 +5594,7 @@ await step('Paychecks (Step 85): read from the Paycheck Log, distribution accoun
 
   // Step 114: with money kept in the app, actual comes from Moved transactions with a To account.
   const setSource = async (label) => {
-    await goTo('Settings')
+    await openSettings('Money')
     await page.getByTestId('money-source').getByText(label, { exact: true }).click()
   }
   await setSource('App')
@@ -5742,8 +5756,8 @@ await step('Install: after the first visit, the app opens with no internet and i
 
 await step('Install: Settings explains how to install on Android when there is no Install button', async () => {
   await phoneGo(appPage, 'Settings')
-  // On a phone the Devices group starts folded: open it like a person would.
-  await appPage.getByRole('button', { name: 'Devices', exact: true }).click()
+  // On a phone Settings is a list of sections: open Devices & sync like a person would.
+  await appPage.getByTestId('settings-section').filter({ hasText: 'Devices & sync' }).click()
   const card = appPage.getByTestId('install-card')
   await card.getByTestId('install-steps').getByText(/Add to home screen/).waitFor()
   await card.scrollIntoViewIfNeeded()
@@ -6160,29 +6174,28 @@ await step('Phone (Step 107): Habits & Routines has an Add routine button on the
   await dlg.waitFor({ state: 'detached' })
 })
 
-await step('Phone: Settings groups start folded (You stays open) so the page fits on one screen; the choice is remembered', async () => {
+await step('Phone (Step 120): Settings is a list of sections that fits one screen; tapping opens one, ‹ All settings goes back', async () => {
   await phoneGo(mobile, 'Settings')
-  assert.equal(await mobile.getByLabel('Your name').isVisible(), true, 'Your name stays open')
-  assert.equal(await mobile.getByRole('button', { name: 'You', exact: true }).getAttribute('aria-expanded'), 'true')
-  for (const name of ['Categories', 'Money', 'Devices', 'Health', 'Your data']) {
-    assert.equal(await mobile.locator('.settings-list').getByRole('button', { name, exact: true }).getAttribute('aria-expanded'), 'false', `${name} starts folded`)
-  }
-  assert.equal(await mobile.locator('.category-list').count(), 0)
-  const last = await mobile.getByRole('button', { name: 'Your data', exact: true }).boundingBox()
-  assert.ok(last.y + last.height < (await mobile.evaluate(() => innerHeight)) - 60, 'every group heading is on the first screen')
+  const secs = mobile.getByTestId('settings-section')
+  assert.equal(await secs.count(), 7)
+  const last = await secs.last().boundingBox()
+  assert.ok(last.y + last.height < (await mobile.evaluate(() => innerHeight)) - 60, 'every section is on the first screen')
+  assert.equal(await mobile.getByLabel('Your name').isVisible(), false, 'no section is open at first')
+  await secs.filter({ hasText: 'You' }).first().click()
   // On a phone a row's control goes under its words, except a lone switch, which stays on the right.
   const name = await mobile.getByLabel('Your name').boundingBox()
   const title = await mobile.getByRole('heading', { name: 'Your name', exact: true }).boundingBox()
   assert.ok(name.y > title.y + title.height, 'the name box is under its title')
-  await mobile.getByRole('button', { name: 'Health', exact: true }).click()
+  assert.equal(await secs.count(), 0, 'the list is hidden while a section is open')
+  await mobile.getByRole('button', { name: '‹ All settings' }).filter({ visible: true }).click()
+  await secs.filter({ hasText: 'Health' }).click()
   const sw = await mobile.getByRole('switch', { name: 'Show my workout plan' }).boundingBox()
   const wt = await mobile.getByRole('heading', { name: 'Workout routine', exact: true }).boundingBox()
   assert.ok(sw.x > wt.x + wt.width && sw.y < wt.y + 40, 'the switch is beside its title')
-  await mobile.getByRole('button', { name: 'Health', exact: true }).click()
-  await mobile.getByRole('button', { name: 'Categories', exact: true }).click()
-  await mobile.reload()
-  await phoneGo(mobile, 'Settings')
-  assert.equal(await mobile.getByRole('button', { name: 'Categories', exact: true }).getAttribute('aria-expanded'), 'true', 'remembered after reload')
+  assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'no sideways scrolling')
+  await mobile.screenshot({ path: `${OUT}/120-settings-phone.png` })
+  await mobile.getByRole('button', { name: '‹ All settings' }).filter({ visible: true }).click()
+  await secs.first().waitFor()
 })
 
 await step('Phone: the app opens at 85% size; Settings → You → "Size on a phone" changes it and is remembered on the device (Step 95)', async () => {
@@ -6190,6 +6203,7 @@ await step('Phone: the app opens at 85% size; Settings → You → "Size on a ph
   assert.match(await meta(), /initial-scale=0\.85/)
   assert.ok((await mobile.evaluate(() => innerWidth)) > 440, 'the page has more room than the 390px screen')
   await phoneGo(mobile, 'Settings')
+  await mobile.getByTestId('settings-section').filter({ hasText: 'You' }).first().click()
   const row = mobile.getByTestId('phone-size')
   await row.waitFor()
   assert.equal(await row.getByRole('radio', { name: '85%' }).isChecked(), true)
@@ -6200,8 +6214,11 @@ await step('Phone: the app opens at 85% size; Settings → You → "Size on a ph
   await mobile.locator('.tab-bar').waitFor()
   assert.match(await meta(), /initial-scale=0\.9$/, 'remembered after a reload')
   await phoneGo(mobile, 'Settings')
+  await mobile.getByTestId('settings-section').filter({ hasText: 'You' }).first().click()
   await mobile.getByTestId('phone-size').getByText('85%', { exact: true }).click()
   assert.match(await meta(), /initial-scale=0\.85/)
+  await mobile.locator('[data-testid="settings-back"]:visible').click()
+  await mobile.getByTestId('settings-section').filter({ hasText: 'Categories' }).first().click()
 })
 
 await step('Phone: category rows fit the screen; tapping one opens a full-screen form to rename, recolour, move and delete', async () => {

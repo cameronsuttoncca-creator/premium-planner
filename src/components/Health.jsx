@@ -757,7 +757,7 @@ export function WorkoutSettingsCard({ workout, actions }) {
     <div data-testid="workout-settings">
       <SettingsRow
         title="Workout routine"
-        note={workout.enabled ? "On: each day’s planned workout appears on the Health page, where you can mark it done and see how the week is going." : 'Off: your plan is kept but hidden, so no workout is ever shown as missed. Turn it on to see each day’s planned workout on the Health page.'}
+        note={workout.enabled ? "On: each day’s workout shows on the Health page to mark done." : 'Off: your plan is kept but hidden, so nothing shows as missed.'}
         control={
           <input
             type="checkbox"

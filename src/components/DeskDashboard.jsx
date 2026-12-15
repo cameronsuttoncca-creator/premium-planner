@@ -113,7 +113,7 @@ export function DeskDashboard({ tasks, routines, bills, dates, travel, paychecks
           <button type="button" className="desk-icon-button" onClick={onOpenSearch} aria-label="Search tasks">
             <SearchIcon size={15} />
           </button>
-          <button type="button" className="desk-avatar" onClick={() => onNavigate('settings')} aria-label="Settings" title="Settings">
+          <button type="button" className="desk-avatar" onClick={() => onNavigate('settings:you')} aria-label="Settings" title="Settings">
             {(name || '?').trim().charAt(0).toUpperCase()}
           </button>
         </div>

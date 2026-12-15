@@ -1,28 +1,11 @@
-// The Settings page as one list (Step 79): settings are grouped under small gold headings
-// (You, Categories, Devices, Health, Your data). Each group is one card of rows: the setting's
-// name and a short note on the left, its control (a box, switch or button) on the right.
-// On a phone a group's heading is a button that folds the group down to one line.
-import { useContext } from 'react'
-import { ChevronIcon } from './Icons'
-import { SettingsFoldContext } from '../hooks/settingsFolds'
+// Settings rows (Step 79, reshaped in Step 120): each section is one card of rows — the setting's name and
+// a one-line note on the left, its control (a box, switch or button) on the right.
 
 export function SettingsGroup({ title, testId, children }) {
-  const folds = useContext(SettingsFoldContext)
-  const canFold = Boolean(folds?.narrow)
-  const folded = canFold && folds.isFolded(title)
+  // Step 120: each Settings section is one card of rows; the section's name is shown above it by the console.
   return (
-    <section className={`settings-group ${folded ? 'is-folded' : ''}`} aria-label={title} data-testid={testId}>
-      <h2 className="settings-group-title">
-        {canFold ? (
-          <button type="button" className="dash-fold" aria-expanded={!folded} onClick={() => folds.toggle(title)}>
-            {title}
-            <ChevronIcon size={16} />
-          </button>
-        ) : (
-          title
-        )}
-      </h2>
-      {!folded && <div className="settings-group-card">{children}</div>}
+    <section className="settings-group" aria-label={title} data-testid={testId}>
+      <div className="settings-group-card">{children}</div>
     </section>
   )
 }

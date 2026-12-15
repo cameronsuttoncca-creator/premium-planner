@@ -28037,3 +28037,198 @@ input.lc-nb-h3 {
     max-height: none;
   }
 }
+
+/* ==========================================================================
+   STEP 120: Settings as a console (design SE1): sections listed on the left with
+   their state, the chosen one open on the right. On a phone the list is the page.
+   ========================================================================== */
+.sc-grid {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  max-width: 1180px;
+}
+.sc-nav {
+  position: sticky;
+  top: 72px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--card-shadow, none);
+}
+.sc-find {
+  margin: 0 2px 8px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--surface-muted, var(--bg));
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+.sc-find:focus {
+  outline: none;
+  border-color: var(--gold, var(--accent));
+}
+.sc-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-left: 3px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.sc-nav-item:hover {
+  background: var(--surface-muted, rgb(0 0 0 / 0.04));
+}
+.sc-nav-item.is-on {
+  border-left-color: var(--gold, var(--accent));
+  border-radius: 0 8px 8px 0;
+  background: color-mix(in srgb, var(--gold, var(--accent)) 14%, transparent);
+}
+.sc-ico {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+}
+.sc-nav-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sc-nav-text b {
+  font-size: 14px;
+  font-weight: 600;
+}
+.sc-nav-text span {
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sc-nav-text span.is-warn {
+  color: var(--warning);
+}
+.sc-nav-text .sc-hits {
+  color: var(--gold-text, var(--text-muted));
+  white-space: normal;
+}
+.sc-warn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--warning) 22%, transparent);
+  color: var(--warning);
+  font-size: 11px;
+  font-weight: 800;
+}
+.sc-chev {
+  color: var(--text-faint);
+  font-size: 18px;
+}
+.sc-none {
+  margin: 6px 10px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.sc-pane[hidden] {
+  display: none;
+}
+.sc-pane-head {
+  margin-bottom: 12px;
+}
+.sc-pane-head h2 {
+  margin: 0;
+  font-family: var(--font-display, Georgia, serif);
+  font-size: 24px;
+  font-weight: 400;
+  color: var(--text);
+}
+.sc-pane-head p {
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+.sc .settings-group + .settings-group {
+  margin-top: 14px;
+}
+.sc .setting-row {
+  padding: 13px 0;
+}
+.sc-import {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.sc-import select {
+  min-width: 170px;
+}
+.sc-foot-note {
+  margin: 0;
+  padding: 10px 0 13px;
+  border-top: 1px solid var(--border);
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.sc-back {
+  display: inline-block;
+  margin: 0 0 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gold-text, var(--accent));
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+@media (max-width: 760px) {
+  .sc-grid {
+    display: block;
+  }
+  .sc-nav {
+    position: static;
+    padding: 6px;
+  }
+  .sc-nav-item {
+    padding: 11px 8px;
+    border-left: 0;
+    border-radius: 0;
+    border-top: 1px solid var(--border);
+  }
+  .sc-find + .sc-nav-item {
+    border-top: 0;
+  }
+  .sc-pane-head h2 {
+    font-size: 22px;
+  }
+  .sc-import {
+    flex-wrap: wrap;
+  }
+  .sc-import select {
+    flex: 1;
+  }
+}

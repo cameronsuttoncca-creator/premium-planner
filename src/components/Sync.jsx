@@ -76,11 +76,11 @@ export function SyncCard({ sync, now }) {
       note={
         sync.enabled ? (
           <>
-            <span>Sync is on: every change is saved to your Google Drive within a few seconds, and your other devices pick it up the next time they open.</span>{' '}
+            <span>On: changes go to your Google Drive in seconds; other devices pick them up when they open.</span>{' '}
             <span data-testid="sync-card-status">{statusText(sync.status, sync.lastSyncedAt, now)}</span>
           </>
         ) : (
-          'Off. When on, the app keeps a private copy of your data in a hidden folder of your own Google Drive that only this app can open, so your phone and computer always match. Turn it on once on each device.'
+          'Off. Keeps a private copy in your Google Drive so your phone and computer match. Turn it on once on each device.'
         )
       }
       control={

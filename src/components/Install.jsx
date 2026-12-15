@@ -36,7 +36,7 @@ export function InstallCard({ app }) {
           </span>
         ) : (
           <>
-            Adds the app to your home screen as <strong>Planner</strong>, so it opens full screen like any other app and keeps working without an internet connection.
+            Adds <strong>Planner</strong> to your home screen; it opens full screen and works offline.
             {declined && ' No problem: you can install it any time from here.'}
           </>
         )

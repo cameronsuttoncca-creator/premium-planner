@@ -52,10 +52,10 @@ export function MoneySourceGroup({ budget, paychecks, settings, sheets, onUpdate
         testId="money-source"
         note={
           source === 'app'
-            ? 'Your money is kept in the app: the spreadsheet is no longer read, and Budget, Other Financials and reports work from what you enter here. You can switch back at any time.'
+            ? 'Kept in the app: money pages use what you enter here. You can switch back any time.'
             : canApp
-              ? 'Budget, Other Financials, reports and Paychecks currently read your spreadsheet. Choosing App stops reading it and works from the copy kept here instead. Your spreadsheet is never changed either way.'
-              : 'Budget, Other Financials, reports and Paychecks read your spreadsheet. Copy it into the app first to be able to choose App.'
+              ? 'Money pages read your spreadsheet. App uses the copy kept here; the spreadsheet is never changed.'
+              : 'Money pages read your spreadsheet. Copy it into the app first to choose App.'
         }
         control={
           <div className="look-pills" role="radiogroup" aria-label="Money comes from">
@@ -83,7 +83,7 @@ export function MoneySourceGroup({ budget, paychecks, settings, sheets, onUpdate
         <SettingsRow
           title="Switch off spreadsheet"
           testId="money-off"
-          note="Makes the app your only source for money. A full backup is saved to your Google Drive first, the app keeps everything it already holds, and your spreadsheet stays exactly as it is."
+          note="Makes the app your only money source. A backup goes to your Drive first; your spreadsheet isn’t changed."
           control={
             <button type="button" className="button button-primary button-small" onClick={() => setSwitching(true)}>
               Switch off spreadsheet
@@ -95,7 +95,7 @@ export function MoneySourceGroup({ budget, paychecks, settings, sheets, onUpdate
       <SettingsRow
         title="Copy from spreadsheet"
         testId="money-copy"
-        note={sheets.linked ? <span className="setting-when">{copiedText(budget.copiedAt)}</span> : 'Takes a one-time copy of your transactions, accounts, goals and reports from the spreadsheet. Link the spreadsheet on the Budget page first.'}
+        note={sheets.linked ? <span className="setting-when">{copiedText(budget.copiedAt)}</span> : 'A one-time copy of transactions, accounts, goals and reports. Link the spreadsheet on Budget first.'}
         control={
           <button type="button" className="button button-ghost button-small" onClick={copy} disabled={!sheets.linked || copying}>
             {copying ? 'Copying…' : budget.copiedAt ? 'Copy again' : 'Copy'}
@@ -264,7 +264,7 @@ export function DriveBackupRows({ settings, backup, onUpdateSettings, onRestore 
         testId="drive-backup"
         note={
           <>
-            Once a month while your money is kept in the app, a backup file goes into a “Premium Planner Backups” folder in your Drive. The last 12 are kept.{' '}
+            Monthly into “Premium Planner Backups” in your Drive while money is kept in the app; the last 12 are kept.{' '}
             <span className="setting-when" data-testid="drive-backup-last">
               {last}
             </span>
@@ -284,7 +284,7 @@ export function DriveBackupRows({ settings, backup, onUpdateSettings, onRestore 
       />
       <SettingsRow
         title="Restore from Google Drive"
-        note="Pick one of your Drive backups. It replaces everything in the app; you'll be asked first."
+        note="Replaces everything in the app. You're asked first."
         control={
           <button type="button" className="button button-ghost button-small" onClick={open} disabled={!settings.driveBackupFolder}>
             Restore from Drive…
