@@ -123,7 +123,7 @@ export function searchEverything(data, query) {
     'learning',
     'Learning',
     'learning',
-    searchLearning(data.learning, words).map((h) => ({ id: h.id, title: h.title, sub: h.sub, view: `learning:${h.kind === 'subject' ? 'subject' : 'topic'}:${h.topicId ?? h.id}` })),
+    searchLearning(data.learning, words).map((h) => ({ id: h.id, title: h.title, sub: h.sub, view: `learning:${h.kind === 'subject' || h.kind === 'source' || h.kind === 'note' ? h.kind : 'topic'}:${h.topicId ?? h.id}` })),
   )
   return groups
 }

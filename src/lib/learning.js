@@ -13,6 +13,7 @@
 //   timer       null | { subjectId, topicId, startedAt, carriedMs, pausedAt }
 import { addDays, isValidDateKey, todayKey } from './dates'
 import { makeId } from './tasks'
+import { normalizeLibrary, searchLibrary } from './learningLibrary'
 
 export const STATUSES = ['ns', 'le', 're', 'ma', 'pa']
 export const STATUS_LABELS = { ns: 'Not started', le: 'Learning', re: 'Reviewing', ma: 'Mastered', pa: 'Paused' }
@@ -54,7 +55,7 @@ export function startingLearning() {
     categories.push({ id: catId, code, name, color })
     subs.forEach(([scode, sname], si) => subjects.push(blankSubject({ id: `lsub-${ci + 1}-${si + 1}`, categoryId: catId, code: scode, name: sname })))
   })
-  return { categories, subjects, topics: [], sessions: [], log: [], timer: null }
+  return { categories, subjects, topics: [], sessions: [], log: [], timer: null, sources: [], readingLog: [], notes: [] }
 }
 
 // ---------- Cleaning saved data ----------
@@ -142,7 +143,7 @@ export function normalizeLearning(raw) {
     tm && subIds.has(tm.subjectId) && typeof tm.startedAt === 'string'
       ? { subjectId: tm.subjectId, topicId: topicIds.has(tm.topicId) ? tm.topicId : null, startedAt: tm.startedAt, carriedMs: Math.max(0, Number(tm.carriedMs) || 0), pausedAt: typeof tm.pausedAt === 'string' ? tm.pausedAt : null }
       : null
-  return { categories, subjects, topics, sessions, log, timer }
+  return { categories, subjects, topics, sessions, log, timer, ...normalizeLibrary(raw, subIds, topicIds) }
 }
 
 /** Give any topic without a number the next free number among its siblings; keep existing numbers. */
@@ -676,5 +677,6 @@ export function searchLearning(l, words) {
     if (hit(t.name, code, t.summary, t.notes)) out.push({ kind: 'topic', id: t.id, title: `${code} · ${t.name}`, sub: `${s?.name ?? ''} · ${STATUS_LABELS[t.status]}` })
     for (const o of t.objectives) if (hit(o.text)) out.push({ kind: 'objective', id: `${t.id}:${o.id}`, topicId: t.id, title: o.text, sub: `Objective · ${code} ${t.name}` })
   }
+  out.push(...searchLibrary(l, words, hit))
   return out.slice(0, 40)
 }

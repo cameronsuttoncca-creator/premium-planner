@@ -4,7 +4,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Modal, ConfirmDialog } from './Modal'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
-import { fromDateKey, todayKey } from '../lib/dates'
+import { todayKey } from '../lib/dates'
+import { shortDate, longDate, stampDate } from './learningFormat'
+import { Status, Panel, RailSection } from './LearningParts'
+import { LibraryPage, LibraryRail, SourceRecord, SourceRail, NotePage, NoteRail, NoteTable, SubjectNotes, SubjectReadings, SourceForm, ChaptersForm, ReadingForm, NewNoteForm, ExportView } from './LearningLibrary'
+import { sourceOf, noteOf, notesFor, saveSource, removeSource, logReading, addNote, removeNote, positionText } from '../lib/learningLibrary'
 import {
   STATUSES,
   STATUS_LABELS,
@@ -57,19 +61,7 @@ import {
   timeBySubject,
 } from '../lib/learning'
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-const shortDate = (key) => {
-  if (!key) return '—'
-  const d = fromDateKey(key)
-  return `${MONTHS[d.getMonth()]} ${d.getDate()}`
-}
-const longDate = (key) => (key ? `${shortDate(key)}, ${key.slice(0, 4)}` : '—')
-const stampDate = (iso) => (iso ? todayKey(new Date(iso)) : null)
 const isMedical = (l, subject) => categoryOf(l, subject?.categoryId)?.code === 'MED'
-
-function Status({ s }) {
-  return <span className={`lc-st lc-st-${s}`}>{STATUS_LABELS[s]}</span>
-}
 
 /** A thin bar split by status: mastered, reviewing, learning, paused. */
 function StatusBar({ counts, label }) {
@@ -85,31 +77,17 @@ function StatusBar({ counts, label }) {
   )
 }
 
-function Panel({ title, right, children, flush, testId }) {
-  return (
-    <section className="lc-pn" data-testid={testId}>
-      <div className="lc-pn-h">
-        <h3 className="lc-lab">{title}</h3>
-        {right != null && <span className="lc-pn-r">{right}</span>}
-      </div>
-      <div className={flush ? '' : 'lc-pn-b'}>{children}</div>
-    </section>
-  )
-}
-
-function RailSection({ title, children }) {
-  return (
-    <section className="lc-rail-sec">
-      <h3 className="lc-lab">{title}</h3>
-      {children}
-    </section>
-  )
-}
-
 export function LearningView({ target, learning, now, update }) {
   const narrow = useNarrowScreen()
   const l = learning
-  const initial = target?.kind === 'subject' ? { kind: 'subject', id: target.id, tab: 'overview' } : target?.kind === 'topic' ? { kind: 'topic', id: target.id } : { kind: 'desk' }
+  const initial =
+    target?.kind === 'subject'
+      ? { kind: 'subject', id: target.id, tab: 'overview' }
+      : target?.kind === 'topic' || target?.kind === 'note'
+        ? { kind: target.kind, id: target.id }
+        : target?.kind === 'source'
+          ? { kind: 'source', id: target.id, tab: 'contents' }
+          : { kind: 'desk' }
   const [sel, setSel] = useState(initial)
   const [phoneTab, setPhoneTab] = useState('desk')
   const [form, setForm] = useState(null)
@@ -128,7 +106,10 @@ export function LearningView({ target, learning, now, update }) {
   // If what's open is deleted, go back to the desk (or its subject).
   const subject = sel.kind === 'subject' ? subjectOf(l, sel.id) : null
   const topic = sel.kind === 'topic' ? topicOf(l, sel.id) : null
-  const view = sel.kind === 'subject' && !subject ? { kind: 'desk' } : sel.kind === 'topic' && !topic ? { kind: 'desk' } : sel
+  const source = sel.kind === 'source' ? sourceOf(l, sel.id) : null
+  const note = sel.kind === 'note' ? noteOf(l, sel.id) : null
+  const gone = (sel.kind === 'subject' && !subject) || (sel.kind === 'topic' && !topic) || (sel.kind === 'source' && !source) || (sel.kind === 'note' && !note)
+  const view = gone ? { kind: sel.kind === 'source' ? 'library' : 'desk' } : sel
 
   const open = (next) => {
     setSel(next)
@@ -136,6 +117,9 @@ export function LearningView({ target, learning, now, update }) {
   }
   const openSubject = (id, tab = 'overview') => open({ kind: 'subject', id, tab })
   const openTopic = (id) => open({ kind: 'topic', id })
+  const openSource = (id, tab = 'contents') => open({ kind: 'source', id, tab })
+  const openNote = (id) => open({ kind: 'note', id })
+  const openLibrary = () => open({ kind: 'library' })
   const act = (fn) => update((x) => fn(x))
   const nowDate = now ?? new Date()
 
@@ -144,11 +128,55 @@ export function LearningView({ target, learning, now, update }) {
   let main
   let rail
   if (view.kind === 'subject') {
-    main = <SubjectWorkspace l={l} subject={subject} tab={view.tab ?? 'overview'} setTab={(tab) => setSel({ ...view, tab })} now={nowDate} openTopic={openTopic} openDesk={() => open({ kind: 'desk' })} setForm={setForm} setConfirm={setConfirm} act={act} />
+    main = <SubjectWorkspace l={l} subject={subject} tab={view.tab ?? 'overview'} setTab={(tab) => setSel({ ...view, tab })} now={nowDate} openTopic={openTopic} openNote={openNote} openSource={openSource} openDesk={() => open({ kind: 'desk' })} setForm={setForm} setConfirm={setConfirm} act={act} />
     rail = <SubjectRail l={l} subject={subject} now={nowDate} />
   } else if (view.kind === 'topic') {
-    main = <TopicEntry l={l} topic={topic} now={nowDate} openTopic={openTopic} openSubject={openSubject} openDesk={() => open({ kind: 'desk' })} setForm={setForm} setConfirm={setConfirm} act={act} />
+    main = <TopicEntry l={l} topic={topic} now={nowDate} openTopic={openTopic} openSubject={openSubject} openNote={openNote} openDesk={() => open({ kind: 'desk' })} setForm={setForm} setConfirm={setConfirm} act={act} />
     rail = <TopicRail l={l} topic={topic} openTopic={openTopic} />
+  } else if (view.kind === 'source') {
+    main = (
+      <SourceRecord
+        l={l}
+        source={source}
+        now={nowDate}
+        tab={view.tab ?? 'contents'}
+        setTab={(tab) => setSel({ ...view, tab })}
+        openLibrary={openLibrary}
+        openTopic={openTopic}
+        openNote={openNote}
+        setForm={setForm}
+        setConfirm={setConfirm}
+        act={act}
+        onRemove={() => {
+          act((x) => removeSource(x, source.id))
+          openLibrary()
+        }}
+      />
+    )
+    rail = <SourceRail l={l} source={source} now={nowDate} openSubject={openSubject} />
+  } else if (view.kind === 'note') {
+    main = (
+      <NotePage
+        key={note.id}
+        l={l}
+        note={note}
+        narrow={narrow}
+        openSubject={openSubject}
+        openTopic={openTopic}
+        openSource={openSource}
+        setForm={setForm}
+        setConfirm={setConfirm}
+        act={act}
+        onRemove={() => {
+          act((x) => removeNote(x, note.id))
+          openSubject(note.subjectId, 'notes')
+        }}
+      />
+    )
+    rail = <NoteRail l={l} note={note} />
+  } else if (view.kind === 'library' || (narrow && phoneTab === 'reading')) {
+    main = <LibraryPage l={l} now={nowDate} narrow={narrow} openSource={openSource} openNote={openNote} openDesk={() => open({ kind: 'desk' })} setForm={setForm} />
+    rail = narrow ? null : <LibraryRail l={l} now={nowDate} openSource={openSource} openNote={openNote} setForm={setForm} />
   } else if (narrow && phoneTab === 'library') {
     main = <PhoneLibrary l={l} now={nowDate} openSubject={openSubject} setForm={setForm} />
   } else {
@@ -208,6 +236,44 @@ export function LearningView({ target, learning, now, update }) {
           timerBusy={!!l.timer}
         />
       )}
+      {form?.type === 'source' && (
+        <SourceForm
+          l={l}
+          source={form.source}
+          subjectId={form.subjectId}
+          onClose={() => setForm(null)}
+          onSave={(f) => {
+            let id = null
+            update((x) => {
+              const r = saveSource(x, f, new Date())
+              id = r.id
+              return r.learning
+            })
+            if (!f.id && id) openSource(id)
+          }}
+        />
+      )}
+      {form?.type === 'chapters' && sourceOf(l, form.sourceId) && <ChaptersForm l={l} source={sourceOf(l, form.sourceId)} onClose={() => setForm(null)} act={act} />}
+      {form?.type === 'reading' && <ReadingForm l={l} sourceId={form.sourceId} now={nowDate} onClose={() => setForm(null)} onLog={(f) => act((x) => logReading(x, f, new Date()))} />}
+      {form?.type === 'newNote' && (
+        <NewNoteForm
+          l={l}
+          subjectId={form.subjectId}
+          topicId={form.topicId}
+          sourceId={form.sourceId}
+          onClose={() => setForm(null)}
+          onAdd={(f) => {
+            let id = null
+            update((x) => {
+              const r = addNote(x, f, new Date())
+              id = r.id
+              return r.learning
+            })
+            if (id) openNote(id)
+          }}
+        />
+      )}
+      {form?.type === 'export' && <ExportView l={l} subjectId={form.subjectId} noteId={form.noteId} onClose={() => setForm(null)} />}
       {confirm && (
         <ConfirmDialog
           title={confirm.title}
@@ -224,7 +290,7 @@ export function LearningView({ target, learning, now, update }) {
   )
 
   if (narrow) {
-    const top = view.kind === 'desk'
+    const top = view.kind === 'desk' || (view.kind === 'library' && phoneTab === 'reading')
     return (
       <div className="view lc-view lc-phone" data-testid="learning-view">
         {top && (
@@ -234,6 +300,7 @@ export function LearningView({ target, learning, now, update }) {
               {[
                 ['desk', 'Desk'],
                 ['library', 'Library'],
+                ['reading', 'Reading'],
               ].map(([id, label]) => (
                 <button key={id} type="button" role="tab" aria-selected={phoneTab === id} className={phoneTab === id ? 'is-on' : ''} onClick={() => setPhoneTab(id)}>
                   {label}
@@ -302,7 +369,7 @@ function TimerBar({ l, tick, onOpen, onSubject, act }) {
 
 function IndexTree({ l, view, filter, setFilter, open, setForm }) {
   const q = filter.trim().toLowerCase()
-  const activeSubject = view.kind === 'subject' ? view.id : view.kind === 'topic' ? topicOf(l, view.id)?.subjectId : null
+  const activeSubject = view.kind === 'subject' ? view.id : view.kind === 'topic' ? topicOf(l, view.id)?.subjectId : view.kind === 'note' ? noteOf(l, view.id)?.subjectId : null
   const match = (...x) => !q || x.some((s) => String(s ?? '').toLowerCase().includes(q))
   const topicsBy = useMemo(() => {
     const m = new Map()
@@ -317,6 +384,20 @@ function IndexTree({ l, view, filter, setFilter, open, setForm }) {
       <button type="button" className={`lc-tr lc-tr-desk ${view.kind === 'desk' ? 'is-on' : ''}`} onClick={() => open({ kind: 'desk' })}>
         Research desk
       </button>
+      <button type="button" className={`lc-tr lc-tr-desk ${view.kind === 'library' ? 'is-on' : ''}`} onClick={() => open({ kind: 'library' })} data-testid="learning-index-library">
+        Reading library
+        <span className="lc-tr-c">{(l.sources ?? []).length || '—'}</span>
+      </button>
+      {(view.kind === 'library' || view.kind === 'source') &&
+        (l.sources ?? [])
+          .filter((x) => x.status === 'reading' || (view.kind === 'source' && view.id === x.id))
+          .map((x) => (
+            <button key={x.id} type="button" className={`lc-tr lc-tr-top lc-tr-src ${view.kind === 'source' && view.id === x.id ? 'is-on' : ''}`} onClick={() => open({ kind: 'source', id: x.id, tab: 'contents' })}>
+              <span className="lc-code">{x.code}</span>
+              <span className="lc-tr-name">{x.title}</span>
+              <span className="lc-tr-c">{positionText(x)}</span>
+            </button>
+          ))}
       {l.categories.map((c) => {
         const subs = l.subjects.filter((s) => s.categoryId === c.id)
         const shown = subs.filter((s) => match(s.name, s.code, c.name) || (q && l.topics.some((t) => t.subjectId === s.id && match(t.name))))
@@ -719,10 +800,12 @@ const SUBJECT_TABS = [
   ['overview', 'Overview'],
   ['syllabus', 'Syllabus'],
   ['objectives', 'Objectives'],
+  ['notes', 'Notes'],
+  ['readings', 'Readings'],
   ['history', 'History'],
 ]
 
-function SubjectWorkspace({ l, subject: s, tab, setTab, now, openTopic, openDesk, setForm, setConfirm, act }) {
+function SubjectWorkspace({ l, subject: s, tab, setTab, now, openTopic, openNote, openSource, openDesk, setForm, setConfirm, act }) {
   const cat = categoryOf(l, s.categoryId)
   const sum = subjectSummary(l, s.id, now)
   const sessions = l.sessions.filter((x) => x.subjectId === s.id)
@@ -770,6 +853,8 @@ function SubjectWorkspace({ l, subject: s, tab, setTab, now, openTopic, openDesk
             {label}
             {id === 'syllabus' && <small>{sum.topics}</small>}
             {id === 'objectives' && <small>{sum.objectives}</small>}
+            {id === 'notes' && <small>{notesFor(l, { subjectId: s.id }).length}</small>}
+            {id === 'readings' && <small>{(l.sources ?? []).filter((x) => x.subjectIds.includes(s.id)).length}</small>}
             {id === 'history' && <small>{sessions.length}</small>}
           </button>
         ))}
@@ -777,6 +862,8 @@ function SubjectWorkspace({ l, subject: s, tab, setTab, now, openTopic, openDesk
       {tab === 'overview' && <SubjectOverview l={l} s={s} sum={sum} now={now} openTopic={openTopic} setTab={setTab} setForm={setForm} act={act} />}
       {tab === 'syllabus' && <SubjectSyllabus l={l} s={s} openTopic={openTopic} setForm={setForm} setConfirm={setConfirm} act={act} />}
       {tab === 'objectives' && <SubjectObjectives l={l} s={s} openTopic={openTopic} act={act} />}
+      {tab === 'notes' && <SubjectNotes l={l} s={s} openNote={openNote} setForm={setForm} />}
+      {tab === 'readings' && <SubjectReadings l={l} s={s} openSource={openSource} setForm={setForm} />}
       {tab === 'history' && <SubjectHistory l={l} s={s} sessions={sessions} openTopic={openTopic} setConfirm={setConfirm} act={act} />}
       <div className="lc-ws-ft">
         <button
@@ -1226,7 +1313,7 @@ function ResourceList({ list }) {
 
 // ---------- Topic entry ----------
 
-function TopicEntry({ l, topic: t, now, openTopic, openSubject, openDesk, setForm, setConfirm, act }) {
+function TopicEntry({ l, topic: t, now, openTopic, openSubject, openNote, openDesk, setForm, setConfirm, act }) {
   const s = subjectOf(l, t.subjectId)
   const cat = categoryOf(l, s?.categoryId)
   const parent = t.parentId ? topicOf(l, t.parentId) : null
@@ -1382,7 +1469,7 @@ function TopicEntry({ l, topic: t, now, openTopic, openSubject, openDesk, setFor
           t.notes ? (
             <div className="lc-prose lc-pre">{t.notes}</div>
           ) : (
-            <p className="lc-fa lc-xs">Short working notes for this topic. Full study notes with headings and definitions come in Stage 3.</p>
+            <p className="lc-fa lc-xs">Short working notes for this topic. Full study notes are in Study notes below.</p>
           )
         ) : (
           <>
@@ -1397,6 +1484,19 @@ function TopicEntry({ l, topic: t, now, openTopic, openSubject, openDesk, setFor
             </div>
           </>
         )}
+      </Panel>
+
+      <Panel
+        title="Study notes"
+        right={
+          <button type="button" className="lc-link" onClick={() => setForm({ type: 'newNote', subjectId: t.subjectId, topicId: t.id })}>
+            ＋ Note
+          </button>
+        }
+        flush
+        testId="learning-topic-notes"
+      >
+        <NoteTable l={l} notes={notesFor(l, { topicId: t.id })} openNote={openNote} showTopic={false} empty="No study notes on this topic yet." />
       </Panel>
 
       <Panel title="Study history" right={sessions.length ? `${sessions.length} · ${formatMinutes(minutes)}` : null} flush>

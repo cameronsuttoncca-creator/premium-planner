@@ -1441,7 +1441,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByRole('heading', { name: 'Habits & Routines', level: 1 }).waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 26)
+  assert.equal((await stored()).version, 27)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -6546,7 +6546,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 26)
+  assert.equal((await stored()).version, 27)
 
   await goTo('Recipes')
   await page.getByRole('heading', { name: 'Recipes', level: 1 }).waitFor()
@@ -6750,9 +6750,9 @@ await step('Learning center (Step 110): 21 subjects in the index, disciplines an
   assert.match(await page.getByTestId('learning-log').textContent(), /New topic: Test bones/)
   await page.screenshot({ path: `${OUT}/110-learning-desk.png` })
 
-  // Saved as data version 26.
+  // Saved as data version 27.
   const saved = await stored()
-  assert.equal(saved.version, 26)
+  assert.equal(saved.version, 27)
   assert.equal(saved.learning.topics.length, 1)
   assert.equal(saved.learning.sessions.length, 2)
 
@@ -6783,6 +6783,125 @@ await step('Learning center (Step 110): 21 subjects in the index, disciplines an
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     assert.ok(overflow <= 1, `no sideways scrolling (${overflow}px)`)
     await page.screenshot({ path: `${OUT}/110-learning-phone.png` })
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 820 })
+  }
+})
+
+await step('Learning library and notes (Step 111): a textbook with chapters, logging pages, a Blocks note with a definition, the Cornell switch, export, search, phone', async () => {
+  await goTo('Learning')
+  await page.getByTestId('learning-index-library').click()
+  const lib = page.getByTestId('learning-reading')
+  await lib.getByRole('heading', { name: 'Reading library', level: 1 }).waitFor()
+  await lib.getByRole('button', { name: '＋ Source' }).click()
+  const sf = page.getByTestId('learning-source-form')
+  await sf.getByLabel('Title').fill('Test anatomy textbook')
+  await sf.getByLabel('Authors').fill('Testauthor, A.')
+  await sf.getByLabel('Pages').fill('300')
+  await sf.getByLabel('Add a subject').selectOption({ label: 'ANAT · Anatomy' })
+  await sf.getByRole('button', { name: 'Add source' }).click()
+
+  // The source record opens; type its chapters by pasting a list.
+  const src = page.getByTestId('learning-source')
+  await src.getByRole('heading', { name: 'Test anatomy textbook', level: 1 }).waitFor()
+  assert.match(await src.textContent(), /TXT-01/)
+  await page.getByTestId('learning-contents').getByRole('button', { name: '＋ Add chapters' }).click()
+  const cf = page.getByTestId('learning-chapters-form')
+  await cf.getByLabel('Chapter list').fill('1 Test intro 1-100\n2 Test bones chapter 101-200\n3 Test joints 201-300')
+  await cf.getByRole('button', { name: 'Save chapters' }).click()
+  const contents = page.getByTestId('learning-contents')
+  await contents.getByText('Test bones chapter').waitFor()
+  assert.equal(await contents.locator('tbody tr').count(), 3)
+
+  // Log reading to page 150 with 25 minutes: chapter 1 ticks, chapter 2 is current, a study session is added.
+  await src.getByRole('button', { name: 'Log pages' }).click()
+  const rf = page.getByTestId('learning-reading-form')
+  await rf.getByLabel('Now on page').fill('150')
+  assert.match(await rf.textContent(), /150 pages · Ch 2 Test bones chapter/)
+  await rf.getByLabel('Minutes (optional)').fill('25')
+  await rf.getByRole('button', { name: 'Log reading' }).click()
+  await rf.waitFor({ state: 'detached' })
+  assert.equal(await contents.getByLabel('Chapter 1 done').isChecked(), true)
+  assert.equal(await contents.getByLabel('Chapter 2 done').isChecked(), false)
+  assert.match(await src.locator('.lc-strip').textContent(), /50%p\. 150 of 300.*1 \/ 3chapters done.*25 minreading time/)
+  await src.getByRole('tab', { name: /^Reading log/ }).click()
+  await page.getByTestId('learning-reading-log').getByRole('cell', { name: '1–150' }).waitFor()
+
+  // A Blocks note from this source: heading, text with a highlight, a definition.
+  await src.getByRole('button', { name: '＋ Note' }).click()
+  const nf = page.getByTestId('learning-note-form')
+  await nf.getByLabel('Title').fill('Test skull note')
+  await nf.getByRole('button', { name: 'Create note' }).click()
+  const note = page.getByTestId('learning-note')
+  await note.getByLabel('Note title').waitFor()
+  assert.match(await note.textContent(), /N-ANAT-01/)
+  await note.getByLabel('Text', { exact: true }).fill('The skull has ==22 bones==.')
+  await note.getByRole('group', { name: 'Add a block' }).getByRole('button', { name: 'Definition' }).click()
+  await note.getByLabel('Term').fill('Test suture')
+  await note.getByLabel('Definition', { exact: true }).fill('A fibrous joint')
+  await note.getByLabel('Definition page').fill('192')
+  await note.getByText('Saved').waitFor()
+  await note.getByRole('button', { name: 'Done' }).click()
+  await note.locator('mark', { hasText: '22 bones' }).waitFor()
+  assert.match(await page.getByTestId('learning-note-defs').textContent(), /Definitions · 1Test suturep\. 192A fibrous joint/)
+
+  // The Cornell switch adds cues and a summary.
+  await note.getByRole('radio', { name: 'Cornell' }).click()
+  await note.getByRole('button', { name: 'Edit' }).click()
+  const corn = page.getByTestId('learning-cornell')
+  await corn.getByRole('button', { name: '＋ Cue' }).click()
+  await corn.getByLabel('Cue', { exact: true }).fill('How many bones in the skull?')
+  await corn.getByLabel('Summary').fill('Test summary line')
+  await note.getByText('Saved').waitFor()
+  await note.getByRole('button', { name: 'Done' }).click()
+  await corn.getByText('How many bones in the skull?').waitFor()
+  await page.screenshot({ path: `${OUT}/111-learning-note.png` })
+
+  // Export: a printable page of the subject's notes.
+  await note.getByRole('button', { name: 'Export' }).click()
+  const ex = page.getByTestId('learning-export')
+  await ex.getByRole('radio', { name: /All Anatomy notes/ }).click()
+  assert.match(await ex.textContent(), /Study notes.*For study only — not medical advice.*Test skull note.*Test summary line/)
+  assert.equal(await page.locator('#lc-print .lc-pr-note').count(), 1, 'the print copy is ready')
+  await ex.getByRole('button', { name: 'Print / Save as PDF' }).waitFor()
+  await page.keyboard.press('Escape')
+  await ex.waitFor({ state: 'detached' })
+  assert.equal(await page.locator('#lc-print').count(), 0, 'print copy removed when closed')
+
+  // Saved as version 27 with the source, reading and note.
+  const saved = await stored()
+  assert.equal(saved.version, 27)
+  assert.equal(saved.learning.sources.length, 1)
+  assert.equal(saved.learning.sources[0].currentPage, 150)
+  assert.equal(saved.learning.readingLog.length, 1)
+  assert.equal(saved.learning.notes[0].layout, 'cornell')
+  assert.equal(saved.learning.notes[0].cues.length, 1)
+  assert.equal(saved.learning.sessions.at(-1).minutes, 25)
+
+  // The subject's Notes tab lists it; the topic page and search find it.
+  await page.getByTestId('learning-index').locator('.lc-tr-sub', { hasText: 'Anatomy' }).click()
+  await page.getByTestId('learning-subject').getByRole('tab', { name: /^Notes/ }).click()
+  await page.getByTestId('learning-subject-notes').getByRole('button', { name: 'Test skull note' }).waitFor()
+  await page.getByTestId('learning-subject').getByRole('tab', { name: /^Readings/ }).click()
+  await page.getByTestId('learning-subject-readings').getByText('Test anatomy textbook').waitFor()
+  await searchBox().fill('test suture')
+  await searchBox().press('Enter')
+  await page.getByTestId('search-learning').getByTestId('search-hit').first().click()
+  await page.getByTestId('learning-note').waitFor()
+  await page.screenshot({ path: `${OUT}/111-learning-library.png` })
+
+  // Phone: the Reading tab, a row per source, no sideways scrolling.
+  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+  await page.setViewportSize({ width: 390, height: 844 })
+  try {
+    await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
+    await phoneGo(page, 'Learning')
+    await page.getByRole('tab', { name: 'Reading' }).click()
+    await page.getByTestId('learning-reading').getByRole('button', { name: /Test anatomy textbook/ }).first().click()
+    await page.getByTestId('learning-source').waitFor()
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    assert.ok(overflow <= 1, `no sideways scrolling (${overflow}px)`)
+    await page.screenshot({ path: `${OUT}/111-learning-phone.png` })
   } finally {
     await page.setViewportSize({ width: 1280, height: 820 })
   }

@@ -33,7 +33,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 24 = transactions have an id and say where they came from; remembered bank file layouts (Step 102).
 // 25 = the Study page: subjects, decks and flashcards (Step 109).
 // 26 = the Learning & Education Center, Stage 2: subject library, topics, sessions (Step 110).
-export const SCHEMA_VERSION = 26
+// 27 = Learning center Stage 3: reading library (sources, chapters, reading log) and study notes (Step 111).
+export const SCHEMA_VERSION = 27
 
 /** The colour looks you can pick in Settings. Older data gets the default. */
 export const LOOKS = ['wealth', 'navy']
