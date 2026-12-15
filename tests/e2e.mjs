@@ -322,7 +322,7 @@ await step('Delete from inside the edit form', async () => {
 const HUB_FOR = {
   'Financial Dashboard': 'Money', Budget: 'Money', Bills: 'Money', Paychecks: 'Money', 'Which card?': 'Money', Transactions: 'Money', 'Financial Calendar': 'Money', 'Other Financials': 'Money', 'Monthly Report': 'Money',
   Today: 'Planner', Upcoming: 'Planner', Planner: 'Planner', 'Habits & Routines': 'Planner', 'Important Dates': 'Planner', Completed: 'Planner', Notes: 'Planner',
-  Health: 'Life', Travel: 'Life', 'Bucket List': 'Life', Books: 'Life', Recipes: 'Life', Settings: 'Life',
+  Health: 'Life', Travel: 'Life', 'Bucket List': 'Life', Books: 'Life', Recipes: 'Life', Study: 'Life', Settings: 'Life',
 }
 async function phoneGo(pg, label) {
   const hub = HUB_FOR[label]
@@ -1441,7 +1441,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByRole('heading', { name: 'Habits & Routines', level: 1 }).waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 24)
+  assert.equal((await stored()).version, 25)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -2986,7 +2986,7 @@ await step('Travel: finishing a trip with its final cost moves it to Past and sh
 })
 
 await step('Bucket List (its own page under Life): add goals, tick one done (records today), and the numbers update', async () => {
-  assert.deepEqual(await page.getByRole('group', { name: 'Life' }).locator('.nav-item').allTextContents(), ['Health', 'Travel', 'Bucket List', 'Books', 'Recipes', 'Settings'])
+  assert.deepEqual(await page.getByRole('group', { name: 'Life' }).locator('.nav-item').allTextContents(), ['Health', 'Travel', 'Bucket List', 'Books', 'Recipes', 'Study', 'Settings'])
   assert.deepEqual(await page.locator('.finance-tabs button').allTextContents(), ['Trips', 'Places'], 'Travel no longer has a bucket list tab')
   await goTo('Bucket List')
   await page.getByRole('heading', { name: 'Bucket List', level: 1 }).waitFor()
@@ -5803,7 +5803,7 @@ await step('Phone: the Planner, Money and Life hubs list every page; projects ar
   await tab('Money').click()
   assert.deepEqual(await rows(), ['Budget', 'Transactions', 'Bills', 'Paychecks', 'Which card?', 'Financial Calendar', 'Other Financials', 'Monthly Report'], 'no Financial Dashboard on a phone (Step 98)')
   await tab('Life').click()
-  assert.deepEqual(await rows(), ['Health', 'Travel', 'Bucket List', 'Books', 'Recipes', 'Settings'])
+  assert.deepEqual(await rows(), ['Health', 'Travel', 'Bucket List', 'Books', 'Recipes', 'Study', 'Settings'])
   await mobile.screenshot({ path: `${OUT}/70-phone-hub-life.png` })
   const h = await mobile.locator('.hub').evaluate((el) => el.getBoundingClientRect().bottom)
   assert.ok(h < 844 - 60, `the Life hub fits on one screen (ends at ${h})`)
@@ -6546,7 +6546,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 24)
+  assert.equal((await stored()).version, 25)
 
   await goTo('Recipes')
   await page.getByRole('heading', { name: 'Recipes', level: 1 }).waitFor()
@@ -6687,6 +6687,74 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
     await page.setViewportSize({ width: 1280, height: 820 })
   }
   await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+})
+
+await step('Study (Step 109): 8 subject tiles, add a card, review it, import a CSV, a new deck, the phone Life hub row', async () => {
+  await goTo('Study')
+  await page.getByRole('heading', { name: 'Study', level: 1 }).waitFor()
+  assert.equal(await page.getByTestId('study-tile').count(), 8, 'the 8 starting subjects')
+  assert.equal(await page.getByTestId('study-due').textContent(), 'No cards yet')
+  assert.ok(await page.getByTestId('study-review-all').isDisabled())
+
+  // Add one card to Mythology · General.
+  await page.getByRole('button', { name: '＋ Add cards' }).click()
+  const add = page.getByTestId('study-add')
+  await add.getByLabel('Subject · Deck').selectOption({ label: 'Mythology · General' })
+  await add.getByPlaceholder('The question').fill('Test god of the sea')
+  await add.getByPlaceholder('The answer').fill('Test Poseidon')
+  await add.getByRole('button', { name: 'Save', exact: true }).click()
+  await add.waitFor({ state: 'detached' })
+  assert.match(await page.getByTestId('study-due').textContent(), /^1 card due/)
+  await page.getByRole('button', { name: /^Mythology: 1 card, 1 due$/ }).waitFor()
+
+  // Review it: Show answer, then Good; it is no longer due.
+  await page.getByTestId('study-review-all').click()
+  assert.equal(await page.getByTestId('study-count').textContent(), '1 of 1')
+  await page.getByTestId('study-show').click()
+  assert.equal(await page.getByTestId('study-answer').textContent(), 'Test Poseidon')
+  await page.getByRole('group', { name: 'How well did you know it?' }).getByRole('button', { name: /^Good/ }).click()
+  await page.getByTestId('study-finished').waitFor()
+  assert.match(await page.getByTestId('study-finished').textContent(), /1 card reviewed/)
+  await page.getByTestId('study-finished').getByRole('button', { name: 'Back' }).click()
+  await page.getByTestId('study-view').waitFor()
+  assert.equal(await page.getByTestId('study-due').textContent(), 'All caught up')
+  assert.match(await page.getByTestId('study-band').textContent(), /1-day streak/)
+
+  // Import a small CSV: a header row is skipped; a third column names a new deck.
+  await page.getByRole('button', { name: 'Import CSV' }).click()
+  const imp = page.getByTestId('study-import')
+  const csv = 'front,back,deck\nTest bone A,Test answer A,Test bones\nTest bone B,Test answer B,Test bones\n'
+  await imp.getByLabel('Card file').setInputFiles({ name: 'cards.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
+  assert.match(await page.getByTestId('study-import-sum').textContent(), /cards\.csv: 2 cards, in 1 deck named in the file/)
+  await imp.getByLabel(/^Subject/).selectOption({ label: 'Anatomy & Physiology · General' })
+  await imp.getByRole('button', { name: 'Add 2 cards' }).click()
+  await imp.waitFor({ state: 'detached' })
+  await page.getByRole('button', { name: /^Anatomy & Physiology: 2 cards, 2 due$/ }).click()
+
+  // The subject page lists the new deck; make another deck.
+  await page.getByTestId('study-subject').waitFor()
+  assert.match(await page.getByTestId('study-decks').textContent(), /Test bones2 cards/)
+  await page.getByRole('button', { name: '＋ New deck' }).click()
+  await page.getByLabel('New deck name').fill('Test nerves')
+  await page.getByLabel('New deck name').press('Enter')
+  await page.getByTestId('study-deck').filter({ hasText: 'Test nerves' }).waitFor()
+  assert.equal(await page.getByTestId('study-deck').count(), 3)
+  await page.screenshot({ path: `${OUT}/109-study-subject.png` })
+
+  // Phone: the Life hub shows how many cards are due; tiles are 2 across.
+  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+  await page.setViewportSize({ width: 390, height: 844 })
+  try {
+    await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
+    await page.locator('.hub-row', { hasText: '2 cards to study today' }).waitFor()
+    await phoneGo(page, 'Study')
+    await page.getByTestId('study-tiles').waitFor()
+    const [a, b] = await page.getByTestId('study-tile').evaluateAll((els) => els.slice(0, 2).map((e) => e.getBoundingClientRect().top))
+    assert.equal(a, b, 'two tiles side by side')
+    await page.screenshot({ path: `${OUT}/109-study-phone.png` })
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 820 })
+  }
 })
 
 await step('+ New menu (Step 83): seven choices; each opens its page with the add form showing; Esc closes; phone bottom panel', async () => {

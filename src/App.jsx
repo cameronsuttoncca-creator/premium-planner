@@ -10,6 +10,7 @@ import { SearchBox, Sidebar } from './components/Sidebar'
 import { NewMenu } from './components/NewMenu'
 import { BooksView } from './components/Books'
 import { RecipesView } from './components/Recipes'
+import { StudyView } from './components/Study'
 import { CompletedView, TodayView, UpcomingView, SettingsView } from './components/Views'
 import { TaskForm } from './components/TaskForm'
 import { ConfirmDialog } from './components/Modal'
@@ -531,6 +532,7 @@ export default function App() {
               actions={{ add: planner.addBook, edit: planner.editBook, remove: planner.deleteBook, setGoal: planner.setBookGoal }}
             />
           )}
+          {shownView === 'study' && <StudyView key={addKey('study')} startAdding={addReq?.view === 'study'} study={data.study} now={now} update={planner.updateStudy} />}
           {shownView === 'recipes' && (
             <RecipesView
               key={addKey('recipes')}

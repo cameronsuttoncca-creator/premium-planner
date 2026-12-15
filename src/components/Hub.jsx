@@ -70,7 +70,7 @@ export function Hub({ hub, data, today, upcoming = 0, syncOn = false, projects, 
       ? moneyHub({ budget: data.budget, bills: data.bills, paychecks: data.paychecks }, today)
       : hub === 'planner'
         ? plannerHub({ tasks: data.tasks, habits: data.habits, dates: data.dates, notes: data.notes }, today, { upcoming })
-        : lifeHub({ health: data.health, travel: data.travel, books: data.books, recipes: data.recipes }, today, { syncOn })
+        : lifeHub({ health: data.health, travel: data.travel, books: data.books, recipes: data.recipes, study: data.study }, today, { syncOn })
   return (
     <div className="hub" data-testid={`hub-${hub}`}>
       <h1 className="visually-hidden">{HUB_TITLES[hub]}</h1>

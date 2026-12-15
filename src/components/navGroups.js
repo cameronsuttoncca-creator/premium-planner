@@ -1,7 +1,7 @@
 // The app's pages, grouped Money, Planner and Life: used by the sidebar on a computer and by the
 // phone's section hubs (Step 92).
 
-import { BookIcon, CardIcon, ChecklistIcon, RecipeIcon, FlagIcon, ArchiveIcon, CalendarIcon, MoneyCalendarIcon, GaugeIcon, GearIcon, GridIcon, HeartPulseIcon, PlaneIcon, NoteIcon, PaycheckIcon, PencilIcon, ReceiptIcon, StarDateIcon, SunIcon, TargetIcon, TrendIcon, WalletIcon } from './Icons'
+import { BookIcon, StudyIcon, CardIcon, ChecklistIcon, RecipeIcon, FlagIcon, ArchiveIcon, CalendarIcon, MoneyCalendarIcon, GaugeIcon, GearIcon, GridIcon, HeartPulseIcon, PlaneIcon, NoteIcon, PaycheckIcon, PencilIcon, ReceiptIcon, StarDateIcon, SunIcon, TargetIcon, TrendIcon, WalletIcon } from './Icons'
 
 // Step 51: grouped like the Dashboard design: Money, Planner, Life (Settings is in Life).
 // Step 66: the Dashboard is now the Financial Dashboard, first under Money.
@@ -45,6 +45,7 @@ export const GROUPS = [
       { id: 'bucket', label: 'Bucket List', Icon: FlagIcon },
       { id: 'books', label: 'Books', Icon: BookIcon },
       { id: 'recipes', label: 'Recipes', Icon: RecipeIcon },
+      { id: 'study', label: 'Study', Icon: StudyIcon },
       { id: 'settings', label: 'Settings', Icon: GearIcon },
     ],
   },

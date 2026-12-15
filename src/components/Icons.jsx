@@ -273,3 +273,12 @@ export const SyncIcon = (p) => (
     <path d="M20 20v-4h-4" />
   </Icon>
 )
+
+/** Step 109: a flashcard with a second card behind it. */
+export const StudyIcon = (p) => (
+  <Icon {...p}>
+    <rect x="3" y="7" width="14" height="11" rx="2" />
+    <path d="M7 4h12a2 2 0 0 1 2 2v9" />
+    <path d="M7 12.5h6" />
+  </Icon>
+)
