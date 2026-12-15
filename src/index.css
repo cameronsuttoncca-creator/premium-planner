@@ -24745,3 +24745,72 @@ button.rp-check-foot {
     justify-content: center;
   }
 }
+
+/* Step 108.4: the computer Transactions page is a table like Budget's Transactions tab, grouped by day */
+.tx-page-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+.tx-page-filters select {
+  min-width: 150px;
+}
+.tx-page-table .tx-day-row th,
+.tx-page-table .tx-day-row td {
+  background: var(--surface-2);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+.tx-page-table .tx-day-row td.is-in {
+  color: var(--success);
+}
+.tx-page-table .tx-day-row td {
+  text-transform: none;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.tx-page-table .tx-click-row {
+  cursor: pointer;
+}
+.tx-page-table .tx-click-row:hover td {
+  background: var(--accent-soft);
+}
+.tx-page-table .tx-click-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.tx-page-table .is-gold {
+  color: var(--gold, #b08d57);
+  font-weight: 600;
+}
+.tx-page-table tbody + tbody {
+  border-top: 0;
+}
+.tx-page-bar .tx-page-filters {
+  display: flex;
+  flex: 1 1 100%;
+  grid-template-columns: none;
+}
+.tx-page-bar .tx-page-filters select {
+  width: auto;
+  flex: 0 1 200px;
+  min-width: 0;
+}
+.tx-page .tx-card {
+  width: 100%;
+  margin-bottom: 12px;
+}
+.tx-page .tx-page-table {
+  width: 100%;
+}
+@media (min-width: 761px) {
+  .tx-page .tx-days {
+    max-width: none;
+  }
+}

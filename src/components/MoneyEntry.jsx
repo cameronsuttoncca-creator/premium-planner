@@ -7,7 +7,7 @@
 import { useMemo, useState } from 'react'
 import { fromDateKey } from '../lib/dates'
 import { formatMoney } from '../lib/money'
-import { monthOf, addMonths } from '../lib/budget'
+import { monthOf, addMonths, TYPE_LABELS } from '../lib/budget'
 import {
   KINDS,
   accountChoices,
@@ -438,10 +438,19 @@ export function TransactionsView({ budget, settings, today, actions, startAdding
   const [importing, setImporting] = useState(false)
   const [added, setAdded] = useState('')
   const [limit, setLimit] = useState(60)
+  // Step 108.4: Category, Account and Type filters, as on the Budget page's Transactions tab (computer).
+  const [pick, setPick] = useState({ category: '', account: '', type: '' })
 
   const q = query.trim().toLowerCase()
-  const list = budget.transactions.filter(
-    (t) => (span === 'all' || monthOf(t.date) === month) && (!q || [t.description, t.category, t.account, t.notes].some((v) => (v ?? '').toLowerCase().includes(q))),
+  const inSpan = budget.transactions.filter((t) => span === 'all' || monthOf(t.date) === month)
+  const sorted = (values) => [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b))
+  const choices = { category: sorted(inSpan.map((t) => t.category)), account: sorted(inSpan.map((t) => t.account)) }
+  const picked = !narrow && (pick.category || pick.account || pick.type)
+  const list = inSpan.filter(
+    (t) =>
+      (!q || [t.description, t.category, t.account, t.notes].some((v) => (v ?? '').toLowerCase().includes(q))) &&
+      (narrow ||
+        ((!pick.category || t.category === pick.category) && (!pick.account || t.account === pick.account) && (!pick.type || t.type === pick.type))),
   )
   const days = byDay(list)
   let shown = 0
@@ -509,6 +518,39 @@ export function TransactionsView({ budget, settings, today, actions, startAdding
           </div>
         )}
         <input type="search" className="tx-search" placeholder="Search" aria-label="Search transactions" value={query} onChange={(e) => setQuery(e.target.value)} />
+        {!narrow && (
+          <div className="tx-filters tx-page-filters">
+            <select aria-label="Category" value={pick.category} onChange={(e) => setPick((p) => ({ ...p, category: e.target.value }))}>
+              <option value="">All categories</option>
+              {choices.category.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+            <select aria-label="Account" value={pick.account} onChange={(e) => setPick((p) => ({ ...p, account: e.target.value }))}>
+              <option value="">All accounts</option>
+              {choices.account.map((a) => (
+                <option key={a} value={a}>
+                  {a}
+                </option>
+              ))}
+            </select>
+            <select aria-label="Type" value={pick.type} onChange={(e) => setPick((p) => ({ ...p, type: e.target.value }))}>
+              <option value="">All types</option>
+              {Object.entries(TYPE_LABELS).map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            {picked && (
+              <button type="button" className="button button-ghost button-small" onClick={() => setPick({ category: '', account: '', type: '' })}>
+                Clear filters
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {unsorted > 0 && (
@@ -522,11 +564,69 @@ export function TransactionsView({ budget, settings, today, actions, startAdding
 
       {visibleDays.length === 0 ? (
         <p className="empty-state" data-testid="tx-page-empty">
-          {q ? 'Nothing matches.' : span === 'month' ? `No transactions in ${monthLabel(month)} yet.` : 'No transactions yet.'} Tap ＋ Add to add one.
+          {q || picked ? 'Nothing matches.' : span === 'month' ? `No transactions in ${monthLabel(month)} yet.` : 'No transactions yet.'} Tap ＋ Add to add one.
         </p>
       ) : (
         <div className="tx-days">
-          {visibleDays.map((d) => (
+          {!narrow && (
+            <div className="bill-table-wrap tx-card">
+              <table className="bill-table tx-table tx-page-table" data-testid="tx-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Description</th>
+                    <th scope="col">Category</th>
+                    <th scope="col">Account</th>
+                    <th scope="col">Type</th>
+                    <th scope="col" className="num">
+                      Amount
+                    </th>
+                  </tr>
+                </thead>
+                {visibleDays.map((d) => (
+                  <tbody key={d.date} data-testid="tx-day">
+                    <tr className="tx-day-row">
+                      <th scope="colgroup" colSpan={4}>
+                        {dayLabel(d.date)}
+                      </th>
+                      <td className={`num ${d.total > 0 ? 'is-in' : ''}`}>{signed(d.total)}</td>
+                    </tr>
+                    {d.items.map((t) => {
+                      const open = () => setEditing(t)
+                      const sortMe = !t.category && t.type !== 'transfer' && t.amount < 0
+                      return (
+                        <tr
+                          key={t.id}
+                          className="tx-click-row"
+                          data-testid="tx-item"
+                          tabIndex={0}
+                          aria-label={`Change ${t.description || t.category || 'transaction'}`}
+                          onClick={open}
+                          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), open())}
+                        >
+                          <td className="tx-desc-cell">
+                            <span className="tx-desc">{t.description || '—'}</span>
+                            {t.notes && <span className="tx-notes">{t.notes}</span>}
+                          </td>
+                          <td className={`tx-wrap ${sortMe ? 'is-gold' : ''}`}>
+                            {t.type === 'transfer' ? t.category || 'Moved' : t.category || (sortMe ? 'Needs a category' : '—')}
+                            {isMoneyBack(t) && <span className="tx-notes">Money back</span>}
+                          </td>
+                          <td className="tx-wrap muted">{t.account || '—'}</td>
+                          <td>
+                            <span className={`tx-type tx-type-${t.type}`}>{TYPE_LABELS[t.type]}</span>
+                          </td>
+                          <td className="num">
+                            <span className={`tx-amount ${t.amount > 0 ? 'is-in' : ''}`}>{signed(t.amount)}</span>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                ))}
+              </table>
+            </div>
+          )}
+          {narrow && visibleDays.map((d) => (
             <section key={d.date} className="tx-day" data-testid="tx-day">
               <h2 className="tx-day-head">
                 <span>{dayLabel(d.date)}</span>
