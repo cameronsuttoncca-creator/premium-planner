@@ -8,6 +8,8 @@ import { todayKey } from '../lib/dates'
 import { shortDate, longDate, stampDate } from './learningFormat'
 import { Status, Panel, RailSection } from './LearningParts'
 import { LibraryPage, LibraryRail, SourceRecord, SourceRail, NotePage, NoteRail, NoteTable, SubjectNotes, SubjectReadings, SourceForm, ChaptersForm, ReadingForm, NewNoteForm, ExportView } from './LearningLibrary'
+import { CardsPage, CardsRail, ReviewSession, CardForm, FromNotesPage, ImportForm } from './LearningCards'
+import { queue as cardQueue } from '../lib/flashcards'
 import { sourceOf, noteOf, notesFor, saveSource, removeSource, logReading, addNote, removeNote, positionText } from '../lib/learningLibrary'
 import {
   STATUSES,
@@ -87,10 +89,12 @@ export function LearningView({ target, learning, now, update }) {
         ? { kind: target.kind, id: target.id }
         : target?.kind === 'source'
           ? { kind: 'source', id: target.id, tab: 'contents' }
-          : { kind: 'desk' }
+          : target?.kind === 'card' || target?.kind === 'cards'
+            ? { kind: 'cards', tab: target.kind === 'card' ? 'browse' : 'decks' }
+            : { kind: 'desk' }
   const [sel, setSel] = useState(initial)
   const [phoneTab, setPhoneTab] = useState('desk')
-  const [form, setForm] = useState(null)
+  const [form, setForm] = useState(() => (target?.kind === 'card' ? { type: 'card', cardId: target.id } : null))
   const [confirm, setConfirm] = useState(null)
   const [filter, setFilter] = useState('')
   const [tick, setTick] = useState(() => Date.now())
@@ -120,6 +124,9 @@ export function LearningView({ target, learning, now, update }) {
   const openSource = (id, tab = 'contents') => open({ kind: 'source', id, tab })
   const openNote = (id) => open({ kind: 'note', id })
   const openLibrary = () => open({ kind: 'library' })
+  const openCards = (tab = 'decks') => open({ kind: 'cards', tab })
+  const startReview = (deck) => open({ kind: 'review', deck, n: Date.now() })
+  const openFromNotes = (subjectId) => open({ kind: 'fromNotes', subjectId })
   const act = (fn) => update((x) => fn(x))
   const nowDate = now ?? new Date()
 
@@ -174,6 +181,16 @@ export function LearningView({ target, learning, now, update }) {
       />
     )
     rail = <NoteRail l={l} note={note} />
+  } else if (view.kind === 'review') {
+    main = <ReviewSession key={view.n} l={l} deck={view.deck} now={nowDate} paused={!!form || !!confirm} act={act} onEnd={() => openCards()} setForm={setForm} />
+    rail = null
+  } else if (view.kind === 'fromNotes') {
+    main = <FromNotesPage l={l} subjectId={view.subjectId} narrow={narrow} openCards={() => openCards()} openNote={openNote} act={act} />
+    rail = narrow ? null : <CardsRail l={l} now={nowDate} startReview={startReview} openFromNotes={openFromNotes} />
+  } else if (view.kind === 'cards' || (narrow && phoneTab === 'cards')) {
+    const tab = view.kind === 'cards' ? view.tab ?? 'decks' : 'decks'
+    main = <CardsPage l={l} now={nowDate} narrow={narrow} tab={tab} setTab={(t) => (view.kind === 'cards' ? setSel({ ...view, tab: t }) : open({ kind: 'cards', tab: t }))} openDesk={() => open({ kind: 'desk' })} startReview={startReview} setForm={setForm} openFromNotes={openFromNotes} />
+    rail = <CardsRail l={l} now={nowDate} startReview={startReview} openFromNotes={openFromNotes} />
   } else if (view.kind === 'library' || (narrow && phoneTab === 'reading')) {
     main = <LibraryPage l={l} now={nowDate} narrow={narrow} openSource={openSource} openNote={openNote} openDesk={() => open({ kind: 'desk' })} setForm={setForm} />
     rail = narrow ? null : <LibraryRail l={l} now={nowDate} openSource={openSource} openNote={openNote} setForm={setForm} />
@@ -273,6 +290,10 @@ export function LearningView({ target, learning, now, update }) {
           }}
         />
       )}
+      {form?.type === 'card' && (form.cardId ? (l.cards ?? []).some((c) => c.id === form.cardId) : true) && (
+        <CardForm key={form.cardId ?? 'new'} l={l} cardId={form.cardId} subjectId={form.subjectId} topicId={form.topicId} onClose={() => setForm(null)} act={act} setConfirm={setConfirm} />
+      )}
+      {form?.type === 'import' && <ImportForm l={l} onClose={() => setForm(null)} act={act} />}
       {form?.type === 'export' && <ExportView l={l} subjectId={form.subjectId} noteId={form.noteId} onClose={() => setForm(null)} />}
       {confirm && (
         <ConfirmDialog
@@ -290,7 +311,7 @@ export function LearningView({ target, learning, now, update }) {
   )
 
   if (narrow) {
-    const top = view.kind === 'desk' || (view.kind === 'library' && phoneTab === 'reading')
+    const top = view.kind === 'desk' || (view.kind === 'library' && phoneTab === 'reading') || (view.kind === 'cards' && phoneTab === 'cards')
     return (
       <div className="view lc-view lc-phone" data-testid="learning-view">
         {top && (
@@ -301,8 +322,19 @@ export function LearningView({ target, learning, now, update }) {
                 ['desk', 'Desk'],
                 ['library', 'Library'],
                 ['reading', 'Reading'],
+                ['cards', 'Cards'],
               ].map(([id, label]) => (
-                <button key={id} type="button" role="tab" aria-selected={phoneTab === id} className={phoneTab === id ? 'is-on' : ''} onClick={() => setPhoneTab(id)}>
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={phoneTab === id}
+                  className={phoneTab === id ? 'is-on' : ''}
+                  onClick={() => {
+                    setPhoneTab(id)
+                    if (view.kind === 'cards' || view.kind === 'library') setSel({ kind: 'desk' })
+                  }}
+                >
                   {label}
                 </button>
               ))}
@@ -387,6 +419,10 @@ function IndexTree({ l, view, filter, setFilter, open, setForm }) {
       <button type="button" className={`lc-tr lc-tr-desk ${view.kind === 'library' ? 'is-on' : ''}`} onClick={() => open({ kind: 'library' })} data-testid="learning-index-library">
         Reading library
         <span className="lc-tr-c">{(l.sources ?? []).length || '—'}</span>
+      </button>
+      <button type="button" className={`lc-tr lc-tr-desk ${['cards', 'review', 'fromNotes'].includes(view.kind) ? 'is-on' : ''}`} onClick={() => open({ kind: 'cards', tab: 'decks' })} data-testid="learning-index-cards">
+        Flashcards
+        <span className="lc-tr-c">{(l.cards ?? []).length ? `${cardQueue(l, {}, new Date()).length} to do` : '—'}</span>
       </button>
       {(view.kind === 'library' || view.kind === 'source') &&
         (l.sources ?? [])

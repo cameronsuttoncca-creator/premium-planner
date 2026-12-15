@@ -34,7 +34,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 25 = the Study page: subjects, decks and flashcards (Step 109).
 // 26 = the Learning & Education Center, Stage 2: subject library, topics, sessions (Step 110).
 // 27 = Learning center Stage 3: reading library (sources, chapters, reading log) and study notes (Step 111).
-export const SCHEMA_VERSION = 27
+// 28 = Learning center Stage 4a: flashcards with spaced repetition (Step 112).
+export const SCHEMA_VERSION = 28
 
 /** The colour looks you can pick in Settings. Older data gets the default. */
 export const LOOKS = ['wealth', 'navy']

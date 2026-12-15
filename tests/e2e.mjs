@@ -1441,7 +1441,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByRole('heading', { name: 'Habits & Routines', level: 1 }).waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 27)
+  assert.equal((await stored()).version, 28)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -6546,7 +6546,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 27)
+  assert.equal((await stored()).version, 28)
 
   await goTo('Recipes')
   await page.getByRole('heading', { name: 'Recipes', level: 1 }).waitFor()
@@ -6750,9 +6750,9 @@ await step('Learning center (Step 110): 21 subjects in the index, disciplines an
   assert.match(await page.getByTestId('learning-log').textContent(), /New topic: Test bones/)
   await page.screenshot({ path: `${OUT}/110-learning-desk.png` })
 
-  // Saved as data version 27.
+  // Saved as data version 28 (was 27).
   const saved = await stored()
-  assert.equal(saved.version, 27)
+  assert.equal(saved.version, 28)
   assert.equal(saved.learning.topics.length, 1)
   assert.equal(saved.learning.sessions.length, 2)
 
@@ -6868,9 +6868,9 @@ await step('Learning library and notes (Step 111): a textbook with chapters, log
   await ex.waitFor({ state: 'detached' })
   assert.equal(await page.locator('#lc-print').count(), 0, 'print copy removed when closed')
 
-  // Saved as version 27 with the source, reading and note.
+  // Saved as version 28 with the source, reading and note.
   const saved = await stored()
-  assert.equal(saved.version, 27)
+  assert.equal(saved.version, 28)
   assert.equal(saved.learning.sources.length, 1)
   assert.equal(saved.learning.sources[0].currentPage, 150)
   assert.equal(saved.learning.readingLog.length, 1)
@@ -6902,6 +6902,112 @@ await step('Learning library and notes (Step 111): a textbook with chapters, log
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     assert.ok(overflow <= 1, `no sideways scrolling (${overflow}px)`)
     await page.screenshot({ path: `${OUT}/111-learning-phone.png` })
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 820 })
+  }
+})
+
+await step('Flashcards (Step 112): basic and cloze cards, cards from notes, Anki/Quizlet import, a review with keys and grades, search, phone', async () => {
+  await goTo('Learning')
+  await page.getByTestId('learning-index-cards').click()
+  const fc = page.getByTestId('learning-cards')
+  await fc.getByRole('heading', { name: 'Flashcards', level: 1 }).waitFor()
+
+  // A basic card, then a cloze card with two blanks (two cards).
+  await fc.getByRole('button', { name: '＋ Card' }).click()
+  let cf = page.getByTestId('learning-card-form')
+  await cf.getByLabel('Front').fill('Test flash front')
+  await cf.getByLabel('Back').fill('Test flash back')
+  await cf.getByLabel('Subject', { exact: true }).selectOption({ label: 'Anatomy' })
+  await cf.getByRole('button', { name: 'Add card' }).click()
+  await cf.waitFor({ state: 'detached' })
+  await fc.getByRole('button', { name: '＋ Card' }).click()
+  cf = page.getByTestId('learning-card-form')
+  await cf.getByRole('radio', { name: 'Cloze' }).click()
+  await cf.getByLabel('Text with blanks').fill('Test {{alpha}} joins test {{beta}}.')
+  assert.match(await cf.textContent(), /2 blanks → 2 cards/)
+  await cf.getByLabel('Subject', { exact: true }).selectOption({ label: 'Anatomy' })
+  await cf.getByRole('button', { name: 'Add card' }).click()
+  await cf.waitFor({ state: 'detached' })
+  assert.equal((await stored()).learning.cards.length, 3)
+
+  // From notes: the Step 111 note's definition, highlight and Cornell cue (which needs an answer).
+  await fc.getByRole('button', { name: 'From notes' }).click()
+  const fn = page.getByTestId('learning-from-notes')
+  await fn.getByLabel('Subject').selectOption({ label: 'Anatomy' })
+  assert.match(await fn.textContent(), /DefinitionN-ANAT-01Test suture/)
+  assert.match(await fn.textContent(), /Highlight/)
+  await fn.getByLabel('Answer for How many bones in the skull?').fill('22')
+  const before = (await stored()).learning.cards.length
+  await fn.getByRole('button', { name: /^Add \d+ cards?$/ }).click()
+  await fn.getByText(/added to your decks/).waitFor()
+  const fromNotes = (await stored()).learning.cards.filter((c) => c.origin)
+  assert.ok(fromNotes.length >= 3, `cards made from notes (${fromNotes.length})`)
+  assert.ok(fromNotes.some((c) => c.front === 'How many bones in the skull?' && c.back === '22'))
+  assert.ok(fromNotes.some((c) => c.type === 'cloze' && c.front.includes('{{22 bones}}')))
+  assert.equal(await fn.getByLabel('Answer for How many bones in the skull?').count(), 0, 'made cards leave the list')
+  const afterNotes = before + fromNotes.length
+
+  // Import a Quizlet-style export (tab between term and definition).
+  await page.getByTestId('learning-index-cards').click()
+  await fc.getByRole('button', { name: 'Import' }).click()
+  const im = page.getByTestId('learning-import-form')
+  await im.getByLabel('Cards to import').fill('Test imp one\tuno\nTest imp two\tdos')
+  await im.getByLabel('Subject', { exact: true }).selectOption({ label: 'Anatomy' })
+  assert.match(await page.getByTestId('learning-import-preview').textContent(), /2 cards found/)
+  await im.getByRole('button', { name: 'Import 2 cards' }).click()
+  await im.waitFor({ state: 'detached' })
+  const total = afterNotes + 2
+  assert.equal((await stored()).learning.cards.length, total)
+  await page.screenshot({ path: `${OUT}/112-cards.png` })
+
+  // Review everything: Space shows the answer, 1 = Again (comes back this session), then Good.
+  await page.getByTestId('learning-queue').getByRole('button', { name: 'Start review' }).click()
+  const rv = page.getByTestId('learning-review')
+  await rv.waitFor()
+  assert.match(await rv.textContent(), new RegExp(`card 1 of ${total}`))
+  await page.keyboard.press('Space')
+  await rv.getByRole('group', { name: 'How well did you remember?' }).waitFor()
+  await page.screenshot({ path: `${OUT}/112-review.png` })
+  await page.keyboard.press('1')
+  await rv.getByText(new RegExp(`card 2 of ${total + 1}`)).waitFor()
+  for (let i = 0; i < total + 5 && (await rv.count()); i++) {
+    await rv.getByRole('button', { name: /^Show answer/ }).click()
+    await rv.getByRole('button', { name: /^Good/ }).click()
+  }
+  const done = page.getByTestId('learning-review-done')
+  await done.getByRole('heading', { name: 'Session complete' }).waitFor()
+  assert.match(await done.textContent(), new RegExp(`${total + 1}answers`))
+  let saved = await stored()
+  assert.ok(saved.learning.cards.every((c) => c.state === 'review' && c.due && c.reps >= 1), 'every card graded and scheduled')
+  assert.ok(saved.learning.cards.some((c) => c.history.map((h) => h.grade).join() === 'again,good'))
+  await done.getByRole('button', { name: 'Back to flashcards' }).click()
+  assert.match(await fc.locator('.lc-strip').textContent(), new RegExp(`0in today's queue.*${total + 1}reviewed today`))
+
+  // Search finds a card and opens it to edit.
+  await searchBox().fill('test imp one')
+  await searchBox().press('Enter')
+  await page.getByTestId('search-learning').getByTestId('search-hit').first().click()
+  cf = page.getByTestId('learning-card-form')
+  assert.equal(await cf.getByLabel('Back').inputValue(), 'uno')
+  await cf.getByLabel('Back').fill('uno!')
+  await cf.getByRole('button', { name: 'Save' }).click()
+  await cf.waitFor({ state: 'detached' })
+  saved = await stored()
+  assert.equal(saved.version, 28)
+  assert.equal(saved.learning.cards.find((c) => c.front === 'Test imp one').back, 'uno!')
+
+  // Phone: the Cards tab, decks as rows, no sideways scrolling.
+  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+  await page.setViewportSize({ width: 390, height: 844 })
+  try {
+    await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
+    await phoneGo(page, 'Learning')
+    await page.getByRole('tab', { name: 'Cards' }).click()
+    await page.getByTestId('learning-cards').getByText('Anatomy').first().waitFor()
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    assert.ok(overflow <= 1, `no sideways scrolling (${overflow}px)`)
+    await page.screenshot({ path: `${OUT}/112-cards-phone.png` })
   } finally {
     await page.setViewportSize({ width: 1280, height: 820 })
   }
