@@ -35,7 +35,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 26 = the Learning & Education Center, Stage 2: subject library, topics, sessions (Step 110).
 // 27 = Learning center Stage 3: reading library (sources, chapters, reading log) and study notes (Step 111).
 // 28 = Learning center Stage 4a: flashcards with spaced repetition (Step 112).
-export const SCHEMA_VERSION = 28
+// 29 = Learning center Stage 4b: question bank, saved exams, attempts and results (Step 113).
+export const SCHEMA_VERSION = 29
 
 /** The colour looks you can pick in Settings. Older data gets the default. */
 export const LOOKS = ['wealth', 'navy']

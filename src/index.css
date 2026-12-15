@@ -26892,3 +26892,416 @@ input.lc-nb-h3 {
 .lc-fc-sug .lc-inp {
   width: 100%;
 }
+
+/* ---------- Step 113: Learning center Stage 4b — exams ---------- */
+.lc-ex-tag {
+  display: inline-block;
+  font: 600 9.5px var(--lc-mono);
+  letter-spacing: 0.04em;
+  border: 1px solid var(--lc-rule);
+  padding: 0 4px;
+  color: var(--text-muted);
+  vertical-align: 1px;
+}
+.lc-ex-ok {
+  color: var(--success, #2e7d4f);
+}
+.lc-ex-bad {
+  color: var(--danger, #b42318);
+}
+.lc-ex-resume {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid var(--lc-rule);
+  border-left: 3px solid var(--gold, var(--accent));
+  background: var(--lc-panel);
+  padding: 8px 12px;
+  margin-bottom: 12px;
+}
+
+/* builder */
+.lc-ex-b {
+  display: flex;
+  flex-direction: column;
+}
+.lc-ex-row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--lc-hair);
+}
+.lc-ex-k {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding-top: 3px;
+}
+.lc-ex-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+}
+.lc-ex-chk {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  font-size: 13px;
+  cursor: pointer;
+}
+.lc-ex-num {
+  width: 72px;
+}
+.lc-ex-go {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  padding-top: 10px;
+  flex-wrap: wrap;
+}
+.lc-ex-row .lc-seg button {
+  font-size: 12px;
+  padding: 5px 10px;
+}
+.lc-ex-pass {
+  stroke: var(--gold, var(--accent));
+  stroke-dasharray: 4 3;
+}
+.lc-ex-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+}
+.lc-ex-dot {
+  fill: var(--accent);
+}
+.lc-ex-acts {
+  white-space: nowrap;
+}
+.lc-ex-acts > * + * {
+  margin-left: 12px;
+}
+.lc-ex-last {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  border: 0;
+  background: none;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  color: var(--text);
+}
+.lc-ex-last b {
+  font: 600 40px/1 var(--lc-serif);
+}
+.lc-ex-last small {
+  font-size: 16px;
+}
+
+/* taking an exam */
+.lc-ex-att {
+  max-width: 820px;
+  margin: 0 auto;
+  width: 100%;
+}
+.lc-ex-att-g {
+  max-width: 1100px;
+}
+.lc-ex-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+}
+.lc-ex-head .lc-ex-k {
+  font: 600 10.5px var(--lc-mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.lc-ex-head h1 {
+  font: 400 22px var(--lc-serif);
+  margin: 2px 0 0;
+}
+.lc-ex-time {
+  text-align: right;
+}
+.lc-ex-time b {
+  display: block;
+  font: 600 28px/1 var(--lc-mono);
+  font-variant-numeric: tabular-nums;
+}
+.lc-ex-time span {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.lc-ex-time.is-low b {
+  color: var(--danger, #b42318);
+}
+.lc-ex-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.lc-ex-att-g .lc-ex-body {
+  grid-template-columns: minmax(0, 1fr) 250px;
+  align-items: start;
+}
+.lc-ex-meta {
+  margin-bottom: 6px;
+}
+.lc-ex-prompt {
+  font: 400 19px/1.45 var(--lc-serif);
+  margin-bottom: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.lc-ex-sm {
+  font-size: 16px;
+  margin: 2px 0 8px;
+}
+.lc-ex-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lc-ex-ch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  border: 1px solid var(--lc-rule);
+  background: var(--lc-panel);
+  color: var(--text);
+  padding: 11px 14px;
+  font: 400 16px var(--lc-serif);
+  cursor: pointer;
+}
+.lc-ex-ch:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.lc-ex-ch.is-on {
+  border: 2px solid var(--accent);
+  border-left-width: 4px;
+  padding: 10px 13px 10px 11px;
+}
+.lc-ex-ch.is-right {
+  border-color: var(--success, #2e7d4f);
+  background: color-mix(in srgb, var(--success, #2e7d4f) 9%, var(--lc-panel));
+}
+.lc-ex-ch.is-wrong {
+  border-color: var(--danger, #b42318);
+  background: color-mix(in srgb, var(--danger, #b42318) 8%, var(--lc-panel));
+}
+.lc-ex-ch:disabled {
+  cursor: default;
+}
+.lc-ex-l {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border: 1px solid var(--lc-rule);
+  font: 600 10px var(--lc-mono);
+}
+.lc-ex-ch.is-on .lc-ex-l {
+  background: var(--accent);
+  color: var(--surface, #fff);
+  border-color: var(--accent);
+}
+.lc-ex-calc {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 16px var(--lc-mono);
+}
+.lc-ex-calc input {
+  max-width: 200px;
+  font: 600 18px var(--lc-mono);
+}
+.lc-ex-short {
+  width: 100%;
+  font-size: 15px;
+}
+.lc-ex-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 14px;
+}
+.lc-ex-nav .is-on {
+  border-color: var(--gold, var(--accent));
+  color: var(--gold, var(--accent));
+}
+.lc-ex-help {
+  margin-top: 14px;
+}
+.lc-ex-fb {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--lc-rule);
+  background: var(--surface-2);
+}
+.lc-ex-exp {
+  margin: 6px 0 0;
+  font-size: 14px;
+}
+.lc-ex-model {
+  margin-bottom: 8px;
+}
+.lc-ex-markbtns {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.lc-ex-navi {
+  border: 1px solid var(--lc-rule);
+  background: var(--lc-panel);
+}
+.lc-ex-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(30px, 1fr));
+  gap: 5px;
+  padding: 10px;
+}
+.lc-ex-grid button {
+  height: 30px;
+  border: 1px solid var(--lc-rule);
+  background: var(--lc-panel);
+  color: var(--text);
+  font: 600 12px var(--lc-mono);
+  cursor: pointer;
+  position: relative;
+}
+.lc-ex-grid button.is-ans {
+  background: var(--accent);
+  color: var(--surface, #fff);
+  border-color: var(--accent);
+}
+.lc-ex-grid button.is-flag {
+  box-shadow: inset 0 -3px 0 var(--gold, #b08d57);
+}
+.lc-ex-grid button.is-cur {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+.lc-ex-navi-ft {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 10px 10px;
+}
+
+/* marking and results */
+.lc-ex-mk {
+  margin-bottom: 10px;
+}
+.lc-ex-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 6px 0 10px;
+}
+.lc-ex-pair p {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+}
+.lc-ex-rc {
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  align-items: start;
+}
+.lc-ex-miss {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--lc-hair);
+}
+.lc-ex-miss:last-child {
+  border-bottom: 0;
+}
+.lc-ex-yours,
+.lc-ex-right {
+  padding: 6px 10px;
+  margin: 4px 0;
+  font-size: 14px;
+  border: 1px solid;
+}
+.lc-ex-yours {
+  border-color: var(--danger, #b42318);
+  background: color-mix(in srgb, var(--danger, #b42318) 6%, transparent);
+}
+.lc-ex-right {
+  border-color: var(--success, #2e7d4f);
+  background: color-mix(in srgb, var(--success, #2e7d4f) 7%, transparent);
+}
+.lc-ex-res .lc-ttl {
+  flex-wrap: wrap;
+}
+.lc-ex-res .lc-ttl > div:first-child {
+  flex: 1 1 auto;
+  min-width: min(320px, 100%);
+}
+.lc-ex-tb {
+  width: 80px;
+}
+
+/* question form */
+.lc-ex-fs {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lc-ex-chrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lc-ex-chrow input[type='text'] {
+  flex: 1;
+}
+.field-row.lc-ex-3 {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+
+@media (max-width: 760px) {
+  .lc-ex-row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .lc-ex-row .lc-seg {
+    flex-wrap: wrap;
+  }
+  .lc-ex-pair,
+  .field-row.lc-ex-3 {
+    grid-template-columns: 1fr;
+  }
+  .lc-ex-ch {
+    padding: 13px 12px;
+  }
+  .lc-ex-head h1 {
+    font-size: 19px;
+  }
+  .lc-ex-time b {
+    font-size: 20px;
+  }
+}
+.lc-ex-plist .lc-prow-2 {
+  padding-left: 0;
+  align-items: baseline;
+}
+.lc-ex-more {
+  display: block;
+  padding: 10px 2px;
+}
+.lc-ex-res .lc-tbl th:last-child,
+.lc-ex-res .lc-tbl td:last-child {
+  padding-right: 12px;
+}

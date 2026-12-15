@@ -1441,7 +1441,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByRole('heading', { name: 'Habits & Routines', level: 1 }).waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 28)
+  assert.equal((await stored()).version, 29)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -6546,7 +6546,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 28)
+  assert.equal((await stored()).version, 29)
 
   await goTo('Recipes')
   await page.getByRole('heading', { name: 'Recipes', level: 1 }).waitFor()
@@ -6750,9 +6750,9 @@ await step('Learning center (Step 110): 21 subjects in the index, disciplines an
   assert.match(await page.getByTestId('learning-log').textContent(), /New topic: Test bones/)
   await page.screenshot({ path: `${OUT}/110-learning-desk.png` })
 
-  // Saved as data version 28 (was 27).
+  // Saved as data version 29.
   const saved = await stored()
-  assert.equal(saved.version, 28)
+  assert.equal(saved.version, 29)
   assert.equal(saved.learning.topics.length, 1)
   assert.equal(saved.learning.sessions.length, 2)
 
@@ -6868,9 +6868,9 @@ await step('Learning library and notes (Step 111): a textbook with chapters, log
   await ex.waitFor({ state: 'detached' })
   assert.equal(await page.locator('#lc-print').count(), 0, 'print copy removed when closed')
 
-  // Saved as version 28 with the source, reading and note.
+  // Saved as version 29 with the source, reading and note.
   const saved = await stored()
-  assert.equal(saved.version, 28)
+  assert.equal(saved.version, 29)
   assert.equal(saved.learning.sources.length, 1)
   assert.equal(saved.learning.sources[0].currentPage, 150)
   assert.equal(saved.learning.readingLog.length, 1)
@@ -6994,7 +6994,7 @@ await step('Flashcards (Step 112): basic and cloze cards, cards from notes, Anki
   await cf.getByRole('button', { name: 'Save' }).click()
   await cf.waitFor({ state: 'detached' })
   saved = await stored()
-  assert.equal(saved.version, 28)
+  assert.equal(saved.version, 29)
   assert.equal(saved.learning.cards.find((c) => c.front === 'Test imp one').back, 'uno!')
 
   // Phone: the Cards tab, decks as rows, no sideways scrolling.
@@ -7008,6 +7008,137 @@ await step('Flashcards (Step 112): basic and cloze cards, cards from notes, Anki
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     assert.ok(overflow <= 1, `no sideways scrolling (${overflow}px)`)
     await page.screenshot({ path: `${OUT}/112-cards-phone.png` })
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 820 })
+  }
+})
+
+await step('Exams (Step 113): four question types, build and save an exam, take it with a flag, mark a short answer, results, cards from misses, practice mode, search, phone', async () => {
+  await goTo('Learning')
+  await page.getByTestId('learning-index-exams').click()
+  const ex = page.getByTestId('learning-exams')
+  await ex.getByRole('heading', { name: 'Exams', level: 1 }).waitFor()
+
+  // Four questions, one of each type, all in Anatomy.
+  const addQ = async (type, fill) => {
+    await ex.getByRole('button', { name: '＋ Question' }).click()
+    const qf = page.getByTestId('learning-question-form')
+    await qf.getByRole('radio', { name: type }).click()
+    await fill(qf)
+    await qf.getByLabel('Subject', { exact: true }).selectOption({ label: 'Anatomy' })
+    await qf.getByRole('button', { name: 'Add question' }).click()
+    await qf.waitFor({ state: 'detached' })
+  }
+  await addQ('Multiple choice', async (qf) => {
+    await qf.getByLabel('Question', { exact: true }).fill('Test exam bones in the adult skeleton?')
+    await qf.getByLabel('Choice A', { exact: true }).fill('206')
+    await qf.getByLabel('Choice B', { exact: true }).fill('208')
+    await qf.getByLabel('Choice C', { exact: true }).fill('210')
+    await qf.getByLabel('Choice A is right').check()
+    await qf.getByLabel('Explanation').fill('Test exam: many bones fuse.')
+  })
+  await addQ('True / false', async (qf) => {
+    await qf.getByLabel('Question', { exact: true }).fill('Test exam the patella is a sesamoid bone.')
+    await qf.getByRole('radiogroup', { name: 'The statement is' }).getByRole('radio', { name: 'True' }).click()
+  })
+  await addQ('Short answer', async (qf) => {
+    await qf.getByLabel('Question', { exact: true }).fill('Test exam name a heart chamber.')
+    await qf.getByLabel('Model answer').fill('Left atrium')
+  })
+  await addQ('Calculation', async (qf) => {
+    await qf.getByLabel('Question', { exact: true }).fill('Test exam what is 2 × 2.5?')
+    await qf.getByLabel('Answer', { exact: true }).fill('5')
+    await qf.getByLabel('Unit').fill('units')
+  })
+  let saved = await stored()
+  assert.deepEqual(saved.learning.questions.map((q) => q.code), ['Q-ANAT-001', 'Q-ANAT-002', 'Q-ANAT-003', 'Q-ANAT-004'])
+  assert.equal(saved.learning.questions[0].answer, 0)
+  assert.match(await page.getByTestId('learning-bank').textContent(), /4 of 4/)
+
+  // Build an exam (in order, no time limit) and save it.
+  const bd = page.getByTestId('learning-builder')
+  await bd.getByLabel('Anatomy', { exact: true }).check()
+  await bd.getByLabel('Number of questions').fill('4')
+  await bd.getByLabel('Shuffle questions and choices').uncheck()
+  await bd.getByLabel('Exam name').fill('Test exam one')
+  await bd.getByRole('button', { name: 'Save exam' }).click()
+  saved = await stored()
+  assert.equal(saved.learning.exams.length, 1)
+  assert.equal(saved.learning.exams[0].name, 'Test exam one')
+  await ex.getByRole('tab', { name: /Saved exams/ }).click()
+  await page.getByTestId('learning-saved-exams').getByRole('button', { name: 'Start Test exam one' }).click()
+
+  // Take it: MCQ right, T/F wrong, short typed (marked right later), calculation right; flag one.
+  const at = page.getByTestId('learning-attempt')
+  await at.waitFor()
+  const answers = []
+  for (let i = 0; i < 4; i++) {
+    const text = await at.locator('.lc-ex-prompt').textContent()
+    if (/bones/.test(text)) await at.getByRole('radio', { name: /206$/ }).click()
+    else if (/patella/.test(text)) {
+      await at.getByRole('radio', { name: /False$/ }).click()
+      await at.getByRole('button', { name: /Flag for review/ }).click()
+    } else if (/heart/.test(text)) await at.getByLabel('Your answer').fill('left atrium')
+    else await at.getByLabel('Your answer').fill('5')
+    answers.push(text)
+    if (i < 3) await at.getByRole('button', { name: 'Next ›' }).click()
+  }
+  assert.match(await page.getByTestId('learning-navigator').textContent(), /4 answered · 1 flagged/)
+  await page.screenshot({ path: `${OUT}/113-attempt.png` })
+  assert.ok((await stored()).learning.attempt, 'the attempt is saved while you take it')
+  await page.getByTestId('learning-navigator').getByRole('button', { name: 'Finish exam' }).click()
+
+  // The short answer needs marking.
+  const mk = page.getByTestId('learning-marking')
+  await mk.getByRole('radiogroup', { name: /Mark question/ }).getByRole('radio', { name: /Right/ }).click()
+  await mk.getByRole('button', { name: 'See results' }).click()
+  const rs = page.getByTestId('learning-result')
+  await rs.getByRole('heading', { name: 'Test exam one — 75%' }).waitFor()
+  assert.match(await rs.textContent(), /3 of 4 correct/)
+  assert.match(await page.getByTestId('learning-missed').textContent(), /patella.*Your answer: False.*Answer: True/)
+  assert.match(await page.getByTestId('learning-by-topic').textContent(), /3\/4/)
+  await page.screenshot({ path: `${OUT}/113-result.png` })
+  saved = await stored()
+  assert.equal(saved.learning.attempt, null)
+  assert.equal(saved.learning.results.length, 1)
+  assert.equal(saved.learning.results[0].items.length, 4)
+
+  // One flashcard from the miss; then practise the missed question with instant feedback.
+  const cardsBefore = saved.learning.cards.length
+  await rs.getByRole('button', { name: 'Make 1 flashcard from misses' }).click()
+  saved = await stored()
+  assert.equal(saved.learning.cards.length, cardsBefore + 1)
+  assert.equal(saved.learning.cards.at(-1).front, 'Test exam the patella is a sesamoid bone.')
+  await rs.getByRole('button', { name: 'Practise the 1 missed' }).click()
+  await at.getByRole('radio', { name: /True$/ }).click()
+  await at.getByRole('button', { name: 'Check', exact: true }).click()
+  assert.match(await page.getByTestId('learning-feedback').textContent(), /Right/)
+  await page.getByTestId('learning-navigator').getByRole('button', { name: 'Finish practice' }).click()
+  await rs.getByRole('heading', { name: 'Test exam one — missed — 100%' }).waitFor()
+
+  // Search opens a question to edit.
+  await searchBox().fill('test exam heart chamber')
+  await searchBox().press('Enter')
+  await page.getByTestId('search-learning').getByTestId('search-hit').first().click()
+  const qf = page.getByTestId('learning-question-form')
+  assert.equal(await qf.getByLabel('Model answer').inputValue(), 'Left atrium')
+  await qf.getByRole('button', { name: 'Save', exact: true }).click()
+  await qf.waitFor({ state: 'detached' })
+  saved = await stored()
+  assert.equal(saved.version, 29)
+  assert.equal(saved.learning.results.length, 2)
+
+  // Phone: the Exams tab, rows not tables, no sideways scrolling.
+  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+  await page.setViewportSize({ width: 390, height: 844 })
+  try {
+    await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
+    await phoneGo(page, 'Learning')
+    await page.getByRole('tab', { name: 'Exams' }).click()
+    await page.getByTestId('learning-exams').getByText('Test exam bones in the adult skeleton?').waitFor()
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    assert.ok(overflow <= 1, `no sideways scrolling (${overflow}px)`)
+    await page.screenshot({ path: `${OUT}/113-exams-phone.png` })
   } finally {
     await page.setViewportSize({ width: 1280, height: 820 })
   }
