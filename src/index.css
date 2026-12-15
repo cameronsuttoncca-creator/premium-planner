@@ -24814,3 +24814,166 @@ button.rp-check-foot {
     max-width: none;
   }
 }
+
+/* Step 108.5 (TF1): the add/change transaction window as a clean form */
+.txf.is-tf1 {
+  gap: 0;
+}
+.txf-kinds4 {
+  display: flex;
+  background: var(--surface-2);
+  border-radius: 12px;
+  padding: 3px;
+  margin-bottom: 14px;
+}
+.txf-kinds4 label {
+  flex: 1;
+  text-align: center;
+  padding: 8px 2px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.txf-kinds4 label.is-selected {
+  background: var(--navy, #14213d);
+  color: #fff;
+}
+.txf-kinds4 input,
+.txf-dir input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.txf-kinds4 label:has(input:focus-visible),
+.txf-dir label:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.txf.is-tf1 .txf-amount,
+.txf.is-tf1 .txf-amount-field {
+  margin: 2px 0 0;
+}
+.txf.is-tf1 .txf-amount-field input {
+  border-bottom-color: transparent;
+  width: 210px;
+  font-size: 40px;
+  background: transparent;
+}
+.txf.is-tf1 .txf-amount-field input:focus {
+  border-bottom-color: var(--gold);
+}
+.txf-hint1 {
+  margin: 2px 0 12px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted);
+  min-height: 1em;
+}
+.txf-field {
+  display: block;
+  margin-bottom: 12px;
+}
+.txf-field > span,
+.txf-field > label > span {
+  display: block;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text-muted);
+  margin-bottom: 5px;
+}
+.txf-field input,
+.txf-field select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  min-width: 0;
+}
+.txf-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.txf-quick {
+  display: flex;
+  gap: 6px;
+  margin-top: 7px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.txf-quick button {
+  flex: none;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 4px 11px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.txf-quick button.is-on {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #fff;
+}
+.txf-dir {
+  display: flex;
+  gap: 6px;
+  margin: -4px 0 12px;
+}
+.txf-dir label {
+  flex: 1;
+  text-align: center;
+  padding: 7px 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.txf-dir label.is-selected {
+  border-color: var(--navy, #14213d);
+  color: var(--text);
+  background: var(--surface-2);
+}
+.txf.is-tf1 .txf-add-note {
+  align-self: flex-start;
+  margin: 0 0 12px;
+  color: var(--gold-text, #86672f);
+  font-weight: 650;
+}
+.txf.is-tf1 .txf-pad {
+  margin-bottom: 12px;
+}
+.txf.is-tf1 .txf-actions {
+  align-items: center;
+  gap: 12px;
+}
+.txf.is-tf1 .txf-actions .txf-save {
+  flex: 1;
+}
+.txf.is-tf1 .txf-delete {
+  color: var(--danger, #b4232f);
+  font-weight: 650;
+  padding: 0 4px;
+}
+.txf.is-tf1 .txf-amount-field input {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0 2px;
+}
+.txf.is-tf1 .txf-amount-field input:focus {
+  border-bottom-color: var(--gold);
+}

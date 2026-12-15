@@ -51,9 +51,6 @@ export function TransactionForm({ budget, tx = null, today, onSave, onDelete, on
   const [sure, setSure] = useState(false)
   const value = Number(amount) || 0
   const choices = categoryChoices(budget, type, today)
-  const chips = choices.slice(0, 6)
-  if (category && !chips.some((c) => c.toLowerCase() === category.toLowerCase())) chips.unshift(category)
-  const rest = choices.filter((c) => !chips.includes(c))
 
   // Typing a place used before fills its category (and account) if they're still empty.
   const guess = () => {
@@ -68,55 +65,40 @@ export function TransactionForm({ budget, tx = null, today, onSave, onDelete, on
     onSave({ type: tx?.type === 'bill' && type === 'expense' ? 'bill' : type, back: (type === 'expense' || type === 'transfer') && back, amount: value, description, category, account, date, notes })
   }
 
+  // Step 108.5 (TF1): one row picks the kind; "Money back" is an expense that comes back.
+  const kind = type === 'expense' && back ? 'back' : type
+  const pickKind = (k) => {
+    if (k === 'back') {
+      setType('expense')
+      setBack(true)
+    } else {
+      if (k !== type && (k === 'transfer' || type === 'transfer')) setCategory('')
+      setType(k)
+      setBack(k === 'transfer' ? back && type === 'transfer' : false)
+    }
+  }
+  const quick = choices.slice(0, 4)
+  if (category && !quick.some((c) => c.toLowerCase() === category.toLowerCase()) && quick.length) quick[quick.length - 1] = category
+  const moveKinds = [...new Set([...TRANSFER_KINDS, ...(type === 'transfer' && category ? [category] : [])])]
+  const hint =
+    kind === 'transfer' ? 'Between your own accounts · not counted as spending or income' : kind === 'back' ? 'A refund or pay-back · takes this much off what you spent' : ''
+
   return (
-    <Modal title={tx ? 'Change transaction' : 'Add a transaction'} onClose={onClose} labelledBy="tx-form-title" width={460}>
-      <form className="txf" onSubmit={save} data-testid="tx-form">
-        <div className="look-pills txf-kinds" role="radiogroup" aria-label="Kind">
-          {KINDS.map((k) => (
-            <label key={k.id} className={`look-pill ${type === k.id ? 'is-selected' : ''}`}>
-              <input type="radio" name="tx-kind" checked={type === k.id} onChange={() => setType(k.id)} />
-              {k.label}
+    <Modal title={tx ? 'Change transaction' : 'Add a transaction'} onClose={onClose} labelledBy="tx-form-title" width={480}>
+      <form className="txf is-tf1" onSubmit={save} data-testid="tx-form">
+        <div className="txf-kinds4" role="radiogroup" aria-label="Kind">
+          {[
+            ['expense', 'Spent'],
+            ['back', 'Money back'],
+            ['income', 'Came in'],
+            ['transfer', 'Moved'],
+          ].map(([id, label]) => (
+            <label key={id} className={kind === id ? 'is-selected' : ''}>
+              <input type="radio" name="tx-kind" checked={kind === id} onChange={() => pickKind(id)} />
+              {label}
             </label>
           ))}
         </div>
-
-        {type === 'expense' && (
-          <div className="segmented txf-back" role="radiogroup" aria-label="Spent or money back" data-testid="tx-back">
-            {[
-              [false, 'Spent'],
-              [true, 'Money back'],
-            ].map(([v, label]) => (
-              <label key={label} className={`segment ${back === v ? 'is-selected' : ''}`}>
-                <input type="radio" name="tx-back" checked={back === v} onChange={() => setBack(v)} />
-                {label}
-              </label>
-            ))}
-          </div>
-        )}
-        {type === 'transfer' && (
-          <>
-            <div className="segmented txf-back" role="radiogroup" aria-label="Out of or into this account" data-testid="tx-direction">
-              {[
-                [false, 'Out of this account'],
-                [true, 'Into this account'],
-              ].map(([v, label]) => (
-                <label key={label} className={`segment ${back === v ? 'is-selected' : ''}`}>
-                  <input type="radio" name="tx-direction" checked={back === v} onChange={() => setBack(v)} />
-                  {label}
-                </label>
-              ))}
-            </div>
-            <div className="txf-chips" role="group" aria-label="What kind of move">
-              {[...new Set([...TRANSFER_KINDS, ...(category ? [category] : [])])].map((c) => (
-                <button key={c} type="button" className={`txf-chip ${category === c ? 'is-on' : ''}`} aria-pressed={category === c} onClick={() => setCategory(category === c ? '' : c)}>
-                  {c}
-                </button>
-              ))}
-            </div>
-            <p className="field-hint txf-back-hint">Money moving between your own accounts, like paying a card from checking. It isn't counted as spending or income: the purchases were already counted when you made them on the card.</p>
-          </>
-        )}
-        {type === 'expense' && back && <p className="field-hint txf-back-hint">A refund or someone paying you back. It stays in its category and takes that much off what you spent.</p>}
 
         {narrow ? (
           <p className={`txf-amount ${value ? '' : 'is-empty'}`} aria-live="polite" data-testid="tx-amount">
@@ -124,7 +106,6 @@ export function TransactionForm({ budget, tx = null, today, onSave, onDelete, on
           </p>
         ) : (
           <label className="txf-amount-field">
-            <span className="visually-hidden">Amount</span>
             <span aria-hidden="true">$</span>
             <input
               autoFocus
@@ -137,31 +118,66 @@ export function TransactionForm({ budget, tx = null, today, onSave, onDelete, on
             />
           </label>
         )}
+        <p className="txf-hint1">{hint || '\u00a0'}</p>
 
-        <input className="txf-what" aria-label="Where or what" placeholder="Where or what (e.g. Corner Grocer)" value={description} onChange={(e) => setDescription(e.target.value)} onBlur={guess} />
+        <label className="txf-field">
+          <span>What</span>
+          <input aria-label="Where or what" placeholder="Where or what (e.g. Corner Grocer)" value={description} onChange={(e) => setDescription(e.target.value)} onBlur={guess} />
+        </label>
 
-        {type !== 'transfer' && (
-          <div className="txf-chips" role="group" aria-label="Category">
-            {chips.map((c) => (
-              <button key={c} type="button" className={`txf-chip ${category === c ? 'is-on' : ''}`} aria-pressed={category === c} onClick={() => setCategory(category === c ? '' : c)}>
-                {c}
-              </button>
-            ))}
-            {rest.length > 0 && (
-              <select className="txf-chip txf-more" aria-label="More categories" value="" onChange={(e) => e.target.value && setCategory(e.target.value)}>
-                <option value="">More ▾</option>
-                {rest.map((c) => (
+        {type === 'transfer' ? (
+          <>
+            <label className="txf-field">
+              <span>Kind of move</span>
+              <select aria-label="Kind of move" value={category} onChange={(e) => setCategory(e.target.value)}>
+                <option value="">Choose…</option>
+                {moveKinds.map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>
                 ))}
               </select>
+            </label>
+            <div className="txf-dir" role="radiogroup" aria-label="Out of or into this account" data-testid="tx-direction">
+              {[
+                [false, 'Out of this account'],
+                [true, 'Into this account'],
+              ].map(([v, label]) => (
+                <label key={label} className={back === v ? 'is-selected' : ''}>
+                  <input type="radio" name="tx-direction" checked={back === v} onChange={() => setBack(v)} />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </>
+        ) : (
+          <div className="txf-field">
+            <label>
+              <span>Category</span>
+              <select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)}>
+                <option value="">Choose…</option>
+                {category && !choices.some((c) => c.toLowerCase() === category.toLowerCase()) && <option value={category}>{category}</option>}
+                {choices.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {quick.length > 0 && (
+              <div className="txf-quick" role="group" aria-label="Most used">
+                {quick.map((c) => (
+                  <button key={c} type="button" className={category === c ? 'is-on' : ''} aria-pressed={category === c} onClick={() => setCategory(category === c ? '' : c)}>
+                    {c}
+                  </button>
+                ))}
+              </div>
             )}
           </div>
         )}
 
-        <div className="txf-line">
-          <label>
+        <div className="txf-two">
+          <label className="txf-field">
             <span>Account</span>
             <select value={account} onChange={(e) => setAccount(e.target.value)} data-testid="tx-account">
               <option value="">No account</option>
@@ -173,19 +189,19 @@ export function TransactionForm({ budget, tx = null, today, onSave, onDelete, on
               ))}
             </select>
           </label>
-          <label>
+          <label className="txf-field">
             <span>Date</span>
             <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
           </label>
         </div>
         {showMore ? (
-          <label className="txf-note">
+          <label className="txf-field">
             <span>Note</span>
             <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional" />
           </label>
         ) : (
           <button type="button" className="text-button txf-add-note" onClick={() => setShowMore(true)}>
-            + Add a note
+            ＋ Add a note
           </button>
         )}
         {tx?.origin === 'bill' && <p className="field-hint">Added when you marked this bill paid.</p>}
@@ -203,7 +219,7 @@ export function TransactionForm({ budget, tx = null, today, onSave, onDelete, on
 
         <div className="txf-actions">
           {tx && onDelete && (
-            <button type="button" className={`button ${sure ? 'button-danger' : 'button-ghost'}`} onClick={() => (sure ? onDelete() : setSure(true))}>
+            <button type="button" className={sure ? 'button button-danger' : 'text-button txf-delete'} onClick={() => (sure ? onDelete() : setSure(true))}>
               {sure ? 'Delete for sure' : 'Delete'}
             </button>
           )}
