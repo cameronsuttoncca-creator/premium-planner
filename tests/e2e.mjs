@@ -7194,6 +7194,93 @@ await step('Exams (Step 113): four question types, build and save an exam, take 
   }
 })
 
+await step('Courses (Step 117): build a course, items tick from the library (exam at 70%), tick by hand, schedule, Home line, search, phone, delete', async () => {
+  await goTo('Learning')
+  await page.getByTestId('learning-index-courses').click()
+  await page.getByTestId('learning-courses').getByRole('button', { name: '＋ New course' }).click()
+  const cf = page.getByTestId('learning-course-form')
+  await cf.getByLabel('Course name').fill('Test course')
+  await cf.getByLabel('Subject', { exact: true }).selectOption({ label: 'Anatomy' })
+  await cf.getByLabel('Module 1 title').fill('Test module one')
+  await cf.getByLabel('Module 1 target date').fill('2099-01-20')
+  const m1 = cf.getByTestId('learning-course-form-module').nth(0)
+  await m1.getByRole('button', { name: '＋ Other' }).click()
+  await m1.getByLabel('Item', { exact: true }).fill('Test watch the lecture')
+  await m1.getByRole('button', { name: '＋ Exam' }).click()
+  await m1.getByLabel('Saved exam').selectOption({ label: 'Test exam one' })
+  await cf.getByRole('button', { name: '＋ Module' }).click()
+  await cf.getByLabel('Module 2 title').fill('Test module two')
+  await cf.getByRole('button', { name: 'Add course' }).click()
+  await cf.waitFor({ state: 'detached' })
+
+  // The new course opens as a syllabus; the exam ticked itself (best 75% ≥ 70%), the other item didn't.
+  const cv = page.getByTestId('learning-course')
+  await cv.getByRole('heading', { name: 'Test course', level: 1 }).waitFor()
+  assert.equal(await page.getByTestId('learning-module').count(), 2)
+  assert.match(await page.getByTestId('learning-course-strip').innerText(), /1 of 2[\s\S]*50%[\s\S]*On schedule/)
+  assert.match(await cv.innerText(), /best 75% · ticks at 70%/)
+  assert.equal(await cv.getByRole('button', { name: 'Done: Test exam one' }).isDisabled(), true)
+  let saved = await stored()
+  assert.equal(saved.learning.courses.length, 1)
+  assert.equal(saved.learning.courses[0].modules[0].items[1].kind, 'exam')
+  assert.equal(saved.learning.courses[0].modules[0].items[1].done, false, 'the exam tick is worked out, not stored')
+
+  // Tick the other item by hand: module one is done and module two becomes current.
+  await cv.getByRole('button', { name: 'Not done: Test watch the lecture' }).click()
+  assert.match(await page.getByTestId('learning-course-strip').innerText(), /2 of 2/)
+  assert.match(await page.getByTestId('learning-module').nth(0).innerText(), /Done/)
+  assert.match(await page.getByTestId('learning-course-schedule').innerText(), /Give modules target dates|At your pace/)
+  await page.screenshot({ path: `${OUT}/117-course.png` })
+
+  // Edit: rename module two; the tick by hand stays.
+  await cv.getByRole('button', { name: 'Edit course' }).click()
+  await cf.getByLabel('Module 2 title').fill('Test module two renamed')
+  await cf.getByRole('button', { name: 'Save course' }).click()
+  await cf.waitFor({ state: 'detached' })
+  saved = await stored()
+  assert.equal(saved.learning.courses[0].modules[1].title, 'Test module two renamed')
+  assert.equal(saved.learning.courses[0].modules[0].items[0].done, true)
+
+  // Home shows the course line and opens it.
+  await goDashboard()
+  assert.match(await page.getByTestId('life-course').innerText(), /Test course · Module 2 of 2/)
+  await page.getByTestId('life-course').click()
+  await cv.getByRole('heading', { name: 'Test course', level: 1 }).waitFor()
+
+  // Search finds a module and opens the course.
+  await searchBox().fill('test module two renamed')
+  await searchBox().press('Enter')
+  await page.getByTestId('search-learning').getByTestId('search-hit').first().click()
+  await cv.getByRole('heading', { name: 'Test course', level: 1 }).waitFor()
+
+  // Phone: the Courses tab, the course page, no sideways scrolling.
+  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+  await page.setViewportSize({ width: 390, height: 844 })
+  try {
+    await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
+    await phoneGo(page, 'Learning')
+    await page.getByRole('tab', { name: 'Courses' }).click()
+    await page.getByTestId('learning-course-card').first().click()
+    await cv.getByRole('heading', { name: 'Test course', level: 1 }).waitFor()
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    assert.ok(overflow <= 1, `no sideways scrolling (${overflow}px)`)
+    await page.screenshot({ path: `${OUT}/117-course-phone.png` })
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 820 })
+  }
+
+  // Delete the course; the exam stays in the library.
+  await goTo('Learning')
+  await page.getByTestId('learning-index-courses').click()
+  await page.getByTestId('learning-course-card').first().click()
+  await cv.getByRole('button', { name: 'Delete course' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await page.getByTestId('learning-courses').waitFor()
+  saved = await stored()
+  assert.equal(saved.learning.courses.length, 0)
+  assert.equal(saved.learning.exams.length, 1)
+})
+
 await step('+ New menu (Step 83): seven choices; each opens its page with the add form showing; Esc closes; phone bottom panel', async () => {
   const newButton = page.locator('.sidebar').getByRole('button', { name: 'New', exact: true })
   const menu = page.getByRole('menu', { name: 'Add new' })

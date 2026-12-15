@@ -16,6 +16,7 @@ import { makeId } from './tasks'
 import { normalizeLibrary, searchLibrary } from './learningLibrary'
 import { normalizeCards, searchCards } from './flashcards'
 import { normalizeExams, searchQuestions } from './exams'
+import { normalizeCourses, searchCourses } from './courses'
 
 export const STATUSES = ['ns', 'le', 're', 'ma', 'pa']
 export const STATUS_LABELS = { ns: 'Not started', le: 'Learning', re: 'Reviewing', ma: 'Mastered', pa: 'Paused' }
@@ -57,7 +58,7 @@ export function startingLearning() {
     categories.push({ id: catId, code, name, color })
     subs.forEach(([scode, sname], si) => subjects.push(blankSubject({ id: `lsub-${ci + 1}-${si + 1}`, categoryId: catId, code: scode, name: sname })))
   })
-  return { categories, subjects, topics: [], sessions: [], log: [], timer: null, sources: [], readingLog: [], notes: [], cards: [], questions: [], exams: [], attempt: null, results: [] }
+  return { categories, subjects, topics: [], sessions: [], log: [], timer: null, sources: [], readingLog: [], notes: [], cards: [], questions: [], exams: [], attempt: null, results: [], courses: [] }
 }
 
 // ---------- Cleaning saved data ----------
@@ -148,7 +149,8 @@ export function normalizeLearning(raw) {
   const library = normalizeLibrary(raw, subIds, topicIds)
   const cards = normalizeCards(raw.cards, subIds, topicIds, new Set(library.sources.map((x) => x.id)), new Set(library.notes.map((x) => x.id)))
   const exams = normalizeExams(raw, subIds, topicIds, new Set(library.sources.map((x) => x.id)))
-  return { categories, subjects, topics, sessions, log, timer, ...library, cards, ...exams }
+  const courses = normalizeCourses(raw.courses, { subjects: subIds, topics: topicIds, sources: new Set(library.sources.map((x) => x.id)), notes: new Set(library.notes.map((x) => x.id)), exams: new Set(exams.exams.map((x) => x.id)) })
+  return { categories, subjects, topics, sessions, log, timer, ...library, cards, ...exams, courses }
 }
 
 /** Give any topic without a number the next free number among its siblings; keep existing numbers. */
@@ -685,5 +687,6 @@ export function searchLearning(l, words) {
   out.push(...searchLibrary(l, words, hit))
   out.push(...searchCards(l, hit))
   out.push(...searchQuestions(l, hit))
+  out.push(...searchCourses(l, hit))
   return out.slice(0, 40)
 }
