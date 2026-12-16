@@ -4,6 +4,9 @@
 //   cards [{ id, subjectId, topicId, type: 'basic' | 'cloze', front, back, blank, group, sourceId, page, noteId, origin,
 //            tags, createdAt, state: 'new' | 'learning' | 'review', due, interval, ease, reps, lapses, suspended,
 //            firstSeen, history: [{ date, grade, interval }] }]
+//   Step 133 adds picture cards (type 'picture': imageId + question + answer) and diagram cards (type 'diagram':
+//   imageId, boxes [{ id, x, y, w, h, label }] in 0–1 parts of the picture, `box` = the box asked, hideAll, and an
+//   optional prompt in `front`). A diagram makes one card per box, sharing a `group`, like cloze.
 //   Cloze text marks each blank with {{double braces}}; one card is made per blank (`blank` is its index, and
 //   cards from the same text share a `group`). Anki's {{c1::text}} is read as {{text}}.
 //
@@ -12,11 +15,16 @@
 import { isValidDateKey, todayKey, addDays } from './dates'
 import { makeId } from './tasks'
 import { subjectOf, topicOf, logSession } from './learning'
+import { pruneImages } from './cardImages'
 
 export const GRADES = ['again', 'hard', 'good', 'easy']
 export const GRADE_LABELS = { again: 'Again', hard: 'Hard', good: 'Good', easy: 'Easy' }
-export const CARD_TYPES = ['basic', 'cloze']
-export const CARD_TYPE_LABELS = { basic: 'Basic', cloze: 'Cloze' }
+export const CARD_TYPES = ['basic', 'cloze', 'picture', 'diagram']
+export const CARD_TYPE_LABELS = { basic: 'Basic', cloze: 'Cloze', picture: 'Picture', diagram: 'Diagram' }
+export const DIAGRAM_PROMPT = 'Name the labelled part'
+export const PICTURE_PROMPT = 'What is shown?'
+const BOXES_MAX = 40
+const PICTURED = new Set(['picture', 'diagram'])
 export const NEW_PER_DAY = 20 // new cards introduced a day, so reviews don't pile up
 export const MATURE_DAYS = 21
 const START_EASE = 2.5
@@ -53,8 +61,36 @@ export function clozePieces(text, blank, reveal = false) {
   return out
 }
 
+// ---------- Diagrams ----------
+
+const part = (v) => Math.max(0, Math.min(1, Number(v)))
+
+/** Clean a diagram's boxes: inside the picture, not tiny, at most 40. */
+export function cleanBoxes(list) {
+  const seen = new Set()
+  return (Array.isArray(list) ? list : [])
+    .filter((b) => b && ['x', 'y', 'w', 'h'].every((k) => Number.isFinite(Number(b[k]))))
+    .map((b, i) => {
+      const x = part(b.x)
+      const y = part(b.y)
+      let id = str(String(b.id ?? ''), 40) || `box-${i}`
+      while (seen.has(id)) id = `${id}-${i}`
+      seen.add(id)
+      return { id, x, y, w: Math.min(1 - x, part(b.w)), h: Math.min(1 - y, part(b.h)), label: str(b.label, 120).trim() }
+    })
+    .filter((b) => b.w >= 0.01 && b.h >= 0.01)
+    .slice(0, BOXES_MAX)
+}
+
+/** Number shown on a diagram's box (1, 2, 3…), in the order boxes were drawn. */
+export function boxNumber(card, boxId = card.box) {
+  return (card.boxes ?? []).findIndex((b) => b.id === boxId) + 1
+}
+
 /** Plain text of a card's question side (for lists and search). */
 export function cardPrompt(c) {
+  if (c.type === 'picture') return c.front || PICTURE_PROMPT
+  if (c.type === 'diagram') return `${c.front || DIAGRAM_PROMPT} · box ${boxNumber(c)}`
   if (c.type !== 'cloze') return c.front
   return clozePieces(c.front, c.blank).map((p) => p.text).join('')
 }
@@ -65,7 +101,15 @@ function cleanCard(c, subIds, topicIds, sourceIds, noteIds) {
   const type = CARD_TYPES.includes(c.type) ? c.type : 'basic'
   const blanks = type === 'cloze' ? clozeBlanks(c.front).length : 0
   const state = ['new', 'learning', 'review'].includes(c.state) ? c.state : 'new'
+  const pic = {}
+  if (PICTURED.has(type)) pic.imageId = String(c.imageId)
+  if (type === 'diagram') {
+    pic.boxes = cleanBoxes(c.boxes)
+    pic.box = c.box
+    pic.hideAll = c.hideAll !== false
+  }
   return {
+    ...pic,
     id: String(c.id),
     subjectId: c.subjectId,
     topicId: topicIds.has(c.topicId) ? c.topicId : null,
@@ -95,11 +139,16 @@ function cleanCard(c, subIds, topicIds, sourceIds, noteIds) {
   }
 }
 
-/** Clean data.learning.cards. Cards need a subject that exists and something on the front. */
-export function normalizeCards(raw, subIds, topicIds, sourceIds, noteIds) {
+/**
+ * Clean data.learning.cards. Cards need a subject that exists and something on the front; picture and diagram
+ * cards need their picture (`imageIds`), and a diagram card needs its box, labelled.
+ */
+export function normalizeCards(raw, subIds, topicIds, sourceIds, noteIds, imageIds = new Set()) {
   return (Array.isArray(raw) ? raw : [])
-    .filter((c) => c && c.id && subIds.has(c.subjectId) && str(c.front).trim())
+    .filter((c) => c && c.id && subIds.has(c.subjectId) && (str(c.front).trim() || PICTURED.has(c.type)))
     .filter((c) => c.type !== 'cloze' || clozeBlanks(c.front).length > 0)
+    .filter((c) => !PICTURED.has(c.type) || imageIds.has(String(c.imageId)))
+    .filter((c) => c.type !== 'diagram' || cleanBoxes(c.boxes).some((b) => b.id === c.box && b.label))
     .map((c) => cleanCard(c, subIds, topicIds, sourceIds, noteIds))
 }
 
@@ -296,6 +345,8 @@ const blankCard = (fields, now) => ({
   noteId: fields.noteId ?? null,
   origin: fields.origin ?? null,
   tags: fields.tags ?? '',
+  ...(PICTURED.has(fields.type) ? { imageId: fields.imageId } : {}),
+  ...(fields.type === 'diagram' ? { boxes: fields.boxes, box: fields.box, hideAll: fields.hideAll !== false } : {}),
   createdAt: stamp(now),
   state: 'new',
   due: null,
@@ -309,9 +360,16 @@ const blankCard = (fields, now) => ({
 })
 
 function cleanFields(l, f) {
-  const type = f.type === 'cloze' ? 'cloze' : 'basic'
+  const type = CARD_TYPES.includes(f.type) ? f.type : 'basic'
   const t = f.topicId ? topicOf(l, f.topicId) : null
+  const pic = {}
+  if (PICTURED.has(type)) pic.imageId = f.imageId
+  if (type === 'diagram') {
+    pic.boxes = cleanBoxes(f.boxes)
+    pic.hideAll = f.hideAll !== false
+  }
   return {
+    ...pic,
     subjectId: f.subjectId,
     topicId: t && t.subjectId === f.subjectId ? t.id : null,
     type,
@@ -327,6 +385,14 @@ function cleanFields(l, f) {
 
 /** Is this card ready to save? Returns an error message or ''. */
 export function cardProblem(f) {
+  if (PICTURED.has(f.type) && !f.imageId) return 'Add a picture.'
+  if (f.type === 'picture') return str(f.back).trim() ? '' : 'Write the answer.'
+  if (f.type === 'diagram') {
+    const boxes = cleanBoxes(f.boxes)
+    if (!boxes.length) return 'Draw a box over at least one part of the picture.'
+    const n = boxes.findIndex((b) => !b.label)
+    return n >= 0 ? `Name box ${n + 1}.` : ''
+  }
   if (!str(f.front).trim()) return 'Write something on the front.'
   if (f.type === 'cloze' && !clozeBlanks(f.front).length) return 'Mark at least one blank with {{double braces}}.'
   if (f.type !== 'cloze' && !str(f.back).trim()) return 'Write the answer on the back.'
@@ -344,6 +410,9 @@ export function addCards(l, list, now = new Date()) {
     if (f.type === 'cloze') {
       const group = makeId()
       clozeBlanks(f.front).forEach((_, i) => made.push(blankCard({ ...f, blank: i, group }, now)))
+    } else if (f.type === 'diagram') {
+      const group = makeId()
+      f.boxes.forEach((b) => made.push(blankCard({ ...f, box: b.id, back: b.label, group }, now)))
     } else made.push(blankCard(f, now))
   }
   return { learning: { ...l, cards: [...(l.cards ?? []), ...made] }, ids: made.map((c) => c.id) }
@@ -357,14 +426,15 @@ export function saveCard(l, id, fields) {
   const old = (l.cards ?? []).find((c) => c.id === id)
   if (!old || cardProblem({ ...old, ...fields })) return l
   const f = cleanFields(l, { ...old, ...fields })
+  if (f.type === 'diagram' || old.type === 'diagram') return pruneImages(saveDiagram(l, old, f))
   if (f.type !== 'cloze' || old.type !== 'cloze' || !old.group) {
     if (f.type === 'cloze') {
       // Turned into cloze: replace with one card per blank, keeping progress on the first.
       const group = makeId()
       const extra = clozeBlanks(f.front).slice(1).map((_, i) => blankCard({ ...f, blank: i + 1, group }, new Date()))
-      return { ...l, cards: [...l.cards.map((c) => (c.id === id ? { ...c, ...f, blank: 0, group } : c)), ...extra] }
+      return pruneImages({ ...l, cards: [...l.cards.map((c) => (c.id === id ? tidy({ ...c, ...f, blank: 0, group }) : c)), ...extra] })
     }
-    return { ...l, cards: l.cards.map((c) => (c.id === id ? { ...c, ...f, blank: 0, group: null } : c)) }
+    return pruneImages({ ...l, cards: l.cards.map((c) => (c.id === id ? tidy({ ...c, ...f, blank: 0, group: null }) : c)) })
   }
   const n = clozeBlanks(f.front).length
   const siblings = l.cards.filter((c) => c.group === old.group)
@@ -377,10 +447,46 @@ export function saveCard(l, id, fields) {
   return { ...l, cards: [...l.cards.filter((c) => c.group !== old.group || byId.has(c.id)).map((c) => byId.get(c.id) ?? c), ...extra] }
 }
 
+/** Remove picture fields from a card that's no longer a picture card. */
+function tidy(c) {
+  if (PICTURED.has(c.type)) return c
+  const { imageId: _i, ...rest } = c
+  return rest
+}
+
+/**
+ * Diagram cards are kept in step by box: boxes that still exist keep their progress, new boxes get new cards,
+ * removed boxes' cards go. Changing to or from a diagram swaps the cards, keeping progress on the first.
+ */
+function saveDiagram(l, old, f) {
+  const siblings = old.group ? l.cards.filter((c) => c.group === old.group) : [old]
+  if (f.type !== 'diagram') {
+    // No longer a diagram: the first card stays (with its progress), the others go.
+    const { boxes: _b, box: _x, hideAll: _h, ...rest } = { ...old, ...f, blank: 0, group: null }
+    const keep = tidy(rest)
+    const gone = new Set(siblings.filter((c) => c.id !== old.id).map((c) => c.id))
+    return { ...l, cards: l.cards.filter((c) => !gone.has(c.id)).map((c) => (c.id === old.id ? keep : c)) }
+  }
+  const group = old.type === 'diagram' && old.group ? old.group : makeId()
+  const byBox = new Map(old.type === 'diagram' ? siblings.map((c) => [c.box, c]) : [])
+  const used = new Set()
+  const next = f.boxes.map((b, i) => {
+    let base = byBox.get(b.id)
+    if (!base && old.type !== 'diagram' && i === 0) base = old // keep progress when turned into a diagram
+    if (base) used.add(base.id)
+    return base ? { ...base, ...f, front: f.front, back: b.label, blank: 0, box: b.id, group } : blankCard({ ...f, box: b.id, back: b.label, group }, new Date())
+  })
+  const drop = new Set(siblings.map((c) => c.id))
+  const at = l.cards.findIndex((c) => drop.has(c.id))
+  const rest = l.cards.filter((c) => !drop.has(c.id))
+  rest.splice(at < 0 ? rest.length : at, 0, ...next)
+  return { ...l, cards: rest }
+}
+
 export function removeCard(l, id) {
   const c = (l.cards ?? []).find((x) => x.id === id)
   if (!c) return l
-  return { ...l, cards: l.cards.filter((x) => (c.group ? x.group !== c.group : x.id !== id)) }
+  return pruneImages({ ...l, cards: l.cards.filter((x) => (c.group ? x.group !== c.group : x.id !== id)) })
 }
 
 export function setSuspended(l, id, on) {
@@ -523,8 +629,8 @@ export function parseDeckText(text, sep = 'auto') {
 
 export function searchCards(l, hit) {
   return (l.cards ?? [])
-    .filter((c) => !c.group || c.blank === 0)
-    .filter((c) => hit(c.front, c.back, c.tags))
+    .filter((c) => !c.group || (c.type === 'diagram' ? c.box === c.boxes?.[0]?.id : c.blank === 0))
+    .filter((c) => hit(c.front, c.back, c.tags, ...(c.type === 'diagram' ? c.boxes.map((b) => b.label) : [])))
     .slice(0, 12)
     .map((c) => ({ kind: 'card', id: c.id, title: cardPrompt(c).slice(0, 90), sub: `Flashcard · ${subjectOf(l, c.subjectId)?.name ?? ''}` }))
 }

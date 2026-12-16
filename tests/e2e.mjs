@@ -704,7 +704,7 @@ await step('Settings: save name and it appears in the greeting', async () => {
   const nameBox = await page.getByLabel('Your name').boundingBox()
   assert.ok(nameBox.x > nameRow.x + nameRow.width / 2, 'the control sits on the right of its row')
   await secs.filter({ hasText: 'Backups' }).click()
-  assert.deepEqual(await page.getByTestId('settings-pane-backups').locator('.setting-title').allTextContents(), ['Back up to Google Drive', 'Restore from Google Drive', 'Storage used', 'Undo last import', 'Download a backup', 'Restore from a backup'])
+  assert.deepEqual(await page.getByTestId('settings-pane-backups').locator('.setting-title').allTextContents(), ['Back up to Google Drive', 'Restore from Google Drive', 'Storage used', 'Pictures', 'Undo last import', 'Download a backup', 'Restore from a backup'])
   // Find a setting: typing narrows the list to sections holding a match.
   await page.getByLabel('Find a setting').fill('recipes')
   assert.deepEqual(await secs.locator('b').allTextContents(), ['Import'])
@@ -1500,7 +1500,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByRole('heading', { name: 'Habits & Routines', level: 1 }).waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 32)
+  assert.equal((await stored()).version, 33)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -7106,7 +7106,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 32)
+  assert.equal((await stored()).version, 33)
 
   await goTo('Recipes')
   await page.getByRole('heading', { name: 'Recipes', level: 1 }).waitFor()
@@ -7312,7 +7312,7 @@ await step('Learning center (Step 110): 21 subjects in the index, disciplines an
 
   // Saved as data version 29.
   const saved = await stored()
-  assert.equal(saved.version, 32)
+  assert.equal(saved.version, 33)
   assert.equal(saved.learning.topics.length, 1)
   assert.equal(saved.learning.sessions.length, 2)
 
@@ -7430,7 +7430,7 @@ await step('Learning library and notes (Step 111): a textbook with chapters, log
 
   // Saved as version 29 with the source, reading and note.
   const saved = await stored()
-  assert.equal(saved.version, 32)
+  assert.equal(saved.version, 33)
   assert.equal(saved.learning.sources.length, 1)
   assert.equal(saved.learning.sources[0].currentPage, 150)
   assert.equal(saved.learning.readingLog.length, 1)
@@ -7554,7 +7554,7 @@ await step('Flashcards (Step 112): basic and cloze cards, cards from notes, Anki
   await cf.getByRole('button', { name: 'Save' }).click()
   await cf.waitFor({ state: 'detached' })
   saved = await stored()
-  assert.equal(saved.version, 32)
+  assert.equal(saved.version, 33)
   assert.equal(saved.learning.cards.find((c) => c.front === 'Test imp one').back, 'uno!')
 
   // Phone: the Cards tab, decks as rows, no sideways scrolling.
@@ -7685,7 +7685,7 @@ await step('Exams (Step 113): four question types, build and save an exam, take 
   await qf.getByRole('button', { name: 'Save', exact: true }).click()
   await qf.waitFor({ state: 'detached' })
   saved = await stored()
-  assert.equal(saved.version, 32)
+  assert.equal(saved.version, 33)
   assert.equal(saved.learning.results.length, 2)
 
   // Phone: the Exams tab, rows not tables, no sideways scrolling.
@@ -7791,6 +7791,174 @@ await step('Courses (Step 117): build a course, items tick from the library (exa
   assert.equal(saved.learning.exams.length, 1)
 })
 
+await step('Picture flashcards (Step 133): a diagram with labelled boxes (full page, undo), a pasted picture card, review with hidden boxes and zoom, a note picture, Settings, phone', async () => {
+  // A made-up test picture, drawn in the browser.
+  const pngOf = async (fill) =>
+    Buffer.from(
+      (
+        await page.evaluate((c) => {
+          const cv = document.createElement('canvas')
+          cv.width = 900
+          cv.height = 600
+          const x = cv.getContext('2d')
+          x.fillStyle = c
+          x.fillRect(0, 0, 900, 600)
+          x.fillStyle = '#fff'
+          x.fillRect(100, 100, 200, 150)
+          x.fillRect(500, 300, 250, 200)
+          return cv.toDataURL('image/png')
+        }, fill)
+      ).split(',')[1],
+      'base64',
+    )
+  await goTo('Learning')
+  await page.getByTestId('learning-index-cards').click()
+  const fc = page.getByTestId('learning-cards')
+  const before = (await stored()).learning.cards.length
+
+  // Diagram: choose the picture, drag a box, add another, name both.
+  await fc.getByRole('button', { name: '＋ Card' }).click()
+  let cf = page.getByTestId('learning-card-form')
+  await cf.getByRole('radio', { name: 'Diagram' }).click()
+  await cf.getByLabel('Picture file').setInputFiles({ name: 'test-diagram.png', mimeType: 'image/png', buffer: await pngOf('#3a6ea5') })
+  const ed = cf.getByTestId('diagram-editor')
+  await ed.waitFor()
+  const r = await ed.boundingBox()
+  assert.ok(r.width > 300 && Math.abs(r.width / r.height - 1.5) < 0.05, `the picture shows at its own shape (${Math.round(r.width)}×${Math.round(r.height)})`)
+  await page.mouse.move(r.x + r.width * 0.12, r.y + r.height * 0.18)
+  await page.mouse.down()
+  await page.mouse.move(r.x + r.width * 0.3, r.y + r.height * 0.4, { steps: 5 })
+  await page.mouse.up()
+  await cf.getByLabel('Box 1 name').fill('Test part one')
+  await cf.getByRole('button', { name: '＋ Add box' }).click()
+  await cf.getByLabel('Box 2 name').fill('Test part two')
+  // A third box, then Undo takes it away again.
+  await cf.getByRole('button', { name: '＋ Add box' }).click()
+  assert.equal(await cf.getByLabel('Box 3 name').count(), 1)
+  await cf.getByRole('button', { name: 'Undo' }).click()
+  assert.equal(await cf.getByLabel('Box 3 name').count(), 0)
+  await cf.getByLabel('Subject', { exact: true }).selectOption({ label: 'Anatomy' })
+  // The big page: picture in the middle, names on the right.
+  await cf.getByRole('button', { name: '⤢ Open full page' }).click()
+  await page.getByRole('heading', { name: 'Label the diagram' }).waitFor()
+  assert.equal(await cf.getByRole('radio', { name: 'Hide all, ask one' }).getAttribute('aria-checked'), 'true')
+  await page.screenshot({ path: `${OUT}/133-diagram-full.png` })
+  await cf.getByRole('button', { name: 'Add 2 cards' }).click()
+  await cf.waitFor({ state: 'detached' })
+  let saved = await stored()
+  assert.equal(saved.version, 33)
+  const dg = saved.learning.cards.filter((c) => c.type === 'diagram')
+  assert.equal(dg.length, 2)
+  assert.equal(new Set(dg.map((c) => c.group)).size, 1)
+  assert.deepEqual(dg.map((c) => c.back), ['Test part one', 'Test part two'])
+  assert.ok(dg.every((c) => c.hideAll === true && c.boxes.length === 2))
+  assert.equal(saved.learning.images.length, 1)
+  assert.ok(saved.learning.images[0].data.startsWith('data:image/jpeg;base64,'), 'shrunk to a JPEG')
+  assert.ok(saved.learning.images[0].w <= 1200)
+
+  // Picture card from a pasted picture.
+  await fc.getByRole('button', { name: '＋ Card' }).click()
+  cf = page.getByTestId('learning-card-form')
+  await cf.getByRole('radio', { name: 'Picture' }).click()
+  const b64 = (await pngOf('#a8222d')).toString('base64')
+  await page.evaluate((data) => {
+    const bytes = Uint8Array.from(atob(data), (ch) => ch.charCodeAt(0))
+    const dt = new DataTransfer()
+    dt.items.add(new File([bytes], 'pasted.png', { type: 'image/png' }))
+    window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt }))
+  }, b64)
+  await cf.locator('.lc-pic-prev').waitFor()
+  await cf.getByLabel('Question').fill('Test which shape?')
+  await cf.getByLabel('Answer').fill('Test red shape')
+  await cf.getByLabel('Subject', { exact: true }).selectOption({ label: 'Anatomy' })
+  await cf.getByRole('button', { name: 'Add card' }).click()
+  await cf.waitFor({ state: 'detached' })
+  saved = await stored()
+  assert.equal(saved.learning.cards.length, before + 3)
+  assert.equal(saved.learning.images.length, 2)
+
+  // Review: the asked box is gold and the other covered; the answer names it; zoom opens and closes.
+  await page.getByTestId('learning-queue').getByRole('button', { name: 'Start review' }).click()
+  const rv = page.getByTestId('learning-review')
+  await rv.waitFor()
+  let sawDiagram = false
+  let sawPicture = false
+  for (let i = 0; i < 40 && (await rv.count()); i++) {
+    if (!sawDiagram && (await rv.locator('.lc-dg-mark.is-asked').count())) {
+      sawDiagram = true
+      assert.equal(await rv.locator('.lc-dg-mark.is-covered').count(), 1, 'hide all: the other box is covered')
+      const fr = await rv.locator('.lc-fc-frame').boundingBox()
+      assert.ok(fr.width > 300, `the review picture shows (${Math.round(fr.width)}px wide)`)
+      assert.match(await rv.innerText(), /Name the labelled part/)
+      await page.screenshot({ path: `${OUT}/133-review-diagram.png` })
+      await rv.getByRole('button', { name: '⤢ Zoom' }).click()
+      await page.getByTestId('picture-zoom').waitFor()
+      await page.keyboard.press('Escape')
+      await page.getByTestId('picture-zoom').waitFor({ state: 'detached' })
+      await rv.waitFor()
+      await rv.getByRole('button', { name: /^Show answer/ }).click()
+      assert.match(await rv.locator('.lc-dg-mark.is-answer').textContent(), /^Test part (one|two)$/)
+    } else if (!sawPicture && (await rv.getByText('Test which shape?').count())) {
+      sawPicture = true
+      await rv.getByRole('button', { name: /^Show answer/ }).click()
+      await rv.getByText('Test red shape').waitFor()
+    } else await rv.getByRole('button', { name: /^Show answer/ }).click()
+    await rv.getByRole('button', { name: /^Good/ }).click()
+  }
+  assert.ok(sawDiagram && sawPicture, 'both picture cards came up in the review')
+  await page.getByTestId('learning-review-done').getByRole('button', { name: 'Back to flashcards' }).click()
+
+  // A picture in a study note, with a caption, then "Make diagram card" from it.
+  await searchBox().fill('test suture')
+  await searchBox().press('Enter')
+  await page.getByTestId('search-learning').getByTestId('search-hit').first().click()
+  const note = page.getByTestId('learning-note')
+  await note.getByRole('button', { name: 'Edit', exact: true }).click()
+  await note.getByRole('group', { name: 'Add a block' }).getByLabel('Picture file').setInputFiles({ name: 'test-note.png', mimeType: 'image/png', buffer: await pngOf('#2f6b4f') })
+  await note.getByLabel('Picture caption').fill('Test note caption')
+  await note.getByRole('button', { name: 'Done', exact: true }).click()
+  await note.locator('figure.lc-nb-fig').getByText('Test note caption').waitFor()
+  await page.waitForTimeout(700)
+  saved = await stored()
+  const noteBlock = saved.learning.notes.flatMap((n) => n.blocks).find((b) => b.type === 'image')
+  assert.ok(noteBlock && noteBlock.text === 'Test note caption')
+  assert.ok(saved.learning.images.some((m) => m.id === noteBlock.imageId), 'the note picture is stored')
+  await note.getByRole('button', { name: '▣ Make diagram card' }).click()
+  cf = page.getByTestId('learning-card-form')
+  await cf.getByTestId('diagram-editor').waitFor()
+  assert.equal(await cf.getByRole('radio', { name: 'Diagram' }).getAttribute('aria-checked'), 'true')
+  await cf.getByRole('button', { name: 'Cancel' }).click()
+  await cf.waitFor({ state: 'detached' })
+
+  // Settings › Backups lists the pictures.
+  await openSettings('Backups')
+  assert.match(await page.getByTestId('pictures-used').textContent(), /^Pictures3 pictures · \d+ KB/)
+
+  // Phone: editing the diagram card fits the screen (picture above the names), with no sideways scrolling.
+  await searchBox().fill('test part two')
+  await searchBox().press('Enter')
+  await page.getByTestId('search-learning').getByTestId('search-hit').first().click()
+  cf = page.getByTestId('learning-card-form')
+  await cf.getByTestId('diagram-editor').waitFor()
+  assert.equal(await cf.getByLabel('Box 2 name').inputValue(), 'Test part two')
+  await page.setViewportSize({ width: 390, height: 844 })
+  try {
+    await cf.getByRole('button', { name: '⤢ Open full page' }).click()
+    await page.getByRole('heading', { name: 'Label the diagram' }).waitFor()
+    const ed2 = await cf.getByTestId('diagram-editor').boundingBox()
+    assert.ok(ed2.width > 250, `the picture fills the phone width (${Math.round(ed2.width)}px)`)
+    const names = await cf.getByLabel('Box 1 name').boundingBox()
+    assert.ok(names.y > ed2.y + ed2.height - 1, 'names sit under the picture on a phone')
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    assert.ok(wide <= 1, `no sideways scroll on the phone (${wide}px)`)
+    await page.screenshot({ path: `${OUT}/133-diagram-phone.png` })
+  } finally {
+    await deskAgain()
+  }
+  await cf.getByRole('button', { name: 'Cancel' }).click()
+  await cf.waitFor({ state: 'detached' })
+})
+
 await step('Timelines & trees (Step 132): a timeline with eras and events (ruler and list), a family tree (whole and focus), make cards, search, phone, delete', async () => {
   await goTo('Learning')
   await page.getByRole('button', { name: /Greek Mythology/ }).first().click()
@@ -7849,7 +8017,7 @@ await step('Timelines & trees (Step 132): a timeline with eras and events (ruler
   const list = page.getByTestId('timeline-list')
   assert.match(await list.innerText(), /Test early age[\s\S]*c\. 1450 BCE[\s\S]*Test palace built[\s\S]*1250–1180 BCE[\s\S]*Test long war[\s\S]*Test late age[\s\S]*490 BCE[\s\S]*Test battle/)
   let saved = await stored()
-  assert.equal(saved.version, 32)
+  assert.equal(saved.version, 33)
   const tl = saved.learning.timelines[0]
   assert.equal(tl.events.find((e) => e.title === 'Test battle').year, -490)
   assert.equal(tl.events.find((e) => e.title === 'Test palace built').approx, true)

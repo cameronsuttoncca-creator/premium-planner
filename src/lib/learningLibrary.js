@@ -10,6 +10,7 @@
 //                  blocks: [{ id, type, text, term, page, rows }], cues: [{ id, text }], summary, createdAt, updatedAt }]
 //               Block types: h2, h3, text, def (term + text + page), key, table (rows of cells), quote.
 //               In text, ==words== is a highlight and **words** is bold.
+import { pruneImages } from './cardImages'
 import { isValidDateKey, todayKey, addDays } from './dates'
 import { makeId } from './tasks'
 import { subjectOf, topicOf, topicCode, logSession } from './learning'
@@ -22,8 +23,8 @@ export const FORMATS = ['print', 'pdf', 'ebook', 'web']
 export const FORMAT_LABELS = { print: 'Print', pdf: 'PDF', ebook: 'E-book', web: 'Web' }
 export const SOURCE_STATUSES = ['queued', 'reading', 'finished']
 export const SOURCE_STATUS_LABELS = { queued: 'Queued', reading: 'Reading', finished: 'Finished' }
-export const BLOCK_TYPES = ['text', 'h2', 'h3', 'def', 'key', 'table', 'quote']
-export const BLOCK_LABELS = { text: 'Text', h2: 'Heading', h3: 'Subheading', def: 'Definition', key: 'Key point', table: 'Table', quote: 'Quote' }
+export const BLOCK_TYPES = ['text', 'h2', 'h3', 'def', 'key', 'table', 'quote', 'image']
+export const BLOCK_LABELS = { text: 'Text', h2: 'Heading', h3: 'Subheading', def: 'Definition', key: 'Key point', table: 'Table', quote: 'Quote', image: 'Picture' }
 
 const str = (v, max = 20000) => (typeof v === 'string' ? v.slice(0, max) : '')
 const oneOf = (v, list, fallback) => (list.includes(v) ? v : fallback)
@@ -54,9 +55,10 @@ function cleanChapters(list) {
 
 function cleanBlocks(list) {
   return (Array.isArray(list) ? list : [])
-    .filter((b) => b && BLOCK_TYPES.includes(b.type))
+    .filter((b) => b && BLOCK_TYPES.includes(b.type) && (b.type !== 'image' || (typeof b.imageId === 'string' && b.imageId)))
     .map((b, i) => {
-      const out = { id: str(b.id) || `blk-${i}`, type: b.type, text: str(b.text, 20000) }
+      const out = { id: str(b.id) || `blk-${i}`, type: b.type, text: str(b.text, b.type === 'image' ? 300 : 20000) }
+      if (b.type === 'image') out.imageId = b.imageId // `text` is the caption
       if (b.type === 'def') {
         out.term = str(b.term, 300)
         out.page = str(String(b.page ?? ''), 20)
@@ -381,7 +383,7 @@ export function addNote(l, { subjectId, topicId = null, sourceId = null, pages =
 
 /** Replace a note's editable parts (title, links, layout, blocks, cues, summary). */
 export function saveNote(l, id, patch, now = new Date()) {
-  return {
+  return pruneImages({
     ...l,
     notes: (l.notes ?? []).map((n) => {
       if (n.id !== id) return n
@@ -399,11 +401,11 @@ export function saveNote(l, id, patch, now = new Date()) {
         updatedAt: stamp(now),
       }
     }),
-  }
+  })
 }
 
 export function removeNote(l, id) {
-  return { ...l, notes: (l.notes ?? []).filter((n) => n.id !== id) }
+  return pruneImages({ ...l, notes: (l.notes ?? []).filter((n) => n.id !== id) })
 }
 
 /** Split text into plain, ==highlight== and **bold** pieces: [{ kind: 'text'|'mark'|'bold', text }]. */

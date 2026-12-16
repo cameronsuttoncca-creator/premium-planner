@@ -28881,3 +28881,134 @@ input.lc-nb-h3 {
   .tl-chron-ev { grid-template-columns: 1fr; gap: 2px; }
   .tl-foot { justify-content: space-between; }
 }
+
+/* ---------- Step 133: picture and diagram flashcards, note pictures, zoom ---------- */
+.lc-pic {
+  /* As wide as it can be, but never taller than --maxh: the width follows from the picture's shape (--ar). */
+  --maxh: 420px;
+  position: relative;
+  width: min(100%, calc(var(--maxh) * var(--ar, 1.5)));
+  flex: none;
+  background: var(--lc-head, #eee);
+  border: 1px solid var(--lc-rule, var(--border));
+  overflow: hidden;
+  user-select: none;
+}
+.lc-pic > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.lc-pic-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.lc-pic-pick:not(.is-compact) {
+  padding: 22px 16px;
+  border: 1px dashed var(--lc-rule, var(--border));
+  justify-content: center;
+  background: var(--lc-side, transparent);
+}
+.lc-pic-pick.is-compact .lc-fa { display: none; }
+.lc-pic-prev { display: grid; gap: 6px; justify-items: start; width: 100%; }
+.lc-pic-prev .lc-pic { --maxh: 220px; }
+
+/* Drawing boxes */
+.lc-dg-wrap { display: grid; gap: 8px; justify-items: start; width: 100%; }
+.lc-dg-ed { --maxh: 340px; cursor: crosshair; touch-action: none; }
+.lc-dg-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.lc-seg-sm button { padding: 5px 10px; font-size: 12px; }
+.lc-dg-box {
+  position: absolute;
+  border: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  padding: 0;
+  cursor: pointer;
+  border-radius: 2px;
+}
+.lc-dg-box span {
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  min-width: 18px;
+  padding: 0 4px;
+  font: 700 11px/18px var(--font);
+  color: #fff;
+  background: var(--accent);
+}
+.lc-dg-box.is-empty { border-style: dashed; }
+.lc-dg-box.is-picked { border-color: var(--gold, #c9a25a); background: color-mix(in srgb, var(--gold, #c9a25a) 25%, transparent); }
+.lc-dg-box.is-picked span { background: var(--gold, #c9a25a); color: #1d2533; }
+.lc-dg-live { position: absolute; border: 2px dashed var(--gold, #c9a25a); pointer-events: none; }
+.lc-dg-names { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.lc-dg-names li { display: grid; grid-template-columns: 26px 1fr; align-items: center; gap: 8px; }
+.lc-dg-names li.is-picked .lc-dg-num { background: var(--gold, #c9a25a); color: #1d2533; }
+.lc-dg-num {
+  display: inline-grid;
+  place-items: center;
+  height: 24px;
+  font: 700 12px var(--font);
+  color: #fff;
+  background: var(--accent);
+  border-radius: 2px;
+}
+.lc-dg-names input { width: 100%; }
+.lc-dg-full .lc-dg-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+.lc-dg-main { display: grid; gap: 10px; justify-items: start; }
+.lc-dg-full .lc-dg-ed { --maxh: 64vh; }
+.lc-dg-rail { display: grid; gap: 12px; }
+
+/* Reviewing */
+.lc-fc-pic { display: grid; justify-items: center; gap: 4px; margin: 6px 0 14px; width: 100%; }
+.lc-fc-frame { --maxh: 50vh; }
+.lc-fc-q-pic { font-size: 18px; }
+.lc-dg-mark {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  font: 700 13px/1.15 var(--font);
+  text-align: center;
+  overflow: hidden;
+  border-radius: 2px;
+}
+.lc-dg-mark.is-asked,
+.lc-dg-mark.is-answer { z-index: 2; }
+.lc-dg-box.is-picked { z-index: 2; }
+.lc-dg-mark.is-asked { background: var(--gold, #c9a25a); color: #1d2533; border: 2px solid #8a6a2c; font-size: 18px; }
+.lc-dg-mark.is-answer { background: #2f6b4f; color: #fff; border: 2px solid #1f4d38; padding: 2px; font-size: 12px; }
+.lc-dg-mark.is-covered { background: #8a8f99; border: 2px solid #6b707a; }
+.lc-dg-mark.is-other { border: 2px solid var(--accent); color: #fff; align-items: start; justify-items: start; }
+.lc-dg-mark.is-other::before { content: none; }
+.lc-fc-zoom { justify-self: end; }
+
+/* Note pictures */
+.lc-nb-fig { margin: 10px 0; display: grid; gap: 6px; justify-items: start; }
+.lc-nb-fig img { max-width: 100%; max-height: 420px; width: auto; height: auto; border: 1px solid var(--lc-rule, var(--border)); }
+.lc-nb-fig img.is-zoomable { cursor: zoom-in; }
+.lc-nb-fig figcaption { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; color: var(--text-muted); font-size: 12px; }
+.lc-nb-fig-ed { display: grid; gap: 6px; }
+.lc-nb-add .lc-pic-pick { display: inline-flex; }
+
+/* Zoom */
+.lc-zoom {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  background: rgba(10, 14, 22, 0.94);
+  display: grid;
+  grid-template-rows: auto 1fr;
+  color: #e9edf3;
+}
+.lc-zoom-bar { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; }
+.lc-zoom-x { background: transparent; border: 1px solid #5d6573; color: #fff; width: 36px; height: 36px; border-radius: 50%; font-size: 16px; }
+.lc-zoom-scroll { overflow: auto; display: grid; place-items: center; padding: 8px; touch-action: pinch-zoom pan-x pan-y; }
+.lc-zoom-pic { --maxh: calc(100vh - 80px); cursor: zoom-in; border: 0; background: transparent; }
+.lc-zoom-scroll.is-big { place-items: start; }
+.lc-zoom-scroll.is-big .lc-zoom-pic { width: calc(2.4 * min(100vw, calc((100vh - 80px) * var(--ar, 1.5)))); cursor: zoom-out; }
+
+@media (max-width: 760px) {
+  .lc-dg-full .lc-dg-grid { grid-template-columns: 1fr; }
+  .lc-dg-full .lc-dg-ed { --maxh: 60vh; }
+  .lc-fc-frame { --maxh: 42vh; }
+  .lc-seg { flex-wrap: wrap; }
+}

@@ -6,6 +6,9 @@ import { AskClaude } from './LearningAI'
 import { toolsFor } from '../lib/aiHelp'
 import { createPortal } from 'react-dom'
 import { Modal } from './Modal'
+import { addImage, imageOf } from '../lib/cardImages'
+import { makeId } from '../lib/tasks'
+import { PicturePicker, ZoomView } from './LearningPictures'
 import { todayKey } from '../lib/dates'
 import { shortDate, longDate, stampDate } from './learningFormat'
 import { Panel, RailSection } from './LearningParts'
@@ -790,7 +793,30 @@ function Grow({ value, onChange, className = '', ...rest }) {
   return <textarea ref={ref} rows={1} className={`lc-grow-ta ${className}`} value={value} onChange={(e) => onChange(e.target.value)} {...rest} />
 }
 
-function BlockView({ b }) {
+function Figure({ b, l, onZoom, onMakeCard }) {
+  const pic = l ? imageOf(l, b.imageId) : null
+  if (!pic) return <p className="lc-fa lc-xs">Picture missing.</p>
+  return (
+    <figure className="lc-nb-fig">
+      <img src={pic.data} alt={b.text || 'Note picture'} onClick={onZoom ? () => onZoom(pic) : undefined} className={onZoom ? 'is-zoomable' : ''} />
+      {(b.text || onMakeCard) && (
+        <figcaption>
+          {b.text}
+          {onMakeCard && (
+            <button type="button" className="lc-link lc-xs" onClick={() => onMakeCard(pic)}>
+              ▣ Make diagram card
+            </button>
+          )}
+        </figcaption>
+      )}
+    </figure>
+  )
+}
+
+const shown = (b) => b.type === 'image' || (b.text || b.term || (b.rows ?? []).flat().join('')).trim()
+
+function BlockView({ b, l, onZoom, onMakeCard }) {
+  if (b.type === 'image') return <Figure b={b} l={l} onZoom={onZoom} onMakeCard={onMakeCard} />
   if (b.type === 'h2') return <h2 className="lc-nb-h2">{b.text}</h2>
   if (b.type === 'h3') return <h3 className="lc-nb-h3">{b.text}</h3>
   if (b.type === 'def')
@@ -835,10 +861,17 @@ function BlockView({ b }) {
   )
 }
 
-function BlockEditor({ b, set, move, remove, first, last }) {
+function BlockEditor({ b, set, move, remove, first, last, l, onMakeCard }) {
   const label = BLOCK_LABELS[b.type]
   let body
-  if (b.type === 'h2' || b.type === 'h3') body = <input className={`lc-nb-in lc-nb-${b.type}`} value={b.text} onChange={(e) => set({ text: e.target.value })} placeholder={label} aria-label={label} />
+  if (b.type === 'image')
+    body = (
+      <div className="lc-nb-fig-ed">
+        <Figure b={{ ...b, text: '' }} l={l} onMakeCard={onMakeCard} />
+        <input className="lc-nb-in" value={b.text} onChange={(e) => set({ text: e.target.value })} placeholder="Caption (optional)" aria-label="Picture caption" />
+      </div>
+    )
+  else if (b.type === 'h2' || b.type === 'h3') body = <input className={`lc-nb-in lc-nb-${b.type}`} value={b.text} onChange={(e) => set({ text: e.target.value })} placeholder={label} aria-label={label} />
   else if (b.type === 'def')
     body = (
       <div className="lc-nb-def lc-nb-def-ed">
@@ -915,6 +948,7 @@ function BlockEditor({ b, set, move, remove, first, last }) {
 const ADDABLE = ['text', 'h2', 'h3', 'def', 'key', 'table', 'quote']
 
 export function NotePage({ l, note: n, narrow, openSubject, openTopic, openSource, setForm, setConfirm, act, onRemove }) {
+  const [zoom, setZoom] = useState(null)
   const [draft, setDraft] = useState(() => ({ title: n.title, topicId: n.topicId ?? '', sourceId: n.sourceId ?? '', pages: n.pages, layout: n.layout, blocks: n.blocks, cues: n.cues, summary: n.summary }))
   const empty = !n.blocks.some((b) => (b.text || b.term || '').trim()) && !n.cues.length && !n.summary
   const [editing, setEditing] = useState(empty)
@@ -950,12 +984,20 @@ export function NotePage({ l, note: n, narrow, openSubject, openTopic, openSourc
     change({ blocks: list })
   }
   const addBlock = (type) => change({ blocks: [...draft.blocks, newBlock(type)] })
+  // A picture is stored and the note saved in one go, so the picture always has its block.
+  const addPicture = (p) => {
+    const id = makeId()
+    const blocks = [...draft.blocks, { ...newBlock('image'), imageId: id }]
+    setDraft((d) => ({ ...d, blocks }))
+    act((x) => saveNote(addImage(x, { ...p, id }, new Date()).learning, n.id, { ...draft, blocks, topicId: draft.topicId || null, sourceId: draft.sourceId || null }, new Date()))
+  }
+  const makeCard = (pic) => setForm({ type: 'card', initial: { type: 'diagram', pic, subjectId: n.subjectId, topicId: n.topicId ?? '', sourceId: n.sourceId ?? '', noteId: n.id } })
 
   const cornell = draft.layout === 'cornell'
   const blocksPane = editing ? (
     <div className="lc-nb-list">
       {draft.blocks.map((b, i) => (
-        <BlockEditor key={b.id} b={b} set={(p) => setBlock(b.id, p)} move={(by) => moveBlock(i, by)} remove={() => change({ blocks: draft.blocks.filter((x) => x.id !== b.id) })} first={i === 0} last={i === draft.blocks.length - 1} />
+        <BlockEditor key={b.id} b={b} l={l} onMakeCard={makeCard} set={(p) => setBlock(b.id, p)} move={(by) => moveBlock(i, by)} remove={() => change({ blocks: draft.blocks.filter((x) => x.id !== b.id) })} first={i === 0} last={i === draft.blocks.length - 1} />
       ))}
       <div className="lc-nb-add" role="group" aria-label="Add a block">
         <span className="lc-lab">Add</span>
@@ -964,12 +1006,13 @@ export function NotePage({ l, note: n, narrow, openSubject, openTopic, openSourc
             {BLOCK_LABELS[type]}
           </button>
         ))}
+        <PicturePicker compact label="Picture" onPicked={addPicture} />
       </div>
     </div>
   ) : (
     <div className="lc-nb-list lc-nb-read">
-      {draft.blocks.filter((b) => (b.text || b.term || (b.rows ?? []).flat().join('')).trim()).map((b) => (
-        <BlockView key={b.id} b={b} />
+      {draft.blocks.filter(shown).map((b) => (
+        <BlockView key={b.id} b={b} l={l} onZoom={setZoom} onMakeCard={makeCard} />
       ))}
     </div>
   )
@@ -1104,6 +1147,7 @@ export function NotePage({ l, note: n, narrow, openSubject, openTopic, openSourc
           Delete note
         </button>
       </div>
+      {zoom && <ZoomView pic={zoom} alt="Note picture, zoomed" onClose={() => setZoom(null)} />}
     </div>
   )
 }
@@ -1558,7 +1602,7 @@ export function NewNoteForm({ l, subjectId, topicId, sourceId, onClose, onAdd })
 function PrintNote({ l, n }) {
   const t = n.topicId ? topicOf(l, n.topicId) : null
   const src = n.sourceId ? sourceOf(l, n.sourceId) : null
-  const blocks = n.blocks.filter((b) => (b.text || b.term || (b.rows ?? []).flat().join('')).trim())
+  const blocks = n.blocks.filter(shown)
   return (
     <article className="lc-pr-note">
       <div className="lc-pr-code">
@@ -1576,7 +1620,7 @@ function PrintNote({ l, n }) {
           </ol>
           <div>
             {blocks.map((b) => (
-              <BlockView key={b.id} b={b} />
+              <BlockView key={b.id} b={b} l={l} />
             ))}
           </div>
           {n.summary && (
@@ -1586,7 +1630,7 @@ function PrintNote({ l, n }) {
           )}
         </div>
       ) : (
-        blocks.map((b) => <BlockView key={b.id} b={b} />)
+        blocks.map((b) => <BlockView key={b.id} b={b} l={l} />)
       )}
     </article>
   )

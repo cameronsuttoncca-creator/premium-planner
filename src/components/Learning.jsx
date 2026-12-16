@@ -423,7 +423,7 @@ export function LearningView({ target, learning, now, update }) {
         />
       )}
       {form?.type === 'card' && (form.cardId ? (l.cards ?? []).some((c) => c.id === form.cardId) : true) && (
-        <CardForm key={form.cardId ?? 'new'} l={l} cardId={form.cardId} subjectId={form.subjectId} topicId={form.topicId} onClose={() => setForm(null)} act={act} setConfirm={setConfirm} />
+        <CardForm key={form.cardId ?? 'new'} l={l} cardId={form.cardId} subjectId={form.subjectId} topicId={form.topicId} initial={form.initial} onClose={() => setForm(null)} act={act} setConfirm={setConfirm} />
       )}
       {form?.type === 'question' && (form.questionId ? (l.questions ?? []).some((q) => q.id === form.questionId) : true) && (
         <QuestionForm key={form.questionId ?? 'new'} l={l} questionId={form.questionId} subjectId={form.subjectId} onClose={() => setForm(null)} act={act} setConfirm={setConfirm} />

@@ -5,6 +5,7 @@ import { formatDueLabel, formatLongDate, fromDateKey, greetingFor, todayKey } fr
 import { countCompletedThisWeek, getTodayGroups, getUpcomingGroups } from '../lib/tasks'
 import { finishNote, journalDays, journalStats } from '../lib/journal'
 import { formatSize, parseBackupText, storageUsage, toBackupText } from '../lib/storage'
+import { imageStats, bytesText, IMAGE_WARN_BYTES } from '../lib/cardImages'
 import { formatDuration, formatTime, plannedTime } from '../lib/time'
 import { TaskItem, TaskSection } from './TaskItem'
 import { PlusIcon } from './Icons'
@@ -500,6 +501,9 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
   // Step 121: how full this browser's storage is, and the copy from before the last import.
   const usage = storageUsage()
   const usedShare = usage.used / usage.limit
+  // Step 133: pictures on flashcards and in study notes.
+  const pics = imageStats(data.learning)
+  const picShare = pics.bytes / IMAGE_WARN_BYTES
   const [confirmUndo, setConfirmUndo] = useState(false)
   const importWhen = importCopy ? new Date(importCopy.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : null
 
@@ -608,6 +612,23 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
             <span className={`storage-meter ${usedShare > 0.8 ? 'is-warn' : ''}`} aria-hidden="true">
               <span style={{ width: `${Math.min(100, Math.max(1, usedShare * 100))}%` }} />
             </span>
+          </>
+        }
+      />
+      <SettingsRow
+        title="Pictures"
+        testId="pictures-used"
+        note={
+          <>
+            <span className={picShare > 0.8 ? 'is-warn' : ''}>{pics.count ? `${pics.count} picture${pics.count === 1 ? '' : 's'} · ${bytesText(pics.bytes)}` : 'No pictures yet'}</span>
+            <span className="setting-when">
+              On flashcards and in study notes, shrunk and synced with everything else.{picShare > 0.8 ? ' That’s a lot: syncing gets slower as pictures add up.' : ''}
+            </span>
+            {pics.count > 0 && (
+              <span className={`storage-meter ${picShare > 0.8 ? 'is-warn' : ''}`} aria-hidden="true">
+                <span style={{ width: `${Math.min(100, Math.max(1, picShare * 100))}%` }} />
+              </span>
+            )}
           </>
         }
       />
@@ -735,7 +756,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
     },
     workoutCard && { id: 'health', title: 'Health', icon: '♥', color: '#a8222d', state: `Workout routine ${data.health?.workout?.enabled ? 'on' : 'off'}`, blurb: 'Your weekly workout plan on the Health page.', settings: ['Workout routine', 'Edit plan', 'Import workout plan'], content: <SettingsGroup title="Health">{workoutCard}</SettingsGroup> },
     {
-      id: 'backups', title: 'Backups', icon: '⛁', color: '#a07d3c', state: backupDays == null ? 'No backup yet' : backupDays === 0 ? 'Backed up today' : `Last backup ${backupDays} day${backupDays === 1 ? '' : 's'} ago`, warn: backupDays == null || backupDays > 35 || usedShare > 0.8, blurb: 'Copies of everything in the app, in your Google Drive or as a file.', settings: ['Back up to Google Drive', 'Back up now', 'Restore from Google Drive', 'Storage used', 'Undo last import', 'Download a backup', 'Restore from a backup'], content: backupRows,
+      id: 'backups', title: 'Backups', icon: '⛁', color: '#a07d3c', state: backupDays == null ? 'No backup yet' : backupDays === 0 ? 'Backed up today' : `Last backup ${backupDays} day${backupDays === 1 ? '' : 's'} ago`, warn: backupDays == null || backupDays > 35 || usedShare > 0.8, blurb: 'Copies of everything in the app, in your Google Drive or as a file.', settings: ['Back up to Google Drive', 'Back up now', 'Restore from Google Drive', 'Storage used', 'Pictures', 'Undo last import', 'Download a backup', 'Restore from a backup'], content: backupRows,
     },
     { id: 'import', title: 'Import', icon: '⇪', color: '#5b6474', state: '6 kinds of file', blurb: 'Bring in a file made for Premium Planner.', settings: ['Import bills', 'Import important dates', 'Import chores', 'Import travel', 'Import books', 'Import recipes'], content: importRows },
   ].filter(Boolean)

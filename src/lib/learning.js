@@ -15,6 +15,7 @@ import { addDays, isValidDateKey, todayKey } from './dates'
 import { makeId } from './tasks'
 import { normalizeLibrary, searchLibrary } from './learningLibrary'
 import { normalizeCards, searchCards } from './flashcards'
+import { normalizeImages, usedImageIds } from './cardImages'
 import { normalizeExams, searchQuestions } from './exams'
 import { normalizeCourses, searchCourses } from './courses'
 import { normalizeTimelines, normalizeTrees, searchTimelines } from './timelines'
@@ -59,7 +60,7 @@ export function startingLearning() {
     categories.push({ id: catId, code, name, color })
     subs.forEach(([scode, sname], si) => subjects.push(blankSubject({ id: `lsub-${ci + 1}-${si + 1}`, categoryId: catId, code: scode, name: sname })))
   })
-  return { categories, subjects, topics: [], sessions: [], log: [], timer: null, sources: [], readingLog: [], notes: [], cards: [], questions: [], exams: [], attempt: null, results: [], courses: [], timelines: [], trees: [] }
+  return { categories, subjects, topics: [], sessions: [], log: [], timer: null, sources: [], readingLog: [], notes: [], cards: [], questions: [], exams: [], attempt: null, results: [], courses: [], timelines: [], trees: [], images: [] }
 }
 
 // ---------- Cleaning saved data ----------
@@ -148,13 +149,16 @@ export function normalizeLearning(raw) {
       ? { subjectId: tm.subjectId, topicId: topicIds.has(tm.topicId) ? tm.topicId : null, startedAt: tm.startedAt, carriedMs: Math.max(0, Number(tm.carriedMs) || 0), pausedAt: typeof tm.pausedAt === 'string' ? tm.pausedAt : null }
       : null
   const library = normalizeLibrary(raw, subIds, topicIds)
-  const cards = normalizeCards(raw.cards, subIds, topicIds, new Set(library.sources.map((x) => x.id)), new Set(library.notes.map((x) => x.id)))
+  const allImages = normalizeImages(raw.images)
+  const cards = normalizeCards(raw.cards, subIds, topicIds, new Set(library.sources.map((x) => x.id)), new Set(library.notes.map((x) => x.id)), new Set(allImages.map((m) => m.id)))
+  const used = usedImageIds({ cards, notes: library.notes })
+  const images = allImages.filter((m) => used.has(m.id)) // pictures nothing uses are dropped
   const exams = normalizeExams(raw, subIds, topicIds, new Set(library.sources.map((x) => x.id)))
   const courses = normalizeCourses(raw.courses, { subjects: subIds, topics: topicIds, sources: new Set(library.sources.map((x) => x.id)), notes: new Set(library.notes.map((x) => x.id)), exams: new Set(exams.exams.map((x) => x.id)) })
   const linkIds = { subjects: subIds, topics: topicIds, notes: new Set(library.notes.map((x) => x.id)) }
   const timelines = normalizeTimelines(raw.timelines, linkIds)
   const trees = normalizeTrees(raw.trees, linkIds)
-  return { categories, subjects, topics, sessions, log, timer, ...library, cards, ...exams, courses, timelines, trees }
+  return { categories, subjects, topics, sessions, log, timer, ...library, cards, images, ...exams, courses, timelines, trees }
 }
 
 /** Give any topic without a number the next free number among its siblings; keep existing numbers. */

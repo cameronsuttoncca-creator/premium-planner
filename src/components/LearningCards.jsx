@@ -8,13 +8,27 @@ import { subjectOf, topicOf, categoryOf, topicCode } from '../lib/learning'
 import {
   GRADES, GRADE_LABELS, CARD_TYPE_LABELS, NEW_PER_DAY, queue, decks, deckStats, forecast, reviewStreak, reviewedToday, retention,
   hardestCards, estimateMinutes, schedule, intervalText, gradeCard, clozePieces, cardPrompt, cardProblem, addCards, saveCard,
-  removeCard, setSuspended, resetCard, suggestionsFromNotes, parseDeckText, logReviewTime,
+  removeCard, setSuspended, resetCard, suggestionsFromNotes, parseDeckText, logReviewTime, CARD_TYPES, DIAGRAM_PROMPT, PICTURE_PROMPT,
 } from '../lib/flashcards'
 import { todayKey } from '../lib/dates'
+import { addImage, imageOf } from '../lib/cardImages'
+import { PicturePicker, PicturePreview, DiagramEditor, DiagramTools, BoxNames, CardPicture, ZoomView } from './LearningPictures'
+import { useBoxHistory } from '../hooks/useBoxHistory'
 
 const STATE_LABELS = { new: 'New', learning: 'Learning', review: 'Review' }
 
-function CardFace({ card, reveal }) {
+function CardFace({ card, reveal, l, onZoom }) {
+  if (card.type === 'picture' || card.type === 'diagram') {
+    const pic = l ? imageOf(l, card.imageId) : null
+    const ask = card.front || (card.type === 'diagram' ? DIAGRAM_PROMPT : PICTURE_PROMPT)
+    return (
+      <>
+        <CardPicture card={card} pic={pic} reveal={reveal} onZoom={onZoom && pic ? (layer) => onZoom({ pic, layer }) : null} />
+        <div className="lc-fc-q lc-fc-q-pic">{ask}</div>
+        {reveal && <div className="lc-fc-a">{card.back}</div>}
+      </>
+    )
+  }
   if (card.type === 'cloze') {
     return (
       <div className="lc-fc-q">
@@ -391,6 +405,7 @@ export function ReviewSession({ l, deck, now, paused, act, onEnd, setForm }) {
   const [reveal, setReveal] = useState(false)
   const [tally, setTally] = useState({ again: 0, hard: 0, good: 0, easy: 0 })
   const [done, setDone] = useState(false)
+  const [zoom, setZoom] = useState(null)
   const counts = useRef({})
   const logged = useRef(false)
   const shownAt = useRef(0)
@@ -445,7 +460,7 @@ export function ReviewSession({ l, deck, now, paused, act, onEnd, setForm }) {
   }, [l.cards, ids, pos, done])
 
   useEffect(() => {
-    if (paused || done) return undefined
+    if (paused || done || zoom) return undefined
     const onKey = (e) => {
       if (e.target.closest?.('input, textarea, select')) return
       if (!reveal && (e.key === ' ' || e.key === 'Enter')) {
@@ -528,7 +543,7 @@ export function ReviewSession({ l, deck, now, paused, act, onEnd, setForm }) {
           <span className="lc-sw" aria-hidden="true" /> <span className="lc-code">{t ? topicCode(l, t) : sub?.code}</span> {t?.name ?? sub?.name} · {CARD_TYPE_LABELS[card.type]}
           {card.state === 'new' && <span className="lc-fc-new">New</span>}
         </div>
-        <CardFace card={card} reveal={reveal} />
+        <CardFace card={card} reveal={reveal} l={l} onZoom={setZoom} />
         {reveal && (src || card.page) && (
           <div className="lc-fa lc-xs lc-fc-src">
             {src ? `${src.code} · ${src.title}` : ''}
@@ -566,6 +581,11 @@ export function ReviewSession({ l, deck, now, paused, act, onEnd, setForm }) {
           </span>
         )}
       </div>
+      {zoom && (
+        <ZoomView pic={zoom.pic} alt="Card picture, zoomed" onClose={() => setZoom(null)}>
+          {zoom.layer}
+        </ZoomView>
+      )}
     </div>
   )
 }
@@ -601,27 +621,46 @@ function SubjectTopicFields({ l, f, set }) {
   )
 }
 
-export function CardForm({ l, cardId, subjectId, topicId, onClose, act, setConfirm }) {
+export function CardForm({ l, cardId, subjectId, topicId, initial, onClose, act, setConfirm }) {
   const card = (l.cards ?? []).find((c) => c.id === cardId)
   const [f, setF] = useState(() =>
     card
-      ? { type: card.type, subjectId: card.subjectId, topicId: card.topicId ?? '', front: card.front, back: card.back, sourceId: card.sourceId ?? '', page: card.page, tags: card.tags }
-      : { type: 'basic', subjectId: subjectId ?? l.subjects[0]?.id ?? '', topicId: topicId ?? '', front: '', back: '', sourceId: '', page: '', tags: '' },
+      ? { type: card.type, subjectId: card.subjectId, topicId: card.topicId ?? '', front: card.front, back: card.type === 'diagram' ? '' : card.back, sourceId: card.sourceId ?? '', page: card.page, tags: card.tags, noteId: card.noteId ?? null }
+      : { type: initial?.type ?? 'basic', subjectId: initial?.subjectId ?? subjectId ?? l.subjects[0]?.id ?? '', topicId: initial?.topicId ?? topicId ?? '', front: '', back: '', sourceId: initial?.sourceId ?? '', page: '', tags: '', noteId: initial?.noteId ?? null },
   )
+  const [pic, setPic] = useState(() => (card?.imageId ? imageOf(l, card.imageId) : initial?.pic ?? null))
+  const { boxes, setBoxes, history } = useBoxHistory(card?.type === 'diagram' ? card.boxes : [])
+  const [hideAll, setHideAll] = useState(card?.type === 'diagram' ? card.hideAll !== false : true)
+  const [picked, setPicked] = useState(null)
+  const [full, setFull] = useState(false)
   const [more, setMore] = useState(0)
   const set = (p) => setF((x) => ({ ...x, ...p }))
-  const problem = cardProblem(f)
+  const pictured = f.type === 'picture' || f.type === 'diagram'
+  const fields = { ...f, topicId: f.topicId || null, sourceId: f.sourceId || null, imageId: pictured && pic ? 'chosen' : null, boxes, hideAll }
+  const problem = cardProblem(fields)
   const blanks = f.type === 'cloze' ? (f.front.match(/\{\{(.+?)\}\}/g) ?? []).length : 0
   const front = useRef(null)
   const save = (again) => {
     if (problem) return
-    const fields = { ...f, topicId: f.topicId || null, sourceId: f.sourceId || null }
-    if (card) act((x) => saveCard(x, card.id, fields))
-    else act((x) => addCards(x, [fields], new Date()).learning)
+    act((x) => {
+      let y = x
+      let imageId = null
+      if (pictured) {
+        const r = addImage(x, pic, new Date())
+        y = r.learning
+        imageId = r.id
+      }
+      const ready = { ...fields, imageId }
+      return card ? saveCard(y, card.id, ready) : addCards(y, [ready], new Date()).learning
+    })
     if (again) {
-      setMore((n) => n + (f.type === 'cloze' ? blanks : 1))
+      setMore((n) => n + (f.type === 'cloze' ? blanks : f.type === 'diagram' ? boxes.length : 1))
       set({ front: '', back: '' })
-      front.current?.focus()
+      if (pictured) {
+        setPic(null)
+        setBoxes([])
+        setPicked(null)
+      } else front.current?.focus()
     } else onClose()
   }
   const wrap = () => {
@@ -631,23 +670,76 @@ export function CardForm({ l, cardId, subjectId, topicId, onClose, act, setConfi
     if (a === b) return
     set({ type: 'cloze', front: `${value.slice(0, a)}{{${value.slice(a, b)}}}${value.slice(b)}` })
   }
-  return (
-    <Modal title={card ? 'Edit card' : 'New card'} onClose={onClose} width={560}>
-      <form
-        className="form"
-        data-testid="learning-card-form"
-        onSubmit={(e) => {
-          e.preventDefault()
-          save(false)
-        }}
-      >
-        <div className="lc-seg" role="radiogroup" aria-label="Card type">
-          {['basic', 'cloze'].map((t) => (
-            <button key={t} type="button" role="radio" aria-checked={f.type === t} className={f.type === t ? 'is-on' : ''} onClick={() => set({ type: t })}>
-              {CARD_TYPE_LABELS[t]}
-            </button>
-          ))}
+  const choose = (p) => {
+    setPic(p)
+    setBoxes([])
+    setPicked(null)
+  }
+
+  const typeSwitch = (
+    <div className="lc-seg" role="radiogroup" aria-label="Card type">
+      {CARD_TYPES.map((t) => (
+        <button key={t} type="button" role="radio" aria-checked={f.type === t} className={f.type === t ? 'is-on' : ''} onClick={() => set({ type: t })}>
+          {CARD_TYPE_LABELS[t]}
+        </button>
+      ))}
+    </div>
+  )
+
+  const diagramTools = (
+    <DiagramTools boxes={boxes} setBoxes={setBoxes} picked={picked} setPicked={setPicked} hideAll={hideAll} setHideAll={setHideAll} history={history} onReplace={<PicturePicker compact label="Replace picture" onPicked={choose} />} />
+  )
+  let picBlock = null
+  if (pictured && !pic) picBlock = <PicturePicker onPicked={choose} />
+  else if (f.type === 'diagram')
+    picBlock = (
+      <div className="lc-dg-wrap">
+        {!full && diagramTools}
+        <DiagramEditor pic={pic} boxes={boxes} setBoxes={setBoxes} picked={picked} setPicked={setPicked} />
+        {!full && (
+          <button type="button" className="lc-link lc-xs" onClick={() => setFull(true)}>
+            ⤢ Open full page
+          </button>
+        )}
+      </div>
+    )
+  else if (f.type === 'picture')
+    picBlock = (
+      <PicturePreview pic={pic}>
+        <PicturePicker compact label="Replace picture" onPicked={choose} />
+      </PicturePreview>
+    )
+
+  let textFields
+  if (f.type === 'diagram')
+    textFields = (
+      <>
+        <div className="field">
+          <span className="field-label">Names ({boxes.length} box{boxes.length === 1 ? '' : 'es'} → {boxes.length} card{boxes.length === 1 ? '' : 's'})</span>
+          <BoxNames boxes={boxes} setBoxes={setBoxes} picked={picked} setPicked={setPicked} />
         </div>
+        <label className="field">
+          <span className="field-label">Question (optional)</span>
+          <input type="text" value={f.front} onChange={(e) => set({ front: e.target.value })} placeholder={DIAGRAM_PROMPT} aria-label="Question" />
+        </label>
+      </>
+    )
+  else if (f.type === 'picture')
+    textFields = (
+      <>
+        <label className="field">
+          <span className="field-label">Question (optional)</span>
+          <input type="text" value={f.front} onChange={(e) => set({ front: e.target.value })} placeholder={PICTURE_PROMPT} aria-label="Question" />
+        </label>
+        <label className="field">
+          <span className="field-label">Answer</span>
+          <textarea rows={2} value={f.back} onChange={(e) => set({ back: e.target.value })} aria-label="Answer" />
+        </label>
+      </>
+    )
+  else
+    textFields = (
+      <>
         <label className="field">
           <span className="field-label">{f.type === 'cloze' ? 'Text with blanks' : 'Front'}</span>
           <textarea ref={front} rows={f.type === 'cloze' ? 4 : 3} value={f.front} onChange={(e) => set({ front: e.target.value })} autoFocus aria-label={f.type === 'cloze' ? 'Text with blanks' : 'Front'} />
@@ -665,76 +757,125 @@ export function CardForm({ l, cardId, subjectId, topicId, onClose, act, setConfi
           <span className="field-label">{f.type === 'cloze' ? 'Extra (shown with the answer, optional)' : 'Back'}</span>
           <textarea rows={2} value={f.back} onChange={(e) => set({ back: e.target.value })} aria-label={f.type === 'cloze' ? 'Extra' : 'Back'} />
         </label>
-        <SubjectTopicFields l={l} f={f} set={set} />
-        <div className="field-row">
-          <label className="field">
-            <span className="field-label">Source (optional)</span>
-            <select value={f.sourceId} onChange={(e) => set({ sourceId: e.target.value })} aria-label="Source">
-              <option value="">—</option>
-              {(l.sources ?? []).map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.code} · {s.title}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field lc-fc-page">
-            <span className="field-label">Page</span>
-            <input type="text" value={f.page} onChange={(e) => set({ page: e.target.value })} aria-label="Card page" />
-          </label>
-        </div>
+      </>
+    )
+
+  const started = pictured ? !!pic : !!f.front.trim()
+  const details = (
+    <>
+      <SubjectTopicFields l={l} f={f} set={set} />
+      <div className="field-row">
         <label className="field">
-          <span className="field-label">Tags (optional)</span>
-          <input type="text" value={f.tags} onChange={(e) => set({ tags: e.target.value })} placeholder="exam-1 bones" />
+          <span className="field-label">Source (optional)</span>
+          <select value={f.sourceId} onChange={(e) => set({ sourceId: e.target.value })} aria-label="Source">
+            <option value="">—</option>
+            {(l.sources ?? []).map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.code} · {s.title}
+              </option>
+            ))}
+          </select>
         </label>
-        {card && card.history.length > 0 && (
-          <p className="lc-fa lc-xs">
-            {STATE_LABELS[card.state]} · seen {card.reps}× · {card.lapses} lapses · next {card.due ? shortDate(card.due) : '—'} · ease {Math.round(card.ease * 100)}%
-          </p>
-        )}
-        {more > 0 && <p className="lc-fa lc-xs">{more} card{more === 1 ? '' : 's'} added.</p>}
-        {problem && f.front.trim() && <p className="lc-fa lc-xs">{problem}</p>}
-        <div className="modal-actions">
-          {card && (
-            <span className="lc-fc-left">
-              <button
-                type="button"
-                className="lc-link lc-danger"
-                onClick={() =>
-                  setConfirm({
-                    title: 'Delete this card?',
-                    message: card.group ? 'This removes the card for every blank in this text, with their review history.' : 'This removes the card and its review history.',
-                    run: () => {
-                      act((x) => removeCard(x, card.id))
-                      onClose()
-                    },
-                  })
-                }
-              >
-                Delete
-              </button>
-              <button type="button" className="lc-link" onClick={() => act((x) => setSuspended(x, card.id, !card.suspended))}>
-                {card.suspended ? 'Unsuspend' : 'Suspend'}
-              </button>
-              {card.reps > 0 && (
-                <button type="button" className="lc-link" onClick={() => act((x) => resetCard(x, card.id))}>
-                  Reset progress
-                </button>
-              )}
-            </span>
-          )}
-          <button type="button" className="button button-ghost" onClick={onClose}>
-            {more ? 'Done' : 'Cancel'}
+        <label className="field lc-fc-page">
+          <span className="field-label">Page</span>
+          <input type="text" value={f.page} onChange={(e) => set({ page: e.target.value })} aria-label="Card page" />
+        </label>
+      </div>
+      <label className="field">
+        <span className="field-label">Tags (optional)</span>
+        <input type="text" value={f.tags} onChange={(e) => set({ tags: e.target.value })} placeholder="exam-1 bones" />
+      </label>
+      {card && card.history.length > 0 && (
+        <p className="lc-fa lc-xs">
+          {STATE_LABELS[card.state]} · seen {card.reps}× · {card.lapses} lapses · next {card.due ? shortDate(card.due) : '—'} · ease {Math.round(card.ease * 100)}%
+        </p>
+      )}
+      {more > 0 && <p className="lc-fa lc-xs">{more} card{more === 1 ? '' : 's'} added.</p>}
+      {problem && started && <p className="lc-fa lc-xs">{problem}</p>}
+    </>
+  )
+
+  const actions = (
+    <div className="modal-actions">
+      {card && (
+        <span className="lc-fc-left">
+          <button
+            type="button"
+            className="lc-link lc-danger"
+            onClick={() =>
+              setConfirm({
+                title: 'Delete this card?',
+                message: card.group ? (card.type === 'diagram' ? 'This removes the card for every box on this diagram, with their review history.' : 'This removes the card for every blank in this text, with their review history.') : 'This removes the card and its review history.',
+                run: () => {
+                  act((x) => removeCard(x, card.id))
+                  onClose()
+                },
+              })
+            }
+          >
+            Delete
           </button>
-          {!card && (
-            <button type="button" className="button button-ghost" disabled={!!problem} onClick={() => save(true)}>
-              Save & add another
+          <button type="button" className="lc-link" onClick={() => act((x) => setSuspended(x, card.id, !card.suspended))}>
+            {card.suspended ? 'Unsuspend' : 'Suspend'}
+          </button>
+          {card.reps > 0 && (
+            <button type="button" className="lc-link" onClick={() => act((x) => resetCard(x, card.id))}>
+              Reset progress
             </button>
           )}
-          <button type="submit" className="button button-primary" disabled={!!problem}>
-            {card ? 'Save' : 'Add card'}
-          </button>
-        </div>
+        </span>
+      )}
+      <button type="button" className="button button-ghost" onClick={onClose}>
+        {more ? 'Done' : 'Cancel'}
+      </button>
+      {!card && (
+        <button type="button" className="button button-ghost" disabled={!!problem} onClick={() => save(true)}>
+          Save & add another
+        </button>
+      )}
+      <button type="submit" className="button button-primary" disabled={!!problem}>
+        {card ? 'Save' : f.type === 'diagram' && boxes.length > 1 ? `Add ${boxes.length} cards` : 'Add card'}
+      </button>
+    </div>
+  )
+
+  const isFull = full && f.type === 'diagram' && pic
+  return (
+    <Modal title={isFull ? 'Label the diagram' : card ? 'Edit card' : 'New card'} onClose={onClose} width={isFull ? 1180 : 560}>
+      <form
+        className={`form${isFull ? ' lc-dg-full' : ''}`}
+        data-testid="learning-card-form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          save(false)
+        }}
+      >
+        {isFull ? (
+          <>
+            <div className="lc-dg-grid">
+              <div className="lc-dg-main">
+                {diagramTools}
+                {picBlock}
+                <button type="button" className="lc-link lc-xs" onClick={() => setFull(false)}>
+                  ⤡ Back to the small window
+                </button>
+              </div>
+              <div className="lc-dg-rail">
+                {textFields}
+                {details}
+              </div>
+            </div>
+            {actions}
+          </>
+        ) : (
+          <>
+            {typeSwitch}
+            {picBlock}
+            {textFields}
+            {details}
+            {actions}
+          </>
+        )}
       </form>
     </Modal>
   )

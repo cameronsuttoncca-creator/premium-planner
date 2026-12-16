@@ -41,7 +41,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 //      saved before the upgrade still holds it.
 // 31 = Travel Log: the places you've been (stops) and your experiences, on Travel (Step 131).
 // 32 = Learning center: timelines (eras, events) and family trees on a subject (Step 132).
-export const SCHEMA_VERSION = 32
+// 33 = Learning center: picture and diagram flashcards, picture blocks in study notes (learning.images, Step 133).
+export const SCHEMA_VERSION = 33
 
 /** The colour looks you can pick in Settings. Older data gets the default. */
 export const LOOKS = ['wealth', 'navy']
