@@ -5994,6 +5994,46 @@ await step('Paychecks (Step 85): read from the Paycheck Log, distribution accoun
   await goBudget() // the next step starts on Budget
 })
 
+await step('Paychecks (Step 130): a month ahead is planned from your weekly pay, like your last paycheck or copying last month, and can be removed', async () => {
+  await goTo('Paychecks')
+  await page.getByRole('heading', { name: 'Paychecks', level: 1 }).waitFor()
+  const months = page.getByTestId('pay-months').getByRole('button')
+  assert.equal(await months.count(), 7)
+  await months.nth(1).click()
+  const empty = page.getByTestId('pay-empty')
+  await empty.waitFor()
+  const days = (await empty.getByTestId('pay-plan-days').textContent()).match(/has (\d) paydays/)
+  assert.ok(days, 'the empty month lists its weekly paydays')
+  const n = Number(days[1])
+  assert.ok(n === 4 || n === 5)
+  await empty.getByRole('button', { name: /like your last paycheck$/ }).click()
+  const cards = page.getByTestId('pay-card')
+  await cards.first().waitFor()
+  assert.equal(await cards.count(), n)
+  assert.match(await cards.nth(0).textContent(), /Paycheck 1Next/)
+  assert.match(await cards.nth(1).textContent(), /Paycheck 2Planned/)
+  assert.ok((await cards.nth(1).getByTestId('pay-line').count()) > 0, 'lines copied from the last paycheck')
+  assert.match(await months.nth(1).textContent(), new RegExp(`· ${n}$`))
+  assert.match(await page.getByTestId('pay-source').textContent(), /^Planned ahead in the app/)
+  const key = Object.keys((await stored()).paychecks.months).sort().at(-1)
+  assert.equal((await stored()).paychecks.months[key].planned, true)
+  await page.screenshot({ path: `${OUT}/130-paychecks-planned.png` })
+  // Remove the plan; then copy last month instead, and remove that too.
+  const remove = async () => {
+    await page.getByTestId('pay-source').getByRole('button', { name: 'Remove this plan' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click()
+    await empty.waitFor()
+  }
+  await remove()
+  await empty.getByRole('button', { name: /^Copy / }).click()
+  await cards.first().waitFor()
+  assert.equal(await cards.count(), n)
+  await remove()
+  assert.equal((await stored()).paychecks.months[key], undefined)
+  await months.nth(0).click()
+  await cards.first().waitFor()
+})
+
 await step('Travel (Step 87): Save to Drive makes a Google Doc in the app folder, asks for the Drive permission once, and saving again updates it', async () => {
   await page.locator('.nav-item', { hasText: 'Travel' }).click()
   await tripCard('Test Beach Trip').getByRole('button', { name: 'Open trip plan for Test Beach Trip' }).click()

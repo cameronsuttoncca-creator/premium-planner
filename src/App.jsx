@@ -590,7 +590,7 @@ export default function App() {
               appMode={data.settings.moneySource === 'app'}
               sheets={sheets}
               now={now}
-              actions={{ editPaycheck: planner.editPaycheck, addPayLine: planner.addPayLine, editPayLine: planner.editPayLine, deletePayLine: planner.deletePayLine }}
+              actions={{ editPaycheck: planner.editPaycheck, addPayLine: planner.addPayLine, editPayLine: planner.editPayLine, deletePayLine: planner.deletePayLine, planMonth: planner.planPayMonth, removeMonth: planner.removePayMonth }}
             />
           )}
           {shownView === 'transactions' && (

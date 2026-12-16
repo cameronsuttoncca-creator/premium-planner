@@ -2,7 +2,7 @@
 // dollar goes. Read from the Paycheck Log on your spreadsheet's Income Tracker tab (read-only); edits are kept in the app.
 
 import { useState } from 'react'
-import { LINE_KINDS, appDistribution, distributionFor, nextPayday, paycheckMonth } from '../lib/paychecks'
+import { LINE_KINDS, appDistribution, distributionFor, monthStrip, nextPayday, paycheckMonth, plannedPaydays } from '../lib/paychecks'
 import { addMonths } from '../lib/budget'
 import { formatLongDate, fromDateKey, todayKey } from '../lib/dates'
 import { formatMoney, parseAmount } from '../lib/money'
@@ -30,14 +30,15 @@ function SplitBar({ check }) {
   )
 }
 
-function CheckCard({ check, onEditCheck, onAddLine, onEditLine }) {
+function CheckCard({ check, planned = false, onEditCheck, onAddLine, onEditLine }) {
   const received = check.status === 'received'
+  const ahead = planned && !received // Step 130: planned ahead, not paid yet
   return (
-    <article className={`dash-card pay-card is-${check.status}`} data-testid="pay-card" aria-label={check.name}>
+    <article className={`dash-card pay-card is-${check.status}${ahead ? ' is-planned-ahead' : ''}`} data-testid="pay-card" aria-label={check.name}>
       <div className="pay-card-top">
         <h3>{check.name}</h3>
         <span className={`pay-status is-${check.status}`}>
-          {STATUS[check.status]}
+          {ahead && check.status !== 'next' ? 'Planned' : STATUS[check.status]}
           {check.status === 'next' && check.days !== null ? ` · ${dayWord(check.days)}` : ''}
         </span>
       </div>
@@ -101,7 +102,7 @@ const lineSub = (c) =>
         ? `${money(c.unassigned)} not assigned`
         : `${money(-c.unassigned)} over`
 
-function PhoneChecks({ view, dist, onOpen, onOpenDist }) {
+function PhoneChecks({ view, dist, planned = false, onOpen, onOpenDist }) {
   return (
     <>
       <section className="pay-phone-summary" data-testid="pay-strip" aria-label="This month in numbers">
@@ -125,7 +126,7 @@ function PhoneChecks({ view, dist, onOpen, onOpenDist }) {
                 </span>
                 <span className={`phone-row-sub ${c.status === 'received' && c.unassigned !== 0 ? 'is-warn' : ''}`}>{lineSub(c)}</span>
               </span>
-              <span className={`pay-status is-${c.status}`}>{STATUS[c.status]}</span>
+              <span className={`pay-status is-${c.status}`}>{planned && c.status !== 'received' && c.status !== 'next' ? 'Planned' : STATUS[c.status]}</span>
             </button>
           </li>
         ))}
@@ -201,7 +202,16 @@ export function PaychecksView({ paychecks, savings = null, transactions = [], ap
   const [loading, setLoading] = useState(false)
   const [openId, setOpenId] = useState(null) // phone: the paycheck open in a bottom panel
   const [distOpen, setDistOpen] = useState(false) // phone: savings planned vs actual
+  const [confirmRemove, setConfirmRemove] = useState(false)
   const m = paychecks?.months?.[month] ?? null
+  // Step 130: months ahead are planned from your weekly pay.
+  const thisMonth = today.slice(0, 7)
+  const strip = monthStrip(paychecks, thisMonth)
+  const ahead = month >= thisMonth
+  const paydays = !m && ahead ? plannedPaydays(paychecks ?? { months: {} }, month) : []
+  const prevKey = addMonths(month, -1)
+  const canCopy = Boolean(paychecks?.months?.[prevKey]?.checks.length)
+  const mon = monthLabel(month).split(' ')[0]
   const view = paycheckMonth(m, today)
   const linked = Boolean(sheets?.connected)
   // Step 114: with money kept in the app, planned comes from paycheck Savings lines and actual
@@ -224,7 +234,7 @@ export function PaychecksView({ paychecks, savings = null, transactions = [], ap
         <div>
           <p className="eyebrow">{formatLongDate(now)}</p>
           <h1>Paychecks</h1>
-          <p className="subtitle">Where each paycheck goes, from your spreadsheet, edited here</p>
+          <p className="subtitle">Where each paycheck goes, from your spreadsheet, edited here, and planned months ahead</p>
         </div>
         <div className="pay-head-right">
           <div className="pay-month" role="group" aria-label="Month">
@@ -244,6 +254,23 @@ export function PaychecksView({ paychecks, savings = null, transactions = [], ap
         </div>
       </header>
 
+      {!narrow && (
+        <nav className="pay-strip-months" aria-label="Months ahead" data-testid="pay-months">
+          {strip.map((x) => (
+            <button
+              key={x.key}
+              type="button"
+              className={`${x.key === month ? 'is-on' : ''}${x.planned ? ' is-planned' : ''}${x.has ? '' : ' is-empty'}`}
+              aria-pressed={x.key === month}
+              onClick={() => setMonth(x.key)}
+            >
+              <b>{monthLabel(x.key).split(' ')[0].slice(0, 3)}</b>
+              <span>{x.has ? `${money(x.total)} · ${x.count}` : 'Plan'}</span>
+            </button>
+          ))}
+        </nav>
+      )}
+
       {sheets?.paycheckError && (
         <p className="notice tone-danger pay-error" role="alert">
           {sheets.paycheckError}
@@ -251,9 +278,26 @@ export function PaychecksView({ paychecks, savings = null, transactions = [], ap
       )}
 
       {!view ? (
-        <section className="dash-card pay-empty" data-testid="pay-empty">
-          <p>No paychecks for {monthLabel(month)} yet.</p>
-          {linked ? (
+        <section className={`dash-card pay-empty${paydays.length ? ' is-plan' : ''}`} data-testid="pay-empty">
+          <p>{paydays.length ? `No paychecks planned for ${monthLabel(month)} yet.` : `No paychecks for ${monthLabel(month)} yet.`}</p>
+          {paydays.length > 0 && (
+            <>
+              <p className="pay-empty-sub" data-testid="pay-plan-days">
+                You’re paid every week, so {mon} has {paydays.length} paydays: {paydays.map((d) => shortDate(d)).join(', ')}.
+              </p>
+              <div className="pay-plan-buttons">
+                <button type="button" className="button button-primary" onClick={() => actions.planMonth(month, 'schedule')}>
+                  Plan {mon} like your last paycheck
+                </button>
+                {canCopy && (
+                  <button type="button" className="button" onClick={() => actions.planMonth(month, 'copy')}>
+                    Copy {monthLabel(prevKey).split(' ')[0]}
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+          {paydays.length > 0 ? null : linked ? (
             <button type="button" className="button button-primary" onClick={() => read(false)} disabled={loading}>
               Read {monthLabel(month).split(' ')[0]} from your spreadsheet
             </button>
@@ -264,7 +308,7 @@ export function PaychecksView({ paychecks, savings = null, transactions = [], ap
           )}
         </section>
       ) : narrow ? (
-        <PhoneChecks view={view} dist={dist} onOpen={setOpenId} onOpenDist={() => setDistOpen(true)} />
+        <PhoneChecks view={view} dist={dist} planned={Boolean(m?.planned)} onOpen={setOpenId} onOpenDist={() => setDistOpen(true)} />
       ) : (
         <>
           <section className="pay-strip" data-testid="pay-strip" aria-label="This month in numbers">
@@ -304,6 +348,7 @@ export function PaychecksView({ paychecks, savings = null, transactions = [], ap
               <CheckCard
                 key={c.id}
                 check={c}
+                planned={Boolean(m?.planned)}
                 onEditCheck={() => setCheckForm(c)}
                 onAddLine={() => setLineForm({ check: c })}
                 onEditLine={(line) => setLineForm({ check: c, line })}
@@ -320,7 +365,18 @@ export function PaychecksView({ paychecks, savings = null, transactions = [], ap
               ))}
             </ul>
             <p className="pay-source" data-testid="pay-source">
-              {m.edited ? 'Edited in the app · your spreadsheet isn’t changed' : 'As in your spreadsheet · edit anything here; your spreadsheet isn’t changed'}
+              {m.planned ? (
+                <>
+                  Planned ahead in the app · type what came in on each paycheck when it arrives ·{' '}
+                  <button type="button" className="text-button" onClick={() => setConfirmRemove(true)}>
+                    Remove this plan
+                  </button>
+                </>
+              ) : m.edited ? (
+                'Edited in the app · your spreadsheet isn’t changed'
+              ) : (
+                'As in your spreadsheet · edit anything here; your spreadsheet isn’t changed'
+              )}
             </p>
           </div>
 
@@ -400,6 +456,7 @@ export function PaychecksView({ paychecks, savings = null, transactions = [], ap
               return (
                 <CheckCard
                   check={c}
+                  planned={Boolean(m?.planned)}
                   onEditCheck={() => setCheckForm(c)}
                   onAddLine={() => setLineForm({ check: c })}
                   onEditLine={(line) => setLineForm({ check: c, line })}
@@ -433,6 +490,18 @@ export function PaychecksView({ paychecks, savings = null, transactions = [], ap
           onDelete={() => {
             actions.deletePayLine(month, lineForm.check.id, lineForm.line.id)
             setLineForm(null)
+          }}
+        />
+      )}
+      {confirmRemove && (
+        <ConfirmDialog
+          title="Remove this plan?"
+          message={`The planned paychecks for ${monthLabel(month)} are taken off. You can plan the month again.`}
+          confirmLabel="Remove"
+          onCancel={() => setConfirmRemove(false)}
+          onConfirm={() => {
+            setConfirmRemove(false)
+            actions.removeMonth(month)
           }}
         />
       )}

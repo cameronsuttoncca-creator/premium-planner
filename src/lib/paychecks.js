@@ -4,7 +4,7 @@
 // paycheck; the Allocation Notes cell holds lines like "- $512.40: Card bill". Once you edit a
 // month in the app, your copy is kept and the spreadsheet no longer replaces it (unless you ask).
 
-import { daysBetween, isValidDateKey } from './dates'
+import { addDays, daysBetween, isValidDateKey } from './dates'
 import { normalizeAmount, parseSignedAmount } from './money'
 import { parseDate } from './budget'
 
@@ -142,6 +142,7 @@ export function normalizeMonth(raw) {
       .filter((d) => d && typeof d === 'object' && cell(d.name))
       .map((d) => ({ name: cell(d.name).slice(0, 60), projected: num(d.projected), actual: num(d.actual), extra: num(d.extra) })),
     edited: raw.edited === true,
+    planned: raw.planned === true, // Step 130: planned ahead in the app from your pay schedule
     readAt: typeof raw.readAt === 'string' ? raw.readAt : null,
   }
 }
@@ -205,6 +206,76 @@ export const editLine = (pc, month, checkId, lineId, fields) =>
 
 export const deleteLine = (pc, month, checkId, lineId) =>
   editMonth(pc, month, (m) => mapCheck(m, checkId, (c) => ({ ...c, lines: c.lines.filter((l) => l.id !== lineId) })))
+
+// ---------- Planning months ahead (Step 130) ----------
+
+/** You're paid every week. */
+export const PAY_EVERY_DAYS = 7
+
+const monthAfter = (key, n) => {
+  const [y, m] = key.split('-').map(Number)
+  const d = new Date(y, m - 1 + n, 1)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+}
+
+/** Your latest paycheck with a date, in any month before `month`: the one future plans start from. */
+export function latestCheck(paychecks, month) {
+  let best = null
+  for (const [k, m] of Object.entries(paychecks?.months ?? {})) {
+    if (k >= month) continue
+    for (const c of m.checks) if (c.date && (!best || c.date > best.date)) best = c
+  }
+  return best
+}
+
+/** Paydays in `month`, counting on a week at a time from your latest paycheck before it. */
+export function plannedPaydays(paychecks, month) {
+  const last = latestCheck(paychecks, month)
+  if (!last) return []
+  const days = []
+  let d = last.date
+  while (d.slice(0, 7) <= month) {
+    d = addDays(d, PAY_EVERY_DAYS)
+    if (d.slice(0, 7) === month) days.push(d)
+  }
+  return days
+}
+
+const copyLines = (lines) => lines.map((l, i) => normalizeLine({ ...l, id: newId('l') }, i))
+
+/**
+ * Plan a month ahead: a paycheck on each payday, each starting like your latest paycheck
+ * ('schedule') or like the paycheck in the same place last month ('copy'). Planned months count
+ * as edited, so the spreadsheet never replaces them unless you ask.
+ */
+export function planMonth(paychecks, month, how = 'schedule') {
+  const dates = plannedPaydays(paychecks, month)
+  if (!dates.length) return paychecks
+  const last = latestCheck(paychecks, month)
+  const prev = how === 'copy' ? paychecks.months[monthAfter(month, -1)]?.checks ?? [] : []
+  const checks = dates.map((date, i) => {
+    const from = prev.length ? prev[Math.min(i, prev.length - 1)] : last
+    return normalizeCheck({ id: newId('p'), name: `Paycheck ${i + 1}`, projected: checkAmount(from), actual: 0, date, lines: copyLines(from.lines) }, i)
+  })
+  return { ...paychecks, months: { ...paychecks.months, [month]: normalizeMonth({ checks, other: null, distribution: [], edited: true, planned: true }) } }
+}
+
+/** Take a month off (used for a planned month you no longer want). */
+export function removeMonth(paychecks, month) {
+  if (!paychecks.months[month]) return paychecks
+  const months = { ...paychecks.months }
+  delete months[month]
+  return { ...paychecks, months }
+}
+
+/** The row of months above the page: this month and the next `n - 1`. */
+export function monthStrip(paychecks, from, n = 7) {
+  return Array.from({ length: n }, (_, i) => {
+    const key = monthAfter(from, i)
+    const m = paychecks?.months?.[key]
+    return { key, has: Boolean(m), planned: Boolean(m?.planned), count: m?.checks.length ?? 0, total: m ? sum(m.checks.map(checkAmount)) : 0 }
+  })
+}
 
 // ---------- What the page shows ----------
 

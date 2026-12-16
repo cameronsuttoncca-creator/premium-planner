@@ -264,6 +264,8 @@ export function usePlannerData() {
     [updatePaychecks],
   )
   const deletePayLine = useCallback((month, id, lineId) => updatePaychecks((pc) => payRules.deleteLine(pc, month, id, lineId)), [updatePaychecks])
+  const planPayMonth = useCallback((month, how) => updatePaychecks((pc) => payRules.planMonth(pc, month, how)), [updatePaychecks])
+  const removePayMonth = useCallback((month) => updatePaychecks((pc) => payRules.removeMonth(pc, month)), [updatePaychecks])
 
   // ---------- Books (Step 84) ----------
   const updateBooks = useCallback((fn) => setData((d) => ({ ...d, books: fn(d.books ?? { items: [], goals: {} }) })), [])
@@ -811,6 +813,8 @@ export function usePlannerData() {
     deleteCategory,
     mergePaychecks,
     editPaycheck,
+    planPayMonth,
+    removePayMonth,
     addPayLine,
     editPayLine,
     deletePayLine,

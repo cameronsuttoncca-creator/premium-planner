@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   addLine,
+  latestCheck,
+  monthStrip,
+  planMonth,
+  plannedPaydays,
+  removeMonth,
   appDistribution,
   distributionFor,
   trackerNames,
@@ -217,5 +222,51 @@ describe('Distribution accounts kept in the app (Steps 114–115)', () => {
     const savings = { flows: [{ name: 'Emergency Fund', planned: [100, ...Array(11).fill(null)], actual: Array(12).fill(null) }], flowsYear: 2026 }
     expect(distributionFor(savings, '2026-01', '2027-01-05')).not.toBeNull()
     expect(distributionFor(savings, '2027-01', '2027-01-05')).toBeNull()
+  })
+})
+
+// ---------- Step 130: planning months ahead ----------
+
+describe('planning paychecks ahead (Step 130)', () => {
+  const pc = normalizePaychecks({
+    months: {
+      '2026-12': {
+        checks: [
+          { id: 'a', name: 'Paycheck 1', projected: 900, actual: 910, date: '2026-12-04', lines: [{ id: 'x', name: 'Card A bill', amount: 400, kind: 'bills' }] },
+          { id: 'b', name: 'Paycheck 2', projected: 900, actual: 0, date: '2026-12-11', lines: [{ id: 'y', name: 'Travel Fund', amount: 300, kind: 'savings' }] },
+        ],
+      },
+    },
+  })
+
+  it('counts paydays on a week at a time from the latest paycheck', () => {
+    expect(latestCheck(pc, '2027-01').id).toBe('b')
+    expect(plannedPaydays(pc, '2027-01')).toEqual(['2027-01-01', '2027-01-08', '2027-01-15', '2027-01-22', '2027-01-29'])
+    expect(plannedPaydays(normalizePaychecks({}), '2027-01')).toEqual([])
+  })
+
+  it('plans a month like the latest paycheck, kept as edited and planned', () => {
+    const next = planMonth(pc, '2027-01')
+    const m = next.months['2027-01']
+    expect([m.planned, m.edited, m.checks.length]).toEqual([true, true, 5])
+    expect(m.checks[0]).toMatchObject({ name: 'Paycheck 1', projected: 900, actual: 0, date: '2027-01-01' })
+    expect(m.checks.every((c) => c.lines[0].name === 'Travel Fund' && c.lines[0].kind === 'savings')).toBe(true)
+    expect(m.checks[0].lines[0].id).not.toBe('y')
+    expect(normalizePaychecks(next).months['2027-01'].planned).toBe(true)
+  })
+
+  it('copies last month paycheck by paycheck, and can be removed', () => {
+    const jan = planMonth(pc, '2027-01')
+    const feb = planMonth(jan, '2027-02', 'copy')
+    expect(feb.months['2027-02'].checks.map((c) => c.date)).toEqual(['2027-02-05', '2027-02-12', '2027-02-19', '2027-02-26'])
+    expect(removeMonth(feb, '2027-02').months['2027-02']).toBeUndefined()
+  })
+
+  it('lists this month and the next six for the row of months', () => {
+    const s = monthStrip(planMonth(pc, '2027-01'), '2026-12')
+    expect(s.map((x) => x.key)).toEqual(['2026-12', '2027-01', '2027-02', '2027-03', '2027-04', '2027-05', '2027-06'])
+    expect(s[0]).toMatchObject({ has: true, planned: false, count: 2, total: 1810 })
+    expect(s[1]).toMatchObject({ has: true, planned: true, count: 5, total: 4500 })
+    expect(s[2]).toMatchObject({ has: false, count: 0 })
   })
 })
