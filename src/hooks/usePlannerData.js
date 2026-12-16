@@ -2,7 +2,8 @@
 // to browser storage automatically.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { clearImportCopy, freeUpSpace, keepImportCopy, loadData, readImportCopy, saveData } from '../lib/storage'
+import { STORAGE_KEY, clearImportCopy, freeUpSpace, keepImportCopy, loadData, readImportCopy, saveData } from '../lib/storage'
+import { bigStore, onWriteResult } from '../lib/bigStore'
 import { todayKey } from '../lib/dates'
 import { normalizeRepeat, withAnchor } from '../lib/repeat'
 import { createTask, normalizeSubtasks, setTaskStatus, toggleTaskCompletion, withCompletedOn } from '../lib/tasks'
@@ -46,6 +47,8 @@ export function usePlannerData() {
     return c ? { label: c.label, at: c.at } : null
   })
   const firstRun = useRef(true)
+  // Step 124: saving to the big store finishes in the background; a failure there shows the red bar too.
+  useEffect(() => onWriteResult((ok, key) => key === STORAGE_KEY && setSaveFailed(!ok)), [])
 
   // Save after every change (skip the very first render — nothing changed yet).
   useEffect(() => {
@@ -215,7 +218,7 @@ export function usePlannerData() {
   const moveBills = useCallback((taskIds) => {
     setData((d) => {
       try {
-        localStorage.setItem('premium-planner:copy-before-bills-move', JSON.stringify(d))
+        bigStore.setItem('premium-planner:copy-before-bills-move', JSON.stringify(d))
       } catch {
         /* not critical */
       }

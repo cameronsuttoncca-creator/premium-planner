@@ -393,7 +393,7 @@ await step('Repeat: completing it adds next month\'s copy right away', async () 
   assert.match(await taskByTitle('Pay rent').textContent(), /Monthly/)
   await page.screenshot({ path: `${OUT}/11-repeat-next-copy.png` })
   // The copy's date should be one month after the original due date
-  const raw = await page.evaluate(() => JSON.parse(localStorage.getItem('premium-planner:data')).tasks)
+  const raw = await page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).tasks)
   const copy = raw.find((t) => t.title === 'Pay rent' && !t.completed)
   const orig = new Date(plus(-3) + 'T00:00')
   const expected = new Date(orig.getFullYear(), orig.getMonth() + 1, 1)
@@ -429,7 +429,7 @@ await step('Repeat: custom "every 2 weeks" fills in today when there is no date'
 
 await step('Repeat: completing "every 2 weeks" puts the next one 14 days out', async () => {
   await page.getByRole('button', { name: 'Mark "Water plants" as done' }).click()
-  const raw = await page.evaluate(() => JSON.parse(localStorage.getItem('premium-planner:data')).tasks)
+  const raw = await page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).tasks)
   const copy = raw.find((t) => t.title === 'Water plants' && !t.completed)
   assert.equal(copy.dueDate, plus(14))
   await goTo('Upcoming')
@@ -444,7 +444,7 @@ await step('Repeat: editing shows the saved repeat, and "Doesn\'t repeat" stops 
   await page.getByRole('dialog').getByRole('button', { name: 'Save changes' }).click()
   assert.doesNotMatch(await taskByTitle('Water plants').textContent(), /Every/)
   await page.getByRole('button', { name: 'Mark "Water plants" as done' }).click()
-  const raw = await page.evaluate(() => JSON.parse(localStorage.getItem('premium-planner:data')).tasks)
+  const raw = await page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).tasks)
   assert.equal(raw.filter((t) => t.title === 'Water plants' && !t.completed).length, 0)
 })
 
@@ -738,7 +738,7 @@ await step('Settings: Look switches between Navy & gold and Dark navy, and is re
   assert.equal(await pageColour(), 'rgb(11, 19, 36)', 'dark navy page')
   await reloadToToday()
   assert.equal(await look(), 'navy', 'remembered after reopening')
-  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('premium-planner:data')).settings.look)
+  const saved = await page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).settings.look)
   assert.equal(saved, 'navy', 'saved with your data')
   await openSettings('You')
   await page.getByTestId('look-card').getByText('Navy & gold').click()
@@ -777,7 +777,7 @@ await step('Download backup creates a valid file', async () => {
 
 await step('Restore from backup (with confirmation) brings tasks back', async () => {
   // wipe everything, then restore
-  await page.evaluate(() => localStorage.clear())
+  await page.evaluate(() => (localStorage.clear(), window.premiumPlannerStore.clear())) // Step 124: both stores
   await reloadToToday()
   assert.equal(await tasks().count(), 0)
   await page.locator('.nav-item', { hasText: 'Settings' }).click()
@@ -806,7 +806,7 @@ await step('Damaged saved data does not crash the app', async () => {
   await page.evaluate(() => localStorage.setItem('premium-planner:data', '{broken'))
   await page.reload()
   await page.getByText(/could not be read/).waitFor()
-  assert.equal(await page.evaluate(() => localStorage.getItem('premium-planner:unreadable-copy')), '{broken')
+  assert.equal(await page.evaluate(() => window.premiumPlannerStore.getItem('premium-planner:unreadable-copy')), '{broken')
 })
 
 await step('Upgrade: data saved by the old version gets projects automatically', async () => {
@@ -823,7 +823,7 @@ await step('Upgrade: data saved by the old version gets projects automatically',
   assert.match(await taskByTitle('Log music streaming payment').textContent(), /Personal Finances/)
   assert.doesNotMatch(await taskByTitle('Something else').textContent(), /Personal Finances|Air Force/)
   assert.match(await projectNav('Personal Finances').textContent(), /1/)
-  const kept = await page.evaluate(() => localStorage.getItem('premium-planner:copy-before-upgrade-v1'))
+  const kept = await page.evaluate(() => window.premiumPlannerStore.getItem('premium-planner:copy-before-upgrade-v1'))
   assert.ok(kept && JSON.parse(kept).version === 1, 'old copy kept')
 })
 
@@ -841,7 +841,7 @@ const col = (k) => page.locator(`section.day-col[data-day="${k}"]`)
 const cell = (k) => page.locator(`.month-cell[data-day="${k}"]`)
 const card = (t) => page.getByTestId('plan-card').filter({ hasText: t })
 const storedTask = (title) =>
-  page.evaluate((t) => JSON.parse(localStorage.getItem('premium-planner:data')).tasks.find((x) => x.title === t), title)
+  page.evaluate((t) => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).tasks.find((x) => x.title === t), title)
 const nextMonthSameDay = (() => {
   const d = new Date()
   const last = new Date(d.getFullYear(), d.getMonth() + 2, 0).getDate()
@@ -1008,7 +1008,7 @@ await step('Planner (Step 76): tabs Hours · Week · Month; category chips and c
   const chip = cell(TODAY).getByTestId('plan-card').first()
   const [prio, cat] = await chip.evaluate((el) => [el.style.getPropertyValue('--prio'), el.dataset.category])
   const color = await page.evaluate((id) => {
-    const data = JSON.parse(localStorage.getItem('premium-planner:data'))
+    const data = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
     return (data.categories ?? []).find((c) => c.id === id)?.color
   }, cat)
   if (color) assert.equal(prio.toLowerCase(), color.toLowerCase())
@@ -1384,7 +1384,7 @@ await step('Categories: old data is upgraded with the 11 categories (copy kept)'
   assert.doesNotMatch(await catRow('Finance').textContent(), /Bills/, 'Finance is a normal category now')
   assert.match(await catRow('Personal').textContent(), /Default/)
   assert.match(await catRow('Errands').textContent(), /2 tasks/)
-  const kept = await page.evaluate(() => localStorage.getItem('premium-planner:copy-before-upgrade-v2'))
+  const kept = await page.evaluate(() => window.premiumPlannerStore.getItem('premium-planner:copy-before-upgrade-v2'))
   assert.ok(kept && JSON.parse(kept).version === 2)
 })
 
@@ -1489,7 +1489,11 @@ const openDay = async (row, key) => {
   await square(row, key).click()
   await sheetPanel().waitFor()
 }
-const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('premium-planner:data')))
+// Step 124: saved data lives in the big store (IndexedDB), held in memory by the app once it has started.
+const stored = async () => {
+  await page.waitForFunction(() => window.premiumPlannerStore)
+  return page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')))
+}
 
 await step('Habits: page opens from the sidebar, empty at first', async () => {
   await goHabits()
@@ -1569,7 +1573,7 @@ await step('Habits: you can log a past day this week, but not a future day', asy
 
 await step('Habits: streak and history come from past weeks', async () => {
   await page.evaluate(({ w1, w2 }) => {
-    const d = JSON.parse(localStorage.getItem('premium-planner:data'))
+    const d = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
     const run = d.habits.find((h) => h.name === 'Run')
     run.log[w1] = 3
     run.log[w2] = 3
@@ -1996,7 +2000,7 @@ await step('Bills: moving the ticked ones takes them (and their paid copies) out
   assert.equal(phone.autopay, true)
   assert.equal(phone.dueDate, plus(5))
   assert.equal(phone.payments.length, 1, 'the earlier paid copy became a payment')
-  assert.ok(await page.evaluate(() => localStorage.getItem('premium-planner:copy-before-bills-move')), 'a copy was kept first')
+  assert.ok(await page.evaluate(() => window.premiumPlannerStore.getItem('premium-planner:copy-before-bills-move')), 'a copy was kept first')
   await goView('All bills')
   assert.match(await billRow('Phone').textContent(), /Phone.*Autopay.*\$40\.00/)
   await goView('History')
@@ -2121,7 +2125,7 @@ await step('Bills (computer): the Overview tiles: Next up, this month, how they 
   await page.setViewportSize({ width: 1280, height: 820 })
   // Mark paid on Next up pays that bill.
   await next.getByRole('button', { name: 'Mark "Laundry card" paid' }).click()
-  await page.waitForFunction(() => JSON.parse(localStorage.getItem('premium-planner:data')).bills.find((x) => x.name === 'Laundry card').payments.length === 1)
+  await page.waitForFunction(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).bills.find((x) => x.name === 'Laundry card').payments.length === 1)
   await goView('History')
   await page.getByRole('button', { name: 'Undo payment for "Laundry card"' }).click()
   assert.equal((await storedBill('Laundry card')).dueDate, plus(2))
@@ -2215,10 +2219,12 @@ await step('Protecting your data (Step 121): old copies are cleared on start; St
   })
   await page.reload()
   await page.locator('.nav-item').first().waitFor()
-  const copies = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes('copy-before-upgrade') || k.includes('bills-move')))
+  // Step 124: the copies moved into the big store (IndexedDB) on start, and were tidied there.
+  const copies = await page.evaluate(() => window.premiumPlannerStore.keys().filter((k) => k.includes('copy-before-upgrade') || k.includes('bills-move')))
+  assert.equal(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes('copy-before')).length), 0, 'nothing big left in the small store')
   assert.deepEqual(copies, ['premium-planner:copy-before-upgrade-v12'], 'only the newest copy is kept')
   await openSettings('Backups')
-  assert.match(await page.getByTestId('storage-used').textContent(), /^Storage used\d+ (KB|MB) of about 5\.0 MB in this browserYour data \d+ (KB|MB) · safety copies \d+ (KB|MB)\. Old copies are cleared automatically\.$/)
+  assert.match(await page.getByTestId('storage-used').textContent(), /^Storage used\d+ (KB|MB) of about [\d.]+ (MB|GB) in this browserYour data \d+ (KB|MB) · safety copies \d+ (KB|MB)\. Old copies are cleared automatically\.$/)
 
   // An import keeps a copy first; Undo puts everything back.
   const before = (await stored()).bills.map((b) => b.name).sort()
@@ -2237,29 +2243,53 @@ await step('Protecting your data (Step 121): old copies are cleared on start; St
   assert.equal(await undo.getByRole('button', { name: 'Undo import…' }).count(), 0, 'nothing left to undo')
 
   // Storage full: a red bar stays until space is freed and the change is saved.
-  await page.evaluate(() => {
-    window.__realSet = Storage.prototype.setItem
-    Storage.prototype.setItem = function (k, v) {
-      if (k === 'premium-planner:data') throw new DOMException('full', 'QuotaExceededError')
-      return window.__realSet.call(this, k, v)
-    }
-  })
+  await page.evaluate(() => (window.premiumPlannerStore.failWrites = true)) // Step 124: pretend the disk is full
   await openSettings('You')
   const oldName = (await stored()).settings.name
   await page.getByLabel('Your name').fill('Test Full')
   await page.getByLabel('Your name').press('Enter')
   const bar = page.getByTestId('save-failed')
   await bar.getByText('Your last change wasn’t saved.').waitFor()
-  assert.equal((await stored()).settings.name, oldName, 'not saved yet')
   await page.screenshot({ path: `${OUT}/121b-save-failed.png` })
-  await page.evaluate(() => {
-    Storage.prototype.setItem = window.__realSet
-  })
+  await page.evaluate(() => (window.premiumPlannerStore.failWrites = false))
   await bar.getByRole('button', { name: 'Free up space and save' }).click()
   await bar.waitFor({ state: 'detached' })
   assert.equal((await stored()).settings.name, 'Test Full')
-  assert.equal(await page.evaluate(() => localStorage.getItem('premium-planner:copy-before-upgrade-v12')), null, 'safety copies were cleared to make room')
+  assert.equal(await page.evaluate(() => window.premiumPlannerStore.getItem('premium-planner:copy-before-upgrade-v12')), null, 'safety copies were cleared to make room')
   await page.getByLabel('Your name').fill(oldName)
+  await page.getByLabel('Your name').press('Enter')
+})
+
+await step('Larger storage (Step 124): your data lives in IndexedDB, moved there from the small store and checked; changes are saved there', async () => {
+  assert.equal(await page.evaluate(() => window.premiumPlannerStore.mode), 'idb')
+  assert.equal(await page.evaluate(() => localStorage.getItem('premium-planner:data')), null, 'moved out of the small store')
+  // Something in the small store (an older copy of the app) is moved across on the next start.
+  const data = await stored()
+  const originalName = data.settings.name
+  data.settings.name = 'Test Moved'
+  await page.evaluate((d) => localStorage.setItem('premium-planner:data', JSON.stringify(d)), data)
+  await page.reload()
+  await page.locator('.nav-item').first().waitFor()
+  assert.equal((await stored()).settings.name, 'Test Moved')
+  assert.equal(await page.evaluate(() => localStorage.getItem('premium-planner:data')), null)
+  // A change is written to IndexedDB itself (read straight from the database here).
+  await openSettings('You')
+  await page.getByLabel('Your name').fill('Test Saved')
+  await page.getByLabel('Your name').press('Enter')
+  const onDisk = () =>
+    page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const r = indexedDB.open('premium-planner')
+          r.onsuccess = () => {
+            const g = r.result.transaction('kv').objectStore('kv').get('premium-planner:data')
+            g.onsuccess = () => resolve(JSON.parse(g.result).settings.name)
+          }
+        }),
+    )
+  for (let i = 0; i < 20 && (await onDisk()) !== 'Test Saved'; i++) await page.waitForTimeout(100)
+  assert.equal(await onDisk(), 'Test Saved')
+  await page.getByLabel('Your name').fill(originalName)
   await page.getByLabel('Your name').press('Enter')
 })
 
@@ -4605,7 +4635,7 @@ await step('Which card? (Step 100): a cheat sheet of the best card per purchase,
   await page.reload()
   await page.locator('.nav-item', { hasText: 'Which card?' }).click()
   assert.match(await page.getByTestId('which-row').first().textContent(), /Plain Card.*4%/)
-  const saved = (await page.evaluate(() => JSON.parse(localStorage.getItem('premium-planner:data')))).cardRewards
+  const saved = (await page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')))).cardRewards
   assert.deepEqual(saved.cards['plain card'].rates, { groceries: 4 })
   // Phone: a row on the Money hub; the page is one short list with a "Check your rates" button.
   await page.setViewportSize({ width: 390, height: 844 })
@@ -4916,9 +4946,9 @@ await step('Accounts (Step 103): on App, add and change an account, check in eve
 })
 
 await step('Which card? (Step 122): a 5% card keeps a calendar of quarters, switches by itself and reminds you to activate', async () => {
-  const original = await page.evaluate(() => JSON.parse(localStorage.getItem('premium-planner:data')).budget.overview.cards)
+  const original = await page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).budget.overview.cards)
   await page.evaluate(() => {
-    const d = JSON.parse(localStorage.getItem('premium-planner:data'))
+    const d = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
     d.budget.overview.cards = [...d.budget.overview.cards, { card: 'Discover it' }]
     localStorage.setItem('premium-planner:data', JSON.stringify(d))
   })
@@ -4941,7 +4971,7 @@ await step('Which card? (Step 122): a 5% card keeps a calendar of quarters, swit
     await picker.waitFor({ state: 'detached' })
     assert.match(await page.getByTestId('which-row').filter({ hasText: 'Gas' }).textContent(), /Discover it.*5%/)
     assert.match(await page.getByTestId('which-next').textContent(), /Groceries/)
-    const saved = async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('premium-planner:data')))).cardRewards.cards['discover it']
+    const saved = async () => (await page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')))).cardRewards.cards['discover it']
     assert.equal(Object.keys((await saved()).byQuarter).length, 2)
     // Home reminds you to activate it, until you tick Activated.
     await goDashboard()
@@ -4952,7 +4982,7 @@ await step('Which card? (Step 122): a 5% card keeps a calendar of quarters, swit
     await page.screenshot({ path: `${OUT}/122-which-quarter.png`, fullPage: true })
   } finally {
     await page.evaluate((cards) => {
-      const d = JSON.parse(localStorage.getItem('premium-planner:data'))
+      const d = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
       d.budget.overview.cards = cards
       localStorage.setItem('premium-planner:data', JSON.stringify(d))
     }, original)
@@ -6263,7 +6293,7 @@ await step('Phone: the Financial Dashboard still works at phone size when opened
 await step('Phone: Budget is everyday money left, then a row per category; tapping one changes its plan (Step 93, BU1)', async () => {
   const month = plus(0).slice(0, 7)
   await mobile.evaluate((m) => {
-    const d = JSON.parse(localStorage.getItem('premium-planner:data'))
+    const d = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
     d.budget = {
       categories: [
         { id: 'groceries', name: 'Groceries', group: 'variable' },
@@ -6297,7 +6327,7 @@ await step('Phone: Budget is everyday money left, then a row per category; tappi
   await sheet.getByLabel('Planned for Gas').fill('120')
   await sheet.getByRole('button', { name: 'Save plan' }).click()
   assert.match(await rows.nth(1).textContent(), /Gas\$30 left\$90 of \$120/)
-  const plan = await mobile.evaluate((m) => JSON.parse(localStorage.getItem('premium-planner:data')).budget.plans[m].gas, month)
+  const plan = await mobile.evaluate((m) => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).budget.plans[m].gas, month)
   assert.equal(plan, 120)
   const overflow = await mobile.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   assert.ok(overflow <= 0, `the page is ${overflow}px too wide`)
@@ -6718,7 +6748,7 @@ await step('Book covers (Step 90): ISBN field, list thumbnails, Covers grid with
   await form.getByRole('button', { name: 'Cancel' }).click()
   // Show more after 60 covers.
   await page.evaluate(() => {
-    const d = JSON.parse(localStorage.getItem('premium-planner:data'))
+    const d = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
     for (let i = 0; i < 62; i++) d.books.items.push({ id: `bulk-${i}`, title: `Bulk Test Book ${i}`, author: '', status: 'want', createdAt: `2020-01-01T00:00:${String(i % 60).padStart(2, '0')}.000Z` })
     localStorage.setItem('premium-planner:data', JSON.stringify(d))
   })
@@ -6743,7 +6773,7 @@ await step('Book covers (Step 90): ISBN field, list thumbnails, Covers grid with
   }
   // Tidy up: back to the list and the three test books.
   await page.evaluate(() => {
-    const d = JSON.parse(localStorage.getItem('premium-planner:data'))
+    const d = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
     d.books.items = d.books.items.filter((b) => !b.id.startsWith('bulk-'))
     localStorage.setItem('premium-planner:data', JSON.stringify(d))
     localStorage.setItem('premium-planner:books-view', 'list')

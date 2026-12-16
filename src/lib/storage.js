@@ -1,6 +1,7 @@
 // Saving and loading data in the browser's built-in storage ("localStorage"),
 // plus turning data into a backup file and back.
 
+import { bigStore } from './bigStore'
 import { normalizeDashLayout } from './dashLayout'
 import { normalizeTask } from './tasks'
 import { migrateToProjects, normalizeProject, starterProjects } from './projects'
@@ -19,6 +20,7 @@ import { normalizeLearning } from './learning'
 import { normalizeCardRewards } from './cardRewards'
 import { normalizePaychecks } from './paychecks'
 
+// Step 124: the data and its safety copies live in the big store (IndexedDB), see lib/bigStore.js.
 export const STORAGE_KEY = 'premium-planner:data'
 const RESCUE_KEY = 'premium-planner:unreadable-copy'
 const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
@@ -185,7 +187,7 @@ export function normalizeData(raw) {
  * Load saved data. If saved data is damaged, keep a copy of it aside
  * (never silently throw it away) and start fresh.
  */
-export function loadData(storage = globalThis.localStorage) {
+export function loadData(storage = bigStore) {
   let text
   try {
     text = storage.getItem(STORAGE_KEY)
@@ -224,7 +226,7 @@ export function loadData(storage = globalThis.localStorage) {
  * Save data. Returns true if it worked. Step 121: if storage is full, the old safety copies are
  * cleared to make room and the save is tried once more.
  */
-export function saveData(data, storage = globalThis.localStorage) {
+export function saveData(data, storage = bigStore) {
   const text = JSON.stringify(data)
   try {
     storage.setItem(STORAGE_KEY, text)
@@ -257,7 +259,7 @@ function allKeys(storage) {
 }
 
 /** Remove every before-upgrade copy except the newest, and the very old bills-move copy. Returns how many were removed. */
-export function tidyStorage(storage = globalThis.localStorage) {
+export function tidyStorage(storage = bigStore) {
   try {
     const copies = allKeys(storage)
       .filter((k) => k.startsWith(PRE_UPGRADE_KEY))
@@ -273,14 +275,14 @@ export function tidyStorage(storage = globalThis.localStorage) {
 }
 
 /** When storage is full: remove every safety copy (upgrade, import, unreadable). Your data itself is untouched. */
-export function freeUpSpace(storage = globalThis.localStorage) {
+export function freeUpSpace(storage = bigStore) {
   for (const k of allKeys(storage)) {
     if (k.startsWith(PRE_UPGRADE_KEY) || k === OLD_BILLS_COPY_KEY || k === IMPORT_COPY_KEY || k === RESCUE_KEY) storage.removeItem(k)
   }
 }
 
 /** How much storage is in use: { used, limit, data, copies } in characters. */
-export function storageUsage(storage = globalThis.localStorage) {
+export function storageUsage(storage = bigStore) {
   let used = 0
   let data = 0
   let copies = 0
@@ -295,17 +297,18 @@ export function storageUsage(storage = globalThis.localStorage) {
   } catch {
     /* storage blocked: report nothing */
   }
-  return { used, limit: STORAGE_LIMIT, data, copies }
+  return { used, limit: storage.limit ?? STORAGE_LIMIT, data, copies }
 }
 
-/** "1.8 MB" (one decimal; under 0.1 MB shows as KB). */
+/** "1.8 MB" (one decimal; under 0.1 MB shows as KB, 1 GB and up as GB). */
 export function formatSize(chars) {
   if (chars < 100 * 1024) return `${Math.max(1, Math.round(chars / 1024))} KB`
+  if (chars >= 1024 * 1024 * 1024) return `${(chars / (1024 * 1024 * 1024)).toFixed(1)} GB`
   return `${(chars / (1024 * 1024)).toFixed(1)} MB`
 }
 
 /** Keep one copy of the data from just before an import, so the import can be undone. */
-export function keepImportCopy(label, data, storage = globalThis.localStorage, now = new Date()) {
+export function keepImportCopy(label, data, storage = bigStore, now = new Date()) {
   try {
     storage.setItem(IMPORT_COPY_KEY, JSON.stringify({ label, at: now.toISOString(), data }))
     return true
@@ -315,7 +318,7 @@ export function keepImportCopy(label, data, storage = globalThis.localStorage, n
 }
 
 /** The copy from before the last import: { label, at, data } or null. */
-export function readImportCopy(storage = globalThis.localStorage) {
+export function readImportCopy(storage = bigStore) {
   try {
     const raw = JSON.parse(storage.getItem(IMPORT_COPY_KEY) ?? 'null')
     if (!raw || typeof raw.label !== 'string' || typeof raw.at !== 'string' || !raw.data) return null
@@ -325,7 +328,7 @@ export function readImportCopy(storage = globalThis.localStorage) {
   }
 }
 
-export function clearImportCopy(storage = globalThis.localStorage) {
+export function clearImportCopy(storage = bigStore) {
   try {
     storage.removeItem(IMPORT_COPY_KEY)
   } catch {
