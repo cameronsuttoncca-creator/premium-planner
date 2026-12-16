@@ -38,7 +38,7 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
       <div>
         {!narrow && <p className="eyebrow">{formatLongDate(now)}</p>}
         <h1>Which card?</h1>
-        {!narrow && <p className="subtitle">Best card for each purchase, what you&rsquo;ve earned, and limits used</p>}
+        {!narrow && <p className="subtitle">Best card for each purchase and limits used</p>}
       </div>
     </header>
   )
@@ -160,35 +160,6 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
     <RotationGrid rotation={budget.moneyPlans.rotation} cards={names} month={Number(today.slice(5, 7))} onSet={actions.setRotation} />
   )
 
-  const top = Math.max(1, ...earned.cards.map((c) => c.earned))
-  const earnedCard = narrow ? (
-    <section className="dash-card which-earned is-line" data-testid="which-earned">
-      <span>Earned this year</span>
-      <b>{formatMoney(earned.total)}</b>
-    </section>
-  ) : (
-    <section className="dash-card which-earned" data-testid="which-earned">
-      <div className="which-earned-head">
-        <h2 className="card-title">Rewards earned this year</h2>
-        <b>{formatMoney(earned.total)}</b>
-      </div>
-      <p className="which-earned-sub">
-        {earned.spent > 0
-          ? `From your transactions · ${((earned.total / earned.spent) * 100).toFixed(1)}% back on ${money0(earned.spent)} of card spending`
-          : 'Shows up once you have spending on these cards this year.'}
-      </p>
-      {earned.cards.map((c) => (
-        <div key={c.name} className="which-earned-row">
-          <span className="which-earned-name">{c.name}</span>
-          <span className="which-meter">
-            <i style={{ width: `${(Math.max(0, c.earned) / top) * 100}%` }} />
-          </span>
-          <b>{formatMoney(c.earned)}</b>
-        </div>
-      ))}
-    </section>
-  )
-
   const checked = (
     <p className="which-checked" data-testid="which-checked">
       {cardRewards.checkedAt ? `Rates last checked ${shortDay(cardRewards.checkedAt)}` : 'Rates are pre-filled with each card’s usual rates. Check them once.'}
@@ -202,7 +173,6 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
         <>
           {quarterCard}
           {cheat}
-          {earnedCard}
           {month}
           {rotation}
           {checked}
@@ -215,8 +185,7 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
           {cheat}
           <div className="which-side">
             {quarterCard}
-            {earnedCard}
-            {month}
+              {month}
             {rotation}
             <section className="dash-card which-cards" data-testid="which-cards">
               <h2 className="card-title">Your cards</h2>

@@ -7,6 +7,7 @@ import {
   experienceChips,
   filterExperiences,
   goBack,
+  tripWhen,
   journal,
   logFigures,
   normalizeStop,
@@ -89,5 +90,24 @@ describe('the Travel Log (Step 131)', () => {
     expect([once.stops.length, once.experiences.length]).toEqual([2, 1])
     const plan = planTravelImport(once, file)
     expect([plan.log.stops.length, plan.log.experiences.length, plan.log.skip]).toEqual([0, 0, 3])
+  })
+})
+
+describe('Batch 1 (items 5 and 7)', () => {
+  it('lists a place you would go back to once, with its number of visits', () => {
+    const stops = [
+      { id: 'a', city: 'Test Beach', state: 'Florida', country: 'United States', rating: 10, visitAgain: 'yes', start: '2025-03-01' },
+      { id: 'b', city: 'Test Beach', state: 'Florida', country: 'United States', rating: 9, visitAgain: 'yes', start: '2023-07-01' },
+      { id: 'c', city: 'Test Hills', state: 'Ohio', country: 'United States', rating: 9, visitAgain: 'yes', start: '2024-05-01' },
+    ]
+    const back = goBack(stops)
+    expect(back.map((s) => s.id)).toEqual(['a', 'c'])
+    expect(back[0].visits).toBe(2)
+  })
+  it('shows a trip\'s date once', () => {
+    expect(tripWhen('Spring trip Mar 2025', '2025-03-04')).toBe('Spring trip Mar 2025')
+    expect(tripWhen('Beach week 2023', '2023-07-01')).toBe('Beach week 2023')
+    expect(tripWhen('Family week', '2023-07-01')).toBe('Family week · Jul 2023')
+    expect(tripWhen('', '2023-07-01')).toBe('Jul 2023')
   })
 })

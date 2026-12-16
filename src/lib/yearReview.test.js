@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeYearReviews, reviewReadyYear, reviewYear, reviewYears, setReflection, yearReview } from './yearReview'
+import { freezeYear, hasReflection, normalizeYearReviews, reviewReadyYear, reviewYear, reviewYears, saveReflection, setReflection, yearReview, yearsToFreeze } from './yearReview'
 import { emptyData, normalizeData } from './storage'
 
 const today = '2026-12-16'
@@ -141,5 +141,30 @@ describe('reflection', () => {
     const d = normalizeData({ ...emptyData(), yearReviews: { 2026: { goals: 'Run a 10k' } } })
     expect(d.yearReviews['2026'].goals).toBe('Run a 10k')
     expect(d.version).toBe(35)
+  })
+})
+
+describe('Batch 1 (items 16 and 17)', () => {
+  it('saves all three reflection boxes at once', () => {
+    const r = saveReflection({}, 2026, { highlights: 'A', lessons: '', goals: 'C' })
+    expect(r['2026']).toMatchObject({ highlights: 'A', lessons: '', goals: 'C' })
+    expect(hasReflection(r['2026'])).toBe(true)
+    expect(saveReflection(r, 2026, { highlights: '', lessons: '', goals: '' })['2026']).toBeUndefined()
+  })
+  it('freezes finished years from Jan 15 of the next year and keeps the copy', () => {
+    expect(yearsToFreeze({}, [2026, 2025, 2024], '2026-12-16')).toEqual([2025, 2024])
+    expect(yearsToFreeze({}, [2026, 2025], '2026-01-10')).toEqual([])
+    expect(yearsToFreeze({}, [2026, 2025], '2026-01-15')).toEqual([2025])
+    const d = sample()
+    const review = yearReview(d, 2025, today)
+    const frozen = freezeYear({ 2025: { highlights: 'Kept', lessons: '', goals: '' } }, 2025, review, new Date('2026-01-15T12:00:00Z'))
+    expect(frozen['2025'].highlights).toBe('Kept')
+    expect(frozen['2025'].frozen.at).toBe('2026-01-15T12:00:00.000Z')
+    expect(frozen['2025'].frozen.review.six).toEqual(review.six)
+    expect(yearsToFreeze(frozen, [2026, 2025], '2026-12-16')).toEqual([])
+    // A frozen year with no words is still kept; text changes don't lose the copy.
+    const only = normalizeYearReviews({ 2024: { frozen: frozen['2025'].frozen } })
+    expect(only['2024'].frozen.review.year).toBe(2025)
+    expect(setReflection(frozen, 2025, 'lessons', 'More')['2025'].frozen).toBeTruthy()
   })
 })

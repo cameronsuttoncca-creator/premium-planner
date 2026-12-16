@@ -5,7 +5,6 @@ import { addDays, isValidDateKey, toDateKey } from './dates'
 import { sleepHours } from './health'
 import { dayProgress, isScheduled } from './routines'
 import { resultScore } from './exams'
-import { rewardsEarned } from './cardRewards'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const money = (n) => Math.round(n * 100) / 100
@@ -49,10 +48,6 @@ function moneyYear(data, year, today) {
   const netWorthChange = hist.length >= 2 ? money(last.netWorth - first.netWorth) : null
   const debtPaid = hist.length >= 2 && Number.isFinite(first.liabilities) && Number.isFinite(last.liabilities) ? money(Math.max(0, Math.abs(first.liabilities) - Math.abs(last.liabilities))) : null
 
-  const names = (budget.overview?.cards ?? []).map((c) => c.card)
-  const end = String(year) === today.slice(0, 4) ? today : `${year}-12-31`
-  const rewards = names.length && tx.length ? money(rewardsEarned(budget.transactions, names, data.cardRewards, end).total ?? 0) : null
-
   const totalIn = money(income.reduce((a, b) => a + b, 0))
   const totalOut = money(spent.reduce((a, b) => a + b, 0))
   return {
@@ -66,7 +61,6 @@ function moneyYear(data, year, today) {
     categories: top.slice(0, 5).map(([name, amount]) => ({ name, amount: money(amount) })),
     netWorthChange,
     debtPaid,
-    rewards,
   }
 }
 
@@ -256,15 +250,38 @@ export function reviewReadyYear(today) {
 
 const text = (v) => (typeof v === 'string' ? v.slice(0, REFLECT_MAX) : '')
 
+// Item 17: a finished year's figures are frozen (kept as they were) so later changes to old
+// transactions can't change them: { at, review } next to the reflection.
+const cleanFrozen = (f) =>
+  f && typeof f === 'object' && typeof f.at === 'string' && f.review && typeof f.review === 'object' && f.review.now && Array.isArray(f.review.six) ? { at: f.at, review: f.review } : null
+
 export function normalizeYearReviews(raw) {
   const out = {}
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
   for (const [y, r] of Object.entries(raw)) {
     if (!/^\d{4}$/.test(y) || !r || typeof r !== 'object') continue
     const clean = { highlights: text(r.highlights), lessons: text(r.lessons), goals: text(r.goals), updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt : null }
-    if (clean.highlights || clean.lessons || clean.goals) out[y] = clean
+    const frozen = cleanFrozen(r.frozen)
+    if (frozen) clean.frozen = frozen
+    if (clean.highlights || clean.lessons || clean.goals || frozen) out[y] = clean
   }
   return out
+}
+
+/** True when a year's reflection has any words in it. */
+export const hasReflection = (r) => Boolean(r && (r.highlights || r.lessons || r.goals))
+
+/** A finished year (after Jan 15 of the next year) that has no frozen copy yet. */
+export function yearsToFreeze(reviews, years, today) {
+  const ty = Number(today.slice(0, 4))
+  return years.filter((y) => y < ty && today >= `${y + 1}-01-15` && !reviews?.[String(y)]?.frozen)
+}
+
+/** Keep a copy of a year's figures as they are now. */
+export function freezeYear(reviews, year, review, now = new Date()) {
+  const y = String(year)
+  const cur = reviews?.[y] ?? { highlights: '', lessons: '', goals: '', updatedAt: null }
+  return normalizeYearReviews({ ...reviews, [y]: { ...cur, frozen: { at: now.toISOString(), review: JSON.parse(JSON.stringify(review)) } } })
 }
 
 export const REFLECTION_FIELDS = [
@@ -279,4 +296,13 @@ export function setReflection(reviews, year, field, value, now = new Date()) {
   const y = String(year)
   const cur = reviews[y] ?? { highlights: '', lessons: '', goals: '' }
   return normalizeYearReviews({ ...reviews, [y]: { ...cur, [field]: value, updatedAt: now.toISOString() } })
+}
+
+/** Save all three boxes at once (the reflection window's Save). */
+export function saveReflection(reviews, year, values, now = new Date()) {
+  const y = String(year)
+  const cur = reviews?.[y] ?? {}
+  const next = { ...cur, updatedAt: now.toISOString() }
+  for (const f of REFLECTION_FIELDS) next[f.id] = typeof values?.[f.id] === 'string' ? values[f.id] : (cur[f.id] ?? '')
+  return normalizeYearReviews({ ...reviews, [y]: next })
 }

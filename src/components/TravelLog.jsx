@@ -11,6 +11,7 @@ import {
   experienceChips,
   filterExperiences,
   goBack,
+  tripWhen,
   journal,
   logFigures,
   placePage,
@@ -173,6 +174,7 @@ export function JournalTab({ travel, onAddStop, onEditStop, onEditExperience, on
                   <span>
                     <b>{s.city || s.destination}</b> <span className="log-where">{s.country === "United States" ? s.state : s.country}</span>
                   </span>
+                  {s.visits > 1 && <small className="log-visits">{s.visits} visits</small>}
                   <Score value={s.rating} />
                 </li>
               ))}
@@ -279,7 +281,7 @@ export function PlaceLog({ travel, place, onPlan, compact = false }) {
                 <span>
                   <b>{s.city || s.destination || place.name}</b>
                   <small>
-                    {[s.trip, whenLabel(s.start.slice(0, 7))].filter(Boolean).join(" · ")}
+                    {tripWhen(s.trip, s.start)}
                     {s.highlights ? ` · ${s.highlights}` : ""}
                   </small>
                 </span>

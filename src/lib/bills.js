@@ -5,7 +5,8 @@
 // - dueDate: the next day it's due ("YYYY-MM-DD"), or null
 // - repeat: { unit, interval, anchorDay? } or null (a one-time bill)
 // - done: a one-time bill that has been paid
-// - payments: [{ id, paidOn, dueDate, amount }], oldest first
+// - payments: [{ id, paidOn, dueDate, amount, partial?, account? }], oldest first. A part payment
+//   (Batch 1, item 15) leaves the bill due with the rest still to pay.
 // - subscription: null, or (for a subscription, Step 40)
 //     { category, account, started, endedOn, prices: [{ id, date, amount, note, from }] }
 //   - started: free text, like "Oct 2024 or earlier"; endedOn: the day it was cancelled, or null
@@ -115,6 +116,8 @@ function normalizePayment(raw) {
     paidOn: raw.paidOn,
     dueDate: isValidDateKey(raw.dueDate) ? raw.dueDate : null,
     amount: normalizeAmount(raw.amount),
+    ...(raw.partial === true ? { partial: true } : {}),
+    ...(typeof raw.account === 'string' && raw.account.trim() ? { account: raw.account.trim().slice(0, 60) } : {}),
   }
 }
 
@@ -146,9 +149,31 @@ export function normalizeBill(raw) {
 // ---------- Paying ----------
 
 /** Record a payment for the bill's current due date (today, at its current amount). */
-export function payBill(bill, today, now = new Date()) {
+/** What's still to pay on a bill's current due date (its amount less any part payments), or null. */
+export function amountDue(bill) {
+  if (bill.amount == null) return null
+  const paid = bill.payments.filter((p) => p.partial && p.dueDate === bill.dueDate).reduce((n, p) => n + (p.amount ?? 0), 0)
+  return Math.max(0, Math.round((bill.amount - paid) * 100) / 100)
+}
+
+/** The account the bill was last paid from ('' if none). */
+export const lastPayAccount = (bill) => [...bill.payments].reverse().find((p) => p.account)?.account ?? ''
+
+/**
+ * Record a payment. `amount`, `date` (paid on) and `account` are optional; less than what's
+ * due is a part payment: it's recorded but the bill stays due for the rest.
+ */
+export function payBill(bill, today, now = new Date(), { amount, date, account } = {}) {
   if (bill.done) return bill
-  const payment = { id: makeId(), paidOn: today, dueDate: bill.dueDate, amount: bill.amount }
+  const due = amountDue(bill)
+  const paidAmt = amount != null && Number.isFinite(Number(amount)) && Number(amount) > 0 ? Math.round(Number(amount) * 100) / 100 : due
+  const paidOn = isValidDateKey(date) ? date : today
+  const acct = typeof account === 'string' && account.trim() ? { account: account.trim().slice(0, 60) } : {}
+  if (due != null && paidAmt != null && paidAmt < due - 0.004) {
+    const part = { id: makeId(), paidOn, dueDate: bill.dueDate, amount: paidAmt, partial: true, ...acct }
+    return { ...bill, payments: [...bill.payments, part], updatedAt: now.toISOString() }
+  }
+  const payment = { id: makeId(), paidOn, dueDate: bill.dueDate, amount: paidAmt ?? bill.amount, ...acct }
   const next = bill.repeat && bill.dueDate ? stepDate(bill.dueDate, bill.repeat) : bill.dueDate
   return {
     ...bill,
@@ -203,7 +228,7 @@ export function billsBetween(bills, from, to, today, { includeOverdue = true } =
     const ended = b.subscription?.endedOn
     if (ended && b.dueDate >= ended) continue
     if (b.dueDate <= to && (b.dueDate >= from || (includeOverdue && b.dueDate < today))) {
-      items.push({ id: b.id, bill: b, date: b.dueDate, preview: false, amount: b.amount })
+      items.push({ id: b.id, bill: b, date: b.dueDate, preview: false, amount: amountDue(b) })
     }
     if (!b.repeat) continue
     let next = stepDate(b.dueDate, b.repeat)

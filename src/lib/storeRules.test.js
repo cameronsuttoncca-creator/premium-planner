@@ -106,7 +106,7 @@ describe("store rules", () => {
     });
   });
 
-  it("bank imports use rules first, and rules are saved with the budget", () => {
+  it("Batch 1: saved rules are kept with the budget but no longer change imports", () => {
     const budget = {
       ...emptyBudget(),
       storeRules: [
@@ -128,11 +128,10 @@ describe("store rules", () => {
       },
     ]);
     expect(plan.fresh[0]).toMatchObject({
-      description: "Kroger",
-      category: "Groceries",
-      account: "Card A",
+      description: "KROGER #77 DAYTON",
+      category: "",
     });
-    expect(plan.guessed).toBe(1);
+    expect(plan.guessed).toBe(0);
     expect(normalizeBudget(budget).storeRules).toHaveLength(1);
     expect(normalizeBudget({}).storeRules).toEqual([]);
   });

@@ -4867,15 +4867,55 @@ await step('Transactions (Step 102): add with the keypad panel, change, sort, im
   }
   assert.ok(billName, 'a bill to pay')
   const bill = bills.find((b) => b.name === billName)
-  await page.getByRole('button', { name: `Mark "${billName}" paid`, exact: true }).first().click()
+  // Batch 1 (item 15): Mark paid opens a panel with the amount, date and account to check first.
+  const yesterday = await page.evaluate(() => {
+    const d = new Date()
+    d.setDate(d.getDate() - 1)
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  })
+  const payFor = async () => {
+    await page.getByRole('button', { name: `Mark "${billName}" paid`, exact: true }).first().click()
+    const f = page.getByTestId('pay-bill-form')
+    await f.waitFor()
+    return f
+  }
+  let pay = await payFor()
+  assert.equal(await pay.getByLabel('Amount paid').inputValue(), bill.amount.toFixed(2))
+  // A part payment: recorded with its date and account, and the bill stays due for the rest.
+  const part = Math.max(0.01, Math.round(bill.amount * 40) / 100)
+  await pay.getByLabel('Amount paid').fill(part.toFixed(2))
+  await pay.getByLabel('Paid on').fill(yesterday)
+  await pay.getByLabel('Paid from').fill('Test Checking')
+  await pay.getByTestId('pay-bill-part').waitFor()
+  await page.screenshot({ path: `${OUT}/b1-pay-bill-panel.png` })
+  await pay.getByRole('button', { name: /^Record / }).click()
+  await pay.waitFor({ state: 'detached' })
   const toast = page.getByTestId('app-toast')
+  await toast.getByText(`Part paid ${billName} · added to Transactions`).waitFor()
+  t = (await txs()).find((x) => x.origin === 'bill')
+  assert.deepEqual({ amount: t.amount, type: t.type, description: t.description, date: t.date, account: t.account }, { amount: -part, type: 'bill', description: billName, date: yesterday, account: 'Test Checking' })
+  assert.match(t.id, /^bill-/)
+  assert.equal((await storedBill(billName)).dueDate, bill.dueDate, 'a part payment leaves the bill due')
+  // Paying the rest: the panel offers what's left and remembers the account; one transaction each.
+  pay = await payFor()
+  await pay.getByTestId('pay-bill-sofar').waitFor()
+  assert.equal(Number(await pay.getByLabel('Amount paid').inputValue()), Math.round((bill.amount - part) * 100) / 100)
+  assert.equal(await pay.getByLabel('Paid from').inputValue(), 'Test Checking')
+  await pay.getByRole('button', { name: /^Record / }).click()
   await toast.getByText(`Paid ${billName} · added to Transactions`).waitFor()
   await page.screenshot({ path: `${OUT}/101d-bill-paid.png` })
-  t = (await txs()).find((x) => x.origin === 'bill')
-  assert.deepEqual({ amount: t.amount, type: t.type, description: t.description }, { amount: -bill.amount, type: 'bill', description: billName })
-  assert.match(t.id, /^bill-/)
+  const billTx = (await txs()).filter((x) => x.origin === 'bill')
+  assert.equal(billTx.length, 2)
+  assert.equal(new Set(billTx.map((x) => x.id)).size, 2, 'no duplicate transactions')
+  assert.equal(Math.round(billTx.reduce((n, x) => n + x.amount, 0) * 100) / 100, -bill.amount)
+  // Undo takes each payment and its transaction back out.
   await toast.getByRole('button', { name: 'Undo' }).click()
-  assert.equal((await txs()).filter((x) => x.origin === 'bill').length, 0)
+  assert.equal((await txs()).filter((x) => x.origin === 'bill').length, 1)
+  // The part payment is undone from History, which removes its transaction too.
+  await goView('History')
+  await page.getByRole('button', { name: `Undo payment for "${billName}"` }).first().click()
+  await page.waitForFunction(() => !JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).budget.transactions.some((x) => x.origin === 'bill'))
+  await goView('All bills')
   assert.equal((await storedBill(billName)).payments.length, bill.payments.length)
   } finally {
     await openSettings('Money')
@@ -4901,55 +4941,22 @@ await step('Transactions (Step 102): add with the keypad panel, change, sort, im
   }
 })
 
-await step('Store rules (Step 127): learned from sorting, added by hand, fill new spending and tidy past names', async () => {
-  const txs = async () => (await stored()).budget.transactions
+await step('Store rules retired (Batch 1, item 14): no Store rules button, saving spending makes no rule, saved rules are kept', async () => {
+  const before = (await stored()).budget.storeRules ?? []
   await goTo('Transactions')
-  // Spending with a category teaches a rule for its place.
+  assert.equal(await page.getByRole('button', { name: 'Store rules' }).count(), 0)
   await page.getByRole('button', { name: '＋ Add' }).click()
-  let form = page.getByTestId('tx-form')
+  const form = page.getByTestId('tx-form')
   await form.getByLabel('Amount').fill('7')
   await form.getByLabel('Where or what').fill('Corner Bakery')
-  const chip = form.getByRole('group', { name: 'Most used' }).getByRole('button').first()
-  const chipName = (await chip.textContent()).trim()
-  await chip.click()
+  await form.getByRole('group', { name: 'Most used' }).getByRole('button').first().click()
   await form.getByRole('button', { name: 'Save $7.00' }).click()
   await form.waitFor({ state: 'detached' })
-  await page.getByRole('button', { name: 'Store rules' }).click()
-  const list = page.getByTestId('rule-list')
-  await list.getByRole('button', { name: 'Delete rule "corner"' }).waitFor()
-  assert.equal(await list.getByLabel('Category, "corner"').inputValue(), chipName, 'saving taught a rule')
-  const add = page.getByTestId('rule-new')
-  await add.getByLabel('Place starts with, the new rule').fill('Kroger')
-  await add.getByLabel('Show as, the new rule').fill('Kroger')
-  await add.getByLabel('Category, the new rule').selectOption(chipName)
-  await add.getByRole('button', { name: 'Add rule' }).click()
-  await list.getByRole('button', { name: 'Delete rule "kroger"' }).waitFor()
-  await page.keyboard.press('Escape')
-  // Typing a place a rule knows fills its category.
-  await page.getByRole('button', { name: '＋ Add' }).click()
-  form = page.getByTestId('tx-form')
-  await form.getByLabel('Amount').fill('12')
-  await form.getByLabel('Where or what').fill('KROGER #55 DAYTON')
-  await form.getByLabel('Where or what').blur()
-  await form.getByRole('button', { name: 'Save $12.00' }).click()
-  await form.waitFor({ state: 'detached' })
-  assert.equal((await txs()).find((x) => x.description === 'KROGER #55 DAYTON').category, chipName)
-  // Apply to past: the messy bank name becomes "Kroger".
-  await page.getByRole('button', { name: 'Store rules' }).click()
-  const kroger = list.getByTestId('rule-row').filter({ has: page.getByRole('button', { name: 'Delete rule "kroger"' }) })
-  await kroger.getByRole('button', { name: 'Apply to 1 past' }).click()
-  await kroger.getByRole('button', { name: /^Apply to/ }).waitFor({ state: 'detached' })
-  assert.ok((await txs()).some((x) => x.description === 'Kroger' && x.amount === -12))
-  await page.screenshot({ path: `${OUT}/store-rules.png` })
-  await kroger.getByRole('button', { name: 'Delete rule "kroger"' }).click()
-  await kroger.waitFor({ state: 'detached' })
-  await page.keyboard.press('Escape')
-  for (const name of ['Kroger', 'Corner Bakery']) {
-    await page.getByTestId('tx-item').filter({ hasText: name }).first().click()
-    await page.getByTestId('tx-form').getByRole('button', { name: 'Delete' }).click()
-    await page.getByTestId('tx-form').getByRole('button', { name: 'Delete for sure' }).click()
-    await page.getByTestId('tx-form').waitFor({ state: 'detached' })
-  }
+  assert.deepEqual((await stored()).budget.storeRules ?? [], before, 'no new rule, old ones kept')
+  await page.getByTestId('tx-item').filter({ hasText: 'Corner Bakery' }).first().click()
+  await page.getByTestId('tx-form').getByRole('button', { name: 'Delete' }).click()
+  await page.getByTestId('tx-form').getByRole('button', { name: 'Delete for sure' }).click()
+  await page.getByTestId('tx-form').waitFor({ state: 'detached' })
 })
 
 await step('Trip spending (Step 129): spending during a trip is suggested, added or set aside, the form links it, and the card shows what was spent', async () => {
@@ -5144,7 +5151,7 @@ await step('Which card? (Step 122): a 5% card keeps a calendar of quarters, swit
     // Step 128 (WC1): next best and the 5% limit on the row, the limit on the quarter card, and what was earned.
     assert.match(await page.getByTestId('which-row').filter({ hasText: 'Gas' }).textContent(), /Next best: .*of \$1,500 used this quarter/)
     assert.match(await q.getByTestId('which-quarter-use').textContent(), /\$[\d,]+ of \$1,500 used this quarter.*days left/)
-    assert.match(await page.getByTestId('which-earned').textContent(), /Rewards earned this year\$[\d,.]+/)
+    assert.equal(await page.getByTestId('which-earned').count(), 0, 'Rewards earned this year is gone (item 2)')
     assert.match(await page.getByTestId('which-next').textContent(), /Groceries/)
     const saved = async () => (await page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')))).cardRewards.cards['discover it']
     assert.equal(Object.keys((await saved()).byQuarter).length, 2)
@@ -8398,27 +8405,49 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   for (const id of ['money', 'planner', 'travel', 'growth']) await page.getByTestId(`yr-card-${id}`).waitFor()
   assert.match(await page.getByTestId('yr-card-planner').innerText(), /tasks done/)
 
-  // Your reflection saves as you type and is kept with the year.
-  await page.getByRole('button', { name: 'Edit reflection' }).click()
-  const hi = page.getByRole('textbox', { name: `Highlights for ${year}` })
-  await hi.fill('Test highlight: learned to plan ahead')
-  await page.getByRole('textbox', { name: `Goals for next year for ${year}` }).fill('Test goal: read more')
-  await page.waitForFunction((y) => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).yearReviews?.[y]?.goals === 'Test goal: read more', String(year))
+  // Item 13: the formula under the Money card.
+  assert.match(await page.getByTestId('yr-note-money').innerText(), /Kept = money in/)
+  // Item 16: the reflection shows as text; Edit reflection opens a window with Save and Cancel.
+  await page.getByTestId('yr-refl-read').waitFor()
+  await page.getByTestId('yr-edit-reflection').click()
+  let rf = page.getByTestId('yr-refl-form')
+  await rf.waitFor()
+  await rf.getByRole('textbox', { name: `Highlights for ${year}` }).fill('Not kept')
+  await rf.getByRole('button', { name: 'Cancel' }).click()
+  await rf.waitFor({ state: 'detached' })
+  assert.equal((await stored()).yearReviews?.[String(year)]?.highlights ?? '', '', 'Cancel saves nothing')
+  await page.getByTestId('yr-edit-reflection').click()
+  rf = page.getByTestId('yr-refl-form')
+  await rf.getByRole('textbox', { name: `Highlights for ${year}` }).fill('Test highlight: learned to plan ahead')
+  await rf.getByRole('textbox', { name: `Goals for next year for ${year}` }).fill('Test goal: read more')
+  await rf.getByRole('button', { name: 'Save reflection' }).click()
+  await rf.waitFor({ state: 'detached' })
+  await page.getByTestId('yr-refl-read').getByText('Test goal: read more').waitFor()
   const saved = await stored()
   assert.equal(saved.version, 35)
   assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
+  // Reopening shows what was saved.
+  await page.getByTestId('yr-edit-reflection').click()
+  assert.equal(await page.getByTestId('yr-refl-form').getByRole('textbox', { name: `Highlights for ${year}` }).inputValue(), 'Test highlight: learned to plan ahead')
+  await page.getByTestId('yr-refl-form').getByRole('button', { name: 'Cancel' }).click()
   await page.screenshot({ path: `${OUT}/134-year-in-review.png`, fullPage: true })
 
-  // Last year is in the year list when there's anything from it; switching shows its own empty reflection.
+  // Last year is in the year list when there's anything from it; switching shows its own reflection,
+  // and a finished year (after Jan 15) is frozen (item 17).
   const years = await page.getByTestId('yr-year').locator('option').allInnerTexts()
   assert.equal(years[0], String(year))
   if (years.length > 1) {
     await page.getByTestId('yr-year').selectOption(years[1])
     await page.getByRole('heading', { name: `Your ${years[1]} in review`, level: 1 }).waitFor()
-    assert.equal(await page.getByRole('textbox', { name: `Highlights for ${years[1]}` }).inputValue(), '')
+    assert.doesNotMatch(await page.getByTestId('yr-refl-read').innerText(), /Test highlight/)
+    const md0 = `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+    if (Number(years[1]) < year - 1 || md0 >= '01-15') {
+      await page.getByTestId('yr-frozen').getByText(/Figures kept as they were/).waitFor()
+      assert.ok((await stored()).yearReviews[years[1]].frozen.review.six.length === 6)
+    } else await page.getByTestId('yr-finish').waitFor()
     await page.getByTestId('yr-year').selectOption(String(year))
   }
-  assert.equal(await hi.inputValue(), 'Test highlight: learned to plan ahead')
+  await page.getByTestId('yr-refl-read').getByText('Test highlight: learned to plan ahead').waitFor()
 
   // From Dec 15 to Jan 15, Home says the review is ready and links to it.
   const md = `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
@@ -8443,8 +8472,8 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
     await page.screenshot({ path: `${OUT}/134-year-in-review-phone.png` })
     await page.keyboard.press('Escape')
     await page.getByTestId('yr-row-reflection').click()
-    assert.equal(await page.getByRole('textbox', { name: `Highlights for ${year}` }).inputValue(), 'Test highlight: learned to plan ahead')
-    await page.keyboard.press('Escape')
+    assert.equal(await page.getByTestId('yr-refl-form').getByRole('textbox', { name: `Highlights for ${year}` }).inputValue(), 'Test highlight: learned to plan ahead')
+    await page.getByTestId('yr-refl-form').getByRole('button', { name: 'Cancel' }).click()
   } finally {
     await deskAgain()
   }

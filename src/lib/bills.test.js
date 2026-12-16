@@ -2,6 +2,8 @@
 
 import { describe, expect, it } from 'vitest'
 import {
+  amountDue,
+  lastPayAccount,
   dueIn,
   nextMonths,
   applyBillMove,
@@ -397,5 +399,33 @@ describe('bills this month (Dashboard table, Step 50; made-up bills)', () => {
       ['2026-12-07', 'paid'],
     ])
     expect(billsThisMonth([], today)).toEqual({ rows: [], stillToPay: 0, paid: 0, unknown: 0 })
+  })
+})
+
+describe('Batch 1 (item 15): paying with an amount, date and account', () => {
+  const base = () => createBill({ name: 'Test water', amount: 60, dueDate: '2026-12-10', repeat: { unit: 'month', interval: 1 } })
+  it('a part payment keeps the bill due with the rest left, then the rest pays it', () => {
+    const part = payBill(base(), '2026-12-05', new Date(), { amount: 20, date: '2026-12-04', account: 'Test Checking' })
+    expect(part.dueDate).toBe('2026-12-10')
+    expect(part.done).toBe(false)
+    expect(part.payments.at(-1)).toMatchObject({ amount: 20, paidOn: '2026-12-04', partial: true, account: 'Test Checking' })
+    expect(amountDue(part)).toBe(40)
+    expect(lastPayAccount(part)).toBe('Test Checking')
+    const full = payBill(part, '2026-12-06')
+    expect(full.payments.at(-1)).toMatchObject({ amount: 40, paidOn: '2026-12-06' })
+    expect(full.payments.at(-1).partial).toBeUndefined()
+    expect(full.dueDate).toBe('2027-01-10')
+    expect(amountDue(full)).toBe(60)
+  })
+  it('undoing a part payment puts the full amount back', () => {
+    const part = payBill(base(), '2026-12-05', new Date(), { amount: 20 })
+    const undone = undoLastPayment(part)
+    expect(undone.dueDate).toBe('2026-12-10')
+    expect(amountDue(undone)).toBe(60)
+  })
+  it('paying without details works as before', () => {
+    const paid = payBill(base(), '2026-12-05')
+    expect(paid.payments.at(-1)).toMatchObject({ amount: 60, paidOn: '2026-12-05' })
+    expect(paid.dueDate).toBe('2027-01-10')
   })
 })

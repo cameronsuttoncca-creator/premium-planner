@@ -28745,6 +28745,7 @@ input.lc-nb-h3 {
 .log-back h2 { font-size: 0.95rem; margin: 0 0 6px; }
 .log-back ul, .log-place-list { list-style: none; margin: 0; padding: 0; }
 .log-back li, .log-place-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--border); }
+.log-back .log-visits { margin-left: auto; color: var(--text-muted); font-size: 0.75rem; white-space: nowrap; }
 .log-place-list small { display: block; color: var(--text-muted); font-size: 0.78rem; }
 .log-place-sub { color: var(--text-muted); margin: 0 0 8px; font-size: 0.88rem; }
 .log-place h3 { font-size: 0.9rem; margin: 14px 0 4px; }
@@ -29751,4 +29752,74 @@ input.lc-nb-h3 {
 .which-show-rotating input {
   margin-top: 2px;
   accent-color: var(--navy, #14213d);
+}
+
+/* Batch 1 (items 13, 16, 17): Year in review formula note, read-only reflection and its window, frozen years. */
+.yr-note {
+  margin: 8px 0 0;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.yr-frozen {
+  margin: 0 0 14px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.yr-refl-read {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 12px;
+}
+
+.yr-refl-read dt {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.yr-refl-read dd {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  font-size: 0.9rem;
+}
+
+.yr-refl-read dd.is-empty {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.yr-refl-form .yr-refl-boxes {
+  grid-template-columns: 1fr;
+}
+
+.yr-refl-form .form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+@media (max-width: 760px) {
+  .yr-refl-read {
+    grid-template-columns: 1fr;
+  }
+  .yr-view > .yr-frozen {
+    margin: 12px 16px;
+  }
+}
+
+/* Batch 1 (item 15): the bill payment panel. */
+.pay-bill-note {
+  margin: 0 0 10px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.pay-bill-note.is-part {
+  margin: 4px 0 0;
+  color: var(--gold, #c9a45c);
 }

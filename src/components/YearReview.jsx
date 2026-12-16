@@ -2,10 +2,10 @@
 // per area (Money, Planner & habits, Travel & bucket list, Reading, learning & health) with three
 // figures, a small month chart and highlights, then your own reflection. On a phone: a curved navy
 // band with four numbers and a row per area that opens it.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { formatMoney } from '../lib/money'
-import { REFLECTION_FIELDS, reviewYears, setReflection, yearReview } from '../lib/yearReview'
+import { REFLECTION_FIELDS, freezeYear, hasReflection, reviewYears, saveReflection, yearReview, yearsToFreeze } from '../lib/yearReview'
 import { Modal } from './Modal'
 import { LifeTimelineView } from './LifeTimeline'
 import { BookIcon, CheckIcon, PlaneIcon, WalletIcon, PencilIcon, ChevronIcon } from './Icons'
@@ -81,10 +81,10 @@ function areas(r, last) {
       ],
       bars: m.months.map((x) => x.kept),
       barsLabel: 'Kept each month',
+      note: 'Kept = money in (income) − money out (spending and bills, less money back). Moving money between your own accounts isn\u2019t counted.',
       highlights: [
         m.best && ['Best month', `${m.best.name} (${whole(m.best.kept)} kept)`],
         m.topCategory && ['Biggest cost', `${m.topCategory.name} ${whole(m.topCategory.amount)}`],
-        m.rewards !== null && m.rewards > 0 && ['Rewards', whole(m.rewards)],
       ].filter(Boolean),
     },
     {
@@ -164,6 +164,11 @@ function AreaBody({ a, lastYear }) {
         ))}
       </dl>
       {a.bars && <MonthBars values={a.bars} label={a.barsLabel} />}
+      {a.note && (
+        <p className="yr-note" data-testid={`yr-note-${a.id}`}>
+          {a.note}
+        </p>
+      )}
       {a.highlights.length > 0 && (
         <ul className="yr-hi">
           {a.highlights.map(([k, v]) => (
@@ -177,16 +182,59 @@ function AreaBody({ a, lastYear }) {
   )
 }
 
-function Reflection({ year, value, onChange }) {
+/** Your reflection as text (read only). */
+function ReflectionText({ value }) {
   return (
-    <div className="yr-refl-boxes">
+    <dl className="yr-refl-read" data-testid="yr-refl-read">
       {REFLECTION_FIELDS.map((f) => (
-        <label key={f.id} className="yr-refl-box">
-          <span>{f.label}</span>
-          <textarea value={value?.[f.id] ?? ''} placeholder={f.hint} onChange={(e) => onChange(f.id, e.target.value)} aria-label={`${f.label} for ${year}`} rows={4} />
-        </label>
+        <div key={f.id}>
+          <dt>{f.label}</dt>
+          <dd className={value?.[f.id] ? '' : 'is-empty'}>{value?.[f.id] || 'Not written yet'}</dd>
+        </div>
       ))}
-    </div>
+    </dl>
+  )
+}
+
+/** Item 16: the reflection window: edit the three boxes, then Save or Cancel. */
+function ReflectionEditor({ year, value, onSave, onClose, sheet }) {
+  const [draft, setDraft] = useState(() => Object.fromEntries(REFLECTION_FIELDS.map((f) => [f.id, value?.[f.id] ?? ''])))
+  return (
+    <Modal title={`Your ${year} reflection`} onClose={onClose} sheet={sheet}>
+      <form
+        className="yr-refl-form"
+        data-testid="yr-refl-form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          onSave(draft)
+          onClose()
+        }}
+      >
+        <div className="yr-refl-boxes">
+          {REFLECTION_FIELDS.map((f, i) => (
+            <label key={f.id} className="yr-refl-box">
+              <span>{f.label}</span>
+              <textarea
+                value={draft[f.id]}
+                placeholder={f.hint}
+                onChange={(e) => setDraft((d) => ({ ...d, [f.id]: e.target.value }))}
+                aria-label={`${f.label} for ${year}`}
+                rows={4}
+                autoFocus={i === 0}
+              />
+            </label>
+          ))}
+        </div>
+        <div className="form-actions">
+          <button type="button" className="button" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="button button-primary">
+            Save reflection
+          </button>
+        </div>
+      </form>
+    </Modal>
   )
 }
 
@@ -198,14 +246,44 @@ export function YearReviewView({ data, now, today, update, updateMoments, onNavi
     const y = Number(today.slice(0, 4))
     return today.slice(5) <= '01-15' && years.includes(y - 1) ? y - 1 : y
   })
-  const [open, setOpen] = useState(null) // phone: area id or 'reflection'
+  const [open, setOpen] = useState(null) // phone: the open area's id
   // Step 135: Summary (the year's figures) or Timeline (your life, year by year).
   const [mode, setMode] = useState('summary')
-  const review = useMemo(() => yearReview(data, year, today), [data, year, today])
+  const [editing, setEditing] = useState(false)
+  const saved = data.yearReviews?.[String(year)] ?? null
+  const live = useMemo(() => yearReview(data, year, today), [data, year, today])
+  // Item 17: a finished year shows its frozen copy, so later changes can't alter it.
+  const review = saved?.frozen?.review ?? live
+  const frozenAt = saved?.frozen?.at ?? null
+  // Freeze every finished year (from Jan 15 of the next year) that isn't frozen yet.
+  const due = yearsToFreeze(data.yearReviews, years, today).join(',')
+  useEffect(() => {
+    if (!due) return
+    update((reviews) => due.split(',').reduce((r, y) => freezeYear(r, Number(y), yearReview(data, Number(y), today), now), reviews ?? {}))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [due])
+  const freezeNow = () => update((reviews) => freezeYear(reviews ?? {}, year, live, now))
+  const canFinish = !frozenAt && year < Number(today.slice(0, 4))
   const lastYear = review.last ? year - 1 : null
   const list = areas(review.now, review.last)
-  const reflection = data.yearReviews?.[String(year)] ?? null
-  const save = (field, value) => update((reviews) => setReflection(reviews ?? {}, year, field, value, now))
+  const reflection = saved
+  const save = (values) => update((reviews) => saveReflection(reviews ?? {}, year, values, now))
+  const editor = editing && <ReflectionEditor year={year} value={reflection} onSave={save} onClose={() => setEditing(false)} sheet={narrow} />
+  const frozenNote = frozenAt ? (
+    <p className="yr-frozen" data-testid="yr-frozen">
+      Figures kept as they were on {new Date(frozenAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}, so later changes don&apos;t alter them.{' '}
+      <button type="button" className="text-button" onClick={freezeNow}>
+        Update figures
+      </button>
+    </p>
+  ) : canFinish ? (
+    <p className="yr-frozen" data-testid="yr-frozen">
+      {year} is over. Its figures will be kept as they are on Jan 15.{' '}
+      <button type="button" className="text-button" onClick={freezeNow} data-testid="yr-finish">
+        Finish the year now
+      </button>
+    </p>
+  ) : null
   const isCurrent = String(year) === today.slice(0, 4)
   const range = isCurrent ? `Jan 1 – ${new Date(`${today}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${year}` : `Jan 1 – Dec 31, ${year}`
 
@@ -273,13 +351,13 @@ export function YearReviewView({ data, now, today, update, updateMoments, onNavi
             </li>
           ))}
           <li>
-            <button type="button" onClick={() => setOpen('reflection')} data-testid="yr-row-reflection">
+            <button type="button" onClick={() => setEditing(true)} data-testid="yr-row-reflection">
               <span className="yr-ico is-gold">
                 <PencilIcon size={16} />
               </span>
               <span className="yr-ph-text">
                 <b>Your reflection</b>
-                <small>{reflection ? 'Written' : 'Highlights, lessons, goals'}</small>
+                <small>{hasReflection(reflection) ? 'Written' : 'Highlights, lessons, goals'}</small>
               </span>
               <ChevronIcon size={16} />
             </button>
@@ -292,11 +370,8 @@ export function YearReviewView({ data, now, today, update, updateMoments, onNavi
             </div>
           </Modal>
         )}
-        {open === 'reflection' && (
-          <Modal title={`Your ${year} reflection`} onClose={() => setOpen(null)} sheet>
-            <Reflection year={year} value={reflection} onChange={save} />
-          </Modal>
-        )}
+        {frozenNote}
+        {editor}
       </div>
     )
   }
@@ -318,11 +393,8 @@ export function YearReviewView({ data, now, today, update, updateMoments, onNavi
           <button
             type="button"
             className="button"
-            onClick={() => {
-              const box = document.querySelector('#yr-reflection textarea')
-              box?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-              box?.focus({ preventScroll: true })
-            }}
+            onClick={() => setEditing(true)}
+            data-testid="yr-edit-reflection"
           >
             <PencilIcon size={15} /> Edit reflection
           </button>
@@ -342,6 +414,7 @@ export function YearReviewView({ data, now, today, update, updateMoments, onNavi
         </dl>
       </section>
 
+      {frozenNote}
       {!review.now.has && <p className="yr-empty yr-empty-all">Nothing recorded for {year} yet. As you use the app, this page fills itself in.</p>}
 
       <div className="yr-grid">
@@ -360,9 +433,12 @@ export function YearReviewView({ data, now, today, update, updateMoments, onNavi
 
       <section className="card yr-refl" id="yr-reflection" data-testid="yr-reflection" aria-labelledby="yr-refl-h">
         <h2 id="yr-refl-h">Your reflection</h2>
-        <p className="yr-refl-sub">Saved as you type, kept with this year and synced.</p>
-        <Reflection year={year} value={reflection} onChange={save} />
+        <ReflectionText value={reflection} />
+        <button type="button" className="button" onClick={() => setEditing(true)}>
+          <PencilIcon size={15} /> {hasReflection(reflection) ? 'Edit reflection' : 'Write your reflection'}
+        </button>
       </section>
+      {editor}
     </div>
   )
 }

@@ -24,7 +24,6 @@ import * as travelRules from '../lib/travel'
 import * as logRules from '../lib/travelLog'
 import * as noteRules from '../lib/notes'
 import * as bookRules from '../lib/books'
-import { applyToPast, learnRule, normalizeStoreRules } from '../lib/storeRules'
 import * as recipeRules from '../lib/recipes'
 import { normalizeLearning } from '../lib/learning'
 import * as cardRules from '../lib/cardRewards'
@@ -190,16 +189,19 @@ export function usePlannerData() {
   const deleteBill = useCallback((id) => updateBills((bs) => bs.filter((b) => b.id !== id)), [updateBills])
   // Step 102: when money is kept in the app (Settings → Money → App), paying a bill also adds its
   // payment to Transactions (in the bill's budget category), and Undo takes that back out.
-  const payBill = useCallback((id) => {
+  // Batch 1 (item 15): `pay` = { amount, date, account } from the payment panel (all optional).
+  const payBill = useCallback((id, pay = {}) => {
     setData((d) => {
       const bill = d.bills.find((b) => b.id === id)
       if (!bill) return d
-      const paid = billRules.payBill(bill, todayKey())
+      const paid = billRules.payBill(bill, todayKey(), new Date(), pay)
       const next = { ...d, bills: d.bills.map((b) => (b.id === id ? paid : b)) }
       const payment = paid.payments.length > bill.payments.length ? paid.payments.at(-1) : null
       if (d.settings.moneySource !== 'app' || !payment) return next
       const category = d.budget.categories.find((c) => c.id === bill.budgetCategory)?.name ?? ''
       const t = txRules.billTransaction(bill, payment, category)
+      // Never two transactions for one payment.
+      if (t && d.budget.transactions.some((x) => x.id === t.id)) return next
       return t ? { ...next, budget: { ...d.budget, transactions: [...d.budget.transactions, t] } } : next
     })
   }, [])
@@ -676,13 +678,7 @@ export function usePlannerData() {
   }
 
   // Step 102: entering money in the app.
-  // Step 127: saving spending with a category teaches (or updates) its store rule.
-  const learnFrom = (before, after) => {
-    const had = new Map(before.transactions.map((t) => [t.id, t]))
-    let rules = after.storeRules ?? []
-    for (const t of after.transactions) if (had.get(t.id) !== t) rules = learnRule(rules, t)
-    return rules === after.storeRules ? after : { ...after, storeRules: rules }
-  }
+  // Batch 1 (item 14): store rules are retired. Rules saved before stay in the data, unused.
   // Step 129: the form's Trip box comes in as fields.trip (a trip id, or null for none; left out = no change).
   const withTrip = (d, before, budget, tripId) => {
     const old = before ? spendRules.txKey(before) : null
@@ -694,12 +690,12 @@ export function usePlannerData() {
     return trips === d.travel.trips ? { ...d, budget } : { ...d, budget, travel: { ...d.travel, trips } }
   }
   const addTransaction = useCallback(
-    ({ trip, ...fields }) => setData((d) => withTrip(d, null, learnFrom(d.budget, txRules.addTransaction(d.budget, fields)), trip)),
+    ({ trip, ...fields }) => setData((d) => withTrip(d, null, txRules.addTransaction(d.budget, fields), trip)),
     [],
   )
   const editTransaction = useCallback(
     (id, { trip, ...fields }) =>
-      setData((d) => withTrip(d, d.budget.transactions.find((t) => t.id === id), learnFrom(d.budget, txRules.editTransaction(d.budget, id, fields)), trip)),
+      setData((d) => withTrip(d, d.budget.transactions.find((t) => t.id === id), txRules.editTransaction(d.budget, id, fields), trip)),
     [],
   )
   const linkTripSpending = useCallback(
@@ -709,27 +705,6 @@ export function usePlannerData() {
   const dismissTripSpending = useCallback(
     (key, tripId) => updateTravel((t) => ({ ...t, trips: spendRules.dismissKey(t.trips, key, tripId) })),
     [updateTravel],
-  )
-  const saveStoreRule = useCallback(
-    (rule) =>
-      updateBudget((b) => {
-        const rules = b.storeRules ?? []
-        const clean = normalizeStoreRules([rule])[0]
-        if (!clean) return b
-        const exists = rules.some((r) => r.id === rule.id)
-        const next = exists ? rules.map((r) => (r.id === rule.id ? { ...clean, id: r.id } : r)) : [...rules, clean]
-        return { ...b, storeRules: normalizeStoreRules(next) }
-      }),
-    [updateBudget],
-  )
-  const deleteStoreRule = useCallback((id) => updateBudget((b) => ({ ...b, storeRules: (b.storeRules ?? []).filter((r) => r.id !== id) })), [updateBudget])
-  const applyStoreRule = useCallback(
-    (id) =>
-      updateBudget((b) => {
-        const rule = (b.storeRules ?? []).find((r) => r.id === id)
-        return rule ? { ...b, transactions: applyToPast(b.transactions, rule) } : b
-      }),
-    [updateBudget],
   )
   const deleteTransaction = useCallback((id) => updateBudget((b) => txRules.deleteTransaction(b, id)), [updateBudget])
   const addBankTransactions = useCallback(
@@ -866,9 +841,6 @@ export function usePlannerData() {
     importBudgetPlan,
     addTransaction,
     editTransaction,
-    saveStoreRule,
-    deleteStoreRule,
-    applyStoreRule,
     addAccount,
     editAccount,
     closeAccount,

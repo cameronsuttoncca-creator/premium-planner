@@ -22,6 +22,9 @@ import { formatMoney } from './lib/money'
 import { reviewReadyYear, reviewYear } from './lib/yearReview'
 import { SearchView } from './components/Search'
 import { TransactionForm, TransactionsView } from './components/MoneyEntry'
+import { PayBillPanel } from './components/PayBill'
+import { amountDue } from './lib/bills'
+import { accountChoices } from './lib/transactions'
 import { balancesAge, needsCheckIn } from './lib/accountsApp'
 import { quarterMonths, rotatingReminders } from './lib/cardRewards'
 import { appMoneyView } from './lib/moneyPlans'
@@ -260,11 +263,22 @@ export default function App() {
     const t = setTimeout(() => setToast(null), 6000)
     return () => clearTimeout(t)
   }, [toast])
+  // Batch 1 (item 15): with money kept in the app, Mark paid opens a panel to check the amount,
+  // date and account first; the spreadsheet way stays one tap.
+  const [paying, setPaying] = useState(null)
   const payBill = (id) => {
     const bill = data.bills.find((b) => b.id === id)
+    if (data.settings.moneySource === 'app' && bill?.amount > 0) return setPaying(id)
     planner.payBill(id)
-    if (data.settings.moneySource === 'app' && bill?.amount > 0)
-      setToast({ text: `Paid ${bill.name} · added to Transactions`, undo: () => planner.undoBillPayment(id) })
+  }
+  const payingBill = paying ? data.bills.find((b) => b.id === paying) : null
+  const confirmPay = (pay) => {
+    const bill = payingBill
+    setPaying(null)
+    if (!bill) return
+    planner.payBill(bill.id, pay)
+    const part = amountDue(bill) != null && pay.amount < amountDue(bill) - 0.004
+    setToast({ text: `${part ? 'Part paid' : 'Paid'} ${bill.name} · added to Transactions`, undo: () => planner.undoBillPayment(bill.id) })
   }
   const pickNew = (kind) => {
     setNewOpen(false)
@@ -300,6 +314,7 @@ export default function App() {
       <div className="app">
         <TopBar view={shownView} searching={Boolean(phoneSearch)} query={query} onQueryChange={setQuery} onCancel={closeSearch} onNew={() => setNewOpen(true)} onBack={selectView} alert={<SyncPhoneButton sync={sync} />} />
         {newOpen && <NewMenu onPick={pickNew} onClose={closeNew} />}
+        {payingBill && <PayBillPanel bill={payingBill} accounts={accountChoices(data.budget)} today={today} onPay={confirmPay} onClose={() => setPaying(null)} />}
         {quickAdd && (
           <TransactionForm
             budget={data.budget}
@@ -611,7 +626,7 @@ export default function App() {
               budget={data.budget}
               settings={data.settings}
               today={today}
-              actions={{ add: planner.addTransaction, edit: planner.editTransaction, remove: planner.deleteTransaction, addBank: planner.addBankTransactions, saveRule: planner.saveStoreRule, deleteRule: planner.deleteStoreRule, applyRule: planner.applyStoreRule }}
+              actions={{ add: planner.addTransaction, edit: planner.editTransaction, remove: planner.deleteTransaction, addBank: planner.addBankTransactions }}
               moreAccounts={trackerNames(data.budget.savings)}
               trips={data.travel.trips}
             />

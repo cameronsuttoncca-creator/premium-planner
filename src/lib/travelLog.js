@@ -221,13 +221,36 @@ export function logFigures(stops, experiences) {
 
 /** "Would go back": stops you'd visit again or rated 9 or 10, best first. */
 export function goBack(stops, n = 5) {
+  // One row per place (a place you'd return to is listed once, with how many times you went).
+  const place = (s) =>
+    low(`${s.city || s.destination || ""}|${s.state || ""}|${s.country || ""}`);
+  const visits = new Map();
+  for (const s of stops) visits.set(place(s), (visits.get(place(s)) ?? 0) + 1);
+  const seen = new Set();
   return stops
     .filter((s) => s.visitAgain === "yes" || (s.rating ?? 0) >= 9)
     .sort(
       (a, b) =>
         (b.rating ?? 0) - (a.rating ?? 0) || (b.start < a.start ? -1 : 1),
     )
+    .filter((s) => {
+      const k = place(s);
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    })
+    .map((s) => ({ ...s, visits: visits.get(place(s)) ?? 1 }))
     .slice(0, n);
+}
+
+const MONTH_WORDS =
+  /\b(19|20)\d{2}\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\b/i;
+
+/** A stop's trip and date, without the date twice when the trip's name already holds it (e.g. "Beach week Mar 2025"). */
+export function tripWhen(trip, start) {
+  const when = whenLabel((start ?? "").slice(0, 7));
+  if (trip && MONTH_WORDS.test(trip)) return trip;
+  return [trip, when].filter(Boolean).join(" · ");
 }
 
 /** The Experiences tab's chips: [{ id, label, count }] — All, Favourites, then each kind (most first). */
