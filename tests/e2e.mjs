@@ -701,7 +701,7 @@ await step('Settings: save name and it appears in the greeting', async () => {
   const nameBox = await page.getByLabel('Your name').boundingBox()
   assert.ok(nameBox.x > nameRow.x + nameRow.width / 2, 'the control sits on the right of its row')
   await secs.filter({ hasText: 'Backups' }).click()
-  assert.deepEqual(await page.getByTestId('settings-pane-backups').locator('.setting-title').allTextContents(), ['Back up to Google Drive', 'Restore from Google Drive', 'Download a backup', 'Restore from a backup'])
+  assert.deepEqual(await page.getByTestId('settings-pane-backups').locator('.setting-title').allTextContents(), ['Back up to Google Drive', 'Restore from Google Drive', 'Storage used', 'Undo last import', 'Download a backup', 'Restore from a backup'])
   // Find a setting: typing narrows the list to sections holding a match.
   await page.getByLabel('Find a setting').fill('recipes')
   assert.deepEqual(await secs.locator('b').allTextContents(), ['Import'])
@@ -2165,6 +2165,61 @@ await step('Import bills: wrong files are refused; a preview shows before anythi
   assert.equal(after.bills.length, before + 1)
   assert.equal(after.bills.find((b) => b.name === 'Pay rent').amount, 950)
   assert.equal(after.tasks.some((t) => t.title === 'Streaming service'), false, 'bills, not tasks')
+})
+
+await step('Protecting your data (Step 121): old copies are cleared on start; Storage used; Undo last import; a failed save shows a bar that frees space', async () => {
+  await page.evaluate(() => {
+    for (const v of [3, 7, 12]) localStorage.setItem(`premium-planner:copy-before-upgrade-v${v}`, JSON.stringify({ x: 'a'.repeat(2000) }))
+    localStorage.setItem('premium-planner:copy-before-bills-move', '{}')
+  })
+  await page.reload()
+  await page.locator('.nav-item').first().waitFor()
+  const copies = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes('copy-before-upgrade') || k.includes('bills-move')))
+  assert.deepEqual(copies, ['premium-planner:copy-before-upgrade-v12'], 'only the newest copy is kept')
+  await openSettings('Backups')
+  assert.match(await page.getByTestId('storage-used').textContent(), /^Storage used\d+ (KB|MB) of about 5\.0 MB in this browserYour data \d+ (KB|MB) · safety copies \d+ (KB|MB)\. Old copies are cleared automatically\.$/)
+
+  // An import keeps a copy first; Undo puts everything back.
+  const before = (await stored()).bills.map((b) => b.name).sort()
+  const file = { app: 'premium-planner', kind: 'bills', bills: [{ title: 'Test Undo Bill', amount: 12 }] }
+  await page.getByTestId('bills-import-input').setInputFiles({ name: 'bills.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) })
+  await page.getByRole('dialog').getByRole('button', { name: 'Import bills' }).click()
+  await page.getByText('Bills imported: 0 updated, 1 added.').waitFor()
+  assert.ok((await stored()).bills.some((b) => b.name === 'Test Undo Bill'))
+  const undo = page.getByTestId('undo-import')
+  await undo.getByText(/just before: Bills · /).waitFor()
+  await page.screenshot({ path: `${OUT}/121a-backups.png` })
+  await undo.getByRole('button', { name: 'Undo import…' }).click()
+  await undo.getByRole('button', { name: 'Yes, undo' }).click()
+  await page.getByText('Bills undone: everything is back as it was before.').waitFor()
+  assert.deepEqual((await stored()).bills.map((b) => b.name).sort(), before)
+  assert.equal(await undo.getByRole('button', { name: 'Undo import…' }).count(), 0, 'nothing left to undo')
+
+  // Storage full: a red bar stays until space is freed and the change is saved.
+  await page.evaluate(() => {
+    window.__realSet = Storage.prototype.setItem
+    Storage.prototype.setItem = function (k, v) {
+      if (k === 'premium-planner:data') throw new DOMException('full', 'QuotaExceededError')
+      return window.__realSet.call(this, k, v)
+    }
+  })
+  await openSettings('You')
+  const oldName = (await stored()).settings.name
+  await page.getByLabel('Your name').fill('Test Full')
+  await page.getByLabel('Your name').press('Enter')
+  const bar = page.getByTestId('save-failed')
+  await bar.getByText('Your last change wasn’t saved.').waitFor()
+  assert.equal((await stored()).settings.name, oldName, 'not saved yet')
+  await page.screenshot({ path: `${OUT}/121b-save-failed.png` })
+  await page.evaluate(() => {
+    Storage.prototype.setItem = window.__realSet
+  })
+  await bar.getByRole('button', { name: 'Free up space and save' }).click()
+  await bar.waitFor({ state: 'detached' })
+  assert.equal((await stored()).settings.name, 'Test Full')
+  assert.equal(await page.evaluate(() => localStorage.getItem('premium-planner:copy-before-upgrade-v12')), null, 'safety copies were cleared to make room')
+  await page.getByLabel('Your name').fill(oldName)
+  await page.getByLabel('Your name').press('Enter')
 })
 
 await step('Bills: everything is saved after reload; phone layout fits', async () => {
@@ -4838,6 +4893,20 @@ await step('Goals, debt and investments (Step 104): on App, goals follow account
     const savingsId = (await stored()).budget.accounts.list.find((a) => a.name === 'Test Savings').id
     let g = (await plans()).goals.find((x) => x.name === 'Test Rainy Day')
     assert.deepEqual([g.accountId, g.target, g.targetMonth, g.monthly], [savingsId, 2000, '2027-12', 100])
+    // Step 121: switching to Spreadsheet and reading it again keeps the account's id, so the goal stays linked.
+    await openSettings('Money')
+    await page.getByTestId('money-source').getByText('Spreadsheet', { exact: true }).click()
+    await goFinance()
+    await page.getByRole('button', { name: 'Refresh now' }).click()
+    await page.getByRole('button', { name: 'Refresh now' }).waitFor()
+    await page.waitForTimeout(400)
+    assert.equal((await stored()).budget.accounts.list.find((a) => a.name === 'Test Savings').id, savingsId, 'the account keeps its id')
+    await openSettings('Money')
+    await page.getByTestId('money-source').getByText('App', { exact: true }).click()
+    await goFinance()
+    await financeTab('Goals', 'goals-tab')
+    g = (await plans()).goals.find((x) => x.name === 'Test Rainy Day')
+    assert.equal(g.accountId, savingsId, 'the goal is still linked')
     await page.getByTestId('goals-col-on-track').getByRole('button', { name: 'Change Test Rainy Day' }).waitFor()
     await page.getByRole('button', { name: '＋ Add a goal' }).click()
     await form.getByPlaceholder('e.g. Emergency fund').fill('Test Gadget')

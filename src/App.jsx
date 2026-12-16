@@ -28,6 +28,9 @@ import { TransactionForm, TransactionsView } from './components/MoneyEntry'
 import { balancesAge, needsCheckIn } from './lib/accountsApp'
 import { appMoneyView } from './lib/moneyPlans'
 import { DriveBackupRows, MoneySourceGroup } from './components/MoneySource'
+import { PageSafety } from './components/PageSafety'
+import { downloadFile } from './lib/download'
+import { toBackupText } from './lib/storage'
 import { useDriveBackup } from './hooks/useDriveBackup'
 import { ImportantDatesView } from './components/ImportantDates'
 import { NotesView } from './components/Notes'
@@ -313,11 +316,29 @@ export default function App() {
           )}
           <UpdateNotice app={app} />
           {planner.saveFailed && (
-            <div className="notice tone-danger" role="alert">
-              Your latest change could not be saved in this browser. Download a backup from Settings to be safe.
+            <div className="save-failed" role="alert" data-testid="save-failed">
+              <div>
+                <b>Your last change wasn’t saved.</b> This browser’s storage is full. Download a backup now, then free up space.
+              </div>
+              <div className="save-failed-actions">
+                <button
+                  type="button"
+                  className="button button-small save-failed-backup"
+                  onClick={() => {
+                    const when = new Date()
+                    downloadFile(`premium-planner-backup-${todayKey(when)}.json`, toBackupText(data, when))
+                  }}
+                >
+                  Download a backup
+                </button>
+                <button type="button" className="button button-small save-failed-retry" onClick={planner.retrySave}>
+                  Free up space and save
+                </button>
+              </div>
             </div>
           )}
 
+          <PageSafety key={shownView} onHome={shownView === 'home' ? null : () => selectView('home')}>
           {shownView.startsWith('hub:') && (
             <Hub
               hub={shownView.slice(4)}
@@ -670,7 +691,9 @@ export default function App() {
             <SettingsView
               data={data}
               onUpdateSettings={planner.updateSettings}
-              onReplaceAll={planner.replaceAll}
+              onReplaceAll={planner.restoreAll}
+              importCopy={planner.importCopy}
+              onUndoImport={planner.undoImport}
               onImportBills={planner.importBills}
               onImportDates={planner.importDates}
               onImportChores={planner.importChores}
@@ -707,6 +730,7 @@ export default function App() {
               }}
             />
           )}
+          </PageSafety>
         </main>
 
         {form && (

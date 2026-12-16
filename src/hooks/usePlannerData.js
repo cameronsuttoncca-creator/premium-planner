@@ -2,7 +2,7 @@
 // to browser storage automatically.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { loadData, saveData } from '../lib/storage'
+import { clearImportCopy, freeUpSpace, keepImportCopy, loadData, readImportCopy, saveData } from '../lib/storage'
 import { todayKey } from '../lib/dates'
 import { normalizeRepeat, withAnchor } from '../lib/repeat'
 import { createTask, normalizeSubtasks, setTaskStatus, toggleTaskCompletion, withCompletedOn } from '../lib/tasks'
@@ -41,6 +41,11 @@ export function usePlannerData() {
   const [data, setData] = useState(initial.data)
   const [loadProblem, setLoadProblem] = useState(initial.problem)
   const [saveFailed, setSaveFailed] = useState(false)
+  // Step 121: the copy kept from just before the last import ({ label, at } only; the data is read when undoing).
+  const [importCopy, setImportCopy] = useState(() => {
+    const c = readImportCopy()
+    return c ? { label: c.label, at: c.at } : null
+  })
   const firstRun = useRef(true)
 
   // Save after every change (skip the very first render — nothing changed yet).
@@ -51,6 +56,29 @@ export function usePlannerData() {
     }
     setSaveFailed(!saveData(data))
   }, [data])
+
+  /** Step 121: change the data with an import, keeping a copy of how it was just before. */
+  const withImportCopy = useCallback((label, apply) => {
+    setData((d) => {
+      if (keepImportCopy(label, d)) setImportCopy({ label, at: new Date().toISOString() })
+      return apply(d)
+    })
+  }, [])
+  /** Put the data back as it was before the last import. */
+  const undoImport = useCallback(() => {
+    const copy = readImportCopy()
+    if (!copy) return false
+    setData(copy.data)
+    clearImportCopy()
+    setImportCopy(null)
+    return true
+  }, [])
+  /** Storage is full: remove the safety copies and try saving again. */
+  const retrySave = useCallback(() => {
+    freeUpSpace()
+    setImportCopy(null)
+    setData((d) => ({ ...d }))
+  }, [])
 
   const updateTasks = useCallback((fn) => {
     setData((d) => ({ ...d, tasks: fn(d.tasks) }))
@@ -199,8 +227,8 @@ export function usePlannerData() {
 
   /** Import bills: add amounts to matching bills and add the rest as new bills. */
   const importBills = useCallback(
-    (entries) => updateBills((bs) => billRules.applyBillsImport(bs, billRules.planBillsImport(bs, entries))),
-    [updateBills],
+    (entries) => withImportCopy('Bills', (d) => ({ ...d, bills: billRules.applyBillsImport(d.bills, billRules.planBillsImport(d.bills, entries)) })),
+    [withImportCopy],
   )
 
   // ---------- Important dates (Step 41) ----------
@@ -215,8 +243,8 @@ export function usePlannerData() {
   const markDateDone = useCallback((id) => changeDate(id, (x) => dateRules.markDone(x, todayKey())), [changeDate])
   const undoDateDone = useCallback((id) => changeDate(id, (x) => dateRules.undoDone(x)), [changeDate])
   const importDates = useCallback(
-    (entries) => updateDates((ds) => dateRules.applyDatesImport(ds, dateRules.planDatesImport(ds, entries))),
-    [updateDates],
+    (entries) => withImportCopy('Important dates', (d) => ({ ...d, dates: dateRules.applyDatesImport(d.dates, dateRules.planDatesImport(d.dates, entries)) })),
+    [withImportCopy],
   )
 
   // ---------- Paychecks (Step 85) ----------
@@ -245,7 +273,14 @@ export function usePlannerData() {
   )
   const deleteBook = useCallback((id) => updateBooks((b) => ({ ...b, items: b.items.filter((x) => x.id !== id) })), [updateBooks])
   /** Import books (Step 89), worked out against the latest data. */
-  const importBooks = useCallback((file) => updateBooks((b) => bookRules.applyBooksImport(b, bookRules.planBooksImport(b, file))), [updateBooks])
+  const importBooks = useCallback(
+    (file) =>
+      withImportCopy('Books', (d) => {
+        const b = d.books ?? { items: [], goals: {} }
+        return { ...d, books: bookRules.applyBooksImport(b, bookRules.planBooksImport(b, file)) }
+      }),
+    [withImportCopy],
+  )
   const setBookGoal = useCallback(
     (year, n) =>
       updateBooks((b) => {
@@ -318,8 +353,11 @@ export function usePlannerData() {
   )
   /** Import recipes (Step 91), worked out against the latest data. */
   const importRecipes = useCallback(
-    (file) => updateRecipes((r) => recipeRules.applyRecipesImport(r, recipeRules.planRecipesImport(r, file), file)),
-    [updateRecipes],
+    (file) => {
+      withImportCopy('Recipes', (d) => d)
+      updateRecipes((r) => recipeRules.applyRecipesImport(r, recipeRules.planRecipesImport(r, file), file))
+    },
+    [withImportCopy, updateRecipes],
   )
 
   // ---------- Notes (Step 80) ----------
@@ -370,8 +408,11 @@ export function usePlannerData() {
     [updateHealth],
   )
   const importWorkout = useCallback(
-    (days) => updateHealth((h) => ({ ...h, workout: healthRules.applyWorkoutImport(h.workout, days) })),
-    [updateHealth],
+    (days) => {
+      withImportCopy('Workout routine', (d) => d)
+      updateHealth((h) => ({ ...h, workout: healthRules.applyWorkoutImport(h.workout, days) }))
+    },
+    [withImportCopy, updateHealth],
   )
 
   // ---------- Travel (Step 44) ----------
@@ -402,14 +443,14 @@ export function usePlannerData() {
   const removeVisitedCountry = useCallback((name) => updateTravel((t) => ({ ...t, places: travelRules.removeCountry(t.places, name) })), [updateTravel])
   /** Import travel, worked out against the latest data. */
   const importTravel = useCallback(
-    (file) => updateTravel((t) => travelRules.applyTravelImport(t, travelRules.planTravelImport(t, file))),
-    [updateTravel],
+    (file) => withImportCopy('Travel', (d) => ({ ...d, travel: travelRules.applyTravelImport(d.travel, travelRules.planTravelImport(d.travel, file)) })),
+    [withImportCopy],
   )
 
   /** Import chores (Step 42): a routine's steps and repeating tasks, worked out against the latest data. */
   const importChores = useCallback(
-    (file) => setData((d) => ({ ...d, ...applyChoresImport(d, planChoresImport(d, file)) })),
-    [],
+    (file) => withImportCopy('Chores', (d) => ({ ...d, ...applyChoresImport(d, planChoresImport(d, file)) })),
+    [withImportCopy],
   )
 
   const deleteTask = useCallback(
@@ -552,8 +593,11 @@ export function usePlannerData() {
 
   /** Replace all transactions with a new import (the CSV is the whole ledger). */
   const importTransactions = useCallback(
-    (transactions) => updateBudget((b) => budgetRules.replaceTransactions(b, transactions)),
-    [updateBudget],
+    (transactions) => {
+      withImportCopy('Transactions', (d) => d)
+      updateBudget((b) => budgetRules.replaceTransactions(b, transactions))
+    },
+    [withImportCopy, updateBudget],
   )
 
   /** The live spreadsheet: link it, update its transactions, or unlink it. */
@@ -568,7 +612,13 @@ export function usePlannerData() {
   const clearSheetCopies = useCallback(() => updateBudget((b) => budgetRules.clearSheetCopies(b)), [updateBudget])
   const replaceFinance = useCallback((finance) => updateBudget((b) => budgetRules.replaceFinance(b, finance)), [updateBudget])
 
-  const importBudgetPlan = useCallback((file) => updateBudget((b) => budgetRules.applyPlanFile(b, file)), [updateBudget])
+  const importBudgetPlan = useCallback(
+    (file) => {
+      withImportCopy('Budget plan', (d) => d)
+      updateBudget((b) => budgetRules.applyPlanFile(b, file))
+    },
+    [withImportCopy, updateBudget],
+  )
 
   // Step 103: accounts and the monthly check-in. Add and change return an error message or null.
   const addAccount = (fields) => applyCategoryChange(accountRules.addAccount(data.budget, fields, todayKey()))
@@ -608,12 +658,17 @@ export function usePlannerData() {
   const replaceAll = useCallback((newData) => {
     setData(newData)
   }, [])
+  /** Step 121: restoring a backup keeps a copy of the data from just before, so it can be undone. */
+  const restoreAll = useCallback((newData) => withImportCopy('Restore from backup', () => newData), [withImportCopy])
 
   return {
     data,
     loadProblem,
     dismissLoadProblem: () => setLoadProblem(null),
     saveFailed,
+    retrySave,
+    importCopy,
+    undoImport,
     addTask,
     editTask,
     toggleComplete,
@@ -725,5 +780,6 @@ export function usePlannerData() {
     replaceFinance,
     updateSettings,
     replaceAll,
+    restoreAll,
   }
 }

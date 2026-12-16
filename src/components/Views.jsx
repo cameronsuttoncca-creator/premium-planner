@@ -4,7 +4,7 @@ import { useRef, useState } from 'react'
 import { formatDueLabel, formatLongDate, fromDateKey, greetingFor, todayKey } from '../lib/dates'
 import { countCompletedThisWeek, getTodayGroups, getUpcomingGroups } from '../lib/tasks'
 import { finishNote, journalDays, journalStats } from '../lib/journal'
-import { parseBackupText, toBackupText } from '../lib/storage'
+import { formatSize, parseBackupText, storageUsage, toBackupText } from '../lib/storage'
 import { formatDuration, formatTime, plannedTime } from '../lib/time'
 import { TaskItem, TaskSection } from './TaskItem'
 import { PlusIcon } from './Icons'
@@ -395,7 +395,7 @@ function recipesMessage({ add, update, usePlan }) {
   return `${parts.join(' ')}. Nothing is removed.${usePlan ? ' Your empty meal plan gets the file’s sample week.' : ''}`
 }
 
-export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, onImportTravel, onImportBooks, onImportRecipes, categoryActions, syncCard, installCard, workoutCard, moneyGroup, driveBackupRows, syncOn = false, openSection = null }) {
+export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, onImportTravel, onImportBooks, onImportRecipes, importCopy = null, onUndoImport, categoryActions, syncCard, installCard, workoutCard, moneyGroup, driveBackupRows, syncOn = false, openSection = null }) {
   const [nameDraft, setNameDraft] = useState(data.settings.name)
   const [phoneSize, setPhoneSize] = useState(readPhoneSize)
   const [message, setMessage] = useState(null)
@@ -497,6 +497,12 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
     ? new Date(data.settings.lastBackupAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
     : 'Never'
 
+  // Step 121: how full this browser's storage is, and the copy from before the last import.
+  const usage = storageUsage()
+  const usedShare = usage.used / usage.limit
+  const [confirmUndo, setConfirmUndo] = useState(false)
+  const importWhen = importCopy ? new Date(importCopy.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : null
+
   const ago = (iso) => (iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : null)
   const lastAnyBackup = [data.settings.lastBackupAt, data.settings.driveBackupAt].filter(Boolean).sort().at(-1) ?? null
   const backupDays = ago(lastAnyBackup)
@@ -587,6 +593,54 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
   const backupRows = (
     <SettingsGroup title="Backups">
       {driveBackupRows?.(setPendingImport)}
+      <SettingsRow
+        title="Storage used"
+        testId="storage-used"
+        note={
+          <>
+            <span className={usedShare > 0.8 ? 'is-warn' : ''}>
+              {formatSize(usage.used)} of about {formatSize(usage.limit)} in this browser
+            </span>
+            <span className="setting-when">
+              Your data {formatSize(usage.data)}
+              {usage.copies > 0 && ` · safety copies ${formatSize(usage.copies)}`}. Old copies are cleared automatically.
+            </span>
+            <span className={`storage-meter ${usedShare > 0.8 ? 'is-warn' : ''}`} aria-hidden="true">
+              <span style={{ width: `${Math.min(100, Math.max(1, usedShare * 100))}%` }} />
+            </span>
+          </>
+        }
+      />
+      <SettingsRow
+        title="Undo last import"
+        testId="undo-import"
+        note={importCopy ? `Puts everything back as it was just before: ${importCopy.label} · ${importWhen}` : 'A copy is kept before every import or restore, so it can be undone.'}
+        control={
+          importCopy &&
+          (confirmUndo ? (
+            <span className="undo-confirm">
+              <button
+                type="button"
+                className="button button-danger button-small"
+                onClick={() => {
+                  setConfirmUndo(false)
+                  const label = importCopy.label
+                  setMessage(onUndoImport() ? { tone: 'success', text: `${label} undone: everything is back as it was before.` } : { tone: 'danger', text: 'The copy could not be read, so nothing changed.' })
+                }}
+              >
+                Yes, undo
+              </button>
+              <button type="button" className="button button-ghost button-small" onClick={() => setConfirmUndo(false)}>
+                Cancel
+              </button>
+            </span>
+          ) : (
+            <button type="button" className="button button-ghost button-small" onClick={() => setConfirmUndo(true)}>
+              Undo import…
+            </button>
+          ))
+        }
+      />
       <SettingsRow
         title="Download a backup"
         testId="backup-row"
@@ -681,7 +735,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
     },
     workoutCard && { id: 'health', title: 'Health', icon: '♥', color: '#a8222d', state: `Workout routine ${data.health?.workout?.enabled ? 'on' : 'off'}`, blurb: 'Your weekly workout plan on the Health page.', settings: ['Workout routine', 'Edit plan', 'Import workout plan'], content: <SettingsGroup title="Health">{workoutCard}</SettingsGroup> },
     {
-      id: 'backups', title: 'Backups', icon: '⛁', color: '#a07d3c', state: backupDays == null ? 'No backup yet' : backupDays === 0 ? 'Backed up today' : `Last backup ${backupDays} day${backupDays === 1 ? '' : 's'} ago`, warn: backupDays == null || backupDays > 35, blurb: 'Copies of everything in the app, in your Google Drive or as a file.', settings: ['Back up to Google Drive', 'Back up now', 'Restore from Google Drive', 'Download a backup', 'Restore from a backup'], content: backupRows,
+      id: 'backups', title: 'Backups', icon: '⛁', color: '#a07d3c', state: backupDays == null ? 'No backup yet' : backupDays === 0 ? 'Backed up today' : `Last backup ${backupDays} day${backupDays === 1 ? '' : 's'} ago`, warn: backupDays == null || backupDays > 35 || usedShare > 0.8, blurb: 'Copies of everything in the app, in your Google Drive or as a file.', settings: ['Back up to Google Drive', 'Back up now', 'Restore from Google Drive', 'Storage used', 'Undo last import', 'Download a backup', 'Restore from a backup'], content: backupRows,
     },
     { id: 'import', title: 'Import', icon: '⇪', color: '#5b6474', state: '6 kinds of file', blurb: 'Bring in a file made for Premium Planner.', settings: ['Import bills', 'Import important dates', 'Import chores', 'Import travel', 'Import books', 'Import recipes'], content: importRows },
   ].filter(Boolean)

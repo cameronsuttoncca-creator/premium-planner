@@ -28232,3 +28232,91 @@ input.lc-nb-h3 {
     flex: 1;
   }
 }
+
+/* ---------- Step 121: protecting your data ---------- */
+
+/* Save failed: a solid bar that stays at the top of the page until it's fixed. */
+.save-failed {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin: 0 0 14px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--danger);
+  color: var(--on-danger, #fff);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.save-failed-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.save-failed .button {
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  background: transparent;
+  color: inherit;
+}
+.save-failed .save-failed-retry {
+  background: #fff;
+  color: var(--danger);
+}
+
+/* Settings → Backups → Storage used. */
+.storage-meter {
+  display: block;
+  height: 6px;
+  margin-top: 8px;
+  max-width: 320px;
+  border-radius: 99px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.storage-meter > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--gold, #b08d57);
+}
+.storage-meter.is-warn > span {
+  background: var(--danger);
+}
+.setting-note .is-warn {
+  color: var(--danger);
+  font-weight: 600;
+}
+.undo-confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* A page that hit a problem. */
+.page-safety {
+  max-width: 520px;
+  margin: 48px auto;
+  padding: 28px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  text-align: center;
+}
+.page-safety h2 {
+  margin: 0 0 8px;
+}
+.page-safety p {
+  margin: 0 0 18px;
+  color: var(--text-soft, var(--text));
+}
+.page-safety-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}

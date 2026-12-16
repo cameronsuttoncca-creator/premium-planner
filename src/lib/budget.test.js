@@ -31,6 +31,7 @@ import {
   sameTransactions,
   setPlanned,
   statusOf,
+  replaceFinance,
 } from './budget'
 
 const CSV = [
@@ -271,5 +272,19 @@ describe('the live spreadsheet connection', () => {
     // Data saved before this step: a linked sheet also counts as the last one.
     expect(normalizeBudget({ sheet: { id: ID, title: 'X' } }).lastSheet).toEqual({ id: ID, title: 'X' })
     expect(normalizeBudget({ lastSheet: { id: 'bad id!' } }).lastSheet).toBeNull()
+  })
+})
+
+describe('Step 121: reading the spreadsheet again keeps account ids', () => {
+  it('matches accounts by name so goal links survive', () => {
+    const budget = { accounts: { list: [{ id: 'a1', name: 'Emergency Fund', balance: 100 }, { id: 'a2', name: 'Travel Fund', balance: 5, closed: true }] } }
+    const found = { accounts: { list: [{ id: 'new-1', name: 'travel fund ', balance: 50 }, { id: 'new-2', name: 'Emergency Fund', balance: 120 }, { id: 'new-3', name: 'Roth IRA', balance: 9 }] } }
+    const next = replaceFinance(budget, found)
+    expect(next.accounts.list.map((a) => [a.id, a.balance])).toEqual([
+      ['a2', 50],
+      ['a1', 120],
+      ['new-3', 9],
+    ])
+    expect(next.accounts.list[0].closed).toBe(true)
   })
 })

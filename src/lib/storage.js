@@ -206,7 +206,9 @@ export function loadData(storage = globalThis.localStorage) {
         /* not critical */
       }
     }
-    return { data: normalizeData(raw), problem: null }
+    const data = normalizeData(raw)
+    tidyStorage(storage) // Step 121: only the newest safety copy is kept
+    return { data, problem: null }
   } catch {
     try {
       storage.setItem(RESCUE_KEY, text)
@@ -220,13 +222,116 @@ export function loadData(storage = globalThis.localStorage) {
   }
 }
 
-/** Save data. Returns true if it worked. */
+/**
+ * Save data. Returns true if it worked. Step 121: if storage is full, the old safety copies are
+ * cleared to make room and the save is tried once more.
+ */
 export function saveData(data, storage = globalThis.localStorage) {
+  const text = JSON.stringify(data)
   try {
-    storage.setItem(STORAGE_KEY, JSON.stringify(data))
+    storage.setItem(STORAGE_KEY, text)
     return true
   } catch {
-    return false
+    try {
+      freeUpSpace(storage)
+      storage.setItem(STORAGE_KEY, text)
+      return true
+    } catch {
+      return false
+    }
+  }
+}
+
+// ---------- Step 121: keeping storage tidy ----------
+//
+// The browser gives each site about 5 MB here. Before Step 121 a full copy of your data was kept
+// before every upgrade (29 so far) and never removed, which could fill it up.
+
+export const IMPORT_COPY_KEY = 'premium-planner:copy-before-import'
+const OLD_BILLS_COPY_KEY = 'premium-planner:copy-before-bills-move'
+/** Roughly how much this browser lets a site keep (in characters, which is how browsers count it). */
+export const STORAGE_LIMIT = 5 * 1024 * 1024
+
+function allKeys(storage) {
+  const keys = []
+  for (let i = 0; i < storage.length; i++) keys.push(storage.key(i))
+  return keys.filter(Boolean)
+}
+
+/** Remove every before-upgrade copy except the newest, and the very old bills-move copy. Returns how many were removed. */
+export function tidyStorage(storage = globalThis.localStorage) {
+  try {
+    const copies = allKeys(storage)
+      .filter((k) => k.startsWith(PRE_UPGRADE_KEY))
+      .map((k) => ({ k, v: Number(k.slice(PRE_UPGRADE_KEY.length)) || 0 }))
+      .sort((a, b) => b.v - a.v)
+    const drop = copies.slice(1).map((c) => c.k)
+    if (storage.getItem(OLD_BILLS_COPY_KEY) !== null) drop.push(OLD_BILLS_COPY_KEY)
+    for (const k of drop) storage.removeItem(k)
+    return drop.length
+  } catch {
+    return 0
+  }
+}
+
+/** When storage is full: remove every safety copy (upgrade, import, unreadable). Your data itself is untouched. */
+export function freeUpSpace(storage = globalThis.localStorage) {
+  for (const k of allKeys(storage)) {
+    if (k.startsWith(PRE_UPGRADE_KEY) || k === OLD_BILLS_COPY_KEY || k === IMPORT_COPY_KEY || k === RESCUE_KEY) storage.removeItem(k)
+  }
+}
+
+/** How much storage is in use: { used, limit, data, copies } in characters. */
+export function storageUsage(storage = globalThis.localStorage) {
+  let used = 0
+  let data = 0
+  let copies = 0
+  try {
+    for (const k of allKeys(storage)) {
+      if (!k.startsWith('premium-planner:')) continue
+      const size = k.length + (storage.getItem(k)?.length ?? 0)
+      used += size
+      if (k === STORAGE_KEY) data += size
+      else if (k.startsWith(PRE_UPGRADE_KEY) || k === IMPORT_COPY_KEY || k === RESCUE_KEY || k === OLD_BILLS_COPY_KEY) copies += size
+    }
+  } catch {
+    /* storage blocked: report nothing */
+  }
+  return { used, limit: STORAGE_LIMIT, data, copies }
+}
+
+/** "1.8 MB" (one decimal; under 0.1 MB shows as KB). */
+export function formatSize(chars) {
+  if (chars < 100 * 1024) return `${Math.max(1, Math.round(chars / 1024))} KB`
+  return `${(chars / (1024 * 1024)).toFixed(1)} MB`
+}
+
+/** Keep one copy of the data from just before an import, so the import can be undone. */
+export function keepImportCopy(label, data, storage = globalThis.localStorage, now = new Date()) {
+  try {
+    storage.setItem(IMPORT_COPY_KEY, JSON.stringify({ label, at: now.toISOString(), data }))
+    return true
+  } catch {
+    return false // not enough room: the import still goes ahead
+  }
+}
+
+/** The copy from before the last import: { label, at, data } or null. */
+export function readImportCopy(storage = globalThis.localStorage) {
+  try {
+    const raw = JSON.parse(storage.getItem(IMPORT_COPY_KEY) ?? 'null')
+    if (!raw || typeof raw.label !== 'string' || typeof raw.at !== 'string' || !raw.data) return null
+    return { label: raw.label, at: raw.at, data: normalizeData(raw.data) }
+  } catch {
+    return null
+  }
+}
+
+export function clearImportCopy(storage = globalThis.localStorage) {
+  try {
+    storage.removeItem(IMPORT_COPY_KEY)
+  } catch {
+    /* nothing to do */
   }
 }
 

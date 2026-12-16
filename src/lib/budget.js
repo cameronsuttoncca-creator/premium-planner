@@ -551,7 +551,26 @@ export const FINANCE_FIELDS = ['debt', 'savings', 'goals', 'netWorth', 'investme
 export function replaceFinance(budget, found) {
   const next = { ...budget }
   for (const field of FINANCE_FIELDS) if (found[field]) next[field] = found[field]
+  if (found.accounts?.list && budget.accounts?.list) next.accounts = { ...found.accounts, list: keepAccountIds(budget.accounts.list, found.accounts.list) }
   return next
+}
+
+/**
+ * Step 121: an account read again from the spreadsheet keeps the id it already had (matched by
+ * name), so goals, debt details and holdings linked to it in App mode stay linked.
+ */
+export function keepAccountIds(oldList, newList) {
+  const key = (name) => String(name ?? '').trim().toLowerCase()
+  const free = new Map()
+  for (const a of oldList) {
+    const k = key(a.name)
+    if (!free.has(k)) free.set(k, [])
+    free.get(k).push(a)
+  }
+  return newList.map((a) => {
+    const old = free.get(key(a.name))?.shift()
+    return old ? { ...a, id: old.id, closed: old.closed ?? a.closed } : a
+  })
 }
 
 /** Unlink the spreadsheet. The transactions and other numbers already brought in are kept. */
