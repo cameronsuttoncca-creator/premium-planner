@@ -171,6 +171,23 @@ describe('money plans (Step 104)', () => {
   })
 })
 
+describe('payoff works like the spreadsheet (Step 136)', () => {
+  it('moves a paid-off loan\'s payment on from the next month, not the month it is paid off', () => {
+    const order = [
+      { a: { name: 'Loan A', balance: 70 }, d: { apr: 0 }, min: 50, pay: 50 },
+      { a: { name: 'Loan B', balance: 330 }, d: { apr: 0 }, min: 50, pay: 50 },
+    ]
+    // Loan A is paid in month 2 with $30 to spare; that $30 isn't moved to Loan B that month.
+    expect(simulatePayoff(order, '2027-01').payoff).toEqual([2, 5])
+  })
+
+  it('starts paying next month, so a loan paid in one payment is paid next month', () => {
+    let b = budgetWith([], { moneyPlans: normalizeMoneyPlans({ debt: { loans: [] } }) })
+    b = saveLoan(b, null, { name: 'Test Small Loan', balance: 50, apr: 0, minimum: 50 }, TODAY).budget
+    expect(appMoneyView(b, TODAY).debt.debts[0]).toMatchObject({ months: '1', payoffDate: 'Jan 2027' })
+  })
+})
+
 describe('payoff milestones (Step 122)', () => {
   it('lists loans in payoff order and rolls each payment into the next', () => {
     const order = [

@@ -400,20 +400,24 @@ function debtOrder(budget, plans, extra) {
   )
   return {
     left: [],
-    order: list.map((x, i) => ({ ...x, pay: cents((x.d.minimum ?? 0) + (i === 0 ? extra : 0)) })),
+    order: list.map((x, i) => ({ ...x, min: cents(x.d.minimum ?? 0), pay: cents((x.d.minimum ?? 0) + (i === 0 ? extra : 0)) })),
   }
 }
 
 /**
- * Month-by-month payoff: interest is added, each debt gets its payment, and money freed up by a
- * debt that's gone rolls to the next one in order. null when the payments don't cover the interest.
+ * Month-by-month payoff, worked out the same way as the spreadsheet's Debt Payoff Planner:
+ * interest is added, every debt gets its minimum, and the extra goes to the first debt still open
+ * in the order. When a debt is paid off, its minimum joins the extra from the next month on
+ * (anything left over in the month it's paid off isn't moved). null when the payments don't
+ * cover the interest.
  */
 export function simulatePayoff(order, start, maxMonths = 600) {
   const left = order.map((x) => Math.abs(x.a.balance))
   const interest = order.map(() => 0)
   const done = order.map(() => null)
-  const budgetPay = order.reduce((s, x) => s + x.pay, 0)
-  if (!(budgetPay > 0)) return null
+  const mins = order.map((x) => x.min ?? x.pay)
+  let pool = order.reduce((s, x, k) => s + (x.pay - mins[k]), 0)
+  if (!(order.reduce((s, x) => s + x.pay, 0) > 0)) return null
   let first = null
   for (let i = 0; i < maxMonths; i++) {
     const total = left.reduce((a, b) => a + b, 0)
@@ -428,22 +432,19 @@ export function simulatePayoff(order, start, maxMonths = 600) {
       left[k] += add
       interest[k] += add
     })
-    let spare = budgetPay
+    const target = left.findIndex((v) => v > 0.005)
+    const freed = []
     order.forEach((x, k) => {
-      const pay = Math.min(left[k], x.pay, spare)
-      left[k] -= pay
-      spare -= pay
-    })
-    order.forEach((x, k) => {
-      const pay = Math.min(left[k], spare)
-      left[k] -= pay
-      spare -= pay
-    })
-    order.forEach((x, k) => {
-      if (left[k] < 0.005 && done[k] == null) {
+      if (left[k] <= 0.005) return
+      left[k] -= Math.min(left[k], mins[k] + (k === target ? pool : 0))
+      if (left[k] < 0.005) {
         left[k] = 0
         done[k] = i + 1
+        freed.push(k)
       }
+    })
+    freed.forEach((k) => {
+      pool += mins[k]
     })
   }
   return null
@@ -473,8 +474,9 @@ export function payoffMilestones(order, run, start) {
 
 /** The Debt tab's numbers, in the same shape as the spreadsheet's Debt Payoff Planner. */
 export function debtFrom(budget, plans, today) {
-  const start = today.slice(0, 7)
-  const b = { ...budget, __today: start }
+  // Like the spreadsheet, payments start next month: this month's are already planned or paid.
+  const start = addMonths(today.slice(0, 7), 1)
+  const b = { ...budget, __today: today.slice(0, 7) }
   const extra = plans.debt.extra ?? 0
   const { order, left } = debtOrder(b, plans, extra)
   const run = simulatePayoff(order, start)
