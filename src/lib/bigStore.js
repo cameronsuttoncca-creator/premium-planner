@@ -24,6 +24,7 @@ export function isBigKey(key) {
   return (
     key === "premium-planner:data" ||
     key === "premium-planner:unreadable-copy" ||
+    key === "premium-planner:sync-base" ||
     key.startsWith("premium-planner:copy-before-")
   );
 }

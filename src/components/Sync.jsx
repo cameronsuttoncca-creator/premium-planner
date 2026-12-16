@@ -78,6 +78,12 @@ export function SyncCard({ sync, now }) {
           <>
             <span>On: changes go to your Google Drive in seconds; other devices pick them up when they open.</span>{' '}
             <span data-testid="sync-card-status">{statusText(sync.status, sync.lastSyncedAt, now)}</span>
+            {sync.lastMerge && (
+              <span className="sync-merged" data-testid="sync-merged">
+                {' · '}Combined changes from your other device
+                {sync.lastMerge.clashes > 0 && ` (${sync.lastMerge.clashes} edited on both: the newer edit was kept)`}.
+              </span>
+            )}
           </>
         ) : (
           'Off. Keeps a private copy in your Google Drive so your phone and computer match. Turn it on once on each device.'

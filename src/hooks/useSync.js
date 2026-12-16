@@ -4,6 +4,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { parseBackupText, toBackupText } from '../lib/storage'
+import { bigStore } from '../lib/bigStore'
+import { mergeData } from '../lib/syncMerge'
 import { todayKey } from '../lib/dates'
 import { downloadFile } from '../lib/download'
 import * as drive from '../lib/drive'
@@ -19,6 +21,26 @@ import {
 
 const OFF_STATE = { enabled: false, fileId: null, lastPrint: null, remoteModified: null, lastSyncedAt: null }
 const isOnline = () => globalThis.navigator?.onLine !== false
+
+// The copy both sides had at the last sync (Step 125). Merging needs it to tell who changed what.
+export const SYNC_BASE_KEY = 'premium-planner:sync-base'
+function loadBase(print) {
+  try {
+    const text = bigStore.getItem(SYNC_BASE_KEY)
+    if (!text) return null
+    const base = JSON.parse(text)
+    return fingerprint(base) === print ? base : null // only if it really is the last synced copy
+  } catch {
+    return null
+  }
+}
+const saveBase = (data) => {
+  try {
+    bigStore.setItem(SYNC_BASE_KEY, JSON.stringify(data))
+  } catch {
+    // No room: the next clash falls back to asking which copy to keep.
+  }
+}
 
 /**
  * `google` is the shared sign-in (useGoogleAuth). `keepSignIn`: true while something else
@@ -42,6 +64,7 @@ export function useSync(data, replaceAll, google, keepSignIn = false) {
   const [error, setError] = useState(null)
   const [choice, setChoice] = useState(null) // { kind: 'first' | 'conflict', remoteData, remote }
   const [choiceOpen, setChoiceOpen] = useState(false)
+  const [lastMerge, setLastMerge] = useState(null) // { at, clashes, deleted } after merging two devices
 
   const update = useCallback((changes) => {
     stateRef.current = { ...stateRef.current, ...changes }
@@ -50,7 +73,8 @@ export function useSync(data, replaceAll, google, keepSignIn = false) {
   }, [])
 
   const recordSynced = useCallback(
-    (print, remote) => {
+    (print, remote, synced) => {
+      if (synced) saveBase(synced)
       update({ lastPrint: print, remoteModified: remote.modifiedTime, fileId: remote.id, lastSyncedAt: new Date().toISOString() })
       setError(null)
       setStatus('synced')
@@ -78,20 +102,28 @@ export function useSync(data, replaceAll, google, keepSignIn = false) {
       let remoteData = null
       if (action === 'download' || action === 'conflict' || action === 'first') {
         remoteData = parseBackupText(await drive.readFile(token, remote.id))
-        if (fingerprint(remoteData) === localPrint) return recordSynced(localPrint, remote) // already the same
+        if (fingerprint(remoteData) === localPrint) return recordSynced(localPrint, remote, local) // already the same
       }
+      const base = action === 'conflict' ? loadBase(s.lastPrint) : null
       if (action === 'upload') {
         const written = await drive.writeFile(token, remote?.id ?? null, toBackupText(local))
-        recordSynced(localPrint, written)
+        recordSynced(localPrint, written, local)
       } else if (action === 'download') {
         replaceAll(remoteData)
-        recordSynced(fingerprint(remoteData), remote)
+        recordSynced(fingerprint(remoteData), remote, remoteData)
+      } else if (base) {
+        // Both devices changed things: combine them item by item, then share the result.
+        const merged = mergeData(base, local, remoteData)
+        const written = await drive.writeFile(token, remote.id, toBackupText(merged.data))
+        replaceAll(merged.data)
+        recordSynced(fingerprint(merged.data), written, merged.data)
+        setLastMerge({ at: new Date().toISOString(), clashes: merged.clashes, deleted: merged.deleted })
       } else if (action === 'first' || action === 'conflict') {
         setChoice({ kind: action, remoteData, remote })
         setChoiceOpen(true)
         setStatus('choice')
       } else {
-        recordSynced(localPrint, remote)
+        recordSynced(localPrint, remote, local)
       }
     } catch (e) {
       if (e instanceof SignInNeeded) {
@@ -160,6 +192,8 @@ export function useSync(data, replaceAll, google, keepSignIn = false) {
     setChoiceOpen(false)
     setStatus('off')
     setLastSyncedAt(null)
+    setLastMerge(null)
+    bigStore.removeItem(SYNC_BASE_KEY)
     setError(null)
     if (!keepSignIn) await google.signOut()
   }, [google, keepSignIn])
@@ -174,7 +208,7 @@ export function useSync(data, replaceAll, google, keepSignIn = false) {
       if (useDrive) {
         if (!isEmptyData(local)) downloadFile(`premium-planner-this-device-${day}.json`, toBackupText(local))
         replaceAll(remoteData)
-        recordSynced(fingerprint(remoteData), remote)
+        recordSynced(fingerprint(remoteData), remote, remoteData)
       } else {
         if (!isEmptyData(remoteData)) downloadFile(`premium-planner-google-drive-copy-${day}.json`, toBackupText(remoteData))
         // Treat the Drive copy as seen, so this device's copy uploads over it.
@@ -191,6 +225,7 @@ export function useSync(data, replaceAll, google, keepSignIn = false) {
     status,
     enabled: stateRef.current.enabled,
     lastSyncedAt,
+    lastMerge,
     error,
     choice: choiceOpen ? choice : null,
     hasPendingChoice: Boolean(choice),
