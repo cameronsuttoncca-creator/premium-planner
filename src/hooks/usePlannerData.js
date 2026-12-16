@@ -33,6 +33,7 @@ import { isValidDateKey } from '../lib/dates'
 import { createHabit, logHabit as logHabitOn, moveHabit as moveHabitIn, normalizeHabit } from '../lib/habits'
 import * as budgetRules from '../lib/budget'
 import * as txRules from '../lib/transactions'
+import * as spendRules from '../lib/tripSpending'
 import * as accountRules from '../lib/accountsApp'
 import * as planRules from '../lib/moneyPlans'
 import { createRoutine, editRoutine as editRoutineIn, toggleRoutineStep as toggleStepOn } from '../lib/routines'
@@ -667,8 +668,33 @@ export function usePlannerData() {
     for (const t of after.transactions) if (had.get(t.id) !== t) rules = learnRule(rules, t)
     return rules === after.storeRules ? after : { ...after, storeRules: rules }
   }
-  const addTransaction = useCallback((fields) => updateBudget((b) => learnFrom(b, txRules.addTransaction(b, fields))), [updateBudget])
-  const editTransaction = useCallback((id, fields) => updateBudget((b) => learnFrom(b, txRules.editTransaction(b, id, fields))), [updateBudget])
+  // Step 129: the form's Trip box comes in as fields.trip (a trip id, or null for none; left out = no change).
+  const withTrip = (d, before, budget, tripId) => {
+    const old = before ? spendRules.txKey(before) : null
+    const had = new Set(d.budget.transactions.map((t) => t.id))
+    const saved = before ? budget.transactions.find((t) => t.id === before.id) : budget.transactions.find((t) => !had.has(t.id))
+    let trips = d.travel.trips
+    if (saved && old) trips = spendRules.moveKey(trips, old, spendRules.txKey(saved))
+    if (saved && tripId !== undefined && saved.type !== 'transfer') trips = spendRules.linkKey(trips, spendRules.txKey(saved), tripId)
+    return trips === d.travel.trips ? { ...d, budget } : { ...d, budget, travel: { ...d.travel, trips } }
+  }
+  const addTransaction = useCallback(
+    ({ trip, ...fields }) => setData((d) => withTrip(d, null, learnFrom(d.budget, txRules.addTransaction(d.budget, fields)), trip)),
+    [],
+  )
+  const editTransaction = useCallback(
+    (id, { trip, ...fields }) =>
+      setData((d) => withTrip(d, d.budget.transactions.find((t) => t.id === id), learnFrom(d.budget, txRules.editTransaction(d.budget, id, fields)), trip)),
+    [],
+  )
+  const linkTripSpending = useCallback(
+    (key, tripId) => updateTravel((t) => ({ ...t, trips: spendRules.linkKey(t.trips, key, tripId) })),
+    [updateTravel],
+  )
+  const dismissTripSpending = useCallback(
+    (key, tripId) => updateTravel((t) => ({ ...t, trips: spendRules.dismissKey(t.trips, key, tripId) })),
+    [updateTravel],
+  )
   const saveStoreRule = useCallback(
     (rule) =>
       updateBudget((b) => {
@@ -740,6 +766,8 @@ export function usePlannerData() {
     addTrip,
     editTrip,
     deleteTrip,
+    linkTripSpending,
+    dismissTripSpending,
     addBucketItem,
     editBucketItem,
     toggleBucketItem,

@@ -28543,3 +28543,113 @@ input.lc-nb-h3 {
 .which-matching { margin: 14px 0 4px; }
 .which-matching summary { cursor: pointer; font-weight: 600; }
 .which-earned.is-line { display: flex; justify-content: space-between; padding: 12px 16px; font-weight: 600; }
+
+/* ---------- Step 129: real spending on a trip ---------- */
+.trip-spending {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+}
+.trip-spending .cost-head {
+  margin: 0;
+}
+.spent-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-muted, rgba(127, 127, 127, 0.15));
+  overflow: hidden;
+}
+.spent-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent, #b08d57);
+}
+.spent-bar span.is-over {
+  background: var(--danger);
+}
+.trip-spend-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.trip-spend-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+.trip-spend-row:last-child {
+  border-bottom: 0;
+}
+.trip-spend-what {
+  display: grid;
+  min-width: 0;
+}
+.trip-spend-what b {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trip-spend-what span {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.trip-spend-amount {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.trip-maybe-head {
+  margin: 6px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-text, var(--text));
+}
+.trip-maybe-head span {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.trip-maybe-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.trip-spend-list.is-maybe .trip-spend-row {
+  background: transparent;
+}
+.trip-spend-more {
+  justify-self: start;
+  font-size: 12px;
+}
+.trip-phone-spent {
+  display: block;
+  margin: 2px 0 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  opacity: 0.9;
+  text-align: left;
+  cursor: pointer;
+}
+@media (max-width: 760px) {
+  .trip-spend-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .trip-spend-row > :last-child {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+.trip-spending .cost-head b {
+  white-space: nowrap;
+}

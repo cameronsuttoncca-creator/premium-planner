@@ -48,6 +48,7 @@ import { ItineraryView } from "./Itinerary";
 import { firstFlight } from "../lib/itinerary";
 import { makeId } from "../lib/tasks";
 import { PhoneRow, Rows, GroupTitle } from "./MoneyPhone";
+import { tripSpent, tripSuggestions, txKey } from "../lib/tripSpending";
 
 const fmt = (key, options) =>
   fromDateKey(key).toLocaleDateString(undefined, options);
@@ -86,8 +87,15 @@ const TABS = [
 ];
 
 /** `actions`: { addTrip, editTrip, deleteTrip, toggleItem, toggleState, addCountry, removeCountry } */
-export function TravelView({ travel, now, actions, onOpenBucket, google, name = "", startAdding = false }) {
+export function TravelView({ travel, now, actions, onOpenBucket, google, name = "", startAdding = false, transactions = [] }) {
   const today = todayKey(now);
+  // Step 129: real spending from Transactions, linked to trips.
+  const spend = {
+    transactions,
+    trips: travel.trips,
+    link: (key, id) => actions.linkSpending?.(key, id),
+    dismiss: (key, id) => actions.dismissSpending?.(key, id),
+  };
   const narrow = useNarrowScreen();
   const [tab, setTab] = useState("trips");
   const [placesStart, setPlacesStart] = useState(null); // Step 108: which list the phone's Places opens on
@@ -190,6 +198,7 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, name = 
           travel={travel}
           today={today}
           next={next}
+          spend={spend}
           onPlan={(trip) => setItineraryId(trip.id)}
           onNew={() => setTripForm({})}
           onPlaces={(list = null) => {
@@ -210,6 +219,7 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, name = 
             <TripsTab
               trips={travel.trips}
               today={today}
+              spend={spend}
               onEdit={(trip) => setTripForm({ trip })}
               onItinerary={(trip) => setItineraryId(trip.id)}
             />
@@ -339,16 +349,22 @@ export function BucketListView({ items, now, actions }) {
 // ---------- Phone (Step 99) ----------
 
 /** TR1: the next trip in a rounded navy card, then other trips, Places as three numbers, travel goals. */
-function PhoneTravel({ travel, today, next, onPlan, onNew, onPlaces, onToggleGoal, onOpenBucket }) {
+function PhoneTravel({ travel, today, next, spend, onPlan, onNew, onPlaces, onToggleGoal, onOpenBucket }) {
+  const [spendingFor, setSpendingFor] = useState(null);
   const others = otherTrips(travel.trips, next);
   const p = placesSummary(travel.places);
   const goals = travelGoals(travel.bucket);
   const goalsDone = goals.filter((g) => g.status === "done").length;
   const openGoals = goals.filter((g) => g.status !== "done").slice(0, 3);
-  const bar = next && tripCostBar(next);
+  const nextSpent = next ? tripSpent(next, spend.transactions) : null;
+  const nextSugg = next ? tripSuggestions(next, spend.transactions, spend.trips) : [];
+  const bar = next && tripCostBar(next, nextSpent.spent);
   const whole = bar ? Math.max(bar.budget ?? 0, bar.total) || 1 : 1;
   return (
     <div className="travel-phone">
+      {spendingFor && (
+        <SpendingModal trip={spend.trips.find((t) => t.id === spendingFor)} spend={spend} onClose={() => setSpendingFor(null)} />
+      )}
       {next ? (
         <section className="phone-summary trip-phone-next" aria-label="Next trip" data-testid="trip-phone-next">
           <span className="phone-eyebrow">Next trip · {tripCountdown(next, today).label.toLowerCase()}</span>
@@ -378,6 +394,12 @@ function PhoneTravel({ travel, today, next, onPlan, onNew, onPlaces, onToggleGoa
               </p>
             </>
           )}
+          {(nextSpent.spent !== 0 || nextSugg.length > 0) && (
+            <button type="button" className="trip-phone-spent" onClick={() => setSpendingFor(next.id)} data-testid="trip-phone-spent">
+              Spent so far <b>{usd(nextSpent.spent)}</b>
+              {nextSugg.length > 0 && ` · ${nextSugg.length} might be for this trip`} ›
+            </button>
+          )}
           <button type="button" className="phone-gold-button" onClick={() => onPlan(next)}>
             Open trip plan →
           </button>
@@ -401,7 +423,7 @@ function PhoneTravel({ travel, today, next, onPlan, onNew, onPlaces, onToggleGoa
       {others.length ? (
         <Rows label="Other trips" testId="trip-phone-rows">
           {others.map((t) => {
-            const m = tripMoney(t);
+            const m = tripMoney(t, tripSpent(t, spend.transactions).spent);
             const total = m.final ?? m.estimated;
             const left = m.final !== null ? m.leftAtFinal : m.left;
             return (
@@ -570,7 +592,7 @@ function PhoneBucket({ items, onEdit, onToggle, onAdd }) {
 
 // ---------- Trips ----------
 
-function TripsTab({ trips, today, onEdit, onItinerary }) {
+function TripsTab({ trips, today, spend, onEdit, onItinerary }) {
   const { upcoming, past } = groupTrips(trips);
   return (
     <>
@@ -592,7 +614,7 @@ function TripsTab({ trips, today, onEdit, onItinerary }) {
         ) : (
           <div className="itin-list">
             {upcoming.map((t) => (
-              <TripRow key={t.id} trip={t} today={today} onEdit={() => onEdit(t)} onItinerary={() => onItinerary(t)} />
+              <TripRow key={t.id} trip={t} today={today} spend={spend} onEdit={() => onEdit(t)} onItinerary={() => onItinerary(t)} />
             ))}
           </div>
         )}
@@ -609,7 +631,7 @@ function TripsTab({ trips, today, onEdit, onItinerary }) {
           </header>
           <ul className="been-list">
             {past.map((t) => (
-              <PastRow key={t.id} trip={t} onEdit={() => onEdit(t)} onItinerary={() => onItinerary(t)} />
+              <PastRow key={t.id} trip={t} spend={spend} onEdit={() => onEdit(t)} onItinerary={() => onItinerary(t)} />
             ))}
           </ul>
         </section>
@@ -700,7 +722,7 @@ function CostBar({ trip }) {
   );
 }
 
-function TripRow({ trip, today, onEdit, onItinerary }) {
+function TripRow({ trip, today, spend, onEdit, onItinerary }) {
   const status = tripCountdown(trip, today);
   const days = tripDays(trip);
   const until = trip.startDate ? daysBetween(today, trip.startDate) : null;
@@ -742,6 +764,7 @@ function TripRow({ trip, today, onEdit, onItinerary }) {
           </p>
         )}
         <CostBar trip={trip} />
+        <TripSpending trip={trip} spend={spend} />
       </div>
       <div className="itin-count" data-testid="trip-countdown">
         {status.key === "soon" || status.key === "later" ? (
@@ -768,6 +791,107 @@ function TripRow({ trip, today, onEdit, onItinerary }) {
   );
 }
 
+/** Step 129: one transaction in a trip's spending list. */
+function SpendRow({ t, children }) {
+  return (
+    <li className="trip-spend-row">
+      <span className="trip-spend-what">
+        <b>{t.description || t.category || "Spending"}</b>
+        <span>
+          {fmt(t.date, { month: "short", day: "numeric" })}
+          {t.category ? ` · ${t.category}` : ""}
+        </span>
+      </span>
+      <span className="trip-spend-amount">{t.amount > 0 ? `−${money(t.amount)}` : money(-t.amount)}</span>
+      {children}
+    </li>
+  );
+}
+
+/**
+ * Step 129 (B4): what you've really spent on a trip, from Transactions. A "Spent so far" bar against the
+ * budget, the linked transactions, and "Might be for this trip" suggestions to Add or set aside.
+ */
+function TripSpending({ trip, spend, all = false }) {
+  const [more, setMore] = useState(all);
+  const sp = tripSpent(trip, spend.transactions);
+  const sugg = tripSuggestions(trip, spend.transactions, spend.trips);
+  if (!sp.items.length && !sugg.length) return null;
+  const budget = trip.budget;
+  const whole = Math.max(budget ?? 0, sp.spent) || 1;
+  const left = budget === null ? null : budget - sp.spent;
+  const items = more ? sp.items : sp.items.slice(0, 3);
+  const maybe = more ? sugg : sugg.slice(0, 3);
+  const hidden = sp.items.length - items.length + sugg.length - maybe.length;
+  return (
+    <div className="trip-spending" data-testid="trip-spending">
+      {sp.items.length > 0 && (
+        <>
+          <p className="cost-head">
+            <span>
+              Spent so far <b data-testid="trip-spent">{money(sp.spent)}</b>
+              {budget !== null ? <> of {money(budget)} budget</> : ""} · {plural(sp.items.length, "transaction")}
+            </span>
+            {left !== null &&
+              (left < 0 ? <b className="tone-danger">{money(-left)} over</b> : <b className="tone-success">{money(left)} left</b>)}
+          </p>
+          <div className="spent-bar" aria-hidden="true">
+            <span className={left !== null && left < 0 ? "is-over" : ""} style={{ width: `${Math.min(100, (Math.max(0, sp.spent) / whole) * 100)}%` }} />
+          </div>
+          <ul className="trip-spend-list" aria-label="Spent on this trip">
+            {items.map((t) => (
+              <SpendRow key={t.id} t={t}>
+                <button type="button" className="text-button" onClick={() => spend.link(txKey(t), null)} aria-label={`Take ${t.description || "this"} off ${trip.name}`}>
+                  Remove
+                </button>
+              </SpendRow>
+            ))}
+          </ul>
+        </>
+      )}
+      {maybe.length > 0 && (
+        <>
+          <p className="trip-maybe-head" data-testid="trip-maybe-head">
+            Might be for this trip <span>· {plural(sugg.length, "transaction")}</span>
+          </p>
+          <ul className="trip-spend-list is-maybe" aria-label="Might be for this trip">
+            {maybe.map((t) => (
+              <SpendRow key={t.id} t={t}>
+                <span className="trip-maybe-actions">
+                  <button type="button" className="button button-small" onClick={() => spend.link(txKey(t), trip.id)} aria-label={`Add ${t.description || "this"} to ${trip.name}`}>
+                    Add
+                  </button>
+                  <button type="button" className="text-button" onClick={() => spend.dismiss(txKey(t), trip.id)} aria-label={`${t.description || "This"} is not for ${trip.name}`}>
+                    Not this trip
+                  </button>
+                </span>
+              </SpendRow>
+            ))}
+          </ul>
+        </>
+      )}
+      {hidden > 0 && (
+        <button type="button" className="text-button trip-spend-more" onClick={() => setMore(true)}>
+          Show {hidden} more
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Step 129: a trip's spending in a window (finished trips and the phone). */
+function SpendingModal({ trip, spend, onClose }) {
+  if (!trip) return null;
+  return (
+    <Modal title={`${trip.name}: spending`} onClose={onClose}>
+      <TripSpending trip={trip} spend={spend} all />
+      {!tripSpent(trip, spend.transactions).items.length && !tripSuggestions(trip, spend.transactions, spend.trips).length && (
+        <p className="dash-empty">Nothing linked to this trip.</p>
+      )}
+    </Modal>
+  );
+}
+
 /** Step 88: the trip card's main button, which opens (or starts) the trip plan. */
 function PlanButton({ trip, onClick, small = false }) {
   const verb = trip.itinerary ? "Open" : "Start";
@@ -784,8 +908,12 @@ function PlanButton({ trip, onClick, small = false }) {
 }
 
 /** A finished (or cancelled) trip in "Been there". */
-function PastRow({ trip, onEdit, onItinerary }) {
-  const m = tripMoney(trip);
+function PastRow({ trip, spend, onEdit, onItinerary }) {
+  const [open, setOpen] = useState(false);
+  const sp = tripSpent(trip, spend.transactions);
+  const sugg = trip.status === "cancelled" ? [] : tripSuggestions(trip, spend.transactions, spend.trips);
+  const m = tripMoney(trip, sp.spent);
+  const fromTx = trip.finalCost === null && m.final !== null;
   const spent = m.final ?? m.estimated;
   const left = m.final !== null ? m.leftAtFinal : m.left;
   const cancelled = trip.status === "cancelled";
@@ -799,6 +927,12 @@ function PastRow({ trip, onEdit, onItinerary }) {
           {[trip.destination.trim(), trip.startDate && tripDates(trip)].filter(Boolean).join(" · ")}
         </span>
         {trip.itinerary && <PlanButton trip={trip} onClick={onItinerary} small />}
+        {(sp.items.length > 0 || sugg.length > 0) && (
+          <button type="button" className="text-button trip-itin-button" onClick={() => setOpen(true)} data-testid="been-spending">
+            Spending{sugg.length > 0 ? ` · ${sugg.length} to check` : ""} ›
+          </button>
+        )}
+        {open && <SpendingModal trip={trip} spend={spend} onClose={() => setOpen(false)} />}
       </span>
       {cancelled ? (
         <span className="chip-tag">Cancelled</span>
@@ -807,7 +941,7 @@ function PastRow({ trip, onEdit, onItinerary }) {
           <span className="been-cost">
             {spent > 0 ? money(spent) : ""}
             {spent > 0 && (
-              <span className="been-cost-note">{m.final !== null ? "final cost" : "estimated"}</span>
+              <span className="been-cost-note">{fromTx ? "spent" : m.final !== null ? "final cost" : "estimated"}</span>
             )}
           </span>
           {left !== null && spent > 0 ? (

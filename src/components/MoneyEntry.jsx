@@ -29,6 +29,7 @@ import {
 import { useNarrowScreen } from "../hooks/useNarrowScreen";
 import { Modal } from "./Modal";
 import { findRule, pastMatches } from "../lib/storeRules";
+import { tripOf } from "../lib/tripSpending";
 
 const monthLabel = (month) =>
   fromDateKey(`${month}-01`).toLocaleDateString(undefined, {
@@ -55,8 +56,20 @@ export function TransactionForm({
   onDelete,
   onClose,
   moreAccounts = [],
+  trips = [],
 }) {
   const narrow = useNarrowScreen();
+  // Step 129: the trip this spending was for (trips remember it by day, amount and place).
+  const tripChoices = trips
+    .filter((t) => t.status !== "cancelled")
+    .sort((a, b) =>
+      (b.startDate ?? "") < (a.startDate ?? "")
+        ? -1
+        : (b.startDate ?? "") > (a.startDate ?? "")
+          ? 1
+          : 0,
+    );
+  const [trip, setTrip] = useState(() => (tx ? (tripOf(trips, tx)?.id ?? "") : ""));
   const accounts = accountChoices(budget);
   // Step 114: where a move went — your accounts plus the names on paycheck Savings lines.
   const toChoices = [
@@ -141,6 +154,7 @@ export function TransactionForm({
       toAccount: type === "transfer" && !back ? toAccount : "",
       date,
       notes,
+      ...(trips.length ? { trip: type === "expense" && trip ? trip : null } : {}),
     });
   };
 
@@ -433,6 +447,23 @@ export function TransactionForm({
             />
           </label>
         </div>
+        {type === "expense" && tripChoices.length > 0 && (
+          <label className="txf-field">
+            <span>Trip</span>
+            <select
+              value={trip}
+              onChange={(e) => setTrip(e.target.value)}
+              data-testid="tx-trip"
+            >
+              <option value="">Not for a trip</option>
+              {tripChoices.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {showMore ? (
           <label className="txf-field">
             <span>Note</span>
@@ -1030,6 +1061,7 @@ export function TransactionsView({
   actions,
   startAdding = false,
   moreAccounts = [],
+  trips = [],
 }) {
   const narrow = useNarrowScreen();
   const [span, setSpan] = useState("month");
@@ -1411,6 +1443,7 @@ export function TransactionsView({
         <TransactionForm
           budget={budget}
           moreAccounts={moreAccounts}
+          trips={trips}
           tx={editing === "new" ? null : editing}
           today={today}
           onClose={() => setEditing(null)}

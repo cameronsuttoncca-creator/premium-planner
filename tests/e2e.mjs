@@ -4952,6 +4952,72 @@ await step('Store rules (Step 127): learned from sorting, added by hand, fill ne
   }
 })
 
+await step('Trip spending (Step 129): spending during a trip is suggested, added or set aside, the form links it, and the card shows what was spent', async () => {
+  const trips = async () => (await stored()).travel.trips
+  const addTx = async (amount, what, trip = null) => {
+    await page.getByRole('button', { name: '＋ Add' }).click()
+    const form = page.getByTestId('tx-form')
+    await form.getByLabel('Amount').fill(String(amount))
+    await form.getByLabel('Where or what').fill(what)
+    if (trip) await form.getByTestId('tx-trip').selectOption({ label: trip })
+    await form.getByRole('button', { name: `Save $${amount}.00` }).click()
+    await form.waitFor({ state: 'detached' })
+  }
+  // A trip that's on now, with a budget.
+  await goTravel()
+  await page.getByRole('button', { name: 'Add trip' }).click()
+  const tf = page.getByTestId('trip-form')
+  await tf.getByLabel('Trip name').fill('Test Spend Trip')
+  await tf.getByLabel('Status').selectOption('booked')
+  await tf.getByRole('button', { name: 'Add trip' }).click()
+  await tf.waitFor({ state: 'detached' })
+  await page.getByLabel('End date').fill(plus(2))
+  await page.getByLabel('Start date').fill(plus(-2))
+  await page.getByLabel('Trip budget').fill('500')
+  await page.getByLabel('Trip budget').blur()
+  await page.getByRole('button', { name: '‹ Back to Travel' }).click()
+  // Spending today: one picked on the form, two left for the trip to suggest.
+  await goTo('Transactions')
+  await addTx(30, 'Test Pier Grill')
+  await addTx(5, 'Test Snack Stand')
+  await addTx(20, 'Test Taxi', 'Test Spend Trip')
+  await goTravel()
+  const card = tripCard('Test Spend Trip')
+  const box = card.getByTestId('trip-spending')
+  await box.waitFor()
+  assert.equal(await box.getByTestId('trip-spent').textContent(), '$20.00')
+  await box.getByRole('button', { name: 'Add Test Pier Grill to Test Spend Trip' }).click()
+  await box.getByRole('button', { name: 'Test Snack Stand is not for Test Spend Trip' }).click()
+  await box.getByRole('button', { name: 'Test Snack Stand is not for Test Spend Trip' }).waitFor({ state: 'detached' })
+  assert.equal(await box.getByTestId('trip-spent').textContent(), '$50.00')
+  assert.match(await box.locator('.cost-head').textContent(), /Spent so far \$50\.00 of \$500\.00 budget · 2 transactions\$450\.00 left/)
+  let t = (await trips()).find((x) => x.name === 'Test Spend Trip')
+  assert.deepEqual([t.spending.linked.length, t.spending.dismissed.length], [2, 1])
+  await page.screenshot({ path: `${OUT}/trip-spending.png` })
+  // Changing a linked transaction keeps it on the trip; the form shows its trip.
+  await goTo('Transactions')
+  await page.getByTestId('tx-item').filter({ hasText: 'Test Taxi' }).first().click()
+  let form = page.getByTestId('tx-form')
+  assert.equal(await form.getByTestId('tx-trip').locator('option:checked').textContent(), 'Test Spend Trip')
+  await form.getByLabel('Amount').fill('25')
+  await form.getByRole('button', { name: /^Save/ }).click()
+  await form.waitFor({ state: 'detached' })
+  await goTravel()
+  assert.equal(await tripCard('Test Spend Trip').getByTestId('trip-spent').textContent(), '$55.00')
+  // Clean up: the trip and the three transactions.
+  await tripCard('Test Spend Trip').getByRole('button', { name: 'Edit trip Test Spend Trip' }).click()
+  await page.getByTestId('trip-form').getByRole('button', { name: 'Delete trip' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await tripCard('Test Spend Trip').waitFor({ state: 'detached' })
+  await goTo('Transactions')
+  for (const name of ['Test Pier Grill', 'Test Snack Stand', 'Test Taxi']) {
+    await page.getByTestId('tx-item').filter({ hasText: name }).first().click()
+    await page.getByTestId('tx-form').getByRole('button', { name: 'Delete' }).click()
+    await page.getByTestId('tx-form').getByRole('button', { name: 'Delete for sure' }).click()
+    await page.getByTestId('tx-form').waitFor({ state: 'detached' })
+  }
+})
+
 await step('Accounts (Step 103): on App, add and change an account, check in every balance at once, net worth recorded, close an account', async () => {
   const budget = async () => (await stored()).budget
   await openSettings('Money')

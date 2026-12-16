@@ -15,6 +15,7 @@ import { daysBetween, isValidDateKey } from './dates'
 import { normalizeAmount } from './money'
 import { makeId } from './tasks'
 import { normalizeItinerary } from './itinerary'
+import { normalizeTripSpending } from './tripSpending'
 
 const MAX_TEXT = 200
 const MAX_NOTES = 2000
@@ -147,6 +148,7 @@ function tripFields(raw) {
     nextStep: raw_(raw.nextStep),
     notes: raw_(raw.notes, MAX_NOTES),
     itinerary: normalizeItinerary(raw.itinerary), // Step 86
+    spending: normalizeTripSpending(raw.spending), // Step 129: linked transactions
   }
 }
 
@@ -177,14 +179,15 @@ export const excursionCost = (x) => cents(x.listPrice - x.discount)
  * estimated = cost lines + excursions; left = budget − estimated (null with no budget);
  * leftAtFinal = budget − final cost (once the final cost is known).
  */
-export function tripMoney(trip) {
+export function tripMoney(trip, spent = 0) {
   const costsTotal = cents(trip.costs.reduce((n, c) => n + c.amount, 0)) // blank rows add 0
   const list = cents(trip.excursions.reduce((n, x) => n + x.listPrice, 0))
   const discount = cents(trip.excursions.reduce((n, x) => n + x.discount, 0))
   const excursions = { list, discount, cost: cents(list - discount) }
   const estimated = cents(costsTotal + excursions.cost)
   const left = trip.budget === null ? null : cents(trip.budget - estimated)
-  const final = trip.finalCost
+  // Step 129: a finished trip with no final cost typed in uses what its linked transactions add up to.
+  const final = trip.finalCost ?? (trip.status === 'completed' && spent > 0 ? spent : null)
   return { costsTotal, excursions, estimated, left, final, leftAtFinal: final === null || trip.budget === null ? null : cents(trip.budget - final) }
 }
 
@@ -432,8 +435,8 @@ export const CONTINENT_CODES = { 'North America': 'NA', 'South America': 'SA', E
  * kind: 'cost' | 'excursions' | 'left' | 'over'. Returns { pieces, total, budget, left }.
  * Once the final cost is in, the bar is just that final cost against the budget.
  */
-export function tripCostBar(trip) {
-  const m = tripMoney(trip)
+export function tripCostBar(trip, spent = 0) {
+  const m = tripMoney(trip, spent)
   const pieces = []
   if (m.final !== null) {
     pieces.push({ label: 'Final cost', amount: m.final, kind: 'cost' })

@@ -301,6 +301,7 @@ export default function App() {
           <TransactionForm
             budget={data.budget}
             moreAccounts={trackerNames(data.budget.savings)}
+            trips={data.travel.trips}
             today={today}
             onClose={() => setQuickAdd(false)}
             onSave={(fields) => {
@@ -599,6 +600,7 @@ export default function App() {
               today={today}
               actions={{ add: planner.addTransaction, edit: planner.editTransaction, remove: planner.deleteTransaction, addBank: planner.addBankTransactions, saveRule: planner.saveStoreRule, deleteRule: planner.deleteStoreRule, applyRule: planner.applyStoreRule }}
               moreAccounts={trackerNames(data.budget.savings)}
+              trips={data.travel.trips}
             />
           )}
           {shownView === 'whichcard' && (
@@ -661,11 +663,14 @@ export default function App() {
               key={addKey('travel')}
               startAdding={addReq?.view === 'travel'}
               travel={data.travel}
+              transactions={data.budget.transactions}
               now={now}
               actions={{
                 addTrip: planner.addTrip,
                 editTrip: planner.editTrip,
                 deleteTrip: planner.deleteTrip,
+                linkSpending: planner.linkTripSpending,
+                dismissSpending: planner.dismissTripSpending,
                 toggleItem: planner.toggleBucketItem,
                 toggleState: planner.toggleVisitedState,
                 addCountry: planner.addVisitedCountry,
