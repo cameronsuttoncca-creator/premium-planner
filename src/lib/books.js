@@ -79,7 +79,17 @@ export function normalizeBooks(raw) {
     const goal = Number(n) >= 1 ? whole(n, 1, 999) : null
     if (/^\d{4}$/.test(year) && goal) goals[year] = goal
   }
-  return { items, goals }
+  // Days you read (updated a book's progress or finished one), for a Reading habit (Step 126).
+  const days = [...new Set((Array.isArray(r.days) ? r.days : []).filter(isValidDateKey))].sort().slice(-800)
+  return { items, goals, days }
+}
+
+/** Add today to the reading days when a book's progress moved or it was finished (Step 126). */
+export function noteReadingDay(books, before, after, today) {
+  const read = after && (after.progress !== (before?.progress ?? null) || (after.status === 'finished' && before?.status !== 'finished'))
+  if (!read || (after.status === 'want')) return books
+  const days = books.days ?? []
+  return days.includes(today) ? books : { ...books, days: [...days, today] }
 }
 
 /** Reading first (most read first), then finished (newest first), then want to read (oldest added first). */

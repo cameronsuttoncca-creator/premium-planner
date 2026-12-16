@@ -56,8 +56,8 @@ describe('books (Step 84)', () => {
 
   it('saved data version 17 starts older data with an empty reading list', () => {
     expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(17)
-    expect(emptyData().books).toEqual({ items: [], goals: {} })
-    expect(normalizeData({ version: 16, tasks: [] }).books).toEqual({ items: [], goals: {} })
+    expect(emptyData().books).toEqual({ items: [], goals: {}, days: [] })
+    expect(normalizeData({ version: 16, tasks: [] }).books).toEqual({ items: [], goals: {}, days: [] })
   })
 })
 

@@ -14,6 +14,10 @@ export const HABIT_PERIODS = [
   { id: 'month', label: 'per month', noun: 'month' },
 ]
 export const MAX_TARGET = 10000
+
+// Habits that tick themselves (Step 126): what a habit can follow. See lib/habitLinks.js.
+export const HABIT_LINK_IDS = ['study', 'workout', 'reading', 'health']
+const validLink = (v) => HABIT_LINK_IDS.includes(v)
 export const MAX_HABIT_NAME = 80
 export const MAX_UNIT = 20
 
@@ -36,6 +40,7 @@ export function createHabit(fields, now = new Date()) {
     unit: (fields.unit ?? '').trim().slice(0, MAX_UNIT),
     period: validPeriod(fields.period) ? fields.period : 'week',
     category: typeof fields.category === 'string' && fields.category ? fields.category : null,
+    link: validLink(fields.link) ? fields.link : null,
     archived: false,
     createdAt: now.toISOString(),
     log: {},
@@ -60,6 +65,7 @@ export function normalizeHabit(raw) {
     unit: typeof raw.unit === 'string' ? raw.unit.trim().slice(0, MAX_UNIT) : '',
     period: validPeriod(raw.period) ? raw.period : 'week',
     category: typeof raw.category === 'string' && raw.category ? raw.category : null,
+    link: validLink(raw.link) ? raw.link : null,
     archived: raw.archived === true,
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
     log,

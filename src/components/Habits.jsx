@@ -6,6 +6,7 @@
 // Routines: a checklist of steps for scheduled days. They never become overdue.
 
 import { useState } from 'react'
+import { HABIT_LINKS, linkLabel } from '../lib/habitLinks'
 import { addDays, formatLongDate, fromDateKey, todayKey } from '../lib/dates'
 import { startOfWeek } from '../lib/planner'
 import {
@@ -74,6 +75,7 @@ function HabitRow({ habit, days, monday, today, selected, onSelect, onQuickAdd }
           )}
           {category && ' · '}
           {describeTarget(habit)}
+          {habit.link && <span className="habit-link-note"> · ticks itself from {linkLabel(habit.link)}</span>}
           <span className="sheet-meta-streak"> · streak {streakN ? describeStreak(habit, streakN) : '—'}</span>
         </p>
       </th>
@@ -240,6 +242,12 @@ function DayPanel({ selected, habit, routine, today, isFirst, isLast, actions, o
             </button>
           )}
         </header>
+        {habit.autoLog?.[day] > 0 && (
+          <p className="habit-auto-note" data-testid="habit-auto-note">
+            {num(habit.autoLog[day])} {unitOf(habit)} logged by itself from {linkLabel(habit.link)}
+            {(habit.manualLog?.[day] ?? 0) > 0 && `, plus ${num(habit.manualLog[day])} you added`}.
+          </p>
+        )}
         <form className="habit-log" onSubmit={addTyped}>
           <span className="habit-log-label" data-testid="sheet-day-amount">
             <strong>{num(v)}</strong> {unitOf(habit)}
@@ -249,7 +257,7 @@ function DayPanel({ selected, habit, routine, today, isFirst, isLast, actions, o
             type="button"
             className="button button-ghost button-small"
             onClick={() => actions.log(habit.id, day, -1)}
-            disabled={v <= 0}
+            disabled={(habit.manualLog ?? habit.log)[day] > 0 ? false : true}
             aria-label={`Take 1 off "${habit.name}" for ${longDay(day)}`}
           >
             −1
@@ -400,6 +408,7 @@ function PhoneHabit({ habit, days, monday, today, onSelect, onQuickAdd }) {
         </h3>
         <span className="hb-sub">
           {describeTarget(habit)} · streak {streakN ? describeStreak(habit, streakN) : '—'}
+          {habit.link && <span className="habit-link-note"> · from {linkLabel(habit.link)}</span>}
         </span>
         <span className="hb-squares">
           {days.map((k) => {
@@ -844,6 +853,7 @@ export function HabitForm({ habit, onSave, onClose }) {
   const [unit, setUnit] = useState(habit?.unit ?? '')
   const [period, setPeriod] = useState(habit?.period ?? 'week')
   const [category, setCategory] = useState(habit?.category ?? '')
+  const [link, setLink] = useState(habit?.link ?? '')
   const [error, setError] = useState(null) // { field, message }
 
   const submit = (e) => {
@@ -853,7 +863,7 @@ export function HabitForm({ habit, onSave, onClose }) {
     if (!Number.isInteger(n) || n < 1 || n > MAX_TARGET) {
       return setError({ field: 'target', message: `The target must be a whole number from 1 to ${MAX_TARGET}.` })
     }
-    onSave({ name, target: n, unit, period, category: category || null })
+    onSave({ name, target: n, unit, period, category: category || null, link: link || null })
   }
   const preview = describeTarget({ target: Number(target) || 1, unit: unit.trim(), period })
 
@@ -922,6 +932,26 @@ export function HabitForm({ habit, onSave, onClose }) {
               </option>
             ))}
           </select>
+        </label>
+
+        <label className="field">
+          <span className="field-label">Ticks itself from (optional)</span>
+          <select value={link} onChange={(e) => setLink(e.target.value)} aria-label="Ticks itself from">
+            <option value="">Nothing: I tick it myself</option>
+            {HABIT_LINKS.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+          {link && (
+            <span className="field-hint" data-testid="habit-link-hint">
+              {link === 'study' && 'Study sessions, flashcard reviews and exams count. Use "minutes" or "hours" as the unit to count time.'}
+              {link === 'workout' && 'Runs, push-ups, sit-ups, planks and "Workout done" in Health count. Use "miles" as the unit to count miles.'}
+              {link === 'reading' && 'Days you update a book or finish one count, from now on.'}
+              {link === 'health' && 'Any day you log something in Health counts.'} Anything you tick by hand is added on top.
+            </span>
+          )}
         </label>
 
         <div className="modal-actions">

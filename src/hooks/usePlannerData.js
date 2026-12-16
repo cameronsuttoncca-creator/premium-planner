@@ -266,11 +266,22 @@ export function usePlannerData() {
   // ---------- Books (Step 84) ----------
   const updateBooks = useCallback((fn) => setData((d) => ({ ...d, books: fn(d.books ?? { items: [], goals: {} }) })), [])
   const addBook = useCallback(
-    (fields) => updateBooks((b) => ({ ...b, items: [...b.items, bookRules.createBook(fields, todayKey())] })),
+    (fields) =>
+      updateBooks((b) => {
+        const book = bookRules.createBook(fields, todayKey())
+        return bookRules.noteReadingDay({ ...b, items: [...b.items, book] }, null, book.status === 'want' ? null : book, todayKey())
+      }),
     [updateBooks],
   )
   const editBook = useCallback(
-    (id, fields) => updateBooks((b) => ({ ...b, items: b.items.map((x) => (x.id === id ? bookRules.updateBook(x, fields, todayKey()) : x)) })),
+    (id, fields) =>
+      updateBooks((b) => {
+        const today = todayKey()
+        const before = b.items.find((x) => x.id === id)
+        const after = before ? bookRules.updateBook(before, fields, today) : null
+        const next = { ...b, items: b.items.map((x) => (x.id === id ? after : x)) }
+        return bookRules.noteReadingDay(next, before, after, today)
+      }),
     [updateBooks],
   )
   const deleteBook = useCallback((id) => updateBooks((b) => ({ ...b, items: b.items.filter((x) => x.id !== id) })), [updateBooks])

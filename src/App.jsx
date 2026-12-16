@@ -1,6 +1,7 @@
 // The top-level app: puts the sidebar, the current screen, and pop-ups together.
 
 import { trackerNames } from './lib/paychecks'
+import { withLinkedLogs } from './lib/habitLinks'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePlannerData } from './hooks/usePlannerData'
 import { useNow } from './hooks/useNow'
@@ -85,6 +86,9 @@ if (typeof window !== 'undefined') window.setTimeout(() => LAZY_PAGES.forEach((l
 export default function App() {
   const planner = usePlannerData()
   const { data } = planner
+  // Habits that tick themselves (Step 126): shown with what Learning, Health and Books logged.
+  const habitsShown = useMemo(() => withLinkedLogs(data.habits, data), [data])
+  const dataShown = useMemo(() => ({ ...data, habits: habitsShown }), [data, habitsShown])
   const now = useNow()
   const google = useGoogleAuth()
   const app = useAppInstall()
@@ -390,7 +394,7 @@ export default function App() {
           {shownView.startsWith('hub:') && (
             <Hub
               hub={shownView.slice(4)}
-              data={data}
+              data={dataShown}
               today={today}
               upcoming={counts.upcoming}
               syncOn={sync.status !== 'off'}
@@ -404,7 +408,7 @@ export default function App() {
             <LifeDashboard
               tasks={data.tasks}
               projects={data.projects}
-              habits={data.habits}
+              habits={habitsShown}
               routines={data.routines}
               bills={data.bills}
               dates={data.dates}
@@ -432,7 +436,7 @@ export default function App() {
             <DashboardView
               tasks={data.tasks}
               projects={data.projects}
-              habits={data.habits}
+              habits={habitsShown}
               bills={data.bills}
               dates={data.dates}
               health={data.health}
@@ -505,7 +509,7 @@ export default function App() {
             <HabitsView
               key={addKey('habits')}
               startAdding={addReq?.view === 'habits' && (addReq.kind === 'routine' ? 'routine' : true)}
-              habits={data.habits}
+              habits={habitsShown}
               routines={data.routines}
               now={now}
               actions={{

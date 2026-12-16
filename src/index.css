@@ -28496,3 +28496,7 @@ input.lc-nb-h3 {
   padding: 32px;
   color: var(--text-muted);
 }
+
+/* Step 126: habits that tick themselves */
+.habit-link-note { color: var(--gold, #b08d57); }
+.habit-auto-note { margin: 0 0 8px; font-size: 13px; color: var(--text-muted); }
