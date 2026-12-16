@@ -28500,3 +28500,25 @@ input.lc-nb-h3 {
 /* Step 126: habits that tick themselves */
 .habit-link-note { color: var(--gold, #b08d57); }
 .habit-auto-note { margin: 0 0 8px; font-size: 13px; color: var(--text-muted); }
+
+/* Step 127: store rules */
+.rule-row { display: grid; grid-template-columns: 1.1fr 1.1fr 1fr 1fr auto; gap: 8px; align-items: end; padding: 10px 0; border-bottom: 1px solid var(--line, rgba(0,0,0,.08)); }
+.rule-row .field { margin: 0; }
+.rule-row[data-testid="rule-new"] { border-bottom: 2px solid var(--line, rgba(0,0,0,.12)); margin-bottom: 4px; }
+.rule-actions { display: flex; gap: 6px; align-items: center; min-height: 36px; }
+.rule-search { width: 100%; margin: 10px 0 4px; }
+.rule-list { max-height: 50vh; overflow: auto; }
+@media (max-width: 760px) {
+  .rule-row { grid-template-columns: 1fr 1fr; }
+  .rule-actions { grid-column: 1 / -1; justify-content: flex-end; }
+}
+.rule-row input, .rule-row select { height: 40px; box-sizing: border-box; padding-top: 0; padding-bottom: 0; }
+.rule-list .rule-row { padding: 6px 0; }
+.rule-list .field-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.rule-head { display: grid; grid-template-columns: 1.1fr 1.1fr 1fr 1fr auto; gap: 8px; margin-top: 14px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); }
+.rule-head span:last-child { width: 132px; }
+.rule-actions { min-width: 132px; }
+@media (max-width: 760px) {
+  .rule-head { display: none; }
+  .rule-list .field-label { position: static; width: auto; height: auto; clip: auto; }
+}

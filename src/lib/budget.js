@@ -9,6 +9,7 @@
 //   and reduces the total). Income entries are income. Transfers are ignored.
 //   Each import replaces the previous one.
 
+import { normalizeStoreRules } from './storeRules'
 import { normalizeAmount, parseSignedAmount } from './money'
 
 export { parseSignedAmount }
@@ -51,7 +52,7 @@ function cleanSheetLink(link) {
 }
 
 export function emptyBudget() {
-  return { categories: defaultBudgetCategories(), plans: {}, transactions: [], importedAt: null, copiedAt: null, bankMaps: {}, moneyPlans: null, sheet: null, lastSheet: null, debt: null, savings: null, goals: null, netWorth: null, investments: null, report: null, accounts: null, overview: null, income: null, expenses: null, annual: null, insights: null }
+  return { categories: defaultBudgetCategories(), plans: {}, transactions: [], importedAt: null, copiedAt: null, bankMaps: {}, storeRules: [], moneyPlans: null, sheet: null, lastSheet: null, debt: null, savings: null, goals: null, netWorth: null, investments: null, report: null, accounts: null, overview: null, income: null, expenses: null, annual: null, insights: null }
 }
 
 const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
@@ -150,6 +151,8 @@ export function normalizeBudget(raw) {
     transactions: (Array.isArray(raw.transactions) ? raw.transactions : []).map(normalizeTransaction).filter(Boolean),
     importedAt: typeof raw.importedAt === 'string' ? raw.importedAt : null,
     bankMaps: normalizeBankMaps(raw.bankMaps),
+    // Step 127: store rules ("Kroger → Groceries, Card A"), see lib/storeRules.js.
+    storeRules: normalizeStoreRules(raw.storeRules),
     moneyPlans: normalizeMoneyPlans(raw.moneyPlans),
     // Step 101: when everything was last copied from the spreadsheet ("Copy from spreadsheet").
     copiedAt: typeof raw.copiedAt === 'string' ? raw.copiedAt : null,

@@ -4901,6 +4901,57 @@ await step('Transactions (Step 102): add with the keypad panel, change, sort, im
   }
 })
 
+await step('Store rules (Step 127): learned from sorting, added by hand, fill new spending and tidy past names', async () => {
+  const txs = async () => (await stored()).budget.transactions
+  await goTo('Transactions')
+  // Spending with a category teaches a rule for its place.
+  await page.getByRole('button', { name: '＋ Add' }).click()
+  let form = page.getByTestId('tx-form')
+  await form.getByLabel('Amount').fill('7')
+  await form.getByLabel('Where or what').fill('Corner Bakery')
+  const chip = form.getByRole('group', { name: 'Most used' }).getByRole('button').first()
+  const chipName = (await chip.textContent()).trim()
+  await chip.click()
+  await form.getByRole('button', { name: 'Save $7.00' }).click()
+  await form.waitFor({ state: 'detached' })
+  await page.getByRole('button', { name: 'Store rules' }).click()
+  const list = page.getByTestId('rule-list')
+  await list.getByRole('button', { name: 'Delete rule "corner"' }).waitFor()
+  assert.equal(await list.getByLabel('Category, "corner"').inputValue(), chipName, 'saving taught a rule')
+  const add = page.getByTestId('rule-new')
+  await add.getByLabel('Place starts with, the new rule').fill('Kroger')
+  await add.getByLabel('Show as, the new rule').fill('Kroger')
+  await add.getByLabel('Category, the new rule').selectOption(chipName)
+  await add.getByRole('button', { name: 'Add rule' }).click()
+  await list.getByRole('button', { name: 'Delete rule "kroger"' }).waitFor()
+  await page.keyboard.press('Escape')
+  // Typing a place a rule knows fills its category.
+  await page.getByRole('button', { name: '＋ Add' }).click()
+  form = page.getByTestId('tx-form')
+  await form.getByLabel('Amount').fill('12')
+  await form.getByLabel('Where or what').fill('KROGER #55 DAYTON')
+  await form.getByLabel('Where or what').blur()
+  await form.getByRole('button', { name: 'Save $12.00' }).click()
+  await form.waitFor({ state: 'detached' })
+  assert.equal((await txs()).find((x) => x.description === 'KROGER #55 DAYTON').category, chipName)
+  // Apply to past: the messy bank name becomes "Kroger".
+  await page.getByRole('button', { name: 'Store rules' }).click()
+  const kroger = list.getByTestId('rule-row').filter({ has: page.getByRole('button', { name: 'Delete rule "kroger"' }) })
+  await kroger.getByRole('button', { name: 'Apply to 1 past' }).click()
+  await kroger.getByRole('button', { name: /^Apply to/ }).waitFor({ state: 'detached' })
+  assert.ok((await txs()).some((x) => x.description === 'Kroger' && x.amount === -12))
+  await page.screenshot({ path: `${OUT}/store-rules.png` })
+  await kroger.getByRole('button', { name: 'Delete rule "kroger"' }).click()
+  await kroger.waitFor({ state: 'detached' })
+  await page.keyboard.press('Escape')
+  for (const name of ['Kroger', 'Corner Bakery']) {
+    await page.getByTestId('tx-item').filter({ hasText: name }).first().click()
+    await page.getByTestId('tx-form').getByRole('button', { name: 'Delete' }).click()
+    await page.getByTestId('tx-form').getByRole('button', { name: 'Delete for sure' }).click()
+    await page.getByTestId('tx-form').waitFor({ state: 'detached' })
+  }
+})
+
 await step('Accounts (Step 103): on App, add and change an account, check in every balance at once, net worth recorded, close an account', async () => {
   const budget = async () => (await stored()).budget
   await openSettings('Money')

@@ -597,7 +597,7 @@ export default function App() {
               budget={data.budget}
               settings={data.settings}
               today={today}
-              actions={{ add: planner.addTransaction, edit: planner.editTransaction, remove: planner.deleteTransaction, addBank: planner.addBankTransactions }}
+              actions={{ add: planner.addTransaction, edit: planner.editTransaction, remove: planner.deleteTransaction, addBank: planner.addBankTransactions, saveRule: planner.saveStoreRule, deleteRule: planner.deleteStoreRule, applyRule: planner.applyStoreRule }}
               moreAccounts={trackerNames(data.budget.savings)}
             />
           )}

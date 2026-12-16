@@ -28,6 +28,7 @@ import {
 } from "../lib/transactions";
 import { useNarrowScreen } from "../hooks/useNarrowScreen";
 import { Modal } from "./Modal";
+import { findRule, pastMatches } from "../lib/storeRules";
 
 const monthLabel = (month) =>
   fromDateKey(`${month}-01`).toLocaleDateString(undefined, {
@@ -104,7 +105,10 @@ export function TransactionForm({
 
   // Typing a place used before fills its category (and account) if they're still empty.
   const guess = () => {
-    const g = guessCategory(budget.transactions, description);
+    // Step 127: a store rule comes first, then the last time you used the place.
+    const g =
+      findRule(budget.storeRules, description) ??
+      guessCategory(budget.transactions, description);
     if (!g) return;
     if (!category && type !== "transfer") setCategory(g.category);
     if (!account && g.account) setAccount(g.account);
@@ -573,6 +577,196 @@ function SortSheet({ budget, today, onSet, onClose }) {
   );
 }
 
+// ---------- Step 127: store rules ----------
+
+function RuleRow({ rule, budget, choices, accounts, actions }) {
+  const [match, setMatch] = useState(rule?.match ?? "");
+  const [name, setName] = useState(rule?.name ?? "");
+  const [category, setCategory] = useState(rule?.category ?? "");
+  const [account, setAccount] = useState(rule?.account ?? "");
+  const isNew = !rule;
+  const changed =
+    isNew ||
+    match !== rule.match ||
+    name !== rule.name ||
+    category !== rule.category ||
+    account !== rule.account;
+  const past = rule ? pastMatches(budget.transactions, rule).length : 0;
+  const save = (e) => {
+    e.preventDefault();
+    if (!match.trim() || !category) return;
+    actions.saveRule({ id: rule?.id, match, name, category, account });
+    if (isNew) {
+      setMatch("");
+      setName("");
+      setCategory("");
+      setAccount("");
+    }
+  };
+  const label = rule ? `"${rule.match}"` : "the new rule";
+  return (
+    <form
+      className="rule-row"
+      onSubmit={save}
+      data-testid={isNew ? "rule-new" : "rule-row"}
+    >
+      <label className="field">
+        <span className="field-label">Place starts with</span>
+        <input
+          value={match}
+          onChange={(e) => setMatch(e.target.value)}
+          placeholder="kroger"
+          aria-label={`Place starts with, ${label}`}
+        />
+      </label>
+      <label className="field">
+        <span className="field-label">Show as</span>
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="As the bank writes it"
+          aria-label={`Show as, ${label}`}
+        />
+      </label>
+      <label className="field">
+        <span className="field-label">Category</span>
+        <select
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+          aria-label={`Category, ${label}`}
+        >
+          <option value="">Choose…</option>
+          {[...new Set([...choices, category].filter(Boolean))].map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+        </select>
+      </label>
+      <label className="field">
+        <span className="field-label">Account</span>
+        <input
+          value={account}
+          onChange={(e) => setAccount(e.target.value)}
+          list="rule-accounts"
+          placeholder="Any"
+          aria-label={`Account, ${label}`}
+        />
+      </label>
+      <div className="rule-actions">
+        {changed && (
+          <button
+            type="submit"
+            className="button button-primary button-small"
+            disabled={!match.trim() || !category}
+          >
+            {isNew ? "Add rule" : "Save"}
+          </button>
+        )}
+        {!isNew && !changed && past > 0 && (
+          <button
+            type="button"
+            className="button button-ghost button-small"
+            onClick={() => actions.applyRule(rule.id)}
+          >
+            Apply to {past} past
+          </button>
+        )}
+        {!isNew && (
+          <button
+            type="button"
+            className="icon-button small danger"
+            onClick={() => actions.deleteRule(rule.id)}
+            aria-label={`Delete rule ${label}`}
+          >
+            ✕
+          </button>
+        )}
+      </div>
+      <datalist id="rule-accounts">
+        {accounts.map((a) => (
+          <option key={a} value={a} />
+        ))}
+      </datalist>
+    </form>
+  );
+}
+
+function StoreRules({ budget, today, moreAccounts, actions, onClose }) {
+  const [q, setQ] = useState("");
+  const rules = [...(budget.storeRules ?? [])].sort((a, b) =>
+    a.match.localeCompare(b.match),
+  );
+  const shown = rules.filter(
+    (r) =>
+      !q.trim() ||
+      [r.match, r.name, r.category, r.account].some((v) =>
+        v.toLowerCase().includes(q.trim().toLowerCase()),
+      ),
+  );
+  const choices = categoryChoices(budget, "expense", today);
+  const accounts = [
+    ...new Set(
+      [...budget.transactions.map((t) => t.account), ...moreAccounts].filter(
+        Boolean,
+      ),
+    ),
+  ].sort();
+  return (
+    <Modal
+      title="Store rules"
+      onClose={onClose}
+      labelledBy="tx-rules-title"
+      width={760}
+    >
+      <p className="field-hint">
+        When you give a place a category, it&apos;s remembered here and filled
+        in next time, including on bank imports. &quot;Show as&quot; tidies a
+        messy bank name.
+      </p>
+      <RuleRow
+        budget={budget}
+        choices={choices}
+        accounts={accounts}
+        actions={actions}
+      />
+      {rules.length > 8 && (
+        <input
+          className="rule-search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Find a rule"
+          aria-label="Find a rule"
+        />
+      )}
+      {rules.length > 0 && (
+        <div className="rule-head" aria-hidden="true">
+          <span>Place starts with</span>
+          <span>Show as</span>
+          <span>Category</span>
+          <span>Account</span>
+          <span />
+        </div>
+      )}
+      <div className="rule-list" data-testid="rule-list">
+        {shown.map((r) => (
+          <RuleRow
+            key={`${r.id}|${r.match}|${r.name}|${r.category}|${r.account}`}
+            rule={r}
+            budget={budget}
+            choices={choices}
+            accounts={accounts}
+            actions={actions}
+          />
+        ))}
+        {!rules.length && (
+          <p className="field-hint">
+            No rules yet. They appear as you add spending with a category.
+          </p>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
 // ---------- IM1: importing a bank file ----------
 
 function BankImport({ budget, onAdd, onClose }) {
@@ -844,6 +1038,7 @@ export function TransactionsView({
   const [editing, setEditing] = useState(startAdding ? "new" : null); // null, 'new' or a transaction
   const [sorting, setSorting] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [rules, setRules] = useState(false);
   const [added, setAdded] = useState("");
   const [limit, setLimit] = useState(60);
   // Step 108.4: Category, Account and Type filters, as on the Budget page's Transactions tab (computer).
@@ -900,6 +1095,13 @@ export function TransactionsView({
             onClick={() => setImporting(true)}
           >
             Import bank file
+          </button>
+          <button
+            type="button"
+            className="button button-ghost"
+            onClick={() => setRules(true)}
+          >
+            Store rules
           </button>
           <button
             type="button"
@@ -1229,6 +1431,15 @@ export function TransactionsView({
           today={today}
           onSet={(id, category) => actions.edit(id, { category })}
           onClose={() => setSorting(false)}
+        />
+      )}
+      {rules && (
+        <StoreRules
+          budget={budget}
+          today={today}
+          moreAccounts={moreAccounts}
+          actions={actions}
+          onClose={() => setRules(false)}
         />
       )}
       {importing && (

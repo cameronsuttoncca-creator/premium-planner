@@ -5,6 +5,7 @@
 // Money out is a negative amount, money in positive (the same as the spreadsheet's transactions).
 
 import { makeId } from './tasks'
+import { applyRule, findRule } from './storeRules'
 import { parseCsv, parseDate, TYPES } from './budget'
 import { parseSignedAmount } from './money'
 import { toDateKey } from './dates'
@@ -345,6 +346,13 @@ export function planBankImport(budget, incoming) {
     if (have.get(k)) {
       have.set(k, have.get(k) - 1)
       already++
+      continue
+    }
+    // Step 127: a store rule comes first (and can tidy the bank's name), then the last time you used the place.
+    const rule = t.amount < 0 ? findRule(budget.storeRules, t.description) : null
+    if (rule) {
+      guessed++
+      fresh.push(applyRule({ ...t, category: '' }, rule))
       continue
     }
     const g = t.amount < 0 ? guessCategory(budget.transactions, t.description) : null
