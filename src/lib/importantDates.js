@@ -23,7 +23,7 @@ export const MAX_REMIND_DAYS = 365
 const MAX_SPAN_DAYS = 366
 
 /** Suggestions for the Category box (you can type anything). */
-export const DATE_CATEGORIES = ['Birthday', 'Renewal', 'Subscription', 'Deadline', 'Appointment', 'Tax', 'Military', 'Travel', 'Event']
+export const DATE_CATEGORIES = ['Birthday', 'Renewal', 'Subscription', 'Deadline', 'Appointment', 'Tax', 'Military', 'Travel', 'Event', 'Milestone']
 
 function remind(value) {
   const n = Number(value)

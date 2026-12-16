@@ -29366,3 +29366,374 @@ input.lc-nb-h3 {
 .yr-phone .yr-refl-boxes {
   grid-template-columns: 1fr;
 }
+
+/* ---------- Step 135: Life timeline (design LT2, with LT1's spine) ---------- */
+.yr-seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.yr-seg button {
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.yr-seg button.is-on {
+  background: var(--sidebar);
+  color: #fff;
+}
+
+:root:not([data-look='wealth']) .yr-seg button.is-on {
+  background: var(--accent);
+}
+
+.lt-ph-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 10px 0 8px;
+}
+
+.lt-ph-head .yr-seg {
+  flex: 1;
+}
+
+.lt-ph-head .yr-seg button {
+  flex: 1;
+}
+
+.lt-layout {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.lt-jump {
+  position: sticky;
+  top: 12px;
+  padding: 8px;
+}
+
+.lt-jump-k {
+  margin: 2px 8px 6px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold-text, var(--accent));
+}
+
+.lt-jump button {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.lt-jump button:hover {
+  background: var(--surface-2);
+}
+
+.lt-jump button span {
+  color: var(--text-muted);
+}
+
+.lt-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.yr-phone .lt-chips {
+  gap: 6px 5px;
+}
+
+.lt-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding: 4px 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.lt-chip.is-on {
+  background: var(--sidebar);
+  border-color: var(--sidebar);
+  color: #fff;
+}
+
+.lt-chip-n {
+  opacity: 0.7;
+}
+
+.lt-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.lt-dot.is-travel,
+.lt-ico.is-travel {
+  background: #2f5ea8;
+}
+
+.lt-dot.is-learning,
+.lt-ico.is-learning {
+  background: #6f4a8e;
+}
+
+.lt-dot.is-money,
+.lt-ico.is-money {
+  background: #b88a35;
+}
+
+.lt-dot.is-goals,
+.lt-ico.is-goals {
+  background: #2f7d55;
+}
+
+.lt-dot.is-moments,
+.lt-ico.is-moments {
+  background: #c0584f;
+}
+
+.lt-ico {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  color: #fff;
+  font-size: 0.8rem;
+}
+
+.lt-year {
+  margin-top: 10px;
+  scroll-margin-top: 12px;
+}
+
+.lt-year-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--gold, #c9a45c) 14%, var(--surface));
+  font-size: 0.82rem;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.lt-year-head b {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.25rem;
+  font-weight: 400;
+  color: var(--text);
+}
+
+.lt-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lt-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.lt-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lt-row:hover {
+  background: var(--surface-2);
+}
+
+.lt-row > svg {
+  flex: none;
+  transform: rotate(-90deg);
+  color: var(--text-faint);
+}
+
+.lt-when {
+  flex: none;
+  width: 56px;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.lt-what {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lt-what small {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.lt-view.is-wide .lt-row .lt-what small {
+  display: none;
+}
+
+.lt-detail {
+  flex: 0 1 38%;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lt-empty {
+  margin: 16px 2px;
+  color: var(--text-muted);
+}
+
+/* LT1's spine: a line down the middle, a pill per year, moments on alternating sides. */
+.lt-spine {
+  position: relative;
+  margin-top: 10px;
+}
+
+.lt-spine::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--border-strong);
+}
+
+.lt-spine section {
+  scroll-margin-top: 12px;
+}
+
+.lt-pill {
+  position: relative;
+  width: max-content;
+  margin: 12px auto 6px;
+  padding: 2px 14px;
+  border-radius: 999px;
+  background: var(--sidebar);
+  color: #fff;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.lt-spine ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lt-spine li {
+  position: relative;
+  display: flex;
+  width: 50%;
+  padding: 5px 22px;
+}
+
+.lt-spine li.is-l {
+  justify-content: flex-end;
+}
+
+.lt-spine li.is-r {
+  margin-left: 50%;
+}
+
+.lt-spine li::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--gold, #c9a45c);
+  transform: translateY(-50%);
+}
+
+.lt-spine li.is-l::after {
+  right: -4px;
+}
+
+.lt-spine li.is-r::after {
+  left: -6px;
+}
+
+.lt-card {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  max-width: 380px;
+  padding: 8px 12px;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lt-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lt-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.lt-form-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.lt-grow {
+  flex: 1;
+}

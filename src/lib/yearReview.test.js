@@ -140,6 +140,6 @@ describe('reflection', () => {
   it('is kept in saved data', () => {
     const d = normalizeData({ ...emptyData(), yearReviews: { 2026: { goals: 'Run a 10k' } } })
     expect(d.yearReviews['2026'].goals).toBe('Run a 10k')
-    expect(d.version).toBe(34)
+    expect(d.version).toBe(35)
   })
 })

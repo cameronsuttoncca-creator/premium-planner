@@ -7,6 +7,7 @@ import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { formatMoney } from '../lib/money'
 import { REFLECTION_FIELDS, reviewYears, setReflection, yearReview } from '../lib/yearReview'
 import { Modal } from './Modal'
+import { LifeTimelineView } from './LifeTimeline'
 import { BookIcon, CheckIcon, PlaneIcon, WalletIcon, PencilIcon, ChevronIcon } from './Icons'
 
 const MONTH_LETTERS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
@@ -189,7 +190,7 @@ function Reflection({ year, value, onChange }) {
   )
 }
 
-export function YearReviewView({ data, now, today, update }) {
+export function YearReviewView({ data, now, today, update, updateMoments, onNavigate }) {
   const narrow = useNarrowScreen()
   const years = useMemo(() => reviewYears(data, today), [data, today])
   const [year, setYear] = useState(() => {
@@ -198,6 +199,8 @@ export function YearReviewView({ data, now, today, update }) {
     return today.slice(5) <= '01-15' && years.includes(y - 1) ? y - 1 : y
   })
   const [open, setOpen] = useState(null) // phone: area id or 'reflection'
+  // Step 135: Summary (the year's figures) or Timeline (your life, year by year).
+  const [mode, setMode] = useState('summary')
   const review = useMemo(() => yearReview(data, year, today), [data, year, today])
   const lastYear = review.last ? year - 1 : null
   const list = areas(review.now, review.last)
@@ -219,6 +222,20 @@ export function YearReviewView({ data, now, today, update }) {
     </label>
   )
 
+  const modeSwitch = (
+    <div className="yr-seg" role="tablist" aria-label="View">
+      {[
+        ['summary', 'Summary'],
+        ['timeline', 'Timeline'],
+      ].map(([id, label]) => (
+        <button key={id} type="button" role="tab" aria-selected={mode === id} className={mode === id ? 'is-on' : ''} onClick={() => setMode(id)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+  if (mode === 'timeline') return <LifeTimelineView data={data} now={now} today={today} narrow={narrow} modeSwitch={modeSwitch} updateMoments={updateMoments} onNavigate={onNavigate} />
+
   if (narrow) {
     const four = review.six.filter((s) => ['kept', 'tasks', 'books', 'study'].includes(s.key))
     const openArea = list.find((a) => a.id === open)
@@ -239,6 +256,7 @@ export function YearReviewView({ data, now, today, update }) {
             ))}
           </dl>
         </section>
+        <div className="lt-ph-head">{modeSwitch}</div>
         <ul className="yr-ph-rows">
           {list.map((a) => (
             <li key={a.id}>
@@ -295,6 +313,7 @@ export function YearReviewView({ data, now, today, update }) {
           </p>
         </div>
         <div className="yr-head-actions">
+          {modeSwitch}
           {yearPicker}
           <button
             type="button"

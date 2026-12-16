@@ -269,6 +269,8 @@ export function usePlannerData() {
   const removePayMonth = useCallback((month) => updatePaychecks((pc) => payRules.removeMonth(pc, month)), [updatePaychecks])
 
   // ---------- Books (Step 84) ----------
+  // Step 135: moments you add to the Life timeline.
+  const updateMoments = useCallback((fn) => setData((d) => ({ ...d, moments: fn(d.moments ?? []) })), [])
   // Step 134: your Year in review reflections.
   const updateYearReviews = useCallback((fn) => setData((d) => ({ ...d, yearReviews: fn(d.yearReviews ?? {}) })), [])
   const updateBooks = useCallback((fn) => setData((d) => ({ ...d, books: fn(d.books ?? { items: [], goals: {} }) })), [])
@@ -797,6 +799,7 @@ export function usePlannerData() {
     importBooks,
     updateLearning,
     updateYearReviews,
+    updateMoments,
     addRecipe,
     setCardRates,
     setRotatingCategories,

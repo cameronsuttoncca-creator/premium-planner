@@ -2,6 +2,7 @@
 // plus turning data into a backup file and back.
 
 import { normalizeYearReviews } from './yearReview'
+import { normalizeMoments } from './lifeTimeline'
 import { bigStore } from './bigStore'
 import { normalizeDashLayout } from './dashLayout'
 import { normalizeTask } from './tasks'
@@ -44,7 +45,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 32 = Learning center: timelines (eras, events) and family trees on a subject (Step 132).
 // 33 = Learning center: picture and diagram flashcards, picture blocks in study notes (learning.images, Step 133).
 // 34 = Year in review: your reflection for each year (yearReviews, Step 134).
-export const SCHEMA_VERSION = 34
+// 35 = Life timeline: moments you add yourself (moments, Step 135).
+export const SCHEMA_VERSION = 35
 
 /** The colour looks you can pick in Settings. Older data gets the default. */
 export const LOOKS = ['wealth', 'navy']
@@ -72,6 +74,7 @@ export function emptyData() {
     travel: normalizeTravel(null),
     dashboard: null,
     yearReviews: {},
+    moments: [],
   }
 }
 
@@ -187,6 +190,7 @@ export function normalizeData(raw) {
     // Desktop Dashboard layout (version 12; null = the starting layout). Version 13: tile heights and Line up rows.
     dashboard: normalizeDashLayout(raw.dashboard),
     yearReviews: normalizeYearReviews(raw.yearReviews),
+    moments: normalizeMoments(raw.moments),
   }
 }
 

@@ -639,7 +639,7 @@ export default function App() {
               actions={{ add: planner.addBook, edit: planner.editBook, remove: planner.deleteBook, setGoal: planner.setBookGoal }}
             />
           )}
-          {shownView === 'review' && <YearReviewView data={data} now={now} today={today} update={planner.updateYearReviews} />}
+          {shownView === 'review' && <YearReviewView data={data} now={now} today={today} update={planner.updateYearReviews} updateMoments={planner.updateMoments} onNavigate={selectView} />}
           {shownView === 'learning' && (
             <LearningView key={`${addKey('learning')}-${learningTarget?.n ?? 0}`} target={learningTarget} learning={data.learning} now={now} update={planner.updateLearning} />
           )}
