@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest'
+import {
+  addExperience,
+  addStop,
+  deleteStop,
+  editExperience,
+  experienceChips,
+  filterExperiences,
+  goBack,
+  journal,
+  logFigures,
+  normalizeStop,
+  placePage,
+  whenLabel,
+  whereLabel,
+} from './travelLog'
+import { applyTravelImport, emptyTravel, normalizeTravel, parseTravelFile, planTravelImport } from './travel'
+
+const stops = [
+  { id: 's1', trip: 'Mountain Weekend', city: 'Denver', state: 'Colorado', country: 'United States', start: '2026-03-06', rating: 8, cost: 300, type: 'Road trip', transport: 'Car' },
+  { id: 's2', trip: 'Mountain Weekend', city: 'Estes Park', state: 'Colorado', country: 'United States', start: '2026-03-07', end: '2026-03-08', rating: 9, cost: 320, visitAgain: 'yes' },
+  { id: 's3', trip: 'Summer Islands', city: 'Sand Cay', country: 'Bahamas', start: '2026-08', rating: 10, visitAgain: 'Yes' },
+  { id: 's4', trip: 'Home state', destination: 'Test State (various)', state: 'Texas', country: 'United States', rating: 10 },
+].map(normalizeStop)
+const exps = [
+  { id: 'e1', name: 'Park hike', trip: 'Mountain Weekend', city: 'Estes Park', state: 'Colorado', country: 'United States', category: 'Nature', rating: 9, favorite: true, recommend: 'Yes' },
+  { id: 'e2', name: 'Brewery tour', trip: 'Mountain Weekend', city: 'Denver', state: 'Colorado', country: 'United States', category: 'Food', rating: 6 },
+  { id: 'e3', name: 'Snorkel tour', trip: 'Summer Islands', country: 'Bahamas', category: 'Tour', rating: 10 },
+]
+const travel = normalizeTravel({ trips: [], bucket: [], places: {}, stops, experiences: exps })
+
+describe('the Travel Log (Step 131)', () => {
+  it('cleans stops and experiences: dates, ratings, answers', () => {
+    expect(normalizeStop({ trip: 'X' })).toBe(null) // no place
+    const s = normalizeStop({ trip: 'X', city: 'Y', start: '2016-03', end: '2015-01', rating: 11, visitAgain: 'MAYBE', cost: '12.5' })
+    expect([s.start, s.end, s.rating, s.visitAgain, s.cost]).toEqual(['2016-03', '', null, 'maybe', 12.5])
+    expect(travel.experiences.map((e) => e.recommend)).toEqual(['yes', '', ''])
+    expect(emptyTravel()).toMatchObject({ stops: [], experiences: [] })
+    expect([whenLabel('2016-03'), whenLabel('2016-03-05'), whenLabel('')]).toEqual(['Mar 2016', 'Mar 5, 2016', ''])
+    expect([whereLabel(travel.stops[0]), whereLabel(travel.stops[2]), whereLabel(travel.stops[3])]).toEqual(['Denver, Colorado', 'Sand Cay, Bahamas', 'Test State (various), Texas'])
+  })
+
+  it('groups stops into trips, newest first and undated last, with experiences and an average rating', () => {
+    const j = journal(travel.stops, travel.experiences)
+    expect(j.map((t) => t.trip)).toEqual(['Summer Islands', 'Mountain Weekend', 'Home state'])
+    const mw = j[1]
+    expect([mw.start, mw.end, mw.year, mw.rating, mw.cost, mw.stops.length, mw.experiences.length]).toEqual(['2026-03-06', '2026-03-08', '2026', 8.5, 620, 2, 2])
+    expect(mw.facts).toEqual(['Road trip', 'Car'])
+  })
+
+  it('works out the figures and the places you would go back to', () => {
+    expect(logFigures(travel.stops, travel.experiences)).toMatchObject({ trips: 3, places: 4, countries: 2, states: 2, since: '2026', rating: 9.3, high: 3, experiences: 3, favorites: 1, spent: 620, costTrips: 1 })
+    expect(goBack(travel.stops).map((s) => s.id)).toEqual(['s3', 's4', 's2'])
+  })
+
+  it('filters experiences by favourite and kind', () => {
+    expect(experienceChips(travel.experiences).map((c) => `${c.id} ${c.count}`)).toEqual(['all 3', 'fav 1', 'kind:Food 1', 'kind:Nature 1', 'kind:Tour 1'])
+    expect(filterExperiences(travel.experiences).map((e) => e.id)).toEqual(['e1', 'e3', 'e2'])
+    expect(filterExperiences(travel.experiences, 'kind:Food').map((e) => e.id)).toEqual(['e2'])
+  })
+
+  it('builds a place page from stops, experiences, planned trips and bucket goals', () => {
+    const t = { ...travel, trips: [{ id: 't', name: 'Back to Colorado', destination: '', status: 'booked' }], bucket: [{ id: 'b', title: 'Ski in Colorado', status: 'not-started' }] }
+    const p = placePage(t, { kind: 'state', name: 'colorado' })
+    expect([p.stops.length, p.experiences.length, p.trips, p.rating, p.planned.length, p.bucket.length]).toEqual([2, 2, 1, 8.5, 1, 1])
+    expect(placePage(t, { kind: 'country', name: 'Bahamas' }).stops.map((s) => s.id)).toEqual(['s3'])
+    const noPlace = { ...t, experiences: [...t.experiences, { id: 'e4', name: 'Pie shop', trip: 'mountain weekend', state: '', country: '' }] }
+    expect(placePage(noPlace, { kind: 'state', name: 'Colorado' }).experiences.map((e) => e.id)).toEqual(['e1', 'e2', 'e4'])
+    expect(placePage(noPlace, { kind: 'country', name: 'Bahamas' }).experiences.map((e) => e.id)).toEqual(['e3'])
+  })
+
+  it('adds, changes and deletes', () => {
+    let t = addStop(travel, { trip: 'New', city: 'Town' })
+    expect(t.stops).toHaveLength(5)
+    t = deleteStop(t, t.stops[4].id)
+    expect(t.stops).toHaveLength(4)
+    t = addExperience(t, { name: 'Museum' })
+    t = editExperience(t, 'e2', { favorite: true, name: '' }) // a blank name keeps the old one
+    expect([t.experiences.length, t.experiences[1].favorite, t.experiences[1].name]).toEqual([4, false, 'Brewery tour'])
+    t = editExperience(t, 'e2', { favorite: true })
+    expect(t.experiences[1].favorite).toBe(true)
+  })
+
+  it('imports stops and experiences from the travel file, once', () => {
+    const file = parseTravelFile(JSON.stringify({ app: 'premium-planner', kind: 'travel', stops: [stops[0], { trip: 'A', city: 'B', start: '2020-01' }], experiences: [exps[0]] }))
+    expect([file.stops.length, file.experiences.length]).toEqual([2, 1])
+    const empty = normalizeTravel({})
+    const once = applyTravelImport(empty, planTravelImport(empty, file))
+    expect([once.stops.length, once.experiences.length]).toEqual([2, 1])
+    const plan = planTravelImport(once, file)
+    expect([plan.log.stops.length, plan.log.experiences.length, plan.log.skip]).toEqual([0, 0, 3])
+  })
+})

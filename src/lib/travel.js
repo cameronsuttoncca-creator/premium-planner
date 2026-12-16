@@ -16,6 +16,7 @@ import { normalizeAmount } from './money'
 import { makeId } from './tasks'
 import { normalizeItinerary } from './itinerary'
 import { normalizeTripSpending } from './tripSpending'
+import { applyLogImport, normalizeExperience, normalizeExperiences, normalizeStop, normalizeStops, planLogImport } from './travelLog'
 
 const MAX_TEXT = 200
 const MAX_NOTES = 2000
@@ -337,7 +338,7 @@ export function placesSummary(places) {
 // ---------- Everything ----------
 
 export function emptyTravel() {
-  return { trips: [], bucket: [], places: { states: [], countries: [] } }
+  return { trips: [], bucket: [], places: { states: [], countries: [] }, stops: [], experiences: [] }
 }
 
 export function normalizeTravel(raw) {
@@ -354,7 +355,13 @@ export function normalizeTravel(raw) {
     }
     return out
   }
-  return { trips: list(r.trips, normalizeTrip), bucket: list(r.bucket, normalizeBucketItem), places: normalizePlaces(r.places) }
+  return {
+    trips: list(r.trips, normalizeTrip),
+    bucket: list(r.bucket, normalizeBucketItem),
+    places: normalizePlaces(r.places),
+    stops: normalizeStops(r.stops), // Step 131: the Travel Log's Travel History
+    experiences: normalizeExperiences(r.experiences), // Step 131: and its Experiences
+  }
 }
 
 // ---------- Import (a one-time file from your travel spreadsheets) ----------
@@ -377,8 +384,11 @@ export function parseTravelFile(raw) {
   const trips = (Array.isArray(file.trips) ? file.trips : []).filter((t) => t && text(t.name)).map((t) => ({ ...tripFields(t), given: Object.keys(tripFields({})).filter((k) => k in t) }))
   const bucket = (Array.isArray(file.bucket) ? file.bucket : []).filter((b) => b && text(b.title)).map(bucketFields)
   const places = normalizePlaces(file.places)
-  if (trips.length + bucket.length + places.states.length + places.countries.length === 0) return { error: 'This file has nothing to import.' }
-  return { trips, bucket, places }
+  // Step 131: stops and experiences from the Travel Log (cleaned, but ids are given when added).
+  const stops = (Array.isArray(file.stops) ? file.stops : []).map((x) => normalizeStop({ ...x, id: 'file' })).filter(Boolean)
+  const experiences = (Array.isArray(file.experiences) ? file.experiences : []).map((x) => normalizeExperience({ ...x, id: 'file' })).filter(Boolean)
+  if (trips.length + bucket.length + places.states.length + places.countries.length + stops.length + experiences.length === 0) return { error: 'This file has nothing to import.' }
+  return { trips, bucket, places, stops, experiences }
 }
 
 /**
@@ -404,6 +414,7 @@ export function planTravelImport(travel, file) {
     bucket: { add: bucketAdd, skip },
     states: file.places.states.filter((s) => !travel.places.states.includes(s)),
     countries: file.places.countries.filter((c) => !travel.places.countries.some((x) => same(x.name, c.name))),
+    log: planLogImport(travel, file),
   }
 }
 
@@ -415,6 +426,7 @@ export function applyTravelImport(travel, plan, now = new Date()) {
   const picked = (entry) => Object.fromEntries((entry.given ?? Object.keys(entry)).filter((k) => k !== 'name' && k !== 'itinerary').map((k) => [k, entry[k]]))
   const trips = travel.trips.map((t) => (changes.has(t.id) ? updateTrip(t, picked(changes.get(t.id)), now) : t))
   return {
+    ...(plan.log ? applyLogImport(travel, plan.log) : travel),
     trips: [...trips, ...plan.trips.add.map((e) => createTrip(e, now))],
     bucket: [...travel.bucket, ...plan.bucket.add.map((e) => createBucketItem(e, now))],
     places: normalizePlaces({ states: [...travel.places.states, ...plan.states], countries: [...travel.places.countries, ...plan.countries] }),
@@ -423,7 +435,7 @@ export function applyTravelImport(travel, plan, now = new Date()) {
 
 /** True when an import would change nothing. */
 export const isEmptyTravelPlan = (plan) =>
-  plan.trips.add.length + plan.trips.update.length + plan.bucket.add.length + plan.states.length + plan.countries.length === 0
+  plan.trips.add.length + plan.trips.update.length + plan.bucket.add.length + plan.states.length + plan.countries.length + (plan.log?.stops.length ?? 0) + (plan.log?.experiences.length ?? 0) === 0
 
 // ---------- The Travel page as a passport (Step 69) ----------
 

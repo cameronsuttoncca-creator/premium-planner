@@ -675,6 +675,12 @@ export default function App() {
                 toggleState: planner.toggleVisitedState,
                 addCountry: planner.addVisitedCountry,
                 removeCountry: planner.removeVisitedCountry,
+                addStop: planner.addStop,
+                editStop: planner.editStop,
+                deleteStop: planner.deleteStop,
+                addExperience: planner.addExperience,
+                editExperience: planner.editExperience,
+                deleteExperience: planner.deleteExperience,
               }}
               onOpenBucket={() => selectView('bucket')}
               google={google}

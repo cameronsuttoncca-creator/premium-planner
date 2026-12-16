@@ -49,6 +49,7 @@ import { firstFlight } from "../lib/itinerary";
 import { makeId } from "../lib/tasks";
 import { PhoneRow, Rows, GroupTitle } from "./MoneyPhone";
 import { tripSpent, tripSuggestions, txKey } from "../lib/tripSpending";
+import { ExperiencesTab, JournalTab, LogDialogs, LoggedPlaces, PhoneExperiences, PhoneJournal, PlaceLog, PlaceLogModal } from "./TravelLog";
 
 const fmt = (key, options) =>
   fromDateKey(key).toLocaleDateString(undefined, options);
@@ -83,6 +84,8 @@ function tripDates(trip) {
 
 const TABS = [
   { id: "trips", label: "Trips" },
+  { id: "journal", label: "Journal" },
+  { id: "experiences", label: "Experiences" },
   { id: "places", label: "Places" },
 ];
 
@@ -102,6 +105,23 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, name = 
   const [tripForm, setTripForm] = useState(startAdding ? {} : null); // null | {} | { trip }
   const [toDelete, setToDelete] = useState(null); // { kind, id, name }
   const [itineraryId, setItineraryId] = useState(null); // Step 86: the trip whose itinerary is open
+  const [logEdit, setLogEdit] = useState(null); // Step 131: { kind: 'stop' | 'experience', item }
+  const [logPlace, setLogPlace] = useState(null); // Step 131: a place page { kind, name }
+  const logEls = (
+    <>
+      <LogDialogs travel={travel} edit={logEdit} setEdit={setLogEdit} actions={actions} />
+      {logPlace && (
+        <PlaceLogModal
+          travel={travel}
+          place={logPlace}
+          onClose={() => setLogPlace(null)}
+          onPlan={(t) => (setLogPlace(null), setItineraryId(t.id))}
+        />
+      )}
+    </>
+  );
+  const editStop = (item) => setLogEdit({ kind: "stop", item });
+  const editExperience = (item) => setLogEdit({ kind: "experience", item });
   const next = nextTrip(travel.trips, today);
   const itineraryTrip = itineraryId && travel.trips.find((t) => t.id === itineraryId);
   const tripFormEl = tripForm && (
@@ -169,6 +189,16 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, name = 
             <PlusIcon size={16} /> <span className="fab-label">Add trip</span>
           </button>
         )}
+        {tab === "journal" && !narrow && (
+          <button type="button" className="button button-primary" onClick={() => editStop({})}>
+            <PlusIcon size={16} /> Log a past trip
+          </button>
+        )}
+        {tab === "experiences" && !narrow && (
+          <button type="button" className="button button-primary" onClick={() => editExperience({})}>
+            <PlusIcon size={16} /> Add an experience
+          </button>
+        )}
       </header>
 
       {!narrow && <div className="view-switch finance-tabs" role="group" aria-label="Show">
@@ -184,7 +214,20 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, name = 
         ))}
       </div>}
 
-      {narrow && tab === "places" ? (
+      {narrow && tab === "journal" ? (
+        <PhoneJournal travel={travel} onAddStop={editStop} onEditStop={editStop} onEditExperience={editExperience} onBack={() => setTab("trips")} />
+      ) : narrow && tab === "experiences" ? (
+        <PhoneExperiences experiences={travel.experiences} onAdd={() => editExperience({})} onEdit={editExperience} onBack={() => setTab("trips")} />
+      ) : tab === "journal" ? (
+        <JournalTab travel={travel} onAddStop={editStop} onEditStop={editStop} onEditExperience={editExperience} onPlace={setLogPlace} />
+      ) : tab === "experiences" ? (
+        <ExperiencesTab
+          experiences={travel.experiences}
+          onAdd={() => editExperience({})}
+          onEdit={editExperience}
+          onToggleFavorite={(e) => actions.editExperience(e.id, { favorite: !e.favorite })}
+        />
+      ) : narrow && tab === "places" ? (
         <PhonePlaces
           key={placesStart ?? "home"}
           travel={travel}
@@ -207,6 +250,7 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, name = 
           }}
           onToggleGoal={actions.toggleItem}
           onOpenBucket={onOpenBucket}
+          onLog={setTab}
         />
       ) : tab === "trips" ? (
         <div className={`passport-layout ${narrow ? "is-narrow" : ""}`}>
@@ -228,11 +272,15 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, name = 
           </div>
         </div>
       ) : (
-        <PlacesTab places={travel.places} actions={actions} />
+        <>
+          <LoggedPlaces stops={travel.stops} onPlace={setLogPlace} />
+          <PlacesTab places={travel.places} actions={actions} />
+        </>
       )}
 
       {tripFormEl}
       {deleteEl}
+      {logEls}
     </div>
   );
 }
@@ -349,7 +397,7 @@ export function BucketListView({ items, now, actions }) {
 // ---------- Phone (Step 99) ----------
 
 /** TR1: the next trip in a rounded navy card, then other trips, Places as three numbers, travel goals. */
-function PhoneTravel({ travel, today, next, spend, onPlan, onNew, onPlaces, onToggleGoal, onOpenBucket }) {
+function PhoneTravel({ travel, today, next, spend, onPlan, onNew, onPlaces, onToggleGoal, onOpenBucket, onLog }) {
   const [spendingFor, setSpendingFor] = useState(null);
   const others = otherTrips(travel.trips, next);
   const p = placesSummary(travel.places);
@@ -443,6 +491,24 @@ function PhoneTravel({ travel, today, next, spend, onPlan, onNew, onPlaces, onTo
       ) : (
         <p className="phone-empty">{next ? "No other trips." : "No trips yet."}</p>
       )}
+
+      <GroupTitle>Travel Log</GroupTitle>
+      <Rows label="Travel Log" testId="trip-phone-log">
+        <PhoneRow
+          title="Journal"
+          sub="Past trips, places and ratings"
+          num={new Set(travel.stops.map((s) => s.trip.toLowerCase())).size || null}
+          onClick={() => onLog("journal")}
+          testId="trip-phone-journal"
+        />
+        <PhoneRow
+          title="Experiences"
+          sub="Tours, meals and moments"
+          num={travel.experiences.length || null}
+          onClick={() => onLog("experiences")}
+          testId="trip-phone-experiences"
+        />
+      </Rows>
 
       <div className="phone-group-head">
         <GroupTitle>Places</GroupTitle>
@@ -1640,12 +1706,15 @@ function PlacesTab({ places, actions }) {
 /** Shows exactly what a travel file will do, before anything changes. */
 export function TravelImportDialog({ plan, onCancel, onConfirm }) {
   const { trips, bucket, states, countries } = plan;
+  const log = plan.log ?? { stops: [], experiences: [], skip: 0 };
   const nothing =
     trips.add.length +
       trips.update.length +
       bucket.add.length +
       states.length +
-      countries.length ===
+      countries.length +
+      log.stops.length +
+      log.experiences.length ===
     0;
   return (
     <Modal
@@ -1710,6 +1779,17 @@ export function TravelImportDialog({ plan, onCancel, onConfirm }) {
               {countries.map((c) => c.name).join(", ")}
             </p>
           )}
+        </section>
+      )}
+      {(log.stops.length > 0 || log.experiences.length > 0) && (
+        <section className="import-group" data-testid="travel-import-log">
+          <h3 className="routine-group-title">Travel Log</h3>
+          <p className="import-detail">
+            {plural(log.stops.length, "place")} on{" "}
+            {plural(new Set(log.stops.map((x) => x.trip.toLowerCase())).size, "past trip")}, and{" "}
+            {plural(log.experiences.length, "experience")}
+            {log.skip ? ` (${log.skip} already in the app, skipped)` : ""}.
+          </p>
         </section>
       )}
       <div className="modal-actions">
@@ -1812,6 +1892,9 @@ function PhonePlaces({ travel, actions, start = null, onExit, onPlan }) {
               ))}
             </Rows>
           </>
+        )}
+        {place.kind !== "continent" && (travel.stops.length > 0 || travel.experiences.length > 0) && (
+          <PlaceLog travel={travel} place={place} compact />
         )}
         <GroupTitle>Trips there</GroupTitle>
         {links.trips.length ? (

@@ -21,6 +21,7 @@ import * as billRules from '../lib/bills'
 import * as dateRules from '../lib/importantDates'
 import * as healthRules from '../lib/health'
 import * as travelRules from '../lib/travel'
+import * as logRules from '../lib/travelLog'
 import * as noteRules from '../lib/notes'
 import * as bookRules from '../lib/books'
 import { applyToPast, learnRule, normalizeStoreRules } from '../lib/storeRules'
@@ -462,6 +463,13 @@ export function usePlannerData() {
   const toggleVisitedState = useCallback((state) => updateTravel((t) => ({ ...t, places: travelRules.toggleState(t.places, state) })), [updateTravel])
   const addVisitedCountry = useCallback((country) => updateTravel((t) => ({ ...t, places: travelRules.addCountry(t.places, country) })), [updateTravel])
   const removeVisitedCountry = useCallback((name) => updateTravel((t) => ({ ...t, places: travelRules.removeCountry(t.places, name) })), [updateTravel])
+  // Travel Log (Step 131): places you've been and experiences
+  const addStop = useCallback((fields) => updateTravel((t) => logRules.addStop(t, fields)), [updateTravel])
+  const editStop = useCallback((id, fields) => updateTravel((t) => logRules.editStop(t, id, fields)), [updateTravel])
+  const deleteStop = useCallback((id) => updateTravel((t) => logRules.deleteStop(t, id)), [updateTravel])
+  const addExperience = useCallback((fields) => updateTravel((t) => logRules.addExperience(t, fields)), [updateTravel])
+  const editExperience = useCallback((id, fields) => updateTravel((t) => logRules.editExperience(t, id, fields)), [updateTravel])
+  const deleteExperience = useCallback((id) => updateTravel((t) => logRules.deleteExperience(t, id)), [updateTravel])
   /** Import travel, worked out against the latest data. */
   const importTravel = useCallback(
     (file) => withImportCopy('Travel', (d) => ({ ...d, travel: travelRules.applyTravelImport(d.travel, travelRules.planTravelImport(d.travel, file)) })),
@@ -778,6 +786,12 @@ export function usePlannerData() {
     addVisitedCountry,
     removeVisitedCountry,
     importTravel,
+    addStop,
+    editStop,
+    deleteStop,
+    addExperience,
+    editExperience,
+    deleteExperience,
     importBooks,
     updateLearning,
     addRecipe,

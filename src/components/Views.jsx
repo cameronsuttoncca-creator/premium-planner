@@ -511,7 +511,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
     ['bills', 'Bills', 'Adds new bills or fills in amounts and autopay on ones you have. You review every change.', billsInput],
     ['dates', 'Important dates', 'Birthdays, renewals and deadlines. Same titles are updated; the rest are added.', datesInput],
     ['chores', 'Chores', 'Daily chores become routine steps; weekly and monthly ones become repeating tasks.', choresInput],
-    ['travel', 'Travel', 'Trips with budgets and costs, bucket list goals, and places you have been.', travelInput],
+    ['travel', 'Travel', 'Trips with budgets and costs, bucket list goals, places you have been, and your Travel Log.', travelInput],
     ['books', 'Books', 'Your reading list with status, rating, finish date and notes, plus your yearly goal.', booksInput],
     ['recipes', 'Recipes', 'Recipes with ingredients, steps, nutrition and swaps, plus a sample meal week.', recipesInput],
   ]
@@ -808,9 +808,11 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
             setTravelImport(null)
             const n = trips.add.length + trips.update.length
             const places = states.length + countries.length
+            const log = travelImport.plan.log ?? { stops: [], experiences: [] }
+            const logText = log.stops.length || log.experiences.length ? `, ${log.stops.length} Travel Log ${log.stops.length === 1 ? 'stop' : 'stops'}, ${log.experiences.length} ${log.experiences.length === 1 ? 'experience' : 'experiences'}` : ''
             setMessage({
               tone: 'success',
-              text: `Travel imported: ${n} ${n === 1 ? 'trip' : 'trips'}, ${bucket.add.length} bucket list ${bucket.add.length === 1 ? 'goal' : 'goals'}, ${places} ${places === 1 ? 'place' : 'places'}.`,
+              text: `Travel imported: ${n} ${n === 1 ? 'trip' : 'trips'}, ${bucket.add.length} bucket list ${bucket.add.length === 1 ? 'goal' : 'goals'}, ${places} ${places === 1 ? 'place' : 'places'}${logText}.`,
             })
           }}
         />

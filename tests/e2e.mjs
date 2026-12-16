@@ -1500,7 +1500,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByRole('heading', { name: 'Habits & Routines', level: 1 }).waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 30)
+  assert.equal((await stored()).version, 31)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -3152,7 +3152,7 @@ await step('Travel: finishing a trip with its final cost moves it to Past and sh
 
 await step('Bucket List (its own page under Life): add goals, tick one done (records today), and the numbers update', async () => {
   assert.deepEqual(await page.getByRole('group', { name: 'Life' }).locator('.nav-item').allTextContents(), ['Health', 'Travel', 'Bucket List', 'Books', 'Recipes', 'Learning', 'Settings'])
-  assert.deepEqual(await page.locator('.finance-tabs button').allTextContents(), ['Trips', 'Places'], 'Travel no longer has a bucket list tab')
+  assert.deepEqual(await page.locator('.finance-tabs button').allTextContents(), ['Trips', 'Journal', 'Experiences', 'Places'], 'Travel no longer has a bucket list tab')
   await goTo('Bucket List')
   await page.getByRole('heading', { name: 'Bucket List', level: 1 }).waitFor()
   for (const [title, priority] of [['Test zip line', 'high'], ['Test hot air balloon', 'low']]) {
@@ -6034,6 +6034,97 @@ await step('Paychecks (Step 130): a month ahead is planned from your weekly pay,
   await cards.first().waitFor()
 })
 
+await step('Travel Log (Step 131): a file brings in past trips and experiences, the Journal and Experiences tabs show them, you can add and favourite, and a place page lists them', async () => {
+  const file = {
+    app: 'premium-planner',
+    kind: 'travel',
+    stops: [
+      { trip: 'Test Log Weekend', city: 'Testville', state: 'Colorado', country: 'United States', start: '2026-03-06', rating: 8, cost: 300, type: 'Road trip', transport: 'Car' },
+      { trip: 'Test Log Weekend', city: 'Test Peak', state: 'Colorado', country: 'United States', start: '2026-03-07', end: '2026-03-08', rating: 9, visitAgain: 'yes' },
+      { trip: 'Test Island Trip', city: 'Test Cay', country: 'Testonia', start: '2025-08', rating: 10 },
+    ],
+    experiences: [
+      { name: 'Test hike', trip: 'Test Log Weekend', city: 'Test Peak', state: 'Colorado', country: 'United States', category: 'Nature', rating: 9, favorite: true, recommend: 'Yes' },
+      { name: 'Test snorkel', trip: 'Test Island Trip', country: 'Testonia', category: 'Tour', rating: 10 },
+    ],
+  }
+  await goSettings()
+  await page.getByTestId('travel-import-input').setInputFiles({ name: 'log.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) })
+  const dialog = page.getByRole('dialog')
+  assert.match(await dialog.getByTestId('travel-import-log').textContent(), /3 places on 2 past trips, and 2 experiences\./)
+  await dialog.getByRole('button', { name: 'Import travel' }).click()
+  await page.getByText(/Travel imported: .*3 Travel Log stops, 2 experiences\./).waitFor()
+  assert.deepEqual([(await storedTravel()).stops.length, (await storedTravel()).experiences.length], [3, 2])
+
+  // Journal: newest trip first, with stops, ratings, tags and figures.
+  await goTravel()
+  await travelTab('Journal')
+  const trips = page.getByTestId('journal-trip')
+  await trips.first().waitFor()
+  assert.deepEqual(await trips.locator('h3').allTextContents(), ['Test Log Weekend', 'Test Island Trip'])
+  assert.match(await trips.first().textContent(), /Mar 2026.*Road trip · Car\$300.*8\.5.*Testville.*Test Peak.*Test hike ★/)
+  assert.equal(await page.getByTestId('log-trips').textContent(), '2')
+  assert.match(await page.getByTestId('log-go-back').textContent(), /Test Cay.*10.*Test Peak.*9/)
+
+  // Log a stop on an existing trip.
+  await trips.first().getByRole('button', { name: '+ Add a stop' }).click()
+  const sf = page.getByTestId('stop-form')
+  assert.equal(await sf.getByLabel('Trip name').inputValue(), 'Test Log Weekend')
+  await sf.getByLabel('City or place').fill('Test Springs')
+  await sf.getByLabel('State / province').fill('Colorado')
+  await sf.getByLabel('Rating').selectOption('7')
+  await sf.getByRole('button', { name: 'Add stop' }).click()
+  await sf.waitFor({ state: 'detached' })
+  assert.equal(await trips.first().getByTestId('journal-stop').count(), 3)
+  await page.screenshot({ path: `${OUT}/131-journal.png`, fullPage: true })
+
+  // Experiences: chips, table, favourite star, add.
+  await travelTab('Experiences')
+  const rows = page.getByTestId('experience-row')
+  await rows.first().waitFor()
+  assert.deepEqual(await rows.locator('.log-name').allTextContents(), ['Test hike', 'Test snorkel'])
+  await page.getByRole('button', { name: 'Favourite: Test snorkel' }).click()
+  assert.equal((await storedTravel()).experiences.find((e) => e.name === 'Test snorkel').favorite, true)
+  await page.getByRole('button', { name: /^Tour 1$/ }).click()
+  assert.deepEqual(await rows.locator('.log-name').allTextContents(), ['Test snorkel'])
+  await page.getByRole('button', { name: /^All 2$/ }).click()
+  await page.getByRole('button', { name: 'Add an experience' }).click()
+  const ef = page.getByTestId('experience-form')
+  await ef.getByLabel('Experience').fill('Test food tour')
+  await ef.getByLabel('Trip').fill('Test Log Weekend')
+  await ef.getByLabel('Kind').fill('Food')
+  await ef.getByRole('button', { name: 'Add experience' }).click()
+  await ef.waitFor({ state: 'detached' })
+  assert.equal(await rows.count(), 3)
+  await page.screenshot({ path: `${OUT}/131-experiences.png`, fullPage: true })
+
+  // A place page from Places.
+  await travelTab('Places')
+  await page.getByTestId('logged-places').getByRole('button', { name: 'Colorado · 3' }).click()
+  const place = page.getByTestId('place-log')
+  assert.match(await place.getByTestId('place-log-sub').textContent(), /3 stops on 1 trip · average 8/)
+  assert.match(await place.getByTestId('place-log-experiences').textContent(), /Test hike ★.*Test food tour/)
+  await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click()
+
+  // Phone: Travel Log rows open the Journal; a trip opens as a panel.
+  await travelTab('Trips')
+  await page.setViewportSize({ width: 390, height: 844 })
+  try {
+    await page.getByTestId('trip-phone-journal').click()
+    assert.match(await page.getByTestId('log-phone-figures').textContent(), /2 trips · 4 places/)
+    await page.getByTestId('journal-phone-row').first().click()
+    await page.getByRole('dialog', { name: 'Test Log Weekend' }).getByRole('button', { name: 'Done' }).click()
+    await page.screenshot({ path: `${OUT}/131-phone-journal.png` })
+    await page.getByTestId('phone-journal').locator('.note-back').click()
+    await page.getByTestId('trip-phone-experiences').click()
+    await page.getByTestId('experiences-phone-rows').waitFor()
+    await page.getByTestId('phone-experiences').locator('.note-back').click()
+    await page.getByTestId('trip-phone-next').waitFor()
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 820 })
+  }
+})
+
 await step('Travel (Step 87): Save to Drive makes a Google Doc in the app folder, asks for the Drive permission once, and saving again updates it', async () => {
   await page.locator('.nav-item', { hasText: 'Travel' }).click()
   await tripCard('Test Beach Trip').getByRole('button', { name: 'Open trip plan for Test Beach Trip' }).click()
@@ -7015,7 +7106,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 30)
+  assert.equal((await stored()).version, 31)
 
   await goTo('Recipes')
   await page.getByRole('heading', { name: 'Recipes', level: 1 }).waitFor()
@@ -7221,7 +7312,7 @@ await step('Learning center (Step 110): 21 subjects in the index, disciplines an
 
   // Saved as data version 29.
   const saved = await stored()
-  assert.equal(saved.version, 30)
+  assert.equal(saved.version, 31)
   assert.equal(saved.learning.topics.length, 1)
   assert.equal(saved.learning.sessions.length, 2)
 
@@ -7339,7 +7430,7 @@ await step('Learning library and notes (Step 111): a textbook with chapters, log
 
   // Saved as version 29 with the source, reading and note.
   const saved = await stored()
-  assert.equal(saved.version, 30)
+  assert.equal(saved.version, 31)
   assert.equal(saved.learning.sources.length, 1)
   assert.equal(saved.learning.sources[0].currentPage, 150)
   assert.equal(saved.learning.readingLog.length, 1)
@@ -7463,7 +7554,7 @@ await step('Flashcards (Step 112): basic and cloze cards, cards from notes, Anki
   await cf.getByRole('button', { name: 'Save' }).click()
   await cf.waitFor({ state: 'detached' })
   saved = await stored()
-  assert.equal(saved.version, 30)
+  assert.equal(saved.version, 31)
   assert.equal(saved.learning.cards.find((c) => c.front === 'Test imp one').back, 'uno!')
 
   // Phone: the Cards tab, decks as rows, no sideways scrolling.
@@ -7594,7 +7685,7 @@ await step('Exams (Step 113): four question types, build and save an exam, take 
   await qf.getByRole('button', { name: 'Save', exact: true }).click()
   await qf.waitFor({ state: 'detached' })
   saved = await stored()
-  assert.equal(saved.version, 30)
+  assert.equal(saved.version, 31)
   assert.equal(saved.learning.results.length, 2)
 
   // Phone: the Exams tab, rows not tables, no sideways scrolling.
