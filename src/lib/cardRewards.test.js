@@ -52,7 +52,8 @@ describe('which card (Step 100)', () => {
 
   it('cleans saved data', () => {
     const s = normalizeCardRewards({ cards: { 'Card A': { rates: { dining: 3, bogus: 9, gas: -1 }, quarter: 'Q9', rotating: 'x' } }, checkedAt: '2026-12-01T10:00' })
-    expect(s).toEqual({ cards: { 'card a': { rates: { dining: 3 }, byQuarter: {}, activated: [] } }, checkedAt: '2026-12-01', matching: {} })
+    expect(s).toEqual({ cards: { 'card a': { rates: { dining: 3 }, byQuarter: {}, activated: [] } }, checkedAt: '2026-12-01', matching: {}, showRotating: false })
+    expect(normalizeCardRewards({ showRotating: true }).showRotating).toBe(true)
   })
 
   it('keeps a 5% calendar for any quarter and switches by itself (Step 122)', () => {

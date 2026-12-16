@@ -423,6 +423,7 @@ export default function App() {
               balancesDue={appMoney && needsCheckIn(data.budget, today) ? { age: balancesAge(data.budget, today) } : null}
               cardDue={(() => {
                 // Step 122: a rotating 5% card to activate (or set up two weeks before a new quarter).
+                if (!data.cardRewards?.showRotating) return null
                 const r = rotatingReminders((moneyBudget?.overview?.cards ?? []).map((c) => c.card), data.cardRewards ?? { cards: {} }, today).find((x) => x.kind === 'activate' || x.soon)
                 return r ? { label: `${r.kind === 'enter' ? 'Set up' : 'Activate'} ${r.card} 5%`, value: quarterMonths(r.quarter) } : null
               })()}
@@ -625,6 +626,7 @@ export default function App() {
                 setRotating: planner.setRotatingCategories,
                 setActivated: planner.setCardActivated,
                 markChecked: planner.markRatesChecked,
+                setShowRotating: planner.setShowRotating,
                 setMatching: planner.setCardMatching,
                 setRotation: appMoney ? planner.moneyPlans.setRotation : null,
               }}

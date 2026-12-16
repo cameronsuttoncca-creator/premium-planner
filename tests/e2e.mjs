@@ -5120,6 +5120,13 @@ await step('Which card? (Step 122): a 5% card keeps a calendar of quarters, swit
   try {
     await page.locator('.nav-item', { hasText: 'Which card?' }).click()
     const q = page.getByTestId('which-quarter')
+    // Step 137: the 5% parts stay hidden until you turn them on in Check your rates.
+    await page.getByTestId('which-sheet').waitFor()
+    assert.equal(await q.count(), 0)
+    await page.getByRole('button', { name: 'Edit rates for Discover it' }).click()
+    await page.getByTestId('which-show-rotating').getByRole('checkbox').check()
+    await page.keyboard.press('Escape')
+    assert.equal((await page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')))).cardRewards.showRotating, true)
     await q.getByText('Categories not set for this quarter').waitFor()
     await q.getByRole('button', { name: 'Set' }).click()
     let picker = page.getByTestId('which-rotating')
@@ -5152,6 +5159,7 @@ await step('Which card? (Step 122): a 5% card keeps a calendar of quarters, swit
     await page.evaluate((cards) => {
       const d = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
       d.budget.overview.cards = cards
+      if (d.cardRewards) d.cardRewards.showRotating = false
       localStorage.setItem('premium-planner:data', JSON.stringify(d))
     }, original)
     await page.reload()

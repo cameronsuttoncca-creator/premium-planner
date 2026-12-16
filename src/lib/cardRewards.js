@@ -122,7 +122,8 @@ export function normalizeCardRewards(raw) {
   if (raw?.matching && typeof raw.matching === 'object') {
     for (const [cat, id] of Object.entries(raw.matching)) if (cat && CATEGORY_IDS.includes(id)) matching[key(cat)] = id
   }
-  return { cards, checkedAt, matching }
+  // Step 137: the 5% rotating categories are hidden unless you turn them on.
+  return { cards, checkedAt, matching, showRotating: raw?.showRotating === true }
 }
 
 const blank = () => ({ rates: {}, byQuarter: {}, activated: [] })

@@ -29737,3 +29737,18 @@ input.lc-nb-h3 {
 .lt-grow {
   flex: 1;
 }
+
+/* Step 137: the switch that shows or hides the 5% rotating categories. */
+.which-show-rotating {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 12px 0 4px;
+  font-size: 13px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+.which-show-rotating input {
+  margin-top: 2px;
+  accent-color: var(--navy, #14213d);
+}

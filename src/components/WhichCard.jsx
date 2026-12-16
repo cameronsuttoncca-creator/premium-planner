@@ -60,7 +60,7 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
   }
 
   const catText = (list) => (list.length ? list.map((id) => CATEGORIES.find((c) => c.id === id).label).join(' · ') : 'No 5% categories')
-  const quarterCard = rotating.length > 0 && (
+  const quarterCard = cardRewards.showRotating && rotating.length > 0 && (
     <section className="which-quarter" data-testid="which-quarter">
       <p className="which-quarter-eyebrow">
         This quarter&rsquo;s 5% · {quarterMonths(quarter)}
@@ -249,6 +249,8 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
           today={today}
           onSave={(name, rates) => actions.setRates(name, rates, today)}
           onChecked={() => actions.markChecked(today)}
+          showRotating={!!cardRewards.showRotating}
+          onShowRotating={(on) => actions.setShowRotating?.(on)}
           onClose={() => setEditing(null)}
         />
       )}
@@ -268,7 +270,7 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
   )
 }
 
-function RatesEditor({ names, budgetCategories = [], onMatch, start, saved, today, onSave, onChecked, onClose }) {
+function RatesEditor({ names, budgetCategories = [], onMatch, start, saved, today, onSave, onChecked, onClose, showRotating = false, onShowRotating }) {
   const [name, setName] = useState(start)
   const info = cardInfo(name, { ...saved, cards: { ...saved.cards, [name.toLowerCase()]: undefined } }, today)
   const own = saved.cards[name.trim().toLowerCase()]?.rates ?? {}
@@ -345,6 +347,12 @@ function RatesEditor({ names, budgetCategories = [], onMatch, start, saved, toda
               ))}
             </div>
           </details>
+        )}
+        {onShowRotating && (
+          <label className="which-show-rotating" data-testid="which-show-rotating">
+            <input type="checkbox" checked={showRotating} onChange={(e) => onShowRotating(e.target.checked)} />
+            Show 5% rotating categories (cards like Discover it that change categories each quarter)
+          </label>
         )}
         {savedName === name && (
           <p className="which-saved" role="status">
