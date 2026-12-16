@@ -325,6 +325,7 @@ export function usePlannerData() {
     (name, quarter, on) => updateCardRewards((c) => cardRules.setActivated(c, name, quarter, on)),
     [updateCardRewards],
   )
+  const setCardMatching = useCallback((category, id) => updateCardRewards((c) => cardRules.setMatching(c, category, id)), [updateCardRewards])
   const markRatesChecked = useCallback((day) => updateCardRewards((c) => ({ ...c, checkedAt: day })), [updateCardRewards])
   const updateRecipes = useCallback((fn) => setData((d) => ({ ...d, recipes: fn(d.recipes ?? recipeRules.normalizeRecipes(null)) })), [])
   const addRecipe = useCallback(
@@ -754,6 +755,7 @@ export function usePlannerData() {
     setRotatingCategories,
     setCardActivated,
     markRatesChecked,
+    setCardMatching,
     editRecipe,
     deleteRecipe,
     setMealPlanCell,

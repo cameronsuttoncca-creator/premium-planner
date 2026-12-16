@@ -30,6 +30,7 @@ export const CATALOGUE = [
     rotating: true,
     rates: { other: 1, dining: 3, drugstore: 3 },
     notes: { rotating: 'Up to $1,500 a quarter · activate first' },
+    caps: { rotating: { amount: 1500, per: 'quarter' } },
   },
   { match: 'savor', rates: { other: 1, dining: 3, groceries: 3, streaming: 3 }, notes: { groceries: 'Not at superstores like Walmart or Target' } },
   { match: 'active cash', rates: { other: 2 } },
@@ -38,9 +39,10 @@ export const CATALOGUE = [
     match: 'blue cash everyday',
     rates: { other: 1, groceries: 3, online: 3, gas: 3 },
     notes: { groceries: 'U.S. supermarkets, up to $6,000 a year', online: 'U.S. online stores, up to $6,000 a year', gas: 'U.S. gas stations, up to $6,000 a year' },
+    caps: { groceries: { amount: 6000, per: 'year' }, online: { amount: 6000, per: 'year' }, gas: { amount: 6000, per: 'year' } },
   },
   { match: 'quicksilver', rates: { other: 1.5 } },
-  { match: 'discover', rotating: true, rates: { other: 1 }, notes: { rotating: 'Up to $1,500 a quarter · activate first' } },
+  { match: 'discover', rotating: true, rates: { other: 1 }, notes: { rotating: 'Up to $1,500 a quarter · activate first' }, caps: { rotating: { amount: 1500, per: 'quarter' } } },
   { match: 'double cash', rates: { other: 2 } },
   { match: 'venture', unit: 'x', rates: { other: 2 } },
   { match: 'sapphire preferred', unit: 'x', rates: { other: 1, dining: 3, streaming: 3, travel: 2 } },
@@ -115,7 +117,12 @@ export function normalizeCardRewards(raw) {
     }
   }
   const checkedAt = typeof raw?.checkedAt === 'string' && /^\d{4}-\d{2}-\d{2}/.test(raw.checkedAt) ? raw.checkedAt.slice(0, 10) : null
-  return { cards, checkedAt }
+  // Step 128: your budget categories matched to a kind of purchase, where you changed the app's guess.
+  const matching = {}
+  if (raw?.matching && typeof raw.matching === 'object') {
+    for (const [cat, id] of Object.entries(raw.matching)) if (cat && CATEGORY_IDS.includes(id)) matching[key(cat)] = id
+  }
+  return { cards, checkedAt, matching }
 }
 
 const blank = () => ({ rates: {}, byQuarter: {}, activated: [] })
@@ -216,4 +223,101 @@ export function bestByCategory(cardNames, saved, today) {
       .sort((a, b) => b.rate - a.rate || a.i - b.i)
     return { ...c, best: ranked[0] ?? null, ranked }
   })
+}
+
+// ---------- Step 128: what you've earned and limits used (design WC1) ----------
+
+const GUESSES = [
+  ['groceries', /grocer|supermarket|food at home/],
+  ['dining', /dining|restaurant|eating out|eat out|takeout|take-out|fast food|coffee|food out/],
+  ['gas', /^gas$|gasoline|fuel|gas station/],
+  ['online', /amazon|online/],
+  ['travel', /travel|flight|airline|hotel|vacation|trip/],
+  ['streaming', /stream|netflix|spotify|hulu/],
+  ['drugstore', /pharmac|drugstore|drug store|prescription/],
+]
+
+/** The kind of purchase a budget category counts as: your choice, or the app's guess by its name. */
+export function rewardTypeFor(category, saved) {
+  const k = key(category)
+  if (saved?.matching?.[k]) return saved.matching[k]
+  return GUESSES.find(([, re]) => re.test(k))?.[0] ?? 'other'
+}
+
+/** Change (or clear, with null) what a budget category counts as. */
+export function setMatching(saved, category, id) {
+  const matching = { ...(saved.matching ?? {}) }
+  if (id) matching[key(category)] = id
+  else delete matching[key(category)]
+  return normalizeCardRewards({ ...saved, matching })
+}
+
+/** The card in your list a transaction's account means (same name, or one name inside the other). */
+function cardFor(account, names) {
+  const a = key(account)
+  if (!a) return null
+  return names.find((n) => key(n) === a) ?? names.find((n) => key(n).includes(a) || a.includes(key(n))) ?? null
+}
+
+const periodOf = (date, per) => (per === 'quarter' ? currentQuarter(date) : date.slice(0, 4))
+
+/**
+ * Rewards earned this year from your transactions, worked out card by card with each purchase's
+ * rate on its day (the 5% only in its quarter) and spending limits (past a limit, the card's base
+ * rate). Money back takes spending down. Returns
+ * { total, spent, cards: [{ name, spent, earned }], limits: [{ card, label, used, amount, per, category }] }
+ * where limits are for the current quarter or year.
+ */
+export function rewardsEarned(transactions, names, saved, today) {
+  const year = today.slice(0, 4)
+  const byCard = new Map(names.map((n) => [n, { name: n, spent: 0, earned: 0 }]))
+  const used = new Map() // "card|capKey|period" -> amount
+  const list = (transactions ?? [])
+    .filter((t) => t.date?.slice(0, 4) === year && t.date <= today && t.type !== 'transfer' && t.type !== 'income' && (t.amount < 0 || t.back))
+    .sort((a, b) => a.date.localeCompare(b.date))
+  for (const t of list) {
+    const name = cardFor(t.account, names)
+    if (!name) continue
+    const cat = catalogueFor(name)
+    const info = cardInfo(name, saved, t.date)
+    const type = rewardTypeFor(t.category, saved)
+    const spend = -t.amount // money back is a negative spend
+    const row = byCard.get(name)
+    row.spent += spend
+    let rate = info.rates[type]
+    const rotatingHere = info.rotatingNow.includes(type)
+    const capKey = rotatingHere ? 'rotating' : cat?.caps?.[type] && info.rates[type] === (cat.rates[type] ?? null) ? type : null
+    const cap = capKey ? cat.caps[capKey] : null
+    if (cap && spend > 0) {
+      const k = `${name}|${capKey}|${periodOf(t.date, cap.per)}`
+      const before = used.get(k) ?? 0
+      const inside = Math.max(0, Math.min(spend, cap.amount - before))
+      used.set(k, before + spend)
+      const base = info.rates.other
+      row.earned += (inside * rate + (spend - inside) * base) / 100
+    } else {
+      row.earned += (spend * rate) / 100
+    }
+  }
+  const limits = []
+  for (const name of names) {
+    const cat = catalogueFor(name)
+    const info = cardInfo(name, saved, today)
+    for (const [capKey, cap] of Object.entries(cat?.caps ?? {})) {
+      if (capKey === 'rotating' && !info.rotatingSet) continue
+      if (capKey !== 'rotating' && info.rates[capKey] !== (cat.rates[capKey] ?? null)) continue
+      const label = capKey === 'rotating' ? '5%' : `${rateText(info.rates[capKey], info.unit)} ${CATEGORIES.find((c) => c.id === capKey).label.toLowerCase()}`
+      limits.push({ card: name, key: capKey, label, used: Math.round(used.get(`${name}|${capKey}|${periodOf(today, cap.per)}`) ?? 0), amount: cap.amount, per: cap.per })
+    }
+  }
+  const cards = [...byCard.values()].map((c) => ({ ...c, spent: Math.round(c.spent * 100) / 100, earned: Math.round(c.earned * 100) / 100 }))
+  const total = Math.round(cards.reduce((n, c) => n + c.earned, 0) * 100) / 100
+  const spent = Math.round(cards.reduce((n, c) => n + c.spent, 0) * 100) / 100
+  return { total, spent, cards, limits }
+}
+
+/** The limit (if any) that applies to a card's rate for a kind of purchase today. */
+export function limitFor(limits, card, typeId, info) {
+  const k = info?.rotatingNow?.includes(typeId) ? 'rotating' : typeId
+  return limits.find((l) => l.card === card && l.key === k) ?? null
 }

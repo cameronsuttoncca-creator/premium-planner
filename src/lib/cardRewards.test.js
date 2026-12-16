@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bestByCategory, cardInfo, catalogueFor, currentQuarter, normalizeCardRewards, quarterMonths, rateText, setCardRates, setRotating, setActivated, rotatingReminders, nextQuarter, quarterStart } from './cardRewards'
+import { bestByCategory, cardInfo, catalogueFor, currentQuarter, normalizeCardRewards, quarterMonths, rateText, setCardRates, setRotating, setActivated, rotatingReminders, nextQuarter, quarterStart, rewardTypeFor, setMatching, rewardsEarned, limitFor } from './cardRewards'
 
 const TODAY = '2026-12-13'
 const empty = normalizeCardRewards(null)
@@ -52,7 +52,7 @@ describe('which card (Step 100)', () => {
 
   it('cleans saved data', () => {
     const s = normalizeCardRewards({ cards: { 'Card A': { rates: { dining: 3, bogus: 9, gas: -1 }, quarter: 'Q9', rotating: 'x' } }, checkedAt: '2026-12-01T10:00' })
-    expect(s).toEqual({ cards: { 'card a': { rates: { dining: 3 }, byQuarter: {}, activated: [] } }, checkedAt: '2026-12-01' })
+    expect(s).toEqual({ cards: { 'card a': { rates: { dining: 3 }, byQuarter: {}, activated: [] } }, checkedAt: '2026-12-01', matching: {} })
   })
 
   it('keeps a 5% calendar for any quarter and switches by itself (Step 122)', () => {
@@ -76,5 +76,51 @@ describe('which card (Step 100)', () => {
     expect(rotatingReminders(['Discover it'], s, '2026-12-20')).toEqual([{ card: 'Discover it', quarter: '2027-Q1', kind: 'enter', soon: true, days: 12 }])
     s = setRotating(s, 'Discover it', '2027-Q1', ['groceries'])
     expect(rotatingReminders(['Discover it'], s, '2026-12-20')[0].kind).toBe('activate')
+  })
+})
+
+describe('rewards earned and limits (Step 128)', () => {
+  const tx = (date, amount, category, account, extra = {}) => ({ id: date + amount + category, date, amount, category, account, type: 'expense', ...extra })
+
+  it('guesses what a budget category counts as, and you can change it', () => {
+    const s = normalizeCardRewards(null)
+    expect(rewardTypeFor('Groceries', s)).toBe('groceries')
+    expect(rewardTypeFor('Restaurants', s)).toBe('dining')
+    expect(rewardTypeFor('Gas', s)).toBe('gas')
+    expect(rewardTypeFor('Gas & Electric', s)).toBe('other')
+    expect(rewardTypeFor('Amazon', s)).toBe('online')
+    const changed = setMatching(s, 'Amazon', 'other')
+    expect(rewardTypeFor('amazon', changed)).toBe('other')
+    expect(rewardTypeFor('amazon', setMatching(changed, 'Amazon', null))).toBe('online')
+  })
+
+  it('works out each card with its rate on the day, the 5% in its quarter and the $1,500 limit', () => {
+    let s = setRotating(normalizeCardRewards(null), 'Freedom Flex', '2026-Q4', ['online'])
+    const names = ['Freedom Flex', 'Active Cash']
+    const txs = [
+      tx('2026-10-05', -1000, 'Amazon', 'Freedom Flex'), // 5% → $50
+      tx('2026-11-05', -1000, 'Amazon', 'freedom flex'), // $500 at 5% (limit), $500 at 1% → $30
+      tx('2026-09-05', -100, 'Amazon', 'Freedom Flex'), // Q3, no 5% → $1
+      tx('2026-11-06', -200, 'Restaurants', 'Active Cash'), // 2% → $4
+      tx('2026-11-07', 50, 'Restaurants', 'Active Cash', { back: true }), // money back → -$1
+      tx('2026-11-08', -500, 'Savings', 'Active Cash', { type: 'transfer' }),
+      tx('2025-12-01', -900, 'Restaurants', 'Active Cash'),
+      tx('2026-11-09', -80, 'Gifts', 'Checking'),
+    ]
+    const r = rewardsEarned(txs, names, s, '2026-12-16')
+    expect(r.cards).toEqual([
+      { name: 'Freedom Flex', spent: 2100, earned: 81 },
+      { name: 'Active Cash', spent: 150, earned: 3 },
+    ])
+    expect(r.total).toBe(84)
+    expect(r.limits).toEqual([{ card: 'Freedom Flex', key: 'rotating', label: '5%', used: 2000, amount: 1500, per: 'quarter' }])
+    expect(limitFor(r.limits, 'Freedom Flex', 'online', cardInfo('Freedom Flex', s, '2026-12-16')).used).toBe(2000)
+    expect(limitFor(r.limits, 'Freedom Flex', 'dining', cardInfo('Freedom Flex', s, '2026-12-16'))).toBe(null)
+  })
+
+  it('a yearly limit like 3% groceries up to $6,000', () => {
+    const r = rewardsEarned([tx('2026-03-01', -2500, 'Groceries', 'Blue Cash Everyday')], ['Blue Cash Everyday'], normalizeCardRewards(null), '2026-12-16')
+    expect(r.cards[0].earned).toBe(75)
+    expect(r.limits.find((l) => l.key === 'groceries')).toMatchObject({ used: 2500, amount: 6000, per: 'year', label: '3% groceries' })
   })
 })

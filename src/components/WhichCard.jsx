@@ -3,7 +3,8 @@
 // list comes from the Financial Overview tab; rates are pre-filled and you can correct them.
 
 import { useState } from 'react'
-import { CATEGORIES, bestByCategory, cardInfo, currentQuarter, nextQuarter, quarterMonths, quarterStart, rateText, rotatingReminders } from '../lib/cardRewards'
+import { CATEGORIES, bestByCategory, cardInfo, currentQuarter, limitFor, nextQuarter, quarterMonths, quarterStart, rateText, rewardTypeFor, rewardsEarned, rotatingReminders } from '../lib/cardRewards'
+import { formatMoney } from '../lib/money'
 import { formatLongDate, todayKey } from '../lib/dates'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { Modal } from './Modal'
@@ -26,13 +27,18 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
   const quarter = currentQuarter(today)
   const coming = nextQuarter(quarter)
   const reminders = rotatingReminders(names, cardRewards, today).filter((r) => r.soon)
+  // Step 128 (WC1): what each card earned this year from your transactions, and limits used.
+  const earned = rewardsEarned(budget?.transactions ?? [], names, cardRewards, today)
+  const daysLeft = Math.round((new Date(`${quarterStart(coming)}T12:00:00`) - new Date(`${today}T12:00:00`)) / 86400000)
+  const money0 = (n) => formatMoney(n).replace(/\.00$/, '')
+  const limitText = (l) => `${money0(l.used)} of ${money0(l.amount)} used this ${l.per}`
 
   const header = (
     <header className="view-header">
       <div>
         {!narrow && <p className="eyebrow">{formatLongDate(now)}</p>}
         <h1>Which card?</h1>
-        {!narrow && <p className="subtitle">The card that earns the most for each kind of purchase</p>}
+        {!narrow && <p className="subtitle">Best card for each purchase, what you&rsquo;ve earned, and limits used</p>}
       </div>
     </header>
   )
@@ -66,6 +72,20 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
             <div>
               <p className="which-quarter-card">{i.name}</p>
               <p className="which-quarter-cats">{i.rotatingSet ? catText(i.rotatingNow) : 'Categories not set for this quarter'}</p>
+              {(() => {
+                const l = earned.limits.find((x) => x.card === i.name && x.key === 'rotating')
+                return l && i.rotatingNow.length > 0 ? (
+                  <div className="which-quarter-use" data-testid="which-quarter-use">
+                    <p>
+                      <span>{limitText(l)}</span>
+                      <span>{daysLeft} days left</span>
+                    </p>
+                    <span className="which-meter">
+                      <i style={{ width: `${Math.min(100, (l.used / l.amount) * 100)}%` }} />
+                    </span>
+                  </div>
+                ) : null
+              })()}
               <p className="which-quarter-next" data-testid="which-next">
                 Next ({quarterMonths(coming)}): {next ? catText(next) : 'not entered yet'}
               </p>
@@ -107,10 +127,20 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
           </span>
           <div className="which-text">
             <p className="which-cat">{c.label}</p>
-            <p className="which-card">
-              {c.best.card}
-              {c.best.note && <span className="which-note"> · {c.best.note}</span>}
-            </p>
+            <p className="which-card">{c.best.card}</p>
+            {(() => {
+              const next = narrow ? null : c.ranked.find((r) => r.card !== c.best.card && r.rate > 0)
+              const l = limitFor(earned.limits, c.best.card, c.id, infos.find((x) => x.name === c.best.card))
+              const extra = l ? limitText(l) : c.best.note
+              if (!next && !extra) return null
+              return (
+                <p className="which-next-best" data-testid="which-next-best">
+                  {next && `Next best: ${next.card} ${rateText(next.rate, next.unit)}`}
+                  {next && extra && ' · '}
+                  {extra && <span className="which-note">{extra}</span>}
+                </p>
+              )
+            })()}
           </div>
           <span className="which-rate">{rateText(c.best.rate, c.best.unit)}</span>
         </div>
@@ -130,6 +160,35 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
     <RotationGrid rotation={budget.moneyPlans.rotation} cards={names} month={Number(today.slice(5, 7))} onSet={actions.setRotation} />
   )
 
+  const top = Math.max(1, ...earned.cards.map((c) => c.earned))
+  const earnedCard = narrow ? (
+    <section className="dash-card which-earned is-line" data-testid="which-earned">
+      <span>Earned this year</span>
+      <b>{formatMoney(earned.total)}</b>
+    </section>
+  ) : (
+    <section className="dash-card which-earned" data-testid="which-earned">
+      <div className="which-earned-head">
+        <h2 className="card-title">Rewards earned this year</h2>
+        <b>{formatMoney(earned.total)}</b>
+      </div>
+      <p className="which-earned-sub">
+        {earned.spent > 0
+          ? `From your transactions · ${((earned.total / earned.spent) * 100).toFixed(1)}% back on ${money0(earned.spent)} of card spending`
+          : 'Shows up once you have spending on these cards this year.'}
+      </p>
+      {earned.cards.map((c) => (
+        <div key={c.name} className="which-earned-row">
+          <span className="which-earned-name">{c.name}</span>
+          <span className="which-meter">
+            <i style={{ width: `${(Math.max(0, c.earned) / top) * 100}%` }} />
+          </span>
+          <b>{formatMoney(c.earned)}</b>
+        </div>
+      ))}
+    </section>
+  )
+
   const checked = (
     <p className="which-checked" data-testid="which-checked">
       {cardRewards.checkedAt ? `Rates last checked ${shortDay(cardRewards.checkedAt)}` : 'Rates are pre-filled with each card’s usual rates. Check them once.'}
@@ -143,6 +202,7 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
         <>
           {quarterCard}
           {cheat}
+          {earnedCard}
           {month}
           {rotation}
           {checked}
@@ -155,6 +215,7 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
           {cheat}
           <div className="which-side">
             {quarterCard}
+            {earnedCard}
             {month}
             {rotation}
             <section className="dash-card which-cards" data-testid="which-cards">
@@ -181,6 +242,8 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
       {editing && (
         <RatesEditor
           names={names}
+          budgetCategories={[...new Set([...(budget?.categories ?? []).map((c) => c.name ?? c.label ?? c), ...(budget?.transactions ?? []).filter((t) => t.amount < 0).map((t) => t.category)].filter((c) => typeof c === 'string' && c))].sort()}
+          onMatch={actions.setMatching}
           start={editing}
           saved={cardRewards}
           today={today}
@@ -205,7 +268,7 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
   )
 }
 
-function RatesEditor({ names, start, saved, today, onSave, onChecked, onClose }) {
+function RatesEditor({ names, budgetCategories = [], onMatch, start, saved, today, onSave, onChecked, onClose }) {
   const [name, setName] = useState(start)
   const info = cardInfo(name, { ...saved, cards: { ...saved.cards, [name.toLowerCase()]: undefined } }, today)
   const own = saved.cards[name.trim().toLowerCase()]?.rates ?? {}
@@ -263,6 +326,26 @@ function RatesEditor({ names, start, saved, today, onSave, onChecked, onClose })
             </label>
           ))}
         </div>
+        {onMatch && budgetCategories.length > 0 && (
+          <details className="which-matching" data-testid="which-matching">
+            <summary>Matching your categories</summary>
+            <p className="which-rates-help">What each of your budget categories counts as, for rewards earned and limits.</p>
+            <div className="which-rates-grid">
+              {budgetCategories.map((bc) => (
+                <label key={bc} className="field which-rate-field">
+                  <span>{bc}</span>
+                  <select value={rewardTypeFor(bc, saved)} onChange={(e) => onMatch(bc, e.target.value)} aria-label={`${bc} counts as`}>
+                    {CATEGORIES.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            </div>
+          </details>
+        )}
         {savedName === name && (
           <p className="which-saved" role="status">
             ✓ Saved {name}. Pick another card above, or close.

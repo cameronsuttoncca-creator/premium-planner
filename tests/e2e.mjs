@@ -5068,6 +5068,10 @@ await step('Which card? (Step 122): a 5% card keeps a calendar of quarters, swit
     await picker.getByRole('button', { name: /^Save / }).click()
     await picker.waitFor({ state: 'detached' })
     assert.match(await page.getByTestId('which-row').filter({ hasText: 'Gas' }).textContent(), /Discover it.*5%/)
+    // Step 128 (WC1): next best and the 5% limit on the row, the limit on the quarter card, and what was earned.
+    assert.match(await page.getByTestId('which-row').filter({ hasText: 'Gas' }).textContent(), /Next best: .*of \$1,500 used this quarter/)
+    assert.match(await q.getByTestId('which-quarter-use').textContent(), /\$[\d,]+ of \$1,500 used this quarter.*days left/)
+    assert.match(await page.getByTestId('which-earned').textContent(), /Rewards earned this year\$[\d,.]+/)
     assert.match(await page.getByTestId('which-next').textContent(), /Groceries/)
     const saved = async () => (await page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')))).cardRewards.cards['discover it']
     assert.equal(Object.keys((await saved()).byQuarter).length, 2)

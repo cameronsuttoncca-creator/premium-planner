@@ -611,6 +611,7 @@ export default function App() {
                 setRotating: planner.setRotatingCategories,
                 setActivated: planner.setCardActivated,
                 markChecked: planner.markRatesChecked,
+                setMatching: planner.setCardMatching,
                 setRotation: appMoney ? planner.moneyPlans.setRotation : null,
               }}
             />
