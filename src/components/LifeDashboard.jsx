@@ -118,6 +118,7 @@ export function LifeDashboard({
   learning = null,
   balancesDue = null,
   cardDue = null,
+  reviewReady = null,
   name,
   now,
   onNavigate,
@@ -146,7 +147,7 @@ export function LifeDashboard({
   if (hidden.narrow) {
     return (
       <PhoneHome
-        {...{ f, hp, dp, pp, tp, reading, study, course, needs, name, now, today, onNavigate, onToggle, onEdit, onLogHabit, onGoToSettings, balancesDue, cardDue }}
+        {...{ f, hp, dp, pp, tp, reading, study, course, needs, name, now, today, onNavigate, onToggle, onEdit, onLogHabit, onGoToSettings, balancesDue, cardDue, reviewReady }}
       />
     )
   }
@@ -189,6 +190,15 @@ export function LifeDashboard({
             Check in your balances · <b>{balancesDue.age == null ? 'not done yet' : `${balancesDue.age} days old`}</b>
           </span>
           <span className="ld-balances-go">Check in ›</span>
+        </button>
+      )}
+
+      {reviewReady && (
+        <button type="button" className="ld-balances" onClick={() => onNavigate('review')} data-testid="home-year-review">
+          <span>
+            Your {reviewReady.year} in review is ready · <b>{reviewReady.line}</b>
+          </span>
+          <span className="ld-balances-go">See it ›</span>
         </button>
       )}
 
@@ -481,12 +491,12 @@ function PhoneSection({ title, link, onLink, hidden, children }) {
  * the top bar and ends in a wide curve, with the greeting and four numbers. Below it, no
  * cards: Today (tick tasks off), Habits as chips (tap to add 1), Coming up and You.
  */
-function PhoneHome({ f, hp, dp, pp, tp, reading, study, course, needs = 0, name, now, today, onNavigate, onToggle, onEdit, onLogHabit, onGoToSettings, balancesDue, cardDue }) {
+function PhoneHome({ f, hp, dp, pp, tp, reading, study, course, needs = 0, name, now, today, onNavigate, onToggle, onEdit, onLogHabit, onGoToSettings, balancesDue, cardDue, reviewReady }) {
   const hidden = useFolds(PHONE_HIDDEN_KEY, [])
   const [editing, setEditing] = useState(false)
   const t = f.tasks
   const h = f.habits
-  const coming = phoneComingUp(dp, pp, tp, balancesDue, cardDue)
+  const coming = phoneComingUp(dp, pp, tp, balancesDue, cardDue, reviewReady)
   const stats = [
     ['left today', t.left, 'life-stat-left'],
     ['done this week', f.doneWeek, 'life-stat-week'],

@@ -10,6 +10,7 @@ import { BookIcon, StudyIcon, CardIcon, ChecklistIcon, RecipeIcon, FlagIcon, Arc
 // Step 85: Paychecks under Money, after Bills.
 // Step 100: "Which card?" under Money, after Paychecks.
 // Step 102: Transactions under Money, after Budget.
+// Step 134: Year in review under Life, after Learning.
 export const GROUPS = [
   {
     title: 'Money',
@@ -46,6 +47,7 @@ export const GROUPS = [
       { id: 'books', label: 'Books', Icon: BookIcon },
       { id: 'recipes', label: 'Recipes', Icon: RecipeIcon },
       { id: 'learning', label: 'Learning', Icon: StudyIcon },
+      { id: 'review', label: 'Year in review', Icon: StarDateIcon },
       { id: 'settings', label: 'Settings', Icon: GearIcon },
     ],
   },

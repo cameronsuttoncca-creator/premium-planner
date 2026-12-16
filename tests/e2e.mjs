@@ -322,7 +322,7 @@ await step('Delete from inside the edit form', async () => {
 const HUB_FOR = {
   'Financial Dashboard': 'Money', Budget: 'Money', Bills: 'Money', Paychecks: 'Money', 'Which card?': 'Money', Transactions: 'Money', 'Financial Calendar': 'Money', 'Other Financials': 'Money', 'Monthly Report': 'Money',
   Today: 'Planner', Upcoming: 'Planner', Planner: 'Planner', 'Habits & Routines': 'Planner', 'Important Dates': 'Planner', Completed: 'Planner', Notes: 'Planner',
-  Health: 'Life', Travel: 'Life', 'Bucket List': 'Life', Books: 'Life', Recipes: 'Life', Learning: 'Life', Settings: 'Life',
+  Health: 'Life', Travel: 'Life', 'Bucket List': 'Life', Books: 'Life', Recipes: 'Life', Learning: 'Life', 'Year in review': 'Life', Settings: 'Life',
 }
 async function phoneGo(pg, label) {
   const hub = HUB_FOR[label]
@@ -1500,7 +1500,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByRole('heading', { name: 'Habits & Routines', level: 1 }).waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 33)
+  assert.equal((await stored()).version, 34)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -3151,7 +3151,7 @@ await step('Travel: finishing a trip with its final cost moves it to Past and sh
 })
 
 await step('Bucket List (its own page under Life): add goals, tick one done (records today), and the numbers update', async () => {
-  assert.deepEqual(await page.getByRole('group', { name: 'Life' }).locator('.nav-item').allTextContents(), ['Health', 'Travel', 'Bucket List', 'Books', 'Recipes', 'Learning', 'Settings'])
+  assert.deepEqual(await page.getByRole('group', { name: 'Life' }).locator('.nav-item').allTextContents(), ['Health', 'Travel', 'Bucket List', 'Books', 'Recipes', 'Learning', 'Year in review', 'Settings'])
   assert.deepEqual(await page.locator('.finance-tabs button').allTextContents(), ['Trips', 'Journal', 'Experiences', 'Places'], 'Travel no longer has a bucket list tab')
   await goTo('Bucket List')
   await page.getByRole('heading', { name: 'Bucket List', level: 1 }).waitFor()
@@ -6359,7 +6359,7 @@ await step('Phone: the Planner, Money and Life hubs list every page; projects ar
   await tab('Money').click()
   assert.deepEqual(await rows(), ['Budget', 'Transactions', 'Bills', 'Paychecks', 'Which card?', 'Financial Calendar', 'Other Financials', 'Monthly Report'], 'no Financial Dashboard on a phone (Step 98)')
   await tab('Life').click()
-  assert.deepEqual(await rows(), ['Health', 'Travel', 'Bucket List', 'Books', 'Recipes', 'Learning', 'Settings'])
+  assert.deepEqual(await rows(), ['Health', 'Travel', 'Bucket List', 'Books', 'Recipes', 'Learning', 'Year in review', 'Settings'])
   await mobile.screenshot({ path: `${OUT}/70-phone-hub-life.png` })
   const h = await mobile.locator('.hub').evaluate((el) => el.getBoundingClientRect().bottom)
   assert.ok(h < 844 - 60, `the Life hub fits on one screen (ends at ${h})`)
@@ -7106,7 +7106,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 33)
+  assert.equal((await stored()).version, 34)
 
   await goTo('Recipes')
   await page.getByRole('heading', { name: 'Recipes', level: 1 }).waitFor()
@@ -7312,7 +7312,7 @@ await step('Learning center (Step 110): 21 subjects in the index, disciplines an
 
   // Saved as data version 29.
   const saved = await stored()
-  assert.equal(saved.version, 33)
+  assert.equal(saved.version, 34)
   assert.equal(saved.learning.topics.length, 1)
   assert.equal(saved.learning.sessions.length, 2)
 
@@ -7430,7 +7430,7 @@ await step('Learning library and notes (Step 111): a textbook with chapters, log
 
   // Saved as version 29 with the source, reading and note.
   const saved = await stored()
-  assert.equal(saved.version, 33)
+  assert.equal(saved.version, 34)
   assert.equal(saved.learning.sources.length, 1)
   assert.equal(saved.learning.sources[0].currentPage, 150)
   assert.equal(saved.learning.readingLog.length, 1)
@@ -7554,7 +7554,7 @@ await step('Flashcards (Step 112): basic and cloze cards, cards from notes, Anki
   await cf.getByRole('button', { name: 'Save' }).click()
   await cf.waitFor({ state: 'detached' })
   saved = await stored()
-  assert.equal(saved.version, 33)
+  assert.equal(saved.version, 34)
   assert.equal(saved.learning.cards.find((c) => c.front === 'Test imp one').back, 'uno!')
 
   // Phone: the Cards tab, decks as rows, no sideways scrolling.
@@ -7685,7 +7685,7 @@ await step('Exams (Step 113): four question types, build and save an exam, take 
   await qf.getByRole('button', { name: 'Save', exact: true }).click()
   await qf.waitFor({ state: 'detached' })
   saved = await stored()
-  assert.equal(saved.version, 33)
+  assert.equal(saved.version, 34)
   assert.equal(saved.learning.results.length, 2)
 
   // Phone: the Exams tab, rows not tables, no sideways scrolling.
@@ -7846,7 +7846,7 @@ await step('Picture flashcards (Step 133): a diagram with labelled boxes (full p
   await cf.getByRole('button', { name: 'Add 2 cards' }).click()
   await cf.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 33)
+  assert.equal(saved.version, 34)
   const dg = saved.learning.cards.filter((c) => c.type === 'diagram')
   assert.equal(dg.length, 2)
   assert.equal(new Set(dg.map((c) => c.group)).size, 1)
@@ -8017,7 +8017,7 @@ await step('Timelines & trees (Step 132): a timeline with eras and events (ruler
   const list = page.getByTestId('timeline-list')
   assert.match(await list.innerText(), /Test early age[\s\S]*c\. 1450 BCE[\s\S]*Test palace built[\s\S]*1250–1180 BCE[\s\S]*Test long war[\s\S]*Test late age[\s\S]*490 BCE[\s\S]*Test battle/)
   let saved = await stored()
-  assert.equal(saved.version, 33)
+  assert.equal(saved.version, 34)
   const tl = saved.learning.timelines[0]
   assert.equal(tl.events.find((e) => e.title === 'Test battle').year, -490)
   assert.equal(tl.events.find((e) => e.title === 'Test palace built').approx, true)
@@ -8369,6 +8369,77 @@ await step('+ New menu (Step 83): seven choices; each opens its page with the ad
   await page.getByRole('dialog').getByRole('heading', { name: 'New bill' }).waitFor()
   await page.keyboard.press('Escape')
   await deskAgain()
+  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+})
+
+await step('Year in review (Step 134): six numbers from your data, area cards, a saved reflection, the Home line, phone rows', async () => {
+  await deskAgain()
+  const now = new Date()
+  const year = now.getFullYear()
+  await goTo('Year in review')
+  await page.getByRole('heading', { name: `Your ${year} in review`, level: 1 }).waitFor()
+
+  // The six numbers come from what the app holds: tasks done this year match the saved tasks.
+  const data = await stored()
+  const doneThisYear = data.tasks.filter((t) => t.completed && t.completedAt && new Date(t.completedAt).getFullYear() === year).length
+  const band = page.getByTestId('yr-band')
+  assert.equal(await band.locator('[data-testid^="yr-six-"]').count(), 6)
+  assert.equal((await page.getByTestId('yr-six-tasks').locator('dd').innerText()).replace(/,/g, ''), String(doneThisYear))
+  const booksThisYear = data.books.items.filter((b) => b.status === 'finished' && b.finishedOn?.startsWith(String(year))).length
+  assert.equal(await page.getByTestId('yr-six-books').locator('dd').innerText(), String(booksThisYear))
+  for (const id of ['money', 'planner', 'travel', 'growth']) await page.getByTestId(`yr-card-${id}`).waitFor()
+  assert.match(await page.getByTestId('yr-card-planner').innerText(), /tasks done/)
+
+  // Your reflection saves as you type and is kept with the year.
+  await page.getByRole('button', { name: 'Edit reflection' }).click()
+  const hi = page.getByRole('textbox', { name: `Highlights for ${year}` })
+  await hi.fill('Test highlight: learned to plan ahead')
+  await page.getByRole('textbox', { name: `Goals for next year for ${year}` }).fill('Test goal: read more')
+  await page.waitForFunction((y) => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).yearReviews?.[y]?.goals === 'Test goal: read more', String(year))
+  const saved = await stored()
+  assert.equal(saved.version, 34)
+  assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
+  await page.screenshot({ path: `${OUT}/134-year-in-review.png`, fullPage: true })
+
+  // Last year is in the year list when there's anything from it; switching shows its own empty reflection.
+  const years = await page.getByTestId('yr-year').locator('option').allInnerTexts()
+  assert.equal(years[0], String(year))
+  if (years.length > 1) {
+    await page.getByTestId('yr-year').selectOption(years[1])
+    await page.getByRole('heading', { name: `Your ${years[1]} in review`, level: 1 }).waitFor()
+    assert.equal(await page.getByRole('textbox', { name: `Highlights for ${years[1]}` }).inputValue(), '')
+    await page.getByTestId('yr-year').selectOption(String(year))
+  }
+  assert.equal(await hi.inputValue(), 'Test highlight: learned to plan ahead')
+
+  // From Dec 15 to Jan 15, Home says the review is ready and links to it.
+  const md = `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  if (md >= '12-15' || md <= '01-15') {
+    await page.locator('.nav-item', { hasText: 'Dashboard' }).first().click()
+    const line = page.getByTestId('home-year-review')
+    await line.waitFor()
+    await line.click()
+    await page.getByRole('heading', { name: /in review$/, level: 1 }).waitFor()
+  }
+
+  // Phone: a curved band with four numbers, and a row per area that opens it.
+  await page.setViewportSize({ width: 390, height: 844 })
+  try {
+    await phoneGo(page, 'Year in review')
+    await page.getByTestId('yr-band').waitFor()
+    assert.equal(await page.getByTestId('yr-band').locator('[data-testid^="yr-six-"]').count(), 4)
+    await page.getByTestId('yr-row-planner').click()
+    const sheet = page.getByRole('dialog', { name: `Planner & habits · ${year}` })
+    await sheet.waitFor()
+    assert.match(await sheet.innerText(), /tasks done/)
+    await page.screenshot({ path: `${OUT}/134-year-in-review-phone.png` })
+    await page.keyboard.press('Escape')
+    await page.getByTestId('yr-row-reflection').click()
+    assert.equal(await page.getByRole('textbox', { name: `Highlights for ${year}` }).inputValue(), 'Test highlight: learned to plan ahead')
+    await page.keyboard.press('Escape')
+  } finally {
+    await deskAgain()
+  }
   await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
 })
 

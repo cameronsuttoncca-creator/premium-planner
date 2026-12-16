@@ -17,6 +17,9 @@ import { ConfirmDialog } from './components/Modal'
 import { ProjectForm, ProjectView } from './components/Projects'
 import { DashboardView } from './components/Dashboard'
 import { LifeDashboard } from './components/LifeDashboard'
+import { YearReviewView } from './components/YearReview'
+import { formatMoney } from './lib/money'
+import { reviewReadyYear, reviewYear } from './lib/yearReview'
 import { SearchView } from './components/Search'
 import { TransactionForm, TransactionsView } from './components/MoneyEntry'
 import { balancesAge, needsCheckIn } from './lib/accountsApp'
@@ -423,6 +426,15 @@ export default function App() {
                 const r = rotatingReminders((moneyBudget?.overview?.cards ?? []).map((c) => c.card), data.cardRewards ?? { cards: {} }, today).find((x) => x.kind === 'activate' || x.soon)
                 return r ? { label: `${r.kind === 'enter' ? 'Set up' : 'Activate'} ${r.card} 5%`, value: quarterMonths(r.quarter) } : null
               })()}
+              reviewReady={(() => {
+                // Step 134: from Dec 15 to Jan 15, Home says the year in review is ready.
+                const y = reviewReadyYear(today)
+                if (!y) return null
+                const r = reviewYear(data, y, today)
+                if (!r.has) return null
+                const bits = [r.money.has ? `${formatMoney(r.money.kept, { whole: true })} kept` : null, `${r.planner.tasksDone} ${r.planner.tasksDone === 1 ? 'task' : 'tasks'}`, `${r.growth.booksFinished} ${r.growth.booksFinished === 1 ? 'book' : 'books'}`]
+                return { year: y, line: bits.filter(Boolean).join(' · ') }
+              })()}
               name={data.settings.name}
               now={now}
               onNavigate={selectView}
@@ -627,6 +639,7 @@ export default function App() {
               actions={{ add: planner.addBook, edit: planner.editBook, remove: planner.deleteBook, setGoal: planner.setBookGoal }}
             />
           )}
+          {shownView === 'review' && <YearReviewView data={data} now={now} today={today} update={planner.updateYearReviews} />}
           {shownView === 'learning' && (
             <LearningView key={`${addKey('learning')}-${learningTarget?.n ?? 0}`} target={learningTarget} learning={data.learning} now={now} update={planner.updateLearning} />
           )}

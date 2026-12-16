@@ -1,6 +1,7 @@
 // Saving and loading data in the browser's built-in storage ("localStorage"),
 // plus turning data into a backup file and back.
 
+import { normalizeYearReviews } from './yearReview'
 import { bigStore } from './bigStore'
 import { normalizeDashLayout } from './dashLayout'
 import { normalizeTask } from './tasks'
@@ -42,7 +43,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 31 = Travel Log: the places you've been (stops) and your experiences, on Travel (Step 131).
 // 32 = Learning center: timelines (eras, events) and family trees on a subject (Step 132).
 // 33 = Learning center: picture and diagram flashcards, picture blocks in study notes (learning.images, Step 133).
-export const SCHEMA_VERSION = 33
+// 34 = Year in review: your reflection for each year (yearReviews, Step 134).
+export const SCHEMA_VERSION = 34
 
 /** The colour looks you can pick in Settings. Older data gets the default. */
 export const LOOKS = ['wealth', 'navy']
@@ -69,6 +71,7 @@ export function emptyData() {
     health: normalizeHealth(null),
     travel: normalizeTravel(null),
     dashboard: null,
+    yearReviews: {},
   }
 }
 
@@ -183,6 +186,7 @@ export function normalizeData(raw) {
     travel: normalizeTravel(raw.travel),
     // Desktop Dashboard layout (version 12; null = the starting layout). Version 13: tile heights and Line up rows.
     dashboard: normalizeDashLayout(raw.dashboard),
+    yearReviews: normalizeYearReviews(raw.yearReviews),
   }
 }
 

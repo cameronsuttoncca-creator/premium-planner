@@ -44,6 +44,7 @@ export const HUB_OF = {
   books: 'life',
   recipes: 'life',
   learning: 'life',
+  review: 'life',
   settings: 'life',
 }
 
@@ -207,6 +208,7 @@ export function lifeHub({ health, travel, books, recipes, learning }, today, { s
     },
     { id: 'recipes', sub: favs ? `${favs} favourites` : recipeCount ? 'Your cookbook' : 'Add or import recipes', value: recipeCount ? String(recipeCount) : null },
     learningRow(learning, now),
+    { id: 'review', sub: `Your ${today.slice(0, 4)} so far`, value: null },
   ]
   return { summary: null, rows, settings: { id: 'settings', sub: syncOn ? 'Sync on · backup & import' : 'Backup, import & sync' } }
 }

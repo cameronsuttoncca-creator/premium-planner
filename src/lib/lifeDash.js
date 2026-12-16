@@ -193,8 +193,10 @@ export function phoneBandLine(f) {
  * as one line, and the next trip. Each row says which page it opens. Past dates that are
  * still open come back separately as `passed`, shown as a red line at the top.
  */
-export function phoneComingUp(dp, pp, tp, balancesDue = null, cardDue = null) {
+export function phoneComingUp(dp, pp, tp, balancesDue = null, cardDue = null, reviewReady = null) {
   const rows = []
+  // Step 134: from Dec 15 to Jan 15, the year in review is ready.
+  if (reviewReady) rows.push({ id: 'year-review', label: `Your ${reviewReady.year} in review is ready`, value: reviewReady.line, view: 'review', tone: 'gold' })
   // Step 103: when money is kept in the app and balances are over 30 days old.
   if (balancesDue) rows.push({ id: 'balances', label: 'Check in your balances', value: balancesDue.age == null ? 'Not done yet' : `${balancesDue.age} days old`, view: 'finance:accounts', tone: 'gold' })
   if (cardDue) rows.push({ id: 'card-5', label: cardDue.label, value: cardDue.value, view: 'whichcard', tone: 'gold' })
