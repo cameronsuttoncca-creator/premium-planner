@@ -335,7 +335,10 @@ async function reloadToToday() {
   await page.reload()
   await page.locator('.nav-item', { hasText: 'Today' }).click()
 }
-const goTo = (name) => page.locator('.nav-item', { hasText: name }).click()
+const goTo = async (name) => {
+  await page.locator('.nav-item', { hasText: name }).click()
+  await page.locator('.page-loading').waitFor({ state: 'detached' }) // Step 123: pages load on demand
+}
 // Step 120: Settings shows one section at a time; this opens Settings on a section.
 const openSettings = async (section, on = page) => {
   await on.locator('.nav-item', { hasText: 'Settings' }).click()
@@ -1280,6 +1283,27 @@ await step('Search (Step 122): needs 3 letters, remembers recent searches, and t
   await searchBox().fill('')
 })
 
+await step('Pop-ups (Step 123): Tab and Shift+Tab stay inside the window, and closing it puts the focus back', async () => {
+  const add = page.getByRole('button', { name: 'Add task' }).first()
+  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  await add.focus()
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog')
+  await dialog.waitFor()
+  const inside = () => page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]')))
+  for (let i = 0; i < 25; i++) {
+    await page.keyboard.press('Tab')
+    assert.ok(await inside(), `Tab ${i + 1} left the pop-up`)
+  }
+  for (let i = 0; i < 5; i++) {
+    await page.keyboard.press('Shift+Tab')
+    assert.ok(await inside(), `Shift+Tab ${i + 1} left the pop-up`)
+  }
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'detached' })
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), 'Add task', 'focus goes back to the button that opened it')
+})
+
 await step('Search: "/" types normally inside the task form', async () => {
   await page.locator('.nav-item', { hasText: 'Today' }).click()
   await page.getByRole('button', { name: 'Add task' }).first().click()
@@ -1455,7 +1479,7 @@ await step('Categories: changes are saved after reload', async () => {
 })
 
 // ---------- Habits & routines ----------
-const goHabits = () => page.locator('.nav-item', { hasText: 'Habits & Routines' }).click()
+const goHabits = () => goTo('Habits & Routines')
 const habitCard = (name) => page.getByTestId('habit').filter({ has: page.getByRole('heading', { name, exact: true }) })
 const routineCard = (name) => page.getByTestId('routine').filter({ has: page.getByRole('heading', { name, exact: true }) })
 // The week sheet (Step 73): a square per day; tapping one opens a panel for that day.
@@ -1472,7 +1496,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByRole('heading', { name: 'Habits & Routines', level: 1 }).waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 29)
+  assert.equal((await stored()).version, 30)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -6127,7 +6151,8 @@ await step('Phone: the round + button opens a short form in a panel that slides 
   await fab.click()
   const dialog = mobile.getByRole('dialog')
   await mobile.waitForTimeout(250) // let it finish sliding up
-  assert.equal(await mobile.evaluate(() => document.activeElement?.tagName), 'BUTTON', 'no box is typed into yet, so the keyboard stays away')
+  // Step 123: the panel itself has the focus (so the keyboard stays inside it), but no box is typed into yet.
+  assert.ok(!['INPUT', 'TEXTAREA', 'SELECT'].includes(await mobile.evaluate(() => document.activeElement?.tagName)), 'no box is typed into yet, so the keyboard stays away')
   const box = await dialog.boundingBox()
   const [vw, vh] = await mobile.evaluate(() => [innerWidth, innerHeight])
   assert.ok(box.width >= vw - 1, 'full width')
@@ -6752,7 +6777,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 29)
+  assert.equal((await stored()).version, 30)
 
   await goTo('Recipes')
   await page.getByRole('heading', { name: 'Recipes', level: 1 }).waitFor()
@@ -6958,7 +6983,7 @@ await step('Learning center (Step 110): 21 subjects in the index, disciplines an
 
   // Saved as data version 29.
   const saved = await stored()
-  assert.equal(saved.version, 29)
+  assert.equal(saved.version, 30)
   assert.equal(saved.learning.topics.length, 1)
   assert.equal(saved.learning.sessions.length, 2)
 
@@ -7076,7 +7101,7 @@ await step('Learning library and notes (Step 111): a textbook with chapters, log
 
   // Saved as version 29 with the source, reading and note.
   const saved = await stored()
-  assert.equal(saved.version, 29)
+  assert.equal(saved.version, 30)
   assert.equal(saved.learning.sources.length, 1)
   assert.equal(saved.learning.sources[0].currentPage, 150)
   assert.equal(saved.learning.readingLog.length, 1)
@@ -7200,7 +7225,7 @@ await step('Flashcards (Step 112): basic and cloze cards, cards from notes, Anki
   await cf.getByRole('button', { name: 'Save' }).click()
   await cf.waitFor({ state: 'detached' })
   saved = await stored()
-  assert.equal(saved.version, 29)
+  assert.equal(saved.version, 30)
   assert.equal(saved.learning.cards.find((c) => c.front === 'Test imp one').back, 'uno!')
 
   // Phone: the Cards tab, decks as rows, no sideways scrolling.
@@ -7331,7 +7356,7 @@ await step('Exams (Step 113): four question types, build and save an exam, take 
   await qf.getByRole('button', { name: 'Save', exact: true }).click()
   await qf.waitFor({ state: 'detached' })
   saved = await stored()
-  assert.equal(saved.version, 29)
+  assert.equal(saved.version, 30)
   assert.equal(saved.learning.results.length, 2)
 
   // Phone: the Exams tab, rows not tables, no sideways scrolling.

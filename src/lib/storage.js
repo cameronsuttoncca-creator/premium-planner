@@ -15,7 +15,6 @@ import { normalizeTravel } from './travel'
 import { normalizeNote } from './notes'
 import { normalizeBooks } from './books'
 import { normalizeRecipes } from './recipes'
-import { normalizeStudy } from './study'
 import { normalizeLearning } from './learning'
 import { normalizeCardRewards } from './cardRewards'
 import { normalizePaychecks } from './paychecks'
@@ -36,7 +35,9 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 27 = Learning center Stage 3: reading library (sources, chapters, reading log) and study notes (Step 111).
 // 28 = Learning center Stage 4a: flashcards with spaced repetition (Step 112).
 // 29 = Learning center Stage 4b: question bank, saved exams, attempts and results (Step 113).
-export const SCHEMA_VERSION = 29
+// 30 = the old Study page's data is dropped; the Learning center replaced it (Step 123). The copy
+//      saved before the upgrade still holds it.
+export const SCHEMA_VERSION = 30
 
 /** The colour looks you can pick in Settings. Older data gets the default. */
 export const LOOKS = ['wealth', 'navy']
@@ -57,7 +58,6 @@ export function emptyData() {
     notes: [],
     books: normalizeBooks(null),
     recipes: normalizeRecipes(null),
-    study: normalizeStudy(null),
     learning: normalizeLearning(null),
     cardRewards: normalizeCardRewards(null),
     paychecks: normalizePaychecks(null),
@@ -168,8 +168,6 @@ export function normalizeData(raw) {
     // Books (version 17; older data starts with an empty reading list and no goals).
     books: normalizeBooks(raw.books),
     recipes: normalizeRecipes(raw.recipes),
-    // Study (version 25; older data starts with your eight subjects and no cards).
-    study: normalizeStudy(raw.study),
     learning: normalizeLearning(raw.learning),
     cardRewards: normalizeCardRewards(raw.cardRewards),
     paychecks: normalizePaychecks(raw.paychecks),

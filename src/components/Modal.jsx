@@ -7,8 +7,54 @@ import { CloseIcon } from './Icons'
 // On a phone, pop-ups are panels that slide up from the bottom. Forms (`sheet`, the default) keep
 // Save / Cancel in a bar under the title; small questions (`sheet={false}`) don't.
 // Swiping down on the title closes the panel.
+// Step 123 (audit T5): the keyboard stays inside the pop-up. Focus moves into it when it opens
+// (unless a field already took it), Tab and Shift+Tab wrap around inside it, and when it closes
+// the focus goes back to whatever opened it.
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]'
+
 export function Modal({ title, onClose, children, width = 520, labelledBy = 'modal-title', sheet = true }) {
   const swipeFrom = useRef(null)
+  const box = useRef(null)
+  // Where the focus was when the pop-up opened, noted while it's first drawn (before any field
+  // inside it takes the focus with autoFocus).
+  const openerRef = useRef(undefined)
+  if (openerRef.current === undefined) openerRef.current = typeof document === 'undefined' ? null : document.activeElement
+  useEffect(() => {
+    const opener = openerRef.current
+    const dialog = box.current
+    // Wait a frame so fields with autoFocus (or focus set by the page) go first.
+    const raf = requestAnimationFrame(() => {
+      if (dialog && !dialog.contains(document.activeElement)) dialog.focus({ preventScroll: true })
+    })
+    const onTab = (e) => {
+      if (e.key !== 'Tab' || !dialog) return
+      // Only the top-most pop-up keeps the keyboard.
+      const all = document.querySelectorAll('.modal[role="dialog"]')
+      if (all[all.length - 1] !== dialog) return
+      const items = [...dialog.querySelectorAll(FOCUSABLE)].filter((el) => el.offsetParent !== null || el === document.activeElement)
+      if (!items.length) {
+        e.preventDefault()
+        dialog.focus()
+        return
+      }
+      const first = items[0]
+      const last = items[items.length - 1]
+      const here = document.activeElement
+      if (e.shiftKey && (here === first || here === dialog || !dialog.contains(here))) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && (here === last || !dialog.contains(here))) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
+    document.addEventListener('keydown', onTab)
+    return () => {
+      cancelAnimationFrame(raf)
+      document.removeEventListener('keydown', onTab)
+      if (opener instanceof HTMLElement && opener !== document.body && document.contains(opener) && !dialog?.contains(opener)) opener.focus({ preventScroll: true })
+    }
+  }, [])
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === 'Escape') onClose()
@@ -24,7 +70,7 @@ export function Modal({ title, onClose, children, width = 520, labelledBy = 'mod
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <div className={`modal ${sheet ? 'is-sheet' : ''}`} role="dialog" aria-modal="true" aria-labelledby={labelledBy} style={{ maxWidth: width }}>
+      <div ref={box} tabIndex={-1} className={`modal ${sheet ? 'is-sheet' : ''}`} role="dialog" aria-modal="true" aria-labelledby={labelledBy} style={{ maxWidth: width }}>
         <div
           className="modal-header"
           onTouchStart={(e) => (swipeFrom.current = e.touches[0].clientY)}

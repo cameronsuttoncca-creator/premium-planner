@@ -28485,3 +28485,14 @@ input.lc-nb-h3 {
   color: #fff;
   border-color: var(--sidebar);
 }
+
+/* Step 123: the pop-up itself takes focus when it opens; no outline box around the whole window. */
+.modal:focus {
+  outline: none;
+}
+
+/* Step 123: shown for a moment while a page loads the first time. */
+.page-loading {
+  padding: 32px;
+  color: var(--text-muted);
+}

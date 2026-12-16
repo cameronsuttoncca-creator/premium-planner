@@ -6,6 +6,7 @@ import {
   formatSize,
   keepImportCopy,
   loadData,
+  normalizeData,
   readImportCopy,
   saveData,
   storageUsage,
@@ -106,3 +107,11 @@ describe("Step 121: keeping storage tidy", () => {
     expect(keepImportCopy("Books", data, fakeStorage(5))).toBe(false);
   });
 });
+
+describe('old Study data (Step 123)', () => {
+  it('is dropped when data is cleaned; the Learning center replaced it', () => {
+    const d = normalizeData({ version: 29, tasks: [], study: { subjects: [{ id: 's', name: 'Old' }], decks: [], cards: [] } })
+    expect(d.study).toBeUndefined()
+    expect(d.version).toBe(30)
+  })
+})

@@ -23,7 +23,6 @@ import * as travelRules from '../lib/travel'
 import * as noteRules from '../lib/notes'
 import * as bookRules from '../lib/books'
 import * as recipeRules from '../lib/recipes'
-import { normalizeStudy } from '../lib/study'
 import { normalizeLearning } from '../lib/learning'
 import * as cardRules from '../lib/cardRewards'
 import * as payRules from '../lib/paychecks'
@@ -292,10 +291,9 @@ export function usePlannerData() {
     [updateBooks],
   )
 
-  // ---------- Study (Step 109) ----------
-  // The Study page changes its data with the helpers in lib/study.js through this one function.
+  // ---------- Learning center (Steps 110-119) ----------
+  // The Learning center changes its data with the helpers in lib/learning*.js through this one function.
   const updateLearning = useCallback((fn) => setData((d) => ({ ...d, learning: fn(d.learning ?? normalizeLearning(null)) })), [])
-  const updateStudy = useCallback((fn) => setData((d) => ({ ...d, study: fn(d.study ?? normalizeStudy(null)) })), [])
 
   // ---------- Recipes (Step 91) ----------
   // Step 100: "Which card?" rates and this quarter's 5% categories (saved in the app only).
@@ -707,7 +705,6 @@ export function usePlannerData() {
     removeVisitedCountry,
     importTravel,
     importBooks,
-    updateStudy,
     updateLearning,
     addRecipe,
     setCardRates,

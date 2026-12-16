@@ -1,7 +1,7 @@
 // The top-level app: puts the sidebar, the current screen, and pop-ups together.
 
 import { trackerNames } from './lib/paychecks'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePlannerData } from './hooks/usePlannerData'
 import { useNow } from './hooks/useNow'
 import { todayKey } from './lib/dates'
@@ -10,21 +10,13 @@ import { countTodayRemaining, getUpcomingGroups } from './lib/tasks'
 import { countOpenInProject, splitProjects } from './lib/projects'
 import { SearchBox, Sidebar } from './components/Sidebar'
 import { NewMenu } from './components/NewMenu'
-import { BooksView } from './components/Books'
-import { RecipesView } from './components/Recipes'
-import { LearningView } from './components/Learning'
 import { CompletedView, TodayView, UpcomingView, SettingsView } from './components/Views'
 import { TaskForm } from './components/TaskForm'
 import { ConfirmDialog } from './components/Modal'
 import { ProjectForm, ProjectView } from './components/Projects'
-import { PlannerView } from './components/Planner'
 import { DashboardView } from './components/Dashboard'
 import { LifeDashboard } from './components/LifeDashboard'
 import { SearchView } from './components/Search'
-import { HabitsView } from './components/Habits'
-import { BillsView } from './components/Bills'
-import { PaychecksView } from './components/Paychecks'
-import { WhichCardView } from './components/WhichCard'
 import { TransactionForm, TransactionsView } from './components/MoneyEntry'
 import { balancesAge, needsCheckIn } from './lib/accountsApp'
 import { quarterMonths, rotatingReminders } from './lib/cardRewards'
@@ -34,12 +26,7 @@ import { PageSafety } from './components/PageSafety'
 import { downloadFile } from './lib/download'
 import { toBackupText } from './lib/storage'
 import { useDriveBackup } from './hooks/useDriveBackup'
-import { ImportantDatesView } from './components/ImportantDates'
-import { NotesView } from './components/Notes'
-import { HealthView, WorkoutSettingsCard } from './components/Health'
-import { BucketListView, TravelView } from './components/Travel'
 import { remindersFor } from './lib/importantDates'
-import { BudgetView } from './components/Budget'
 import { CategoryFilter } from './components/Filters'
 import { matchesCategory } from './lib/search'
 import { CategoriesContext } from './hooks/useCategories'
@@ -48,13 +35,52 @@ import { useGoogleAuth } from './hooks/useGoogleAuth'
 import { useSheets } from './hooks/useSheets'
 import { SyncCard, SyncChoiceDialog, SyncPhoneButton, SyncStatus } from './components/Sync'
 import { InstallCard, UpdateNotice } from './components/Install'
-import { FinanceView } from './components/Finance'
-import { FinancialCalendarView } from './components/FinancialCalendar'
-import { ReportView } from './components/Report'
 import { TabBar, TopBar } from './components/TabBar'
 import { Hub } from './components/Hub'
 import { useAppInstall } from './hooks/useAppInstall'
 import { warmUpCalendar } from './hooks/useGoogleCalendar'
+
+// Step 123 (audit T1): bigger pages load the first time you open them, so the app starts faster.
+// Once a page's file has arrived it draws straight away (no "Loading…"); each page on screen keeps
+// the version it started with, so nothing you're typing is lost when the file arrives.
+const LAZY_PAGES = []
+function lazyPage(load, name) {
+  let ready = null
+  const fetchIt = () =>
+    load().then(
+      (m) => (ready = m[name]),
+      () => null,
+    )
+  LAZY_PAGES.push(fetchIt)
+  const Waiting = lazy(() => load().then((m) => ({ default: (ready = m[name]) })))
+  function Page(props) {
+    const [Shown] = useState(() => ready ?? Waiting)
+    return <Shown {...props} />
+  }
+  Page.displayName = name
+  return Page
+}
+const BooksView = lazyPage(() => import('./components/Books'), 'BooksView')
+const RecipesView = lazyPage(() => import('./components/Recipes'), 'RecipesView')
+const LearningView = lazyPage(() => import('./components/Learning'), 'LearningView')
+const PlannerView = lazyPage(() => import('./components/Planner'), 'PlannerView')
+const HabitsView = lazyPage(() => import('./components/Habits'), 'HabitsView')
+const BillsView = lazyPage(() => import('./components/Bills'), 'BillsView')
+const PaychecksView = lazyPage(() => import('./components/Paychecks'), 'PaychecksView')
+const WhichCardView = lazyPage(() => import('./components/WhichCard'), 'WhichCardView')
+const ImportantDatesView = lazyPage(() => import('./components/ImportantDates'), 'ImportantDatesView')
+const NotesView = lazyPage(() => import('./components/Notes'), 'NotesView')
+const HealthView = lazyPage(() => import('./components/Health'), 'HealthView')
+const WorkoutSettingsCard = lazyPage(() => import('./components/Health'), 'WorkoutSettingsCard')
+const BucketListView = lazyPage(() => import('./components/Travel'), 'BucketListView')
+const TravelView = lazyPage(() => import('./components/Travel'), 'TravelView')
+const BudgetView = lazyPage(() => import('./components/Budget'), 'BudgetView')
+const FinanceView = lazyPage(() => import('./components/Finance'), 'FinanceView')
+const FinancialCalendarView = lazyPage(() => import('./components/FinancialCalendar'), 'FinancialCalendarView')
+const ReportView = lazyPage(() => import('./components/Report'), 'ReportView')
+// A second after the app opens, the other pages are fetched quietly so opening one later is instant.
+if (typeof window !== 'undefined') window.setTimeout(() => LAZY_PAGES.forEach((load) => load()), 1000)
+
 
 export default function App() {
   const planner = usePlannerData()
@@ -360,6 +386,7 @@ export default function App() {
           )}
 
           <PageSafety key={shownView} onHome={shownView === 'home' ? null : () => selectView('home')}>
+          <Suspense fallback={<p className="page-loading" role="status">Loading…</p>}>
           {shownView.startsWith('hub:') && (
             <Hub
               hub={shownView.slice(4)}
@@ -759,6 +786,7 @@ export default function App() {
               }}
             />
           )}
+          </Suspense>
           </PageSafety>
         </main>
 
