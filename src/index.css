@@ -15,7 +15,7 @@
   /* Text */
   --text: #e8edf7;
   --text-muted: #9aa8c7;
-  --text-faint: #6b7a9c;
+  --text-faint: #8796b8; /* Step 122: readable (4.5:1) on cards */
 
   /* Accent (buttons, highlights) */
   --accent: #5b8cff;
@@ -8104,7 +8104,7 @@ input.habit-amount {
 
   --text: #14213d;
   --text-muted: #5f5a50;
-  --text-faint: #857f73;
+  --text-faint: #6f695e; /* Step 122: readable (4.5:1) on cream */
 
   --accent: #1d3461;
   --accent-hover: #2a4a85;
@@ -8151,7 +8151,7 @@ input.habit-amount {
   --border-strong: #3a4d75;
   --text: #f3ecdc;
   --text-muted: #b3bccd;
-  --text-faint: #8691a8;
+  --text-faint: #949fb5;
   --accent: #c9a66b;
   --accent-hover: #d8b97f;
   --accent-soft: rgba(201, 166, 107, 0.16);
@@ -28319,4 +28319,169 @@ input.lc-nb-h3 {
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
+}
+
+/* ---------- Step 122: + New grouped under Planner, Money and Life ---------- */
+.new-menu {
+  max-height: min(80vh, 640px);
+  overflow-y: auto;
+}
+.new-menu-heading {
+  margin: 8px 12px 2px;
+  color: var(--gold-text, var(--text-muted));
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.new-menu-group:first-of-type .new-menu-heading {
+  margin-top: 2px;
+}
+.new-menu-group + .new-menu-group {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+.new-menu .new-menu-item {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+/* Search: "Type at least 3 letters" and recent searches. */
+.search-recent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 16px;
+}
+.search-recent > span {
+  color: var(--text-faint);
+  font-size: 13px;
+  margin-right: 2px;
+}
+
+/* Step 122: a solid gold button (Save to Drive), readable on cream: navy words on gold. */
+.button-gold {
+  background: var(--gold, #b08d57);
+  border-color: var(--gold, #b08d57);
+  color: #14213d;
+  font-weight: 600;
+}
+.button-gold:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+.phone-wide-button + .phone-wide-button {
+  margin-top: 8px;
+}
+
+/* Step 122: Edit rates — the reset link on the left, the two buttons evenly on the right. */
+.which-rates-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.which-rates-actions .link-button {
+  margin-right: auto;
+}
+.which-rates-actions .button {
+  min-width: 140px;
+}
+@media (max-width: 760px) {
+  .which-rates-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .which-rates-actions .button {
+    min-width: 0;
+    width: 100%;
+  }
+  .which-rates-actions .link-button {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: center;
+    margin: 0;
+  }
+}
+
+/* Step 122: Savings is just each account and its balance (no fill bar). */
+.of-sv-list li {
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  gap: 14px;
+}
+.of-sv-badge {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--accent, #b08d57) 16%, transparent);
+  color: var(--accent, #b08d57);
+  font-weight: 700;
+}
+.of-sv-amount {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+}
+.of-sv-amount .of-sv-bal {
+  font-variant-numeric: tabular-nums;
+  font-size: 16px;
+}
+.of-sv-amount small {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* Step 122: the 5% calendar, Activated switch and reminders. */
+.which-quarter-next {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  color: rgba(255, 255, 255, 0.6);
+}
+.which-activated {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+}
+.which-activated input {
+  accent-color: var(--gold);
+}
+.which-reminder {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(212, 175, 55, 0.16);
+  color: var(--gold);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.which-quarter-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.which-qtab {
+  border: 1px solid var(--border);
+  background: var(--surface, #fff);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 8px 4px;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.which-qtab.is-on {
+  background: var(--sidebar);
+  color: #fff;
+  border-color: var(--sidebar);
 }

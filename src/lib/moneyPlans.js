@@ -449,6 +449,28 @@ export function simulatePayoff(order, start, maxMonths = 600) {
   return null
 }
 
+/**
+ * Payoff milestones like the spreadsheet's: each loan in the order it's paid off, and where its
+ * monthly payment rolls once it's gone (the next loan still open). The last one says Debt-free.
+ */
+export function payoffMilestones(order, run, start) {
+  if (!run) return []
+  const when = order.map((x, k) => ({ k, m: run.payoff[k] })).filter((x) => x.m != null)
+  when.sort((a, b) => a.m - b.m || a.k - b.k)
+  let rolled = 0
+  return when.map(({ k, m }, i) => {
+    rolled = cents(rolled + order[k].pay)
+    const next = when[i + 1]
+    return {
+      loan: order[k].a.name,
+      movesTo: next ? order[next.k].a.name : 'Debt-free',
+      when: monthText(addMonths(start, m - 1)),
+      amount: next ? rolled : null,
+      newPayment: next ? cents(rolled + order[next.k].pay) : null,
+    }
+  })
+}
+
 /** The Debt tab's numbers, in the same shape as the spreadsheet's Debt Payoff Planner. */
 export function debtFrom(budget, plans, today) {
   const start = today.slice(0, 7)
@@ -490,7 +512,7 @@ export function debtFrom(budget, plans, today) {
       projectionStarts: monthText(start),
     },
     debts,
-    milestones: [],
+    milestones: payoffMilestones(order, run, start),
     left: left.map((a) => ({ id: a.id, name: a.name })),
     missing,
     noPlan: order.length > 0 && !run,

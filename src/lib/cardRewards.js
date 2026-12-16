@@ -73,7 +73,28 @@ const cleanRate = (v) => {
   return Number.isFinite(n) && n >= 0 && n <= 100 ? Math.round(n * 100) / 100 : null
 }
 
-/** Saved "which card" data: { cards: { [card name, lower case]: { rates, quarter, rotating } }, checkedAt }. */
+/** The quarter after "2026-Q4" ("2027-Q1"). */
+export function nextQuarter(quarter) {
+  const y = Number(quarter.slice(0, 4))
+  const q = Number(quarter.slice(-1))
+  return q === 4 ? `${y + 1}-Q1` : `${y}-Q${q + 1}`
+}
+
+/** The first day of a quarter, "2027-01-01". */
+export function quarterStart(quarter) {
+  const q = Number(quarter.slice(-1))
+  return `${quarter.slice(0, 4)}-${String((q - 1) * 3 + 1).padStart(2, '0')}-01`
+}
+
+const QUARTER = /^\d{4}-Q[1-4]$/
+const cleanCats = (list) => (Array.isArray(list) ? [...new Set(list.filter((id) => CATEGORY_IDS.includes(id)))] : [])
+
+/**
+ * Saved "which card" data: { cards: { [card name, lower case]: { rates, byQuarter, activated } }, checkedAt }.
+ * Step 122: byQuarter holds the 5% categories for any quarter you've entered (so the year's calendar
+ * can be typed once and the app switches by itself); activated lists quarters you've activated.
+ * Older saves had one { quarter, rotating } pair, which becomes one byQuarter entry.
+ */
 export function normalizeCardRewards(raw) {
   const cards = {}
   if (raw && typeof raw.cards === 'object' && raw.cards) {
@@ -84,33 +105,71 @@ export function normalizeCardRewards(raw) {
         const r = cleanRate(c.rates?.[id])
         if (r !== null) rates[id] = r
       }
-      const quarter = typeof c.quarter === 'string' && /^\d{4}-Q[1-4]$/.test(c.quarter) ? c.quarter : null
-      const rotating = Array.isArray(c.rotating) ? [...new Set(c.rotating.filter((id) => CATEGORY_IDS.includes(id)))] : []
-      cards[key(name)] = { rates, quarter, rotating }
+      const byQuarter = {}
+      if (c.byQuarter && typeof c.byQuarter === 'object') {
+        for (const [q, list] of Object.entries(c.byQuarter)) if (QUARTER.test(q)) byQuarter[q] = cleanCats(list)
+      }
+      if (typeof c.quarter === 'string' && QUARTER.test(c.quarter) && !byQuarter[c.quarter]) byQuarter[c.quarter] = cleanCats(c.rotating)
+      const activated = Array.isArray(c.activated) ? [...new Set(c.activated.filter((q) => typeof q === 'string' && QUARTER.test(q)))].sort() : []
+      cards[key(name)] = { rates, byQuarter, activated }
     }
   }
   const checkedAt = typeof raw?.checkedAt === 'string' && /^\d{4}-\d{2}-\d{2}/.test(raw.checkedAt) ? raw.checkedAt.slice(0, 10) : null
   return { cards, checkedAt }
 }
 
+const blank = () => ({ rates: {}, byQuarter: {}, activated: [] })
+
 /** Sets a card's own rates (replacing earlier changes). Blank values go back to the standard rate. */
 export function setCardRates(saved, name, rates) {
-  const cur = saved.cards[key(name)] ?? { rates: {}, quarter: null, rotating: [] }
+  const cur = saved.cards[key(name)] ?? blank()
   return normalizeCardRewards({ ...saved, cards: { ...saved.cards, [key(name)]: { ...cur, rates } } })
 }
 
-/** Sets a rotating card's 5% categories for a quarter. */
+/** Sets a rotating card's 5% categories for a quarter (null clears that quarter). */
 export function setRotating(saved, name, quarter, categories) {
-  const cur = saved.cards[key(name)] ?? { rates: {}, quarter: null, rotating: [] }
-  return normalizeCardRewards({ ...saved, cards: { ...saved.cards, [key(name)]: { ...cur, quarter, rotating: categories } } })
+  const cur = saved.cards[key(name)] ?? blank()
+  const byQuarter = { ...cur.byQuarter }
+  if (categories == null) delete byQuarter[quarter]
+  else byQuarter[quarter] = categories
+  return normalizeCardRewards({ ...saved, cards: { ...saved.cards, [key(name)]: { ...cur, byQuarter } } })
+}
+
+/** Marks a quarter's 5% as activated (or not) on a card. */
+export function setActivated(saved, name, quarter, on) {
+  const cur = saved.cards[key(name)] ?? blank()
+  const activated = on ? [...cur.activated, quarter] : cur.activated.filter((q) => q !== quarter)
+  return normalizeCardRewards({ ...saved, cards: { ...saved.cards, [key(name)]: { ...cur, activated } } })
+}
+
+/**
+ * Reminders for rotating 5% cards: activate this quarter's if you haven't, and from two weeks before
+ * a new quarter, enter (if missing) and activate the next one. Newest-first is not needed: one per card.
+ */
+export function rotatingReminders(names, saved, today) {
+  const out = []
+  const q = currentQuarter(today)
+  const nq = nextQuarter(q)
+  const daysToNext = Math.round((new Date(`${quarterStart(nq)}T12:00:00`) - new Date(`${today}T12:00:00`)) / 86400000)
+  for (const name of names) {
+    if (!catalogueFor(name)?.rotating) continue
+    const mine = saved.cards[key(name)] ?? blank()
+    if (!mine.activated.includes(q)) out.push({ card: name, quarter: q, kind: mine.byQuarter[q] ? 'activate' : 'enter', soon: false })
+    else if (daysToNext <= 14) {
+      if (!mine.byQuarter[nq]) out.push({ card: name, quarter: nq, kind: 'enter', soon: true, days: daysToNext })
+      else if (!mine.activated.includes(nq)) out.push({ card: name, quarter: nq, kind: 'activate', soon: true, days: daysToNext })
+    }
+  }
+  return out
 }
 
 /** A card with everything the app needs: standard rates, your changes and this quarter's 5%. */
 export function cardInfo(name, saved, today) {
   const cat = catalogueFor(name)
-  const mine = saved.cards[key(name)] ?? { rates: {}, quarter: null, rotating: [] }
+  const mine = saved.cards[key(name)] ?? blank()
   const quarter = currentQuarter(today)
-  const rotatingNow = cat?.rotating && mine.quarter === quarter ? mine.rotating : []
+  const set = Boolean(cat?.rotating) && Array.isArray(mine.byQuarter[quarter])
+  const rotatingNow = set ? mine.byQuarter[quarter] : []
   const standard = (id) => cat?.rates[id] ?? cat?.rates.other ?? null
   const rates = {}
   const notes = {}
@@ -130,8 +189,10 @@ export function cardInfo(name, saved, today) {
     known: Boolean(cat),
     unit: cat?.unit ?? '%',
     rotating: Boolean(cat?.rotating),
-    rotatingSet: Boolean(cat?.rotating) && mine.quarter === quarter,
+    rotatingSet: set,
     rotatingNow,
+    byQuarter: mine.byQuarter,
+    activated: cat?.rotating ? mine.activated.includes(quarter) : false,
     rates,
     notes,
     changed: Object.keys(mine.rates).length > 0,

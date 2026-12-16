@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bestByCategory, cardInfo, catalogueFor, currentQuarter, normalizeCardRewards, quarterMonths, rateText, setCardRates, setRotating } from './cardRewards'
+import { bestByCategory, cardInfo, catalogueFor, currentQuarter, normalizeCardRewards, quarterMonths, rateText, setCardRates, setRotating, setActivated, rotatingReminders, nextQuarter, quarterStart } from './cardRewards'
 
 const TODAY = '2026-12-13'
 const empty = normalizeCardRewards(null)
@@ -30,7 +30,7 @@ describe('which card (Step 100)', () => {
 
   it('applies a rotating card\'s 5% only in the quarter it was set for', () => {
     const saved = setRotating(empty, 'Discover it', '2026-Q4', ['gas', 'online', 'nonsense'])
-    expect(saved.cards['discover it'].rotating).toEqual(['gas', 'online'])
+    expect(saved.cards['discover it'].byQuarter['2026-Q4']).toEqual(['gas', 'online'])
     const now = cardInfo('Discover it', saved, TODAY)
     expect(now.rotatingSet).toBe(true)
     expect(now.rates.gas).toBe(5)
@@ -52,6 +52,29 @@ describe('which card (Step 100)', () => {
 
   it('cleans saved data', () => {
     const s = normalizeCardRewards({ cards: { 'Card A': { rates: { dining: 3, bogus: 9, gas: -1 }, quarter: 'Q9', rotating: 'x' } }, checkedAt: '2026-12-01T10:00' })
-    expect(s).toEqual({ cards: { 'card a': { rates: { dining: 3 }, quarter: null, rotating: [] } }, checkedAt: '2026-12-01' })
+    expect(s).toEqual({ cards: { 'card a': { rates: { dining: 3 }, byQuarter: {}, activated: [] } }, checkedAt: '2026-12-01' })
+  })
+
+  it('keeps a 5% calendar for any quarter and switches by itself (Step 122)', () => {
+    const old = normalizeCardRewards({ cards: { 'discover it': { quarter: '2026-Q4', rotating: ['gas'] } } })
+    expect(old.cards['discover it'].byQuarter).toEqual({ '2026-Q4': ['gas'] })
+    let s = setRotating(old, 'Discover it', '2027-Q1', ['groceries'])
+    expect(cardInfo('Discover it', s, '2026-12-16').rotatingNow).toEqual(['gas'])
+    expect(cardInfo('Discover it', s, '2027-01-02').rotatingNow).toEqual(['groceries'])
+    expect(nextQuarter('2026-Q4')).toBe('2027-Q1')
+    expect(quarterStart('2027-Q2')).toBe('2027-04-01')
+    s = setRotating(s, 'Discover it', '2027-Q1', null)
+    expect(s.cards['discover it'].byQuarter['2027-Q1']).toBeUndefined()
+  })
+
+  it('reminds you to activate, and to set up the next quarter two weeks ahead (Step 122)', () => {
+    let s = setRotating(empty, 'Discover it', '2026-Q4', ['gas'])
+    expect(rotatingReminders(['Discover it', 'Card A'], s, '2026-11-01')).toEqual([{ card: 'Discover it', quarter: '2026-Q4', kind: 'activate', soon: false }])
+    s = setActivated(s, 'Discover it', '2026-Q4', true)
+    expect(cardInfo('Discover it', s, '2026-11-01').activated).toBe(true)
+    expect(rotatingReminders(['Discover it'], s, '2026-11-01')).toEqual([])
+    expect(rotatingReminders(['Discover it'], s, '2026-12-20')).toEqual([{ card: 'Discover it', quarter: '2027-Q1', kind: 'enter', soon: true, days: 12 }])
+    s = setRotating(s, 'Discover it', '2027-Q1', ['groceries'])
+    expect(rotatingReminders(['Discover it'], s, '2026-12-20')[0].kind).toBe('activate')
   })
 })

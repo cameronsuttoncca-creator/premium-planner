@@ -292,17 +292,14 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now =
         <button type="button" className="button button-primary phone-wide-button" onClick={printPdf} data-testid="itin-pdf">
           Save as PDF
         </button>
+        <button type="button" className="button button-gold phone-wide-button" onClick={saveToDrive} disabled={driveState.busy} data-testid="itin-drive">
+          {driveState.busy ? 'Saving…' : 'Save to Drive'}
+        </button>
         <p className="itin-phone-links">
-          <button type="button" className="text-button" onClick={saveToDrive} disabled={driveState.busy} data-testid="itin-drive">
-            {driveState.busy ? 'Saving…' : 'Save to Drive'}
-          </button>
           {onEditTrip && (
-            <>
-              <span aria-hidden="true"> · </span>
-              <button type="button" className="text-button" onClick={onEditTrip}>
-                Edit trip
-              </button>
-            </>
+            <button type="button" className="text-button" onClick={onEditTrip}>
+              Edit trip
+            </button>
           )}
         </p>
         {(driveState.error || it.drive?.savedAt) && <DriveStatus it={it} error={driveState.error} now={now} />}
@@ -337,7 +334,7 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now =
           </p>
         </div>
         <div className="itin-actions">
-          <button type="button" className="button" onClick={saveToDrive} disabled={driveState.busy} data-testid="itin-drive">
+          <button type="button" className="button button-gold" onClick={saveToDrive} disabled={driveState.busy} data-testid="itin-drive">
             {driveState.busy ? 'Saving…' : 'Save to Drive'}
           </button>
           <button type="button" className="button button-primary" onClick={printPdf} data-testid="itin-pdf">

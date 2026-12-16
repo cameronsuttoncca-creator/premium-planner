@@ -1263,6 +1263,23 @@ await step('Search: Esc clears the box', async () => {
   assert.equal(await searchBox().inputValue(), '')
 })
 
+await step('Search (Step 122): needs 3 letters, remembers recent searches, and the box clears when you leave', async () => {
+  await searchBox().fill('am')
+  await page.getByTestId('search-too-short').waitFor()
+  assert.equal(await page.locator('.task-title').count(), 0, 'no results for two letters')
+  await searchBox().fill('amex')
+  await page.locator('.task-title', { hasText: 'Pay off AMEX' }).waitFor()
+  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  assert.equal(await searchBox().inputValue(), '', 'the box is empty after leaving the results')
+  assert.equal(await page.evaluate(() => document.querySelector('.main').scrollTop), 0, 'pages open at the top')
+  await searchBox().focus()
+  await page.keyboard.press('Enter') // an empty search opens the page with your recent searches
+  await page.getByTestId('search-recent').getByRole('button', { name: 'amex' }).click()
+  assert.equal(await searchBox().inputValue(), 'amex')
+  await page.locator('.task-title', { hasText: 'Pay off AMEX' }).waitFor()
+  await searchBox().fill('')
+})
+
 await step('Search: "/" types normally inside the task form', async () => {
   await page.locator('.nav-item', { hasText: 'Today' }).click()
   await page.getByRole('button', { name: 'Add task' }).first().click()
@@ -4500,7 +4517,10 @@ await step('Other Financials: the Savings tab (Step 81) is just the accounts and
   assert.equal(await rows.count(), 2)
   assert.equal(await rows.first().locator('.of-sv-name').textContent(), 'Rainy Dayfor Cushion')
   assert.equal(await rows.first().locator('.of-sv-bal').textContent(), '$1,500.00')
-  assert.match(await rows.last().textContent(), /^Vacation/)
+  assert.match(await rows.last().locator('.of-sv-name').textContent(), /^Vacation/)
+  // Step 122: no fill bar; each row shows its share of savings instead.
+  assert.equal(await page.locator('.of-sv-meter').count(), 0)
+  assert.equal(await rows.first().locator('.of-sv-amount small').textContent(), '86% of savings')
   await page.screenshot({ path: `${OUT}/61-savings.png`, fullPage: true })
 })
 
@@ -4871,6 +4891,51 @@ await step('Accounts (Step 103): on App, add and change an account, check in eve
   }
 })
 
+await step('Which card? (Step 122): a 5% card keeps a calendar of quarters, switches by itself and reminds you to activate', async () => {
+  const original = await page.evaluate(() => JSON.parse(localStorage.getItem('premium-planner:data')).budget.overview.cards)
+  await page.evaluate(() => {
+    const d = JSON.parse(localStorage.getItem('premium-planner:data'))
+    d.budget.overview.cards = [...d.budget.overview.cards, { card: 'Discover it' }]
+    localStorage.setItem('premium-planner:data', JSON.stringify(d))
+  })
+  await page.reload()
+  try {
+    await page.locator('.nav-item', { hasText: 'Which card?' }).click()
+    const q = page.getByTestId('which-quarter')
+    await q.getByText('Categories not set for this quarter').waitFor()
+    await q.getByRole('button', { name: 'Set' }).click()
+    let picker = page.getByTestId('which-rotating')
+    assert.equal(await picker.getByRole('tab').count(), 4, 'this quarter and the next three')
+    await picker.getByRole('button', { name: /Gas/ }).click()
+    await picker.getByRole('button', { name: /^Save / }).click()
+    await picker.waitFor({ state: 'detached' })
+    await q.getByRole('button', { name: 'Change' }).click()
+    picker = page.getByTestId('which-rotating')
+    await picker.getByRole('tab').nth(1).click()
+    await picker.getByRole('button', { name: /Groceries/ }).click()
+    await picker.getByRole('button', { name: /^Save / }).click()
+    await picker.waitFor({ state: 'detached' })
+    assert.match(await page.getByTestId('which-row').filter({ hasText: 'Gas' }).textContent(), /Discover it.*5%/)
+    assert.match(await page.getByTestId('which-next').textContent(), /Groceries/)
+    const saved = async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('premium-planner:data')))).cardRewards.cards['discover it']
+    assert.equal(Object.keys((await saved()).byQuarter).length, 2)
+    // Home reminds you to activate it, until you tick Activated.
+    await goDashboard()
+    assert.match(await page.getByTestId('home-card-due').textContent(), /Activate Discover it 5%/)
+    await page.getByTestId('home-card-due').click()
+    await q.getByRole('checkbox').check()
+    assert.equal((await saved()).activated.length, 1)
+    await page.screenshot({ path: `${OUT}/122-which-quarter.png`, fullPage: true })
+  } finally {
+    await page.evaluate((cards) => {
+      const d = JSON.parse(localStorage.getItem('premium-planner:data'))
+      d.budget.overview.cards = cards
+      localStorage.setItem('premium-planner:data', JSON.stringify(d))
+    }, original)
+    await page.reload()
+  }
+})
+
 await step('Goals, debt and investments (Step 104): on App, goals follow accounts, a payoff plan with order and extra, holdings, and the card rotation', async () => {
   const plans = async () => (await stored()).budget.moneyPlans
   await openSettings('Money')
@@ -4959,6 +5024,11 @@ await step('Goals, debt and investments (Step 104): on App, goals follow account
     assert.equal(await page.getByTestId('debt-plan').getByRole('button', { name: 'Smallest first' }).count(), 0)
     await page.getByTestId('debt-order-rule').getByText(/highest interest first/i).waitFor()
     await page.getByTestId('debt-card').first().getByText('Test Group B').waitFor()
+    // Step 122: the Milestones card works on App too: each loan as it's paid off, ending Debt-free.
+    const ms = page.getByTestId('milestone')
+    assert.equal(await ms.count(), await page.getByTestId('debt-card').count())
+    assert.match(await ms.first().textContent(), /Test Group B paid off.* a month moves to /)
+    assert.match(await ms.last().textContent(), /Debt-free!/)
     assert.equal((await debtNames()).at(-1), 'Car loan')
     await page.setViewportSize({ width: 1280, height: 1000 })
     await page.screenshot({ path: `${OUT}/104b-debt.png` })
@@ -7531,8 +7601,10 @@ await step('+ New menu (Step 83): seven choices; each opens its page with the ad
   assert.equal(await newButton.getAttribute('aria-expanded'), 'true')
   assert.deepEqual(
     await menu.getByRole('menuitem').locator('b').allTextContents(),
-    ['Task', 'Note', 'Important date', 'Habit', 'Transaction', 'Bill', 'Trip', 'Health log'],
+    ['Task', 'Note', 'Important date', 'Habit', 'Routine', 'Transaction', 'Bill', 'Trip', 'Health log', 'Book', 'Recipe'],
   )
+  // Step 122: grouped under Planner, Money and Life headings.
+  assert.deepEqual(await menu.locator('.new-menu-heading').allTextContents(), ['Planner', 'Money', 'Life'])
   // The first choice has the focus; arrow keys move, Esc closes without adding anything.
   await page.waitForFunction(() => document.activeElement?.textContent?.startsWith('Task'))
   await page.keyboard.press('ArrowDown')
@@ -7547,7 +7619,10 @@ await step('+ New menu (Step 83): seven choices; each opens its page with the ad
   for (const [name, heading, title] of [
     ['Important date', 'Important Dates', 'New important date'],
     ['Habit', 'Habits & Routines', 'New habit'],
+    ['Routine', 'Habits & Routines', 'New routine'],
     ['Bill', 'Bills', 'New bill'],
+    ['Book', 'Books', 'New book'],
+    ['Recipe', 'Recipes', 'New recipe'],
     ['Trip', 'Travel', 'New trip'],
     ['Health log', 'Health', /^(Log health|Edit health log)$/],
   ]) {

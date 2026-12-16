@@ -433,8 +433,9 @@ function PhoneHabit({ habit, days, monday, today, onSelect, onQuickAdd }) {
 export function HabitsView({ habits, routines, now, actions, startAdding = false }) {
   const today = todayKey(now)
   const thisMonday = startOfWeek(today)
-  const [habitForm, setHabitForm] = useState(startAdding ? {} : null) // null | {} new | { habit }
-  const [routineForm, setRoutineForm] = useState(null)
+  // startAdding: true opens a new habit, 'routine' a new routine (from + New).
+  const [habitForm, setHabitForm] = useState(startAdding === true ? {} : null) // null | {} new | { habit }
+  const [routineForm, setRoutineForm] = useState(startAdding === 'routine' ? {} : null)
   const [toDelete, setToDelete] = useState(null) // { kind: 'habit' | 'routine', item }
   const [showArchived, setShowArchived] = useState(false)
   const [mondayPick, setMonday] = useState(thisMonday)

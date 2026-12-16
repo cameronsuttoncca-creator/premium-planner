@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePlannerData } from './hooks/usePlannerData'
 import { useNow } from './hooks/useNow'
 import { todayKey } from './lib/dates'
+import { addRecentSearch, readRecentSearches } from './lib/search'
 import { countTodayRemaining, getUpcomingGroups } from './lib/tasks'
 import { countOpenInProject, splitProjects } from './lib/projects'
 import { SearchBox, Sidebar } from './components/Sidebar'
@@ -26,6 +27,7 @@ import { PaychecksView } from './components/Paychecks'
 import { WhichCardView } from './components/WhichCard'
 import { TransactionForm, TransactionsView } from './components/MoneyEntry'
 import { balancesAge, needsCheckIn } from './lib/accountsApp'
+import { quarterMonths, rotatingReminders } from './lib/cardRewards'
 import { appMoneyView } from './lib/moneyPlans'
 import { DriveBackupRows, MoneySourceGroup } from './components/MoneySource'
 import { PageSafety } from './components/PageSafety'
@@ -84,6 +86,9 @@ export default function App() {
   const [projectForm, setProjectForm] = useState(null) // null | { project } | {} for new
   const [projectToDelete, setProjectToDelete] = useState(null)
   const [query, setQuery] = useState('')
+  // Step 122: the last few searches (this device only), shown as chips on an empty Search page.
+  const [recentSearches, setRecentSearches] = useState(() => readRecentSearches())
+  const rememberSearch = (q) => setRecentSearches(addRecentSearch(q))
   const [categoryFilter, setCategoryFilter] = useState('all') // shared by all task pages; resets when the app reopens
   const searchRef = useRef(null)
 
@@ -128,6 +133,12 @@ export default function App() {
   // If the open project was deleted, fall back to the Dashboard.
   const shownView = view.startsWith('project:') && !currentProject ? 'home' : view
 
+  // Step 122: every page opens at the top.
+  useEffect(() => {
+    document.querySelector('.main')?.scrollTo?.(0, 0)
+    window.scrollTo?.(0, 0)
+  }, [shownView])
+
   const counts = {
     today: countTodayRemaining(data.tasks, today),
     upcoming: getUpcomingGroups(data.tasks, today).reduce((n, g) => n + g.tasks.length, 0),
@@ -149,7 +160,7 @@ export default function App() {
   const [newOpen, setNewOpen] = useState(false)
   const [addReq, setAddReq] = useState(null)
   const closeNew = useCallback(() => setNewOpen(false), [])
-  const ADD_VIEWS = { date: 'dates', habit: 'habits', bill: 'bills', trip: 'travel', health: 'health' }
+  const ADD_VIEWS = { date: 'dates', habit: 'habits', routine: 'habits', bill: 'bills', trip: 'travel', health: 'health', book: 'books', recipe: 'recipes' }
   // Phone: the magnifying glass turns the top bar into a search box and shows the results page;
   // Cancel (or picking another page) closes it and clears the search.
   const [phoneSearch, setPhoneSearch] = useState(null) // null, or { from: the page to go back to }
@@ -159,6 +170,7 @@ export default function App() {
     setView('search')
   }
   const closeSearch = () => {
+    if (query) rememberSearch(query)
     setQuery('')
     setView(phoneSearch?.from ?? 'home')
     setPhoneSearch(null)
@@ -188,6 +200,11 @@ export default function App() {
     if (id === 'finance') setFinanceTab(tab ?? null)
     if (id === 'planner') setPlannerDate(null) // the sidebar always opens the Planner on this month
     if (id === 'notes') setNoteToOpen(null)
+    // Step 122: leaving the results page empties the search box (and remembers the search).
+    if (shownView === 'search' && nextView !== 'search' && query) {
+      rememberSearch(query)
+      setQuery('')
+    }
     setView(nextView)
     setAddReq(null)
     if (phoneSearch) {
@@ -229,10 +246,14 @@ export default function App() {
     }
     const target = ADD_VIEWS[kind]
     selectView(target)
-    setAddReq({ view: target, n: Date.now() })
+    setAddReq({ view: target, kind, n: Date.now() })
   }
   const addKey = (v) => (addReq?.view === v ? `${v}-add-${addReq.n}` : v)
   const openNote = (id) => {
+    if (shownView === 'search' && query) {
+      rememberSearch(query)
+      setQuery('')
+    }
     setNoteToOpen(id)
     setView('notes')
     if (phoneSearch) {
@@ -365,6 +386,11 @@ export default function App() {
               books={data.books}
               learning={data.learning}
               balancesDue={appMoney && needsCheckIn(data.budget, today) ? { age: balancesAge(data.budget, today) } : null}
+              cardDue={(() => {
+                // Step 122: a rotating 5% card to activate (or set up two weeks before a new quarter).
+                const r = rotatingReminders((moneyBudget?.overview?.cards ?? []).map((c) => c.card), data.cardRewards ?? { cards: {} }, today).find((x) => x.kind === 'activate' || x.soon)
+                return r ? { label: `${r.kind === 'enter' ? 'Set up' : 'Activate'} ${r.card} 5%`, value: quarterMonths(r.quarter) } : null
+              })()}
               name={data.settings.name}
               now={now}
               onNavigate={selectView}
@@ -406,6 +432,8 @@ export default function App() {
               onOpenNote={openNote}
               onOpenPage={selectView}
               query={query}
+              recent={recentSearches}
+              onPickRecent={setQuery}
               categoryFilter={activeFilter}
               now={now}
               toolbar={toolbar}
@@ -449,7 +477,7 @@ export default function App() {
           {shownView === 'habits' && (
             <HabitsView
               key={addKey('habits')}
-              startAdding={addReq?.view === 'habits'}
+              startAdding={addReq?.view === 'habits' && (addReq.kind === 'routine' ? 'routine' : true)}
               habits={data.habits}
               routines={data.routines}
               now={now}
@@ -550,6 +578,7 @@ export default function App() {
               actions={{
                 setRates: planner.setCardRates,
                 setRotating: planner.setRotatingCategories,
+                setActivated: planner.setCardActivated,
                 markChecked: planner.markRatesChecked,
                 setRotation: appMoney ? planner.moneyPlans.setRotation : null,
               }}

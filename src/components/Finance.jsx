@@ -1022,7 +1022,6 @@ function SavingsTab({ savings }) {
   // Step 81: just the accounts and their balances, biggest first.
   const list = [...savings.accounts].sort((a, b) => (b.balance ?? 0) - (a.balance ?? 0))
   const total = savings.total ?? sumOf(savings.accounts, 'balance') ?? 0
-  const top = Math.max(...list.map((a) => a.balance ?? 0), 1)
   return (
     <div data-testid="savings-tab">
       <section className="bl-card of-sv-simple" aria-label="Savings">
@@ -1037,14 +1036,17 @@ function SavingsTab({ savings }) {
         <ul className="of-sv-list">
           {list.map((a) => (
             <li key={a.name} data-testid="savings-row">
+              <span className="of-sv-badge" aria-hidden="true">
+                {a.name.trim().charAt(0).toUpperCase()}
+              </span>
               <span className="of-sv-name">
                 {a.name}
                 {a.goal && a.goal !== a.name && <small>for {a.goal}</small>}
               </span>
-              <span className="of-sv-meter" aria-hidden="true">
-                <span style={{ width: `${Math.max(((a.balance ?? 0) / top) * 100, 1)}%` }} />
+              <span className="of-sv-amount">
+                <b className="of-sv-bal">{a.balance != null ? money(a.balance) : '—'}</b>
+                {total > 0 && a.balance > 0 && <small>{Math.round((a.balance / total) * 100)}% of savings</small>}
               </span>
-              <b className="of-sv-bal">{a.balance != null ? money(a.balance) : '—'}</b>
             </li>
           ))}
         </ul>

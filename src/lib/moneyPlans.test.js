@@ -13,6 +13,7 @@ import {
   setDebtPlan,
   setRotation,
   simulatePayoff,
+  payoffMilestones,
 } from './moneyPlans'
 import { normalizeBudget } from './budget'
 
@@ -167,5 +168,20 @@ describe('money plans (Step 104)', () => {
     expect(p.debt).toEqual({ strategy: 'avalanche', extra: 0, details: { x: { apr: null, minimum: null, promoEnd: null, include: true } }, loans: null })
     expect(p.rotation).toEqual({ 2: 'Card' })
     expect(normalizeBudget({ moneyPlans: p }).moneyPlans).toEqual(p)
+  })
+})
+
+describe('payoff milestones (Step 122)', () => {
+  it('lists loans in payoff order and rolls each payment into the next', () => {
+    const order = [
+      { a: { name: 'Loan A', balance: 100 }, d: { apr: 0 }, pay: 50 },
+      { a: { name: 'Loan B', balance: 400 }, d: { apr: 0 }, pay: 50 },
+    ]
+    const run = simulatePayoff(order, '2026-12')
+    const ms = payoffMilestones(order, run, '2026-12')
+    expect(ms.map((m) => m.loan)).toEqual(['Loan A', 'Loan B'])
+    expect(ms[0]).toMatchObject({ movesTo: 'Loan B', amount: 50, newPayment: 100 })
+    expect(ms[1]).toMatchObject({ movesTo: 'Debt-free', amount: null })
+    expect(payoffMilestones(order, null, '2026-12')).toEqual([])
   })
 })
