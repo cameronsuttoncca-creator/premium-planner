@@ -1500,7 +1500,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByRole('heading', { name: 'Habits & Routines', level: 1 }).waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 31)
+  assert.equal((await stored()).version, 32)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -7106,7 +7106,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 31)
+  assert.equal((await stored()).version, 32)
 
   await goTo('Recipes')
   await page.getByRole('heading', { name: 'Recipes', level: 1 }).waitFor()
@@ -7312,7 +7312,7 @@ await step('Learning center (Step 110): 21 subjects in the index, disciplines an
 
   // Saved as data version 29.
   const saved = await stored()
-  assert.equal(saved.version, 31)
+  assert.equal(saved.version, 32)
   assert.equal(saved.learning.topics.length, 1)
   assert.equal(saved.learning.sessions.length, 2)
 
@@ -7430,7 +7430,7 @@ await step('Learning library and notes (Step 111): a textbook with chapters, log
 
   // Saved as version 29 with the source, reading and note.
   const saved = await stored()
-  assert.equal(saved.version, 31)
+  assert.equal(saved.version, 32)
   assert.equal(saved.learning.sources.length, 1)
   assert.equal(saved.learning.sources[0].currentPage, 150)
   assert.equal(saved.learning.readingLog.length, 1)
@@ -7554,7 +7554,7 @@ await step('Flashcards (Step 112): basic and cloze cards, cards from notes, Anki
   await cf.getByRole('button', { name: 'Save' }).click()
   await cf.waitFor({ state: 'detached' })
   saved = await stored()
-  assert.equal(saved.version, 31)
+  assert.equal(saved.version, 32)
   assert.equal(saved.learning.cards.find((c) => c.front === 'Test imp one').back, 'uno!')
 
   // Phone: the Cards tab, decks as rows, no sideways scrolling.
@@ -7685,7 +7685,7 @@ await step('Exams (Step 113): four question types, build and save an exam, take 
   await qf.getByRole('button', { name: 'Save', exact: true }).click()
   await qf.waitFor({ state: 'detached' })
   saved = await stored()
-  assert.equal(saved.version, 31)
+  assert.equal(saved.version, 32)
   assert.equal(saved.learning.results.length, 2)
 
   // Phone: the Exams tab, rows not tables, no sideways scrolling.
@@ -7791,6 +7791,198 @@ await step('Courses (Step 117): build a course, items tick from the library (exa
   assert.equal(saved.learning.exams.length, 1)
 })
 
+await step('Timelines & trees (Step 132): a timeline with eras and events (ruler and list), a family tree (whole and focus), make cards, search, phone, delete', async () => {
+  await goTo('Learning')
+  await page.getByRole('button', { name: /Greek Mythology/ }).first().click()
+  await page.getByRole('tab', { name: /^Timelines/ }).click()
+  await page.getByTestId('learning-subject-timelines').getByRole('button', { name: '＋ New timeline' }).click()
+  const tf = page.getByTestId('learning-timeline-form')
+  await tf.getByLabel('Name').fill('Test age of heroes')
+  await tf.getByRole('button', { name: 'Create' }).click()
+  const tv = page.getByTestId('learning-timeline')
+  await tv.getByRole('heading', { name: 'Test age of heroes', level: 1 }).waitFor()
+
+  // Two eras, then events: BCE years, an "about" date, a span; a bad end year is caught.
+  const era = async (name, from, to) => {
+    await tv.getByRole('button', { name: '＋ Era' }).click()
+    const f = page.getByTestId('learning-era-form')
+    await f.getByLabel('Era', { exact: true }).fill(name)
+    await f.getByLabel('From', { exact: true }).fill(String(from))
+    await f.getByLabel('To', { exact: true }).fill(String(to))
+    await f.getByRole('button', { name: 'Add era' }).click()
+    await f.waitFor({ state: 'detached' })
+  }
+  await era('Test early age', 1600, 1100)
+  await era('Test late age', 800, 480)
+  const ef = page.getByTestId('learning-event-form')
+  const event = async (title, year, end, about) => {
+    await tv.getByRole('button', { name: '＋ Event' }).click()
+    await ef.getByLabel('Event', { exact: true }).fill(title)
+    await ef.getByLabel('Year', { exact: true }).fill(String(year))
+    if (end) await ef.getByLabel('End year', { exact: true }).fill(String(end))
+    if (about) await ef.getByLabel(/About this year/).check()
+    await ef.getByRole('button', { name: 'Add event' }).click()
+  }
+  await event('Test bad dates', 1200, 1300)
+  assert.match(await ef.getByRole('alert').innerText(), /end year must be after/)
+  await ef.getByLabel('Year', { exact: true }).fill('1250')
+  await ef.getByLabel('End year', { exact: true }).fill('1180')
+  await ef.getByLabel('Event', { exact: true }).fill('Test long war')
+  await ef.getByRole('button', { name: 'Add event' }).click()
+  await ef.waitFor({ state: 'detached' })
+  await event('Test palace built', 1450, null, true)
+  await ef.waitFor({ state: 'detached' })
+  await event('Test battle', 490)
+  await ef.waitFor({ state: 'detached' })
+  assert.match(await tv.innerText(), /1600 BCE – 480 BCE · 1120 years|1600 BCE – 480 BCE · 1,120 years/)
+  assert.equal(await page.getByTestId('timeline-ruler').locator('.tl-era').count(), 2)
+  assert.equal(await page.getByTestId('timeline-ruler').locator('.tl-ev').count(), 3)
+
+  // Clicking an event shows it in the rail; it falls in the late age by its year.
+  await page.getByRole('button', { name: 'Test battle, 490 BCE' }).click()
+  const rail = page.getByTestId('timeline-rail-event')
+  assert.match(await rail.innerText(), /490 BCE[\s\S]*Test battle[\s\S]*Test late age/)
+  await page.screenshot({ path: `${OUT}/132-timeline-ruler.png` })
+
+  // The list groups by era, oldest first, with c. for an about date.
+  await tv.getByRole('tab', { name: 'List' }).click()
+  const list = page.getByTestId('timeline-list')
+  assert.match(await list.innerText(), /Test early age[\s\S]*c\. 1450 BCE[\s\S]*Test palace built[\s\S]*1250–1180 BCE[\s\S]*Test long war[\s\S]*Test late age[\s\S]*490 BCE[\s\S]*Test battle/)
+  let saved = await stored()
+  assert.equal(saved.version, 32)
+  const tl = saved.learning.timelines[0]
+  assert.equal(tl.events.find((e) => e.title === 'Test battle').year, -490)
+  assert.equal(tl.events.find((e) => e.title === 'Test palace built').approx, true)
+
+  // Make cards: untick one, add the rest; they don't come back as drafts.
+  await tv.getByRole('button', { name: 'Make cards' }).click()
+  const mc = page.getByTestId('timeline-make-cards')
+  const drafts = await mc.locator('tbody tr').count()
+  assert.ok(drafts >= 6, `${drafts} drafts`)
+  await mc.getByRole('checkbox', { name: 'Add card: When did Test battle happen?' }).uncheck()
+  await mc.getByRole('button', { name: `Add ${drafts - 1} cards` }).click()
+  await mc.getByRole('status').waitFor()
+  assert.equal(await mc.locator('tbody tr').count(), 1)
+  saved = await stored()
+  const made = saved.learning.cards.filter((c) => String(c.origin ?? '').startsWith('tl:'))
+  assert.equal(made.length, drafts - 1)
+  assert.ok(made.some((c) => c.front === 'When was Test long war?' && c.back === '1250–1180 BCE'))
+  await mc.getByRole('button', { name: 'Test age of heroes' }).click()
+
+  // A family tree: two parents, partners, children; the whole tree and the focus view.
+  await page.getByRole('button', { name: 'Greek Mythology' }).first().click()
+  await page.getByRole('tab', { name: /^Trees/ }).click()
+  await page.getByTestId('learning-subject-trees').getByRole('button', { name: '＋ New family tree' }).click()
+  const trf = page.getByTestId('learning-tree-form')
+  await trf.getByLabel('Name').fill('Test sky family')
+  await trf.getByRole('button', { name: 'Create' }).click()
+  const trv = page.getByTestId('learning-tree')
+  await trv.getByRole('heading', { name: 'Test sky family', level: 1 }).waitFor()
+  const pf = page.getByTestId('learning-person-form')
+  const person = async (name, desc, parents = [], partners = []) => {
+    await trv.getByRole('button', { name: '＋ Person' }).click()
+    await pf.getByLabel('Name').fill(name)
+    if (desc) await pf.getByLabel(/Short description/).fill(desc)
+    for (const [i, p] of parents.entries()) await pf.getByLabel(`Parent ${i + 1}`).selectOption({ label: p })
+    for (const p of partners) await pf.getByRole('checkbox', { name: p }).check()
+    await pf.getByRole('button', { name: 'Add person' }).click()
+    await pf.waitFor({ state: 'detached' })
+  }
+  await person('Test Sky', 'The first sky')
+  await person('Test Earth', 'The first land', [], ['Test Sky'])
+  await person('Test Titan', 'Eldest', ['Test Sky', 'Test Earth'])
+  await person('Test Titaness', 'Mother of gods', ['Test Sky', 'Test Earth'], ['Test Titan'])
+  await person('Test King', 'King of gods', ['Test Titan', 'Test Titaness'])
+  const whole = page.getByTestId('tree-whole')
+  assert.equal(await whole.locator('.tl-person').count(), 5)
+  assert.equal(await whole.locator('.tl-couple').count(), 2)
+  assert.match(await trv.innerText(), /5 people · 3 generations/)
+  await whole.getByRole('button', { name: /Test Titan\b/ }).first().click()
+  assert.match(await page.getByTestId('tree-rail-person').innerText(), /Parents\s*Test Sky, Test Earth[\s\S]*Partners\s*Test Titaness[\s\S]*Children\s*Test King/)
+  await page.screenshot({ path: `${OUT}/132-tree-whole.png` })
+
+  // ＋ Child from the rail prefills both parents.
+  await page.getByTestId('tree-rail-person').getByRole('button', { name: '＋ Child' }).click()
+  assert.equal(await pf.getByLabel('Parent 2').inputValue() !== '', true)
+  await pf.getByLabel('Name').fill('Test Queen')
+  await pf.getByRole('button', { name: 'Add person' }).click()
+  await pf.waitFor({ state: 'detached' })
+
+  await trv.getByRole('tab', { name: 'Focus' }).click()
+  const fx = page.getByTestId('tree-focus')
+  await fx.getByRole('button', { name: 'Sibling: Test King' }).click()
+  assert.match(await page.getByTestId('tree-focus-person').innerText(), /Test King/)
+  assert.match(await fx.innerText(), /Parents\s*2[\s\S]*Test Titan[\s\S]*Siblings\s*1[\s\S]*Test Queen/i)
+  await page.screenshot({ path: `${OUT}/132-tree-focus.png` })
+  saved = await stored()
+  const tree = saved.learning.trees[0]
+  const id = (n) => tree.people.find((p) => p.name === n).id
+  assert.deepEqual(tree.people.find((p) => p.name === 'Test Titan').partners, [id('Test Titaness')])
+  assert.deepEqual(tree.people.find((p) => p.name === 'Test Titaness').partners, [id('Test Titan')])
+
+  // Tree cards.
+  await trv.getByRole('button', { name: 'Make cards' }).click()
+  assert.match(await mc.innerText(), /Who are Test King's parents\?\s*Test Titan and Test Titaness|Who are Test King's parents\?\s*Test Titaness and Test Titan/)
+
+  // The Learning menu lists both; search finds an event and opens its timeline.
+  await page.getByTestId('learning-index-atlas').click()
+  assert.match(await page.getByTestId('learning-atlas').innerText(), /Test age of heroes[\s\S]*Greek Mythology · 3 events[\s\S]*Test sky family[\s\S]*6 people · 3 generations/)
+  await searchBox().fill('age of heroes')
+  await searchBox().press('Enter')
+  await page.getByTestId('search-learning').getByTestId('search-hit').first().click()
+  await tv.getByRole('heading', { name: 'Test age of heroes', level: 1 }).waitFor()
+
+  // Phone: the Timelines tab, the list (never the ruler) and the focus view; no sideways scrolling.
+  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+  await page.setViewportSize({ width: 390, height: 844 })
+  try {
+    await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
+    await phoneGo(page, 'Learning')
+    await page.getByRole('tab', { name: 'Timelines' }).click()
+    await page.getByTestId('learning-atlas').getByRole('button', { name: /Test age of heroes/ }).click()
+    await page.getByTestId('timeline-list').waitFor()
+    assert.equal(await page.getByTestId('timeline-ruler').count(), 0)
+    await page.getByTestId('timeline-list').getByRole('button', { name: /Test battle/ }).click()
+    assert.match(await page.getByTestId('timeline-event').innerText(), /Test late age/)
+    let overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    assert.ok(overflow <= 1, `no sideways scrolling (${overflow}px)`)
+    await page.screenshot({ path: `${OUT}/132-timeline-phone.png`, fullPage: true })
+    await tv.getByRole('button', { name: '‹ Greek Mythology' }).click()
+    await page.getByRole('tab', { name: /^Trees/ }).click()
+    await page.getByTestId('learning-subject-trees').getByRole('button', { name: /Test sky family/ }).click()
+    await page.getByTestId('tree-focus').waitFor()
+    assert.equal(await page.getByTestId('tree-whole').count(), 0)
+    overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    assert.ok(overflow <= 1, `no sideways scrolling (${overflow}px)`)
+    await page.screenshot({ path: `${OUT}/132-tree-phone.png`, fullPage: true })
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 820 })
+  }
+
+  // Delete an event (from its form), then both; the cards made from them stay.
+  await goTo('Learning')
+  await page.getByTestId('learning-index-atlas').click()
+  await page.getByTestId('learning-atlas').getByRole('button', { name: /Test age of heroes/ }).click()
+  await page.getByRole('button', { name: 'Test palace built, c. 1450 BCE' }).click()
+  await page.getByTestId('timeline-rail-event').getByRole('button', { name: 'Edit event' }).click()
+  await ef.getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('dialog', { name: /Delete Test palace built/ }).getByRole('button', { name: 'Delete' }).click()
+  await ef.waitFor({ state: 'detached' })
+  assert.equal(await page.getByTestId('timeline-ruler').locator('.tl-ev').count(), 2)
+  await tv.getByRole('button', { name: 'Delete timeline' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await page.getByTestId('learning-subject-timelines').waitFor()
+  await page.getByRole('tab', { name: /^Trees/ }).click()
+  await page.getByTestId('learning-subject-trees').getByRole('button', { name: /Test sky family/ }).click()
+  await trv.getByRole('button', { name: 'Delete tree' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await page.getByTestId('learning-subject-trees').waitFor()
+  saved = await stored()
+  assert.equal(saved.learning.timelines.length, 0)
+  assert.equal(saved.learning.trees.length, 0)
+  assert.equal(saved.learning.cards.filter((c) => String(c.origin ?? '').startsWith('tl:')).length, drafts - 1)
+})
+
 await step('Study analytics (Step 118): an idle subject needs attention, its button opens it; charts, figures, range switch, Home count, phone tabs', async () => {
   // Make a subject you're learning that hasn't been studied for 30 days.
   const before = await stored()
@@ -7836,7 +8028,7 @@ await step('Study analytics (Step 118): an idle subject needs attention, its but
       await phoneGo(page, 'Learning')
       await page.getByRole('tab', { name: 'Analytics' }).click()
       await page.getByTestId('learning-month-figures').waitFor()
-      await page.getByRole('tab', { name: 'Time' }).click()
+      await page.getByRole('tab', { name: 'Time', exact: true }).click()
       await page.getByTestId('learning-time-chart').waitFor()
       await page.getByRole('tab', { name: 'Memory' }).click()
       await page.getByTestId('learning-memory-chart').waitFor()

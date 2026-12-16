@@ -255,7 +255,7 @@ export function searchEverything(data, query) {
       id: h.id,
       title: h.title,
       sub: h.sub,
-      view: `learning:${h.kind === "subject" || h.kind === "source" || h.kind === "note" || h.kind === "card" || h.kind === "question" || h.kind === "course" ? h.kind : "topic"}:${h.topicId ?? h.id}`,
+      view: `learning:${h.kind === "subject" || h.kind === "source" || h.kind === "note" || h.kind === "card" || h.kind === "question" || h.kind === "course" || h.kind === "timeline" || h.kind === "tree" ? h.kind : "topic"}:${h.topicId ?? h.id}`,
     })),
   );
   return groups;

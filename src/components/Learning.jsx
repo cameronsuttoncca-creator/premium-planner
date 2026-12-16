@@ -15,6 +15,8 @@ import { CoursesPage, CourseView, CourseRail, CourseForm } from './LearningCours
 import { courseOf } from '../lib/courses'
 import { AnalyticsPage, AnalyticsRail } from './LearningAnalytics'
 import { AiHelpWindow, AskClaude } from './LearningAI'
+import { SubjectTimelines, SubjectTrees, AtlasPage, TimelineView, TimelineRail, TreeView, TreeRail, MakeCardsPage, CollectionForm, EventForm, EraForm, PersonForm } from './LearningTimelines'
+import { timelineOf, treeOf } from '../lib/timelines'
 import { toolsFor } from '../lib/aiHelp'
 import { attention } from '../lib/analytics'
 import { EMPTY_EXAM, startExam, startAttempt, questionOf } from '../lib/exams'
@@ -105,7 +107,9 @@ export function LearningView({ target, learning, now, update }) {
                 ? { kind: 'course', id: target.id }
                 : target?.kind === 'analytics'
                   ? { kind: 'analytics' }
-                  : { kind: 'desk' }
+                  : target?.kind === 'timeline' || target?.kind === 'tree'
+                    ? { kind: target.kind, id: target.id }
+                    : { kind: 'desk' }
   const [sel, setSel] = useState(initial)
   const [phoneTab, setPhoneTab] = useState(target?.kind === 'analytics' ? 'analytics' : 'desk')
   const [anRange, setAnRange] = useState(6)
@@ -130,8 +134,19 @@ export function LearningView({ target, learning, now, update }) {
   const source = sel.kind === 'source' ? sourceOf(l, sel.id) : null
   const note = sel.kind === 'note' ? noteOf(l, sel.id) : null
   const course = sel.kind === 'course' ? courseOf(l, sel.id) : null
-  const gone = (sel.kind === 'subject' && !subject) || (sel.kind === 'topic' && !topic) || (sel.kind === 'source' && !source) || (sel.kind === 'note' && !note) || (sel.kind === 'course' && !course)
-  const view = gone ? { kind: sel.kind === 'source' ? 'library' : sel.kind === 'course' ? 'courses' : 'desk' } : sel
+  const timeline = sel.kind === 'timeline' ? timelineOf(l, sel.id) : null
+  const tree = sel.kind === 'tree' ? treeOf(l, sel.id) : null
+  const madeFrom = sel.kind === 'makeCards' ? (sel.src.kind === 'timeline' ? timelineOf(l, sel.src.id) : treeOf(l, sel.src.id)) : null
+  const gone =
+    (sel.kind === 'subject' && !subject) ||
+    (sel.kind === 'topic' && !topic) ||
+    (sel.kind === 'source' && !source) ||
+    (sel.kind === 'note' && !note) ||
+    (sel.kind === 'course' && !course) ||
+    (sel.kind === 'timeline' && !timeline) ||
+    (sel.kind === 'tree' && !tree) ||
+    (sel.kind === 'makeCards' && !madeFrom)
+  const view = gone ? { kind: sel.kind === 'source' ? 'library' : sel.kind === 'course' ? 'courses' : ['timeline', 'tree', 'makeCards'].includes(sel.kind) ? 'atlas' : 'desk' } : sel
 
   const open = (next) => {
     setSel(next)
@@ -149,6 +164,10 @@ export function LearningView({ target, learning, now, update }) {
   const openResult = (id) => open({ kind: 'result', id })
   const openCourses = () => open({ kind: 'courses' })
   const openCourse = (id) => open({ kind: 'course', id })
+  const openTimeline = (id) => open({ kind: 'timeline', id })
+  const openTree = (id) => open({ kind: 'tree', id })
+  const openAtlas = () => open({ kind: 'atlas' })
+  const openMakeCards = (src) => open({ kind: 'makeCards', src })
   // Start an exam from settings (or, with null, go back to the one in progress).
   const startCfg = (cfg) => {
     if (cfg) update((x) => (x.attempt ? x : startExam(x, cfg, new Date())))
@@ -183,7 +202,24 @@ export function LearningView({ target, learning, now, update }) {
   let main
   let rail
   if (view.kind === 'subject') {
-    main = <SubjectWorkspace l={l} subject={subject} tab={view.tab ?? 'overview'} setTab={(tab) => setSel({ ...view, tab })} now={nowDate} openTopic={openTopic} openNote={openNote} openSource={openSource} openDesk={() => open({ kind: 'desk' })} setForm={setForm} setConfirm={setConfirm} act={act} />
+    main = (
+      <SubjectWorkspace
+        l={l}
+        subject={subject}
+        tab={view.tab ?? 'overview'}
+        setTab={(tab) => setSel({ ...view, tab })}
+        now={nowDate}
+        openTopic={openTopic}
+        openNote={openNote}
+        openSource={openSource}
+        openTimeline={openTimeline}
+        openTree={openTree}
+        openDesk={() => open({ kind: 'desk' })}
+        setForm={setForm}
+        setConfirm={setConfirm}
+        act={act}
+      />
+    )
     rail = <SubjectRail l={l} subject={subject} now={nowDate} />
   } else if (view.kind === 'topic') {
     main = <TopicEntry l={l} topic={topic} now={nowDate} openTopic={openTopic} openSubject={openSubject} openNote={openNote} openDesk={() => open({ kind: 'desk' })} setForm={setForm} setConfirm={setConfirm} act={act} />
@@ -264,6 +300,20 @@ export function LearningView({ target, learning, now, update }) {
     const tab = view.kind === 'cards' ? view.tab ?? 'decks' : 'decks'
     main = <CardsPage l={l} now={nowDate} narrow={narrow} tab={tab} setTab={(t) => (view.kind === 'cards' ? setSel({ ...view, tab: t }) : open({ kind: 'cards', tab: t }))} openDesk={() => open({ kind: 'desk' })} startReview={startReview} setForm={setForm} openFromNotes={openFromNotes} />
     rail = <CardsRail l={l} now={nowDate} startReview={startReview} openFromNotes={openFromNotes} />
+  } else if (view.kind === 'timeline') {
+    const nav = { openDesk: () => open({ kind: 'desk' }), openSubject, openAtlas, openMakeCards, setForm, setConfirm, act }
+    main = <TimelineView key={view.id} l={l} view={view} narrow={narrow} setView={setSel} {...nav} />
+    rail = narrow ? null : <TimelineRail l={l} view={view} setView={setSel} setForm={setForm} openTopic={openTopic} openNote={openNote} />
+  } else if (view.kind === 'tree') {
+    const nav = { openDesk: () => open({ kind: 'desk' }), openSubject, openAtlas, openMakeCards, setForm, setConfirm, act }
+    main = <TreeView key={view.id} l={l} view={view} narrow={narrow} setView={setSel} {...nav} />
+    rail = narrow ? null : <TreeRail l={l} view={view} setView={setSel} setForm={setForm} openTopic={openTopic} openNote={openNote} />
+  } else if (view.kind === 'makeCards') {
+    main = <MakeCardsPage key={`${view.src.kind}:${view.src.id}`} l={l} src={view.src} narrow={narrow} back={() => open({ kind: view.src.kind, id: view.src.id })} openCards={() => openCards()} act={act} />
+    rail = null
+  } else if (view.kind === 'atlas' || (narrow && phoneTab === 'atlas')) {
+    main = <AtlasPage l={l} narrow={narrow} openDesk={() => open({ kind: 'desk' })} openTimeline={openTimeline} openTree={openTree} setForm={setForm} />
+    rail = null
   } else if (view.kind === 'course') {
     main = <CourseView key={view.id} l={l} courseId={view.id} now={nowDate} narrow={narrow} openDesk={() => open({ kind: 'desk' })} openCourses={openCourses} onOpenItem={openCourseItem(course)} setForm={setForm} setConfirm={setConfirm} act={act} />
     rail = narrow ? null : <CourseRail l={l} course={course} now={nowDate} onOpenItem={openCourseItem(course)} />
@@ -379,6 +429,28 @@ export function LearningView({ target, learning, now, update }) {
         <QuestionForm key={form.questionId ?? 'new'} l={l} questionId={form.questionId} subjectId={form.subjectId} onClose={() => setForm(null)} act={act} setConfirm={setConfirm} />
       )}
       {form?.type === 'course' && (form.courseId ? !!courseOf(l, form.courseId) : true) && <CourseForm key={form.courseId ?? 'new'} l={l} courseId={form.courseId} onClose={() => setForm(null)} onSaved={openCourse} act={act} />}
+      {(form?.type === 'timeline' || form?.type === 'tree') && (
+        <CollectionForm key={form.type} l={l} kind={form.type} itemId={form.timelineId ?? form.treeId} subjectId={form.subjectId ?? (view.kind === 'subject' ? view.id : undefined)} onClose={() => setForm(null)} act={act} onSaved={(id) => (form.type === 'timeline' ? openTimeline(id) : openTree(id))} />
+      )}
+      {form?.type === 'event' && timelineOf(l, form.timelineId) && (
+        <EventForm key={form.eventId ?? 'new'} l={l} timelineId={form.timelineId} eventId={form.eventId} onClose={() => setForm(null)} act={act} setConfirm={setConfirm} onSaved={(id) => view.kind === 'timeline' && setSel({ ...view, ev: id })} />
+      )}
+      {form?.type === 'era' && timelineOf(l, form.timelineId) && <EraForm key={form.eraId ?? 'new'} l={l} timelineId={form.timelineId} eraId={form.eraId} onClose={() => setForm(null)} act={act} setConfirm={setConfirm} />}
+      {form?.type === 'person' && treeOf(l, form.treeId) && (
+        <PersonForm
+          key={form.personId ?? 'new'}
+          l={l}
+          treeId={form.treeId}
+          personId={form.personId}
+          parents={form.parents}
+          partners={form.partners}
+          children={form.children}
+          onClose={() => setForm(null)}
+          act={act}
+          setConfirm={setConfirm}
+          onSaved={(id) => view.kind === 'tree' && setSel({ ...view, person: id })}
+        />
+      )}
       {form?.type === 'import' && <ImportForm l={l} onClose={() => setForm(null)} act={act} />}
       {form?.type === 'ai' && (
         <AiHelpWindow
@@ -414,7 +486,7 @@ export function LearningView({ target, learning, now, update }) {
   )
 
   if (narrow) {
-    const top = view.kind === 'desk' || (view.kind === 'library' && phoneTab === 'reading') || (view.kind === 'cards' && phoneTab === 'cards') || (view.kind === 'exams' && phoneTab === 'exams') || (view.kind === 'courses' && phoneTab === 'courses') || (view.kind === 'analytics' && phoneTab === 'analytics')
+    const top = view.kind === 'desk' || (view.kind === 'atlas' && phoneTab === 'atlas') || (view.kind === 'library' && phoneTab === 'reading') || (view.kind === 'cards' && phoneTab === 'cards') || (view.kind === 'exams' && phoneTab === 'exams') || (view.kind === 'courses' && phoneTab === 'courses') || (view.kind === 'analytics' && phoneTab === 'analytics')
     return (
       <div className="view lc-view lc-phone" data-testid="learning-view">
         {top && (
@@ -429,6 +501,7 @@ export function LearningView({ target, learning, now, update }) {
                 ['exams', 'Exams'],
                 ['courses', 'Courses'],
                 ['analytics', 'Analytics'],
+                ['atlas', 'Timelines'],
               ].map(([id, label]) => (
                 <button
                   key={id}
@@ -438,7 +511,7 @@ export function LearningView({ target, learning, now, update }) {
                   className={phoneTab === id ? 'is-on' : ''}
                   onClick={() => {
                     setPhoneTab(id)
-                    if (['cards', 'library', 'exams', 'courses', 'analytics'].includes(view.kind)) setSel({ kind: 'desk' })
+                    if (['cards', 'library', 'exams', 'courses', 'analytics', 'atlas'].includes(view.kind)) setSel({ kind: 'desk' })
                   }}
                 >
                   {label}
@@ -546,6 +619,10 @@ function IndexTree({ l, view, filter, setFilter, open, setForm }) {
             <span className="lc-tr-c">{c.modules.length} mod.</span>
           </button>
         ))}
+      <button type="button" className={`lc-tr lc-tr-desk ${['atlas', 'timeline', 'tree', 'makeCards'].includes(view.kind) ? 'is-on' : ''}`} onClick={() => open({ kind: 'atlas' })} data-testid="learning-index-atlas">
+        Timelines &amp; trees
+        <span className="lc-tr-c">{(l.timelines ?? []).length + (l.trees ?? []).length || '—'}</span>
+      </button>
       <button type="button" className={`lc-tr lc-tr-desk ${view.kind === 'analytics' ? 'is-on' : ''}`} onClick={() => open({ kind: 'analytics' })} data-testid="learning-index-analytics">
         Analytics
         <span className="lc-tr-c">{attentionCount ? `${attentionCount} to look at` : '—'}</span>
@@ -964,10 +1041,12 @@ const SUBJECT_TABS = [
   ['objectives', 'Objectives'],
   ['notes', 'Notes'],
   ['readings', 'Readings'],
+  ['timelines', 'Timelines'],
+  ['trees', 'Trees'],
   ['history', 'History'],
 ]
 
-function SubjectWorkspace({ l, subject: s, tab, setTab, now, openTopic, openNote, openSource, openDesk, setForm, setConfirm, act }) {
+function SubjectWorkspace({ l, subject: s, tab, setTab, now, openTopic, openNote, openSource, openTimeline, openTree, openDesk, setForm, setConfirm, act }) {
   const cat = categoryOf(l, s.categoryId)
   const sum = subjectSummary(l, s.id, now)
   const sessions = l.sessions.filter((x) => x.subjectId === s.id)
@@ -1017,6 +1096,8 @@ function SubjectWorkspace({ l, subject: s, tab, setTab, now, openTopic, openNote
             {id === 'objectives' && <small>{sum.objectives}</small>}
             {id === 'notes' && <small>{notesFor(l, { subjectId: s.id }).length}</small>}
             {id === 'readings' && <small>{(l.sources ?? []).filter((x) => x.subjectIds.includes(s.id)).length}</small>}
+            {id === 'timelines' && <small>{(l.timelines ?? []).filter((x) => x.subjectId === s.id).length}</small>}
+            {id === 'trees' && <small>{(l.trees ?? []).filter((x) => x.subjectId === s.id).length}</small>}
             {id === 'history' && <small>{sessions.length}</small>}
           </button>
         ))}
@@ -1026,6 +1107,8 @@ function SubjectWorkspace({ l, subject: s, tab, setTab, now, openTopic, openNote
       {tab === 'objectives' && <SubjectObjectives l={l} s={s} openTopic={openTopic} act={act} />}
       {tab === 'notes' && <SubjectNotes l={l} s={s} openNote={openNote} setForm={setForm} />}
       {tab === 'readings' && <SubjectReadings l={l} s={s} openSource={openSource} setForm={setForm} />}
+      {tab === 'timelines' && <SubjectTimelines l={l} s={s} openTimeline={openTimeline} setForm={setForm} />}
+      {tab === 'trees' && <SubjectTrees l={l} s={s} openTree={openTree} setForm={setForm} />}
       {tab === 'history' && <SubjectHistory l={l} s={s} sessions={sessions} openTopic={openTopic} setConfirm={setConfirm} act={act} />}
       <div className="lc-ws-ft">
         <button

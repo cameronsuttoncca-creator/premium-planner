@@ -40,7 +40,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 30 = the old Study page's data is dropped; the Learning center replaced it (Step 123). The copy
 //      saved before the upgrade still holds it.
 // 31 = Travel Log: the places you've been (stops) and your experiences, on Travel (Step 131).
-export const SCHEMA_VERSION = 31
+// 32 = Learning center: timelines (eras, events) and family trees on a subject (Step 132).
+export const SCHEMA_VERSION = 32
 
 /** The colour looks you can pick in Settings. Older data gets the default. */
 export const LOOKS = ['wealth', 'navy']
