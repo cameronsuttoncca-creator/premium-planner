@@ -77,4 +77,39 @@ describe('learning plan import', () => {
     expect(twice.courses.length).toBe(1)
     expect(twice.notes.length).toBe(1)
   })
+
+  it('adds practice questions and a saved exam, linked from the course, without doubling them', () => {
+    const extra = {
+      questions: [
+        { topic: 'a', type: 'mcq', level: 'easy', prompt: 'Test word most nearly means', choices: ['one', 'two', 'three', 'four'], answer: 2, explanation: 'Because.' },
+        { topic: 'b', type: 'tf', prompt: 'Two plus two is four.', answer: true },
+        { type: 'mcq', prompt: 'Broken: no choices', choices: [], answer: 0 },
+      ],
+      exams: [{ key: 'e1', name: 'Test Words practice', topics: ['a'], count: 40, mode: 'practice' }],
+    }
+    const base = JSON.parse(file(extra))
+    base.course.modules[0].items.push({ kind: 'exam', label: 'Practice exam', exam: 'e1' }, { kind: 'exam', label: 'Unknown', exam: 'zz' })
+    const plan = parseLearningPlanFile(JSON.stringify(base))
+    expect(plan.questions.length).toBe(2) // the broken one is dropped
+    const start = normalizeLearning(null)
+    expect(planLearningPlan(start, plan)).toMatchObject({ newQuestions: 2, oldQuestions: 0, newExams: 1 })
+    const l = applyLearningPlan(start, plan, now)
+    const sub = l.subjects.find((s) => s.name === 'Test Exam')
+    const words = l.topics.find((t) => t.name === 'Test Words')
+    expect(l.questions.map((q) => [q.type, q.level, q.topicId === words.id, q.subjectId === sub.id])).toEqual([
+      ['mcq', 'easy', true, true],
+      ['tf', 'med', false, true],
+    ])
+    expect(l.questions[0]).toMatchObject({ choices: ['one', 'two', 'three', 'four'], answer: 2, explanation: 'Because.' })
+    expect(l.questions[0].code).toMatch(/^Q-/)
+    const exam = l.exams.find((e) => e.name === 'Test Words practice')
+    expect(exam).toMatchObject({ subjectIds: [sub.id], topicIds: [words.id], count: 40, mode: 'practice' })
+    const items = l.courses[0].modules[0].items
+    expect(items[3]).toMatchObject({ kind: 'exam', examId: exam.id, label: 'Practice exam' })
+    expect(items[4]).toMatchObject({ kind: 'other', label: 'Unknown' })
+    expect(planLearningPlan(l, plan)).toMatchObject({ newQuestions: 0, oldQuestions: 2, newExams: 0 })
+    const twice = applyLearningPlan(l, plan, now)
+    expect(twice.questions.length).toBe(2)
+    expect(twice.exams.length).toBe(1)
+  })
 })

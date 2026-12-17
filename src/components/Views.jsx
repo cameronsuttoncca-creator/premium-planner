@@ -380,6 +380,8 @@ function planMessage(file, p) {
   if (p.newTopics || p.oldTopics) parts.push(`${p.newTopics} new topic${p.newTopics === 1 ? '' : 's'}${p.oldTopics ? ` (${p.oldTopics} already there)` : ''}`)
   if (file.source) parts.push(p.newSource ? `the textbook “${file.source.title}” with ${p.chapters} chapters` : `the textbook “${file.source.title}” is already in your library and is kept as it is`)
   if (p.newNotes || p.oldNotes) parts.push(`${p.newNotes} study note${p.newNotes === 1 ? '' : 's'}${p.oldNotes ? ` (${p.oldNotes} already there, kept as they are)` : ''}`)
+  if (p.newQuestions || p.oldQuestions) parts.push(`${p.newQuestions} practice question${p.newQuestions === 1 ? '' : 's'} for your question bank${p.oldQuestions ? ` (${p.oldQuestions} already there)` : ''}`)
+  if (p.newExams) parts.push(`${p.newExams} saved exam${p.newExams === 1 ? '' : 's'}`)
   if (file.course) parts.push(p.newCourse ? `the course “${file.course.name}” with ${p.modules} modules` : `a course called “${file.course.name}” already exists, so it is skipped`)
   return `This adds: ${parts.join('; ')}. Nothing already in the app is changed or removed.`
 }
