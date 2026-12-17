@@ -84,15 +84,47 @@ export function normalizeStop(raw) {
   return s;
 }
 
-/** A landmark, meal, tour or moment worth remembering, linked to a trip by its name. */
+// Batch 2 (item 4): the kinds an experience can be (your 13, plus Shopping, Sports & Events, Cruise).
+export const EXPERIENCE_KINDS = [
+  "Beach",
+  "Landmark",
+  "Theme Park",
+  "Food & Dining",
+  "Nightlife & Entertainment",
+  "Tour",
+  "Historical Site",
+  "Museum",
+  "National Park",
+  "Natural Wonder",
+  "Cultural Experience",
+  "Outdoor Adventure",
+  "Shopping",
+  "Sports & Events",
+  "Cruise",
+  "Other",
+];
+
+/** Batch 2 (item 8): an experience's trips (it can belong to several); `trip` is the first. */
+export function experienceTrips(e) {
+  const out = [];
+  for (const t of [...(Array.isArray(e?.trips) ? e.trips : []), e?.trip]) {
+    const v = text(t);
+    if (v && !out.some((x) => low(x) === low(v))) out.push(v);
+  }
+  return out.slice(0, 12);
+}
+
+/** A landmark, meal, tour or moment worth remembering, linked to one or more trips by name. */
 export function normalizeExperience(raw) {
   if (!raw || typeof raw !== "object") return null;
   const name = text(raw.name);
   if (!name) return null;
+  const trips = experienceTrips(raw);
   return {
     id: typeof raw.id === "string" && raw.id ? raw.id : makeId(),
     name,
-    trip: text(raw.trip),
+    trip: trips[0] ?? "",
+    trips,
     venue: text(raw.venue),
     city: text(raw.city),
     state: text(raw.state),
@@ -164,7 +196,7 @@ export function journal(stops, experiences) {
       start: dates[0] ?? "",
       end: ends.at(-1) ?? "",
       year: (dates[0] ?? "").slice(0, 4),
-      experiences: experiences.filter((e) => same(e.trip, t.trip)),
+      experiences: experiences.filter((e) => experienceTrips(e).some((x) => same(x, t.trip))),
       rating: avg(t.stops.map((s) => s.rating).filter((r) => r !== null)),
       cost: costs.length ? costs.reduce((n, c) => n + c, 0) : null,
       facts: [
@@ -301,7 +333,9 @@ export function placePage(travel, place) {
   // An experience with no place of its own counts where its trip stopped.
   const tripsHere = new Set(stops.map((s) => low(s.trip)));
   const experiences = (travel.experiences ?? []).filter(
-    (e) => hit(e) || (!e.state && !e.country && tripsHere.has(low(e.trip))),
+    (e) =>
+      hit(e) ||
+      (!e.state && !e.country && experienceTrips(e).some((x) => tripsHere.has(low(x)))),
   );
   const mentions = (s) => low(s).includes(low(place.name));
   return {
@@ -353,6 +387,50 @@ export const deleteExperience = (travel, id) => ({
   ...travel,
   experiences: (travel.experiences ?? []).filter((e) => e.id !== id),
 });
+
+// ---------- Batch 2 (item 9): a completed trip joins the Journal ----------
+
+/** True when the Journal already has a trip with this name. */
+export const inJournal = (travel, name) =>
+  (travel.stops ?? []).some((s) => same(s.trip, name));
+
+/**
+ * What a completed trip would add to the Travel Log: { stop, activities } from its plan (where,
+ * dates, how you got there, where you stayed, its activities), or null if it's already there.
+ */
+export function journalDraft(travel, trip) {
+  if (!trip?.name || inJournal(travel, trip.name)) return null;
+  return {
+    stop: {
+      trip: trip.name,
+      destination: trip.destination || trip.name,
+      start: trip.startDate ?? "",
+      end: trip.endDate ?? "",
+      transport: trip.transport ?? "",
+      stay: trip.stay ?? "",
+      with: trip.companions ?? "",
+    },
+    activities: (trip.excursions ?? [])
+      .filter((x) => x.name)
+      .map((x) => ({ id: x.id, name: x.name, date: x.day ?? "" })),
+  };
+}
+
+/** Add a completed trip's stop and the chosen activities as experiences (never twice). */
+export function addTripToLog(travel, stop, experiences = []) {
+  if (inJournal(travel, stop.trip)) return travel;
+  const s = normalizeStop({ ...stop, id: makeId() });
+  if (!s) return travel;
+  const have = new Set((travel.experiences ?? []).map(expKey));
+  const exps = experiences
+    .map((e) => normalizeExperience({ ...e, trip: s.trip, trips: [s.trip], id: makeId() }))
+    .filter((e) => e && !have.has(expKey(e)));
+  return {
+    ...travel,
+    stops: [...(travel.stops ?? []), s],
+    experiences: [...(travel.experiences ?? []), ...exps],
+  };
+}
 
 // ---------- Import (the travel file can also carry stops and experiences) ----------
 

@@ -2,7 +2,7 @@
 // dollar goes. Read from the Paycheck Log on your spreadsheet's Income Tracker tab (read-only); edits are kept in the app.
 
 import { useState } from 'react'
-import { LINE_KINDS, appDistribution, distributionFor, monthStrip, nextPayday, paycheckMonth, plannedPaydays } from '../lib/paychecks'
+import { LEFTOVER_MODES, LINE_KINDS, appDistribution, distributionFor, leftoverLines, leftoverNames, leftoverRuleProblem, monthStrip, nextPayday, paycheckMonth, plannedPaydays } from '../lib/paychecks'
 import { addMonths } from '../lib/budget'
 import { formatLongDate, fromDateKey, todayKey } from '../lib/dates'
 import { formatMoney, parseAmount } from '../lib/money'
@@ -30,7 +30,7 @@ function SplitBar({ check }) {
   )
 }
 
-function CheckCard({ check, planned = false, onEditCheck, onAddLine, onEditLine }) {
+function CheckCard({ check, planned = false, onEditCheck, onAddLine, onEditLine, onLeftover }) {
   const received = check.status === 'received'
   const ahead = planned && !received // Step 130: planned ahead, not paid yet
   return (
@@ -87,6 +87,11 @@ function CheckCard({ check, planned = false, onEditCheck, onAddLine, onEditLine 
             ? `${money(check.unassigned)} not assigned yet`
             : `${money(-check.unassigned)} more than this paycheck`}
       </p>
+      {check.unassigned > 0 && onLeftover && (
+        <button type="button" className="button button-small pay-leftover" onClick={onLeftover} data-testid="pay-leftover">
+          Give the leftover a job
+        </button>
+      )}
     </article>
   )
 }
@@ -198,6 +203,7 @@ export function PaychecksView({ paychecks, savings = null, transactions = [], ap
   const [month, setMonth] = useState(today.slice(0, 7))
   const [checkForm, setCheckForm] = useState(null) // the paycheck being edited
   const [lineForm, setLineForm] = useState(null) // { check, line? }
+  const [leftover, setLeftover] = useState(null) // the paycheck whose leftover is getting a job
   const [confirmRefresh, setConfirmRefresh] = useState(false)
   const [loading, setLoading] = useState(false)
   const [openId, setOpenId] = useState(null) // phone: the paycheck open in a bottom panel
@@ -352,6 +358,7 @@ export function PaychecksView({ paychecks, savings = null, transactions = [], ap
                 onEditCheck={() => setCheckForm(c)}
                 onAddLine={() => setLineForm({ check: c })}
                 onEditLine={(line) => setLineForm({ check: c, line })}
+                onLeftover={actions.addPayLines ? () => setLeftover(c) : null}
               />
             ))}
           </div>
@@ -460,6 +467,7 @@ export function PaychecksView({ paychecks, savings = null, transactions = [], ap
                   onEditCheck={() => setCheckForm(c)}
                   onAddLine={() => setLineForm({ check: c })}
                   onEditLine={(line) => setLineForm({ check: c, line })}
+                  onLeftover={actions.addPayLines ? () => setLeftover(c) : null}
                 />
               )
             })()}
@@ -475,6 +483,19 @@ export function PaychecksView({ paychecks, savings = null, transactions = [], ap
             actions.editPaycheck(month, checkForm.id, fields)
             setCheckForm(null)
           }}
+        />
+      )}
+      {leftover && (
+        <LeftoverPanel
+          check={leftover}
+          rule={paychecks?.leftoverRule ?? null}
+          names={leftoverNames(paychecks, savings)}
+          onSaveRule={actions.setLeftoverRule}
+          onAdd={(lines) => {
+            actions.addPayLines(month, leftover.id, lines)
+            setLeftover(null)
+          }}
+          onClose={() => setLeftover(null)}
         />
       )}
       {lineForm && (
@@ -564,6 +585,167 @@ function CheckForm({ check, onSave, onClose }) {
           </button>
         </div>
       </form>
+    </Modal>
+  )
+}
+
+// ---------- Leftover (Batch 2): suggest lines for a paycheck's unassigned money from your rule ----------
+
+const ruleText = (r) =>
+  r.mode === 'one'
+    ? `All to ${r.to}`
+    : r.mode === 'percent'
+      ? r.parts.map((p) => `${p.percent}% ${p.name}`).join(' · ')
+      : `${r.parts.map((p) => `${money(p.amount)} ${p.name}`).join(' · ')}${r.parts.length ? ' · ' : ''}rest to ${r.to}`
+
+function RuleEditor({ rule, names, onSave, onCancel }) {
+  const [mode, setMode] = useState(rule?.mode ?? 'one')
+  const [to, setTo] = useState(rule?.to ?? names[0] ?? '')
+  const [parts, setParts] = useState(() =>
+    rule?.parts?.length ? rule.parts.map((p) => ({ name: p.name, value: String(p.percent ?? p.amount) })) : [{ name: '', value: '' }],
+  )
+  const [error, setError] = useState('')
+  const key = mode === 'percent' ? 'percent' : 'amount'
+  const built = () => ({
+    mode,
+    to: mode === 'percent' ? '' : to.trim(),
+    parts: mode === 'one' ? [] : parts.map((p) => ({ name: p.name.trim(), [key]: parseAmount(p.value) ?? 0 })).filter((p) => p.name || p[key]),
+  })
+  const pctTotal = Math.round(parts.reduce((t, p) => t + (parseAmount(p.value) || 0), 0) * 100) / 100
+  const setPart = (i, f) => (setParts(parts.map((p, j) => (j === i ? { ...p, ...f } : p))), setError(''))
+  const submit = (e) => {
+    e.preventDefault()
+    const r = built()
+    const bad = r.parts.find((p) => !p.name || !(p[key] > 0))
+    if (bad) return setError(mode === 'percent' ? 'Each account needs a name and a percentage.' : 'Each fixed amount needs an account and an amount.')
+    const problem = leftoverRuleProblem(r)
+    if (problem) return setError(problem)
+    onSave(r)
+  }
+  return (
+    <form onSubmit={submit} className="task-form" noValidate data-testid="pay-rule-form">
+      <datalist id="pay-rule-names">
+        {names.map((n) => (
+          <option key={n} value={n} />
+        ))}
+      </datalist>
+      <div className="field">
+        <span className="field-label" id="pay-rule-mode">
+          How to share it
+        </span>
+        <div className="segmented pay-rule-modes" role="radiogroup" aria-labelledby="pay-rule-mode">
+          {LEFTOVER_MODES.map((m) => (
+            <button key={m.id} type="button" role="radio" aria-checked={mode === m.id} className={`segment ${mode === m.id ? 'is-selected' : ''}`} onClick={() => (setMode(m.id), setError(''))}>
+              {m.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {mode !== 'one' && (
+        <div className="pay-rule-parts">
+          {parts.map((p, i) => (
+            <div key={i} className="pay-rule-part">
+              <input type="text" list="pay-rule-names" aria-label={`Account ${i + 1}`} placeholder="Account" value={p.name} maxLength={80} onChange={(e) => setPart(i, { name: e.target.value })} />
+              <input
+                type="text"
+                inputMode="decimal"
+                aria-label={mode === 'percent' ? `Percent ${i + 1}` : `Amount ${i + 1}`}
+                placeholder={mode === 'percent' ? '%' : '$'}
+                value={p.value}
+                onChange={(e) => setPart(i, { value: e.target.value })}
+              />
+              {parts.length > 1 && (
+                <button type="button" className="text-button" aria-label={`Remove account ${i + 1}`} onClick={() => setParts(parts.filter((_, j) => j !== i))}>
+                  ✕
+                </button>
+              )}
+            </div>
+          ))}
+          {parts.length < 8 && (
+            <button type="button" className="text-button" onClick={() => setParts([...parts, { name: '', value: '' }])}>
+              + Another account
+            </button>
+          )}
+          {mode === 'percent' && (
+            <p className={`pay-rule-total ${pctTotal === 100 ? 'is-done' : ''}`} data-testid="pay-rule-total">
+              Adds up to {pctTotal}%{pctTotal === 100 ? ' ✓' : ' (needs 100%)'}
+            </p>
+          )}
+        </div>
+      )}
+      {mode !== 'percent' && (
+        <label className="field">
+          <span className="field-label">{mode === 'one' ? 'Account' : 'The rest goes to'}</span>
+          <input type="text" list="pay-rule-names" value={to} maxLength={80} placeholder="Savings" onChange={(e) => (setTo(e.target.value), setError(''))} />
+        </label>
+      )}
+      {error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="modal-actions">
+        {onCancel && (
+          <button type="button" className="button button-ghost" onClick={onCancel}>
+            Back
+          </button>
+        )}
+        <button type="submit" className="button button-primary">
+          Save rule
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function LeftoverPanel({ check, rule, names, onSaveRule, onAdd, onClose }) {
+  const [editing, setEditing] = useState(!rule)
+  const lines = rule ? leftoverLines(rule, check.unassigned) : []
+  return (
+    <Modal title={`Leftover from ${check.name}`} onClose={onClose} width={480}>
+      <div className="pay-leftover-panel" data-testid="pay-leftover-panel">
+        <p className="pay-leftover-left">
+          <b>{money(check.unassigned)}</b> doesn’t have a job yet.
+        </p>
+        {editing ? (
+          <>
+            <p className="pay-leftover-help">{rule ? 'Change your leftover rule. It’s used for every paycheck.' : 'Set a rule once for where leftover money goes. Nothing moves until you say so.'}</p>
+            <RuleEditor
+              rule={rule}
+              names={names}
+              onSave={(r) => (onSaveRule(r), setEditing(false))}
+              onCancel={rule ? () => setEditing(false) : onClose}
+            />
+          </>
+        ) : (
+          <>
+            <p className="pay-leftover-rule" data-testid="pay-leftover-rule">
+              Your rule: {ruleText(rule)} ·{' '}
+              <button type="button" className="text-button" onClick={() => setEditing(true)}>
+                Change rule
+              </button>
+            </p>
+            <ul className="pay-lines" aria-label="Suggested lines">
+              {lines.map((l) => (
+                <li key={l.name} className="pay-line is-static" data-testid="pay-leftover-line">
+                  <span className={`pay-dot kind-${l.kind}`} aria-hidden="true" />
+                  <span className="pay-line-name">{l.name}</span>
+                  <span className="pay-line-amount">{money(l.amount)}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="pay-leftover-help">These are added as lines on this paycheck. You can change or delete them afterwards.</p>
+            <div className="modal-actions">
+              <button type="button" className="button button-ghost" onClick={onClose}>
+                Not now
+              </button>
+              <button type="button" className="button button-primary" onClick={() => onAdd(lines)} disabled={!lines.length}>
+                Add {lines.length === 1 ? 'this line' : `these ${lines.length} lines`}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
     </Modal>
   )
 }

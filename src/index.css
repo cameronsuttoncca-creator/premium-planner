@@ -29823,3 +29823,81 @@ input.lc-nb-h3 {
   margin: 4px 0 0;
   color: var(--gold, #c9a45c);
 }
+
+/* Batch 2 (item 1): a card's rewards on the account form. */
+.ac-rewards {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px 4px;
+  margin: 0;
+}
+.ac-rewards legend {
+  padding: 0 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.ac-form-three {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 760px) {
+  .ac-form-three {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* Batch 2 (item 8): an experience on several trips. */
+.log-trip-pick {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.log-trip-pick input {
+  flex: 1;
+  min-width: 0;
+}
+.log-add-trip {
+  align-self: flex-start;
+  font-size: 0.8rem;
+}
+
+/* Batch 2 (item 9): add a completed trip to the Journal. */
+.log-offer-when {
+  margin: -4px 0 10px;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+.log-offer-acts {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 12px;
+  margin: 0 0 12px;
+}
+.log-offer-acts legend {
+  padding: 0 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.log-offer-act {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+/* Batch 2: paycheck leftover rule */
+.pay-leftover { margin-top: 8px; }
+.pay-leftover-panel { display: grid; gap: 12px; }
+.pay-leftover-left { margin: 0; font-size: 1.05rem; }
+.pay-leftover-help { margin: 0; color: var(--text-muted); font-size: 0.86rem; }
+.pay-leftover-rule { margin: 0; font-size: 0.9rem; }
+.pay-line.is-static { cursor: default; }
+.pay-rule-modes { flex-wrap: wrap; }
+.pay-rule-parts { display: grid; gap: 8px; }
+.pay-rule-part { display: grid; grid-template-columns: 1fr 90px auto; gap: 8px; align-items: center; }
+.pay-rule-total { margin: 0; font-size: 0.86rem; color: var(--text-muted); }
+.pay-rule-total.is-done { color: var(--success, #2f7d4f); }

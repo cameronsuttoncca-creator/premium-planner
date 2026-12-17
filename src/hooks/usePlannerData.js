@@ -269,6 +269,8 @@ export function usePlannerData() {
   const deletePayLine = useCallback((month, id, lineId) => updatePaychecks((pc) => payRules.deleteLine(pc, month, id, lineId)), [updatePaychecks])
   const planPayMonth = useCallback((month, how) => updatePaychecks((pc) => payRules.planMonth(pc, month, how)), [updatePaychecks])
   const removePayMonth = useCallback((month) => updatePaychecks((pc) => payRules.removeMonth(pc, month)), [updatePaychecks])
+  const addPayLines = useCallback((month, id, lines) => updatePaychecks((pc) => payRules.addLines(pc, month, id, lines)), [updatePaychecks])
+  const setLeftoverRule = useCallback((rule) => updatePaychecks((pc) => payRules.setLeftoverRule(pc, rule)), [updatePaychecks])
 
   // ---------- Books (Step 84) ----------
   // Step 135: moments you add to the Life timeline.
@@ -472,6 +474,7 @@ export function usePlannerData() {
   const removeVisitedCountry = useCallback((name) => updateTravel((t) => ({ ...t, places: travelRules.removeCountry(t.places, name) })), [updateTravel])
   // Travel Log (Step 131): places you've been and experiences
   const addStop = useCallback((fields) => updateTravel((t) => logRules.addStop(t, fields)), [updateTravel])
+  const addTripToLog = useCallback((stop, exps) => updateTravel((t) => logRules.addTripToLog(t, stop, exps)), [updateTravel])
   const editStop = useCallback((id, fields) => updateTravel((t) => logRules.editStop(t, id, fields)), [updateTravel])
   const deleteStop = useCallback((id) => updateTravel((t) => logRules.deleteStop(t, id)), [updateTravel])
   const addExperience = useCallback((fields) => updateTravel((t) => logRules.addExperience(t, fields)), [updateTravel])
@@ -675,6 +678,7 @@ export function usePlannerData() {
     saveHolding: (id, fields) => applyCategoryChange(planRules.saveHolding(data.budget, id, fields, todayKey())),
     deleteHolding: (id) => updateBudget((b) => planRules.deleteHolding(b, id, todayKey())),
     setRotation: (month, card) => updateBudget((b) => planRules.setRotation(b, month, card, todayKey())),
+    setCardRewards: (card, fields) => updateBudget((b) => planRules.setCardRewards(b, card, fields, todayKey())),
   }
 
   // Step 102: entering money in the app.
@@ -767,6 +771,7 @@ export function usePlannerData() {
     removeVisitedCountry,
     importTravel,
     addStop,
+    addTripToLog,
     editStop,
     deleteStop,
     addExperience,
@@ -809,6 +814,8 @@ export function usePlannerData() {
     moveCategory,
     deleteCategory,
     mergePaychecks,
+    addPayLines,
+    setLeftoverRule,
     editPaycheck,
     planPayMonth,
     removePayMonth,

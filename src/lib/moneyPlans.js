@@ -23,6 +23,8 @@ const str = (v, max = 120) => (typeof v === 'string' && v.trim() ? v.trim().slic
 const isMonth = (v) => typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v)
 const lower = (s) => String(s ?? '').trim().toLowerCase()
 
+export const REWARD_TYPES = ['Cash back', 'Points', 'Miles']
+
 export const STRATEGIES = [
   { id: 'avalanche', label: 'Highest interest first' },
   { id: 'snowball', label: 'Smallest first' },
@@ -104,6 +106,19 @@ export function normalizeMoneyPlans(raw) {
   for (const [k, v] of Object.entries(raw.rotation && typeof raw.rotation === 'object' ? raw.rotation : {})) {
     if (/^(1[0-2]|[1-9])$/.test(k) && str(v, 80)) rotation[k] = str(v, 80)
   }
+  // Batch 2 item 1: card rewards typed by hand, by card name: { type, balance, value, updatedOn }.
+  const rewards = {}
+  for (const [k, x] of Object.entries(raw.rewards && typeof raw.rewards === 'object' ? raw.rewards : {})) {
+    if (!x || typeof x !== 'object' || !lower(k)) continue
+    const bal = num(x.balance)
+    const val = num(x.value)
+    rewards[lower(k).slice(0, 80)] = {
+      type: REWARD_TYPES.includes(x.type) ? x.type : 'Cash back',
+      balance: bal != null && bal >= 0 ? cents(bal) : null,
+      value: val != null && val >= 0 ? cents(val) : null,
+      updatedOn: typeof x.updatedOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.updatedOn) ? x.updatedOn : null,
+    }
+  }
   const extra = num(d.extra)
   // Step 107: the debts are their own list (not your accounts), so loan groups stay separate and
   // credit cards stay off. null = not made yet (it's then copied from the spreadsheet once).
@@ -132,6 +147,7 @@ export function normalizeMoneyPlans(raw) {
     invest,
     holdings,
     rotation,
+    rewards,
   }
 }
 
@@ -347,6 +363,31 @@ export function setRotation(budget, month, card, today) {
   return withPlans(budget, { ...plans, rotation })
 }
 
+/** Type a card's rewards (balance, kind, what it's worth); null clears them. */
+export function setCardRewards(budget, card, fields, today) {
+  const plans = seedMoneyPlans(budget, today)
+  const rewards = Object.fromEntries(Object.entries(plans.rewards ?? {}).filter(([k]) => k !== lower(card)))
+  if (fields) rewards[lower(card)] = { ...fields, updatedOn: today }
+  return withPlans(budget, normalizeMoneyPlans({ ...plans, rewards }))
+}
+
+/** A card's rewards as the money pages show them: typed ones first, else what was copied. */
+export function rewardsShown(typed, copied, card) {
+  if (!typed) return copied ?? null
+  const cash = typed.type === 'Cash back'
+  const balance = typed.balance == null ? null : cash ? `$${typed.balance.toFixed(2)}` : typed.balance.toLocaleString('en-US')
+  return {
+    card,
+    account: copied?.account ?? card,
+    type: typed.type,
+    balance,
+    value: typed.value ?? (cash ? typed.balance : null),
+    month: copied?.month ?? null,
+    updatedOn: typed.updatedOn,
+    typed: true,
+  }
+}
+
 // ---------- Worked out ----------
 
 /** Each goal with its progress, what it needs a month, when it'll be reached and its status. */
@@ -548,7 +589,10 @@ export function overviewFrom(budget, plans, today) {
   const was = budget?.overview?.cards ?? []
   return {
     ...(budget?.overview ?? { ratios: [] }),
-    cards: cards.map((a) => was.find((c) => lower(c.card) === lower(a.name)) ?? { card: a.name, account: a.name, type: 'Credit card', balance: null, value: null, month: null }),
+    cards: cards.map((a) => {
+      const copied = was.find((c) => lower(c.card) === lower(a.name)) ?? { card: a.name, account: a.name, type: 'Credit card', balance: null, value: null, month: null }
+      return rewardsShown(plans.rewards?.[lower(a.name)], copied, copied.card)
+    }),
     cardOfMonth: plans.rotation[String(Number(today.slice(5, 7)))] ?? null,
   }
 }
@@ -560,7 +604,12 @@ export function overviewFrom(budget, plans, today) {
 export function appMoneyView(budget, today) {
   if (!budget?.accounts) return budget
   const plans = seedMoneyPlans(budget, today)
-  const accounts = budget.accounts.list.map((a) => (a.updatedOn ? { ...a, daysSince: daysBetween(a.updatedOn, today) } : a))
+  const accounts = budget.accounts.list.map((a) => {
+    const typed = a.group === 'cards' ? plans.rewards?.[lower(a.name)] : null
+    const shown = typed ? rewardsShown(typed, a.rewards, a.name) : null
+    const r = shown ? { ...a, rewards: { type: shown.type, balance: shown.balance, value: shown.value, month: shown.month, card: shown.card, updatedOn: shown.updatedOn } } : a
+    return r.updatedOn ? { ...r, daysSince: daysBetween(r.updatedOn, today) } : r
+  })
   const b = { ...budget, accounts: { ...budget.accounts, list: accounts } }
   const overview = overviewFrom(b, plans, today)
   return {

@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { formatMoney } from '../lib/money'
 import { CHECK_IN_DAYS, KINDS, balancesAge, checkInGroups, monthLabelOf, previewNet, totalsOf } from '../lib/accountsApp'
 import { Modal } from './Modal'
+import { REWARD_TYPES } from '../lib/moneyPlans'
 
 const whole = (n) => formatMoney(n ?? 0, { whole: true })
 const owedGroup = (g) => g === 'cards' || g === 'loans'
@@ -116,7 +117,21 @@ export function CheckInPanel({ budget, today, onSave, onClose }) {
   )
 }
 
-export function AccountForm({ account = null, onSave, onClose, onCloseAccount }) {
+// Batch 2 (item 1): a card's rewards, typed by hand on App (kind, balance, what it's worth).
+const numText = (v) => (v != null ? String(v) : '')
+const copiedNum = (txt) => {
+  const n = Number(String(txt ?? '').replace(/[^0-9.]/g, ''))
+  return txt && Number.isFinite(n) ? String(n) : ''
+}
+
+export function AccountForm({ account = null, onSave, onClose, onCloseAccount, rewards, copiedRewards = null, onRewards = null }) {
+  const showRewards = rewards !== undefined && onRewards
+  const [r, setR] = useState(() => ({
+    type: rewards?.type ?? (copiedRewards?.type && /point/i.test(copiedRewards.type) ? 'Points' : copiedRewards?.type && /mile/i.test(copiedRewards.type) ? 'Miles' : 'Cash back'),
+    balance: rewards ? (rewards.type === 'Cash back' && rewards.balance != null ? rewards.balance.toFixed(2) : numText(rewards.balance)) : copiedNum(copiedRewards?.balance),
+    value: rewards ? numText(rewards.value) : copiedRewards?.value != null ? String(copiedRewards.value) : '',
+  }))
+  const setRw = (k) => (e) => setR({ ...r, [k]: k === 'type' ? e.target.value : e.target.value.replace(/[^0-9.]/g, '') })
   const [f, setF] = useState({
     name: account?.name ?? '',
     institution: account?.institution ?? '',
@@ -130,8 +145,11 @@ export function AccountForm({ account = null, onSave, onClose, onCloseAccount })
   const save = (e) => {
     e.preventDefault()
     const problem = onSave({ ...f, balance: f.balance || 0 })
-    if (problem) setError(problem)
-    else onClose()
+    if (problem) return setError(problem)
+    if (showRewards && (r.balance !== '' || r.value !== '' || rewards)) {
+      onRewards(r.balance === '' && r.value === '' ? null : { type: r.type, balance: r.balance === '' ? null : Number(r.balance), value: r.value === '' ? null : Number(r.value) })
+    }
+    onClose()
   }
   return (
     <Modal title={account ? account.name : 'Add an account'} onClose={onClose} labelledBy="account-form-title" width={460}>
@@ -168,6 +186,32 @@ export function AccountForm({ account = null, onSave, onClose, onCloseAccount })
             </label>
           )}
         </div>
+        {showRewards && f.group === 'cards' && (
+          <fieldset className="ac-rewards" data-testid="account-rewards">
+            <legend>Rewards</legend>
+            <div className="ac-form-three">
+              <label>
+                <span>Kind</span>
+                <select value={r.type} onChange={setRw('type')} aria-label="Rewards kind">
+                  {REWARD_TYPES.map((t) => (
+                    <option key={t}>{t}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span>{r.type === 'Cash back' ? 'Balance ($)' : `Balance (${r.type.toLowerCase()})`}</span>
+                <input inputMode="decimal" value={r.balance} onChange={setRw('balance')} placeholder="0" aria-label="Rewards balance" />
+              </label>
+              {r.type !== 'Cash back' && (
+                <label>
+                  <span>Worth ($)</span>
+                  <input inputMode="decimal" value={r.value} onChange={setRw('value')} placeholder="Optional" aria-label="Rewards worth" />
+                </label>
+              )}
+            </div>
+            <p className="field-hint">{rewards?.updatedOn ? `Last typed ${rewards.updatedOn}.` : copiedRewards?.balance ? 'Filled in from your spreadsheet copy. Saving keeps your own number from now on.' : 'Type what the card\u2019s app or statement shows.'}</p>
+          </fieldset>
+        )}
         {error && (
           <p className="tx-error" role="alert">
             {error}

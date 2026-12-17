@@ -1718,6 +1718,8 @@ await step('Habits: deleting asks first; everything is saved after reload', asyn
   await page.getByRole('button', { name: 'Delete "Gym"' }).click()
   await page.getByText('"Gym" and its history will be permanently deleted.').waitFor()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await routineCard('Gym').waitFor({ state: 'detached' })
+  await page.waitForTimeout(300) // let the save finish before reloading
   await page.reload()
   await goHabits()
   assert.deepEqual(await page.getByTestId('habit').locator('h3').allTextContents(), ['Morning run', 'Water'])
@@ -3143,6 +3145,11 @@ await step('Travel: finishing a trip with its final cost moves it to Past and sh
   await form.getByLabel('Final cost').fill('1,050')
   await form.getByRole('button', { name: 'Save' }).click()
   await form.waitFor({ state: 'detached' })
+  // Batch 2 (item 9): completing a trip offers to add it to the Travel Log.
+  const offer = page.getByTestId('trip-to-log')
+  await offer.waitFor()
+  await offer.getByRole('button', { name: 'Not now' }).click()
+  await offer.waitFor({ state: 'detached' })
   assert.match(await page.getByTestId('trips-past').textContent(), /Been there1 trip.*Test Beach TripTest Coast.*\$1,050\.00final cost\$50\.00 over/)
   assert.equal(await page.getByTestId('passport-year').textContent(), plus(33).slice(0, 4) === plus(0).slice(0, 4) ? 'Trips this year: 1 completed · $1,050.00 spent' : 'No trips completed this year yet', 'counted by the year the trip ends')
   assert.match(await page.getByTestId('trips-upcoming').textContent(), /No trips planned/)
@@ -5058,6 +5065,23 @@ await step('Accounts (Step 103): on App, add and change an account, check in eve
     await form.getByRole('button', { name: 'Save' }).click()
     await form.waitFor({ state: 'detached' })
     assert.equal((await budget()).accounts.list.find((a) => a.name === 'Test Vault').balance, 600)
+    // Batch 2 (item 1): a card's rewards are typed by hand on App.
+    const cardAcct = (await budget()).accounts.list.find((a) => a.group === 'cards' && !a.closed)
+    if (cardAcct) {
+      await page.getByRole('button', { name: `Change ${cardAcct.name}`, exact: true }).click()
+      form = page.getByTestId('account-form')
+      const rw = form.getByTestId('account-rewards')
+      await rw.getByLabel('Rewards kind').selectOption('Cash back')
+      await rw.getByLabel('Rewards balance').fill('42.10')
+      await form.getByRole('button', { name: 'Save' }).click()
+      await form.waitFor({ state: 'detached' })
+      const typed = (await budget()).moneyPlans.rewards[cardAcct.name.trim().toLowerCase()]
+      assert.deepEqual([typed.type, typed.balance], ['Cash back', 42.1])
+      await page.getByRole('button', { name: `Change ${cardAcct.name}`, exact: true }).click()
+      assert.equal(await form.getByTestId('account-rewards').getByLabel('Rewards balance').inputValue(), '42.10')
+      await page.keyboard.press('Escape')
+      await form.waitFor({ state: 'detached' })
+    } else console.log('  (no card account in the test data: rewards form not checked)')
     // The check-in: every open account, net worth updates as you type, one save records the month.
     await page.getByTestId('balances-bar').getByRole('button', { name: 'Check in' }).click()
     const panel = page.getByTestId('checkin')
@@ -5918,6 +5942,31 @@ await step('Paychecks (Step 85): read from the Paycheck Log, distribution accoun
   await lineForm.waitFor({ state: 'detached' })
   assert.equal(await card(2).getByTestId('pay-left').textContent(), '$50.00 not assigned yet')
   assert.match(await page.getByTestId('pay-source').textContent(), /^Edited in the app/)
+  // Batch 2: give the leftover a job. First time asks for a rule; percentages must add up to 100%.
+  await card(2).getByTestId('pay-leftover').click()
+  const lp = page.getByTestId('pay-leftover-panel')
+  const rf = lp.getByTestId('pay-rule-form')
+  await rf.getByRole('radio', { name: 'Split by percentages' }).click()
+  await rf.getByLabel('Account 1').fill('Test Fund')
+  await rf.getByLabel('Percent 1').fill('60')
+  await rf.getByRole('button', { name: 'Save rule' }).click()
+  await rf.getByRole('alert').getByText(/add up to 60%/).waitFor()
+  await rf.getByRole('radio', { name: 'All to one account' }).click()
+  await rf.getByLabel('Account', { exact: true }).fill('Test Fund')
+  await rf.getByRole('button', { name: 'Save rule' }).click()
+  assert.match(await lp.getByTestId('pay-leftover-rule').textContent(), /All to Test Fund/)
+  assert.deepEqual((await lp.getByTestId('pay-leftover-line').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()), ['Test Fund $50.00'])
+  await page.screenshot({ path: `${OUT}/139-leftover.png` })
+  await lp.getByRole('button', { name: 'Add this line' }).click()
+  await lp.waitFor({ state: 'detached' })
+  assert.equal(await card(2).getByTestId('pay-left').textContent(), '✓ Every dollar has a job')
+  assert.equal(await card(2).getByTestId('pay-leftover').count(), 0)
+  assert.equal((await stored()).paychecks.leftoverRule.to, 'Test Fund')
+  // Take the suggested line off again so the rest of this check starts from $50 not assigned.
+  await card(2).getByTestId('pay-line').last().click()
+  await lineForm.getByRole('button', { name: 'Delete' }).click()
+  await lineForm.waitFor({ state: 'detached' })
+  assert.equal(await card(2).getByTestId('pay-left').textContent(), '$50.00 not assigned yet')
   // Add a line: every dollar has a job again. A name and amount are needed.
   await card(2).getByRole('button', { name: '+ Add a line' }).click()
   await lineForm.getByRole('button', { name: 'Add line' }).click()
@@ -6106,11 +6155,18 @@ await step('Travel Log (Step 131): a file brings in past trips and experiences, 
   await page.getByRole('button', { name: 'Add an experience' }).click()
   const ef = page.getByTestId('experience-form')
   await ef.getByLabel('Experience').fill('Test food tour')
-  await ef.getByLabel('Trip').fill('Test Log Weekend')
-  await ef.getByLabel('Kind').fill('Food')
+  await ef.getByLabel('Trip', { exact: true }).fill('Test Log Weekend')
+  // Batch 2 (items 4 and 8): Kind is a list, and an experience can belong to more than one trip.
+  assert.ok((await ef.getByLabel('Kind').locator('option').allTextContents()).includes('Sports & Events'))
+  await ef.getByLabel('Kind').selectOption('Food & Dining')
+  await ef.getByRole('button', { name: '+ Another trip' }).click()
+  await ef.getByLabel('Trip 2', { exact: true }).fill('Test Island Trip')
   await ef.getByRole('button', { name: 'Add experience' }).click()
   await ef.waitFor({ state: 'detached' })
   assert.equal(await rows.count(), 3)
+  const food = (await storedTravel()).experiences.find((e) => e.name === 'Test food tour')
+  assert.deepEqual([food.trips, food.category], [['Test Log Weekend', 'Test Island Trip'], 'Food & Dining'])
+  assert.match(await page.getByTestId('experience-row').filter({ hasText: 'Test food tour' }).textContent(), /Test Log Weekend.*Test Island Trip/)
   await page.screenshot({ path: `${OUT}/131-experiences.png`, fullPage: true })
 
   // A place page from Places.
@@ -6138,6 +6194,31 @@ await step('Travel Log (Step 131): a file brings in past trips and experiences, 
   } finally {
     await page.setViewportSize({ width: 1280, height: 820 })
   }
+
+  // Batch 2 (item 9): marking a trip completed offers to add it to the Journal, once, with its activities.
+  const editBeach = async (status) => {
+    await tripCard('Test Beach Trip').getByRole('button', { name: 'Edit trip Test Beach Trip' }).click()
+    const tf = page.getByTestId('trip-form')
+    await tf.getByLabel('Status').selectOption(status)
+    await tf.getByRole('button', { name: 'Save' }).click()
+    await tf.waitFor({ state: 'detached' })
+  }
+  await editBeach('booked')
+  await editBeach('completed')
+  const offer = page.getByTestId('trip-to-log')
+  await offer.waitFor()
+  assert.equal(await offer.getByLabel('Where').inputValue(), 'Test Coast')
+  await page.screenshot({ path: `${OUT}/139-trip-to-log.png` })
+  await offer.getByRole('button', { name: 'Add to Journal' }).click()
+  await offer.waitFor({ state: 'detached' })
+  const t = await storedTravel()
+  assert.equal(t.stops.filter((x) => x.trip === 'Test Beach Trip').length, 1)
+  await page.getByTestId('journal').getByText('Test Beach Trip').first().waitFor()
+  await travelTab('Trips')
+  await editBeach('booked')
+  await editBeach('completed')
+  await page.waitForTimeout(300)
+  assert.equal(await page.getByTestId('trip-to-log').count(), 0, 'not offered again once it is in the Journal')
 })
 
 await step('Travel (Step 87): Save to Drive makes a Google Doc in the app folder, asks for the Drive permission once, and saving again updates it', async () => {

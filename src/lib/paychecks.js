@@ -156,7 +156,8 @@ export function normalizePaychecks(raw) {
     const m = normalizeMonth(v)
     if (m) months[k] = m
   }
-  return { months }
+  const leftoverRule = normalizeLeftoverRule(raw?.leftoverRule)
+  return leftoverRule ? { months, leftoverRule } : { months }
 }
 
 /**
@@ -422,4 +423,97 @@ export function appDistribution(month, paycheckMonth, transactions, savings) {
 /** Names for the "To account" box besides your accounts: the Savings Tracker's destinations. */
 export function trackerNames(savings) {
   return (savings?.flows?.length ? savings.flows : savings?.accounts ?? []).map((f) => f.name).filter(Boolean)
+}
+
+// ---------- Leftover rule (Batch 2): give a paycheck's unassigned money a job ----------
+
+/** How leftover money is shared: all to one account, by percentages, or fixed amounts with the rest to one. */
+export const LEFTOVER_MODES = [
+  { id: 'one', label: 'All to one account' },
+  { id: 'percent', label: 'Split by percentages' },
+  { id: 'fixed', label: 'Fixed amounts, rest to one' },
+]
+const MODE_IDS = LEFTOVER_MODES.map((m) => m.id)
+
+const cleanParts = (list, key) =>
+  (Array.isArray(list) ? list : [])
+    .map((x) => ({ name: cell(x?.name).slice(0, 80), [key]: num(x?.[key]) }))
+    .filter((x) => x.name && x[key] > 0)
+    .slice(0, 8)
+
+/** { mode, to, parts: [{ name, percent }] | [{ name, amount }] } or null when not set. */
+export function normalizeLeftoverRule(raw) {
+  if (!raw || typeof raw !== 'object' || !MODE_IDS.includes(raw.mode)) return null
+  const to = cell(raw.to).slice(0, 80)
+  if (raw.mode === 'one') return to ? { mode: 'one', to, parts: [] } : null
+  if (raw.mode === 'percent') {
+    const parts = cleanParts(raw.parts, 'percent')
+    return parts.length ? { mode: 'percent', to: '', parts } : null
+  }
+  const parts = cleanParts(raw.parts, 'amount')
+  return to ? { mode: 'fixed', to, parts } : null
+}
+
+/** What's wrong with a rule before saving it ('' when it's fine). */
+export function leftoverRuleProblem(rule) {
+  if (!rule || !MODE_IDS.includes(rule.mode)) return 'Please choose how to share the leftover.'
+  if (rule.mode !== 'percent' && !cell(rule.to)) return 'Please choose the account that gets the rest.'
+  if (rule.mode === 'percent') {
+    const parts = cleanParts(rule.parts, 'percent')
+    if (!parts.length) return 'Please add at least one account and its percentage.'
+    const total = round(parts.reduce((t, x) => t + x.percent, 0))
+    if (total !== 100) return `The percentages add up to ${total}%. They need to add up to 100%.`
+  }
+  return ''
+}
+
+export function setLeftoverRule(paychecks, rule) {
+  const clean = normalizeLeftoverRule(rule)
+  const { leftoverRule: _old, ...rest } = paychecks
+  return clean ? { ...rest, leftoverRule: clean } : rest
+}
+
+/**
+ * The lines a rule suggests for `left` dollars: [{ name, amount, kind, note }]. Percentages are
+ * rounded to cents and the last share takes any leftover cent, so the lines always add up to `left`.
+ * Fixed amounts are paid in order until the money runs out; the rest goes to `to`.
+ */
+export function leftoverLines(rule, left) {
+  const r = normalizeLeftoverRule(rule)
+  const total = round(left)
+  if (!r || !(total > 0)) return []
+  const line = (name, amount) => ({ name, amount: round(amount), kind: guessKind(name), note: 'Leftover' })
+  if (r.mode === 'one') return [line(r.to, total)]
+  const out = []
+  if (r.mode === 'percent') {
+    let given = 0
+    r.parts.forEach((p, i) => {
+      const a = i === r.parts.length - 1 ? round(total - given) : round((total * p.percent) / 100)
+      given = round(given + a)
+      if (a > 0) out.push(line(p.name, a))
+    })
+    return out
+  }
+  let rest = total
+  for (const p of r.parts) {
+    const a = Math.min(p.amount, rest)
+    if (a <= 0) break
+    out.push(line(p.name, a))
+    rest = round(rest - a)
+  }
+  if (rest > 0) out.push(line(r.to, rest))
+  return out
+}
+
+/** Add several lines to a paycheck at once (the leftover suggestion you confirmed). */
+export const addLines = (pc, month, checkId, lines) =>
+  editMonth(pc, month, (m) =>
+    mapCheck(m, checkId, (c) => ({ ...c, lines: [...c.lines, ...lines.map((l, i) => normalizeLine({ ...l, id: newId('l') }, c.lines.length + i))] })),
+  )
+
+/** Names to offer in the leftover rule: your Savings Tracker accounts, then savings lines you've used. */
+export function leftoverNames(paychecks, savings) {
+  const names = new Set(trackerNames(savings))
+  for (const m of Object.values(paychecks?.months ?? {})) for (const c of m.checks) for (const l of c.lines) if (l.kind === 'savings') names.add(l.name)
+  return [...names]
 }

@@ -49,7 +49,8 @@ import { firstFlight } from "../lib/itinerary";
 import { makeId } from "../lib/tasks";
 import { PhoneRow, Rows, GroupTitle } from "./MoneyPhone";
 import { tripSpent, tripSuggestions, txKey } from "../lib/tripSpending";
-import { ExperiencesTab, JournalTab, LogDialogs, LoggedPlaces, PhoneExperiences, PhoneJournal, PlaceLog, PlaceLogModal } from "./TravelLog";
+import { ExperiencesTab, JournalTab, LogDialogs, LoggedPlaces, PhoneExperiences, PhoneJournal, PlaceLog, PlaceLogModal, TripToLogPanel } from "./TravelLog";
+import { journalDraft } from "../lib/travelLog";
 
 const fmt = (key, options) =>
   fromDateKey(key).toLocaleDateString(undefined, options);
@@ -107,9 +108,22 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, name = 
   const [itineraryId, setItineraryId] = useState(null); // Step 86: the trip whose itinerary is open
   const [logEdit, setLogEdit] = useState(null); // Step 131: { kind: 'stop' | 'experience', item }
   const [logPlace, setLogPlace] = useState(null); // Step 131: a place page { kind, name }
+  const [logOffer, setLogOffer] = useState(null); // Batch 2: a trip just completed, offered to the Journal
   const logEls = (
     <>
       <LogDialogs travel={travel} edit={logEdit} setEdit={setLogEdit} actions={actions} />
+      {logOffer && (
+        <TripToLogPanel
+          trip={logOffer}
+          draft={journalDraft(travel, logOffer)}
+          onAdd={(stop, exps) => {
+            actions.addTripToLog(stop, exps);
+            setLogOffer(null);
+            setTab("journal");
+          }}
+          onClose={() => setLogOffer(null)}
+        />
+      )}
       {logPlace && (
         <PlaceLogModal
           travel={travel}
@@ -129,8 +143,12 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, name = 
       trip={tripForm.trip}
       onClose={() => setTripForm(null)}
       onSave={(fields) => {
-        if (tripForm.trip) actions.editTrip(tripForm.trip.id, fields);
-        else {
+        if (tripForm.trip) {
+          actions.editTrip(tripForm.trip.id, fields);
+          // Batch 2 (item 9): completing a trip offers to add it to the Journal (once).
+          const t = { ...tripForm.trip, ...fields };
+          if (fields.status === "completed" && tripForm.trip.status !== "completed" && actions.addTripToLog && journalDraft(travel, t)) setLogOffer(t);
+        } else {
           // Step 88: a new trip opens its trip plan, where its details are filled in.
           const id = makeId();
           actions.addTrip({ ...fields, id });
@@ -162,6 +180,7 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, name = 
         <ItineraryView trip={itineraryTrip} actions={actions} google={google} now={now} onBack={() => setItineraryId(null)} onEditTrip={() => setTripForm({ trip: itineraryTrip })} />
         {tripFormEl}
         {deleteEl}
+        {logEls}
       </>
     );
   const goalsCard = (

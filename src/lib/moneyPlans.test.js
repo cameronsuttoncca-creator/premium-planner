@@ -14,6 +14,8 @@ import {
   setRotation,
   simulatePayoff,
   payoffMilestones,
+  setCardRewards,
+  rewardsShown,
 } from './moneyPlans'
 import { normalizeBudget } from './budget'
 
@@ -200,5 +202,20 @@ describe('payoff milestones (Step 122)', () => {
     expect(ms[0]).toMatchObject({ movesTo: 'Loan B', amount: 50, newPayment: 100 })
     expect(ms[1]).toMatchObject({ movesTo: 'Debt-free', amount: null })
     expect(payoffMilestones(order, null, '2026-12')).toEqual([])
+  })
+})
+
+describe('card rewards typed by hand (Batch 2)', () => {
+  const b = budgetWith([acct('c', 'Test Card', 'cards', 500)])
+  it('saves, shows and clears a card’s rewards', () => {
+    const typed = setCardRewards(b, 'Test Card', { type: 'Cash back', balance: 12.5, value: null }, TODAY)
+    const r = normalizeMoneyPlans(typed.moneyPlans).rewards['test card']
+    expect(r).toMatchObject({ type: 'Cash back', balance: 12.5, updatedOn: TODAY })
+    const shown = rewardsShown(r, { account: 'Test Card', type: 'Points', balance: '900', month: 'Nov' }, 'Test Card')
+    expect([shown.balance, shown.value, shown.type, shown.typed]).toEqual(['$12.50', 12.5, 'Cash back', true])
+    const pts = rewardsShown({ type: 'Points', balance: 12000, value: 120, updatedOn: TODAY }, null, 'Test Card')
+    expect([pts.balance, pts.value]).toEqual(['12,000', 120])
+    expect(rewardsShown(null, { balance: '900' }, 'Test Card')).toEqual({ balance: '900' })
+    expect(normalizeMoneyPlans(setCardRewards(typed, 'Test Card', null, TODAY).moneyPlans).rewards).toEqual({})
   })
 })

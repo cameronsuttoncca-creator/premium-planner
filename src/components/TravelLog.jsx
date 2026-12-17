@@ -12,6 +12,8 @@ import {
   filterExperiences,
   goBack,
   tripWhen,
+  EXPERIENCE_KINDS,
+  experienceTrips,
   journal,
   logFigures,
   placePage,
@@ -242,7 +244,7 @@ export function ExperiencesTab({ experiences, onAdd, onEdit, onToggleFavorite })
                     {e.name}
                   </button>
                 </td>
-                <td className="log-muted">{e.trip}</td>
+                <td className="log-muted">{experienceTrips(e).join(" · ")}</td>
                 <td>{whereLabel(e) || "—"}</td>
                 <td>{e.category && <span className="log-kind">{e.category}</span>}</td>
                 <td>
@@ -302,7 +304,7 @@ export function PlaceLog({ travel, place, onPlan, compact = false }) {
                     {e.name}
                     {e.favorite ? " ★" : ""}
                   </b>
-                  <small>{[e.category, e.trip].filter(Boolean).join(" · ")}</small>
+                  <small>{[e.category, experienceTrips(e).join(", ")].filter(Boolean).join(" · ")}</small>
                 </span>
                 <Score value={e.rating} />
               </li>
@@ -482,7 +484,7 @@ export function PhoneExperiences({ experiences, onAdd, onEdit, onBack }) {
             <PhoneRow
               key={e.id}
               title={`${e.favorite ? "★ " : ""}${e.name}`}
-              sub={[e.category, whereLabel(e) || e.trip].filter(Boolean).join(" · ")}
+              sub={[e.category, whereLabel(e) || experienceTrips(e).join(", ")].filter(Boolean).join(" · ")}
               num={e.rating ?? null}
               onClick={() => onEdit(e)}
             />
@@ -650,7 +652,7 @@ export function ExperienceForm({ experience, tripNames, onSave, onDelete, onClos
   const editing = Boolean(experience?.id);
   const [f, setF] = useState(() => ({
     name: experience?.name ?? "",
-    trip: experience?.trip ?? "",
+    trips: experience ? (experienceTrips(experience).length ? experienceTrips(experience) : [""]) : [""],
     venue: experience?.venue ?? "",
     city: experience?.city ?? "",
     state: experience?.state ?? "",
@@ -667,7 +669,8 @@ export function ExperienceForm({ experience, tripNames, onSave, onDelete, onClos
   const submit = (e) => {
     e.preventDefault();
     if (!f.name.trim()) return setError("What was the experience? Give it a name.");
-    onSave({ ...f, rating: f.rating === "" ? null : Number(f.rating) });
+    const trips = f.trips.map((t) => t.trim()).filter(Boolean);
+    onSave({ ...f, trips, trip: trips[0] ?? "", rating: f.rating === "" ? null : Number(f.rating) });
   };
   return (
     <Modal title={editing ? "Edit experience" : "Add an experience"} onClose={onClose} width={560} labelledBy="exp-form-title">
@@ -677,18 +680,47 @@ export function ExperienceForm({ experience, tripNames, onSave, onDelete, onClos
           <input type="text" value={f.name} onChange={set("name")} maxLength={200} placeholder="e.g. Snorkel tour" autoFocus={wideScreen()} />
         </label>
         <div className="field-row">
-          <label className="field">
-            <span className="field-label">Trip</span>
-            <input type="text" value={f.trip} onChange={set("trip")} list="log-exp-trips" maxLength={200} />
+          <div className="field">
+            <span className="field-label">{f.trips.length > 1 ? "Trips" : "Trip"}</span>
+            {f.trips.map((t, i) => (
+              <div key={i} className="log-trip-pick">
+                <input
+                  type="text"
+                  value={t}
+                  onChange={(e) => setF((o) => ({ ...o, trips: o.trips.map((x, j) => (j === i ? e.target.value : x)) }))}
+                  list="log-exp-trips"
+                  maxLength={200}
+                  aria-label={i === 0 ? "Trip" : `Trip ${i + 1}`}
+                />
+                {f.trips.length > 1 && (
+                  <button type="button" className="icon-button" onClick={() => setF((o) => ({ ...o, trips: o.trips.filter((_, j) => j !== i) }))} aria-label={`Remove trip ${i + 1}`}>
+                    ×
+                  </button>
+                )}
+              </div>
+            ))}
+            {f.trips.length < 12 && (
+              <button type="button" className="text-button log-add-trip" onClick={() => setF((o) => ({ ...o, trips: [...o.trips, ""] }))}>
+                + Another trip
+              </button>
+            )}
             <datalist id="log-exp-trips">
               {tripNames.map((n) => (
                 <option key={n} value={n} />
               ))}
             </datalist>
-          </label>
+          </div>
           <label className="field">
             <span className="field-label">Kind</span>
-            <input type="text" value={f.category} onChange={set("category")} maxLength={200} placeholder="e.g. Food, Tour, Nature" />
+            <select value={f.category} onChange={set("category")} aria-label="Kind">
+              <option value="">Choose a kind</option>
+              {EXPERIENCE_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {k}
+                </option>
+              ))}
+              {f.category && !EXPERIENCE_KINDS.includes(f.category) && <option value={f.category}>{f.category}</option>}
+            </select>
           </label>
         </div>
         <div className="field-row log-three">
@@ -804,5 +836,67 @@ export function LogDialogs({ travel, edit, setEdit, actions }) {
         />
       )}
     </>
+  );
+}
+
+// ---------- Batch 2 (item 9): add a completed trip to the Journal ----------
+
+export function TripToLogPanel({ trip, draft, onAdd, onClose }) {
+  const [where, setWhere] = useState(draft?.stop.destination ?? "");
+  const [picked, setPicked] = useState(() => new Set((draft?.activities ?? []).map((a) => a.id)));
+  if (!draft) return null;
+  const when = [whenLabel(draft.stop.start), draft.stop.end && draft.stop.end !== draft.stop.start ? whenLabel(draft.stop.end) : ""].filter(Boolean).join(" – ");
+  return (
+    <Modal title={`Add ${trip.name} to your Travel Log?`} onClose={onClose} width={480} sheet={!wideScreen()}>
+      <form
+        className="task-form"
+        data-testid="trip-to-log"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!where.trim()) return;
+          onAdd(
+            { ...draft.stop, destination: where.trim() },
+            draft.activities.filter((a) => picked.has(a.id)).map((a) => ({ name: a.name, date: a.date })),
+          );
+        }}
+      >
+        <p className="field-hint">The trip is added to your Journal so you can rate it and note what you&apos;d do again.</p>
+        <label className="field">
+          <span className="field-label">Where</span>
+          <input type="text" value={where} onChange={(e) => setWhere(e.target.value)} maxLength={200} aria-label="Where" />
+        </label>
+        {when && <p className="log-offer-when">{when}</p>}
+        {draft.activities.length > 0 && (
+          <fieldset className="log-offer-acts">
+            <legend>Add these activities as experiences</legend>
+            {draft.activities.map((a) => (
+              <label key={a.id} className="log-offer-act">
+                <input
+                  type="checkbox"
+                  checked={picked.has(a.id)}
+                  onChange={() =>
+                    setPicked((p) => {
+                      const n = new Set(p);
+                      if (n.has(a.id)) n.delete(a.id);
+                      else n.add(a.id);
+                      return n;
+                    })
+                  }
+                />
+                {a.name}
+              </label>
+            ))}
+          </fieldset>
+        )}
+        <div className="modal-actions">
+          <button type="button" className="button" onClick={onClose}>
+            Not now
+          </button>
+          <button type="submit" className="button button-primary" disabled={!where.trim()}>
+            Add to Journal
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }

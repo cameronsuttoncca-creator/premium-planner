@@ -14,6 +14,11 @@ import {
   placePage,
   whenLabel,
   whereLabel,
+  EXPERIENCE_KINDS,
+  experienceTrips,
+  journalDraft,
+  addTripToLog,
+  normalizeExperience,
 } from './travelLog'
 import { applyTravelImport, emptyTravel, normalizeTravel, parseTravelFile, planTravelImport } from './travel'
 
@@ -109,5 +114,36 @@ describe('Batch 1 (items 5 and 7)', () => {
     expect(tripWhen('Beach week 2023', '2023-07-01')).toBe('Beach week 2023')
     expect(tripWhen('Family week', '2023-07-01')).toBe('Family week · Jul 2023')
     expect(tripWhen('', '2023-07-01')).toBe('Jul 2023')
+  })
+})
+
+describe('Travel Log changes (Batch 2)', () => {
+  it('has the kinds list, with the three new ones', () => {
+    expect(EXPERIENCE_KINDS).toEqual(expect.arrayContaining(['Beach', 'Museum', 'Shopping', 'Sports & Events', 'Cruise', 'Other']))
+    expect(EXPERIENCE_KINDS).not.toContain('Spa & Wellness')
+  })
+
+  it('links an experience to more than one trip, without repeats', () => {
+    const e = normalizeExperience({ name: 'Ballpark', trips: ['Trip A', 'trip a', 'Trip B'], trip: 'Trip C' })
+    expect([e.trips, e.trip]).toEqual([['Trip A', 'Trip B', 'Trip C'], 'Trip A'])
+    expect(experienceTrips({ trip: 'Old single' })).toEqual(['Old single'])
+    const t = normalizeTravel({ trips: [], bucket: [], places: {}, stops, experiences: [...exps, { id: 'e9', name: 'Ballpark', trips: ['Mountain Weekend', 'Summer Islands'] }] })
+    const j = journal(t.stops, t.experiences)
+    const names = (trip) => j.find((x) => x.trip === trip).experiences.map((x) => x.name)
+    expect(names('Mountain Weekend')).toContain('Ballpark')
+    expect(names('Summer Islands')).toContain('Ballpark')
+  })
+
+  it('offers a completed trip to the Journal once, with its activities', () => {
+    const trip = { name: 'Lake Week', destination: 'Test Lake', startDate: '2026-07-01', endDate: '2026-07-05', excursions: [{ id: 'x1', name: 'Kayak tour', day: '2026-07-02' }, { id: 'x2', name: '' }] }
+    const draft = journalDraft(travel, trip)
+    expect(draft.stop).toMatchObject({ trip: 'Lake Week', destination: 'Test Lake', start: '2026-07-01', end: '2026-07-05' })
+    expect(draft.activities.map((a) => a.name)).toEqual(['Kayak tour'])
+    const next = addTripToLog(travel, draft.stop, [{ name: 'Kayak tour', date: '2026-07-02' }])
+    expect(next.stops.length).toBe(travel.stops.length + 1)
+    expect(next.experiences.at(-1)).toMatchObject({ name: 'Kayak tour', trip: 'Lake Week', trips: ['Lake Week'] })
+    expect(journalDraft(next, trip)).toBe(null)
+    expect(addTripToLog(next, draft.stop, [])).toBe(next)
+    expect(journalDraft(travel, { name: 'Mountain Weekend' })).toBe(null)
   })
 })

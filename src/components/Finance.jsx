@@ -171,6 +171,9 @@ export function FinanceView({ budget, sheets, now, startTab, onOpenBudget, accou
               onClose={() => setEditing(null)}
               onSave={(fields) => accountActions.edit(editing.id, fields)}
               onCloseAccount={() => accountActions.close(editing.id)}
+              rewards={editing.group === 'cards' && planActions?.setCardRewards ? (budget.moneyPlans?.rewards?.[editing.name.trim().toLowerCase()] ?? null) : undefined}
+              copiedRewards={editing.rewards ?? null}
+              onRewards={planActions?.setCardRewards ? (fields) => planActions.setCardRewards(editing.name, fields) : null}
             />
           )}
           {tab === 'netWorth' && <NetWorthTab netWorth={budget.netWorth} />}

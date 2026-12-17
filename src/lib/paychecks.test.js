@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   addLine,
+  addLines,
+  leftoverLines,
+  leftoverNames,
+  leftoverRuleProblem,
+  normalizeLeftoverRule,
+  setLeftoverRule,
   latestCheck,
   monthStrip,
   planMonth,
@@ -268,5 +274,51 @@ describe('planning paychecks ahead (Step 130)', () => {
     expect(s[0]).toMatchObject({ has: true, planned: false, count: 2, total: 1810 })
     expect(s[1]).toMatchObject({ has: true, planned: true, count: 5, total: 4500 })
     expect(s[2]).toMatchObject({ has: false, count: 0 })
+  })
+})
+
+describe('leftover rule (Batch 2)', () => {
+  const pc = normalizePaychecks({ months: { '2026-12': { checks: [{ id: 'a', name: 'Paycheck 1', projected: 600, actual: 0, date: '2026-12-04', lines: [{ id: 'l1', name: 'Card bill', amount: 400, kind: 'bills' }] }] } } })
+
+  it('cleans rules and drops ones that make no sense', () => {
+    expect(normalizeLeftoverRule({ mode: 'one', to: ' Test Savings ' })).toEqual({ mode: 'one', to: 'Test Savings', parts: [] })
+    expect(normalizeLeftoverRule({ mode: 'one', to: '' })).toBe(null)
+    expect(normalizeLeftoverRule({ mode: 'nope', to: 'X' })).toBe(null)
+    expect(normalizeLeftoverRule({ mode: 'percent', parts: [{ name: 'A', percent: 0 }] })).toBe(null)
+    expect(normalizeLeftoverRule({ mode: 'fixed', to: 'Rest', parts: [{ name: 'A', amount: 25 }, { name: '', amount: 5 }] }).parts).toEqual([{ name: 'A', amount: 25 }])
+  })
+
+  it('says what is wrong before saving', () => {
+    expect(leftoverRuleProblem({ mode: 'one', to: '' })).toMatch(/account/)
+    expect(leftoverRuleProblem({ mode: 'percent', parts: [{ name: 'A', percent: 50 }, { name: 'B', percent: 30 }] })).toMatch(/80%/)
+    expect(leftoverRuleProblem({ mode: 'percent', parts: [{ name: 'A', percent: 50 }, { name: 'B', percent: 50 }] })).toBe('')
+    expect(leftoverRuleProblem({ mode: 'fixed', to: 'Rest', parts: [] })).toBe('')
+  })
+
+  it('suggests lines that always add up to the leftover', () => {
+    expect(leftoverLines({ mode: 'one', to: 'Test Savings' }, 200)).toEqual([{ name: 'Test Savings', amount: 200, kind: 'savings', note: 'Leftover' }])
+    const thirds = leftoverLines({ mode: 'percent', parts: [{ name: 'A', percent: 33.33 }, { name: 'B', percent: 33.33 }, { name: 'C', percent: 33.34 }] }, 100.01)
+    expect(thirds.reduce((t, l) => t + l.amount, 0)).toBeCloseTo(100.01, 2)
+    const fixed = leftoverLines({ mode: 'fixed', to: 'Test Savings', parts: [{ name: 'Emergency Fund', amount: 50 }, { name: 'Travel Fund', amount: 200 }] }, 120)
+    expect(fixed.map((l) => [l.name, l.amount])).toEqual([['Emergency Fund', 50], ['Travel Fund', 70]]) // money ran out: nothing left for the rest
+    expect(leftoverLines({ mode: 'fixed', to: 'Test Savings', parts: [{ name: 'Emergency Fund', amount: 50 }] }, 120).map((l) => l.amount)).toEqual([50, 70])
+    expect(leftoverLines({ mode: 'one', to: 'X' }, 0)).toEqual([])
+    expect(leftoverLines(null, 50)).toEqual([])
+  })
+
+  it('saves the rule with your paychecks and adds the lines you confirmed', () => {
+    const withRule = setLeftoverRule(pc, { mode: 'one', to: 'Test Savings' })
+    expect(normalizePaychecks(withRule).leftoverRule.to).toBe('Test Savings')
+    expect(setLeftoverRule(withRule, null).leftoverRule).toBeUndefined()
+    const left = paycheckMonth(withRule.months['2026-12'], '2026-12-01').checks[0].unassigned
+    const next = addLines(withRule, '2026-12', 'a', leftoverLines(withRule.leftoverRule, left))
+    const c = paycheckMonth(next.months['2026-12'], '2026-12-01').checks[0]
+    expect([c.unassigned, c.lines.length, next.months['2026-12'].edited]).toEqual([0, 2, true])
+    expect(new Set(c.lines.map((l) => l.id)).size).toBe(2)
+  })
+
+  it('offers your Savings Tracker accounts and savings lines you have used', () => {
+    const p2 = addLine(pc, '2026-12', 'a', { name: 'Travel Fund', amount: 10, kind: 'savings' })
+    expect(leftoverNames(p2, { accounts: [{ name: 'Test Savings' }] })).toEqual(['Test Savings', 'Travel Fund'])
   })
 })
