@@ -6,7 +6,7 @@
 // File: { kind: "premium-planner-learning-plan", version: 1,
 //         category: { name },
 //         subject: { name, code?, scope?, priority? },
-//         topics: [{ key, name, summary?, priority? }],
+//         topics: [{ key, name, summary?, priority?, parent? }],
 //         source: { title, authors?, edition?, publisher?, year?, isbn?, format?, totalPages?,
 //                   chapters: [{ num, title, startPage, endPage, topic? }] },
 //         notes: [{ key, title, topic?, pages?, layout? ('blocks' | 'cornell'), blocks: [{ type, text, term?, page?, rows? }],
@@ -14,10 +14,13 @@
 //         questions: [{ topic?, type ('mcq' | 'tf' | 'short' | 'calc'), level?, prompt, choices? (mcq), answer, explanation?, unit?, tolerance? }],
 //         exams: [{ key, name, topics?: [key], count?, mode? ('exam' | 'practice'), minutes?, shuffle? }],
 //         course: { name, goal?, passMark?, modules: [{ title, items: [{ kind, label?, fromPage?, toPage?, topic?, note?, exam? }] }] } }
-// `topic` names a topic `key` from the same file, `note` a note `key` and `exam` an exam `key`. Reading items always use
+// `topic` names a topic `key` from the same file, `note` a note `key` and `exam` an exam `key`. A topic with `parent`
+// (the key of a top-level topic in the file) becomes that topic's subtopic. Reading items always use
 // the file's textbook. Notes are your own study notes (summaries in your words); a note with the same title in the subject
 // is kept. Questions go into the question bank (one with the same wording in the subject is skipped); a saved exam with
-// the same name is kept.
+// the same name is kept. Two narrow moves keep older imports tidy when a plan later splits a topic into subtopics:
+// a question already in the bank with the same wording that sits on the subtopic's parent moves into the subtopic,
+// and a saved exam with the same name whose topics are exactly those parents switches to the subtopics.
 import { saveCategory, saveSubject, saveTopic, normalizeLearning } from './learning'
 import { saveSource, setChapters, addNote, saveNote, BLOCK_TYPES } from './learningLibrary'
 import { saveCourse, ITEM_KINDS } from './courses'
@@ -42,8 +45,12 @@ export function parseLearningPlanFile(text) {
   const subject = str(raw.subject?.name, 160)
   if (!category || !subject) return { error: 'The plan needs a category and a subject name.' }
   const topics = (Array.isArray(raw.topics) ? raw.topics : [])
-    .map((t) => ({ key: str(t?.key, 60), name: str(t?.name, 200), summary: str(t?.summary, 400), priority: str(t?.priority, 10) || 'medium' }))
+    .map((t) => ({ key: str(t?.key, 60), name: str(t?.name, 200), summary: str(t?.summary, 400), priority: str(t?.priority, 10) || 'medium', parent: str(t?.parent, 60) || null }))
     .filter((t) => t.key && t.name)
+  const tops = new Set(topics.filter((t) => !t.parent).map((t) => t.key))
+  topics.forEach((t) => {
+    if (t.parent && (!tops.has(t.parent) || t.parent === t.key)) t.parent = null
+  })
   const keys = new Set(topics.map((t) => t.key))
   const topicKey = (k) => (keys.has(k) ? k : null)
   const s = raw.source
@@ -128,15 +135,23 @@ export function parseLearningPlanFile(text) {
 
 const hasQuestion = (l, subjectId, prompt) => (l.questions ?? []).some((q) => q.subjectId === subjectId && same(q.prompt, prompt))
 
+// The existing topic a plan topic matches: top-level by name, or a subtopic by name under its parent's match.
+function findTopic(l, subId, plan, t) {
+  if (!t.parent) return l.topics.find((x) => x.subjectId === subId && !x.parentId && same(x.name, t.name)) ?? null
+  const p = plan.topics.find((x) => x.key === t.parent)
+  const parent = p ? findTopic(l, subId, plan, p) : null
+  return parent ? l.topics.find((x) => x.parentId === parent.id && same(x.name, t.name)) ?? null : null
+}
+
 /** What an import would do, for the preview: what's new and what's already there. */
 export function planLearningPlan(l, plan) {
   const sub = l.subjects.find((s) => same(s.name, plan.subject))
-  const known = sub ? l.topics.filter((t) => t.subjectId === sub.id && !t.parentId) : []
+  const oldTopics = sub ? plan.topics.filter((t) => findTopic(l, sub.id, plan, t)).length : 0
   return {
     newCategory: !l.categories.some((c) => same(c.name, plan.category)),
     newSubject: !sub,
-    newTopics: plan.topics.filter((t) => !known.some((k) => same(k.name, t.name))).length,
-    oldTopics: plan.topics.filter((t) => known.some((k) => same(k.name, t.name))).length,
+    newTopics: plan.topics.length - oldTopics,
+    oldTopics,
     newSource: !!plan.source && !(l.sources ?? []).some((s) => same(s.title, plan.source.title)),
     chapters: plan.source?.chapters.length ?? 0,
     newNotes: plan.notes.filter((n) => !(sub && (l.notes ?? []).some((x) => x.subjectId === sub.id && same(x.title, n.title)))).length,
@@ -161,14 +176,20 @@ export function applyLearningPlan(l, plan, now = new Date()) {
     sub = next.subjects.find((s) => s.id === r.id)
   }
   const topicIds = {}
-  for (const t of plan.topics) {
-    const old = next.topics.find((x) => x.subjectId === sub.id && !x.parentId && same(x.name, t.name))
+  const ordered = [...plan.topics.filter((t) => !t.parent), ...plan.topics.filter((t) => t.parent)]
+  for (const t of ordered) {
+    const old = findTopic(next, sub.id, plan, t)
     if (old) topicIds[t.key] = old.id
     else {
-      const r = saveTopic(next, { subjectId: sub.id, name: t.name, summary: t.summary, priority: t.priority, status: 'ns' }, now)
+      const parentId = t.parent ? topicIds[t.parent] ?? null : null
+      const r = saveTopic(next, { subjectId: sub.id, parentId, name: t.name, summary: t.summary, priority: t.priority, status: 'ns' }, now)
       next = r.learning
       topicIds[t.key] = r.id
     }
+  }
+  const parentOf = (key) => {
+    const t = plan.topics.find((x) => x.key === key)
+    return t?.parent ? topicIds[t.parent] ?? null : null
   }
   let sourceId = null
   if (plan.source) {
@@ -195,7 +216,14 @@ export function applyLearningPlan(l, plan, now = new Date()) {
     noteIds[n.key] = r.id
   }
   for (const q of plan.questions) {
-    if (hasQuestion(next, sub.id, q.prompt)) continue
+    if (hasQuestion(next, sub.id, q.prompt)) {
+      const parentId = q.topic ? parentOf(q.topic) : null
+      const into = q.topic ? topicIds[q.topic] : null
+      if (parentId && into) {
+        next = { ...next, questions: next.questions.map((x) => (x.subjectId === sub.id && same(x.prompt, q.prompt) && x.topicId === parentId ? { ...x, topicId: into } : x)) }
+      }
+      continue
+    }
     const { topic, ...fields } = q
     next = saveQuestion(next, { ...fields, subjectId: sub.id, topicId: topic ? topicIds[topic] : null }, now).learning
   }
@@ -204,6 +232,12 @@ export function applyLearningPlan(l, plan, now = new Date()) {
     const old = (next.exams ?? []).find((x) => same(x.name, e.name))
     if (old) {
       examIds[e.key] = old.id
+      const into = e.topics.map((k) => topicIds[k]).filter(Boolean)
+      const parents = [...new Set(e.topics.map(parentOf))]
+      const sameSet = (a, b) => a.length === b.length && a.every((x) => b.includes(x))
+      if (into.length && parents.every(Boolean) && sameSet(old.topicIds, parents)) {
+        next = { ...next, exams: next.exams.map((x) => (x.id === old.id ? { ...x, topicIds: into } : x)) }
+      }
       continue
     }
     const { key, topics, ...cfg } = e

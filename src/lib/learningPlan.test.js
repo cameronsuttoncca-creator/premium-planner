@@ -112,4 +112,45 @@ describe('learning plan import', () => {
     expect(twice.questions.length).toBe(2)
     expect(twice.exams.length).toBe(1)
   })
+
+  it('adds subtopics, and moves earlier questions and exams into them when a later plan splits a topic', () => {
+    const q = (prompt) => ({ topic: 'b', type: 'mcq', level: 'easy', prompt, choices: ['1', '2', '3', '4'], answer: 0 })
+    // First plan: questions and an exam on the top-level topic.
+    const first = parseLearningPlanFile(file({ questions: [q('Old one?')], exams: [{ key: 'e', name: 'Numbers practice', topics: ['b'], count: 5 }] }))
+    const l1 = applyLearningPlan(normalizeLearning(null), first, now)
+    const numbers = l1.topics.find((t) => t.name === 'Test Numbers')
+    // Later plan: the same question now belongs to a subtopic, plus a second subtopic and a bad parent.
+    const extra = {
+      topics: [
+        { key: 'a', name: 'Test Words' },
+        { key: 'b', name: 'Test Numbers' },
+        { key: 'b1', name: 'Counting', parent: 'b' },
+        { key: 'b2', name: 'Shapes', parent: 'b' },
+        { key: 'x', name: 'Loose', parent: 'nope' },
+      ],
+      questions: [{ ...q('Old one?'), topic: 'b1' }, { ...q('Shape one?'), topic: 'b2' }],
+      exams: [{ key: 'e', name: 'Numbers practice', topics: ['b1'], count: 5 }, { key: 'e2', name: 'Shapes practice', topics: ['b2'], count: 5 }],
+    }
+    const second = parseLearningPlanFile(file(extra))
+    expect(second.topics.find((t) => t.key === 'x').parent).toBeNull()
+    expect(planLearningPlan(l1, second)).toMatchObject({ newTopics: 3, oldTopics: 2, newQuestions: 1, oldQuestions: 1, newExams: 1 })
+    const l2 = applyLearningPlan(l1, second, now)
+    const counting = l2.topics.find((t) => t.name === 'Counting')
+    const shapes = l2.topics.find((t) => t.name === 'Shapes')
+    expect(counting.parentId).toBe(numbers.id)
+    expect(shapes.parentId).toBe(numbers.id)
+    expect(l2.topics.find((t) => t.name === 'Loose').parentId).toBeNull()
+    expect(l2.questions.find((x) => x.prompt === 'Old one?').topicId).toBe(counting.id)
+    expect(l2.questions.find((x) => x.prompt === 'Shape one?').topicId).toBe(shapes.id)
+    expect(l2.exams.find((e) => e.name === 'Numbers practice').topicIds).toEqual([counting.id])
+    expect(l2.exams.find((e) => e.name === 'Shapes practice').topicIds).toEqual([shapes.id])
+    // Running it again changes nothing, and a question moved by hand stays put.
+    const moved = { ...l2, questions: l2.questions.map((x) => (x.prompt === 'Old one?' ? { ...x, topicId: shapes.id } : x)) }
+    const l3 = applyLearningPlan(moved, second, now)
+    expect(l3.topics.length).toBe(l2.topics.length)
+    expect(l3.questions.find((x) => x.prompt === 'Old one?').topicId).toBe(shapes.id)
+    // An exam the user pointed elsewhere isn't changed.
+    const custom = applyLearningPlan({ ...l1, exams: l1.exams.map((e) => ({ ...e, topicIds: [] })) }, second, now)
+    expect(custom.exams.find((e) => e.name === 'Numbers practice').topicIds).toEqual([])
+  })
 })
