@@ -2,6 +2,7 @@
 // to browser storage automatically.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { applyLearningPlan } from '../lib/learningPlan'
 import { STORAGE_KEY, clearImportCopy, freeUpSpace, keepImportCopy, loadData, readImportCopy, saveData } from '../lib/storage'
 import { bigStore, onWriteResult } from '../lib/bigStore'
 import { todayKey } from '../lib/dates'
@@ -321,6 +322,10 @@ export function usePlannerData() {
   // ---------- Learning center (Steps 110-119) ----------
   // The Learning center changes its data with the helpers in lib/learning*.js through this one function.
   const updateLearning = useCallback((fn) => setData((d) => ({ ...d, learning: fn(d.learning ?? normalizeLearning(null)) })), [])
+  const importLearningPlan = useCallback(
+    (plan) => withImportCopy('Learning plan', (d) => ({ ...d, learning: applyLearningPlan(d.learning ?? normalizeLearning(null), plan) })),
+    [withImportCopy],
+  )
 
   // ---------- Recipes (Step 91) ----------
   // Step 100: "Which card?" rates and this quarter's 5% categories (saved in the app only).
@@ -778,6 +783,7 @@ export function usePlannerData() {
     editExperience,
     deleteExperience,
     importBooks,
+    importLearningPlan,
     updateLearning,
     updateYearReviews,
     updateMoments,

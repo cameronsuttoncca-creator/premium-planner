@@ -804,6 +804,7 @@ export default function App() {
               onImportTravel={planner.importTravel}
               onImportBooks={planner.importBooks}
               onImportRecipes={planner.importRecipes}
+              onImportLearningPlan={planner.importLearningPlan}
               moneyGroup={
                 <MoneySourceGroup
                   budget={data.budget}

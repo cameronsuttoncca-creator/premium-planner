@@ -756,7 +756,7 @@ await step('Settings: save name and it appears in the greeting', async () => {
   await page.getByLabel('Find a setting').fill('recipes')
   assert.deepEqual(await secs.locator('b').allTextContents(), ['Import'])
   await secs.click()
-  assert.equal(await page.getByLabel('Kind of file').locator('option').count(), 6)
+  assert.equal(await page.getByLabel('Kind of file').locator('option').count(), 7) // Learning plan added after Batch 3
   await page.getByLabel('Find a setting').waitFor()
   await secs.filter({ hasText: 'You' }).click()
   await page.setViewportSize({ width: 1600, height: 900 })
@@ -7961,6 +7961,73 @@ await step('Courses (Step 117): build a course, items tick from the library (exa
   saved = await stored()
   assert.equal(saved.learning.courses.length, 0)
   assert.equal(saved.learning.exams.length, 1)
+})
+
+await step('Learning plan import: one file adds a subject, topics, a textbook with chapters and a course; importing again changes nothing', async () => {
+  const plan = {
+    kind: 'premium-planner-learning-plan',
+    version: 1,
+    category: { name: 'Test Prep' },
+    subject: { name: 'Test Exam', scope: 'A made-up exam.' },
+    topics: [
+      { key: 'w', name: 'Test Words' },
+      { key: 'n', name: 'Test Numbers' },
+    ],
+    source: { title: 'Test Exam Guide', totalPages: 120, chapters: [{ num: 1, title: 'Test words chapter', startPage: 1, endPage: 50, topic: 'w' }, { num: 2, title: 'Test numbers chapter', startPage: 51, endPage: 110, topic: 'n' }] },
+    course: {
+      name: 'Test Exam Plan',
+      goal: 'A made-up goal.',
+      modules: [
+        { title: 'Week 1 · Test words', items: [{ kind: 'reading', fromPage: 1, toPage: 50, label: 'Ch 1 (pp. 1–50)' }, { kind: 'deck', topic: 'w' }, { kind: 'other', label: 'Test practice set' }] },
+        { title: 'Week 2 · Test numbers', items: [{ kind: 'reading', fromPage: 51, toPage: 110 }, { kind: 'notes', label: 'Test notes' }] },
+      ],
+    },
+  }
+  const load = async (body) => {
+    await openSettings('Import')
+    await page.getByLabel('Kind of file').selectOption('learning')
+    assert.match(await page.getByTestId('import-picker').textContent(), /a textbook with its chapters/)
+    await page.getByTestId('plan-import-input').setInputFiles({ name: 'plan.json', mimeType: 'application/json', buffer: Buffer.from(body) })
+  }
+  await load('{"kind":"books"}')
+  await page.getByText('That file isn’t a learning plan. Pick a file made for Learning plan import.').waitFor()
+  await load(JSON.stringify(plan))
+  let dialog = page.getByRole('dialog')
+  assert.match(await dialog.textContent(), /New subject “Test Exam” in a new category “Test Prep”; 2 new topics; the textbook “Test Exam Guide” with 2 chapters; the course “Test Exam Plan” with 2 modules/)
+  await dialog.getByRole('button', { name: 'Import plan' }).click()
+  await page.getByText(/Learning plan imported: Test Exam with the course “Test Exam Plan”/).waitFor()
+  let saved = await stored()
+  const sub = saved.learning.subjects.find((x) => x.name === 'Test Exam')
+  assert.deepEqual(saved.learning.topics.filter((t) => t.subjectId === sub.id).map((t) => t.name), ['Test Words', 'Test Numbers'])
+  const src = saved.learning.sources.find((x) => x.title === 'Test Exam Guide')
+  assert.deepEqual(src.chapters.map((c) => [c.startPage, c.endPage]), [[1, 50], [51, 110]])
+  const course = saved.learning.courses.find((c) => c.name === 'Test Exam Plan')
+  assert.equal(course.modules[0].items[0].sourceId, src.id)
+
+  // The course shows in Learning, with the textbook pages as its first item.
+  await goTo('Learning')
+  await page.getByTestId('learning-index-courses').click()
+  await page.getByTestId('learning-course-card').filter({ hasText: 'Test Exam Plan' }).click()
+  const cv = page.getByTestId('learning-course')
+  await cv.getByText('Ch 1 (pp. 1–50)').first().waitFor()
+  await page.screenshot({ path: `${OUT}/141-learning-plan.png`, fullPage: true })
+
+  // Importing the same file again only reports what's already there.
+  await load(JSON.stringify(plan))
+  dialog = page.getByRole('dialog')
+  assert.match(await dialog.textContent(), /Your subject “Test Exam” is kept; 0 new topics \(2 already there\); the textbook “Test Exam Guide” is already in your library.*a course called “Test Exam Plan” already exists, so it is skipped/)
+  await dialog.getByRole('button', { name: 'Import plan' }).click()
+  saved = await stored()
+  assert.equal(saved.learning.courses.filter((c) => c.name === 'Test Exam Plan').length, 1)
+  assert.equal(saved.learning.sources.filter((x) => x.title === 'Test Exam Guide').length, 1)
+
+  // Tidy up: delete the course (the subject and textbook stay, as with any course).
+  await goTo('Learning')
+  await page.getByTestId('learning-index-courses').click()
+  await page.getByTestId('learning-course-card').filter({ hasText: 'Test Exam Plan' }).click()
+  await cv.getByRole('button', { name: 'Delete course' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await page.getByTestId('learning-courses').waitFor()
 })
 
 await step('Picture flashcards (Step 133): a diagram with labelled boxes (full page, undo), a pasted picture card, review with hidden boxes and zoom, a note picture, Settings, phone', async () => {

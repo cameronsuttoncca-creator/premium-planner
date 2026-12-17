@@ -18,6 +18,8 @@ import { parseDatesFile, planDatesImport, remindersFor } from '../lib/importantD
 import { parseChoresFile, planChoresImport } from '../lib/chores'
 import { parseTravelFile, planTravelImport } from '../lib/travel'
 import { parseBooksFile, planBooksImport } from '../lib/books'
+import { parseLearningPlanFile, planLearningPlan } from '../lib/learningPlan'
+import { normalizeLearning } from '../lib/learning'
 import { normalizeRecipes, parseRecipesFile, planRecipesImport } from '../lib/recipes'
 import { TravelImportDialog } from './Travel'
 import { describeRepeat } from '../lib/repeat'
@@ -372,6 +374,15 @@ function JournalDay({ day, today, itemProps }) {
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
 /** The books import confirm message (Step 89). */
+function planMessage(file, p) {
+  const parts = []
+  parts.push(p.newSubject ? `New subject “${file.subject}”${p.newCategory ? ` in a new category “${file.category}”` : ''}` : `Your subject “${file.subject}” is kept`)
+  if (p.newTopics || p.oldTopics) parts.push(`${p.newTopics} new topic${p.newTopics === 1 ? '' : 's'}${p.oldTopics ? ` (${p.oldTopics} already there)` : ''}`)
+  if (file.source) parts.push(p.newSource ? `the textbook “${file.source.title}” with ${p.chapters} chapters` : `the textbook “${file.source.title}” is already in your library and is kept as it is`)
+  if (file.course) parts.push(p.newCourse ? `the course “${file.course.name}” with ${p.modules} modules` : `a course called “${file.course.name}” already exists, so it is skipped`)
+  return `This adds: ${parts.join('; ')}. Nothing already in the app is changed or removed.`
+}
+
 function booksMessage({ add, update, goals }) {
   const finished = add.filter((b) => b.status === 'finished').length
   const reading = add.filter((b) => b.status === 'reading').length
@@ -388,7 +399,7 @@ function recipesMessage({ add, update, usePlan }) {
   return `${parts.join(' ')}. Nothing is removed.${usePlan ? ' Your empty meal plan gets the file’s sample week.' : ''}`
 }
 
-export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, onImportTravel, onImportBooks, onImportRecipes, importCopy = null, onUndoImport, categoryActions, syncCard, installCard, workoutCard, moneyGroup, driveBackupRows, syncOn = false, openSection = null }) {
+export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, onImportTravel, onImportBooks, onImportRecipes, onImportLearningPlan, importCopy = null, onUndoImport, categoryActions, syncCard, installCard, workoutCard, moneyGroup, driveBackupRows, syncOn = false, openSection = null }) {
   const [nameDraft, setNameDraft] = useState(data.settings.name)
   const [phoneSize, setPhoneSize] = useState(readPhoneSize)
   const [message, setMessage] = useState(null)
@@ -405,6 +416,8 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
   const [booksImport, setBooksImport] = useState(null) // { file, plan }
   const recipesInput = useRef(null)
   const [recipesImport, setRecipesImport] = useState(null) // { file, plan }
+  const planInput = useRef(null)
+  const [planImport, setPlanImport] = useState(null) // { file, plan }
   const [travelImport, setTravelImport] = useState(null) // { file, plan }
 
   const chooseBillsFile = async (e) => {
@@ -461,6 +474,15 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
     setRecipesImport({ file: result, plan: planRecipesImport(data.recipes ?? normalizeRecipes(null), result) })
   }
 
+  const choosePlanFile = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    const result = parseLearningPlanFile(await file.text())
+    if (result.error) return setMessage({ tone: 'danger', text: result.error })
+    setPlanImport({ file: result, plan: planLearningPlan(data.learning ?? normalizeLearning(null), result) })
+  }
+
   const saveName = (e) => {
     e.preventDefault()
     onUpdateSettings({ name: nameDraft.trim() })
@@ -510,6 +532,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
     ['travel', 'Travel', 'Trips with budgets and costs, bucket list goals, places you have been, and your Travel Log.', travelInput],
     ['books', 'Books', 'Your reading list with status, rating, finish date and notes, plus your yearly goal.', booksInput],
     ['recipes', 'Recipes', 'Recipes with ingredients, steps, nutrition and swaps, plus a sample meal week.', recipesInput],
+    ...(onImportLearningPlan ? [['learning', 'Learning plan', 'A study plan for the Learning center: a subject with its topics, a textbook with its chapters, and a course of modules.', planInput]] : []),
   ]
   const [importKind, setImportKind] = useState('bills')
   const kind = IMPORTS.find((k) => k[0] === importKind) ?? IMPORTS[0]
@@ -713,6 +736,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
       <input ref={travelInput} type="file" accept="application/json,.json" onChange={chooseTravelFile} hidden data-testid="travel-import-input" />
       <input ref={booksInput} type="file" accept="application/json,.json" onChange={chooseBooksFile} hidden data-testid="books-import-input" />
       <input ref={recipesInput} type="file" accept="application/json,.json" onChange={chooseRecipesFile} hidden data-testid="recipes-import-input" />
+      <input ref={planInput} type="file" accept="application/json,.json" onChange={choosePlanFile} hidden data-testid="plan-import-input" />
     </>
   )
 
@@ -750,7 +774,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
     {
       id: 'backups', title: 'Backups', icon: '⛁', color: '#a07d3c', state: backupDays == null ? 'No backup yet' : backupDays === 0 ? 'Backed up today' : `Last backup ${backupDays} day${backupDays === 1 ? '' : 's'} ago`, warn: backupDays == null || backupDays > 35 || usedShare > 0.8, blurb: 'Copies of everything in the app, in your Google Drive or as a file.', settings: ['Back up to Google Drive', 'Back up now', 'Restore from Google Drive', 'Storage used', 'Pictures', 'Undo last import', 'Download a backup', 'Restore from a backup'], content: backupRows,
     },
-    { id: 'import', title: 'Import', icon: '⇪', color: '#5b6474', state: '6 kinds of file', blurb: 'Bring in a file made for Premium Planner.', settings: ['Import bills', 'Import important dates', 'Import chores', 'Import travel', 'Import books', 'Import recipes'], content: importRows },
+    { id: 'import', title: 'Import', icon: '⇪', color: '#5b6474', state: `${IMPORTS.length} kinds of file`, blurb: 'Bring in a file made for Premium Planner.', settings: ['Import bills', 'Import important dates', 'Import chores', 'Import travel', 'Import books', 'Import recipes', 'Import learning plan'], content: importRows },
   ].filter(Boolean)
 
   return (
@@ -843,6 +867,21 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
             onImportBooks(booksImport.file)
             setBooksImport(null)
             setMessage({ tone: 'success', text: `Books imported: ${add.length} added, ${update.length} updated.` })
+          }}
+        />
+      )}
+
+      {planImport && (
+        <ConfirmDialog
+          title="Import learning plan?"
+          message={planMessage(planImport.file, planImport.plan)}
+          confirmLabel="Import plan"
+          danger={false}
+          onCancel={() => setPlanImport(null)}
+          onConfirm={() => {
+            onImportLearningPlan(planImport.file)
+            setPlanImport(null)
+            setMessage({ tone: 'success', text: `Learning plan imported: ${planImport.file.subject}${planImport.plan.newCourse ? ` with the course “${planImport.file.course.name}”` : ''}. Open it in Learning.` })
           }}
         />
       )}
