@@ -4,12 +4,14 @@
 //   - flashcard memory per month (share of reviews, not first sightings, that weren't "Again") and exam scores
 //   - this month's figures and the top subjects
 //   - "needs attention": weak exam topics, overdue cards, subjects you're learning but haven't touched,
-//     courses slipping, and decks whose memory has dropped — each with what to do about it.
+//     courses slipping, decks whose memory has dropped and topics under your score goal — each with what to do about it.
+//   Book and outside scores you log (Step 146) join the exam scores, marked with their kind.
 import { todayKey, addDays, daysBetween } from "./dates";
 import { subjectOf, categoryOf, topicCode } from "./learning";
 import { retention } from "./flashcards";
 import { weakestTopics, resultScore, PASS_MARK } from "./exams";
 import { courseSummary } from "./courses";
+import { goalTable, scorePct, bookKind } from "./scores";
 
 export const RANGES = [3, 6, 12];
 export const IDLE_DAYS = 21; // a subject you're learning, untouched this long, needs attention
@@ -121,7 +123,22 @@ export function memoryAndScores(l, now = new Date(), n = 6) {
       score: resultScore(r),
       month: idx.get(monthKey(r.date)),
       day: Number(r.date.slice(8, 10)),
+      kind: "app",
     }))
+    .concat(
+      // Book and outside scores you logged (Step 146) count too, marked so the chart can tell them apart.
+      (l.scores ?? [])
+        .filter((s) => idx.has(monthKey(s.date)))
+        .map((s) => ({
+          id: s.id,
+          name: s.name,
+          date: s.date,
+          score: scorePct(s),
+          month: idx.get(monthKey(s.date)),
+          day: Number(s.date.slice(8, 10)),
+          kind: bookKind(s),
+        })),
+    )
     .sort((a, b) => a.date.localeCompare(b.date));
   return { months, memory, reviews: counts.map((x) => x.n), exams };
 }
@@ -220,6 +237,21 @@ export function attention(l, now = new Date()) {
       },
     });
   }
+
+  // Topics below the score goal you set (Step 146).
+  for (const g of goalTable(l))
+    for (const r of g.rows) {
+      if (r.status !== "below") continue;
+      out.push({
+        id: `goal:${r.topic.id}`,
+        level: "watch",
+        kind: "goal",
+        title: `${r.name} · ${r.toGo} points under your goal`,
+        why: `Latest score ${r.latest}% (${r.lastKind === "app" ? "app exam" : r.lastKind === "outside" ? "outside test" : "book"}), goal ${r.goal}%`,
+        action: "See scores",
+        target: { kind: "scores" },
+      });
+    }
 
   // Overdue cards, by subject (due before today).
   const overdue = new Map();

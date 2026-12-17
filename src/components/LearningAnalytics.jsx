@@ -259,7 +259,7 @@ export function MemoryChart({ data }) {
           width="8"
           height="8"
           transform={`rotate(45 ${ex(e)} ${y(e.score)})`}
-          className="lc-an-exam"
+          className={e.kind === "app" ? "lc-an-exam" : "lc-an-book"}
         >
           <title>{`${e.name} · ${monthLabel(e.date)} ${e.day}: ${e.score}%`}</title>
         </rect>
@@ -295,6 +295,12 @@ function MemoryLegend({ data }) {
             <i className="lc-an-k-ex" />
             Exam scores
           </span>
+          {data.exams.some((e) => e.kind !== "app") && (
+            <span>
+              <i className="lc-an-k-book" />
+              Book &amp; outside scores
+            </span>
+          )}
         </>
       )}
     </div>

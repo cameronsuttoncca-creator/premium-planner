@@ -13,7 +13,9 @@
 //                   cues?: [text], summary? }],
 //         questions: [{ topic?, type ('mcq' | 'tf' | 'short' | 'calc'), level?, prompt, choices? (mcq), answer, explanation?, unit?, tolerance? }],
 //         exams: [{ key, name, topics?: [key], count?, mode? ('exam' | 'practice'), minutes?, shuffle? }],
-//         course: { name, goal?, passMark?, modules: [{ title, items: [{ kind, label?, fromPage?, toPage?, topic?, note?, exam? }] }] } }
+//         course: { name, goal?, passMark?, modules: [{ title, items: [{ kind, label?, fromPage?, toPage?, topic?, note?, exam?,
+//                                                            scoreKind? ('chapter' | 'full'), total? (score items) }] }] },
+//         scoreGoals?: [{ topic, pct }], scoreGroups?: [{ name, note?, topics: [key] }] }
 // `topic` names a topic `key` from the same file, `note` a note `key` and `exam` an exam `key`. A topic with `parent`
 // (the key of a top-level topic in the file) becomes that topic's subtopic. Reading items always use
 // the file's textbook. Notes are your own study notes (summaries in your words); a note with the same title in the subject
@@ -25,6 +27,7 @@ import { saveCategory, saveSubject, saveTopic, normalizeLearning } from './learn
 import { saveSource, setChapters, addNote, saveNote, BLOCK_TYPES } from './learningLibrary'
 import { saveCourse, ITEM_KINDS } from './courses'
 import { saveQuestion, saveExam, questionProblem, Q_TYPES, LEVELS } from './exams'
+import { makeId } from './tasks'
 
 export const PLAN_KIND = 'premium-planner-learning-plan'
 
@@ -123,14 +126,21 @@ export function parseLearningPlanFile(text) {
           .map((m) => ({
             title: str(m?.title, 200),
             items: (Array.isArray(m?.items) ? m.items : [])
-              .map((it) => ({ kind: ITEM_KINDS.includes(it?.kind) ? it.kind : 'other', label: str(it?.label, 200), fromPage: num(it?.fromPage), toPage: num(it?.toPage), topic: topicKey(it?.topic), note: noteKeys.has(it?.note) ? it.note : null, exam: examKeys.has(it?.exam) ? it.exam : null }))
+              .map((it) => ({ kind: ITEM_KINDS.includes(it?.kind) ? it.kind : 'other', label: str(it?.label, 200), fromPage: num(it?.fromPage), toPage: num(it?.toPage), topic: topicKey(it?.topic), note: noteKeys.has(it?.note) ? it.note : null, exam: examKeys.has(it?.exam) ? it.exam : null, scoreKind: it?.scoreKind === 'full' ? 'full' : 'chapter', total: num(it?.total) }))
               .slice(0, 30),
           }))
           .filter((m) => m.title)
           .slice(0, 60),
       }
     : null
-  return { category, subject, scope: str(raw.subject?.scope, 400), priority: str(raw.subject?.priority, 10) || 'medium', topics, source, notes, questions, exams, course }
+  const scoreGoals = (Array.isArray(raw.scoreGoals) ? raw.scoreGoals : [])
+    .map((g) => ({ topic: topicKey(g?.topic), pct: num(g?.pct) }))
+    .filter((g) => g.topic && g.pct > 0 && g.pct <= 100)
+  const scoreGroups = (Array.isArray(raw.scoreGroups) ? raw.scoreGroups : [])
+    .map((g) => ({ name: str(g?.name, 80), note: str(g?.note, 200), topics: (Array.isArray(g?.topics) ? g.topics : []).map(topicKey).filter(Boolean) }))
+    .filter((g) => g.name && g.topics.length)
+    .slice(0, 10)
+  return { category, subject, scope: str(raw.subject?.scope, 400), priority: str(raw.subject?.priority, 10) || 'medium', topics, source, notes, questions, exams, course, scoreGoals, scoreGroups }
 }
 
 const hasQuestion = (l, subjectId, prompt) => (l.questions ?? []).some((q) => q.subjectId === subjectId && same(q.prompt, prompt))
@@ -254,11 +264,22 @@ export function applyLearningPlan(l, plan, now = new Date()) {
         if (it.kind === 'deck') return { kind: 'deck', label: it.label, topicId: topic ? topicIds[topic] : null }
         if (it.kind === 'notes' && it.note && noteIds[it.note]) return { kind: 'notes', label: it.label, noteId: noteIds[it.note] }
         if (it.kind === 'exam' && it.exam && examIds[it.exam]) return { kind: 'exam', label: it.label, examId: examIds[it.exam] }
+        if (it.kind === 'score') return { kind: 'score', label: it.label, topicId: topic ? topicIds[topic] : null, scoreKind: it.scoreKind, total: it.total }
         if (it.kind === 'notes' || it.kind === 'exam') return { kind: 'other', label: it.label || (it.kind === 'exam' ? 'Exam' : 'Notes') }
         return { kind: 'other', label: it.label || 'Other' }
       }),
     }))
     next = saveCourse(next, { name: plan.course.name, subjectId: sub.id, goal: plan.course.goal, passMark: plan.course.passMark, modules }, now).learning
+  }
+  // Score goals and groups (Step 146): a goal is only set where the topic has none; a group with the same name is kept.
+  for (const g of plan.scoreGoals ?? []) {
+    const id = topicIds[g.topic]
+    if (id && !(next.scoreGoals ?? []).some((x) => x.topicId === id)) next = { ...next, scoreGoals: [...(next.scoreGoals ?? []), { id, topicId: id, pct: g.pct }] }
+  }
+  for (const g of plan.scoreGroups ?? []) {
+    if ((next.scoreGroups ?? []).some((x) => same(x.name, g.name))) continue
+    const ids = g.topics.map((k) => topicIds[k]).filter(Boolean)
+    if (ids.length) next = { ...next, scoreGroups: [...(next.scoreGroups ?? []), { id: makeId(), name: g.name, note: g.note, topicIds: ids }] }
   }
   return normalizeLearning(next)
 }

@@ -29985,3 +29985,150 @@ input.lc-nb-h3 {
 .cg-rw-row { display: grid; grid-template-columns: 1fr 120px 110px; gap: 8px; align-items: center; margin-bottom: 8px; }
 .cg-rw-name { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cg-view .which-quarter { margin: 0; }
+
+/* Step 147: Learning › Exams › Scores (design SC1) */
+.lc-btn-gd {
+  background: var(--gold, #b08d57);
+  border-color: var(--gold, #b08d57);
+  color: #14213d;
+  font-weight: 650;
+}
+.lc-cr-log {
+  padding: 2px 8px;
+  font-size: 12px;
+  margin-left: 6px;
+  flex: none;
+}
+.lc-sc-acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: -4px 0 10px;
+}
+.lc-sc-k {
+  font: 700 9.5px ui-monospace, Menlo, monospace;
+  letter-spacing: 0.04em;
+  padding: 1px 4px;
+  border-radius: 2px;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+}
+.lc-sc-k-app { color: var(--accent); }
+.lc-sc-k-book { color: #8a6a2e; background: rgba(176, 141, 87, 0.12); border-color: rgba(176, 141, 87, 0.7); }
+.lc-sc-k-outside { color: var(--text-muted); }
+.lc-sc-k-official { color: #fff; background: var(--accent); border-color: var(--accent); }
+.lc-sc-bar {
+  position: relative;
+  height: 8px;
+  min-width: 80px;
+  background: var(--surface-hover, rgba(127, 127, 127, 0.15));
+}
+.lc-sc-bar i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: var(--accent);
+}
+.lc-sc-bar i.is-book { background: var(--gold, #b08d57); }
+.lc-sc-bar u {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  background: var(--text);
+}
+.lc-sc-barc { width: 22%; min-width: 90px; }
+.lc-sc-close { color: #9a6f21; }
+.lc-sc-grp {
+  background: var(--surface-hover, rgba(127, 127, 127, 0.08));
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.lc-sc-grp span { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.lc-sc-trend { display: block; overflow: visible; }
+.lc-sc-goal { stroke: var(--text); stroke-dasharray: 3 3; stroke-width: 1; opacity: 0.6; }
+.lc-sc-line { fill: none; stroke: var(--text-faint); stroke-width: 1.2; }
+circle.lc-sc-dot { fill: var(--accent); }
+circle.lc-sc-ring { fill: var(--surface); stroke: var(--gold, #b08d57); stroke-width: 2; }
+.lc-sc-leg { display: inline-flex; gap: 12px; font-size: 11px; color: var(--text-muted); flex-wrap: wrap; }
+.lc-sc-leg span { display: inline-flex; align-items: center; gap: 4px; }
+.lc-sc-leg i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+.lc-sc-leg i.lc-sc-dot { background: var(--accent); }
+.lc-sc-leg i.lc-sc-ring { border: 2px solid var(--gold, #b08d57); width: 7px; height: 7px; }
+.lc-sc-leg i.lc-sc-gl { width: 14px; height: 0; border-radius: 0; border-top: 1px dashed var(--text); }
+.lc-sc-hist td { vertical-align: top; }
+.lc-sc-more { display: block; margin: 8px 10px; }
+.lc-sc-rv {
+  border-left: 3px solid #c49a4c;
+  background: rgba(196, 154, 76, 0.08);
+  padding: 6px 9px;
+  margin-bottom: 7px;
+  font-size: 12.5px;
+}
+.lc-sc-rv.is-high { border-color: var(--danger); background: var(--danger-soft, rgba(168, 34, 45, 0.06)); }
+.lc-sc-rvl { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 3px; }
+.lc-sc-rvl .lc-link { text-decoration: underline; font-weight: 600; font-size: 12px; }
+.lc-sc-offd { margin-bottom: 4px; }
+.lc-sc-job { align-items: flex-start; }
+.lc-sc-phead {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  padding: 9px 11px;
+  margin-bottom: 10px;
+}
+.lc-sc-phead > div { display: flex; flex-direction: column; }
+.lc-sc-phead b { font-size: 24px; font-variant-numeric: tabular-nums; }
+.lc-sc-nm { white-space: nowrap; max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+.lc-sc-fold { border-bottom: 1px solid var(--border); }
+.lc-sc-foldh {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  background: none;
+  border: 0;
+  padding: 11px 2px;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.lc-sc-fold > :not(button) { margin-bottom: 10px; }
+.lc-sc-form .lc-seg { flex-wrap: wrap; }
+.lc-sc-nums { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.lc-sc-nums .field { margin: 0; flex: 0 0 auto; width: auto; }
+.lc-sc-nums .lc-sc-date { flex: 0 1 200px; }
+.lc-sc-big { width: 84px !important; padding: 6px 8px !important; font-size: 22px !important; font-weight: 600; text-align: center; }
+.lc-sc-of { padding-bottom: 10px; color: var(--text-muted); }
+.lc-sc-pct { margin-left: auto; text-align: right; display: flex; flex-direction: column; }
+.lc-sc-pct b { font-size: 26px; font-variant-numeric: tabular-nums; }
+.lc-sc-date { max-width: 220px; }
+.lc-sc-parts input, .lc-sc-groups input[type='number'], .lc-sc-goals input[type='number'] { width: 64px; text-align: right; }
+.lc-sc-parts select { max-width: 260px; }
+.lc-sc-groups input:not([type]) { width: 100%; min-width: 120px; }
+.lc-sc-tick {
+  background: var(--success-soft, rgba(47, 107, 79, 0.1));
+  border: 1px solid rgba(47, 107, 79, 0.3);
+  padding: 6px 9px;
+  font-size: 12.5px;
+}
+.lc-sc-tick.is-no { background: rgba(196, 154, 76, 0.1); border-color: rgba(196, 154, 76, 0.4); }
+.lc-sc-vals { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.lc-sc-val { display: flex; gap: 3px; }
+.lc-sc-val input:first-child { width: 58px; text-transform: uppercase; }
+.lc-sc-val input:last-child { width: 66px; }
+.lc-sc-jobs input { width: 100%; }
+.lc-sc-goals td.lc-sc-sub { padding-left: 22px; }
+.lc-sc-grow { display: flex; gap: 6px; margin-bottom: 6px; }
+.lc-sc-grow input { flex: 1; }
+@media (max-width: 760px) {
+  .lc-sc-acts { justify-content: stretch; }
+  .lc-sc-acts .lc-btn { flex: 1; }
+  .lc-sc-tbl td { padding: 7px 4px; }
+  .lc-sc-pct { margin-left: 0; width: 100%; flex-direction: row; align-items: baseline; gap: 8px; }
+  .lc-sc-val input:last-child { width: 56px; }
+}
+.lc-an-book { fill: var(--surface); stroke: var(--gold, #b08d57); stroke-width: 2; }
+.lc-an-leg i.lc-an-k-book { width: 7px; height: 7px; transform: rotate(45deg); border: 2px solid var(--gold, #b08d57); border-radius: 0; }

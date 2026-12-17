@@ -6,7 +6,8 @@
 //                          items: [{ id, kind: 'reading' | 'notes' | 'deck' | 'exam' | 'other',
 //                                    sourceId, fromPage, toPage (reading), noteId (notes), topicId (deck: that topic,
 //                                    blank = the whole subject), examId (exam), label (other, or a name for any item),
-//                                    done (ticked by hand; exams can't be ticked by hand) }] }] }]
+//                                    done (ticked by hand; exams can't be ticked by hand),
+//                                    score (Step 146): topicId, scoreKind 'chapter' | 'full', total — a book or outside score you log }] }] }]
 // Whether an item is done is worked out from the library every time, never stored twice:
 //   reading — you've logged reading up to its last page (or finished the book); notes — the note has some writing;
 //   deck — 90% of its cards are learned (past their first reviews); exam — your best score is at or above the pass mark.
@@ -17,9 +18,10 @@ import { subjectOf, topicOf, topicCode } from './learning'
 import { sourceOf, noteOf } from './learningLibrary'
 import { deckFilter } from './flashcards'
 import { resultScore } from './exams'
+import { itemBestScore, scoreItemInfo } from './scores'
 
-export const ITEM_KINDS = ['reading', 'notes', 'deck', 'exam', 'other']
-export const ITEM_LABELS = { reading: 'Reading', notes: 'Notes', deck: 'Deck', exam: 'Exam', other: 'Other' }
+export const ITEM_KINDS = ['reading', 'notes', 'deck', 'exam', 'score', 'other']
+export const ITEM_LABELS = { reading: 'Reading', notes: 'Notes', deck: 'Deck', exam: 'Exam', score: 'Score', other: 'Other' }
 export const DECK_KNOWN = 90 // percent of a deck's cards learned for its item to tick itself
 export const DEFAULT_PASS = 70
 
@@ -44,6 +46,11 @@ function cleanItem(it, ids, i) {
   if (kind === 'notes') out.noteId = ids.notes.has(it.noteId) ? it.noteId : null
   if (kind === 'deck') out.topicId = ids.topics.has(it.topicId) ? it.topicId : null
   if (kind === 'exam') out.examId = ids.exams.has(it.examId) ? it.examId : null
+  if (kind === 'score') {
+    out.topicId = ids.topics.has(it.topicId) ? it.topicId : null
+    out.scoreKind = it.scoreKind === 'full' ? 'full' : 'chapter'
+    out.total = page(it.total) || null
+  }
   return out
 }
 
@@ -132,7 +139,15 @@ export function itemProgress(l, course, it) {
     r.best = best
     r.text = best == null ? `not taken · ticks at ${course.passMark}%` : `best ${best}% · ticks at ${course.passMark}%`
   } else {
-    r.name = it.label || 'Other'
+    r.name = it.label || (it.kind === 'score' ? 'Logged score' : 'Other')
+    if (scoreItemInfo(it)) {
+      const best = itemBestScore(l, course.id, it.id)
+      r.scored = true
+      r.best = best
+      r.auto = best != null && best >= course.passMark
+      r.part = best == null ? 0 : Math.min(1, best / course.passMark)
+      r.text = best == null ? (it.kind === 'score' ? `log a score · ticks at ${course.passMark}%` : '') : `best ${best}% · ticks at ${course.passMark}%`
+    }
   }
   r.done = r.auto || it.done
   if (r.done) r.part = 1
@@ -250,7 +265,8 @@ export function saveCourse(l, f, now = new Date()) {
 }
 
 export function removeCourse(l, id) {
-  return { ...l, courses: (l.courses ?? []).filter((c) => c.id !== id) }
+  const scores = (l.scores ?? []).map((s) => (s.itemRef?.courseId === id ? { ...s, itemRef: null } : s))
+  return { ...l, courses: (l.courses ?? []).filter((c) => c.id !== id), ...(l.scores ? { scores } : {}) }
 }
 
 /** Tick or untick an item by hand (not exams: those tick from your score). */

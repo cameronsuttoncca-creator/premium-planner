@@ -18,6 +18,7 @@ import { normalizeCards, searchCards } from './flashcards'
 import { normalizeImages, usedImageIds } from './cardImages'
 import { normalizeExams, searchQuestions } from './exams'
 import { normalizeCourses, searchCourses } from './courses'
+import { normalizeScores } from './scores'
 import { normalizeTimelines, normalizeTrees, searchTimelines } from './timelines'
 
 export const STATUSES = ['ns', 'le', 're', 'ma', 'pa']
@@ -60,7 +61,7 @@ export function startingLearning() {
     categories.push({ id: catId, code, name, color })
     subs.forEach(([scode, sname], si) => subjects.push(blankSubject({ id: `lsub-${ci + 1}-${si + 1}`, categoryId: catId, code: scode, name: sname })))
   })
-  return { categories, subjects, topics: [], sessions: [], log: [], timer: null, sources: [], readingLog: [], notes: [], cards: [], questions: [], exams: [], attempt: null, results: [], courses: [], timelines: [], trees: [], images: [] }
+  return { categories, subjects, topics: [], sessions: [], log: [], timer: null, sources: [], readingLog: [], notes: [], cards: [], questions: [], exams: [], attempt: null, results: [], courses: [], timelines: [], trees: [], images: [], scores: [], official: [], jobs: [], scoreGoals: [], scoreGroups: [] }
 }
 
 // ---------- Cleaning saved data ----------
@@ -158,7 +159,8 @@ export function normalizeLearning(raw) {
   const linkIds = { subjects: subIds, topics: topicIds, notes: new Set(library.notes.map((x) => x.id)) }
   const timelines = normalizeTimelines(raw.timelines, linkIds)
   const trees = normalizeTrees(raw.trees, linkIds)
-  return { categories, subjects, topics, sessions, log, timer, ...library, cards, images, ...exams, courses, timelines, trees }
+  const scores = normalizeScores(raw, topicIds, courses)
+  return { categories, subjects, topics, sessions, log, timer, ...library, cards, images, ...exams, courses, timelines, trees, ...scores }
 }
 
 /** Give any topic without a number the next free number among its siblings; keep existing numbers. */

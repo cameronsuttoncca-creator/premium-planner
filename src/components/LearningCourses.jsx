@@ -7,6 +7,7 @@ import { shortDate, longDate } from './learningFormat'
 import { subjectOf, categoryOf, topicCode, formatMinutes } from '../lib/learning'
 import { citation } from '../lib/learningLibrary'
 import { ITEM_KINDS, ITEM_LABELS, DEFAULT_PASS, courseOf, courseSummary, courseProblem, saveCourse, removeCourse, toggleItem } from '../lib/courses'
+import { scoreItemInfo } from '../lib/scores'
 import { todayKey } from '../lib/dates'
 
 const STATUS_TEXT = { on: 'On schedule', behind: 'Behind', finished: 'Finished', 'not-started': 'Not started', empty: 'No modules yet' }
@@ -77,7 +78,7 @@ export function CoursesPage({ l, now, narrow, openDesk, openCourse, setForm }) {
 
 // ---------- One course: the syllabus ----------
 
-function ItemRow({ course, row, x, onOpenItem, act }) {
+function ItemRow({ course, row, x, onOpenItem, onLogScore, act }) {
   const { it, p } = x
   const half = !p.done && p.part > 0
   const canTick = it.kind !== 'exam'
@@ -93,10 +94,15 @@ function ItemRow({ course, row, x, onOpenItem, act }) {
         title={p.auto ? 'Ticked from your library' : canTick ? 'Tick by hand' : `Ticks itself at ${course.passMark}%`}
       />
       <span className="lc-cr-k">{ITEM_LABELS[it.kind]}</span>
-      <button type="button" className="lc-cr-nm lc-link" onClick={() => onOpenItem(it)} disabled={it.kind === 'other' || p.missing}>
+      <button type="button" className="lc-cr-nm lc-link" onClick={() => onOpenItem(it)} disabled={it.kind === 'other' || it.kind === 'score' || p.missing}>
         {p.name}
       </button>
-      <span className={`lc-cr-r ${it.kind === 'exam' && p.best != null && !p.done ? 'lc-ex-bad' : ''}`}>{p.missing ? 'removed from library' : p.text}</span>
+      <span className={`lc-cr-r ${(it.kind === 'exam' || p.scored) && p.best != null && !p.done ? 'lc-ex-bad' : ''}`}>{p.missing ? 'removed from library' : p.text}</span>
+      {scoreItemInfo(it) && onLogScore && (
+        <button type="button" className="lc-btn lc-btn-gd lc-cr-log" onClick={() => onLogScore(it)} data-testid="learning-log-score">
+          Log score
+        </button>
+      )}
     </div>
   )
 }
@@ -191,7 +197,7 @@ export function CourseView({ l, courseId, now, narrow, openDesk, openCourses, on
                 <h4>{r.m.title}</h4>
                 {!isCur && (
                   <div className="lc-fa lc-xs">
-                    {r.items.length ? r.items.map((x) => (x.it.kind === 'exam' && x.p.best != null ? `exam ${x.p.best}%` : ITEM_LABELS[x.it.kind].toLowerCase())).join(' · ') : 'no items yet'}
+                    {r.items.length ? r.items.map((x) => ((x.it.kind === 'exam' || x.p.scored) && x.p.best != null ? `${x.it.kind === 'exam' ? 'exam' : 'score'} ${x.p.best}%` : ITEM_LABELS[x.it.kind].toLowerCase())).join(' · ') : 'no items yet'}
                     {!r.done && r.doneCount > 0 && ` · ${r.doneCount} of ${r.items.length} done`}
                   </div>
                 )}
@@ -199,7 +205,7 @@ export function CourseView({ l, courseId, now, narrow, openDesk, openCourses, on
                   <div className="lc-cr-its">
                     {r.items.length === 0 && <p className="lc-fa lc-xs">No items yet. Use Edit course to add them.</p>}
                     {r.items.map((x) => (
-                      <ItemRow key={x.it.id} course={c} row={r} x={x} onOpenItem={onOpenItem} act={act} />
+                      <ItemRow key={x.it.id} course={c} row={r} x={x} onOpenItem={onOpenItem} onLogScore={(it) => setForm({ type: 'score', courseId: c.id, moduleId: r.m.id, itemId: it.id })} act={act} />
                     ))}
                   </div>
                 )}
@@ -334,7 +340,7 @@ export function CourseForm({ l, courseId, onClose, onSaved, act }) {
       ? {
           ...c,
           startDate: c.startDate ?? '',
-          modules: c.modules.map((m) => ({ ...m, key: m.id, target: m.target ?? '', items: m.items.map((it) => ({ ...blankItem(it.kind), ...it, key: it.id, fromPage: it.fromPage ?? '', toPage: it.toPage ?? '', sourceId: it.sourceId ?? '', noteId: it.noteId ?? '', topicId: it.topicId ?? '', examId: it.examId ?? '' })) })),
+          modules: c.modules.map((m) => ({ ...m, key: m.id, target: m.target ?? '', items: m.items.map((it) => ({ ...blankItem(it.kind), ...it, key: it.id, fromPage: it.fromPage ?? '', toPage: it.toPage ?? '', sourceId: it.sourceId ?? '', noteId: it.noteId ?? '', topicId: it.topicId ?? '', examId: it.examId ?? '', scoreKind: it.scoreKind ?? 'chapter', total: it.total ?? '' })) })),
         }
       : { name: '', subjectId: l.subjects[0]?.id ?? '', goal: '', startDate: todayKey(new Date()), passMark: DEFAULT_PASS, modules: [blankModule()] },
   )
@@ -357,6 +363,7 @@ export function CourseForm({ l, courseId, onClose, onSaved, act }) {
   const notes = (l.notes ?? []).filter((n) => n.subjectId === f.subjectId)
   const topics = l.topics.filter((t) => t.subjectId === f.subjectId && !t.parentId).sort((a, b) => a.num - b.num)
   const exams = l.exams ?? []
+  const allTopics = l.topics.filter((t) => t.subjectId === f.subjectId).sort((a, b) => topicCode(l, a).localeCompare(topicCode(l, b)))
   const save = () => {
     setTried(true)
     if (problem) return
@@ -376,6 +383,7 @@ export function CourseForm({ l, courseId, onClose, onSaved, act }) {
           ...(it.kind === 'notes' ? { noteId: it.noteId || null } : {}),
           ...(it.kind === 'deck' ? { topicId: it.topicId || null } : {}),
           ...(it.kind === 'exam' ? { examId: it.examId || null } : {}),
+          ...(it.kind === 'score' ? { topicId: it.topicId || null, scoreKind: it.scoreKind === 'full' ? 'full' : 'chapter', total: it.total === '' || it.total == null ? null : Number(it.total) } : {}),
         })),
       })),
     }
@@ -489,6 +497,28 @@ export function CourseForm({ l, courseId, onClose, onSaved, act }) {
                       </option>
                     ))}
                   </select>
+                )}
+                {it.kind === 'score' && (
+                  <>
+                    <input type="text" value={it.label} placeholder="e.g. Book's 40 practice questions" onChange={(e) => setItem(m.key, it.key, { label: e.target.value })} aria-label="Score item" />
+                    <select value={it.scoreKind ?? 'chapter'} onChange={(e) => setItem(m.key, it.key, { scoreKind: e.target.value })} aria-label="Kind of score">
+                      <option value="chapter">Chapter set</option>
+                      <option value="full">Full test</option>
+                    </select>
+                    {it.scoreKind !== 'full' && (
+                      <>
+                        <select value={it.topicId ?? ''} onChange={(e) => setItem(m.key, it.key, { topicId: e.target.value })} aria-label="Topic of the score">
+                          <option value="">Topic…</option>
+                          {allTopics.map((t) => (
+                            <option key={t.id} value={t.id}>
+                              {topicCode(l, t)} {t.name}
+                            </option>
+                          ))}
+                        </select>
+                        <input type="number" min="1" placeholder="Qs" value={it.total ?? ''} onChange={(e) => setItem(m.key, it.key, { total: e.target.value })} aria-label="Number of questions" className="lc-cr-pg" />
+                      </>
+                    )}
+                  </>
                 )}
                 {it.kind === 'other' && <input type="text" value={it.label} placeholder="e.g. Watch the lecture" onChange={(e) => setItem(m.key, it.key, { label: e.target.value })} aria-label="Item" />}
                 <button type="button" className="lc-link lc-danger" onClick={() => setMod(m.key, { items: m.items.filter((x) => x.key !== it.key) })} aria-label={`Remove ${ITEM_LABELS[it.kind]} item`}>

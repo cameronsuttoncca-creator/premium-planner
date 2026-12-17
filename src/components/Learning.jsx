@@ -11,6 +11,7 @@ import { LibraryPage, LibraryRail, SourceRecord, SourceRail, NotePage, NoteRail,
 import { CardsPage, CardsRail, ReviewSession, CardForm, FromNotesPage, ImportForm } from './LearningCards'
 import { queue as cardQueue } from '../lib/flashcards'
 import { ExamsPage, ExamsRail, AttemptView, ResultView, QuestionForm } from './LearningExams'
+import { ScoresRail, ScoreForm, OfficialForm, GoalsForm } from './LearningScores'
 import { CoursesPage, CourseView, CourseRail, CourseForm } from './LearningCourses'
 import { courseOf } from '../lib/courses'
 import { AnalyticsPage, AnalyticsRail } from './LearningAnalytics'
@@ -184,6 +185,19 @@ export function LearningView({ target, learning, now, update }) {
     } else if (t.kind === 'review') startReview(t.deck)
     else if (t.kind === 'course') openCourse(t.id)
     else if (t.kind === 'subject') openSubject(t.id)
+    else if (t.kind === 'scores') open({ kind: 'exams', tab: 'scores' })
+  }
+  // Step 147: links from the Scores tab's "Review next" — a note, a review of a topic's deck, or a saved exam.
+  const scoreLinks = {
+    openResult: (id) => openResult(id),
+    open: (k) => {
+      if (k.kind === 'note') openNote(k.id)
+      else if (k.kind === 'deck') startReview({ topicId: k.topicId })
+      else if (k.kind === 'exam') {
+        const e = (l.exams ?? []).find((x) => x.id === k.id)
+        if (e && !l.attempt) startCfg(e)
+      }
+    },
   }
   // A course item opens what it points at: the book, the note, a review of the deck, or the exam.
   const openCourseItem = (c) => (it) => {
@@ -288,9 +302,10 @@ export function LearningView({ target, learning, now, update }) {
         act={act}
         cfg={examCfg}
         setCfg={setExamCfg}
+        scoreLinks={scoreLinks}
       />
     )
-    rail = narrow ? null : <ExamsRail l={l} now={nowDate} startCfg={startCfg} openResult={openResult} act={act} />
+    rail = narrow ? null : tab === 'scores' ? <ScoresRail l={l} setForm={setForm} links={scoreLinks} /> : <ExamsRail l={l} now={nowDate} startCfg={startCfg} openResult={openResult} act={act} />
   } else if (view.kind === 'review') {
     main = <ReviewSession key={view.n} l={l} deck={view.deck} now={nowDate} paused={!!form || !!confirm} act={act} onEnd={() => openCards()} setForm={setForm} />
     rail = null
@@ -453,6 +468,11 @@ export function LearningView({ target, learning, now, update }) {
         />
       )}
       {form?.type === 'import' && <ImportForm l={l} onClose={() => setForm(null)} act={act} />}
+      {form?.type === 'score' && (form.scoreId ? (l.scores ?? []).some((x) => x.id === form.scoreId) : true) && (
+        <ScoreForm key={form.scoreId ?? form.itemId ?? 'new'} l={l} form={form} onClose={() => setForm(null)} act={act} setConfirm={setConfirm} openOfficial={() => setForm({ type: 'official' })} />
+      )}
+      {form?.type === 'official' && <OfficialForm key={form.officialId ?? 'new'} l={l} officialId={form.officialId} onClose={() => setForm(null)} act={act} setConfirm={setConfirm} />}
+      {form?.type === 'goals' && <GoalsForm l={l} onClose={() => setForm(null)} act={act} />}
       {form?.type === 'ai' && (
         <AiHelpWindow
           key={`${form.src.kind}:${form.src.id}`}

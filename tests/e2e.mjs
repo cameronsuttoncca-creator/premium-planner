@@ -42,7 +42,7 @@ async function step(name, fn) {
     ])
     results.push(`PASS  ${name}`)
   } catch (e) {
-    results.push(`FAIL  ${name}\n      ${process.env.VERBOSE ? e.message.split('\n').slice(0, 8).join(' | ') : e.message.split('\n')[0]}`)
+    results.push(`FAIL  ${name}\n      ${process.env.VERBOSE ? e.message.split('\n').slice(0, 8).join(' | ') : e.message.split('\n')[0]}${(e.stack ?? '').match(/e2e\.mjs:\d+/) ? ` (${e.stack.match(/e2e\.mjs:\d+/)[0]})` : ''}`)
   } finally {
     clearTimeout(timer)
   }
@@ -6446,25 +6446,26 @@ await step('Install: when Chrome offers it, an "Install app" button shows; after
 
 await step('Install: a newly published version waits, shows "Reload", and switches when pressed', async () => {
   // Pretend a new version was published: change the version inside the built helper file
-  // (same length, so the test server keeps serving it correctly), then put it back.
+  // (same length, so the test server keeps serving it correctly), then put it back at the end.
   const swFile = 'dist/sw.js'
   const original = readFileSync(swFile, 'utf8')
   writeFileSync(swFile, original.replace(/const VERSION = '(\w+)'/, (_, v) => `const VERSION = '${'f'.repeat(v.length)}'`))
+  // The new file stays in place until the end, so the check after Reload finds nothing newer.
   try {
     await appPage.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update()))
+    const notice = appPage.getByTestId('update-notice')
+    await notice.waitFor({ timeout: 15000 })
+    await appPage.screenshot({ path: `${OUT}/59-update-ready.png` })
+    const box = await notice.boundingBox()
+    assert.ok(box.y + box.height <= 844, 'the notice is on screen')
+    const before = await appPage.evaluate(() => navigator.serviceWorker.controller.scriptURL)
+    assert.ok(before)
+    await Promise.all([appPage.waitForEvent('load'), notice.getByRole('button', { name: 'Reload' }).click()])
+    await appPage.getByRole('heading', { name: /Good (morning|afternoon|evening)/ }).waitFor()
+    assert.equal(await appPage.getByTestId('update-notice').count(), 0)
   } finally {
     writeFileSync(swFile, original)
   }
-  const notice = appPage.getByTestId('update-notice')
-  await notice.waitFor({ timeout: 15000 })
-  await appPage.screenshot({ path: `${OUT}/59-update-ready.png` })
-  const box = await notice.boundingBox()
-  assert.ok(box.y + box.height <= 844, 'the notice is on screen')
-  const before = await appPage.evaluate(() => navigator.serviceWorker.controller.scriptURL)
-  assert.ok(before)
-  await Promise.all([appPage.waitForEvent('load'), notice.getByRole('button', { name: 'Reload' }).click()])
-  await appPage.getByRole('heading', { name: /Good (morning|afternoon|evening)/ }).waitFor()
-  assert.equal(await appPage.getByTestId('update-notice').count(), 0)
 })
 
 await appContext.close()
@@ -8804,6 +8805,170 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
     await deskAgain()
   }
   await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+})
+
+await step('Scores (Step 147): goals and groups from a plan, Log score on a course item ticks it, a full test, official results and jobs, review links, edit and delete, phone', async () => {
+  const plan = {
+    kind: 'premium-planner-learning-plan',
+    version: 1,
+    category: { name: 'Test Prep' },
+    subject: { name: 'Test Score Exam' },
+    topics: [
+      { key: 'v', name: 'Test Vocab' },
+      { key: 'm', name: 'Test Maths' },
+      { key: 'ms', name: 'Test Shapes', parent: 'm' },
+      { key: 't', name: 'Test Tools' },
+    ],
+    notes: [{ key: 'sn', title: 'Test shapes notes', topic: 'ms', blocks: [{ type: 'h2', text: 'Area and volume' }, { type: 'text', text: 'Made-up notes.' }] }],
+    course: {
+      name: 'Test Score Plan',
+      modules: [{ title: 'Week 1 · Test shapes', items: [{ kind: 'deck', topic: 'ms' }, { kind: 'other', label: "Book's 20 practice questions: do them in the book" }, { kind: 'score', label: 'Test full practice test', scoreKind: 'full' }] }],
+    },
+    scoreGoals: [{ topic: 'v', pct: 85 }, { topic: 'm', pct: 85 }, { topic: 't', pct: 75 }],
+    scoreGroups: [{ name: 'Test core', topics: ['v', 'm'] }],
+  }
+  await openSettings('Import')
+  await page.getByLabel('Kind of file').selectOption('learning')
+  await page.getByTestId('plan-import-input').setInputFiles({ name: 'plan.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(plan)) })
+  await page.getByRole('dialog').getByRole('button', { name: 'Import plan' }).click()
+  await page.getByText(/Learning plan imported: Test Score Exam/).waitFor()
+  let saved = (await stored()).learning
+  assert.equal(saved.scoreGoals.length, 3)
+  assert.equal(saved.scoreGroups[0].name, 'Test core')
+
+  // The course item "Book's 20 practice questions" gets a Log score button that opens the window filled in.
+  await goTo('Learning')
+  await page.getByTestId('learning-index-courses').click()
+  await page.getByTestId('learning-course-card').filter({ hasText: 'Test Score Plan' }).click()
+  const cv = page.getByTestId('learning-course')
+  await cv.getByTestId('learning-log-score').first().click()
+  let dlg = page.getByRole('dialog', { name: 'Log a score' })
+  assert.equal(await dlg.getByLabel('Number of questions').inputValue(), '20')
+  assert.equal(await dlg.getByLabel('What').inputValue(), "Book's 20 practice questions")
+  assert.match(await dlg.getByLabel('Topic').locator('option:checked').textContent(), /Test Shapes/) // from the week's deck
+  await dlg.getByLabel('Right answers').fill('16')
+  await dlg.getByRole('button', { name: '＋ Add a group' }).click()
+  await dlg.getByLabel('Group 1 name').fill('Area & volume')
+  await dlg.getByLabel('Group 1 questions').fill('8')
+  await dlg.getByLabel('Group 1 missed').fill('4')
+  assert.match(await dlg.textContent(), /Saving ticks .*\(80% ≥ pass mark 70%\)/)
+  await page.screenshot({ path: `${OUT}/147-log-score.png` })
+  await dlg.getByRole('button', { name: 'Save score' }).click()
+  await dlg.waitFor({ state: 'detached' })
+  const item = cv.locator('.lc-cr-it').filter({ hasText: "Book's 20 practice questions" })
+  assert.match(await item.textContent(), /best 80% · ticks at 70%/)
+  assert.equal(await item.locator('.lc-cr-ck').getAttribute('aria-pressed'), 'true')
+
+  // The full-test item opens the window on Book full test, with the subtests from the goals and groups.
+  await cv.getByTestId('learning-log-score').nth(1).click()
+  dlg = page.getByRole('dialog', { name: 'Log a score' })
+  assert.equal(await dlg.getByRole('button', { name: 'Book full test' }).getAttribute('aria-pressed'), 'true')
+  for (const [i, right, total] of [[1, 30, 35], [2, 18, 25], [3, 10, 20]]) {
+    await dlg.getByLabel(`Subtest ${i} right`).fill(String(right))
+    await dlg.getByLabel(`Subtest ${i} questions`).fill(String(total))
+  }
+  await dlg.getByRole('button', { name: 'Save score' }).click()
+  await dlg.waitFor({ state: 'detached' })
+  saved = (await stored()).learning
+  assert.deepEqual(saved.scores.map((s) => [s.kind, s.right, s.total]), [['chapter', 16, 20], ['full', 58, 80]])
+
+  // Scores tab: the goal table in its group, the history, review links and the figures.
+  await page.getByTestId('learning-index-exams').click()
+  await page.getByRole('tab', { name: /Scores/ }).click()
+  const sc = page.getByTestId('learning-scores')
+  const rowsOf = async () => (await sc.getByTestId('learning-goal-row').allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim())
+  const rows = await rowsOf()
+  assert.match(rows[0], /Test Vocab.*86%.*86%.*85%.*Met/)
+  assert.match(rows[1], /Test Maths.*72%.*80%.*85%.*13 to go/) // latest is the full test's 18 of 25
+  assert.match(rows[2], /Test Tools.*50%.*75%.*25 to go/)
+  assert.match(await sc.getByTestId('learning-score-strip').textContent(), /79%Test core, latest average \(goal 85%\)/)
+  assert.equal(await sc.getByTestId('learning-score-history').locator('tbody tr').filter({ hasText: /Test full practice test|Book's 20 practice questions/ }).count(), 2)
+  const review = page.getByTestId('learning-review-next')
+  assert.match(await review.textContent(), /Area & volume.*4 of 8 missed/)
+  await page.screenshot({ path: `${OUT}/147-scores.png`, fullPage: true })
+  await review.getByRole('button', { name: 'Test shapes notes › Area and volume' }).click()
+  await page.getByTestId('learning-note').waitFor()
+  await page.getByTestId('learning-index-exams').click()
+  await page.getByRole('tab', { name: /Scores/ }).click()
+
+  // Official results and a job target: the side shows what's short.
+  await page.getByRole('button', { name: '＋ Add official results' }).click()
+  dlg = page.getByRole('dialog', { name: 'Official results' })
+  await dlg.getByLabel('Headline score', { exact: true }).fill('72')
+  await dlg.getByLabel('Line scores 1 name').fill('gt')
+  await dlg.getByLabel('Line scores 1 score').fill('104')
+  await dlg.getByLabel('Job 1 name').fill('Test job one')
+  await dlg.getByLabel('Job 1 minimums').fill('GT 107')
+  await dlg.getByLabel('Job 2 name').fill('Test job two')
+  await dlg.getByLabel('Job 2 minimums').fill('GT 100')
+  assert.match(await dlg.textContent(), /Short: GT 3.*Meets \(\+4\)/)
+  await dlg.getByRole('button', { name: 'Save' }).click()
+  await dlg.waitFor({ state: 'detached' })
+  assert.match(await page.getByTestId('learning-jobs').textContent(), /Test job one.*GT −3.*Test job two.*Meets \+4/)
+  assert.match(await page.getByTestId('learning-official').textContent(), /Percentile72/)
+
+  // Goals: change one goal; the table follows.
+  await sc.getByRole('button', { name: 'Goals' }).click()
+  dlg = page.getByRole('dialog', { name: 'Score goals' })
+  await dlg.getByLabel('Goal for Test Tools').fill('50')
+  await dlg.getByRole('button', { name: 'Save goals' }).click()
+  await dlg.waitFor({ state: 'detached' })
+  assert.match((await rowsOf())[2], /Test Tools.*50%.*Met/)
+
+  // An outside test logged from the tab, then edited and deleted from the history.
+  await sc.getByRole('button', { name: '＋ Log a score' }).click()
+  dlg = page.getByRole('dialog', { name: 'Log a score' })
+  await dlg.getByRole('button', { name: 'Outside test' }).click()
+  await dlg.getByLabel('What').fill('Test website quiz')
+  await dlg.getByLabel('Topic').selectOption({ label: (await dlg.getByLabel('Topic').locator('option', { hasText: 'Test Vocab' }).textContent()).trim() })
+  await dlg.getByLabel('Right answers').fill('9')
+  await dlg.getByLabel('Number of questions').fill('8')
+  await dlg.getByRole('button', { name: 'Save score' }).click()
+  await dlg.getByText('Right answers must be between 0 and 8.').waitFor()
+  await dlg.getByLabel('Right answers').fill('6')
+  await dlg.getByRole('button', { name: 'Save score' }).click()
+  await dlg.waitFor({ state: 'detached' })
+  assert.match((await rowsOf())[0], /Test Vocab.*75%.*86%.*10 to go/)
+  await sc.getByTestId('learning-score-history').getByRole('button', { name: 'Test website quiz' }).click()
+  dlg = page.getByRole('dialog', { name: 'Edit score' })
+  await dlg.getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('dialog', { name: 'Delete this score?' }).getByRole('button', { name: 'Delete' }).click()
+  await dlg.waitFor({ state: 'detached' })
+  assert.equal((await stored()).learning.scores.length, 2)
+
+  // Analytics counts the book scores (drawn as hollow diamonds) and lists the topic under its goal.
+  await page.getByTestId('learning-index-analytics').click()
+  assert.ok((await page.getByTestId('learning-memory-chart').locator('.lc-an-book').count()) >= 2)
+
+  // Phone: the Scores tab is a short list with folds, and nothing scrolls sideways.
+  await page.setViewportSize({ width: 390, height: 844 })
+  try {
+    await phoneGo(page, 'Learning')
+    await page.getByRole('tab', { name: 'Exams' }).click()
+    await page.getByRole('tab', { name: /Scores/ }).click()
+    await page.getByTestId('learning-scores').waitFor()
+    assert.equal(await page.getByTestId('learning-goal-row').count(), 3)
+    await page.getByRole('button', { name: /Official results & jobs/ }).click()
+    await page.getByTestId('learning-jobs').waitFor()
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
+    assert.equal(wide, false)
+    await page.screenshot({ path: `${OUT}/147-scores-phone.png` })
+  } finally {
+    await deskAgain()
+  }
+
+  // Tidy up: delete the course.
+  await goTo('Learning')
+  await page.getByTestId('learning-index-courses').click()
+  await page.getByTestId('learning-course-card').filter({ hasText: 'Test Score Plan' }).click()
+  await cv.getByRole('button', { name: 'Delete course' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await page.getByTestId('learning-courses').waitFor()
+  {
+    const l = (await stored()).learning
+    const ids = new Set(l.courses.map((c) => c.id))
+    assert.equal(l.scores.every((s) => !s.itemRef || ids.has(s.itemRef.courseId)), true) // links to the deleted course are dropped
+  }
 })
 
 await step('No errors in the browser console', async () => {

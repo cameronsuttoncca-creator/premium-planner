@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { AskClaude } from './LearningAI'
 import { Modal } from './Modal'
 import { Panel, RailSection } from './LearningParts'
+import { ScoresTab } from './LearningScores'
 import { shortDate } from './learningFormat'
 import { subjectOf, topicOf, categoryOf, topicCode } from '../lib/learning'
 import {
@@ -27,7 +28,7 @@ function qRef(l, q) {
 
 // ---------- Exams page ----------
 
-export function ExamsPage({ l, now, narrow, tab, setTab, openDesk, setForm, openResult, startCfg, act, cfg, setCfg }) {
+export function ExamsPage({ l, now, narrow, tab, setTab, openDesk, setForm, openResult, startCfg, act, cfg, setCfg, scoreLinks }) {
   const qs = l.questions ?? []
   const results = resultsInOrder(l)
   const last = results[0]
@@ -69,13 +70,14 @@ export function ExamsPage({ l, now, narrow, tab, setTab, openDesk, setForm, open
         </div>
       )}
 
-      {narrow && <ExamsRail l={l} now={now} startCfg={startCfg} openResult={openResult} act={act} />}
+      {narrow && tab !== 'scores' && <ExamsRail l={l} now={now} startCfg={startCfg} openResult={openResult} act={act} />}
 
       <div className="lc-tabs" role="tablist" aria-label="Exam sections">
         {[
           ['bank', 'Question bank', qs.length],
           ['saved', 'Saved exams', (l.exams ?? []).length],
           ['results', 'Results', results.length],
+          ['scores', 'Scores', (l.scores ?? []).length],
         ].map(([id, label, n]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'is-on' : ''} onClick={() => setTab(id)}>
             {label}
@@ -106,6 +108,7 @@ export function ExamsPage({ l, now, narrow, tab, setTab, openDesk, setForm, open
       )}
       {tab === 'saved' && <SavedExams l={l} narrow={narrow} startCfg={startCfg} act={act} edit={(e) => (setCfg(e), setTab('bank'))} />}
       {tab === 'results' && <ResultsList l={l} narrow={narrow} openResult={openResult} />}
+      {tab === 'scores' && <ScoresTab l={l} narrow={narrow} setForm={setForm} links={scoreLinks} />}
     </div>
   )
 }
