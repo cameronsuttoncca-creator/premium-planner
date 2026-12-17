@@ -7979,9 +7979,10 @@ await step('Learning plan import: one file adds a subject, topics, a textbook wi
       goal: 'A made-up goal.',
       modules: [
         { title: 'Week 1 · Test words', items: [{ kind: 'reading', fromPage: 1, toPage: 50, label: 'Ch 1 (pp. 1–50)' }, { kind: 'deck', topic: 'w' }, { kind: 'other', label: 'Test practice set' }] },
-        { title: 'Week 2 · Test numbers', items: [{ kind: 'reading', fromPage: 51, toPage: 110 }, { kind: 'notes', label: 'Test notes' }] },
+        { title: 'Week 2 · Test numbers', items: [{ kind: 'reading', fromPage: 51, toPage: 110 }, { kind: 'notes', label: 'Test notes' }, { kind: 'notes', note: 'tn' }] },
       ],
     },
+    notes: [{ key: 'tn', title: 'Test chapter summary', topic: 'w', pages: '1–50', blocks: [{ type: 'h2', text: 'Test big idea' }, { type: 'key', text: 'A made-up key point.' }] }],
   }
   const load = async (body) => {
     await openSettings('Import')
@@ -7993,7 +7994,7 @@ await step('Learning plan import: one file adds a subject, topics, a textbook wi
   await page.getByText('That file isn’t a learning plan. Pick a file made for Learning plan import.').waitFor()
   await load(JSON.stringify(plan))
   let dialog = page.getByRole('dialog')
-  assert.match(await dialog.textContent(), /New subject “Test Exam” in a new category “Test Prep”; 2 new topics; the textbook “Test Exam Guide” with 2 chapters; the course “Test Exam Plan” with 2 modules/)
+  assert.match(await dialog.textContent(), /New subject “Test Exam” in a new category “Test Prep”; 2 new topics; the textbook “Test Exam Guide” with 2 chapters; 1 study note; the course “Test Exam Plan” with 2 modules/)
   await dialog.getByRole('button', { name: 'Import plan' }).click()
   await page.getByText(/Learning plan imported: Test Exam with the course “Test Exam Plan”/).waitFor()
   let saved = await stored()
@@ -8003,6 +8004,9 @@ await step('Learning plan import: one file adds a subject, topics, a textbook wi
   assert.deepEqual(src.chapters.map((c) => [c.startPage, c.endPage]), [[1, 50], [51, 110]])
   const course = saved.learning.courses.find((c) => c.name === 'Test Exam Plan')
   assert.equal(course.modules[0].items[0].sourceId, src.id)
+  const tn = saved.learning.notes.find((n) => n.title === 'Test chapter summary')
+  assert.deepEqual([tn.sourceId, tn.pages, tn.blocks.map((b) => b.type)], [src.id, '1–50', ['h2', 'key']])
+  assert.equal(course.modules[1].items[2].noteId, tn.id)
 
   // The course shows in Learning, with the textbook pages as its first item.
   await goTo('Learning')
@@ -8015,7 +8019,7 @@ await step('Learning plan import: one file adds a subject, topics, a textbook wi
   // Importing the same file again only reports what's already there.
   await load(JSON.stringify(plan))
   dialog = page.getByRole('dialog')
-  assert.match(await dialog.textContent(), /Your subject “Test Exam” is kept; 0 new topics \(2 already there\); the textbook “Test Exam Guide” is already in your library.*a course called “Test Exam Plan” already exists, so it is skipped/)
+  assert.match(await dialog.textContent(), /Your subject “Test Exam” is kept; 0 new topics \(2 already there\); the textbook “Test Exam Guide” is already in your library.*0 study notes \(1 already there, kept as they are\).*a course called “Test Exam Plan” already exists, so it is skipped/)
   await dialog.getByRole('button', { name: 'Import plan' }).click()
   saved = await stored()
   assert.equal(saved.learning.courses.filter((c) => c.name === 'Test Exam Plan').length, 1)

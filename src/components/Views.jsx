@@ -379,6 +379,7 @@ function planMessage(file, p) {
   parts.push(p.newSubject ? `New subject “${file.subject}”${p.newCategory ? ` in a new category “${file.category}”` : ''}` : `Your subject “${file.subject}” is kept`)
   if (p.newTopics || p.oldTopics) parts.push(`${p.newTopics} new topic${p.newTopics === 1 ? '' : 's'}${p.oldTopics ? ` (${p.oldTopics} already there)` : ''}`)
   if (file.source) parts.push(p.newSource ? `the textbook “${file.source.title}” with ${p.chapters} chapters` : `the textbook “${file.source.title}” is already in your library and is kept as it is`)
+  if (p.newNotes || p.oldNotes) parts.push(`${p.newNotes} study note${p.newNotes === 1 ? '' : 's'}${p.oldNotes ? ` (${p.oldNotes} already there, kept as they are)` : ''}`)
   if (file.course) parts.push(p.newCourse ? `the course “${file.course.name}” with ${p.modules} modules` : `a course called “${file.course.name}” already exists, so it is skipped`)
   return `This adds: ${parts.join('; ')}. Nothing already in the app is changed or removed.`
 }
