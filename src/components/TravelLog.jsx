@@ -11,11 +11,11 @@ import {
   experienceChips,
   filterExperiences,
   goBack,
-  tripWhen,
   EXPERIENCE_KINDS,
   experienceTrips,
   journal,
   logFigures,
+  loggedCounts,
   placePage,
   whenLabel,
   whereLabel,
@@ -267,74 +267,86 @@ export function ExperiencesTab({ experiences, onAdd, onEdit, onToggleFavorite })
 export function PlaceLog({ travel, place, onPlan, compact = false }) {
   const p = placePage(travel, place);
   const Head = compact ? GroupTitle : "h3";
+  const back = p.stops.filter((s) => s.visitAgain === "yes").length;
   return (
     <div className="log-place" data-testid="place-log">
       <p className="log-place-sub" data-testid="place-log-sub">
         {p.stops.length
-          ? `${plural(p.stops.length, "stop")} on ${plural(p.trips, "trip")}${p.rating !== null ? ` · average ${p.rating}` : ""}`
+          ? `${plural(p.stops.length, "stop")} on ${plural(p.trips, "trip")}${p.rating !== null ? ` · average ${p.rating}` : ""}${p.experiences.length ? ` · ${plural(p.experiences.length, "experience")}` : ""}${back ? " · would go back" : ""}`
           : "Nothing in your Travel Log here yet."}
       </p>
-      {p.stops.length > 0 && (
-        <>
-          <Head>Where you stopped</Head>
-          <ul className="log-place-list" data-testid="place-log-stops">
-            {p.stops.map((s) => (
-              <li key={s.id}>
-                <span>
-                  <b>{s.city || s.destination || place.name}</b>
-                  <small>
-                    {tripWhen(s.trip, s.start)}
-                    {s.highlights ? ` · ${s.highlights}` : ""}
-                  </small>
-                </span>
-                <Score value={s.rating} />
-              </li>
-            ))}
-          </ul>
-        </>
+      {(p.stops.length > 0 || p.experiences.length > 0) && (
+        <div className="log-place-cards">
+          {p.stops.length > 0 && (
+            <section className="log-place-card" aria-label="Stops">
+              <Head className="log-place-head">Stops ({p.stops.length})</Head>
+              <ul className="log-place-list" data-testid="place-log-stops">
+                {p.stops.map((s) => (
+                  <li key={s.id}>
+                    <span>
+                      <b>{s.city || s.destination || place.name}</b>
+                      <small>
+                        {s.trip}
+                        {s.highlights ? ` · ${s.highlights}` : ""}
+                      </small>
+                    </span>
+                    <span className="log-place-when">{whenLabel(s.start)}</span>
+                    <Score value={s.rating} />
+                    {s.visitAgain === "yes" && <span className="log-pill is-yes">Would go back</span>}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {p.experiences.length > 0 && (
+            <section className="log-place-card" aria-label="Experiences">
+              <Head className="log-place-head">Experiences ({p.experiences.length})</Head>
+              <ul className="log-place-list" data-testid="place-log-experiences">
+                {p.experiences.map((e) => (
+                  <li key={e.id}>
+                    <span>
+                      <b>
+                        {e.name}
+                        {e.favorite ? " ★" : ""}
+                      </b>
+                      <small>{experienceTrips(e).join(" · ")}</small>
+                    </span>
+                    {e.category && <span className="log-tag is-static">{e.category}</span>}
+                    <Score value={e.rating} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
       )}
-      {p.experiences.length > 0 && (
-        <>
-          <Head>Experiences there</Head>
-          <ul className="log-place-list" data-testid="place-log-experiences">
-            {p.experiences.map((e) => (
-              <li key={e.id}>
-                <span>
-                  <b>
-                    {e.name}
-                    {e.favorite ? " ★" : ""}
-                  </b>
-                  <small>{[e.category, experienceTrips(e).join(", ")].filter(Boolean).join(" · ")}</small>
-                </span>
-                <Score value={e.rating} />
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      {!compact && p.planned.length > 0 && (
-        <>
-          <Head>Planned trips there</Head>
-          <ul className="log-place-list">
-            {p.planned.map((t) => (
-              <li key={t.id}>
-                <button type="button" className="text-button" onClick={() => onPlan?.(t)}>
-                  {t.name} ›
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      {!compact && p.bucket.length > 0 && (
-        <>
-          <Head>Bucket list goals there</Head>
-          <ul className="log-place-list">
-            {p.bucket.map((b) => (
-              <li key={b.id}>{b.title}</li>
-            ))}
-          </ul>
-        </>
+      {!compact && (p.planned.length > 0 || p.bucket.length > 0) && (
+        <section className="log-place-card log-place-more">
+          {p.planned.length > 0 && (
+            <>
+              <Head className="log-place-head">Planned trips there</Head>
+              <ul className="log-place-list">
+                {p.planned.map((t) => (
+                  <li key={t.id}>
+                    <button type="button" className="text-button" onClick={() => onPlan?.(t)}>
+                      {t.name} ›
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {p.bucket.length > 0 && (
+            <>
+              <Head className="log-place-head">Bucket list here</Head>
+              <ul className="log-place-list">
+                {p.bucket.map((b) => (
+                  <li key={b.id}>{b.title}</li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
       )}
     </div>
   );
@@ -342,7 +354,7 @@ export function PlaceLog({ travel, place, onPlan, compact = false }) {
 
 export function PlaceLogModal({ travel, place, onPlan, onClose }) {
   return (
-    <Modal title={place.name} onClose={onClose} width={520} labelledBy="place-log-title">
+    <Modal title={place.name} onClose={onClose} width={900} labelledBy="place-log-title">
       <PlaceLog travel={travel} place={place} onPlan={onPlan} />
       <div className="modal-actions">
         <button type="button" className="button button-ghost" onClick={onClose}>
@@ -353,21 +365,20 @@ export function PlaceLogModal({ travel, place, onPlan, onClose }) {
   );
 }
 
-/** Places you've logged stops in, for the desktop Places tab: each opens its place page. */
-export function LoggedPlaces({ stops, onPlace }) {
-  const counts = new Map();
-  for (const s of stops) {
-    const p = placeOf(s);
-    if (!p) continue;
-    const key = `${p.kind}|${p.name}`;
-    counts.set(key, { ...p, n: (counts.get(key)?.n ?? 0) + 1 });
-  }
-  const list = [...counts.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+/**
+ * Batch 3 (TR2): logged places that the Places cards don't already show with a number (a country
+ * that isn't on your countries list, or a state name that isn't one of the 50). Each opens its page.
+ */
+export function LoggedPlaces({ stops, shown = new Set(), onPlace }) {
+  const list = [...loggedCounts(stops).entries()]
+    .filter(([key]) => !shown.has(key))
+    .map(([, p]) => p)
+    .sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
   if (!list.length) return null;
   return (
     <section className="dash-card log-logged" aria-labelledby="log-logged-title" data-testid="logged-places">
       <header className="dash-card-head">
-        <h2 id="log-logged-title">In your Travel Log</h2>
+        <h2 id="log-logged-title">Also in your Travel Log</h2>
         <span className="section-count">{plural(list.length, "place")}</span>
       </header>
       <ul className="place-chips">

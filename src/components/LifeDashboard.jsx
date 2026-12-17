@@ -207,7 +207,7 @@ export function LifeDashboard({
           <span>
             {cardDue.label} · <b>{cardDue.value}</b>
           </span>
-          <span className="ld-balances-go">Which card? ›</span>
+          <span className="ld-balances-go">Card Guide ›</span>
         </button>
       )}
 

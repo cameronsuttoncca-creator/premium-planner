@@ -481,3 +481,22 @@ export const applyLogImport = (travel, plan) => ({
       .filter(Boolean),
   ],
 });
+
+/** Where a stop is: the state for the U.S., the country elsewhere ({ kind, name } or null). */
+export function stopPlace(x) {
+  if (x.country && x.country.toLowerCase() !== "united states") return { kind: "country", name: x.country };
+  if (x.state) return { kind: "state", name: x.state };
+  return x.country ? { kind: "country", name: x.country } : null;
+}
+
+/** Stops per place in your Travel Log: Map of "kind|name" (name lowercased) to { kind, name, n }. */
+export function loggedCounts(stops) {
+  const counts = new Map();
+  for (const s of stops) {
+    const p = stopPlace(s);
+    if (!p) continue;
+    const key = `${p.kind}|${p.name.toLowerCase()}`;
+    counts.set(key, { ...p, n: (counts.get(key)?.n ?? 0) + 1 });
+  }
+  return counts;
+}

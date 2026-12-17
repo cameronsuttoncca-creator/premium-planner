@@ -1,6 +1,7 @@
-// "Which card?" page (Step 100, design WC2 "cheat sheet"): every kind of purchase with the card
-// that earns the most for it, this quarter's 5% categories and the card of the month. The card
-// list comes from the Financial Overview tab; rates are pre-filled and you can correct them.
+// Card Guide (Step 100 "Which card?", redesigned in Batch 3 as CW6 "reference dashboard"): a quick
+// guide of the best card for each purchase, every card's rates, rewards balances, limits and the card
+// of the month on one page. On a phone it is three tabs: Guide, Cards and Balances. The card list
+// comes from the Financial Overview tab (or your accounts on App); rates are pre-filled and you can correct them.
 
 import { useState } from 'react'
 import { CATEGORIES, bestByCategory, cardInfo, currentQuarter, limitFor, nextQuarter, quarterMonths, quarterStart, rateText, rewardTypeFor, rewardsEarned, rotatingReminders } from '../lib/cardRewards'
@@ -12,6 +13,59 @@ import { RotationGrid } from './MoneyPlans'
 
 const shortDay = (key) => new Date(`${key}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 const monthName = (key) => new Date(`${key}T12:00:00`).toLocaleDateString('en-US', { month: 'long' })
+const DOTS = ['#2f7d4f', '#a3263b', '#14213d', '#a07d3c', '#6b7280', '#3b6ea8', '#7a4fa0', '#c2662d']
+const Dot = ({ i }) => <span className="cg-dot" style={{ background: DOTS[i % DOTS.length] }} aria-hidden="true" />
+const REWARD_KINDS = ['Cash back', 'Points', 'Miles']
+
+/** Type each card's rewards balance in one place (App only). */
+function RewardsEditor({ cards, onSave, onClose }) {
+  const [rows, setRows] = useState(() =>
+    cards.map((c) => ({
+      card: c.card,
+      type: /point/i.test(c.type ?? '') ? 'Points' : /mile/i.test(c.type ?? '') ? 'Miles' : 'Cash back',
+      balance: c.balance == null ? '' : String(c.balance).replace(/[^0-9.]/g, ''),
+      was: c.balance == null ? '' : String(c.balance).replace(/[^0-9.]/g, ''),
+    })),
+  )
+  const [error, setError] = useState('')
+  const set = (i, f) => (setRows(rows.map((r, j) => (j === i ? { ...r, ...f } : r))), setError(''))
+  const submit = (e) => {
+    e.preventDefault()
+    if (rows.some((r) => r.balance !== '' && !Number.isFinite(Number(r.balance)))) return setError('Balances must be numbers, like 42.10 or 8420.')
+    onSave(rows.filter((r) => r.balance !== r.was || r.typeChanged).map((r) => ({ card: r.card, fields: r.balance === '' ? null : { type: r.type, balance: Number(r.balance), value: null } })))
+  }
+  return (
+    <Modal title="Rewards balances" onClose={onClose} width={520}>
+      <form onSubmit={submit} className="task-form" noValidate data-testid="cg-rewards-form">
+        <p className="field-hint">Type what each card&rsquo;s app or statement shows. Leave a box empty to clear it.</p>
+        {rows.map((r, i) => (
+          <div key={r.card} className="cg-rw-row">
+            <span className="cg-rw-name">{r.card}</span>
+            <select aria-label={`Rewards kind for ${r.card}`} value={r.type} onChange={(e) => set(i, { type: e.target.value, typeChanged: true })}>
+              {REWARD_KINDS.map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </select>
+            <input type="text" inputMode="decimal" aria-label={`Rewards balance for ${r.card}`} value={r.balance} placeholder="0" onChange={(e) => set(i, { balance: e.target.value })} />
+          </div>
+        ))}
+        {error && (
+          <p className="field-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="modal-actions">
+          <button type="button" className="button button-ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="button button-primary">
+            Save balances
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
 
 export function WhichCardView({ budget, cardRewards, now, actions }) {
   const narrow = useNarrowScreen()
@@ -20,6 +74,8 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
   const cardOfMonth = budget?.overview?.cardOfMonth ?? null
   const [editing, setEditing] = useState(null) // card name in the rates editor
   const [rotatingFor, setRotatingFor] = useState(null) // card name in the 5% picker
+  const [tab, setTab] = useState('guide') // phone: guide | cards | balances
+  const [rewardsOpen, setRewardsOpen] = useState(false)
 
   const sheet = bestByCategory(names, cardRewards, today)
   const infos = names.map((n) => cardInfo(n, cardRewards, today))
@@ -37,9 +93,21 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
     <header className="view-header">
       <div>
         {!narrow && <p className="eyebrow">{formatLongDate(now)}</p>}
-        <h1>Which card?</h1>
-        {!narrow && <p className="subtitle">Best card for each purchase and limits used</p>}
+        <h1>Card Guide</h1>
+        {!narrow && <p className="subtitle">Everything about your cards on one page</p>}
       </div>
+      {!narrow && names.length > 0 && (
+        <div className="header-actions">
+          {actions.setCardRewards && (
+            <button type="button" className="button" onClick={() => setRewardsOpen(true)}>
+              Edit rewards
+            </button>
+          )}
+          <button type="button" className="button button-primary" onClick={() => setEditing(names[0])}>
+            Check rates
+          </button>
+        </div>
+      )}
     </header>
   )
 
@@ -118,40 +186,78 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
     </section>
   )
 
-  const cheat = (
-    <section className="which-sheet" data-testid="which-sheet" aria-label="Best card for each purchase">
-      {sheet.map((c) => (
-        <div key={c.id} className="which-row" data-testid="which-row">
-          <span className="which-icon" aria-hidden="true">
-            {c.icon}
-          </span>
-          <div className="which-text">
-            <p className="which-cat">{c.label}</p>
-            <p className="which-card">{c.best.card}</p>
-            {(() => {
-              const next = narrow ? null : c.ranked.find((r) => r.card !== c.best.card && r.rate > 0)
-              const l = limitFor(earned.limits, c.best.card, c.id, infos.find((x) => x.name === c.best.card))
-              const extra = l ? limitText(l) : c.best.note
-              if (!next && !extra) return null
-              return (
-                <p className="which-next-best" data-testid="which-next-best">
+  const idx = (card) => Math.max(0, names.indexOf(card))
+  const nextText = (c) => {
+    const next = c.ranked.find((r) => r.card !== c.best.card && r.rate > 0)
+    const l = limitFor(earned.limits, c.best.card, c.id, infos.find((x) => x.name === c.best.card))
+    const extra = l ? limitText(l) : c.best.note
+    return { next, extra }
+  }
+
+  // Quick guide: the best card for each kind of purchase (desktop table, phone rows).
+  const cheat = narrow ? (
+    <section className="cg-card cg-list" data-testid="which-sheet" aria-label="Best card for each purchase">
+      {sheet.map((c) => {
+        const { extra } = nextText(c)
+        return (
+          <div key={c.id} className="cg-prow" data-testid="which-row">
+            <div className="cg-prow-text">
+              <p className="cg-prow-cat">{c.label}</p>
+              <p className="cg-prow-card">
+                <Dot i={idx(c.best.card)} />
+                {c.best.card}
+              </p>
+              {extra && (
+                <p className="cg-prow-note" data-testid="which-next-best">
+                  {extra}
+                </p>
+              )}
+            </div>
+            <span className="cg-prow-rate">{rateText(c.best.rate, c.best.unit)}</span>
+          </div>
+        )
+      })}
+    </section>
+  ) : (
+    <section className="cg-card" aria-label="Quick guide">
+      <table className="cg-table" data-testid="which-sheet">
+        <thead>
+          <tr>
+            <th>Quick guide</th>
+            <th>Best card</th>
+            <th>Earns</th>
+            <th>Next best · limits</th>
+          </tr>
+        </thead>
+        <tbody>
+          {sheet.map((c) => {
+            const { next, extra } = nextText(c)
+            return (
+              <tr key={c.id} data-testid="which-row">
+                <th scope="row">{c.label}</th>
+                <td>
+                  <Dot i={idx(c.best.card)} />
+                  {c.best.card}
+                </td>
+                <td className="cg-rate">{rateText(c.best.rate, c.best.unit)}</td>
+                <td className="cg-muted" data-testid="which-next-best">
                   {next && `Next best: ${next.card} ${rateText(next.rate, next.unit)}`}
                   {next && extra && ' · '}
-                  {extra && <span className="which-note">{extra}</span>}
-                </p>
-              )
-            })()}
-          </div>
-          <span className="which-rate">{rateText(c.best.rate, c.best.unit)}</span>
-        </div>
-      ))}
+                  {extra}
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
     </section>
   )
 
   const month = cardOfMonth && (
-    <section className="which-month" data-testid="which-month">
-      <p className="which-month-title">★ Card of the month: {cardOfMonth}</p>
-      <p className="which-month-sub">Use it at least once in {monthName(today)} to keep it active.</p>
+    <section className="cg-month" data-testid="which-month">
+      <p className="cg-eyebrow">Card of the month</p>
+      <p className="cg-month-name">{cardOfMonth}</p>
+      <p className="cg-month-sub">Card of the month: {cardOfMonth} · use it at least once in {monthName(today)} to keep it active.</p>
     </section>
   )
 
@@ -166,48 +272,192 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
     </p>
   )
 
+  // Every card: its bonus rates (above its base), base rate and notes.
+  const cardRows = infos.map((i) => {
+    const base = i.rates.other
+    const bonus = CATEGORIES.filter((c) => c.id !== 'other' && i.rates[c.id] > base)
+      .sort((a, b) => i.rates[b.id] - i.rates[a.id])
+      .map((c) => `${rateText(i.rates[c.id], i.unit)} ${c.label}`)
+    const notes = [...new Set(Object.values(i.notes).filter(Boolean))]
+    const status = i.changed ? 'Your rates' : i.known ? 'Usual rates' : 'Not a card the app knows: set its rates'
+    return { i, base, bonus, notes, status }
+  })
+  const cards = narrow ? (
+    <section className="cg-card cg-list" data-testid="which-cards" aria-label="Your cards">
+      {checked}
+      {cardRows.map(({ i, base, bonus, status }) => (
+        <div key={i.name} className="cg-prow">
+          <div className="cg-prow-text">
+            <p className="cg-prow-cat">
+              <Dot i={idx(i.name)} />
+              {i.name}
+            </p>
+            <p className="cg-prow-card">{bonus.length ? `${bonus.join(' · ')} · ${rateText(base, i.unit)} on the rest` : `${rateText(base, i.unit)} on everything`}</p>
+            <p className={`cg-prow-note ${i.known || i.changed ? '' : 'tone-danger'}`}>{status}</p>
+          </div>
+          <button type="button" className="link-button" onClick={() => setEditing(i.name)} aria-label={`Edit rates for ${i.name}`}>
+            Edit
+          </button>
+        </div>
+      ))}
+    </section>
+  ) : (
+    <section className="cg-card" aria-label="Your cards" data-testid="which-cards">
+      <table className="cg-table">
+        <thead>
+          <tr>
+            <th>Card</th>
+            <th>Bonus rates</th>
+            <th>Base</th>
+            <th>Notes</th>
+            <th>
+              <span className="visually-hidden">Edit</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {cardRows.map(({ i, base, bonus, notes, status }) => (
+            <tr key={i.name}>
+              <th scope="row">
+                <Dot i={idx(i.name)} />
+                {i.name}
+                <span className={`cg-sub ${i.known || i.changed ? '' : 'tone-danger'}`}>{status}</span>
+              </th>
+              <td>{bonus.length ? bonus.join(' · ') : '—'}</td>
+              <td className="cg-rate">{rateText(base, i.unit)}</td>
+              <td className="cg-muted">{notes.join(' · ') || '—'}</td>
+              <td>
+                <button type="button" className="link-button" onClick={() => setEditing(i.name)} aria-label={`Edit rates for ${i.name}`}>
+                  Edit rates
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {checked}
+    </section>
+  )
+
+  // Rewards balances: what you typed (App) or what the spreadsheet shows.
+  const overviewCards = budget?.overview?.cards ?? []
+  const typedDates = overviewCards.map((c) => c.updatedOn).filter(Boolean).sort()
+  const balances = (
+    <section className="cg-card cg-side" data-testid="which-balances" aria-label="Rewards balances">
+      <div className="cg-side-head">
+        <h2>Rewards balances</h2>
+        {actions.setCardRewards && (
+          <button type="button" className="link-button" onClick={() => setRewardsOpen(true)}>
+            Update
+          </button>
+        )}
+      </div>
+      {overviewCards.some((c) => c.balance) ? (
+        <ul className="cg-bal-list">
+          {overviewCards.map((c) => (
+            <li key={c.card} data-testid="which-balance">
+              <span>
+                <Dot i={idx(c.card)} />
+                {c.card}
+              </span>
+              <b>{c.balance ? (/point|mile/i.test(c.type ?? '') && !/[a-z]/i.test(c.balance) ? `${c.balance} ${/mile/i.test(c.type) ? 'mi' : 'pts'}` : c.balance) : '—'}</b>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="cg-muted">No balances yet.{actions.setCardRewards ? ' Tap Update to type them.' : ''}</p>
+      )}
+      <p className="cg-muted cg-small">
+        {typedDates.length ? `Updated ${shortDay(typedDates.at(-1))} · typed by you` : overviewCards.some((c) => c.balance) ? 'From your spreadsheet' : ''}
+      </p>
+    </section>
+  )
+
+  const limits = earned.limits.filter((l) => l.key !== 'rotating' || infos.find((x) => x.name === l.card)?.rotatingNow.length)
+  const limitsCard = limits.length > 0 && (
+    <section className="cg-card cg-side" data-testid="which-limits" aria-label="Limits">
+      <h2>Limits</h2>
+      {limits.map((l) => (
+        <div key={`${l.card}|${l.key}`} className="cg-limit">
+          <p>
+            <b>{l.card}</b> <span className="cg-muted">{l.label} up to {money0(l.amount)} a {l.per}</span>
+          </p>
+          <span className="which-meter">
+            <i style={{ width: `${Math.min(100, (l.used / l.amount) * 100)}%` }} />
+          </span>
+          <p className="cg-muted cg-small">
+            {money0(l.used)} of {money0(l.amount)}
+          </p>
+        </div>
+      ))}
+    </section>
+  )
+
   return (
-    <div className={`view which-view ${narrow ? '' : 'is-wide'}`}>
+    <div className={`view which-view cg-view ${narrow ? '' : 'is-wide'}`}>
       {header}
       {narrow ? (
         <>
-          {quarterCard}
-          {cheat}
-          {month}
-          {rotation}
-          {checked}
-          <button type="button" className="button phone-wide-button" onClick={() => setEditing(names[0])}>
-            Check your rates
-          </button>
+          <div className="segmented cg-tabs" role="tablist" aria-label="Card Guide">
+            {[
+              ['guide', 'Guide'],
+              ['cards', 'Cards'],
+              ['balances', 'Balances'],
+            ].map(([id, label]) => (
+              <button key={id} type="button" role="tab" aria-selected={tab === id} className={`segment ${tab === id ? 'is-selected' : ''}`} onClick={() => setTab(id)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          {tab === 'guide' && (
+            <>
+              {quarterCard}
+              {cheat}
+            </>
+          )}
+          {tab === 'cards' && (
+            <>
+              {month}
+              {cards}
+              <button type="button" className="button phone-wide-button" onClick={() => setEditing(names[0])}>
+                Check your rates
+              </button>
+              {rotation}
+            </>
+          )}
+          {tab === 'balances' && (
+            <>
+              {balances}
+              {limitsCard}
+            </>
+          )}
         </>
       ) : (
-        <div className="which-layout">
-          {cheat}
-          <div className="which-side">
+        <div className="cg-layout">
+          <div className="cg-main">
+            {cheat}
+            {cards}
+          </div>
+          <div className="cg-aside">
+            {month}
             {quarterCard}
-              {month}
+            {balances}
+            {limitsCard}
             {rotation}
-            <section className="dash-card which-cards" data-testid="which-cards">
-              <h2 className="card-title">Your cards</h2>
-              {checked}
-              {infos.map((i) => (
-                <div key={i.name} className="which-card-row">
-                  <div>
-                    <p className="which-card-name">{i.name}</p>
-                    <p className={`which-card-sub ${i.known || i.changed ? '' : 'tone-danger'}`}>
-                      {i.changed ? 'Your rates' : i.known ? 'Usual rates' : 'Not a card the app knows: set its rates'}
-                    </p>
-                  </div>
-                  <button type="button" className="link-button" onClick={() => setEditing(i.name)} aria-label={`Edit rates for ${i.name}`}>
-                    Edit rates
-                  </button>
-                </div>
-              ))}
-            </section>
           </div>
         </div>
       )}
 
+      {rewardsOpen && (
+        <RewardsEditor
+          cards={overviewCards.length ? overviewCards : names.map((n) => ({ card: n }))}
+          onClose={() => setRewardsOpen(false)}
+          onSave={(changes) => {
+            for (const c of changes) actions.setCardRewards(c.card, c.fields)
+            setRewardsOpen(false)
+          }}
+        />
+      )}
       {editing && (
         <RatesEditor
           names={names}

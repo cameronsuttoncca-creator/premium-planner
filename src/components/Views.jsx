@@ -8,6 +8,7 @@ import { formatSize, parseBackupText, storageUsage, toBackupText } from '../lib/
 import { imageStats, bytesText, IMAGE_WARN_BYTES } from '../lib/cardImages'
 import { formatDuration, formatTime, plannedTime } from '../lib/time'
 import { TaskItem, TaskSection } from './TaskItem'
+import { NoDateCard } from './NoDateCard'
 import { PlusIcon } from './Icons'
 import { ConfirmDialog, Modal } from './Modal'
 import { CategorySettings } from './CategorySettings'
@@ -119,7 +120,7 @@ export function TodayView({ tasks, dates = [], onOpenDates, name, now, onAdd, on
   )
 }
 
-export function UpcomingView({ tasks, now, onAdd, onOpenDay, toolbar, ...itemProps }) {
+export function UpcomingView({ tasks, now, onAdd, onOpenDay, onSetDate, toolbar, ...itemProps }) {
   const today = todayKey(now)
   const narrow = useNarrowScreen()
   const categories = useCategories()
@@ -224,16 +225,7 @@ export function UpcomingView({ tasks, now, onAdd, onOpenDay, toolbar, ...itemPro
           </section>
         </div>
         <aside className="budget-side upcoming-side" aria-label="Not on the countdown">
-          <section className="dash-card budget-side-card" data-testid="upcoming-nodate">
-            <TaskSection
-              title="No due date"
-              tasks={noDate}
-              today={today}
-              emptyText="Every open task has a date."
-              {...itemProps}
-            />
-            {noDate.length > 0 && <p className="side-hint">Open a task to give it a date.</p>}
-          </section>
+          <NoDateCard tasks={noDate} today={today} onToggle={itemProps.onToggle} onEdit={itemProps.onEdit} onSetDate={onSetDate} />
           <section className="dash-card budget-side-card waiting-card" aria-label="Waiting on others" data-testid="upcoming-waiting">
             <h3 className="section-title tone-waiting">
               Waiting on others

@@ -20,7 +20,7 @@ export const GROUPS = [
       { id: 'transactions', label: 'Transactions', Icon: ChecklistIcon },
       { id: 'bills', label: 'Bills', Icon: ReceiptIcon },
       { id: 'paychecks', label: 'Paychecks', Icon: PaycheckIcon },
-      { id: 'whichcard', label: 'Which card?', Icon: CardIcon },
+      { id: 'whichcard', label: 'Card Guide', Icon: CardIcon },
       { id: 'fincal', label: 'Financial Calendar', Icon: MoneyCalendarIcon },
       { id: 'finance', label: 'Other Financials', Icon: TrendIcon },
       { id: 'report', label: 'Monthly Report', Icon: NoteIcon },

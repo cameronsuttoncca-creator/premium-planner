@@ -514,7 +514,7 @@ export default function App() {
             />
           )}
           {shownView === 'upcoming' && (
-            <UpcomingView tasks={visibleTasks} now={now} onAdd={onAdd} onOpenDay={openDay} toolbar={toolbar} {...itemProps} />
+            <UpcomingView tasks={visibleTasks} now={now} onAdd={onAdd} onOpenDay={openDay} onSetDate={planner.moveTask} toolbar={toolbar} {...itemProps} />
           )}
           {shownView === 'planner' && (
             <PlannerView
@@ -644,6 +644,7 @@ export default function App() {
                 setShowRotating: planner.setShowRotating,
                 setMatching: planner.setCardMatching,
                 setRotation: appMoney ? planner.moneyPlans.setRotation : null,
+                setCardRewards: appMoney ? planner.moneyPlans.setCardRewards : null,
               }}
             />
           )}

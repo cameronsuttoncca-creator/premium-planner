@@ -163,6 +163,7 @@ export function LearningView({ target, learning, now, update }) {
   const openExams = (tab = 'bank') => open({ kind: 'exams', tab })
   const openResult = (id) => open({ kind: 'result', id })
   const openCourses = () => open({ kind: 'courses' })
+  const hasCourses = (l.courses ?? []).length > 0 // Batch 3 (item 10): the Courses tab shows once you've made one
   const openCourse = (id) => open({ kind: 'course', id })
   const openTimeline = (id) => open({ kind: 'timeline', id })
   const openTree = (id) => open({ kind: 'tree', id })
@@ -502,7 +503,9 @@ export function LearningView({ target, learning, now, update }) {
                 ['courses', 'Courses'],
                 ['analytics', 'Analytics'],
                 ['atlas', 'Timelines'],
-              ].map(([id, label]) => (
+              ]
+                .filter(([id]) => id !== 'courses' || hasCourses || phoneTab === 'courses') // Batch 3: hidden until you make a course
+                .map(([id, label]) => (
                 <button
                   key={id}
                   type="button"
@@ -518,6 +521,11 @@ export function LearningView({ target, learning, now, update }) {
                 </button>
               ))}
             </div>
+            {!hasCourses && phoneTab === 'desk' && (
+              <button type="button" className="text-button lc-new-course" onClick={() => setForm({ type: 'course' })} data-testid="learning-index-new-course">
+                ＋ Make a course
+              </button>
+            )}
           </header>
         )}
         {timerBar}
@@ -579,6 +587,7 @@ function TimerBar({ l, tick, onOpen, onSubject, act }) {
 // ---------- Index tree (computer) ----------
 
 function IndexTree({ l, view, filter, setFilter, open, setForm }) {
+  const hasCourses = (l.courses ?? []).length > 0 // Batch 3 (item 10)
   const q = filter.trim().toLowerCase()
   const attentionCount = useMemo(() => attention(l, new Date()).length, [l])
   const activeSubject = view.kind === 'subject' ? view.id : view.kind === 'topic' ? topicOf(l, view.id)?.subjectId : view.kind === 'note' ? noteOf(l, view.id)?.subjectId : null
@@ -608,10 +617,12 @@ function IndexTree({ l, view, filter, setFilter, open, setForm }) {
         Exams
         <span className="lc-tr-c">{l.attempt ? 'in progress' : (l.questions ?? []).length ? `${(l.questions ?? []).length} Qs` : '—'}</span>
       </button>
-      <button type="button" className={`lc-tr lc-tr-desk ${['courses', 'course'].includes(view.kind) ? 'is-on' : ''}`} onClick={() => open({ kind: 'courses' })} data-testid="learning-index-courses">
-        Courses
-        <span className="lc-tr-c">{(l.courses ?? []).length || '—'}</span>
-      </button>
+      {hasCourses || ['courses', 'course'].includes(view.kind) ? (
+        <button type="button" className={`lc-tr lc-tr-desk ${['courses', 'course'].includes(view.kind) ? 'is-on' : ''}`} onClick={() => open({ kind: 'courses' })} data-testid="learning-index-courses">
+          Courses
+          <span className="lc-tr-c">{(l.courses ?? []).length || '—'}</span>
+        </button>
+      ) : null}
       {['courses', 'course'].includes(view.kind) &&
         (l.courses ?? []).map((c) => (
           <button key={c.id} type="button" className={`lc-tr lc-tr-top lc-tr-src ${view.kind === 'course' && view.id === c.id ? 'is-on' : ''}`} onClick={() => open({ kind: 'course', id: c.id })}>
@@ -685,6 +696,11 @@ function IndexTree({ l, view, filter, setFilter, open, setForm }) {
         <button type="button" className="lc-link" onClick={() => setForm({ type: 'category' })}>
           ＋ Category
         </button>
+        {!hasCourses && (
+          <button type="button" className="lc-link" onClick={() => setForm({ type: 'course' })} data-testid="learning-index-new-course">
+            ＋ Course
+          </button>
+        )}
         <div className="lc-fa">
           {l.subjects.length} subjects · {l.topics.filter((t) => !t.parentId).length} topics · {l.topics.filter((t) => t.parentId).length} subtopics
         </div>

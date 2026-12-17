@@ -22,6 +22,7 @@ import {
   CONTINENT_CODES,
   continentCounts,
   regionProgress,
+  US_REGIONS,
   bucketCategoryRows,
   bucketHeadline,
   bucketSummary,
@@ -50,7 +51,7 @@ import { makeId } from "../lib/tasks";
 import { PhoneRow, Rows, GroupTitle } from "./MoneyPhone";
 import { tripSpent, tripSuggestions, txKey } from "../lib/tripSpending";
 import { ExperiencesTab, JournalTab, LogDialogs, LoggedPlaces, PhoneExperiences, PhoneJournal, PlaceLog, PlaceLogModal, TripToLogPanel } from "./TravelLog";
-import { journalDraft } from "../lib/travelLog";
+import { journalDraft, loggedCounts } from "../lib/travelLog";
 
 const fmt = (key, options) =>
   fromDateKey(key).toLocaleDateString(undefined, options);
@@ -291,10 +292,7 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, name = 
           </div>
         </div>
       ) : (
-        <>
-          <LoggedPlaces stops={travel.stops} onPlace={setLogPlace} />
-          <PlacesTab places={travel.places} actions={actions} />
-        </>
+        <PlacesTab places={travel.places} stops={travel.stops} actions={actions} onPlace={setLogPlace} />
       )}
 
       {tripFormEl}
@@ -1536,8 +1534,23 @@ function BucketForm({ item, category = "", today, onSave, onDelete, onClose }) {
 // ---------- Places ----------
 
 /** Step 71: "what's left": the four U.S. regions (tap a state to mark it), then continents and countries. */
-function PlacesTab({ places, actions }) {
+function PlacesTab({ places, stops = [], actions, onPlace }) {
   const s = placesSummary(places);
+  // Batch 3 (TR2): stops in your Travel Log show as a number on their state or country; tap it to open the place page.
+  const logged = loggedCounts(stops);
+  const loggedStops = [...logged.values()].reduce((n, p) => n + p.n, 0);
+  const shown = new Set([
+    ...US_REGIONS.flatMap((r) => r.states).map((st) => `state|${st.toLowerCase()}`),
+    ...places.countries.map((c) => `country|${c.name.toLowerCase()}`),
+  ]);
+  const badge = (kind, name) => {
+    const p = logged.get(`${kind}|${name.toLowerCase()}`);
+    return p && onPlace ? (
+      <button type="button" className="place-badge" onClick={() => onPlace({ kind, name: p.name })} aria-label={`Open ${name}: ${plural(p.n, "stop")} in your Travel Log`} data-testid="place-badge">
+        {p.n}
+      </button>
+    ) : null;
+  };
   const regions = regionProgress(places.states);
   const continents = continentCounts(places.countries);
   const [name, setName] = useState("");
@@ -1559,7 +1572,7 @@ function PlacesTab({ places, actions }) {
     setError("");
   };
   const stateButton = (st, been) => (
-    <li key={st}>
+    <li key={st} className="place-state-item">
       <button
         type="button"
         className={`place-state ${been ? "is-visited" : ""}`}
@@ -1568,18 +1581,36 @@ function PlacesTab({ places, actions }) {
       >
         {st}
       </button>
+      {badge("state", st)}
     </li>
   );
   return (
     <div className="places-tab">
-      <p className="places-intro" data-testid="places-intro">
-        <span data-testid="stat-states">{s.states} of 50 states</span> ·{" "}
-        <span data-testid="stat-countries">
-          {s.countries} of {SOVEREIGN_COUNTRIES} countries
-          {s.territories ? ` + ${plural(s.territories, "territory", "territories")}` : ""}
-        </span>{" "}
-        · <span data-testid="stat-continents">{s.continents.length} of 7 continents</span>. Tap a state to mark it
-        visited, or tap it again to take it off.
+      <section className="places-strip" data-testid="places-intro" aria-label="Places in numbers">
+        <div data-testid="stat-states">
+          <b>{s.states}</b>
+          <span>of 50 states</span>
+        </div>
+        <div data-testid="stat-countries">
+          <b>{s.countries}</b>
+          <span>
+            of {SOVEREIGN_COUNTRIES} countries
+            {s.territories ? ` + ${plural(s.territories, "territory", "territories")}` : ""}
+          </span>
+        </div>
+        <div data-testid="stat-continents">
+          <b>{s.continents.length}</b>
+          <span>of 7 continents</span>
+        </div>
+        {loggedStops > 0 && (
+          <div data-testid="stat-logged">
+            <b>{loggedStops}</b>
+            <span>stops in your Travel Log</span>
+          </div>
+        )}
+      </section>
+      <p className="places-hint">
+        Tap a state to mark it visited, or tap it again to take it off.{loggedStops > 0 ? " A number shows stops in your Travel Log; tap it to open that place." : ""}
       </p>
       <div className="places-regions" data-testid="places-states">
         {regions.map((r, i) => (
@@ -1590,30 +1621,17 @@ function PlacesTab({ places, actions }) {
             data-testid="place-region"
           >
             <header className="place-region-head">
-              <Ring pct={r.percent} size={72} stroke={7} />
-              <div>
-                <h2>{r.name}</h2>
-                <span className="section-count" data-testid="place-region-count">
-                  {r.been.length} of {r.total} states
-                </span>
-              </div>
+              <h2>{r.name}</h2>
+              <span className="section-count" data-testid="place-region-count">
+                {r.been.length} of {r.total} states
+              </span>
             </header>
-            <p className="place-region-label">Been</p>
-            {r.been.length ? (
-              <ul className="place-states" data-testid="place-region-been">
-                {r.been.map((st) => stateButton(st, true))}
-              </ul>
-            ) : (
-              <p className="place-none">None yet</p>
-            )}
-            <p className="place-region-label">
-              {r.left.length ? `Still to go · ${r.left.length}` : "Every state visited"}
-            </p>
-            {r.left.length > 0 && (
-              <ul className="place-states" data-testid="place-region-left">
-                {r.left.map((st) => stateButton(st, false))}
-              </ul>
-            )}
+            <div className="place-region-bar" aria-hidden="true">
+              <i style={{ width: `${r.percent}%` }} />
+            </div>
+            <ul className="place-states" data-testid="place-region-states">
+              {US_REGIONS.find((x) => x.name === r.name).states.map((st) => stateButton(st, r.been.includes(st)))}
+            </ul>
           </section>
         ))}
       </div>
@@ -1663,6 +1681,7 @@ function PlacesTab({ places, actions }) {
                     {c.name}
                     <span className="place-chip-sub">{c.territory ? "Territory" : c.continent}</span>
                   </span>
+                  {badge("country", c.name)}
                   <button
                     type="button"
                     className="icon-button"
@@ -1716,6 +1735,7 @@ function PlacesTab({ places, actions }) {
           )}
         </section>
       </div>
+      <LoggedPlaces stops={stops} shown={shown} onPlace={onPlace} />
     </div>
   );
 }

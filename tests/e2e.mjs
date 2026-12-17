@@ -295,18 +295,65 @@ await step('Add from Upcoming defaults to tomorrow', async () => {
   await page.keyboard.press('Escape')
 })
 
+const noDateRow = (t) => page.getByTestId('nodate-row').filter({ hasText: t })
+
 await step('Delete asks for confirmation; Cancel keeps the task', async () => {
-  await page.getByRole('button', { name: 'Delete "Someday idea"' }).click({ force: true })
+  // Batch 3 (UP1): an undated task is a two-line row; opening it gives the full form with Delete.
+  await noDateRow('Someday idea').locator('.nodate-body').click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   await page.getByText('"Someday idea" will be permanently deleted.').waitFor()
   await page.screenshot({ path: `${OUT}/05-delete-confirm.png` })
   await page.getByRole('button', { name: 'Cancel' }).click()
-  assert.equal(await taskByTitle('Someday idea').count(), 1)
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
+  assert.equal(await noDateRow('Someday idea').count(), 1)
 })
 
 await step('Delete after confirming removes the task', async () => {
-  await page.getByRole('button', { name: 'Delete "Someday idea"' }).click({ force: true })
+  await noDateRow('Someday idea').locator('.nodate-body').click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
-  assert.equal(await taskByTitle('Someday idea').count(), 0)
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
+  assert.equal(await noDateRow('Someday idea').count(), 0)
+})
+
+const savedEarly = async () => {
+  await page.waitForFunction(() => window.premiumPlannerStore)
+  return page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')))
+}
+
+await step('Upcoming (Batch 3, UP1): undated tasks are two-line rows with "+ Date", and "Give them dates" dates several at once', async () => {
+  await addTask({ title: 'Test undated one', due: '' })
+  await addTask({ title: 'Test undated two', due: '' })
+  const card = page.getByTestId('upcoming-nodate')
+  assert.match(await noDateRow('Test undated one').textContent(), /Test undated one.*\+ Date/)
+  await page.screenshot({ path: `${OUT}/140-nodate.png` })
+  // Quick date on one row.
+  await noDateRow('Test undated one').getByRole('button', { name: 'Add a date to Test undated one' }).click()
+  await noDateRow('Test undated one').getByLabel('Date for Test undated one').fill(plus(3))
+  await noDateRow('Test undated one').waitFor({ state: 'detached' })
+  assert.equal((await savedEarly()).tasks.find((t) => t.title === 'Test undated one').dueDate, plus(3))
+  assert.equal(await page.getByTestId('countdown-list').getByText('Test undated one').count(), 1)
+  // Give them dates: only boxes you fill are saved.
+  await addTask({ title: 'Test undated three', due: '' })
+  await card.getByRole('button', { name: 'Give them dates' }).click()
+  const all = page.getByTestId('nodate-all')
+  await all.getByLabel('Date for Test undated two').fill(plus(5))
+  await all.getByRole('button', { name: 'Save 1 date' }).click()
+  await all.waitFor({ state: 'detached' })
+  const saved = (await savedEarly()).tasks
+  assert.equal(saved.find((t) => t.title === 'Test undated two').dueDate, plus(5))
+  assert.equal(saved.find((t) => t.title === 'Test undated three').dueDate ?? null, null)
+  // Tidy up so later checks see the same tasks as before.
+  for (const t of ['Test undated one', 'Test undated two']) {
+    await page.getByRole('button', { name: `Delete "${t}"` }).click({ force: true })
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  }
+  await noDateRow('Test undated three').locator('.nodate-body').click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
+  assert.equal(await page.getByTestId('nodate-row').count(), 0)
 })
 
 await step('Delete from inside the edit form', async () => {
@@ -320,7 +367,7 @@ await step('Delete from inside the edit form', async () => {
 // Step 92: on a phone, pages are reached through a section hub: tap Planner, Money or Life in the
 // bottom bar, then the page's row in the hub.
 const HUB_FOR = {
-  'Financial Dashboard': 'Money', Budget: 'Money', Bills: 'Money', Paychecks: 'Money', 'Which card?': 'Money', Transactions: 'Money', 'Financial Calendar': 'Money', 'Other Financials': 'Money', 'Monthly Report': 'Money',
+  'Financial Dashboard': 'Money', Budget: 'Money', Bills: 'Money', Paychecks: 'Money', 'Card Guide': 'Money', Transactions: 'Money', 'Financial Calendar': 'Money', 'Other Financials': 'Money', 'Monthly Report': 'Money',
   Today: 'Planner', Upcoming: 'Planner', Planner: 'Planner', 'Habits & Routines': 'Planner', 'Important Dates': 'Planner', Completed: 'Planner', Notes: 'Planner',
   Health: 'Life', Travel: 'Life', 'Bucket List': 'Life', Books: 'Life', Recipes: 'Life', Learning: 'Life', 'Year in review': 'Life', Settings: 'Life',
 }
@@ -3231,11 +3278,11 @@ await step('Places: tick states and add countries; territories and continents ar
   await page.getByRole('button', { name: 'Ohio', exact: true }).click()
   await page.getByRole('button', { name: 'Ohio', exact: true }).click()
   assert.equal(await page.getByRole('button', { name: 'Texas', exact: true }).getAttribute('aria-pressed'), 'true')
-  // Step 71: states sit in their Census region, under Been or Still to go.
+  // Step 71 / Batch 3 (TR2): states sit in their Census region, A–Z, visited ones filled in.
   const south = page.getByRole('region', { name: 'South', exact: true })
   assert.equal(await south.getByTestId('place-region-count').textContent(), '1 of 16 states')
-  assert.deepEqual(await south.getByTestId('place-region-been').locator('button').allTextContents(), ['Texas'])
-  assert.match(await south.textContent(), /Still to go · 15/)
+  assert.deepEqual(await south.getByTestId('place-region-states').locator('button[aria-pressed="true"]').allTextContents(), ['Texas'])
+  assert.equal(await south.getByTestId('place-region-states').locator('.place-state').count(), 16)
   assert.deepEqual(await page.getByTestId('place-region').locator('h2').allTextContents(), ['Northeast', 'Midwest', 'South', 'West'])
   assert.equal(await page.getByRole('region', { name: 'Midwest', exact: true }).getByTestId('place-region-count').textContent(), '0 of 12 states', 'Ohio was ticked and unticked')
   const addCountry = async (name, continent, territory) => {
@@ -3248,13 +3295,13 @@ await step('Places: tick states and add countries; territories and continents ar
   await addCountry('Test Isle', 'North America', true)
   await addCountry('testland', 'Asia')
   await page.getByText('testland is already on your list.').waitFor()
-  assert.match(await page.getByTestId('stat-states').textContent(), /1 of 50/)
-  assert.match(await page.getByTestId('stat-countries').textContent(), /1 of 195/)
-  assert.match(await page.getByTestId('stat-continents').textContent(), /2 of 7/)
+  assert.match(await page.getByTestId('stat-states').textContent(), /1\s*of 50/)
+  assert.match(await page.getByTestId('stat-countries').textContent(), /1\s*of 195/)
+  assert.match(await page.getByTestId('stat-continents').textContent(), /2\s*of 7/)
   assert.deepEqual(await page.getByTestId('place-continent').filter({ has: page.locator('.place-continent-count', { hasNotText: 'still to go' }) }).allTextContents(), ['NANorth America1 territory', 'EUEurope1 country'])
   assert.deepEqual((await storedTravel()).places.states, ['Texas'])
   await page.getByRole('button', { name: 'Remove Test Isle' }).click()
-  assert.match(await page.getByTestId('stat-continents').textContent(), /1 of 7/)
+  assert.match(await page.getByTestId('stat-continents').textContent(), /1\s*of 7/)
   // The Trips tab's passport and stamps follow the places (Step 69).
   await addCountry('Test Isle', 'North America', true)
   await travelTab('Trips')
@@ -4662,7 +4709,7 @@ await step('Other Financials: the Investments tab is an accordion: a row per acc
 })
 
 await step('Which card? (Step 100): a cheat sheet of the best card per purchase, with rates you can check and change', async () => {
-  await page.locator('.nav-item', { hasText: 'Which card?' }).click()
+  await page.locator('.nav-item', { hasText: 'Card Guide' }).click()
   const sheet = page.getByTestId('which-sheet')
   await sheet.waitFor()
   // The made-up spreadsheet has two cards the app doesn't know, so every rate starts at 1% and ties go to the first card.
@@ -4687,18 +4734,24 @@ await step('Which card? (Step 100): a cheat sheet of the best card per purchase,
   await page.screenshot({ path: `${OUT}/100-which-card.png`, fullPage: true })
   // Saved in the app: still there after a reload.
   await page.reload()
-  await page.locator('.nav-item', { hasText: 'Which card?' }).click()
+  await page.locator('.nav-item', { hasText: 'Card Guide' }).click()
   assert.match(await page.getByTestId('which-row').first().textContent(), /Plain Card.*4%/)
   const saved = (await page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')))).cardRewards
   assert.deepEqual(saved.cards['plain card'].rates, { groceries: 4 })
   // Phone: a row on the Money hub; the page is one short list with a "Check your rates" button.
   await page.setViewportSize({ width: 390, height: 844 })
   try {
-    await phoneGo(page, 'Which card?')
+    await phoneGo(page, 'Card Guide')
     await sheet.waitFor()
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'no sideways scroll on a phone')
     assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight * 1.5), 'about one screen')
     await page.screenshot({ path: `${OUT}/100b-which-card-phone.png`, fullPage: true })
+    // Batch 3 (CW6): the phone Card Guide is three tabs; rates are on Cards, balances on Balances.
+    await page.getByRole('tab', { name: 'Balances' }).click()
+    await page.getByTestId('which-balances').waitFor()
+    await page.getByRole('tab', { name: 'Cards' }).click()
+    assert.match(await page.getByTestId('which-cards').textContent(), /Plain Card/)
+    await page.screenshot({ path: `${OUT}/140-card-guide-phone-cards.png`, fullPage: true })
     await page.getByRole('button', { name: 'Check your rates' }).click()
     await page.getByTestId('which-rates').waitFor()
     await page.keyboard.press('Escape')
@@ -5149,7 +5202,7 @@ await step('Which card? (Step 122): a 5% card keeps a calendar of quarters, swit
   })
   await page.reload()
   try {
-    await page.locator('.nav-item', { hasText: 'Which card?' }).click()
+    await page.locator('.nav-item', { hasText: 'Card Guide' }).click()
     const q = page.getByTestId('which-quarter')
     // Step 137: the 5% parts stay hidden until you turn them on in Check your rates.
     await page.getByTestId('which-sheet').waitFor()
@@ -5311,14 +5364,24 @@ await step('Goals, debt and investments (Step 104): on App, goals follow account
     assert.equal(h.shares, 3)
 
     // Which card?: December's card comes from the rotation.
-    await page.locator('.nav-item', { hasText: 'Which card?' }).click()
+    await page.locator('.nav-item', { hasText: 'Card Guide' }).click()
     await page.getByTestId('rotation').getByLabel('Dec card').selectOption('Test Plain Card')
     await page.getByTestId('which-month').getByText('Card of the month: Test Plain Card').waitFor()
     assert.equal((await plans()).rotation['12'], 'Test Plain Card')
+    // Batch 3 (CW6): on App you type every card's rewards balance in one place.
+    await page.getByRole('button', { name: 'Edit rewards' }).click()
+    const rw = page.getByTestId('cg-rewards-form')
+    await rw.getByLabel('Rewards balance for Test Plain Card').fill('12.5')
+    await rw.getByRole('button', { name: 'Save balances' }).click()
+    await rw.waitFor({ state: 'detached' })
+    assert.equal((await plans()).rewards['test plain card'].balance, 12.5)
+    await page.getByTestId('which-balance').filter({ hasText: 'Test Plain Card' }).getByText('$12.50').waitFor()
+    await page.screenshot({ path: `${OUT}/140-card-guide.png`, fullPage: true })
     // Phone: the rotation fits with no sideways scroll.
     await page.setViewportSize({ width: 390, height: 844 })
     try {
       await page.locator('.tab-bar').waitFor() // the phone layout has replaced the computer one
+      await page.getByRole('tab', { name: 'Cards' }).click() // Batch 3: the rotation is on the Cards tab
       await page.getByTestId('rotation').waitFor()
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'no sideways scroll on a phone')
       await page.getByTestId('rotation').scrollIntoViewIfNeeded()
@@ -6171,10 +6234,22 @@ await step('Travel Log (Step 131): a file brings in past trips and experiences, 
 
   // A place page from Places.
   await travelTab('Places')
-  await page.getByTestId('logged-places').getByRole('button', { name: 'Colorado · 3' }).click()
+  // Batch 3 (TR2): a logged state shows its number of stops; tapping the number opens its place page.
+  assert.match(await page.getByTestId('stat-logged').textContent(), /^\d+stops in your Travel Log$/)
+  // A logged country on your countries list gets a number badge too; only places on neither list go under "Also in your Travel Log".
+  await page.getByRole('button', { name: 'Open Testonia: 1 stop in your Travel Log' }).waitFor()
+  assert.equal(await page.getByTestId('logged-places').count(), 0, 'every logged place here already has its own badge')
+  await page.getByRole('button', { name: 'Open Colorado: 3 stops in your Travel Log' }).click()
   const place = page.getByTestId('place-log')
-  assert.match(await place.getByTestId('place-log-sub').textContent(), /3 stops on 1 trip · average 8/)
-  assert.match(await place.getByTestId('place-log-experiences').textContent(), /Test hike ★.*Test food tour/)
+  assert.match(await place.getByTestId('place-log-sub').textContent(), /3 stops on 1 trip · average 8 · \d+ experiences? · would go back/)
+  // Batch 3 (TR1): Stops and Experiences in two cards, each stop with its date once.
+  assert.equal(await place.getByRole('region', { name: 'Stops' }).count(), 1)
+  assert.match(await place.getByTestId('place-log-stops').textContent(), /TestvilleTest Log WeekendMar 6, 2026/)
+  assert.match(await place.getByTestId('place-log-experiences').textContent(), /Test hike ★.*Test food tour.*Test Log Weekend · Test Island Trip/)
+  await page.screenshot({ path: `${OUT}/140-place-page.png` })
+  await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click()
+  await page.screenshot({ path: `${OUT}/140-places.png`, fullPage: true })
+  await page.getByRole('button', { name: 'Open Colorado: 3 stops in your Travel Log' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click()
 
   // Phone: Travel Log rows open the Journal; a trip opens as a panel.
@@ -6453,7 +6528,7 @@ await step('Phone: the Planner, Money and Life hubs list every page; projects ar
   assert.deepEqual(await rows(), ['Today', 'Upcoming', 'Planner', 'Habits & Routines', 'Important Dates', 'Completed', 'Notes', 'Garden project', 'New project'])
   await mobile.screenshot({ path: `${OUT}/70-phone-hub-planner.png` })
   await tab('Money').click()
-  assert.deepEqual(await rows(), ['Budget', 'Transactions', 'Bills', 'Paychecks', 'Which card?', 'Financial Calendar', 'Other Financials', 'Monthly Report'], 'no Financial Dashboard on a phone (Step 98)')
+  assert.deepEqual(await rows(), ['Budget', 'Transactions', 'Bills', 'Paychecks', 'Card Guide', 'Financial Calendar', 'Other Financials', 'Monthly Report'], 'no Financial Dashboard on a phone (Step 98)')
   await tab('Life').click()
   assert.deepEqual(await rows(), ['Health', 'Travel', 'Bucket List', 'Books', 'Recipes', 'Learning', 'Year in review', 'Settings'])
   await mobile.screenshot({ path: `${OUT}/70-phone-hub-life.png` })
@@ -7802,8 +7877,9 @@ await step('Exams (Step 113): four question types, build and save an exam, take 
 
 await step('Courses (Step 117): build a course, items tick from the library (exam at 70%), tick by hand, schedule, Home line, search, phone, delete', async () => {
   await goTo('Learning')
-  await page.getByTestId('learning-index-courses').click()
-  await page.getByTestId('learning-courses').getByRole('button', { name: '＋ New course' }).click()
+  // Batch 3 (item 10): no Courses entry until you make one; "＋ Course" starts the first.
+  assert.equal(await page.getByTestId('learning-index-courses').count(), 0)
+  await page.getByTestId('learning-index-new-course').click()
   const cf = page.getByTestId('learning-course-form')
   await cf.getByLabel('Course name').fill('Test course')
   await cf.getByLabel('Subject', { exact: true }).selectOption({ label: 'Anatomy' })
