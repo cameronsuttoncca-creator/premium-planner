@@ -7424,13 +7424,24 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
 await step('Learning center (Step 110): 21 subjects in the index, disciplines and topics, objectives, a logged session and the timer, search, Home line, phone', async () => {
   await goTo('Learning')
   await page.getByTestId('learning-desk').waitFor()
-  const index = page.getByTestId('learning-index')
-  assert.equal(await index.locator('.lc-tr-sub').count(), 21, 'the 21 starting subjects')
   assert.match(await page.getByTestId('learning-strip').textContent(), /^21subjects · 0 active/)
   assert.match(await page.getByTestId('learning-active').textContent(), /Nothing in progress yet/)
+  // Step 149: the header tabs; Courses is hidden until a course exists.
+  assert.deepEqual(await page.getByTestId('learning-tabs').locator('nav button').allTextContents(), ['Overview', 'Subjects', 'Reading', 'Flashcards', 'Exams', 'Timelines', 'Progress'])
+  await page.getByTestId('learning-index-subjects').click()
+  const subjects = page.getByTestId('learning-subjects')
+  assert.equal(await subjects.locator('.lc-subj-card').count(), 21, 'the 21 starting subjects')
+  // The category chips and the find box narrow the cards.
+  await subjects.getByRole('button', { name: 'Mythology', exact: true }).click()
+  assert.equal(await subjects.locator('.lc-subj-card').count(), 4)
+  await subjects.getByRole('button', { name: 'All', exact: true }).click()
+  await subjects.getByLabel('Find a subject or topic').fill('anat')
+  assert.equal(await subjects.locator('.lc-subj-card').count(), 1)
+  await subjects.getByLabel('Find a subject or topic').fill('')
 
-  // Open Anatomy from the index; add a discipline and a topic under it.
-  await index.locator('.lc-tr-sub', { hasText: 'Anatomy' }).click()
+  // Open Anatomy from its card; add a discipline and a topic under it.
+  await subjects.locator('.lc-subj-card', { hasText: 'Anatomy' }).click()
+  assert.equal(await page.getByTestId('learning-index-subjects').getAttribute('aria-current'), 'page', 'a subject page lights up Subjects')
   const ws = page.getByTestId('learning-subject')
   await ws.getByRole('heading', { name: 'Anatomy', level: 1 }).waitFor()
   await ws.getByRole('tab', { name: /^Syllabus/ }).click()
@@ -7476,9 +7487,10 @@ await step('Learning center (Step 110): 21 subjects in the index, disciplines an
   await page.screenshot({ path: `${OUT}/110-learning-topic.png` })
 
   // The desk now lists Anatomy as an active workspace and logs what happened.
-  await index.getByRole('button', { name: 'Research desk' }).click()
-  assert.match(await page.getByTestId('learning-active').textContent(), /ANATAnatomy● ?Learning|ANATAnatomy/)
-  assert.match(await page.getByTestId('learning-log').textContent(), /SESSION/)
+  await page.getByTestId('learning-index-overview').click()
+  assert.match(await page.getByTestId('learning-active').textContent(), /Anatomy/)
+  assert.match(await page.getByTestId('learning-ov-recent').textContent(), /Test bones/)
+  assert.match(await page.getByTestId('learning-log').textContent(), /Session/)
   assert.match(await page.getByTestId('learning-log').textContent(), /New topic: Test bones/)
   await page.screenshot({ path: `${OUT}/110-learning-desk.png` })
 
@@ -7508,9 +7520,9 @@ await step('Learning center (Step 110): 21 subjects in the index, disciplines an
     await page.locator('.hub-row', { hasText: 'Anatomy › Test bones' }).waitFor()
     await phoneGo(page, 'Learning')
     await page.getByTestId('learning-desk').waitFor()
-    assert.equal(await page.getByTestId('learning-index').count(), 0)
-    await page.getByRole('tab', { name: 'Library' }).click()
-    await page.getByTestId('learning-library').getByRole('button', { name: /Anatomy/ }).click()
+    assert.equal(await page.getByTestId('learning-tabs').count(), 0)
+    await page.getByRole('tab', { name: 'Subjects' }).click()
+    await page.getByTestId('learning-subjects').getByRole('button', { name: /Anatomy/ }).click()
     await page.getByTestId('learning-subject').waitFor()
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     assert.ok(overflow <= 1, `no sideways scrolling (${overflow}px)`)
@@ -7611,7 +7623,8 @@ await step('Learning library and notes (Step 111): a textbook with chapters, log
   assert.equal(saved.learning.sessions.at(-1).minutes, 25)
 
   // The subject's Notes tab lists it; the topic page and search find it.
-  await page.getByTestId('learning-index').locator('.lc-tr-sub', { hasText: 'Anatomy' }).click()
+  await page.getByTestId('learning-index-subjects').click()
+  await page.getByTestId('learning-subjects').locator('.lc-subj-card', { hasText: 'Anatomy' }).click()
   await page.getByTestId('learning-subject').getByRole('tab', { name: /^Notes/ }).click()
   await page.getByTestId('learning-subject-notes').getByRole('button', { name: 'Test skull note' }).waitFor()
   await page.getByTestId('learning-subject').getByRole('tab', { name: /^Readings/ }).click()
@@ -8411,7 +8424,9 @@ await step('Study analytics (Step 118): an idle subject needs attention, its but
     await goTo('Learning')
     await page.getByTestId('learning-index-analytics').click()
     const an = page.getByTestId('learning-analytics')
-    await an.getByRole('heading', { name: 'Study analytics', level: 1 }).waitFor()
+    await an.getByRole('heading', { name: 'Progress', level: 1 }).waitFor()
+    await an.getByTestId('learning-weeks').waitFor() // Step 149: the desk's charts live on Progress
+    await an.getByTestId('learning-cat-status').waitFor()
     const idle = page.getByTestId('learning-attention-item').filter({ hasText: 'Roman Mythology · not studied for 30 days' })
     assert.match(await idle.innerText(), /Last studied/)
     await page.getByTestId('learning-time-chart').waitFor()
@@ -8438,7 +8453,7 @@ await step('Study analytics (Step 118): an idle subject needs attention, its but
     try {
       await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
       await phoneGo(page, 'Learning')
-      await page.getByRole('tab', { name: 'Analytics' }).click()
+      await page.getByRole('tab', { name: 'Progress' }).click()
       await page.getByTestId('learning-month-figures').waitFor()
       await page.getByRole('tab', { name: 'Time', exact: true }).click()
       await page.getByTestId('learning-time-chart').waitFor()
@@ -8461,7 +8476,8 @@ await step('Study analytics (Step 118): an idle subject needs attention, its but
 await step('Ask Claude (Step 119): copy a request from a note, paste a reply, keep cards; questions from a topic; explain a missed exam question into a new note; phone panel', async () => {
   const before = await stored()
   await goTo('Learning')
-  await page.getByTestId('learning-index').locator('.lc-tr-sub', { hasText: 'Anatomy' }).click()
+  await page.getByTestId('learning-index-subjects').click()
+  await page.getByTestId('learning-subjects').locator('.lc-subj-card', { hasText: 'Anatomy' }).click()
   await page.getByTestId('learning-subject').getByRole('tab', { name: /^Notes/ }).click()
   await page.getByTestId('learning-subject-notes').getByRole('button', { name: 'Test skull note' }).click()
   const note = page.getByTestId('learning-note')
@@ -8499,7 +8515,8 @@ await step('Ask Claude (Step 119): copy a request from a note, paste a reply, ke
   assert.equal(cards[0].subjectId, before.learning.subjects.find((x) => x.name === 'Anatomy').id)
 
   // Exam questions from a topic page.
-  await page.getByTestId('learning-index').locator('.lc-tr-sub', { hasText: 'Anatomy' }).click()
+  await page.getByTestId('learning-index-subjects').click()
+  await page.getByTestId('learning-subjects').locator('.lc-subj-card', { hasText: 'Anatomy' }).click()
   await page.getByTestId('learning-subject').getByRole('tab', { name: /^Syllabus/ }).click()
   await page.getByTestId('learning-subject').getByRole('button', { name: 'Test bones' }).first().click()
   await page.getByTestId('learning-topic').getByTestId('learning-ask-claude').click()

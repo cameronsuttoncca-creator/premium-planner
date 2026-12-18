@@ -1,7 +1,7 @@
 // The Learning & Education Center, Stage 2 (Step 110): a research-style subject library.
 // Computer: three panes — an index tree on the left, the workspace in the middle and a context rail
 // on the right. Phone: Desk / Library tabs, a back link on each page and the rail's sections underneath.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Modal, ConfirmDialog } from './Modal'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { todayKey } from '../lib/dates'
@@ -9,19 +9,19 @@ import { shortDate, longDate, stampDate } from './learningFormat'
 import { Status, Panel, RailSection } from './LearningParts'
 import { LibraryPage, LibraryRail, SourceRecord, SourceRail, NotePage, NoteRail, NoteTable, SubjectNotes, SubjectReadings, SourceForm, ChaptersForm, ReadingForm, NewNoteForm, ExportView } from './LearningLibrary'
 import { CardsPage, CardsRail, ReviewSession, CardForm, FromNotesPage, ImportForm } from './LearningCards'
-import { queue as cardQueue } from '../lib/flashcards'
 import { ExamsPage, ExamsRail, AttemptView, ResultView, QuestionForm } from './LearningExams'
 import { ScoresRail, ScoreForm, OfficialForm, GoalsForm } from './LearningScores'
 import { CoursesPage, CourseView, CourseRail, CourseForm } from './LearningCourses'
 import { courseOf } from '../lib/courses'
 import { AnalyticsPage, AnalyticsRail } from './LearningAnalytics'
+import { LearningHeader, OverviewPage, SubjectsPage, DeskCharts, StatusBar, WeekChart } from './LearningHome'
+import { tabForKind } from '../lib/learningTabs'
 import { AiHelpWindow, AskClaude } from './LearningAI'
 import { SubjectTimelines, SubjectTrees, AtlasPage, TimelineView, TimelineRail, TreeView, TreeRail, MakeCardsPage, CollectionForm, EventForm, EraForm, PersonForm } from './LearningTimelines'
 import { timelineOf, treeOf } from '../lib/timelines'
 import { toolsFor } from '../lib/aiHelp'
-import { attention } from '../lib/analytics'
 import { EMPTY_EXAM, startExam, startAttempt, questionOf } from '../lib/exams'
-import { sourceOf, noteOf, notesFor, saveSource, removeSource, logReading, addNote, removeNote, positionText } from '../lib/learningLibrary'
+import { sourceOf, noteOf, notesFor, saveSource, removeSource, logReading, addNote, removeNote } from '../lib/learningLibrary'
 import {
   STATUSES,
   STATUS_LABELS,
@@ -63,32 +63,13 @@ import {
   clock,
   formatMinutes,
   statusCounts,
-  timeTotals,
   weeklyMinutes,
-  weekNumber,
   subjectSummary,
-  activeWorkspaces,
-  categoryStatus,
-  openObjectives,
-  recentTopics,
-  timeBySubject,
 } from '../lib/learning'
 
-const isMedical = (l, subject) => categoryOf(l, subject?.categoryId)?.code === 'MED'
+const LOG_TAGS = { session: 'Session', status: 'Status', created: 'New', objective: 'Objective' }
 
-/** A thin bar split by status: mastered, reviewing, learning, paused. */
-function StatusBar({ counts, label }) {
-  const total = counts.total || 0
-  const w = (n) => `${total ? (n / total) * 100 : 0}%`
-  return (
-    <div className="lc-sb" role="img" aria-label={label ?? `${counts.ma} mastered, ${counts.re} reviewing, ${counts.le} learning of ${total}`}>
-      <i className="lc-sb-ma" style={{ width: w(counts.ma) }} />
-      <i className="lc-sb-re" style={{ width: w(counts.re) }} />
-      <i className="lc-sb-le" style={{ width: w(counts.le) }} />
-      <i className="lc-sb-pa" style={{ width: w(counts.pa) }} />
-    </div>
-  )
-}
+const isMedical = (l, subject) => categoryOf(l, subject?.categoryId)?.code === 'MED'
 
 export function LearningView({ target, learning, now, update }) {
   const narrow = useNarrowScreen()
@@ -112,13 +93,12 @@ export function LearningView({ target, learning, now, update }) {
                     ? { kind: target.kind, id: target.id }
                     : { kind: 'desk' }
   const [sel, setSel] = useState(initial)
-  const [phoneTab, setPhoneTab] = useState(target?.kind === 'analytics' ? 'analytics' : 'desk')
+  const [phoneTab, setPhoneTab] = useState(() => (tabForKind(initial.kind) === initial.kind ? initial.kind : 'desk'))
   const [anRange, setAnRange] = useState(6)
   const [form, setForm] = useState(() => (target?.kind === 'card' ? { type: 'card', cardId: target.id } : target?.kind === 'question' ? { type: 'question', questionId: target.id } : null))
   const [noteRev, setNoteRev] = useState(0) // Step 119: reloads a note page after Claude's text is added to it
   const [examCfg, setExamCfg] = useState(EMPTY_EXAM)
   const [confirm, setConfirm] = useState(null)
-  const [filter, setFilter] = useState('')
   const [tick, setTick] = useState(() => Date.now())
 
   // A running timer redraws once a second.
@@ -170,6 +150,11 @@ export function LearningView({ target, learning, now, update }) {
   const openTree = (id) => open({ kind: 'tree', id })
   const openAtlas = () => open({ kind: 'atlas' })
   const openMakeCards = (src) => open({ kind: 'makeCards', src })
+  // Step 149: a header tab (or an Overview card's link) opens that tab's front page.
+  const go = (id, tab) => {
+    if (narrow) setPhoneTab(id)
+    open(id === 'cards' ? { kind: 'cards', tab: tab ?? 'decks' } : id === 'exams' ? { kind: 'exams', tab: tab ?? 'bank' } : { kind: id })
+  }
   // Start an exam from settings (or, with null, go back to the one in progress).
   const startCfg = (cfg) => {
     if (cfg) update((x) => (x.attempt ? x : startExam(x, cfg, new Date())))
@@ -337,16 +322,17 @@ export function LearningView({ target, learning, now, update }) {
     main = <CoursesPage l={l} now={nowDate} narrow={narrow} openDesk={() => open({ kind: 'desk' })} openCourse={openCourse} setForm={setForm} />
     rail = null
   } else if (view.kind === 'analytics' || (narrow && phoneTab === 'analytics')) {
-    main = <AnalyticsPage l={l} now={nowDate} narrow={narrow} range={anRange} setRange={setAnRange} onAction={onAttention} openSubject={openSubject} />
+    main = <AnalyticsPage l={l} now={nowDate} narrow={narrow} range={anRange} setRange={setAnRange} onAction={onAttention} openSubject={openSubject} extra={<DeskCharts l={l} now={nowDate} openSubject={openSubject} />} />
     rail = narrow ? null : <AnalyticsRail l={l} now={nowDate} range={anRange} openSubject={openSubject} />
-  } else if (view.kind === 'library' || (narrow && phoneTab === 'reading')) {
+  } else if (view.kind === 'library' || (narrow && phoneTab === 'library')) {
     main = <LibraryPage l={l} now={nowDate} narrow={narrow} openSource={openSource} openNote={openNote} openDesk={() => open({ kind: 'desk' })} setForm={setForm} />
     rail = narrow ? null : <LibraryRail l={l} now={nowDate} openSource={openSource} openNote={openNote} setForm={setForm} />
-  } else if (narrow && phoneTab === 'library') {
-    main = <PhoneLibrary l={l} now={nowDate} openSubject={openSubject} setForm={setForm} />
+  } else if (view.kind === 'subjects' || (narrow && phoneTab === 'subjects')) {
+    main = <SubjectsPage l={l} now={nowDate} openSubject={openSubject} setForm={setForm} />
+    rail = null
   } else {
-    main = <Desk l={l} now={nowDate} openSubject={openSubject} openTopic={openTopic} setForm={setForm} />
-    rail = <DeskRail l={l} now={nowDate} openTopic={openTopic} openSubject={openSubject} act={act} />
+    main = <OverviewPage l={l} now={nowDate} go={go} openSubject={openSubject} openTopic={openTopic} openCourse={openCourse} openSource={openSource} startReview={startReview} onAttention={onAttention} setForm={setForm} act={act} />
+    rail = null
   }
 
   const forms = (
@@ -507,47 +493,10 @@ export function LearningView({ target, learning, now, update }) {
   )
 
   if (narrow) {
-    const top = view.kind === 'desk' || (view.kind === 'atlas' && phoneTab === 'atlas') || (view.kind === 'library' && phoneTab === 'reading') || (view.kind === 'cards' && phoneTab === 'cards') || (view.kind === 'exams' && phoneTab === 'exams') || (view.kind === 'courses' && phoneTab === 'courses') || (view.kind === 'analytics' && phoneTab === 'analytics')
+    const top = view.kind === 'desk' || view.kind === phoneTab
     return (
       <div className="view lc-view lc-phone" data-testid="learning-view">
-        {top && (
-          <header className="view-header lc-ph-head">
-            <h1>Learning</h1>
-            <div className="lc-seg" role="tablist" aria-label="Learning sections">
-              {[
-                ['desk', 'Desk'],
-                ['library', 'Library'],
-                ['reading', 'Reading'],
-                ['cards', 'Cards'],
-                ['exams', 'Exams'],
-                ['courses', 'Courses'],
-                ['analytics', 'Analytics'],
-                ['atlas', 'Timelines'],
-              ]
-                .filter(([id]) => id !== 'courses' || hasCourses || phoneTab === 'courses') // Batch 3: hidden until you make a course
-                .map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={phoneTab === id}
-                  className={phoneTab === id ? 'is-on' : ''}
-                  onClick={() => {
-                    setPhoneTab(id)
-                    if (['cards', 'library', 'exams', 'courses', 'analytics', 'atlas'].includes(view.kind)) setSel({ kind: 'desk' })
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            {!hasCourses && phoneTab === 'desk' && (
-              <button type="button" className="text-button lc-new-course" onClick={() => setForm({ type: 'course' })} data-testid="learning-index-new-course">
-                ＋ Make a course
-              </button>
-            )}
-          </header>
-        )}
+        {top && <LearningHeader active={phoneTab} narrow hasCourses={hasCourses} timerOn={!!l.timer} onTab={go} setForm={setForm} />}
         {timerBar}
         <div className="lc-ph-main">{main}</div>
         {rail && <div className="lc-ph-rail">{rail}</div>}
@@ -557,8 +506,8 @@ export function LearningView({ target, learning, now, update }) {
   }
 
   return (
-    <div className="lc-view lc-desk-layout" data-testid="learning-view">
-      <IndexTree l={l} view={view} filter={filter} setFilter={setFilter} open={open} setForm={setForm} />
+    <div className="lc-view lc-desk-layout lc-v2" data-testid="learning-view">
+      <LearningHeader active={tabForKind(view.kind)} hasCourses={hasCourses} timerOn={!!l.timer} onTab={go} setForm={setForm} />
       <div className="lc-main">
         {timerBar}
         {main}
@@ -604,470 +553,6 @@ function TimerBar({ l, tick, onOpen, onSubject, act }) {
   )
 }
 
-// ---------- Index tree (computer) ----------
-
-function IndexTree({ l, view, filter, setFilter, open, setForm }) {
-  const hasCourses = (l.courses ?? []).length > 0 // Batch 3 (item 10)
-  const q = filter.trim().toLowerCase()
-  const attentionCount = useMemo(() => attention(l, new Date()).length, [l])
-  const activeSubject = view.kind === 'subject' ? view.id : view.kind === 'topic' ? topicOf(l, view.id)?.subjectId : view.kind === 'note' ? noteOf(l, view.id)?.subjectId : null
-  const match = (...x) => !q || x.some((s) => String(s ?? '').toLowerCase().includes(q))
-  const topicsBy = useMemo(() => {
-    const m = new Map()
-    for (const t of l.topics) m.set(t.subjectId, (m.get(t.subjectId) ?? 0) + 1)
-    return m
-  }, [l.topics])
-  return (
-    <nav className="lc-idx" aria-label="Subject index" data-testid="learning-index">
-      <div className="lc-idx-hd">
-        <input className="lc-inp" type="search" placeholder="Filter index…" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter the subject index" />
-      </div>
-      <button type="button" className={`lc-tr lc-tr-desk ${view.kind === 'desk' ? 'is-on' : ''}`} onClick={() => open({ kind: 'desk' })}>
-        Research desk
-      </button>
-      <button type="button" className={`lc-tr lc-tr-desk ${view.kind === 'library' ? 'is-on' : ''}`} onClick={() => open({ kind: 'library' })} data-testid="learning-index-library">
-        Reading library
-        <span className="lc-tr-c">{(l.sources ?? []).length || '—'}</span>
-      </button>
-      <button type="button" className={`lc-tr lc-tr-desk ${['cards', 'review', 'fromNotes'].includes(view.kind) ? 'is-on' : ''}`} onClick={() => open({ kind: 'cards', tab: 'decks' })} data-testid="learning-index-cards">
-        Flashcards
-        <span className="lc-tr-c">{(l.cards ?? []).length ? `${cardQueue(l, {}, new Date()).length} to do` : '—'}</span>
-      </button>
-      <button type="button" className={`lc-tr lc-tr-desk ${['exams', 'attempt', 'result'].includes(view.kind) ? 'is-on' : ''}`} onClick={() => open({ kind: 'exams', tab: 'bank' })} data-testid="learning-index-exams">
-        Exams
-        <span className="lc-tr-c">{l.attempt ? 'in progress' : (l.questions ?? []).length ? `${(l.questions ?? []).length} Qs` : '—'}</span>
-      </button>
-      {hasCourses || ['courses', 'course'].includes(view.kind) ? (
-        <button type="button" className={`lc-tr lc-tr-desk ${['courses', 'course'].includes(view.kind) ? 'is-on' : ''}`} onClick={() => open({ kind: 'courses' })} data-testid="learning-index-courses">
-          Courses
-          <span className="lc-tr-c">{(l.courses ?? []).length || '—'}</span>
-        </button>
-      ) : null}
-      {['courses', 'course'].includes(view.kind) &&
-        (l.courses ?? []).map((c) => (
-          <button key={c.id} type="button" className={`lc-tr lc-tr-top lc-tr-src ${view.kind === 'course' && view.id === c.id ? 'is-on' : ''}`} onClick={() => open({ kind: 'course', id: c.id })}>
-            <span className="lc-tr-name">{c.name}</span>
-            <span className="lc-tr-c">{c.modules.length} mod.</span>
-          </button>
-        ))}
-      <button type="button" className={`lc-tr lc-tr-desk ${['atlas', 'timeline', 'tree', 'makeCards'].includes(view.kind) ? 'is-on' : ''}`} onClick={() => open({ kind: 'atlas' })} data-testid="learning-index-atlas">
-        Timelines &amp; trees
-        <span className="lc-tr-c">{(l.timelines ?? []).length + (l.trees ?? []).length || '—'}</span>
-      </button>
-      <button type="button" className={`lc-tr lc-tr-desk ${view.kind === 'analytics' ? 'is-on' : ''}`} onClick={() => open({ kind: 'analytics' })} data-testid="learning-index-analytics">
-        Analytics
-        <span className="lc-tr-c">{attentionCount ? `${attentionCount} to look at` : '—'}</span>
-      </button>
-      {(view.kind === 'library' || view.kind === 'source') &&
-        (l.sources ?? [])
-          .filter((x) => x.status === 'reading' || (view.kind === 'source' && view.id === x.id))
-          .map((x) => (
-            <button key={x.id} type="button" className={`lc-tr lc-tr-top lc-tr-src ${view.kind === 'source' && view.id === x.id ? 'is-on' : ''}`} onClick={() => open({ kind: 'source', id: x.id, tab: 'contents' })}>
-              <span className="lc-code">{x.code}</span>
-              <span className="lc-tr-name">{x.title}</span>
-              <span className="lc-tr-c">{positionText(x)}</span>
-            </button>
-          ))}
-      {l.categories.map((c) => {
-        const subs = l.subjects.filter((s) => s.categoryId === c.id)
-        const shown = subs.filter((s) => match(s.name, s.code, c.name) || (q && l.topics.some((t) => t.subjectId === s.id && match(t.name))))
-        if (q && !shown.length && !match(c.name)) return null
-        return (
-          <div key={c.id} className="lc-idx-cat" style={{ '--c': c.color }}>
-            <div className="lc-tr lc-tr-cat">
-              <span className="lc-sw" aria-hidden="true" />
-              <span className="lc-tr-name">{c.name}</span>
-              <button type="button" className="lc-tr-edit" onClick={() => setForm({ type: 'category', category: c })} aria-label={`Edit category ${c.name}`}>
-                ⋯
-              </button>
-            </div>
-            {shown.map((s) => {
-              const isOpen = s.id === activeSubject || (q && l.topics.some((t) => t.subjectId === s.id && match(t.name)))
-              return (
-                <div key={s.id}>
-                  <button type="button" className={`lc-tr lc-tr-sub ${view.kind === 'subject' && view.id === s.id ? 'is-on' : ''}`} onClick={() => open({ kind: 'subject', id: s.id, tab: 'overview' })}>
-                    <span className="lc-car" aria-hidden="true">
-                      {isOpen ? '▾' : '▸'}
-                    </span>
-                    <span className="lc-code">{s.code}</span>
-                    <span className="lc-tr-name">{s.name}</span>
-                    <span className="lc-tr-c">{topicsBy.get(s.id) ?? '—'}</span>
-                  </button>
-                  {isOpen &&
-                    syllabus(l, s.id)
-                      .filter((t) => !q || match(t.name) || s.id === activeSubject)
-                      .map((t) => (
-                        <button key={t.id} type="button" className={`lc-tr lc-tr-top ${t.parentId ? 'is-sub' : ''} ${view.kind === 'topic' && view.id === t.id ? 'is-on' : ''}`} onClick={() => open({ kind: 'topic', id: t.id })}>
-                          <span className="lc-code">{topicCode(l, t).split('-')[1]}</span>
-                          <span className="lc-tr-name">{t.name}</span>
-                          <span className={`lc-dot lc-st-${t.status}`} title={STATUS_LABELS[t.status]} />
-                        </button>
-                      ))}
-                </div>
-              )
-            })}
-          </div>
-        )
-      })}
-      <div className="lc-idx-ft">
-        <button type="button" className="lc-link" onClick={() => setForm({ type: 'subject' })}>
-          ＋ Subject
-        </button>
-        <button type="button" className="lc-link" onClick={() => setForm({ type: 'category' })}>
-          ＋ Category
-        </button>
-        {!hasCourses && (
-          <button type="button" className="lc-link" onClick={() => setForm({ type: 'course' })} data-testid="learning-index-new-course">
-            ＋ Course
-          </button>
-        )}
-        <div className="lc-fa">
-          {l.subjects.length} subjects · {l.topics.filter((t) => !t.parentId).length} topics · {l.topics.filter((t) => t.parentId).length} subtopics
-        </div>
-      </div>
-    </nav>
-  )
-}
-
-// ---------- Research desk ----------
-
-function Desk({ l, now, openSubject, openTopic, setForm }) {
-  const totals = timeTotals(l.sessions, now)
-  const today = todayKey(now)
-  const active = activeWorkspaces(l, now)
-  const weeks = weeklyMinutes(l.sessions, now, 12)
-  const cats = categoryStatus(l)
-  const all = statusCounts(l.topics)
-  const learnedPlus = all.le + all.re + all.ma
-  const last = [...l.sessions].sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))[0]
-  const lastSub = last ? subjectOf(l, last.subjectId) : null
-  const lastTop = last?.topicId ? topicOf(l, last.topicId) : null
-  const activeSubs = l.subjects.filter((s) => s.status === 'le' || s.status === 're').length
-  return (
-    <div className="lc-desk" data-testid="learning-desk">
-      <div className="lc-crumb">Learning › Research desk</div>
-      <div className="lc-ttl">
-        <div>
-          <h1>Research desk</h1>
-          <div className="lc-meta">
-            {longDate(today)} · Week {weekNumber(today)}
-            {last && (
-              <>
-                {' '}
-                · Last session{' '}
-                <button type="button" className="lc-link" onClick={() => (lastTop ? openTopic(lastTop.id) : openSubject(lastSub.id))}>
-                  {lastTop ? `${topicCode(l, lastTop)} ${lastTop.name}` : lastSub?.name}
-                </button>{' '}
-                ({shortDate(last.date)})
-              </>
-            )}
-          </div>
-        </div>
-        <div className="lc-ttl-btns">
-          <button type="button" className="lc-btn" onClick={() => setForm({ type: 'session' })}>
-            Log session
-          </button>
-          <button type="button" className="lc-btn" onClick={() => setForm({ type: 'subject' })}>
-            ＋ Subject
-          </button>
-          {!l.timer && (
-            <button type="button" className="lc-btn lc-btn-p" onClick={() => setForm({ type: 'session', timer: true })}>
-              ▶ Study
-            </button>
-          )}
-        </div>
-      </div>
-
-      <div className="lc-strip" data-testid="learning-strip">
-        <div>
-          <b>{l.subjects.length}</b>
-          <span>subjects · {activeSubs} active</span>
-        </div>
-        <div>
-          <b>
-            {learnedPlus}
-            <small> / {all.total}</small>
-          </b>
-          <span>topics learning or better</span>
-        </div>
-        <div>
-          <b>{formatMinutes(totals.week)}</b>
-          <span>this week · {formatMinutes(totals.lastWeek)} last</span>
-        </div>
-        <div>
-          <b>{formatMinutes(totals.year)}</b>
-          <span>this year</span>
-        </div>
-        <div>
-          <b>{totals.streak}</b>
-          <span>day streak</span>
-        </div>
-      </div>
-
-      <Panel title="Active workspaces" right={`${active.length} of ${l.subjects.length}`} flush testId="learning-active">
-        {active.length === 0 ? (
-          <p className="lc-empty">
-            Nothing in progress yet. Open a subject from the index, add its topics, then log a session or press ▶ Study.
-          </p>
-        ) : (
-          <div className="lc-tbl-wrap">
-            <table className="lc-tbl">
-              <thead>
-                <tr>
-                  <th>Code</th>
-                  <th>Subject</th>
-                  <th>Status</th>
-                  <th className="lc-hide-s">Mastery</th>
-                  <th className="r">30 days</th>
-                  <th className="r lc-hide-s">Last</th>
-                  <th className="lc-hide-s">Next topic</th>
-                </tr>
-              </thead>
-              <tbody>
-                {active.map((r) => (
-                  <tr key={r.subject.id} className="lc-row" onClick={() => openSubject(r.subject.id)}>
-                    <td className="lc-code">{r.subject.code}</td>
-                    <td>
-                      <button type="button" className="lc-link lc-b" onClick={(e) => (e.stopPropagation(), openSubject(r.subject.id))}>
-                        {r.subject.name}
-                      </button>
-                    </td>
-                    <td>
-                      <Status s={r.subject.status} />
-                    </td>
-                    <td className="lc-hide-s">
-                      <div className="lc-mast">
-                        <StatusBar counts={r.counts} />
-                        <span className="lc-n">
-                          {r.learned}/{r.topics}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="r lc-n">{formatMinutes(r.minutes30)}</td>
-                    <td className="r lc-n lc-hide-s">{shortDate(r.last)}</td>
-                    <td className="lc-hide-s">{r.next ? `${topicCode(l, r.next)} ${r.next.name}` : <span className="lc-fa">—</span>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Panel>
-
-      <div className="lc-cols lc-c2">
-        <Panel title="Study time · 12 weeks" right={`${formatMinutes(weeks.reduce((a, w) => a + w.minutes, 0))} total`} testId="learning-weeks">
-          <WeekChart weeks={weeks} />
-        </Panel>
-        <Panel title="Topic status by category" flush>
-          <table className="lc-tbl lc-tbl-tight">
-            <thead>
-              <tr>
-                <th>Category</th>
-                <th className="r">Topics</th>
-                <th>Progress</th>
-                <th className="r">Mastered</th>
-              </tr>
-            </thead>
-            <tbody>
-              {cats.map(({ category: c, counts }) => (
-                <tr key={c.id}>
-                  <td style={{ '--c': c.color }}>
-                    <span className="lc-sw" aria-hidden="true" /> {c.name}
-                  </td>
-                  <td className="r lc-n">{counts.total}</td>
-                  <td>
-                    <StatusBar counts={counts} />
-                  </td>
-                  <td className="r lc-n">{counts.ma}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="lc-key">
-            <span>
-              <i className="lc-sb-ma" /> Mastered
-            </span>
-            <span>
-              <i className="lc-sb-re" /> Reviewing
-            </span>
-            <span>
-              <i className="lc-sb-le" /> Learning
-            </span>
-            <span>
-              <i className="lc-sb-pa" /> Paused
-            </span>
-          </div>
-        </Panel>
-      </div>
-
-      <Panel title="Activity log" right={l.log.length ? `latest ${Math.min(12, l.log.length)}` : null} flush testId="learning-log">
-        {l.log.length === 0 ? (
-          <p className="lc-empty">New subjects, status changes, objectives and study sessions are recorded here.</p>
-        ) : (
-          <table className="lc-tbl lc-log">
-            <tbody>
-              {l.log.slice(0, 12).map((e) => (
-                <tr key={e.id}>
-                  <td className="lc-n lc-fa">{shortDate(stampDate(e.at))}</td>
-                  <td>
-                    <span className={`lc-tag lc-tag-${e.type}`}>{LOG_TAGS[e.type] ?? e.type}</span>
-                  </td>
-                  <td>
-                    {e.topicId && topicOf(l, e.topicId) ? (
-                      <button type="button" className="lc-link" onClick={() => openTopic(e.topicId)}>
-                        {e.text}
-                      </button>
-                    ) : e.subjectId && subjectOf(l, e.subjectId) ? (
-                      <button type="button" className="lc-link" onClick={() => openSubject(e.subjectId)}>
-                        {e.text}
-                      </button>
-                    ) : (
-                      e.text
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Panel>
-    </div>
-  )
-}
-
-const LOG_TAGS = { session: 'SESSION', status: 'STATUS', created: 'NEW', objective: 'OBJECTIVE' }
-
-function WeekChart({ weeks }) {
-  const max = Math.max(60, ...weeks.map((w) => w.minutes))
-  const W = 360
-  const H = 120
-  const L0 = 34 // room for the axis label on the left
-  const bw = (W - L0) / weeks.length
-  return (
-    <svg className="lc-chart" viewBox={`0 0 ${W} ${H + 18}`} role="img" aria-label={`Study time for the last ${weeks.length} weeks`}>
-      <line x1={L0} x2={W} y1={H} y2={H} className="lc-axis" />
-      <line x1={L0} x2={W} y1={H / 2} y2={H / 2} className="lc-grid" />
-      <text x="0" y={H / 2 + 3} className="lc-ax-t">
-        {formatMinutes(max / 2)}
-      </text>
-      {weeks.map((w, i) => {
-        const h = (w.minutes / max) * (H - 6)
-        return (
-          <g key={w.start}>
-            <rect x={L0 + i * bw + 3} y={H - h} width={bw - 6} height={h} className={i === weeks.length - 1 ? 'lc-bar is-now' : 'lc-bar'}>
-              <title>{`Week ${w.week}: ${formatMinutes(w.minutes)}`}</title>
-            </rect>
-            <text x={L0 + i * bw + bw / 2} y={H + 13} textAnchor="middle" className="lc-ax-t">
-              {w.week}
-            </text>
-          </g>
-        )
-      })}
-    </svg>
-  )
-}
-
-function DeskRail({ l, now, openTopic, openSubject, act }) {
-  const objs = openObjectives(l, 8)
-  const recent = recentTopics(l, 6)
-  const time = timeBySubject(l, now, 30)
-  const max = Math.max(1, ...time.map((r) => r.minutes))
-  return (
-    <>
-      <RailSection title="Open objectives">
-        {objs.length === 0 ? (
-          <p className="lc-fa lc-xs">Objectives you add to topics appear here until you tick them off.</p>
-        ) : (
-          objs.map(({ topic, objective }) => (
-            <div key={objective.id} className="lc-obj">
-              <input type="checkbox" checked={false} onChange={() => act((x) => toggleObjective(x, topic.id, objective.id, new Date()))} aria-label={`Done: ${objective.text}`} />
-              <span>
-                {objective.text}
-                <button type="button" className="lc-link lc-xs lc-fa lc-block" onClick={() => openTopic(topic.id)}>
-                  {topicCode(l, topic)} {topic.name}
-                </button>
-              </span>
-            </div>
-          ))
-        )}
-      </RailSection>
-      <RailSection title="Recently studied">
-        {recent.length === 0 ? (
-          <p className="lc-fa lc-xs">Topics you log time on appear here.</p>
-        ) : (
-          recent.map(({ topic, date }) => (
-            <button key={topic.id} type="button" className="lc-li" onClick={() => openTopic(topic.id)}>
-              <span>
-                <span className="lc-code">{topicCode(l, topic)}</span> {topic.name}
-              </span>
-              <span className="lc-n lc-fa">{shortDate(date)}</span>
-            </button>
-          ))
-        )}
-      </RailSection>
-      <RailSection title="Time by subject · 30 days">
-        {time.length === 0 ? (
-          <p className="lc-fa lc-xs">No study logged in the last 30 days.</p>
-        ) : (
-          time.slice(0, 8).map(({ subject, minutes }) => (
-            <button key={subject.id} type="button" className="lc-tbs" onClick={() => openSubject(subject.id)} style={{ '--c': categoryOf(l, subject.categoryId)?.color }}>
-              <span className="lc-tbs-top">
-                <span>{subject.name}</span>
-                <span className="lc-n">{formatMinutes(minutes)}</span>
-              </span>
-              <span className="lc-tbs-bar">
-                <i style={{ width: `${(minutes / max) * 100}%` }} />
-              </span>
-            </button>
-          ))
-        )}
-      </RailSection>
-    </>
-  )
-}
-
-// ---------- Phone library ----------
-
-function PhoneLibrary({ l, now, openSubject, setForm }) {
-  return (
-    <div className="lc-plib" data-testid="learning-library">
-      {l.categories.map((c) => (
-        <section key={c.id} className="lc-plib-cat" style={{ '--c': c.color }}>
-          <h3 className="lc-lab">
-            <span className="lc-sw" aria-hidden="true" /> {c.name}
-          </h3>
-          {l.subjects
-            .filter((s) => s.categoryId === c.id)
-            .map((s) => {
-              const r = subjectSummary(l, s.id, now)
-              return (
-                <button key={s.id} type="button" className="lc-prow" onClick={() => openSubject(s.id)}>
-                  <span className="lc-prow-1">
-                    <span className="lc-code">{s.code}</span>
-                    <b>{s.name}</b>
-                  </span>
-                  <span className="lc-prow-2">
-                    <Status s={s.status} />
-                    <span className="lc-fa">
-                      {r.learned}/{r.topics} topics{r.last ? ` · ${shortDate(r.last)}` : ''}
-                    </span>
-                  </span>
-                </button>
-              )
-            })}
-        </section>
-      ))}
-      <div className="lc-plib-add">
-        <button type="button" className="lc-btn" onClick={() => setForm({ type: 'subject' })}>
-          ＋ Subject
-        </button>
-        <button type="button" className="lc-btn" onClick={() => setForm({ type: 'category' })}>
-          ＋ Category
-        </button>
-      </div>
-    </div>
-  )
-}
 
 // ---------- Subject workspace ----------
 

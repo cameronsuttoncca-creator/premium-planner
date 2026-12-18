@@ -43,7 +43,7 @@ function RangeSwitch({ range, setRange }) {
   );
 }
 
-function AttentionList({ items, onAction, limit }) {
+export function AttentionList({ items, onAction, limit }) {
   if (!items.length)
     return (
       <p className="lc-an-none">
@@ -376,6 +376,7 @@ export function AnalyticsPage({
   setRange,
   onAction,
   openSubject,
+  extra,
 }) {
   const [tab, setTab] = useState("overview");
   const items = attention(l, now);
@@ -384,8 +385,7 @@ export function AnalyticsPage({
   const head = (
     <div className="lc-ttl">
       <div>
-        {!narrow && <div className="lc-crumb">Learning › Analytics</div>}
-        <h1>Study analytics</h1>
+        <h1>Progress</h1>
         <div className="lc-meta">
           {rangeText(now, range)} · worked out from your study sessions,
           flashcard reviews and exam results
@@ -427,7 +427,7 @@ export function AnalyticsPage({
         <div
           className="lc-seg lc-an-tabs"
           role="tablist"
-          aria-label="Analytics sections"
+          aria-label="Progress sections"
         >
           {[
             ["overview", "Overview"],
@@ -474,6 +474,7 @@ export function AnalyticsPage({
             <Panel title="This month" right={hours(f.minutes)}>
               <TopList list={thisMonth} onOpen={openSubject} />
             </Panel>
+            {extra}
           </>
         )}
         {tab === "memory" && memPanel}
@@ -500,6 +501,7 @@ export function AnalyticsPage({
         {timePanel}
         {memPanel}
       </div>
+      {extra}
     </div>
   );
 }
