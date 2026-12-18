@@ -217,7 +217,7 @@ export function LibraryPage({ l, now, narrow, openSource, openNote, openDesk, se
             <table className="lc-tbl">
               <thead>
                 <tr>
-                  <th>Code</th>
+                  <th className="lc-code" aria-label="Subject" />
                   <th>Title</th>
                   <th>Format</th>
                   <th>Status</th>
@@ -478,7 +478,7 @@ export function SourceRecord({ l, source: s, now, tab, setTab, openLibrary, open
                         <td>
                           <input type="checkbox" checked={c.done} onChange={() => act((x) => toggleChapter(x, s.id, c.id, new Date()))} aria-label={`Chapter ${c.num} done`} />
                         </td>
-                        <td className="lc-code">{c.num}</td>
+                        <td className="lc-n">{c.num}</td>
                         <td>
                           {c.title}
                           {cur?.id === c.id && s.status !== 'finished' && <span className="lc-tag lc-tag-now">Reading</span>}
@@ -664,7 +664,7 @@ export function NoteTable({ l, notes, openNote, empty, showSource = true, showTo
       <table className="lc-tbl lc-tbl-tight" data-testid="learning-note-table">
         <thead>
           <tr>
-            <th>Code</th>
+            <th className="lc-code" aria-label="Subject" />
             <th>Title</th>
             {showTopic && <th className="lc-hide-s">Topic</th>}
             {showSource && <th className="lc-hide-s">Source</th>}
@@ -747,7 +747,7 @@ export function SubjectReadings({ l, s, openSource, setForm }) {
         <table className="lc-tbl lc-tbl-tight">
           <thead>
             <tr>
-              <th>Code</th>
+              <th className="lc-code" aria-label="Subject" />
               <th>Title</th>
               <th>Status</th>
               <th>Progress</th>

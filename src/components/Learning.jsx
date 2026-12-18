@@ -530,7 +530,7 @@ function TimerBar({ l, tick, onOpen, onSubject, act }) {
       <span className={`lc-timer-dot ${t.pausedAt ? 'is-paused' : ''}`} aria-hidden="true" />
       <span className="lc-timer-clock">{clock(ms)}</span>
       <button type="button" className="lc-link lc-timer-what" onClick={() => (top ? onOpen(top.id) : onSubject(sub.id))}>
-        {top ? `${topicCode(l, top)} ${top.name}` : sub?.name}
+        {top ? top.name : sub?.name}
       </button>
       <span className="lc-timer-btns">
         {t.pausedAt ? (
@@ -755,7 +755,7 @@ function SyllabusTable({ l, groups, openTopic, compact, onAddTo }) {
       <table className="lc-tbl" data-testid="learning-syllabus">
         <thead>
           <tr>
-            <th>Code</th>
+            <th className="lc-code" aria-label="Subject" />
             <th>Topic</th>
             <th>Status</th>
             {!compact && <th className="lc-hide-s">Priority</th>}
@@ -914,13 +914,13 @@ function SubjectObjectives({ l, s, openTopic, act }) {
   )
 }
 
-function ObjRows({ l, t, openTopic, act }) {
+function ObjRows({ t, openTopic, act }) {
   return (
     <>
       <tr>
         <td className="lc-grp" colSpan={3}>
           <button type="button" className="lc-link" onClick={() => openTopic(t.id)}>
-            {topicCode(l, t)} {t.name}
+            {t.name}
           </button>
         </td>
       </tr>
@@ -956,7 +956,7 @@ function SubjectHistory({ l, s, sessions, openTopic, setConfirm, act }) {
                     <td>
                       {t ? (
                         <button type="button" className="lc-link" onClick={() => openTopic(t.id)}>
-                          {topicCode(l, t)} {t.name}
+                          {t.name}
                         </button>
                       ) : (
                         <span className="lc-fa">General</span>
@@ -1023,7 +1023,7 @@ function SubjectRail({ l, subject: s, now }) {
           <dt>Last session</dt>
           <dd>{longDate(sum.last)}</dd>
           <dt>Next topic</dt>
-          <dd>{sum.next ? `${topicCode(l, sum.next)} ${sum.next.name}` : '—'}</dd>
+          <dd>{sum.next ? sum.next.name : '—'}</dd>
         </dl>
       </RailSection>
       <RailSection title="Topic status">
@@ -1593,7 +1593,7 @@ function TopicForm({ l, topic, subjectId, parentId, disciplineId, onClose, onSav
               <option value="">— a main topic —</option>
               {parents.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {topicCode(l, t)} {t.name}
+                  {t.name}
                 </option>
               ))}
             </select>
@@ -1660,7 +1660,7 @@ function SessionForm({ l, subjectId, topicId, now, onClose, onLog, onStart, time
             <option value="">— whole subject —</option>
             {topics.map((t) => (
               <option key={t.id} value={t.id}>
-                {topicCode(l, t)} {t.name}
+                {t.name}
               </option>
             ))}
           </select>

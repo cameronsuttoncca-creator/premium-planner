@@ -30678,3 +30678,200 @@ circle.lc-sc-ring { fill: var(--surface); stroke: var(--gold, #b08d57); stroke-w
   margin: -2px 0 0;
   padding: 0 0 16px;
 }
+
+/* ---------- Step 150: calm inside pages ----------
+   Rounded panels, quiet table headings, pill tabs and buttons, ordinary type instead of monospace,
+   and no reference codes on screen (they stay in search and in your data). */
+.lc-view {
+  --lc-mono: var(--font);
+}
+.lc-view .lc-code {
+  font-size: 0;
+  letter-spacing: 0;
+  padding-right: 0;
+}
+.lc-view .lc-code .lc-sw {
+  margin-right: 0;
+}
+.lc-view th.lc-code,
+.lc-view td.lc-code {
+  width: 14px;
+  padding-right: 0;
+}
+.lc-view .lc-n {
+  font-variant-numeric: tabular-nums;
+}
+.lc-view .lc-sw {
+  border-radius: 50%;
+}
+.lc-view .lc-pn {
+  border-radius: 16px;
+  border-color: var(--border);
+  background: var(--surface);
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+.lc-view .lc-pn-h {
+  background: transparent;
+  padding: 11px 16px 8px;
+  border-bottom: 1px solid var(--lc-hair);
+}
+.lc-view .lc-pn-b {
+  padding: 12px 16px;
+}
+.lc-view .lc-lab {
+  font-size: 13.5px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+}
+.lc-view .lc-rail .lc-lab,
+.lc-view .lc-ph-rail .lc-lab {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.lc-view .lc-tbl th {
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 9px 12px;
+  border-bottom-color: var(--lc-hair);
+}
+.lc-view .lc-tbl td {
+  padding: 9px 12px;
+  vertical-align: middle;
+}
+.lc-view .lc-tbl tr:last-child td {
+  border-bottom: 0;
+}
+.lc-view .lc-tbl tr.lc-click:hover td,
+.lc-view .lc-tbl tr.lc-row:hover td {
+  background: color-mix(in srgb, var(--lc-gold-b) 8%, transparent);
+}
+.lc-view .lc-tabs {
+  gap: 6px;
+  border-bottom: 0;
+  margin: 2px 0 16px;
+  padding: 2px 0;
+}
+.lc-view .lc-tabs button {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  margin: 0;
+  padding: 6px 14px;
+  color: var(--text);
+  background: var(--surface);
+}
+.lc-view .lc-tabs button.is-on {
+  background: var(--lc-navy);
+  border-color: var(--lc-navy);
+  color: #fff;
+}
+.lc-view .lc-tabs button small {
+  font-family: var(--font);
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  color: inherit;
+  opacity: 0.85;
+}
+.lc-view .lc-seg {
+  border-radius: 999px;
+  border-color: var(--border);
+  padding: 2px;
+  gap: 2px;
+  background: var(--surface);
+}
+.lc-view .lc-seg button {
+  border-radius: 999px;
+  background: transparent;
+}
+.lc-view .lc-seg button.is-on {
+  background: var(--lc-navy);
+  color: #fff;
+}
+.lc-view .lc-btn {
+  border-radius: 999px;
+  padding: 6px 14px;
+  border-color: var(--border);
+  background: var(--surface);
+}
+.lc-view .lc-btn-p {
+  background: var(--lc-navy);
+  border-color: var(--lc-navy);
+  color: #fff;
+}
+.lc-view .lc-tag {
+  font-family: var(--font);
+  font-size: 11px;
+  letter-spacing: 0;
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+.lc-view .lc-st {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 1px 9px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.lc-view .lc-in,
+.lc-view .lc-ta {
+  border-radius: 10px;
+}
+.lc-view .lc-ttl {
+  border-bottom: 0;
+  padding-bottom: 4px;
+}
+.lc-view .lc-ttl h1 {
+  font-family: var(--lc-serif);
+}
+.lc-v2 .lc-rail-sec {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+.lc-view .lc-dl dd,
+.lc-view .lc-kv dd {
+  font-family: var(--font);
+}
+
+/* Scores: a topic's trend opens under its row */
+.lc-sc-car {
+  margin-left: 4px;
+}
+.lc-sc-detail td {
+  background: color-mix(in srgb, var(--surface-2, var(--surface)) 60%, transparent);
+}
+.lc-sc-detail .lc-sc-trend {
+  display: block;
+  margin-bottom: 6px;
+}
+.lc-sc-atts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 12px;
+}
+.lc-view .lc-strip {
+  border-radius: 16px;
+  overflow: hidden;
+  border-color: var(--border);
+}
+.lc-view .lc-sc-grp {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12.5px;
+}
+.lc-view .lc-sc-k {
+  font-family: var(--font);
+  text-transform: capitalize;
+  letter-spacing: 0;
+  border-radius: 999px;
+  padding: 1px 8px;
+}

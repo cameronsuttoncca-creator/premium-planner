@@ -176,7 +176,7 @@ function QuestionBank({ l, narrow, setForm }) {
           <table className="lc-tbl">
             <thead>
               <tr>
-                <th>Ref</th>
+                <th className="lc-code" aria-label="Subject" />
                 <th>Type</th>
                 <th>Question</th>
                 <th>Topic</th>
@@ -199,7 +199,7 @@ function QuestionBank({ l, narrow, setForm }) {
                       <TypeTag type={x.type} />
                     </td>
                     <td className="lc-fc-cell">{x.prompt}</td>
-                    <td className="lc-code lc-fa">{t ? topicCode(l, t) : subjectOf(l, x.subjectId)?.code}</td>
+                    <td className="lc-fa">{t ? t.name : subjectOf(l, x.subjectId)?.name}</td>
                     <td className="lc-fa">{LEVEL_LABELS[x.level]}</td>
                     <td className="r lc-n">{s?.asked ?? 0}</td>
                     <td className={`r lc-n ${s ? (s.pct >= 80 ? 'lc-ex-ok' : s.pct < PASS_MARK ? 'lc-ex-bad' : '') : 'lc-fa'}`}>{s ? `${s.pct}%` : '—'}</td>

@@ -7454,7 +7454,8 @@ await step('Learning center (Step 110): 21 subjects in the index, disciplines an
   assert.equal(await tf.getByLabel('Discipline').inputValue() !== '', true, 'the discipline is picked')
   await tf.getByRole('button', { name: 'Add', exact: true }).click()
   const syl = page.getByTestId('learning-syllabus')
-  await syl.getByText('ANAT-01').waitFor()
+  await syl.getByRole('button', { name: 'Test bones' }).waitFor()
+  assert.equal(await syl.getByText('ANAT-01').evaluate((e) => getComputedStyle(e).fontSize), '0px', 'Step 150: codes stay off screen')
   await syl.getByRole('button', { name: 'Test bones' }).click()
 
   // The topic page: medical note, status, an objective ticked off.
@@ -7471,14 +7472,14 @@ await step('Learning center (Step 110): 21 subjects in the index, disciplines an
   // A logged 30-minute session, then the timer.
   await tp.getByRole('button', { name: 'Log session' }).click()
   const sf = page.getByTestId('learning-session-form')
-  assert.equal(await sf.getByLabel('Topic (optional)').locator('option:checked').textContent(), 'ANAT-01 Test bones')
+  assert.equal(await sf.getByLabel('Topic (optional)').locator('option:checked').textContent(), 'Test bones')
   await sf.getByLabel('Minutes').fill('30')
   await sf.getByRole('button', { name: 'Log session' }).click()
   await tp.locator('.lc-pn', { hasText: 'Study history' }).getByRole('cell', { name: '30 min' }).waitFor()
   await tp.getByRole('button', { name: '▶ Study' }).click()
   const timer = page.getByTestId('learning-timer')
   await timer.waitFor()
-  assert.match(await timer.textContent(), /ANAT-01 Test bones/)
+  assert.match(await timer.textContent(), /Test bones/)
   await timer.getByRole('button', { name: 'Pause' }).click()
   await timer.getByRole('button', { name: 'Resume' }).waitFor()
   await timer.getByRole('button', { name: 'Stop & save' }).click()
@@ -8898,6 +8899,14 @@ await step('Scores (Step 147): goals and groups from a plan, Log score on a cour
   assert.match(rows[0], /Test Vocab.*86%.*86%.*85%.*Met/)
   assert.match(rows[1], /Test Maths.*72%.*80%.*85%.*13 to go/) // latest is the full test's 18 of 25
   assert.match(rows[2], /Test Tools.*50%.*75%.*25 to go/)
+  // Step 150: the trend line opens under a topic's row when you click it, and closes again.
+  assert.equal(await sc.getByTestId('learning-goal-trend').count(), 0)
+  await sc.getByTestId('learning-goal-row').nth(1).click()
+  const trend = sc.getByTestId('learning-goal-trend')
+  await trend.locator('.lc-sc-trend').waitFor()
+  assert.match(await trend.textContent(), /72%.*Test full practice test/)
+  await sc.getByTestId('learning-goal-row').nth(1).click()
+  await trend.waitFor({ state: 'detached' })
   assert.match(await sc.getByTestId('learning-score-strip').textContent(), /79%Test core, latest average \(goal 85%\)/)
   assert.equal(await sc.getByTestId('learning-score-history').locator('tbody tr').filter({ hasText: /Test full practice test|Book's 20 practice questions/ }).count(), 2)
   const review = page.getByTestId('learning-review-next')

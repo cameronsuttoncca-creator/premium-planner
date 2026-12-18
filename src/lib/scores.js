@@ -20,7 +20,7 @@ import { PASS_MARK } from './exams'
 
 export const SCORE_KINDS = ['chapter', 'full', 'outside']
 export const SCORE_KIND_LABELS = { chapter: 'Book chapter set', full: 'Book full test', outside: 'Outside test' }
-export const KIND_TAGS = { app: 'APP', book: 'BOOK', outside: 'OUTSIDE', official: 'OFFICIAL' }
+export const KIND_TAGS = { app: 'App', book: 'Book', outside: 'Outside', official: 'Official' }
 export const CLOSE = 5 // points under a goal that still count as "close"
 const MIN_APP_ITEMS = 3 // an app result counts for a topic once it asked at least this many of its questions
 

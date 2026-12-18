@@ -161,7 +161,7 @@ export function CardsPage({ l, now, narrow, tab, setTab, openDesk, startReview, 
                 <table className="lc-tbl">
                   <thead>
                     <tr>
-                      <th>Code</th>
+                      <th className="lc-code" aria-label="Subject" />
                       <th>Deck</th>
                       <th className="r">Cards</th>
                       <th className="r">Due</th>

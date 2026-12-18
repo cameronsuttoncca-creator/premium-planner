@@ -125,7 +125,7 @@ function History({ l, narrow, setForm, openResult, limit }) {
                     {h.name}
                   </button>
                 </td>
-                {!narrow && <td className="lc-code">{h.topicLabel}</td>}
+                {!narrow && <td className="lc-fa">{h.topicLabel}</td>}
                 {!narrow && (
                   <td className="r lc-n">
                     {h.right} / {h.total}
@@ -242,6 +242,7 @@ export function ScoresTab({ l, narrow, setForm, links }) {
   const table = goalTable(l)
   const f = scoreFigures(l)
   const [open, setOpen] = useState(null)
+  const [rowOpen, setRowOpen] = useState(null) // Step 150: a topic's trend shows when you click its row
   const empty = !table.length && !f.total
   return (
     <div data-testid="learning-scores">
@@ -315,7 +316,6 @@ export function ScoresTab({ l, narrow, setForm, links }) {
                     <th className="r">Latest</th>
                     <th className="r">Best</th>
                     <th className="r">Goal</th>
-                    <th>Trend</th>
                     <th>Status</th>
                   </tr>
                 </thead>
@@ -324,15 +324,15 @@ export function ScoresTab({ l, narrow, setForm, links }) {
                 {table.map((g) => [
                   (table.length > 1 || g.group) && (
                     <tr key={`g-${g.group?.id ?? 'rest'}`}>
-                      <td className="lc-sc-grp" colSpan={narrow ? 4 : 7}>
+                      <td className="lc-sc-grp" colSpan={narrow ? 4 : 6}>
                         {g.group ? g.group.name : 'Other topics'}
                         {g.group?.note && !narrow ? <span> · {g.group.note}</span> : null}
                       </td>
                     </tr>
                   ),
-                  ...g.rows.map((r) =>
+                  ...g.rows.flatMap((r) => [
                     narrow ? (
-                      <tr key={r.topic.id} data-testid="learning-goal-row">
+                      <tr key={r.topic.id} data-testid="learning-goal-row" className="lc-click" aria-expanded={rowOpen === r.topic.id} onClick={() => setRowOpen(rowOpen === r.topic.id ? null : r.topic.id)}>
                         <td className="lc-sc-nm">{r.name}</td>
                         <td className="lc-sc-barc">
                           <GoalBar row={r} />
@@ -341,9 +341,9 @@ export function ScoresTab({ l, narrow, setForm, links }) {
                         <td className="r lc-xs">{r.status === 'met' ? <b className="lc-ex-ok">Met</b> : r.toGo ? <b className={r.status === 'close' ? 'lc-sc-close' : 'lc-ex-bad'}>{r.toGo}</b> : ''}</td>
                       </tr>
                     ) : (
-                      <tr key={r.topic.id} data-testid="learning-goal-row">
+                      <tr key={r.topic.id} data-testid="learning-goal-row" className="lc-click" aria-expanded={rowOpen === r.topic.id} onClick={() => setRowOpen(rowOpen === r.topic.id ? null : r.topic.id)}>
                         <td>
-                          <span className="lc-code">{r.code}</span> {r.name}
+                          <span className="lc-code">{r.code}</span> {r.name} <span className="lc-fa lc-sc-car" aria-hidden="true">{rowOpen === r.topic.id ? '▾' : '›'}</span>
                         </td>
                         <td className="lc-sc-barc">
                           <GoalBar row={r} />
@@ -352,14 +352,32 @@ export function ScoresTab({ l, narrow, setForm, links }) {
                         <td className="r lc-n">{r.best != null ? `${r.best}%` : '—'}</td>
                         <td className="r lc-n">{r.goal != null ? `${r.goal}%` : '—'}</td>
                         <td>
-                          <Trend row={r} />
-                        </td>
-                        <td>
                           <StatusText row={r} />
                         </td>
                       </tr>
                     ),
-                  ),
+                    rowOpen === r.topic.id && (
+                      <tr key={`${r.topic.id}-trend`} className="lc-sc-detail" data-testid="learning-goal-trend">
+                        <td colSpan={narrow ? 4 : 6}>
+                          <Trend row={r} w={narrow ? 300 : 420} h={56} />
+                          <div className="lc-sc-atts">
+                            {r.attempts.length === 0 ? (
+                              <span className="lc-fa">No scores yet.</span>
+                            ) : (
+                              r.attempts
+                                .slice(-5)
+                                .reverse()
+                                .map((a) => (
+                                  <span key={a.id}>
+                                    <b>{a.pct}%</b> {a.name} · {shortDate(a.date)}
+                                  </span>
+                                ))
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ),
+                  ]),
                 ])}
               </tbody>
             </table>
