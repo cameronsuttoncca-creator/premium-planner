@@ -432,16 +432,18 @@ export function WeekChart({ weeks }) {
 }
 
 /** Study time over 12 weeks, topic status by category and time by subject (30 days), shown on Progress. */
-export function DeskCharts({ l, now, openSubject }) {
+export function DeskCharts({ l, now, openSubject, noWeeks }) {
   const weeks = weeklyMinutes(l.sessions, now, 12)
   const cats = categoryStatus(l)
   const time = timeBySubject(l, now, 30)
   const max = Math.max(1, ...time.map((r) => r.minutes))
   return (
     <div className="lc-an-charts lc-desk-charts">
-      <Panel title="Study time · 12 weeks" right={`${formatMinutes(weeks.reduce((a, w) => a + w.minutes, 0))} total`} testId="learning-weeks">
-        <WeekChart weeks={weeks} />
-      </Panel>
+      {!noWeeks && (
+        <Panel title="Study time · 12 weeks" right={`${formatMinutes(weeks.reduce((a, w) => a + w.minutes, 0))} total`} testId="learning-weeks">
+          <WeekChart weeks={weeks} />
+        </Panel>
+      )}
       <Panel title="Topic status by category" testId="learning-cat-status">
         {cats.map(({ category: c, counts }) => (
           <div key={c.id} className="lc-catrow" style={{ '--c': c.color }}>

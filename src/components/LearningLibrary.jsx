@@ -355,14 +355,8 @@ export function LibraryRail({ l, now, openSource, openNote, setForm }) {
 
 // ---------- Source record ----------
 
-const SOURCE_TABS = [
-  ['contents', 'Contents'],
-  ['notes', 'Notes'],
-  ['log', 'Reading log'],
-  ['details', 'Details'],
-]
 
-export function SourceRecord({ l, source: s, now, tab, setTab, openLibrary, openTopic, openNote, setForm, setConfirm, act, onRemove }) {
+export function SourceRecord({ l, source: s, now, tab, openLibrary, openTopic, openNote, setForm, setConfirm, act, onRemove }) {
   const cite = citation(s)
   const pct = sourcePct(s)
   const log = (l.readingLog ?? []).filter((r) => r.sourceId === s.id).sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
@@ -377,20 +371,18 @@ export function SourceRecord({ l, source: s, now, tab, setTab, openLibrary, open
     <div className="lc-ws" data-testid="learning-source" style={{ '--c': cat?.color }}>
       <div className="lc-crumb">
         <button type="button" className="lc-link" onClick={openLibrary}>
-          Reading library
+          Library
         </button>
         <i>›</i>
         {SOURCE_TYPE_PLURAL[s.type]}
-        <i>›</i>
-        {s.code}
       </div>
       <div className="lc-ttl">
         <div>
           <div className="lc-ttl-code">
-            <span className="lc-sw" aria-hidden="true" /> <span className="lc-code">{s.code}</span>
+            <span className="lc-sw" aria-hidden="true" />
             <span className="lc-fa lc-xs">
               {' '}
-              · {SOURCE_TYPE_LABELS[s.type]} · {FORMAT_LABELS[s.format]}
+              {SOURCE_TYPE_LABELS[s.type]} · {FORMAT_LABELS[s.format]}
             </span>
           </div>
           <h1>{s.title}</h1>
@@ -436,154 +428,139 @@ export function SourceRecord({ l, source: s, now, tab, setTab, openLibrary, open
         </div>
       </div>
 
-      <div className="lc-tabs" role="tablist" aria-label="Source sections">
-        {SOURCE_TABS.map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'is-on' : ''} onClick={() => setTab(id)}>
-            {label}
-            {id === 'contents' && <small>{s.chapters.length}</small>}
-            {id === 'notes' && <small>{notes.length}</small>}
-            {id === 'log' && <small>{log.length}</small>}
+      <Panel
+        title="Chapters"
+        right={
+          <button type="button" className="lc-link" onClick={() => setForm({ type: 'chapters', sourceId: s.id })}>
+            {s.chapters.length ? 'Edit chapters' : '＋ Add chapters'}
           </button>
-        ))}
-      </div>
-
-      {tab === 'contents' && (
-        <Panel
-          title="Contents"
-          right={
-            <button type="button" className="lc-link" onClick={() => setForm({ type: 'chapters', sourceId: s.id })}>
-              {s.chapters.length ? 'Edit chapters' : '＋ Add chapters'}
-            </button>
-          }
-          flush
-          testId="learning-contents"
-        >
-          {s.chapters.length === 0 ? (
-            <p className="lc-empty">Type or paste the chapter list once (number, title, page range). Logging pages then ticks chapters as you pass them.</p>
-          ) : (
-            <div className="lc-tbl-wrap">
-              <table className="lc-tbl lc-tbl-tight">
-                <thead>
-                  <tr>
-                    <th aria-label="Done" />
-                    <th>Ch</th>
-                    <th>Title</th>
-                    <th className="r">Pages</th>
-                    <th className="lc-hide-s">Topic</th>
-                    <th className="r lc-hide-s">Notes</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {s.chapters.map((c) => {
-                    const t = c.topicId ? topicOf(l, c.topicId) : null
-                    const n = t ? notes.filter((x) => x.topicId === t.id).length : 0
-                    return (
-                      <tr key={c.id} className={`${c.done ? 'is-done' : ''} ${cur?.id === c.id && s.status !== 'finished' ? 'is-cur' : ''}`}>
-                        <td>
-                          <input type="checkbox" checked={c.done} onChange={() => act((x) => toggleChapter(x, s.id, c.id, new Date()))} aria-label={`Chapter ${c.num} done`} />
-                        </td>
-                        <td className="lc-n">{c.num}</td>
-                        <td>
-                          {c.title}
-                          {cur?.id === c.id && s.status !== 'finished' && <span className="lc-tag lc-tag-now">Reading</span>}
-                        </td>
-                        <td className="r lc-n lc-fa">{c.startPage != null ? `${c.startPage}–${c.endPage ?? ''}` : '—'}</td>
-                        <td className="lc-hide-s">
-                          {t ? (
-                            <button type="button" className="lc-link" onClick={() => openTopic(t.id)}>
-                              <span className="lc-code">{topicCode(l, t)}</span> {t.name}
-                            </button>
-                          ) : (
-                            <span className="lc-fa">—</span>
-                          )}
-                        </td>
-                        <td className="r lc-n lc-hide-s">{n || '—'}</td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Panel>
-      )}
-
-      {tab === 'notes' && (
-        <Panel
-          title="Notes from this source"
-          right={
-            s.subjectIds.length ? (
-              <button type="button" className="lc-link" onClick={() => setForm({ type: 'newNote', subjectId: s.subjectIds[0], sourceId: s.id, topicId: cur?.topicId ?? null })}>
-                ＋ Note
-              </button>
-            ) : null
-          }
-          flush
-        >
-          <NoteTable l={l} notes={notes} openNote={openNote} empty="No notes from this source yet." showSource={false} />
-        </Panel>
-      )}
-
-      {tab === 'log' && (
-        <Panel title="Reading log" right={log.length ? `${log.reduce((a, r) => a + pagesOf(r), 0)} pages · ${formatMinutes(minutes)}` : null} flush testId="learning-reading-log">
-          {log.length === 0 ? (
-            <p className="lc-empty">Each time you read, press Log pages and enter the page you reached.</p>
-          ) : (
+        }
+        flush
+        testId="learning-contents"
+      >
+        {s.chapters.length === 0 ? (
+          <p className="lc-empty">Type or paste the chapter list once (number, title, page range). Logging pages then ticks chapters as you pass them.</p>
+        ) : (
+          <div className="lc-tbl-wrap">
             <table className="lc-tbl lc-tbl-tight">
               <thead>
                 <tr>
-                  <th>Date</th>
-                  <th>Pages</th>
-                  <th className="r">Read</th>
-                  <th className="r">Time</th>
-                  <th className="lc-hide-s">Note</th>
-                  <th aria-label="Delete" />
+                  <th aria-label="Done" />
+                  <th>Ch</th>
+                  <th>Title</th>
+                  <th className="r">Pages</th>
+                  <th className="lc-hide-s">Topic</th>
+                  <th className="r lc-hide-s">Notes</th>
                 </tr>
               </thead>
               <tbody>
-                {log.map((r) => (
-                  <tr key={r.id}>
-                    <td className="lc-n lc-fa">{shortDate(r.date)}</td>
-                    <td className="lc-n">{r.toPage > r.fromPage ? `${r.fromPage + 1}–${r.toPage}` : `p. ${r.toPage}`}</td>
-                    <td className="r lc-n">{pagesOf(r)}</td>
-                    <td className="r lc-n">{r.minutes ? formatMinutes(r.minutes) : '—'}</td>
-                    <td className="lc-hide-s">{r.note || <span className="lc-fa">—</span>}</td>
-                    <td className="r">
-                      <button type="button" className="lc-x" aria-label={`Delete reading on ${shortDate(r.date)}`} onClick={() => setConfirm({ title: 'Delete this reading?', message: "Your page position stays where it is; study time logged with it stays in History.", run: () => act((x) => removeReading(x, r.id)) })}>
-                        ✕
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                {s.chapters.map((c) => {
+                  const t = c.topicId ? topicOf(l, c.topicId) : null
+                  const n = t ? notes.filter((x) => x.topicId === t.id).length : 0
+                  return (
+                    <tr key={c.id} className={`${c.done ? 'is-done' : ''} ${cur?.id === c.id && s.status !== 'finished' ? 'is-cur' : ''}`}>
+                      <td>
+                        <input type="checkbox" checked={c.done} onChange={() => act((x) => toggleChapter(x, s.id, c.id, new Date()))} aria-label={`Chapter ${c.num} done`} />
+                      </td>
+                      <td className="lc-n">{c.num}</td>
+                      <td>
+                        {c.title}
+                        {cur?.id === c.id && s.status !== 'finished' && <span className="lc-tag lc-tag-now">Reading</span>}
+                      </td>
+                      <td className="r lc-n lc-fa">{c.startPage != null ? `${c.startPage}–${c.endPage ?? ''}` : '—'}</td>
+                      <td className="lc-hide-s">
+                        {t ? (
+                          <button type="button" className="lc-link" onClick={() => openTopic(t.id)}>
+                            <span className="lc-code">{topicCode(l, t)}</span> {t.name}
+                          </button>
+                        ) : (
+                          <span className="lc-fa">—</span>
+                        )}
+                      </td>
+                      <td className="r lc-n lc-hide-s">{n || '—'}</td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
-          )}
-        </Panel>
-      )}
+          </div>
+        )}
+      </Panel>
 
-      {tab === 'details' && (
-        <Panel title="Details">
-          <dl className="lc-dl lc-dl-wide">
-            <dt>Authors</dt>
-            <dd>{s.authors || '—'}</dd>
-            <dt>Edition</dt>
-            <dd>{s.edition || '—'}</dd>
-            <dt>Publisher</dt>
-            <dd>{s.publisher || '—'}</dd>
-            <dt>Year</dt>
-            <dd>{s.year || '—'}</dd>
-            <dt>ISBN</dt>
-            <dd className="lc-mono">{s.isbn || '—'}</dd>
-            <dt>Pages</dt>
-            <dd>{s.totalPages ?? '—'}</dd>
-            <dt>Where it is</dt>
-            <dd>{s.location || '—'}</dd>
-            <dt>Subjects</dt>
-            <dd>{s.subjectIds.map((id) => subjectOf(l, id)?.name).join(', ') || '—'}</dd>
-          </dl>
-          {s.notes && <p className="lc-prose lc-pre">{s.notes}</p>}
-        </Panel>
-      )}
+      <Panel
+        title="Notes from this source"
+        right={
+          s.subjectIds.length ? (
+            <button type="button" className="lc-link" onClick={() => setForm({ type: 'newNote', subjectId: s.subjectIds[0], sourceId: s.id, topicId: cur?.topicId ?? null })}>
+              ＋ Note
+            </button>
+          ) : null
+        }
+        flush
+      >
+        <NoteTable l={l} notes={notes} openNote={openNote} empty="No notes from this source yet." showSource={false} />
+      </Panel>
+
+      <details className="lc-fold" open={tab === 'log' || undefined} data-testid="learning-reading-log">
+        <summary>
+          Reading log <span className="lc-fa">{log.length ? `${log.length} · ${log.reduce((a, r) => a + pagesOf(r), 0)} pages · ${formatMinutes(minutes)}` : 'nothing logged yet'}</span>
+        </summary>
+        {log.length === 0 ? (
+          <p className="lc-empty">Each time you read, press Log pages and enter the page you reached.</p>
+        ) : (
+          <table className="lc-tbl lc-tbl-tight">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Pages</th>
+                <th className="r">Read</th>
+                <th className="r">Time</th>
+                <th className="lc-hide-s">Note</th>
+                <th aria-label="Delete" />
+              </tr>
+            </thead>
+            <tbody>
+              {log.map((r) => (
+                <tr key={r.id}>
+                  <td className="lc-n lc-fa">{shortDate(r.date)}</td>
+                  <td className="lc-n">{r.toPage > r.fromPage ? `${r.fromPage + 1}–${r.toPage}` : `p. ${r.toPage}`}</td>
+                  <td className="r lc-n">{pagesOf(r)}</td>
+                  <td className="r lc-n">{r.minutes ? formatMinutes(r.minutes) : '—'}</td>
+                  <td className="lc-hide-s">{r.note || <span className="lc-fa">—</span>}</td>
+                  <td className="r">
+                    <button type="button" className="lc-x" aria-label={`Delete reading on ${shortDate(r.date)}`} onClick={() => setConfirm({ title: 'Delete this reading?', message: "Your page position stays where it is; study time logged with it stays in History.", run: () => act((x) => removeReading(x, r.id)) })}>
+                      ✕
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </details>
+
+      <details className="lc-fold" open={tab === 'details' || undefined} data-testid="learning-source-details">
+        <summary>Details</summary>
+        <dl className="lc-dl lc-dl-wide">
+          <dt>Authors</dt>
+          <dd>{s.authors || '—'}</dd>
+          <dt>Edition</dt>
+          <dd>{s.edition || '—'}</dd>
+          <dt>Publisher</dt>
+          <dd>{s.publisher || '—'}</dd>
+          <dt>Year</dt>
+          <dd>{s.year || '—'}</dd>
+          <dt>ISBN</dt>
+          <dd className="lc-mono">{s.isbn || '—'}</dd>
+          <dt>Pages</dt>
+          <dd>{s.totalPages ?? '—'}</dd>
+          <dt>Where it is</dt>
+          <dd>{s.location || '—'}</dd>
+          <dt>Subjects</dt>
+          <dd>{s.subjectIds.map((id) => subjectOf(l, id)?.name).join(', ') || '—'}</dd>
+        </dl>
+        {s.notes && <p className="lc-prose lc-pre">{s.notes}</p>}
+      </details>
       <div className="lc-ws-ft">
         <button
           type="button"
@@ -645,8 +622,6 @@ export function SourceRail({ l, source: s, now, openSubject }) {
       </RailSection>
       <RailSection title="Reference">
         <dl className="lc-dl">
-          <dt>Code</dt>
-          <dd className="lc-code">{s.code}</dd>
           <dt>Format</dt>
           <dd>{FORMAT_LABELS[s.format]}</dd>
           <dt>ISBN</dt>
@@ -689,11 +664,11 @@ export function NoteTable({ l, notes, openNote, empty, showSource = true, showTo
                   </button>
                   {n.layout === 'cornell' && <span className="lc-tag">Cornell</span>}
                 </td>
-                {showTopic && <td className="lc-hide-s lc-fa">{t ? `${topicCode(l, t)} ${t.name}` : '—'}</td>}
+                {showTopic && <td className="lc-hide-s lc-fa">{t ? t.name : '—'}</td>}
                 {showSource && (
                   <td className="lc-hide-s lc-fa">
-                    {src ? src.code : '—'}
-                    {n.pages && ` pp. ${n.pages}`}
+                    {src ? src.title : '—'}
+                    {n.pages && ` · pp. ${n.pages}`}
                   </td>
                 )}
                 <td className="r lc-n lc-hide-s">{definitions(n).length || '—'}</td>

@@ -10,7 +10,6 @@ import { topicOf, topicCode, subjectOf } from '../lib/learning'
 import { courseOf } from '../lib/courses'
 import {
   goalTable,
-  scoreFigures,
   scoreHistory,
   reviewNext,
   latestOfficial,
@@ -93,7 +92,7 @@ function Legend() {
   )
 }
 
-function History({ l, narrow, setForm, openResult, limit }) {
+export function History({ l, narrow, setForm, openResult, limit }) {
   const [all, setAll] = useState(false)
   const rows = scoreHistory(l)
   const shown = all || !limit ? rows : rows.slice(0, limit)
@@ -147,7 +146,7 @@ function History({ l, narrow, setForm, openResult, limit }) {
   )
 }
 
-function ReviewList({ l, links, limit = 5 }) {
+export function ReviewList({ l, links, limit = 5 }) {
   const items = reviewNext(l, limit)
   if (!items.length) return <p className="lc-fa lc-xs">When a topic group or topic falls below your goal, what to review shows here.</p>
   return (
@@ -170,7 +169,7 @@ function ReviewList({ l, links, limit = 5 }) {
   )
 }
 
-function OfficialSummary({ l, setForm }) {
+export function OfficialSummary({ l, setForm }) {
   const off = latestOfficial(l)
   const jobs = jobChecks(l)
   return (
@@ -237,75 +236,13 @@ function OfficialSummary({ l, setForm }) {
   )
 }
 
-/** The Scores tab: figures, the goal table and the history (and on a phone, the side sections below). */
-export function ScoresTab({ l, narrow, setForm, links }) {
+/** Each topic's latest score against its goal, grouped; click a row to see its trend (Step 150). Used on Progress (Step 152). */
+export function GoalsPanel({ l, narrow, title = 'Goals by topic', right }) {
   const table = goalTable(l)
-  const f = scoreFigures(l)
-  const [open, setOpen] = useState(null)
-  const [rowOpen, setRowOpen] = useState(null) // Step 150: a topic's trend shows when you click its row
-  const empty = !table.length && !f.total
+  const [rowOpen, setRowOpen] = useState(null)
+  if (!table.length) return null
   return (
-    <div data-testid="learning-scores">
-      <div className="lc-sc-acts">
-        <button type="button" className="lc-btn" onClick={() => setForm({ type: 'goals' })}>
-          Goals
-        </button>
-        {!narrow && (
-          <button type="button" className="lc-btn" onClick={() => setForm({ type: 'official', officialId: latestOfficial(l)?.id })}>
-            Official results
-          </button>
-        )}
-        <button type="button" className="lc-btn lc-btn-p" onClick={() => setForm({ type: 'score' })}>
-          ＋ Log a score
-        </button>
-      </div>
-      {empty && (
-        <Panel title="Scores">
-          <p className="lc-empty">
-            Log scores from books and outside tests here: a chapter's practice questions, a full practice test or any other quiz. They count alongside your app exams. Set a goal for each topic with <b>Goals</b>.
-          </p>
-        </Panel>
-      )}
-      {!empty && !narrow && (
-        <div className="lc-strip" data-testid="learning-score-strip">
-          <div>
-            <b>{f.first?.average != null ? `${f.first.average}%` : '—'}</b>
-            <span>
-              {f.first?.name ?? 'Your topics'}, latest average{f.first?.goalAverage != null ? ` (goal ${f.first.goalAverage}%)` : ''}
-            </span>
-          </div>
-          <div>
-            <b>
-              {f.atGoal} of {f.withGoal}
-            </b>
-            <span>Topics at goal</span>
-          </div>
-          <div>
-            <b>{f.total}</b>
-            <span>
-              Scores · {f.kinds.book} book, {f.kinds.app} app, {f.kinds.outside} outside
-            </span>
-          </div>
-          <div>
-            <b>{f.official?.headline.value ?? '—'}</b>
-            <span>{f.official ? `${f.official.headline.label} · ${shortDate(f.official.date)}` : 'Official results not added yet'}</span>
-          </div>
-        </div>
-      )}
-      {narrow && !empty && f.first && (
-        <div className="lc-sc-phead">
-          <div>
-            <span className="lc-lab">{f.first.name}</span>
-            <b>{f.first.average != null ? `${f.first.average}%` : '—'}</b>
-            <span className="lc-fa lc-xs">
-              {f.first.goalAverage != null ? `goal ${f.first.goalAverage}% · ` : ''}
-              {f.atGoal} of {f.withGoal} at goal
-            </span>
-          </div>
-        </div>
-      )}
-      {table.length > 0 && (
-        <Panel title={narrow ? 'Each topic' : 'Goals by topic'} right={narrow ? null : <Legend />} flush testId="learning-goal-table">
+        <Panel title={title} right={right ?? (narrow ? null : <Legend />)} flush testId="learning-goal-table">
           <div className="lc-tbl-wrap">
             <table className="lc-tbl lc-sc-tbl">
               {!narrow && (
@@ -383,42 +320,6 @@ export function ScoresTab({ l, narrow, setForm, links }) {
             </table>
           </div>
         </Panel>
-      )}
-      {!narrow && !empty && (
-        <Panel title="Score history" right="newest first" flush>
-          <History l={l} narrow={narrow} setForm={setForm} openResult={links.openResult} />
-        </Panel>
-      )}
-      {narrow &&
-        !empty &&
-        [
-          ['review', `Review next · ${reviewNext(l).length}`],
-          ['official', 'Official results & jobs'],
-          ['history', `History · ${scoreHistory(l).length} scores`],
-        ].map(([id, label]) => (
-          <div key={id} className="lc-sc-fold">
-            <button type="button" className="lc-sc-foldh" aria-expanded={open === id} onClick={() => setOpen(open === id ? null : id)}>
-              <b>{label}</b>
-              <span className="lc-fa">{open === id ? '▾' : '›'}</span>
-            </button>
-            {open === id && id === 'review' && <ReviewList l={l} links={links} />}
-            {open === id && id === 'official' && <OfficialSummary l={l} setForm={setForm} />}
-            {open === id && id === 'history' && <History l={l} narrow setForm={setForm} openResult={links.openResult} limit={10} />}
-          </div>
-        ))}
-    </div>
-  )
-}
-
-/** The right side of the Scores tab on a computer: what to review next, official results and jobs. */
-export function ScoresRail({ l, setForm, links }) {
-  return (
-    <>
-      <RailSection title="Review next">
-        <ReviewList l={l} links={links} />
-      </RailSection>
-      <OfficialSummary l={l} setForm={setForm} />
-    </>
   )
 }
 

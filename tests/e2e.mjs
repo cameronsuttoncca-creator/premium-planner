@@ -7495,7 +7495,9 @@ await step('Learning center (Step 110): 21 subjects in the index, disciplines an
   assert.equal(await sf.getByLabel('Topic (optional)').locator('option:checked').textContent(), 'Test bones')
   await sf.getByLabel('Minutes').fill('30')
   await sf.getByRole('button', { name: 'Log session' }).click()
-  await tp.locator('.lc-pn', { hasText: 'Study history' }).getByRole('cell', { name: '30 min' }).waitFor()
+  // Step 152: study history is folded on the topic page.
+  await tp.getByTestId('learning-topic-history').locator('summary').click()
+  await tp.getByTestId('learning-topic-history').getByRole('cell', { name: '30 min' }).waitFor()
   await tp.getByRole('button', { name: '▶ Study' }).click()
   const timer = page.getByTestId('learning-timer')
   await timer.waitFor()
@@ -7504,7 +7506,10 @@ await step('Learning center (Step 110): 21 subjects in the index, disciplines an
   await timer.getByRole('button', { name: 'Resume' }).waitFor()
   await timer.getByRole('button', { name: 'Stop & save' }).click()
   await timer.waitFor({ state: 'detached' })
-  assert.match(await tp.locator('.lc-pn', { hasText: 'Study history' }).textContent(), /^Study history2 ·/)
+  assert.match(await tp.getByTestId('learning-topic-history').locator('summary').textContent(), /^Study history ?2 sessions ·/)
+  // Step 152: Practise this topic, and priority/difficulty are no longer shown on the page.
+  assert.match(await tp.getByTestId('learning-topic-practice').textContent(), /no flashcards yet[\s\S]*no scores yet/)
+  assert.equal(await page.getByText('Priority', { exact: true }).count(), 0)
   await page.screenshot({ path: `${OUT}/110-learning-topic.png` })
 
   // Today picks up where you left off, and Anatomy moves up to Studying now.
@@ -7571,7 +7576,7 @@ await step('Learning library and notes (Step 111): a textbook with chapters, log
   // The source record opens; type its chapters by pasting a list.
   const src = page.getByTestId('learning-source')
   await src.getByRole('heading', { name: 'Test anatomy textbook', level: 1 }).waitFor()
-  assert.match(await src.textContent(), /TXT-01/)
+  assert.doesNotMatch(await src.textContent(), /TXT-01/) // Step 152: reference codes stay off the page
   await page.getByTestId('learning-contents').getByRole('button', { name: '＋ Add chapters' }).click()
   const cf = page.getByTestId('learning-chapters-form')
   await cf.getByLabel('Chapter list').fill('1 Test intro 1-100\n2 Test bones chapter 101-200\n3 Test joints 201-300')
@@ -7591,11 +7596,11 @@ await step('Learning library and notes (Step 111): a textbook with chapters, log
   assert.equal(await contents.getByLabel('Chapter 1 done').isChecked(), true)
   assert.equal(await contents.getByLabel('Chapter 2 done').isChecked(), false)
   assert.match(await src.locator('.lc-strip').textContent(), /50%p\. 150 of 300.*1 \/ 3chapters done.*25 minreading time/)
-  await src.getByRole('tab', { name: /^Reading log/ }).click()
+  await src.getByTestId('learning-reading-log').locator('summary').click() // Step 152: the log is folded
   await page.getByTestId('learning-reading-log').getByRole('cell', { name: '1–150' }).waitFor()
 
   // A Blocks note from this source: heading, text with a highlight, a definition.
-  await src.getByRole('button', { name: '＋ Note' }).click()
+  await src.getByRole('button', { name: '＋ Note' }).first().click()
   const nf = page.getByTestId('learning-note-form')
   await nf.getByLabel('Title').fill('Test skull note')
   await nf.getByRole('button', { name: 'Create note' }).click()
@@ -8465,7 +8470,9 @@ await step('Study analytics (Step 118): an idle subject needs attention, its but
     await page.getByTestId('learning-index-progress').click()
     const an = page.getByTestId('learning-analytics')
     await an.getByRole('heading', { name: 'Progress', level: 1 }).waitFor()
-    await an.getByTestId('learning-weeks').waitFor() // Step 149: the desk's charts live on Progress
+    await an.getByTestId('learning-weeks').waitFor()
+    // Step 152: the detailed charts fold away at the bottom of Progress.
+    await an.getByTestId('learning-more-charts').locator('summary').click()
     await an.getByTestId('learning-cat-status').waitFor()
     const idle = page.getByTestId('learning-attention-item').filter({ hasText: 'Roman Mythology · not studied for 30 days' })
     assert.match(await idle.innerText(), /Last studied/)
@@ -8475,7 +8482,7 @@ await step('Study analytics (Step 118): an idle subject needs attention, its but
     assert.match(await page.getByTestId('learning-top-subjects').innerText(), /Roman Mythology/)
     // Range: 12 months reaches back into last year.
     await an.getByRole('button', { name: '12 mo' }).click()
-    assert.match(await an.locator('.lc-meta').innerText(), new RegExp(`^${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][(new Date().getMonth() + 1) % 12]} `))
+    assert.match(await an.locator('.lc-prog-more-h .lc-fa').innerText(), new RegExp(`^${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][(new Date().getMonth() + 1) % 12]} `))
     await page.screenshot({ path: `${OUT}/118-analytics.png` })
     // The button opens the subject.
     await idle.getByRole('button', { name: /^Open: Roman Mythology/ }).click()
@@ -8494,13 +8501,11 @@ await step('Study analytics (Step 118): an idle subject needs attention, its but
       await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
       await phoneGo(page, 'Learning')
       await page.getByRole('tab', { name: 'Progress' }).click()
-      await page.getByTestId('learning-month-figures').waitFor()
-      await page.getByRole('tab', { name: 'Time', exact: true }).click()
-      await page.getByTestId('learning-time-chart').waitFor()
-      await page.getByRole('tab', { name: 'Memory' }).click()
-      await page.getByTestId('learning-memory-chart').waitFor()
-      await page.getByRole('tab', { name: /^Attention/ }).click()
       await page.getByTestId('learning-attention-item').filter({ hasText: 'Roman Mythology' }).waitFor()
+      await page.getByTestId('learning-more-charts').locator('summary').click()
+      await page.getByTestId('learning-month-figures').waitFor()
+      await page.getByTestId('learning-time-chart').waitFor()
+      await page.getByTestId('learning-memory-chart').waitFor()
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
       assert.ok(overflow <= 1, `no sideways scrolling (${overflow}px)`)
       await page.screenshot({ path: `${OUT}/118-analytics-phone.png` })
@@ -8928,10 +8933,9 @@ await step('Scores (Step 147): goals and groups from a plan, Log score on a cour
   saved = (await stored()).learning
   assert.deepEqual(saved.scores.map((s) => [s.kind, s.right, s.total]), [['chapter', 16, 20], ['full', 58, 80]])
 
-  // Scores tab: the goal table in its group, the history, review links and the figures.
-  await openExamsPage()
-  await page.getByRole('tab', { name: /Scores/ }).click()
-  const sc = page.getByTestId('learning-scores')
+  // Step 152: scores live on Progress — the goal table in its group, recent activity, review links and the summary.
+  await page.getByTestId('learning-index-progress').click()
+  const sc = page.getByTestId('learning-analytics')
   const rowsOf = async () => (await sc.getByTestId('learning-goal-row').allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim())
   const rows = await rowsOf()
   assert.match(rows[0], /Test Vocab.*86%.*86%.*85%.*Met/)
@@ -8945,15 +8949,15 @@ await step('Scores (Step 147): goals and groups from a plan, Log score on a cour
   assert.match(await trend.textContent(), /72%.*Test full practice test/)
   await sc.getByTestId('learning-goal-row').nth(1).click()
   await trend.waitFor({ state: 'detached' })
-  assert.match(await sc.getByTestId('learning-score-strip').textContent(), /79%Test core, latest average \(goal 85%\)/)
-  assert.equal(await sc.getByTestId('learning-score-history').locator('tbody tr').filter({ hasText: /Test full practice test|Book's 20 practice questions/ }).count(), 2)
+  const sumText = await sc.getByTestId('learning-progress-summary').textContent()
+  assert.match(sumText, /Your Test core average is 79% against a 85% goal — Test Vocab is there, Test Maths needs the most work/, sumText)
+  assert.equal(await sc.getByTestId('learning-activity-row').filter({ hasText: /Test full practice test|Book's 20 practice questions/ }).count(), 2)
   const review = page.getByTestId('learning-review-next')
   assert.match(await review.textContent(), /Area & volume.*4 of 8 missed/)
   await page.screenshot({ path: `${OUT}/147-scores.png`, fullPage: true })
   await review.getByRole('button', { name: 'Test shapes notes › Area and volume' }).click()
   await page.getByTestId('learning-note').waitFor()
-  await openExamsPage()
-  await page.getByRole('tab', { name: /Scores/ }).click()
+  await page.getByTestId('learning-index-progress').click()
 
   // Official results and a job target: the side shows what's short.
   await page.getByRole('button', { name: '＋ Add official results' }).click()
@@ -8993,7 +8997,7 @@ await step('Scores (Step 147): goals and groups from a plan, Log score on a cour
   await dlg.getByRole('button', { name: 'Save score' }).click()
   await dlg.waitFor({ state: 'detached' })
   assert.match((await rowsOf())[0], /Test Vocab.*75%.*86%.*10 to go/)
-  await sc.getByTestId('learning-score-history').getByRole('button', { name: 'Test website quiz' }).click()
+  await sc.getByTestId('learning-activity').getByRole('button', { name: /^Test website quiz/ }).click()
   dlg = page.getByRole('dialog', { name: 'Edit score' })
   await dlg.getByRole('button', { name: 'Delete' }).click()
   await page.getByRole('dialog', { name: 'Delete this score?' }).getByRole('button', { name: 'Delete' }).click()
@@ -9001,19 +9005,16 @@ await step('Scores (Step 147): goals and groups from a plan, Log score on a cour
   assert.equal((await stored()).learning.scores.length, 2)
 
   // Analytics counts the book scores (drawn as hollow diamonds) and lists the topic under its goal.
-  await page.getByTestId('learning-index-progress').click()
+  await page.getByTestId('learning-more-charts').locator('summary').click()
   assert.ok((await page.getByTestId('learning-memory-chart').locator('.lc-an-book').count()) >= 2)
 
-  // Phone: the Scores tab is a short list with folds, and nothing scrolls sideways.
+  // Phone: Progress is one column with the goals, official results and jobs; nothing scrolls sideways.
   await page.setViewportSize({ width: 390, height: 844 })
   try {
     await phoneGo(page, 'Learning')
-    await page.getByRole('tab', { name: 'Practice', exact: true }).click()
-    await page.getByTestId('learning-pr-saved').getByRole('button', { name: /^Question bank/ }).click()
-    await page.getByRole('tab', { name: /Scores/ }).click()
-    await page.getByTestId('learning-scores').waitFor()
+    await page.getByRole('tab', { name: 'Progress', exact: true }).click()
+    await page.getByTestId('learning-analytics').waitFor()
     assert.equal(await page.getByTestId('learning-goal-row').count(), 3)
-    await page.getByRole('button', { name: /Official results & jobs/ }).click()
     await page.getByTestId('learning-jobs').waitFor()
     const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
     assert.equal(wide, false)

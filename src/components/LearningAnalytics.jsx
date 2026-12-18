@@ -1,9 +1,6 @@
 // The Learning & Education Center, Stage 5b (Step 118): study analytics, "attention first" (design AN2).
-// Computer: what needs attention (each with a button that fixes it), then time by subject and memory &
-// scores charts, with this month's figures and top subjects on the right. Phone: Overview / Time /
-// Memory / Attention tabs, each about one screen.
-import { useState } from "react";
-import { Panel, RailSection } from "./LearningParts";
+// Step 152: these charts now sit folded at the bottom of Progress (LearningProgress.jsx).
+import { Panel } from "./LearningParts";
 import { formatMinutes } from "../lib/learning";
 import { PASS_MARK } from "../lib/exams";
 import {
@@ -14,7 +11,6 @@ import {
   memoryAndScores,
   monthFigures,
   topSubjects,
-  attention,
 } from "../lib/analytics";
 
 const hours = (m) =>
@@ -368,153 +364,38 @@ const rangeText = (now, n) => {
   return `${monthLabel(m[0])} ${m[0].slice(0, 4) === m[n - 1].slice(0, 4) ? "" : `${m[0].slice(0, 4)} `}– ${monthLabel(m[n - 1])} ${m[n - 1].slice(0, 4)}`;
 };
 
-export function AnalyticsPage({
-  l,
-  now,
-  narrow,
-  range,
-  setRange,
-  onAction,
-  openSubject,
-  extra,
-}) {
-  const [tab, setTab] = useState("overview");
-  const items = attention(l, now);
+/**
+ * Step 152: the detailed charts, folded at the bottom of Progress: time by subject and memory & scores
+ * over 3, 6 or 12 months, this month's figures and your top subjects.
+ */
+export function MoreCharts({ l, now, range, setRange, openSubject, narrow, extra }) {
   const time = timeByMonth(l, now, range);
   const mem = memoryAndScores(l, now, range);
-  const head = (
-    <div className="lc-ttl">
-      <div>
-        <h1>Progress</h1>
-        <div className="lc-meta">
-          {rangeText(now, range)} · worked out from your study sessions,
-          flashcard reviews and exam results
-        </div>
-      </div>
-      <RangeSwitch range={range} setRange={setRange} />
-    </div>
-  );
-  const timePanel = (
-    <Panel
-      title="Time by subject"
-      right="hours per month"
-      testId="learning-time"
-    >
-      {time.series.length ? (
-        <TimeChart data={time} />
-      ) : (
-        <p className="lc-an-none">No study logged in this range.</p>
-      )}
-      {time.series.length > 0 && <Legend series={time.series} />}
-    </Panel>
-  );
-  const memPanel = (
-    <Panel title="Memory and scores" right="by month" testId="learning-memory">
-      <MemoryChart data={mem} />
-      <MemoryLegend data={mem} />
-    </Panel>
-  );
-
-  if (narrow) {
-    const f = monthFigures(l, now);
-    const thisMonth = time.series
-      .map((s) => ({ ...s, total: s.values[s.values.length - 1] }))
-      .filter((s) => s.total > 0)
-      .sort((a, b) => b.total - a.total);
-    return (
-      <div className="lc-desk lc-an" data-testid="learning-analytics">
-        {head}
-        <div
-          className="lc-seg lc-an-tabs"
-          role="tablist"
-          aria-label="Progress sections"
-        >
-          {[
-            ["overview", "Overview"],
-            ["time", "Time"],
-            ["memory", "Memory"],
-            ["attention", `Attention${items.length ? ` ${items.length}` : ""}`],
-          ].map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={tab === id}
-              className={tab === id ? "is-on" : ""}
-              onClick={() => setTab(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        {tab === "overview" && (
-          <>
-            <Figures f={f} />
-            <Panel
-              title="Needs attention"
-              right={items.length > 3 ? `${items.length} in all` : null}
-              testId="learning-attention-panel"
-            >
-              <AttentionList items={items} onAction={onAction} limit={3} />
-              {items.length > 3 && (
-                <button
-                  type="button"
-                  className="lc-link lc-an-more"
-                  onClick={() => setTab("attention")}
-                >
-                  See all {items.length}
-                </button>
-              )}
-            </Panel>
-          </>
-        )}
-        {tab === "time" && (
-          <>
-            {timePanel}
-            <Panel title="This month" right={hours(f.minutes)}>
-              <TopList list={thisMonth} onOpen={openSubject} />
-            </Panel>
-            {extra}
-          </>
-        )}
-        {tab === "memory" && memPanel}
-        {tab === "attention" && (
-          <Panel title="Needs attention" testId="learning-attention-panel">
-            <AttentionList items={items} onAction={onAction} />
-          </Panel>
-        )}
-      </div>
-    );
-  }
-
   return (
-    <div className="lc-desk lc-an" data-testid="learning-analytics">
-      {head}
-      <Panel
-        title="Needs attention"
-        right="worked out each time you open this page"
-        testId="learning-attention-panel"
-      >
-        <AttentionList items={items} onAction={onAction} />
-      </Panel>
-      <div className="lc-an-charts">
-        {timePanel}
-        {memPanel}
+    <div className="lc-prog-more">
+      <div className="lc-prog-more-h">
+        <span className="lc-fa">{rangeText(now, range)}</span>
+        <RangeSwitch range={range} setRange={setRange} />
+      </div>
+      <div className={narrow ? "" : "lc-an-charts"}>
+        <Panel title="Time by subject" right="hours per month" testId="learning-time">
+          {time.series.length ? <TimeChart data={time} /> : <p className="lc-an-none">No study logged in this range.</p>}
+          {time.series.length > 0 && <Legend series={time.series} />}
+        </Panel>
+        <Panel title="Memory and scores" right="by month" testId="learning-memory">
+          <MemoryChart data={mem} />
+          <MemoryLegend data={mem} />
+        </Panel>
+      </div>
+      <div className={narrow ? "" : "lc-an-charts"}>
+        <Panel title="This month">
+          <Figures f={monthFigures(l, now)} />
+        </Panel>
+        <Panel title={`Top subjects · ${range} months`}>
+          <TopList list={topSubjects(l, now, range)} onOpen={openSubject} />
+        </Panel>
       </div>
       {extra}
     </div>
-  );
-}
-
-export function AnalyticsRail({ l, now, range, openSubject }) {
-  return (
-    <>
-      <RailSection title="This month">
-        <Figures f={monthFigures(l, now)} />
-      </RailSection>
-      <RailSection title={`Top subjects · ${range} months`}>
-        <TopList list={topSubjects(l, now, range)} onOpen={openSubject} />
-      </RailSection>
-    </>
   );
 }

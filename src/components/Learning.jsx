@@ -10,11 +10,12 @@ import { Status, Panel, RailSection } from './LearningParts'
 import { LibraryPage, LibraryRail, SourceRecord, SourceRail, NotePage, NoteRail, NoteTable, SubjectNotes, SubjectReadings, SourceForm, ChaptersForm, ReadingForm, NewNoteForm, ExportView } from './LearningLibrary'
 import { CardsPage, CardsRail, ReviewSession, CardForm, FromNotesPage, ImportForm } from './LearningCards'
 import { ExamsPage, ExamsRail, AttemptView, ResultView, QuestionForm } from './LearningExams'
-import { ScoresRail, ScoreForm, OfficialForm, GoalsForm } from './LearningScores'
+import { ScoreForm, OfficialForm, GoalsForm } from './LearningScores'
+import { ProgressPage } from './LearningProgress'
+import { topicPractice } from '../lib/progress'
 import { CoursesPage, CourseView, CourseRail, CourseForm, ItemRow } from './LearningCourses'
 import { courseOf, courseSummary, focusCourse } from '../lib/courses'
-import { AnalyticsPage, AnalyticsRail } from './LearningAnalytics'
-import { LearningHeader, TodayPage, SubjectsPage, DeskCharts, StatusBar, WeekChart } from './LearningHome'
+import { LearningHeader, TodayPage, SubjectsPage, StatusBar, WeekChart } from './LearningHome'
 import { LibraryHub, PracticePage } from './LearningHubs'
 import { tabForKind, subjectTab } from '../lib/learningTabs'
 import { AiHelpWindow, AskClaude } from './LearningAI'
@@ -168,7 +169,11 @@ export function LearningView({ target, learning, now, update }) {
     } else if (t.kind === 'review') startReview(t.deck)
     else if (t.kind === 'course') openCourse(t.id)
     else if (t.kind === 'subject') openSubject(t.id)
-    else if (t.kind === 'scores') open({ kind: 'exams', tab: 'scores' })
+    else if (t.kind === 'scores') {
+      // Step 152: scores live on Progress; jump to the goals table.
+      go('analytics')
+      setTimeout(() => document.getElementById('learning-goals')?.scrollIntoView({ block: 'start' }), 0)
+    }
   }
   // Step 147: links from the Scores tab's "Review next" — a note, a review of a topic's deck, or a saved exam.
   const scoreLinks = {
@@ -222,7 +227,7 @@ export function LearningView({ target, learning, now, update }) {
     )
     rail = <SubjectRail l={l} subject={subject} now={nowDate} act={act} />
   } else if (view.kind === 'topic') {
-    main = <TopicEntry l={l} topic={topic} now={nowDate} openTopic={openTopic} openSubject={openSubject} openNote={openNote} openDesk={() => open({ kind: 'desk' })} setForm={setForm} setConfirm={setConfirm} act={act} />
+    main = <TopicEntry l={l} topic={topic} now={nowDate} openTopic={openTopic} openSubject={openSubject} openNote={openNote} openDesk={toSubjects} startReview={startReview} practise={onAttention} setForm={setForm} setConfirm={setConfirm} act={act} />
     rail = <TopicRail l={l} topic={topic} openTopic={openTopic} />
   } else if (view.kind === 'source') {
     main = (
@@ -231,7 +236,6 @@ export function LearningView({ target, learning, now, update }) {
         source={source}
         now={nowDate}
         tab={view.tab ?? 'contents'}
-        setTab={(tab) => setSel({ ...view, tab })}
         openLibrary={openLibrary}
         openTopic={openTopic}
         openNote={openNote}
@@ -274,7 +278,7 @@ export function LearningView({ target, learning, now, update }) {
   } else if (view.kind === 'result' && (l.results ?? []).some((r) => r.id === view.id)) {
     main = <ResultView key={view.id} l={l} resultId={view.id} narrow={narrow} openExams={openExams} act={act} setForm={setForm} onStarted={() => open({ kind: 'attempt' })} setConfirm={setConfirm} />
     rail = narrow ? null : <ExamsRail l={l} now={nowDate} startCfg={startCfg} openResult={openResult} act={act} />
-  } else if (['exams', 'attempt', 'result'].includes(view.kind) || (narrow && phoneTab === 'exams')) {
+  } else if ((['exams', 'attempt', 'result'].includes(view.kind) && !(view.kind === 'exams' && view.tab === 'scores')) || (narrow && phoneTab === 'exams')) {
     const tab = view.kind === 'exams' ? view.tab ?? 'bank' : 'bank'
     main = (
       <ExamsPage
@@ -290,10 +294,9 @@ export function LearningView({ target, learning, now, update }) {
         act={act}
         cfg={examCfg}
         setCfg={setExamCfg}
-        scoreLinks={scoreLinks}
       />
     )
-    rail = narrow ? null : tab === 'scores' ? <ScoresRail l={l} setForm={setForm} links={scoreLinks} /> : <ExamsRail l={l} now={nowDate} startCfg={startCfg} openResult={openResult} act={act} />
+    rail = narrow ? null : <ExamsRail l={l} now={nowDate} startCfg={startCfg} openResult={openResult} act={act} />
   } else if (view.kind === 'review') {
     main = <ReviewSession key={view.n} l={l} deck={view.deck} now={nowDate} paused={!!form || !!confirm} act={act} onEnd={() => openCards()} setForm={setForm} />
     rail = null
@@ -321,9 +324,9 @@ export function LearningView({ target, learning, now, update }) {
   } else if (view.kind === 'courses') {
     main = <CoursesPage l={l} now={nowDate} narrow={narrow} openDesk={() => open({ kind: 'desk' })} openCourse={openCourse} setForm={setForm} />
     rail = null
-  } else if (view.kind === 'analytics' || (narrow && phoneTab === 'analytics')) {
-    main = <AnalyticsPage l={l} now={nowDate} narrow={narrow} range={anRange} setRange={setAnRange} onAction={onAttention} openSubject={openSubject} extra={<DeskCharts l={l} now={nowDate} openSubject={openSubject} />} />
-    rail = narrow ? null : <AnalyticsRail l={l} now={nowDate} range={anRange} openSubject={openSubject} />
+  } else if (view.kind === 'analytics' || (view.kind === 'exams' && view.tab === 'scores') || (narrow && phoneTab === 'analytics')) {
+    main = <ProgressPage l={l} now={nowDate} narrow={narrow} range={anRange} setRange={setAnRange} onAction={onAttention} openSubject={openSubject} openResult={openResult} setForm={setForm} links={scoreLinks} />
+    rail = null
   } else if (view.kind === 'library' || view.kind === 'atlas' || (narrow && phoneTab === 'library')) {
     const lk = view.kind === 'atlas' ? 'atlas' : view.lk ?? 'books'
     main = (
@@ -807,14 +810,13 @@ function SyllabusTable({ l, groups, openTopic, compact, onAddTo }) {
             <th className="lc-code" aria-label="Subject" />
             <th>Topic</th>
             <th>Status</th>
-            {!compact && <th className="lc-hide-s">Priority</th>}
             <th className="r lc-hide-s">Objectives</th>
             {!compact && <th className="r lc-hide-s">Started</th>}
           </tr>
         </thead>
         <tbody>
           {groups.map((g) => (
-            <SyllabusGroup key={g.id ?? 'other'} l={l} g={g} compact={compact} openTopic={openTopic} onAddTo={onAddTo} cols={compact ? 4 : 6} />
+            <SyllabusGroup key={g.id ?? 'other'} l={l} g={g} compact={compact} openTopic={openTopic} onAddTo={onAddTo} cols={compact ? 4 : 5} />
           ))}
         </tbody>
       </table>
@@ -846,7 +848,6 @@ function SyllabusGroup({ l, g, compact, openTopic, onAddTo, cols }) {
           <td>
             <Status s={t.status} />
           </td>
-          {!compact && <td className="lc-hide-s">{PRIORITY_LABELS[t.priority]}</td>}
           <td className="r lc-n lc-hide-s">{t.objectives.length ? `${t.objectives.filter((o) => o.done).length}/${t.objectives.length}` : '—'}</td>
           {!compact && <td className="r lc-n lc-hide-s">{shortDate(t.startDate)}</td>}
         </tr>
@@ -1111,7 +1112,7 @@ function ResourceList({ list }) {
 
 // ---------- Topic entry ----------
 
-function TopicEntry({ l, topic: t, now, openTopic, openSubject, openNote, openDesk, setForm, setConfirm, act }) {
+function TopicEntry({ l, topic: t, now, openTopic, openSubject, openNote, openDesk, startReview, practise, setForm, setConfirm, act }) {
   const s = subjectOf(l, t.subjectId)
   const cat = categoryOf(l, s?.categoryId)
   const parent = t.parentId ? topicOf(l, t.parentId) : null
@@ -1122,12 +1123,12 @@ function TopicEntry({ l, topic: t, now, openTopic, openSubject, openNote, openDe
   const [objText, setObjText] = useState('')
   const [notes, setNotes] = useState(null)
   const minutes = sessions.reduce((a, x) => a + x.minutes, 0)
-  void now
+  const pr = topicPractice(l, t.id, now)
   return (
     <div className="lc-entry" data-testid="learning-topic" style={{ '--c': cat?.color }}>
       <div className="lc-crumb">
         <button type="button" className="lc-link" onClick={openDesk}>
-          Learning
+          Subjects
         </button>
         <i>›</i>
         <button type="button" className="lc-link" onClick={() => openSubject(s.id)}>
@@ -1151,8 +1152,7 @@ function TopicEntry({ l, topic: t, now, openTopic, openSubject, openNote, openDe
       <div className="lc-ttl">
         <div>
           <div className="lc-ttl-code">
-            <span className="lc-sw" aria-hidden="true" /> <span className="lc-code">{topicCode(l, t)}</span>
-            <span className="lc-fa lc-xs"> · {parent ? 'Subtopic' : 'Topic'}</span>
+            <span className="lc-sw" aria-hidden="true" /> <span className="lc-fa lc-xs">{parent ? 'Subtopic' : 'Topic'}</span>
           </div>
           <h1>{t.name}</h1>
           {t.summary && <div className="lc-meta">{t.summary}</div>}
@@ -1189,35 +1189,74 @@ function TopicEntry({ l, topic: t, now, openTopic, openSubject, openNote, openDe
         ))}
       </div>
 
-      <Panel title="Learning objectives" right={t.objectives.length ? `${t.objectives.filter((o) => o.done).length} of ${t.objectives.length} met` : null} testId="learning-objectives">
-        {t.objectives.length === 0 && <p className="lc-fa lc-xs">What should you be able to explain or do when you've learned this?</p>}
-        {t.objectives.map((o, i) => (
-          <div key={o.id} className="lc-obj">
-            <input type="checkbox" checked={o.done} onChange={() => act((x) => toggleObjective(x, t.id, o.id, new Date()))} aria-label={`Done: ${o.text}`} />
-            <span className={o.done ? 'lc-done' : ''}>
-              <span className="lc-fa lc-n">{i + 1}.</span> {o.text}
-            </span>
-            {o.done && <span className="lc-n lc-fa lc-xs">{shortDate(o.doneOn)}</span>}
-            <button type="button" className="lc-icon" onClick={() => act((x) => removeObjective(x, t.id, o.id))} aria-label={`Remove objective: ${o.text}`}>
-              ×
-            </button>
+      <div className="lc-topic-grid">
+        <Panel title="Practise this topic" testId="learning-topic-practice">
+          <div className="lc-tp-row">
+            <div className="lc-tp-fig">
+              <div>
+                <b className="lc-n">{pr.due}</b> <span className="lc-fa">{pr.cards ? `cards due of ${pr.cards}` : 'no flashcards yet'}</span>
+              </div>
+              {pr.cards > 0 ? (
+                <button type="button" className="lc-btn lc-btn-gd" disabled={!pr.due && !pr.fresh} onClick={() => startReview({ topicId: t.id })}>
+                  {pr.due || pr.fresh ? 'Review' : 'Nothing due'}
+                </button>
+              ) : (
+                <button type="button" className="lc-link lc-xs" onClick={() => setForm({ type: 'card', subjectId: t.subjectId, topicId: t.id })}>
+                  ＋ Card
+                </button>
+              )}
+            </div>
+            <div className="lc-tp-fig">
+              <div>
+                <b className="lc-n">{pr.latest != null ? `${pr.latest}%` : '—'}</b>{' '}
+                <span className="lc-fa">{pr.latest != null ? `latest${pr.goal != null ? ` · goal ${pr.goal}%` : ''}` : 'no scores yet'}</span>
+              </div>
+              {pr.latest != null && pr.goal != null && (
+                <span className="lc-tp-bar" aria-hidden="true">
+                  <i style={{ width: `${Math.min(100, pr.latest)}%` }} />
+                  <em style={{ left: `${Math.min(100, pr.goal)}%` }} />
+                </span>
+              )}
+              {pr.questionIds.length > 0 ? (
+                <button type="button" className="lc-btn" disabled={!!l.attempt} onClick={() => practise({ kind: 'practice', questionIds: pr.questionIds, name: `${t.name} practice` })}>
+                  Practise {pr.questionIds.length} question{pr.questionIds.length === 1 ? '' : 's'}
+                </button>
+              ) : (
+                <span className="lc-fa lc-xs">No questions on this topic yet.</span>
+              )}
+            </div>
           </div>
-        ))}
-        <form
-          className="lc-add-line"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (!objText.trim()) return
-            act((x) => addObjective(x, t.id, objText))
-            setObjText('')
-          }}
-        >
-          <input className="lc-inp" value={objText} onChange={(e) => setObjText(e.target.value)} placeholder="Add an objective, e.g. Name the 8 cranial bones" aria-label="New objective" />
-          <button type="submit" className="lc-btn">
-            Add
-          </button>
-        </form>
-      </Panel>
+        </Panel>
+        <Panel title="Learning objectives" right={t.objectives.length ? `${t.objectives.filter((o) => o.done).length} of ${t.objectives.length} met` : null} testId="learning-objectives">
+          {t.objectives.length === 0 && <p className="lc-fa lc-xs">What should you be able to explain or do when you've learned this?</p>}
+          {t.objectives.map((o, i) => (
+            <div key={o.id} className="lc-obj">
+              <input type="checkbox" checked={o.done} onChange={() => act((x) => toggleObjective(x, t.id, o.id, new Date()))} aria-label={`Done: ${o.text}`} />
+              <span className={o.done ? 'lc-done' : ''}>
+                <span className="lc-fa lc-n">{i + 1}.</span> {o.text}
+              </span>
+              {o.done && <span className="lc-n lc-fa lc-xs">{shortDate(o.doneOn)}</span>}
+              <button type="button" className="lc-icon" onClick={() => act((x) => removeObjective(x, t.id, o.id))} aria-label={`Remove objective: ${o.text}`}>
+                ×
+              </button>
+            </div>
+          ))}
+          <form
+            className="lc-add-line"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (!objText.trim()) return
+              act((x) => addObjective(x, t.id, objText))
+              setObjText('')
+            }}
+          >
+            <input className="lc-inp" value={objText} onChange={(e) => setObjText(e.target.value)} placeholder="Add an objective, e.g. Name the 8 cranial bones" aria-label="New objective" />
+            <button type="submit" className="lc-btn">
+              Add
+            </button>
+          </form>
+        </Panel>
+      </div>
 
       {!parent && (
         <Panel
@@ -1298,7 +1337,10 @@ function TopicEntry({ l, topic: t, now, openTopic, openSubject, openNote, openDe
         <NoteTable l={l} notes={notesFor(l, { topicId: t.id })} openNote={openNote} showTopic={false} empty="No study notes on this topic yet." />
       </Panel>
 
-      <Panel title="Study history" right={sessions.length ? `${sessions.length} · ${formatMinutes(minutes)}` : null} flush>
+      <details className="lc-fold" data-testid="learning-topic-history">
+        <summary>
+          Study history <span className="lc-fa">{sessions.length ? `${sessions.length} session${sessions.length === 1 ? '' : 's'} · ${formatMinutes(minutes)}` : 'none yet'}</span>
+        </summary>
         {sessions.length === 0 ? (
           <p className="lc-empty">No sessions on this topic yet.</p>
         ) : (
@@ -1314,7 +1356,7 @@ function TopicEntry({ l, topic: t, now, openTopic, openSubject, openNote, openDe
             </tbody>
           </table>
         )}
-      </Panel>
+      </details>
       <div className="lc-ws-ft">
         <button
           type="button"
@@ -1347,10 +1389,6 @@ function TopicRail({ l, topic: t, openTopic }) {
           <dd>
             <Status s={t.status} />
           </dd>
-          <dt>Priority</dt>
-          <dd>{PRIORITY_LABELS[t.priority]}</dd>
-          <dt>Difficulty</dt>
-          <dd>{DIFFICULTY_LABELS[t.difficulty]}</dd>
           <dt>Started</dt>
           <dd>{longDate(t.startDate)}</dd>
           <dt>Completed</dt>
@@ -1413,26 +1451,6 @@ function CommonFields({ f, set }) {
             ))}
           </select>
         </label>
-        <label className="field">
-          <span className="field-label">Priority</span>
-          <select value={f.priority} onChange={(e) => set({ priority: e.target.value })}>
-            {PRIORITIES.map((s) => (
-              <option key={s} value={s}>
-                {PRIORITY_LABELS[s]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span className="field-label">Difficulty</span>
-          <select value={f.difficulty} onChange={(e) => set({ difficulty: Number(e.target.value) })}>
-            {[1, 2, 3].map((d) => (
-              <option key={d} value={d}>
-                {DIFFICULTY_LABELS[d]}
-              </option>
-            ))}
-          </select>
-        </label>
       </div>
       <div className="field-row">
         <label className="field">
@@ -1444,6 +1462,32 @@ function CommonFields({ f, set }) {
           <input type="date" value={f.doneDate ?? ''} onChange={(e) => set({ doneDate: e.target.value || null })} />
         </label>
       </div>
+      {/* Step 152: priority and difficulty are kept but tucked away. */}
+      <details className="lc-fold lc-form-more">
+        <summary>Priority and difficulty</summary>
+        <div className="field-row">
+          <label className="field">
+            <span className="field-label">Priority</span>
+            <select value={f.priority} onChange={(e) => set({ priority: e.target.value })}>
+              {PRIORITIES.map((s) => (
+                <option key={s} value={s}>
+                  {PRIORITY_LABELS[s]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span className="field-label">Difficulty</span>
+            <select value={f.difficulty} onChange={(e) => set({ difficulty: Number(e.target.value) })}>
+              {[1, 2, 3].map((d) => (
+                <option key={d} value={d}>
+                  {DIFFICULTY_LABELS[d]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </details>
     </>
   )
 }
