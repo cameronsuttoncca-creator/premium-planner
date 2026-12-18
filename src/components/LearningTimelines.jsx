@@ -148,12 +148,12 @@ export function SubjectTrees({ l, s, openTree, setForm }) {
 }
 
 /** Every timeline and tree in one place (the Learning menu's "Timelines & trees"). */
-export function AtlasPage({ l, narrow, openDesk, openTimeline, openTree, setForm }) {
+export function AtlasPage({ l, narrow, openDesk, openTimeline, openTree, setForm, embedded }) {
   const tls = timelinesFor(l)
   const trees = treesFor(l)
   return (
     <div className="lc-desk" data-testid="learning-atlas">
-      {!narrow && (
+      {!narrow && !embedded && (
         <div className="lc-crumb">
           <button type="button" className="lc-link" onClick={openDesk}>
             Learning
@@ -161,6 +161,7 @@ export function AtlasPage({ l, narrow, openDesk, openTimeline, openTree, setForm
           <i>›</i>Timelines &amp; trees
         </div>
       )}
+      {!embedded && (
       <div className="lc-ttl">
         <div>
           <h1>Timelines &amp; trees</h1>
@@ -177,6 +178,7 @@ export function AtlasPage({ l, narrow, openDesk, openTimeline, openTree, setForm
           </button>
         </div>
       </div>
+      )}
       <Panel title="Timelines" right={tls.length || null} flush testId="learning-atlas-timelines">
         {tls.length ? <TimelineRows l={l} list={tls} openTimeline={openTimeline} showSubject /> : <p className="lc-empty">No timelines yet.</p>}
       </Panel>

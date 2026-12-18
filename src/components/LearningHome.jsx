@@ -1,18 +1,18 @@
-// The Learning center's front pages (Step 149, the "6 + 1 + 5" redesign):
-// a navy header strip with the eight Learning tabs on every page, the Overview (a greeting band with
-// headline numbers and a grid of cards) and the Subjects tab (every subject as a card with a ring).
+// The Learning center's front pages. Step 151 (Direction A, "five rooms"): a navy header strip with the
+// five tabs (Today, Subjects, Library, Practice, Progress), the Today page and the Subjects page
+// (subjects you're studying first; the ones not started fold underneath by category).
 // The desk's charts now live on Progress (DeskCharts, passed into the analytics page).
 import { useState } from 'react'
 import { LEARNING_TABS } from '../lib/learningTabs'
 
-const TEST_IDS = { desk: 'overview', subjects: 'subjects', library: 'library', cards: 'cards', exams: 'exams', courses: 'courses', atlas: 'atlas', analytics: 'analytics' }
+const TEST_IDS = { desk: 'today', subjects: 'subjects', library: 'library', practice: 'practice', analytics: 'progress' }
 import { Status, Panel } from './LearningParts'
 import { AttentionList } from './LearningAnalytics'
-import { shortDate, longDate, stampDate } from './learningFormat'
+import { shortDate, longDate } from './learningFormat'
 import { greetingFor, todayKey } from '../lib/dates'
-import { queue as cardQueue } from '../lib/flashcards'
+import { queue as cardQueue, estimateMinutes } from '../lib/flashcards'
+import { ItemRow } from './LearningCourses'
 import { focusCourse, courseSummary } from '../lib/courses'
-import { scoreFigures } from '../lib/scores'
 import { attention } from '../lib/analytics'
 import { positionText } from '../lib/learningLibrary'
 import {
@@ -21,16 +21,12 @@ import {
   topicOf,
   categoryOf,
   formatMinutes,
-  statusCounts,
   timeTotals,
   weeklyMinutes,
   subjectSummary,
-  activeWorkspaces,
   categoryStatus,
-  openObjectives,
   recentTopics,
   timeBySubject,
-  toggleObjective,
 } from '../lib/learning'
 
 /** A thin bar split by status: mastered, reviewing, learning, paused. */
@@ -64,27 +60,21 @@ function Ring({ pct, size = 44 }) {
 // ---------- Header strip ----------
 
 /**
- * The navy strip on every Learning page. Computer: tabs plus Log session / Study / Course buttons.
- * Phone: the title and a scrolling row of tab pills (only on the tabs' front pages).
+ * The navy strip on every Learning page. Computer: the five tabs plus Log session / Study.
+ * Phone: the title and a row of tab pills (only on the tabs' front pages).
  */
-export function LearningHeader({ active, narrow, hasCourses, timerOn, onTab, setForm }) {
-  const tabs = LEARNING_TABS.filter(([id]) => id !== 'courses' || hasCourses || active === 'courses') // Batch 3: hidden until you make a course
+export function LearningHeader({ active, narrow, timerOn, onTab, setForm }) {
   if (narrow) {
     return (
       <header className="view-header lc-ph-head lc-hd">
         <h1>Learning</h1>
         <div className="lc-hd-tabs" role="tablist" aria-label="Learning sections">
-          {tabs.map(([id, label]) => (
+          {LEARNING_TABS.map(([id, label]) => (
             <button key={id} type="button" role="tab" aria-selected={active === id} className={active === id ? 'is-on' : ''} onClick={() => onTab(id)}>
               {label}
             </button>
           ))}
         </div>
-        {!hasCourses && active === 'desk' && (
-          <button type="button" className="text-button lc-new-course" onClick={() => setForm({ type: 'course' })} data-testid="learning-index-new-course">
-            ＋ Make a course
-          </button>
-        )}
       </header>
     )
   }
@@ -93,11 +83,6 @@ export function LearningHeader({ active, narrow, hasCourses, timerOn, onTab, set
       <div className="lc-hd-top">
         <span className="lc-hd-name">Learning</span>
         <span className="lc-hd-btns">
-          {!hasCourses && (
-            <button type="button" className="lc-hd-btn" onClick={() => setForm({ type: 'course' })} data-testid="learning-index-new-course">
-              ＋ Course
-            </button>
-          )}
           <button type="button" className="lc-hd-btn" onClick={() => setForm({ type: 'session' })}>
             Log session
           </button>
@@ -109,7 +94,7 @@ export function LearningHeader({ active, narrow, hasCourses, timerOn, onTab, set
         </span>
       </div>
       <nav className="lc-hd-tabs" aria-label="Learning sections">
-        {tabs.map(([id, label]) => (
+        {LEARNING_TABS.map(([id, label]) => (
           <button key={id} type="button" aria-current={active === id ? 'page' : undefined} className={active === id ? 'is-on' : ''} onClick={() => onTab(id)} data-testid={`learning-index-${TEST_IDS[id]}`}>
             {label}
           </button>
@@ -119,9 +104,7 @@ export function LearningHeader({ active, narrow, hasCourses, timerOn, onTab, set
   )
 }
 
-// ---------- Overview ----------
-
-const LOG_TAGS = { session: 'Session', status: 'Status', created: 'New', objective: 'Objective' }
+// ---------- Today ----------
 
 function Card({ title, right, onMore, more, children, testId, wide }) {
   return (
@@ -140,37 +123,35 @@ function Card({ title, right, onMore, more, children, testId, wide }) {
   )
 }
 
-export function OverviewPage({ l, now, go, openSubject, openTopic, openCourse, openSource, startReview, onAttention, act }) {
+/**
+ * Today (Step 151): what to do now. The current week of your study plan with its checklist, cards due,
+ * the book you're reading, up to three things that need a look, and where you left off.
+ */
+export function TodayPage({ l, now, narrow, go, openSubject, openTopic, openCourse, openSource, startReview, onAttention, onOpenItem, setForm, act }) {
   const today = todayKey(now)
   const totals = timeTotals(l.sessions, now)
-  const all = statusCounts(l.topics)
-  const learnedPlus = all.le + all.re + all.ma
-  const activeSubs = l.subjects.filter((s) => s.status === 'le' || s.status === 're').length
   const last = [...l.sessions].sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))[0]
   const lastSub = last ? subjectOf(l, last.subjectId) : null
   const lastTop = last?.topicId ? topicOf(l, last.topicId) : null
-  const active = activeWorkspaces(l, now)
   const due = cardQueue(l, {}, now)
   const dueCount = due.filter((c) => c.state !== 'new').length
   const newCount = due.length - dueCount
   const course = focusCourse(l, now)
   const cs = course ? courseSummary(l, course, now) : null
-  const reading = (l.sources ?? []).filter((s) => s.status === 'reading').slice(0, 3)
-  const sf = scoreFigures(l)
+  const reading = (l.sources ?? []).filter((s) => s.status === 'reading').slice(0, narrow ? 1 : 2)
   const items = attention(l, now)
-  const objs = openObjectives(l, 6)
-  const recent = recentTopics(l, 5)
-  const tlCount = (l.timelines ?? []).length
-  const trCount = (l.trees ?? []).length
+  const recent = recentTopics(l, 4)
+  const cur = cs?.current
+  const nextItem = cur?.items.find((x) => !x.p.done)
 
   return (
-    <div className="lc-ov" data-testid="learning-desk">
+    <div className="lc-ov lc-today" data-testid="learning-desk">
       <div className="lc-band">
         <div className="lc-band-hi">
           <h1>{greetingFor(now)}</h1>
           <div className="lc-band-meta">
             {longDate(today)}
-            {last && (
+            {last && !narrow && (
               <>
                 {' · Last studied '}
                 <button type="button" className="lc-band-link" onClick={() => (lastTop ? openTopic(lastTop.id) : openSubject(lastSub.id))}>
@@ -183,233 +164,178 @@ export function OverviewPage({ l, now, go, openSubject, openTopic, openCourse, o
         </div>
         <div className="lc-band-nums" data-testid="learning-strip">
           <div>
-            <b>{l.subjects.length}</b>
-            <span>subjects · {activeSubs} active</span>
-          </div>
-          <div>
-            <b>
-              {learnedPlus}
-              <small> / {all.total}</small>
-            </b>
-            <span>topics learning or better</span>
-          </div>
-          <div>
             <b>{formatMinutes(totals.week)}</b>
-            <span>this week · {formatMinutes(totals.lastWeek)} last</span>
-          </div>
-          <div>
-            <b>{formatMinutes(totals.year)}</b>
-            <span>this year</span>
+            <span>this week</span>
           </div>
           <div>
             <b>{totals.streak}</b>
             <span>day streak</span>
           </div>
+          <div>
+            <b>{due.length}</b>
+            <span>cards to study</span>
+          </div>
         </div>
       </div>
 
       {l.subjects.length > 0 && l.topics.length === 0 && l.sessions.length === 0 && (
-        <p className="lc-ov-start">
-          Getting started: open a subject, add its topics, then log a session or press ▶ Study. Your cards fill in as you go.
-        </p>
+        <p className="lc-ov-start">Getting started: open a subject on Subjects, add its topics, then log a session or press ▶ Study. This page fills in as you go.</p>
       )}
 
-      <div className="lc-ov-grid">
-        {course && cs && (
-          <Card title="Continue course" right={cs.status === 'behind' ? `${cs.behind} days behind` : `${cs.pct}%`} onMore={() => openCourse(course.id)} more="Open course" testId="learning-ov-course">
-            <b className="lc-oc-big">{course.name}</b>
-            <div className="lc-fa">
-              {cs.current ? `Module ${cs.current.n} of ${course.modules.length} · ${cs.current.m.title}` : 'Finished'}
+      <div className="lc-today-grid">
+        {course && cs && cur ? (
+          <Card
+            title="This week in your plan"
+            right={`${course.name} · ${cs.current ? `week ${cur.n} of ${course.modules.length}` : 'finished'}`}
+            onMore={() => openCourse(course.id)}
+            more="Whole plan"
+            testId="learning-ov-course"
+          >
+            <b className="lc-today-wk">{cur.m.title}</b>
+            <div className="lc-fa lc-xs">
+              {cur.m.target ? `Target ${shortDate(cur.m.target)} · ` : ''}
+              {cur.doneCount} of {cur.items.length} done · {cs.status === 'behind' ? `${cs.behind} days behind` : 'on schedule'}
             </div>
             <div className="lc-oc-bar">
-              <i style={{ width: `${cs.pct}%` }} />
+              <i style={{ width: `${cur.items.length ? Math.round((cur.doneCount / cur.items.length) * 100) : 0}%` }} />
             </div>
-          </Card>
-        )}
-        <Card title="Flashcards" right={dueCount || newCount ? `${dueCount} due · ${newCount} new` : 'all caught up'} onMore={() => go('cards')} more="Open flashcards" testId="learning-ov-cards">
-          <b className="lc-oc-big">{due.length}</b>
-          <div className="lc-fa">cards to study today</div>
-          {due.length > 0 && (
-            <button type="button" className="lc-btn lc-btn-p lc-oc-act" onClick={() => startReview({})}>
-              Review now
-            </button>
-          )}
-        </Card>
-        <Card title="Reading now" right={reading.length ? `${reading.length}` : null} onMore={() => go('library')} more="Open reading" testId="learning-ov-reading">
-          {reading.length === 0 ? (
-            <p className="lc-fa">Nothing open. Add a textbook or paper on the Reading tab.</p>
-          ) : (
-            reading.map((s) => (
-              <button key={s.id} type="button" className="lc-ol" onClick={() => openSource(s.id)}>
-                <span>{s.title}</span>
-                <span className="lc-fa">{positionText(s)}</span>
+            <div className="lc-today-items">
+              {cur.items.map((x) => (
+                <ItemRow key={x.it.id} course={course} row={cur} x={x} onOpenItem={onOpenItem} onLogScore={(it) => setForm({ type: 'score', courseId: course.id, itemId: it.id })} act={act} />
+              ))}
+            </div>
+            {nextItem && nextItem.it.kind !== 'other' && nextItem.it.kind !== 'score' && !nextItem.p.missing && (
+              <button type="button" className="lc-btn lc-btn-p lc-oc-act" onClick={() => onOpenItem(nextItem.it)}>
+                Continue: {nextItem.p.name.length > 40 ? `${nextItem.p.name.slice(0, 38)}…` : nextItem.p.name}
               </button>
-            ))
-          )}
-        </Card>
-        <Card title="Scores vs goals" right={sf.withGoal ? `${sf.atGoal} of ${sf.withGoal} at goal` : null} onMore={() => go('exams', 'scores')} more="Open scores" testId="learning-ov-scores">
-          {sf.first?.average != null ? (
-            <>
-              <b className="lc-oc-big">{sf.first.average}%</b>
-              <div className="lc-fa">
-                {sf.first.name}
-                {sf.first.goalAverage != null ? ` · goal ${sf.first.goalAverage}%` : ''}
-              </div>
-            </>
-          ) : (
-            <p className="lc-fa">{sf.total ? `${sf.total} scores logged.` : 'Log a practice score or take an exam to see how you’re doing.'}</p>
-          )}
-        </Card>
-        <Card title="Needs a look" right={items.length ? `${items.length}` : null} onMore={items.length > 3 ? () => go('analytics') : null} more={`See all ${items.length}`} testId="learning-ov-attention" wide>
-          <AttentionList items={items} onAction={onAttention} limit={3} />
-        </Card>
-        <Card title="Timelines & trees" right={tlCount + trCount ? `${tlCount} timelines · ${trCount} trees` : null} onMore={() => go('atlas')} more="Open timelines" testId="learning-ov-atlas">
-          {tlCount + trCount === 0 ? (
-            <p className="lc-fa">Build a timeline of events or a family tree from any subject.</p>
-          ) : (
-            [...(l.timelines ?? []), ...(l.trees ?? [])].slice(0, 3).map((x) => (
-              <div key={x.id} className="lc-ol is-static">
-                <span>{x.name}</span>
-                <span className="lc-fa">{subjectOf(l, x.subjectId)?.name ?? ''}</span>
-              </div>
-            ))
-          )}
-        </Card>
-      </div>
-
-      <div className="lc-ov-cols">
-        <Card title="In progress" right={`${active.length} of ${l.subjects.length}`} testId="learning-active" wide>
-          {active.length === 0 ? (
-            <p className="lc-empty">Nothing in progress yet. Open a subject on the Subjects tab, add its topics, then log a session or press ▶ Study.</p>
-          ) : (
-            active.map((r) => (
-              <button key={r.subject.id} type="button" className="lc-cl" onClick={() => openSubject(r.subject.id)} style={{ '--c': categoryOf(l, r.subject.categoryId)?.color }}>
-                <span className="lc-cl-dot" aria-hidden="true" />
-                <span className="lc-cl-main">
-                  <b>{r.subject.name}</b>
-                  <span className="lc-fa">{r.next ? `Next: ${r.next.name}` : `${r.topics} topics`}</span>
-                </span>
-                <Status s={r.subject.status} />
-                <span className="lc-cl-bar">
-                  <StatusBar counts={r.counts} />
-                  <span className="lc-fa">
-                    {r.learned}/{r.topics}
-                  </span>
-                </span>
-                <span className="lc-fa lc-cl-time">
-                  {formatMinutes(r.minutes30)} · 30 d{r.last ? ` · ${shortDate(r.last)}` : ''}
-                </span>
-              </button>
-            ))
-          )}
-        </Card>
-        <div className="lc-ov-side">
-          <Card title="Open objectives" testId="learning-ov-objectives">
-            {objs.length === 0 ? (
-              <p className="lc-fa">Objectives you add to topics appear here until you tick them off.</p>
-            ) : (
-              objs.map(({ topic, objective }) => (
-                <div key={objective.id} className="lc-obj">
-                  <input type="checkbox" checked={false} onChange={() => act((x) => toggleObjective(x, topic.id, objective.id, new Date()))} aria-label={`Done: ${objective.text}`} />
-                  <span>
-                    {objective.text}
-                    <button type="button" className="lc-link lc-xs lc-fa lc-block" onClick={() => openTopic(topic.id)}>
-                      {topic.name}
-                    </button>
-                  </span>
-                </div>
-              ))
             )}
           </Card>
-          <Card title="Recently studied" testId="learning-ov-recent">
-            {recent.length === 0 ? (
-              <p className="lc-fa">Topics you log time on appear here.</p>
+        ) : (
+          <Card title="Study plan" testId="learning-ov-course">
+            <p className="lc-fa">
+              {course && cs?.finished ? `${course.name} is finished.` : 'No study plan yet. A plan splits a subject into weeks with readings, notes, cards and exams.'}
+            </p>
+            <button type="button" className="lc-btn lc-oc-act" onClick={() => setForm({ type: 'course' })} data-testid="learning-new-plan">
+              ＋ Study plan
+            </button>
+          </Card>
+        )}
+        <div className="lc-today-side">
+          <Card title="Flashcards" right={due.length ? `about ${estimateMinutes(due)} min` : 'all caught up'} onMore={() => go('practice')} more="Open practice" testId="learning-ov-cards">
+            <div className="lc-today-due">
+              <b className="lc-oc-big">{due.length}</b>
+              <span className="lc-fa">
+                {dueCount} due · {newCount} new
+              </span>
+            </div>
+            {due.length > 0 && (
+              <button type="button" className="lc-btn lc-btn-gd lc-oc-act" onClick={() => startReview({})}>
+                Review now
+              </button>
+            )}
+          </Card>
+          <Card title="Reading" onMore={() => go('library')} more="Open library" testId="learning-ov-reading">
+            {reading.length === 0 ? (
+              <p className="lc-fa">Nothing open. Add a book in the Library.</p>
             ) : (
-              recent.map(({ topic, date }) => (
-                <button key={topic.id} type="button" className="lc-ol" onClick={() => openTopic(topic.id)}>
-                  <span>{topic.name}</span>
-                  <span className="lc-fa">{shortDate(date)}</span>
-                </button>
+              reading.map((s) => (
+                <div key={s.id} className="lc-today-book">
+                  <button type="button" className="lc-ol" onClick={() => openSource(s.id)}>
+                    <span>{s.title}</span>
+                    <span className="lc-fa">{positionText(s)}</span>
+                  </button>
+                  <button type="button" className="lc-btn" onClick={() => setForm({ type: 'reading', sourceId: s.id })}>
+                    Log pages
+                  </button>
+                </div>
               ))
             )}
           </Card>
         </div>
       </div>
 
-      <h2 className="lc-ov-h2">Your library</h2>
-      <div className="lc-ov-cats">
-        {categoryStatus(l).map(({ category: c, counts }) => {
-          const subs = l.subjects.filter((s) => s.categoryId === c.id)
-          const pct = counts.total ? Math.round(((counts.le + counts.re + counts.ma) / counts.total) * 100) : 0
-          return (
-            <section key={c.id} className="lc-cat-card" style={{ '--c': c.color }}>
-              <div className="lc-cat-h">
-                <b>{c.name}</b>
-                <span className="lc-fa">
-                  {subs.length} subjects · {pct}%
+      <div className="lc-today-grid">
+        <Card title="Needs a look" right={items.length ? `${items.length}` : null} onMore={items.length > 3 ? () => go('analytics') : null} more={`See all ${items.length}`} testId="learning-ov-attention">
+          <AttentionList items={items} onAction={onAttention} limit={3} />
+        </Card>
+        <Card title="Pick up where you left off" testId="learning-ov-recent">
+          {recent.length === 0 ? (
+            <p className="lc-fa">Topics you study appear here.</p>
+          ) : (
+            recent.map(({ topic, date }) => (
+              <button key={topic.id} type="button" className="lc-ol" onClick={() => openTopic(topic.id)}>
+                <span>
+                  {topic.name}
+                  <span className="lc-fa"> · {subjectOf(l, topic.subjectId)?.name}</span>
                 </span>
-              </div>
-              <div className="lc-cat-subs">
-                {subs.map((s) => (
-                  <button key={s.id} type="button" className="lc-chip" onClick={() => openSubject(s.id)}>
-                    {s.name}
-                  </button>
-                ))}
-              </div>
-            </section>
-          )
-        })}
-        <button type="button" className="lc-cat-add" onClick={() => go('subjects')}>
-          All subjects ›
-        </button>
+                <span className="lc-fa">{shortDate(date)}</span>
+              </button>
+            ))
+          )}
+        </Card>
       </div>
-
-      <Card title="Activity" right={l.log.length ? `latest ${Math.min(12, l.log.length)}` : null} testId="learning-log" wide>
-        {l.log.length === 0 ? (
-          <p className="lc-empty">New subjects, status changes, objectives and study sessions are recorded here.</p>
-        ) : (
-          l.log.slice(0, 12).map((e) => (
-            <div key={e.id} className="lc-act">
-              <span className="lc-fa lc-act-d">{shortDate(stampDate(e.at))}</span>
-              <span className={`lc-tag lc-tag-${e.type}`}>{LOG_TAGS[e.type] ?? e.type}</span>
-              <span>
-                {e.topicId && topicOf(l, e.topicId) ? (
-                  <button type="button" className="lc-link" onClick={() => openTopic(e.topicId)}>
-                    {e.text}
-                  </button>
-                ) : e.subjectId && subjectOf(l, e.subjectId) ? (
-                  <button type="button" className="lc-link" onClick={() => openSubject(e.subjectId)}>
-                    {e.text}
-                  </button>
-                ) : (
-                  e.text
-                )}
-              </span>
-            </div>
-          ))
-        )}
-      </Card>
     </div>
   )
 }
 
 // ---------- Subjects ----------
 
+const isStarted = (l, s) => s.status !== 'ns' || l.topics.some((t) => t.subjectId === s.id) || l.sessions.some((x) => x.subjectId === s.id)
+
+/** One subject you're studying: status, topics, plan week, cards due and score average. */
+function StudyingCard({ l, s, now, openSubject }) {
+  const r = subjectSummary(l, s.id, now)
+  const cat = categoryOf(l, s.categoryId)
+  const dueN = cardQueue(l, { subjectId: s.id }, now).length
+  const plan = (l.courses ?? []).find((c) => c.subjectId === s.id)
+  const ps = plan ? courseSummary(l, plan, now) : null
+  const pct = r.topics ? Math.round((r.learned / r.topics) * 100) : 0
+  return (
+    <button type="button" className="lc-subj-card lc-studying" onClick={() => openSubject(s.id)} style={{ '--c': cat?.color }}>
+      <span className="lc-st-1">
+        <span className="lc-fa lc-xs">{cat?.name}</span>
+        <b>{s.name}</b>
+        <span>
+          <Status s={s.status} /> <span className="lc-fa lc-xs">{r.last ? `last studied ${shortDate(r.last)}` : 'not studied yet'}</span>
+        </span>
+      </span>
+      <span className="lc-st-f">
+        <span className="lc-fa lc-xs">Topics</span>
+        <b>
+          {r.learned} of {r.topics}
+        </b>
+        <span className="lc-oc-bar">
+          <i style={{ width: `${pct}%` }} />
+        </span>
+      </span>
+      <span className="lc-st-f">
+        <span className="lc-fa lc-xs">Study plan</span>
+        <b>{ps?.current ? `Week ${ps.current.n} of ${plan.modules.length}` : plan ? 'Finished' : '—'}</b>
+        <span className="lc-fa lc-xs">{ps?.current ? (ps.status === 'behind' ? `${ps.behind} days behind` : 'on schedule') : ''}</span>
+      </span>
+      <span className="lc-st-f">
+        <span className="lc-fa lc-xs">Practice</span>
+        <b>{dueN} cards due</b>
+      </span>
+    </button>
+  )
+}
+
 export function SubjectsPage({ l, now, openSubject, setForm }) {
   const [q, setQ] = useState('')
   const [cat, setCat] = useState('all')
   const needle = q.trim().toLowerCase()
   const match = (s) => !needle || s.name.toLowerCase().includes(needle) || l.topics.some((t) => t.subjectId === s.id && t.name.toLowerCase().includes(needle))
+  const studying = l.subjects.filter((s) => isStarted(l, s) && match(s))
+  const rest = l.subjects.filter((s) => !isStarted(l, s))
   const cats = l.categories.filter((c) => cat === 'all' || c.id === cat)
-  const topics = l.topics.filter((t) => !t.parentId).length
-  const subtopics = l.topics.length - topics
   return (
     <div className="lc-subjs" data-testid="learning-subjects">
       <div className="lc-subjs-top">
         <div>
           <h1>Subjects</h1>
           <div className="lc-fa">
-            {l.subjects.length} subjects · {topics} topics · {subtopics} subtopics
+            {l.subjects.length} subjects · {studying.length} you are studying
           </div>
         </div>
         <div className="lc-subjs-btns">
@@ -421,8 +347,18 @@ export function SubjectsPage({ l, now, openSubject, setForm }) {
           </button>
         </div>
       </div>
+      <input type="search" className="lc-in lc-subjs-find" placeholder="Find a subject or topic" aria-label="Find a subject or topic" value={q} onChange={(e) => setQ(e.target.value)} />
+
+      <h2 className="lc-subjs-h">Studying now</h2>
+      <div className="lc-studying-list" data-testid="learning-studying">
+        {studying.map((s) => (
+          <StudyingCard key={s.id} l={l} s={s} now={now} openSubject={openSubject} />
+        ))}
+        {!studying.length && <p className="lc-fa">{needle ? 'No subject you are studying matches.' : 'Nothing yet. Open a subject below and add its first topic, or log a session.'}</p>}
+      </div>
+
       <div className="lc-subjs-filter">
-        <input type="search" className="lc-in" placeholder="Find a subject or topic" aria-label="Find a subject or topic" value={q} onChange={(e) => setQ(e.target.value)} />
+        <h2 className="lc-subjs-h">Not started · {rest.length}</h2>
         <div className="lc-chips" role="group" aria-label="Category">
           <button type="button" className={`lc-chip ${cat === 'all' ? 'is-on' : ''}`} aria-pressed={cat === 'all'} onClick={() => setCat('all')}>
             All
@@ -434,51 +370,31 @@ export function SubjectsPage({ l, now, openSubject, setForm }) {
           ))}
         </div>
       </div>
-      {cats.map((c) => {
-        const subs = l.subjects.filter((s) => s.categoryId === c.id && match(s))
-        if (needle && !subs.length) return null
-        return (
-          <section key={c.id} className="lc-subjs-cat" style={{ '--c': c.color }}>
-            <div className="lc-subjs-cat-h">
-              <h2>
-                <span className="lc-sw" aria-hidden="true" /> {c.name}
-              </h2>
-              <button type="button" className="lc-link" onClick={() => setForm({ type: 'subject', categoryId: c.id })}>
-                ＋ Subject
-              </button>
-              <button type="button" className="lc-tr-edit" onClick={() => setForm({ type: 'category', category: c })} aria-label={`Edit category ${c.name}`}>
-                ⋯
-              </button>
-            </div>
-            <div className="lc-subjs-grid">
-              {subs.map((s) => {
-                const r = subjectSummary(l, s.id, now)
-                const pct = r.topics ? Math.round((r.learned / r.topics) * 100) : 0
-                const dueN = cardQueue(l, { subjectId: s.id }, now).length
-                return (
-                  <button key={s.id} type="button" className="lc-subj-card" onClick={() => openSubject(s.id)}>
-                    <span className="lc-subj-1">
-                      <b>{s.name}</b>
-                      <Status s={s.status} />
-                    </span>
-                    <span className="lc-subj-2">
-                      <Ring pct={pct} />
-                      <span className="lc-subj-facts">
-                        <span>
-                          {r.learned} of {r.topics} topics
-                        </span>
-                        <span>{dueN ? `${dueN} cards due` : 'no cards due'}</span>
-                        <span className="lc-fa">{r.last ? `Last ${shortDate(r.last)}` : 'Not studied yet'}</span>
-                      </span>
-                    </span>
-                  </button>
-                )
-              })}
-              {!subs.length && <p className="lc-fa">No subjects here yet.</p>}
-            </div>
-          </section>
-        )
-      })}
+      <div className="lc-rest-grid">
+        {cats.map((c) => {
+          const subs = rest.filter((s) => s.categoryId === c.id && match(s))
+          if (needle && !subs.length) return null
+          return (
+            <section key={c.id} className="lc-rest-cat" style={{ '--c': c.color }}>
+              <div className="lc-subjs-cat-h">
+                <h3>{c.name}</h3>
+                <button type="button" className="lc-link lc-xs" onClick={() => setForm({ type: 'subject', categoryId: c.id })} aria-label={`Add a subject to ${c.name}`}>
+                  ＋
+                </button>
+                <button type="button" className="lc-tr-edit" onClick={() => setForm({ type: 'category', category: c })} aria-label={`Edit category ${c.name}`}>
+                  ⋯
+                </button>
+              </div>
+              {subs.map((s) => (
+                <button key={s.id} type="button" className="lc-rest-sub" onClick={() => openSubject(s.id)}>
+                  {s.name}
+                </button>
+              ))}
+              {!subs.length && <p className="lc-fa lc-xs">All started.</p>}
+            </section>
+          )
+        })}
+      </div>
     </div>
   )
 }

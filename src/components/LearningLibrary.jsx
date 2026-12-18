@@ -103,7 +103,7 @@ function PagesChart({ weeks }) {
 
 // ---------- Library register ----------
 
-export function LibraryPage({ l, now, narrow, openSource, openNote, openDesk, setForm }) {
+export function LibraryPage({ l, now, narrow, openSource, openNote, openDesk, setForm, embedded }) {
   const [type, setType] = useState('all')
   const [q, setQ] = useState('')
   const sources = l.sources ?? []
@@ -125,7 +125,7 @@ export function LibraryPage({ l, now, narrow, openSource, openNote, openDesk, se
     .sort((a, b) => b.pages - a.pages)
   return (
     <div className="lc-desk" data-testid="learning-reading">
-      {!narrow && (
+      {!narrow && !embedded && (
         <div className="lc-crumb">
           <button type="button" className="lc-link" onClick={openDesk}>
             Learning
@@ -133,6 +133,7 @@ export function LibraryPage({ l, now, narrow, openSource, openNote, openDesk, se
           <i>›</i>Reading library
         </div>
       )}
+      {!embedded && (
       <div className="lc-ttl">
         <div>
           <h1>Reading library</h1>
@@ -149,7 +150,9 @@ export function LibraryPage({ l, now, narrow, openSource, openNote, openDesk, se
           </button>
         </div>
       </div>
+      )}
 
+      {!embedded && (
       <div className="lc-strip">
         <div>
           <b>{sources.length}</b>
@@ -172,6 +175,7 @@ export function LibraryPage({ l, now, narrow, openSource, openNote, openDesk, se
           <span>study notes</span>
         </div>
       </div>
+      )}
 
       <Panel
         title="Register"
@@ -259,7 +263,7 @@ export function LibraryPage({ l, now, narrow, openSource, openNote, openDesk, se
         )}
       </Panel>
 
-      {sources.length > 0 && (
+      {sources.length > 0 && !embedded && (
         <div className="lc-cols">
           <Panel title="Pages read · 12 weeks" right={`${totals.last30} in 30 days`}>
             <PagesChart weeks={weeklyPages(l, now, 12)} />

@@ -387,6 +387,23 @@ const goTo = async (name) => {
   await page.locator('.page-loading').waitFor({ state: 'detached' }) // Step 123: pages load on demand
 }
 // Step 120: Settings shows one section at a time; this opens Settings on a section.
+// Step 151: Flashcards and Exams are reached from the Learning center's Practice tab.
+const openFlashcards = async () => {
+  await page.getByTestId('learning-index-practice').click()
+  await page.getByTestId('learning-pr-decks').getByRole('button', { name: /^All cards/ }).click()
+  await page.getByTestId('learning-cards').getByRole('tab', { name: /^Decks/ }).click()
+}
+const openExamsPage = async () => {
+  await page.getByTestId('learning-index-practice').click()
+  await page.getByTestId('learning-pr-saved').getByRole('button', { name: /^Question bank/ }).click()
+}
+// Step 151: a study plan (course) opens from its subject's Study plan tab.
+const openPlan = async (subject, plan) => {
+  await page.getByTestId('learning-index-subjects').click()
+  await page.getByTestId('learning-studying').locator('.lc-studying', { hasText: subject }).click()
+  await page.getByTestId('learning-subject').getByRole('tab', { name: /^Study plan/ }).click()
+  await page.getByTestId('learning-subject-plan').filter({ hasText: plan }).getByRole('button', { name: 'Whole plan ›' }).click()
+}
 const openSettings = async (section, on = page) => {
   await on.locator('.nav-item', { hasText: 'Settings' }).click()
   await on.getByTestId('settings-section').filter({ hasText: section }).first().click()
@@ -7424,27 +7441,30 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
 await step('Learning center (Step 110): 21 subjects in the index, disciplines and topics, objectives, a logged session and the timer, search, Home line, phone', async () => {
   await goTo('Learning')
   await page.getByTestId('learning-desk').waitFor()
-  assert.match(await page.getByTestId('learning-strip').textContent(), /^21subjects · 0 active/)
-  assert.match(await page.getByTestId('learning-active').textContent(), /Nothing in progress yet/)
-  // Step 149: the header tabs; Courses is hidden until a course exists.
-  assert.deepEqual(await page.getByTestId('learning-tabs').locator('nav button').allTextContents(), ['Overview', 'Subjects', 'Reading', 'Flashcards', 'Exams', 'Timelines', 'Progress'])
+  // Step 151: Today has three headline numbers and offers a study plan when there is none.
+  assert.match(await page.getByTestId('learning-strip').textContent(), /this week.*day streak.*cards to study/)
+  assert.match(await page.getByTestId('learning-ov-course').textContent(), /No study plan yet/)
+  // Step 151: the five header tabs.
+  assert.deepEqual(await page.getByTestId('learning-tabs').locator('nav button').allTextContents(), ['Today', 'Subjects', 'Library', 'Practice', 'Progress'])
   await page.getByTestId('learning-index-subjects').click()
   const subjects = page.getByTestId('learning-subjects')
-  assert.equal(await subjects.locator('.lc-subj-card').count(), 21, 'the 21 starting subjects')
-  // The category chips and the find box narrow the cards.
+  assert.equal(await subjects.locator('.lc-studying').count(), 0, 'nothing studied yet')
+  assert.equal(await subjects.locator('.lc-rest-sub').count(), 21, 'the 21 starting subjects fold under Not started')
+  // The category chips and the find box narrow the list.
   await subjects.getByRole('button', { name: 'Mythology', exact: true }).click()
-  assert.equal(await subjects.locator('.lc-subj-card').count(), 4)
+  assert.equal(await subjects.locator('.lc-rest-sub').count(), 4)
   await subjects.getByRole('button', { name: 'All', exact: true }).click()
   await subjects.getByLabel('Find a subject or topic').fill('anat')
-  assert.equal(await subjects.locator('.lc-subj-card').count(), 1)
+  assert.equal(await subjects.locator('.lc-rest-sub').count(), 1)
   await subjects.getByLabel('Find a subject or topic').fill('')
 
-  // Open Anatomy from its card; add a discipline and a topic under it.
-  await subjects.locator('.lc-subj-card', { hasText: 'Anatomy' }).click()
+  // Open Anatomy; add a section (discipline) and a topic under it.
+  await subjects.locator('.lc-rest-sub', { hasText: 'Anatomy' }).click()
   assert.equal(await page.getByTestId('learning-index-subjects').getAttribute('aria-current'), 'page', 'a subject page lights up Subjects')
   const ws = page.getByTestId('learning-subject')
   await ws.getByRole('heading', { name: 'Anatomy', level: 1 }).waitFor()
-  await ws.getByRole('tab', { name: /^Syllabus/ }).click()
+  assert.deepEqual(await ws.getByRole('tab').allTextContents(), ['Topics0', 'Notes & books0', 'Study plan'], 'Step 151: three subject tabs')
+  await page.getByTestId('learning-disciplines').locator('summary').click()
   await page.getByLabel('New discipline').fill('Test gross anatomy')
   await page.getByTestId('learning-disciplines').getByRole('button', { name: 'Add' }).click()
   await page.getByTestId('learning-disciplines').getByText('Test gross anatomy').waitFor()
@@ -7487,12 +7507,13 @@ await step('Learning center (Step 110): 21 subjects in the index, disciplines an
   assert.match(await tp.locator('.lc-pn', { hasText: 'Study history' }).textContent(), /^Study history2 ·/)
   await page.screenshot({ path: `${OUT}/110-learning-topic.png` })
 
-  // The desk now lists Anatomy as an active workspace and logs what happened.
-  await page.getByTestId('learning-index-overview').click()
-  assert.match(await page.getByTestId('learning-active').textContent(), /Anatomy/)
+  // Today picks up where you left off, and Anatomy moves up to Studying now.
+  await page.getByTestId('learning-index-today').click()
   assert.match(await page.getByTestId('learning-ov-recent').textContent(), /Test bones/)
-  assert.match(await page.getByTestId('learning-log').textContent(), /Session/)
-  assert.match(await page.getByTestId('learning-log').textContent(), /New topic: Test bones/)
+  assert.match(await page.getByTestId('learning-strip').textContent(), /^\d+ min/)
+  await page.getByTestId('learning-index-subjects').click()
+  assert.match(await page.getByTestId('learning-studying').textContent(), /Anatomy/)
+  await page.getByTestId('learning-index-today').click()
   await page.screenshot({ path: `${OUT}/110-learning-desk.png` })
 
   // Saved as data version 29.
@@ -7536,9 +7557,10 @@ await step('Learning center (Step 110): 21 subjects in the index, disciplines an
 await step('Learning library and notes (Step 111): a textbook with chapters, logging pages, a Blocks note with a definition, the Cornell switch, export, search, phone', async () => {
   await goTo('Learning')
   await page.getByTestId('learning-index-library').click()
-  const lib = page.getByTestId('learning-reading')
-  await lib.getByRole('heading', { name: 'Reading library', level: 1 }).waitFor()
-  await lib.getByRole('button', { name: '＋ Source' }).click()
+  const lib = page.getByTestId('learning-library')
+  await lib.getByRole('heading', { name: 'Library', level: 1 }).waitFor()
+  await lib.getByRole('tab', { name: /^Books/ }).waitFor()
+  await lib.getByRole('button', { name: '＋ Book or link' }).click()
   const sf = page.getByTestId('learning-source-form')
   await sf.getByLabel('Title').fill('Test anatomy textbook')
   await sf.getByLabel('Authors').fill('Testauthor, A.')
@@ -7626,9 +7648,8 @@ await step('Learning library and notes (Step 111): a textbook with chapters, log
   // The subject's Notes tab lists it; the topic page and search find it.
   await page.getByTestId('learning-index-subjects').click()
   await page.getByTestId('learning-subjects').locator('.lc-subj-card', { hasText: 'Anatomy' }).click()
-  await page.getByTestId('learning-subject').getByRole('tab', { name: /^Notes/ }).click()
+  await page.getByTestId('learning-subject').getByRole('tab', { name: /^Notes & books/ }).click()
   await page.getByTestId('learning-subject-notes').getByRole('button', { name: 'Test skull note' }).waitFor()
-  await page.getByTestId('learning-subject').getByRole('tab', { name: /^Readings/ }).click()
   await page.getByTestId('learning-subject-readings').getByText('Test anatomy textbook').waitFor()
   await searchBox().fill('test suture')
   await searchBox().press('Enter')
@@ -7636,13 +7657,18 @@ await step('Learning library and notes (Step 111): a textbook with chapters, log
   await page.getByTestId('learning-note').waitFor()
   await page.screenshot({ path: `${OUT}/111-learning-library.png` })
 
-  // Phone: the Reading tab, a row per source, no sideways scrolling.
+  // Step 151: Library's Notes view lists every study note.
+  await page.getByTestId('learning-index-library').click()
+  await page.getByTestId('learning-library').getByRole('tab', { name: /^Notes/ }).click()
+  await page.getByTestId('learning-all-notes').getByRole('button', { name: 'Test skull note' }).waitFor()
+
+  // Phone: the Library tab, a row per book, no sideways scrolling.
   await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
   await page.setViewportSize({ width: 390, height: 844 })
   try {
     await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
     await phoneGo(page, 'Learning')
-    await page.getByRole('tab', { name: 'Reading' }).click()
+    await page.getByRole('tab', { name: 'Library', exact: true }).click()
     await page.getByTestId('learning-reading').getByRole('button', { name: /Test anatomy textbook/ }).first().click()
     await page.getByTestId('learning-source').waitFor()
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
@@ -7655,7 +7681,7 @@ await step('Learning library and notes (Step 111): a textbook with chapters, log
 
 await step('Flashcards (Step 112): basic and cloze cards, cards from notes, Anki/Quizlet import, a review with keys and grades, search, phone', async () => {
   await goTo('Learning')
-  await page.getByTestId('learning-index-cards').click()
+  await openFlashcards()
   const fc = page.getByTestId('learning-cards')
   await fc.getByRole('heading', { name: 'Flashcards', level: 1 }).waitFor()
 
@@ -7695,7 +7721,7 @@ await step('Flashcards (Step 112): basic and cloze cards, cards from notes, Anki
   const afterNotes = before + fromNotes.length
 
   // Import a Quizlet-style export (tab between term and definition).
-  await page.getByTestId('learning-index-cards').click()
+  await openFlashcards()
   await fc.getByRole('button', { name: 'Import' }).click()
   const im = page.getByTestId('learning-import-form')
   await im.getByLabel('Cards to import').fill('Test imp one\tuno\nTest imp two\tdos')
@@ -7749,8 +7775,8 @@ await step('Flashcards (Step 112): basic and cloze cards, cards from notes, Anki
   try {
     await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
     await phoneGo(page, 'Learning')
-    await page.getByRole('tab', { name: 'Cards' }).click()
-    await page.getByTestId('learning-cards').getByText('Anatomy').first().waitFor()
+    await page.getByRole('tab', { name: 'Practice', exact: true }).click()
+    await page.getByTestId('learning-pr-decks').getByText('Anatomy').first().waitFor()
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     assert.ok(overflow <= 1, `no sideways scrolling (${overflow}px)`)
     await page.screenshot({ path: `${OUT}/112-cards-phone.png` })
@@ -7761,7 +7787,7 @@ await step('Flashcards (Step 112): basic and cloze cards, cards from notes, Anki
 
 await step('Exams (Step 113): four question types, build and save an exam, take it with a flag, mark a short answer, results, cards from misses, practice mode, search, phone', async () => {
   await goTo('Learning')
-  await page.getByTestId('learning-index-exams').click()
+  await openExamsPage()
   const ex = page.getByTestId('learning-exams')
   await ex.getByRole('heading', { name: 'Exams', level: 1 }).waitFor()
 
@@ -7880,7 +7906,8 @@ await step('Exams (Step 113): four question types, build and save an exam, take 
   try {
     await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
     await phoneGo(page, 'Learning')
-    await page.getByRole('tab', { name: 'Exams' }).click()
+    await page.getByRole('tab', { name: 'Practice' }).click()
+    await page.getByTestId('learning-pr-saved').getByRole('button', { name: /^Question bank/ }).click()
     await page.getByTestId('learning-exams').getByText('Test exam bones in the adult skeleton?').waitFor()
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     assert.ok(overflow <= 1, `no sideways scrolling (${overflow}px)`)
@@ -7892,9 +7919,9 @@ await step('Exams (Step 113): four question types, build and save an exam, take 
 
 await step('Courses (Step 117): build a course, items tick from the library (exam at 70%), tick by hand, schedule, Home line, search, phone, delete', async () => {
   await goTo('Learning')
-  // Batch 3 (item 10): no Courses entry until you make one; "＋ Course" starts the first.
-  assert.equal(await page.getByTestId('learning-index-courses').count(), 0)
-  await page.getByTestId('learning-index-new-course').click()
+  // Step 151: a study plan (course) starts from Today's "＋ Study plan" card.
+  await page.getByTestId('learning-index-today').click()
+  await page.getByTestId('learning-ov-course').getByTestId('learning-new-plan').click()
   const cf = page.getByTestId('learning-course-form')
   await cf.getByLabel('Course name').fill('Test course')
   await cf.getByLabel('Subject', { exact: true }).selectOption({ label: 'Anatomy' })
@@ -7938,6 +7965,14 @@ await step('Courses (Step 117): build a course, items tick from the library (exa
   assert.equal(saved.learning.courses[0].modules[1].title, 'Test module two renamed')
   assert.equal(saved.learning.courses[0].modules[0].items[0].done, true)
 
+  // Step 151: the subject's Study plan tab shows it, and Today shows this week's checklist.
+  await page.getByTestId('learning-index-subjects').click()
+  await page.getByTestId('learning-studying').locator('.lc-studying', { hasText: 'Anatomy' }).click()
+  await page.getByTestId('learning-subject').getByRole('tab', { name: /^Study plan/ }).click()
+  assert.match(await page.getByTestId('learning-subject-plan').innerText(), /Test course[\s\S]*Test module two renamed/)
+  await page.getByTestId('learning-index-today').click()
+  assert.match(await page.getByTestId('learning-ov-course').innerText(), /Test module two renamed/)
+
   // Home shows the course line and opens it.
   await goDashboard()
   assert.match(await page.getByTestId('life-course').innerText(), /Test course · Module 2 of 2/)
@@ -7956,8 +7991,10 @@ await step('Courses (Step 117): build a course, items tick from the library (exa
   try {
     await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
     await phoneGo(page, 'Learning')
-    await page.getByRole('tab', { name: 'Courses' }).click()
-    await page.getByTestId('learning-course-card').first().click()
+    await page.getByRole('tab', { name: 'Subjects' }).click()
+    await page.getByTestId('learning-studying').locator('.lc-studying', { hasText: 'Anatomy' }).click()
+    await page.getByTestId('learning-subject').getByRole('tab', { name: /^Study plan/ }).click()
+    await page.getByTestId('learning-subject-plan').getByRole('button', { name: 'Whole plan ›' }).click()
     await cv.getByRole('heading', { name: 'Test course', level: 1 }).waitFor()
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     assert.ok(overflow <= 1, `no sideways scrolling (${overflow}px)`)
@@ -7968,11 +8005,10 @@ await step('Courses (Step 117): build a course, items tick from the library (exa
 
   // Delete the course; the exam stays in the library.
   await goTo('Learning')
-  await page.getByTestId('learning-index-courses').click()
-  await page.getByTestId('learning-course-card').first().click()
+  await openPlan('Anatomy', 'Test course')
   await cv.getByRole('button', { name: 'Delete course' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
-  await page.getByTestId('learning-courses').waitFor()
+  await page.getByTestId('learning-subject').waitFor()
   saved = await stored()
   assert.equal(saved.learning.courses.length, 0)
   assert.equal(saved.learning.exams.length, 1)
@@ -8025,8 +8061,7 @@ await step('Learning plan import: one file adds a subject, topics, a textbook wi
 
   // The course shows in Learning, with the textbook pages as its first item.
   await goTo('Learning')
-  await page.getByTestId('learning-index-courses').click()
-  await page.getByTestId('learning-course-card').filter({ hasText: 'Test Exam Plan' }).click()
+  await openPlan('Test Exam', 'Test Exam Plan')
   const cv = page.getByTestId('learning-course')
   await cv.getByText('Ch 1 (pp. 1–50)').first().waitFor()
   await page.screenshot({ path: `${OUT}/141-learning-plan.png`, fullPage: true })
@@ -8042,11 +8077,10 @@ await step('Learning plan import: one file adds a subject, topics, a textbook wi
 
   // Tidy up: delete the course (the subject and textbook stay, as with any course).
   await goTo('Learning')
-  await page.getByTestId('learning-index-courses').click()
-  await page.getByTestId('learning-course-card').filter({ hasText: 'Test Exam Plan' }).click()
+  await openPlan('Test Exam', 'Test Exam Plan')
   await cv.getByRole('button', { name: 'Delete course' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
-  await page.getByTestId('learning-courses').waitFor()
+  await page.getByTestId('learning-subject').waitFor()
 })
 
 await step('Picture flashcards (Step 133): a diagram with labelled boxes (full page, undo), a pasted picture card, review with hidden boxes and zoom, a note picture, Settings, phone', async () => {
@@ -8070,7 +8104,7 @@ await step('Picture flashcards (Step 133): a diagram with labelled boxes (full p
       'base64',
     )
   await goTo('Learning')
-  await page.getByTestId('learning-index-cards').click()
+  await openFlashcards()
   const fc = page.getByTestId('learning-cards')
   const before = (await stored()).learning.cards.length
 
@@ -8219,9 +8253,11 @@ await step('Picture flashcards (Step 133): a diagram with labelled boxes (full p
 
 await step('Timelines & trees (Step 132): a timeline with eras and events (ruler and list), a family tree (whole and focus), make cards, search, phone, delete', async () => {
   await goTo('Learning')
-  await page.getByRole('button', { name: /Greek Mythology/ }).first().click()
-  await page.getByRole('tab', { name: /^Timelines/ }).click()
-  await page.getByTestId('learning-subject-timelines').getByRole('button', { name: '＋ New timeline' }).click()
+  await page.getByTestId('learning-index-subjects').click()
+  await page.getByTestId('learning-subjects').locator('.lc-rest-sub', { hasText: 'Greek Mythology' }).click()
+  // Step 151: a subject without timelines offers one under its topics; the tab appears once there is one.
+  assert.equal(await page.getByRole('tab', { name: /^Timelines & trees/ }).count(), 0)
+  await page.getByTestId('learning-subject').getByRole('button', { name: 'timeline', exact: true }).click()
   const tf = page.getByTestId('learning-timeline-form')
   await tf.getByLabel('Name').fill('Test age of heroes')
   await tf.getByRole('button', { name: 'Create' }).click()
@@ -8297,7 +8333,7 @@ await step('Timelines & trees (Step 132): a timeline with eras and events (ruler
 
   // A family tree: two parents, partners, children; the whole tree and the focus view.
   await page.getByRole('button', { name: 'Greek Mythology' }).first().click()
-  await page.getByRole('tab', { name: /^Trees/ }).click()
+  await page.getByRole('tab', { name: /^Timelines & trees/ }).click()
   await page.getByTestId('learning-subject-trees').getByRole('button', { name: '＋ New family tree' }).click()
   const trf = page.getByTestId('learning-tree-form')
   await trf.getByLabel('Name').fill('Test sky family')
@@ -8350,8 +8386,9 @@ await step('Timelines & trees (Step 132): a timeline with eras and events (ruler
   await trv.getByRole('button', { name: 'Make cards' }).click()
   assert.match(await mc.innerText(), /Who are Test King's parents\?\s*Test Titan and Test Titaness|Who are Test King's parents\?\s*Test Titaness and Test Titan/)
 
-  // The Learning menu lists both; search finds an event and opens its timeline.
-  await page.getByTestId('learning-index-atlas').click()
+  // Library lists both; search finds an event and opens its timeline.
+  await page.getByTestId('learning-index-library').click()
+  await page.getByTestId('learning-library').getByRole('tab', { name: /^Timelines & trees/ }).click()
   assert.match(await page.getByTestId('learning-atlas').innerText(), /Test age of heroes[\s\S]*Greek Mythology · 3 events[\s\S]*Test sky family[\s\S]*6 people · 3 generations/)
   await searchBox().fill('age of heroes')
   await searchBox().press('Enter')
@@ -8364,7 +8401,8 @@ await step('Timelines & trees (Step 132): a timeline with eras and events (ruler
   try {
     await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
     await phoneGo(page, 'Learning')
-    await page.getByRole('tab', { name: 'Timelines' }).click()
+    await page.getByRole('tab', { name: 'Library', exact: true }).click()
+    await page.getByTestId('learning-library').getByRole('tab', { name: /^Timelines & trees/ }).click()
     await page.getByTestId('learning-atlas').getByRole('button', { name: /Test age of heroes/ }).click()
     await page.getByTestId('timeline-list').waitFor()
     assert.equal(await page.getByTestId('timeline-ruler').count(), 0)
@@ -8374,7 +8412,7 @@ await step('Timelines & trees (Step 132): a timeline with eras and events (ruler
     assert.ok(overflow <= 1, `no sideways scrolling (${overflow}px)`)
     await page.screenshot({ path: `${OUT}/132-timeline-phone.png`, fullPage: true })
     await tv.getByRole('button', { name: '‹ Greek Mythology' }).click()
-    await page.getByRole('tab', { name: /^Trees/ }).click()
+    await page.getByRole('tab', { name: /^Timelines & trees/ }).click()
     await page.getByTestId('learning-subject-trees').getByRole('button', { name: /Test sky family/ }).click()
     await page.getByTestId('tree-focus').waitFor()
     assert.equal(await page.getByTestId('tree-whole').count(), 0)
@@ -8387,7 +8425,8 @@ await step('Timelines & trees (Step 132): a timeline with eras and events (ruler
 
   // Delete an event (from its form), then both; the cards made from them stay.
   await goTo('Learning')
-  await page.getByTestId('learning-index-atlas').click()
+  await page.getByTestId('learning-index-library').click()
+  await page.getByTestId('learning-library').getByRole('tab', { name: /^Timelines & trees/ }).click()
   await page.getByTestId('learning-atlas').getByRole('button', { name: /Test age of heroes/ }).click()
   await page.getByRole('button', { name: 'Test palace built, c. 1450 BCE' }).click()
   await page.getByTestId('timeline-rail-event').getByRole('button', { name: 'Edit event' }).click()
@@ -8398,11 +8437,11 @@ await step('Timelines & trees (Step 132): a timeline with eras and events (ruler
   await tv.getByRole('button', { name: 'Delete timeline' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   await page.getByTestId('learning-subject-timelines').waitFor()
-  await page.getByRole('tab', { name: /^Trees/ }).click()
+  await page.getByRole('tab', { name: /^Timelines & trees/ }).click()
   await page.getByTestId('learning-subject-trees').getByRole('button', { name: /Test sky family/ }).click()
   await trv.getByRole('button', { name: 'Delete tree' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
-  await page.getByTestId('learning-subject-trees').waitFor()
+  await page.getByTestId('learning-subject').waitFor()
   saved = await stored()
   assert.equal(saved.learning.timelines.length, 0)
   assert.equal(saved.learning.trees.length, 0)
@@ -8423,7 +8462,7 @@ await step('Study analytics (Step 118): an idle subject needs attention, its but
   await page.reload()
   try {
     await goTo('Learning')
-    await page.getByTestId('learning-index-analytics').click()
+    await page.getByTestId('learning-index-progress').click()
     const an = page.getByTestId('learning-analytics')
     await an.getByRole('heading', { name: 'Progress', level: 1 }).waitFor()
     await an.getByTestId('learning-weeks').waitFor() // Step 149: the desk's charts live on Progress
@@ -8518,7 +8557,7 @@ await step('Ask Claude (Step 119): copy a request from a note, paste a reply, ke
   // Exam questions from a topic page.
   await page.getByTestId('learning-index-subjects').click()
   await page.getByTestId('learning-subjects').locator('.lc-subj-card', { hasText: 'Anatomy' }).click()
-  await page.getByTestId('learning-subject').getByRole('tab', { name: /^Syllabus/ }).click()
+  await page.getByTestId('learning-subject').getByRole('tab', { name: /^Topics/ }).click()
   await page.getByTestId('learning-subject').getByRole('button', { name: 'Test bones' }).first().click()
   await page.getByTestId('learning-topic').getByTestId('learning-ask-claude').click()
   await page.getByRole('menuitem', { name: /Exam questions/ }).click()
@@ -8535,7 +8574,7 @@ await step('Ask Claude (Step 119): copy a request from a note, paste a reply, ke
   assert.deepEqual(qs.map((q) => [q.type, q.answer, q.level]), [['mcq', 1, 'easy'], ['tf', true, 'hard']])
 
   // Explain a missed exam question; the explanation becomes a new note.
-  await page.getByTestId('learning-index-exams').click()
+  await openExamsPage()
   await page.getByRole('tab', { name: /^Results/ }).click()
   await page.getByRole('row').filter({ hasText: 'Test exam one' }).filter({ hasText: '75%' }).first().getByRole('button', { name: 'Test exam one' }).click()
   await page.getByTestId('learning-result').getByTestId('learning-ask-claude').click()
@@ -8856,8 +8895,7 @@ await step('Scores (Step 147): goals and groups from a plan, Log score on a cour
 
   // The course item "Book's 20 practice questions" gets a Log score button that opens the window filled in.
   await goTo('Learning')
-  await page.getByTestId('learning-index-courses').click()
-  await page.getByTestId('learning-course-card').filter({ hasText: 'Test Score Plan' }).click()
+  await openPlan('Test Score Exam', 'Test Score Plan')
   const cv = page.getByTestId('learning-course')
   await cv.getByTestId('learning-log-score').first().click()
   let dlg = page.getByRole('dialog', { name: 'Log a score' })
@@ -8891,7 +8929,7 @@ await step('Scores (Step 147): goals and groups from a plan, Log score on a cour
   assert.deepEqual(saved.scores.map((s) => [s.kind, s.right, s.total]), [['chapter', 16, 20], ['full', 58, 80]])
 
   // Scores tab: the goal table in its group, the history, review links and the figures.
-  await page.getByTestId('learning-index-exams').click()
+  await openExamsPage()
   await page.getByRole('tab', { name: /Scores/ }).click()
   const sc = page.getByTestId('learning-scores')
   const rowsOf = async () => (await sc.getByTestId('learning-goal-row').allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim())
@@ -8914,7 +8952,7 @@ await step('Scores (Step 147): goals and groups from a plan, Log score on a cour
   await page.screenshot({ path: `${OUT}/147-scores.png`, fullPage: true })
   await review.getByRole('button', { name: 'Test shapes notes › Area and volume' }).click()
   await page.getByTestId('learning-note').waitFor()
-  await page.getByTestId('learning-index-exams').click()
+  await openExamsPage()
   await page.getByRole('tab', { name: /Scores/ }).click()
 
   // Official results and a job target: the side shows what's short.
@@ -8963,14 +9001,15 @@ await step('Scores (Step 147): goals and groups from a plan, Log score on a cour
   assert.equal((await stored()).learning.scores.length, 2)
 
   // Analytics counts the book scores (drawn as hollow diamonds) and lists the topic under its goal.
-  await page.getByTestId('learning-index-analytics').click()
+  await page.getByTestId('learning-index-progress').click()
   assert.ok((await page.getByTestId('learning-memory-chart').locator('.lc-an-book').count()) >= 2)
 
   // Phone: the Scores tab is a short list with folds, and nothing scrolls sideways.
   await page.setViewportSize({ width: 390, height: 844 })
   try {
     await phoneGo(page, 'Learning')
-    await page.getByRole('tab', { name: 'Exams' }).click()
+    await page.getByRole('tab', { name: 'Practice', exact: true }).click()
+    await page.getByTestId('learning-pr-saved').getByRole('button', { name: /^Question bank/ }).click()
     await page.getByRole('tab', { name: /Scores/ }).click()
     await page.getByTestId('learning-scores').waitFor()
     assert.equal(await page.getByTestId('learning-goal-row').count(), 3)
@@ -8985,11 +9024,10 @@ await step('Scores (Step 147): goals and groups from a plan, Log score on a cour
 
   // Tidy up: delete the course.
   await goTo('Learning')
-  await page.getByTestId('learning-index-courses').click()
-  await page.getByTestId('learning-course-card').filter({ hasText: 'Test Score Plan' }).click()
+  await openPlan('Test Score Exam', 'Test Score Plan')
   await cv.getByRole('button', { name: 'Delete course' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
-  await page.getByTestId('learning-courses').waitFor()
+  await page.getByTestId('learning-subject').waitFor()
   {
     const l = (await stored()).learning
     const ids = new Set(l.courses.map((c) => c.id))

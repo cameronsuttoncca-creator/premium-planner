@@ -78,7 +78,7 @@ export function CoursesPage({ l, now, narrow, openDesk, openCourse, setForm }) {
 
 // ---------- One course: the syllabus ----------
 
-function ItemRow({ course, row, x, onOpenItem, onLogScore, act }) {
+export function ItemRow({ course, row, x, onOpenItem, onLogScore, act }) {
   const { it, p } = x
   const half = !p.done && p.part > 0
   const canTick = it.kind !== 'exam'
@@ -113,7 +113,6 @@ export function CourseView({ l, courseId, now, narrow, openDesk, openCourses, on
   if (!c) return null
   const s = courseSummary(l, c, now)
   const sub = subjectOf(l, c.subjectId)
-  const cat = categoryOf(l, sub?.categoryId)
   const cur = s.current
   // On a phone: finished modules fold into one line; the current one and the next three show.
   const curIdx = cur ? s.rows.indexOf(cur) : s.rows.length
@@ -123,20 +122,20 @@ export function CourseView({ l, courseId, now, narrow, openDesk, openCourses, on
     <div className="lc-desk lc-cr" data-testid="learning-course">
       {narrow && (
         <button type="button" className="lc-link lc-cr-back" onClick={openCourses}>
-          ‹ Courses
+          ‹ {sub?.name ?? 'Subject'}
         </button>
       )}
       {!narrow && (
         <div className="lc-crumb">
           <button type="button" className="lc-link" onClick={openDesk}>
-            Learning
+            Subjects
           </button>
           <i>›</i>
           <button type="button" className="lc-link" onClick={openCourses}>
-            Courses
+            {sub?.name}
           </button>
           <i>›</i>
-          {cat?.name}
+          Study plan
         </div>
       )}
       <div className="lc-ttl">
@@ -333,7 +332,7 @@ export function CourseRail({ l, course: c, now, onOpenItem, compact }) {
 const blankModule = () => ({ key: Math.random().toString(36).slice(2), title: '', target: '', items: [] })
 const blankItem = (kind) => ({ key: Math.random().toString(36).slice(2), kind, sourceId: '', fromPage: '', toPage: '', noteId: '', topicId: '', examId: '', label: '' })
 
-export function CourseForm({ l, courseId, onClose, onSaved, act }) {
+export function CourseForm({ l, courseId, subjectId, onClose, onSaved, act }) {
   const c = courseOf(l, courseId)
   const [f, setF] = useState(() =>
     c
@@ -342,7 +341,7 @@ export function CourseForm({ l, courseId, onClose, onSaved, act }) {
           startDate: c.startDate ?? '',
           modules: c.modules.map((m) => ({ ...m, key: m.id, target: m.target ?? '', items: m.items.map((it) => ({ ...blankItem(it.kind), ...it, key: it.id, fromPage: it.fromPage ?? '', toPage: it.toPage ?? '', sourceId: it.sourceId ?? '', noteId: it.noteId ?? '', topicId: it.topicId ?? '', examId: it.examId ?? '', scoreKind: it.scoreKind ?? 'chapter', total: it.total ?? '' })) })),
         }
-      : { name: '', subjectId: l.subjects[0]?.id ?? '', goal: '', startDate: todayKey(new Date()), passMark: DEFAULT_PASS, modules: [blankModule()] },
+      : { name: '', subjectId: subjectId ?? l.subjects[0]?.id ?? '', goal: '', startDate: todayKey(new Date()), passMark: DEFAULT_PASS, modules: [blankModule()] },
   )
   const [tried, setTried] = useState(false)
   const set = (p) => setF((x) => ({ ...x, ...p }))

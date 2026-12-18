@@ -11,11 +11,12 @@ import { LibraryPage, LibraryRail, SourceRecord, SourceRail, NotePage, NoteRail,
 import { CardsPage, CardsRail, ReviewSession, CardForm, FromNotesPage, ImportForm } from './LearningCards'
 import { ExamsPage, ExamsRail, AttemptView, ResultView, QuestionForm } from './LearningExams'
 import { ScoresRail, ScoreForm, OfficialForm, GoalsForm } from './LearningScores'
-import { CoursesPage, CourseView, CourseRail, CourseForm } from './LearningCourses'
-import { courseOf } from '../lib/courses'
+import { CoursesPage, CourseView, CourseRail, CourseForm, ItemRow } from './LearningCourses'
+import { courseOf, courseSummary, focusCourse } from '../lib/courses'
 import { AnalyticsPage, AnalyticsRail } from './LearningAnalytics'
-import { LearningHeader, OverviewPage, SubjectsPage, DeskCharts, StatusBar, WeekChart } from './LearningHome'
-import { tabForKind } from '../lib/learningTabs'
+import { LearningHeader, TodayPage, SubjectsPage, DeskCharts, StatusBar, WeekChart } from './LearningHome'
+import { LibraryHub, PracticePage } from './LearningHubs'
+import { tabForKind, subjectTab } from '../lib/learningTabs'
 import { AiHelpWindow, AskClaude } from './LearningAI'
 import { SubjectTimelines, SubjectTrees, AtlasPage, TimelineView, TimelineRail, TreeView, TreeRail, MakeCardsPage, CollectionForm, EventForm, EraForm, PersonForm } from './LearningTimelines'
 import { timelineOf, treeOf } from '../lib/timelines'
@@ -62,8 +63,6 @@ import {
   cancelTimer,
   clock,
   formatMinutes,
-  statusCounts,
-  weeklyMinutes,
   subjectSummary,
 } from '../lib/learning'
 
@@ -76,7 +75,7 @@ export function LearningView({ target, learning, now, update }) {
   const l = learning
   const initial =
     target?.kind === 'subject'
-      ? { kind: 'subject', id: target.id, tab: 'overview' }
+      ? { kind: 'subject', id: target.id, tab: 'topics' }
       : target?.kind === 'topic' || target?.kind === 'note'
         ? { kind: target.kind, id: target.id }
         : target?.kind === 'source'
@@ -127,13 +126,13 @@ export function LearningView({ target, learning, now, update }) {
     (sel.kind === 'timeline' && !timeline) ||
     (sel.kind === 'tree' && !tree) ||
     (sel.kind === 'makeCards' && !madeFrom)
-  const view = gone ? { kind: sel.kind === 'source' ? 'library' : sel.kind === 'course' ? 'courses' : ['timeline', 'tree', 'makeCards'].includes(sel.kind) ? 'atlas' : 'desk' } : sel
+  const view = gone ? { kind: sel.kind === 'source' ? 'library' : sel.kind === 'course' ? 'subjects' : ['timeline', 'tree', 'makeCards'].includes(sel.kind) ? 'atlas' : 'desk' } : sel
 
   const open = (next) => {
     setSel(next)
     if (narrow) window.scrollTo?.(0, 0)
   }
-  const openSubject = (id, tab = 'overview') => open({ kind: 'subject', id, tab })
+  const openSubject = (id, tab = 'topics') => open({ kind: 'subject', id, tab })
   const openTopic = (id) => open({ kind: 'topic', id })
   const openSource = (id, tab = 'contents') => open({ kind: 'source', id, tab })
   const openNote = (id) => open({ kind: 'note', id })
@@ -143,18 +142,17 @@ export function LearningView({ target, learning, now, update }) {
   const openFromNotes = (subjectId) => open({ kind: 'fromNotes', subjectId })
   const openExams = (tab = 'bank') => open({ kind: 'exams', tab })
   const openResult = (id) => open({ kind: 'result', id })
-  const openCourses = () => open({ kind: 'courses' })
-  const hasCourses = (l.courses ?? []).length > 0 // Batch 3 (item 10): the Courses tab shows once you've made one
   const openCourse = (id) => open({ kind: 'course', id })
   const openTimeline = (id) => open({ kind: 'timeline', id })
   const openTree = (id) => open({ kind: 'tree', id })
-  const openAtlas = () => open({ kind: 'atlas' })
+  const openAtlas = () => open({ kind: 'library', lk: 'atlas' })
   const openMakeCards = (src) => open({ kind: 'makeCards', src })
-  // Step 149: a header tab (or an Overview card's link) opens that tab's front page.
+  // Step 151: a header tab (or a Today card's link) opens that tab's front page.
   const go = (id, tab) => {
-    if (narrow) setPhoneTab(id)
-    open(id === 'cards' ? { kind: 'cards', tab: tab ?? 'decks' } : id === 'exams' ? { kind: 'exams', tab: tab ?? 'bank' } : { kind: id })
+    if (narrow) setPhoneTab(tabForKind(id))
+    open(id === 'cards' ? { kind: 'cards', tab: tab ?? 'decks' } : id === 'exams' ? { kind: 'exams', tab: tab ?? 'bank' } : id === 'library' ? { kind: 'library', lk: tab ?? 'books' } : { kind: id })
   }
+  const toSubjects = () => go('subjects')
   // Start an exam from settings (or, with null, go back to the one in progress).
   const startCfg = (cfg) => {
     if (cfg) update((x) => (x.attempt ? x : startExam(x, cfg, new Date())))
@@ -214,13 +212,15 @@ export function LearningView({ target, learning, now, update }) {
         openSource={openSource}
         openTimeline={openTimeline}
         openTree={openTree}
-        openDesk={() => open({ kind: 'desk' })}
+        openCourse={openCourse}
+        onOpenItem={openCourseItem}
+        openDesk={toSubjects}
         setForm={setForm}
         setConfirm={setConfirm}
         act={act}
       />
     )
-    rail = <SubjectRail l={l} subject={subject} now={nowDate} />
+    rail = <SubjectRail l={l} subject={subject} now={nowDate} act={act} />
   } else if (view.kind === 'topic') {
     main = <TopicEntry l={l} topic={topic} now={nowDate} openTopic={openTopic} openSubject={openSubject} openNote={openNote} openDesk={() => open({ kind: 'desk' })} setForm={setForm} setConfirm={setConfirm} act={act} />
     rail = <TopicRail l={l} topic={topic} openTopic={openTopic} />
@@ -265,6 +265,9 @@ export function LearningView({ target, learning, now, update }) {
       />
     )
     rail = <NoteRail l={l} note={note} />
+  } else if (view.kind === 'practice' || (narrow && phoneTab === 'practice' && view.kind === 'desk')) {
+    main = <PracticePage l={l} now={nowDate} narrow={narrow} startReview={startReview} openCards={openCards} openExams={openExams} openFromNotes={openFromNotes} openResult={openResult} startCfg={startCfg} setForm={setForm} />
+    rail = null
   } else if (view.kind === 'attempt' && l.attempt) {
     main = <AttemptView l={l} narrow={narrow} act={act} onFinished={(id) => (id ? openResult(id) : openExams())} onLeave={() => openExams()} />
     rail = null
@@ -312,26 +315,54 @@ export function LearningView({ target, learning, now, update }) {
   } else if (view.kind === 'makeCards') {
     main = <MakeCardsPage key={`${view.src.kind}:${view.src.id}`} l={l} src={view.src} narrow={narrow} back={() => open({ kind: view.src.kind, id: view.src.id })} openCards={() => openCards()} act={act} />
     rail = null
-  } else if (view.kind === 'atlas' || (narrow && phoneTab === 'atlas')) {
-    main = <AtlasPage l={l} narrow={narrow} openDesk={() => open({ kind: 'desk' })} openTimeline={openTimeline} openTree={openTree} setForm={setForm} />
-    rail = null
   } else if (view.kind === 'course') {
-    main = <CourseView key={view.id} l={l} courseId={view.id} now={nowDate} narrow={narrow} openDesk={() => open({ kind: 'desk' })} openCourses={openCourses} onOpenItem={openCourseItem(course)} setForm={setForm} setConfirm={setConfirm} act={act} />
+    main = <CourseView key={view.id} l={l} courseId={view.id} now={nowDate} narrow={narrow} openDesk={toSubjects} openCourses={() => openSubject(course.subjectId, 'plan')} onOpenItem={openCourseItem(course)} setForm={setForm} setConfirm={setConfirm} act={act} />
     rail = narrow ? null : <CourseRail l={l} course={course} now={nowDate} onOpenItem={openCourseItem(course)} />
-  } else if (view.kind === 'courses' || (narrow && phoneTab === 'courses')) {
+  } else if (view.kind === 'courses') {
     main = <CoursesPage l={l} now={nowDate} narrow={narrow} openDesk={() => open({ kind: 'desk' })} openCourse={openCourse} setForm={setForm} />
     rail = null
   } else if (view.kind === 'analytics' || (narrow && phoneTab === 'analytics')) {
     main = <AnalyticsPage l={l} now={nowDate} narrow={narrow} range={anRange} setRange={setAnRange} onAction={onAttention} openSubject={openSubject} extra={<DeskCharts l={l} now={nowDate} openSubject={openSubject} />} />
     rail = narrow ? null : <AnalyticsRail l={l} now={nowDate} range={anRange} openSubject={openSubject} />
-  } else if (view.kind === 'library' || (narrow && phoneTab === 'library')) {
-    main = <LibraryPage l={l} now={nowDate} narrow={narrow} openSource={openSource} openNote={openNote} openDesk={() => open({ kind: 'desk' })} setForm={setForm} />
-    rail = narrow ? null : <LibraryRail l={l} now={nowDate} openSource={openSource} openNote={openNote} setForm={setForm} />
+  } else if (view.kind === 'library' || view.kind === 'atlas' || (narrow && phoneTab === 'library')) {
+    const lk = view.kind === 'atlas' ? 'atlas' : view.lk ?? 'books'
+    main = (
+      <LibraryHub
+        l={l}
+        now={nowDate}
+        narrow={narrow}
+        kind={lk}
+        setKind={(k) => setSel({ kind: 'library', lk: k })}
+        openSource={openSource}
+        openNote={openNote}
+        openTimeline={openTimeline}
+        openTree={openTree}
+        setForm={setForm}
+      />
+    )
+    rail = narrow || lk !== 'books' ? null : <LibraryRail l={l} now={nowDate} openSource={openSource} openNote={openNote} setForm={setForm} />
   } else if (view.kind === 'subjects' || (narrow && phoneTab === 'subjects')) {
     main = <SubjectsPage l={l} now={nowDate} openSubject={openSubject} setForm={setForm} />
     rail = null
   } else {
-    main = <OverviewPage l={l} now={nowDate} go={go} openSubject={openSubject} openTopic={openTopic} openCourse={openCourse} openSource={openSource} startReview={startReview} onAttention={onAttention} setForm={setForm} act={act} />
+    const fc = focusCourse(l, nowDate)
+    main = (
+      <TodayPage
+        l={l}
+        now={nowDate}
+        narrow={narrow}
+        go={go}
+        openSubject={openSubject}
+        openTopic={openTopic}
+        openCourse={openCourse}
+        openSource={openSource}
+        startReview={startReview}
+        onAttention={onAttention}
+        onOpenItem={fc ? openCourseItem(fc) : () => {}}
+        setForm={setForm}
+        act={act}
+      />
+    )
     rail = null
   }
 
@@ -430,7 +461,7 @@ export function LearningView({ target, learning, now, update }) {
       {form?.type === 'question' && (form.questionId ? (l.questions ?? []).some((q) => q.id === form.questionId) : true) && (
         <QuestionForm key={form.questionId ?? 'new'} l={l} questionId={form.questionId} subjectId={form.subjectId} onClose={() => setForm(null)} act={act} setConfirm={setConfirm} />
       )}
-      {form?.type === 'course' && (form.courseId ? !!courseOf(l, form.courseId) : true) && <CourseForm key={form.courseId ?? 'new'} l={l} courseId={form.courseId} onClose={() => setForm(null)} onSaved={openCourse} act={act} />}
+      {form?.type === 'course' && (form.courseId ? !!courseOf(l, form.courseId) : true) && <CourseForm key={form.courseId ?? 'new'} l={l} courseId={form.courseId} subjectId={form.subjectId} onClose={() => setForm(null)} onSaved={openCourse} act={act} />}
       {(form?.type === 'timeline' || form?.type === 'tree') && (
         <CollectionForm key={form.type} l={l} kind={form.type} itemId={form.timelineId ?? form.treeId} subjectId={form.subjectId ?? (view.kind === 'subject' ? view.id : undefined)} onClose={() => setForm(null)} act={act} onSaved={(id) => (form.type === 'timeline' ? openTimeline(id) : openTree(id))} />
       )}
@@ -494,9 +525,15 @@ export function LearningView({ target, learning, now, update }) {
 
   if (narrow) {
     const top = view.kind === 'desk' || view.kind === phoneTab
+    const front = { cards: 'practice', exams: 'practice', courses: 'subjects' }[view.kind]
     return (
       <div className="view lc-view lc-phone" data-testid="learning-view">
-        {top && <LearningHeader active={phoneTab} narrow hasCourses={hasCourses} timerOn={!!l.timer} onTab={go} setForm={setForm} />}
+        {top && <LearningHeader active={phoneTab} narrow timerOn={!!l.timer} onTab={go} setForm={setForm} />}
+        {front && (
+          <button type="button" className="lc-link lc-cr-back" onClick={() => go(front)}>
+            ‹ {front === 'practice' ? 'Practice' : 'Subjects'}
+          </button>
+        )}
         {timerBar}
         <div className="lc-ph-main">{main}</div>
         {rail && <div className="lc-ph-rail">{rail}</div>}
@@ -507,7 +544,7 @@ export function LearningView({ target, learning, now, update }) {
 
   return (
     <div className="lc-view lc-desk-layout lc-v2" data-testid="learning-view">
-      <LearningHeader active={tabForKind(view.kind)} hasCourses={hasCourses} timerOn={!!l.timer} onTab={go} setForm={setForm} />
+      <LearningHeader active={tabForKind(view.kind)} timerOn={!!l.timer} onTab={go} setForm={setForm} />
       <div className="lc-main">
         {timerBar}
         {main}
@@ -556,48 +593,41 @@ function TimerBar({ l, tick, onOpen, onSubject, act }) {
 
 // ---------- Subject workspace ----------
 
-const SUBJECT_TABS = [
-  ['overview', 'Overview'],
-  ['syllabus', 'Syllabus'],
-  ['objectives', 'Objectives'],
-  ['notes', 'Notes'],
-  ['readings', 'Readings'],
-  ['timelines', 'Timelines'],
-  ['trees', 'Trees'],
-  ['history', 'History'],
-]
+// Step 151: a subject has three tabs (four when it has timelines or family trees). Old tab names from
+// links elsewhere (overview, syllabus, objectives, readings, history, timelines, trees) map onto them.
 
-function SubjectWorkspace({ l, subject: s, tab, setTab, now, openTopic, openNote, openSource, openTimeline, openTree, openDesk, setForm, setConfirm, act }) {
+function SubjectWorkspace({ l, subject: s, tab: rawTab, setTab, now, openTopic, openNote, openSource, openTimeline, openTree, openCourse, onOpenItem, openDesk, setForm, setConfirm, act }) {
   const cat = categoryOf(l, s.categoryId)
   const sum = subjectSummary(l, s.id, now)
   const sessions = l.sessions.filter((x) => x.subjectId === s.id)
+  const plans = (l.courses ?? []).filter((c) => c.subjectId === s.id)
+  const nTl = (l.timelines ?? []).filter((x) => x.subjectId === s.id).length + (l.trees ?? []).filter((x) => x.subjectId === s.id).length
+  const nNotes = notesFor(l, { subjectId: s.id }).length + (l.sources ?? []).filter((x) => x.subjectIds.includes(s.id)).length
+  const tabs = [['topics', 'Topics', sum.topics], ['notes', 'Notes & books', nNotes], ['plan', 'Study plan', plans.length || null], ...(nTl ? [['atlas', 'Timelines & trees', nTl]] : [])]
+  let tab = subjectTab(rawTab)
+  if (!tabs.some(([id]) => id === tab)) tab = 'topics'
   return (
     <div className="lc-ws" data-testid="learning-subject" style={{ '--c': cat?.color }}>
       <div className="lc-crumb">
         <button type="button" className="lc-link" onClick={openDesk}>
-          Learning
+          Subjects
         </button>
         <i>›</i>
         {cat?.name}
-        <i>›</i>
-        {s.name}
       </div>
       <div className="lc-ttl">
         <div>
-          <div className="lc-ttl-code">
-            <span className="lc-sw" aria-hidden="true" /> <span className="lc-code">{s.code}</span>
-          </div>
-          <h1>{s.name}</h1>
+          <h1>
+            <span className="lc-sw" aria-hidden="true" /> {s.name}
+          </h1>
           <div className="lc-meta">
-            <Status s={s.status} /> · {PRIORITY_LABELS[s.priority]} priority · {DIFFICULTY_LABELS[s.difficulty]} · {formatMinutes(sum.minutesAll)} studied
+            <Status s={s.status} /> · {sum.learned} of {sum.topics} topics learning or better · {formatMinutes(sum.minutesAll)} studied
+            {sum.last ? ` · last studied ${shortDate(sum.last)}` : ''}
           </div>
         </div>
         <div className="lc-ttl-btns">
           <button type="button" className="lc-btn" onClick={() => setForm({ type: 'subject', subject: s })}>
             Edit
-          </button>
-          <button type="button" className="lc-btn" onClick={() => setForm({ type: 'topic', subjectId: s.id, openAfter: false })}>
-            ＋ Topic
           </button>
           <button type="button" className="lc-btn" onClick={() => setForm({ type: 'session', subjectId: s.id })}>
             Log session
@@ -610,27 +640,51 @@ function SubjectWorkspace({ l, subject: s, tab, setTab, now, openTopic, openNote
         </div>
       </div>
       <div className="lc-tabs" role="tablist" aria-label="Subject sections">
-        {SUBJECT_TABS.map(([id, label]) => (
+        {tabs.map(([id, label, n]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'is-on' : ''} onClick={() => setTab(id)}>
             {label}
-            {id === 'syllabus' && <small>{sum.topics}</small>}
-            {id === 'objectives' && <small>{sum.objectives}</small>}
-            {id === 'notes' && <small>{notesFor(l, { subjectId: s.id }).length}</small>}
-            {id === 'readings' && <small>{(l.sources ?? []).filter((x) => x.subjectIds.includes(s.id)).length}</small>}
-            {id === 'timelines' && <small>{(l.timelines ?? []).filter((x) => x.subjectId === s.id).length}</small>}
-            {id === 'trees' && <small>{(l.trees ?? []).filter((x) => x.subjectId === s.id).length}</small>}
-            {id === 'history' && <small>{sessions.length}</small>}
+            {n != null && <small>{n}</small>}
           </button>
         ))}
       </div>
-      {tab === 'overview' && <SubjectOverview l={l} s={s} sum={sum} now={now} openTopic={openTopic} setTab={setTab} setForm={setForm} act={act} />}
-      {tab === 'syllabus' && <SubjectSyllabus l={l} s={s} openTopic={openTopic} setForm={setForm} setConfirm={setConfirm} act={act} />}
-      {tab === 'objectives' && <SubjectObjectives l={l} s={s} openTopic={openTopic} act={act} />}
-      {tab === 'notes' && <SubjectNotes l={l} s={s} openNote={openNote} setForm={setForm} />}
-      {tab === 'readings' && <SubjectReadings l={l} s={s} openSource={openSource} setForm={setForm} />}
-      {tab === 'timelines' && <SubjectTimelines l={l} s={s} openTimeline={openTimeline} setForm={setForm} />}
-      {tab === 'trees' && <SubjectTrees l={l} s={s} openTree={openTree} setForm={setForm} />}
-      {tab === 'history' && <SubjectHistory l={l} s={s} sessions={sessions} openTopic={openTopic} setConfirm={setConfirm} act={act} />}
+      {tab === 'topics' && (
+        <>
+          <SubjectSyllabus l={l} s={s} openTopic={openTopic} setForm={setForm} setConfirm={setConfirm} act={act} />
+          {sum.objectives > 0 && <SubjectObjectives l={l} s={s} openTopic={openTopic} act={act} />}
+          <details className="lc-fold" data-testid="learning-subject-history">
+            <summary>
+              Study history <small>{sessions.length} sessions · {formatMinutes(sum.minutesAll)}</small>
+            </summary>
+            <SubjectHistory l={l} s={s} sessions={sessions} openTopic={openTopic} setConfirm={setConfirm} act={act} />
+          </details>
+          {!nTl && (
+            <p className="lc-fa lc-xs">
+              Build a{' '}
+              <button type="button" className="lc-link" onClick={() => setForm({ type: 'timeline', subjectId: s.id })}>
+                timeline
+              </button>{' '}
+              or a{' '}
+              <button type="button" className="lc-link" onClick={() => setForm({ type: 'tree', subjectId: s.id })}>
+                family tree
+              </button>{' '}
+              for this subject.
+            </p>
+          )}
+        </>
+      )}
+      {tab === 'notes' && (
+        <>
+          <SubjectNotes l={l} s={s} openNote={openNote} setForm={setForm} />
+          <SubjectReadings l={l} s={s} openSource={openSource} setForm={setForm} />
+        </>
+      )}
+      {tab === 'plan' && <SubjectPlans l={l} s={s} plans={plans} now={now} openCourse={openCourse} onOpenItem={onOpenItem} setForm={setForm} act={act} />}
+      {tab === 'atlas' && (
+        <>
+          <SubjectTimelines l={l} s={s} openTimeline={openTimeline} setForm={setForm} />
+          <SubjectTrees l={l} s={s} openTree={openTree} setForm={setForm} />
+        </>
+      )}
       <div className="lc-ws-ft">
         <button
           type="button"
@@ -650,6 +704,61 @@ function SubjectWorkspace({ l, subject: s, tab, setTab, now, openTopic, openNote
         </button>
       </div>
     </div>
+  )
+}
+
+/** The subject's study plans: each with its progress and this week's checklist. */
+function SubjectPlans({ l, s, plans, now, openCourse, onOpenItem, setForm, act }) {
+  if (!plans.length)
+    return (
+      <Panel title="Study plan">
+        <p className="lc-empty">No study plan for {s.name} yet. A plan splits the subject into weeks, each with readings, notes, cards and an exam, with target dates.</p>
+        <button type="button" className="lc-btn lc-btn-p" onClick={() => setForm({ type: 'course', subjectId: s.id })} data-testid="learning-new-plan">
+          ＋ Study plan
+        </button>
+      </Panel>
+    )
+  return (
+    <>
+      {plans.map((c) => {
+        const cs = courseSummary(l, c, now)
+        const cur = cs.current
+        return (
+          <Panel
+            key={c.id}
+            title={c.name}
+            right={
+              <button type="button" className="lc-link" onClick={() => openCourse(c.id)}>
+                Whole plan ›
+              </button>
+            }
+            testId="learning-subject-plan"
+          >
+            <div className="lc-fa lc-xs">
+              {c.modules.length} weeks · {cs.pct}% done ({cs.itemsDone} of {cs.itemsTotal}) · {cs.status === 'behind' ? `${cs.behind} days behind` : cs.finished ? 'finished' : 'on schedule'}
+              {cs.estimate?.courseBy ? ` · at your pace you finish around ${shortDate(cs.estimate.courseBy)}` : ''}
+            </div>
+            <div className="lc-oc-bar">
+              <i style={{ width: `${cs.pct}%` }} />
+            </div>
+            {cur && (
+              <div className="lc-plan-cur">
+                <b>{/^week\b/i.test(cur.m.title) ? cur.m.title : `Week ${cur.n} · ${cur.m.title}`}</b>
+                <span className="lc-fa lc-xs">
+                  {cur.m.target ? ` · target ${shortDate(cur.m.target)}` : ''} · {cur.doneCount} of {cur.items.length}
+                </span>
+                {cur.items.map((x) => (
+                  <ItemRow key={x.it.id} course={c} row={cur} x={x} onOpenItem={onOpenItem(c)} onLogScore={(it) => setForm({ type: 'score', courseId: c.id, itemId: it.id })} act={act} />
+                ))}
+              </div>
+            )}
+          </Panel>
+        )
+      })}
+      <button type="button" className="lc-link lc-xs" onClick={() => setForm({ type: 'course', subjectId: s.id })} data-testid="learning-new-plan">
+        ＋ Another study plan
+      </button>
+    </>
   )
 }
 
@@ -684,66 +793,6 @@ function ScopeEditor({ value, onSave }) {
         </button>
       </div>
     </div>
-  )
-}
-
-function SubjectOverview({ l, s, sum, now, openTopic, setTab, setForm, act }) {
-  const groups = syllabusGroups(l, s.id)
-  const weeks = weeklyMinutes(
-    l.sessions.filter((x) => x.subjectId === s.id),
-    now,
-    12,
-  )
-  return (
-    <>
-      <Panel title="Scope">
-        <ScopeEditor value={s.scope} onSave={(text) => act((x) => saveSubjectScope(x, s.id, text))} />
-      </Panel>
-      <div className="lc-cols lc-c2">
-        <Panel title="Mastery by discipline" right={`${sum.learned}/${sum.topics} learning or better`} flush>
-          {sum.topics === 0 ? (
-            <p className="lc-empty">
-              No topics yet.{' '}
-              <button type="button" className="lc-link" onClick={() => setForm({ type: 'topic', subjectId: s.id, openAfter: false })}>
-                ＋ Add the first topic
-              </button>
-            </p>
-          ) : (
-            <table className="lc-tbl lc-tbl-tight">
-              <tbody>
-                {groups.map((g) => {
-                  const c = statusCounts(g.topics)
-                  return (
-                    <tr key={g.id ?? 'other'}>
-                      <td>{g.name}</td>
-                      <td className="r lc-n">{c.total}</td>
-                      <td style={{ width: '45%' }}>
-                        <StatusBar counts={c} />
-                      </td>
-                      <td className="r lc-n">{c.ma}</td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          )}
-        </Panel>
-        <Panel title="Study time · 12 weeks" right={formatMinutes(sum.minutes30) + ' in 30 days'}>
-          <WeekChart weeks={weeks} />
-        </Panel>
-      </div>
-      <Panel
-        title="Syllabus"
-        right={
-          <button type="button" className="lc-link" onClick={() => setTab('syllabus')}>
-            Manage ›
-          </button>
-        }
-        flush
-      >
-        <SyllabusTable l={l} groups={groups} openTopic={openTopic} compact />
-      </Panel>
-    </>
   )
 }
 
@@ -812,8 +861,22 @@ function SubjectSyllabus({ l, s, openTopic, setForm, setConfirm, act }) {
   const groups = syllabusGroups(l, s.id)
   return (
     <>
-      <Panel title="Disciplines" right={`${s.disciplines.length}`} testId="learning-disciplines">
-        <p className="lc-fa lc-xs">Disciplines are the branches of a subject (for Anatomy: gross anatomy, histology, neuroanatomy). Topics are grouped under them.</p>
+      <Panel
+        title="Syllabus"
+        right={
+          <button type="button" className="lc-link" onClick={() => setForm({ type: 'topic', subjectId: s.id, openAfter: false })}>
+            ＋ Topic
+          </button>
+        }
+        flush
+      >
+        <SyllabusTable l={l} groups={groups} openTopic={openTopic} onAddTo={(disciplineId) => setForm({ type: 'topic', subjectId: s.id, disciplineId, openAfter: false })} />
+      </Panel>
+      <details className="lc-fold" data-testid="learning-disciplines">
+        <summary>
+          Sections <small>{s.disciplines.length ? `${s.disciplines.length} · topics are grouped under them` : 'optional: group topics under headings'}</small>
+        </summary>
+        <p className="lc-fa lc-xs">Sections are the branches of a subject (for Anatomy: gross anatomy, histology, neuroanatomy). Topics are grouped under them.</p>
         <ul className="lc-disc">
           {s.disciplines.map((d, i) => (
             <li key={d.id}>
@@ -872,23 +935,12 @@ function SubjectSyllabus({ l, s, openTopic, setForm, setConfirm, act }) {
             setNewDisc('')
           }}
         >
-          <input className="lc-inp" value={newDisc} onChange={(e) => setNewDisc(e.target.value)} placeholder="New discipline, e.g. Histology" aria-label="New discipline" />
+          <input className="lc-inp" value={newDisc} onChange={(e) => setNewDisc(e.target.value)} placeholder="New section, e.g. Histology" aria-label="New discipline" />
           <button type="submit" className="lc-btn">
             Add
           </button>
         </form>
-      </Panel>
-      <Panel
-        title="Syllabus"
-        right={
-          <button type="button" className="lc-link" onClick={() => setForm({ type: 'topic', subjectId: s.id, openAfter: false })}>
-            ＋ Topic
-          </button>
-        }
-        flush
-      >
-        <SyllabusTable l={l} groups={groups} openTopic={openTopic} onAddTo={(disciplineId) => setForm({ type: 'topic', subjectId: s.id, disciplineId, openAfter: false })} />
-      </Panel>
+      </details>
     </>
   )
 }
@@ -1004,42 +1056,22 @@ function SubjectHistory({ l, s, sessions, openTopic, setConfirm, act }) {
   )
 }
 
-function SubjectRail({ l, subject: s, now }) {
-  const cat = categoryOf(l, s.categoryId)
+function SubjectRail({ l, subject: s, now, act }) {
   const sum = subjectSummary(l, s.id, now)
-  const c = sum.counts
   return (
     <>
-      <RailSection title="Details">
-        <dl className="lc-dl">
-          <dt>Code</dt>
-          <dd className="lc-code">{s.code}</dd>
-          <dt>Category</dt>
-          <dd>{cat?.name}</dd>
-          <dt>Started</dt>
-          <dd>{longDate(s.startDate)}</dd>
-          <dt>Completed</dt>
-          <dd>{longDate(s.doneDate)}</dd>
-          <dt>Last session</dt>
-          <dd>{longDate(sum.last)}</dd>
-          <dt>Next topic</dt>
-          <dd>{sum.next ? sum.next.name : '—'}</dd>
-        </dl>
+      <RailSection title="About" testId="learning-subject-about">
+        <ScopeEditor value={s.scope} onSave={(text) => act((x) => saveSubjectScope(x, s.id, text))} />
+        <p className="lc-fa lc-xs">
+          {s.startDate ? `Started ${longDate(s.startDate)}` : 'Not started'}
+          {s.doneDate ? ` · completed ${longDate(s.doneDate)}` : ''}
+        </p>
       </RailSection>
-      <RailSection title="Topic status">
-        <StatusBar counts={c} />
-        <dl className="lc-dl lc-dl-n">
-          {STATUSES.map((st) => (
-            <FragmentPair key={st} label={<Status s={st} />} value={c[st]} />
-          ))}
-        </dl>
+      <RailSection title="Up next">
+        <p className="lc-xs">{sum.next ? sum.next.name : 'Every topic is underway.'}</p>
       </RailSection>
-      <RailSection title="Resources">
-        {s.resources.length === 0 ? (
-          <p className="lc-fa lc-xs">Add textbooks, websites or lecture links in Edit.</p>
-        ) : (
-          <ResourceList list={s.resources} />
-        )}
+      <RailSection title="Links">
+        {s.resources.length === 0 ? <p className="lc-fa lc-xs">Add websites or lecture links in Edit.</p> : <ResourceList list={s.resources} />}
       </RailSection>
       {s.notes && (
         <RailSection title="Notes">
