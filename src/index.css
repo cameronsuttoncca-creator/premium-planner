@@ -33239,3 +33239,218 @@ button.bl-tick:hover {
 .bl-side .bl-chart .chart-plot {
   height: 110px;
 }
+
+/* ---------- Step 159: Paychecks PC1 (computer): table + one open, side column ---------- */
+.pay-page .pay-head2 {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 12px 0 14px;
+}
+.pay-head-eyebrow {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold-text, #8a6a2f);
+}
+.pay-head2 h1 {
+  margin: 0;
+  font-family: var(--font-serif, var(--d-serif));
+  font-size: 36px;
+  font-weight: 500;
+  line-height: 1.1;
+}
+.pay-head2 .pay-head-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pay-month-name {
+  min-width: 120px;
+  text-align: center;
+  font-weight: 600;
+}
+.pay-page .pay-strip-months {
+  margin: 0 0 14px;
+}
+.pay-page .pay-strip-months button {
+  border-radius: 6px;
+}
+.pay-page .pay-strip {
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  border-top: 1px solid var(--line, #e5ded0);
+  border-bottom: 1px solid var(--line, #e5ded0);
+  border-radius: 0;
+  color: inherit;
+  margin-bottom: 18px;
+}
+.pay-page .pay-strip-big {
+  font-family: var(--font-serif, var(--d-serif));
+}
+.pay-desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.pay-desk-side {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+.pay-desk h2 {
+  margin: 0;
+  font-family: var(--font-serif, var(--d-serif));
+  font-size: 20px;
+  font-weight: 500;
+}
+.pay-table-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.pay-table-head .muted {
+  font-size: 12.5px;
+}
+.pay-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.pay-table th,
+.pay-table td {
+  padding: 9px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--line, #e5ded0);
+  vertical-align: middle;
+}
+.pay-table thead th {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted, #6b6b6b);
+}
+.pay-table .num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.pay-table td.num small {
+  display: block;
+  font-size: 11.5px;
+}
+.pay-table tr.is-open {
+  background: var(--cream-2, #f3eee3);
+}
+.pay-row-open {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.pay-row-open:hover,
+.pay-row-open:focus-visible {
+  text-decoration: underline;
+}
+.pay-table-bar {
+  width: 32%;
+}
+.pay-table-bar .pay-bar {
+  margin: 0;
+}
+.pay-open {
+  margin-top: 14px;
+}
+.pay-open .pay-card {
+  box-shadow: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+.pay-needs ul {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pay-needs p {
+  margin: 0 0 6px;
+}
+.pay-needs > p.muted {
+  margin-top: 8px;
+}
+.pay-desk-side .pay-dist {
+  margin: 0;
+}
+.pay-desk-side .pay-dist-barcol {
+  display: none;
+}
+.pay-desk-side .pay-foot {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+@media (max-width: 1100px) {
+  .pay-desk {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.pay-page .pay-strip-label {
+  color: var(--gold-text, #8a6a2f);
+}
+.pay-page .pay-strip-big {
+  color: var(--navy, #14213d);
+}
+.pay-page .pay-strip-sub {
+  color: var(--muted, #6b6b6b);
+}
+.pay-page .pay-strip-months {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pay-page .pay-strip-months button {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 5px 12px;
+  min-height: 0;
+}
+.pay-page .pay-strip-months button b,
+.pay-page .pay-strip-months button span {
+  display: inline;
+  font-size: 13px;
+}
+.pay-desk {
+  grid-template-columns: minmax(0, 1.5fr) minmax(340px, 1fr);
+}
+.pay-desk-side .pay-dist-table td,
+.pay-desk-side .pay-dist-table tfoot td {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.pay-desk-side .pay-dist-table {
+  width: 100%;
+  table-layout: auto;
+}
+.pay-desk-side .pay-dist-table th,
+.pay-desk-side .pay-dist-table td {
+  padding-left: 6px;
+  padding-right: 6px;
+}

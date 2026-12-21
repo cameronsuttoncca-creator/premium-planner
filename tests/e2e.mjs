@@ -6048,21 +6048,35 @@ await step('Other Financials: the Dashboard card shows net worth, total debt, de
 
 await step('Paychecks (Step 85): read from the Paycheck Log, distribution accounts from the Savings Tracker, edit a line, add a line, refresh asks first, Dashboard next payday', async () => {
   await goTo('Paychecks')
-  await page.getByRole('heading', { name: 'Paychecks', level: 1 }).waitFor()
-  const cards = page.getByTestId('pay-card')
+  await page.getByTestId('pay-headline').waitFor() // Step 159: the title says what's still to come
+  // Step 159 (PC1): one row per paycheck; clicking a row opens its lines (the paycheck card) below the table.
+  const rows = page.getByTestId('pay-desk-row')
+  const card = async (i) => {
+    await rows.nth(i).getByRole('button').click()
+    return page.getByTestId('pay-card')
+  }
   // Read this month from the Income Tracker's Paycheck Log (the button shows when nothing is stored yet).
   if (await page.getByTestId('pay-empty').count()) await page.getByTestId('pay-empty').getByRole('button').click()
-  await cards.first().waitFor()
-  assert.equal(await cards.count(), 3)
-  const card = (i) => cards.nth(i)
-  assert.match(await card(0).textContent(), /Paycheck 1Received.*\$520\.00planned \$500\.00 · \+\$20\.00/)
-  assert.match(await card(1).textContent(), /Paycheck 2Next/)
-  assert.match(await card(2).textContent(), /Paycheck 3Expected/)
+  await rows.first().waitFor()
+  assert.equal(await rows.count(), 3)
+  assert.equal(await page.getByTestId('pay-card').count(), 1, 'one paycheck open at a time')
+  assert.match(await rows.nth(0).textContent(), /Paycheck 1.*Received.*\$520\.00\+\$20\.00/)
+  assert.match(await (await card(0)).textContent(), /Paycheck 1Received.*\$520\.00planned \$500\.00 · \+\$20\.00/)
+  assert.match(await (await card(1)).textContent(), /Paycheck 2Next/)
+  assert.match(await (await card(2)).textContent(), /Paycheck 3Expected/)
   const strip = await page.getByTestId('pay-strip').textContent()
   assert.match(strip, /Came in so far\$520\.001 of 3 paychecks · \$20\.00 more than planned/)
   assert.match(strip, /Still to come\$1,100\.002 paychecks/)
   assert.match(strip, /To savings\$620\.00bills \$750\.00 · loans \$250\.00/)
-  assert.match(await card(2).getByTestId('pay-line').nth(1).textContent(), /Test Fundextra\$250\.00/)
+  assert.equal(await page.getByTestId('pay-headline').textContent(), '$1,100 still to come this month')
+  assert.match(await page.getByTestId('pay-needs').textContent(), /^Every dollar has a job/)
+  // The side column (needs a job, distribution accounts) sits beside the table.
+  {
+    const t = await page.getByTestId('pay-table').boundingBox()
+    const n = await page.getByTestId('pay-needs').boundingBox()
+    assert.ok(n.x > t.x + t.width - 1, 'side column to the right of the table')
+  }
+  assert.match(await (await card(2)).getByTestId('pay-line').nth(1).textContent(), /Test Fundextra\$250\.00/)
   assert.match(await page.getByTestId('pay-source').textContent(), /^As in your spreadsheet/)
   // Distribution accounts: this month's planned vs actual from the Savings Tracker.
   assert.deepEqual(
@@ -6095,15 +6109,15 @@ await step('Paychecks (Step 85): read from the Paycheck Log, distribution accoun
     await page.setViewportSize({ width: 1280, height: 820 })
   }
   // Edit a line: the card now has money not assigned, and the month counts as yours.
-  await card(2).getByTestId('pay-line').nth(1).click()
+  await (await card(2)).getByTestId('pay-line').nth(1).click()
   const lineForm = page.getByTestId('pay-line-form')
   await lineForm.getByLabel('Amount').fill('200')
   await lineForm.getByRole('button', { name: 'Save' }).click()
   await lineForm.waitFor({ state: 'detached' })
-  assert.equal(await card(2).getByTestId('pay-left').textContent(), '$50.00 not assigned yet')
+  assert.equal(await (await card(2)).getByTestId('pay-left').textContent(), '$50.00 not assigned yet')
   assert.match(await page.getByTestId('pay-source').textContent(), /^Edited in the app/)
   // Batch 2: give the leftover a job. First time asks for a rule; percentages must add up to 100%.
-  await card(2).getByTestId('pay-leftover').click()
+  await (await card(2)).getByTestId('pay-leftover').click()
   const lp = page.getByTestId('pay-leftover-panel')
   const rf = lp.getByTestId('pay-rule-form')
   await rf.getByRole('radio', { name: 'Split by percentages' }).click()
@@ -6119,16 +6133,16 @@ await step('Paychecks (Step 85): read from the Paycheck Log, distribution accoun
   await page.screenshot({ path: `${OUT}/139-leftover.png` })
   await lp.getByRole('button', { name: 'Add this line' }).click()
   await lp.waitFor({ state: 'detached' })
-  assert.equal(await card(2).getByTestId('pay-left').textContent(), '✓ Every dollar has a job')
-  assert.equal(await card(2).getByTestId('pay-leftover').count(), 0)
+  assert.equal(await (await card(2)).getByTestId('pay-left').textContent(), '✓ Every dollar has a job')
+  assert.equal(await (await card(2)).getByTestId('pay-leftover').count(), 0)
   assert.equal((await stored()).paychecks.leftoverRule.to, 'Test Fund')
   // Take the suggested line off again so the rest of this check starts from $50 not assigned.
-  await card(2).getByTestId('pay-line').last().click()
+  await (await card(2)).getByTestId('pay-line').last().click()
   await lineForm.getByRole('button', { name: 'Delete' }).click()
   await lineForm.waitFor({ state: 'detached' })
-  assert.equal(await card(2).getByTestId('pay-left').textContent(), '$50.00 not assigned yet')
+  assert.equal(await (await card(2)).getByTestId('pay-left').textContent(), '$50.00 not assigned yet')
   // Add a line: every dollar has a job again. A name and amount are needed.
-  await card(2).getByRole('button', { name: '+ Add a line' }).click()
+  await (await card(2)).getByRole('button', { name: '+ Add a line' }).click()
   await lineForm.getByRole('button', { name: 'Add line' }).click()
   await lineForm.getByText('Please say where this money goes.').waitFor()
   await lineForm.getByLabel('Goes to').fill('Test Gym')
@@ -6136,15 +6150,15 @@ await step('Paychecks (Step 85): read from the Paycheck Log, distribution accoun
   await lineForm.getByRole('radio', { name: 'Other' }).click()
   await lineForm.getByRole('button', { name: 'Add line' }).click()
   await lineForm.waitFor({ state: 'detached' })
-  assert.equal(await card(2).getByTestId('pay-left').textContent(), '✓ Every dollar has a job')
+  assert.equal(await (await card(2)).getByTestId('pay-left').textContent(), '✓ Every dollar has a job')
   // Mark Paycheck 2 as arrived.
-  await card(1).getByRole('button', { name: 'Edit Paycheck 2 amount and date' }).click()
+  await (await card(1)).getByRole('button', { name: 'Edit Paycheck 2 amount and date' }).click()
   const checkForm = page.getByTestId('pay-check-form')
   await checkForm.getByLabel(/Amount that came in/).fill('510')
   await checkForm.getByRole('button', { name: 'Save' }).click()
   await checkForm.waitFor({ state: 'detached' })
-  assert.match(await card(1).textContent(), /Paycheck 2Received/)
-  assert.match(await card(2).textContent(), /Paycheck 3Next/)
+  assert.match(await (await card(1)).textContent(), /Paycheck 2Received/)
+  assert.match(await (await card(2)).textContent(), /Paycheck 3Next/)
   await page.screenshot({ path: `${OUT}/85-paychecks.png` })
   const saved = (await stored()).paychecks.months
   const key = `${payY}-${String(payM).padStart(2, '0')}`
@@ -6153,18 +6167,18 @@ await step('Paychecks (Step 85): read from the Paycheck Log, distribution accoun
   await goTo('Wealth overview')
   const pay = page.getByTestId('overview-coming-row').filter({ hasText: '+$600.00' }).or(page.getByTestId('overview-need').filter({ hasText: 'not in yet' })).first()
   await pay.getByRole('button').click()
-  await page.getByRole('heading', { name: 'Paychecks', level: 1 }).waitFor()
+  await page.getByTestId('pay-headline').waitFor() // Step 159: the title says what's still to come
   // Refresh asks before replacing your edits; Cancel keeps them, Replace brings the spreadsheet's back.
   await page.getByRole('button', { name: 'Refresh from spreadsheet' }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('heading', { name: 'Replace your edits?' }).waitFor()
   await dialog.getByRole('button', { name: 'Cancel' }).click()
-  assert.equal(await card(2).getByTestId('pay-line').count(), 3)
+  assert.equal(await (await card(2)).getByTestId('pay-line').count(), 3)
   await page.getByRole('button', { name: 'Refresh from spreadsheet' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Replace' }).click()
   await page.getByTestId('pay-source').getByText(/^As in your spreadsheet/).waitFor()
-  assert.equal(await card(2).getByTestId('pay-line').count(), 2)
-  assert.match(await card(1).textContent(), /Paycheck 2Next/)
+  assert.equal(await (await card(2)).getByTestId('pay-line').count(), 2)
+  assert.match(await (await card(1)).textContent(), /Paycheck 2Next/)
   // Other months: nothing stored yet.
   await page.getByRole('button', { name: 'Next month' }).click()
   await page.getByTestId('pay-empty').waitFor()
@@ -6173,7 +6187,7 @@ await step('Paychecks (Step 85): read from the Paycheck Log, distribution accoun
   if (sameYear) await page.getByTestId('pay-dist').waitFor() // the test tracker has amounts every month
   else assert.match(await page.getByTestId('pay-dist-missing').textContent(), /only show for the months of \d{4}/)
   await page.getByRole('button', { name: 'Previous month' }).click()
-  await cards.first().waitFor()
+  await rows.first().waitFor()
   assert.equal(await page.getByTestId('pay-dist-missing').count(), 0)
 
   // Step 114: with money kept in the app, actual comes from Moved transactions with a To account.
@@ -6219,7 +6233,7 @@ await step('Paychecks (Step 85): read from the Paycheck Log, distribution accoun
 
 await step('Paychecks (Step 130): a month ahead is planned from your weekly pay, like your last paycheck or copying last month, and can be removed', async () => {
   await goTo('Paychecks')
-  await page.getByRole('heading', { name: 'Paychecks', level: 1 }).waitFor()
+  await page.getByTestId('pay-headline').waitFor() // Step 159: the title says what's still to come
   const months = page.getByTestId('pay-months').getByRole('button')
   assert.equal(await months.count(), 7)
   await months.nth(1).click()
@@ -6230,12 +6244,14 @@ await step('Paychecks (Step 130): a month ahead is planned from your weekly pay,
   const n = Number(days[1])
   assert.ok(n === 4 || n === 5)
   await empty.getByRole('button', { name: /like your last paycheck$/ }).click()
-  const cards = page.getByTestId('pay-card')
+  const cards = page.getByTestId('pay-desk-row') // Step 159: a row per paycheck
   await cards.first().waitFor()
   assert.equal(await cards.count(), n)
-  assert.match(await cards.nth(0).textContent(), /Paycheck 1Next/)
-  assert.match(await cards.nth(1).textContent(), /Paycheck 2Planned/)
-  assert.ok((await cards.nth(1).getByTestId('pay-line').count()) > 0, 'lines copied from the last paycheck')
+  assert.match(await cards.nth(0).textContent(), /Paycheck 1.*Next/)
+  assert.match(await cards.nth(1).textContent(), /Paycheck 2.*Planned/)
+  await cards.nth(1).getByRole('button').click()
+  assert.match(await page.getByTestId('pay-card').textContent(), /Paycheck 2Planned/)
+  assert.ok((await page.getByTestId('pay-card').getByTestId('pay-line').count()) > 0, 'lines copied from the last paycheck')
   assert.match(await months.nth(1).textContent(), new RegExp(`· ${n}$`))
   assert.match(await page.getByTestId('pay-source').textContent(), /^Planned ahead in the app/)
   const key = Object.keys((await stored()).paychecks.months).sort().at(-1)
