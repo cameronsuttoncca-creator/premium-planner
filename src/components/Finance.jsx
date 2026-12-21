@@ -53,9 +53,9 @@ const TABS = [
 
 // Step 160 (D188, NW1): on a computer, Accounts and Net worth are their own page, "Net worth & accounts"
 // (page="networth"). Step 161 (SG1): Savings and Goals are "Savings & goals" (page="savings").
-// Step 162 (DB1): Debt is its own page (page="debt").
+// Step 162 (DB1): Debt is its own page (page="debt"); Step 163 (IN1): Investments (page="investments").
 // Other Financials keeps its other tabs until each one gets its own page.
-const DESK_PAGE = { accounts: 'networth', netWorth: 'networth', savings: 'savings', goals: 'savings', debt: 'debt' }
+const DESK_PAGE = { accounts: 'networth', netWorth: 'networth', savings: 'savings', goals: 'savings', debt: 'debt', investments: 'investments' }
 const DESK_MOVED = Object.keys(DESK_PAGE)
 
 export function FinanceView({ budget, sheets, now, startTab, onOpenBudget, accountActions = null, planActions = null, page = null, onOpenPage = null }) {
@@ -100,7 +100,8 @@ export function FinanceView({ budget, sheets, now, startTab, onOpenBudget, accou
       ‹ Other Financials
     </button>
   )
-  const tabs = hasData && !narrow && (
+  // Step 163: once every tab has its own page on a computer, only Overview is left, so no tab group is needed.
+  const tabs = hasData && !narrow && TABS.some((t) => t.id !== 'overview' && !DESK_MOVED.includes(t.id)) && (
     <div className="bl-tabs of-tabs" role="group" aria-label="Show">
       {TABS.filter((t) => !DESK_MOVED.includes(t.id)).map((t) => (
         <button key={t.id} type="button" className={`bl-tab ${tab === t.id ? 'is-on' : ''}`} aria-pressed={tab === t.id} onClick={() => setTab(t.id)}>
@@ -114,11 +115,11 @@ export function FinanceView({ budget, sheets, now, startTab, onOpenBudget, accou
     <div className={`view finance-view bl-view of-view ${narrow ? '' : 'is-wide is-desk'}`}>
       {page === 'networth' && !narrow ? (
         <NetWorthHead accounts={accounts} netWorth={budget.netWorth} budget={budget} today={today} accountActions={accountActions} updated={updated} refresh={refresh} />
-      ) : (page === 'savings' || page === 'debt') && !narrow ? null : page ? (
+      ) : (page === 'savings' || page === 'debt' || page === 'investments') && !narrow ? null : page ? (
         <header className="view-header">
           <div>
             <p className="eyebrow">{formatLongDate(now)}</p>
-            <h1>{{ savings: 'Savings & goals', debt: 'Debt' }[page] ?? 'Net worth & accounts'}</h1>
+            <h1>{{ savings: 'Savings & goals', debt: 'Debt', investments: 'Investments' }[page] ?? 'Net worth & accounts'}</h1>
             <p className="subtitle" data-testid="finance-updated">
               {updated}
             </p>
@@ -182,6 +183,12 @@ export function FinanceView({ budget, sheets, now, startTab, onOpenBudget, accou
             </button>
           )}
         </section>
+      ) : page === 'investments' ? (
+        narrow ? (
+          <InvestmentsTab investments={budget.investments} actions={planActions} />
+        ) : (
+          <InvestmentsPage investments={budget.investments} actions={planActions} today={today} updated={updated} refresh={refresh} />
+        )
       ) : page === 'debt' ? (
         narrow ? (
           <DebtTab debt={budget.debt} today={today} plans={planActions && budget.moneyPlans} actions={planActions} />
@@ -1961,6 +1968,186 @@ function InvestmentsTab({ investments, actions = null }) {
           </ul>
         )}
       </section>
+    </div>
+  )
+}
+
+// ---------- Investments (Step 163, IN1): the computer page ----------
+
+function InvestmentsPage({ investments, actions, today, updated, refresh }) {
+  const { rows, total, added } = investmentRows(investments, today)
+  const [editing, setEditing] = useState(null) // an account row
+  const [holding, setHolding] = useState(null) // { row, holding }
+  const latest = rows.reduce((best, r) => (r.daysSince != null && (best == null || r.daysSince < best.daysSince) ? r : best), null)
+  const stale = rows.filter((r) => r.stale).length
+  const holdingsCount = rows.reduce((n, r) => n + r.holdings.length, 0)
+  const sign = (n) => `${n < 0 ? '−' : '+'}${whole(Math.abs(n))}`
+  return (
+    <div data-testid="investments-tab">
+      <header className="nw-head">
+        <div>
+          <p className="nw-eyebrow">Wealth · Investments</p>
+          <h1 data-testid="in-headline">{investments ? `${whole(total)} invested` : 'Investments'}</h1>
+          <span className="nw-updated" data-testid="finance-updated">
+            {updated}
+          </span>
+        </div>
+        <div className="nw-head-right">{refresh}</div>
+      </header>
+      {!investments ? (
+        <Missing what="investment" />
+      ) : (
+        <>
+          <section className="nw-strip" data-testid="in-strip" aria-label="Investments at a glance">
+            <div>
+              <span className="nw-label">Invested</span>
+              <b data-testid="stat-investments">{money(total)}</b>
+              <small>
+                {rows.length} {rows.length === 1 ? 'account' : 'accounts'}
+              </small>
+            </div>
+            <div>
+              <span className="nw-label">Added this year</span>
+              <b data-testid="stat-investments-added">{added == null ? '—' : sign(added)}</b>
+              <small>{actions ? 'balances from your check-in' : 'balances you type in'}</small>
+            </div>
+            <div>
+              <span className="nw-label">Holdings</span>
+              <b>{holdingsCount}</b>
+              <small>funds and stocks listed</small>
+            </div>
+            <div>
+              <span className="nw-label">Last updated</span>
+              <b data-testid="in-last">{latest?.updated ?? '—'}</b>
+              <small className={stale ? 'of-inv-stale' : undefined}>{stale ? `${stale} not updated for a while` : rows.length > 1 ? 'all accounts up to date' : 'up to date'}</small>
+            </div>
+          </section>
+          <div className="nw-grid">
+            <div className="nw-main">
+              <section className="bl-card" aria-labelledby="in-table-title">
+                <h2 className="nw-card-title" id="in-table-title">
+                  Accounts and holdings
+                </h2>
+                {rows.length === 0 ? (
+                  <p className="bl-muted">{actions ? 'No investment accounts yet. Add one on Net worth & accounts.' : 'No investment accounts listed yet.'}</p>
+                ) : (
+                  <table className="sg-table in-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Account / holding</th>
+                        <th scope="col" className="num">
+                          Shares
+                        </th>
+                        <th scope="col" className="num">
+                          Added this year
+                        </th>
+                        <th scope="col" className="num">
+                          Balance
+                        </th>
+                        <th scope="col" className="num">
+                          Share
+                        </th>
+                      </tr>
+                    </thead>
+                    {rows.map((r, i) => (
+                      <tbody key={r.name} className="in-group">
+                        <tr className="in-account" data-testid="investment-row">
+                          <th scope="row">
+                            <span className="in-acc-name">
+                              <i className={`of-inv-key is-c${i % INVEST_COLORS}`} aria-hidden="true" />
+                              {actions ? (
+                                <button type="button" className="sg-name" onClick={() => setEditing(r)} aria-label={`Put in this year for ${r.name}`}>
+                                  {r.name}
+                                </button>
+                              ) : (
+                                <span className="sg-name">{r.name}</span>
+                              )}
+                            </span>
+                            <small className="sg-detail">
+                              {[r.institution, r.type].filter(Boolean).join(' · ')}
+                              {r.updated && (
+                                <span className={r.stale ? 'of-inv-stale' : undefined}>
+                                  {r.institution || r.type ? ' · ' : ''}updated {r.updated}
+                                </span>
+                              )}
+                            </small>
+                            {r.notes && <small className="sg-detail">{r.notes}</small>}
+                          </th>
+                          <td />
+                          <td className="num">{r.contributions != null ? sign(r.contributions) : '—'}</td>
+                          <td className="num">
+                            <b>{money(r.balance)}</b>
+                          </td>
+                          <td className="num sg-muted">{r.share != null ? `${r.share}%` : ''}</td>
+                        </tr>
+                        {r.holdings.map((h) => (
+                          <tr key={h.id ?? `${h.ticker}-${h.name}`} className="in-holding" data-testid="holding">
+                            <th scope="row">
+                              {actions ? (
+                                <button type="button" className="sg-name in-ticker" onClick={() => setHolding({ row: r, holding: h })} aria-label={`Change ${h.ticker || h.name}`}>
+                                  {h.ticker || '—'}
+                                </button>
+                              ) : (
+                                <b className="in-ticker">{h.ticker || '—'}</b>
+                              )}{' '}
+                              <span className="sg-muted">{h.name || ''}</span>
+                            </th>
+                            <td className="num">{h.shares != null ? formatShares(h.shares) : '—'}</td>
+                            <td colSpan={3} />
+                          </tr>
+                        ))}
+                        {actions && (
+                          <tr className="in-holding in-add">
+                            <td colSpan={5}>
+                              <button type="button" className="text-button" onClick={() => setHolding({ row: r, holding: null })} aria-label={`Add holding to ${r.name}`}>
+                                ＋ Holding
+                              </button>
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    ))}
+                  </table>
+                )}
+                <p className="sg-detail in-note">Balances come from {actions ? 'your check-ins' : 'your spreadsheet'}; no live prices.</p>
+              </section>
+            </div>
+            <div className="nw-side">
+              {rows.length > 0 && total > 0 && (
+                <section className="bl-card" aria-labelledby="in-mix-title" data-testid="in-mix">
+                  <h2 className="nw-card-title" id="in-mix-title">
+                    Mix
+                  </h2>
+                  <span className="of-inv-bar" aria-hidden="true">
+                    {rows.map((r, i) => (r.balance > 0 ? <span key={r.name} className={`is-c${i % INVEST_COLORS}`} style={{ flexGrow: r.balance }} /> : null))}
+                  </span>
+                  <ul className="sg-acc-list">
+                    {rows.map((r, i) => (
+                      <li key={r.name}>
+                        <span className="in-acc-name">
+                          <i className={`of-inv-key is-c${i % INVEST_COLORS}`} aria-hidden="true" />
+                          {r.name}
+                        </span>
+                        <span>{r.share != null ? `${r.share}%` : '—'}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+      {editing && <InvestForm account={editing} onSave={(f) => actions.setInvestDetails(editing.id, f)} onClose={() => setEditing(null)} />}
+      {holding && (
+        <HoldingForm
+          holding={holding.holding}
+          accountName={holding.row.name}
+          onSave={(f) => actions.saveHolding(holding.holding?.id ?? null, { ...f, accountId: holding.row.id })}
+          onDelete={() => actions.deleteHolding(holding.holding.id)}
+          onClose={() => setHolding(null)}
+        />
+      )}
     </div>
   )
 }

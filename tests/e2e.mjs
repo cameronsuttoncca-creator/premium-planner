@@ -3544,6 +3544,7 @@ const financeTab = async (name, testId) => {
   } else if (name === 'Accounts' || name === 'Net worth') await nav('Net worth & accounts') // Step 160: their own page on a computer
   else if (name === 'Savings' || name === 'Goals') await nav('Savings & goals') // Step 161
   else if (name === 'Debt') await nav('Debt') // Step 162
+  else if (name === 'Investments') await nav('Investments') // Step 163
   else {
     if (!(await page.getByRole('group', { name: 'Show', exact: true }).count())) await nav('Other Financials') // coming from Net worth & accounts
     await page.getByRole('group', { name: 'Show', exact: true }).getByRole('button', { name, exact: true }).click()
@@ -4607,7 +4608,7 @@ await step('Financial Calendar: shows your Google calendars (read-only) next to 
 await step('Other Financials (Step 57): linking the spreadsheet also read the other tabs; the Overview shows first', async () => {
   await goFinance()
   await page.getByTestId('overview-tab').waitFor()
-  assert.equal(await page.getByRole('group', { name: 'Show' }).locator('[aria-pressed="true"]').textContent(), 'Overview')
+  assert.equal(await page.getByRole('group', { name: 'Show' }).count(), 0, 'every other tab has its own page on a computer (Step 163)')
   assert.match(await page.getByTestId('overview-net-worth').textContent(), /^Net worthDetails-\$1,000\.00\+\$500\.00 at the last month-endOwn\$4,000Owe\$5,000Debt to assets125%/)
   assert.match(await page.getByTestId('overview-cash').textContent(), /\$1,500\.00in 2 accountsTest Checking\$500Test Savings\$1,000/)
   assert.match(await page.getByTestId('overview-card').textContent(), /Test Rewards Card\$100.*Credit limit\$5,000Available\$4,900Used2%Rewards.*\$7\.50/)
@@ -4788,33 +4789,25 @@ await step('Savings & goals: the savings accounts (Step 81) are just the account
   await page.screenshot({ path: `${OUT}/61-savings.png`, fullPage: true })
 })
 
-await step('Other Financials: the Investments tab is an accordion: a row per account that opens to show its holdings', async () => {
+await step('Investments (Step 163, IN1): its own page: figures, one table of accounts with their holdings, and the mix', async () => {
   await financeTab('Investments', 'investments-tab')
+  assert.equal(await page.getByTestId('in-headline').textContent(), '$1,301 invested')
   assert.equal(await page.getByTestId('stat-investments').textContent(), '$1,300.75')
-  assert.equal(await page.getByTestId('stat-investments-added').textContent(), '+$300 added this year · balances you type in')
+  assert.equal(await page.getByTestId('stat-investments-added').textContent(), '+$300')
   const rows = page.getByTestId('investment-row')
   assert.equal(await rows.count(), 2)
-  const brokerage = rows.filter({ hasText: 'Test Brokerage' })
   const ira = rows.filter({ hasText: 'Test IRA' })
-  // Every account starts folded; tap one to open it.
-  assert.equal(await ira.getByRole('button').getAttribute('aria-expanded'), 'false')
-  assert.equal(await brokerage.getByRole('button').getAttribute('aria-expanded'), 'false')
-  assert.equal(await page.getByTestId('investment-panel').count(), 0)
-  await ira.getByRole('button').click()
-  assert.match(await ira.getByRole('button').textContent(), /Test IRATest Broker · updated 11\/02\/202692\.3%\$1,200\.25/)
+  assert.match(await ira.textContent(), /^Test IRATest Broker · Roth IRA · updated 11\/02\/2026Max out yearly\+\$300\$1,200\.2592\.3%$/)
   // A balance not updated for more than 14 days is marked.
   assert.equal(await ira.locator('.of-inv-stale').textContent(), ' · updated 11/02/2026')
-  const panel = ira.getByTestId('investment-panel')
-  assert.equal(await panel.locator('.of-inv-facts').textContent(), 'TypeRoth IRAAdded this year+$300.00NotesMax out yearly')
-  assert.deepEqual(await panel.getByTestId('holding').allTextContents(), ['BBBMade-up World Fund12.5', 'CCCMade-up Stock Fund3.25'])
-  // Opening another row keeps the first open; clicking again closes it.
-  await brokerage.getByRole('button').click()
-  assert.deepEqual(await brokerage.getByTestId('holding').allTextContents(), ['AAAMade-up Bond Fund0.15'])
-  assert.equal(await brokerage.locator('.of-inv-facts').textContent(), 'TypeTaxable BrokerageAdded this year—Notes—')
-  assert.equal(await ira.getByTestId('investment-panel').count(), 1)
+  // Every holding is listed under its account (no folding on a computer).
+  const holdings = await page.getByTestId('holding').allTextContents()
+  assert.deepEqual([...holdings].sort(), ['AAA Made-up Bond Fund0.15', 'BBB Made-up World Fund12.5', 'CCC Made-up Stock Fund3.25'])
+  assert.equal(await page.getByTestId('in-mix').locator('li').count(), 2)
+  const table = await page.getByTestId('investment-row').first().boundingBox()
+  const mix = await page.getByTestId('in-mix').boundingBox()
+  assert.ok(mix.x > table.x + table.width - 2, 'mix to the right of the table')
   await page.screenshot({ path: `${OUT}/67-investments.png`, fullPage: true })
-  await brokerage.getByRole('button').click()
-  assert.equal(await brokerage.getByTestId('investment-panel').count(), 0)
 })
 
 await step('Which card? (Step 100): a cheat sheet of the best card per purchase, with rates you can check and change', async () => {
@@ -5467,9 +5460,7 @@ await step('Goals, debt and investments (Step 104): on App, goals follow account
 
     // Investments: add a holding to Test Roth.
     await financeTab('Investments', 'investments-tab')
-    assert.equal(await page.getByTestId('investment-panel').count(), 0, 'every account starts folded')
-    await page.getByTestId('investment-row').filter({ hasText: 'Test Roth' }).getByRole('button').first().click()
-    await page.getByTestId('investment-panel').getByRole('button', { name: '＋ Add holding' }).click()
+    await page.getByRole('button', { name: 'Add holding to Test Roth' }).click()
     const hf = page.getByTestId('holding-form')
     await hf.getByLabel('Ticker').fill('tstx')
     await hf.getByLabel('Shares').fill('3')
@@ -7070,7 +7061,7 @@ await step('Wealth overview (Step 155 OV1): navy band, then Needs you · Coming 
   await nav('Wealth overview')
   await page.getByTestId('overview-band').waitFor()
   assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Where you stand')
-  assert.deepEqual(await page.locator('.section-tabs .section-tab').allTextContents(), ['Overview', 'Budget', 'Transactions', 'Bills', 'Paychecks', 'Net worth', 'Savings', 'Debt', 'Card Guide', 'Calendar', 'Other Financials', 'Report'])
+  assert.deepEqual(await page.locator('.section-tabs .section-tab').allTextContents(), ['Overview', 'Budget', 'Transactions', 'Bills', 'Paychecks', 'Net worth', 'Savings', 'Debt', 'Investments', 'Card Guide', 'Calendar', 'Other Financials', 'Report'])
   const box = (name) => page.getByRole('region', { name, exact: true }).boundingBox()
   const band = await page.getByTestId('overview-band').boundingBox()
   const [needs, coming, flow, have, goals] = await Promise.all(['Needs you', 'Coming up', 'Cash flow', 'What you have and owe', 'Savings goals'].map(box))

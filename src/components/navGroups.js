@@ -24,6 +24,7 @@ export const GROUPS = [
       { id: 'networth', label: 'Net worth & accounts', Icon: TrendIcon }, // Step 160 (NW1)
       { id: 'savings', label: 'Savings & goals', Icon: TargetIcon }, // Step 161 (SG1)
       { id: 'debt', label: 'Debt', Icon: FlagIcon }, // Step 162 (DB1)
+      { id: 'investments', label: 'Investments', Icon: TrendIcon }, // Step 163 (IN1)
       { id: 'whichcard', label: 'Card Guide', Icon: CardIcon },
       { id: 'fincal', label: 'Financial Calendar', Icon: MoneyCalendarIcon },
       { id: 'finance', label: 'Other Financials', Icon: TrendIcon },

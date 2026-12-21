@@ -239,8 +239,8 @@ export default function App() {
     // "finance:goals" opens Other Financials on its Goals tab; plain "finance" opens it on Accounts.
     const [id, tab, ref] = target.split(':')
     // Step 160: on a computer, Accounts and Net worth live on the "Net worth & accounts" page.
-    // Step 161: and Savings and Goals on "Savings & goals"; Step 162: Debt on its own page.
-    const deskPage = id === 'finance' && wideScreen() ? { accounts: 'networth', netWorth: 'networth', savings: 'savings', goals: 'savings', debt: 'debt' }[tab] : null
+    // Step 161: and Savings and Goals on "Savings & goals"; Step 162: Debt and Step 163: Investments on their own pages.
+    const deskPage = id === 'finance' && wideScreen() ? { accounts: 'networth', netWorth: 'networth', savings: 'savings', goals: 'savings', debt: 'debt', investments: 'investments' }[tab] : null
     const nextView = deskPage ?? (id === 'finance' || id === 'learning' || id === 'settings' ? id : target)
     if (id === 'settings') setSettingsSection(tab ? { id: tab, n: Date.now() } : null)
     // Step 110: "learning:topic:<id>" opens the Learning center on that topic (from Search or Home).
@@ -794,6 +794,17 @@ export default function App() {
               sheets={sheets}
               now={now}
               page="debt"
+              onOpenBudget={() => setView('budget')}
+              accountActions={appMoney ? { add: planner.addAccount, edit: planner.editAccount, close: planner.closeAccount, checkIn: planner.checkInBalances } : null}
+              planActions={appMoney ? planner.moneyPlans : null}
+            />
+          )}
+          {shownView === 'investments' && (
+            <FinanceView
+              budget={moneyBudget}
+              sheets={sheets}
+              now={now}
+              page="investments"
               onOpenBudget={() => setView('budget')}
               accountActions={appMoney ? { add: planner.addAccount, edit: planner.editAccount, close: planner.closeAccount, checkIn: planner.checkInBalances } : null}
               planActions={appMoney ? planner.moneyPlans : null}

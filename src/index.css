@@ -33783,3 +33783,50 @@ button.sg-name:hover {
 .nw-side .of-payoff-bars span.is-after {
   background: var(--gold, #b08d57);
 }
+
+/* ---------- Step 163 (IN1): Investments page (computer) ---------- */
+.in-table tbody.in-group tr th,
+.in-table tbody.in-group tr td {
+  border-bottom: 0;
+}
+.in-table tbody.in-group {
+  border-bottom: 1px solid var(--line, #e5ded0);
+}
+.in-table tbody.in-group:last-of-type {
+  border-bottom: 0;
+}
+.in-acc-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.in-holding th,
+.in-holding td {
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
+  font-size: 13px;
+}
+.in-holding th {
+  padding-left: 26px !important;
+  font-weight: 400;
+}
+.in-ticker {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.in-add td {
+  padding-left: 26px !important;
+  padding-bottom: 10px !important;
+}
+.in-note {
+  margin-top: 10px;
+}
+[data-testid='in-mix'] .of-inv-bar {
+  margin: 4px 0 10px;
+}
+[data-testid='investments-tab'] .is-c0 { background: var(--d-dark); }
+[data-testid='investments-tab'] .is-c1 { background: var(--d-gold); }
+[data-testid='investments-tab'] .is-c2 { background: color-mix(in srgb, var(--d-dark) 72%, #fff); }
+[data-testid='investments-tab'] .is-c3 { background: var(--d-pos); }
+[data-testid='investments-tab'] .is-c4 { background: color-mix(in srgb, var(--d-gold) 55%, #fff); }
+[data-testid='investments-tab'] .is-c5 { background: color-mix(in srgb, var(--d-pos) 55%, #fff); }
