@@ -3840,10 +3840,12 @@ await step('Budget (computer): envelopes, bills & fixed costs with a linked bill
   await page.screenshot({ path: `${OUT}/43b-financial-calendar.png` })
   await goBudget()
   // Header links: Year, then back to the month.
+  // Step 168: on a computer, Budget's Year link opens the Report's Year side.
   await headLink('Year').click()
-  await page.locator('[data-testid="budget-year"], [data-testid="budget-year-empty"]').first().waitFor()
+  await page.locator('[data-testid="year-summary"], [data-testid="year-empty"]').first().waitFor()
   assert.equal(await monthPicker().count(), 0, 'no month picker in the Year view')
-  await backToMonth()
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Month' }).click()
+  await goBudget()
   // Put the plan back for the Dashboard check.
   await editPlan()
   await planned('Insurance').fill('')
@@ -5559,7 +5561,7 @@ await step('Monthly Report on App (Step 105): worked out from transactions, a ch
     await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Year' }).click()
     await page.getByTestId('report-headline').filter({ hasText: new RegExp(`^(${thisMonthKey.slice(0, 4)}: you|Year summary: ${thisMonthKey.slice(0, 4)})`) }).waitFor()
     await page.getByTestId('year-chart').waitFor()
-    assert.match(await page.getByTestId('year-source').textContent(), /^Worked out from your transactions\./)
+    assert.match(await page.getByTestId('year-from').textContent(), /^Worked out from your transactions\./)
     await page.screenshot({ path: `${OUT}/105b-report-year.png` })
     await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Month' }).click()
 
@@ -5850,37 +5852,21 @@ await step('Monthly Report: the Year view (Step 64) shows four cards, income and
   await page.getByTestId('report-headline').filter({ hasText: /^March: you kept/ }).waitFor()
 })
 
-await step('Budget: the Year view (Step 55) shows what was kept, a tile per month, where it went and where it came from', async () => {
+await step('Budget: the Year view (Steps 55, 168) now lives in the Report: a tile per month and where the money came from', async () => {
   await goBudget()
   await headLink('Year').click()
-  await page.getByTestId('budget-year').waitFor()
+  // Step 168: Budget's Year link opens the Report's Year side, which now holds Budget's month tiles and income sources.
+  assert.equal(await page.getByTestId('report-headline').filter({ hasText: /^2027: / }).textContent(), '2027: you kept $105')
   assert.equal(await monthPicker().count(), 0, 'no month picker in the Year view')
-  // The hero: kept so far, from the spreadsheet's YTD totals, with last year from the Annual Financial Summary.
-  const hero = page.getByTestId('year-hero')
-  assert.match(await hero.textContent(), /^Kept in 2027 so far/)
-  assert.equal(await page.getByTestId('year-kept').textContent(), '$105')
-  assert.equal(await page.getByTestId('year-kept-sub').textContent(), 'of $3,005 earned · $2,900 spent')
-  assert.deepEqual(await page.getByTestId('year-facts').locator('> div').allTextContents(), [
-    '3.5%Savings rate',
-    '+$605More kept than 2026',
-    '$967Average month\'s spending',
-    'FebBest month · +$205',
-  ])
-  // The running total: Jan +200, Feb +405, Mar 105 (March went over).
-  const chart = page.getByTestId('year-chart')
-  // Step 82: a bar per month for what was kept (green above the line, red below), with a plain summary.
-  assert.equal(await chart.getByRole('img').getAttribute('aria-label'), 'What you kept each month: Jan +$200, Feb +$205, Mar −$300.')
-  assert.equal(await chart.getByTestId('year-kept-bar').count(), 12)
-  assert.equal(await chart.locator('.by-kept-bar.is-neg').count(), 1)
-  assert.equal(await page.getByTestId('year-kept-say').textContent(), 'Every month but March ended with money left over. Best: Feb, +$205.')
+  assert.equal(await page.getByTestId('year-months-note').textContent(), '$967 spent in an average month · +$605 more kept than 2026 · click a month to open it on Budget')
   // A tile for every month: kept, overspent, or nothing yet.
   const tiles = page.getByTestId('year-month')
   assert.equal(await tiles.count(), 12)
   assert.deepEqual((await tiles.evaluateAll((els) => els.map((e) => e.dataset.state))).slice(0, 4), ['kept', 'kept', 'over', 'empty'])
   assert.match(await tiles.nth(2).textContent(), /^MarOverspent−\$300\$900 in\$1,200 out$/)
   assert.equal(await tiles.nth(3).textContent(), 'AprNothing yet')
-  // Where it went: biggest first, with the change from last year.
-  assert.deepEqual(await page.getByTestId('year-category').allTextContents(), ['Rent$1,500Same as 2026', 'Snacks$1,400▲ 40% vs 2026'])
+  // Where it went is the Report's own table (checked in the Report's Year step).
+  assert.equal(await page.getByTestId('year-categories').count(), 0)
   // Where the money came from: each source, and against the projection.
   assert.deepEqual(await page.getByTestId('year-source').allTextContents(), ['Paycheck$3,000', 'Interest$5'])
   assert.equal(await page.getByTestId('year-projected').textContent(), 'Projected $3,000 · $5 ahead')

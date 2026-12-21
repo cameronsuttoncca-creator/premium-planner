@@ -364,3 +364,33 @@ function PhoneYear({ y, soFar, onOpenMonth }) {
     </div>
   )
 }
+
+/**
+ * Step 168: Budget's Year view moved into the Report (computer). The month tiles, with the average month
+ * and the change from last year, as one card; clicking a month opens it on the Budget page.
+ */
+export function YearMonthsCard({ budget, now, onOpenMonth }) {
+  const y = yearSummary(budget, now)
+  if (!y) return null
+  return (
+    <section className="bl-card rp-by-months" aria-label="Each month" data-testid="year-months-card">
+      <h2 className="rp-card-title">Each month</h2>
+      <p className="by-note" data-testid="year-months-note">
+        {[
+          y.avgSpending != null && `${whole(y.avgSpending)} spent in an average month`,
+          y.keptVsLast != null && `${signed(y.keptVsLast)} ${y.keptVsLast >= 0 ? 'more' : 'less'} kept than ${y.year - 1}`,
+          onOpenMonth && 'click a month to open it on Budget',
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </p>
+      <MonthTiles months={y.months} onOpenMonth={onOpenMonth} />
+    </section>
+  )
+}
+
+/** Step 168: where the year's money came from, for the Report's Year side. */
+export function YearSourcesCard({ budget, now }) {
+  const y = yearSummary(budget, now)
+  return y?.sources ? <IncomeSources sources={y.sources} /> : null
+}

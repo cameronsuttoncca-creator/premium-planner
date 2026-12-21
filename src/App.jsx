@@ -235,6 +235,9 @@ export default function App() {
   const [learningTarget, setLearningTarget] = useState(null)
   const [financeTab, setFinanceTab] = useState(null) // the Other Financials tab a Dashboard link asked for
   const [settingsSection, setSettingsSection] = useState(null) // Step 120: "settings:devices" opens that section
+  // Step 168: the Report remembers Month or Year (Budget's Year link opens Year); a Report month tile opens that Budget month.
+  const [reportSpan, setReportSpan] = useState('month')
+  const [budgetJump, setBudgetJump] = useState(null)
   const selectView = (target) => {
     // "finance:goals" opens Other Financials on its Goals tab; plain "finance" opens it on Accounts.
     const [id, tab, ref] = target.split(':')
@@ -249,6 +252,8 @@ export default function App() {
     if (id === 'finance') setFinanceTab(tab ?? null)
     if (id === 'planner') setPlannerDate(null) // the sidebar always opens the Planner on this month
     if (id === 'notes') setNoteToOpen(null)
+    setBudgetJump(null)
+    setReportSpan('month') // the menu always opens the Report on Month; only Budget's Year link opens Year
     // Step 122: leaving the results page empties the search box (and remembers the search).
     if (shownView === 'search' && nextView !== 'search' && query) {
       rememberSearch(query)
@@ -738,6 +743,12 @@ export default function App() {
           )}
           {shownView === 'budget' && (
             <BudgetView
+              key={budgetJump ?? 'now'}
+              initialMonth={budgetJump ?? undefined}
+              onOpenYear={wideScreen() ? () => {
+                setReportSpan('year')
+                setView('report')
+              } : undefined}
               budget={data.budget}
               bills={data.bills}
               now={now}
@@ -823,6 +834,13 @@ export default function App() {
               appBudget={sheets.appMode ? data.budget : null}
               sheetOff={Boolean(data.settings.sheetOffAt)}
               today={today}
+              budget={data.budget}
+              span={reportSpan}
+              onSpan={setReportSpan}
+              onOpenBudgetMonth={(key) => {
+                setBudgetJump(key)
+                setView('budget')
+              }}
             />
           )}
           {shownView === 'completed' && (

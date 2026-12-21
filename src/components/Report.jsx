@@ -12,6 +12,7 @@ import { monthScoreboard, phoneYear, yearFigures, yearMonths } from '../lib/repo
 import { addMonths } from '../lib/budget'
 import { appAnnual, appReport, compareWithSheet, copiedReportMonth, longMonth, startMonth } from '../lib/appReport'
 import { YearBars } from './YearBars'
+import { YearMonthsCard, YearSourcesCard } from './BudgetYear'
 import { Modal } from './Modal'
 
 const whole = (n) => formatMoney(n, { whole: true }).replace('-', '−')
@@ -62,8 +63,11 @@ export function ReportTable({ section }) {
   )
 }
 
-export function ReportView({ report: sheetReport, annual: sheetAnnual, sheets, now, onOpenBudget, appBudget = null, today = '', sheetOff = false }) {
-  const [span, setSpan] = useState('month') // 'month' or 'year'
+export function ReportView({ report: sheetReport, annual: sheetAnnual, sheets, now, onOpenBudget, appBudget = null, today = '', sheetOff = false, budget = null, span: spanProp, onSpan, onOpenBudgetMonth }) {
+  // 'month' or 'year'. Step 168: the app can hold the choice, so Budget's Year link opens the Year side.
+  const [ownSpan, setOwnSpan] = useState('month')
+  const span = spanProp ?? ownSpan
+  const setSpan = onSpan ?? setOwnSpan
   // Step 105: when money is kept in the app, the report is worked out from transactions, for a month
   // you pick with the arrows (it opens on the month of the copied spreadsheet report, so they can be checked).
   const [month, setMonth] = useState(() => (appBudget ? startMonth(appBudget, today) : null))
@@ -110,6 +114,9 @@ export function ReportView({ report: sheetReport, annual: sheetAnnual, sheets, n
         sheets={sheets}
         updated={updated}
         onOpenBudget={onOpenBudget}
+        budget={budget}
+        now={now}
+        onOpenBudgetMonth={onOpenBudgetMonth}
       />
     )
 
@@ -691,7 +698,7 @@ function KeptLine({ months }) {
  * (the Expense summary folds into them); Budget and income on the left; Worth knowing, the kept line and
  * the savings figures on the right. The Year switch shows the year the same way.
  */
-function DeskReport({ span, setSpan, app, month, step, thisMonth, report, annual, board, sheets, updated, onOpenBudget, setMonth }) {
+function DeskReport({ span, setSpan, app, month, step, thisMonth, report, annual, board, sheets, updated, onOpenBudget, setMonth, budget, now, onOpenBudgetMonth }) {
   const year = span === 'year'
   const net = board?.figures.find((f) => f.key === 'net')
   const yf = year && annual ? yearFigures(annual) : null
@@ -774,7 +781,7 @@ function DeskReport({ span, setSpan, app, month, step, thisMonth, report, annual
       )}
 
       {year ? (
-        <DeskYear annual={annual} connected={sheets.connected} onOpenBudget={onOpenBudget} appYear={app ? month.slice(0, 4) : null} />
+        <DeskYear annual={annual} connected={sheets.connected} onOpenBudget={onOpenBudget} appYear={app ? month.slice(0, 4) : null} budget={budget} now={now} onOpenBudgetMonth={onOpenBudgetMonth} />
       ) : !report && app ? (
         <section className="card finance-empty" data-testid="report-empty">
           <h3 className="card-title">Nothing in {longMonth(month)} yet</h3>
@@ -877,8 +884,10 @@ function MonthStrip({ figures }) {
 }
 
 /** Step 167: the computer Year: four figures, month by month, In short and Biggest costs, then the tables. */
-function DeskYear({ annual, connected, onOpenBudget, appYear }) {
+function DeskYear({ annual, connected, onOpenBudget, appYear, budget, now, onOpenBudgetMonth }) {
   if (!annual) return <YearSummary annual={annual} connected={connected} onOpenBudget={onOpenBudget} appYear={appYear} />
+  // Budget's Year view (Step 168) reads the spreadsheet's trackers, so it shows only for that year.
+  const fromBudget = budget && !appYear
   const f = yearFigures(annual)
   const y = phoneYear(annual)
   const months = yearMonths(annual)
@@ -916,6 +925,7 @@ function DeskYear({ annual, connected, onOpenBudget, appYear }) {
             <h2 className="rp-card-title">Month by month</h2>
             <YearBars months={months} height={300} />
           </section>
+          {fromBudget && <YearMonthsCard budget={budget} now={now} onOpenMonth={onOpenBudgetMonth} />}
           {tables.map((t) => (
             <section key={t.title} className="bl-card report-section" aria-label={t.title} data-testid="year-section">
               <h2 className="rp-card-title">{t.title}</h2>
@@ -948,6 +958,7 @@ function DeskYear({ annual, connected, onOpenBudget, appYear }) {
               </ul>
             </section>
           )}
+          {fromBudget && <YearSourcesCard budget={budget} now={now} />}
           {annual.snapshot.length > 0 && (
             <section className="bl-card report-section rp-snapshot" aria-label="Wealth snapshot" data-testid="year-snapshot">
               <h2 className="rp-card-title">Wealth snapshot</h2>
@@ -963,7 +974,7 @@ function DeskYear({ annual, connected, onOpenBudget, appYear }) {
           )}
         </div>
       </div>
-      <p className="field-hint" data-testid="year-source">
+      <p className="field-hint" data-testid="year-from">
         {appYear
           ? `Worked out from your transactions.${annual.copied?.length ? ' Paler months were copied from your spreadsheet.' : ''}`
           : "So far this year, from your spreadsheet's Annual Financial Summary."}

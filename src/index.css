@@ -34057,3 +34057,33 @@ button.sg-name:hover {
 .rp-desk [data-testid='year-summary'] > .field-hint {
   margin-top: 16px;
 }
+
+/* Step 168: Budget's Year view inside the Report: the month tiles and where the money came from */
+.rp-desk {
+  --d-dark: var(--sidebar);
+  --d-gold: var(--gold, #d4b06a);
+  --d-gold-text: var(--gold-text, #d4b06a);
+  --d-serif: var(--font-serif, var(--font));
+  --d-pos: var(--success);
+  --d-neg: var(--danger);
+  --d-track: var(--surface-2);
+  --by-income: var(--series-income);
+  --by-spending: var(--series-spending);
+}
+:root[data-look='wealth'] .rp-desk {
+  --d-neg: #9b2c2c;
+  --d-track: #ece5d6;
+}
+.rp-by-months .by-note {
+  margin: -4px 0 12px;
+  color: var(--muted, #6b6b6b);
+  font-size: 13px;
+}
+.rp-desk .by-sources {
+  border-radius: 10px;
+  padding: 20px;
+}
+.rp-desk .by-sources > h2 {
+  font-family: var(--font-serif, var(--d-serif));
+  font-weight: 500;
+}
