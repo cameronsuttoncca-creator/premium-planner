@@ -89,6 +89,8 @@ export function LearningView({ target, learning, now, update }) {
                 ? { kind: 'course', id: target.id }
                 : target?.kind === 'analytics'
                   ? { kind: 'analytics' }
+                  : ['subjects', 'library', 'practice'].includes(target?.kind)
+                    ? { kind: target.kind } // Step 154: links from the Home Learning room
                   : target?.kind === 'timeline' || target?.kind === 'tree'
                     ? { kind: target.kind, id: target.id }
                     : { kind: 'desk' }

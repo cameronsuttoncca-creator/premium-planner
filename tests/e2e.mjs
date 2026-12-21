@@ -93,11 +93,12 @@ await page.goto(URL)
 
 await step('App opens on the Dashboard (Planner & Life) with a greeting; the Financial Dashboard is first under Money', async () => {
   await page.getByRole('heading', { level: 1 }).waitFor()
-  // Step 67: the app opens on the new Dashboard, at the top of the sidebar, with six panels.
+  // Step 154: the app opens on Home: five rooms (Wealth, Planner, Life, Savings, Learning) and the next 7 days.
   assert.match(await page.getByRole('heading', { level: 1 }).textContent(), /^Good (morning|afternoon|evening)\.$/)
   assert.equal(await page.locator('.topnav-nav > .nav-item.is-active').textContent(), 'Home')
   assert.equal(await page.getByRole('navigation', { name: 'Main' }).locator('.nav-item').first().textContent(), 'Home')
-  assert.deepEqual(await page.getByTestId('life-panel').locator('h2').allTextContents(), ['Tasks', 'Habits', 'Health', 'Important dates', 'Travel', 'Projects'])
+  assert.deepEqual(await page.locator('.hr-room').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label'))), ['Wealth', 'Planner', 'Life', 'Savings', 'Learning'])
+  assert.equal(await page.getByTestId('home-day').count(), 7, 'the next 7 days')
   assert.equal(await page.getByTestId('life-hero-line').textContent(), 'No tasks due today')
   assert.equal(await page.getByRole('button', { name: 'Edit Dashboard' }).count(), 0, 'every panel shows on a computer')
   await page.screenshot({ path: `${OUT}/01-empty-dashboard.png` })
@@ -430,7 +431,9 @@ async function phoneMoney() {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('heading', { name: 'Financial Dashboard', level: 1 }).waitFor()
 }
-const lifePanel = (name) => page.getByTestId('life-panel').filter({ has: page.getByRole('heading', { name, exact: true, level: 2 }) })
+// Step 154: the old panels are now parts of the Home rooms (Tasks, Habits and Projects in Planner; Travel, Health and Important dates in Life).
+const lifePanel = (name) => page.locator(`[data-home-part="${name}"]`)
+const homeRoom = (name) => page.getByRole('region', { name, exact: true })
 const goDashboard = () => nav('Dashboard')
 const deskAgain = () => page.setViewportSize({ width: 1280, height: 820 })
 const section = (name) => page.locator('.task-section', { has: page.getByRole('heading', { name: new RegExp(`^${name}`) }) })
@@ -1262,7 +1265,7 @@ await step('Dashboard: opens first, with greeting, overdue alert and today\'s ta
 })
 
 await step('Dashboard: ticking a task in the Tasks panel works and updates the numbers', async () => {
-  const week = page.getByTestId('life-stat-week').locator('dd')
+  const week = page.getByTestId('life-stat-week').locator('b')
   const before = Number(await week.textContent())
   await lifePanel('Tasks').getByRole('button', { name: 'Mark "Run 2 miles" as done' }).click()
   assert.equal(Number(await week.textContent()), before + 1)
@@ -1276,9 +1279,9 @@ await step('Dashboard: ticking a task in the Tasks panel works and updates the n
 })
 
 await step('Dashboard: the week in numbers (done, day streak, next trip)', async () => {
-  assert.equal(await page.getByTestId('life-stat-week').locator('dd').textContent(), '2')
-  assert.equal(await page.getByTestId('life-stat-streak').locator('dd').textContent(), '2')
-  assert.equal(await page.getByTestId('life-stat-trip').locator('dd').textContent(), '—')
+  assert.equal(await page.getByTestId('life-stat-week').locator('b').textContent(), '2')
+  assert.equal(await page.getByTestId('life-stat-streak').locator('b').textContent(), '2')
+  assert.equal(await page.getByTestId('life-stat-trip').textContent(), 'No trip planned')
 })
 
 await step('Dashboard: the Money line, what is waiting on others, and projects', async () => {
@@ -1297,11 +1300,33 @@ await step('Dashboard: a project opens its page; the Money line opens Bills; pan
   await page.getByTestId('life-money').click()
   await page.getByRole('heading', { name: 'Bills', level: 1 }).waitFor()
   await goDashboard()
-  await lifePanel('Tasks').getByRole('button', { name: 'Today' }).click()
+  await homeRoom('Planner').getByRole('navigation', { name: 'Planner pages' }).getByRole('button', { name: 'Today', exact: true }).click()
   assert.match(await page.locator('.nav-item.is-active').textContent(), /^Today/)
   await goDashboard()
-  await lifePanel('Important dates').getByRole('button', { name: 'All dates' }).click()
+  await homeRoom('Planner').getByRole('navigation', { name: 'Planner pages' }).getByRole('button', { name: 'Dates', exact: true }).click()
   await page.getByRole('heading', { name: 'Important Dates', level: 1 }).waitFor()
+})
+
+await step('Home: rooms open their pages, and the next 7 days lists what is coming', async () => {
+  await goDashboard()
+  // Each room's Open button goes to its main page.
+  await page.getByRole('button', { name: 'Open Planner' }).click()
+  assert.match(await page.locator('.nav-item.is-active').first().textContent(), /^Today/)
+  await goDashboard()
+  await page.getByRole('button', { name: 'Open Life' }).click()
+  await page.getByRole('heading', { name: 'Travel', level: 1 }).waitFor()
+  await goDashboard()
+  await homeRoom('Wealth').getByRole('navigation', { name: 'Wealth pages' }).getByRole('button', { name: 'Bills', exact: true }).click()
+  await page.getByRole('heading', { name: 'Bills', level: 1 }).waitFor()
+  await goDashboard()
+  // The strip starts today; tasks due today are listed under it, and a day opens in the Planner.
+  const days = page.getByTestId('home-day')
+  assert.equal(await days.count(), 7)
+  assert.match(await days.first().locator('.hr-day-head').textContent(), /^Today \d+$/)
+  assert.ok((await days.first().locator('.hr-day-item').count()) >= 1, 'today has something on it')
+  await days.nth(1).locator('.hr-day-head').click()
+  await page.locator('.section-tab.is-active', { hasText: /^Planner$/ }).waitFor()
+  await goDashboard()
 })
 
 // ---------- Search & category filter ----------
@@ -1788,7 +1813,7 @@ await step('Dashboard: Habits panel with quick +1; routines count in the greetin
   assert.match(await run.textContent(), /2 of 3/)
   assert.match(await page.getByTestId('life-hero-line').textContent(), /1 routine to finish/)
   await panel.screenshot({ path: `${OUT}/30-dashboard-habits.png` })
-  await panel.getByRole('button', { name: 'Habits', exact: true }).click()
+  await homeRoom('Planner').getByRole('navigation', { name: 'Planner pages' }).getByRole('button', { name: 'Habits', exact: true }).click()
   await page.getByRole('heading', { name: 'Habits & Routines', level: 1 }).waitFor()
   await nav('Today')
   assert.equal(await page.getByText('Make bed').count(), 0)
@@ -3473,7 +3498,7 @@ await step('Import travel: a preview, then trips, bucket list goals and places a
   // The Dashboard shows the next trip.
   await goDashboard()
   assert.match(await lifePanel('Travel').textContent(), /Test Mountain Trip.*WhenIn 10 days.*Budget\$300 of \$500.*Travel goals1 of 1 done/)
-  assert.equal(await page.getByTestId('life-stat-trip').locator('dd').textContent(), '10 days')
+  assert.equal(await page.getByTestId('life-stat-trip').textContent(), 'In 10 days')
   // Saved after a reload, and the page fits a phone.
   await page.reload()
   await goTravel()

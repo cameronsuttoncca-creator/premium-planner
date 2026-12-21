@@ -31614,3 +31614,487 @@ circle.lc-sc-ring { fill: var(--surface); stroke: var(--gold, #b08d57); stroke-w
     display: none;
   }
 }
+
+/* ---------- Step 154: the computer Home as "rooms" (design D186) ---------- */
+.home-rooms {
+  --hr-gap: 18px;
+}
+.hr-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 20px;
+}
+.hr-date,
+.hr-eyebrow {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold-text, var(--text-muted));
+}
+.hr-head h1 {
+  margin: 6px 0 0;
+  font-family: var(--font-serif, var(--font));
+  font-size: 44px;
+  font-weight: 500;
+  line-height: 1.05;
+  color: var(--text);
+}
+.hr-head-side {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  text-align: right;
+}
+.hr-brief {
+  margin: 0;
+  max-width: 460px;
+  color: var(--text-muted);
+  font-size: 13.5px;
+}
+.hr-add {
+  flex: none;
+}
+.hr-notices {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.hr-notices .ld-balances {
+  margin: 0;
+}
+.hr-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas:
+    'wealth planner life'
+    'wealth savings learning';
+  gap: var(--hr-gap);
+  align-items: stretch;
+}
+.hr-wealth {
+  grid-area: wealth;
+}
+[data-testid='home-room-planner'] {
+  grid-area: planner;
+}
+[data-testid='home-room-life'] {
+  grid-area: life;
+}
+[data-testid='home-room-savings'] {
+  grid-area: savings;
+}
+[data-testid='home-room-learning'] {
+  grid-area: learning;
+}
+.hr-room {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 20px 22px 16px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+.hr-room.is-dark {
+  border-color: transparent;
+  background: var(--d-dark, #14213d);
+  color: #f3ecdc;
+  --text: #f3ecdc;
+  --text-muted: #b9c1d3;
+  --text-faint: #9aa5bd;
+  --border: rgba(243, 236, 220, 0.14);
+  --gold-text: #d2b27a;
+}
+.hr-room-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.hr-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--gold-text, var(--text-muted));
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.hr-open:hover {
+  text-decoration: underline;
+}
+.hr-room-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.hr-figure {
+  margin: 2px 0 0;
+  font-family: var(--font-serif, var(--font));
+  font-size: 46px;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: lining-nums;
+}
+.hr-figure-caption {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.hr-figure-caption .is-up {
+  color: #8fd3a6;
+}
+.hr-figure-caption .is-down {
+  color: #f0a6a0;
+}
+.hr-spark {
+  display: block;
+  width: 100%;
+  height: 76px;
+  margin: 4px 0 2px;
+}
+.hr-spark-line {
+  fill: none;
+  stroke: var(--gold, #b08d57);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.hr-spark-fill {
+  fill: rgba(176, 141, 87, 0.16);
+}
+.hr-trio {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: start;
+  gap: 4px 34px;
+  margin: 4px 0;
+}
+.hr-trio dt {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.hr-trio dd {
+  margin: 2px 0 0;
+  font-family: var(--font-serif, var(--font));
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1.05;
+}
+.hr-trio .is-gold {
+  color: var(--gold-text);
+}
+.hr-trio .is-neg {
+  color: #f0a6a0;
+}
+.hr-headline {
+  margin: 0;
+  font-family: var(--font-serif, var(--font));
+  font-size: 30px;
+  font-weight: 500;
+  line-height: 1.1;
+  color: var(--text);
+}
+.hr-headline-rest {
+  font-size: 22px;
+  color: var(--text-muted);
+}
+.hr-sub {
+  margin: -4px 0 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.hr-sub b {
+  font-weight: 650;
+  color: var(--text);
+}
+.hr-part {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hr-part + .hr-part {
+  margin-top: 6px;
+}
+.hr-part-title {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+}
+.hr-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hr-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  padding: 5px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13.5px;
+}
+.hr-list > .hr-muted {
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+}
+.hr-row-button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.hr-row-button:hover .hr-row-label {
+  text-decoration: underline;
+}
+.hr-row-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+button.hr-row-label {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+button.hr-row-label:hover {
+  text-decoration: underline;
+}
+.hr-row-value {
+  flex: none;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.hr-row-value.is-neg {
+  color: var(--danger);
+}
+.hr-room.is-dark .hr-row-value.is-neg {
+  color: #f0a6a0;
+}
+.hr-row-value.is-pos {
+  color: var(--success);
+}
+.hr-row-value.is-gold {
+  color: var(--gold-text);
+  font-weight: 600;
+}
+.hr-dim {
+  color: var(--text-faint);
+}
+.hr-muted,
+.hr-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.hr-room.is-dark .text-button {
+  color: var(--gold-text);
+}
+.hr-foot {
+  margin: 2px 0 0;
+  color: var(--text-faint);
+  font-size: 12px;
+}
+.hr-goal {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.hr-bar {
+  flex-basis: 100%;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--border);
+  overflow: hidden;
+}
+.hr-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+}
+.hr-line-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 0 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.hr-line-link strong {
+  color: var(--gold-text);
+  font-weight: 650;
+}
+.hr-line-link:hover {
+  color: var(--text);
+}
+.hr-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.hr-pages button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-faint);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.hr-pages button:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+.hr-room .ld-alert {
+  align-self: flex-start;
+}
+.hr-week {
+  margin-top: var(--hr-gap);
+  padding: 18px 22px 20px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+.hr-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.hr-day {
+  min-width: 0;
+  padding: 2px 12px 4px;
+  border-left: 1px solid var(--border);
+}
+.hr-day.is-today {
+  border-left: 2px solid var(--gold);
+}
+.hr-day-head {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.hr-day.is-today .hr-day-head {
+  color: var(--gold-text);
+}
+.hr-day-head:hover {
+  text-decoration: underline;
+}
+.hr-day ul {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.hr-day-item {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  padding: 0 0 0 8px;
+  border: 0;
+  border-left: 2px solid var(--border-strong, var(--border));
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.35;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.hr-day-item:hover {
+  text-decoration: underline;
+}
+.hr-day-item.is-bill {
+  border-left-color: var(--accent);
+}
+.hr-day-item.is-payday {
+  border-left-color: var(--success);
+}
+.hr-day-item.is-date,
+.hr-day-item.is-trip {
+  border-left-color: var(--gold);
+}
+.hr-day-free,
+.hr-day-more {
+  display: block;
+  margin-top: 6px;
+  color: var(--text-faint);
+  font-size: 12px;
+}
+@media (max-width: 1199px) {
+  .hr-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'wealth wealth'
+      'planner life'
+      'savings learning';
+  }
+  .hr-head h1 {
+    font-size: 38px;
+  }
+  .hr-days {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    row-gap: 14px;
+  }
+}
+/* Wide screens: the Wealth room spans two rows, so its chart grows to fill the room. */
+@media (min-width: 1200px) {
+  .hr-room.is-dark .hr-spark {
+    flex: 1 1 76px;
+    height: auto;
+    min-height: 76px;
+    max-height: 150px;
+  }
+}

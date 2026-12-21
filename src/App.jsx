@@ -460,6 +460,9 @@ export default function App() {
                 const bits = [r.money.has ? `${formatMoney(r.money.kept, { whole: true })} kept` : null, `${r.planner.tasksDone} ${r.planner.tasksDone === 1 ? 'task' : 'tasks'}`, `${r.growth.booksFinished} ${r.growth.booksFinished === 1 ? 'book' : 'books'}`]
                 return { year: y, line: bits.filter(Boolean).join(' · ') }
               })()}
+              budget={moneyBudget}
+              paychecks={data.paychecks}
+              onOpenDay={openDay}
               name={data.settings.name}
               now={now}
               onNavigate={selectView}
