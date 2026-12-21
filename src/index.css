@@ -34087,3 +34087,165 @@ button.sg-name:hover {
   font-family: var(--font-serif, var(--d-serif));
   font-weight: 500;
 }
+
+/* ---------- Step 169: the computer Today page (TD1) ---------- */
+.td-desk .nw-head-right .filter-bar {
+  margin: 0;
+}
+.td-strip .text-button {
+  padding: 0;
+  font-size: inherit;
+}
+.td-grid {
+  margin-top: 18px;
+}
+.td-side {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.td-list-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+.td-list-head h2 {
+  margin: 0;
+}
+.td-list-note {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.td-list .task-list {
+  margin: 0;
+}
+.td-late-dates {
+  list-style: none;
+  margin: 0 -18px;
+  padding: 0;
+}
+.td-late-date {
+  display: grid;
+  grid-template-columns: 44px auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 18px;
+  background: color-mix(in srgb, var(--danger) 9%, var(--surface));
+  font-size: 14px;
+}
+.td-late-tag,
+.td-late-text {
+  font-size: 12.5px;
+  color: var(--danger);
+}
+.td-late-text {
+  text-align: right;
+}
+.td-late-date .text-button {
+  color: var(--danger);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.td-add {
+  align-self: flex-start;
+  margin-top: 10px;
+  font-weight: 600;
+}
+.td-date-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.td-date-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.td-date-rows li:first-child .td-date-row {
+  border-top: 0;
+}
+.td-date-row:hover .date-chip-title {
+  text-decoration: underline;
+}
+.td-date-row .date-countdown {
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.td-waiting .task-section {
+  margin: 0;
+}
+
+/* The slim "Your day" timeline in the side column */
+.today-ribbon.is-slim {
+  margin: 0;
+  padding: 18px 18px 14px;
+}
+.today-ribbon.is-slim .today-ribbon-head {
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 10px;
+}
+.today-ribbon.is-slim .today-ribbon-area {
+  height: 22px;
+  margin: 0 6px;
+}
+.today-ribbon.is-slim .today-ribbon-track {
+  top: 6px;
+  bottom: auto;
+  height: 10px;
+  border: 0;
+  border-radius: 5px;
+}
+.today-ribbon.is-slim .today-ribbon-block {
+  top: 6px;
+  bottom: auto;
+  height: 10px;
+  min-width: 6px;
+  border-radius: 3px;
+}
+.today-ribbon.is-slim .today-ribbon-label,
+.today-ribbon.is-slim .today-ribbon-now span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.today-ribbon.is-slim .today-ribbon-now {
+  top: 0;
+  bottom: 0;
+  background: var(--text);
+}
+.today-ribbon.is-slim .today-ribbon-hours {
+  margin: 4px 6px 0;
+}
+.td-list .task-list {
+  gap: 0;
+}
+.td-list .task {
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  padding-left: 0;
+  padding-right: 0;
+}
+.td-list .task:last-child {
+  border-bottom: 0;
+}

@@ -515,6 +515,8 @@ export default function App() {
               tasks={visibleTasks}
               dates={data.dates}
               onOpenDates={() => selectView('dates')}
+              habits={habitsShown}
+              onOpenHabits={() => selectView('habits')}
               toolbar={toolbar}
               name={data.settings.name}
               now={now}

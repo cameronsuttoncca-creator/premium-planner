@@ -145,13 +145,16 @@ await step('Overdue, upcoming and undated tasks go to the right place', async ()
 await step('Complete a task: moves to Completed today and updates progress', async () => {
   await page.getByRole('button', { name: 'Mark "Pay music streaming" as done' }).click()
   assert.match(await page.getByTestId('task').filter({ hasText: 'Pay music streaming' }).getAttribute('data-group'), /done/)
-  assert.equal(await page.getByTestId('stat-done').locator('.dash-hero-value').textContent(), '1 of 4')
+  // Step 169: the Today strip shows what's left, out of how many, and how many are done.
+  assert.equal(await page.getByTestId('stat-left').locator('b').textContent(), '3')
+  assert.equal(await page.getByTestId('stat-left').locator('small').textContent(), 'of 4 · 1 done')
+  assert.match(await page.getByTestId('today-headline').textContent(), /^Good (morning|afternoon|evening)(, .+)? · 3 things today$/)
   await page.screenshot({ path: `${OUT}/02-today-with-tasks.png` })
 })
 
 await step('Un-complete a task', async () => {
   await page.getByRole('button', { name: 'Mark "Pay music streaming" as not done' }).click()
-  assert.equal(await page.getByTestId('stat-done').locator('.dash-hero-value').textContent(), '0 of 4')
+  assert.equal(await page.getByTestId('stat-left').locator('small').textContent(), 'of 4 · 0 done')
   await page.getByRole('button', { name: 'Mark "Pay music streaming" as done' }).click()
 })
 
@@ -590,7 +593,7 @@ await step('Status: clicking the label changes it to Waiting (moves to Waiting g
   assert.match(await section('Waiting').textContent(), /Run 2 miles/)
   assert.doesNotMatch(await rowsText(todayRows('today')), /Run 2 miles/)
   assert.equal(await countOf(), before - 1)
-  assert.match(await page.locator('.subtitle').textContent(), /1 waiting on someone else/)
+  assert.match(await page.getByTestId('today-subtitle').textContent(), /1 waiting on someone else/)
   await page.screenshot({ path: `${OUT}/12-critical-status-waiting.png` })
 })
 
@@ -803,7 +806,7 @@ await step('Settings: save name and it appears in the greeting', async () => {
   await page.getByLabel('Your name').fill('Cameron')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await nav('Today')
-  assert.match(await page.getByRole('heading', { level: 1 }).textContent(), /, Cameron$/)
+  assert.match(await page.getByRole('heading', { level: 1 }).textContent(), /, Cameron( · .+)?$/)
 })
 
 await step('Settings: Look switches between Navy & gold and Dark navy, and is remembered', async () => {
@@ -813,7 +816,7 @@ await step('Settings: Look switches between Navy & gold and Dark navy, and is re
   assert.equal(await look(), 'wealth', 'Navy & gold is the default')
   assert.equal(await pageColour(), 'rgb(247, 243, 234)', 'cream page')
   assert.equal(await sideColour(), 'rgb(20, 33, 61)', 'navy top bar')
-  assert.match(await page.evaluate(() => getComputedStyle(document.querySelector('.view-header h1')).fontFamily), /Cormorant Garamond/, 'serif page title (Cormorant Garamond)')
+  assert.match(await page.evaluate(() => getComputedStyle(document.querySelector('.today-view h1')).fontFamily), /Cormorant Garamond/, 'serif page title (Cormorant Garamond)')
   await openSettings('You')
   const card = page.getByTestId('look-card')
   assert.equal(await card.getByRole('radio', { name: /Navy & gold/ }).isChecked(), true)
@@ -835,7 +838,7 @@ await step('Settings: Look switches between Navy & gold and Dark navy, and is re
 let backupPath
 await step('Data is still there after closing and reopening (page reload)', async () => {
   await reloadToToday()
-  assert.match(await page.getByRole('heading', { level: 1 }).textContent(), /, Cameron$/)
+  assert.match(await page.getByRole('heading', { level: 1 }).textContent(), /, Cameron( · .+)?$/)
   assert.equal(await taskByTitle('Run 2 miles').count(), 1)
   assert.match(await taskByTitle('Run 2 miles').textContent(), /Air Force Prep/)
   assert.equal(await page.locator('.task.is-done').count(), 1)
@@ -1163,13 +1166,14 @@ await step('Times: timed tasks come first in time order', async () => {
 })
 
 await step('Times: Today shows planned time', async () => {
-  assert.match(await page.getByTestId('stat-planned').textContent(), /2h 15m · 0m$/)
+  assert.equal(await page.getByTestId('stat-planned').locator('b').textContent(), '2h 15m')
+  assert.equal(await page.getByTestId('stat-planned').locator('small').textContent(), '0m done · 2 timed tasks')
   await page.getByRole('button', { name: 'Mark "Morning workout" as done' }).click()
-  assert.match(await page.getByTestId('stat-planned').textContent(), /2h 15m · 1h$/)
+  assert.equal(await page.getByTestId('stat-planned').locator('small').textContent(), '1h done · 2 timed tasks')
   await page.getByRole('button', { name: 'Mark "Morning workout" as not done' }).click()
 })
 
-await step('Today (computer): a timeline of the day above one list, with Progress beside it', async () => {
+await step('Today (computer): one list, with a slim timeline of the day beside it', async () => {
   const blocks = page.getByTestId('ribbon-block')
   assert.deepEqual(await blocks.locator('.today-ribbon-label').allTextContents(), ['Morning workout', 'Evening study'])
   const mins = new Date().getHours() * 60 + new Date().getMinutes()
@@ -1188,10 +1192,13 @@ await step('Today (computer): a timeline of the day above one list, with Progres
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Mark "Morning workout" as not done' }).click()
   assert.equal(await page.locator('.progress-card').count(), 0, 'the old progress bar is gone')
-  // The Progress card sits beside the list on a computer.
+  // Step 169 (TD1): the slim "Your day" timeline sits beside the list; the progress ring became the strip.
+  assert.equal(await page.getByTestId('today-progress-card').count(), 0)
   const list = await todaySection().boundingBox()
-  const side = await page.getByTestId('today-progress-card').boundingBox()
-  assert.ok(side.x >= list.x + list.width, 'Progress beside the list')
+  const side = await page.getByTestId('today-ribbon').boundingBox()
+  assert.ok(side.x >= list.x + list.width, 'Your day beside the list')
+  assert.equal(await page.getByTestId('today-ribbon').locator('h2').textContent(), 'Your day')
+  assert.deepEqual(await page.getByTestId('today-strip').locator('.nw-label').allTextContents(), ['Left to do', 'Planned time', 'Habits on track', 'Dates to note'])
   await page.setViewportSize({ width: 1600, height: 900 })
   await page.screenshot({ path: `${OUT}/94-today-wide.png` })
   await page.setViewportSize({ width: 1280, height: 820 })

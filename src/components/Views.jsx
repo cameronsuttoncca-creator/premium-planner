@@ -13,7 +13,7 @@ import { PlusIcon } from './Icons'
 import { ConfirmDialog, Modal } from './Modal'
 import { CategorySettings } from './CategorySettings'
 import { BillsImportDialog } from './Bills'
-import { DateReminders, DatesImportDialog } from './ImportantDates'
+import { DatesImportDialog } from './ImportantDates'
 import { parseDatesFile, planDatesImport, remindersFor } from '../lib/importantDates'
 import { parseChoresFile, planChoresImport } from '../lib/chores'
 import { parseTravelFile, planTravelImport } from '../lib/travel'
@@ -28,7 +28,7 @@ import { downloadFile } from '../lib/download'
 import { SettingsGroup, SettingsRow } from './SettingsCard'
 import { SettingsConsole } from './SettingsConsole'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
-import { DayRibbon, TodaySide } from './TodaySide'
+import { TodayDesk } from './TodayDesk'
 import { todayList } from '../lib/timegrid'
 import { streak } from '../lib/dashboard'
 import { countdownGroups, daysLeft, noDateTasks, urgentTasks, waitingTasks } from '../lib/upcoming'
@@ -45,7 +45,7 @@ function AddButton({ onClick }) {
   )
 }
 
-export function TodayView({ tasks, dates = [], onOpenDates, name, now, onAdd, onGoToSettings, toolbar, ...itemProps }) {
+export function TodayView({ tasks, dates = [], habits = [], onOpenDates, onOpenHabits, name, now, onAdd, onGoToSettings, toolbar, ...itemProps }) {
   const today = todayKey(now)
   const narrow = useNarrowScreen()
   const groups = getTodayGroups(tasks, today)
@@ -57,8 +57,48 @@ export function TodayView({ tasks, dates = [], onOpenDates, name, now, onAdd, on
   const reminders = remindersFor(dates, today)
 
 
+  const subtitle =
+    (remaining === 0
+      ? total === 0
+        ? 'Nothing scheduled for today.'
+        : 'Everything for today is done. Nice work.'
+      : [`${remaining} left`, `${doneToday.length} done`, time.planned > 0 && `${formatDuration(time.planned)} planned`].filter(Boolean).join(' · ')) +
+    (waiting.length > 0 ? ` · ${waiting.length} waiting on someone else` : '')
+  const nameNotice = !name && (
+    <div className="notice">
+      Want a personal greeting?{' '}
+      <button type="button" className="text-button" onClick={onGoToSettings}>
+        Add your name in Settings
+      </button>
+    </div>
+  )
+
+  if (!narrow) {
+    return (
+      <div className="view today-view is-wide compact-tasks td-desk">
+        <TodayDesk
+          groups={groups}
+          rows={rows}
+          reminders={reminders}
+          time={time}
+          today={today}
+          now={now}
+          name={name}
+          subtitle={subtitle}
+          toolbar={toolbar}
+          habits={habits}
+          onAdd={onAdd}
+          onOpenDates={onOpenDates}
+          onOpenHabits={onOpenHabits}
+          itemProps={itemProps}
+        />
+        {nameNotice}
+      </div>
+    )
+  }
+
   return (
-    <div className={`view today-view ${narrow ? '' : 'is-wide compact-tasks'}`}>
+    <div className="view today-view">
       <header className="view-header">
         <div>
           <p className="eyebrow">{formatLongDate(now)}</p>
@@ -67,57 +107,14 @@ export function TodayView({ tasks, dates = [], onOpenDates, name, now, onAdd, on
             {name ? `, ${name}` : ''}
           </h1>
           <p className="subtitle" data-testid="today-subtitle">
-            {remaining === 0
-              ? total === 0
-                ? 'Nothing scheduled for today.'
-                : 'Everything for today is done. Nice work.'
-              : [`${remaining} left`, `${doneToday.length} done`, time.planned > 0 && `${formatDuration(time.planned)} planned`].filter(Boolean).join(' · ')}
-            {waiting.length > 0 && ` · ${waiting.length} waiting on someone else`}
+            {subtitle}
           </p>
         </div>
         <AddButton onClick={() => onAdd(today)} />
       </header>
       {toolbar}
-
-      {!name && (
-        <div className="notice">
-          Want a personal greeting?{' '}
-          <button type="button" className="text-button" onClick={onGoToSettings}>
-            Add your name in Settings
-          </button>
-        </div>
-      )}
-
-      {narrow ? (
-        <PhoneToday groups={groups} rows={rows} reminders={reminders} time={time} today={today} now={now} onOpenDates={onOpenDates} itemProps={itemProps} />
-      ) : (
-        <>
-      <DayRibbon groups={groups} today={today} now={now} time={time} onEdit={itemProps.onEdit} />
-
-      <div className="today-layout">
-        <section className="task-section dash-card today-list" aria-labelledby="today-list-title" data-testid="today-list">
-          <div className="today-list-head">
-            <h2 id="today-list-title">One list for today</h2>
-            {rows.length > 0 && <span className="today-list-note">Late first · then by time · done ones stay, crossed off</span>}
-          </div>
-          {rows.length === 0 ? (
-            <p className="section-empty">No tasks due today. Add one to get started.</p>
-          ) : (
-            <ul className="task-list">
-              {rows.map(({ task, group }) => (
-                <TaskItem key={task.id} task={task} group={group} today={today} showDate={group === 'overdue'} {...itemProps} />
-              ))}
-            </ul>
-          )}
-        </section>
-        <div className="today-side">
-          <TodaySide groups={groups} time={time} />
-          <DateReminders reminders={reminders} today={today} onOpen={onOpenDates} />
-          <TaskSection title="Waiting on others" tone="waiting" tasks={waiting} today={today} {...itemProps} />
-        </div>
-      </div>
-        </>
-      )}
+      {nameNotice}
+      <PhoneToday groups={groups} rows={rows} reminders={reminders} time={time} today={today} now={now} onOpenDates={onOpenDates} itemProps={itemProps} />
     </div>
   )
 }

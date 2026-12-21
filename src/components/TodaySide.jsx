@@ -72,7 +72,7 @@ export function TodaySide({ groups, time }) {
 }
 
 /** Computer only: today from 6 am to 10 pm (or wider), a block per task with a time, and a now line. */
-export function DayRibbon({ groups, today, now, time, onEdit }) {
+export function DayRibbon({ groups, today, now, time, onEdit, slim = false }) {
   const nowMinutes = now.getHours() * 60 + now.getMinutes()
   const day = yourDay(groups, today, nowMinutes)
   const { from, to } = ribbonSpan(day)
@@ -89,23 +89,23 @@ export function DayRibbon({ groups, today, now, time, onEdit }) {
     lanes[lane] = end
     return { ...item, lane }
   })
-  const rows = Math.max(1, lanes.length)
+  const rows = slim ? 1 : Math.max(1, lanes.length)
 
   const hours = []
   // Hour labels every 2 hours, leaving room for the "now" label.
-  for (let h = from / 60; h <= to / 60; h += 2) if (Math.abs(h * 60 - nowMinutes) > 50) hours.push(h)
+  for (let h = from / 60; h <= to / 60; h += 2) if (slim || Math.abs(h * 60 - nowMinutes) > 50) hours.push(h)
 
   return (
-    <section className="dash-card today-ribbon" aria-label="Today's timeline" data-testid="today-ribbon">
+    <section className={slim ? 'bl-card today-ribbon is-slim' : 'dash-card today-ribbon'} aria-label="Today's timeline" data-testid="today-ribbon">
       <div className="today-ribbon-head">
-        <h2>Today&apos;s timeline</h2>
+        {slim ? <h2 className="nw-card-title">Your day</h2> : <h2>Today&apos;s timeline</h2>}
         <span className="today-ribbon-stats" data-testid="ribbon-stats">
           {[time.planned > 0 && `${formatDuration(time.planned)} planned`, time.planned > 0 && `${formatDuration(time.done)} done`, `${formatDuration(dayLeft)} of day left`]
             .filter(Boolean)
             .join(' · ')}
         </span>
       </div>
-      {items.length === 0 && <p className="dash-empty">No tasks with a time today. Give a task a time and it shows up here.</p>}
+      {items.length === 0 && !slim && <p className="dash-empty">No tasks with a time today. Give a task a time and it shows up here.</p>}
       <div className="today-ribbon-area" style={{ '--rows': rows }}>
         <div className="today-ribbon-track">
           {nowMinutes > from && <div className="today-ribbon-past" style={{ width: `${Math.min(100, pos(nowMinutes))}%` }} />}
