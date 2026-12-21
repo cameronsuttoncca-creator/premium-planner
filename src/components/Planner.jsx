@@ -155,27 +155,6 @@ const SUBTITLES = {
 const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`
 
 /** Computer only: one line above the calendar about the week or month shown. */
-function PlannerSummary({ summary, period }) {
-  const s = summary
-  const parts = [
-    { text: plural(s.tasks, 'task'), testId: 'summary-tasks' },
-    s.tasks > 0 && { text: `${s.done} done`, testId: 'summary-done' },
-    s.overdue > 0 && { text: `${s.overdue} overdue`, tone: 'danger', testId: 'summary-overdue' },
-    s.planned > 0 && { text: `${formatDuration(s.planned)} planned`, testId: 'summary-planned' },
-    s.repeats > 0 && { text: `${plural(s.repeats, 'repeat')} coming up`, tone: 'faint', testId: 'summary-repeats' },
-  ].filter(Boolean)
-  return (
-    <p className="planner-summary" data-testid="planner-summary">
-      <span className="planner-summary-label">{period}</span>
-      {parts.map((p) => (
-        <span key={p.testId} className={`planner-summary-item ${p.tone ? `tone-${p.tone}` : ''}`} data-testid={p.testId}>
-          {p.text}
-        </span>
-      ))}
-    </p>
-  )
-}
-
 /** Planned minutes on a day, counting repeat previews (they're coming up for real). */
 function dayPlanned(day) {
   return plannedTime([...day.tasks, ...day.previews.map((p) => p.task)]).planned
@@ -412,20 +391,25 @@ export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpen
   const cardProps = { today, projectsById, onToggle: itemProps.onToggle, onEdit: itemProps.onEdit, drag }
   const shownKeys = isMonth ? grid.flat().filter((k) => k.startsWith(month)) : oneDay ? [anchor] : week
 
-  return (
-    <div className="view is-wide">
-      <header className="view-header">
-        <div>
-          <p className="eyebrow">Planner</p>
-          <h1>{isMonth ? fmt(`${month}-01`, { month: 'long', year: 'numeric' }) : oneDay ? longDay(anchor) : weekTitle(week)}</h1>
-          <p className="subtitle small planner-hint">{SUBTITLES[mode]}</p>
-        </div>
-        <button type="button" className="button button-primary fab" onClick={() => onAdd(addDefault)}>
-          <PlusIcon size={16} /> <span className="fab-label">Add task</span>
-        </button>
-      </header>
+  const summary = periodSummary(days, shownKeys, today)
+  const monthLabel = fmt(`${month}-01`, month.slice(0, 4) === today.slice(0, 4) ? { month: 'long' } : { month: 'long', year: 'numeric' })
+  const periodLabel = isMonth ? monthLabel : `Week of ${fmt(week[0], { month: 'short', day: 'numeric' })}`
 
-      <div className="planner-toolbar">
+  return (
+    <div className={`view is-wide ${narrow ? '' : 'pn-desk'}`}>
+      {narrow ? (
+        <>
+          <header className="view-header">
+            <div>
+              <p className="eyebrow">Planner</p>
+              <h1>{isMonth ? fmt(`${month}-01`, { month: 'long', year: 'numeric' }) : oneDay ? longDay(anchor) : weekTitle(week)}</h1>
+              <p className="subtitle small planner-hint">{SUBTITLES[mode]}</p>
+            </div>
+            <button type="button" className="button button-primary fab" onClick={() => onAdd(addDefault)}>
+              <PlusIcon size={16} /> <span className="fab-label">Add task</span>
+            </button>
+          </header>
+          <div className="planner-toolbar">
         <div className="view-switch" role="group" aria-label="Planner view">
           {MODES.filter((m) => !narrow || m.id !== 'hours').map((m) => (
             <button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => setMode(m.id)}>
@@ -434,12 +418,7 @@ export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpen
           ))}
         </div>
         <div className="planner-nav">
-          <button
-            type="button"
-            className="icon-button"
-            onClick={() => step(-1)}
-            aria-label={`Previous ${unit}`}
-          >
+          <button type="button" className="icon-button" onClick={() => step(-1)} aria-label={`Previous ${unit}`}>
             <ArrowIcon dir="left" size={18} />
           </button>
           <button
@@ -453,23 +432,67 @@ export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpen
           >
             {thisLabel}
           </button>
-          <button
-            type="button"
-            className="icon-button"
-            onClick={() => step(1)}
-            aria-label={`Next ${unit}`}
-          >
+          <button type="button" className="icon-button" onClick={() => step(1)} aria-label={`Next ${unit}`}>
             <ArrowIcon size={18} />
           </button>
         </div>
-        {toolbar}
-        {!narrow && (
-        <select
-          className="planner-filter"
-          value={shownFilter}
-          onChange={(e) => setFilter(e.target.value)}
-          aria-label="Show project"
-        >
+            {toolbar}
+          </div>
+        </>
+      ) : (
+        // Step 171 (PN1): the shared page header; the counts are the headline.
+        <header className="nw-head pn-head">
+          <div>
+            <p className="nw-eyebrow">Planner · {MODES.find((m) => m.id === mode)?.label}</p>
+            <h1 data-testid="planner-summary">
+              <span className="planner-summary-label">{periodLabel}</span>:{' '}
+              <span data-testid="summary-tasks">{plural(summary.tasks, 'task')}</span>
+              {summary.tasks > 0 && (
+                <>
+                  , <span data-testid="summary-done">{summary.done} done</span>
+                </>
+              )}
+            </h1>
+            <span className="nw-updated pn-sub">
+              {summary.overdue > 0 && (
+                <span className="tone-danger" data-testid="summary-overdue">
+                  {summary.overdue} overdue
+                </span>
+              )}
+              {summary.planned > 0 && <span data-testid="summary-planned">{formatDuration(summary.planned)} planned</span>}
+              {summary.repeats > 0 && <span data-testid="summary-repeats">{plural(summary.repeats, 'repeat')} coming up</span>}
+              <span className="planner-hint">{SUBTITLES[mode]}</span>
+            </span>
+          </div>
+          <div className="nw-head-right pn-tools">
+        <div className="view-switch" role="group" aria-label="Planner view">
+          {MODES.filter((m) => !narrow || m.id !== 'hours').map((m) => (
+            <button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => setMode(m.id)}>
+              {m.label}
+            </button>
+          ))}
+        </div>
+        <div className="planner-nav">
+          <button type="button" className="icon-button" onClick={() => step(-1)} aria-label={`Previous ${unit}`}>
+            <ArrowIcon dir="left" size={18} />
+          </button>
+          <button
+            type="button"
+            className="button button-ghost button-small"
+            onClick={() => {
+              setAnchor(today)
+              setSelected(null)
+            }}
+            disabled={isThisPeriod}
+          >
+            {thisLabel}
+          </button>
+          <button type="button" className="icon-button" onClick={() => step(1)} aria-label={`Next ${unit}`}>
+            <ArrowIcon size={18} />
+          </button>
+        </div>
+            {toolbar}
+        <select className="planner-filter" value={shownFilter} onChange={(e) => setFilter(e.target.value)} aria-label="Show project">
           <option value="all">All projects</option>
           {[...active, ...done].map((p) => (
             <option key={p.id} value={p.id}>
@@ -479,10 +502,12 @@ export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpen
           ))}
           <option value="none">No project</option>
         </select>
-        )}
-      </div>
-
-      {!narrow && <PlannerSummary summary={periodSummary(days, shownKeys, today)} period={isMonth ? fmt(`${month}-01`, { month: 'long' }) : `Week of ${fmt(week[0], { month: 'short', day: 'numeric' })}`} />}
+            <button type="button" className="button button-primary" onClick={() => onAdd(addDefault)}>
+              <PlusIcon size={16} /> Add task
+            </button>
+          </div>
+        </header>
+      )}
 
       {phoneWeek ? (
         <PhoneWeek
@@ -559,7 +584,8 @@ export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpen
           })}
         </div>
       ) : (
-        <div className="planner-month">
+        <div className={`planner-month ${narrow ? '' : 'pn-month'}`}>
+          <div className={narrow ? 'pn-grid-wrap' : 'bl-card pn-grid-wrap'}>
           <div className="month-grid" role="group" aria-label="Month calendar">
             {week.map((key) => (
               <div key={key} className="month-weekday" aria-hidden="true" style={{ gridRow: 1 }}>
@@ -654,6 +680,7 @@ export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpen
                 )
               }),
             )}
+          </div>
           </div>
 
           <DayPanel
