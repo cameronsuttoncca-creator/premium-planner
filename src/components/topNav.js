@@ -11,10 +11,11 @@ export const SECTIONS = [
   {
     id: 'wealth',
     title: 'Wealth',
-    pages: pick(['dashboard', 'budget', 'transactions', 'bills', 'paychecks', 'networth', 'savings', 'whichcard', 'fincal', 'finance', 'report'], {
+    pages: pick(['dashboard', 'budget', 'transactions', 'bills', 'paychecks', 'networth', 'savings', 'debt', 'whichcard', 'fincal', 'finance', 'report'], {
       dashboard: 'Overview',
       networth: 'Net worth',
       savings: 'Savings',
+      debt: 'Debt',
       fincal: 'Calendar',
       report: 'Report',
     }),

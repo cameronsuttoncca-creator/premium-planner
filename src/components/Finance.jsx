@@ -53,8 +53,9 @@ const TABS = [
 
 // Step 160 (D188, NW1): on a computer, Accounts and Net worth are their own page, "Net worth & accounts"
 // (page="networth"). Step 161 (SG1): Savings and Goals are "Savings & goals" (page="savings").
+// Step 162 (DB1): Debt is its own page (page="debt").
 // Other Financials keeps its other tabs until each one gets its own page.
-const DESK_PAGE = { accounts: 'networth', netWorth: 'networth', savings: 'savings', goals: 'savings' }
+const DESK_PAGE = { accounts: 'networth', netWorth: 'networth', savings: 'savings', goals: 'savings', debt: 'debt' }
 const DESK_MOVED = Object.keys(DESK_PAGE)
 
 export function FinanceView({ budget, sheets, now, startTab, onOpenBudget, accountActions = null, planActions = null, page = null, onOpenPage = null }) {
@@ -113,11 +114,11 @@ export function FinanceView({ budget, sheets, now, startTab, onOpenBudget, accou
     <div className={`view finance-view bl-view of-view ${narrow ? '' : 'is-wide is-desk'}`}>
       {page === 'networth' && !narrow ? (
         <NetWorthHead accounts={accounts} netWorth={budget.netWorth} budget={budget} today={today} accountActions={accountActions} updated={updated} refresh={refresh} />
-      ) : page === 'savings' && !narrow ? null : page ? (
+      ) : (page === 'savings' || page === 'debt') && !narrow ? null : page ? (
         <header className="view-header">
           <div>
             <p className="eyebrow">{formatLongDate(now)}</p>
-            <h1>{page === 'savings' ? 'Savings & goals' : 'Net worth & accounts'}</h1>
+            <h1>{{ savings: 'Savings & goals', debt: 'Debt' }[page] ?? 'Net worth & accounts'}</h1>
             <p className="subtitle" data-testid="finance-updated">
               {updated}
             </p>
@@ -181,6 +182,12 @@ export function FinanceView({ budget, sheets, now, startTab, onOpenBudget, accou
             </button>
           )}
         </section>
+      ) : page === 'debt' ? (
+        narrow ? (
+          <DebtTab debt={budget.debt} today={today} plans={planActions && budget.moneyPlans} actions={planActions} />
+        ) : (
+          <DebtPage debt={budget.debt} today={today} plans={planActions && budget.moneyPlans} actions={planActions} updated={updated} refresh={refresh} />
+        )
       ) : page === 'savings' ? (
         narrow ? (
           <>
@@ -1189,6 +1196,201 @@ function DebtTab({ debt, today, plans = null, actions = null }) {
             </section>
           )}
         </div>
+      )}
+    </div>
+  )
+}
+
+// ---------- Debt (Step 162, DB1): the computer page ----------
+
+function DebtPage({ debt, today, plans, actions, updated, refresh }) {
+  const [editing, setEditing] = useState(null)
+  const s = debt?.summary ?? {}
+  const plan = debt && debtPayoff(debt, today)
+  const list = debt?.debts ?? []
+  const months = s.monthsLeft ?? (plan ? plan.months.length - 1 : null)
+  const settings = [
+    s.monthsLeft && `${s.monthsLeft} months`,
+    s.strategy && `Strategy: ${s.strategy}`,
+    s.extraPayment != null && `Extra payment: ${formatMoney(s.extraPayment)} a month`,
+    s.projectionStarts && `Projection starts ${s.projectionStarts}`,
+  ].filter(Boolean)
+  return (
+    <div data-testid="debt-tab">
+      <header className="nw-head">
+        <div>
+          <p className="nw-eyebrow">Wealth · Debt</p>
+          <h1 data-testid="debt-headline">
+            {debt && list.length === 0 ? (
+              'No debt'
+            ) : s.debtFreeDate ? (
+              <>
+                Debt-free by <span data-testid="stat-debt-free">{s.debtFreeDate}</span>
+              </>
+            ) : (
+              'Debt'
+            )}
+          </h1>
+          {settings.length > 0 && (
+            <span className="nw-updated" data-testid="debt-settings">
+              {settings.join(' · ')}
+            </span>
+          )}
+          <span className="nw-updated" data-testid="finance-updated">
+            {updated}
+          </span>
+        </div>
+        <div className="nw-head-right">
+          {actions && (
+            <button type="button" className="button button-primary" onClick={() => setEditing('new')} data-testid="debt-add">
+              ＋ Debt
+            </button>
+          )}
+          {refresh}
+        </div>
+      </header>
+      {!debt ? (
+        <Missing what="debt" />
+      ) : (
+        <>
+          <section className="nw-strip" data-testid="debt-strip" aria-label="Debt at a glance">
+            <div>
+              <span className="nw-label">Owed</span>
+              <b data-testid="stat-total-debt">{money(s.totalDebt)}</b>
+              <small>
+                {list.length} {list.length === 1 ? 'debt' : 'debts'}
+              </small>
+            </div>
+            <div>
+              <span className="nw-label">Paying each month</span>
+              <b data-testid="stat-monthly">{money(s.monthlyPayment)}</b>
+              <small>{s.extraPayment ? `incl. ${formatMoney(s.extraPayment)} extra` : 'minimums, no extra'}</small>
+            </div>
+            <div>
+              <span className="nw-label">Interest still to pay</span>
+              <b data-testid="stat-interest">{money(s.projectedInterest)}</b>
+              <small>until debt-free</small>
+            </div>
+            <div>
+              <span className="nw-label">Months to go</span>
+              <b data-testid="stat-months">{months ?? '—'}</b>
+              <small>{actions ? 'highest interest first' : s.strategy ? `strategy: ${s.strategy}` : 'payoff order below'}</small>
+            </div>
+          </section>
+          <div className="nw-grid">
+            <div className="nw-main">
+              <section className="bl-card db-order" aria-labelledby="db-order-title">
+                <div className="db-card-head">
+                  <h2 className="nw-card-title" id="db-order-title">
+                    Payoff order
+                  </h2>
+                  <span className="sg-muted">{actions ? 'highest interest first · ties: highest balance' : 'the order from your spreadsheet'}</span>
+                </div>
+                {list.length === 0 ? (
+                  <p className="bl-muted">{actions ? 'No loans with a balance. Nice!' : 'No debts listed. Nice!'}</p>
+                ) : (
+                  <table className="sg-table db-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">#</th>
+                        <th scope="col">Debt</th>
+                        <th scope="col" className="num">
+                          Rate
+                        </th>
+                        <th scope="col" className="num">
+                          Balance
+                        </th>
+                        <th scope="col" className="num">
+                          A month
+                        </th>
+                        <th scope="col">Paid off</th>
+                        <th scope="col" className="num">
+                          Interest left
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {list.map((d, i) => (
+                        <tr key={d.id ?? d.name} data-testid="debt-card">
+                          <td className="sg-muted">{d.priority ?? i + 1}</td>
+                          <th scope="row">
+                            {actions ? (
+                              <button type="button" className="sg-name" onClick={() => setEditing(d)} aria-label={`Change ${d.name}`}>
+                                <span className="of-name">{d.name}</span>
+                              </button>
+                            ) : (
+                              <span className="sg-name of-name">{d.name}</span>
+                            )}
+                            {(d.lender || d.type) && <small className="sg-detail">{[d.lender, d.type].filter(Boolean).join(' · ')}</small>}
+                            {d.notes && <small className="sg-detail">{d.notes}</small>}
+                          </th>
+                          <td className="num">{d.apr != null ? `${d.apr}%` : '—'}</td>
+                          <td className="num">
+                            <b>{money(d.balance)}</b>
+                          </td>
+                          <td className="num">
+                            {money(d.payment)}
+                            {d.extra ? <small className="sg-detail">incl. {formatMoney(d.extra)} extra</small> : null}
+                          </td>
+                          <td className={i === 0 ? 'db-first' : ''}>
+                            {d.payoffDate ?? '—'}
+                            {d.months && <small className="sg-detail">{`${d.months} ${d.months === '1' ? 'month' : 'months'}`}</small>}
+                          </td>
+                          <td className="num">{d.interest != null ? money(d.interest) : '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </section>
+              {actions && <DebtControls debt={debt} onPlan={actions.setDebtPlan} />}
+            </div>
+            <div className="nw-side">
+              {plan && (
+                <section className="bl-card" aria-labelledby="db-chart-title">
+                  <h2 className="nw-card-title" id="db-chart-title">
+                    Balance until debt-free
+                  </h2>
+                  <PayoffBars plan={plan} />
+                </section>
+              )}
+              {debt.milestones.length > 0 && (
+                <section className="bl-card" aria-labelledby="milestones-title">
+                  <h2 className="nw-card-title" id="milestones-title">
+                    Milestones
+                  </h2>
+                  <ol className="of-milestones" data-testid="milestones">
+                    {debt.milestones.map((m, i) => {
+                      const done = !m.movesTo || /debt-free/i.test(m.movesTo)
+                      return (
+                        <li key={`${m.loan}-${i}`} className={done ? 'is-final' : ''} data-testid="milestone">
+                          <span className="of-ms-when">{m.when ?? '—'}</span>
+                          <div>
+                            <b>{m.loan} paid off</b>
+                            <span>
+                              {done
+                                ? 'Debt-free!'
+                                : `${money(m.amount)} a month moves to ${m.movesTo}${m.newPayment != null ? ` (${formatMoney(m.newPayment)} a month in total)` : ''}`}
+                            </span>
+                          </div>
+                        </li>
+                      )
+                    })}
+                  </ol>
+                </section>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+      {editing && (
+        <DebtForm
+          loan={editing === 'new' ? null : (plans?.debt.loans ?? []).find((l) => l.id === editing.id) ?? null}
+          today={today}
+          onSave={(f) => actions.saveLoan(editing === 'new' ? null : editing.id, f)}
+          onDelete={editing === 'new' ? null : () => actions.deleteLoan(editing.id)}
+          onClose={() => setEditing(null)}
+        />
       )}
     </div>
   )

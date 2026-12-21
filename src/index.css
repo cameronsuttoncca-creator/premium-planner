@@ -33750,3 +33750,36 @@ button.sg-name:hover {
   font-size: 18px;
   font-variant-numeric: lining-nums tabular-nums;
 }
+
+/* ---------- Step 162 (DB1): Debt page (computer) ---------- */
+.db-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12.5px;
+}
+.db-table td,
+.db-table th {
+  white-space: nowrap;
+}
+.db-table tbody th {
+  white-space: normal;
+}
+.db-first {
+  color: var(--gold-text, #8a6a2f);
+  font-weight: 600;
+}
+.nw-main .mp-debt {
+  margin-top: 18px;
+}
+.nw-side .of-payoff figcaption,
+.nw-side .of-payoff-note {
+  color: var(--muted, #6b6b6b);
+}
+.nw-side .of-payoff-bars span {
+  background: var(--navy, #14213d);
+}
+.nw-side .of-payoff-bars span.is-after {
+  background: var(--gold, #b08d57);
+}

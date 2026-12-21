@@ -3543,6 +3543,7 @@ const financeTab = async (name, testId) => {
     if (row) await page.getByTestId(`finance-row-${row}`).click()
   } else if (name === 'Accounts' || name === 'Net worth') await nav('Net worth & accounts') // Step 160: their own page on a computer
   else if (name === 'Savings' || name === 'Goals') await nav('Savings & goals') // Step 161
+  else if (name === 'Debt') await nav('Debt') // Step 162
   else {
     if (!(await page.getByRole('group', { name: 'Show', exact: true }).count())) await nav('Other Financials') // coming from Net worth & accounts
     await page.getByRole('group', { name: 'Show', exact: true }).getByRole('button', { name, exact: true }).click()
@@ -4747,10 +4748,13 @@ await step('Savings & goals (Step 161, SG1): the headline, the strip, and a goal
   await page.screenshot({ path: `${OUT}/65-goals.png`, fullPage: true })
 })
 
-await step('Other Financials: the Debt tab', async () => {
+await step('Debt (Step 162, DB1): its own page with the debt-free date, a payoff table, the chart and milestones', async () => {
   await financeTab('Debt', 'debt-tab')
   assert.match(await page.getByTestId('finance-updated').textContent(), /Live from "Test finances"/)
-  assert.equal(await page.getByTestId('stat-total-debt').textContent(), 'Left to pay$6,000.00')
+  // Step 162 (DB1): its own page: "Debt-free by …", a strip of four figures, one payoff table.
+  assert.equal(await page.getByTestId('debt-headline').textContent(), 'Debt-free by Mar 2029')
+  assert.equal(await page.getByTestId('stat-total-debt').textContent(), '$6,000.00')
+  assert.equal(await page.getByTestId('stat-months').textContent(), '27')
   assert.equal(await page.getByTestId('stat-debt-free').textContent(), 'Mar 2029')
   assert.match(await page.getByTestId('debt-settings').textContent(), /^27 months · Strategy: Snowball · Extra payment: \$40\.00 a month/)
   // The falling balance, worked out from each loan's balance, rate and payment.
@@ -4758,7 +4762,11 @@ await step('Other Financials: the Debt tab', async () => {
   assert.equal(await page.getByTestId('payoff-chart').locator('.of-payoff-bars span').count(), 22)
   const cards = page.getByTestId('debt-card')
   assert.deepEqual(await cards.locator('.of-name').allTextContents(), ['School loan', 'Car loan']) // priority order
-  assert.match(await cards.first().textContent(), /^Pay #1School loan4% interest\$1,999\.50Test Bank · Student LoanA month\$100\.00 \(incl\. \$40\.00 extra\)Paid offSep 2028 · 21 monthsInterest left\$99\.75Pay this first$/)
+  assert.equal(await cards.first().textContent(), '1School loanTest Bank · Student LoanPay this first4%$1,999.50$100.00incl. $40.00 extraSep 202821 months$99.75')
+  // The balance chart and milestones sit beside the table.
+  const table = await page.locator('.db-order').boundingBox()
+  const chart = await page.getByTestId('payoff-chart').boundingBox()
+  assert.ok(chart.x > table.x + table.width - 2, 'chart to the right of the payoff table')
   const milestones = page.getByTestId('milestone')
   assert.equal(await milestones.count(), 2)
   assert.match(await milestones.first().textContent(), /Sep 2028School loan paid off\$100\.00 a month moves to Car loan \(\$300\.00 a month in total\)/)
@@ -7062,7 +7070,7 @@ await step('Wealth overview (Step 155 OV1): navy band, then Needs you · Coming 
   await nav('Wealth overview')
   await page.getByTestId('overview-band').waitFor()
   assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Where you stand')
-  assert.deepEqual(await page.locator('.section-tabs .section-tab').allTextContents(), ['Overview', 'Budget', 'Transactions', 'Bills', 'Paychecks', 'Net worth', 'Savings', 'Card Guide', 'Calendar', 'Other Financials', 'Report'])
+  assert.deepEqual(await page.locator('.section-tabs .section-tab').allTextContents(), ['Overview', 'Budget', 'Transactions', 'Bills', 'Paychecks', 'Net worth', 'Savings', 'Debt', 'Card Guide', 'Calendar', 'Other Financials', 'Report'])
   const box = (name) => page.getByRole('region', { name, exact: true }).boundingBox()
   const band = await page.getByTestId('overview-band').boundingBox()
   const [needs, coming, flow, have, goals] = await Promise.all(['Needs you', 'Coming up', 'Cash flow', 'What you have and owe', 'Savings goals'].map(box))
