@@ -79,13 +79,14 @@ export function BillsView({ bills, tasks, billsMoved, now, actions, budgetCatego
   const narrow = useNarrowScreen()
   const view = narrow && picked === 'history' ? 'overview' : picked // History is computer-only
 
+  // Step 158 (BL1): on a computer the views are header buttons; Overview shows only when you're elsewhere.
   const nav = (
-    <nav className="bl-tabs" aria-label="Bills views">
-      {(narrow ? PHONE_VIEWS : VIEWS).map((v) => (
+    <nav className={narrow ? 'bl-tabs' : 'bl-views'} aria-label="Bills views">
+      {(narrow ? PHONE_VIEWS : VIEWS.filter((v) => v.id !== 'overview' || view !== 'overview')).map((v) => (
         <button
           key={v.id}
           type="button"
-          className={`bl-tab ${view === v.id ? 'is-on' : ''}`}
+          className={narrow ? `bl-tab ${view === v.id ? 'is-on' : ''}` : `button button-ghost button-small ${view === v.id ? 'is-on' : ''}`}
           aria-pressed={view === v.id}
           onClick={() => setView(v.id)}
         >
@@ -114,9 +115,24 @@ export function BillsView({ bills, tasks, billsMoved, now, actions, budgetCatego
           {nav}
         </>
       ) : (
-        <header className="bd-head bl-head">
-          <h1>Bills</h1>
-          <div className="bd-head-right">
+        <header className="bl-head2">
+          <div className="bl-head-text">
+            <p className="bl-head-eyebrow">Wealth · Bills</p>
+            <h1 data-testid="bills-headline">
+              {view === 'overview' ? (
+                month.toPay > 0 ? (
+                  <>
+                    <span data-testid="stat-to-pay">{formatMoney(month.toPay, { whole: true })}</span> still to pay this month
+                  </>
+                ) : (
+                  `All paid in ${monthName}`
+                )
+              ) : (
+                VIEWS.find((v) => v.id === view)?.label
+              )}
+            </h1>
+          </div>
+          <div className="bl-head-right">
             {nav}
             {addButton}
           </div>
@@ -179,177 +195,166 @@ export function BillsView({ bills, tasks, billsMoved, now, actions, budgetCatego
 
 // ---------- Overview: one screen of tiles ----------
 
-const THIS_MONTH_ROWS = 7
 
 function Overview({ bills, today, month, monthName, subs, actions, onEdit, onView }) {
   const next = nextUp(bills, today)
   const paidWay = howPaid(bills, today)
   const thisMonth = billsThisMonth(bills, today)
-  const left = thisMonth.rows.filter((r) => r.status !== 'paid').length
+  const rows = [...thisMonth.rows].sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0))
+  const left = rows.filter((r) => r.status !== 'paid').length
   const pct = month.total > 0 ? Math.round((month.paid / month.total) * 100) : 0
-  const autoPct = paidWay.autopay + paidWay.byHand > 0 ? (paidWay.autopay / (paidWay.autopay + paidWay.byHand)) * 100 : 0
   const rises = priceRises(subs)
+  const first = next?.first
+  const late = first && first.date < today
 
   return (
-    <div className="bl-grid" data-testid="bills-overview">
-      <section className="bl-tile bl-next" aria-label="Next up" data-testid="bills-next">
-        <p className="bd-eyebrow">Next up</p>
-        {next ? (
+    <div className="bl-overview" data-testid="bills-overview">
+      {/* Step 158 (BL1): a slim navy Next up line. */}
+      <section className={`bl-nextbar ${late ? 'is-late' : ''}`} aria-label="Next up" data-testid="bills-next">
+        {first ? (
           <>
-            <div className="bl-next-main">
-              <div className="bl-next-left">
-                <button type="button" className="bl-next-name" onClick={() => onEdit(next.first.bill)}>
-                  {next.first.bill.name}
-                </button>
-                <p className="bd-sub" data-testid="bills-next-when">
-                  {next.first.date < today ? (
-                    <>
-                      was due {shortDay(next.first.date)} · <span className="bl-late">{lateText(next.first.date, today)}</span>
-                    </>
-                  ) : (
-                    <>
-                      due {shortDay(next.first.date)} · {dueIn(next.first.date, today).label.toLowerCase()}
-                    </>
-                  )}
-                  {next.first.bill.autopay ? ' · autopay' : ''}
-                </p>
-              </div>
-              <div className="bl-next-right">
-                <p className="bl-next-amt">{money(next.first.amount)}</p>
-                <button type="button" className="bl-pay" onClick={() => actions.pay(next.first.bill.id)} aria-label={`Mark "${next.first.bill.name}" paid`}>
-                  Mark paid
-                </button>
-              </div>
-            </div>
-            {next.after.length > 0 && (
-              <ul className="bl-next-after" aria-label="After that">
-                {next.after.map((i) => (
-                  <li key={i.id}>
-                    <b>{i.bill.name}</b>
-                    <span>
-                      {i.date < today ? lateText(i.date, today) : dueIn(i.date, today).label} · {money(i.amount)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+            <span className="bl-nextbar-tag">{late ? `Next up · ${lateText(first.date, today)}` : 'Next up'}</span>
+            <button type="button" className="bl-next-name" onClick={() => onEdit(first.bill)}>
+              {first.bill.name}
+            </button>
+            <span className="bl-nextbar-when" data-testid="bills-next-when">
+              {late ? `was due ${shortDay(first.date)}` : `due ${shortDay(first.date)} · ${dueIn(first.date, today).label.toLowerCase()}`}
+              {first.bill.autopay ? ' · autopay' : ' · paid by hand'}
+            </span>
+            <span className="bl-nextbar-amt">{money(first.amount)}</span>
+            <button type="button" className="bl-pay" onClick={() => actions.pay(first.bill.id)} aria-label={`Mark "${first.bill.name}" paid`}>
+              Mark paid
+            </button>
+          </>
+        ) : (
+          <span className="bl-nextbar-when">{bills.length ? 'Nothing due in the next 30 days.' : 'Add your bills to see what’s due next.'}</span>
+        )}
+      </section>
+
+      <div className="bl-cols">
+        <section className="bl-tile bl-card bl-table-card" aria-labelledby="bl-month-title" data-testid="bills-this-month">
+          <h2 id="bl-month-title">
+            {monthName}, by due date
+            {rows.length > 0 && (
+              <button type="button" className="bl-link" onClick={() => onView('all')}>
+                All bills ›
+              </button>
             )}
-          </>
-        ) : (
-          <p className="bd-sub bl-next-none">{bills.length ? 'Nothing due in the next 30 days.' : 'Add your bills to see what’s due next.'}</p>
-        )}
-      </section>
+          </h2>
+          {rows.length === 0 ? (
+            <p className="bl-muted">Nothing due or paid in {monthName}.</p>
+          ) : (
+            <table className="bl-due-table">
+              <thead>
+                <tr>
+                  <th scope="col">Due</th>
+                  <th scope="col">Bill</th>
+                  <th scope="col">How</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" className="num">
+                    Amount
+                  </th>
+                  <th scope="col">
+                    <span className="visually-hidden">Paid</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.id} className={r.status === 'paid' ? 'is-paid' : undefined} data-testid="month-row">
+                    <td className="bl-date">{monthDay(r.date)}</td>
+                    <td>
+                      <button type="button" className="bill-name" onClick={() => onEdit(r.bill)}>
+                        {r.bill.name}
+                      </button>
+                    </td>
+                    <td className="bl-muted">{r.bill.autopay ? 'Autopay' : 'By hand'}</td>
+                    <td>{r.status === 'overdue' ? <span className="bl-chip is-bad">{lateText(r.date, today)}</span> : <StatusChip status={r.status} />}</td>
+                    <td className="num bl-amt">{money(r.amount)}</td>
+                    <td className="bl-tick-cell">
+                      {r.status === 'paid' ? (
+                        <span className="bl-tick is-done" role="img" aria-label="Paid" />
+                      ) : (
+                        <button type="button" className="bl-tick" onClick={() => actions.pay(r.bill.id)} aria-label={`Pay "${r.bill.name}"`} title="Mark paid" />
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
 
-      <section className="bl-tile bl-card" aria-label={`${monthName} progress`} data-testid="bills-month-card">
-        <p className="bl-eyebrow">{fmt(month.monthStart, { month: 'long', year: 'numeric' })}</p>
-        <p className="bl-big" data-testid="stat-to-pay">
-          {formatMoney(month.toPay)}
-        </p>
-        <p className="bl-muted" data-testid="stat-total">
-          still to pay of {formatMoney(month.total)}
-        </p>
-        <div className="bd-meter bl-meter" role="img" aria-label={`${pct}% of ${monthName}'s bills paid`}>
-          <i style={{ width: `${pct}%` }} />
-        </div>
-        <p className="bl-meter-foot">
-          <span className="bl-pos" data-testid="stat-paid">
-            {formatMoney(month.paid)} paid
-          </span>
-          <span>{left === 0 ? 'all paid' : `${left} left`}</span>
-        </p>
-      </section>
-
-      <section className="bl-tile bl-card" aria-label="How they’re paid" data-testid="bills-autopay">
-        <p className="bl-eyebrow">How they’re paid</p>
-        {paidWay.autopay + paidWay.byHand === 0 ? (
-          <p className="bl-muted">No repeating bills yet.</p>
-        ) : (
-          <>
-            <div className="bl-split-bar" role="img" aria-label={`${paidWay.autopay} on autopay, ${paidWay.byHand} paid by hand`}>
-              <i style={{ width: `${autoPct}%` }} />
+        <div className="bl-side">
+          <section className="bl-tile bl-card" aria-label={`${monthName} progress`} data-testid="bills-month-card">
+            <p className="bl-eyebrow">{fmt(month.monthStart, { month: 'long', year: 'numeric' })}</p>
+            <p className="bl-big">
+              {formatMoney(month.total)} <small data-testid="stat-total">in bills</small>
+            </p>
+            <div className="bd-meter bl-meter" role="img" aria-label={`${pct}% of ${monthName}'s bills paid`}>
+              <i style={{ width: `${pct}%` }} />
             </div>
-            <p className="bl-legend">
-              <span>
-                <i className="bl-dot is-gold" /> Autopay · {paidWay.autopay}
+            <p className="bl-muted bl-month-foot">
+              <span className="bl-pos" data-testid="stat-paid">
+                {formatMoney(month.paid)} paid
               </span>
-              <span>
-                <i className="bl-dot" /> By hand · {paidWay.byHand}
-              </span>
-            </p>
-            <p className="bl-muted" data-testid="bills-by-hand-due">
-              By hand still due in {monthName}: <b>{formatMoney(paidWay.byHandDue)}</b>
-            </p>
-          </>
-        )}
-      </section>
-
-      <section className="bl-tile bl-card bl-month" aria-labelledby="bl-month-title" data-testid="bills-this-month">
-        <h2 id="bl-month-title">
-          This month <small>{plural(thisMonth.rows.length, 'bill')}</small>
-        </h2>
-        {thisMonth.rows.length === 0 ? (
-          <p className="bl-muted">Nothing due or paid in {monthName}.</p>
-        ) : (
-          <ul className="bl-rows">
-            {thisMonth.rows.slice(0, THIS_MONTH_ROWS).map((r) => (
-              <li key={r.id} className={r.status === 'paid' ? 'is-paid' : undefined} data-testid="month-row">
-                <span className="bl-date">{monthDay(r.date)}</span>
-                <span className="bl-name">
-                  <button type="button" className="bill-name" onClick={() => onEdit(r.bill)}>
-                    {r.bill.name}
-                  </button>
-                  {r.bill.autopay && <span className="badge autopay">Autopay</span>}
+              {' · '}
+              {left === 0 ? 'all paid' : `${left} to go`}
+              {paidWay.autopay + paidWay.byHand > 0 && (
+                <span data-testid="bills-autopay">
+                  {' · '}
+                  {paidWay.autopay} on autopay · {paidWay.byHand} by hand
                 </span>
-                <StatusChip status={r.status} />
-                <b className="bl-amt">{money(r.amount)}</b>
-              </li>
-            ))}
-          </ul>
-        )}
-        {thisMonth.rows.length > 0 && (
-          <button type="button" className="desk-link bl-more" onClick={() => onView('all')}>
-            See all {thisMonth.rows.length}
-          </button>
-        )}
-      </section>
-
-      <section className="bl-tile bl-card" aria-labelledby="bl-months-title" data-testid="bills-months-card">
-        <h2 id="bl-months-title">Next 6 months</h2>
-        <MonthsChart months={nextMonths(bills, today)} />
-      </section>
-
-      <section className="bl-tile bl-card" aria-labelledby="bl-subs-title" data-testid="bills-subs-card">
-        <h2 id="bl-subs-title">
-          Subscriptions{' '}
-          {subs.active.length > 0 && <small data-testid="stat-subs-month">{formatMoney(subs.monthlyTotal)}/mo</small>}
-        </h2>
-        {subs.active.length === 0 ? (
-          <p className="bl-muted">No subscriptions yet. Open a bill and tick &ldquo;This is a subscription&rdquo;.</p>
-        ) : (
-          <>
-            <ul className="bl-subs">
-              {subs.active.slice(0, 5).map(({ bill }) => (
-                <li key={bill.id}>
-                  <button type="button" className="bill-name" onClick={() => onEdit(bill)}>
-                    {bill.name}
-                  </button>
-                  <b>{money(bill.amount)}</b>
-                </li>
-              ))}
-            </ul>
-            <p className="bl-muted bl-subs-year" data-testid="stat-subs-year">
-              {formatMoney(subs.yearlyTotal)} a year
+              )}
             </p>
-            {rises.map((r) => (
-              <p key={r.bill.id} className="bl-warn" data-testid="price-rise">
-                {r.bill.name} goes up {formatMoney(r.change)} in {fmt(r.date, { month: 'long' })}
+            {paidWay.byHandDue > 0 && (
+              <p className="bl-muted" data-testid="bills-by-hand-due">
+                By hand still due: <b>{formatMoney(paidWay.byHandDue)}</b>
               </p>
-            ))}
-          </>
-        )}
-        <button type="button" className="desk-link bl-more" onClick={() => onView('subs')}>
-          All subscriptions
-        </button>
-      </section>
+            )}
+          </section>
+
+          <section className="bl-tile bl-card" aria-labelledby="bl-subs-title" data-testid="bills-subs-card">
+            <h2 id="bl-subs-title">
+              Subscriptions{' '}
+              {subs.active.length > 0 && (
+                <button type="button" className="bl-link" onClick={() => onView('subs')} data-testid="stat-subs-month">
+                  {formatMoney(subs.monthlyTotal)}/mo ›
+                </button>
+              )}
+            </h2>
+            {subs.active.length === 0 ? (
+              <p className="bl-muted">No subscriptions yet. Open a bill and tick &ldquo;This is a subscription&rdquo;.</p>
+            ) : (
+              <>
+                <ul className="bl-subs">
+                  {subs.active.slice(0, 5).map(({ bill }) => (
+                    <li key={bill.id}>
+                      <button type="button" className="bill-name" onClick={() => onEdit(bill)}>
+                        {bill.name}
+                      </button>
+                      <span>{money(bill.amount)}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="bl-muted bl-subs-year" data-testid="stat-subs-year">
+                  {formatMoney(subs.yearlyTotal)} a year
+                </p>
+                {rises.map((r) => (
+                  <p key={r.bill.id} className="bl-warn" data-testid="price-rise">
+                    {r.bill.name} goes up {formatMoney(r.change)} in {fmt(r.date, { month: 'long' })}
+                  </p>
+                ))}
+              </>
+            )}
+          </section>
+
+          <section className="bl-tile bl-card" aria-labelledby="bl-months-title" data-testid="bills-months-card">
+            <h2 id="bl-months-title">Next 6 months</h2>
+            <MonthsChart months={nextMonths(bills, today)} />
+          </section>
+        </div>
+      </div>
     </div>
   )
 }

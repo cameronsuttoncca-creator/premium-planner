@@ -33045,3 +33045,197 @@ button.hr-row-label:hover {
   font: inherit;
   font-size: 13.5px;
 }
+
+/* ---------- Step 158: Bills (design BL1, computer) ---------- */
+.bl-head2 {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin: 12px 0 16px;
+}
+.bl-head-eyebrow {
+  margin: 0;
+  color: var(--gold-text, #8a6a2f);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.bl-head2 h1 {
+  margin: 4px 0 0;
+  font-family: var(--font-serif, var(--d-serif));
+  font-size: 36px;
+  font-weight: 500;
+  line-height: 1.08;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.bl-head-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.bl-views {
+  display: flex;
+  gap: 8px;
+}
+.bl-views .is-on {
+  border-color: var(--text);
+}
+.bl-head-right .fab {
+  position: static;
+  height: 34px;
+  padding: 0 14px;
+  font-size: 13.5px;
+}
+.bl-nextbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+  padding: 12px 18px;
+  border-radius: 6px;
+  background: var(--d-navy, #14213d);
+  color: #f4efe4;
+}
+.bl-nextbar-tag {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(212, 176, 106, 0.18);
+  color: #e2c27f;
+  font-size: 11.5px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.bl-nextbar.is-late .bl-nextbar-tag {
+  background: #a33a32;
+  color: #fff;
+}
+.bl-nextbar .bl-next-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  font-family: var(--font-serif, var(--d-serif));
+  font-size: 24px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.bl-nextbar-when {
+  color: rgba(244, 239, 228, 0.72);
+  font-size: 13px;
+}
+.bl-nextbar-amt {
+  margin-left: auto;
+  font-family: var(--font-serif, var(--d-serif));
+  font-size: 26px;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.bl-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.bl-side {
+  display: grid;
+  gap: 16px;
+}
+.bl-overview .bl-card h2 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.bl-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gold-text, #8a6a2f);
+  font: 600 12.5px var(--font);
+  cursor: pointer;
+}
+.bl-link:hover {
+  text-decoration: underline;
+}
+.bl-due-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.bl-due-table th {
+  padding: 6px 8px 6px 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-align: left;
+  text-transform: uppercase;
+}
+.bl-due-table td {
+  padding: 9px 8px 9px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  vertical-align: middle;
+}
+.bl-due-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.bl-due-table .bill-name {
+  font-weight: 600;
+}
+.bl-due-table tr.is-paid td {
+  color: var(--text-muted);
+}
+.bl-due-table tr.is-paid .bill-name {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.bl-tick-cell {
+  width: 30px;
+  text-align: right;
+}
+.bl-tick {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1.5px solid var(--border-strong, #b9b2a3);
+  border-radius: 50%;
+  background: none;
+  vertical-align: middle;
+  cursor: pointer;
+}
+button.bl-tick:hover {
+  border-color: var(--gold-text, #8a6a2f);
+  background: color-mix(in srgb, var(--gold-text, #8a6a2f) 15%, transparent);
+}
+.bl-tick.is-done {
+  border-color: var(--d-gold, #b08940);
+  background: var(--d-gold, #b08940);
+  cursor: default;
+}
+.bl-overview .bl-big small {
+  font-family: var(--font);
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.bl-month-foot {
+  margin: 8px 0 4px;
+}
+.bl-overview .bl-subs li {
+  display: flex;
+  justify-content: space-between;
+}
+@media (max-width: 1100px) {
+  .bl-head2 {
+    flex-wrap: wrap;
+  }
+  .bl-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.bl-side .bl-chart .chart-plot {
+  height: 110px;
+}

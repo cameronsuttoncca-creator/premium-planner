@@ -1297,7 +1297,7 @@ await step('Dashboard: a project opens its page; the Money line opens Bills; pan
   assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Air Force Preparation')
   await goDashboard()
   await page.getByTestId('life-money').click()
-  await page.getByRole('heading', { name: 'Bills', level: 1 }).waitFor()
+  await page.getByTestId('bills-headline').waitFor()
   await goDashboard()
   await homeRoom('Planner').getByRole('navigation', { name: 'Planner pages' }).getByRole('button', { name: 'Today', exact: true }).click()
   assert.match(await page.locator('.nav-item.is-active').textContent(), /^Today/)
@@ -1316,7 +1316,7 @@ await step('Home: rooms open their pages, and the next 7 days lists what is comi
   await page.getByRole('heading', { name: 'Travel', level: 1 }).waitFor()
   await goDashboard()
   await homeRoom('Wealth').getByRole('navigation', { name: 'Wealth pages' }).getByRole('button', { name: 'Bills', exact: true }).click()
-  await page.getByRole('heading', { name: 'Bills', level: 1 }).waitFor()
+  await page.getByTestId('bills-headline').waitFor()
   await goDashboard()
   // The strip starts today; tasks due today are listed under it, and a day opens in the Planner.
   const days = page.getByTestId('home-day')
@@ -2229,10 +2229,15 @@ await step('Bills (computer): the Overview tiles: Next up, this month, how they 
   assert.equal(await monthCard.locator('.bl-eyebrow').textContent(), nameOf(0))
   // Laundry card (in 2 days) is the first bill still to pay; Phone and Pay rent come after it.
   assert.equal(await next.locator('.bl-next-name').textContent(), 'Laundry card')
-  assert.match(await next.getByTestId('bills-next-when').textContent(), /^due .* · in 2 days$/)
-  assert.match(await next.textContent(), /Phone/)
+  assert.match(await next.getByTestId('bills-next-when').textContent(), /^due .* · in 2 days · paid by hand$/)
   // Phone and Apartment lease are on autopay; Pay rent and Laundry card are paid by hand.
-  assert.match(await page.getByTestId('bills-autopay').textContent(), /Autopay · 2.*By hand · 2/)
+  assert.match(await page.getByTestId('bills-autopay').textContent(), /2 on autopay · 2 by hand/)
+  // Step 158 (BL1): the headline says what is still to pay; the month is one table by due date with How and a tick.
+  assert.match(await page.getByTestId('bills-headline').textContent(), /^\$[\d,]+ still to pay this month$|^All paid in /)
+  assert.deepEqual(await page.getByTestId('bills-this-month').locator('thead th').allTextContents(), ['Due', 'Bill', 'How', 'Status', 'Amount', 'Paid'])
+  const dates = await page.getByTestId('month-row').locator('.bl-date').allTextContents()
+  assert.ok(dates.every((d, i) => !i || new Date(`${d} 2000`) >= new Date(`${dates[i - 1]} 2000`)), dates.join())
+  assert.deepEqual(await page.getByRole('navigation', { name: 'Bills views' }).getByRole('button').allTextContents(), ['All bills', 'Subscriptions', 'History'])
   const chart = page.getByTestId('bills-months')
   const cols = chart.getByTestId('bills-month-col')
   assert.equal(await cols.count(), 6)
@@ -2242,12 +2247,14 @@ await step('Bills (computer): the Overview tiles: Next up, this month, how they 
   assert.match(await chart.getByRole('status').textContent(), new RegExp(`^${nameOf(1)}: \\$[\\d,]+`))
   await cols.nth(1).blur()
   assert.ok((await page.getByTestId('month-row').count()) >= 1)
-  // 1280 wide: Next up and this month's card side by side; on a laptop-size screen the tiles go 2 across.
+  // 1280 wide: the Next up line across the top, then the table beside this month's card; narrower, they stack.
   const box = async (l) => l.boundingBox()
-  assert.ok((await box(monthCard)).x > (await box(next)).x + (await box(next)).width - 1, 'side by side at 1280')
+  const table = page.getByTestId('bills-this-month')
+  assert.ok((await box(table)).y > (await box(next)).y + (await box(next)).height - 1, 'table under Next up')
+  assert.ok((await box(monthCard)).x > (await box(table)).x + (await box(table)).width - 1, 'side by side at 1280')
   await page.screenshot({ path: `${OUT}/91-bills-wide.png` })
-  await page.setViewportSize({ width: 1100, height: 820 })
-  assert.ok((await box(monthCard)).y > (await box(next)).y + (await box(next)).height - 1, 'below Next up at 1100')
+  await page.setViewportSize({ width: 1024, height: 820 })
+  assert.ok((await box(monthCard)).y > (await box(table)).y + (await box(table)).height - 1, 'below the table when narrow')
   await page.setViewportSize({ width: 1280, height: 820 })
   // Mark paid on Next up pays that bill.
   await next.getByRole('button', { name: 'Mark "Laundry card" paid' }).click()
@@ -2550,9 +2557,13 @@ await step('Import bills: a file can bring subscriptions with their past prices 
   await form.getByRole('button', { name: 'Cancel' }).click()
   // Phone: the subscription lists fit.
   await page.setViewportSize({ width: 390, height: 844 })
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-  assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
-  await page.setViewportSize({ width: 1280, height: 820 })
+  try {
+    await page.locator('.bl-tabs').waitFor() // the phone layout has replaced the computer one
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 820 })
+  }
 })
 
 // ---------- Important dates (Step 41; made-up names) ----------
@@ -8637,14 +8648,14 @@ await step('+ New menu (Step 83): seven choices; each opens its page with the ad
     ['Important date', 'Important Dates', 'New important date'],
     ['Habit', 'Habits & Routines', 'New habit'],
     ['Routine', 'Habits & Routines', 'New routine'],
-    ['Bill', 'Bills', 'New bill'],
+    ['Bill', null, 'New bill'], // Bills' heading says what is still to pay (Step 158)
     ['Book', 'Books', 'New book'],
     ['Recipe', 'Recipes', 'New recipe'],
     ['Trip', 'Travel', 'New trip'],
     ['Health log', 'Health', /^(Log health|Edit health log)$/],
   ]) {
     await pick(name)
-    await page.getByRole('heading', { name: heading, level: 1 }).waitFor()
+    await (heading ? page.getByRole('heading', { name: heading, level: 1 }) : page.getByTestId('bills-headline')).waitFor()
     await page.getByRole('dialog').getByRole('heading', { name: title }).waitFor()
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'detached' })
