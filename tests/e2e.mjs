@@ -242,7 +242,8 @@ await step('Categories: all 11 are offered', async () => {
 
 await step('Upcoming (Step 78): a countdown grouped This week / Next week / Later, with No due date and Waiting on the side', async () => {
   await nav('Upcoming')
-  await page.getByRole('heading', { level: 1, name: 'Upcoming' }).waitFor()
+  // Step 170 (UP1): the computer headline counts the open tasks ahead.
+  assert.match(await page.getByTestId('upcoming-headline').textContent(), /^\d+ open tasks? ahead$/)
   // Which group a date falls in depends on today's weekday (weeks start on Monday).
   const groupOf = (n) => {
     const d = new Date()
@@ -274,7 +275,7 @@ await step('Upcoming (Step 78): urgent cards for High / Critical, the Waiting ca
   await page.getByRole('dialog').getByRole('button', { name: 'Save changes' }).click()
   const card = page.getByTestId('urgent-card')
   assert.equal(await card.count(), 1)
-  assert.match(await card.textContent(), /^High · Health & Fitness4 daysBook dentist/)
+  assert.match(await card.textContent(), /^Next up · HighBook dentist\w+, \w+ \d+ · in 4 days · Health & FitnessDone$/)
   assert.match(await card.getAttribute('class'), /is-first/)
   // Mark it Waiting: it shows in the Waiting card too, and clicking it opens the task.
   await page.getByRole('button', { name: /(Status of|Change status of) "Book dentist"/ }).click({ force: true })
@@ -288,10 +289,10 @@ await step('Upcoming (Step 78): urgent cards for High / Critical, the Waiting ca
   await page.getByRole('button', { name: /(Status of|Change status of) "Book dentist"/ }).click({ force: true })
   await page.getByRole('menuitemradio', { name: 'Not started' }).click()
   assert.equal(await page.getByTestId('urgent-cards').count(), 0)
-  // 1280px: the side cards sit under the countdown; 1600px: beside it.
+  // Step 170: the side cards sit beside the countdown at 1280px and 1600px.
   const side = await page.getByTestId('upcoming-nodate').boundingBox()
   const list = await page.getByTestId('countdown-list').boundingBox()
-  assert.ok(side.y >= list.y + list.height - 1, 'side cards under the list at 1280px')
+  assert.ok(side.x >= list.x + list.width, 'side cards beside the list at 1280px')
   await page.setViewportSize({ width: 1600, height: 900 })
   const side2 = await page.getByTestId('upcoming-nodate').boundingBox()
   const list2 = await page.getByTestId('countdown-list').boundingBox()

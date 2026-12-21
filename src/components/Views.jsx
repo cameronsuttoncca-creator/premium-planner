@@ -6,7 +6,7 @@ import { countCompletedThisWeek, getTodayGroups, getUpcomingGroups } from '../li
 import { finishNote, journalDays, journalStats } from '../lib/journal'
 import { formatSize, parseBackupText, storageUsage, toBackupText } from '../lib/storage'
 import { imageStats, bytesText, IMAGE_WARN_BYTES } from '../lib/cardImages'
-import { formatDuration, formatTime, plannedTime } from '../lib/time'
+import { formatDuration, plannedTime } from '../lib/time'
 import { TaskItem, TaskSection } from './TaskItem'
 import { NoDateCard } from './NoDateCard'
 import { PlusIcon } from './Icons'
@@ -138,7 +138,6 @@ export function UpcomingView({ tasks, now, onAdd, onOpenDay, onSetDate, toolbar,
       day: 'numeric',
       ...(key.slice(0, 4) === year ? {} : { year: 'numeric' }),
     })
-  const whenText = (t) => [dayName(t.dueDate), t.time ? formatTime(t.time) : null].filter(Boolean).join(' · ')
   const countdown = (t) => {
     const n = daysLeft(t, today)
     return (
@@ -160,96 +159,112 @@ export function UpcomingView({ tasks, now, onAdd, onOpenDay, onSetDate, toolbar,
     )
   }
 
-  return (
-    <div className={`view upcoming-view ${narrow ? '' : 'is-wide compact-tasks'}`}>
-      <header className="view-header">
-        <div>
-          <p className="eyebrow">Planning ahead</p>
-          <h1>Upcoming</h1>
-          <p className="subtitle">
-            {total === 0 ? 'Nothing planned yet.' : `${total} open ${total === 1 ? 'task' : 'tasks'} after today.`}
-          </p>
-        </div>
-        <AddButton onClick={() => onAdd(todayKey(tomorrow))} />
-      </header>
-      {toolbar}
+  const tomorrowKey = todayKey(tomorrow)
+  const nextUp = urgent[0]
+  const sideCards = (
+    <>
+      <NoDateCard tasks={noDate} today={today} onToggle={itemProps.onToggle} onEdit={itemProps.onEdit} onSetDate={onSetDate} />
+      <section className="dash-card budget-side-card waiting-card" aria-label="Waiting on others" data-testid="upcoming-waiting">
+        <h3 className="section-title tone-waiting">
+          Waiting on others
+          <span className="section-count">{waiting.length}</span>
+        </h3>
+        {waiting.length === 0 ? (
+          <p className="section-empty">Nothing is waiting on someone else.</p>
+        ) : (
+          <ul className="waiting-list">
+            {waiting.map((t) => (
+              <li key={t.id}>
+                <button type="button" onClick={() => itemProps.onEdit(t)} data-testid="waiting-item">
+                  <span className="waiting-title">{t.title}</span>
+                  <span className={`waiting-when ${t.dueDate && t.dueDate < today ? 'is-overdue' : ''}`}>
+                    {t.dueDate ? formatDueLabel(t.dueDate, today) : 'No date'}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
+  )
 
-      {narrow && <PhoneUpcoming groups={groups} urgent={urgent} noDate={noDate} waiting={waiting} today={today} itemProps={itemProps} />}
-      {!narrow && urgent.length > 0 && (
-        <section className="urgent-cards" aria-label="Most urgent" data-testid="urgent-cards">
-          {urgent.map((t, i) => {
-            const n = daysLeft(t, today)
-            const priority = getPriority(t.priority)
-            return (
-              <button
-                key={t.id}
-                type="button"
-                className={`urgent-card ${i === 0 ? 'is-first' : ''}`}
-                style={{ '--prio': priority.color }}
-                onClick={() => itemProps.onEdit(t)}
-                data-testid="urgent-card"
-              >
-                <span className="urgent-kicker">
-                  {priority.label} · {categories.get(t.category).label}
-                </span>
-                <span className="urgent-days">
-                  <b>{n}</b> {n === 1 ? 'day' : 'days'}
-                </span>
-                <span className="urgent-title">{t.title}</span>
-                <span className="urgent-when">{whenText(t)}</span>
-              </button>
-            )
-          })}
+  if (narrow) {
+    return (
+      <div className="view upcoming-view">
+        <header className="view-header">
+          <div>
+            <p className="eyebrow">Planning ahead</p>
+            <h1>Upcoming</h1>
+            <p className="subtitle">{total === 0 ? 'Nothing planned yet.' : `${total} open ${total === 1 ? 'task' : 'tasks'} after today.`}</p>
+          </div>
+          <AddButton onClick={() => onAdd(tomorrowKey)} />
+        </header>
+        {toolbar}
+        <PhoneUpcoming groups={groups} urgent={urgent} noDate={noDate} waiting={waiting} today={today} itemProps={itemProps} />
+      </div>
+    )
+  }
+
+  // Step 170 (UP1): the computer page follows the shared pattern.
+  const n = nextUp ? daysLeft(nextUp, today) : 0
+  return (
+    <div className="view upcoming-view is-wide compact-tasks up-desk">
+      <header className="nw-head">
+        <div>
+          <p className="nw-eyebrow">Planner · Planning ahead</p>
+          <h1 data-testid="upcoming-headline">{total === 0 ? 'Nothing planned yet' : `${total} open ${total === 1 ? 'task' : 'tasks'} ahead`}</h1>
+          <span className="nw-updated">
+            {[noDate.length > 0 && `${noDate.length} with no due date`, waiting.length > 0 && `${waiting.length} waiting on others`].filter(Boolean).join(' · ') ||
+              'Tasks with a future due date, by how soon they are'}
+          </span>
+        </div>
+        <div className="nw-head-right">
+          {toolbar}
+          <button type="button" className="button button-primary" onClick={() => onAdd(tomorrowKey)}>
+            <PlusIcon size={16} /> Add task
+          </button>
+        </div>
+      </header>
+
+      {nextUp && (
+        <section className="upn" aria-label="Next up" data-testid="urgent-cards">
+          <div className="upn-inner is-first" data-testid="urgent-card">
+            <span className="upn-kicker">Next up · {getPriority(nextUp.priority).label}</span>
+            <button type="button" className="upn-title" onClick={() => itemProps.onEdit(nextUp)}>
+              {nextUp.title}
+            </button>
+            <span className="upn-when">
+              {dayName(nextUp.dueDate)} · in {n} {n === 1 ? 'day' : 'days'} · {categories.get(nextUp.category).label}
+            </span>
+            <button type="button" className="button upn-done" onClick={() => itemProps.onToggle(nextUp.id)}>
+              Done
+            </button>
+          </div>
         </section>
       )}
 
-      {!narrow && (
-      <div className="upcoming-cols budget-layout">
-        <div className="budget-main">
-          <section className="dash-card countdown-card" aria-label="Countdown" data-testid="countdown-list">
-            {groups.length === 0 && <p className="empty-state">Tasks with a future due date will show up here.</p>}
-            {groups.map((g) => (
-              <section key={g.id} className="task-section countdown-group" data-testid={`upcoming-${g.id}`}>
-                <h3 className="section-title">
-                  {g.label}
-                  <span className="section-count">{g.tasks.length}</span>
-                </h3>
-                <ul className="task-list">
-                  {g.tasks.map((t) => (
-                    <TaskItem key={t.id} task={t} today={today} showDate={narrow} aside={countdown(t)} {...itemProps} />
-                  ))}
-                </ul>
-              </section>
-            ))}
-          </section>
-        </div>
-        <aside className="budget-side upcoming-side" aria-label="Not on the countdown">
-          <NoDateCard tasks={noDate} today={today} onToggle={itemProps.onToggle} onEdit={itemProps.onEdit} onSetDate={onSetDate} />
-          <section className="dash-card budget-side-card waiting-card" aria-label="Waiting on others" data-testid="upcoming-waiting">
-            <h3 className="section-title tone-waiting">
-              Waiting on others
-              <span className="section-count">{waiting.length}</span>
-            </h3>
-            {waiting.length === 0 ? (
-              <p className="section-empty">Nothing is waiting on someone else.</p>
-            ) : (
-              <ul className="waiting-list">
-                {waiting.map((t) => (
-                  <li key={t.id}>
-                    <button type="button" onClick={() => itemProps.onEdit(t)} data-testid="waiting-item">
-                      <span className="waiting-title">{t.title}</span>
-                      <span className={`waiting-when ${t.dueDate && t.dueDate < today ? 'is-overdue' : ''}`}>
-                        {t.dueDate ? formatDueLabel(t.dueDate, today) : 'No date'}
-                      </span>
-                    </button>
-                  </li>
+      <div className="nw-grid up-grid">
+        <section className="bl-card countdown-card up-list" aria-label="Countdown" data-testid="countdown-list">
+          {groups.length === 0 && <p className="empty-state">Tasks with a future due date will show up here.</p>}
+          {groups.map((g) => (
+            <section key={g.id} className="task-section countdown-group" data-testid={`upcoming-${g.id}`}>
+              <h3 className="section-title">
+                {g.label}
+                <span className="section-count">{g.tasks.length}</span>
+              </h3>
+              <ul className="task-list">
+                {g.tasks.map((t) => (
+                  <TaskItem key={t.id} task={t} today={today} showDate={false} aside={countdown(t)} {...itemProps} />
                 ))}
               </ul>
-            )}
-          </section>
+            </section>
+          ))}
+        </section>
+        <aside className="nw-side up-side" aria-label="Not on the countdown">
+          {sideCards}
         </aside>
       </div>
-      )}
     </div>
   )
 }
