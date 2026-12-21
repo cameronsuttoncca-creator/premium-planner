@@ -3828,8 +3828,11 @@ await step('Budget (computer): envelopes, bills & fixed costs with a linked bill
   await page.screenshot({ path: `${OUT}/43a-budget-desk.png`, fullPage: true })
   // The calendar moved to its own page (Step 54): a small link opens it; it shows each day's spending and the bills.
   await page.getByRole('main').getByRole('button', { name: 'Financial Calendar', exact: true }).click()
-  await page.getByRole('heading', { name: 'Financial Calendar', level: 1 }).waitFor()
+  // Step 166 (FC1): the headline counts the month's bills and paydays; the next 7 days list sits on the right.
+  assert.match(await page.getByTestId('fincal-headline').textContent(), /^[A-Z][a-z]+: \d+ bills?, \d+ paydays?$/)
   assert.match(await page.locator('.nav-item.is-active').textContent(), /Financial Calendar/)
+  assert.equal(await page.locator('.fc-mini').count(), 0, 'no second, small month calendar')
+  await page.getByTestId('fincal-next').waitFor()
   assert.match(await page.locator(`[data-testid="fincal-day"][data-day="${key(new Date())}"]`).textContent(), /Test Insurer/)
   const day2 = page.locator(`[data-testid="fincal-day"][data-day="${thisMonthKey}-02"]`)
   assert.match(await day2.textContent(), /\$380\.00 spent/) // 280 − 10 refund + 110
@@ -4519,7 +4522,7 @@ await step('Financial Calendar: shows your Google calendars (read-only) next to 
   await page.getByTestId('fincal-status').getByText('Google Calendar · 2 calendars').waitFor()
   const side = page.getByRole('complementary', { name: 'Calendars' })
   const longName = 'a.very.long.made.up.address.for.testing@example.com'
-  assert.deepEqual(await side.locator('.fc-check').allTextContents(), [longName, 'Test Work', 'Bills', 'Paydays', 'Important dates', 'Daily spending'])
+  assert.deepEqual(await side.locator('.fc-check').allTextContents(), ['Bills', 'Paydays', 'Important dates', 'Daily spending', longName, 'Test Work'])
   // A long calendar name (an email address) stays inside the box, cut with "…", and shows in full on hover.
   const longRow = side.locator('.fc-check', { hasText: longName })
   assert.equal(await longRow.getAttribute('title'), longName)
@@ -7063,7 +7066,7 @@ await step('Wealth overview (Step 155 OV1): navy band, then Needs you · Coming 
   await page.getByTestId('sg-headline').waitFor() // Step 161: its own page on a computer
   await nav('Wealth overview')
   await page.getByRole('button', { name: 'Open Calendar' }).click()
-  await page.getByRole('heading', { name: /Financial Calendar|Calendar/, level: 1 }).first().waitFor()
+  await page.getByTestId('fincal-headline').waitFor() // Step 166: "<Month>: N bills, N paydays"
   await nav('Wealth overview')
   // A narrower window: the band and panels wrap to fewer columns, still no sideways scroll.
   await page.setViewportSize({ width: 1024, height: 768 })
