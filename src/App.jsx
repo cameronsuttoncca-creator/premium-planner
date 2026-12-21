@@ -475,25 +475,13 @@ export default function App() {
           )}
           {shownView === 'dashboard' && (
             <DashboardView
-              tasks={data.tasks}
-              projects={data.projects}
-              habits={habitsShown}
               bills={data.bills}
-              dates={data.dates}
-              health={data.health}
-              travel={data.travel}
               paychecks={data.paychecks}
-              onOpenSearch={openDeskSearch}
-              routines={data.routines}
               budget={moneyBudget}
-              onLogHabit={planner.logHabit}
-              name={data.settings.name}
               now={now}
-              onAdd={onAdd}
+              balancesDue={appMoney && needsCheckIn(data.budget, today) ? { age: balancesAge(data.budget, today) } : null}
               onNavigate={selectView}
-              onOpenDay={openDay}
-              onGoToSettings={() => setView('settings')}
-              {...itemProps}
+              onAddTransaction={() => setQuickAdd(true)}
             />
           )}
           {shownView === 'search' && (

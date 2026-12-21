@@ -91,7 +91,7 @@ async function addTask({ title, due, priority, category, notes }) {
 
 await page.goto(URL)
 
-await step('App opens on the Dashboard (Planner & Life) with a greeting; the Financial Dashboard is first under Money', async () => {
+await step('App opens on Home with a greeting; the Wealth overview is first under Wealth', async () => {
   await page.getByRole('heading', { level: 1 }).waitFor()
   // Step 154: the app opens on Home: five rooms (Wealth, Planner, Life, Savings, Learning) and the next 7 days.
   assert.match(await page.getByRole('heading', { level: 1 }).textContent(), /^Good (morning|afternoon|evening)\.$/)
@@ -102,11 +102,11 @@ await step('App opens on the Dashboard (Planner & Life) with a greeting; the Fin
   assert.equal(await page.getByTestId('life-hero-line').textContent(), 'No tasks due today')
   assert.equal(await page.getByRole('button', { name: 'Edit Dashboard' }).count(), 0, 'every panel shows on a computer')
   await page.screenshot({ path: `${OUT}/01-empty-dashboard.png` })
-  // Step 66: the Financial Dashboard, first under Money; the greeting sits on the right of its header row.
-  await nav('Financial Dashboard')
-  assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Financial Dashboard')
-  assert.match(await page.getByTestId('dash-greeting').textContent(), /^Good (morning|afternoon|evening) · \w+day \d+ \w+$/)
-  assert.equal(await page.locator('[role=group][aria-label="Wealth"]').locator('.nav-item').first().textContent(), 'Financial Dashboard')
+  // Step 155: the Wealth overview (OV1), first under Wealth, with the date in its eyebrow line.
+  await nav('Wealth overview')
+  assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Where you stand')
+  assert.match(await page.locator('.wo-eyebrow').textContent(), /^Wealth · Overview · \w+day, \w+ \d+$/)
+  assert.equal(await page.locator('[role=group][aria-label="Wealth"]').locator('.nav-item').first().textContent(), 'Wealth overview')
   await nav('Today')
   await page.screenshot({ path: `${OUT}/01-empty-today.png` })
 })
@@ -380,7 +380,7 @@ await step('Delete from inside the edit form', async () => {
 // Step 92: on a phone, pages are reached through a section hub: tap Planner, Money or Life in the
 // bottom bar, then the page's row in the hub.
 const HUB_FOR = {
-  'Financial Dashboard': 'Wealth', Budget: 'Wealth', Bills: 'Wealth', Paychecks: 'Wealth', 'Card Guide': 'Wealth', Transactions: 'Wealth', 'Financial Calendar': 'Wealth', 'Other Financials': 'Wealth', 'Monthly Report': 'Wealth',
+  'Wealth overview': 'Wealth', Budget: 'Wealth', Bills: 'Wealth', Paychecks: 'Wealth', 'Card Guide': 'Wealth', Transactions: 'Wealth', 'Financial Calendar': 'Wealth', 'Other Financials': 'Wealth', 'Monthly Report': 'Wealth',
   Today: 'Planner', Upcoming: 'Planner', Planner: 'Planner', 'Habits & Routines': 'Planner', 'Important Dates': 'Planner', Completed: 'Planner', Notes: 'Planner',
   Health: 'Life', Travel: 'Life', 'Bucket List': 'Life', Books: 'Life', Recipes: 'Life', Learning: 'Life', 'Year in review': 'Life', Settings: 'Life',
 }
@@ -427,9 +427,9 @@ const openSettings = async (section, on = page) => {
 async function phoneMoney() {
   // Step 98: the phone's Money hub has no Financial Dashboard row, so open it on the computer first.
   await deskAgain()
-  await goTo('Financial Dashboard')
+  await goTo('Wealth overview')
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.getByRole('heading', { name: 'Financial Dashboard', level: 1 }).waitFor()
+  await page.getByRole('heading', { name: 'Wealth overview', level: 1 }).waitFor()
 }
 // Step 154: the old panels are now parts of the Home rooms (Tasks, Habits and Projects in Planner; Travel, Health and Important dates in Life).
 const lifePanel = (name) => page.locator(`[data-home-part="${name}"]`)
@@ -1228,7 +1228,6 @@ await step('Times: saved after reload', async () => {
 })
 
 // ---------- Dashboard ----------
-const dashCard = (name) => page.locator('section.dash-card', { has: page.getByRole('heading', { name, exact: true, level: 2 }) })
 
 await step('Dashboard: opens first, with greeting, overdue alert and today\'s tasks', async () => {
   const at = (daysAgo) => new Date(Date.now() - daysAgo * 86400000).toISOString()
@@ -3394,7 +3393,7 @@ await step('Places: tick states and add countries; territories and continents ar
 })
 
 await step('Phone Life pages (Step 99): Travel shows the next trip first, the trip plan is rows that open panels, and the Bucket List is categories as rows', async () => {
-  await nav('Financial Dashboard')
+  await nav('Wealth overview')
   await page.setViewportSize({ width: 390, height: 844 })
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   try {
@@ -3475,7 +3474,7 @@ await step('Phone Life pages (Step 99): Travel shows the next trip first, the tr
   } finally {
     await page.setViewportSize({ width: 1280, height: 820 })
   }
-  await nav('Financial Dashboard')
+  await nav('Wealth overview')
 })
 
 await step('Import travel: a preview, then trips, bucket list goals and places are added (a trip with the same name is updated)', async () => {
@@ -3822,33 +3821,25 @@ await step('Budget (computer): envelopes, bills & fixed costs with a linked bill
   await page.getByTestId('budget-hero').waitFor()
 })
 
-await step('Dashboard (computer): Spending, Where it went and Profit & loss show this month against the plan', async () => {
-  await goTo('Financial Dashboard')
-  const now = new Date()
-  const month = now.toLocaleDateString('en-US', { month: 'long' })
-  assert.equal(await page.getByTestId('dash-spent').textContent(), 'Spending$570.0091% of $625 budget')
-  assert.match(await page.getByTestId('dash-income').textContent(), new RegExp(`So far in ${month}`))
-  assert.equal(await page.getByTestId('dash-where-total').textContent(), '$570')
-  const rows = await page.getByTestId('dash-where-row').allTextContents()
-  assert.ok(rows.length >= 2 && rows.length <= 5, `${rows.length} rows`)
-  await page.getByTestId('dash-pl').waitFor()
-  // Step 81: hovering a month on the Profit & loss lines shows its numbers.
-  const hits = page.getByTestId('dash-pl-hit')
-  if ((await hits.count()) > 1) {
-    await hits.last().hover()
-    assert.match(await page.getByTestId('dash-pl-tip').textContent(), /so far.*Income \$[\d,.]+Spending \$[\d,.]+Net/)
-    await hits.first().hover()
-    assert.doesNotMatch(await page.getByTestId('dash-pl-tip').textContent(), /so far/)
-    await page.mouse.move(5, 5)
-    assert.equal(await page.getByTestId('dash-pl-tip').count(), 0)
-  }
-  // The month picker starts on this month.
-  const picker = page.getByLabel('Month', { exact: true })
-  assert.equal(await picker.inputValue(), key(now).slice(0, 7))
-  assert.equal(await picker.locator('option').first().textContent(), `${month} ${now.getFullYear()}`)
-  await page.screenshot({ path: `${OUT}/43-dashboard-budget.png` })
-  await page.getByRole('button', { name: 'Open Budget' }).click()
-  await page.getByRole('heading', { name: 'Budget', level: 1 }).waitFor()
+await step('Wealth overview (computer, Step 155 OV1): the band shows net worth, this month and what is left; panels open their pages', async () => {
+  await goTo('Wealth overview')
+  const month = new Date().toLocaleDateString('en-US', { month: 'long' })
+  await page.getByTestId('overview-band').waitFor()
+  assert.match(await page.getByTestId('overview-band').textContent(), new RegExp(`Kept in ${month}`))
+  // $625 planned, $570 spent: $55 left, with the days left and a daily amount.
+  assert.equal(await page.getByTestId('overview-left').textContent(), '$55')
+  assert.match(await page.getByTestId('overview-band').textContent(), /\d+ days? · \$\d[\d,]* a day/)
+  assert.deepEqual(await page.locator('.wo-panel h2').allTextContents(), ['Needs you', 'Coming up', 'Cash flow', 'What you have and owe', 'Savings goals'])
+  // Needs you either lists things to fix (each with a button) or says nothing needs you.
+  const needs = page.getByRole('region', { name: 'Needs you', exact: true })
+  const needRows = await page.getByTestId('overview-need').count()
+  if (needRows) assert.equal(await page.getByTestId('overview-need').getByRole('button').count(), needRows)
+  else await needs.getByText('Nothing needs you right now.').waitFor()
+  await page.screenshot({ path: `${OUT}/43-wealth-overview.png` })
+  await page.getByRole('button', { name: 'Open Report' }).click()
+  await page.getByRole('heading', { name: /^Monthly Report/, level: 1 }).waitFor()
+  await goTo('Wealth overview')
+  await nav('Budget')
 })
 
 await step('Budget: everything is saved after reload; phone layout fits', async () => {
@@ -6003,15 +5994,14 @@ await step('Other Financials: phone layout fits the screen', async () => {
 })
 
 await step('Other Financials: the Dashboard card shows net worth, total debt, debt-free date, savings and investments', async () => {
-  // Step 51: the computer Dashboard's headline Net worth, the adviser's note and the Statement.
-  await goTo('Financial Dashboard')
-  assert.match(await page.getByTestId('dash-net-worth').textContent(), /^Net worth−\$1,000\.00/)
-  const note = await page.getByTestId('dash-adviser').textContent()
-  assert.ok(['Cash flow: March net -$300.', 'Budget: Snacks is over budget.'].some((line) => note.includes(line)), note)
-  // The Statement runs from the last month-end (Nov 30: −$1,500) to today's −$1,000.
-  assert.match(await page.getByTestId('dash-statement').textContent(), /^Opening net worthNovember 30−\$1,500Income/)
-  assert.equal(await page.getByTestId('dash-statement-total').textContent(), '−$1,000')
-  // The phone's Financial Dashboard (Step 93, FD1): net worth with own/owe, and two insight lines.
+  // Step 155: the Wealth overview's band shows net worth; What you have and owe splits it up.
+  await goTo('Wealth overview')
+  assert.match(await page.getByTestId('overview-net-worth').textContent(), /^[−-]\$1,000$/)
+  assert.match(await page.getByTestId('overview-band').textContent(), /▲ \$500 since/)
+  const have = await page.getByTestId('overview-have-item').allTextContents()
+  assert.ok(have.some((t) => t.startsWith('Cash')), have.join(' | '))
+  assert.ok(have.some((t) => /^Loans[−-]\$/.test(t)), have.join(' | '))
+  // The phone's Wealth overview (Step 93, FD1): net worth with own/owe, and two insight lines.
   await phoneMoney()
   const nw = page.getByTestId('findash-networth')
   assert.match(await nw.textContent(), /^Net worthOwn \$4,000 · owe \$5,000−\$1,000▲ \$500/)
@@ -6130,11 +6120,10 @@ await step('Paychecks (Step 85): read from the Paycheck Log, distribution accoun
   const saved = (await stored()).paychecks.months
   const key = `${payY}-${String(payM).padStart(2, '0')}`
   assert.equal(saved[key].edited, true)
-  // The Financial Dashboard shows the next payday and opens Paychecks.
-  await goTo('Financial Dashboard')
-  const pill = page.getByTestId('next-payday')
-  assert.match(await pill.textContent(), /^Next payday .* · \$600\.00 · (today|tomorrow|in \d+ days)$/)
-  await pill.click()
+  // Step 155: the Wealth overview lists the next payday under Coming up (or Needs you if it's late) and opens Paychecks.
+  await goTo('Wealth overview')
+  const pay = page.getByTestId('overview-coming-row').filter({ hasText: '+$600.00' }).or(page.getByTestId('overview-need').filter({ hasText: 'not in yet' })).first()
+  await pay.getByRole('button').click()
   await page.getByRole('heading', { name: 'Paychecks', level: 1 }).waitFor()
   // Refresh asks before replacing your edits; Cancel keeps them, Replace brings the spreadsheet's back.
   await page.getByRole('button', { name: 'Refresh from spreadsheet' }).click()
@@ -7012,122 +7001,50 @@ await step('Desktop: no tabs or phone top bar; the cream page and navy sidebar (
   assert.deepEqual((await page.locator('.topnav-nav > .nav-item, .topnav-link').allTextContents()).map((t) => t.trim()), ['Home', 'Wealth', 'Planner', 'Life', 'Learning'])
 })
 
-await step('Desktop Dashboard (Step 51): one screen, laid out like the design; the note sits above Goals', async () => {
-  await nav('Financial Dashboard')
-  await page.getByTestId('dash-grid').waitFor()
-  assert.equal(await page.getByRole('button', { name: 'Edit Dashboard' }).count(), 0, 'fixed layout on a computer')
-  assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Financial Dashboard')
-  // The sidebar is grouped like the design, with + New.
+await step('Wealth overview (Step 155 OV1): navy band, then Needs you · Coming up · Cash flow, then What you have and owe beside Savings goals; links open their pages', async () => {
+  await nav('Wealth overview')
+  await page.getByTestId('overview-band').waitFor()
+  assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Where you stand')
   assert.deepEqual(await page.locator('.section-tabs .section-tab').allTextContents(), ['Overview', 'Budget', 'Transactions', 'Bills', 'Paychecks', 'Card Guide', 'Calendar', 'Other Financials', 'Report'])
-  // Nothing scrolls: the page and the main area both fit the window.
-  const fits = async () => {
-    // The page shrinks itself to fit just after it opens; give that a moment before measuring.
-    await page
-      .waitForFunction(() => {
-        const g = document.querySelector('[data-testid="dash-grid"]').getBoundingClientRect()
-        return g.bottom - innerHeight <= 1 && g.right - innerWidth <= 1
-      }, null, { timeout: 2000 })
-      .catch(() => {})
-    const r = await page.evaluate(() => {
-      const main = document.querySelector('main')
-      const grid = document.querySelector('[data-testid="dash-grid"]').getBoundingClientRect()
-      return { page: document.documentElement.scrollHeight - innerHeight, main: main.scrollHeight - main.clientHeight, bottom: grid.bottom - innerHeight, right: grid.right - innerWidth }
-    })
-    assert.ok(r.page <= 0 && r.main <= 0 && r.bottom <= 1 && r.right <= 1, JSON.stringify(r))
-  }
-  await fits()
-  const box = (id) => page.getByTestId(id).boundingBox()
-  // Row 1: four headline numbers, the same width.
-  const heads = await Promise.all(['dash-net-worth', 'dash-income', 'dash-spent', 'dash-bills-due'].map(box))
-  assert.ok(heads.every((h, i) => !i || (h.x > heads[i - 1].x && Math.abs(h.y - heads[0].y) < 2 && Math.abs(h.width - heads[0].width) < 2)), 'four across')
-  // Row 2: Profit & loss (two columns), Where it went, then the adviser's note stacked above Goals.
-  const [pl, where, note, goals] = await Promise.all(['dash-card-pnl', 'dash-card-where', 'dash-adviser', 'dash-card-goals'].map(box))
-  assert.ok(pl.y > heads[0].y + 10 && Math.abs(pl.y - where.y) < 2 && Math.abs(pl.y - note.y) < 2, 'second row')
-  assert.ok(pl.width > where.width * 1.9, 'Profit & loss is two columns')
-  assert.ok(Math.abs(note.x - goals.x) < 2 && Math.abs(note.width - goals.width) < 2 && goals.y > note.y + note.height, 'note above Goals, same column')
-  assert.ok(Math.abs(goals.y + goals.height - (where.y + where.height)) < 2, 'the column ends with the row')
-  // Row 3: Bills to pay (two columns), Statement, Today's agenda.
-  const [table, statement, agenda] = await Promise.all(['dash-card-bill-table', 'dash-card-statement', 'dash-card-agenda'].map(box))
-  assert.ok(table.y > pl.y + pl.height && Math.abs(table.y - statement.y) < 2 && Math.abs(table.y - agenda.y) < 2 && agenda.x > statement.x, 'third row')
-  assert.ok(table.width > statement.width * 1.9, 'Bills to pay is two columns')
-  assert.deepEqual(await page.getByTestId('dash-grid').locator('.desk-card-head h2').allTextContents(), ['Profit & loss', 'Where it went', 'Goals', 'Bills to pay', 'Statement', 'Today’s agenda'])
-  // Step 53: the cards fill their height: the chart, the ring's list and the Statement total reach the bottom of the card.
-  const gapBelow = (card, inner) =>
-    page.getByTestId(card).evaluate((el, sel) => {
-      const body = el.querySelector('.desk-card-body').getBoundingClientRect()
-      const last = [...el.querySelectorAll(sel)].at(-1)
-      return last ? body.bottom - last.getBoundingClientRect().bottom : `empty: ${el.textContent.slice(0, 80)}`
-    }, inner)
-  for (const [card, inner] of [
-    ['dash-card-pnl', '.desk-trend, .desk-trend-wait'],
-    ['dash-card-where', '.desk-legend li'],
-    ['dash-card-statement', '.desk-statement > div'],
-  ]) {
-    const gap = await gapBelow(card, inner)
-    assert.ok(typeof gap === 'number' && gap < 14, `${card}: ${gap}px empty under it`)
-  }
-  // Goals: each shown goal has a short line under its bar and fits fully inside the card.
-  assert.equal(await page.getByTestId('dash-goal-note').first().textContent(), '50% saved · by Jun 2027 · Behind')
-  assert.equal(await page.getByTestId('dash-goal-note').nth(1).textContent(), '0% saved · Not Funded')
-  const goalsFit = await page.getByTestId('dash-card-goals').evaluate((el) => {
-    const card = el.getBoundingClientRect()
-    return [...el.querySelectorAll('[data-testid="dash-goal"]:not([hidden])')].every((li) => li.getBoundingClientRect().bottom <= card.bottom)
-  })
-  assert.ok(goalsFit, 'every goal shown fits inside the card')
-  // Bills to pay: a status for each bill; still to pay adds up the unpaid ones.
-  const billRows = page.getByTestId('dash-bill-row')
-  const statuses = await billRows.locator('.desk-st').allTextContents()
-  assert.ok(statuses.every((t) => ['Overdue', 'Due soon', 'Scheduled', 'Paid'].includes(t)), statuses.join())
-  const amount = (t) => Number(t.replace(/[^\d.]/g, '')) || 0
-  const unpaid = (await billRows.evaluateAll((rows) => rows.map((tr) => [tr.querySelector('.desk-st').textContent, tr.lastElementChild.textContent]))).filter(([st]) => st !== 'Paid')
-  assert.equal(amount(await page.getByTestId('dash-still-to-pay').textContent()), Math.round(unpaid.reduce((c, [, a]) => c + amount(a) * 100, 0)) / 100)
-  // Today's agenda: at most five things; opening a task item opens its edit form.
-  const items = page.getByTestId('dash-agenda-item')
-  assert.ok((await items.count()) <= 5)
-  assert.match(await page.getByTestId('dash-income').textContent(), /^Income\$[\d,]+\.\d\d/)
-  assert.match(await page.getByTestId('dash-bills-due').textContent(), /^Bills to pay\$[\d,]+\.\d\d/)
-  await page.screenshot({ path: `${OUT}/89-desktop-dashboard.png` })
-  // Goals' "All" opens Other Financials on Goals; the Statement's month opens it on Net worth; the sidebar opens the Overview.
+  const box = (name) => page.getByRole('region', { name, exact: true }).boundingBox()
+  const band = await page.getByTestId('overview-band').boundingBox()
+  const [needs, coming, flow, have, goals] = await Promise.all(['Needs you', 'Coming up', 'Cash flow', 'What you have and owe', 'Savings goals'].map(box))
+  assert.ok(needs.y > band.y + band.height && Math.abs(needs.y - coming.y) < 2 && Math.abs(needs.y - flow.y) < 2 && needs.x < coming.x && coming.x < flow.x, 'three across under the band')
+  assert.ok(have.y > needs.y + needs.height && Math.abs(have.y - goals.y) < 2 && have.width > goals.width * 1.8, 'What you have and owe is two columns wide')
+  // Savings goals: the first three goals with a bar each.
+  assert.ok((await page.getByTestId('overview-goal').count()) <= 3)
+  // Nothing scrolls sideways.
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await page.screenshot({ path: `${OUT}/89-wealth-overview.png` })
   const tabShown = () => page.getByRole('group', { name: 'Show' }).locator('[aria-pressed="true"]').textContent()
-  await page.getByRole('button', { name: 'Open all goals' }).click()
+  await page.getByRole('button', { name: 'Open Savings' }).click()
   await page.getByTestId('goals-tab').waitFor()
   assert.equal(await tabShown(), 'Goals')
-  await nav('Financial Dashboard')
-  await page.getByRole('button', { name: 'Open net worth' }).click()
-  await page.getByTestId('networth-tab').waitFor()
-  assert.equal(await tabShown(), 'Net worth')
-  await nav('Other Financials')
-  await page.getByTestId('overview-tab').waitFor()
-  await nav('Financial Dashboard')
-  await page.getByTestId('dash-grid').waitFor()
-  // A smaller window shrinks the whole page evenly; it still never scrolls.
-  await page.setViewportSize({ width: 1100, height: 700 })
-  await page.waitForFunction(() => Number(document.querySelector('[data-testid="dash-grid"]').dataset.zoom) < 1)
-  await fits()
-  await page.screenshot({ path: `${OUT}/89b-desktop-dashboard-small.png` })
-  await page.setViewportSize({ width: 1600, height: 900 })
-  await fits()
-  await page.screenshot({ path: `${OUT}/89c-desktop-dashboard-wide.png` })
+  await nav('Wealth overview')
+  await page.getByRole('button', { name: 'Open Calendar' }).click()
+  await page.getByRole('heading', { name: /Financial Calendar|Calendar/, level: 1 }).first().waitFor()
+  await nav('Wealth overview')
+  // A narrower window: the band and panels wrap to fewer columns, still no sideways scroll.
+  await page.setViewportSize({ width: 1024, height: 768 })
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await page.screenshot({ path: `${OUT}/89b-wealth-overview-narrow.png` })
   await page.setViewportSize({ width: 1280, height: 820 })
 })
 
-await step('Desktop Dashboard (Step 51): search icon and "/" open search; your initial opens Settings; + New → Task adds a task', async () => {
-  await page.getByTestId('dash-grid').getByRole('button').first().waitFor()
-  await page.locator('.desk-dash-head').getByRole('button', { name: 'Search tasks' }).click()
-  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Search tasks')
-  await nav('Financial Dashboard')
+await step('Top bar: "/" opens search, the gear opens Settings, + New → Task adds a task', async () => {
+  await nav('Wealth overview')
   await page.locator('main').click({ position: { x: 5, y: 80 } })
   await page.keyboard.press('/')
   await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Search tasks')
   await page.keyboard.press('Escape')
-  await nav('Financial Dashboard')
-  await page.getByRole('button', { name: 'Settings', exact: true }).and(page.locator('.desk-avatar')).click()
-  await page.getByTestId('look-card').waitFor()
+  await nav('Wealth overview')
+  await page.locator('.topnav-right').getByRole('button', { name: 'Settings' }).click()
+  await page.locator('.topnav-right [aria-current="page"]').waitFor()
   await page.locator('.topnav').getByRole('button', { name: 'New', exact: true }).click()
   await page.getByRole('menuitem', { name: /^Task/ }).click()
   await page.getByRole('dialog').getByPlaceholder('What needs to get done?').waitFor()
   await page.keyboard.press('Escape')
-  await nav('Financial Dashboard')
+  await nav('Wealth overview')
 })
 
 await step('Books (Step 84): add, progress, goal, finish with a rating, tabs, search, Dashboard Reading line, delete', async () => {
@@ -7195,7 +7112,7 @@ await step('Books (Step 84): add, progress, goal, finish with a rating, tabs, se
   await form.getByRole('button', { name: 'Delete' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   assert.equal(await rows.count(), 1)
-  await nav('Financial Dashboard')
+  await nav('Wealth overview')
 })
 
 await step('Import books (Step 89): a wrong file is refused; a preview, then new books are added and a matching one updated', async () => {
@@ -7232,7 +7149,7 @@ await step('Import books (Step 89): a wrong file is refused; a preview, then new
   await page.getByRole('heading', { name: 'Books', level: 1 }).waitFor()
   assert.match(await page.getByTestId('book-row').first().innerText(), /Test Import Reading\s+I\. Writer\s+Reading\s+25%/)
   assert.equal(await page.getByTestId('book-goal-big').textContent(), '1 of 5 books')
-  await nav('Financial Dashboard')
+  await nav('Wealth overview')
 })
 
 await step('Book covers (Step 90): ISBN field, list thumbnails, Covers grid with a picture by ISBN, a looked-up picture and a letter; Show more', async () => {
@@ -7331,7 +7248,7 @@ await step('Book covers (Step 90): ISBN field, list thumbnails, Covers grid with
   await page.unroute('https://covers.openlibrary.org/**', { behavior: 'ignoreErrors' })
   await page.unroute('https://openlibrary.org/search.json**', { behavior: 'ignoreErrors' })
   await page.reload()
-  await nav('Financial Dashboard')
+  await nav('Wealth overview')
 })
 
 await step('Recipes (Step 91): import, list and page, star and notes, grocery list, meal plan, cooking mode, add/edit/delete, phone screens', async () => {
@@ -7470,7 +7387,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.deepEqual(after.plan.tue.dinner, { recipeId: null, text: 'Test Pepper Chicken' })
 
   // Phone: the list and the recipe are two screens.
-  await nav('Financial Dashboard')
+  await nav('Wealth overview')
   await page.setViewportSize({ width: 390, height: 844 })
   try {
     await phoneGo(page, 'Recipes')
@@ -7497,7 +7414,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   } finally {
     await page.setViewportSize({ width: 1280, height: 820 })
   }
-  await nav('Financial Dashboard')
+  await nav('Wealth overview')
 })
 
 await step('Learning center (Step 110): 21 subjects in the index, disciplines and topics, objectives, a logged session and the timer, search, Home line, phone', async () => {
@@ -7602,7 +7519,7 @@ await step('Learning center (Step 110): 21 subjects in the index, disciplines an
   await page.getByTestId('learning-topic').waitFor()
 
   // Phone: the Life hub row, Desk / Library tabs and no index pane.
-  await nav('Financial Dashboard')
+  await nav('Wealth overview')
   await page.setViewportSize({ width: 390, height: 844 })
   try {
     await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
@@ -7730,7 +7647,7 @@ await step('Learning library and notes (Step 111): a textbook with chapters, log
   await page.getByTestId('learning-all-notes').getByRole('button', { name: 'Test skull note' }).waitFor()
 
   // Phone: the Library tab, a row per book, no sideways scrolling.
-  await nav('Financial Dashboard')
+  await nav('Wealth overview')
   await page.setViewportSize({ width: 390, height: 844 })
   try {
     await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
@@ -7837,7 +7754,7 @@ await step('Flashcards (Step 112): basic and cloze cards, cards from notes, Anki
   assert.equal(saved.learning.cards.find((c) => c.front === 'Test imp one').back, 'uno!')
 
   // Phone: the Cards tab, decks as rows, no sideways scrolling.
-  await nav('Financial Dashboard')
+  await nav('Wealth overview')
   await page.setViewportSize({ width: 390, height: 844 })
   try {
     await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
@@ -7968,7 +7885,7 @@ await step('Exams (Step 113): four question types, build and save an exam, take 
   assert.equal(saved.learning.results.length, 2)
 
   // Phone: the Exams tab, rows not tables, no sideways scrolling.
-  await nav('Financial Dashboard')
+  await nav('Wealth overview')
   await page.setViewportSize({ width: 390, height: 844 })
   try {
     await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
@@ -8053,7 +7970,7 @@ await step('Courses (Step 117): build a course, items tick from the library (exa
   await cv.getByRole('heading', { name: 'Test course', level: 1 }).waitFor()
 
   // Phone: the Courses tab, the course page, no sideways scrolling.
-  await nav('Financial Dashboard')
+  await nav('Wealth overview')
   await page.setViewportSize({ width: 390, height: 844 })
   try {
     await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
@@ -8463,7 +8380,7 @@ await step('Timelines & trees (Step 132): a timeline with eras and events (ruler
   await tv.getByRole('heading', { name: 'Test age of heroes', level: 1 }).waitFor()
 
   // Phone: the Timelines tab, the list (never the ruler) and the focus view; no sideways scrolling.
-  await nav('Financial Dashboard')
+  await nav('Wealth overview')
   await page.setViewportSize({ width: 390, height: 844 })
   try {
     await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
@@ -8557,7 +8474,7 @@ await step('Study analytics (Step 118): an idle subject needs attention, its but
     await page.getByTestId('learning-analytics').waitFor()
 
     // Phone: the Analytics tab with Overview / Time / Memory / Attention, no sideways scrolling.
-    await nav('Financial Dashboard')
+    await nav('Wealth overview')
     await page.setViewportSize({ width: 390, height: 844 })
     try {
       await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
@@ -8737,7 +8654,7 @@ await step('+ New menu (Step 83): seven choices; each opens its page with the ad
   await page.getByRole('dialog').getByRole('heading', { name: 'New bill' }).waitFor()
   await page.keyboard.press('Escape')
   await deskAgain()
-  await nav('Financial Dashboard')
+  await nav('Wealth overview')
 })
 
 await step('Year in review (Step 134): six numbers from your data, area cards, a saved reflection, the Home line, phone rows', async () => {
@@ -8830,7 +8747,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   } finally {
     await deskAgain()
   }
-  await nav('Financial Dashboard')
+  await nav('Wealth overview')
 })
 
 await step('Life timeline (Step 135): moments by year, filters, add/edit/delete your own, Spine look, rows open their page, phone list', async () => {
@@ -8928,7 +8845,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   } finally {
     await deskAgain()
   }
-  await nav('Financial Dashboard')
+  await nav('Wealth overview')
 })
 
 await step('Scores (Step 147): goals and groups from a plan, Log score on a course item ticks it, a full test, official results and jobs, review links, edit and delete, phone', async () => {

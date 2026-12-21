@@ -5,6 +5,7 @@ import { BookIcon, StudyIcon, CardIcon, ChecklistIcon, RecipeIcon, FlagIcon, Arc
 
 // Step 51: grouped like the Dashboard design: Money, Planner, Life (Settings is in Life).
 // Step 66: the Dashboard is now the Financial Dashboard, first under Money.
+// Step 155: renamed Wealth overview (design OV1).
 // Step 67: a Planner & Life Dashboard ("home") takes the top spot, above the groups.
 // Step 68: the Bucket List has its own page under Life.
 // Step 85: Paychecks under Money, after Bills.
@@ -15,7 +16,7 @@ export const GROUPS = [
   {
     title: 'Money',
     items: [
-      { id: 'dashboard', label: 'Financial Dashboard', Icon: GaugeIcon },
+      { id: 'dashboard', label: 'Wealth overview', Icon: GaugeIcon },
       { id: 'budget', label: 'Budget', Icon: WalletIcon },
       { id: 'transactions', label: 'Transactions', Icon: ChecklistIcon },
       { id: 'bills', label: 'Bills', Icon: ReceiptIcon },

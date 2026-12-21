@@ -1,5 +1,5 @@
-// The Financial Dashboard (Step 66; before that, simply "the Dashboard").
-// On a computer it's the one-screen DeskDashboard. On a phone (Step 93, design FD1) it's a short
+// The Wealth overview (Step 155; before that the Financial Dashboard, and before Step 66 "the Dashboard").
+// On a computer it's WealthOverview (design OV1). On a phone (Step 93, design FD1) it's a short
 // snapshot: this month's money, then a row each for Bills, Budget, Net worth and the next payday.
 // The planner and life cards moved to the new Dashboard (LifeDashboard.jsx).
 // This file also keeps the 14-day completion chart, which the Completed page uses.
@@ -7,7 +7,7 @@
 import { useState } from 'react'
 import { fromDateKey, todayKey } from '../lib/dates'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
-import { DeskDashboard } from './DeskDashboard'
+import { WealthOverview } from './WealthOverview'
 import { PhoneFinDash } from './MoneyPhone'
 
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
@@ -64,26 +64,21 @@ export function CompletionChart({ days, today }) {
   )
 }
 
-export function DashboardView({ bills: billList = [], dates = [], travel = null, paychecks = null, budget, tasks, routines = [], name, now, onNavigate, onOpenSearch, onEdit }) {
+export function DashboardView({ bills: billList = [], paychecks = null, budget, now, balancesDue = null, onNavigate, onAddTransaction }) {
   const today = todayKey(now)
   const narrow = useNarrowScreen()
 
-  // Step 51: the computer gets its own one-screen Dashboard.
+  // Step 155 (design OV1): the computer gets the Wealth overview.
   if (!narrow) {
     return (
-      <DeskDashboard
-        tasks={tasks}
-        routines={routines}
-        bills={billList}
-        dates={dates}
-        travel={travel}
-        paychecks={paychecks}
+      <WealthOverview
         budget={budget}
-        name={name}
+        bills={billList}
+        paychecks={paychecks}
         now={now}
+        balancesDue={balancesDue}
         onNavigate={onNavigate}
-        onEdit={onEdit}
-        onOpenSearch={onOpenSearch}
+        onAddTransaction={onAddTransaction}
       />
     )
   }
@@ -94,7 +89,7 @@ export function DashboardView({ bills: billList = [], dates = [], travel = null,
     <div className="view dashboard findash-phone">
       <header className="view-header">
         <div>
-          <h1>Financial Dashboard</h1>
+          <h1>Wealth overview</h1>
         </div>
       </header>
       <PhoneFinDash budget={budget} bills={billList} paychecks={paychecks} today={today} onNavigate={onNavigate} />

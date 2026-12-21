@@ -32319,3 +32319,343 @@ button.hr-row-label:hover {
     margin: 0;
   }
 }
+/* ---------- Step 155: the Wealth overview (design OV1) ---------- */
+.wealth-overview {
+  --wo-gap: 16px;
+}
+.wo-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin: 12px 0 18px;
+}
+.wo-eyebrow,
+.wo-band-label {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold-text, var(--text-muted));
+}
+.wo-head h1 {
+  margin: 4px 0 0;
+  font-family: var(--font-serif, var(--font));
+  font-size: 38px;
+  font-weight: 500;
+  line-height: 1.05;
+}
+.wo-head-actions {
+  display: flex;
+  gap: 10px;
+}
+.wo-band {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr 1.4fr;
+  align-items: end;
+  gap: 24px;
+  padding: 20px 24px;
+  border-radius: 4px;
+  background: var(--d-dark, #14213d);
+  color: #f3ecdc;
+  --gold-text: #d2b27a;
+}
+.wo-band-label {
+  color: #b9c1d3;
+}
+.wo-band-big {
+  margin: 6px 0 2px;
+  font-family: var(--font-serif, var(--font));
+  font-size: 36px;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: lining-nums;
+}
+.wo-band-big.is-gold {
+  color: var(--gold-text);
+}
+.wo-band-big.is-neg {
+  color: #f0a6a0;
+}
+.wo-band-note {
+  margin: 0;
+  font-size: 12.5px;
+  color: #b9c1d3;
+}
+.wo-band-note .is-up {
+  color: #8fd3a6;
+}
+.wo-band-note .is-down {
+  color: #f0a6a0;
+}
+.wo-band .text-button {
+  color: var(--gold-text);
+}
+.wo-band-chart {
+  min-width: 0;
+}
+.wo-line {
+  display: block;
+  width: 100%;
+  height: 64px;
+}
+.wo-line-stroke {
+  fill: none;
+  stroke: var(--gold, #b08d57);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.wo-line-fill {
+  fill: rgba(176, 141, 87, 0.16);
+}
+.wo-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--wo-gap);
+  margin-top: var(--wo-gap);
+}
+.wo-span-2 {
+  grid-column: span 2;
+}
+.wo-panel {
+  min-width: 0;
+  padding: 16px 20px 14px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+.wo-panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.wo-panel-head h2 {
+  margin: 0;
+  font-family: var(--font-serif, var(--font));
+  font-size: 21px;
+  font-weight: 500;
+}
+.wo-count {
+  margin-left: auto;
+  color: var(--gold-text, var(--text-muted));
+  font-size: 12px;
+  font-weight: 600;
+}
+.wo-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gold-text, var(--text-muted));
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.wo-link:hover {
+  text-decoration: underline;
+}
+.wo-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wo-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 5px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13.5px;
+}
+.wo-row-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wo-row-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.wo-row-button:hover {
+  text-decoration: underline;
+}
+.wo-row-date {
+  flex: none;
+  width: 52px;
+  color: var(--text-muted);
+}
+.wo-row-value {
+  flex: none;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.wo-row-value.is-pos {
+  color: var(--success);
+}
+.wo-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-faint);
+}
+.wo-need.is-bad .wo-dot {
+  background: var(--danger);
+}
+.wo-need.is-warn .wo-dot {
+  background: var(--gold);
+}
+.wo-act {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gold-text, var(--text-muted));
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.wo-act:hover {
+  text-decoration: underline;
+}
+.wo-empty {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.wo-flow {
+  margin: 0;
+}
+.wo-flow-cols {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+  height: 130px;
+}
+.wo-flow-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.wo-flow-bars {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3px;
+}
+.wo-flow-bars span {
+  width: 11px;
+  min-height: 2px;
+  border-radius: 1px 1px 0 0;
+}
+.wo-flow-bars .is-in,
+.wo-flow-key .is-in::before {
+  background: var(--d-dark, #14213d);
+}
+.wo-flow-bars .is-out,
+.wo-flow-key .is-out::before {
+  background: #d9c9a6;
+}
+.wo-flow-label {
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  text-align: center;
+}
+.wo-flow-key {
+  display: flex;
+  gap: 14px;
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+.wo-flow-key span::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 5px;
+  border-radius: 1px;
+  vertical-align: -1px;
+}
+.wo-strip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin: 8px 0 0;
+}
+.wo-strip > div {
+  min-width: 0;
+  padding: 2px 16px;
+  border-left: 1px solid var(--border);
+}
+.wo-strip > div:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.wo-strip dt {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.wo-strip dd {
+  margin: 4px 0 0;
+  font-family: var(--font-serif, var(--font));
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1.05;
+  font-variant-numeric: lining-nums;
+}
+.wo-strip dd.is-owed {
+  color: var(--danger);
+}
+.wo-strip .wo-strip-note {
+  margin-top: 2px;
+  font-family: var(--font);
+  font-size: 12px;
+  color: var(--text-faint);
+}
+.wo-goal {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.wo-bar {
+  flex-basis: 100%;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--border);
+  overflow: hidden;
+}
+.wo-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+}
+@media (max-width: 1100px) {
+  .wo-band {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .wo-band-chart {
+    grid-column: 1 / -1;
+  }
+  .wo-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
