@@ -11,7 +11,7 @@ export const SECTIONS = [
   {
     id: 'wealth',
     title: 'Wealth',
-    pages: pick(['dashboard', 'budget', 'transactions', 'bills', 'paychecks', 'networth', 'savings', 'debt', 'investments', 'whichcard', 'fincal', 'finance', 'report'], {
+    pages: pick(['dashboard', 'budget', 'transactions', 'bills', 'paychecks', 'networth', 'savings', 'debt', 'investments', 'whichcard', 'fincal', 'report'], {
       dashboard: 'Overview',
       networth: 'Net worth',
       savings: 'Savings',
@@ -38,6 +38,7 @@ export function sectionOf(view) {
   if (!view || view === 'home') return 'home'
   if (view === 'learning') return 'learning'
   if (view.startsWith('project:')) return 'planner'
+  if (view.startsWith('finance')) return 'wealth' // Step 164: Other Financials is phone-only, but still a Wealth page
   const id = view.split(':')[0]
   return SECTIONS.find((s) => s.pages.some((p) => p.id === id))?.id ?? null
 }

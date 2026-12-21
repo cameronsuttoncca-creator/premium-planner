@@ -3,10 +3,10 @@ import { GROUPS } from './navGroups'
 import { SECTIONS, sectionOf } from './topNav'
 
 describe('top bar sections (Step 153)', () => {
-  it('every page in the old menu groups appears in exactly one section, except Home, Learning and Settings', () => {
+  it('every page in the old menu groups appears in exactly one section, except Home, Learning, Settings and Other Financials (phone-only, Step 164)', () => {
     const inSections = SECTIONS.flatMap((s) => s.pages.map((p) => p.id))
     expect(new Set(inSections).size).toBe(inSections.length)
-    const all = GROUPS.flatMap((g) => g.items.map((i) => i.id)).filter((id) => !['home', 'learning', 'settings'].includes(id))
+    const all = GROUPS.flatMap((g) => g.items.map((i) => i.id)).filter((id) => !['home', 'learning', 'settings', 'finance'].includes(id))
     expect([...all].sort()).toEqual([...inSections].sort())
   })
 

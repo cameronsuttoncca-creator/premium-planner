@@ -3533,7 +3533,7 @@ await step('Import travel: a preview, then trips, bucket list goals and places a
 
 // ---------- Budget ----------
 const goBudget = () => nav('Budget')
-const goFinance = () => nav('Other Financials')
+const goFinance = () => nav('Net worth & accounts') // Step 164: Other Financials is phone-only now
 const financeTab = async (name, testId) => {
   // Step 93: a phone has no tabs; go back to the list and tap the area's row.
   if ((page.viewportSize()?.width ?? 1280) <= 760) {
@@ -4605,26 +4605,11 @@ await step('Financial Calendar: shows your Google calendars (read-only) next to 
 })
 
 
-await step('Other Financials (Step 57): linking the spreadsheet also read the other tabs; the Overview shows first', async () => {
+await step('Other Financials (Step 57): linking the spreadsheet also read the other tabs; on a computer each has its own page (Step 164)', async () => {
+  // Step 164: on a computer Other Financials is gone from the menu; each of its tabs is its own Wealth page.
+  await nav('Wealth overview')
+  assert.equal(await page.locator('.section-tabs .section-tab', { hasText: 'Other Financials' }).count(), 0)
   await goFinance()
-  await page.getByTestId('overview-tab').waitFor()
-  assert.equal(await page.getByRole('group', { name: 'Show' }).count(), 0, 'every other tab has its own page on a computer (Step 163)')
-  assert.match(await page.getByTestId('overview-net-worth').textContent(), /^Net worthDetails-\$1,000\.00\+\$500\.00 at the last month-endOwn\$4,000Owe\$5,000Debt to assets125%/)
-  assert.match(await page.getByTestId('overview-cash').textContent(), /\$1,500\.00in 2 accountsTest Checking\$500Test Savings\$1,000/)
-  assert.match(await page.getByTestId('overview-card').textContent(), /Test Rewards Card\$100.*Credit limit\$5,000Available\$4,900Used2%Rewards.*\$7\.50/)
-  assert.match(await page.getByTestId('overview-debt').textContent(), /Mar 2029.*27 months · \$6,000 left · \$300 a month/)
-  assert.equal(await page.getByTestId('overview-goals').locator('.of-ring').count(), 2)
-  assert.match(await page.getByTestId('overview-investments').textContent(), /\$1,300\.75\$300 added this year.*Test Brokerage\$101.*8%.*Test IRA\$1,200.*92%/)
-  // Needs a look: the goal that's behind, the one with nothing going in, and a balance not updated for over 14 days.
-  assert.deepEqual(await page.getByTestId('look-item').allTextContents(), [
-    'Cushion goal is behindneeds $250 a month to reach $3,000 by Jun 2027',
-    'Big trip has no money going innot funded yet',
-    'Test Roth balancenot updated for 64 days',
-  ])
-  await page.screenshot({ path: `${OUT}/59-finance-overview.png`, fullPage: true })
-  // A tile's Details link opens its tab.
-  await page.getByRole('button', { name: 'Open the Goals tab' }).click()
-  await page.getByTestId('goals-tab').waitFor()
   await financeTab('Accounts', 'accounts-tab')
   assert.match(await page.locator('.finance-view').getAttribute('class'), /is-wide/, 'full width on a computer')
   // Step 160 (NW1): Accounts and Net worth share a page; the headline and strip are worked out from the accounts,
@@ -4894,7 +4879,7 @@ await step('Money source (Step 101): Copy reads every tab once; on App the sprea
   assert.equal(await page.getByRole('dialog').getByRole('button', { name: /Refresh now|Connect spreadsheet/ }).count(), 0)
   await page.keyboard.press('Escape')
   await goFinance()
-  await page.getByTestId('overview-tab').waitFor()
+  await page.getByTestId('networth-tab').waitFor()
   assert.equal(await page.getByRole('button', { name: /Refresh now/ }).count(), 0)
   assert.equal(await page.getByTestId('finance-disconnected').count(), 0)
   assert.equal(fakeSheet.reads, reads, 'nothing was read from the spreadsheet on App')
@@ -5201,8 +5186,6 @@ await step('Accounts (Step 103): on App, add and change an account, check in eve
   await page.getByTestId('money-source').getByText('App', { exact: true }).click()
   try {
     await goFinance()
-    await page.getByTestId('overview-tab').waitFor()
-    assert.equal(await page.getByTestId('balances-bar').count(), 0, 'no Add account / Check in on the Overview')
     await financeTab('Accounts', 'accounts-tab')
     await page.getByTestId('balances-bar').waitFor()
     // Add one.
@@ -5922,9 +5905,9 @@ await step('Other Financials: Refresh now picks up changes; a missing tab keeps 
 })
 
 await step('Other Financials: phone layout fits the screen', async () => {
-  await goFinance() // Step 161: Savings & goals is a computer page; the phone keeps Other Financials
   await page.setViewportSize({ width: 390, height: 844 })
   try {
+    await phoneGo(page, 'Other Financials') // Step 164: Other Financials is phone-only
     await page.locator('[data-testid="finance-back"], [data-testid="finance-phone-summary"]').first().waitFor()
     if (await page.getByTestId('finance-back').count()) await page.getByTestId('finance-back').click()
     // Step 93 (OF1): net worth on top, then one row per area; no strip of tabs to scroll sideways.
@@ -6468,7 +6451,7 @@ await step('Budget: disconnecting keeps the transactions and brings back file im
 await step('Other Financials: after disconnecting, the last numbers stay with a note', async () => {
   await goFinance()
   await page.getByTestId('finance-disconnected').waitFor()
-  await page.getByTestId('overview-tab').waitFor()
+  await page.getByTestId('networth-tab').waitFor()
   assert.equal(await page.getByRole('button', { name: 'Refresh now' }).count(), 0)
 })
 
@@ -7061,7 +7044,7 @@ await step('Wealth overview (Step 155 OV1): navy band, then Needs you · Coming 
   await nav('Wealth overview')
   await page.getByTestId('overview-band').waitFor()
   assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Where you stand')
-  assert.deepEqual(await page.locator('.section-tabs .section-tab').allTextContents(), ['Overview', 'Budget', 'Transactions', 'Bills', 'Paychecks', 'Net worth', 'Savings', 'Debt', 'Investments', 'Card Guide', 'Calendar', 'Other Financials', 'Report'])
+  assert.deepEqual(await page.locator('.section-tabs .section-tab').allTextContents(), ['Overview', 'Budget', 'Transactions', 'Bills', 'Paychecks', 'Net worth', 'Savings', 'Debt', 'Investments', 'Card Guide', 'Calendar', 'Report'])
   const box = (name) => page.getByRole('region', { name, exact: true }).boundingBox()
   const band = await page.getByTestId('overview-band').boundingBox()
   const [needs, coming, flow, have, goals] = await Promise.all(['Needs you', 'Coming up', 'Cash flow', 'What you have and owe', 'Savings goals'].map(box))

@@ -241,7 +241,8 @@ export default function App() {
     // Step 160: on a computer, Accounts and Net worth live on the "Net worth & accounts" page.
     // Step 161: and Savings and Goals on "Savings & goals"; Step 162: Debt and Step 163: Investments on their own pages.
     const deskPage = id === 'finance' && wideScreen() ? { accounts: 'networth', netWorth: 'networth', savings: 'savings', goals: 'savings', debt: 'debt', investments: 'investments' }[tab] : null
-    const nextView = deskPage ?? (id === 'finance' || id === 'learning' || id === 'settings' ? id : target)
+    // Step 164: every Other Financials tab has its own page on a computer, so plain "finance" opens the Wealth overview there.
+    const nextView = deskPage ?? (id === 'finance' && wideScreen() ? 'dashboard' : id === 'finance' || id === 'learning' || id === 'settings' ? id : target)
     if (id === 'settings') setSettingsSection(tab ? { id: tab, n: Date.now() } : null)
     // Step 110: "learning:topic:<id>" opens the Learning center on that topic (from Search or Home).
     if (id === 'learning') setLearningTarget(tab && ref ? { kind: tab, id: ref, n: Date.now() } : null)
