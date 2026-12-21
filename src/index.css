@@ -33830,3 +33830,43 @@ button.sg-name:hover {
 [data-testid='investments-tab'] .is-c3 { background: var(--d-pos); }
 [data-testid='investments-tab'] .is-c4 { background: color-mix(in srgb, var(--d-gold) 55%, #fff); }
 [data-testid='investments-tab'] .is-c5 { background: color-mix(in srgb, var(--d-pos) 55%, #fff); }
+
+/* ---------- Step 165 (CG1): Card Guide (computer) ---------- */
+.cg2-table td,
+.cg2-table th {
+  vertical-align: middle;
+}
+.cg2-table [data-testid='which-next-best'] {
+  font-size: 12.5px;
+  color: var(--muted, #6b6b6b);
+}
+.cg2-table .cg-rate {
+  font-family: var(--font-serif, var(--d-serif));
+  font-size: 19px;
+  text-align: right;
+}
+.cg2-table thead th:nth-child(3) {
+  text-align: right;
+}
+.cg2-edit {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+}
+.cg2-card .which-checked {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  color: var(--muted, #6b6b6b);
+}
+.nw-side .cg-month {
+  margin: 0;
+}
+.cg-view .nw-card-title {
+  font-family: var(--font-serif, var(--d-serif));
+  font-size: 20px;
+  font-weight: 500;
+}
+.nw-strip b,
+.cg2-table .cg-rate {
+  font-variant-numeric: lining-nums tabular-nums;
+}

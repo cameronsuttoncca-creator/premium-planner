@@ -67,6 +67,16 @@ function RewardsEditor({ cards, onSave, onClose }) {
   )
 }
 
+const balanceText = (c) => (/point|mile/i.test(c.type ?? '') && !/[a-z]/i.test(c.balance) ? `${c.balance} ${/mile/i.test(c.type) ? 'mi' : 'pts'}` : c.balance)
+
+/** Step 165: the money rewards balances added up, when every balance is a dollar amount. */
+function balancesTotal(cards) {
+  const have = cards.filter((c) => c.balance)
+  if (!have.length || have.some((c) => /point|mile/i.test(c.type ?? ''))) return null
+  const nums = have.map((c) => Number(String(c.balance).replace(/[$,\s]/g, '')))
+  return nums.every((n) => Number.isFinite(n)) ? nums.reduce((t, n) => t + n, 0) : null
+}
+
 export function WhichCardView({ budget, cardRewards, now, actions }) {
   const narrow = useNarrowScreen()
   const today = todayKey(now)
@@ -89,7 +99,24 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
   const money0 = (n) => formatMoney(n).replace(/\.00$/, '')
   const limitText = (l) => `${money0(l.used)} of ${money0(l.amount)} used this ${l.per}`
 
-  const header = (
+  const header = !narrow && names.length > 0 ? (
+    <header className="nw-head">
+      <div>
+        <p className="nw-eyebrow">Wealth · Card Guide</p>
+        <h1 data-testid="cg-headline">{cardOfMonth ? `Use the ${cardOfMonth} this month` : 'Card Guide'}</h1>
+      </div>
+      <div className="nw-head-right">
+        <button type="button" className="button" onClick={() => setEditing(names[0])}>
+          Edit rates
+        </button>
+        {actions.setCardRewards && (
+          <button type="button" className="button button-primary" onClick={() => setRewardsOpen(true)}>
+            Rewards balances
+          </button>
+        )}
+      </div>
+    </header>
+  ) : (
     <header className="view-header">
       <div>
         {!narrow && <p className="eyebrow">{formatLongDate(now)}</p>}
@@ -219,11 +246,14 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
       })}
     </section>
   ) : (
-    <section className="cg-card" aria-label="Quick guide">
-      <table className="cg-table" data-testid="which-sheet">
+    <section className="bl-card cg2-card" aria-labelledby="cg-guide-title">
+      <h2 className="nw-card-title" id="cg-guide-title">
+        Which card for what
+      </h2>
+      <table className="sg-table cg2-table" data-testid="which-sheet">
         <thead>
           <tr>
-            <th>Quick guide</th>
+            <th>Buying</th>
             <th>Best card</th>
             <th>Earns</th>
             <th>Next best · limits</th>
@@ -257,7 +287,7 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
     <section className="cg-month" data-testid="which-month">
       <p className="cg-eyebrow">Card of the month</p>
       <p className="cg-month-name">{cardOfMonth}</p>
-      <p className="cg-month-sub">Card of the month: {cardOfMonth} · use it at least once in {monthName(today)} to keep it active.</p>
+      <p className="cg-month-sub">{narrow ? `Card of the month: ${cardOfMonth} · u` : 'U'}se it at least once in {monthName(today)} to keep it active.</p>
     </section>
   )
 
@@ -302,37 +332,38 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
       ))}
     </section>
   ) : (
-    <section className="cg-card" aria-label="Your cards" data-testid="which-cards">
-      <table className="cg-table">
+    <section className="bl-card cg2-card" aria-labelledby="cg-cards-title" data-testid="which-cards">
+      <h2 className="nw-card-title" id="cg-cards-title">
+        Your cards
+      </h2>
+      <table className="sg-table cg2-table">
         <thead>
           <tr>
             <th>Card</th>
-            <th>Bonus rates</th>
-            <th>Base</th>
-            <th>Notes</th>
-            <th>
-              <span className="visually-hidden">Edit</span>
-            </th>
+            <th className="num">Rewards</th>
+            <th className="num">Base</th>
           </tr>
         </thead>
         <tbody>
-          {cardRows.map(({ i, base, bonus, notes, status }) => (
-            <tr key={i.name}>
-              <th scope="row">
-                <Dot i={idx(i.name)} />
-                {i.name}
-                <span className={`cg-sub ${i.known || i.changed ? '' : 'tone-danger'}`}>{status}</span>
-              </th>
-              <td>{bonus.length ? bonus.join(' · ') : '—'}</td>
-              <td className="cg-rate">{rateText(base, i.unit)}</td>
-              <td className="cg-muted">{notes.join(' · ') || '—'}</td>
-              <td>
-                <button type="button" className="link-button" onClick={() => setEditing(i.name)} aria-label={`Edit rates for ${i.name}`}>
-                  Edit rates
-                </button>
-              </td>
-            </tr>
-          ))}
+          {cardRows.map(({ i, base, status }) => {
+            const oc = (budget?.overview?.cards ?? []).find((c) => c.card === i.name)
+            return (
+              <tr key={i.name} data-testid="which-balance">
+                <th scope="row">
+                  <span className="in-acc-name">
+                    <Dot i={idx(i.name)} />
+                    {i.name}
+                  </span>
+                  <span className={`sg-detail ${i.known || i.changed ? '' : 'tone-danger'}`}>{status}</span>
+                  <button type="button" className="text-button cg2-edit" onClick={() => setEditing(i.name)} aria-label={`Edit rates for ${i.name}`}>
+                    Edit rates ›
+                  </button>
+                </th>
+                <td className="num">{oc?.balance ? balanceText(oc) : '—'}</td>
+                <td className="num">{rateText(base, i.unit)}</td>
+              </tr>
+            )
+          })}
         </tbody>
       </table>
       {checked}
@@ -360,7 +391,7 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
                 <Dot i={idx(c.card)} />
                 {c.card}
               </span>
-              <b>{c.balance ? (/point|mile/i.test(c.type ?? '') && !/[a-z]/i.test(c.balance) ? `${c.balance} ${/mile/i.test(c.type) ? 'mi' : 'pts'}` : c.balance) : '—'}</b>
+              <b>{c.balance ? balanceText(c) : '—'}</b>
             </li>
           ))}
         </ul>
@@ -433,19 +464,40 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
           )}
         </>
       ) : (
-        <div className="cg-layout">
-          <div className="cg-main">
-            {cheat}
-            {cards}
+        <>
+          <section className="nw-strip" data-testid="cg-strip" aria-label="Your cards at a glance">
+            <div>
+              <span className="nw-label">Card of the month</span>
+              <b>{cardOfMonth ?? '—'}</b>
+              <small>{cardOfMonth ? `use once in ${monthName(today)}` : 'none set'}</small>
+            </div>
+            <div>
+              <span className="nw-label">Rewards balances</span>
+              <b data-testid="cg-balances">{balancesTotal(overviewCards) != null ? formatMoney(balancesTotal(overviewCards)) : `${overviewCards.filter((c) => c.balance).length} of ${names.length}`}</b>
+              <small>{typedDates.length ? `typed by you · ${shortDay(typedDates.at(-1))}` : overviewCards.some((c) => c.balance) ? 'from your spreadsheet' : 'none yet'}</small>
+            </div>
+            <div>
+              <span className="nw-label">Cards</span>
+              <b>{names.length}</b>
+              <small>in your wallet</small>
+            </div>
+            <div>
+              <span className="nw-label">Rates</span>
+              <b>{cardRewards.checkedAt ? shortDay(cardRewards.checkedAt) : 'Not checked'}</b>
+              <small>{cardRewards.checkedAt ? 'last checked' : 'pre-filled usual rates'}</small>
+            </div>
+          </section>
+          <div className="nw-grid">
+            <div className="nw-main">{cheat}</div>
+            <div className="nw-side">
+              {month}
+              {quarterCard}
+              {cards}
+              {limitsCard}
+              {rotation}
+            </div>
           </div>
-          <div className="cg-aside">
-            {month}
-            {quarterCard}
-            {balances}
-            {limitsCard}
-            {rotation}
-          </div>
-        </div>
+        </>
       )}
 
       {rewardsOpen && (

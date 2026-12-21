@@ -4795,14 +4795,17 @@ await step('Investments (Step 163, IN1): its own page: figures, one table of acc
   await page.screenshot({ path: `${OUT}/67-investments.png`, fullPage: true })
 })
 
-await step('Which card? (Step 100): a cheat sheet of the best card per purchase, with rates you can check and change', async () => {
+await step('Card Guide (Steps 100, 165): a cheat sheet of the best card per purchase, with rates you can check and change', async () => {
   await nav('Card Guide')
   const sheet = page.getByTestId('which-sheet')
   await sheet.waitFor()
   // The made-up spreadsheet has two cards the app doesn't know, so every rate starts at 1% and ties go to the first card.
   assert.equal(await page.getByTestId('which-row').count(), 8)
   assert.match(await page.getByTestId('which-row').first().textContent(), /Groceries.*Rewards Card.*1%/)
-  assert.match(await page.getByTestId('which-month').textContent(), /Card of the month: Rewards Card.*keep it active/)
+  // Step 165 (CG1): the headline names the card to use this month; the navy card repeats it.
+  assert.equal(await page.getByTestId('cg-headline').textContent(), 'Use the Rewards Card this month')
+  assert.match(await page.getByTestId('which-month').textContent(), /Rewards Card.*Use it at least once in .+ to keep it active/)
+  assert.match(await page.getByTestId('cg-strip').textContent(), /Card of the monthRewards Carduse once in .*Rewards balances.*Cards2in your wallet/)
   assert.equal(await page.getByTestId('which-quarter').count(), 0, 'no rotating 5% card, so no quarter card')
   assert.match(await page.getByTestId('which-cards').textContent(), /Plain Card.*Not a card the app knows/)
   assert.match(await page.getByTestId('which-checked').textContent(), /pre-filled/)
@@ -5457,10 +5460,10 @@ await step('Goals, debt and investments (Step 104): on App, goals follow account
     // Which card?: December's card comes from the rotation.
     await nav('Card Guide')
     await page.getByTestId('rotation').getByLabel('Dec card').selectOption('Test Plain Card')
-    await page.getByTestId('which-month').getByText('Card of the month: Test Plain Card').waitFor()
+    await page.getByTestId('cg-headline').getByText('Use the Test Plain Card this month').waitFor()
     assert.equal((await plans()).rotation['12'], 'Test Plain Card')
     // Batch 3 (CW6): on App you type every card's rewards balance in one place.
-    await page.getByRole('button', { name: 'Edit rewards' }).click()
+    await page.getByRole('button', { name: 'Rewards balances' }).click()
     const rw = page.getByTestId('cg-rewards-form')
     await rw.getByLabel('Rewards balance for Test Plain Card').fill('12.5')
     await rw.getByRole('button', { name: 'Save balances' }).click()
