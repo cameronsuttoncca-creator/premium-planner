@@ -52,13 +52,15 @@ const TABS = [
 ]
 
 // Step 160 (D188, NW1): on a computer, Accounts and Net worth are their own page, "Net worth & accounts"
-// (page="networth"); Other Financials keeps its other tabs until each one gets its own page.
-const DESK_MOVED = ['accounts', 'netWorth']
+// (page="networth"). Step 161 (SG1): Savings and Goals are "Savings & goals" (page="savings").
+// Other Financials keeps its other tabs until each one gets its own page.
+const DESK_PAGE = { accounts: 'networth', netWorth: 'networth', savings: 'savings', goals: 'savings' }
+const DESK_MOVED = Object.keys(DESK_PAGE)
 
-export function FinanceView({ budget, sheets, now, startTab, onOpenBudget, accountActions = null, planActions = null, page = null, onOpenNetWorth = null }) {
+export function FinanceView({ budget, sheets, now, startTab, onOpenBudget, accountActions = null, planActions = null, page = null, onOpenPage = null }) {
   const narrow = useNarrowScreen()
   const [tab, setTab] = useState(TABS.some((t) => t.id === startTab) && !(!narrow && DESK_MOVED.includes(startTab)) ? startTab : 'overview')
-  const openTab = (id) => (!narrow && DESK_MOVED.includes(id) && onOpenNetWorth ? onOpenNetWorth() : setTab(id))
+  const openTab = (id) => (!narrow && DESK_PAGE[id] && onOpenPage ? onOpenPage(DESK_PAGE[id]) : setTab(id))
   // Step 103: on App (Settings → Money), accounts can be added and checked in here.
   const hasData = Boolean(accountActions || budget.accounts || budget.debt || budget.savings || budget.goals || budget.netWorth || budget.investments)
   const today = todayKey(now)
@@ -68,6 +70,7 @@ export function FinanceView({ budget, sheets, now, startTab, onOpenBudget, accou
   }
   const accounts = withRewards(withAge, budget.overview)
   const [editing, setEditing] = useState(null)
+  const goalAccounts = (budget.accounts?.list ?? []).filter((a) => !a.closed && (a.group === 'cash' || a.group === 'investments'))
 
   const updated = sheets.connected
     ? `Live from "${sheets.sheet.title || 'your spreadsheet'}" · ${
@@ -110,11 +113,11 @@ export function FinanceView({ budget, sheets, now, startTab, onOpenBudget, accou
     <div className={`view finance-view bl-view of-view ${narrow ? '' : 'is-wide is-desk'}`}>
       {page === 'networth' && !narrow ? (
         <NetWorthHead accounts={accounts} netWorth={budget.netWorth} budget={budget} today={today} accountActions={accountActions} updated={updated} refresh={refresh} />
-      ) : page === 'networth' ? (
+      ) : page === 'savings' && !narrow ? null : page ? (
         <header className="view-header">
           <div>
             <p className="eyebrow">{formatLongDate(now)}</p>
-            <h1>Net worth & accounts</h1>
+            <h1>{page === 'savings' ? 'Savings & goals' : 'Net worth & accounts'}</h1>
             <p className="subtitle" data-testid="finance-updated">
               {updated}
             </p>
@@ -142,7 +145,7 @@ export function FinanceView({ budget, sheets, now, startTab, onOpenBudget, accou
           {refresh && <div className="bd-head-right">{refresh}</div>}
         </header>
       )}
-      {page !== 'networth' && tabs}
+      {!page && tabs}
 
       {sheets.status === 'sign-in' && (
         <div className="notice tone-warning" data-testid="finance-sign-in">
@@ -178,6 +181,15 @@ export function FinanceView({ budget, sheets, now, startTab, onOpenBudget, accou
             </button>
           )}
         </section>
+      ) : page === 'savings' ? (
+        narrow ? (
+          <>
+            <SavingsTab savings={budget.savings} />
+            <GoalsTab goals={budget.goals} actions={planActions} today={today} accounts={goalAccounts} />
+          </>
+        ) : (
+          <SavingsGoalsPage savings={budget.savings} goals={budget.goals} actions={planActions} today={today} accounts={goalAccounts} updated={updated} refresh={refresh} />
+        )
       ) : page === 'networth' ? (
         <>
           {narrow && accountActions && <BalancesBar budget={budget} today={today} actions={accountActions} />}
@@ -203,7 +215,7 @@ export function FinanceView({ budget, sheets, now, startTab, onOpenBudget, accou
               goals={budget.goals}
               actions={planActions}
               today={today}
-              accounts={(budget.accounts?.list ?? []).filter((a) => !a.closed && (a.group === 'cash' || a.group === 'investments'))}
+              accounts={goalAccounts}
             />
           )}
           {tab === 'investments' && <InvestmentsTab investments={budget.investments} actions={planActions} />}
@@ -1237,6 +1249,211 @@ function SavingsTab({ savings }) {
         </ul>
       </section>
     </div>
+  )
+}
+
+// ---------- Savings & goals (Step 161, SG1): the computer page ----------
+
+const GOAL_STATUS = { reached: 'reached', 'not-funded': 'nothing going in yet', 'on-track': 'on track', behind: 'behind' }
+
+function savingsFigures(savings, goals) {
+  const accounts = savings?.accounts ?? []
+  const total = savings ? (savings.total ?? sumOf(accounts, 'balance') ?? 0) : null
+  const items = (goals?.items ?? []).map((g) => ({ ...g, state: goalState(g), pct: goalPercent(g) }))
+  const target = goals?.target ?? items.reduce((n, g) => n + (g.target ?? 0), 0)
+  const saved = goals?.saved ?? items.reduce((n, g) => n + (g.current ?? 0), 0)
+  return {
+    total,
+    count: accounts.length,
+    items,
+    target,
+    saved,
+    pct: target ? Math.round((saved / target) * 100) : null,
+    reached: items.filter((g) => g.state === 'reached').length,
+    look: items.filter((g) => g.state === 'behind' || g.state === 'not-funded').length,
+  }
+}
+
+function goalStatusText(g) {
+  if (g.state === 'behind') return g.needed != null ? `behind · needs ${whole(g.needed)}/mo` : 'behind'
+  return GOAL_STATUS[g.state] ?? g.state
+}
+
+function goalDetail(g) {
+  if (g.state === 'reached') return g.notes || ''
+  const bits = []
+  if (g.estimate) bits.push(`est. ${g.estimate}`)
+  if (g.monthly) bits.push(`${whole(g.monthly)} a month in`)
+  if (g.state === 'not-funded' && g.needed) bits.push(`needs ${whole(g.needed)} a month`)
+  if (g.notes) bits.push(g.notes)
+  return bits.join(' · ')
+}
+
+function SavingsGoalsPage({ savings, goals, actions, today, accounts, updated, refresh }) {
+  const [editing, setEditing] = useState(null) // a goal, or 'new'
+  const [adding, setAdding] = useState(null)
+  const f = savingsFigures(savings, goals)
+  const head =
+    f.total == null && !f.items.length
+      ? 'Savings & goals'
+      : [f.total != null && `${whole(f.total)} saved`, f.pct != null && f.items.length > 0 && `${f.pct}% of your goals`].filter(Boolean).join(' · ')
+  return (
+    <>
+      <header className="nw-head">
+        <div>
+          <p className="nw-eyebrow">Wealth · Savings & goals</p>
+          <h1 data-testid="sg-headline">{head}</h1>
+          <span className="nw-updated" data-testid="finance-updated">
+            {updated}
+          </span>
+        </div>
+        <div className="nw-head-right">
+          {actions && (
+            <button type="button" className="button button-primary" onClick={() => setEditing('new')}>
+              ＋ Goal
+            </button>
+          )}
+          {refresh}
+        </div>
+      </header>
+      {(f.total != null || f.items.length > 0) && (
+        <section className="nw-strip sg-strip" data-testid="sg-strip" aria-label="Savings at a glance">
+          <div data-testid="sg-savings">
+            <span className="nw-label">In savings</span>
+            <b>{f.total == null ? '—' : money(f.total)}</b>
+            <small>
+              {f.count} {f.count === 1 ? 'account' : 'accounts'}
+            </small>
+          </div>
+          <div data-testid="sg-goals">
+            <span className="nw-label">Goals</span>
+            <b>
+              {f.reached} of {f.items.length} reached
+            </b>
+            <small>{f.look ? `${f.look} ${f.look === 1 ? 'needs' : 'need'} a look` : 'none need a look'}</small>
+          </div>
+          <div>
+            <span className="nw-label">Goal total</span>
+            <b data-testid="stat-goals-saved">
+              {whole(f.saved)} saved of {whole(f.target)}
+            </b>
+            <small>{f.pct == null ? 'no targets yet' : `${f.pct}% of the way`}</small>
+          </div>
+        </section>
+      )}
+      <div className="nw-grid">
+        <div className="nw-main">
+          <section className="bl-card sg-goals" data-testid="goals-tab" aria-labelledby="sg-goals-title">
+            <h2 className="nw-card-title" id="sg-goals-title">
+              Goals
+            </h2>
+            {!goals && !actions ? (
+              <Missing what="goals" />
+            ) : f.items.length === 0 ? (
+              <p className="bl-muted">No goals yet.</p>
+            ) : (
+              <table className="sg-table" data-testid="goals-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Goal</th>
+                    <th scope="col">Follows</th>
+                    <th scope="col">Progress</th>
+                    <th scope="col" className="num">
+                      Saved
+                    </th>
+                    <th scope="col">By</th>
+                    <th scope="col">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {f.items.map((g) => {
+                    const detail = goalDetail(g)
+                    return (
+                      <tr key={g.id ?? g.name} className={`is-${g.state}`} data-testid="goal-row">
+                        <th scope="row">
+                          {actions ? (
+                            <button type="button" className="sg-name" onClick={() => setEditing(g)} aria-label={`Change ${g.name}`}>
+                              {g.name}
+                            </button>
+                          ) : (
+                            <span className="sg-name">{g.name}</span>
+                          )}
+                        </th>
+                        <td className="sg-muted">{g.account || (g.manual ? 'by hand' : 'no account linked')}</td>
+                        <td>
+                          {g.pct != null && (
+                            <span className={`sg-bar is-${g.state}`} role="progressbar" aria-valuenow={g.pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${g.name} progress`}>
+                              <span style={{ width: `${clamp(g.pct)}%` }} />
+                            </span>
+                          )}
+                        </td>
+                        <td className="num">
+                          <b>{whole(g.current ?? 0)}</b> <span className="sg-muted">of {whole(g.target)}</span>
+                        </td>
+                        <td className="sg-muted">{g.targetDate ?? ''}</td>
+                        <td>
+                          <span className={`sg-status is-${g.state}`}>{goalStatusText(g)}</span>
+                          {detail && <small className="sg-detail">{detail}</small>}
+                          {actions && g.manual && (
+                            <button type="button" className="text-button sg-add" onClick={() => setAdding(g)} aria-label={`Add money to ${g.name}`}>
+                              ＋ Add money
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            )}
+          </section>
+        </div>
+        <div className="nw-side">
+          <section className="bl-card sg-accounts" data-testid="savings-tab" aria-labelledby="sg-acc-title">
+            <h2 className="nw-card-title" id="sg-acc-title">
+              Savings accounts
+            </h2>
+            {!savings ? (
+              <Missing what="savings" />
+            ) : (
+              <>
+                <ul className="sg-acc-list">
+                  {[...savings.accounts]
+                    .sort((a, b) => (b.balance ?? 0) - (a.balance ?? 0))
+                    .map((a) => (
+                      <li key={a.name} data-testid="savings-row">
+                        <span className="of-sv-name">
+                          {a.name}
+                          {a.goal && a.goal !== a.name && <small>for {a.goal}</small>}
+                        </span>
+                        <span className="of-sv-amount">
+                          <b className="of-sv-bal">{a.balance != null ? money(a.balance) : '—'}</b>
+                          {f.total > 0 && a.balance > 0 && <small>{Math.round((a.balance / f.total) * 100)}% of savings</small>}
+                        </span>
+                      </li>
+                    ))}
+                </ul>
+                <p className="sg-total">
+                  <span>Total</span>
+                  <b data-testid="stat-total-savings">{money(f.total)}</b>
+                </p>
+              </>
+            )}
+          </section>
+        </div>
+      </div>
+      {editing && (
+        <GoalForm
+          goal={editing === 'new' ? null : editing}
+          accounts={accounts}
+          today={today}
+          onSave={(fields) => actions.saveGoal(editing === 'new' ? null : editing.id, fields)}
+          onDelete={() => actions.deleteGoal(editing.id)}
+          onClose={() => setEditing(null)}
+        />
+      )}
+      {adding && <AddMoneyForm goal={adding} onSave={(n) => actions.addToGoal(adding.id, n)} onClose={() => setAdding(null)} />}
+    </>
   )
 }
 

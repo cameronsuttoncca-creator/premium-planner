@@ -239,8 +239,9 @@ export default function App() {
     // "finance:goals" opens Other Financials on its Goals tab; plain "finance" opens it on Accounts.
     const [id, tab, ref] = target.split(':')
     // Step 160: on a computer, Accounts and Net worth live on the "Net worth & accounts" page.
-    const toNetWorth = id === 'finance' && (tab === 'accounts' || tab === 'netWorth') && wideScreen()
-    const nextView = toNetWorth ? 'networth' : id === 'finance' || id === 'learning' || id === 'settings' ? id : target
+    // Step 161: and Savings and Goals on "Savings & goals".
+    const deskPage = id === 'finance' && wideScreen() ? { accounts: 'networth', netWorth: 'networth', savings: 'savings', goals: 'savings' }[tab] : null
+    const nextView = deskPage ?? (id === 'finance' || id === 'learning' || id === 'settings' ? id : target)
     if (id === 'settings') setSettingsSection(tab ? { id: tab, n: Date.now() } : null)
     // Step 110: "learning:topic:<id>" opens the Learning center on that topic (from Search or Home).
     if (id === 'learning') setLearningTarget(tab && ref ? { kind: tab, id: ref, n: Date.now() } : null)
@@ -762,7 +763,7 @@ export default function App() {
               onOpenBudget={() => setView('budget')}
               accountActions={appMoney ? { add: planner.addAccount, edit: planner.editAccount, close: planner.closeAccount, checkIn: planner.checkInBalances } : null}
               planActions={appMoney ? planner.moneyPlans : null}
-              onOpenNetWorth={() => selectView('networth')}
+              onOpenPage={(v) => selectView(v)}
             />
           )}
           {shownView === 'networth' && (
@@ -771,6 +772,17 @@ export default function App() {
               sheets={sheets}
               now={now}
               page="networth"
+              onOpenBudget={() => setView('budget')}
+              accountActions={appMoney ? { add: planner.addAccount, edit: planner.editAccount, close: planner.closeAccount, checkIn: planner.checkInBalances } : null}
+              planActions={appMoney ? planner.moneyPlans : null}
+            />
+          )}
+          {shownView === 'savings' && (
+            <FinanceView
+              budget={moneyBudget}
+              sheets={sheets}
+              now={now}
+              page="savings"
               onOpenBudget={() => setView('budget')}
               accountActions={appMoney ? { add: planner.addAccount, edit: planner.editAccount, close: planner.closeAccount, checkIn: planner.checkInBalances } : null}
               planActions={appMoney ? planner.moneyPlans : null}

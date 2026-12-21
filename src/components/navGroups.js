@@ -22,6 +22,7 @@ export const GROUPS = [
       { id: 'bills', label: 'Bills', Icon: ReceiptIcon },
       { id: 'paychecks', label: 'Paychecks', Icon: PaycheckIcon },
       { id: 'networth', label: 'Net worth & accounts', Icon: TrendIcon }, // Step 160 (NW1)
+      { id: 'savings', label: 'Savings & goals', Icon: TargetIcon }, // Step 161 (SG1)
       { id: 'whichcard', label: 'Card Guide', Icon: CardIcon },
       { id: 'fincal', label: 'Financial Calendar', Icon: MoneyCalendarIcon },
       { id: 'finance', label: 'Other Financials', Icon: TrendIcon },

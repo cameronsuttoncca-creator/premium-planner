@@ -33603,3 +33603,150 @@ button.bl-tick:hover {
 .nw-main .of-reg-name {
   font-weight: 600;
 }
+
+/* ---------- Step 161 (SG1): Savings & goals page (computer) ---------- */
+.sg-strip {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.sg-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.sg-table th,
+.sg-table td {
+  padding: 10px 8px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line, #e5ded0);
+}
+.sg-table thead th {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted, #6b6b6b);
+  padding-top: 4px;
+}
+.sg-table tbody tr:last-child th,
+.sg-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.sg-table .num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.sg-table tbody th {
+  font-weight: 600;
+}
+.sg-name {
+  font: inherit;
+  font-weight: 600;
+  color: var(--navy, #14213d);
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+button.sg-name:hover {
+  text-decoration: underline;
+}
+.sg-muted {
+  color: var(--muted, #6b6b6b);
+}
+.sg-bar {
+  display: block;
+  width: 100%;
+  min-width: 90px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 4px;
+  background: var(--d-track, #ece6d8);
+  overflow: hidden;
+}
+.sg-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--navy, #14213d);
+}
+.sg-bar.is-reached > span {
+  background: var(--success, #2e7d4f);
+}
+.sg-bar.is-behind > span {
+  background: var(--danger, #b3261e);
+}
+.sg-bar.is-not-funded > span {
+  background: var(--gold, #b08d57);
+}
+.sg-status {
+  display: block;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sg-status.is-reached {
+  color: var(--success, #2e7d4f);
+}
+.sg-status.is-behind {
+  color: var(--danger, #b3261e);
+}
+.sg-status.is-not-funded {
+  color: var(--gold-text, #8a6a2f);
+}
+.sg-detail {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted, #6b6b6b);
+}
+.sg-add {
+  margin-top: 4px;
+  font-size: 12.5px;
+}
+.sg-acc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sg-acc-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line, #e5ded0);
+}
+.sg-acc-list .of-sv-name {
+  display: flex;
+  flex-direction: column;
+  font-weight: 600;
+  min-width: 0;
+}
+.sg-acc-list .of-sv-name small {
+  font-weight: 400;
+  font-size: 12.5px;
+  color: var(--muted, #6b6b6b);
+}
+.sg-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 10px 0 0;
+  font-weight: 700;
+}
+.sg-total b {
+  font-family: var(--font-serif, var(--d-serif));
+  font-size: 20px;
+  font-weight: 500;
+}
+@media (max-width: 1100px) {
+  .sg-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.sg-acc-list .of-sv-bal {
+  font-size: 18px;
+  font-variant-numeric: lining-nums tabular-nums;
+}

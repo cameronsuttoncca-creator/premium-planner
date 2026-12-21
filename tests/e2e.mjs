@@ -3542,6 +3542,7 @@ const financeTab = async (name, testId) => {
     const row = { Accounts: 'accounts', 'Net worth': 'netWorth', Debt: 'debt', Savings: 'savings', Goals: 'goals', Investments: 'investments' }[name]
     if (row) await page.getByTestId(`finance-row-${row}`).click()
   } else if (name === 'Accounts' || name === 'Net worth') await nav('Net worth & accounts') // Step 160: their own page on a computer
+  else if (name === 'Savings' || name === 'Goals') await nav('Savings & goals') // Step 161
   else {
     if (!(await page.getByRole('group', { name: 'Show', exact: true }).count())) await nav('Other Financials') // coming from Net worth & accounts
     await page.getByRole('group', { name: 'Show', exact: true }).getByRole('button', { name, exact: true }).click()
@@ -4727,20 +4728,22 @@ await step('Other Financials: the own-and-owe gap chart shows each month on hove
   assert.equal(await months.last().textContent(), 'Sep 2026$3,200$5,700-$2,500.00')
 })
 
-await step('Other Financials: the Goals tab is a board, a column per status with a card per goal', async () => {
+await step('Savings & goals (Step 161, SG1): the headline, the strip, and a goals table with a row per goal', async () => {
   await financeTab('Goals', 'goals-tab')
+  assert.equal(await page.getByTestId('sg-headline').textContent(), '$1,750 saved · 38% of your goals')
   assert.equal(await page.getByTestId('stat-goals-saved').textContent(), '$1,500 saved of $4,000')
-  const col = (state) => page.getByTestId(`goals-col-${state}`)
-  assert.equal(await col('behind').locator('h2').textContent(), 'Behind1')
-  assert.equal(await col('not-funded').locator('h2').textContent(), 'Not funded1')
-  assert.equal(await col('on-track').locator('h2').textContent(), 'On track0')
-  assert.equal(await col('on-track').getByText('None').count(), 1)
-  assert.equal(await col('reached').locator('h2').textContent(), 'Reached0')
-  const cushion = col('behind').getByTestId('goal-card')
-  assert.equal(await cushion.textContent(), 'CushionRainy Day$1,500of $3,000Target 06/01/2027 · est. Jun 2027$100 a month in · needs $250')
-  assert.equal(await cushion.locator('.bl-neg').textContent(), 'Jun 2027')
+  assert.match(await page.getByTestId('sg-savings').textContent(), /^In savings\$1,750\.252 accounts$/)
+  assert.equal(await page.getByTestId('sg-goals').textContent(), 'Goals0 of 2 reached2 need a look')
+  const rows = page.getByTestId('goal-row')
+  assert.equal(await rows.count(), 2)
+  const cushion = rows.filter({ hasText: 'Cushion' })
+  assert.equal(await cushion.textContent(), 'CushionRainy Day$1,500 of $3,00006/01/2027behind · needs $250/moest. Jun 2027 · $100 a month in')
   assert.equal(await cushion.getByRole('progressbar').getAttribute('aria-valuenow'), '50')
-  assert.equal(await col('not-funded').getByTestId('goal-card').textContent(), 'Big tripBig trip$0of $1,000Nothing going in yet')
+  assert.match(await rows.filter({ hasText: 'Big trip' }).textContent(), /\$0 of \$1,000nothing going in yet/)
+  // The savings accounts sit beside the goals table.
+  const table = await page.getByTestId('goals-tab').boundingBox()
+  const side = await page.getByTestId('savings-tab').boundingBox()
+  assert.ok(side.x > table.x + table.width - 2, 'savings accounts to the right of the goals')
   await page.screenshot({ path: `${OUT}/65-goals.png`, fullPage: true })
 })
 
@@ -4763,7 +4766,7 @@ await step('Other Financials: the Debt tab', async () => {
   await page.screenshot({ path: `${OUT}/60-debt.png`, fullPage: true })
 })
 
-await step('Other Financials: the Savings tab (Step 81) is just the accounts and their balances, biggest first', async () => {
+await step('Savings & goals: the savings accounts (Step 81) are just the accounts and their balances, biggest first', async () => {
   await financeTab('Savings', 'savings-tab')
   assert.equal(await page.getByTestId('stat-total-savings').textContent(), '$1,750.25')
   const rows = page.getByTestId('savings-row')
@@ -5364,7 +5367,7 @@ await step('Goals, debt and investments (Step 104): on App, goals follow account
     await goFinance()
     // Goals: one that follows Test Savings, one with money added by hand.
     await financeTab('Goals', 'goals-tab')
-    await page.getByRole('button', { name: '＋ Add a goal' }).click()
+    await page.getByRole('button', { name: '＋ Goal', exact: true }).click()
     let form = page.getByTestId('goal-form')
     await form.getByPlaceholder('e.g. Emergency fund').fill('Test Rainy Day')
     await form.getByLabel('Target').fill('2000')
@@ -5392,8 +5395,8 @@ await step('Goals, debt and investments (Step 104): on App, goals follow account
     await financeTab('Goals', 'goals-tab')
     g = (await plans()).goals.find((x) => x.name === 'Test Rainy Day')
     assert.equal(g.accountId, savingsId, 'the goal is still linked')
-    await page.getByTestId('goals-col-on-track').getByRole('button', { name: 'Change Test Rainy Day' }).waitFor()
-    await page.getByRole('button', { name: '＋ Add a goal' }).click()
+    await page.getByTestId('goal-row').filter({ hasText: 'on track' }).getByRole('button', { name: 'Change Test Rainy Day' }).waitFor()
+    await page.getByRole('button', { name: '＋ Goal', exact: true }).click()
     await form.getByPlaceholder('e.g. Emergency fund').fill('Test Gadget')
     await form.getByLabel('Target').fill('300')
     await form.getByRole('button', { name: 'Add goal' }).click()
@@ -5920,6 +5923,7 @@ await step('Other Financials: Refresh now picks up changes; a missing tab keeps 
 })
 
 await step('Other Financials: phone layout fits the screen', async () => {
+  await goFinance() // Step 161: Savings & goals is a computer page; the phone keeps Other Financials
   await page.setViewportSize({ width: 390, height: 844 })
   try {
     await page.locator('[data-testid="finance-back"], [data-testid="finance-phone-summary"]').first().waitFor()
@@ -7058,7 +7062,7 @@ await step('Wealth overview (Step 155 OV1): navy band, then Needs you · Coming 
   await nav('Wealth overview')
   await page.getByTestId('overview-band').waitFor()
   assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Where you stand')
-  assert.deepEqual(await page.locator('.section-tabs .section-tab').allTextContents(), ['Overview', 'Budget', 'Transactions', 'Bills', 'Paychecks', 'Net worth', 'Card Guide', 'Calendar', 'Other Financials', 'Report'])
+  assert.deepEqual(await page.locator('.section-tabs .section-tab').allTextContents(), ['Overview', 'Budget', 'Transactions', 'Bills', 'Paychecks', 'Net worth', 'Savings', 'Card Guide', 'Calendar', 'Other Financials', 'Report'])
   const box = (name) => page.getByRole('region', { name, exact: true }).boundingBox()
   const band = await page.getByTestId('overview-band').boundingBox()
   const [needs, coming, flow, have, goals] = await Promise.all(['Needs you', 'Coming up', 'Cash flow', 'What you have and owe', 'Savings goals'].map(box))
@@ -7069,10 +7073,9 @@ await step('Wealth overview (Step 155 OV1): navy band, then Needs you · Coming 
   // Nothing scrolls sideways.
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await page.screenshot({ path: `${OUT}/89-wealth-overview.png` })
-  const tabShown = () => page.getByRole('group', { name: 'Show' }).locator('[aria-pressed="true"]').textContent()
   await page.getByRole('button', { name: 'Open Savings' }).click()
   await page.getByTestId('goals-tab').waitFor()
-  assert.equal(await tabShown(), 'Goals')
+  await page.getByTestId('sg-headline').waitFor() // Step 161: its own page on a computer
   await nav('Wealth overview')
   await page.getByRole('button', { name: 'Open Calendar' }).click()
   await page.getByRole('heading', { name: /Financial Calendar|Calendar/, level: 1 }).first().waitFor()
