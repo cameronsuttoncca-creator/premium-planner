@@ -810,7 +810,7 @@ await step('Settings: Look switches between Navy & gold and Dark navy, and is re
   assert.equal(await look(), 'wealth', 'Navy & gold is the default')
   assert.equal(await pageColour(), 'rgb(247, 243, 234)', 'cream page')
   assert.equal(await sideColour(), 'rgb(20, 33, 61)', 'navy top bar')
-  assert.match(await page.evaluate(() => getComputedStyle(document.querySelector('.view-header h1')).fontFamily), /Georgia/, 'serif page title')
+  assert.match(await page.evaluate(() => getComputedStyle(document.querySelector('.view-header h1')).fontFamily), /Cormorant Garamond/, 'serif page title (Cormorant Garamond)')
   await openSettings('You')
   const card = page.getByTestId('look-card')
   assert.equal(await card.getByRole('radio', { name: /Navy & gold/ }).isChecked(), true)

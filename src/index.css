@@ -8134,7 +8134,7 @@ input.habit-amount {
 
   --shadow: 0 20px 50px rgba(20, 33, 61, 0.18);
   --card-shadow: 0 1px 2px rgba(20, 33, 61, 0.05);
-  --font-serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;
+  --font-serif: 'Cormorant Garamond Variable', 'Cormorant Garamond', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;
 
   color-scheme: light;
 }
@@ -20139,7 +20139,7 @@ span.of-card-title {
   line-height: 1.5;
 }
 .itin-paper-title {
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: var(--font-serif, Georgia, serif);
   font-size: 24px;
   font-weight: 400;
   color: #14213d;
@@ -20152,7 +20152,7 @@ span.of-card-title {
   color: #6b6455;
 }
 .itin-paper h2 {
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: var(--font-serif, Georgia, serif);
   font-style: italic;
   font-size: 16px;
   font-weight: 700;
@@ -22566,7 +22566,7 @@ summary:active {
 
 .ph-band h1 {
   margin: 2px 0 4px;
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: var(--font-serif, Georgia, serif);
   font-weight: 500;
   font-size: 1.6rem;
   line-height: 1.2;
@@ -22597,7 +22597,7 @@ summary:active {
 
 .ph-stats dd {
   margin: 0;
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: var(--font-serif, Georgia, serif);
   font-size: 1.25rem;
   line-height: 1.2;
   color: #f3ecdc;
@@ -22806,7 +22806,7 @@ summary:active {
   .trip-phone-name {
     margin: 2px 0 0;
     color: #fff;
-    font-family: var(--font-display, Georgia, serif);
+    font-family: var(--font-serif, Georgia, serif);
     font-size: 24px;
     font-weight: 600;
     line-height: 1.2;
@@ -24989,7 +24989,7 @@ button.rp-check-foot {
   --lc-side: color-mix(in srgb, var(--surface-2) 55%, var(--bg));
   --lc-gold: var(--gold-text, #d8b97f);
   --lc-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  --lc-serif: Georgia, 'Times New Roman', serif;
+  --lc-serif: var(--font-serif, Georgia, serif);
   font-size: 13px;
   line-height: 1.45;
   color: var(--text);
@@ -26507,7 +26507,7 @@ input.lc-nb-h3 {
   --lc-rule: #c9c9c9;
   --lc-hair: #e2e2e2;
   --lc-head: #f4f4f1;
-  --lc-serif: Georgia, 'Times New Roman', serif;
+  --lc-serif: var(--font-serif, Georgia, serif);
   --lc-mono: ui-monospace, Menlo, Consolas, monospace;
   --text: #1b1b1b;
   --text-muted: #555;
@@ -28162,7 +28162,7 @@ input.lc-nb-h3 {
 }
 .sc-pane-head h2 {
   margin: 0;
-  font-family: var(--font-display, Georgia, serif);
+  font-family: var(--font-serif, Georgia, serif);
   font-size: 24px;
   font-weight: 400;
   color: var(--text);
@@ -29071,7 +29071,7 @@ input.lc-nb-h3 {
 
 .yr-six dd {
   margin: 0;
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: var(--font-serif, Georgia, serif);
   font-size: 1.6rem;
   line-height: 1.15;
   color: #f8f2e4;
@@ -29287,7 +29287,7 @@ input.lc-nb-h3 {
 /* Phone: curved band with four numbers, then a row per area. */
 .yr-phone .yr-band-ph h1 {
   margin: 2px 0 0;
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: var(--font-serif, Georgia, serif);
   font-weight: 400;
   font-size: 1.5rem;
   color: #f8f2e4;
@@ -29554,7 +29554,7 @@ input.lc-nb-h3 {
 }
 
 .lt-year-head b {
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: var(--font-serif, Georgia, serif);
   font-size: 1.25rem;
   font-weight: 400;
   color: var(--text);
@@ -29660,7 +29660,7 @@ input.lc-nb-h3 {
   border-radius: 999px;
   background: var(--sidebar);
   color: #fff;
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: var(--font-serif, Georgia, serif);
   font-size: 1rem;
   font-weight: 400;
 }
