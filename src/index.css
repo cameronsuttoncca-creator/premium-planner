@@ -33981,3 +33981,79 @@ button.sg-name:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Step 167 (MR1): the computer Report: headline, a plain strip, Budget and income left, notes right */
+.rp-desk .rp-cards.nw-grid {
+  columns: auto;
+  margin-top: 0;
+}
+.rp-desk .rp-cards.nw-grid > * {
+  display: flex;
+  width: auto;
+  margin: 0;
+}
+.rp-desk .nw-main,
+.rp-desk .nw-side {
+  flex-direction: column;
+  gap: 16px;
+}
+.rp-desk .rp-cards .bl-card {
+  margin: 0;
+}
+.rp-desk .rp-card-title {
+  font-family: var(--font-serif, var(--d-serif));
+  font-size: 20px;
+  font-weight: 500;
+}
+.rp-strip small {
+  color: var(--muted, #6b6b6b);
+  font-size: 12.5px;
+}
+.rp-strip b.is-neg {
+  color: var(--danger, #a33a3a);
+}
+.rp-strip .rp-strip-change.is-better {
+  color: var(--good, #2f6b47);
+}
+.rp-strip .rp-strip-change.is-worse {
+  color: var(--danger, #a33a3a);
+}
+.rp-desk .notice {
+  margin-bottom: 14px;
+}
+.rp-step-label {
+  padding: 0 8px;
+  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.rp-desk .nw-head-right .view-switch {
+  margin: 0;
+}
+.rp-kept-line {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.rp-kept-zero {
+  stroke: var(--line, #e5ded0);
+  stroke-dasharray: 3 3;
+}
+.rp-kept-area {
+  fill: rgba(20, 33, 61, 0.07);
+}
+.rp-kept-path {
+  fill: none;
+  stroke: var(--d-dark, #14213d);
+  stroke-width: 2;
+}
+.rp-kept-label {
+  font-size: 10px;
+  fill: var(--muted, #6b6b6b);
+}
+.rp-desk > .field-hint {
+  margin-top: 16px;
+}
+.rp-desk [data-testid='year-summary'] > .field-hint {
+  margin-top: 16px;
+}

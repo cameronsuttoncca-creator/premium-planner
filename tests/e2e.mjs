@@ -3868,7 +3868,7 @@ await step('Wealth overview (computer, Step 155 OV1): the band shows net worth, 
   else await needs.getByText('Nothing needs you right now.').waitFor()
   await page.screenshot({ path: `${OUT}/43-wealth-overview.png` })
   await page.getByRole('button', { name: 'Open Report' }).click()
-  await page.getByRole('heading', { name: /^Monthly Report/, level: 1 }).waitFor()
+  await page.getByTestId('report-headline').waitFor() // Step 167: "<Month>: you kept $X"
   await goTo('Wealth overview')
   await nav('Budget')
 })
@@ -5528,7 +5528,7 @@ await step('Monthly Report on App (Step 105): worked out from transactions, a ch
     await form.waitFor({ state: 'detached' })
 
     await nav('Monthly Report')
-    await page.getByRole('heading', { name: `Monthly Report: ${longName}`, level: 1 }).waitFor()
+    await page.getByTestId('report-headline').filter({ hasText: new RegExp(`^${longName.split(' ')[0]}: you (kept|were)`) }).waitFor()
     assert.equal(await page.getByTestId('report-updated').textContent(), 'Worked out from your transactions')
     assert.equal(await page.getByRole('button', { name: 'Refresh now' }).count(), 0)
     assert.match(await page.getByTestId('stat-report-spending').textContent(), new RegExp(`^Went out${dollars(sp + 25).replace('$', '\\$')}`))
@@ -5557,7 +5557,7 @@ await step('Monthly Report on App (Step 105): worked out from transactions, a ch
 
     // The Year view, worked out from transactions.
     await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Year' }).click()
-    await page.getByRole('heading', { name: `Year summary: ${thisMonthKey.slice(0, 4)}`, level: 1 }).waitFor()
+    await page.getByTestId('report-headline').filter({ hasText: new RegExp(`^(${thisMonthKey.slice(0, 4)}: you|Year summary: ${thisMonthKey.slice(0, 4)})`) }).waitFor()
     await page.getByTestId('year-chart').waitFor()
     assert.match(await page.getByTestId('year-source').textContent(), /^Worked out from your transactions\./)
     await page.screenshot({ path: `${OUT}/105b-report-year.png` })
@@ -5590,7 +5590,7 @@ await step('Monthly Report on App (Step 105): worked out from transactions, a ch
     await page.getByTestId('money-source').getByText('Spreadsheet', { exact: true }).click()
     await nav('Monthly Report')
     await page.getByRole('button', { name: 'Refresh now' }).click()
-    await page.getByRole('heading', { name: 'Monthly Report: March 2027', level: 1 }).waitFor()
+    await page.getByTestId('report-headline').filter({ hasText: /^March: you kept/ }).waitFor()
   }
 })
 
@@ -5685,7 +5685,7 @@ await step('Switch off the spreadsheet (Step 106): a backup goes to Drive first,
     await page.getByTestId('money-source').getByText('Spreadsheet', { exact: true }).click()
     await nav('Monthly Report')
     await page.getByRole('button', { name: 'Refresh now' }).click()
-    await page.getByRole('heading', { name: 'Monthly Report: March 2027', level: 1 }).waitFor()
+    await page.getByTestId('report-headline').filter({ hasText: /^March: you kept/ }).waitFor()
   }
 })
 
@@ -5773,20 +5773,18 @@ await step('Step 107: money back stays a +, totals count it as less spent, the a
 
 await step('Monthly Report: the Month view (Step 64) is a scoreboard — four figures against last month, the budget lines, income and insights', async () => {
   await nav('Monthly Report')
-  await page.getByRole('heading', { name: 'Monthly Report: March 2027', level: 1 }).waitFor()
+  assert.equal(await page.getByTestId('report-headline').textContent(), 'March: you kept $700') // Step 167 (MR1)
   // Net cash flow and the savings rate have no prior-month column in this sheet, so last month's are worked out.
   assert.equal(await page.getByTestId('stat-report-income').textContent(), 'Came in$1,000.00Last month $900.00▲ better by $100')
   assert.equal(await page.getByTestId('stat-report-spending').textContent(), 'Went out$300.00Last month $450.00▲ better by $150')
   assert.equal(await page.getByTestId('stat-report-net').textContent(), 'Kept$700.00Last month $450.00▲ better by $250')
   assert.equal(await page.getByTestId('stat-report-rate').textContent(), 'Savings rate70.0%Last month 50.0%▲ better by 20.0 pts')
-  assert.match(await page.getByTestId('stat-report-net').getAttribute('class'), /is-kept/)
   const sections = page.getByTestId('report-section')
   assert.deepEqual(await sections.locator('h2').allTextContents(), [
     'Budget, category by category',
     'Where the money came from',
     'Worth knowing',
-    'Expense summary',
-    'Savings report',
+    'Savings', // Step 167: the Expense summary folds into the four figures
   ])
   // Budget lines: a dot per line (red when over), the tally, and the "All categories" total on its own.
   assert.equal(await page.getByTestId('budget-tally').textContent(), '1 over · from Budget comparison')
@@ -5825,9 +5823,9 @@ await step('Monthly Report: the Month view (Step 64) is a scoreboard — four fi
 await step('Monthly Report: the Year view (Step 64) shows four cards, income and spending as paired bars, and the tables', async () => {
   await nav('Monthly Report')
   await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Year' }).click()
-  await page.getByRole('heading', { name: 'Year summary: 2027', level: 1 }).waitFor()
-  assert.equal(await page.getByTestId('stat-year-income').textContent(), 'Income so far$3,005Last year $2,000')
-  assert.equal(await page.getByTestId('stat-year-spending').textContent(), 'Spending so far$2,9003 months · $967 a month')
+  assert.equal(await page.getByTestId('report-headline').filter({ hasText: /^2027: / }).textContent(), '2027: you kept $105')
+  assert.equal(await page.getByTestId('stat-year-income').textContent(), 'Came in$3,005Last year $2,000')
+  assert.equal(await page.getByTestId('stat-year-spending').textContent(), 'Went out$2,9003 months · $967 a month')
   assert.equal(await page.getByTestId('stat-year-net').textContent(), 'Kept$1053.5% savings rate')
   assert.equal(await page.getByTestId('stat-year-best').textContent(), 'Best monthFeb$205 kept')
   // Twelve months on the chart; the three with numbers have bars and a pill (red when more went out than came in).
@@ -5849,7 +5847,7 @@ await step('Monthly Report: the Year view (Step 64) shows four cards, income and
   assert.match(await page.getByTestId('year-snapshot').textContent(), /Net worth \(live\)-\$1,000Investments & retirement\$1,500/)
   await page.screenshot({ path: `${OUT}/81-report-year.png`, fullPage: true })
   await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Month' }).click()
-  await page.getByRole('heading', { name: /Monthly Report: March 2027/, level: 1 }).waitFor()
+  await page.getByTestId('report-headline').filter({ hasText: /^March: you kept/ }).waitFor()
 })
 
 await step('Budget: the Year view (Step 55) shows what was kept, a tile per month, where it went and where it came from', async () => {
@@ -6038,7 +6036,7 @@ await step('Other Financials: the Dashboard card shows net worth, total debt, de
   assert.match(await insights.textContent(), /^Worth knowingCash flow: March net -\$300\.Budget: Snacks is over budget\./)
   await insights.screenshot({ path: `${OUT}/88-money-insights.png` })
   await insights.getByRole('button', { name: 'Monthly Report ›' }).click()
-  await page.getByRole('heading', { name: /Monthly Report: March 2027/, level: 1 }).waitFor()
+  await page.getByRole('heading', { name: /Monthly Report: March 2027/, level: 1 }).waitFor() // the phone keeps its title
   await phoneMoney()
   await nw.click()
   await page.getByTestId('finance-phone-summary').waitFor()
