@@ -409,7 +409,7 @@ function PlanImportDialog({ file, onCancel, onConfirm }) {
   )
 }
 
-export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCalendar }) {
+export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCalendar, onAddTransaction }) {
   const thisMonth = todayKey(now).slice(0, 7)
   const [month, setMonth] = useState(thisMonth)
   const [span, setSpan] = useState('month') // 'month', 'year' or 'transactions'
@@ -503,29 +503,66 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCal
     setPlanMode(false)
     setEditing(false)
   }
+  // Step 156 (BU1): the headline answers "how much can I still spend?"; the month arrows, Edit plan
+  // and + Transaction sit together on the right. Import & sync moved to a quiet line at the bottom.
+  const head = budgetHeadline(m, today)
+  const name = monthLabel(month, { month: 'long' })
+  const step = (by) => {
+    const i = monthOptions.indexOf(month)
+    const next = monthOptions[i - by]
+    if (next) setMonth(next)
+  }
+  const monthIndex = monthOptions.indexOf(month)
+  const headline =
+    span === 'year' ? (
+      'Budget · Year'
+    ) : !(head.planned > 0) ? (
+      'Budget'
+    ) : head.left < 0 ? (
+      <>
+        <span className="is-bad" data-testid="stat-remaining">
+          {formatMoney(Math.abs(head.left), { whole: true })}
+        </span>{' '}
+        over plan
+      </>
+    ) : (
+      <>
+        <span data-testid="stat-remaining">{formatMoney(head.left, { whole: true })}</span> {pos.when === 'past' ? `left over in ${name}` : 'left to spend'}
+      </>
+    )
   const deskHeader = (
     <header className="bd-head">
-      <h1>Budget</h1>
-      {span !== 'year' && (
-        <select className="desk-month" value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Month">
-          {monthOptions.map((key) => (
-            <option key={key} value={key}>
-              {monthLabel(key)}
-            </option>
-          ))}
-        </select>
-      )}
-      <div className="bd-head-right">
-        <span className="bd-date">
-          {now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
+      <div className="bd-head-text">
+        <p className="bd-head-eyebrow">
+          Wealth · Budget · {now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
           {pos.when === 'current' ? ` · ${pos.daysLeft} ${pos.daysLeft === 1 ? 'day' : 'days'} left` : ''}
-        </span>
+        </p>
+        <h1 data-testid="budget-headline">{headline}</h1>
+      </div>
+      <div className="bd-head-right">
+        {span !== 'year' && (
+          <div className="bd-month">
+            <button type="button" className="bd-month-step" onClick={() => step(-1)} disabled={monthIndex >= monthOptions.length - 1} aria-label="Earlier month">
+              <ArrowIcon dir="left" size={14} />
+            </button>
+            <select className="desk-month" value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Month">
+              {monthOptions.map((key) => (
+                <option key={key} value={key}>
+                  {monthLabel(key)}
+                </option>
+              ))}
+            </select>
+            <button type="button" className="bd-month-step" onClick={() => step(1)} disabled={monthIndex <= 0} aria-label="Later month">
+              <ArrowIcon dir="right" size={14} />
+            </button>
+          </div>
+        )}
         {span === 'month' && !planMode ? (
           <>
             <button type="button" className="desk-link" onClick={() => setSpan('year')}>
               Year
             </button>
-            <button type="button" className="desk-link" onClick={() => setPlanMode(true)}>
+            <button type="button" className="button button-ghost button-small" onClick={() => setPlanMode(true)}>
               Edit plan
             </button>
           </>
@@ -534,9 +571,11 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCal
             <ArrowIcon dir="left" size={14} /> Back to month
           </button>
         )}
-        <button type="button" className="button button-ghost button-small" onClick={() => setMenuOpen(true)}>
-          Import &amp; sync
-        </button>
+        {onAddTransaction && (
+          <button type="button" className="button button-primary button-small" onClick={onAddTransaction}>
+            <PlusIcon size={14} /> Transaction
+          </button>
+        )}
       </div>
     </header>
   )
@@ -559,11 +598,6 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCal
             onChange={(e) => readFile(e, parsePlanFile, setPlanImport)}
           />
       {!narrow && deskHeader}
-      {!narrow && (
-        <p className="bd-sync" data-testid="budget-imported">
-          {imported}
-        </p>
-      )}
       {narrow && (
       <header className="view-header">
         <div>
@@ -835,6 +869,14 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCal
             setToDelete(null)
           }}
         />
+      )}
+      {!narrow && (
+        <footer className="bd-foot">
+          <span data-testid="budget-imported">{imported}</span>
+          <button type="button" className="desk-link" onClick={() => setMenuOpen(true)}>
+            Import &amp; sync
+          </button>
+        </footer>
       )}
     </div>
   )

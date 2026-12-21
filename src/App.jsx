@@ -738,6 +738,7 @@ export default function App() {
               now={now}
               sheets={sheets}
               onOpenCalendar={() => selectView('fincal')}
+              onAddTransaction={() => setQuickAdd(true)}
               actions={{
                 setPlanned: planner.setPlanned,
                 addCategory: planner.addBudgetCategory,

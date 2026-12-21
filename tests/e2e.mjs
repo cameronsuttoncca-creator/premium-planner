@@ -3577,7 +3577,7 @@ const csvFile = (text) => ({ name: 'Transactions.csv', mimeType: 'text/csv', buf
 
 await step('Budget: opens from the sidebar with the 19 spreadsheet categories', async () => {
   await goBudget()
-  await page.getByRole('heading', { name: 'Budget', level: 1 }).waitFor()
+  await page.getByTestId('budget-headline').waitFor()
   // Computer: the month picker starts on this month; with nothing planned, every category waits as a "+" chip.
   assert.equal(await monthPicker().inputValue(), thisMonthKey)
   assert.equal(await monthPicker().locator('option:checked').textContent(), monthName(0))
@@ -3760,8 +3760,18 @@ await step('Budget: importing again replaces the transactions; a plan file sets 
 await step('Budget (computer): envelopes, bills & fixed costs with a linked bill, a calendar, and header links', async () => {
   await backToMonth()
   // Planned 300 + 100 + 130 + 50 + 45 = 625; spent 570 → $55 left.
-  assert.match(await page.getByTestId('budget-hero').textContent(), new RegExp(`^Left to spend in ${monthName(0).split(' ')[0]}`))
+  // Step 156 (BU1): the headline says what is left; the strip has planned, spent with its pace, bills and per day.
+  assert.equal(await page.getByTestId('budget-headline').textContent(), '$55 left to spend')
   assert.equal(await page.getByTestId('stat-remaining').textContent(), '$55')
+  assert.match(await page.getByTestId('budget-hero').textContent(), /^Planned\$625.*Spent so far\$570.*91% of plan · (on pace|ahead of pace)Bills still to come/)
+  assert.match(await page.locator('.bd-head-eyebrow').textContent(), /^Wealth · Budget · \w+day, \w+ \d+ · \d+ days? left$/)
+  // The month arrows step through months; the later arrow stops at the newest month offered.
+  await page.getByRole('button', { name: 'Earlier month' }).click()
+  assert.notEqual(await monthPicker().inputValue(), thisMonthKey)
+  await page.getByRole('button', { name: 'Later month' }).click()
+  assert.equal(await monthPicker().inputValue(), thisMonthKey)
+  // Import & sync and the last-updated line sit at the bottom of the page.
+  assert.match(await page.locator('.bd-foot').textContent(), /transactions.*Import & sync$/)
   // Everyday envelopes: Groceries $30 left (near), Gas $10 over, Haircuts untouched.
   assert.deepEqual(
     await page.getByTestId('budget-envelope').evaluateAll((els) => els.map((e) => `${e.getAttribute('aria-label')}:${e.dataset.status}`)),
@@ -4402,12 +4412,12 @@ await step('Other Financials: before a spreadsheet is linked, the page explains 
   const empty = page.getByTestId('finance-empty')
   await empty.getByText('Connect your spreadsheet').waitFor()
   await empty.getByRole('button', { name: 'Go to Budget' }).click()
-  await page.getByRole('heading', { name: 'Budget', level: 1 }).waitFor()
+  await page.getByTestId('budget-headline').waitFor()
   // The Monthly Report page explains the same.
   await nav('Monthly Report')
   await page.getByTestId('report-empty').getByText(/"Monthly Reports" tab/).waitFor()
   await page.getByTestId('report-empty').getByRole('button', { name: 'Go to Budget' }).click()
-  await page.getByRole('heading', { name: 'Budget', level: 1 }).waitFor()
+  await page.getByTestId('budget-headline').waitFor()
 })
 
 await step('Budget: connect the spreadsheet by pasting its link (bad links explained, preview first)', async () => {

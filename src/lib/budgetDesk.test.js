@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { budgetMonth, emptyBudget, setPlanned } from './budget'
-import { budgetHeadline, envelopes, everydayPace, fixedCosts, monthBar, monthCalendar, monthPosition, notPlanned, spendingByDay, worthKnowing } from './budgetDesk'
+import { budgetHeadline, envelopes, everydayPace, fixedCosts, monthBar, monthCalendar, monthPosition, notPlanned, spendingByDay, spendingPace, worthKnowing } from './budgetDesk'
 
 const TODAY = '2026-12-07'
 const tx = (date, category, amount, description = 'Shop', o = {}) => ({ date, category, amount, description, type: 'expense', account: '', notes: '', ...o })
@@ -158,5 +158,16 @@ describe('worth knowing', () => {
     expect(worthKnowing(b, '2026-12', TODAY)).toBe('Every month since October went over plan. December is the first on track so far, but only $20 is left across Gifts.')
     expect(worthKnowing(sample(), '2026-12', TODAY)).toBe('December is on track so far, but only $20 is left across Gifts.')
     expect(worthKnowing(emptyBudget(), '2026-12', TODAY)).toBeNull()
+  })
+})
+
+describe('spendingPace (Step 156)', () => {
+  it('compares the share spent with the share of the month gone', () => {
+    const pos = { when: 'current', day: 15, total: 30 }
+    expect(spendingPace({ planned: 1000, spent: 400 }, pos)).toEqual({ share: 0.4, label: '40% of plan · on pace' })
+    expect(spendingPace({ planned: 1000, spent: 700 }, pos).label).toBe('70% of plan · ahead of pace')
+    expect(spendingPace({ planned: 1000, spent: 1200 }, pos).label).toBe('120% of plan · over plan')
+    expect(spendingPace({ planned: 1000, spent: 500 }, { when: 'past', day: 30, total: 30 }).label).toBe('50% of plan')
+    expect(spendingPace({ planned: 0, spent: 50 }, pos)).toBeNull()
   })
 })

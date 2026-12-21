@@ -300,3 +300,18 @@ export function monthBar(m, transactions, today) {
   const vsPace = pos.when === 'current' && planned > 0 ? Math.round(everydayPace(m, transactions, today).even - head.everydaySpent) : null
   return { parts, total: dollars(parts.reduce((c, p) => c + cents(p.value), 0)), everydaySpent: head.everydaySpent, everydayPlanned: head.everydayPlanned, vsPace, day: pos.day, days: pos.total }
 }
+
+/**
+ * Step 156 (BU1): how spending compares with how far through the month we are.
+ * Returns { share (0–1+ of the plan spent), label } or null when there is no plan.
+ * Only the current month gets a pace word; past and future months show the share alone.
+ */
+export function spendingPace(head, pos) {
+  if (!(head.planned > 0)) return null
+  const share = head.spent / head.planned
+  const pct = `${Math.round(share * 100)}% of plan`
+  if (pos.when !== 'current') return { share, label: pct }
+  const elapsed = pos.day / pos.total
+  const word = share > 1 ? 'over plan' : share > elapsed + 0.05 ? 'ahead of pace' : 'on pace'
+  return { share, label: `${pct} · ${word}` }
+}

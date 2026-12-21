@@ -1,11 +1,12 @@
-// The computer Budget page for one month. Step 108 (design DB1, a plain ledger): a strip of four
+// The computer Budget page for one month. Step 156 (design BU1): the headline says what is left (in
+// Budget.jsx), then a plain strip of four figures. Step 108 (design DB1, a plain ledger): a strip of four
 // numbers, everyday spending as a table, bills & fixed costs as a checklist, categories not planned
 // yet as one line, and the latest spending down the right.
 // The header row, month picker and links live in Budget.jsx (BudgetView).
 
 import { useState } from 'react'
 import { budgetMonth } from '../lib/budget'
-import { budgetHeadline, envelopes, fixedCosts, monthPosition, notPlanned, spendingByDay, worthKnowing } from '../lib/budgetDesk'
+import { budgetHeadline, envelopes, fixedCosts, monthPosition, notPlanned, spendingByDay, spendingPace, worthKnowing } from '../lib/budgetDesk'
 import { money, monthName } from '../lib/dashMoney'
 import { fromDateKey } from '../lib/dates'
 import { parseAmount } from '../lib/money'
@@ -19,32 +20,39 @@ const TAGS = { ok: 'On track', near: 'Near limit', over: 'Over', untouched: 'Unt
 
 // ---------- Step 108 (design DB1): a plain ledger ----------
 
-/** A thin strip of four numbers: left to spend, spent so far, bills still to come, and a day's money. */
-function Strip({ m, head, pos }) {
-  const name = monthName(m.month)
-  const over = head.left < 0
-  const title = pos.when === 'past' ? (over ? `Over plan in ${name}` : `Left over in ${name}`) : over ? `Over plan in ${name}` : `Left to spend in ${name}`
+/**
+ * Step 156 (BU1): four plain figures under the headline: planned, spent (with the pace),
+ * bills still to come (with how many are paid) and a day's money. The left-to-spend answer
+ * itself is the page headline (Budget.jsx).
+ */
+function Strip({ m, head, pos, fc }) {
+  const pace = spendingPace(head, pos)
+  const perDay = head.perDay != null && pos.when !== 'past'
   return (
-    <section className="bd-strip" aria-label={title} data-testid="budget-hero">
+    <section className="bd-strip" aria-label={`${monthName(m.month)} at a glance`} data-testid="budget-hero">
       <div>
-        <span className="bd-strip-label">{title}</span>
-        <b className={over ? 'is-bad' : undefined} data-testid="stat-remaining">
-          {money(Math.abs(head.left), true)}
-        </b>
-        <small data-testid="budget-hero-sub">of {money(head.planned, true)} planned</small>
+        <span className="bd-strip-label">Planned</span>
+        <b>{money(head.planned, true)}</b>
+        <small>everyday and bills</small>
       </div>
       <div>
         <span className="bd-strip-label">Spent{pos.when === 'current' ? ' so far' : ''}</span>
         <b>{money(head.spent, true)}</b>
+        {pace && <small data-testid="budget-pace">{pace.label}</small>}
       </div>
       <div>
         <span className="bd-strip-label">Bills still to come</span>
         <b>{money(head.billsLeft, true)}</b>
+        {fc.rows.length > 0 && (
+          <small>
+            {fc.paidCount} of {fc.rows.length} paid
+          </small>
+        )}
       </div>
-      <div data-testid={head.perDay != null && pos.when !== 'past' ? 'budget-per-day' : undefined}>
-        {head.perDay != null && pos.when !== 'past' ? (
+      <div data-testid={perDay ? 'budget-per-day' : undefined}>
+        {perDay ? (
           <>
-            <span className="bd-strip-label">A day to spend</span>
+            <span className="bd-strip-label">Per day</span>
             <b>{money(head.perDay)}</b>
             <small>
               for {head.daysLeft} {head.daysLeft === 1 ? 'day' : 'days'}
@@ -316,7 +324,7 @@ export function BudgetDesk({ budget, bills, month, today, onSetPlanned, onShowCa
   const note = worthKnowing(budget, month, today)
   return (
     <div className="bd is-ledger">
-      <Strip m={m} head={head} pos={pos} />
+      <Strip m={m} head={head} pos={pos} fc={fc} />
       <div className="bd-row">
         <div className="bd-main">
           <section className="bd-card" aria-labelledby="bd-everyday">

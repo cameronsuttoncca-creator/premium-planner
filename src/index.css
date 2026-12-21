@@ -32659,3 +32659,120 @@ button.hr-row-label:hover {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ---------- Step 156: Budget (design BU1) ---------- */
+.budget-view .bd-head {
+  align-items: flex-end;
+  gap: 20px;
+  margin: 12px 0 16px;
+}
+.bd-head-text {
+  min-width: 0;
+}
+.bd-head-eyebrow {
+  margin: 0;
+  color: var(--d-gold-text);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.budget-view .bd-head h1 {
+  margin: 4px 0 0;
+  font-family: var(--font-serif, var(--d-serif));
+  font-size: 38px;
+  font-weight: 500;
+  line-height: 1.05;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.budget-view .bd-head h1 .is-bad {
+  color: var(--danger);
+}
+.budget-view .bd-head-right {
+  gap: 12px;
+}
+.bd-month {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+}
+.bd-month .desk-month {
+  border: 0;
+  background: transparent;
+  font-weight: 600;
+}
+.bd-month-step {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 32px;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.bd-month-step:hover:not(:disabled) {
+  color: var(--text);
+}
+.bd-month-step:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+/* The four figures: plain, divided by thin rules, no box. */
+.bd.is-ledger .bd-strip {
+  margin-bottom: 20px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.bd.is-ledger .bd-strip > div {
+  padding: 12px 18px;
+}
+.bd.is-ledger .bd-strip > div:first-child {
+  padding-left: 0;
+}
+.bd.is-ledger .bd-strip-label {
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.bd.is-ledger .bd-strip b {
+  font-family: var(--font-serif, var(--d-serif));
+  font-size: 26px;
+  font-weight: 500;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.bd-foot {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.bd-foot .desk-link {
+  margin-left: auto;
+}
+@media (max-width: 1100px) {
+  .budget-view .bd-head {
+    flex-wrap: wrap;
+  }
+  .budget-view .bd-head-right {
+    margin-left: 0;
+  }
+}
+.bd.is-ledger .bd-card-title {
+  font-family: var(--font-serif, var(--d-serif));
+  font-size: 22px;
+  font-weight: 500;
+}
+.bd.is-ledger .bd-card-title small {
+  font-family: var(--font);
+}
