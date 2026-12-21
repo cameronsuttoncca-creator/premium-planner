@@ -1324,6 +1324,10 @@ await step('Home: rooms open their pages, and the next 7 days lists what is comi
   assert.equal(await days.count(), 7)
   assert.match(await days.first().locator('.hr-day-head').textContent(), /^Today \d+$/)
   assert.ok((await days.first().locator('.hr-day-item').count()) >= 1, 'today has something on it')
+  // Step 154.1: in a 1280 × 900 window Home fits without scrolling.
+  await page.setViewportSize({ width: 1280, height: 900 })
+  assert.ok(await page.locator('main').evaluate((m) => m.scrollHeight <= m.clientHeight + 2), 'Home fits one screen')
+  await deskAgain()
   await days.nth(1).locator('.hr-day-head').click()
   await page.locator('.section-tab.is-active', { hasText: /^Planner$/ }).waitFor()
   await goDashboard()

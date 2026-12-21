@@ -13,6 +13,8 @@ import { nextSevenDays, savingsRoom, wealthRoom } from '../lib/homeRooms'
 import { deckStats } from '../lib/flashcards'
 import { ArrowIcon, CheckIcon, PlusIcon } from './Icons'
 
+// Step 154.1: the week strip shows up to 3 things a day, so Home fits one screen.
+const DAY_ITEMS = 3
 const MONTH_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const shortKey = (key) => `${MONTH_ABBR[Number(key.slice(5, 7)) - 1]} ${Number(key.slice(8, 10))}`
 const day = (key) => fromDateKey(key).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
@@ -148,53 +150,53 @@ export function HomeRooms({
             {greetingFor(now)}
             {name ? `, ${name}` : ''}.
           </h1>
-        </div>
-        <div className="hr-head-side">
           <p className="hr-brief" data-testid="life-hero-line">
             {heroLine(f)}
           </p>
+        </div>
+        {/* Step 154.1: notices sit beside Add task, so Home fits one screen. */}
+        <div className="hr-head-side">
+          {(balancesDue || reviewReady || cardDue || !name) && (
+            <div className="hr-notices">
+              {balancesDue && (
+                <button type="button" className="ld-balances" onClick={() => onNavigate('finance:accounts')} data-testid="home-balances">
+                  <span>
+                    Check in your balances · <b>{balancesDue.age == null ? 'not done yet' : `${balancesDue.age} days old`}</b>
+                  </span>
+                  <span className="ld-balances-go">Check in ›</span>
+                </button>
+              )}
+              {reviewReady && (
+                <button type="button" className="ld-balances" onClick={() => onNavigate('review')} data-testid="home-year-review">
+                  <span>
+                    Your {reviewReady.year} in review is ready · <b>{reviewReady.line}</b>
+                  </span>
+                  <span className="ld-balances-go">See it ›</span>
+                </button>
+              )}
+              {cardDue && (
+                <button type="button" className="ld-balances" onClick={() => onNavigate('whichcard')} data-testid="home-card-due">
+                  <span>
+                    {cardDue.label} · <b>{cardDue.value}</b>
+                  </span>
+                  <span className="ld-balances-go">Card Guide ›</span>
+                </button>
+              )}
+              {!name && (
+                <div className="notice">
+                  Want a personal greeting?{' '}
+                  <button type="button" className="text-button" onClick={onGoToSettings}>
+                    Add your name in Settings
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
           <button type="button" className="button button-primary hr-add" onClick={() => onAdd(today)}>
             <PlusIcon size={15} /> Add task
           </button>
         </div>
       </section>
-
-      {(balancesDue || reviewReady || cardDue || !name) && (
-        <div className="hr-notices">
-          {balancesDue && (
-            <button type="button" className="ld-balances" onClick={() => onNavigate('finance:accounts')} data-testid="home-balances">
-              <span>
-                Check in your balances · <b>{balancesDue.age == null ? 'not done yet' : `${balancesDue.age} days old`}</b>
-              </span>
-              <span className="ld-balances-go">Check in ›</span>
-            </button>
-          )}
-          {reviewReady && (
-            <button type="button" className="ld-balances" onClick={() => onNavigate('review')} data-testid="home-year-review">
-              <span>
-                Your {reviewReady.year} in review is ready · <b>{reviewReady.line}</b>
-              </span>
-              <span className="ld-balances-go">See it ›</span>
-            </button>
-          )}
-          {cardDue && (
-            <button type="button" className="ld-balances" onClick={() => onNavigate('whichcard')} data-testid="home-card-due">
-              <span>
-                {cardDue.label} · <b>{cardDue.value}</b>
-              </span>
-              <span className="ld-balances-go">Card Guide ›</span>
-            </button>
-          )}
-          {!name && (
-            <div className="notice">
-              Want a personal greeting?{' '}
-              <button type="button" className="text-button" onClick={onGoToSettings}>
-                Add your name in Settings
-              </button>
-            </div>
-          )}
-        </div>
-      )}
 
       <div className="hr-grid">
         {/* ---------- Wealth ---------- */}
@@ -611,7 +613,7 @@ export function HomeRooms({
                   <span className="hr-day-free">Free</span>
                 ) : (
                   <ul>
-                    {d.items.slice(0, 4).map((item) => (
+                    {d.items.slice(0, DAY_ITEMS).map((item) => (
                       <li key={item.id}>
                         <button type="button" className={`hr-day-item is-${item.kind}`} onClick={() => openItem(item)} title={KIND_WORD[item.kind]}>
                           {item.title}
@@ -619,7 +621,7 @@ export function HomeRooms({
                         </button>
                       </li>
                     ))}
-                    {d.items.length > 4 && <li className="hr-day-more">+{d.items.length - 4} more</li>}
+                    {d.items.length > DAY_ITEMS && <li className="hr-day-more">+{d.items.length - DAY_ITEMS} more</li>}
                   </ul>
                 )}
               </li>

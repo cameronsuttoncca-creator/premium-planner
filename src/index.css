@@ -31667,6 +31667,20 @@ circle.lc-sc-ring { fill: var(--surface); stroke: var(--gold, #b08d57); stroke-w
 .hr-notices .ld-balances {
   margin: 0;
 }
+.hr-head-side .hr-notices {
+  margin: 0;
+  max-width: 620px;
+  text-align: left;
+}
+.hr-head-side .hr-notices .ld-balances {
+  gap: 18px;
+  padding: 7px 14px;
+  font-size: 13px;
+}
+.hr-head .hr-brief {
+  margin-top: 6px;
+  max-width: none;
+}
 .hr-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr);
@@ -32089,12 +32103,102 @@ button.hr-row-label:hover {
     row-gap: 14px;
   }
 }
-/* Wide screens: the Wealth room spans two rows, so its chart grows to fill the room. */
+/* Step 154.1: on wide screens Home fits one screen: four columns in one row
+   (Wealth · Planner · Life · Savings over Learning), tighter rows, a shorter week strip. */
 @media (min-width: 1200px) {
-  .hr-room.is-dark .hr-spark {
-    flex: 1 1 76px;
-    height: auto;
-    min-height: 76px;
-    max-height: 150px;
+  .home-rooms {
+    --hr-gap: 14px;
+  }
+  .hr-head {
+    margin-bottom: 10px;
+  }
+  .hr-head h1 {
+    margin-top: 2px;
+    font-size: 34px;
+  }
+  .hr-notices {
+    margin-bottom: 12px;
+  }
+  .hr-notices .ld-balances {
+    padding-top: 7px;
+    padding-bottom: 7px;
+  }
+  .hr-grid {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.9fr);
+    grid-template-areas:
+      'wealth planner life savings'
+      'wealth planner life learning';
+  }
+  .hr-room {
+    padding: 12px 18px 10px;
+  }
+  .hr-room-head {
+    margin-bottom: 4px;
+  }
+  .hr-room-body {
+    gap: 7px;
+  }
+  .hr-figure {
+    font-size: 36px;
+  }
+  .hr-spark {
+    height: 52px;
+    margin: 2px 0 0;
+  }
+  .hr-trio {
+    gap: 2px 26px;
+    margin: 2px 0;
+  }
+  .hr-trio dd {
+    font-size: 22px;
+  }
+  .hr-headline {
+    font-size: 25px;
+  }
+  .hr-headline-rest {
+    font-size: 18px;
+  }
+  .hr-part {
+    gap: 3px;
+  }
+  .hr-part + .hr-part {
+    margin-top: 3px;
+  }
+  .hr-row {
+    min-height: 26px;
+    padding: 3px 0;
+    font-size: 13px;
+  }
+  .hr-pages {
+    gap: 1px 12px;
+    margin-top: 8px;
+    padding-top: 7px;
+  }
+  .hr-pages button {
+    font-size: 11.5px;
+  }
+  .hr-week {
+    padding: 10px 18px 10px;
+  }
+  .hr-days {
+    margin-top: 6px;
+  }
+  .hr-day-item {
+    line-height: 1.35;
+  }
+  .home-rooms {
+    margin-top: -22px;
+    margin-bottom: -58px;
+  }
+  .hr-grid {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 0.85fr);
+  }
+  .hr-line-link > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .hr-sub {
+    font-size: 12px;
   }
 }
