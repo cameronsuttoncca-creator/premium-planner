@@ -1,19 +1,18 @@
-// The navigation bar on the left side of the screen.
+// The computer's navigation: the navy top bar with its section menus, and the section tabs (Step 153).
 
-import { forwardRef, useRef, useState } from 'react'
-import { CloseIcon, HomeIcon, PlusIcon, SearchIcon } from './Icons'
-import { GROUPS } from './navGroups'
+import { forwardRef, useEffect, useRef, useState } from 'react'
+import { CloseIcon, GearIcon, HomeIcon, PlusIcon, SearchIcon, StudyIcon } from './Icons'
+import { SECTIONS, sectionOf } from './topNav'
 
-// These have their own tab on a phone, so the phone's "More" menu leaves them out.
-const TABBED = ['home', 'today', 'planner', 'bills']
-const HOME_ITEM = { id: 'home', label: 'Dashboard', Icon: HomeIcon }
+const HOME_ITEM = { id: 'home', label: 'Home', Icon: HomeIcon }
+const LEARNING_ITEM = { id: 'learning', label: 'Learning', Icon: StudyIcon }
 
 function NavButton({ item, active, count, onSelect }) {
   const { Icon } = item
   return (
     <button
       type="button"
-      className={`nav-item ${active ? 'is-active' : ''} ${TABBED.includes(item.id) ? 'has-tab' : ''}`}
+      className={`nav-item ${active ? 'is-active' : ''}`}
       onClick={() => onSelect(item.id)}
       aria-current={active ? 'page' : undefined}
     >
@@ -85,77 +84,148 @@ export const SearchBox = forwardRef(function SearchBox({ query, onChange, onSubm
   )
 })
 
-export function Sidebar({ view, onSelect, counts, projects, projectCounts, onNewProject, onNew, newOpen = false, syncStatus, open = false, onClose }) {
+const Chevron = () => (
+  <svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true">
+    <path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+  </svg>
+)
+
+/**
+ * Step 153 (design D186): the navy bar across the top of the computer screen.
+ * Home and Learning go straight to their page; Wealth, Planner and Life open a menu of their pages
+ * (Planner's menu also holds Projects). Search, + New, sync and Settings sit on the right.
+ * The menus stay in the page (hidden) so their counts can be read; only one is shown at a time.
+ */
+export function TopNav({ view, onSelect, counts, projects, projectCounts, onNewProject, onNew, newOpen = false, syncStatus, search }) {
+  const [open, setOpen] = useState(null)
   const [showDone, setShowDone] = useState(false)
-  const swipeFrom = useRef(null)
+  const barRef = useRef(null)
+  const section = sectionOf(view)
+
+  useEffect(() => {
+    if (!open) return
+    const away = (e) => {
+      if (!barRef.current?.contains(e.target)) setOpen(null)
+    }
+    const esc = (e) => e.key === 'Escape' && setOpen(null)
+    document.addEventListener('mousedown', away)
+    document.addEventListener('keydown', esc)
+    return () => {
+      document.removeEventListener('mousedown', away)
+      document.removeEventListener('keydown', esc)
+    }
+  }, [open])
+
+  const go = (id) => {
+    setOpen(null)
+    onSelect(id)
+  }
+
   return (
-    // On a phone, `open` shows this as the "More" menu: a panel that slides up from the bottom.
-    // Swiping down on its top (the grab bar and title) closes it.
-    <aside className={`sidebar ${open ? 'is-open' : ''}`} aria-label={open ? 'More pages' : undefined}>
-      <div
-        className="brand"
-        onTouchStart={(e) => (swipeFrom.current = e.touches[0].clientY)}
-        onTouchEnd={(e) => {
-          if (open && swipeFrom.current != null && e.changedTouches[0].clientY - swipeFrom.current > 60) onClose?.()
-          swipeFrom.current = null
-        }}
-      >
-        <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true">
-          <path d="M16 3l11 13-11 13L5 16z" fill="var(--accent)" />
-          <path d="M16 9l6 7-6 7-6-7z" fill="var(--bg)" opacity="0.55" />
-        </svg>
+    <header className="topnav" ref={barRef}>
+      <button type="button" className="topnav-brand" onClick={() => go('home')} aria-label="Premium Planner, Home">
+        <span className="topnav-mono" aria-hidden="true">
+          PP
+        </span>
         <span className="brand-name">
           Premium <span className="brand-accent">Planner</span>
         </span>
-      </div>
+      </button>
 
-      {/* Computer only: add a task from any page. */}
-      {onNew && (
-        <button type="button" className={`nav-new ${newOpen ? 'is-open' : ''}`} onClick={onNew} aria-haspopup="menu" aria-expanded={newOpen}>
-          <PlusIcon size={13} /> New
-        </button>
-      )}
-
-      <div className="nav-scroll">
-        <nav className="nav" aria-label="Main">
-          <NavButton item={HOME_ITEM} active={view === 'home'} count={counts.home} onSelect={onSelect} />
-          {GROUPS.map((g) => (
-            <div key={g.title} className="nav-group" role="group" aria-label={g.title}>
-              <p className="nav-heading">{g.title}</p>
-              {g.items.map((item) => (
-                <NavButton key={item.id} item={item} active={view === item.id} count={counts[item.id]} onSelect={onSelect} />
-              ))}
+      <nav className="topnav-nav" aria-label="Main">
+        <NavButton item={HOME_ITEM} active={view === 'home'} count={0} onSelect={go} />
+        {SECTIONS.map((s) => (
+          <div key={s.id} className={`topnav-section ${section === s.id ? 'is-current' : ''}`}>
+            <button
+              type="button"
+              className={`topnav-link ${open === s.id ? 'is-open' : ''}`}
+              onClick={() => setOpen((o) => (o === s.id ? null : s.id))}
+              aria-expanded={open === s.id}
+              aria-haspopup="true"
+            >
+              {s.title} <Chevron />
+            </button>
+            <div className={`topnav-menu ${open === s.id ? 'is-open' : ''}`}>
+              <div className="nav-group" role="group" aria-label={s.title}>
+                <p className="nav-heading">{s.title}</p>
+                {s.pages.map((item) => (
+                  <NavButton key={item.id} item={item} active={view === item.id} count={counts[item.id]} onSelect={go} />
+                ))}
+              </div>
+              {s.id === 'planner' && (
+                <nav className="nav-group nav-projects" aria-label="Projects">
+                  <p className="nav-heading">Projects</p>
+                  {projects.active.map((p) => (
+                    <ProjectButton key={p.id} project={p} view={view} count={projectCounts[p.id]} onSelect={go} />
+                  ))}
+                  <button
+                    type="button"
+                    className="nav-item nav-add"
+                    onClick={() => {
+                      setOpen(null)
+                      onNewProject()
+                    }}
+                  >
+                    <PlusIcon size={16} />
+                    <span>New project</span>
+                  </button>
+                  {projects.done.length > 0 && (
+                    <>
+                      <button type="button" className="nav-item nav-toggle" onClick={() => setShowDone((v) => !v)} aria-expanded={showDone}>
+                        {showDone ? 'Hide' : 'Show'} completed projects ({projects.done.length})
+                      </button>
+                      {showDone && projects.done.map((p) => <ProjectButton key={p.id} project={p} view={view} onSelect={go} done />)}
+                    </>
+                  )}
+                </nav>
+              )}
             </div>
-          ))}
-        </nav>
+          </div>
+        ))}
+        <NavButton item={LEARNING_ITEM} active={view === 'learning'} count={counts.learning} onSelect={go} />
+      </nav>
 
-        <nav className="nav nav-projects" aria-label="Projects">
-          <p className="nav-heading">Projects</p>
-          {projects.active.map((p) => (
-            <ProjectButton key={p.id} project={p} view={view} count={projectCounts[p.id]} onSelect={onSelect} />
-          ))}
-          <button type="button" className="nav-item nav-add" onClick={onNewProject}>
-            <PlusIcon size={16} />
-            <span>New project</span>
+      <div className="topnav-right">
+        {search}
+        {onNew && (
+          <button type="button" className={`nav-new ${newOpen ? 'is-open' : ''}`} onClick={onNew} aria-haspopup="menu" aria-expanded={newOpen}>
+            <PlusIcon size={13} /> New
           </button>
-          {projects.done.length > 0 && (
-            <>
-              <button
-                type="button"
-                className="nav-item nav-toggle"
-                onClick={() => setShowDone((v) => !v)}
-                aria-expanded={showDone}
-              >
-                {showDone ? 'Hide' : 'Show'} completed projects ({projects.done.length})
-              </button>
-              {showDone &&
-                projects.done.map((p) => <ProjectButton key={p.id} project={p} view={view} onSelect={onSelect} done />)}
-            </>
-          )}
-        </nav>
+        )}
+        <div className="topnav-sync">{syncStatus}</div>
+        <button
+          type="button"
+          className={`nav-item nav-settings ${view.startsWith('settings') ? 'is-active' : ''}`}
+          onClick={() => go('settings')}
+          aria-current={view.startsWith('settings') ? 'page' : undefined}
+          title="Settings"
+        >
+          <GearIcon size={18} />
+          <span className="visually-hidden">Settings</span>
+        </button>
       </div>
+    </header>
+  )
+}
 
-      <div className="nav nav-bottom">{syncStatus}</div>
-    </aside>
+/** The row under the top bar: the current section's pages as tabs (empty on Home, Learning and Settings). */
+export function SectionTabs({ view, onSelect }) {
+  const s = SECTIONS.find((x) => x.id === sectionOf(view))
+  if (!s) return null
+  return (
+    <nav className="section-tabs" aria-label={`${s.title} pages`}>
+      <span className="section-tabs-title">{s.title}</span>
+      {s.pages.map((p) => (
+        <button
+          key={p.id}
+          type="button"
+          className={`section-tab ${view === p.id ? 'is-active' : ''}`}
+          onClick={() => onSelect(p.id)}
+          aria-current={view === p.id ? 'page' : undefined}
+        >
+          {p.short}
+        </button>
+      ))}
+    </nav>
   )
 }

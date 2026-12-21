@@ -64,6 +64,18 @@ page.on('console', (m) => m.type() === 'error' && !m.location().url.includes('sh
 const tasks = () => page.getByTestId('task')
 const taskByTitle = (t) => tasks().filter({ hasText: t })
 
+// Step 153: pages are reached from the navy top bar. Home, Learning and Settings sit on the bar;
+// every other page is in its section's menu (Wealth, Planner or Life), opened first if it's closed.
+async function nav(name, pg = page) {
+  const label = name === 'Dashboard' ? 'Home' : name
+  await pg.locator('.topnav-nav').waitFor() // after a reload the bar may not be drawn yet
+  const direct = pg.locator('.topnav-nav > .nav-item, .topnav .nav-settings', { hasText: label })
+  if (await direct.count()) return direct.first().click()
+  const item = pg.locator('.topnav-menu .nav-item', { hasText: label }).first()
+  if (!(await item.isVisible())) await item.locator('xpath=ancestor::div[contains(@class,"topnav-section")]').locator('.topnav-link').click()
+  await item.click()
+}
+
 async function addTask({ title, due, priority, category, notes }) {
   await page.getByRole('button', { name: 'Add task' }).first().click()
   await page.getByPlaceholder('What needs to get done?').fill(title)
@@ -83,18 +95,18 @@ await step('App opens on the Dashboard (Planner & Life) with a greeting; the Fin
   await page.getByRole('heading', { level: 1 }).waitFor()
   // Step 67: the app opens on the new Dashboard, at the top of the sidebar, with six panels.
   assert.match(await page.getByRole('heading', { level: 1 }).textContent(), /^Good (morning|afternoon|evening)\.$/)
-  assert.equal(await page.locator('.nav-item.is-active').textContent(), 'Dashboard')
-  assert.equal(await page.getByRole('navigation', { name: 'Main' }).locator('.nav-item').first().textContent(), 'Dashboard')
+  assert.equal(await page.locator('.topnav-nav > .nav-item.is-active').textContent(), 'Home')
+  assert.equal(await page.getByRole('navigation', { name: 'Main' }).locator('.nav-item').first().textContent(), 'Home')
   assert.deepEqual(await page.getByTestId('life-panel').locator('h2').allTextContents(), ['Tasks', 'Habits', 'Health', 'Important dates', 'Travel', 'Projects'])
   assert.equal(await page.getByTestId('life-hero-line').textContent(), 'No tasks due today')
   assert.equal(await page.getByRole('button', { name: 'Edit Dashboard' }).count(), 0, 'every panel shows on a computer')
   await page.screenshot({ path: `${OUT}/01-empty-dashboard.png` })
   // Step 66: the Financial Dashboard, first under Money; the greeting sits on the right of its header row.
-  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+  await nav('Financial Dashboard')
   assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Financial Dashboard')
   assert.match(await page.getByTestId('dash-greeting').textContent(), /^Good (morning|afternoon|evening) · \w+day \d+ \w+$/)
-  assert.equal(await page.getByRole('group', { name: 'Money' }).locator('.nav-item').first().textContent(), 'Financial Dashboard')
-  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  assert.equal(await page.locator('[role=group][aria-label="Wealth"]').locator('.nav-item').first().textContent(), 'Financial Dashboard')
+  await nav('Today')
   await page.screenshot({ path: `${OUT}/01-empty-today.png` })
 })
 
@@ -225,7 +237,7 @@ await step('Categories: all 11 are offered', async () => {
 })
 
 await step('Upcoming (Step 78): a countdown grouped This week / Next week / Later, with No due date and Waiting on the side', async () => {
-  await page.locator('.nav-item', { hasText: 'Upcoming' }).click()
+  await nav('Upcoming')
   await page.getByRole('heading', { level: 1, name: 'Upcoming' }).waitFor()
   // Which group a date falls in depends on today's weekday (weeks start on Monday).
   const groupOf = (n) => {
@@ -285,7 +297,7 @@ await step('Upcoming (Step 78): urgent cards for High / Critical, the Waiting ca
   // The date next to a countdown opens that day in the Planner.
   await taskByTitle('Call recruiter').locator('.countdown-date').click()
   await page.locator(`section.day-col[data-day="${plus(1)}"]`).waitFor()
-  await page.locator('.nav-item', { hasText: 'Upcoming' }).click()
+  await nav('Upcoming')
 })
 
 await step('Add from Upcoming defaults to tomorrow', async () => {
@@ -367,23 +379,23 @@ await step('Delete from inside the edit form', async () => {
 // Step 92: on a phone, pages are reached through a section hub: tap Planner, Money or Life in the
 // bottom bar, then the page's row in the hub.
 const HUB_FOR = {
-  'Financial Dashboard': 'Money', Budget: 'Money', Bills: 'Money', Paychecks: 'Money', 'Card Guide': 'Money', Transactions: 'Money', 'Financial Calendar': 'Money', 'Other Financials': 'Money', 'Monthly Report': 'Money',
+  'Financial Dashboard': 'Wealth', Budget: 'Wealth', Bills: 'Wealth', Paychecks: 'Wealth', 'Card Guide': 'Wealth', Transactions: 'Wealth', 'Financial Calendar': 'Wealth', 'Other Financials': 'Wealth', 'Monthly Report': 'Wealth',
   Today: 'Planner', Upcoming: 'Planner', Planner: 'Planner', 'Habits & Routines': 'Planner', 'Important Dates': 'Planner', Completed: 'Planner', Notes: 'Planner',
   Health: 'Life', Travel: 'Life', 'Bucket List': 'Life', Books: 'Life', Recipes: 'Life', Learning: 'Life', 'Year in review': 'Life', Settings: 'Life',
 }
 async function phoneGo(pg, label) {
   const hub = HUB_FOR[label]
   await pg.locator('.tab-bar .tab', { hasText: hub }).click()
-  await pg.getByTestId(`hub-${hub.toLowerCase()}`).waitFor()
+  await pg.getByTestId(`hub-${hub === 'Wealth' ? 'money' : hub.toLowerCase()}`).waitFor()
   await pg.locator('.hub-row', { has: pg.locator('.hub-label', { hasText: new RegExp(`^${label.replace(/[&?]/g, '.')}$`) }) }).click()
 }
 
 async function reloadToToday() {
   await page.reload()
-  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  await nav('Today')
 }
 const goTo = async (name) => {
-  await page.locator('.nav-item', { hasText: name }).click()
+  await nav(name)
   await page.locator('.page-loading').waitFor({ state: 'detached' }) // Step 123: pages load on demand
 }
 // Step 120: Settings shows one section at a time; this opens Settings on a section.
@@ -405,7 +417,7 @@ const openPlan = async (subject, plan) => {
   await page.getByTestId('learning-subject-plan').filter({ hasText: plan }).getByRole('button', { name: 'Whole plan ›' }).click()
 }
 const openSettings = async (section, on = page) => {
-  await on.locator('.nav-item', { hasText: 'Settings' }).click()
+  await nav('Settings', on)
   await on.getByTestId('settings-section').filter({ hasText: section }).first().click()
 }
 // Step 67: the phone's Financial Dashboard (under More) keeps the money cards: Bills & payments,
@@ -419,7 +431,7 @@ async function phoneMoney() {
   await page.getByRole('heading', { name: 'Financial Dashboard', level: 1 }).waitFor()
 }
 const lifePanel = (name) => page.getByTestId('life-panel').filter({ has: page.getByRole('heading', { name, exact: true, level: 2 }) })
-const goDashboard = () => page.locator('.nav-item', { hasText: 'Dashboard' }).first().click()
+const goDashboard = () => nav('Dashboard')
 const deskAgain = () => page.setViewportSize({ width: 1280, height: 820 })
 const section = (name) => page.locator('.task-section', { has: page.getByRole('heading', { name: new RegExp(`^${name}`) }) })
 // Today (Step 75) is one list; each row says which group it's in: overdue, today or done.
@@ -653,7 +665,9 @@ await step('Clean up Critical/status test task', async () => {
   await goTo('Today')
 })
 
-const projectNav = (name) => page.getByRole('navigation', { name: 'Projects' }).locator('.nav-item', { hasText: name })
+const projectNav = (name) => page.locator('nav[aria-label="Projects"]').locator('.nav-item', { hasText: name })
+// Step 153: projects live in the Planner menu, so open it before clicking one.
+const openPlannerMenu = async () => { if (!(await page.locator('.topnav-menu.is-open [aria-label="Projects"]').count())) await page.locator('.topnav-link', { hasText: 'Planner' }).click() }
 
 await step('Projects: the two starter projects are in the sidebar', async () => {
   await goTo('Today')
@@ -662,6 +676,7 @@ await step('Projects: the two starter projects are in the sidebar', async () => 
 })
 
 await step('Projects: create a project (name required, no duplicates)', async () => {
+  await openPlannerMenu()
   await page.getByRole('button', { name: 'New project' }).click()
   await page.getByRole('button', { name: 'Create project' }).click()
   await page.getByText('Please give the project a name.').waitFor()
@@ -700,11 +715,13 @@ await step('Projects: assigning a task in the form shows a project tag on Today'
   await page.getByRole('dialog').getByRole('button', { name: 'Save changes' }).click()
   assert.match(await taskByTitle('Run 2 miles').textContent(), /Air Force Preparation/)
   await page.screenshot({ path: `${OUT}/16-today-project-tags.png` })
+  await openPlannerMenu()
   await projectNav('Air Force Preparation').click()
   assert.match(await page.locator('.view').textContent(), /Run 2 miles/)
 })
 
 await step('Projects: completing a task updates progress', async () => {
+  await openPlannerMenu()
   await projectNav('Organize garage').click()
   await page.getByRole('button', { name: 'Mark "Buy shelves" as done' }).click()
   assert.equal(await page.getByTestId('stat-project-done').locator('.dash-hero-value').textContent(), '1 of 1')
@@ -729,6 +746,7 @@ await step('Projects: edit project name', async () => {
 await step('Projects: mark complete hides it; "Show completed projects" reveals it; reopen', async () => {
   await page.getByRole('button', { name: 'Mark project complete' }).click()
   assert.equal(await projectNav('Garage cleanup').count(), 0)
+  await openPlannerMenu()
   await page.getByRole('button', { name: /Show completed projects \(1\)/ }).click()
   assert.equal(await projectNav('Garage cleanup').count(), 1)
   await page.getByRole('button', { name: 'Reopen project' }).click()
@@ -781,17 +799,17 @@ await step('Settings: save name and it appears in the greeting', async () => {
   await page.setViewportSize({ width: 1280, height: 820 })
   await page.getByLabel('Your name').fill('Cameron')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  await nav('Today')
   assert.match(await page.getByRole('heading', { level: 1 }).textContent(), /, Cameron$/)
 })
 
 await step('Settings: Look switches between Navy & gold and Dark navy, and is remembered', async () => {
   const look = () => page.evaluate(() => document.documentElement.dataset.look)
   const pageColour = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
-  const sideColour = () => page.evaluate(() => getComputedStyle(document.querySelector('.sidebar')).backgroundColor)
+  const sideColour = () => page.evaluate(() => getComputedStyle(document.querySelector('.topnav')).backgroundColor)
   assert.equal(await look(), 'wealth', 'Navy & gold is the default')
   assert.equal(await pageColour(), 'rgb(247, 243, 234)', 'cream page')
-  assert.equal(await sideColour(), 'rgb(20, 33, 61)', 'navy sidebar')
+  assert.equal(await sideColour(), 'rgb(20, 33, 61)', 'navy top bar')
   assert.match(await page.evaluate(() => getComputedStyle(document.querySelector('.view-header h1')).fontFamily), /Georgia/, 'serif page title')
   await openSettings('You')
   const card = page.getByTestId('look-card')
@@ -808,7 +826,7 @@ await step('Settings: Look switches between Navy & gold and Dark navy, and is re
   await page.getByTestId('look-card').getByText('Navy & gold').click()
   assert.equal(await look(), 'wealth')
   assert.equal(await pageColour(), 'rgb(247, 243, 234)')
-  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  await nav('Today')
 })
 
 let backupPath
@@ -844,12 +862,12 @@ await step('Restore from backup (with confirmation) brings tasks back', async ()
   await page.evaluate(() => (localStorage.clear(), window.premiumPlannerStore.clear())) // Step 124: both stores
   await reloadToToday()
   assert.equal(await tasks().count(), 0)
-  await page.locator('.nav-item', { hasText: 'Settings' }).click()
+  await nav('Settings')
   await page.getByTestId('import-input').setInputFiles(backupPath)
   await page.getByText(/replace your current 0 task\(s\) with the 6 task\(s\)/).waitFor()
   await page.getByRole('button', { name: 'Replace my tasks' }).click()
   await page.getByText('Restored 6 task(s) from backup.').waitFor()
-  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  await nav('Today')
   assert.equal(await taskByTitle('Run 2 miles').count(), 1)
   assert.match(await taskByTitle('Run 2 miles').textContent(), /1\/2/)
   await reloadToToday()
@@ -859,10 +877,10 @@ await step('Restore from backup (with confirmation) brings tasks back', async ()
 await step('Restoring a non-backup file shows an error and changes nothing', async () => {
   const bad = `${OUT}/not-a-backup.json`
   writeFileSync(bad, '{"hello": "world"}')
-  await page.locator('.nav-item', { hasText: 'Settings' }).click()
+  await nav('Settings')
   await page.getByTestId('import-input').setInputFiles(bad)
   await page.getByText('This does not look like Premium Planner data.').waitFor()
-  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  await nav('Today')
   assert.equal(await taskByTitle('Run 2 miles').count(), 1)
 })
 
@@ -904,6 +922,16 @@ const otherDay =
 const col = (k) => page.locator(`section.day-col[data-day="${k}"]`)
 const cell = (k) => page.locator(`.month-cell[data-day="${k}"]`)
 const card = (t) => page.getByTestId('plan-card').filter({ hasText: t })
+// Step 153: Playwright's one-jump dragTo can miss the browser's drag start; move in small steps like a hand would.
+async function dragLikeAPerson(from, to) {
+  const a = await from.boundingBox()
+  const b = await to.boundingBox()
+  const [x0, y0, x1, y1] = [a.x + a.width / 2, a.y + a.height / 2, b.x + b.width / 2, b.y + b.height / 2]
+  await page.mouse.move(x0, y0)
+  await page.mouse.down()
+  for (let i = 1; i <= 10; i++) await page.mouse.move(x0 + ((x1 - x0) * i) / 10, y0 + ((y1 - y0) * i) / 10)
+  await page.mouse.up()
+}
 const storedTask = (title) =>
   page.evaluate((t) => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).tasks.find((x) => x.title === t), title)
 const nextMonthSameDay = (() => {
@@ -934,7 +962,7 @@ await step('Planner: opens on Month; Week shows this week with tasks on their da
   }
   await page.evaluate((d) => localStorage.setItem('premium-planner:data', JSON.stringify(d)), data)
   await page.reload()
-  await page.locator('.nav-item', { hasText: 'Planner' }).click()
+  await nav('Planner')
   // The sidebar opens the Planner on Month.
   await page.locator('.month-cell').first().waitFor()
   assert.equal(await page.getByRole('button', { name: 'Month', exact: true }).getAttribute('aria-pressed'), 'true')
@@ -959,7 +987,7 @@ await step('Planner: overdue tasks stay on their date, marked red', async () => 
 })
 
 await step('Planner: drag a task to another day moves it', async () => {
-  await card('Move me').dragTo(col(otherDay))
+  await dragLikeAPerson(card('Move me'), col(otherDay))
   await col(otherDay).getByTestId('plan-card').filter({ hasText: 'Move me' }).waitFor()
   assert.equal((await storedTask('Move me')).dueDate, otherDay)
   assert.equal(await col(TODAY).getByTestId('plan-card').filter({ hasText: 'Move me' }).count(), 0)
@@ -1028,7 +1056,7 @@ await step('Planner: drag in month view moves the task', async () => {
   }
   // The full-width month has taller rows: use a taller window so both days are on screen while dragging.
   await page.setViewportSize({ width: 1280, height: 1300 })
-  await cell(TODAY).getByTestId('plan-card').filter({ hasText: 'Critical thing' }).dragTo(cell(target))
+  await dragLikeAPerson(cell(TODAY).getByTestId('plan-card').filter({ hasText: 'Critical thing' }), cell(target))
   await cell(target).getByTestId('plan-card').filter({ hasText: 'Critical thing' }).waitFor()
   await page.setViewportSize({ width: 1280, height: 820 })
   assert.equal((await storedTask('Critical thing')).dueDate, target)
@@ -1099,7 +1127,7 @@ const durationButton = (label) => page.getByRole('dialog').locator('label.segmen
 const todaySection = () => page.getByTestId('today-list')
 
 await step('Times: add a task with a time and a quick duration', async () => {
-  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  await nav('Today')
   await page.getByRole('button', { name: 'Add task' }).first().click()
   await page.getByPlaceholder('What needs to get done?').fill('Morning workout')
   await page.getByLabel('Time', { exact: true }).fill('07:00')
@@ -1181,7 +1209,7 @@ await step('Times: editing shows saved values; clearing the time keeps the durat
 })
 
 await step('Times: Planner shows times and each day\'s planned total', async () => {
-  await page.locator('.nav-item', { hasText: 'Planner' }).click()
+  await nav('Planner')
   await page.getByRole('button', { name: 'Week', exact: true }).click()
   assert.match(await col(TODAY).getByTestId('plan-card').filter({ hasText: 'Evening study' }).textContent(), /7:30p1h 15m/)
   assert.equal(await col(TODAY).locator('.day-total').textContent(), '2h 15m planned')
@@ -1192,7 +1220,7 @@ await step('Times: Planner shows times and each day\'s planned total', async () 
 
 await step('Times: saved after reload', async () => {
   await page.reload()
-  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  await nav('Today')
   assert.match(await taskByTitle('Evening study').textContent(), /7:30 – 8:45 PM · 1h 15m/)
 })
 
@@ -1221,7 +1249,7 @@ await step('Dashboard: opens first, with greeting, overdue alert and today\'s ta
   }
   await page.evaluate((d) => localStorage.setItem('premium-planner:data', JSON.stringify(d)), data)
   await page.reload()
-  assert.equal(await page.locator('.nav-item.is-active').textContent(), 'Dashboard')
+  assert.equal(await page.locator('.topnav-nav > .nav-item.is-active').textContent(), 'Home')
   assert.match(await page.getByRole('heading', { level: 1 }).textContent(), /, Cameron\.$/)
   assert.equal(await page.getByTestId('life-hero-line').textContent(), '3 tasks left today (1 overdue)')
   const panel = lifePanel('Tasks')
@@ -1336,7 +1364,7 @@ await step('Search (Step 122): needs 3 letters, remembers recent searches, and t
   assert.equal(await page.locator('.task-title').count(), 0, 'no results for two letters')
   await searchBox().fill('amex')
   await page.locator('.task-title', { hasText: 'Pay off AMEX' }).waitFor()
-  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  await nav('Today')
   assert.equal(await searchBox().inputValue(), '', 'the box is empty after leaving the results')
   assert.equal(await page.evaluate(() => document.querySelector('.main').scrollTop), 0, 'pages open at the top')
   await searchBox().focus()
@@ -1349,7 +1377,7 @@ await step('Search (Step 122): needs 3 letters, remembers recent searches, and t
 
 await step('Pop-ups (Step 123): Tab and Shift+Tab stay inside the window, and closing it puts the focus back', async () => {
   const add = page.getByRole('button', { name: 'Add task' }).first()
-  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  await nav('Today')
   await add.focus()
   await page.keyboard.press('Enter')
   const dialog = page.getByRole('dialog')
@@ -1369,7 +1397,7 @@ await step('Pop-ups (Step 123): Tab and Shift+Tab stay inside the window, and cl
 })
 
 await step('Search: "/" types normally inside the task form', async () => {
-  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  await nav('Today')
   await page.getByRole('button', { name: 'Add task' }).first().click()
   await page.getByPlaceholder('What needs to get done?').pressSequentially('a/b')
   assert.equal(await page.getByPlaceholder('What needs to get done?').inputValue(), 'a/b')
@@ -1386,10 +1414,10 @@ await step('Filter: choosing a category filters Today and shows a chip', async (
 })
 
 await step('Filter: stays on across Upcoming, Planner and Search', async () => {
-  await page.locator('.nav-item', { hasText: 'Upcoming' }).click()
+  await nav('Upcoming')
   await page.getByTestId('filter-chip').waitFor()
   assert.deepEqual(await page.locator('.task-title').allTextContents(), ['Card bill'])
-  await page.locator('.nav-item', { hasText: 'Planner' }).click()
+  await nav('Planner')
   // On the Planner the filter is the same dropdown again (Step 81).
   await page.getByTestId('filter-chip').waitFor()
   assert.equal(await page.getByLabel('Category filter', { exact: true }).inputValue(), 'finance')
@@ -1407,12 +1435,12 @@ await step('Filter: the Dashboard always shows everything', async () => {
 })
 
 await step('Filter: the chip clears it; reopening the app resets it', async () => {
-  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  await nav('Today')
   await page.getByRole('button', { name: 'Clear category filter' }).click()
   assert.equal(await tasks().count(), 4)
   await page.getByLabel('Category filter', { exact: true }).selectOption({ label: 'Errands' })
   await page.reload()
-  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  await nav('Today')
   assert.equal(await page.getByLabel('Category filter', { exact: true }).inputValue(), 'all')
 })
 
@@ -1420,7 +1448,7 @@ await step('Filter: the chip clears it; reopening the app resets it', async () =
 const catRow = (name) => page.getByTestId('category-row').filter({ hasText: name })
 const goSettings = () => openSettings('Categories')
 const formCategoryOptions = async () => {
-  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  await nav('Today')
   await page.getByRole('button', { name: 'Add task' }).first().click()
   const options = await page.getByRole('dialog').getByLabel('Category', { exact: true }).locator('option').allTextContents()
   const selected = await page.getByRole('dialog').getByLabel('Category', { exact: true }).inputValue()
@@ -1458,7 +1486,7 @@ await step('Categories: rename and recolor shows everywhere', async () => {
   await page.getByRole('group', { name: 'Color' }).getByRole('button', { name: 'Color 10' }).click()
   await page.locator('.category-editor').getByRole('button', { name: 'Save', exact: true }).click()
   await page.getByText('Saved "Shopping & errands".').waitFor()
-  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  await nav('Today')
   assert.match(await taskByTitle('Buy groceries').textContent(), /Shopping & errands/)
   // The label uses the new colour (on cream its words are darkened a little, so check the colour it was given).
   const color = await taskByTitle('Buy groceries').locator('.chip').evaluate((el) => getComputedStyle(el).getPropertyValue('--chip').trim().toLowerCase())
@@ -1518,7 +1546,7 @@ await step('Categories: deleting one moves its tasks to the category you choose'
   await page.getByRole('button', { name: 'Move tasks & delete' }).click()
   await page.getByText('moved 2 tasks to Household').waitFor()
   assert.equal(await catRow('Shopping & errands').count(), 0)
-  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  await nav('Today')
   assert.match(await taskByTitle('Buy groceries').textContent(), /Household/)
   assert.match(await taskByTitle('Pick up dry cleaning').textContent(), /Household/)
 })
@@ -1528,7 +1556,7 @@ await step('Categories: deleting the filtered category switches the filter off',
   await openSettings('Categories')
   await page.getByRole('button', { name: 'Delete "Travel"' }).click()
   await page.getByRole('button', { name: 'Delete category' }).click()
-  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  await nav('Today')
   assert.equal(await page.getByLabel('Category filter', { exact: true }).inputValue(), 'all')
   assert.equal(await page.getByTestId('filter-chip').count(), 0)
 })
@@ -1762,9 +1790,9 @@ await step('Dashboard: Habits panel with quick +1; routines count in the greetin
   await panel.screenshot({ path: `${OUT}/30-dashboard-habits.png` })
   await panel.getByRole('button', { name: 'Habits', exact: true }).click()
   await page.getByRole('heading', { name: 'Habits & Routines', level: 1 }).waitFor()
-  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  await nav('Today')
   assert.equal(await page.getByText('Make bed').count(), 0)
-  await page.locator('.nav-item', { hasText: 'Planner' }).click()
+  await nav('Planner')
   assert.equal(await page.getByText('Make bed').count(), 0)
 })
 
@@ -1842,7 +1870,7 @@ async function mouseDrag(from, to, whileHeld) {
 const dragDay = weekKeys[todayIdx === 6 ? 5 : todayIdx + 1] // another day in this week
 
 await step('Hours: third Planner view with a time grid, opening near now', async () => {
-  await page.locator('.nav-item', { hasText: 'Planner' }).click()
+  await nav('Planner')
   await page.getByRole('button', { name: 'Hours', exact: true }).click()
   await page.getByTestId('hours-grid').waitFor()
   assert.equal(await page.getByTestId('hour-col').count(), 7)
@@ -2011,7 +2039,7 @@ await step('Hours: Week and Month views still work', async () => {
 })
 
 // ---------- Bills ----------
-const goBills = () => page.locator('.nav-item', { hasText: 'Bills' }).click()
+const goBills = () => nav('Bills')
 // Step 56: the Bills page has four views (Overview, All bills, Subscriptions, History).
 const goView = (name) => page.getByRole('navigation', { name: 'Bills views' }).getByRole('button', { name, exact: true }).click()
 const billRow = (name) => page.getByTestId('ledger-row').filter({ hasText: name })
@@ -2079,11 +2107,11 @@ await step('Bills: moving the ticked ones takes them (and their paid copies) out
 })
 
 await step('Bills: they no longer show up as tasks (Today, Planner)', async () => {
-  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  await nav('Today')
   await taskByTitle('Upload bank statement').waitFor()
   assert.equal(await taskByTitle('Log phone payment').count(), 0)
   assert.equal(await page.getByText('Phone', { exact: true }).count(), 0)
-  await page.locator('.nav-item', { hasText: 'Planner' }).click()
+  await nav('Planner')
   await page.getByRole('button', { name: 'Month', exact: true }).click()
   await page.locator('.month-cell').first().waitFor()
   assert.equal(await page.locator('main').getByText(/Phone|Pay rent/).count(), 0)
@@ -2496,7 +2524,7 @@ await step('Import bills: a file can bring subscriptions with their past prices 
 })
 
 // ---------- Important dates (Step 41; made-up names) ----------
-const goDates = () => page.locator('.nav-item', { hasText: 'Important Dates' }).click()
+const goDates = () => nav('Important Dates')
 const dateRow = (title) => page.getByTestId('date-row').filter({ hasText: title })
 const storedDate = async (title) => (await stored()).dates.find((d) => d.title === title)
 const addDate = async ({ title, date, remind, category, yearly }) => {
@@ -2551,7 +2579,7 @@ await step('Important Dates: add dates with a countdown; one without a day waits
 })
 
 await step('Important Dates: they show on Today (once reminding), the Dashboard and the Planner', async () => {
-  await page.locator('.nav-item', { hasText: 'Today' }).first().click()
+  await nav('Today')
   const strip = page.getByTestId('date-strip')
   assert.deepEqual(await strip.getByTestId('date-chip').locator('.date-chip-title').allTextContents(), ['Friend birthday', 'Registration renewal'])
   assert.equal(await strip.getByText('Lease ends').count(), 0, 'not reminding yet')
@@ -2562,7 +2590,7 @@ await step('Important Dates: they show on Today (once reminding), the Dashboard 
   assert.equal(await panel.getByTestId('life-dates-big').textContent(), 'Today')
   assert.match(await panel.textContent(), /Friend birthday/)
   assert.equal(await panel.getByTestId('life-date').count(), 2)
-  await page.locator('.nav-item', { hasText: 'Planner' }).click()
+  await nav('Planner')
   const cell = page.locator(`.month-cell[data-day="${plus(0)}"]`)
   assert.match(await cell.getByTestId('date-marker').textContent(), /Friend birthday/)
   assert.match(await page.getByTestId('day-panel-dates').textContent(), /Friend birthday/)
@@ -2627,7 +2655,7 @@ await step('Important Dates: an optional end date — "on now" until its last da
   assert.match(await dateRow('Conference').getAttribute('class'), /is-today/)
   await page.screenshot({ path: `${OUT}/99-important-dates-end-date.png`, fullPage: true })
   // On the Planner it shows on each of its days.
-  await page.locator('.nav-item', { hasText: 'Planner' }).click()
+  await nav('Planner')
   // On the Planner's month it runs as one bar across its days (Step 76), cut where a week or the month ends.
   const bars = page.getByTestId('date-bar').filter({ hasText: 'Conference' })
   const pieces = await bars.evaluateAll((els) => els.map((e) => [e.dataset.from, Number(e.dataset.span)]))
@@ -2856,7 +2884,7 @@ await step('Import chores: a preview, then daily chores join a routine and the r
 })
 
 // ---------- Health (Step 43; made-up numbers) ----------
-const goHealth = () => page.locator('.nav-item', { hasText: 'Health' }).first().click()
+const goHealth = () => nav('Health')
 const healthForm = () => page.getByTestId('health-form')
 const storedHealth = async () => (await stored()).health
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
@@ -3059,7 +3087,7 @@ await step('Workout routine: edit a day\'s plan in Settings; switching it off hi
 })
 
 // ---------- Travel (Step 44; made-up trips) ----------
-const goTravel = () => page.locator('.nav-item', { hasText: 'Travel' }).first().click()
+const goTravel = () => nav('Travel')
 const travelTab = (name) => page.locator('.finance-tabs').getByRole('button', { name, exact: true }).click()
 const tripCard = (name) => page.getByTestId('trip-card').filter({ hasText: name })
 const storedTravel = async () => (await stored()).travel
@@ -3222,7 +3250,7 @@ await step('Travel: finishing a trip with its final cost moves it to Past and sh
 })
 
 await step('Bucket List (its own page under Life): add goals, tick one done (records today), and the numbers update', async () => {
-  assert.deepEqual(await page.getByRole('group', { name: 'Life' }).locator('.nav-item').allTextContents(), ['Health', 'Travel', 'Bucket List', 'Books', 'Recipes', 'Learning', 'Year in review', 'Settings'])
+  assert.deepEqual(await page.locator('[role=group][aria-label="Life"]').locator('.nav-item').allTextContents(), ['Travel', 'Bucket List', 'Books', 'Recipes', 'Health', 'Year in review'])
   assert.deepEqual(await page.locator('.finance-tabs button').allTextContents(), ['Trips', 'Journal', 'Experiences', 'Places'], 'Travel no longer has a bucket list tab')
   await goTo('Bucket List')
   await page.getByRole('heading', { name: 'Bucket List', level: 1 }).waitFor()
@@ -3333,7 +3361,7 @@ await step('Places: tick states and add countries; territories and continents ar
 })
 
 await step('Phone Life pages (Step 99): Travel shows the next trip first, the trip plan is rows that open panels, and the Bucket List is categories as rows', async () => {
-  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+  await nav('Financial Dashboard')
   await page.setViewportSize({ width: 390, height: 844 })
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   try {
@@ -3414,7 +3442,7 @@ await step('Phone Life pages (Step 99): Travel shows the next trip first, the tr
   } finally {
     await page.setViewportSize({ width: 1280, height: 820 })
   }
-  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+  await nav('Financial Dashboard')
 })
 
 await step('Import travel: a preview, then trips, bucket list goals and places are added (a trip with the same name is updated)', async () => {
@@ -3461,8 +3489,8 @@ await step('Import travel: a preview, then trips, bucket list goals and places a
 })
 
 // ---------- Budget ----------
-const goBudget = () => page.locator('.nav-item', { hasText: 'Budget' }).click()
-const goFinance = () => page.locator('.nav-item', { hasText: 'Other Financials' }).click()
+const goBudget = () => nav('Budget')
+const goFinance = () => nav('Other Financials')
 const financeTab = async (name, testId) => {
   // Step 93: a phone has no tabs; go back to the list and tap the area's row.
   if ((page.viewportSize()?.width ?? 1280) <= 760) {
@@ -3804,7 +3832,7 @@ await step('Budget: everything is saved after reload; phone layout fits', async 
 })
 
 await step('A completed task\'s "Completed on" day can be corrected (e.g. a task ticked off a day late)', async () => {
-  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  await nav('Today')
   await page.getByRole('button', { name: 'Add task' }).first().click()
   await page.getByRole('dialog').getByPlaceholder('What needs to get done?').fill('Drop off storage key')
   await page.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
@@ -3823,7 +3851,7 @@ await step('A completed task\'s "Completed on" day can be corrected (e.g. a task
   const saved = (await stored()).tasks.find((t) => t.title === 'Drop off storage key')
   assert.equal(key(new Date(saved.completedAt)), plus(-1))
   // Open tasks don't show the field.
-  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  await nav('Today')
   await page.getByRole('button', { name: 'Add task' }).first().click()
   assert.equal(await page.getByRole('dialog').getByLabel('Completed on', { exact: true }).count(), 0)
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
@@ -4227,7 +4255,7 @@ await step('Sync: off at first; turning it on uploads everything to Google Drive
 })
 
 await step('Sync: a change uploads by itself a few seconds later', async () => {
-  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  await nav('Today')
   await addTask({ title: 'Synced task' })
   await waitForDrive(() => driveTitles().includes('Synced task'), 'Synced task')
 })
@@ -4249,7 +4277,7 @@ await step('Sync: a second device asks which copy to use, then gets everything f
   await phone.screenshot({ path: `${OUT}/47-sync-first-choice.png` })
   await dialog.getByRole('button', { name: 'Use the Google Drive copy' }).click()
   await syncStatusOf(phone).getByText('Synced just now').waitFor()
-  await phone.locator('.nav-item', { hasText: 'Today' }).click()
+  await nav('Today', phone)
   await phone.getByTestId('task').filter({ hasText: 'Synced task' }).waitFor()
 })
 
@@ -4282,7 +4310,7 @@ await step('Sync (Step 125): offline edits on both devices are combined item by 
   await page.screenshot({ path: `${OUT}/48-sync-merged.png` })
   await comeBack(phone)
   await phone.getByTestId('task').filter({ hasText: 'Merged from computer' }).waitFor()
-  await page.locator('.nav-item', { hasText: 'Today' }).click()
+  await nav('Today')
 })
 
 await step('Sync: with no record of the last sync, it still asks which copy to keep, and saves the other as a backup file', async () => {
@@ -4352,7 +4380,7 @@ await step('Other Financials: before a spreadsheet is linked, the page explains 
   await empty.getByRole('button', { name: 'Go to Budget' }).click()
   await page.getByRole('heading', { name: 'Budget', level: 1 }).waitFor()
   // The Monthly Report page explains the same.
-  await page.locator('.nav-item', { hasText: 'Monthly Report' }).click()
+  await nav('Monthly Report')
   await page.getByTestId('report-empty').getByText(/"Monthly Reports" tab/).waitFor()
   await page.getByTestId('report-empty').getByRole('button', { name: 'Go to Budget' }).click()
   await page.getByRole('heading', { name: 'Budget', level: 1 }).waitFor()
@@ -4425,7 +4453,7 @@ await step('Budget: a sign-in without the Sheets permission (or one that ran out
 })
 
 await step('Financial Calendar: shows your Google calendars (read-only) next to bills; tick boxes hide one; +N more opens the day', async () => {
-  const goFinCal = () => page.locator('.nav-item', { hasText: 'Financial Calendar' }).click()
+  const goFinCal = () => nav('Financial Calendar')
   // An older sign-in without the calendar permission asks to connect.
   await page.evaluate(() => {
     const a = JSON.parse(localStorage.getItem('premium-planner:google'))
@@ -4726,7 +4754,7 @@ await step('Other Financials: the Investments tab is an accordion: a row per acc
 })
 
 await step('Which card? (Step 100): a cheat sheet of the best card per purchase, with rates you can check and change', async () => {
-  await page.locator('.nav-item', { hasText: 'Card Guide' }).click()
+  await nav('Card Guide')
   const sheet = page.getByTestId('which-sheet')
   await sheet.waitFor()
   // The made-up spreadsheet has two cards the app doesn't know, so every rate starts at 1% and ties go to the first card.
@@ -4751,7 +4779,7 @@ await step('Which card? (Step 100): a cheat sheet of the best card per purchase,
   await page.screenshot({ path: `${OUT}/100-which-card.png`, fullPage: true })
   // Saved in the app: still there after a reload.
   await page.reload()
-  await page.locator('.nav-item', { hasText: 'Card Guide' }).click()
+  await nav('Card Guide')
   assert.match(await page.getByTestId('which-row').first().textContent(), /Plain Card.*4%/)
   const saved = (await page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')))).cardRewards
   assert.deepEqual(saved.cards['plain card'].rates, { groceries: 4 })
@@ -4921,7 +4949,7 @@ await step('Transactions (Step 102): add with the keypad panel, change, sort, im
   assert.equal((await txs()).filter((x) => x.origin !== 'sheet').length, 0)
   // + New → Transaction opens the same panel from any page.
   await goTo('Today')
-  await page.locator('.sidebar').getByRole('button', { name: 'New', exact: true }).click()
+  await page.locator('.topnav').getByRole('button', { name: 'New', exact: true }).click()
   await page.getByRole('menu', { name: 'Add new' }).getByRole('menuitem', { name: /^Transaction/ }).click()
   await page.getByRole('dialog').getByRole('heading', { name: 'Add a transaction' }).waitFor()
   await page.keyboard.press('Escape')
@@ -5219,7 +5247,7 @@ await step('Which card? (Step 122): a 5% card keeps a calendar of quarters, swit
   })
   await page.reload()
   try {
-    await page.locator('.nav-item', { hasText: 'Card Guide' }).click()
+    await nav('Card Guide')
     const q = page.getByTestId('which-quarter')
     // Step 137: the 5% parts stay hidden until you turn them on in Check your rates.
     await page.getByTestId('which-sheet').waitFor()
@@ -5381,7 +5409,7 @@ await step('Goals, debt and investments (Step 104): on App, goals follow account
     assert.equal(h.shares, 3)
 
     // Which card?: December's card comes from the rotation.
-    await page.locator('.nav-item', { hasText: 'Card Guide' }).click()
+    await nav('Card Guide')
     await page.getByTestId('rotation').getByLabel('Dec card').selectOption('Test Plain Card')
     await page.getByTestId('which-month').getByText('Card of the month: Test Plain Card').waitFor()
     assert.equal((await plans()).rotation['12'], 'Test Plain Card')
@@ -5447,7 +5475,7 @@ await step('Monthly Report on App (Step 105): worked out from transactions, a ch
     await form.getByRole('button', { name: 'Save $25.00' }).click()
     await form.waitFor({ state: 'detached' })
 
-    await page.locator('.nav-item', { hasText: 'Monthly Report' }).click()
+    await nav('Monthly Report')
     await page.getByRole('heading', { name: `Monthly Report: ${longName}`, level: 1 }).waitFor()
     assert.equal(await page.getByTestId('report-updated').textContent(), 'Worked out from your transactions')
     assert.equal(await page.getByRole('button', { name: 'Refresh now' }).count(), 0)
@@ -5508,7 +5536,7 @@ await step('Monthly Report on App (Step 105): worked out from transactions, a ch
     fakeSheet.reportRows.splice(0, fakeSheet.reportRows.length, ...saved)
     await openSettings('Money')
     await page.getByTestId('money-source').getByText('Spreadsheet', { exact: true }).click()
-    await page.locator('.nav-item', { hasText: 'Monthly Report' }).click()
+    await nav('Monthly Report')
     await page.getByRole('button', { name: 'Refresh now' }).click()
     await page.getByRole('heading', { name: 'Monthly Report: March 2027', level: 1 }).waitFor()
   }
@@ -5560,7 +5588,7 @@ await step('Switch off the spreadsheet (Step 106): a backup goes to Drive first,
     await page.screenshot({ path: `${OUT}/106c-settings-after.png` })
 
     // The Monthly Report no longer compares with the spreadsheet.
-    await page.locator('.nav-item', { hasText: 'Monthly Report' }).click()
+    await nav('Monthly Report')
     await page.getByTestId('report-updated').getByText('Worked out from your transactions').waitFor()
     assert.equal(await page.getByTestId('report-check').count(), 0)
     assert.equal(await page.getByTestId('report-check-other').count(), 0)
@@ -5603,7 +5631,7 @@ await step('Switch off the spreadsheet (Step 106): a backup goes to Drive first,
     const again = page.getByTestId('money-source').getByRole('button', { name: 'Link again' })
     if (await again.count()) await again.click()
     await page.getByTestId('money-source').getByText('Spreadsheet', { exact: true }).click()
-    await page.locator('.nav-item', { hasText: 'Monthly Report' }).click()
+    await nav('Monthly Report')
     await page.getByRole('button', { name: 'Refresh now' }).click()
     await page.getByRole('heading', { name: 'Monthly Report: March 2027', level: 1 }).waitFor()
   }
@@ -5692,7 +5720,7 @@ await step('Step 107: money back stays a +, totals count it as less spent, the a
 })
 
 await step('Monthly Report: the Month view (Step 64) is a scoreboard — four figures against last month, the budget lines, income and insights', async () => {
-  await page.locator('.nav-item', { hasText: 'Monthly Report' }).click()
+  await nav('Monthly Report')
   await page.getByRole('heading', { name: 'Monthly Report: March 2027', level: 1 }).waitFor()
   // Net cash flow and the savings rate have no prior-month column in this sheet, so last month's are worked out.
   assert.equal(await page.getByTestId('stat-report-income').textContent(), 'Came in$1,000.00Last month $900.00▲ better by $100')
@@ -5743,7 +5771,7 @@ await step('Monthly Report: the Month view (Step 64) is a scoreboard — four fi
 })
 
 await step('Monthly Report: the Year view (Step 64) shows four cards, income and spending as paired bars, and the tables', async () => {
-  await page.locator('.nav-item', { hasText: 'Monthly Report' }).click()
+  await nav('Monthly Report')
   await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Year' }).click()
   await page.getByRole('heading', { name: 'Year summary: 2027', level: 1 }).waitFor()
   assert.equal(await page.getByTestId('stat-year-income').textContent(), 'Income so far$3,005Last year $2,000')
@@ -6314,7 +6342,7 @@ await step('Travel Log (Step 131): a file brings in past trips and experiences, 
 })
 
 await step('Travel (Step 87): Save to Drive makes a Google Doc in the app folder, asks for the Drive permission once, and saving again updates it', async () => {
-  await page.locator('.nav-item', { hasText: 'Travel' }).click()
+  await nav('Travel')
   await tripCard('Test Beach Trip').getByRole('button', { name: 'Open trip plan for Test Beach Trip' }).click()
   await page.getByRole('heading', { level: 1, name: 'Test Beach Trip' }).waitFor()
   const status = page.getByTestId('itin-drive-status')
@@ -6387,7 +6415,7 @@ await step('Step 108.3: one tap reconnects the last spreadsheet (Other Financial
   await page.getByRole('button', { name: 'Disconnect spreadsheet' }).waitFor()
   // Monthly Report: same note and button.
   await page.getByRole('button', { name: 'Disconnect spreadsheet' }).click()
-  await page.locator('.nav-item', { hasText: 'Monthly Report' }).click()
+  await nav('Monthly Report')
   const report = page.getByTestId('report-disconnected')
   await report.getByTestId('sheet-reconnect').click()
   await report.waitFor({ state: 'detached' })
@@ -6513,18 +6541,18 @@ await step('Phone: bottom tabs Home · Planner · Money · Life · Search; a sec
   await mobile.reload()
   await mobile.getByRole('heading', { name: /Good (morning|afternoon|evening), Sam/ }).waitFor()
   assert.equal(await mobile.locator('.sidebar').isVisible(), false)
-  assert.deepEqual(await mobile.locator('.tab .tab-label').allTextContents(), ['Home', 'Planner', 'Money', 'Life', 'Search'])
+  assert.deepEqual(await mobile.locator('.tab .tab-label').allTextContents(), ['Home', 'Wealth', 'Planner', 'Life', 'Learning'])
   assert.match(await tab('Home').getAttribute('class'), /is-active/)
   assert.equal(await tab('Planner').locator('.tab-badge').textContent(), '3', 'tasks left today')
   // A section tab opens its hub; a row opens the page; the top bar's back button returns to the hub.
-  await tab('Money').click()
+  await tab('Wealth').click()
   await mobile.getByTestId('hub-money').waitFor()
-  assert.equal(await mobile.locator('.top-bar .top-title').textContent(), 'Money')
+  assert.equal(await mobile.locator('.top-bar .top-title').textContent(), 'Wealth')
   assert.match(await mobile.getByTestId('hub-row-bills').textContent(), /1 bill due this week/)
   await mobile.getByTestId('hub-row-bills').click()
   await mobile.getByRole('heading', { name: 'Bills', level: 1 }).waitFor()
-  assert.match(await tab('Money').getAttribute('class'), /is-active/, 'Money stays lit on its pages')
-  await mobile.getByRole('button', { name: 'Back to Money' }).click()
+  assert.match(await tab('Wealth').getAttribute('class'), /is-active/, 'Wealth stays lit on its pages')
+  await mobile.getByRole('button', { name: 'Back to Wealth' }).click()
   await mobile.getByTestId('hub-money').waitFor()
   await tab('Planner').click()
   await mobile.getByTestId('hub-planner').waitFor()
@@ -6545,7 +6573,7 @@ await step('Phone: the Planner, Money and Life hubs list every page; projects ar
   const rows = async () => (await mobile.locator('.hub-row .hub-label').allTextContents())
   assert.deepEqual(await rows(), ['Today', 'Upcoming', 'Planner', 'Habits & Routines', 'Important Dates', 'Completed', 'Notes', 'Garden project', 'New project'])
   await mobile.screenshot({ path: `${OUT}/70-phone-hub-planner.png` })
-  await tab('Money').click()
+  await tab('Wealth').click()
   assert.deepEqual(await rows(), ['Budget', 'Transactions', 'Bills', 'Paychecks', 'Card Guide', 'Financial Calendar', 'Other Financials', 'Monthly Report'], 'no Financial Dashboard on a phone (Step 98)')
   await tab('Life').click()
   assert.deepEqual(await rows(), ['Health', 'Travel', 'Bucket List', 'Books', 'Recipes', 'Learning', 'Year in review', 'Settings'])
@@ -6559,7 +6587,7 @@ await step('Phone: the Planner, Money and Life hubs list every page; projects ar
   assert.equal(await mobile.locator('.sidebar').isVisible(), false, 'no slide-up menu any more')
 })
 
-await step('Phone: Search in the bottom bar opens a search box in the top bar; results show as you type; Cancel goes back', async () => {
+await step('Phone: Search in the top bar opens a search box in the top bar; results show as you type; Cancel goes back', async () => {
   await mobile.getByRole('button', { name: 'Search', exact: true }).click()
   const box = mobile.locator('.top-bar').getByRole('searchbox', { name: 'Search tasks' })
   assert.equal(await box.evaluate((el) => el === document.activeElement), true, 'ready to type')
@@ -6942,21 +6970,22 @@ await step('Phone: category rows fit the screen; tapping one opens a full-screen
 await step('Desktop: no tabs or phone top bar; the cream page and navy sidebar (like the phone), with search in a bar along the top', async () => {
   assert.equal(await page.locator('.tab-bar').isVisible(), false)
   assert.equal(await page.locator('.top-bar').isVisible(), false)
-  assert.equal(await page.locator('.sidebar').isVisible(), true)
+  assert.equal(await page.locator('.topnav').isVisible(), true)
   const colour = (sel) => page.locator(sel).first().evaluate((el) => getComputedStyle(el).backgroundColor)
   assert.equal(await colour('body'), 'rgb(247, 243, 234)', 'cream page, same as the phone')
-  assert.equal(await colour('.sidebar'), 'rgb(20, 33, 61)', 'navy sidebar')
-  assert.equal(await page.locator('.desk-bar').getByRole('searchbox', { name: 'Search tasks' }).count(), 1)
-  assert.equal(await page.locator('.sidebar').getByRole('searchbox').count(), 0)
+  assert.equal(await colour('.topnav'), 'rgb(20, 33, 61)', 'navy top bar')
+  assert.equal(await page.locator('.topnav').getByRole('searchbox', { name: 'Search tasks' }).count(), 1)
+  // Step 153: Home · Wealth · Planner · Life · Learning across the top, each section with its own menu.
+  assert.deepEqual((await page.locator('.topnav-nav > .nav-item, .topnav-link').allTextContents()).map((t) => t.trim()), ['Home', 'Wealth', 'Planner', 'Life', 'Learning'])
 })
 
 await step('Desktop Dashboard (Step 51): one screen, laid out like the design; the note sits above Goals', async () => {
-  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+  await nav('Financial Dashboard')
   await page.getByTestId('dash-grid').waitFor()
   assert.equal(await page.getByRole('button', { name: 'Edit Dashboard' }).count(), 0, 'fixed layout on a computer')
   assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Financial Dashboard')
   // The sidebar is grouped like the design, with + New.
-  assert.deepEqual(await page.locator('.sidebar .nav-heading').allTextContents(), ['Money', 'Planner', 'Life', 'Projects'])
+  assert.deepEqual(await page.locator('.section-tabs .section-tab').allTextContents(), ['Overview', 'Budget', 'Transactions', 'Bills', 'Paychecks', 'Card Guide', 'Calendar', 'Other Financials', 'Report'])
   // Nothing scrolls: the page and the main area both fit the window.
   const fits = async () => {
     // The page shrinks itself to fit just after it opens; give that a moment before measuring.
@@ -7030,13 +7059,13 @@ await step('Desktop Dashboard (Step 51): one screen, laid out like the design; t
   await page.getByRole('button', { name: 'Open all goals' }).click()
   await page.getByTestId('goals-tab').waitFor()
   assert.equal(await tabShown(), 'Goals')
-  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+  await nav('Financial Dashboard')
   await page.getByRole('button', { name: 'Open net worth' }).click()
   await page.getByTestId('networth-tab').waitFor()
   assert.equal(await tabShown(), 'Net worth')
-  await page.locator('.nav-item', { hasText: 'Other Financials' }).first().click()
+  await nav('Other Financials')
   await page.getByTestId('overview-tab').waitFor()
-  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+  await nav('Financial Dashboard')
   await page.getByTestId('dash-grid').waitFor()
   // A smaller window shrinks the whole page evenly; it still never scrolls.
   await page.setViewportSize({ width: 1100, height: 700 })
@@ -7053,19 +7082,19 @@ await step('Desktop Dashboard (Step 51): search icon and "/" open search; your i
   await page.getByTestId('dash-grid').getByRole('button').first().waitFor()
   await page.locator('.desk-dash-head').getByRole('button', { name: 'Search tasks' }).click()
   await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Search tasks')
-  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+  await nav('Financial Dashboard')
   await page.locator('main').click({ position: { x: 5, y: 80 } })
   await page.keyboard.press('/')
   await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Search tasks')
   await page.keyboard.press('Escape')
-  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+  await nav('Financial Dashboard')
   await page.getByRole('button', { name: 'Settings', exact: true }).and(page.locator('.desk-avatar')).click()
   await page.getByTestId('look-card').waitFor()
-  await page.locator('.sidebar').getByRole('button', { name: 'New', exact: true }).click()
+  await page.locator('.topnav').getByRole('button', { name: 'New', exact: true }).click()
   await page.getByRole('menuitem', { name: /^Task/ }).click()
   await page.getByRole('dialog').getByPlaceholder('What needs to get done?').waitFor()
   await page.keyboard.press('Escape')
-  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+  await nav('Financial Dashboard')
 })
 
 await step('Books (Step 84): add, progress, goal, finish with a rating, tabs, search, Dashboard Reading line, delete', async () => {
@@ -7133,7 +7162,7 @@ await step('Books (Step 84): add, progress, goal, finish with a rating, tabs, se
   await form.getByRole('button', { name: 'Delete' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   assert.equal(await rows.count(), 1)
-  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+  await nav('Financial Dashboard')
 })
 
 await step('Import books (Step 89): a wrong file is refused; a preview, then new books are added and a matching one updated', async () => {
@@ -7170,7 +7199,7 @@ await step('Import books (Step 89): a wrong file is refused; a preview, then new
   await page.getByRole('heading', { name: 'Books', level: 1 }).waitFor()
   assert.match(await page.getByTestId('book-row').first().innerText(), /Test Import Reading\s+I\. Writer\s+Reading\s+25%/)
   assert.equal(await page.getByTestId('book-goal-big').textContent(), '1 of 5 books')
-  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+  await nav('Financial Dashboard')
 })
 
 await step('Book covers (Step 90): ISBN field, list thumbnails, Covers grid with a picture by ISBN, a looked-up picture and a letter; Show more', async () => {
@@ -7269,7 +7298,7 @@ await step('Book covers (Step 90): ISBN field, list thumbnails, Covers grid with
   await page.unroute('https://covers.openlibrary.org/**', { behavior: 'ignoreErrors' })
   await page.unroute('https://openlibrary.org/search.json**', { behavior: 'ignoreErrors' })
   await page.reload()
-  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+  await nav('Financial Dashboard')
 })
 
 await step('Recipes (Step 91): import, list and page, star and notes, grocery list, meal plan, cooking mode, add/edit/delete, phone screens', async () => {
@@ -7408,7 +7437,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.deepEqual(after.plan.tue.dinner, { recipeId: null, text: 'Test Pepper Chicken' })
 
   // Phone: the list and the recipe are two screens.
-  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+  await nav('Financial Dashboard')
   await page.setViewportSize({ width: 390, height: 844 })
   try {
     await phoneGo(page, 'Recipes')
@@ -7435,7 +7464,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   } finally {
     await page.setViewportSize({ width: 1280, height: 820 })
   }
-  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+  await nav('Financial Dashboard')
 })
 
 await step('Learning center (Step 110): 21 subjects in the index, disciplines and topics, objectives, a logged session and the timer, search, Home line, phone', async () => {
@@ -7540,7 +7569,7 @@ await step('Learning center (Step 110): 21 subjects in the index, disciplines an
   await page.getByTestId('learning-topic').waitFor()
 
   // Phone: the Life hub row, Desk / Library tabs and no index pane.
-  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+  await nav('Financial Dashboard')
   await page.setViewportSize({ width: 390, height: 844 })
   try {
     await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
@@ -7668,7 +7697,7 @@ await step('Learning library and notes (Step 111): a textbook with chapters, log
   await page.getByTestId('learning-all-notes').getByRole('button', { name: 'Test skull note' }).waitFor()
 
   // Phone: the Library tab, a row per book, no sideways scrolling.
-  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+  await nav('Financial Dashboard')
   await page.setViewportSize({ width: 390, height: 844 })
   try {
     await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
@@ -7775,7 +7804,7 @@ await step('Flashcards (Step 112): basic and cloze cards, cards from notes, Anki
   assert.equal(saved.learning.cards.find((c) => c.front === 'Test imp one').back, 'uno!')
 
   // Phone: the Cards tab, decks as rows, no sideways scrolling.
-  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+  await nav('Financial Dashboard')
   await page.setViewportSize({ width: 390, height: 844 })
   try {
     await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
@@ -7906,7 +7935,7 @@ await step('Exams (Step 113): four question types, build and save an exam, take 
   assert.equal(saved.learning.results.length, 2)
 
   // Phone: the Exams tab, rows not tables, no sideways scrolling.
-  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+  await nav('Financial Dashboard')
   await page.setViewportSize({ width: 390, height: 844 })
   try {
     await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
@@ -7991,7 +8020,7 @@ await step('Courses (Step 117): build a course, items tick from the library (exa
   await cv.getByRole('heading', { name: 'Test course', level: 1 }).waitFor()
 
   // Phone: the Courses tab, the course page, no sideways scrolling.
-  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+  await nav('Financial Dashboard')
   await page.setViewportSize({ width: 390, height: 844 })
   try {
     await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
@@ -8401,7 +8430,7 @@ await step('Timelines & trees (Step 132): a timeline with eras and events (ruler
   await tv.getByRole('heading', { name: 'Test age of heroes', level: 1 }).waitFor()
 
   // Phone: the Timelines tab, the list (never the ruler) and the focus view; no sideways scrolling.
-  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+  await nav('Financial Dashboard')
   await page.setViewportSize({ width: 390, height: 844 })
   try {
     await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
@@ -8495,7 +8524,7 @@ await step('Study analytics (Step 118): an idle subject needs attention, its but
     await page.getByTestId('learning-analytics').waitFor()
 
     // Phone: the Analytics tab with Overview / Time / Memory / Attention, no sideways scrolling.
-    await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+    await nav('Financial Dashboard')
     await page.setViewportSize({ width: 390, height: 844 })
     try {
       await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
@@ -8611,7 +8640,7 @@ await step('Ask Claude (Step 119): copy a request from a note, paste a reply, ke
 })
 
 await step('+ New menu (Step 83): seven choices; each opens its page with the add form showing; Esc closes; phone bottom panel', async () => {
-  const newButton = page.locator('.sidebar').getByRole('button', { name: 'New', exact: true })
+  const newButton = page.locator('.topnav').getByRole('button', { name: 'New', exact: true })
   const menu = page.getByRole('menu', { name: 'Add new' })
   const pick = async (name) => {
     await newButton.click()
@@ -8675,7 +8704,7 @@ await step('+ New menu (Step 83): seven choices; each opens its page with the ad
   await page.getByRole('dialog').getByRole('heading', { name: 'New bill' }).waitFor()
   await page.keyboard.press('Escape')
   await deskAgain()
-  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+  await nav('Financial Dashboard')
 })
 
 await step('Year in review (Step 134): six numbers from your data, area cards, a saved reflection, the Home line, phone rows', async () => {
@@ -8743,7 +8772,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   // From Dec 15 to Jan 15, Home says the review is ready and links to it.
   const md = `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
   if (md >= '12-15' || md <= '01-15') {
-    await page.locator('.nav-item', { hasText: 'Dashboard' }).first().click()
+    await nav('Dashboard')
     const line = page.getByTestId('home-year-review')
     await line.waitFor()
     await line.click()
@@ -8768,7 +8797,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   } finally {
     await deskAgain()
   }
-  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+  await nav('Financial Dashboard')
 })
 
 await step('Life timeline (Step 135): moments by year, filters, add/edit/delete your own, Spine look, rows open their page, phone list', async () => {
@@ -8866,7 +8895,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   } finally {
     await deskAgain()
   }
-  await page.locator('.nav-item', { hasText: 'Financial Dashboard' }).click()
+  await nav('Financial Dashboard')
 })
 
 await step('Scores (Step 147): goals and groups from a plan, Log score on a course item ticks it, a full test, official results and jobs, review links, edit and delete, phone', async () => {

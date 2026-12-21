@@ -9,7 +9,8 @@ import { todayKey } from './lib/dates'
 import { addRecentSearch, readRecentSearches } from './lib/search'
 import { countTodayRemaining, getUpcomingGroups } from './lib/tasks'
 import { countOpenInProject, splitProjects } from './lib/projects'
-import { SearchBox, Sidebar } from './components/Sidebar'
+import { SearchBox, SectionTabs, TopNav } from './components/Sidebar'
+import { sectionOf } from './components/topNav'
 import { NewMenu } from './components/NewMenu'
 import { CompletedView, TodayView, UpcomingView, SettingsView } from './components/Views'
 import { TaskForm } from './components/TaskForm'
@@ -141,9 +142,16 @@ export default function App() {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', look === 'navy' ? '#0b1324' : '#14213d')
   }, [look])
 
-  // Press "/" anywhere (except while typing) to jump to the search box.
+  // Press "/" (or Ctrl K / ⌘ K) anywhere, except while typing, to jump to the search box.
   useEffect(() => {
     const onKey = (e) => {
+      const ctrlK = (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k'
+      if (ctrlK) {
+        if (document.querySelector('[role="dialog"]')) return
+        e.preventDefault()
+        openDeskSearchRef.current()
+        return
+      }
       if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return
       const el = e.target
       const typing = el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)
@@ -312,7 +320,7 @@ export default function App() {
   return (
     <CategoriesContext.Provider value={categoriesValue}>
       <div className="app">
-        <TopBar view={shownView} searching={Boolean(phoneSearch)} query={query} onQueryChange={setQuery} onCancel={closeSearch} onNew={() => setNewOpen(true)} onBack={selectView} alert={<SyncPhoneButton sync={sync} />} />
+        <TopBar view={shownView} searching={Boolean(phoneSearch)} query={query} onQueryChange={setQuery} onCancel={closeSearch} onNew={() => setNewOpen(true)} onBack={selectView} onSearch={openSearch} alert={<SyncPhoneButton sync={sync} />} />
         {newOpen && <NewMenu onPick={pickNew} onClose={closeNew} />}
         {payingBill && <PayBillPanel bill={payingBill} accounts={accountChoices(data.budget)} today={today} onPay={confirmPay} onClose={() => setPaying(null)} />}
         {quickAdd && (
@@ -358,7 +366,7 @@ export default function App() {
             )}
           </div>
         )}
-        <Sidebar
+        <TopNav
           view={shownView}
           onSelect={selectView}
           counts={counts}
@@ -368,13 +376,14 @@ export default function App() {
           newOpen={newOpen}
           onNewProject={() => setProjectForm({})}
           syncStatus={<SyncStatus sync={sync} now={now} onOpenSettings={() => selectView('settings:devices')} />}
+          search={<SearchBox ref={searchRef} query={query} onChange={setQuery} onSubmit={() => selectView('search')} />}
         />
-        <TabBar view={shownView} counts={counts} searching={Boolean(phoneSearch)} onSelect={selectView} onSearch={openSearch} />
+        <TabBar view={shownView} counts={counts} searching={Boolean(phoneSearch)} onSelect={selectView} />
 
         <main className={`main ${shownView === 'dashboard' ? 'is-dashboard' : ''}`}>
-          {/* Computer only: the slim bar along the top of the page, with search. */}
-          <header className="desk-bar">
-            <SearchBox ref={searchRef} query={query} onChange={setQuery} onSubmit={() => selectView('search')} />
+          {/* Computer only: the current section's pages as tabs, under the top bar (Step 153). */}
+          <header className={`desk-bar ${['wealth', 'planner', 'life'].includes(sectionOf(shownView)) ? '' : 'is-empty'}`}>
+            <SectionTabs view={shownView} onSelect={selectView} />
           </header>
           {planner.loadProblem && (
             <div className="notice tone-danger" role="alert">

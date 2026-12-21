@@ -48,7 +48,7 @@ export const HUB_OF = {
   settings: 'life',
 }
 
-export const HUB_TITLES = { money: 'Money', planner: 'Planner', life: 'Life' }
+export const HUB_TITLES = { money: 'Wealth', planner: 'Planner', life: 'Life' }
 
 /** The hub a view sits in: 'money' | 'planner' | 'life' | null (Home, Search). */
 export function hubOf(view) {

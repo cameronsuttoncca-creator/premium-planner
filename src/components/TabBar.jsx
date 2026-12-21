@@ -1,25 +1,27 @@
 // Phone only: the bar of tabs along the bottom of the screen, and the slim bar at the top.
-// (On a computer these are hidden and the sidebar on the left is used instead.)
+// (On a computer these are hidden and the navy top bar is used instead.)
 
-import { CloseIcon, DollarIcon, HeartIcon, HomeIcon, PlusIcon, SearchIcon, SunIcon } from './Icons'
+import { CloseIcon, DollarIcon, HeartIcon, HomeIcon, PlusIcon, SearchIcon, StudyIcon, SunIcon } from './Icons'
 import { hubOf, HUB_TITLES } from '../lib/phoneHubs'
 
-// Step 92 (design NV1): Home · Planner · Money · Life · Search. Each section tab opens its hub;
-// tapping it again while on one of its pages goes back to the hub.
+// Step 92 (design NV1), Step 153 (design D186): Home · Wealth · Planner · Life · Learning.
+// Each section tab opens its hub; tapping it again while on one of its pages goes back to the hub.
+// Search is the magnifying glass in the top bar.
 const TABS = [
   { id: 'home', label: 'Home', Icon: HomeIcon },
+  { id: 'hub:money', label: 'Wealth', Icon: DollarIcon, hub: 'money' },
   { id: 'hub:planner', label: 'Planner', Icon: SunIcon, hub: 'planner' },
-  { id: 'hub:money', label: 'Money', Icon: DollarIcon, hub: 'money' },
   { id: 'hub:life', label: 'Life', Icon: HeartIcon, hub: 'life' },
+  { id: 'learning', label: 'Learning', Icon: StudyIcon },
 ]
 
-export function TabBar({ view, counts, searching, onSelect, onSearch }) {
+export function TabBar({ view, counts, searching, onSelect }) {
   const section = hubOf(view)
   return (
     <nav className="tab-bar" aria-label="Tabs">
       {TABS.map((tab) => {
         const { id, label, Icon } = tab
-        const active = !searching && (tab.hub ? section === tab.hub : view === id)
+        const active = !searching && (tab.hub ? section === tab.hub && view !== 'learning' : view === id)
         const badge = tab.hub === 'planner' ? counts.today : 0
         return (
           <button
@@ -37,19 +39,13 @@ export function TabBar({ view, counts, searching, onSelect, onSearch }) {
           </button>
         )
       })}
-      <button type="button" className={`tab ${searching ? 'is-active' : ''}`} onClick={onSearch} aria-current={searching ? 'page' : undefined}>
-        <span className="tab-icon">
-          <SearchIcon size={22} />
-        </span>
-        <span className="tab-label">Search</span>
-      </button>
     </nav>
   )
 }
 
 // The magnifying glass turns the bar into a search box; results show on the page as you type.
 // Cancel closes it and goes back to the page you were on.
-export function TopBar({ view, searching, query, onQueryChange, onCancel, onNew, onBack, alert = null }) {
+export function TopBar({ view, searching, query, onQueryChange, onCancel, onNew, onBack, onSearch, alert = null }) {
   if (searching)
     return (
       <header className="top-bar is-searching">
@@ -85,7 +81,7 @@ export function TopBar({ view, searching, query, onQueryChange, onCancel, onNew,
       </header>
     )
   // Home shows the app's name; a hub shows its title; a page shows "‹ Money" to go back to its hub.
-  const section = hubOf(view)
+  const section = view === 'learning' ? null : hubOf(view)
   const onHub = view?.startsWith('hub:')
   return (
     <header className="top-bar">
@@ -108,6 +104,11 @@ export function TopBar({ view, searching, query, onQueryChange, onCancel, onNew,
         </span>
       )}
       {alert}
+      {onSearch && (
+        <button type="button" className="icon-button top-search" onClick={onSearch} aria-label="Search">
+          <SearchIcon size={20} />
+        </button>
+      )}
       {onNew && (
         <button type="button" className="icon-button top-new" onClick={onNew} aria-label="Add new" aria-haspopup="menu">
           <PlusIcon size={20} />

@@ -31287,3 +31287,330 @@ circle.lc-sc-ring { fill: var(--surface); stroke: var(--gold, #b08d57); stroke-w
 .lc-v2 .lc-prog-off .lc-rail-sec:last-child {
   margin-bottom: 0;
 }
+
+/* ==========================================================
+   Step 153 (design D186): the computer's navy top bar.
+   Home · Wealth · Planner · Life · Learning, each section opening a menu of its pages;
+   search, + New, sync and Settings on the right; the section's pages as tabs under it.
+   ========================================================== */
+.topnav {
+  display: none;
+}
+
+:root[data-look='wealth'] .topnav {
+  --surface: #1d2c4d;
+  --surface-2: #22345a;
+  --surface-hover: #22345a;
+  --border: #2a3b60;
+  --border-strong: #3a4d75;
+  --text: #f3ecdc;
+  --text-muted: #b3bccd;
+  --text-faint: #949fb5;
+  --accent: #c9a66b;
+  --accent-hover: #d8b97f;
+  --accent-soft: rgba(201, 166, 107, 0.16);
+  color-scheme: dark;
+}
+
+@media (min-width: 761px) {
+  .app {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .topnav {
+    position: relative;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    height: 60px;
+    padding: 0 28px;
+    background: var(--sidebar);
+    color: var(--text);
+  }
+
+  .topnav-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .topnav-mono {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border: 1.5px solid var(--gold, var(--accent));
+    border-radius: 50%;
+    color: var(--gold, var(--accent));
+    font: 600 12px var(--font-serif, Georgia, serif);
+  }
+
+  .topnav .brand-name {
+    font-family: var(--font-serif, Georgia, serif);
+    font-size: 19px;
+    font-weight: 400;
+    color: var(--text);
+  }
+
+  .topnav .brand-accent {
+    color: var(--gold, var(--accent));
+  }
+
+  .topnav-nav {
+    display: flex;
+    align-items: stretch;
+    gap: 4px;
+    height: 100%;
+  }
+
+  .topnav-nav > .nav-item,
+  .topnav-link {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: auto;
+    height: 100%;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--text-muted);
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .topnav-nav > .nav-item > svg {
+    display: none;
+  }
+
+  .topnav-nav > .nav-item:hover,
+  .topnav-link:hover,
+  .topnav-link.is-open {
+    background: none;
+    color: var(--text);
+  }
+
+  .topnav-nav > .nav-item.is-active,
+  .topnav-section.is-current > .topnav-link {
+    background: none;
+    color: var(--text);
+    box-shadow: inset 0 -2px var(--gold, var(--accent));
+  }
+
+  .topnav-section {
+    position: relative;
+    display: flex;
+  }
+
+  .topnav-menu {
+    display: none;
+    position: absolute;
+    top: calc(100% + 6px);
+    left: -6px;
+    z-index: 45;
+    width: 260px;
+    max-height: calc(100vh - 90px);
+    overflow-y: auto;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    box-shadow: 0 18px 40px rgba(8, 14, 30, 0.35);
+  }
+
+  .topnav-menu.is-open {
+    display: block;
+    animation: pop 0.12s ease-out;
+  }
+
+  .topnav-menu .nav-heading {
+    margin: 4px 0 4px;
+    padding: 0 10px;
+    color: var(--gold, var(--accent));
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+  }
+
+  .topnav-menu .nav-item {
+    padding: 7px 10px;
+    font-size: 13.5px;
+  }
+
+  .topnav-menu .nav-item > svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .topnav-menu .nav-projects {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+  }
+
+  .topnav-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-left: auto;
+  }
+
+  .topnav .search-box {
+    width: clamp(180px, 22vw, 300px);
+    height: 34px;
+    margin: 0;
+    border-color: rgba(255, 255, 255, 0.14);
+    border-radius: 17px;
+    background: rgba(255, 255, 255, 0.07);
+    color: var(--text-faint);
+  }
+
+  .topnav .search-box input {
+    color: var(--text);
+  }
+
+  .topnav .search-box:focus-within {
+    border-color: var(--gold, var(--accent));
+    background: rgba(255, 255, 255, 0.1);
+  }
+
+  .topnav .nav-new {
+    margin: 0;
+    padding: 7px 12px;
+    white-space: nowrap;
+  }
+
+  .topnav-sync .sync-status {
+    padding: 0;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .topnav .nav-settings {
+    width: auto;
+    padding: 7px;
+    border-radius: 50%;
+    color: var(--text-muted);
+  }
+
+  .topnav .nav-settings.is-active {
+    color: var(--gold, var(--accent));
+  }
+
+  /* The + New menu opens under its button, top right. */
+  .new-menu {
+    top: 64px;
+    left: auto;
+    right: 96px;
+  }
+
+  /* The page bar under the top bar now holds the section's pages as tabs. */
+  .desk-bar {
+    padding: 0 48px;
+  }
+
+  .desk-bar.is-empty {
+    display: none;
+  }
+
+  .desk-bar.is-empty + .lc-desk-layout {
+    margin-top: -40px;
+  }
+
+  .main.is-dashboard > .desk-bar:not(.is-empty) {
+    position: static;
+    display: flex;
+    flex: none;
+    margin: 0;
+  }
+
+  .section-tabs {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .section-tabs-title {
+    margin-right: 4px;
+    font-family: var(--font-serif, Georgia, serif);
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .section-tab {
+    padding: 13px 0 12px;
+    border: 0;
+    background: none;
+    color: var(--text-muted);
+    font-size: 13.5px;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .section-tab:hover {
+    color: var(--text);
+  }
+
+  .section-tab.is-active {
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: inset 0 -2px var(--gold, var(--accent));
+  }
+}
+
+/* Narrower computer windows: drop the name beside the monogram and tighten the gaps. */
+@media (min-width: 761px) and (max-width: 1199px) {
+  .topnav {
+    gap: 12px;
+    padding: 0 18px;
+  }
+
+  .topnav .brand-name {
+    display: none;
+  }
+
+  .topnav-nav > .nav-item,
+  .topnav-link {
+    padding: 0 9px;
+  }
+
+  .topnav .search-box {
+    width: clamp(140px, 18vw, 220px);
+  }
+
+  .topnav-sync {
+    display: none;
+  }
+}
+
+/* Step 153: on a phone, search is a magnifying glass in the top bar (the Search tab became Learning). */
+@media (max-width: 760px) {
+  .top-bar .top-search {
+    width: 44px;
+    height: 44px;
+    margin-left: auto;
+    color: var(--text);
+  }
+
+  .top-bar .top-sync + .top-search,
+  .top-bar .top-search + .top-new {
+    margin-left: 0;
+  }
+
+  .topnav {
+    display: none;
+  }
+}
