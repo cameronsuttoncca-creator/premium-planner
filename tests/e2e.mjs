@@ -4885,10 +4885,11 @@ await step('Money source (Step 101): Copy reads every tab once; on App the sprea
 await step('Transactions (Step 102): add with the keypad panel, change, sort, import a bank file, and bills add their payment on App', async () => {
   const txs = async () => (await stored()).budget.transactions
   await goTo('Transactions')
-  await page.getByRole('heading', { name: 'Transactions', level: 1 }).waitFor()
-  await page.getByTestId('tx-sheet-note').waitFor()
+  // Step 157 (TR1): the headline is the month's money out and in; the long spreadsheet note is gone on a computer.
+  assert.match(await page.getByTestId('tx-headline').textContent(), /^\w+: \$[\d,]+ out, \$[\d,]+ in$/)
+  assert.equal(await page.getByTestId('tx-sheet-note').count(), 0)
   // Add one: amount, where, a category chip, an account.
-  await page.getByRole('button', { name: '＋ Add' }).click()
+  await page.getByRole('button', { name: '＋ Transaction' }).click()
   let form = page.getByTestId('tx-form')
   await form.getByLabel('Amount').fill('24.6')
   await form.getByLabel('Where or what').fill('Test Grocer')
@@ -4902,13 +4903,20 @@ await step('Transactions (Step 102): add with the keypad panel, change, sort, im
   await form.waitFor({ state: 'detached' })
   let t = (await txs()).find((x) => x.description === 'Test Grocer')
   assert.deepEqual({ amount: t.amount, origin: t.origin, category: t.category, account: t.account }, { amount: -24.6, origin: 'manual', category: chipName, account: acct })
-  // Step 108.4: on a computer it's a table like Budget's Transactions tab, with a heading row per day.
+  // Step 157 (TR1): a day ledger: each day has a label and its total; rows show place, category, account and amount.
   const table = page.getByTestId('tx-table')
-  assert.deepEqual(await table.locator('thead th').allTextContents(), ['Description', 'Category', 'Account', 'Type', 'Amount'])
   assert.ok((await table.getByTestId('tx-day').count()) >= 1)
-  assert.match(await table.locator('.tx-day-row th').first().textContent(), /\w{3}, \w{3} \d+/)
+  assert.match(await table.locator('.txl-day-head span').first().textContent(), /\w{3}, \w{3} \d+/)
   const row = page.getByTestId('tx-item').filter({ hasText: 'Test Grocer' })
-  assert.match(await row.textContent(), new RegExp(`${chipName}.*Expense.*-\\$24\\.60`))
+  assert.match(await row.textContent(), new RegExp(`^TTest Grocer${chipName}${acct}-\\$24\\.60$`))
+  // The side panel: the month in five figures, and the top places.
+  assert.deepEqual(await page.getByTestId('tx-figures').locator('dt').allTextContents(), ['Money in', 'Spending', 'Money back', 'Bills', 'Kept'])
+  const placeCount = await page.getByTestId('tx-places').locator('dt').count()
+  assert.ok(placeCount >= 1 && placeCount <= 3, `${placeCount} top places`)
+  // The month picker also offers All time; the arrows step back and forth.
+  await page.getByRole('combobox', { name: 'Show month' }).selectOption('all')
+  assert.match(await page.getByTestId('tx-headline').textContent(), /^All time: /)
+  await page.getByRole('combobox', { name: 'Show month' }).selectOption(key(new Date()).slice(0, 7))
   // The Type filter hides it; Clear filters brings it back.
   await page.getByRole('combobox', { name: 'Type' }).selectOption('income')
   await row.waitFor({ state: 'detached' })
@@ -4925,7 +4933,7 @@ await step('Transactions (Step 102): add with the keypad panel, change, sort, im
   await form.waitFor({ state: 'detached' })
   assert.equal((await txs()).find((x) => x.description === 'Test Grocer').amount, -30)
   // The same place again fills its category by itself; a new place needs one ("Sort them").
-  await page.getByRole('button', { name: '＋ Add' }).click()
+  await page.getByRole('button', { name: '＋ Transaction' }).click()
   form = page.getByTestId('tx-form')
   await form.getByLabel('Amount').fill('5')
   await form.getByLabel('Where or what').fill('Mystery Shop')
@@ -5064,7 +5072,7 @@ await step('Transactions (Step 102): add with the keypad panel, change, sort, im
   await page.setViewportSize({ width: 390, height: 844 })
   try {
     await phoneGo(page, 'Transactions')
-    await page.getByRole('button', { name: '＋ Add' }).click()
+    await page.getByRole('button', { name: '＋ Transaction' }).click()
     form = page.getByTestId('tx-form')
     const pad = form.getByRole('group', { name: 'Number pad' })
     for (const k of ['1', '2', '.', '5']) await pad.getByRole('button', { name: k, exact: true }).click()
@@ -5084,7 +5092,7 @@ await step('Store rules retired (Batch 1, item 14): no Store rules button, savin
   const before = (await stored()).budget.storeRules ?? []
   await goTo('Transactions')
   assert.equal(await page.getByRole('button', { name: 'Store rules' }).count(), 0)
-  await page.getByRole('button', { name: '＋ Add' }).click()
+  await page.getByRole('button', { name: '＋ Transaction' }).click()
   const form = page.getByTestId('tx-form')
   await form.getByLabel('Amount').fill('7')
   await form.getByLabel('Where or what').fill('Corner Bakery')
@@ -5101,7 +5109,7 @@ await step('Store rules retired (Batch 1, item 14): no Store rules button, savin
 await step('Trip spending (Step 129): spending during a trip is suggested, added or set aside, the form links it, and the card shows what was spent', async () => {
   const trips = async () => (await stored()).travel.trips
   const addTx = async (amount, what, trip = null) => {
-    await page.getByRole('button', { name: '＋ Add' }).click()
+    await page.getByRole('button', { name: '＋ Transaction' }).click()
     const form = page.getByTestId('tx-form')
     await form.getByLabel('Amount').fill(String(amount))
     await form.getByLabel('Where or what').fill(what)
@@ -5501,7 +5509,7 @@ await step('Monthly Report on App (Step 105): worked out from transactions, a ch
 
     // Add one transaction in the app, so it's only in the app.
     await goTo('Transactions')
-    await page.getByRole('button', { name: '＋ Add' }).click()
+    await page.getByRole('button', { name: '＋ Transaction' }).click()
     const form = page.getByTestId('tx-form')
     await form.getByLabel('Amount').fill('25')
     await form.getByLabel('Where or what').fill('Test Cafe')
@@ -5674,8 +5682,8 @@ await step('Switch off the spreadsheet (Step 106): a backup goes to Drive first,
 await step('Step 107: money back stays a +, totals count it as less spent, the account list, wider search, and no jump when switching the money source', async () => {
   const txs = async () => (await stored()).budget.transactions
   await goTo('Transactions')
-  await page.getByRole('heading', { name: 'Transactions', level: 1 }).waitFor()
-  await page.getByRole('button', { name: '＋ Add' }).click()
+  await page.getByTestId('tx-page').waitFor()
+  await page.getByRole('button', { name: '＋ Transaction' }).click()
   let form = page.getByTestId('tx-form')
   await form.getByLabel('Amount').fill('16')
   await form.getByLabel('Where or what').fill('Test Payback')
@@ -5695,7 +5703,7 @@ await step('Step 107: money back stays a +, totals count it as less spent, the a
   await form.waitFor({ state: 'detached' })
   assert.equal((await txs()).find((x) => x.description === 'Test Payback').amount, 17, 'still a + after a change')
   // Step 116: a move is entered once (From → To) and saved as two linked rows, one under each account.
-  await page.getByRole('button', { name: '＋ Add' }).click()
+  await page.getByRole('button', { name: '＋ Transaction' }).click()
   form = page.getByTestId('tx-form')
   await form.getByRole('radiogroup', { name: 'Kind' }).getByText('Moved', { exact: true }).click()
   await form.getByLabel('Amount').fill('50')
@@ -6165,7 +6173,7 @@ await step('Paychecks (Step 85): read from the Paycheck Log, distribution accoun
   await setSource('App')
   try {
     await goTo('Transactions')
-    await page.getByRole('button', { name: '＋ Add' }).click()
+    await page.getByRole('button', { name: '＋ Transaction' }).click()
     const form = page.getByTestId('tx-form')
     await form.getByRole('radiogroup', { name: 'Kind' }).getByText('Moved', { exact: true }).click()
     await form.getByLabel('Amount').fill('40')

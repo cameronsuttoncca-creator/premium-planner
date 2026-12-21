@@ -14,6 +14,8 @@ import {
   pairOf,
   flowTotals,
   isMoneyBack,
+  monthFigures,
+  topPlaces,
   TRANSFER_KINDS,
   byDay,
   categoryChoices,
@@ -915,9 +917,27 @@ export function TransactionsView({
   const unsorted = needsCategory(budget.transactions).length;
   // Step 107: worked out like the Budget and the Financial Dashboard (money back takes spending down).
   const { moneyIn, moneyOut } = flowTotals(list);
+  // Step 157 (TR1): the headline and side panel use the whole month (or all time), whatever the filters.
+  const headFlow = flowTotals(inSpan);
+  const figures = monthFigures(inSpan);
+  const places = topPlaces(inSpan);
+  const monthChoices = [
+    ...new Set([
+      monthOf(today),
+      month,
+      ...budget.transactions.map((t) => monthOf(t.date)),
+    ]),
+  ]
+    .sort()
+    .reverse();
 
   return (
-    <div className="view tx-page" data-testid="tx-page">
+    <div
+      className={`view tx-page ${narrow ? "" : "is-wide txl-page"}`}
+      data-testid="tx-page"
+    >
+      {narrow ? (
+        <>
       <header className="view-header tx-page-head">
         <div>
           <h1>Transactions</h1>
@@ -939,17 +959,89 @@ export function TransactionsView({
             className="button button-primary"
             onClick={() => setEditing("new")}
           >
-            ＋ Add
+            ＋ Transaction
           </button>
         </div>
       </header>
 
-      {settings.moneySource !== "app" && (
+      {narrow && settings.moneySource !== "app" && (
         <p className="field-hint tx-sheet-note" data-testid="tx-sheet-note">
           Money still comes from your spreadsheet (Settings → Money). What you
           add here is kept alongside it, so it isn&apos;t lost when the
           spreadsheet is read again.
         </p>
+      )}
+        </>
+      ) : (
+        <header className="txl-head">
+          <div className="txl-head-text">
+            <p className="txl-eyebrow">Wealth · Transactions</p>
+            <h1 data-testid="tx-headline">
+              {span === "month"
+                ? fromDateKey(`${month}-01`).toLocaleDateString(undefined, {
+                    month: "long",
+                  })
+                : "All time"}
+              : {formatMoney(headFlow.moneyOut, { whole: true })} out,{" "}
+              {formatMoney(headFlow.moneyIn, { whole: true })} in
+            </h1>
+          </div>
+          <div className="txl-head-right">
+            <div className="bd-month">
+              <button
+                type="button"
+                className="bd-month-step"
+                aria-label="Previous month"
+                disabled={span !== "month"}
+                onClick={() => setMonth((m) => addMonths(m, -1))}
+              >
+                ‹
+              </button>
+              <select
+                className="desk-month"
+                aria-label="Show month"
+                value={span === "all" ? "all" : month}
+                onChange={(e) => {
+                  if (e.target.value === "all") setSpan("all");
+                  else {
+                    setSpan("month");
+                    setMonth(e.target.value);
+                  }
+                }}
+              >
+                {monthChoices.map((m) => (
+                  <option key={m} value={m}>
+                    {monthLabel(m)}
+                  </option>
+                ))}
+                <option value="all">All time</option>
+              </select>
+              <button
+                type="button"
+                className="bd-month-step"
+                aria-label="Next month"
+                disabled={span !== "month"}
+                onClick={() => setMonth((m) => addMonths(m, 1))}
+              >
+                ›
+              </button>
+            </div>
+            <button
+              type="button"
+              className="button button-ghost button-small"
+              onClick={() => setImporting(true)}
+            >
+              Import bank file
+            </button>
+            <button
+              type="button"
+              className="button button-primary button-small"
+              onClick={() => setEditing("new")}
+            >
+              ＋ Transaction
+            </button>
+          </div>
+        </header>
       )}
       {added && (
         <p className="tx-added" role="status">
@@ -957,7 +1049,8 @@ export function TransactionsView({
         </p>
       )}
 
-      <div className="tx-page-bar">
+      <div className={narrow ? "tx-page-bar" : "txl-bar"}>
+        {narrow && (
         <div className="look-pills" role="radiogroup" aria-label="Show">
           {[
             ["month", "Month"],
@@ -977,7 +1070,8 @@ export function TransactionsView({
             </label>
           ))}
         </div>
-        {span === "month" && (
+        )}
+        {narrow && span === "month" && (
           <div className="tx-month-nav">
             <button
               type="button"
@@ -1001,7 +1095,7 @@ export function TransactionsView({
         <input
           type="search"
           className="tx-search"
-          placeholder="Search"
+          placeholder={narrow ? "Search" : "Search descriptions, amounts…"}
           aria-label="Search transactions"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -1059,9 +1153,20 @@ export function TransactionsView({
             )}
           </div>
         )}
+        {!narrow && unsorted > 0 && (
+          <button
+            type="button"
+            className="txl-unsorted"
+            onClick={() => setSorting(true)}
+            data-testid="tx-unsorted"
+          >
+            {unsorted} {unsorted === 1 ? "needs" : "need"} a category · Sort{" "}
+            {unsorted === 1 ? "it" : "them"}
+          </button>
+        )}
       </div>
 
-      {unsorted > 0 && (
+      {narrow && unsorted > 0 && (
         <button
           type="button"
           className="tx-unsorted"
@@ -1082,94 +1187,128 @@ export function TransactionsView({
             : span === "month"
               ? `No transactions in ${monthLabel(month)} yet.`
               : "No transactions yet."}{" "}
-          Tap ＋ Add to add one.
+          {narrow ? "Tap" : "Click"} ＋ Transaction to add one.
         </p>
       ) : (
         <div className="tx-days">
           {!narrow && (
-            <div className="bill-table-wrap tx-card">
-              <table
-                className="bill-table tx-table tx-page-table"
+            <div className="txl-grid">
+              <section
+                className="txl-card"
+                aria-label="Transactions by day"
                 data-testid="tx-table"
               >
-                <thead>
-                  <tr>
-                    <th scope="col">Description</th>
-                    <th scope="col">Category</th>
-                    <th scope="col">Account</th>
-                    <th scope="col">Type</th>
-                    <th scope="col" className="num">
-                      Amount
-                    </th>
-                  </tr>
-                </thead>
                 {visibleDays.map((d) => (
-                  <tbody key={d.date} data-testid="tx-day">
-                    <tr className="tx-day-row">
-                      <th scope="colgroup" colSpan={4}>
-                        {dayLabel(d.date)}
-                      </th>
-                      <td className={`num ${d.total > 0 ? "is-in" : ""}`}>
+                  <div key={d.date} className="txl-day" data-testid="tx-day">
+                    <h2 className="txl-day-head">
+                      <span>{dayLabel(d.date)}</span>
+                      <span className={d.total > 0 ? "is-in" : ""}>
                         {signed(d.total)}
-                      </td>
-                    </tr>
-                    {d.items.map((t) => {
-                      const open = () => setEditing(t);
-                      const sortMe =
-                        !t.category && t.type !== "transfer" && t.amount < 0;
-                      return (
-                        <tr
-                          key={t.id}
-                          className="tx-click-row"
-                          data-testid="tx-item"
-                          tabIndex={0}
-                          aria-label={`Change ${t.description || t.category || "transaction"}`}
-                          onClick={open}
-                          onKeyDown={(e) =>
-                            (e.key === "Enter" || e.key === " ") &&
-                            (e.preventDefault(), open())
-                          }
-                        >
-                          <td className="tx-desc-cell">
-                            <span className="tx-desc">
-                              {t.description || "—"}
-                            </span>
-                            {t.notes && (
-                              <span className="tx-notes">{t.notes}</span>
-                            )}
-                          </td>
-                          <td className={`tx-wrap ${sortMe ? "is-gold" : ""}`}>
-                            {t.type === "transfer"
-                              ? t.category || "Moved"
-                              : t.category ||
-                                (sortMe ? "Needs a category" : "—")}
-                            {isMoneyBack(t) && (
-                              <span className="tx-notes">Money back</span>
-                            )}
-                          </td>
-                          <td className="tx-wrap muted">
-                            {t.toAccount
-                              ? `${t.account || "?"} → ${t.toAccount}`
-                              : t.account || "—"}
-                          </td>
-                          <td>
-                            <span className={`tx-type tx-type-${t.type}`}>
-                              {TYPE_LABELS[t.type]}
-                            </span>
-                          </td>
-                          <td className="num">
-                            <span
-                              className={`tx-amount ${t.amount > 0 ? "is-in" : ""}`}
+                      </span>
+                    </h2>
+                    <ul className="txl-list">
+                      {d.items.map((t) => {
+                        const sortMe =
+                          !t.category && t.type !== "transfer" && t.amount < 0;
+                        const name = t.description || t.category || "—";
+                        const sub = [
+                          t.type === "transfer"
+                            ? t.category || "Transfer"
+                            : t.category ||
+                              (sortMe ? "— needs a category" : null),
+                          isMoneyBack(t) && "money back",
+                          t.notes,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ");
+                        return (
+                          <li key={t.id}>
+                            <button
+                              type="button"
+                              className={`txl-row ${t.type === "transfer" ? "is-transfer" : ""}`}
+                              data-testid="tx-item"
+                              aria-label={`Change ${t.description || t.category || "transaction"}`}
+                              onClick={() => setEditing(t)}
                             >
-                              {signed(t.amount)}
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
+                              <span
+                                className={`txl-initial ${t.amount > 0 && t.type !== "transfer" ? "is-in" : ""}`}
+                                aria-hidden="true"
+                              >
+                                {name.trim().charAt(0).toUpperCase() || "·"}
+                              </span>
+                              <span className="txl-text">
+                                <span className="txl-name">{name}</span>
+                                {sub && (
+                                  <span
+                                    className={`txl-sub ${sortMe ? "is-gold" : ""}`}
+                                    title={sub}
+                                  >
+                                    {sub}
+                                  </span>
+                                )}
+                              </span>
+                              <span className="txl-account">
+                                {t.toAccount
+                                  ? `${t.account || "?"} → ${t.toAccount}`
+                                  : t.account || ""}
+                              </span>
+                              <span
+                                className={`txl-amount ${t.amount > 0 && t.type !== "transfer" ? "is-in" : ""}`}
+                              >
+                                {signed(t.amount)}
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
                 ))}
-              </table>
+              </section>
+              <aside className="txl-side">
+                <section className="txl-panel" data-testid="tx-figures">
+                  <h2>{span === "month" ? "This month" : "All time"}</h2>
+                  <dl>
+                    <div>
+                      <dt>Money in</dt>
+                      <dd className="is-in">+{formatMoney(figures.moneyIn)}</dd>
+                    </div>
+                    <div>
+                      <dt>Spending</dt>
+                      <dd>{formatMoney(-figures.spending)}</dd>
+                    </div>
+                    <div>
+                      <dt>Money back</dt>
+                      <dd className="is-in">+{formatMoney(figures.moneyBack)}</dd>
+                    </div>
+                    <div>
+                      <dt>Bills</dt>
+                      <dd>{formatMoney(-figures.bills)}</dd>
+                    </div>
+                    <div className="is-total">
+                      <dt>Kept</dt>
+                      <dd className={figures.kept < 0 ? "is-out" : "is-gold"}>
+                        {formatMoney(figures.kept)}
+                      </dd>
+                    </div>
+                  </dl>
+                </section>
+                {places.length > 0 && (
+                  <section className="txl-panel" data-testid="tx-places">
+                    <h2>Top places</h2>
+                    <dl>
+                      {places.map((pl) => (
+                        <div key={pl.name}>
+                          <dt>{pl.name}</dt>
+                          <dd className="muted">
+                            {formatMoney(pl.amount, { whole: true })}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </section>
+                )}
+              </aside>
             </div>
           )}
           {narrow &&
@@ -1231,11 +1370,6 @@ export function TransactionsView({
             </button>
           )}
         </div>
-      )}
-      {!narrow && (
-        <p className="field-hint">
-          Click a transaction to change or delete it. Money in shows with a +.
-        </p>
       )}
 
       {editing && (

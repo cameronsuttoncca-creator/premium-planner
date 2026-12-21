@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { emptyBudget, normalizeBudget, replaceTransactions, sameTransactions } from './budget'
 import {
+  monthFigures,
+  topPlaces,
   accountChoices,
   addBankTransactions,
   addTransaction,
@@ -222,5 +224,28 @@ describe('Moves entered once, saved as two linked rows (Step 116)', () => {
     expect(b.transactions.length).toBe(3)
     expect(b.transactions[1].id).toBe(e)
     expect(b.transactions[2].pairId).toBe(b.transactions[1].pairId)
+  })
+})
+
+describe('monthFigures and topPlaces (Step 157)', () => {
+  const list = [
+    { type: 'income', amount: 1000, description: 'Pay' },
+    { type: 'expense', amount: -60.5, description: 'Test Grocer' },
+    { type: 'expense', amount: -20, description: 'test grocer ' },
+    { type: 'expense', amount: 10, description: 'Test Grocer' },
+    { type: 'bill', amount: -300, description: 'Rent' },
+    { type: 'expense', amount: -5, description: 'Cafe' },
+    { type: 'transfer', amount: -400, description: 'Card payment' },
+  ]
+  it('splits a month into in, spending, money back, bills and kept', () => {
+    expect(monthFigures(list)).toEqual({ moneyIn: 1000, spending: 85.5, moneyBack: 10, bills: 300, kept: 624.5 })
+  })
+  it('lists the places with the most spent, money back taken off', () => {
+    expect(topPlaces(list)).toEqual([
+      { name: 'Rent', amount: 300 },
+      { name: 'Test Grocer', amount: 70.5 },
+      { name: 'Cafe', amount: 5 },
+    ])
+    expect(topPlaces(list, 1)).toHaveLength(1)
   })
 })

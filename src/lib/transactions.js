@@ -364,3 +364,44 @@ export function addBankTransactions(budget, fresh, layoutKey, layout) {
     bankMaps: layoutKey ? { ...budget.bankMaps, [layoutKey]: layout } : budget.bankMaps,
   }
 }
+
+// ---------- Step 157 (TR1): the side panel ----------
+
+/**
+ * A list's five figures: money in (income), spending (everyday expenses, before money back),
+ * money back (refunds), bills, and kept (in minus spending minus bills plus money back).
+ * Transfers are left out. Spending and bills are returned as positive amounts.
+ */
+export function monthFigures(list) {
+  let inC = 0
+  let spendC = 0
+  let backC = 0
+  let billC = 0
+  for (const t of list) {
+    const c = Math.round(t.amount * 100)
+    if (t.type === 'income') inC += c
+    else if (t.type === 'bill') billC -= c
+    else if (t.type === 'expense') {
+      if (c > 0) backC += c
+      else spendC -= c
+    }
+  }
+  return { moneyIn: inC / 100, spending: spendC / 100, moneyBack: backC / 100, bills: billC / 100, kept: (inC - spendC - billC + backC) / 100 }
+}
+
+/** The places where the most was spent (expenses and bills, money back taken off), biggest first. */
+export function topPlaces(list, count = 3) {
+  const places = new Map()
+  for (const t of list) {
+    if ((t.type !== 'expense' && t.type !== 'bill') || !t.description) continue
+    const key = t.description.trim().toLowerCase()
+    const p = places.get(key) ?? { name: t.description.trim(), cents: 0 }
+    p.cents -= Math.round(t.amount * 100)
+    places.set(key, p)
+  }
+  return [...places.values()]
+    .filter((p) => p.cents > 0)
+    .sort((a, b) => b.cents - a.cents || a.name.localeCompare(b.name))
+    .slice(0, count)
+    .map((p) => ({ name: p.name, amount: p.cents / 100 }))
+}
