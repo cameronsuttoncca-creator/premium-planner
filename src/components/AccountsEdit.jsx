@@ -10,7 +10,7 @@ import { REWARD_TYPES } from '../lib/moneyPlans'
 const whole = (n) => formatMoney(n ?? 0, { whole: true })
 const owedGroup = (g) => g === 'cards' || g === 'loans'
 
-export function BalancesBar({ budget, today, actions }) {
+export function BalancesBar({ budget, today, actions, variant = null }) {
   const [checking, setChecking] = useState(false)
   const [adding, setAdding] = useState(false)
   const age = balancesAge(budget, today)
@@ -19,7 +19,7 @@ export function BalancesBar({ budget, today, actions }) {
   return (
     <>
       {stale && (
-        <button type="button" className="ac-stale" onClick={() => setChecking(true)} data-testid="balances-stale">
+        <button type="button" className={`ac-stale${variant === 'head' ? ' is-head' : ''}`} onClick={() => setChecking(true)} data-testid="balances-stale">
           <span>
             Balances are <b>{age == null ? 'not checked in yet' : `${age} days old`}</b>
           </span>
@@ -28,11 +28,11 @@ export function BalancesBar({ budget, today, actions }) {
       )}
       <div className="ac-bar" data-testid="balances-bar">
         <button type="button" className="button button-ghost" onClick={() => setAdding(true)}>
-          ＋ Add account
+          {variant === 'head' ? '＋ Account' : '＋ Add account'}
         </button>
         {open.length > 0 && (
-          <button type="button" className="button ac-check-button" onClick={() => setChecking(true)}>
-            Check in
+          <button type="button" className={`button ac-check-button${variant === 'head' ? ' button-primary' : ''}`} onClick={() => setChecking(true)}>
+            {variant === 'head' ? 'Check in balances' : 'Check in'}
           </button>
         )}
       </div>

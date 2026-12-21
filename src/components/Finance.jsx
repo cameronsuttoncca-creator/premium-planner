@@ -51,9 +51,14 @@ const TABS = [
   { id: 'investments', label: 'Investments' },
 ]
 
-export function FinanceView({ budget, sheets, now, startTab, onOpenBudget, accountActions = null, planActions = null }) {
-  const [tab, setTab] = useState(TABS.some((t) => t.id === startTab) ? startTab : 'overview')
+// Step 160 (D188, NW1): on a computer, Accounts and Net worth are their own page, "Net worth & accounts"
+// (page="networth"); Other Financials keeps its other tabs until each one gets its own page.
+const DESK_MOVED = ['accounts', 'netWorth']
+
+export function FinanceView({ budget, sheets, now, startTab, onOpenBudget, accountActions = null, planActions = null, page = null, onOpenNetWorth = null }) {
   const narrow = useNarrowScreen()
+  const [tab, setTab] = useState(TABS.some((t) => t.id === startTab) && !(!narrow && DESK_MOVED.includes(startTab)) ? startTab : 'overview')
+  const openTab = (id) => (!narrow && DESK_MOVED.includes(id) && onOpenNetWorth ? onOpenNetWorth() : setTab(id))
   // Step 103: on App (Settings → Money), accounts can be added and checked in here.
   const hasData = Boolean(accountActions || budget.accounts || budget.debt || budget.savings || budget.goals || budget.netWorth || budget.investments)
   const today = todayKey(now)
@@ -93,7 +98,7 @@ export function FinanceView({ budget, sheets, now, startTab, onOpenBudget, accou
   )
   const tabs = hasData && !narrow && (
     <div className="bl-tabs of-tabs" role="group" aria-label="Show">
-      {TABS.map((t) => (
+      {TABS.filter((t) => !DESK_MOVED.includes(t.id)).map((t) => (
         <button key={t.id} type="button" className={`bl-tab ${tab === t.id ? 'is-on' : ''}`} aria-pressed={tab === t.id} onClick={() => setTab(t.id)}>
           {t.label}
         </button>
@@ -103,7 +108,20 @@ export function FinanceView({ budget, sheets, now, startTab, onOpenBudget, accou
 
   return (
     <div className={`view finance-view bl-view of-view ${narrow ? '' : 'is-wide is-desk'}`}>
-      {narrow ? (
+      {page === 'networth' && !narrow ? (
+        <NetWorthHead accounts={accounts} netWorth={budget.netWorth} budget={budget} today={today} accountActions={accountActions} updated={updated} refresh={refresh} />
+      ) : page === 'networth' ? (
+        <header className="view-header">
+          <div>
+            <p className="eyebrow">{formatLongDate(now)}</p>
+            <h1>Net worth & accounts</h1>
+            <p className="subtitle" data-testid="finance-updated">
+              {updated}
+            </p>
+          </div>
+          {refresh && <div className="button-row">{refresh}</div>}
+        </header>
+      ) : narrow ? (
         <header className="view-header">
           <div>
             <p className="eyebrow">{formatLongDate(now)}</p>
@@ -124,7 +142,7 @@ export function FinanceView({ budget, sheets, now, startTab, onOpenBudget, accou
           {refresh && <div className="bd-head-right">{refresh}</div>}
         </header>
       )}
-      {tabs}
+      {page !== 'networth' && tabs}
 
       {sheets.status === 'sign-in' && (
         <div className="notice tone-warning" data-testid="finance-sign-in">
@@ -160,22 +178,23 @@ export function FinanceView({ budget, sheets, now, startTab, onOpenBudget, accou
             </button>
           )}
         </section>
+      ) : page === 'networth' ? (
+        <>
+          {narrow && accountActions && <BalancesBar budget={budget} today={today} actions={accountActions} />}
+          {narrow ? (
+            <>
+              {budget.netWorth && <PhoneNetWorth netWorth={budget.netWorth} />}
+              {accounts ? <PhoneAccounts accounts={accounts} onEdit={accountActions ? setEditing : null} /> : <Missing what="account" />}
+            </>
+          ) : (
+            <NetWorthPage accounts={accounts} netWorth={budget.netWorth} onEdit={accountActions ? setEditing : null} />
+          )}
+        </>
       ) : (
         <>
           {accountActions && tab === 'accounts' && <BalancesBar budget={budget} today={today} actions={accountActions} />}
-          {tab === 'overview' && (narrow ? <PhoneFinanceHome budget={budget} accounts={accounts} onOpen={setTab} /> : <OverviewTab budget={budget} accounts={accounts} onOpen={setTab} />)}
+          {tab === 'overview' && (narrow ? <PhoneFinanceHome budget={budget} accounts={accounts} onOpen={openTab} /> : <OverviewTab budget={budget} accounts={accounts} onOpen={openTab} />)}
           {tab === 'accounts' && <AccountsTab accounts={accounts} onEdit={accountActions ? setEditing : null} />}
-          {editing && (
-            <AccountForm
-              account={editing}
-              onClose={() => setEditing(null)}
-              onSave={(fields) => accountActions.edit(editing.id, fields)}
-              onCloseAccount={() => accountActions.close(editing.id)}
-              rewards={editing.group === 'cards' && planActions?.setCardRewards ? (budget.moneyPlans?.rewards?.[editing.name.trim().toLowerCase()] ?? null) : undefined}
-              copiedRewards={editing.rewards ?? null}
-              onRewards={planActions?.setCardRewards ? (fields) => planActions.setCardRewards(editing.name, fields) : null}
-            />
-          )}
           {tab === 'netWorth' && <NetWorthTab netWorth={budget.netWorth} />}
           {tab === 'debt' && <DebtTab debt={budget.debt} today={today} plans={planActions && budget.moneyPlans} actions={planActions} />}
           {tab === 'savings' && <SavingsTab savings={budget.savings} />}
@@ -189,6 +208,17 @@ export function FinanceView({ budget, sheets, now, startTab, onOpenBudget, accou
           )}
           {tab === 'investments' && <InvestmentsTab investments={budget.investments} actions={planActions} />}
         </>
+      )}
+      {editing && (
+        <AccountForm
+          account={editing}
+          onClose={() => setEditing(null)}
+          onSave={(fields) => accountActions.edit(editing.id, fields)}
+          onCloseAccount={() => accountActions.close(editing.id)}
+          rewards={editing.group === 'cards' && planActions?.setCardRewards ? (budget.moneyPlans?.rewards?.[editing.name.trim().toLowerCase()] ?? null) : undefined}
+          copiedRewards={editing.rewards ?? null}
+          onRewards={planActions?.setCardRewards ? (fields) => planActions.setCardRewards(editing.name, fields) : null}
+        />
       )}
     </div>
   )
@@ -511,7 +541,7 @@ const SORTS = [
   { key: 'updated', label: 'Updated' },
 ]
 
-function AccountsTab({ accounts, onEdit = null }) {
+function AccountsTab({ accounts, onEdit = null, bare = false }) {
   const [filter, setFilter] = useState('all')
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState({ key: 'order', dir: 'asc' })
@@ -538,6 +568,7 @@ function AccountsTab({ accounts, onEdit = null }) {
 
   return (
     <div data-testid="accounts-tab">
+      {!bare && (
       <section className="of-strip" aria-label="Accounts at a glance">
         {[
           ['Net worth', money(t.net), 'reg-net'],
@@ -552,8 +583,10 @@ function AccountsTab({ accounts, onEdit = null }) {
           </div>
         ))}
       </section>
+      )}
 
       <section className="bl-card of-register" aria-label="All accounts">
+        {bare && <h2 className="nw-card-title">Every account</h2>}
         <div className="of-reg-tools">
           <div className="of-chips" role="group" aria-label="Show accounts">
             {REGISTER_FILTERS.filter((f) => f.id === 'all' || counts[f.id] > 0).map((f) => (
@@ -621,7 +654,7 @@ function AccountsTab({ accounts, onEdit = null }) {
               {groups.map((g) => (
                 <tbody key={g.id} data-testid={`account-group-${g.id}`}>
                   <tr className="of-reg-group">
-                    <th scope="rowgroup" colSpan={9} id={`accounts-${g.id}`}>
+                    <th scope="rowgroup" colSpan={bare ? 3 : 9} id={`accounts-${g.id}`}>
                       {g.title} · {formatMoney(g.subtotal)}
                       {g.owed ? ' owed' : ''}
                     </th>
@@ -673,7 +706,7 @@ function AccountsTab({ accounts, onEdit = null }) {
               ))}
               <tfoot>
                 <tr>
-                  <th scope="row" colSpan={4} className="of-reg-foot-label">
+                  <th scope="row" colSpan={bare ? 1 : 4} className="of-reg-foot-label">
                     {everything ? (
                       <>
                         Net worth{' '}
@@ -690,7 +723,7 @@ function AccountsTab({ accounts, onEdit = null }) {
                   <td className="num of-reg-bal" data-testid="register-total">
                     {everything ? <b>{money(t.net)}</b> : ''}
                   </td>
-                  <td colSpan={4} className="of-c-wide" />
+                  {bare ? <td /> : <td colSpan={4} className="of-c-wide" />}
                 </tr>
               </tfoot>
             </table>
@@ -745,6 +778,155 @@ function Breakdown({ title, items, sum, testId, tone }) {
         </>
       )}
     </section>
+  )
+}
+
+// ---------- Net worth & accounts (Step 160, NW1): the computer page ----------
+
+const monthName = (key) => new Date(`${key}T12:00:00`).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+
+/** The page's figures: net worth now, have, owe, the change since last month-end and debt to assets. */
+function netWorthFigures(accounts, netWorth, today) {
+  const t = accounts ? registerTotals(accounts.list) : null
+  const net = t ? t.net : (netWorth?.netWorth ?? null)
+  const own = t ? t.own : (netWorth?.assets ?? null)
+  const owe = t ? t.owe : (netWorth?.liabilities ?? null)
+  const prev = (netWorth?.history ?? []).filter((h) => h.month !== monthName(today)).at(-1) ?? null
+  const ratio = own ? Math.round((owe / own) * 100) : (netWorth?.ratio ?? null)
+  const open = accounts ? accounts.list.filter((a) => !a.closed) : []
+  return { net, own, owe, prev, change: prev && net != null ? Math.round((net - prev.netWorth) * 100) / 100 : null, ratio, was: firstRatio(netWorth?.history ?? []), count: open.length }
+}
+
+function NetWorthHead({ accounts, netWorth, budget, today, accountActions, updated, refresh }) {
+  const f = netWorthFigures(accounts, netWorth, today)
+  return (
+    <>
+      <header className="nw-head">
+        <div>
+          <p className="nw-eyebrow">Wealth · Net worth & accounts</p>
+          <h1 data-testid="nw-headline">{f.net == null ? 'Net worth & accounts' : `Net worth ${formatMoney(f.net, { whole: true })}`}</h1>
+          <span className="nw-updated" data-testid="finance-updated">
+            {updated}
+          </span>
+        </div>
+        <div className="nw-head-right">
+          {accountActions && <BalancesBar budget={budget} today={today} actions={accountActions} variant="head" />}
+          {refresh}
+        </div>
+      </header>
+      {f.net != null && (
+        <section className="nw-strip" data-testid="nw-strip" aria-label="Net worth at a glance">
+          <div data-testid="nw-have">
+            <span className="nw-label">You have</span>
+            <b>{whole(f.own)}</b>
+            <small>{accounts ? `${f.count} ${f.count === 1 ? 'account' : 'accounts'}` : 'from your Net Worth Tracker'}</small>
+          </div>
+          <div data-testid="nw-owe">
+            <span className="nw-label">You owe</span>
+            <b>{whole(f.owe)}</b>
+            <small>cards and loans</small>
+          </div>
+          <div data-testid="nw-change">
+            <span className="nw-label">Change this month</span>
+            <b className={f.change < 0 ? 'bl-neg' : ''}>{f.change == null ? '—' : `${f.change < 0 ? '−' : '+'}${formatMoney(Math.abs(f.change), { whole: true })}`}</b>
+            <small>{f.prev ? `since ${f.prev.month} month-end` : 'no month-end yet'}</small>
+          </div>
+          <div data-testid="stat-ratio">
+            <span className="nw-label">Debt to assets</span>
+            <b>{f.ratio == null ? '—' : `${f.ratio}%`}</b>
+            <small>{f.was ? `was ${f.was.ratio}% in ${f.was.month.replace(/\s+\d{4}$/, '')}` : 'what you owe for each $1 you have'}</small>
+          </div>
+        </section>
+      )}
+    </>
+  )
+}
+
+function NetWorthPage({ accounts, netWorth, onEdit }) {
+  const h = netWorth?.history ?? []
+  const story = netWorth ? netWorthStory(netWorth) : []
+  return (
+    <>
+      <div className="nw-grid">
+        <div className="nw-main">{accounts ? <AccountsTab accounts={accounts} onEdit={onEdit} bare /> : <Missing what="account" />}</div>
+        <div className="nw-side" data-testid="networth-tab">
+          {!netWorth ? (
+            <Missing what="net worth" />
+          ) : (
+            <>
+              <section className="bl-card nw-card" aria-labelledby="nw-chart-title">
+                <h2 className="nw-card-title" id="nw-chart-title">
+                  Net worth, {h.length} {h.length === 1 ? 'month' : 'months'}
+                </h2>
+                <p className="nw-own-owe">
+                  Own <span data-testid="stat-assets">{whole(netWorth.assets)}</span> · owe{' '}
+                  <span className="bl-neg" data-testid="stat-liabilities">
+                    {whole(netWorth.liabilities)}
+                  </span>{' '}
+                  · net worth{' '}
+                  <span className={netWorth.netWorth < 0 ? 'bl-neg' : ''} data-testid="stat-net-worth">
+                    {money(netWorth.netWorth)}
+                  </span>
+                </p>
+                <GapChart history={h} crossing={gapCrossing(h)} />
+                {story.length > 0 && (
+                  <div className="nw-story" data-testid="networth-story">
+                    {story.map((line) => (
+                      <p key={line}>{line}</p>
+                    ))}
+                  </div>
+                )}
+              </section>
+              {h.length > 0 && (
+                <section className="bl-card nw-card" aria-labelledby="nw-months-title">
+                  <h2 className="nw-card-title" id="nw-months-title">
+                    Month-end history
+                  </h2>
+                  <table className="of-table nw-months" data-testid="networth-months">
+                    <thead>
+                      <tr>
+                        <th scope="col">Month-end</th>
+                        <th scope="col" className="num">
+                          Own
+                        </th>
+                        <th scope="col" className="num">
+                          Owe
+                        </th>
+                        <th scope="col" className="num">
+                          Net worth
+                        </th>
+                        <th scope="col" className="num">
+                          Change
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {[...h].reverse().map((m) => (
+                        <tr key={m.month}>
+                          <td>{m.month}</td>
+                          <td className="num muted">{whole(m.assets)}</td>
+                          <td className="num muted">{whole(m.liabilities)}</td>
+                          <td className="num">
+                            <b>{money(m.netWorth)}</b>
+                          </td>
+                          <td className={`num ${m.change == null ? '' : m.change < 0 ? 'bl-neg' : 'bl-pos'}`}>{m.change == null ? '' : signed(m.change)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </section>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+      {netWorth && (netWorth.assetItems?.length > 0 || netWorth.liabilityItems?.length > 0) && (
+        <div className="of-two nw-breakdowns">
+          <Breakdown title="What you own" items={netWorth.assetItems} sum={netWorth.assets} testId="assets-list" tone="own" />
+          <Breakdown title="What you owe" items={netWorth.liabilityItems} sum={netWorth.liabilities} testId="liabilities-list" tone="owe" />
+        </div>
+      )}
+    </>
   )
 }
 

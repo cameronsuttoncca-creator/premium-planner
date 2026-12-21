@@ -27,6 +27,7 @@ export const HUB_OF = {
   transactions: 'money',
   bills: 'money',
   paychecks: 'money',
+  networth: 'money', // Step 160
   whichcard: 'money',
   fincal: 'money',
   finance: 'money',

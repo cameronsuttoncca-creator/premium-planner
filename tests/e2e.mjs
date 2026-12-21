@@ -3541,7 +3541,11 @@ const financeTab = async (name, testId) => {
     if (await page.getByTestId('finance-back').count()) await page.getByTestId('finance-back').click()
     const row = { Accounts: 'accounts', 'Net worth': 'netWorth', Debt: 'debt', Savings: 'savings', Goals: 'goals', Investments: 'investments' }[name]
     if (row) await page.getByTestId(`finance-row-${row}`).click()
-  } else await page.getByRole('group', { name: 'Show' }).getByRole('button', { name, exact: true }).click()
+  } else if (name === 'Accounts' || name === 'Net worth') await nav('Net worth & accounts') // Step 160: their own page on a computer
+  else {
+    if (!(await page.getByRole('group', { name: 'Show', exact: true }).count())) await nav('Other Financials') // coming from Net worth & accounts
+    await page.getByRole('group', { name: 'Show', exact: true }).getByRole('button', { name, exact: true }).click()
+  }
   await page.getByTestId(testId).waitFor()
 }
 const budgetRow = (name) => page.getByTestId('budget-row').filter({ has: page.getByRole('rowheader', { name, exact: true }) })
@@ -4620,11 +4624,16 @@ await step('Other Financials (Step 57): linking the spreadsheet also read the ot
   await page.getByTestId('goals-tab').waitFor()
   await financeTab('Accounts', 'accounts-tab')
   assert.match(await page.locator('.finance-view').getAttribute('class'), /is-wide/, 'full width on a computer')
-  // Step 58: the register. A strip of totals worked out from the accounts, then one table grouped by type.
-  assert.deepEqual(
-    await page.locator('.of-strip > div').allTextContents(),
-    ['Net worth$860.00', 'Cash$1,500.00', 'Investments$1,500.00', 'Cards−$140.00', 'Loans−$2,000.00'],
-  )
+  // Step 160 (NW1): Accounts and Net worth share a page; the headline and strip are worked out from the accounts,
+  // then the register (Step 58), one table grouped by type.
+  assert.equal(await page.getByTestId('nw-headline').textContent(), 'Net worth $860')
+  assert.match(await page.getByTestId('nw-have').textContent(), /^You have\$3,000/)
+  assert.match(await page.getByTestId('nw-owe').textContent(), /^You owe\$2,140cards and loans$/)
+  {
+    const table = await page.getByTestId('register').boundingBox()
+    const side = await page.getByTestId('networth-tab').boundingBox()
+    assert.ok(side.x > table.x + table.width - 1, 'net worth beside the accounts')
+  }
   assert.deepEqual(await page.locator('#accounts-cash, #accounts-cards, #accounts-investments, #accounts-loans').allTextContents(), [
     'Cash & savings · $1,500.00',
     'Credit cards · $140.00 owed',
@@ -4672,11 +4681,10 @@ await step('Other Financials (Step 57): linking the spreadsheet also read the ot
   await page.screenshot({ path: `${OUT}/80-accounts.png`, fullPage: true })
   await financeTab('Net worth', 'networth-tab')
   assert.equal(await page.getByTestId('stat-net-worth').textContent(), '-$1,000.00')
-  assert.equal(await page.getByTestId('stat-ratio').textContent(), 'Debt to assets125%')
+  assert.equal(await page.getByTestId('stat-ratio').textContent(), 'Debt to assets71%was 178% in Sep') // from the accounts; was, from the Net Worth Tracker
   // Step 59: "You own $X and owe $Y. The gap is your net worth", and the summary in plain English.
   assert.equal(await page.getByTestId('stat-assets').textContent(), '$4,000')
   assert.equal(await page.getByTestId('stat-liabilities').textContent(), '$5,000')
-  assert.equal(await page.getByTestId('ratio-was').textContent(), 'was 178% in Sep')
   assert.deepEqual(await page.getByTestId('networth-story').locator('p').allTextContents(), [
     'Your net worth is up $500 from Nov.',
     'What you own grew by $200 to $4,000, and what you owe came down by $300 to $5,000.',
@@ -5194,7 +5202,7 @@ await step('Accounts (Step 103): on App, add and change an account, check in eve
     await financeTab('Accounts', 'accounts-tab')
     await page.getByTestId('balances-bar').waitFor()
     // Add one.
-    await page.getByRole('button', { name: '＋ Add account' }).click()
+    await page.getByRole('button', { name: '＋ Account' }).click()
     let form = page.getByTestId('account-form')
     await form.getByPlaceholder('e.g. Checking').fill('Test Vault')
     await form.getByPlaceholder('e.g. Bank A').fill('Bank T')
@@ -5204,7 +5212,7 @@ await step('Accounts (Step 103): on App, add and change an account, check in eve
     let acct = (await budget()).accounts.list.find((a) => a.name === 'Test Vault')
     assert.deepEqual({ group: acct.group, balance: acct.balance, institution: acct.institution }, { group: 'cash', balance: 500, institution: 'Bank T' })
     // A name that's taken is refused.
-    await page.getByRole('button', { name: '＋ Add account' }).click()
+    await page.getByRole('button', { name: '＋ Account' }).click()
     await form.getByPlaceholder('e.g. Checking').fill('test vault')
     await form.getByRole('button', { name: 'Add account' }).click()
     await form.getByRole('alert').getByText(/already have an account/).waitFor()
@@ -7050,7 +7058,7 @@ await step('Wealth overview (Step 155 OV1): navy band, then Needs you · Coming 
   await nav('Wealth overview')
   await page.getByTestId('overview-band').waitFor()
   assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Where you stand')
-  assert.deepEqual(await page.locator('.section-tabs .section-tab').allTextContents(), ['Overview', 'Budget', 'Transactions', 'Bills', 'Paychecks', 'Card Guide', 'Calendar', 'Other Financials', 'Report'])
+  assert.deepEqual(await page.locator('.section-tabs .section-tab').allTextContents(), ['Overview', 'Budget', 'Transactions', 'Bills', 'Paychecks', 'Net worth', 'Card Guide', 'Calendar', 'Other Financials', 'Report'])
   const box = (name) => page.getByRole('region', { name, exact: true }).boundingBox()
   const band = await page.getByTestId('overview-band').boundingBox()
   const [needs, coming, flow, have, goals] = await Promise.all(['Needs you', 'Coming up', 'Cash flow', 'What you have and owe', 'Savings goals'].map(box))

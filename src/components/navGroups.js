@@ -21,6 +21,7 @@ export const GROUPS = [
       { id: 'transactions', label: 'Transactions', Icon: ChecklistIcon },
       { id: 'bills', label: 'Bills', Icon: ReceiptIcon },
       { id: 'paychecks', label: 'Paychecks', Icon: PaycheckIcon },
+      { id: 'networth', label: 'Net worth & accounts', Icon: TrendIcon }, // Step 160 (NW1)
       { id: 'whichcard', label: 'Card Guide', Icon: CardIcon },
       { id: 'fincal', label: 'Financial Calendar', Icon: MoneyCalendarIcon },
       { id: 'finance', label: 'Other Financials', Icon: TrendIcon },
