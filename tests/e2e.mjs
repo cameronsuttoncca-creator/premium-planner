@@ -1327,6 +1327,10 @@ await step('Home: rooms open their pages, and the next 7 days lists what is comi
   // Step 154.1: in a 1280 × 900 window Home fits without scrolling.
   await page.setViewportSize({ width: 1280, height: 900 })
   assert.ok(await page.locator('main').evaluate((m) => m.scrollHeight <= m.clientHeight + 2), 'Home fits one screen')
+  // Step 154.2: in a tall window Home stretches to the bottom, with no empty space under the week strip.
+  await page.setViewportSize({ width: 1440, height: 1150 })
+  const gap = await page.evaluate(() => document.querySelector('main').getBoundingClientRect().bottom - document.querySelector('.hr-week').getBoundingClientRect().bottom)
+  assert.ok(gap >= 0 && gap < 40, `space under the week strip: ${gap}px`)
   await deskAgain()
   await days.nth(1).locator('.hr-day-head').click()
   await page.locator('.section-tab.is-active', { hasText: /^Planner$/ }).waitFor()

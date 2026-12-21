@@ -32193,12 +32193,129 @@ button.hr-row-label:hover {
   .hr-grid {
     grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 0.85fr);
   }
-  .hr-line-link > span {
+  .hr-sub {
+    font-size: 12px;
+  }
+}
+/* Step 154.2: Home fills the whole window height. Rooms stretch to the bottom, and on taller
+   windows rows, text and the chart grow a little (sizes follow the window height, never
+   smaller than the 900 px layout). Long values such as a trip's next step wrap instead of
+   being cut off. */
+.hr-row.is-wrap {
+  align-items: flex-start;
+}
+.hr-row.is-wrap .hr-row-label {
+  flex: none;
+}
+.hr-row.is-wrap .hr-row-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: right;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 1200px) {
+  .home-rooms {
+    --hr-gap: clamp(10px, 1.55vh, 22px);
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100dvh - 60px - 24px);
+  }
+  .home-rooms > .hr-grid {
+    flex: 1;
+  }
+  .hr-head h1 {
+    font-size: clamp(28px, 3.8vh, 44px);
+  }
+  .hr-brief,
+  .hr-head-side .hr-notices .ld-balances {
+    font-size: clamp(13px, 1.45vh, 14px);
+  }
+  .hr-room {
+    padding: clamp(9px, 1.4vh, 20px) clamp(16px, 1.6vw, 24px) clamp(8px, 1.2vh, 16px);
+  }
+  .hr-room-body {
+    gap: clamp(5px, 0.8vh, 12px);
+  }
+  .hr-figure {
+    font-size: clamp(30px, 4vh, 50px);
+  }
+  .hr-spark {
+    height: clamp(36px, 5.8vh, 110px);
+  }
+  .hr-trio dd {
+    font-size: clamp(19px, 2.44vh, 30px);
+  }
+  .hr-headline {
+    font-size: clamp(21px, 2.78vh, 34px);
+  }
+  .hr-headline-rest {
+    font-size: clamp(18px, 2vh, 24px);
+  }
+  .hr-row {
+    min-height: clamp(21px, 2.88vh, 36px);
+    padding-top: clamp(1px, 0.33vh, 4px);
+    padding-bottom: clamp(1px, 0.33vh, 4px);
+    font-size: clamp(12.5px, 1.44vh, 13.5px);
+  }
+  .hr-part-title,
+  .hr-sub,
+  .hr-line-link,
+  .hr-muted,
+  .hr-empty {
+    font-size: clamp(12px, 1.34vh, 13px);
+  }
+  .hr-pages button {
+    font-size: clamp(11.5px, 1.28vh, 13px);
+  }
+  .hr-day-item,
+  .hr-day-head {
+    font-size: clamp(13px, 1.44vh, 14px);
+  }
+}
+@media (min-width: 1200px) {
+  [data-testid='life-reading'] > span {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .hr-sub {
-    font-size: 12px;
+}
+/* Shorter windows (like a laptop with the Dock showing): trim the fixed spacing too. */
+@media (min-width: 1200px) and (max-height: 880px) {
+  .hr-head {
+    margin-bottom: 6px;
+  }
+  .hr-date {
+    font-size: 10px;
+  }
+  .hr-pages {
+    gap: 0 9px;
+    margin-top: 5px;
+    padding-top: 5px;
+  }
+  .hr-pages button {
+    font-size: 11px;
+  }
+  .hr-row {
+    min-height: 20px;
+  }
+  .hr-part-title {
+    font-size: 11px;
+  }
+  .hr-room-head {
+    margin-bottom: 2px;
+  }
+  .hr-week {
+    padding-top: 7px;
+    padding-bottom: 7px;
+  }
+  .hr-days {
+    margin-top: 3px;
+  }
+  .hr-day-item {
+    line-height: 1.25;
+  }
+  .hr-trio {
+    margin: 0;
   }
 }

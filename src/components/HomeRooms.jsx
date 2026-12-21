@@ -4,6 +4,7 @@
 // Everything the old Home showed is still here: tasks to tick, habits with +1, projects, health,
 // important dates, travel, reading, learning and the notices (balances, year in review, card due).
 
+import { useEffect, useState } from 'react'
 import { formatLongDate, fromDateKey, greetingFor, todayKey } from '../lib/dates'
 import { formatTime } from '../lib/time'
 import { formatMoney } from '../lib/money'
@@ -13,8 +14,20 @@ import { nextSevenDays, savingsRoom, wealthRoom } from '../lib/homeRooms'
 import { deckStats } from '../lib/flashcards'
 import { ArrowIcon, CheckIcon, PlusIcon } from './Icons'
 
-// Step 154.1: the week strip shows up to 3 things a day, so Home fits one screen.
-const DAY_ITEMS = 3
+// Step 154.1/154.2: the week strip shows up to 3 things a day (2 on a short window), so Home fits one screen.
+const SHORT_WINDOW = '(max-height: 880px)'
+function useDayItems() {
+  const media = (q) => (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(q) : null)
+  const [short, setShort] = useState(() => Boolean(media(SHORT_WINDOW)?.matches))
+  useEffect(() => {
+    const query = media(SHORT_WINDOW)
+    if (!query) return undefined
+    const onChange = () => setShort(query.matches)
+    query.addEventListener?.('change', onChange)
+    return () => query.removeEventListener?.('change', onChange)
+  }, [])
+  return short ? 2 : 3
+}
 const MONTH_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const shortKey = (key) => `${MONTH_ABBR[Number(key.slice(5, 7)) - 1]} ${Number(key.slice(8, 10))}`
 const day = (key) => fromDateKey(key).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
@@ -55,7 +68,7 @@ function Part({ name, title = name, children }) {
   )
 }
 
-function Row({ label, value, tone, testId, onClick }) {
+function Row({ label, value, tone, testId, onClick, wrap = false }) {
   const inner = (
     <>
       <span className="hr-row-label">{label}</span>
@@ -63,7 +76,7 @@ function Row({ label, value, tone, testId, onClick }) {
     </>
   )
   return (
-    <li className="hr-row" data-testid={testId}>
+    <li className={`hr-row ${wrap ? 'is-wrap' : ''}`} data-testid={testId}>
       {onClick ? (
         <button type="button" className="hr-row-button" onClick={onClick}>
           {inner}
@@ -125,6 +138,7 @@ export function HomeRooms({
   onOpenDay,
   onGoToSettings,
 }) {
+  const DAY_ITEMS = useDayItems()
   const today = todayKey(now)
   const t = f.tasks
   const h = f.habits
@@ -431,7 +445,7 @@ export function HomeRooms({
                 <ul className="hr-list">
                   <Row label="When" value={<span data-testid="life-stat-trip">{tp.status.label}</span>} testId="life-travel-row" />
                   {tp.budget !== null && <Row label="Budget" value={`${whole(tp.planned)} of ${whole(tp.budget)}`} tone={tp.planned > tp.budget ? 'neg' : undefined} testId="life-travel-row" />}
-                  {tp.trip.nextStep && <Row label="Next step" value={tp.trip.nextStep} testId="life-travel-row" />}
+                  {tp.trip.nextStep && <Row label="Next step" value={tp.trip.nextStep} testId="life-travel-row" wrap />}
                   {tp.bucket.total > 0 && <Row label="Travel goals" value={`${tp.bucket.done} of ${tp.bucket.total} done`} testId="life-travel-row" />}
                 </ul>
               </>
@@ -477,6 +491,7 @@ export function HomeRooms({
                     label="Sleep last night"
                     value={`${hp.lastNight === null ? '—' : formatHours(hp.lastNight)}${hp.avgSleep !== null ? ` · 7-day average ${formatHours(hp.avgSleep)}` : ''}`}
                     testId="life-health-row"
+                    wrap
                   />
                   <Row label="Energy" value={hp.energy === null ? '—' : `${num(hp.energy)} of 10`} testId="life-health-row" />
                   <Row label="Weight" value={hp.weight === null ? '—' : `${num(hp.weight)} lb`} testId="life-health-row" />
