@@ -101,6 +101,10 @@ function normalizeTransaction(t) {
     // file) or 'bill' (a bill marked paid). Older ones are from the spreadsheet.
     id: typeof t.id === 'string' && t.id ? t.id : makeId(),
     origin: ORIGINS.includes(t.origin) ? t.origin : 'sheet',
+    // Step 180: the bank's own words (and day, when it's another one), and the bill payment a bank row stands for (only when there are any).
+    ...(typeof t.bankText === 'string' && t.bankText ? { bankText: t.bankText.slice(0, 120) } : {}),
+    ...(t.bankText && isValidDateKey(t.bankDate) && t.bankDate !== t.date ? { bankDate: t.bankDate } : {}),
+    ...(typeof t.billPayment === 'string' && t.billPayment ? { billPayment: t.billPayment } : {}),
   }
 }
 

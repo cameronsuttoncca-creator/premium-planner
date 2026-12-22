@@ -11,6 +11,7 @@
 
 import { makeId } from './tasks'
 import { daysBetween } from './dates'
+import { liveNetWorth } from './accountsApp'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const cents = (n) => Math.round(n * 100) / 100
@@ -290,14 +291,38 @@ export function setDebtDetails(budget, accountId, fields, today) {
   return withPlans(budget, { ...plans, debt: { ...plans.debt, details: { ...plans.debt.details, [accountId]: { ...plans.debt.details[accountId], ...fields } } } })
 }
 
-/** Each loan account's balance follows the debts from the same lender (e.g. the Nelnet groups add up to "Nelnet Student Loans"). */
+/**
+ * Each loan account's balance follows the debts it stands for (e.g. the Nelnet groups add up to
+ * "Nelnet Student Loans"). Step 180: a lender can hold several accounts (an auto loan and a mortgage),
+ * so then each debt goes to the one account whose name fits it best. If that isn't clear, those
+ * accounts keep the balances you gave them.
+ */
 function syncLoanAccounts(budget, loans) {
   if (!budget.accounts?.list) return budget
+  const accounts = budget.accounts.list.filter((a) => !a.closed && a.group === 'loans')
+  const sums = new Map()
+  const unclear = new Set()
+  for (const l of loans) {
+    if (!l.lender) continue
+    const lender = lower(l.lender)
+    const fits = accounts.filter((a) => lower(a.name).includes(lender) || lower(a.institution) === lender)
+    if (!fits.length) continue
+    let mine = fits[0]
+    if (fits.length > 1) {
+      const plain = new Set([...lender.split(/\W+/), 'loan', 'loans', ''])
+      const words = lower(`${l.name} ${l.type ?? ''}`).split(/\W+/).filter((w) => !plain.has(w))
+      const scored = fits.map((a) => ({ a, n: lower(a.name) === lower(l.name) ? 100 : lower(a.name).split(/\W+/).filter((w) => words.includes(w)).length })).sort((x, y) => y.n - x.n)
+      if (!scored[0].n || scored[0].n === scored[1].n) {
+        fits.forEach((a) => unclear.add(a))
+        continue
+      }
+      mine = scored[0].a
+    }
+    sums.set(mine, (sums.get(mine) ?? 0) + l.balance)
+  }
   const list = budget.accounts.list.map((a) => {
-    if (a.closed || a.group !== 'loans') return a
-    const mine = loans.filter((l) => l.lender && (lower(a.name).includes(lower(l.lender)) || lower(a.institution) === lower(l.lender)))
-    if (!mine.length) return a
-    const total = cents(mine.reduce((n, l) => n + l.balance, 0))
+    if (!sums.has(a) || unclear.has(a)) return a
+    const total = cents(sums.get(a))
     return { ...a, balance: (a.balance ?? 0) < 0 ? -total : total }
   })
   return { ...budget, accounts: { ...budget.accounts, list } }
@@ -615,6 +640,7 @@ export function appMoneyView(budget, today) {
   return {
     ...b,
     accounts: { ...b.accounts, cardOfMonth: overview.cardOfMonth },
+    netWorth: liveNetWorth(b, today),
     goals: goalsFrom(b, plans, today),
     debt: debtFrom(b, plans, today),
     investments: investmentsFrom(b, plans),

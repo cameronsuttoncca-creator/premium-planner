@@ -36,6 +36,7 @@ import { isValidDateKey } from '../lib/dates'
 import { createHabit, logHabit as logHabitOn, moveHabit as moveHabitIn, normalizeHabit } from '../lib/habits'
 import * as budgetRules from '../lib/budget'
 import * as txRules from '../lib/transactions'
+import * as bankRules from '../lib/bankImport'
 import * as spendRules from '../lib/tripSpending'
 import * as accountRules from '../lib/accountsApp'
 import * as planRules from '../lib/moneyPlans'
@@ -236,10 +237,8 @@ export function usePlannerData() {
       const payment = paid.payments.length > bill.payments.length ? paid.payments.at(-1) : null
       if (d.settings.moneySource !== 'app' || !payment) return next
       const category = d.budget.categories.find((c) => c.id === bill.budgetCategory)?.name ?? ''
-      const t = txRules.billTransaction(bill, payment, category)
-      // Never two transactions for one payment.
-      if (t && d.budget.transactions.some((x) => x.id === t.id)) return next
-      return t ? { ...next, budget: { ...d.budget, transactions: [...d.budget.transactions, t] } } : next
+      // Never two transactions for one payment (Step 180: also when a bank file brought it in first).
+      return { ...next, budget: bankRules.addBillPayment(d.budget, bill, payment, category) }
     })
   }, [])
   const undoBillPayment = useCallback((id) => {
@@ -247,11 +246,10 @@ export function usePlannerData() {
       const bill = d.bills.find((b) => b.id === id)
       const last = bill?.payments.at(-1)
       if (!last) return d
-      const txId = txRules.billTxId(last.id)
       return {
         ...d,
         bills: d.bills.map((b) => (b.id === id ? billRules.undoLastPayment(b) : b)),
-        budget: { ...d.budget, transactions: d.budget.transactions.filter((t) => t.id !== txId) },
+        budget: bankRules.undoBillPayment(d.budget, last.id),
       }
     })
   }, [])
@@ -753,7 +751,7 @@ export function usePlannerData() {
   )
   const deleteTransaction = useCallback((id) => updateBudget((b) => txRules.deleteTransaction(b, id)), [updateBudget])
   const addBankTransactions = useCallback(
-    (fresh, layoutKey, layout) => updateBudget((b) => txRules.addBankTransactions(b, fresh, layoutKey, layout)),
+    (plan, layoutKey, layout) => updateBudget((b) => bankRules.addBankTransactions(b, plan, layoutKey, layout)),
     [updateBudget],
   )
 

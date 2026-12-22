@@ -23,11 +23,11 @@ import {
   guessCategory,
   headerKey,
   needsCategory,
-  planBankImport,
   readBankRows,
   pressKey,
   readCsv,
 } from "../lib/transactions";
+import { planBankImport } from "../lib/bankImport";
 import { useNarrowScreen } from "../hooks/useNarrowScreen";
 import { Modal } from "./Modal";
 import { tripOf } from "../lib/tripSpending";
@@ -615,6 +615,14 @@ function BankImport({ budget, onAdd, onClose }) {
   const [layout, setLayout] = useState({ name: "", account: "", flip: false });
   const [remembered, setRemembered] = useState(false);
   const [error, setError] = useState("");
+  // Step 180: rows you said are not a move or a bill payment (their place in the file).
+  const [ordinary, setOrdinary] = useState(() => new Set());
+  const toggle = (row) =>
+    setOrdinary((was) => {
+      const next = new Set(was);
+      if (!next.delete(row)) next.add(row);
+      return next;
+    });
 
   const pick = async (e) => {
     const f = e.target.files?.[0];
@@ -653,6 +661,7 @@ function BankImport({ budget, onAdd, onClose }) {
         : { name: "", account: "", flip: false },
     );
     setRemembered(Boolean(saved));
+    setOrdinary(new Set());
   };
 
   const read = useMemo(() => {
@@ -669,9 +678,40 @@ function BankImport({ budget, onAdd, onClose }) {
     });
   }, [file, map, layout.account, layout.flip]);
   const plan = useMemo(
-    () => (read ? planBankImport(budget, read.transactions) : null),
-    [budget, read],
+    () =>
+      read ? planBankImport(budget, read.transactions, ordinary) : null,
+    [budget, read, ordinary],
   );
+  // Unticked rows stay in the list, so they can be ticked again.
+  const matches = useMemo(() => {
+    if (!read || !plan) return [];
+    const rows = [
+      ...plan.links.map((l) => ({
+        row: l.row,
+        t: l.t,
+        on: true,
+        text: `Your payment of ${l.name} on ${dayLabel(l.date)}: won't be added again`,
+      })),
+      ...plan.moves.map((m) => ({
+        row: m.row,
+        t: m.t,
+        on: true,
+        text: m.other
+          ? `Moved ${m.t.amount < 0 ? "to" : "from"} ${m.other}: not income or spending`
+          : "Moved between your accounts: not income or spending",
+      })),
+      ...[...ordinary].map((row) => ({
+        row,
+        t: read.transactions[row],
+        on: false,
+        text:
+          read.transactions[row]?.amount > 0
+            ? "Added as income"
+            : "Added as spending",
+      })),
+    ];
+    return rows.filter((m) => m.t).sort((a, b) => a.row - b.row);
+  }, [read, plan, ordinary]);
 
   const column = (label, key, { allowNone = false } = {}) => (
     <label className="bank-col">
@@ -837,12 +877,43 @@ function BankImport({ budget, onAdd, onClose }) {
                 </li>
               )}
             </ul>
+            {matches.length > 0 && (
+              <div className="bank-matches" data-testid="bank-matches">
+                <h4>Check these</h4>
+                <p className="field-hint">
+                  Untick a row if it isn&apos;t a match, and it counts as
+                  ordinary spending or income.
+                </p>
+                <ul>
+                  {matches.map((m) => (
+                    <li key={m.row}>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={m.on}
+                          onChange={() => toggle(m.row)}
+                        />
+                        <span className="bank-match-what">
+                          <b>{m.t.description || "No description"}</b>
+                          <small>
+                            {dayLabel(m.t.date)} · {m.text}
+                          </small>
+                        </span>
+                        <span className="bank-match-amount">
+                          {signed(m.t.amount)}
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <button
               type="button"
               className="button button-primary phone-wide-button"
-              disabled={plan.fresh.length === 0}
+              disabled={plan.fresh.length + plan.links.length === 0}
               onClick={() =>
-                onAdd(plan.fresh, file.key, {
+                onAdd(plan, file.key, {
                   ...map,
                   name: layout.name.trim(),
                   account: layout.account.trim(),
@@ -852,7 +923,9 @@ function BankImport({ budget, onAdd, onClose }) {
             >
               {plan.fresh.length
                 ? `Add ${plan.fresh.length} ${plan.fresh.length === 1 ? "transaction" : "transactions"}`
-                : "Nothing new to add"}
+                : plan.links.length
+                  ? `Link ${plan.links.length} bill ${plan.links.length === 1 ? "payment" : "payments"}`
+                  : "Nothing new to add"}
             </button>
           </section>
         )}
@@ -1403,12 +1476,14 @@ export function TransactionsView({
         <BankImport
           budget={budget}
           onClose={() => setImporting(false)}
-          onAdd={(fresh, key, layout) => {
-            actions.addBank(fresh, key, layout);
+          onAdd={(plan, key, layout) => {
+            const added = plan.fresh.length;
+            const linked = plan.links.length;
+            actions.addBank(plan, key, layout);
             setImporting(false);
             setSpan("all");
             setAdded(
-              `Added ${fresh.length} ${fresh.length === 1 ? "transaction" : "transactions"} from ${layout.name || "your bank file"}.`,
+              `Added ${added} ${added === 1 ? "transaction" : "transactions"} from ${layout.name || "your bank file"}.${linked ? ` Linked ${linked} bill ${linked === 1 ? "payment" : "payments"}.` : ""}`,
             );
           }}
         />

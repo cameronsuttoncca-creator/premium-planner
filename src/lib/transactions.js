@@ -74,6 +74,20 @@ export function makeTransaction(fields, origin = 'manual') {
   }
 }
 
+/** Step 180: changing a transaction keeps what links it to a bank file or a bill payment. */
+function keepLinks(before, after) {
+  const old = new Map(before.transactions.filter((t) => t.bankText || t.billPayment).map((t) => [t.id, t]))
+  if (!old.size) return after
+  return {
+    ...after,
+    transactions: after.transactions.map((t) => {
+      const was = old.get(t.id)
+      if (!was || was === t) return t
+      return { ...t, ...(was.bankText ? { bankText: was.bankText, bankDate: was.bankDate || was.date } : {}), ...(was.billPayment ? { billPayment: was.billPayment } : {}) }
+    }),
+  }
+}
+
 // The phone's number pad.
 /** Typing on the keypad: at most 2 numbers after the point and 7 before it. */
 export function pressKey(text, key) {
@@ -125,7 +139,9 @@ export function addTransaction(budget, fields) {
 }
 
 /** Change one transaction (it keeps its id and where it came from). A linked move changes both rows. */
-export function editTransaction(budget, id, fields) {
+export const editTransaction = (budget, id, fields) => keepLinks(budget, changeTransaction(budget, id, fields))
+
+function changeTransaction(budget, id, fields) {
   const t = budget.transactions.find((x) => x.id === id)
   if (t?.pairId) {
     const [a, b] = pairOf(budget, t)
@@ -326,44 +342,6 @@ export function readBankRows(rows, headerAt, map, { account = '', flip = false }
 
 /** Parse CSV text into rows (re-exported for the import screen). */
 export const readCsv = (text) => parseCsv(String(text ?? ''))
-
-const dupKey = (t) => `${t.date}|${Math.round(t.amount * 100)}|${placeKey(t.description)}`
-
-/**
- * What adding a bank file would do: skip ones already in the app (same day, amount and place),
- * guess categories from past transactions.
- * Returns { fresh (with guesses filled in), already, guessed, missing }.
- */
-export function planBankImport(budget, incoming) {
-  const have = new Map()
-  for (const t of budget.transactions) have.set(dupKey(t), (have.get(dupKey(t)) ?? 0) + 1)
-  const fresh = []
-  let already = 0
-  let guessed = 0
-  for (const t of incoming) {
-    const k = dupKey(t)
-    if (have.get(k)) {
-      have.set(k, have.get(k) - 1)
-      already++
-      continue
-    }
-    // Batch 1 (item 14): store rules are retired; the last time you used the place fills it.
-    const g = t.amount < 0 ? guessCategory(budget.transactions, t.description) : null
-    if (g) guessed++
-    fresh.push({ ...t, category: g?.category ?? (t.amount > 0 ? 'Income' : '') })
-  }
-  return { fresh, already, guessed, missing: needsCategory(fresh).length }
-}
-
-/** Add a bank file's new transactions and remember its layout. */
-export function addBankTransactions(budget, fresh, layoutKey, layout) {
-  const added = fresh.map((t) => ({ ...t, id: makeId(), origin: 'bank' }))
-  return {
-    ...budget,
-    transactions: [...budget.transactions, ...added],
-    bankMaps: layoutKey ? { ...budget.bankMaps, [layoutKey]: layout } : budget.bankMaps,
-  }
-}
 
 // ---------- Step 157 (TR1): the side panel ----------
 

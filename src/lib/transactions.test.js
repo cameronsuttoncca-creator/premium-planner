@@ -4,7 +4,6 @@ import {
   monthFigures,
   topPlaces,
   accountChoices,
-  addBankTransactions,
   addTransaction,
   flowTotals,
   isMoneyBack,
@@ -20,10 +19,10 @@ import {
   headerKey,
   needsCategory,
   placeKey,
-  planBankImport,
   readBankRows,
   readCsv,
 } from './transactions'
+import { addBankTransactions, planBankImport } from './bankImport'
 
 const tx = (date, description, amount, category = 'Groceries', extra = {}) => ({ date, description, amount, category, type: amount > 0 ? 'income' : 'expense', account: 'Card A', notes: '', ...extra })
 const withTx = (list) => normalizeBudget({ ...emptyBudget(), transactions: list })
@@ -118,7 +117,7 @@ describe('bank files', () => {
     expect(plan.fresh.map((t) => t.category)).toEqual(['Income', 'Dining'])
     expect(plan.guessed).toBe(1)
     expect(plan.missing).toBe(0)
-    const after = addBankTransactions(b, plan.fresh, 'k', { name: 'Bank A', date: 0, amount: 2, out: -1, in: -1, description: 1, account: 'Checking' })
+    const after = addBankTransactions(b, plan, 'k', { name: 'Bank A', date: 0, amount: 2, out: -1, in: -1, description: 1, account: 'Checking' })
     expect(after.transactions).toHaveLength(4)
     expect(after.transactions.at(-1).origin).toBe('bank')
     expect(normalizeBudget(after).bankMaps.k.name).toBe('Bank A')

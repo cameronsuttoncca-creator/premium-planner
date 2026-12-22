@@ -17,7 +17,7 @@ import {
   setCardRewards,
   rewardsShown,
 } from './moneyPlans'
-import { normalizeBudget } from './budget'
+import { emptyBudget, normalizeBudget } from './budget'
 
 const TODAY = '2026-12-14'
 const acct = (id, name, group, balance, extra = {}) => ({ id, name, group, balance, institution: 'Test Bank', type: group, updatedOn: TODAY, closed: false, ...extra })
@@ -217,5 +217,24 @@ describe('card rewards typed by hand (Batch 2)', () => {
     expect([pts.balance, pts.value]).toEqual(['12,000', 120])
     expect(rewardsShown(null, { balance: '900' }, 'Test Card')).toEqual({ balance: '900' })
     expect(normalizeMoneyPlans(setCardRewards(typed, 'Test Card', null, TODAY).moneyPlans).rewards).toEqual({})
+  })
+})
+
+describe('several loans at one lender (Step 180)', () => {
+  const at = (...names) =>
+    normalizeBudget({ ...emptyBudget(), accounts: { totals: [], cardOfMonth: null, list: names.map((name, i) => ({ id: `a${i}`, name, institution: 'Test Bank', group: 'loans', balance: [8000, 200000][i] })) } })
+  const loan = (b, name, balance) => saveLoan(b, null, { name, lender: 'Test Bank', balance, apr: 5, minimum: 50 }, '2026-12-14').budget
+  const balances = (b) => b.accounts.list.map((a) => a.balance)
+  const none = (b) => ({ ...b, moneyPlans: { ...b.moneyPlans, debt: { ...b.moneyPlans?.debt, loans: [] } } })
+
+  it('each account follows its own loan, never the lender total', () => {
+    let b = none(at('Test Bank Auto Loan', 'Test Bank Mortgage'))
+    b = loan(b, 'Auto', 7500)
+    b = loan(b, 'Mortgage', 199000)
+    expect(balances(b)).toEqual([7500, 199000])
+  })
+  it("keeps the balances when it isn't clear which account a loan is", () => {
+    const b = loan(none(at('Test Bank Auto Loan', 'Test Bank Mortgage')), 'Boat', 3000)
+    expect(balances(b)).toEqual([8000, 200000])
   })
 })
