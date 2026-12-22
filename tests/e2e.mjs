@@ -10,12 +10,16 @@ import assert from 'node:assert/strict'
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright')
 
-const PORT = 4179
+const PORT = Number(process.env.E2E_PORT) || 4179
+const DIST = process.env.E2E_DIST || 'dist' // parts that run at the same time each use their own copy
+// E2E_PART="1-80,233-248" runs only those steps (tests/e2e-parts.mjs runs all the parts side by side).
+const PART = (process.env.E2E_PART || '1-9999').split(',').map((r) => r.split('-').map(Number))
+let stepNumber = 0
 const URL = `http://localhost:${PORT}/`
 const OUT = process.env.SCREENSHOT_DIR || 'test-results'
 mkdirSync(OUT, { recursive: true })
 
-const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'pipe' })
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--outDir', DIST, '--port', String(PORT), '--strictPort'], { stdio: 'pipe' })
 await new Promise((resolve, reject) => {
   server.stdout.on('data', (d) => d.toString().includes(String(PORT)) && resolve())
   server.on('exit', () => reject(new Error('preview server failed')))
@@ -32,6 +36,8 @@ const plus = (n) => {
 
 const results = []
 async function step(name, fn) {
+  stepNumber += 1
+  if (!PART.some(([from, to]) => stepNumber >= from && stepNumber <= to) && !name.startsWith('No errors in')) return
   let timer
   try {
     await Promise.race([
@@ -703,8 +709,8 @@ await step('Projects: create a project (name required, no duplicates)', async ()
   await page.screenshot({ path: `${OUT}/15-new-project-form.png` })
   await page.getByRole('button', { name: 'Create project' }).click()
   await page.getByRole('heading', { level: 1, name: 'Organize garage' }).waitFor()
-  assert.match(await page.locator('.view-header').textContent(), /Clear out and add shelves/)
-  assert.match(await page.locator('.view-header').textContent(), /30 days left/)
+  assert.match(await page.locator('.project-view .nw-head').textContent(), /Clear out and add shelves/)
+  assert.match(await page.getByTestId('stat-project-target').textContent(), /30 days left/)
 })
 
 await step('Projects: Add task from the project page joins that project', async () => {
@@ -712,12 +718,11 @@ await step('Projects: Add task from the project page joins that project', async 
   assert.equal(await page.getByLabel('Project', { exact: true }).inputValue() !== '', true)
   await page.getByPlaceholder('What needs to get done?').fill('Buy shelves')
   await page.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
-  assert.match(await section('No due date').textContent(), /Buy shelves/)
+  assert.match(await page.getByTestId('project-group-nodate').textContent(), /No date1.*Buy shelves/)
   assert.doesNotMatch(await taskByTitle('Buy shelves').textContent(), /Organize garage/, 'no project tag on its own page')
-  assert.equal(await page.getByTestId('stat-project-done').locator('.dash-hero-value').textContent(), '0 of 1')
-  assert.equal(await page.getByTestId('stat-project-open').locator('dd').textContent(), '1')
-  assert.equal(await page.getByTestId('stat-project-target').locator('.dash-hero-value').textContent(), '30 days left')
-  assert.equal(await page.locator('.progress-card').count(), 0, 'the old progress bar is phone-only')
+  assert.equal(await page.getByTestId('stat-project-done').locator('b').textContent(), '0 of 1')
+  assert.match(await page.getByTestId('stat-project-next').textContent(), /No date.*Buy shelves/)
+  assert.match(await page.getByTestId('project-pace').textContent(), /1 task left and 30 days to go: about 1 every 4 weeks\. You haven't finished any.*behind pace/)
   assert.match(await projectNav('Organize garage').textContent(), /1/)
 })
 
@@ -737,12 +742,15 @@ await step('Projects: completing a task updates progress', async () => {
   await openPlannerMenu()
   await projectNav('Organize garage').click()
   await page.getByRole('button', { name: 'Mark "Buy shelves" as done' }).click()
-  assert.equal(await page.getByTestId('stat-project-done').locator('.dash-hero-value').textContent(), '1 of 1')
-  assert.match(await section('Completed').textContent(), /Buy shelves/)
+  assert.equal(await page.getByTestId('stat-project-done').locator('b').textContent(), '1 of 1')
+  assert.match(await page.getByTestId('project-pace').textContent(), /Every task is done/)
+  assert.equal(await taskByTitle('Buy shelves').count(), 0, 'finished tasks are folded away')
+  await page.getByRole('button', { name: /Show 1 finished task/ }).click()
+  await taskByTitle('Buy shelves').waitFor()
   await page.screenshot({ path: `${OUT}/17-project-page.png` })
   await page.setViewportSize({ width: 1600, height: 900 })
-  const side = await page.getByTestId('project-progress-card').boundingBox()
-  const lists = await page.locator('.project-view .budget-main').boundingBox()
+  const side = await page.getByTestId('project-pace').boundingBox()
+  const lists = await page.getByTestId('project-tasks').boundingBox()
   assert.ok(side.x >= lists.x + lists.width, 'cards beside the lists at 1600px')
   await page.screenshot({ path: `${OUT}/97-project-wide.png` })
   await page.setViewportSize({ width: 1280, height: 820 })
@@ -757,7 +765,7 @@ await step('Projects: edit project name', async () => {
 })
 
 await step('Projects: mark complete hides it; "Show completed projects" reveals it; reopen', async () => {
-  await page.getByRole('button', { name: 'Mark project complete' }).click()
+  await page.getByRole('button', { name: 'Mark finished' }).click()
   assert.equal(await projectNav('Garage cleanup').count(), 0)
   await openPlannerMenu()
   await page.getByRole('button', { name: /Show completed projects \(1\)/ }).click()
@@ -767,15 +775,51 @@ await step('Projects: mark complete hides it; "Show completed projects" reveals 
   assert.equal(await projectNav('Garage cleanup').count(), 1)
 })
 
+await step('Projects (Step 177): one page lists every project, opens one, dates a task, and folds finished ones', async () => {
+  await goTo('Projects')
+  assert.equal(await page.getByTestId('projects-headline').textContent(), '3 projects on the go')
+  assert.match(await page.locator('.section-tab.is-active').textContent(), /^Projects$/)
+  const rows = page.getByTestId('project-row')
+  assert.equal(await rows.count(), 3)
+  assert.match(await rows.first().textContent(), /Garage cleanup.*1 of 1 done.*All done.*30 days left/, 'the one with a target date is first')
+  assert.match(await rows.filter({ hasText: 'Air Force Preparation' }).textContent(), /0 of 1 done.*Run 2 miles.*no target/)
+  await page.screenshot({ path: `${OUT}/177-projects.png` })
+  // The next task opens its form; the project name opens the project, still under the Projects tab.
+  await rows.filter({ hasText: 'Air Force Preparation' }).locator('.pj-next').click()
+  await page.getByRole('dialog').waitFor()
+  await page.keyboard.press('Escape')
+  await rows.first().locator('.pj-name').click()
+  await page.getByRole('heading', { level: 1, name: 'Garage cleanup' }).waitFor()
+  assert.match(await page.locator('.section-tab.is-active').textContent(), /^Projects$/)
+  assert.match(await page.getByTestId('project-others').textContent(), /Air Force Preparation0 of 1.*Personal Finances/)
+  // A task with no date gets one right in the list, and can be taken off again by undoing it.
+  await page.getByRole('button', { name: /Show 1 finished task/ }).click()
+  await page.getByRole('button', { name: 'Mark "Buy shelves" as not done' }).click()
+  await page.getByRole('button', { name: 'Add a date to Buy shelves' }).click()
+  await page.getByLabel('Date for Buy shelves').fill(plus(40))
+  await page.getByTestId('project-group-later').getByText('Buy shelves').waitFor()
+  await page.getByRole('button', { name: 'Mark "Buy shelves" as done' }).click()
+  // Finished projects fold away on the page and can be opened again.
+  await page.getByRole('button', { name: 'Mark finished' }).click()
+  await page.getByRole('button', { name: '‹ All projects' }).click()
+  assert.equal(await page.getByTestId('projects-headline').textContent(), '2 projects on the go')
+  await page.getByRole('button', { name: /Finished projects \(1\)/ }).click()
+  await page.getByTestId('project-finished').filter({ hasText: 'Garage cleanup' }).click()
+  await page.getByRole('button', { name: 'Reopen project' }).click()
+  await page.getByRole('button', { name: 'Mark finished' }).waitFor()
+})
+
 await step('Projects: deleting asks first and keeps its tasks', async () => {
+  await page.getByRole('button', { name: 'Edit project' }).click() // Step 177: Delete is inside Edit
   await page.getByRole('button', { name: 'Delete project' }).click()
   await page.getByText('"Garage cleanup" will be deleted. Its 1 task will be kept and moved to "No project".').waitFor()
   await page.getByRole('button', { name: 'Cancel' }).click()
   assert.equal(await projectNav('Garage cleanup').count(), 1)
+  await page.getByRole('button', { name: 'Edit project' }).click()
   await page.getByRole('button', { name: 'Delete project' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete project' }).click()
+  await page.getByTestId('projects-headline').waitFor() // back on the page with every project
   assert.equal(await projectNav('Garage cleanup').count(), 0)
-  await page.getByTestId('life-hero').waitFor() // back on the Dashboard
   await goTo('Completed')
   assert.equal(await taskByTitle('Buy shelves').count(), 1)
   assert.doesNotMatch(await taskByTitle('Buy shelves').textContent(), /Garage/)
@@ -872,7 +916,7 @@ await step('Settings: Look switches between Navy & gold and Midnight Gold, and i
   const saved = await page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).settings.look)
   assert.equal(saved, 'navy', 'saved with your data')
   // Step 176: on every main page, words stand out from what is behind them in the dark look.
-  for (const name of ['Home', 'Today', 'Upcoming', 'Planner', 'Habits', 'Notes', 'Budget', 'Transactions', 'Bills', 'Paychecks', 'Net worth', 'Savings', 'Debt', 'Card Guide', 'Calendar', 'Report', 'Travel', 'Bucket List', 'Books', 'Recipes', 'Health', 'Year in review', 'Learning']) {
+  for (const name of ['Home', 'Today', 'Upcoming', 'Planner', 'Projects', 'Habits', 'Notes', 'Budget', 'Transactions', 'Bills', 'Paychecks', 'Net worth', 'Savings', 'Debt', 'Card Guide', 'Calendar', 'Report', 'Travel', 'Bucket List', 'Books', 'Recipes', 'Health', 'Year in review', 'Learning']) {
     await goTo(name)
     assert.deepEqual(await page.evaluate(faintWords), [], `faint words on ${name}`)
   }
@@ -6615,7 +6659,7 @@ await step('Install: when Chrome offers it, an "Install app" button shows; after
 await step('Install: a newly published version waits, shows "Reload", and switches when pressed', async () => {
   // Pretend a new version was published: change the version inside the built helper file
   // (same length, so the test server keeps serving it correctly), then put it back at the end.
-  const swFile = 'dist/sw.js'
+  const swFile = `${DIST}/sw.js`
   const original = readFileSync(swFile, 'utf8')
   writeFileSync(swFile, original.replace(/const VERSION = '(\w+)'/, (_, v) => `const VERSION = '${'f'.repeat(v.length)}'`))
   // The new file stays in place until the end, so the check after Reload finds nothing newer.
@@ -6703,6 +6747,13 @@ await step('Phone: the Planner, Money and Life hubs list every page; projects ar
   await mobile.screenshot({ path: `${OUT}/70-phone-hub-life.png` })
   const h = await mobile.locator('.hub').evaluate((el) => el.getBoundingClientRect().bottom)
   assert.ok(h < 844 - 60, `the Life hub fits on one screen (ends at ${h})`)
+  await tab('Planner').click()
+  // Step 177: "All projects" opens the page with every project; tapping one opens it.
+  await mobile.getByRole('button', { name: /All projects/ }).click()
+  assert.match(await mobile.getByTestId('project-row').textContent(), /Garden project.*no target.*0 of 1 done.*Buy seeds/)
+  await mobile.screenshot({ path: `${OUT}/177-projects-phone.png` })
+  await mobile.getByTestId('project-row').getByRole('button').click()
+  await mobile.getByRole('button', { name: '‹ All projects' }).waitFor()
   await tab('Planner').click()
   await mobile.locator('.hub-row', { hasText: 'Garden project' }).click()
   await mobile.getByRole('heading', { name: 'Garden project', level: 1 }).waitFor()

@@ -37,6 +37,7 @@ export const GROUPS = [
       { id: 'today', label: 'Today', Icon: SunIcon },
       { id: 'upcoming', label: 'Upcoming', Icon: CalendarIcon },
       { id: 'planner', label: 'Planner', Icon: GridIcon },
+      { id: 'projects', label: 'Projects', Icon: FlagIcon }, // Step 177 (PJ1)
       { id: 'habits', label: 'Habits & Routines', Icon: TargetIcon },
       { id: 'dates', label: 'Important Dates', Icon: StarDateIcon },
       { id: 'completed', label: 'Completed', Icon: ArchiveIcon },

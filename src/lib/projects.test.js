@@ -1,7 +1,7 @@
 // Automatic checks for projects and the data upgrade. Run with: npm test
 
 import { describe, expect, it } from 'vitest'
-import { countOpenInProject, createProject, getProjectGroups, normalizeProject, projectProgress, splitProjects } from './projects'
+import { countOpenInProject, createProject, getProjectGroups, nextInProject, normalizeProject, projectOpenGroups, projectPace, projectProgress, projectsOverview, splitProjects } from './projects'
 import { createTask } from './tasks'
 import { SCHEMA_VERSION, STORAGE_KEY, emptyData, loadData, normalizeData, parseBackupText, toBackupText } from './storage'
 
@@ -109,5 +109,59 @@ describe('projects', () => {
   it('new tasks remember their project', () => {
     expect(createTask({ title: 'x', projectId: 'proj-air-force' }).projectId).toBe('proj-air-force')
     expect(createTask({ title: 'x', projectId: '' }).projectId).toBeNull()
+  })
+})
+
+describe('the Projects page (Step 177)', () => {
+  const at = (key) => `${key}T12:00:00`
+  const proj = (id, o = {}) => ({ id, name: id, color: '#7db8ff', description: '', targetDate: null, completed: false, completedAt: null, ...o })
+  const tasks = [
+    task({ id: 'late', projectId: 'p', dueDate: '2026-12-01' }),
+    task({ id: 'soon', projectId: 'p', dueDate: '2026-12-05' }),
+    task({ id: 'later', projectId: 'p', dueDate: '2027-01-09' }),
+    task({ id: 'none', projectId: 'p' }),
+    task({ id: 'd1', projectId: 'p', completed: true, completedAt: at('2026-12-02') }),
+    task({ id: 'd2', projectId: 'p', completed: true, completedAt: at('2026-11-01') }),
+    task({ id: 'other', projectId: 'q', dueDate: TODAY }),
+  ]
+
+  it('groups open tasks by how soon they are, leaving out empty groups and other projects', () => {
+    expect(projectOpenGroups(tasks, 'p', TODAY).map((g) => [g.label, g.tasks.map((t) => t.id)])).toEqual([
+      ['Late', ['late']],
+      ['This week', ['soon']],
+      ['Later', ['later']],
+      ['No date', ['none']],
+    ])
+  })
+
+  it('picks the next task: soonest ahead, then late, then undated; waiting ones last', () => {
+    expect(nextInProject(tasks, 'p', TODAY).id).toBe('soon')
+    expect(nextInProject([tasks[0], tasks[3]], 'p', TODAY).id).toBe('late')
+    expect(nextInProject([{ ...tasks[1], status: 'waiting' }, tasks[3]], 'p', TODAY).id).toBe('none')
+    expect(nextInProject([tasks[4]], 'p', TODAY)).toBe(null)
+  })
+
+  it('lists active projects by target date and counts only their tasks', () => {
+    const o = projectsOverview(
+      [proj('q'), proj('p', { targetDate: '2027-01-21' }), proj('past', { targetDate: '2026-11-30' }), proj('x', { completed: true, completedAt: at('2026-03-30') }), proj('y', { completed: true, completedAt: at('2025-03-30') })],
+      tasks,
+      TODAY,
+    )
+    expect(o.rows.map((r) => r.project.id)).toEqual(['past', 'p', 'q'])
+    expect([o.done, o.total, o.late, o.lateIn]).toEqual([2, 7, 1, ['p']])
+    expect(o.nextFinish.project.id).toBe('p')
+    expect(o.finished.map((r) => r.project.id)).toEqual(['x', 'y'])
+    expect(o.finishedThisYear).toHaveLength(1)
+  })
+
+  it('works out whether the pace reaches the target date', () => {
+    const pace = (o, list = tasks) => projectPace(proj('p', o), list, TODAY)
+    expect(pace({ targetDate: '2027-03-31' })).toMatchObject({ state: 'ontrack', open: 4, recent: 1 }) // 4 tasks in 17 weeks, 1 done in 2 weeks
+    expect(pace({ targetDate: '2026-12-10' })).toMatchObject({ state: 'behind', perWeek: 4 })
+    expect(pace({ targetDate: '2026-12-01' })).toMatchObject({ state: 'past', daysLeft: -2 })
+    expect(pace({}).state).toBe('nodate')
+    expect(pace({ targetDate: '2026-12-10' }, [tasks[4]]).state).toBe('ready')
+    expect(pace({}, []).state).toBe('empty')
+    expect(pace({ completed: true }).state).toBe('done')
   })
 })

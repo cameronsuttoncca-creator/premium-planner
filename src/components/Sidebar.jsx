@@ -215,17 +215,14 @@ export function SectionTabs({ view, onSelect }) {
   return (
     <nav className="section-tabs" aria-label={`${s.title} pages`}>
       <span className="section-tabs-title">{s.title}</span>
-      {s.pages.map((p) => (
-        <button
-          key={p.id}
-          type="button"
-          className={`section-tab ${view === p.id ? 'is-active' : ''}`}
-          onClick={() => onSelect(p.id)}
-          aria-current={view === p.id ? 'page' : undefined}
-        >
-          {p.short}
-        </button>
-      ))}
+      {s.pages.map((p) => {
+        const on = view === p.id || (p.id === 'projects' && view.startsWith('project:')) // Step 177: a project sits under Projects
+        return (
+          <button key={p.id} type="button" className={`section-tab ${on ? 'is-active' : ''}`} onClick={() => onSelect(p.id)} aria-current={on ? 'page' : undefined}>
+            {p.short}
+          </button>
+        )
+      })}
     </nav>
   )
 }

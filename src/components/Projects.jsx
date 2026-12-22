@@ -1,10 +1,10 @@
-// Projects: the project page, and the pop-up form to create or edit a project.
+// Projects: the page with every project, a project's own page, and the pop-up form to create or edit one.
 
 import { useState } from 'react'
-import { daysBetween, formatDueLabel, fromDateKey, todayKey } from '../lib/dates'
-import { PROJECT_COLORS, getProjectGroups, projectProgress } from '../lib/projects'
-import { TaskSection } from './TaskItem'
-import { CheckIcon, PencilIcon, PlusIcon, RestoreIcon, TrashIcon } from './Icons'
+import { formatDueLabel, fromDateKey, todayKey } from '../lib/dates'
+import { PROJECT_COLORS, getProjectGroups, projectOpenGroups, projectPace, projectRow, projectsOverview } from '../lib/projects'
+import { TaskItem } from './TaskItem'
+import { CheckIcon, PencilIcon, PlusIcon, RestoreIcon } from './Icons'
 import { Modal } from './Modal'
 import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
 
@@ -103,158 +103,469 @@ export function ProjectForm({ project, existingNames, onSave, onDelete, onClose 
   )
 }
 
-function targetText(targetDate, today) {
-  const left = daysBetween(today, targetDate)
-  const date = fromDateKey(targetDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
-  if (left > 1) return `Target: ${date} · ${left} days left`
-  if (left === 1) return `Target: ${date} · tomorrow`
-  if (left === 0) return `Target: ${date} · today`
-  return `Target: ${date} · ${formatDueLabel(targetDate, today).replace('days overdue', 'days past target')}`
+const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`
+const percent = (done, total) => (total === 0 ? 0 : Math.round((done / total) * 100))
+
+/** "Jan 21", with the year when it isn't this one. */
+function shortDate(key, today, weekday = false) {
+  return fromDateKey(key).toLocaleDateString(undefined, {
+    ...(weekday ? { weekday: 'short' } : {}),
+    month: 'short',
+    day: 'numeric',
+    ...(key.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }),
+  })
 }
 
-export function ProjectView({ project, tasks, now, onAdd, onEditProject, onToggleProjectComplete, onDeleteProject, toolbar, ...itemProps }) {
+/** "30 days left", "Tomorrow", "Today" or "3 days past". */
+function countdown(left) {
+  if (left > 1) return `${left} days left`
+  if (left === 1) return 'Tomorrow'
+  if (left === 0) return 'Today'
+  return `${plural(-left, 'day')} past`
+}
+
+function Bar({ done, total }) {
+  const pct = percent(done, total)
+  return (
+    <span className="pj-bar" role="img" aria-label={`${pct}% of project tasks done`}>
+      <i style={{ width: `${pct}%` }} />
+    </span>
+  )
+}
+
+/** Step 177 (PJ1): every project in one table: progress, the next task and the target date. */
+export function ProjectsView({ projects, tasks, now, onOpen, onNew, onEditTask }) {
   const today = todayKey(now)
-  const groups = getProjectGroups(tasks, project.id, today)
-  const { done, total, open } = projectProgress(tasks, project.id)
-  const pct = total === 0 ? 0 : Math.round((done / total) * 100)
-  const pastTarget = project.targetDate && !project.completed && project.targetDate < today
   const narrow = useNarrowScreen()
+  const [showDone, setShowDone] = useState(false)
+  const o = projectsOverview(projects, tasks, today)
+  const n = o.rows.length
+  const next = o.nextFinish
+  const nextText = next && (next.daysLeft === 0 ? 'today' : next.daysLeft === 1 ? 'tomorrow' : `in ${next.daysLeft} days`)
+  const when = (r) => (r.next?.dueDate ? formatDueLabel(r.next.dueDate, today) : 'no date')
+
+  const finished = o.finished.length > 0 && (
+    <section className="pj-finished" aria-label="Finished projects">
+      <button type="button" className="text-button" onClick={() => setShowDone((v) => !v)} aria-expanded={showDone}>
+        {showDone ? '▾' : '▸'} Finished projects ({o.finished.length})
+      </button>
+      {showDone && (
+        <ul className="bl-card pj-finished-list">
+          {o.finished.map((r) => (
+            <li key={r.project.id}>
+              <button type="button" onClick={() => onOpen(r.project.id)} data-testid="project-finished">
+                <span className="diamond" style={{ '--project': r.project.color }} aria-hidden="true" />
+                <b>{r.project.name}</b>
+                <span>{[r.on && `Finished ${shortDate(r.on, today)}`, r.total > 0 && plural(r.total, 'task')].filter(Boolean).join(' · ')}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+
+  if (narrow)
+    return (
+      <div className="view projects-view">
+        <header className="view-header">
+          <div>
+            <h1>Projects</h1>
+            <p className="subtitle">
+              {n === 0 ? 'No active projects.' : `${n} on the go`}
+              {o.late > 0 && ` · ${plural(o.late, 'task')} late`}
+            </p>
+          </div>
+        </header>
+        <ul className="pj-phone">
+          {o.rows.map((r) => (
+            <li key={r.project.id} data-testid="project-row">
+              <button type="button" onClick={() => onOpen(r.project.id)}>
+                <span className="pj-phone-top">
+                  <span className="diamond" style={{ '--project': r.project.color }} aria-hidden="true" />
+                  <b>{r.project.name}</b>
+                  <small className={r.daysLeft < 0 && r.daysLeft != null ? 'tone-danger' : ''}>{r.daysLeft == null ? 'no target' : countdown(r.daysLeft)} ›</small>
+                </span>
+                <Bar done={r.done} total={r.total} />
+                <span className="pj-phone-sub">
+                  <span>
+                    {r.total === 0 ? 'No tasks yet' : `${r.done} of ${r.total} done`} {r.late > 0 && <em className="pj-late">{r.late} late</em>}
+                  </span>
+                  <span className="pj-phone-next">{r.next?.title}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <button type="button" className="button button-ghost pj-phone-new" onClick={onNew}>
+          <PlusIcon size={16} /> New project
+        </button>
+        {finished}
+      </div>
+    )
 
   return (
-    <div className={`view project-view ${narrow ? '' : 'is-wide compact-tasks'}`}>
-      <header className="view-header">
+    <div className="view projects-view is-wide">
+      <header className="nw-head">
         <div>
-          <p className="eyebrow" style={{ color: project.color }}>
-            {project.completed ? 'Completed project' : 'Project'}
-          </p>
-          <h1>{project.name}</h1>
-          {project.description && <p className="subtitle">{project.description}</p>}
-          {project.targetDate && (
-            <p className={`subtitle small ${pastTarget ? 'is-overdue' : ''}`}>{targetText(project.targetDate, today)}</p>
-          )}
+          <p className="nw-eyebrow">Planner · Projects</p>
+          <h1 data-testid="projects-headline">{n === 0 ? 'No projects on the go' : `${plural(n, 'project')} on the go`}</h1>
+          <span className="nw-updated">{next ? `Next to finish: ${next.project.name}, ${nextText}` : 'Goals that several tasks work toward'}</span>
         </div>
-        <div className="header-actions">
-          <button type="button" className="icon-button" onClick={onEditProject} aria-label="Edit project" title="Edit project">
-            <PencilIcon />
+        <div className="nw-head-right">
+          <button type="button" className="button button-primary" onClick={onNew}>
+            <PlusIcon size={16} /> New project
           </button>
-          <button
-            type="button"
-            className="icon-button"
-            onClick={onToggleProjectComplete}
-            aria-label={project.completed ? 'Reopen project' : 'Mark project complete'}
-            title={project.completed ? 'Reopen project' : 'Mark project complete'}
-          >
-            {project.completed ? <RestoreIcon /> : <CheckIcon />}
-          </button>
-          <button
-            type="button"
-            className="icon-button danger"
-            onClick={onDeleteProject}
-            aria-label="Delete project"
-            title="Delete project"
-          >
-            <TrashIcon />
-          </button>
-          {!project.completed && (
-            <button type="button" className="button button-primary fab" onClick={onAdd}>
-              <PlusIcon size={16} /> <span className="fab-label">Add task</span>
-            </button>
-          )}
         </div>
       </header>
-      {toolbar}
 
-      {narrow && (
-        <div className="progress-card" aria-label={`${pct}% of project tasks done`}>
-          <div className="progress-text">
-            <span>Project progress</span>
-            <strong>
-              {done} of {total} {total === 1 ? 'task' : 'tasks'} done
-              {open > 0 ? ` · ${open} open` : ''}
-            </strong>
-          </div>
-          <div className="progress-track">
-            <div className="progress-fill" style={{ width: `${pct}%`, background: project.color }} />
-          </div>
+      <section className="nw-strip" aria-label="Projects at a glance" data-testid="projects-strip">
+        <div>
+          <span className="nw-label">Tasks done</span>
+          <b>
+            {o.done} of {o.total}
+          </b>
+          <small>across active projects</small>
         </div>
+        <div>
+          <span className="nw-label">Late</span>
+          <b className={o.late ? 'bl-neg' : ''}>{o.late}</b>
+          <small>{o.late === 0 ? 'nothing late' : o.lateIn.length === 1 ? o.lateIn[0] : `in ${o.lateIn.length} projects`}</small>
+        </div>
+        <div>
+          <span className="nw-label">Next finish</span>
+          <b>{next ? shortDate(next.project.targetDate, today) : '—'}</b>
+          <small>{next ? next.project.name : 'no target dates ahead'}</small>
+        </div>
+        <div>
+          <span className="nw-label">Finished in {today.slice(0, 4)}</span>
+          <b>{o.finishedThisYear.length}</b>
+          <small>{o.finishedThisYear.length ? `${o.finishedThisYear[0].project.name} was last` : 'none yet'}</small>
+        </div>
+      </section>
+
+      {n === 0 ? (
+        <p className="empty-state">No active projects. Press New project to start one, then choose it in any task&apos;s form.</p>
+      ) : (
+        <section className="bl-card pj-card" aria-label="Active projects">
+          <table className="pj-table">
+            <thead>
+              <tr>
+                <th>Project</th>
+                <th>Progress</th>
+                <th>Next task</th>
+                <th className="num">Target</th>
+              </tr>
+            </thead>
+            <tbody>
+              {o.rows.map((r) => (
+                <tr key={r.project.id} data-testid="project-row">
+                  <td>
+                    <button type="button" className="pj-name" onClick={() => onOpen(r.project.id)}>
+                      <span className="diamond" style={{ '--project': r.project.color }} aria-hidden="true" />
+                      <span>
+                        <b>{r.project.name}</b>
+                        {r.project.description && <small>{r.project.description}</small>}
+                      </span>
+                    </button>
+                  </td>
+                  <td>
+                    <span className="pj-progress">
+                      {r.total === 0 ? (
+                        'No tasks yet'
+                      ) : (
+                        <>
+                          <b>
+                            {r.done} of {r.total}
+                          </b>{' '}
+                          done
+                        </>
+                      )}
+                      {r.late > 0 && <em className="pj-late">{r.late} late</em>}
+                    </span>
+                    <Bar done={r.done} total={r.total} />
+                  </td>
+                  <td>
+                    {r.next ? (
+                      <button type="button" className="pj-next" onClick={() => onEditTask(r.next)}>
+                        <b>{r.next.title}</b>
+                        <small>{when(r)}</small>
+                      </button>
+                    ) : (
+                      <small>{r.total > 0 ? 'All done' : '—'}</small>
+                    )}
+                  </td>
+                  <td className="num">
+                    <b>{r.project.targetDate ? shortDate(r.project.targetDate, today) : '—'}</b>
+                    <small className={r.daysLeft != null && r.daysLeft < 0 ? 'tone-danger' : r.daysLeft != null && r.daysLeft <= 7 ? 'pj-soon' : ''}>
+                      {r.daysLeft == null ? 'no target' : countdown(r.daysLeft)}
+                    </small>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
       )}
-
-      <div className={narrow ? undefined : 'budget-layout'}>
-        <div className="budget-main">
-          {total === 0 && groups[4].tasks.length === 0 && (
-            <p className="empty-state">No tasks in this project yet. Add one, or choose this project in any task&apos;s form.</p>
-          )}
-          {groups.map((g) => (
-            <TaskSection key={g.id} title={g.label} tone={g.tone} tasks={g.tasks} today={today} {...itemProps} />
-          ))}
-        </div>
-        {!narrow && (
-          <ProjectSide
-            project={project}
-            today={today}
-            progress={{ done, total, open, pct }}
-            overdue={groups[0].tasks.length}
-            onEditProject={onEditProject}
-          />
-        )}
-      </div>
+      {finished}
     </div>
   )
 }
 
-/** Computer only: the project's Progress and Target date cards. */
-function ProjectSide({ project, today, progress, overdue, onEditProject }) {
-  const { done, total, open, pct } = progress
-  const left = project.targetDate ? daysBetween(today, project.targetDate) : null
-  const date = project.targetDate
-    ? fromDateKey(project.targetDate).toLocaleDateString(undefined, { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' })
-    : null
-  const countdown =
-    left == null ? null : project.completed ? 'Project completed' : left > 1 ? `${left} days left` : left === 1 ? 'Tomorrow' : left === 0 ? 'Today' : `${-left} ${left === -1 ? 'day' : 'days'} past`
+/** The plain sentence that says whether the project's pace reaches its target date. */
+function PaceText({ pace, onEditProject }) {
+  const { state, open, daysLeft, recent, perWeek } = pace
+  const left = plural(open, 'task')
+  const rate = daysLeft <= 7 ? 'all of them this week' : perWeek < 1 ? `about 1 every ${Math.round(1 / perWeek) <= 1 ? 'week' : `${Math.round(1 / perWeek)} weeks`}` : `about ${Math.round(perWeek)} a week`
+  const lately = recent === 0 ? "You haven't finished any in the last 14 days" : `You've finished ${recent} in the last 14 days`
+  if (state === 'done') return <>This project is finished.</>
+  if (state === 'empty') return <>Add its first task to see how it is going.</>
+  if (state === 'ready') return <>Every task is done. Mark it finished when you&apos;re ready.</>
+  if (state === 'nodate')
+    return (
+      <>
+        {left} left and no target date.{' '}
+        <button type="button" className="text-button" onClick={onEditProject}>
+          Set one
+        </button>
+      </>
+    )
+  if (state === 'past')
+    return (
+      <>
+        The target date was {plural(-daysLeft, 'day')} ago, with {left} left.{' '}
+        <button type="button" className="text-button" onClick={onEditProject}>
+          Move the date
+        </button>
+      </>
+    )
   return (
-    <aside className="budget-side" aria-label={`${project.name} at a glance`}>
-      <section className="dash-card budget-side-card" aria-label="Progress" data-testid="project-progress-card">
-        <header className="dash-card-head">
-          <h2>Progress</h2>
-        </header>
-        <div className="dash-hero" data-testid="stat-project-done">
-          <span className="dash-hero-label">Tasks done</span>
-          <span className="dash-hero-value">
-            {done} of {total}
-          </span>
-        </div>
-        <div className="progress-track today-side-track" aria-label={`${pct}% of project tasks done`}>
-          <div className="progress-fill" style={{ width: `${pct}%`, background: project.color }} />
-        </div>
-        <dl className="finance-facts">
-          <div className="finance-fact" data-testid="stat-project-open">
-            <dt>Open</dt>
-            <dd>{open}</dd>
+    <>
+      {left} left and {daysLeft === 0 ? 'the target is today' : `${plural(daysLeft, 'day')} to go`}
+      {daysLeft > 0 && (
+        <>
+          : <b>{rate}</b>
+        </>
+      )}
+      . {lately}, so {state === 'ontrack' ? <b className="pj-good">you&apos;re on pace</b> : <b className="pj-behind">you&apos;re behind pace</b>}.
+    </>
+  )
+}
+
+export function ProjectView({ project, tasks, allTasks = tasks, projects = [], now, onAdd, onAll, onOpenProject, onSetDate, onEditProject, onToggleProjectComplete, toolbar, ...itemProps }) {
+  const today = todayKey(now)
+  const narrow = useNarrowScreen()
+  const [showDone, setShowDone] = useState(false)
+  const [dating, setDating] = useState(null) // the undated task whose quick date box is open
+  const groups = projectOpenGroups(tasks, project.id, today)
+  const closed = getProjectGroups(tasks, project.id, today)[4].tasks
+  // The figures count every task, even while the list shows one category.
+  const row = projectRow(project, allTasks, today)
+  const { done, total, late, next, daysLeft } = row
+  const pct = percent(done, total)
+  const others = projectsOverview(projects, allTasks, today).rows.filter((r) => r.project.id !== project.id)
+  const lateTasks = getProjectGroups(allTasks, project.id, today)[0].tasks
+
+  const due = (t) =>
+    t.dueDate ? (
+      <span className={`pj-due ${t.dueDate < today ? 'is-overdue' : ''}`}>{formatDueLabel(t.dueDate, today)}</span>
+    ) : dating === t.id ? (
+      <input
+        type="date"
+        className="nodate-pick"
+        min={today}
+        autoFocus
+        aria-label={`Date for ${t.title}`}
+        onChange={(e) => e.target.value && (onSetDate(t.id, e.target.value), setDating(null))}
+        onBlur={() => setDating(null)}
+        onKeyDown={(e) => e.key === 'Escape' && setDating(null)}
+      />
+    ) : (
+      <button type="button" className="text-button pj-due" onClick={() => setDating(t.id)} aria-label={`Add a date to ${t.title}`}>
+        + Date
+      </button>
+    )
+
+  const list = (
+    <>
+      {groups.length === 0 && closed.length === 0 && (
+        <p className="empty-state">
+          {total > 0 ? 'No tasks in this category.' : "No tasks in this project yet. Add one, or choose this project in any task's form."}
+        </p>
+      )}
+      {groups.length === 0 && closed.length > 0 && <p className="section-empty pj-alldone">Nothing left to do here.</p>}
+      {groups.map((g) => (
+        <section key={g.id} className="task-section countdown-group" data-testid={`project-group-${g.id}`}>
+          <h3 className={`section-title ${g.tone ? `tone-${g.tone}` : ''}`}>
+            {g.label}
+            <span className="section-count">{g.tasks.length}</span>
+          </h3>
+          <ul className="task-list">
+            {g.tasks.map((t) => (
+              <TaskItem key={t.id} task={t} today={today} showDate={false} aside={due(t)} {...itemProps} />
+            ))}
+          </ul>
+        </section>
+      ))}
+      {closed.length > 0 && (
+        <section className="task-section countdown-group pj-closed" aria-label="Finished tasks">
+          <button type="button" className="text-button" onClick={() => setShowDone((v) => !v)} aria-expanded={showDone}>
+            {showDone ? '▾ Hide' : '▸ Show'} {plural(closed.length, 'finished task')}
+          </button>
+          {showDone && (
+            <ul className="task-list">
+              {closed.map((t) => (
+                <TaskItem key={t.id} task={t} today={today} {...itemProps} />
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+    </>
+  )
+
+  if (narrow)
+    return (
+      <div className="view project-view">
+        <button type="button" className="text-button pj-back" onClick={onAll}>
+          ‹ All projects
+        </button>
+        <header className="view-header">
+          <div>
+            <h1>
+              <span className="diamond" style={{ '--project': project.color }} aria-hidden="true" />
+              {project.name}
+            </h1>
+            {project.description && <p className="subtitle">{project.description}</p>}
           </div>
-          <div className="finance-fact" data-testid="stat-project-overdue">
-            <dt>Overdue</dt>
-            <dd className={overdue ? 'tone-danger' : undefined}>{overdue}</dd>
-          </div>
-        </dl>
-      </section>
-      <section className="dash-card budget-side-card" aria-label="Target date" data-testid="project-target-card">
-        <header className="dash-card-head">
-          <h2>Target date</h2>
-        </header>
-        {project.targetDate ? (
-          <div className="dash-hero" data-testid="stat-project-target">
-            <span className={`dash-hero-value ${!project.completed && left < 0 ? 'tone-danger' : ''}`}>{countdown}</span>
-            <span className="dash-hero-caption">{date}</span>
-          </div>
-        ) : (
-          <p className="dash-empty">
-            No target date.{' '}
-            <button type="button" className="text-button" onClick={onEditProject}>
-              Set one
+          <div className="header-actions">
+            <button type="button" className="icon-button" onClick={onEditProject} aria-label="Edit project" title="Edit project">
+              <PencilIcon />
             </button>
+            <button
+              type="button"
+              className="icon-button"
+              onClick={onToggleProjectComplete}
+              aria-label={project.completed ? 'Reopen project' : 'Mark project finished'}
+              title={project.completed ? 'Reopen project' : 'Mark project finished'}
+            >
+              {project.completed ? <RestoreIcon /> : <CheckIcon />}
+            </button>
+            {!project.completed && (
+              <button type="button" className="button button-primary fab" onClick={onAdd}>
+                <PlusIcon size={16} /> <span className="fab-label">Add task</span>
+              </button>
+            )}
+          </div>
+        </header>
+        {toolbar}
+        <div className="pj-phone-progress">
+          <p>
+            <b>
+              {done} of {total} done
+            </b>
+            <span className={daysLeft != null && daysLeft < 0 && !project.completed ? 'tone-danger' : ''}>
+              {project.completed ? 'Finished' : daysLeft == null ? 'No target date' : `${shortDate(project.targetDate, today)} · ${countdown(daysLeft)}`}
+            </span>
           </p>
-        )}
+          <Bar done={done} total={total} />
+        </div>
+        {list}
+      </div>
+    )
+
+  return (
+    <div className="view project-view is-wide compact-tasks pj-desk">
+      <button type="button" className="text-button pj-back" onClick={onAll}>
+        ‹ All projects
+      </button>
+      <header className="nw-head">
+        <div>
+          <p className="nw-eyebrow">{project.completed ? 'Finished project' : 'Project'}</p>
+          <h1>
+            <span className="diamond" style={{ '--project': project.color }} aria-hidden="true" />
+            {project.name}
+          </h1>
+          {project.description && <span className="nw-updated">{project.description}</span>}
+        </div>
+        <div className="nw-head-right">
+          {toolbar}
+          <button type="button" className="button button-ghost" onClick={onEditProject} aria-label="Edit project">
+            Edit
+          </button>
+          <button type="button" className="button button-ghost" onClick={onToggleProjectComplete}>
+            {project.completed ? 'Reopen project' : 'Mark finished'}
+          </button>
+          {!project.completed && (
+            <button type="button" className="button button-primary" onClick={onAdd}>
+              <PlusIcon size={16} /> Add task
+            </button>
+          )}
+        </div>
+      </header>
+
+      <section className="nw-strip pj-strip" aria-label="Project at a glance">
+        <div data-testid="stat-project-done">
+          <span className="nw-label">Done</span>
+          <b>
+            {done} of {total}
+          </b>
+          <small>{total === 0 ? 'no tasks yet' : `${pct}%`}</small>
+        </div>
+        <div data-testid="stat-project-overdue">
+          <span className="nw-label">Late</span>
+          <b className={late ? 'bl-neg' : ''}>{late}</b>
+          <small>{late === 0 ? 'nothing late' : late === 1 ? lateTasks[0].title : `${lateTasks[0].title} and ${late - 1} more`}</small>
+        </div>
+        <div data-testid="stat-project-next">
+          <span className="nw-label">Next</span>
+          <b>{!next ? '—' : next.dueDate ? shortDate(next.dueDate, today) : 'No date'}</b>
+          <small>{next?.title ?? 'nothing left to do'}</small>
+        </div>
+        <div data-testid="stat-project-target">
+          <span className="nw-label">Target</span>
+          <b className={daysLeft != null && daysLeft < 0 && !project.completed ? 'bl-neg' : ''}>
+            {project.completed ? 'Finished' : daysLeft == null ? '—' : countdown(daysLeft)}
+          </b>
+          <small>{project.targetDate ? shortDate(project.targetDate, today, true) : 'no target date'}</small>
+        </div>
       </section>
-    </aside>
+      <Bar done={done} total={total} />
+
+      <div className="nw-grid pj-grid">
+        <section className="bl-card up-list" aria-label="Tasks" data-testid="project-tasks">
+          {list}
+        </section>
+        <aside className="nw-side" aria-label={`${project.name} at a glance`}>
+          <section className="bl-card" data-testid="project-pace">
+            <h2 className="nw-card-title">Will it be done in time?</h2>
+            <p className="pj-pace">
+              <PaceText pace={projectPace(project, allTasks, today)} onEditProject={onEditProject} />
+            </p>
+          </section>
+          {others.length > 0 && (
+            <section className="bl-card" data-testid="project-others">
+              <div className="pj-others-head">
+                <h2 className="nw-card-title">Other projects</h2>
+                <button type="button" className="text-button" onClick={onAll}>
+                  All ›
+                </button>
+              </div>
+              <ul className="pj-others">
+                {others.map((r) => (
+                  <li key={r.project.id}>
+                    <button type="button" onClick={() => onOpenProject(r.project.id)}>
+                      <span className="diamond" style={{ '--project': r.project.color }} aria-hidden="true" />
+                      <span>{r.project.name}</span>
+                      <small>{r.total === 0 ? 'no tasks yet' : `${r.done} of ${r.total}`}</small>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </aside>
+      </div>
+    </div>
   )
 }

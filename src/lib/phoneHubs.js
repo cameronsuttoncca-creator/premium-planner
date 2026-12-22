@@ -38,6 +38,7 @@ export const HUB_OF = {
   today: 'planner',
   upcoming: 'planner',
   planner: 'planner',
+  projects: 'planner', // Step 177
   habits: 'planner',
   dates: 'planner',
   completed: 'planner',

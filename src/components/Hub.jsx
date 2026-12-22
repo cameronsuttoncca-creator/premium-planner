@@ -82,7 +82,12 @@ export function Hub({ hub, data, today, upcoming = 0, syncOn = false, projects, 
       </ul>
       {hub === 'planner' && (
         <section className="hub-projects" aria-label="Projects">
-          <h2 className="hub-heading">Projects</h2>
+          <div className="hub-heading-row">
+            <h2 className="hub-heading">Projects</h2>
+            <button type="button" className="hub-heading-link" onClick={() => onSelect('projects')}>
+              All projects ›
+            </button>
+          </div>
           <ul className="hub-list">
             {projects.active.map((p) => (
               <li key={p.id}>

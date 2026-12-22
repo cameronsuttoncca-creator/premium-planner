@@ -16,7 +16,7 @@ import { NewMenu } from './components/NewMenu'
 import { CompletedView, TodayView, UpcomingView, SettingsView } from './components/Views'
 import { TaskForm } from './components/TaskForm'
 import { ConfirmDialog } from './components/Modal'
-import { ProjectForm, ProjectView } from './components/Projects'
+import { ProjectForm, ProjectView, ProjectsView } from './components/Projects'
 import { DashboardView } from './components/Dashboard'
 import { LifeDashboard } from './components/LifeDashboard'
 import { YearReviewView } from './components/YearReview'
@@ -175,8 +175,8 @@ export default function App() {
   const projectsById = Object.fromEntries(data.projects.map((p) => [p.id, p]))
   const projectCounts = Object.fromEntries(data.projects.map((p) => [p.id, countOpenInProject(data.tasks, p.id)]))
   const currentProject = view.startsWith('project:') ? projectsById[view.slice(8)] : null
-  // If the open project was deleted, fall back to the Dashboard.
-  const shownView = view.startsWith('project:') && !currentProject ? 'home' : view
+  // If the open project was deleted, fall back to the Projects page.
+  const shownView = view.startsWith('project:') && !currentProject ? 'projects' : view
 
   // Step 122: every page opens at the top.
   useEffect(() => {
@@ -848,17 +848,24 @@ export default function App() {
           {shownView === 'completed' && (
             <CompletedView tasks={visibleTasks} now={now} toolbar={toolbar} {...itemProps} />
           )}
+          {shownView === 'projects' && (
+            <ProjectsView projects={data.projects} tasks={data.tasks} now={now} onOpen={(id) => setView(`project:${id}`)} onNew={() => setProjectForm({})} onEditTask={itemProps.onEdit} />
+          )}
           {currentProject && (
             <ProjectView
               key={currentProject.id}
               project={currentProject}
               tasks={visibleTasks}
+              allTasks={data.tasks}
+              projects={data.projects}
+              onOpenProject={(id) => setView(`project:${id}`)}
               toolbar={toolbar}
               now={now}
+              onAll={() => setView('projects')}
+              onSetDate={planner.moveTask}
               onAdd={() => setForm({ defaultProjectId: currentProject.id })}
               onEditProject={() => setProjectForm({ project: currentProject })}
               onToggleProjectComplete={() => planner.toggleProjectComplete(currentProject.id)}
-              onDeleteProject={() => setProjectToDelete(currentProject)}
               {...itemProps}
             />
           )}
@@ -982,7 +989,7 @@ export default function App() {
             onConfirm={() => {
               planner.deleteProject(projectToDelete.id)
               setProjectToDelete(null)
-              setView('home')
+              setView('projects')
             }}
           />
         )}

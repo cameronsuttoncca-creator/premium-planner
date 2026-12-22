@@ -24,7 +24,7 @@ export const SECTIONS = [
   {
     id: 'planner',
     title: 'Planner',
-    pages: pick(['today', 'upcoming', 'planner', 'habits', 'dates', 'completed', 'notes'], { habits: 'Habits', dates: 'Dates' }),
+    pages: pick(['today', 'upcoming', 'planner', 'projects', 'habits', 'dates', 'completed', 'notes'], { habits: 'Habits', dates: 'Dates' }),
   },
   {
     id: 'life',

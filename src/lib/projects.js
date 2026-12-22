@@ -4,8 +4,9 @@
 // { id, name, color, description, targetDate, completed, completedAt, createdAt, updatedAt }
 // A task joins a project through its `projectId` (or null for "No project").
 
-import { isValidDateKey } from './dates'
+import { addDays, daysBetween, isValidDateKey, todayKey } from './dates'
 import { closedAt, compareTasks, isOpen } from './tasks'
+import { countdownGroups } from './upcoming'
 
 export const PROJECT_COLORS = ['#7db8ff', '#5fd47f', '#a78bfa', '#ffa25e', '#f07fa6', '#4fc4b8', '#e6c14a', '#aab4c0']
 
@@ -112,6 +113,79 @@ export function getProjectGroups(tasks, projectId, today) {
   gNoDate.tasks.sort(compareTasks)
   gClosed.tasks.sort((a, b) => ((closedAt(a) ?? '') < (closedAt(b) ?? '') ? 1 : -1))
   return groups
+}
+
+/* ---------- Step 177 (PJ1): the Projects page and a project's page ---------- */
+
+/** A project's open tasks as Late, Today, This week, Next week, Later and No date (empty groups left out). */
+export function projectOpenGroups(tasks, projectId, today) {
+  const mine = tasks.filter((t) => t.projectId === projectId)
+  const [late, now, , noDate] = getProjectGroups(mine, projectId, today)
+  return [{ ...late, label: 'Late' }, now, ...countdownGroups(mine, today), { ...noDate, label: 'No date' }].filter((g) => g.tasks.length)
+}
+
+/** The task to do next: the soonest from today on, else a late one, else one with no date. Waiting tasks come last. */
+export function nextInProject(tasks, projectId, today) {
+  const [late, now, ahead, noDate] = getProjectGroups(tasks, projectId, today)
+  const inOrder = [now, ahead, late, noDate].flatMap((g) => g.tasks)
+  return inOrder.find((t) => t.status !== 'waiting') ?? inOrder[0] ?? null
+}
+
+/** One line of the Projects table. */
+export function projectRow(project, tasks, today) {
+  return {
+    project,
+    ...projectProgress(tasks, project.id),
+    late: tasks.filter((t) => t.projectId === project.id && isOpen(t) && t.dueDate && t.dueDate < today).length,
+    next: nextInProject(tasks, project.id, today),
+    daysLeft: project.targetDate ? daysBetween(today, project.targetDate) : null,
+  }
+}
+
+/** Everything on the Projects page: active rows (soonest target first, no target last), finished ones and the figures. */
+export function projectsOverview(projects, tasks, today) {
+  const { active, done } = splitProjects(projects)
+  const rows = active
+    .map((p) => projectRow(p, tasks, today))
+    .sort((a, b) => (a.project.targetDate ?? '9999').localeCompare(b.project.targetDate ?? '9999') || a.project.name.localeCompare(b.project.name))
+  const finishedOn = (p) => (p.completedAt ? todayKey(new Date(p.completedAt)) : '')
+  const finished = done.map((p) => ({ ...projectRow(p, tasks, today), on: finishedOn(p) })).sort((a, b) => b.on.localeCompare(a.on))
+  return {
+    rows,
+    finished,
+    done: rows.reduce((n, r) => n + r.done, 0),
+    total: rows.reduce((n, r) => n + r.total, 0),
+    late: rows.reduce((n, r) => n + r.late, 0),
+    lateIn: rows.filter((r) => r.late).map((r) => r.project.name),
+    nextFinish: rows.find((r) => r.daysLeft != null && r.daysLeft >= 0) ?? null,
+    finishedThisYear: finished.filter((r) => r.on.slice(0, 4) === today.slice(0, 4)),
+  }
+}
+
+/**
+ * Will it be done in time? Compares the tasks left with how many were finished in the last 14 days.
+ * → { state: 'done'|'empty'|'ready'|'nodate'|'past'|'ontrack'|'behind', open, daysLeft, recent, perWeek }
+ */
+export function projectPace(project, tasks, today) {
+  const { total, open } = projectProgress(tasks, project.id)
+  const since = addDays(today, -13)
+  const recent = tasks.filter((t) => t.projectId === project.id && t.completed && t.completedAt && todayKey(new Date(t.completedAt)) >= since).length
+  const daysLeft = project.targetDate ? daysBetween(today, project.targetDate) : null
+  const perWeek = daysLeft > 0 ? open / (daysLeft / 7) : open
+  const state = project.completed
+    ? 'done'
+    : total === 0
+      ? 'empty'
+      : open === 0
+        ? 'ready'
+        : daysLeft == null
+          ? 'nodate'
+          : daysLeft < 0
+            ? 'past'
+            : recent / 2 >= perWeek
+              ? 'ontrack'
+              : 'behind'
+  return { state, open, daysLeft, recent, perWeek }
 }
 
 /**
