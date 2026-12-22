@@ -37,4 +37,6 @@ export function savePhoneSize(size, storage = globalThis.localStorage) {
 export function applyPhoneSize(size, doc = globalThis.document) {
   const meta = doc?.querySelector('meta[name="viewport"]')
   if (meta) meta.setAttribute('content', viewportContent(size))
+  // Step 189: the stylesheet uses this to keep text and tap areas readable at every size.
+  doc?.documentElement?.style?.setProperty('--phone-zoom', String(cleanPhoneSize(size) / 100))
 }
