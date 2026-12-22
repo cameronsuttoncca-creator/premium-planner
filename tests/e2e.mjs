@@ -6816,6 +6816,52 @@ await step('Install: the app describes itself for home screens (name "Planner", 
   }
 })
 
+await step('Home-screen shortcuts (Step 185): each one opens its form, Back closes it, and a reload does not open it again', async () => {
+  const own = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', deviceScaleFactor: 2, serviceWorkers: 'block' })
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  p.on('pageerror', (e) => errors.push(`shortcuts: ${e.message}`))
+  const saved = () => p.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data') ?? '{}'))
+  const greeting = p.getByRole('heading', { name: /Good (morning|afternoon|evening)/ })
+  try {
+    await p.goto(URL)
+    const { shortcuts } = await (await p.request.get(new globalThis.URL('manifest.webmanifest', URL).href)).json()
+    for (const s of shortcuts) assert.equal((await p.request.get(new globalThis.URL(s.icons[0].src, URL).href)).status(), 200, s.icons[0].src)
+    const open = (name) => p.goto(new globalThis.URL(shortcuts.find((s) => s.name === name).url, URL).href)
+    // Expense: the keypad, saved like any other transaction.
+    await open('Add expense')
+    const form = p.getByRole('dialog')
+    await form.waitFor()
+    await p.screenshot({ path: `${OUT}/185a-expense.png` })
+    assert.equal(new globalThis.URL(p.url()).search, '', 'the address is cleaned')
+    await p.waitForTimeout(200)
+    await p.evaluate(() => window.history.back())
+    await form.waitFor({ state: 'detached' })
+    await greeting.waitFor()
+    await p.waitForTimeout(100)
+    await p.reload()
+    await greeting.waitFor()
+    assert.equal(await form.count(), 0, 'a reload opens nothing')
+    // Task, with today's date.
+    await open('Add task')
+    await form.waitFor()
+    await p.screenshot({ path: `${OUT}/185b-task.png` })
+    await form.locator('input[type="text"]').first().fill('Call the dentist')
+    await p.keyboard.press('Enter')
+    await form.waitFor({ state: 'detached' })
+    assert.deepEqual((await saved()).tasks.filter((t) => t.title === 'Call the dentist').map((t) => t.dueDate), [plus(0)])
+    // Note: a new one, open and ready. What was just saved is still there after the app restarts.
+    await open('Add note')
+    await p.getByTestId('note-page').waitFor()
+    const after = await saved()
+    assert.equal(after.notes.length, 1)
+    assert.ok(after.tasks.some((t) => t.title === 'Call the dentist'))
+    await p.screenshot({ path: `${OUT}/185c-note.png` })
+  } finally {
+    await own.close()
+  }
+})
+
 await step('Install: after the first visit, the app opens with no internet and its pages work', async () => {
   await appPage.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 15000 })
   await appContext.setOffline(true)

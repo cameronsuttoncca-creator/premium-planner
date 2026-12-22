@@ -3,6 +3,7 @@
 import { trackerNames } from './lib/paychecks'
 import { withLinkedLogs } from './lib/habitLinks'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { takeLaunch } from './lib/launch'
 import { useBackTrail } from './hooks/useBack'
 import { usePlannerData } from './hooks/usePlannerData'
 import { useNow } from './hooks/useNow'
@@ -338,6 +339,12 @@ export default function App() {
     selectView(target)
     setAddReq({ view: target, kind, n: Date.now() })
   }
+  // Step 185: opened from a home-screen shortcut (press and hold the app's icon).
+  const launch = useRef(pickNew)
+  useEffect(() => {
+    const kind = takeLaunch()
+    if (kind) launch.current(kind)
+  }, [])
   const addKey = (v) => (addReq?.view === v ? `${v}-add-${addReq.n}` : v)
   const openNote = (id) => {
     if (shownView === 'search' && query) {

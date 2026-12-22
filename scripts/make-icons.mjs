@@ -28,10 +28,21 @@ const ICONS = [
   { file: 'apple-touch-icon.png', size: 180, rounded: false, diamond: 0.56 },
 ]
 
+// The home-screen shortcuts (Step 185): a white drawing on a navy circle.
+const DRAWINGS = {
+  'add-expense.png': '<path d="M12 5v14M15.5 8.2c-.7-1-2-1.5-3.5-1.5-2 0-3.5 1-3.5 2.6 0 3.6 7.2 1.8 7.2 5.4 0 1.6-1.6 2.6-3.7 2.6-1.7 0-3.1-.6-3.8-1.7"/>',
+  'add-task.png': '<path d="M6.5 12.5l3.800 3.800 7.200-8"/>',
+  'add-note.png': '<path d="M7.5 5.5h9v13h-9zM10 9.5h4M10 12.5h4"/>',
+}
+const drawing = (path) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="100%" height="100%">
+    <circle cx="12" cy="12" r="12" fill="${NAVY}"/>
+    <g fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" transform="translate(2.4 2.4) scale(.8)">${path}</g>
+  </svg>`
+
 const browser = await chromium.launch()
-for (const icon of ICONS) {
+for (const icon of [...ICONS, ...Object.keys(DRAWINGS).map((file) => ({ file, size: 192 }))]) {
   const page = await browser.newPage({ viewport: { width: icon.size, height: icon.size } })
-  await page.setContent(`<body style="margin:0;background:transparent">${svg(icon)}</body>`)
+  await page.setContent(`<body style="margin:0;background:transparent">${DRAWINGS[icon.file] ? drawing(DRAWINGS[icon.file]) : svg(icon)}</body>`)
   await page.screenshot({ path: `public/icons/${icon.file}`, omitBackground: true })
   await page.close()
 }

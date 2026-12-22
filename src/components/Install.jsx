@@ -32,7 +32,7 @@ export function InstallCard({ app }) {
       note={
         app.installed ? (
           <span data-testid="install-done">
-            <strong>Installed ✓</strong> Open it from the <strong>Planner</strong> icon on your home screen. It works without internet.
+            <strong>Installed ✓</strong> Open it from the <strong>Planner</strong> icon on your home screen. It works without internet. On Android, press and hold the icon to add an expense, a task or a note.
           </span>
         ) : (
           <>
