@@ -12,6 +12,13 @@
 //     either side removed.
 //   - Only when the very same value changed on both sides does one win: the side whose item was
 //     edited most recently (its updatedAt), or this device when there's no time to go by.
+//
+// Step 187: the same thing added on both devices is one thing (syncTwins.js); lists without ids are
+// matched by their day, month or name; lists of text keep their order and their repeats; and values
+// that only make sense together (WHOLE) are never mixed from two devices.
+
+import { settle } from "./syncMoney";
+import { findTwins, renameIds, step } from "./syncTwins";
 
 const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -25,6 +32,25 @@ const isPlain = (list) =>
     (x) => x === null || ["string", "number", "boolean"].includes(typeof x),
   );
 
+const MONTHS = "JanFebMarAprMayJunJulAugSepOctNovDec";
+/** "Dec 2026" → a number that sorts by date. */
+const monthOrder = (h) =>
+  Number(String(h.month).slice(-4)) * 12 +
+  MONTHS.indexOf(String(h.month).slice(0, 3)) / 3;
+
+/** Lists whose items have no id, and what tells them apart. */
+const LIST_KEYS = {
+  "health.entries": "date",
+  "budget.netWorth.history": "month",
+  "travel.places.countries": "name",
+};
+/** Values taken whole from one side: half of each would be wrong. */
+const WHOLE =
+  /^(yearReviews\.\*\.frozen|learning\.timer|learning\.questions\[\]\.choices|recipes\.plan\.\w+\.\w+|paychecks\.leftoverRule|(tasks|bills)\[\]\.repeat)$/;
+/** What was read from the spreadsheet: whole, from the device that read it last. */
+const SHEET =
+  /^budget\.(debt|savings|goals|investments|report|overview|income|expenses|annual|insights)$/;
+
 /** "local" or "remote": which side's edit is newer, judged by updatedAt; `fallback` when it can't tell. */
 function newerSide(l, r, fallback) {
   const lt = isObj(l) && typeof l.updatedAt === "string" ? l.updatedAt : null;
@@ -33,23 +59,43 @@ function newerSide(l, r, fallback) {
   return fallback;
 }
 
-function mergeValue(base, local, remote, prefer, stats) {
+const blank = (v) => v === undefined || v === null || v === "";
+
+function mergeValue(base, local, remote, prefer, stats, path) {
   if (same(local, remote)) return local;
   if (same(base, local)) return remote;
   if (same(base, remote)) return local;
 
   // Both sides changed it.
-  if (Array.isArray(local) && Array.isArray(remote)) {
+  if (SHEET.test(path) || (path === "budget.netWorth" && !stats.app))
+    return stats.sheet === "remote" ? remote : local;
+  if (path === "learning.cards[].history" && local?.length && remote?.length)
+    return mergeHistory(base ?? [], local, remote);
+  if (WHOLE.test(path)) {
+    // falls through to "the newer edit wins"
+  } else if (Array.isArray(local) && Array.isArray(remote)) {
     const b = Array.isArray(base) ? base : [];
+    const field = LIST_KEYS[path];
+    if (field) {
+      const out = mergeById(b, local, remote, prefer, stats, path, field);
+      return field === "month"
+        ? out.sort((x, y) => monthOrder(x) - monthOrder(y))
+        : out;
+    }
+    // A week's workouts: always the same seven days, in order.
+    if (path === "health.workout.days" && local.length === remote.length)
+      return local.map((x, i) =>
+        mergeValue(b[i], x, remote[i], prefer, stats, `${path}[]`),
+      );
     if (
       (hasIds(local) || local.length === 0) &&
       (hasIds(remote) || remote.length === 0) &&
       (hasIds(b) || b.length === 0)
     ) {
-      return mergeById(b, local, remote, prefer, stats);
+      return mergeById(b, local, remote, prefer, stats, path);
     }
     if (isPlain(local) && isPlain(remote) && isPlain(b))
-      return mergeSet(b, local, remote);
+      return mergeText(b, local, remote);
   } else if (isObj(local) && isObj(remote)) {
     const side = newerSide(local, remote, prefer);
     const b = isObj(base) ? base : {};
@@ -59,7 +105,7 @@ function mergeValue(base, local, remote, prefer, stats) {
       const v =
         k === "updatedAt"
           ? (local[k] ?? remote[k])
-          : mergeValue(b[k], local[k], remote[k], side, stats);
+          : mergeValue(b[k], local[k], remote[k], side, stats, step(path, k));
       if (v !== undefined) out[k] = v;
     }
     // The item's own "last changed" time is the newer of the two.
@@ -71,60 +117,107 @@ function mergeValue(base, local, remote, prefer, stats) {
         local.updatedAt > remote.updatedAt ? local.updatedAt : remote.updatedAt;
     return out;
   }
+  // New on both sides, and only one of them filled it in.
+  if (base === undefined && blank(local) !== blank(remote))
+    return blank(local) ? remote : local;
+  if (base === undefined && path.endsWith(".createdAt"))
+    return local < remote ? local : remote;
   // The same value changed on both sides: the newer edit wins.
   stats.clashes += 1;
   return prefer === "remote" ? remote : local;
 }
 
-function mergeById(base, local, remote, prefer, stats) {
-  const key = (x) => String(x.id);
+/** Reviews of a flashcard done on both devices: all of them, by day. */
+function mergeHistory(base, local, remote) {
+  const left = base.map((x) => JSON.stringify(x));
+  const extra = remote.filter((x) => {
+    const i = left.indexOf(JSON.stringify(x));
+    if (i >= 0) left.splice(i, 1);
+    return i < 0;
+  });
+  return [...local, ...extra].sort((a, b) =>
+    a.date === b.date ? 0 : a.date < b.date ? -1 : 1,
+  );
+}
+
+/** Added on both devices and changed since on only one: that one is the newer. */
+const untouched = (x) =>
+  typeof x.createdAt === "string" && x.createdAt === x.updatedAt;
+const twinBase = (l, r) =>
+  untouched(l) ? l : untouched(r) ? r : undefined;
+
+/**
+ * Both sides' order in one: Drive's, with what only this device has put after whatever it followed
+ * here. When only this device rearranged the list, its order is used instead.
+ */
+function mergeOrder(base, local, remote) {
+  const [inL, inR] = [new Set(local), new Set(remote)];
+  const both = base.filter((k) => inL.has(k) && inR.has(k));
+  const shared = new Set(both);
+  const kept = (list) => list.filter((k) => shared.has(k));
+  const [first, second] =
+    same(kept(remote), both) && !same(kept(local), both)
+      ? [local, remote]
+      : [remote, local];
+  const known = first === local ? inL : inR;
+  const other = first === local ? inR : inL;
+  const out = [...first];
+  second.forEach((k, i) => {
+    if (known.has(k)) return;
+    let at = i ? out.indexOf(second[i - 1]) + 1 : 0;
+    // After anything the other side added in the same place.
+    while (at < out.length && !other.has(out[at])) at += 1;
+    out.splice(at, 0, k);
+  });
+  return out;
+}
+
+function mergeById(base, local, remote, prefer, stats, path, field = "id") {
+  const key = (x) => String(x[field]);
   const B = new Map(base.map((x) => [key(x), x]));
   const L = new Map(local.map((x) => [key(x), x]));
   const R = new Map(remote.map((x) => [key(x), x]));
   const out = [];
-  const seen = new Set();
-  // Drive's order first, then anything only this device has, in this device's order.
-  for (const id of [...R.keys(), ...L.keys()]) {
-    if (seen.has(id)) continue;
-    seen.add(id);
-    const inB = B.has(id);
-    const inL = L.has(id);
-    const inR = R.has(id);
-    if (inL && inR) {
+  for (const id of mergeOrder([...B.keys()], [...L.keys()], [...R.keys()])) {
+    const [b, l, r] = [B.get(id), L.get(id), R.get(id)];
+    if (l && r) {
       out.push(
         mergeValue(
-          B.get(id),
-          L.get(id),
-          R.get(id),
-          newerSide(L.get(id), R.get(id), prefer),
+          b ?? twinBase(l, r),
+          l,
+          r,
+          newerSide(l, r, prefer),
           stats,
+          `${path}[]`,
         ),
       );
-    } else if (inB) {
+    } else if (b) {
       stats.deleted += 1; // deleted on one side: stays deleted
     } else {
-      out.push(inL ? L.get(id) : R.get(id)); // new on one side
+      out.push(l ?? r); // new on one side
     }
   }
   return out;
 }
 
-function mergeSet(base, local, remote) {
-  const b = new Set(base.map(String));
-  const removed = new Set(
-    [...b].filter(
-      (x) => !local.map(String).includes(x) || !remote.map(String).includes(x),
-    ),
-  );
-  const out = [];
-  const seen = new Set();
-  for (const v of [...remote, ...local]) {
-    const k = String(v);
-    if (seen.has(k) || removed.has(k)) continue;
-    seen.add(k);
-    out.push(v);
-  }
-  return out;
+/** Lists of text or numbers. Two equal lines ("Mix", "Bake", "Mix") are the first and the second "Mix". */
+function mergeText(base, local, remote) {
+  const values = new Map();
+  const keys = (list) => {
+    const seen = new Map();
+    return list.map((v) => {
+      const n = (seen.get(String(v)) ?? 0) + 1;
+      seen.set(String(v), n);
+      const k = `${n}|${v}`;
+      if (!values.has(k)) values.set(k, v);
+      return k;
+    });
+  };
+  const [b, l, r] = [keys(base), keys(local), keys(remote)];
+  const [B, L, R] = [new Set(b), new Set(l), new Set(r)];
+  return mergeOrder(b, l, r)
+    .filter((k) => !B.has(k) || (L.has(k) && R.has(k)))
+    .map((k) => values.get(k));
 }
 
 /**
@@ -133,6 +226,18 @@ function mergeSet(base, local, remote) {
  */
 export function mergeData(base, local, remote) {
   const stats = { clashes: 0, deleted: 0 };
-  const data = mergeValue(base, local, remote, "local", stats);
-  return { data, clashes: stats.clashes, deleted: stats.deleted };
+  const done = (data) => ({
+    data,
+    clashes: stats.clashes,
+    deleted: stats.deleted,
+  });
+  if (same(local, remote) || same(base, remote)) return done(local);
+  if (same(base, local)) return done(remote);
+  const read = (d) => d?.budget?.importedAt ?? "";
+  stats.sheet = read(remote) > read(local) ? "remote" : "local";
+  stats.app = local?.settings?.moneySource === "app";
+  const twins = findTwins(base, local, remote);
+  const theirs = renameIds(remote, twins);
+  const merged = mergeValue(base, local, theirs, "local", stats, "");
+  return done(settle(base, local, theirs, merged, twins));
 }
