@@ -2,6 +2,7 @@
 // Everything is worked out from what the app already holds; the only thing saved is your own
 // reflection for each year: data.yearReviews = { "2026": { highlights, lessons, goals, updatedAt } }.
 import { addDays, isValidDateKey, toDateKey } from './dates'
+import { targetOn } from './habits'
 import { sleepHours } from './health'
 import { dayProgress, isScheduled } from './routines'
 import { resultScore } from './exams'
@@ -74,7 +75,7 @@ function longestHabitRun(habits, year, today) {
     let key = `${year}-01-01`
     const end = String(year) === today.slice(0, 4) ? today : `${year}-12-31`
     while (key <= end) {
-      if ((h.log?.[key] ?? 0) >= h.target) top = Math.max(top, ++run)
+      if ((h.log?.[key] ?? 0) >= targetOn(h, key)) top = Math.max(top, ++run)
       else run = 0
       key = addDays(key, 1)
     }

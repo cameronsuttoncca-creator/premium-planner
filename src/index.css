@@ -23989,6 +23989,30 @@ summary:active {
   font-weight: 700;
   color: var(--gold-text);
 }
+.ac-minus {
+  min-width: 34px;
+  min-height: 34px;
+  border: 1.5px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-weight: 700;
+}
+.ac-minus.is-on {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.ac-form .ac-overdrawn {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  align-self: end;
+  min-height: 40px;
+}
+.ac-form .ac-overdrawn input {
+  width: auto;
+}
 .ac-input {
   display: flex;
   align-items: center;

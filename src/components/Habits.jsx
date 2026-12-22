@@ -20,6 +20,7 @@ import {
   habitStreak,
   habitSquare,
   habitsSummary,
+  targetOn,
   weekSoFar,
 } from '../lib/habits'
 import {
@@ -236,7 +237,7 @@ function DayPanel({ selected, habit, routine, today, isFirst, isLast, actions, o
         <form className="habit-log" onSubmit={addTyped}>
           <span className="habit-log-label" data-testid="sheet-day-amount">
             <strong>{num(v)}</strong> {unitOf(habit)}
-            {habit.period === 'day' && ` of ${num(habit.target)}`}
+            {habit.period === 'day' && ` of ${num(targetOn(habit, day))}`}
           </span>
           <button
             type="button"

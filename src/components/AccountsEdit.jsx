@@ -52,6 +52,20 @@ export function BalancesBar({ budget, today, actions, variant = null }) {
   )
 }
 
+/** A typed balance: digits and a point, with a minus in front when overdrawn (Step 188). */
+const balanceText = (v, canOwe) => (canOwe && /^\s*[-−]/.test(v) ? '-' : '') + v.replace(/[^0-9.]/g, '')
+const flip = (v) => (v.startsWith('-') ? v.slice(1) : `-${v}`)
+
+/** Phone keypads often have no minus, so a button turns a balance into an overdrawn one. */
+function MinusButton({ value, name, onChange }) {
+  const on = value.startsWith('-')
+  return (
+    <button type="button" className={`ac-minus${on ? ' is-on' : ''}`} aria-pressed={on} aria-label={`${name} is overdrawn`} title="Overdrawn (below zero)" onClick={() => onChange(flip(value))}>
+      ±
+    </button>
+  )
+}
+
 export function CheckInPanel({ budget, today, onSave, onClose }) {
   const [values, setValues] = useState({})
   const groups = checkInGroups(budget)
@@ -94,6 +108,7 @@ export function CheckInPanel({ budget, today, onSave, onClose }) {
                   <button type="button" className="text-button ac-same" onClick={() => setValues((v) => ({ ...v, [a.id]: String(a.balance ?? 0) }))}>
                     Same
                   </button>
+                  {g.group === 'cash' && <MinusButton name={a.name} value={values[a.id] || String(a.balance ?? 0)} onChange={(v) => setValues((x) => ({ ...x, [a.id]: v }))} />}
                   <label className={`ac-input ${typed ? 'is-done' : ''}`}>
                     <span aria-hidden="true">$</span>
                     <input
@@ -101,7 +116,7 @@ export function CheckInPanel({ budget, today, onSave, onClose }) {
                       aria-label={`${a.name} balance`}
                       placeholder={String(a.balance ?? 0)}
                       value={values[a.id] ?? ''}
-                      onChange={(e) => setValues((v) => ({ ...v, [a.id]: e.target.value.replace(/[^0-9.]/g, '') }))}
+                      onChange={(e) => setValues((v) => ({ ...v, [a.id]: balanceText(e.target.value, !owedGroup(a.group)) }))}
                     />
                   </label>
                 </div>
@@ -109,7 +124,7 @@ export function CheckInPanel({ budget, today, onSave, onClose }) {
             })}
           </section>
         ))}
-        <button type="button" className="button button-primary phone-wide-button" onClick={() => onSave(Object.fromEntries(Object.entries(values).filter(([, v]) => v !== '')))}>
+        <button type="button" className="button button-primary phone-wide-button" onClick={() => onSave(Object.fromEntries(Object.entries(values).filter(([, v]) => v !== '' && v !== '-')))}>
           Save {month} check-in
         </button>
       </div>
@@ -141,10 +156,10 @@ export function AccountForm({ account = null, onSave, onClose, onCloseAccount, r
   })
   const [error, setError] = useState('')
   const [sure, setSure] = useState(false)
-  const set = (k) => (e) => setF({ ...f, [k]: k === 'balance' || k === 'limit' ? e.target.value.replace(/[^0-9.]/g, '') : e.target.value })
+  const set = (k) => (e) => setF({ ...f, [k]: k === 'balance' ? balanceText(e.target.value, !owedGroup(f.group)) : k === 'limit' ? e.target.value.replace(/[^0-9.]/g, '') : e.target.value })
   const save = (e) => {
     e.preventDefault()
-    const problem = onSave({ ...f, balance: f.balance || 0 })
+    const problem = onSave({ ...f, balance: f.balance === '-' ? 0 : f.balance || 0 })
     if (problem) return setError(problem)
     if (showRewards && (r.balance !== '' || r.value !== '' || rewards)) {
       onRewards(r.balance === '' && r.value === '' ? null : { type: r.type, balance: r.balance === '' ? null : Number(r.balance), value: r.value === '' ? null : Number(r.value) })
@@ -179,6 +194,12 @@ export function AccountForm({ account = null, onSave, onClose, onCloseAccount, r
             <span>{owedGroup(f.group) ? 'Owed now' : 'Balance now'}</span>
             <input inputMode="decimal" value={f.balance} onChange={set('balance')} placeholder="0" />
           </label>
+          {f.group === 'cash' && (
+            <label className="ac-overdrawn">
+              <input type="checkbox" checked={f.balance.startsWith('-')} onChange={() => setF({ ...f, balance: flip(f.balance) })} />
+              <span>Overdrawn (below zero)</span>
+            </label>
+          )}
           {f.group === 'cards' && (
             <label>
               <span>Limit</span>

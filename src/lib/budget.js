@@ -139,7 +139,8 @@ export function normalizeBudget(raw) {
   for (const c of Array.isArray(raw.categories) ? raw.categories : []) {
     if (!c || typeof c.id !== 'string' || typeof c.name !== 'string' || !c.name.trim() || ids.has(c.id)) continue
     ids.add(c.id)
-    categories.push({ id: c.id, name: c.name.trim().slice(0, MAX_NAME), group: c.group === 'fixed' ? 'fixed' : 'variable' })
+    const was = (Array.isArray(c.was) ? c.was : []).filter((n) => typeof n === 'string' && n.trim()).slice(-10)
+    categories.push({ id: c.id, name: c.name.trim().slice(0, MAX_NAME), group: c.group === 'fixed' ? 'fixed' : 'variable', ...(was.length ? { was } : {}) })
   }
   const plans = {}
   for (const [month, plan] of Object.entries(raw.plans && typeof raw.plans === 'object' ? raw.plans : {})) {
@@ -225,12 +226,33 @@ export function editBudgetCategory(budget, id, { name, group }) {
   if (budget.categories.some((c) => c.id !== id && sameName(c.name, clean))) {
     return { error: 'There is already a category with that name.' }
   }
-  return {
-    budget: {
-      ...budget,
-      categories: budget.categories.map((c) => (c.id === id ? { ...c, name: clean, group: group === 'fixed' ? 'fixed' : 'variable' } : c)),
-    },
-  }
+  const old = budget.categories.find((c) => c.id === id)
+  const renamed = old && old.name !== clean
+  const was = renamed ? [...(old.was ?? []), old.name].filter((n, i, all) => !sameName(n, clean) && all.findIndex((x) => sameName(x, n)) === i) : old?.was
+  const categories = budget.categories.map((c) => {
+    if (c.id !== id) return c
+    const next = { ...c, name: clean, group: group === 'fixed' ? 'fixed' : 'variable', was: was?.slice(-10) }
+    if (!next.was?.length) delete next.was
+    return next
+  })
+  if (!renamed) return { budget: { ...budget, categories } }
+  // Step 188: transactions and store rules hold the category's name, so a new name goes to them too.
+  const move = (x) => (sameName(x.category ?? '', old.name) && x.type !== 'transfer' ? { ...x, category: clean } : x)
+  return { budget: { ...budget, categories, transactions: budget.transactions.map(move), storeRules: (budget.storeRules ?? []).map(move) } }
+}
+
+/**
+ * Step 188: the spreadsheet still says a category's old name after you rename it in the app. Rows read
+ * from it get the new one, unless a category has that old name again.
+ */
+function withNewNames(rows, categories) {
+  const to = new Map(categories.flatMap((c) => (c.was ?? []).map((n) => [n.toLowerCase(), c.name])))
+  for (const c of categories) to.delete(c.name.toLowerCase())
+  if (!to.size) return rows
+  return rows.map((t) => {
+    const name = t.type === 'transfer' ? null : to.get((t.category ?? '').toLowerCase())
+    return name ? { ...t, category: name } : t
+  })
 }
 
 /** Remove a category and its planned amounts. Its spending then shows as "Unbudgeted". */
@@ -521,7 +543,7 @@ export function parseTransactionRows(rows, source = 'csv') {
 export function replaceTransactions(budget, transactions, now = new Date()) {
   const kept = budget.transactions.filter((t) => t.origin && t.origin !== 'sheet')
   // Step 186: the same row gets the same id on every device, so syncing can't double the list.
-  const read = sheetIds(transactions).map((t) => ({ ...t, origin: 'sheet' }))
+  const read = withNewNames(sheetIds(transactions), budget.categories).map((t) => ({ ...t, origin: 'sheet' }))
   return { ...budget, transactions: [...read, ...kept], importedAt: now.toISOString() }
 }
 
@@ -542,7 +564,8 @@ export function parseSheetLink(text) {
 // Step 102: compares a fresh read with the spreadsheet's transactions already kept (ignoring their
 // ids, and the ones added in the app).
 const plainTx = ({ date, description, category, type, amount, account, notes }) => ({ date, description, category, type, amount, account, notes })
-export function sameTransactions(read, current) {
+export function sameTransactions(rows, current, categories = []) {
+  const read = withNewNames(rows, categories)
   const fromSheet = current.filter((t) => !t.origin || t.origin === 'sheet')
   return read.length === fromSheet.length && JSON.stringify(read.map(plainTx)) === JSON.stringify(fromSheet.map(plainTx))
 }
