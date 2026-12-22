@@ -35560,10 +35560,10 @@ button.sg-name:hover {
 :root:not([data-look='wealth']) .look-pill.is-selected {
   background: var(--accent);
 }
-:root:not([data-look='wealth']) :is(.of-chip-btn.is-on, .of-chip-btn[aria-pressed='true']) {
+:root:not([data-look='wealth']) :is(.of-chip-btn[aria-pressed='true'], .of-chip-btn[aria-pressed='true'] span) {
   border-color: var(--gold);
-  background: var(--accent-soft);
-  color: var(--gold-text);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 :root:not([data-look='wealth']) :is(.fc-page .is-up, .rp-strip-change.is-better) {
   color: var(--success);
