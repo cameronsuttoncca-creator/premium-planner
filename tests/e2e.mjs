@@ -412,7 +412,7 @@ await step('Delete from inside the edit form', async () => {
 // Step 92: on a phone, pages are reached through a section hub: tap Planner, Money or Life in the
 // bottom bar, then the page's row in the hub.
 const HUB_FOR = {
-  'Wealth overview': 'Wealth', 'Safe to spend': 'Wealth', Budget: 'Wealth', Bills: 'Wealth', Paychecks: 'Wealth', 'Card Guide': 'Wealth', Transactions: 'Wealth', 'Financial Calendar': 'Wealth', 'Other Financials': 'Wealth', 'Monthly Report': 'Wealth',
+  'Wealth overview': 'Wealth', Budget: 'Wealth', Bills: 'Wealth', Paychecks: 'Wealth', 'Card Guide': 'Wealth', Transactions: 'Wealth', 'Financial Calendar': 'Wealth', 'Other Financials': 'Wealth', 'Monthly Report': 'Wealth',
   Today: 'Planner', Upcoming: 'Planner', Planner: 'Planner', 'Habits & Routines': 'Planner', 'Important Dates': 'Planner', Completed: 'Planner', Notes: 'Planner',
   Health: 'Life', Travel: 'Life', 'Bucket List': 'Life', Books: 'Life', Recipes: 'Life', Learning: 'Life', 'Year in review': 'Life', Settings: 'Life',
 }
@@ -6888,155 +6888,6 @@ patientReload(mobile)
 mobile.on('pageerror', (e) => errors.push(`phone: ${e.message}`))
 const tab = (name) => mobile.locator('.tab', { hasText: name })
 
-await step('Safe to spend (Step 182): the figure, how it is worked out, your choices are kept, and the same figure on Home and Wealth', async () => {
-  const own = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce', deviceScaleFactor: 2, serviceWorkers: 'block' })
-  const p = await own.newPage()
-  p.setDefaultTimeout(8000)
-  p.on('pageerror', (e) => errors.push(`safe to spend: ${e.message}`))
-  const saved = () => p.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).settings.safeToSpend)
-  const account = (id, name, group, balance) => ({ id, name, group, balance, type: 'Cash or savings', updatedOn: plus(0) })
-  const check = (id, date, extra = {}) => [date.slice(0, 7), { id, name: 'Paycheck', projected: 900, actual: 0, date, lines: [], ...extra }]
-  const months = {}
-  // Weekly pay from a week ago to six weeks ahead, so the figures don't depend on the day this runs.
-  for (const [m, x] of [check('p0', plus(-3), { actual: 900 }), ...[4, 11, 18, 25, 32, 39].map((n) => check(`p${n}`, plus(n)))]) (months[m] ??= { checks: [], edited: true }).checks.push(x)
-  try {
-    await p.goto(URL)
-    await p.evaluate((d) => localStorage.setItem('premium-planner:data', JSON.stringify(d)), {
-      version: 35,
-      settings: { name: 'Test', moneySource: 'app' },
-      tasks: [],
-      paychecks: { months },
-      bills: [
-        { id: 'b1', name: 'Electric', amount: 120, dueDate: plus(2) },
-        { id: 'b2', name: 'Rent', amount: 2600, dueDate: plus(9), repeat: { unit: 'month', interval: 2 } },
-        { id: 'b3', name: 'Streaming', amount: 15, dueDate: plus(20), repeat: { unit: 'month', interval: 2 } },
-      ],
-      budget: { accounts: { totals: [], cardOfMonth: null, list: [account('a', 'Test Checking', 'cash', 2500), account('b', 'Test Savings', 'cash', 6000), account('c', 'Test Card', 'cards', 300)] }, transactions: [], categories: [{ id: 'food', name: 'Food', group: 'variable' }] },
-    })
-    await p.reload()
-    // 2500 − 300 card − 120 electric = 2080 until payday; rent then leaves 2080 + 900 − 2600 = 380.
-    assert.match(await p.getByTestId('safe-line').textContent(), /Safe to spend until .*\$380$/)
-    await nav('Wealth overview', p)
-    await p.getByTestId('overview-band').waitFor()
-    await p.getByTestId('safe-line').click()
-    await p.getByTestId('safe-title').getByText('You can put $380 more on your cards').waitFor()
-    assert.match(await p.getByTestId('safe-row-cards').textContent(), /−\$300\.00/)
-    assert.match(await p.getByTestId('safe-row-bills').textContent(), /Electric.*−\$120\.00/)
-    assert.match(await p.getByTestId('safe-row-later').textContent(), /−\$1,700\.00/)
-    await p.getByTestId('safe-chart').locator('svg').focus()
-    await p.keyboard.press('ArrowRight')
-    await p.screenshot({ path: `${OUT}/182a-safe-to-spend.png`, fullPage: true })
-    // Your choices change it at once and are kept.
-    const choices = p.getByTestId('safe-choices')
-    await choices.getByRole('checkbox', { name: /I pay my cards in full/ }).uncheck()
-    await p.getByTestId('safe-title').getByText(/^\$680 /).waitFor()
-    await choices.getByLabel('Cushion', { exact: true }).fill('$1,000')
-    await choices.getByLabel('Cushion', { exact: true }).press('Enter')
-    await p.getByTestId('safe-title').getByText('Nothing is safe to spend right now').waitFor()
-    await choices.getByRole('checkbox', { name: /Test Savings/ }).check()
-    await p.getByTestId('safe-title').getByText(/^\$5,680 /).waitFor()
-    assert.deepEqual(await saved(), { accounts: ['a', 'b'], cushion: 1000, holdCards: false })
-    await choices.getByRole('checkbox', { name: /Test Savings/ }).uncheck()
-    await choices.getByLabel('Cushion', { exact: true }).fill('')
-    await choices.getByLabel('Cushion', { exact: true }).press('Enter')
-    await p.waitForTimeout(700)
-    await p.reload()
-    assert.match(await p.getByTestId('safe-line').textContent(), /\$680$/)
-    // Phone: on Home, in the Wealth tab, and the page fits.
-    await p.setViewportSize({ width: 390, height: 844 })
-    await p.getByTestId('safe-line').waitFor()
-    await p.screenshot({ path: `${OUT}/182b-home-phone.png` })
-    await phoneGo(p, 'Safe to spend')
-    await p.getByTestId('safe-title').getByText(/^\$680 /).waitFor()
-    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'no sideways scroll on a phone')
-    await p.screenshot({ path: `${OUT}/182c-safe-phone.png`, fullPage: true })
-    // Running short is said plainly, on the page and under Needs you.
-    await p.setViewportSize({ width: 1280, height: 900 })
-    await p.evaluate(() => {
-      const d = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
-      d.budget.accounts.list[0].balance = 1000
-      window.premiumPlannerStore.setItem('premium-planner:data', JSON.stringify(d))
-    })
-    await p.waitForTimeout(300)
-    await p.reload()
-    await nav('Wealth overview', p)
-    await p.getByTestId('overview-need').filter({ hasText: /Cash may run out .*−\$820/ }).getByRole('button').click()
-    await p.getByTestId('safe-title').getByText(/^Cash may run out on /).waitFor()
-    await p.screenshot({ path: `${OUT}/182d-short.png` })
-  } finally {
-    await own.close()
-  }
-})
-
-await step('Safe to spend for cards paid in full (Step 183): due days, new card balances, and what each paycheck covers', async () => {
-  const own = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce', deviceScaleFactor: 2, serviceWorkers: 'block' })
-  const p = await own.newPage()
-  p.setDefaultTimeout(8000)
-  p.on('pageerror', (e) => errors.push(`cards in full: ${e.message}`))
-  const saved = () => p.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')))
-  const line = (id, name, amount) => ({ id, name, amount, kind: 'bills' })
-  const months = {}
-  for (const n of [4, 11, 18, 25, 32, 39]) {
-    const date = plus(n)
-    ;(months[date.slice(0, 7)] ??= { checks: [], edited: true }).checks.push({ id: `p${n}`, name: 'Paycheck', projected: 900, actual: 0, date, lines: n === 4 ? [line('r', 'Rent', 700)] : n === 11 ? [line('e', 'Electric', 120), line('c', 'Card bill', 500)] : [] })
-  }
-  const account = (id, name, group, balance) => ({ id, name, group, balance, type: 'Cash or savings', updatedOn: plus(-9) })
-  try {
-    await p.goto(URL)
-    await p.evaluate((d) => localStorage.setItem('premium-planner:data', JSON.stringify(d)), {
-      version: 35,
-      settings: { name: 'Test', moneySource: 'app' },
-      tasks: [],
-      paychecks: { months },
-      bills: [
-        { id: 'b1', name: 'Electric', amount: 120, dueDate: plus(6) },
-        { id: 'b2', name: 'Rent', amount: 700, dueDate: plus(13) },
-        { id: 'b3', name: 'Internet', amount: 70, dueDate: plus(8) },
-      ],
-      budget: { accounts: { totals: [], cardOfMonth: null, list: [account('a', 'Test Checking', 'cash', 1000), account('c', 'Test Card', 'cards', 1500)] }, transactions: [], categories: [{ id: 'food', name: 'Food', group: 'variable' }] },
-    })
-    await p.reload()
-    // Owing more than today's cash isn't an alarm: the page asks when the card is due.
-    assert.match(await p.getByTestId('safe-line').textContent(), /Add your card due days$/)
-    await nav('Safe to spend', p)
-    await p.getByTestId('safe-title').getByText('When are your cards due?').waitFor()
-    const cards = p.getByTestId('safe-cards')
-    const day = cards.getByLabel('Test Card: due day')
-    await day.fill('40')
-    await cards.getByRole('button', { name: 'Save cards' }).click()
-    await cards.getByText('Test Card: the due day is a number from 1 to 31.').waitFor()
-    // Due in 20 days, after three paychecks: the lowest day is today's $1,000.
-    await day.fill(String(+plus(20).slice(8)))
-    await cards.getByRole('button', { name: 'Save cards' }).click()
-    await p.getByTestId('safe-title').getByText('You can put $1,000 more on your cards').waitFor()
-    await p.getByTestId('safe-cards-old').getByText('A card balance is 9 days old.').waitFor()
-    assert.match(await p.getByTestId('safe-row-help').textContent(), /Paychecks before then, after bills/)
-    // A new balance for the card alone: 1000 + 2700 − 890 − 2600 = 210 on its due day.
-    await cards.getByLabel('Test Card: new balance').fill('$2,600')
-    await cards.getByRole('button', { name: 'Save cards' }).click()
-    await p.getByTestId('safe-title').getByText('You can put $210 more on your cards').waitFor()
-    await p.getByTestId('safe-cards-old').waitFor({ state: 'detached' })
-    const list = (await saved()).budget.accounts.list
-    assert.deepEqual(list.map((a) => [a.balance, a.updatedOn]), [[1000, plus(-9)], [2600, plus(0)]])
-    // Bills on paychecks in any order.
-    const pays = p.getByTestId('safe-pay')
-    assert.match(await pays.nth(0).textContent(), /Rent due .*\$700\.00.*\$200\.00 left over/)
-    assert.match(await pays.nth(1).textContent(), /Electric due before this/)
-    assert.match(await p.getByTestId('safe-open').textContent(), /Internet due .*\$70\.00/)
-    await p.screenshot({ path: `${OUT}/183a-cards.png`, fullPage: true })
-    await p.waitForTimeout(700)
-    await p.reload()
-    assert.match(await p.getByTestId('safe-line').textContent(), /\$210$/)
-    await p.setViewportSize({ width: 390, height: 844 })
-    await phoneGo(p, 'Safe to spend')
-    await p.getByTestId('safe-cards').waitFor()
-    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'no sideways scroll on a phone')
-    await p.screenshot({ path: `${OUT}/183b-cards-phone.png`, fullPage: true })
-  } finally {
-    await own.close()
-  }
-})
-
 await step('Phone: the Back button goes back one thing at a time and only leaves from Home (Step 181)', async () => {
   const own = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block', hasTouch: true, isMobile: true })
   const p = await own.newPage()
@@ -7177,7 +7028,7 @@ await step('Phone: the Planner, Money and Life hubs list every page; projects ar
   assert.deepEqual(await rows(), ['Today', 'Upcoming', 'Planner', 'Habits & Routines', 'Important Dates', 'Completed', 'Notes', 'Garden project', 'New project'])
   await mobile.screenshot({ path: `${OUT}/70-phone-hub-planner.png` })
   await tab('Wealth').click()
-  assert.deepEqual(await rows(), ['Safe to spend', 'Budget', 'Transactions', 'Bills', 'Paychecks', 'Card Guide', 'Financial Calendar', 'Other Financials', 'Monthly Report'], 'no Financial Dashboard on a phone (Step 98)')
+  assert.deepEqual(await rows(), ['Budget', 'Transactions', 'Bills', 'Paychecks', 'Card Guide', 'Financial Calendar', 'Other Financials', 'Monthly Report'], 'no Financial Dashboard on a phone (Step 98)')
   await tab('Life').click()
   assert.deepEqual(await rows(), ['Health', 'Travel', 'Bucket List', 'Books', 'Recipes', 'Learning', 'Year in review', 'Settings'])
   await mobile.screenshot({ path: `${OUT}/70-phone-hub-life.png` })
@@ -7593,7 +7444,7 @@ await step('Wealth overview (Step 155 OV1): navy band, then Needs you · Coming 
   await nav('Wealth overview')
   await page.getByTestId('overview-band').waitFor()
   assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Where you stand')
-  assert.deepEqual(await page.locator('.section-tabs .section-tab').allTextContents(), ['Overview', 'Safe to spend', 'Budget', 'Transactions', 'Bills', 'Paychecks', 'Net worth', 'Savings', 'Debt', 'Investments', 'Card Guide', 'Calendar', 'Report'])
+  assert.deepEqual(await page.locator('.section-tabs .section-tab').allTextContents(), ['Overview', 'Budget', 'Transactions', 'Bills', 'Paychecks', 'Net worth', 'Savings', 'Debt', 'Investments', 'Card Guide', 'Calendar', 'Report'])
   const box = (name) => page.getByRole('region', { name, exact: true }).boundingBox()
   const band = await page.getByTestId('overview-band').boundingBox()
   const [needs, coming, flow, have, goals] = await Promise.all(['Needs you', 'Coming up', 'Cash flow', 'What you have and owe', 'Savings goals'].map(box))

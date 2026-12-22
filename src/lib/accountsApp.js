@@ -155,19 +155,6 @@ export function applyCheckIn(budget, values, today) {
   }
 }
 
-/**
- * New balances for a few accounts between check-ins (Step 183: your cards). `values` is
- * { [account id]: balance }; each one counts as checked today. No month-end is recorded.
- */
-export function setBalances(budget, values, today) {
-  if (!budget.accounts) return budget
-  const list = budget.accounts.list.map((a) => {
-    const v = Number(values[a.id])
-    return a.closed || !(a.id in values) || !Number.isFinite(v) ? a : withUsed({ ...a, balance: round(Math.abs(v)), updatedOn: today })
-  })
-  return { ...budget, accounts: { ...budget.accounts, list } }
-}
-
 /** The check-in list: open accounts by group, with last balance. */
 export function checkInGroups(budget) {
   const list = (budget.accounts?.list ?? []).filter((a) => !a.closed)

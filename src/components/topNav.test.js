@@ -12,7 +12,7 @@ describe('top bar sections (Step 153)', () => {
 
   it('uses short labels in the page tabs', () => {
     const wealth = SECTIONS.find((s) => s.id === 'wealth').pages
-    expect(wealth.map((p) => p.short).slice(0, 3)).toEqual(['Overview', 'Safe to spend', 'Budget'])
+    expect(wealth.map((p) => p.short).slice(0, 3)).toEqual(['Overview', 'Budget', 'Transactions'])
     expect(wealth.find((p) => p.id === 'fincal').short).toBe('Calendar')
   })
 
