@@ -28336,6 +28336,7 @@ input.lc-nb-h3 {
   border: 1px solid var(--border);
   text-align: center;
 }
+.page-safety h1,
 .page-safety h2 {
   margin: 0 0 8px;
 }

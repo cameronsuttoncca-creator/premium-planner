@@ -45,10 +45,18 @@ const saveBase = (data) => {
 /**
  * `google` is the shared sign-in (useGoogleAuth). `keepSignIn`: true while something else
  * (the live spreadsheet) still needs the Google sign-in, so turning sync off doesn't sign out.
+ * `unsure` (Step 178): this device's saved data was missing, unreadable or swapped when the app opened.
  */
-export function useSync(data, replaceAll, google, keepSignIn = false) {
+export function useSync(data, replaceAll, google, keepSignIn = false, unsure = false) {
   const stateRef = useRef(null)
-  if (stateRef.current === null) stateRef.current = loadSyncState()
+  if (stateRef.current === null) {
+    stateRef.current = loadSyncState()
+    if (unsure && stateRef.current.lastPrint) {
+      // Forget the last sync, so this counts as a first time: it asks before anything is uploaded.
+      stateRef.current = { ...stateRef.current, lastPrint: null, remoteModified: null }
+      saveSyncState(stateRef.current)
+    }
+  }
   const dataRef = useRef(data)
   dataRef.current = data
   const busy = useRef(false)

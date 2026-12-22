@@ -14,15 +14,27 @@
 //     the data and safety copies found there are moved across: copied, read back to check, and only
 //     then removed from localStorage.
 //   - If IndexedDB can't be used (some private windows block it), the store simply uses
-//     localStorage, as before.
+//     localStorage, as before. Step 178: but never once your data has lived in IndexedDB. Then a
+//     failed start says so and stops ("blocked"), because an empty app would look like lost data
+//     and could sync that emptiness to your other devices.
+//   - Step 178: two open tabs share this store. Each save first checks, in the same transaction,
+//     whether another tab saved in the meantime; if so the two are merged instead of overwritten.
+//     The other tabs are told, and show the change straight away.
+
+import { mergeData } from "./syncMerge";
 
 const DB_NAME = "premium-planner";
 const STORE = "kv";
+const DATA_KEY = "premium-planner:data";
+/** In localStorage: this browser's data lives in IndexedDB (Step 178). */
+const MARKER_KEY = "premium-planner:in-big-store";
+/** Step 178: the data IndexedDB held when newer data from localStorage took its place. */
+export const REPLACED_COPY_KEY = "premium-planner:copy-before-replace";
 
 /** Keys that live in the big store: the data itself and its safety copies. Everything else stays in localStorage. */
 export function isBigKey(key) {
   return (
-    key === "premium-planner:data" ||
+    key === DATA_KEY ||
     key === "premium-planner:unreadable-copy" ||
     key === "premium-planner:sync-base" ||
     key.startsWith("premium-planner:copy-before-")
@@ -32,7 +44,14 @@ export function isBigKey(key) {
 const memory = new Map();
 const listeners = new Set();
 let db = null;
-let mode = "memory"; // 'idb' | 'local' | 'memory' (tests and node)
+let mode = "memory"; // 'idb' | 'local' | 'memory' (tests and node) | 'blocked' (Step 178)
+let startProblem = null; // 'missing' | 'replaced' | null, set by openBigStore
+// Step 178, for tabs sharing the store: the saved text this tab's data came from, how many of its
+// saves are still waiting, who to tell when another tab changed the data, and how tabs reach each other.
+let known = null;
+let waiting = 0;
+const outsideListeners = new Set();
+let channel = null;
 let queue = Promise.resolve();
 let limit = 5 * 1024 * 1024;
 
@@ -48,6 +67,110 @@ function tx(kind, run) {
     t.onerror = () => reject(t.error);
     t.onabort = () => reject(t.error ?? new Error("aborted"));
   });
+}
+
+function setMarker(on) {
+  try {
+    if (on) globalThis.localStorage?.setItem(MARKER_KEY, "1");
+    else globalThis.localStorage?.removeItem(MARKER_KEY);
+  } catch {
+    /* not critical */
+  }
+}
+
+/** Another tab saved `theirs` since this tab last looked: combine it with this tab's `mine`. */
+function combine(baseText, mine, theirs) {
+  let base = {};
+  try {
+    base = JSON.parse(baseText) ?? {};
+  } catch {
+    /* this tab started from data it couldn't read: keep what both have */
+  }
+  const local = JSON.parse(mine);
+  const other = JSON.parse(theirs);
+  // Saved by a newer version of the app: this older one must not write over it.
+  if (other.version > local.version) throw new Error("newer version");
+  return JSON.stringify(mergeData(base, local, other).data);
+}
+
+/** Save the data, merging with whatever another tab saved since. Resolves to the text saved. */
+function writeData(text) {
+  return new Promise((resolve, reject) => {
+    const t = db.transaction(STORE, "readwrite");
+    const s = t.objectStore(STORE);
+    let saved = text;
+    let failure = null;
+    const r = s.get(DATA_KEY);
+    r.onsuccess = () => {
+      try {
+        const current = r.result;
+        if (current !== undefined && current !== known && current !== text)
+          saved = combine(known, text, current);
+        s.put(saved, DATA_KEY);
+      } catch (e) {
+        failure = e;
+        t.abort();
+      }
+    };
+    t.oncomplete = () => resolve(saved);
+    t.onerror = () => reject(failure ?? t.error);
+    t.onabort = () =>
+      reject(failure ?? t.error ?? new Error("save was stopped"));
+  });
+}
+
+/** Hand data saved by another tab to this tab's app. If it can't be used, nothing changes here. */
+function takeIn(text) {
+  const before = [known, memory.get(DATA_KEY)];
+  known = text;
+  memory.set(DATA_KEY, text);
+  if ([...outsideListeners].every((fn) => fn(text))) return;
+  known = before[0];
+  memory.set(DATA_KEY, before[1]);
+}
+
+function persistData(text) {
+  if (mode !== "idb") return;
+  waiting += 1;
+  queue = queue
+    .then(async () => {
+      let saved;
+      try {
+        if (bigStore.failWrites)
+          throw new DOMException("full", "QuotaExceededError"); // used by the browser checks
+        saved = await writeData(text);
+      } finally {
+        waiting -= 1;
+      }
+      setMarker(true);
+      known = text;
+      // With another save waiting, that one does the merging (it is compared with `known` again).
+      if (saved !== text && waiting === 0) takeIn(saved);
+      channel?.postMessage("saved");
+      notify(true, DATA_KEY);
+    })
+    .catch(() => notify(false, DATA_KEY));
+}
+
+/** Look for data saved by another tab, and show it here (Step 178). */
+export function checkOtherTabs() {
+  if (mode !== "idb" || !outsideListeners.size) return queue;
+  queue = queue
+    .then(async () => {
+      if (waiting) return; // the waiting save merges by itself
+      const current = (await tx("readonly", (s) => s.get(DATA_KEY))).result;
+      if (waiting || current === undefined || current === known) return;
+      takeIn(current);
+    })
+    .catch(() => {});
+  return queue;
+}
+
+/** Hear when another tab changed the data: fn(text) returns whether it could be used. Returns a function that stops listening. */
+export function onOutsideChange(fn) {
+  outsideListeners.add(fn);
+  checkOtherTabs();
+  return () => outsideListeners.delete(fn);
 }
 
 function persist(key, value) {
@@ -87,7 +210,8 @@ export const bigStore = {
   setItem(key, value) {
     if (mode === "local") return globalThis.localStorage.setItem(key, value);
     memory.set(key, String(value));
-    persist(key, String(value));
+    if (key === DATA_KEY) persistData(String(value));
+    else persist(key, String(value));
   },
   removeItem(key) {
     if (mode === "local") return globalThis.localStorage.removeItem(key);
@@ -103,6 +227,7 @@ export const bigStore = {
       return Promise.resolve();
     }
     memory.clear();
+    setMarker(false);
     if (mode === "idb")
       queue = queue
         .then(() => tx("readwrite", (s) => s.clear()))
@@ -115,6 +240,10 @@ export const bigStore = {
   },
   get mode() {
     return mode;
+  },
+  /** Step 178: 'missing' (saved data was here before but is gone), 'replaced' (see REPLACED_COPY_KEY) or null. */
+  get startProblem() {
+    return startProblem;
   },
 };
 
@@ -129,16 +258,60 @@ export function flushBigStore() {
   return queue;
 }
 
+function hasMarker(local) {
+  try {
+    return Boolean(local?.getItem(MARKER_KEY));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * True when this browser's data is known to live in IndexedDB: the marker, or (from before the
+ * marker existed) a finished sync with no data in localStorage.
+ */
+function livesInBigStore(local) {
+  try {
+    if (hasMarker(local)) return true;
+    const sync = JSON.parse(local.getItem("premium-planner:sync") ?? "null");
+    return Boolean(sync?.lastPrint) && local.getItem(DATA_KEY) === null;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Open IndexedDB, read everything into memory and move anything left in localStorage across.
- * Never throws: if anything goes wrong the app falls back to localStorage.
+ * Never throws: if anything goes wrong the app falls back to localStorage, unless the data is known
+ * to be in IndexedDB. Then it tries again, and if that fails too the result is "blocked".
  */
-export async function openBigStore() {
+export async function openBigStore({ tries = 3, wait = 400 } = {}) {
   const local = globalThis.localStorage;
-  if (!globalThis.indexedDB) {
-    mode = local ? "local" : "memory";
-    return mode;
+  const expected = Boolean(local) && livesInBigStore(local);
+  let ok = false;
+  for (let i = 0; !ok && i < (expected ? tries : 1); i++) {
+    if (i) await new Promise((r) => setTimeout(r, wait));
+    ok = await tryOpen(local);
   }
+  if (!ok) {
+    db = null;
+    memory.clear();
+    mode = expected ? "blocked" : local ? "local" : "memory";
+  } else {
+    known = memory.get(DATA_KEY) ?? null;
+    if (known !== null) setMarker(true);
+    else if (hasMarker(local)) startProblem = "missing";
+    if (globalThis.BroadcastChannel) {
+      channel = new BroadcastChannel("premium-planner");
+      channel.onmessage = () => checkOtherTabs();
+    }
+  }
+  if (typeof window !== "undefined") window.premiumPlannerStore = bigStore; // lets the browser checks read saved data
+  return mode;
+}
+
+async function tryOpen(local) {
+  if (!globalThis.indexedDB) return false;
   try {
     db = await new Promise((resolve, reject) => {
       const r = globalThis.indexedDB.open(DB_NAME, 1);
@@ -159,6 +332,13 @@ export async function openBigStore() {
     const moving = local ? Object.keys(local).filter(isBigKey) : [];
     if (moving.length) {
       const items = moving.map((k) => [k, local.getItem(k)]);
+      // Step 178: never write over different data without keeping a copy of it.
+      const old = memory.get(DATA_KEY);
+      if (old && moving.includes(DATA_KEY) && old !== local.getItem(DATA_KEY)) {
+        await tx("readwrite", (s) => s.put(old, REPLACED_COPY_KEY));
+        memory.set(REPLACED_COPY_KEY, old);
+        startProblem = "replaced";
+      }
       await tx("readwrite", (s) => items.forEach(([k, v]) => s.put(v, k)));
       const back = await tx("readonly", (s) =>
         items.map(([k]) => s.get(k)),
@@ -179,13 +359,10 @@ export async function openBigStore() {
     } catch {
       /* not critical */
     }
+    return true;
   } catch {
-    db = null;
-    memory.clear();
-    mode = local ? "local" : "memory";
+    return false;
   }
-  if (typeof window !== "undefined") window.premiumPlannerStore = bigStore; // lets the browser checks read saved data
-  return mode;
 }
 
 /** For unit tests only: start again with an empty store held in memory. */
@@ -193,4 +370,5 @@ export function resetBigStoreForTests() {
   memory.clear();
   mode = "memory";
   db = null;
+  startProblem = null;
 }

@@ -2528,6 +2528,69 @@ await step('Larger storage (Step 124): your data lives in IndexedDB, moved there
   await page.getByLabel('Your name').press('Enter')
 })
 
+await step('Two tabs (Step 178): a change in one tab shows in the other, and neither overwrites the other', async () => {
+  const other = await page.context().newPage()
+  await other.goto(URL)
+  await other.locator('.nav-item').first().waitFor()
+  await openSettings('You')
+  const originalName = (await stored()).settings.name
+  await page.getByLabel('Your name').fill('Test Tab One')
+  await page.getByLabel('Your name').press('Enter')
+  await other.waitForFunction(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).settings.name === 'Test Tab One')
+  await nav('Today', other)
+  await other.getByRole('button', { name: 'Add task' }).first().click()
+  await other.getByPlaceholder('What needs to get done?').fill('From the other tab')
+  await other.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
+  await page.waitForFunction(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).tasks.some((t) => t.title === 'From the other tab'))
+  await other.close()
+  await page.getByLabel('Your name').fill(originalName)
+  await page.getByLabel('Your name').press('Enter')
+  await page.reload()
+  await page.locator('.nav-item').first().waitFor()
+  const d = await stored()
+  assert.equal(d.settings.name, originalName)
+  assert.equal(d.tasks.filter((t) => t.title === 'From the other tab').length, 1)
+})
+
+await step('Copies kept aside (Step 178): data replaced at the start can be put back from Settings', async () => {
+  const before = await stored()
+  await page.evaluate((d) => localStorage.setItem('premium-planner:data', JSON.stringify(d)), { ...before, tasks: [] })
+  await page.reload()
+  await page.locator('.nav-item').first().waitFor()
+  assert.equal((await stored()).tasks.length, 0)
+  await openSettings('Backups')
+  const row = page.getByTestId('kept-copy').filter({ hasText: 'An older copy that newer data replaced' })
+  await row.getByRole('button', { name: 'Restore…' }).click()
+  await page.screenshot({ path: `${OUT}/178a-kept-copy.png` })
+  await row.getByRole('button', { name: 'Yes, replace everything' }).click()
+  await page.getByText('The copy kept aside was restored.').waitFor()
+  assert.deepEqual((await stored()).tasks.map((t) => t.id), before.tasks.map((t) => t.id))
+  await row.getByRole('button', { name: 'Remove…' }).click()
+  await row.getByRole('button', { name: 'Yes, remove it' }).click()
+  await row.waitFor({ state: 'detached' })
+})
+
+await step('Saved data that cannot be opened (Step 178): the app says so instead of starting empty', async () => {
+  const before = await stored()
+  const stuck = await page.context().newPage()
+  await stuck.addInitScript(() => {
+    if (sessionStorage.getItem('works')) return
+    window.IDBFactory.prototype.open = () => {
+      const r = {}
+      setTimeout(() => r.onerror?.({}), 0)
+      return r
+    }
+  })
+  await stuck.goto(URL)
+  await stuck.getByRole('heading', { name: 'Your saved data couldn’t be opened' }).waitFor()
+  await stuck.screenshot({ path: `${OUT}/178b-storage-blocked.png` })
+  await stuck.evaluate(() => sessionStorage.setItem('works', '1'))
+  await stuck.getByRole('button', { name: 'Try again' }).click()
+  await stuck.locator('.nav-item').first().waitFor()
+  assert.equal(await stuck.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).tasks.length), before.tasks.length)
+  await stuck.close()
+})
+
 await step('Bills: everything is saved after reload; phone layout fits', async () => {
   await page.reload()
   await goBills()
