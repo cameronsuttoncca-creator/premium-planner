@@ -704,8 +704,6 @@ export function usePlannerData() {
   const closeAccount = useCallback((id, closed = true) => updateBudget((b) => accountRules.setClosed(b, id, closed)), [updateBudget])
   const checkInBalances = useCallback((values) => updateBudget((b) => accountRules.applyCheckIn(b, values, todayKey())), [updateBudget])
 
-  const updateBalances = useCallback((values) => updateBudget((b) => accountRules.setBalances(b, values, todayKey())), [updateBudget]) // Step 183
-
   // Step 104: goals, debt, investments and the card rotation kept in the app.
   const moneyPlans = {
     saveGoal: (id, fields) => applyCategoryChange(planRules.saveGoal(data.budget, id, fields, todayKey())),
@@ -898,7 +896,6 @@ export function usePlannerData() {
     editAccount,
     closeAccount,
     checkInBalances,
-    updateBalances,
     moneyPlans,
     deleteTransaction,
     addBankTransactions,

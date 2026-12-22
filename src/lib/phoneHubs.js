@@ -23,7 +23,6 @@ const minutesText = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 
 /** Which hub each page belongs to (projects count as Planner pages). */
 export const HUB_OF = {
   dashboard: 'money',
-  safe: 'money', // Step 182
   budget: 'money',
   transactions: 'money',
   bills: 'money',
@@ -71,7 +70,7 @@ const monthLabel = (month) => new Date(`${month}-15T12:00:00`).toLocaleDateStrin
 const shortDate = (key) => new Date(`${key}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 
 /** Money hub: the month's budget left as the summary, then a row per money page. */
-export function moneyHub({ budget, bills, paychecks, safe = null }, today) {
+export function moneyHub({ budget, bills, paychecks }, today) {
   const month = today.slice(0, 7)
   const m = budgetMonth(budget, month)
   const head = budgetHeadline(m, today)
@@ -107,13 +106,6 @@ export function moneyHub({ budget, bills, paychecks, safe = null }, today) {
   const unsorted = needsCategory(budget.transactions).length
 
   const rows = [
-    // Step 182: what's safe to spend until payday.
-    {
-      id: 'safe',
-      sub: !safe?.ready ? 'Needs a cash account' : safe.needDays ? 'Add your card due days' : safe.short ? `Cash may run out ${shortDate(safe.short.date)}` : safe.until ? `Until ${shortDate(safe.until)}` : 'Next five weeks',
-      value: safe?.ready && !safe.needDays ? money(Math.floor(safe.safe)) : null,
-      tone: safe?.short ? 'danger' : null,
-    },
     // Step 98: no Financial Dashboard row on a phone; it repeated this hub. It stays on the computer.
     {
       id: 'budget',

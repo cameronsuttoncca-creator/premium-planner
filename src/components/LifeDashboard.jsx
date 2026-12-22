@@ -2,7 +2,6 @@
 // Step 154: on a computer this is the "rooms" page (HomeRooms.jsx); on a phone it is
 // short labelled lists (PhoneHome below), where "Edit Dashboard" can hide any section.
 
-import { SafeLine } from './SafeToSpend'
 import { useState } from 'react'
 import { formatLongDate, greetingFor, todayKey } from '../lib/dates'
 import { formatTime } from '../lib/time'
@@ -64,7 +63,6 @@ export function LifeDashboard({
   balancesDue = null,
   cardDue = null,
   reviewReady = null,
-  safe = null,
   budget = null,
   paychecks = null,
   name,
@@ -92,7 +90,7 @@ export function LifeDashboard({
   if (hidden.narrow) {
     return (
       <PhoneHome
-        {...{ f, hp, dp, pp, tp, reading, study, course, needs, name, now, today, onNavigate, onToggle, onEdit, onLogHabit, onGoToSettings, balancesDue, cardDue, reviewReady, safe }}
+        {...{ f, hp, dp, pp, tp, reading, study, course, needs, name, now, today, onNavigate, onToggle, onEdit, onLogHabit, onGoToSettings, balancesDue, cardDue, reviewReady }}
       />
     )
   }
@@ -100,7 +98,7 @@ export function LifeDashboard({
   // Step 154: the computer Home is the "rooms" page (HomeRooms.jsx).
   return (
     <HomeRooms
-      {...{ f, hp, dp, pp, tp, reading, study, course, needs, learning, budget, paychecks, tasks, bills, dates, travel, balancesDue, cardDue, reviewReady, safe, name, now }}
+      {...{ f, hp, dp, pp, tp, reading, study, course, needs, learning, budget, paychecks, tasks, bills, dates, travel, balancesDue, cardDue, reviewReady, name, now }}
       {...{ onNavigate, onToggle, onEdit, onLogHabit, onAdd, onOpenDay, onGoToSettings }}
     />
   )
@@ -129,7 +127,7 @@ function PhoneSection({ title, link, onLink, hidden, children }) {
  * the top bar and ends in a wide curve, with the greeting and four numbers. Below it, no
  * cards: Today (tick tasks off), Habits as chips (tap to add 1), Coming up and You.
  */
-function PhoneHome({ f, hp, dp, pp, tp, reading, study, course, needs = 0, name, now, today, onNavigate, onToggle, onEdit, onLogHabit, onGoToSettings, balancesDue, cardDue, reviewReady, safe = null }) {
+function PhoneHome({ f, hp, dp, pp, tp, reading, study, course, needs = 0, name, now, today, onNavigate, onToggle, onEdit, onLogHabit, onGoToSettings, balancesDue, cardDue, reviewReady }) {
   const hidden = useFolds(PHONE_HIDDEN_KEY, [])
   const [editing, setEditing] = useState(false)
   const t = f.tasks
@@ -178,8 +176,6 @@ function PhoneHome({ f, hp, dp, pp, tp, reading, study, course, needs = 0, name,
           </button>
         </p>
       )}
-
-      <SafeLine safe={safe} onNavigate={onNavigate} className="is-phone" />
 
       <PhoneSection title="Today" link="All tasks" onLink={() => onNavigate('today')} hidden={hidden}>
         {t.next.length === 0 ? (
