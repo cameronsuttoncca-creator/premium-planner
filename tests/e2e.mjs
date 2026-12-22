@@ -4577,6 +4577,30 @@ await step('Sync (Step 125): offline edits on both devices are combined item by 
   await nav('Today')
 })
 
+await step('Sync (Step 187): a repeating task ticked on both devices gets one next copy', async () => {
+  await page.getByRole('button', { name: 'Add task' }).first().click()
+  await page.getByPlaceholder('What needs to get done?').fill('Water the plants')
+  await page.getByLabel('Repeat', { exact: true }).selectOption({ label: 'Monthly' })
+  await page.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
+  await waitForDrive(() => driveTitles().includes('Water the plants'), 'Water the plants')
+  await comeBack(phone)
+  const done = { name: 'Mark "Water the plants" as done' }
+  await phone.getByRole('button', done).waitFor()
+  await context.setOffline(true)
+  await syncStatusOf(page).getByText('Offline: will sync later').waitFor()
+  await page.getByRole('button', done).click()
+  await phone.getByRole('button', done).click()
+  const plants = () => JSON.parse(fakeDrive.file.content).tasks.filter((t) => t.title === 'Water the plants')
+  await waitForDrive(() => plants().length === 2, 'the next copy from the phone')
+  const writes = fakeDrive.writes
+  await context.setOffline(false)
+  await waitForDrive(() => fakeDrive.writes > writes, 'the combined copy')
+  await syncStatusOf(page).getByText('Synced just now').waitFor()
+  await comeBack(phone)
+  for (const list of [plants(), (await stored()).tasks.filter((t) => t.title === 'Water the plants')])
+    assert.deepEqual(list.map((t) => t.completed).sort(), [false, true])
+})
+
 await step('Sync (Step 179): something typed while a change is downloading is kept', async () => {
   await phone.getByRole('button', { name: 'Add task' }).first().click()
   await phone.getByPlaceholder('What needs to get done?').fill('Slow from phone')
