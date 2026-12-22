@@ -33,7 +33,7 @@ import * as cardRules from '../lib/cardRewards'
 import * as payRules from '../lib/paychecks'
 import { applyChoresImport, planChoresImport } from '../lib/chores'
 import { isValidDateKey } from '../lib/dates'
-import { createHabit, logHabit as logHabitOn, moveHabit as moveHabitIn, normalizeHabit } from '../lib/habits'
+import { createHabit, logHabit as logHabitOn, moveHabit as moveHabitIn, normalizeHabit, pastTargets } from '../lib/habits'
 import * as budgetRules from '../lib/budget'
 import { removeDoubles } from '../lib/doubles'
 import * as txRules from '../lib/transactions'
@@ -283,7 +283,7 @@ export function usePlannerData() {
   const addDate = useCallback((fields) => updateDates((ds) => [...ds, dateRules.createDate(fields)]), [updateDates])
   const editDate = useCallback((id, fields) => changeDate(id, (x) => dateRules.updateDate(x, fields)), [changeDate])
   const deleteDate = useCallback((id) => updateDates((ds) => ds.filter((x) => x.id !== id)), [updateDates])
-  const markDateDone = useCallback((id) => changeDate(id, (x) => dateRules.markDone(x, todayKey())), [changeDate])
+  const markDateDone = useCallback((id) => changeDate(id, (x) => dateRules.markDone(dateRules.rollDate(x, todayKey()), todayKey())), [changeDate])
   const undoDateDone = useCallback((id) => changeDate(id, (x) => dateRules.undoDone(x)), [changeDate])
   const importDates = useCallback(
     (entries) => withImportCopy('Important dates', (d) => ({ ...d, dates: dateRules.applyDatesImport(d.dates, dateRules.planDatesImport(d.dates, entries)) })),
@@ -615,7 +615,7 @@ export function usePlannerData() {
   const editHabit = useCallback(
     (id, fields) =>
       updateHabits((hs) =>
-        hs.map((h) => (h.id === id ? normalizeHabit({ ...h, ...fields, id: h.id, log: h.log, createdAt: h.createdAt }) ?? h : h)),
+        hs.map((h) => (h.id === id ? normalizeHabit({ ...h, ...fields, id: h.id, log: h.log, createdAt: h.createdAt, was: pastTargets(h, fields, todayKey()) }) ?? h : h)),
       ),
     [updateHabits],
   )
@@ -666,7 +666,13 @@ export function usePlannerData() {
     return result.error ?? null
   }
   const addBudgetCategory = (fields) => applyCategoryChange(budgetRules.addBudgetCategory(data.budget, fields))
-  const editBudgetCategory = (id, fields) => applyCategoryChange(budgetRules.editBudgetCategory(data.budget, id, fields))
+  const editBudgetCategory = (id, fields) => {
+    const result = budgetRules.editBudgetCategory(data.budget, id, fields)
+    const old = data.budget.categories.find((c) => c.id === id)?.name
+    // What the Card Guide counts the category as goes by its name too.
+    if (result.budget && old) setData((d) => ({ ...d, cardRewards: cardRules.renameMatching(d.cardRewards, old, fields.name) }))
+    return applyCategoryChange(result)
+  }
 
   const deleteBudgetCategory = useCallback((id) => updateBudget((b) => budgetRules.deleteBudgetCategory(b, id)), [updateBudget])
 

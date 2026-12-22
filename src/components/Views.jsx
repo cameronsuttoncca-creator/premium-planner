@@ -487,7 +487,7 @@ function booksMessage({ add, update, goals }) {
   const finished = add.filter((b) => b.status === 'finished').length
   const reading = add.filter((b) => b.status === 'reading').length
   const parts = [`This adds ${plural(add.length, 'book', 'books')} (${finished} finished, ${reading} reading, ${add.length - finished - reading} want to read)`]
-  if (update.length) parts.push(`and updates ${plural(update.length, 'book', 'books')} already in the app with the same title and author`)
+  if (update.length) parts.push(`and updates ${plural(update.length, 'book', 'books')} already in the app with the same title and author (keeping your ratings, dates and notes where the file has none)`)
   const years = Object.entries(goals).map(([y, n]) => `${y}: ${n} books`)
   return `${parts.join(' ')}. Nothing is removed.${years.length ? ` Reading goal ${years.join(', ')}.` : ''}`
 }

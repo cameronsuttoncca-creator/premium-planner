@@ -14,6 +14,8 @@ export const KINDS = [
 export const CHECK_IN_DAYS = 30
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const round = (n) => Math.round(n * 100) / 100
+/** What's owed is always a positive number; money you have can be below zero (overdrawn, Step 188). */
+const signed = (group, n) => round(group === 'cards' || group === 'loans' ? Math.abs(n) : n)
 const owed = (a) => a.group === 'cards' || a.group === 'loans'
 const emptyAccounts = () => ({ totals: [], list: [], cardOfMonth: null })
 
@@ -29,7 +31,7 @@ function clean(fields, today) {
     institution: String(fields.institution ?? '').trim().slice(0, 80) || null,
     type: KINDS.find((k) => k.group === group).label,
     group,
-    balance: Number.isFinite(balance) ? round(Math.abs(balance)) : 0,
+    balance: Number.isFinite(balance) ? signed(group, balance) : 0,
     limit: group === 'cards' && Number.isFinite(limit) && limit > 0 ? round(limit) : null,
     updatedOn: today,
   }
@@ -135,7 +137,7 @@ export function applyCheckIn(budget, values, today) {
   const list = accounts.list.map((a) => {
     if (a.closed) return a
     const v = Number(values[a.id])
-    const balance = a.id in values && Number.isFinite(v) ? round(Math.abs(v)) : a.balance
+    const balance = a.id in values && Number.isFinite(v) ? signed(a.group, v) : a.balance
     return withUsed({ ...a, balance, updatedOn: today })
   })
   const t = totalsOf(list)
@@ -165,7 +167,7 @@ export function checkInGroups(budget) {
 export function previewNet(budget, values) {
   const list = (budget.accounts?.list ?? []).map((a) => {
     const v = Number(values[a.id])
-    return a.id in values && values[a.id] !== '' && Number.isFinite(v) ? { ...a, balance: Math.abs(v) } : a
+    return a.id in values && values[a.id] !== '' && Number.isFinite(v) ? { ...a, balance: signed(a.group, v) } : a
   })
   return totalsOf(list)
 }

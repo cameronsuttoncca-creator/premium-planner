@@ -245,6 +245,14 @@ export function rewardTypeFor(category, saved) {
   return GUESSES.find(([, re]) => re.test(k))?.[0] ?? 'other'
 }
 
+/** Step 188: a renamed budget category keeps what you said it counts as. */
+export function renameMatching(saved, from, to) {
+  const id = saved?.matching?.[key(from)]
+  if (!id || !key(to) || key(from) === key(to)) return saved
+  const { [key(from)]: _old, ...rest } = saved.matching
+  return { ...saved, matching: { ...rest, [key(to)]: id } }
+}
+
 /** Change (or clear, with null) what a budget category counts as. */
 export function setMatching(saved, category, id) {
   const matching = { ...(saved.matching ?? {}) }

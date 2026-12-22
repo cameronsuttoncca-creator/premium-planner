@@ -179,11 +179,33 @@ export function parseBooksFile(raw) {
     const key = bookKey(fields.title, fields.author)
     if (seen.has(key)) continue
     seen.add(key)
-    books.push({ ...fields, addedOn: isValidDateKey(b.addedOn) ? b.addedOn : null })
+    // `said`: the file's own words, for updating a book you already have.
+    books.push({ ...fields, said: b, addedOn: isValidDateKey(b.addedOn) ? b.addedOn : null })
   }
   const goals = normalizeBooks({ goals: file.goals }).goals
   if (!books.length && !Object.keys(goals).length) return { error: 'This file has nothing to import.' }
   return { books, goals }
+}
+
+const ORDER = ['want', 'reading', 'finished']
+/**
+ * Step 188: what a file changes on a book you already have: only what it says something about (an
+ * empty box says nothing), and it never takes a book back from Finished to Reading or Want to read.
+ */
+function changesFor(book, entry) {
+  const said = entry.said ?? entry
+  const out = {}
+  if (STATUS_IDS.includes(said.status)) out.status = said.status
+  if (whole(said.progress, 0, 100) != null) out.progress = said.progress
+  if (whole(said.rating, 1, 5) != null) out.rating = said.rating
+  if (isValidDateKey(said.finishedOn)) out.finishedOn = said.finishedOn
+  if (text(said.notes).trim()) out.notes = said.notes
+  if (cleanIsbn(said.isbn)) out.isbn = said.isbn
+  if (ORDER.indexOf(out.status ?? book.status) < ORDER.indexOf(book.status)) {
+    delete out.status
+    delete out.progress
+  }
+  return out
 }
 
 /** What an import would do: { add, update: [{ entry, book }], goals }. A book with the same title and author is updated. */
@@ -205,16 +227,17 @@ export function applyBooksImport(current, plan, now = new Date()) {
   const fieldsOf = (entry) => {
     const fields = { ...entry }
     delete fields.addedOn
+    delete fields.said
     return fields
   }
-  // An updated book keeps the title and author as spelled in the app.
-  const items = current.items.map((b) => (changes.has(b.id) ? { ...b, ...bookFields({ ...fieldsOf(changes.get(b.id)), title: b.title, author: b.author }, null) } : b))
+  // An updated book keeps the title and author as spelled in the app, and everything the file leaves out.
+  const items = current.items.map((b) => (changes.has(b.id) ? { ...b, ...bookFields({ ...b, ...changesFor(b, changes.get(b.id)) }, null) } : b))
   const added = plan.add.map((e) => ({
     id: `book-${makeId()}`,
     ...bookFields(fieldsOf(e), null),
     createdAt: e.addedOn ? `${e.addedOn}T12:00:00.000Z` : now.toISOString(),
   }))
-  return { items: [...items, ...added], goals: { ...current.goals, ...plan.goals } }
+  return { ...current, items: [...items, ...added], goals: { ...current.goals, ...plan.goals } }
 }
 
 // ---------- Book covers from Open Library (Step 90) ----------

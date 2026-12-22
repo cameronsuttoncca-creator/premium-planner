@@ -421,7 +421,7 @@ export function goalsFrom(budget, plans, today) {
   const now = today.slice(0, 7)
   const items = plans.goals.map((g) => {
     const acct = g.accountId ? accts.find((a) => a.id === g.accountId) : null
-    const current = cents(acct ? Math.abs(acct.balance ?? 0) : g.saved)
+    const current = cents(acct ? Math.max(0, acct.balance ?? 0) : g.saved)
     const remaining = cents(Math.max(0, g.target - current))
     const percent = g.target ? Math.round((current / g.target) * 100) : null
     const monthsLeft = g.targetMonth ? Math.max(1, monthsBetween(now, g.targetMonth)) : null

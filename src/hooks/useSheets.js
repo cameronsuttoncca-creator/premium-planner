@@ -159,7 +159,7 @@ export function useSheets(budget, actions, google, { appMode = false } = {}) {
       try {
         const result = parseTransactionRows(await transactionRows(token, sheet.id), 'sheet')
         if (result.error) throw new Error(result.error)
-        if (!sameTransactions(result.transactions, budgetRef.current.transactions)) actions.replace(result.transactions)
+        if (!sameTransactions(result.transactions, budgetRef.current.transactions, budgetRef.current.categories)) actions.replace(result.transactions)
         const problems = await readFinance(token, sheet.id)
         const when = new Date().toISOString()
         markChecked(when)

@@ -522,7 +522,7 @@ function DateForm({ item, today, onSave, onDelete, onUndo, onClose }) {
           <input type="checkbox" checked={yearly} onChange={(e) => setYearly(e.target.checked)} />
           <span>
             Every year
-            <span className="field-hint">Done moves it to next year (birthdays, yearly renewals).</span>
+            <span className="field-hint">It moves to next year by itself once the day has passed, or as soon as you press Done.</span>
           </span>
         </label>
         {!date && <p className="field-hint">No date yet? It waits under &ldquo;Needs a date&rdquo; until you add one.</p>}

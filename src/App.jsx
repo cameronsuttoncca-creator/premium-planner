@@ -38,7 +38,7 @@ import { PageSafety } from './components/PageSafety'
 import { downloadFile } from './lib/download'
 import { toBackupText } from './lib/storage'
 import { useDriveBackup } from './hooks/useDriveBackup'
-import { remindersFor } from './lib/importantDates'
+import { datesNow, remindersFor } from './lib/importantDates'
 import { CategoryFilter } from './components/Filters'
 import { matchesCategory } from './lib/search'
 import { CategoriesContext } from './hooks/useCategories'
@@ -99,8 +99,11 @@ export default function App() {
   const { data } = planner
   // Habits that tick themselves (Step 126): shown with what Learning, Health and Books logged.
   const habitsShown = useMemo(() => withLinkedLogs(data.habits, data), [data])
-  const dataShown = useMemo(() => ({ ...data, habits: habitsShown }), [data, habitsShown])
   const now = useNow()
+  // Step 188: a yearly date that has passed shows on its next day.
+  const shownOn = todayKey(now)
+  const datesShown = useMemo(() => datesNow(data.dates, shownOn), [data.dates, shownOn])
+  const dataShown = useMemo(() => ({ ...data, habits: habitsShown, dates: datesShown }), [data, habitsShown, datesShown])
   const google = useGoogleAuth()
   const app = useAppInstall()
   const sync = useSync(data, planner.replaceAll, google, Boolean(data.budget.sheet), planner.startedUnsure)
@@ -190,7 +193,7 @@ export default function App() {
   const counts = {
     today: countTodayRemaining(data.tasks, today),
     upcoming: getUpcomingGroups(data.tasks, today).reduce((n, g) => n + g.tasks.length, 0),
-    dates: remindersFor(data.dates, today).length,
+    dates: remindersFor(datesShown, today).length,
   }
 
   const itemProps = {
@@ -482,7 +485,7 @@ export default function App() {
               habits={habitsShown}
               routines={data.routines}
               bills={data.bills}
-              dates={data.dates}
+              dates={datesShown}
               health={data.health}
               travel={data.travel}
               books={data.books}
@@ -531,7 +534,7 @@ export default function App() {
             <SearchView
               tasks={data.tasks}
               notes={data.notes}
-              data={{ ...data, budget: moneyBudget }}
+              data={{ ...data, dates: datesShown, budget: moneyBudget }}
               onOpenNote={openNote}
               onOpenPage={selectView}
               query={query}
@@ -546,7 +549,7 @@ export default function App() {
           {shownView === 'today' && (
             <TodayView
               tasks={visibleTasks}
-              dates={data.dates}
+              dates={datesShown}
               onOpenDates={() => selectView('dates')}
               habits={habitsShown}
               onOpenHabits={() => selectView('habits')}
@@ -566,7 +569,7 @@ export default function App() {
               key={plannerDate ?? 'this-week'}
               initialDate={plannerDate}
               tasks={visibleTasks}
-              dates={data.dates}
+              dates={datesShown}
               onOpenDates={() => selectView('dates')}
               notes={data.notes}
               onOpenNote={openNote}
@@ -623,7 +626,7 @@ export default function App() {
             <ImportantDatesView
               key={addKey('dates')}
               startAdding={addReq?.view === 'dates'}
-              dates={data.dates}
+              dates={datesShown}
               now={now}
               actions={{
                 add: planner.addDate,
@@ -858,7 +861,7 @@ export default function App() {
               planActions={appMoney ? planner.moneyPlans : null}
             />
           )}
-          {shownView === 'fincal' && <FinancialCalendarView budget={data.budget} bills={data.bills} dates={data.dates} paychecks={data.paychecks} google={google} now={now} />}
+          {shownView === 'fincal' && <FinancialCalendarView budget={data.budget} bills={data.bills} dates={datesShown} paychecks={data.paychecks} google={google} now={now} />}
           {shownView === 'report' && (
             <ReportView
               key={sheets.appMode ? 'app' : 'sheet'}

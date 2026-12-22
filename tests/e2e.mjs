@@ -2876,6 +2876,21 @@ await step('Important Dates: edit a date, and delete asks first', async () => {
   assert.equal(await storedDate('Lease ends'), undefined)
 })
 
+await step('Important Dates (Step 188): a birthday from 1960 shows on its next day, and its birth year is kept', async () => {
+  const born = `1960${plus(4).slice(4)}`.replace('-02-29', '-02-28')
+  await addDate({ title: 'Grandparent birthday', date: born, yearly: true })
+  assert.match(await dateRow('Grandparent birthday').textContent(), /In [34] days/)
+  assert.equal((await storedDate('Grandparent birthday')).date, born)
+  // One that passed two days ago isn't overdue any more.
+  await addDate({ title: 'Passed anniversary', date: plus(-2), yearly: true })
+  assert.match(await dateRow('Passed anniversary').textContent(), /In 36\d days/)
+  for (const name of ['Grandparent birthday', 'Passed anniversary']) {
+    await dateRow(name).getByRole('button', { name, exact: true }).click()
+    await page.getByTestId('date-form').getByRole('button', { name: 'Delete' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  }
+})
+
 await step('Important Dates: an optional end date — "on now" until its last day, and on every Planner day in between', async () => {
   await page.getByRole('button', { name: 'Add date' }).click()
   const form = page.getByTestId('date-form')
@@ -5558,6 +5573,15 @@ await step('Accounts (Step 103): on App, add and change an account, check in eve
     await form.getByRole('button', { name: 'Save' }).click()
     await form.waitFor({ state: 'detached' })
     assert.equal((await budget()).accounts.list.find((a) => a.name === 'Test Vault').balance, 600)
+    // Step 188: overdrawn, from the form's tick box, and back.
+    for (const balance of [-600, 600]) {
+      await page.getByRole('button', { name: 'Change Test Vault' }).click()
+      await form.getByLabel('Overdrawn (below zero)').click()
+      if (balance < 0) await page.screenshot({ path: `${OUT}/102a1-account-form.png` })
+      await form.getByRole('button', { name: 'Save' }).click()
+      await form.waitFor({ state: 'detached' })
+      assert.equal((await budget()).accounts.list.find((a) => a.name === 'Test Vault').balance, balance)
+    }
     // Batch 2 (item 1): a card's rewards are typed by hand on App.
     const cardAcct = (await budget()).accounts.list.find((a) => a.group === 'cards' && !a.closed)
     if (cardAcct) {
@@ -5584,6 +5608,12 @@ await step('Accounts (Step 103): on App, add and change an account, check in eve
     const netBefore = await panel.getByTestId('checkin-net').textContent()
     await panel.getByLabel('Test Vault balance').fill('650')
     assert.notEqual(await panel.getByTestId('checkin-net').textContent(), netBefore, 'net worth updates as you type')
+    // Step 188: a balance can be below zero, typed or with the ± button.
+    const minus = panel.getByRole('button', { name: 'Test Vault is overdrawn' })
+    await minus.click()
+    assert.equal(await panel.getByLabel('Test Vault balance').inputValue(), '-650')
+    await page.screenshot({ path: `${OUT}/102a2-overdrawn.png` })
+    await minus.click()
     await rows.first().getByRole('button', { name: 'Same' }).click()
     assert.match(await panel.getByTestId('checkin-progress').textContent(), /^2 of \d+ updated/)
     await page.screenshot({ path: `${OUT}/102a-check-in.png` })
@@ -7686,7 +7716,7 @@ await step('Import books (Step 89): a wrong file is refused; a preview, then new
   const dialog = page.getByRole('dialog')
   assert.equal(
     await dialog.locator('.modal-message').textContent(),
-    `This adds 2 books (0 finished, 1 reading, 1 want to read) and updates 1 book already in the app with the same title and author. Nothing is removed. Reading goal ${year}: 5 books.`,
+    `This adds 2 books (0 finished, 1 reading, 1 want to read) and updates 1 book already in the app with the same title and author (keeping your ratings, dates and notes where the file has none). Nothing is removed. Reading goal ${year}: 5 books.`,
   )
   await dialog.getByRole('button', { name: 'Import books' }).click()
   await page.getByText('Books imported: 2 added, 1 updated.').waitFor()

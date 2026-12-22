@@ -47,6 +47,25 @@ export function createHabit(fields, now = new Date()) {
   }
 }
 
+/**
+ * Step 188: changing a habit's target leaves the past as it was. `was` holds the earlier targets,
+ * oldest first: [{ before: 'YYYY-MM-DD', target }] counted for the days before that one. The new
+ * target counts from the day, week or month you change it in. Counting by another period
+ * (a day instead of a week) starts afresh, because the old numbers no longer mean the same.
+ */
+export function pastTargets(habit, fields, today) {
+  const target = cleanTarget(fields.target) ?? habit.target
+  if (validPeriod(fields.period) && fields.period !== habit.period) return []
+  const was = habit.was ?? []
+  if (target === habit.target) return was
+  const before = periodRange(habit.period, today).start
+  // Changed twice in one period: the target from before the first change still counts for the past.
+  return was.at(-1)?.before === before ? was : [...was, { before, target: habit.target }].slice(-50)
+}
+
+/** The target that counted on a day. */
+export const targetOn = (habit, key) => habit.was?.find((w) => key < w.before)?.target ?? habit.target
+
 /** Check one habit read from storage or a backup. Returns a clean habit or null. */
 export function normalizeHabit(raw) {
   if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || !raw.id) return null
@@ -58,6 +77,10 @@ export function normalizeHabit(raw) {
       if (isValidDateKey(k) && Number.isFinite(n) && n > 0) log[k] = Math.min(n, MAX_TARGET * 10)
     }
   }
+  const was = (Array.isArray(raw.was) ? raw.was : [])
+    .filter((w) => w && isValidDateKey(w.before) && cleanTarget(w.target))
+    .map((w) => ({ before: w.before, target: cleanTarget(w.target) }))
+    .sort((a, b) => (a.before < b.before ? -1 : 1))
   return {
     id: raw.id,
     name: raw.name.trim().slice(0, MAX_HABIT_NAME),
@@ -69,6 +92,7 @@ export function normalizeHabit(raw) {
     archived: raw.archived === true,
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
     log,
+    ...(was.length ? { was } : {}),
   }
 }
 
@@ -119,7 +143,7 @@ export function habitHistory(habit, today, n = 8) {
   let range = previousPeriod(habit.period, today)
   for (let i = 0; i < n; i++) {
     const done = totalBetween(habit, range.start, range.end)
-    const state = range.end < created && done === 0 ? 'before' : done >= habit.target ? 'hit' : 'missed'
+    const state = range.end < created && done === 0 ? 'before' : done >= targetOn(habit, range.start) ? 'hit' : 'missed'
     out.unshift({ ...range, done, state })
     range = previousPeriod(habit.period, range.start)
   }
@@ -134,7 +158,7 @@ export function habitStreak(habit, today) {
   let n = habitProgress(habit, today).met ? 1 : 0
   let range = previousPeriod(habit.period, today)
   let guard = 0
-  while (totalBetween(habit, range.start, range.end) >= habit.target && guard++ < 5000) {
+  while (totalBetween(habit, range.start, range.end) >= targetOn(habit, range.start) && guard++ < 5000) {
     n++
     range = previousPeriod(habit.period, range.start)
   }
@@ -159,7 +183,7 @@ export function logHabit(habit, dateKey, amount, today) {
 
 /** Is a day-period habit's target hit on a given day? (Used for the week dots.) */
 export function dayMet(habit, key) {
-  return (habit.log[key] ?? 0) >= habit.target
+  return (habit.log[key] ?? 0) >= targetOn(habit, key)
 }
 
 /** Active habits on track this period, e.g. { onTrack: 3, total: 5 }. */
@@ -191,7 +215,7 @@ export function habitSquare(habit, key, today) {
   const amount = habit.log[key] ?? 0
   const future = key > today
   let state = 'empty'
-  if (amount > 0) state = habit.period === 'day' ? (amount >= habit.target ? 'met' : 'part') : 'met'
+  if (amount > 0) state = habit.period === 'day' ? (amount >= targetOn(habit, key) ? 'met' : 'part') : 'met'
   return { key, amount, future, state }
 }
 
@@ -213,6 +237,7 @@ export function weekSoFar(habit, monday, today) {
     return { done: hit, target: 7, met: hit === 7, label: 'days hit' }
   }
   const done = totalBetween(habit, monday, sunday)
-  if (habit.period === 'week') return { done, target: habit.target, met: done >= habit.target, label: 'that week' }
+  const target = targetOn(habit, monday)
+  if (habit.period === 'week') return { done, target, met: done >= target, label: 'that week' }
   return { done, target: null, met: false, label: 'logged that week' }
 }

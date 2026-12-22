@@ -51,7 +51,7 @@ export function GoalForm({ goal = null, accounts, today, onSave, onDelete, onClo
   const [error, setError] = useState('')
   const set = (k) => (e) => setF({ ...f, [k]: k === 'target' || k === 'monthly' ? digits(e.target.value) : e.target.value })
   const linked = accounts.find((a) => a.id === f.accountId)
-  const have = linked ? Math.abs(linked.balance ?? 0) : (goal?.manual ? goal.current : 0) || 0
+  const have = linked ? Math.max(0, linked.balance ?? 0) : (goal?.manual ? goal.current : 0) || 0
   const left = Math.max(0, Number(f.target || 0) - have)
   const months = f.targetMonth ? Math.max(1, monthsBetween(today.slice(0, 7), f.targetMonth)) : null
   const need = months && left > 0 ? Math.ceil(left / months) : null
