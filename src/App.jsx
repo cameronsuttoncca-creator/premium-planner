@@ -519,7 +519,7 @@ export default function App() {
             />
           )}
           {shownView === 'safe' && (
-            <SafeToSpendView safe={safe} budget={moneyBudget} now={now} onChange={(safeToSpend) => planner.updateSettings({ safeToSpend })} onNavigate={selectView} />
+            <SafeToSpendView safe={safe} budget={moneyBudget} now={now} onChange={(safeToSpend) => planner.updateSettings({ safeToSpend })} onBalances={appMoney ? planner.updateBalances : null} onNavigate={selectView} />
           )}
           {shownView === 'dashboard' && (
             <DashboardView

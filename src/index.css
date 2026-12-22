@@ -36206,6 +36206,98 @@ label.check:hover {
   flex-wrap: wrap;
   gap: 8px;
 }
+/* Step 183: your cards, and what each paycheck covers. */
+.ss-card-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 104px 58px;
+  gap: 10px;
+  align-items: end;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+.ss-card-row:has(> :nth-child(2):last-child) {
+  grid-template-columns: minmax(0, 1fr) 58px;
+}
+.ss-cards > .ss-note {
+  margin: 0 0 10px;
+}
+.ss-card-name {
+  align-self: center;
+}
+.ss-card-name small,
+.ss-pay small,
+.ss-open small {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.ss-card-name small {
+  display: block;
+  margin-top: 2px;
+}
+.ss-card-row label span {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.ss-card-row input {
+  width: 100%;
+  min-width: 0;
+  padding-inline: 8px;
+  text-align: right;
+}
+.ss-card-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.ss-pay,
+.ss-open {
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+.ss-pay h3,
+.ss-open h3 {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.ss-pay h3 span,
+.ss-pay li > :last-child,
+.ss-open li > :last-child {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ss-pay ul,
+.ss-open ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ss-pay li,
+.ss-open li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 3px 0;
+}
+.ss-pay p,
+.ss-open p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.ss-pay .is-late,
+.ss-card-foot .is-bad {
+  color: var(--danger);
+}
 @media (max-width: 760px) {
   .safe-view .wo-head {
     flex-direction: column;
@@ -36223,7 +36315,8 @@ label.check:hover {
   .ss-side {
     display: contents;
   }
-  .ss-side > :first-child {
+  .ss-side > .ss-cards,
+  .ss-side > .ss-working {
     order: -1;
   }
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { emptyBudget, normalizeBudget } from './budget'
 import { netWorthChange } from './dashMoney'
 import { withRewards } from './moneyTabs'
-import { addAccount, applyCheckIn, balancesAge, checkInGroups, editAccount, liveNetWorth, monthLabelOf, needsCheckIn, previewNet, setClosed, totalsOf } from './accountsApp'
+import { addAccount, applyCheckIn, balancesAge, checkInGroups, editAccount, liveNetWorth, monthLabelOf, needsCheckIn, previewNet, setBalances, setClosed, totalsOf } from './accountsApp'
 
 const base = () =>
   normalizeBudget({
@@ -12,6 +12,15 @@ const base = () =>
   })
 
 describe('accounts kept in the app', () => {
+  it('updates only the balances you give, without recording a month-end (Step 183)', () => {
+    const b0 = base()
+    const [cash, card] = b0.accounts.list
+    const b = setBalances(b0, { [card.id]: 512.349, nobody: 5, [cash.id]: 'x' }, '2026-12-14')
+    expect(b.accounts.list[1]).toMatchObject({ balance: 512.35, updatedOn: '2026-12-14', used: 26 })
+    expect(b.accounts.list[0]).toEqual(cash)
+    expect(b.netWorth).toEqual(b0.netWorth)
+  })
+
   it('adds, changes and closes accounts, with names checked', () => {
     let b = addAccount(base(), { name: 'Savings', group: 'cash', balance: '6200', institution: 'Bank A' }, '2026-12-14').budget
     const s = b.accounts.list.at(-1)

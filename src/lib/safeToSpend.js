@@ -7,6 +7,10 @@
 // "Held back for later" is there because a big bill can come soon after payday: the figure is the
 // lowest your cash gets on any day of the next five weeks, not just the day before payday. After
 // payday it also takes off your usual everyday spending.
+//
+// Step 183, for paying cards in full and giving paychecks to bills in any order: each card's balance
+// leaves your cash on the card's due day (today when the day isn't known), and `plan` lists what each
+// paycheck covers and the bills no paycheck covers yet.
 
 import { addDays, daysBetween } from './dates'
 import { amountDue, billsBetween, lastPayAccount } from './bills'
@@ -27,7 +31,14 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 // ---------- Your choices ----------
 
-/** { accounts: [ids] | null (worked out), cushion, holdCards } */
+const cleanDays = (raw) =>
+  Object.fromEntries(
+    Object.entries(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {})
+      .filter(([id, day]) => id && Number.isInteger(day) && day >= 1 && day <= 31)
+      .slice(0, 50),
+  )
+
+/** { accounts: [ids] | null (worked out), cushion, holdCards, dueDays?: { [card id]: day of the month } } */
 export function safeSettings(raw) {
   const s = raw && typeof raw === 'object' ? raw : {}
   const cushion = Number(s.cushion)
@@ -35,6 +46,7 @@ export function safeSettings(raw) {
     accounts: Array.isArray(s.accounts) ? [...new Set(s.accounts.filter((x) => typeof x === 'string' && x))].slice(0, 50) : null,
     cushion: Number.isFinite(cushion) && cushion > 0 ? Math.min(1e7, d(c(cushion))) : 0,
     holdCards: s.holdCards !== false,
+    ...(Object.keys(cleanDays(s.dueDays)).length ? { dueDays: cleanDays(s.dueDays) } : {}),
   }
 }
 
@@ -76,7 +88,7 @@ function whereYouAre({ budget, bills, paychecks }, chosen, today) {
   const open = (budget.accounts?.list ?? []).filter((a) => !a.closed)
   const byName = new Map(open.map((a) => [lower(a.name), a]))
   const spend = new Map(open.filter((a) => chosen.has(a.id)).map((a) => [a.id, { id: a.id, name: a.name, since: balanceDay(a, today), balance: c(a.balance), change: 0 }]))
-  const cards = new Map(open.filter((a) => a.group === 'cards').map((a) => [a.id, { since: balanceDay(a, today), owed: c(a.balance) }]))
+  const cards = new Map(open.filter((a) => a.group === 'cards').map((a) => [a.id, { id: a.id, name: a.name, since: balanceDay(a, today), owed: c(a.balance) }]))
   const days = [...spend.values()].map((a) => a.since).filter(Boolean).sort()
   const since = days.at(-1) ?? null
   let loose = 0 // recorded without saying which account
@@ -115,6 +127,20 @@ function whereYouAre({ budget, bills, paychecks }, chosen, today) {
       if (recorded.some((t) => t.id === id || t.billPayment === p.id || ((t.type === 'bill' || t.type === 'expense') && near(t, -c(p.amount), p.paidOn)))) continue
       apply(p.account || b.subscription?.account, -c(p.amount), p.paidOn)
     }
+  // Paying a card takes it off what you owe, when only the bank account's side was recorded.
+  const cardNames = new Set([...cards.values()].map((x) => lower(x.name)))
+  const cardSide = (amount, date) => recorded.some((t) => t.amount > 0 && cardNames.has(lower(t.account)) && near(t, amount, date))
+  const payCard = (text, amount, date) => {
+    const card = whichCard(text, [...cards.values()], amount)
+    if (card && newer(date, card.since) && !cardSide(amount, date)) card.owed -= amount
+  }
+  const cardPayments = bills.filter((b) => paysCard(b, [...cards.values()])).flatMap((b) => (b.payments ?? []).filter((p) => p.amount > 0 && p.paidOn <= today).map((p) => ({ ...p, name: b.name })))
+  for (const p of cardPayments) payCard(p.name, c(p.amount), p.paidOn)
+  for (const t of recorded) {
+    if (t.type !== 'transfer' || !(t.amount < 0) || t.billPayment || cardNames.has(lower(t.account))) continue
+    if (!paysCard({ name: t.description }, [...cards.values()])) continue
+    if (!cardPayments.some((p) => near(t, -c(p.amount), p.paidOn))) payCard(t.description, -c(t.amount), t.date)
+  }
   const accounts = [...spend.values()]
   return {
     accounts,
@@ -122,7 +148,7 @@ function whereYouAre({ budget, bills, paychecks }, chosen, today) {
     loose,
     pay,
     cash: accounts.reduce((n, a) => n + a.balance + a.change, 0) + loose + pay,
-    owed: [...cards.values()].reduce((n, x) => n + Math.max(0, x.owed), 0),
+    cards: [...cards.values()].map((x) => ({ ...x, owed: Math.max(0, x.owed) })),
     byName,
   }
 }
@@ -139,13 +165,38 @@ function paysCard(bill, cards) {
   return CARD_WORDS.test(name) || cards.some((a) => name.includes(lower(a.name)))
 }
 
+/** The card a payment is for, from its wording. When several could be, the one owing exactly that, then the one owing most. */
+function whichCard(text, cards, amount = null) {
+  const named = cards.filter((a) => lower(text).includes(lower(a.name)))
+  const like = named.length ? named : cards.filter((a) => sharesWord(a.name, text))
+  const from = like.length ? like : cards.length === 1 ? cards : []
+  return from.find((a) => a.owed === amount) ?? [...from].sort((a, b) => b.owed - a.owed)[0] ?? null
+}
+
+/** The next date (today or later) that falls on this day of the month; the 31st is the last day of a short month. */
+export function nextDueDay(day, today) {
+  const on = (month) => {
+    const [y, m] = month.split('-').map(Number)
+    return `${month}-${String(Math.min(day, new Date(y, m, 0).getDate())).padStart(2, '0')}`
+  }
+  const month = today.slice(0, 7)
+  return on(month) >= today ? on(month) : on(addMonths(month, 1))
+}
+
+/** When each card has to be paid: its due day, else the date of a bill that pays it, else null (not known). */
+function cardDue(card, cards, bills, dueDays, today, end) {
+  if (dueDays?.[card.id]) return nextDueDay(dueDays[card.id], today)
+  const bill = bills.filter((b) => !b.done && b.dueDate && b.dueDate <= end && paysCard(b, cards) && whichCard(b.name, cards)?.id === card.id).sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0]
+  return bill ? (bill.dueDate < today ? today : bill.dueDate) : null
+}
+
 /** Paydays after today: the ones in the Paycheck Log, then a week at a time for months not planned yet. */
 function paydays(paychecks, today, end) {
   const out = []
   for (let m = today.slice(0, 7); m <= end.slice(0, 7); m = addMonths(m, 1)) {
     const planned = paychecks?.months?.[m]
     if (planned) {
-      for (const x of planned.checks) if (x.date && !(x.actual > 0) && x.projected > 0) out.push({ date: x.date, name: x.name, amount: x.projected, lines: x.lines, guess: false })
+      for (const x of planned.checks) if (x.date && !(x.actual > 0) && x.projected > 0) out.push({ id: x.id, date: x.date, name: x.name, amount: x.projected, lines: x.lines, guess: false })
       continue
     }
     const last = latestCheck(paychecks, m)
@@ -157,6 +208,47 @@ function paydays(paychecks, today, end) {
 }
 
 const plainLoan = (s) => String(s).replace(/\b(student|auto|car|personal)?\s*loans?\b/gi, (w) => w.replace(/loans?/i, ''))
+
+// ---------- Which paycheck covers what ----------
+
+const sameBill = (line, name) => lower(line) === lower(name) || sharesWord(plainLoan(line), plainLoan(name))
+
+/**
+ * Match the lines you've put on paychecks with the bills due (`due`: [{ bill, name, date, need }], cents).
+ * Paychecks already in count too, unless the bill was paid since. Returns { checks, open }.
+ */
+function paycheckPlan({ pays, paychecks, bills, cards, due }, today) {
+  const left = due.map((x) => ({ ...x }))
+  const cover = (line, from) => {
+    if (line.kind === 'savings' || !(line.amount > 0)) return null
+    if (paysCard({ name: line.name }, cards)) return { card: true }
+    const exact = left.filter((x) => lower(x.name) === lower(line.name))
+    const could = (exact.length ? exact : left.filter((x) => sameBill(line.name, x.name))).filter((x) => x.need > 0)
+    let money = c(line.amount)
+    let first = null
+    for (const x of could) {
+      if (money <= 0) break
+      if (from <= today && (x.bill.payments ?? []).some((p) => p.paidOn >= addDays(from, -5))) continue
+      const part = Math.min(money, x.need)
+      x.need -= part
+      money -= part
+      first ??= x
+    }
+    return first ? { due: first.date, late: from > first.date } : null
+  }
+  const past = Object.values(paychecks?.months ?? {})
+    .flatMap((m) => m.checks)
+    .filter((x) => x.date && x.date <= today && daysBetween(x.date, today) <= DAYS_AHEAD)
+    .sort((a, b) => a.date.localeCompare(b.date))
+  for (const x of past) for (const l of x.lines ?? []) cover(l, x.date)
+  const checks = pays
+    .filter((p) => !p.guess)
+    .map((p) => {
+      const lines = (p.lines ?? []).filter((l) => l.amount > 0).map((l) => ({ id: l.id, name: l.name, amount: l.amount, kind: l.kind, known: bills.some((b) => !b.done && sameBill(l.name, b.name)), ...cover(l, p.date) }))
+      return { id: p.id, date: p.date, name: p.name, amount: p.amount, lines, left: d(c(p.amount) - lines.reduce((n, l) => n + c(l.amount), 0)) }
+    })
+  return { checks, open: left.filter((x) => x.need > 0).map((x) => ({ id: x.id, name: x.name, date: x.date, amount: d(x.need), part: x.need < c(x.full) })) }
+}
 
 // ---------- The answer ----------
 
@@ -179,7 +271,12 @@ export function safeToSpend({ budget, bills = [], paychecks = null, settings = n
 
   // Bills. One paid by card is still owed; one paid from an account you left out isn't yours to hold back for.
   const cards = (budget.accounts?.list ?? []).filter((a) => !a.closed && a.group === 'cards')
-  const held = choice.holdCards ? now.owed : 0
+  const owing = choice.holdCards ? now.cards.filter((x) => x.owed > 0).map((x) => ({ ...x, due: cardDue(x, now.cards, bills, choice.dueDays, today, end) })) : []
+  const held = owing.reduce((n, x) => n + x.owed, 0)
+  const undated = owing.filter((x) => !x.due).reduce((n, x) => n + x.owed, 0)
+  for (const x of owing) if (x.due) events.push({ id: `card-${x.id}`, date: x.due, kind: 'card', name: x.name, amount: -x.owed })
+  const daily = c(everydayPerDay(budget, today))
+  const due = [] // for the paycheck plan
   let covered = held
   const missing = new Set()
   const elsewhere = new Set()
@@ -201,11 +298,15 @@ export function safeToSpend({ budget, bills = [], paychecks = null, settings = n
       continue
     }
     let out = c(amount)
-    if (covered > 0 && paysCard(bill, cards)) {
+    const toCard = paysCard(bill, cards)
+    // Next month's card bill is this month's everyday spending, which is taken off as it happens.
+    if (toCard && choice.holdCards && item.preview && daily) continue
+    if (covered > 0 && toCard) {
       const part = Math.min(covered, out)
       covered -= part
       out -= part
     }
+    if (out > 0 && !(choice.holdCards && (toCard || from?.group === 'cards'))) due.push({ id: item.id, bill, name: bill.name, date: item.date, need: out, full: d(out) })
     if (out > 0) events.push({ id: item.id, date: item.date < today ? today : item.date, kind: 'bill', name: bill.name, amount: -out, late: item.date < today })
   }
 
@@ -220,26 +321,29 @@ export function safeToSpend({ budget, bills = [], paychecks = null, settings = n
     }
   })
 
+  const plan = paycheckPlan({ pays, paychecks, bills, cards, due }, today)
+  // A bill you put on a paycheck that isn't on the Bills page still takes the money.
+  for (const p of plan.checks) for (const l of p.lines) if (l.kind === 'bills' && !l.card && !l.known) events.push({ id: `line-${p.date}-${l.id}`, date: p.date, kind: 'bill', name: l.name, amount: -c(l.amount) })
+
   // Day by day.
   const payday = pays[0]?.date ?? null
-  const daily = c(everydayPerDay(budget, today))
-  const rank = { pay: 0, bill: 1, save: 2 }
+  const rank = { pay: 0, card: 1, bill: 2, save: 3 }
   events.sort((a, b) => a.date.localeCompare(b.date) || rank[a.kind] - rank[b.kind])
-  let balance = now.cash - held
-  let before = null // the least there is before payday
+  let balance = now.cash - undated
   const points = []
   for (let i = 0; i <= DAYS_AHEAD; i++) {
     const date = addDays(today, i)
-    if (date === payday) before = balance
     for (const e of events) if (e.date === date) balance += e.amount
     if (payday && date >= payday) balance -= daily
     points.push({ date, balance })
   }
-  before ??= balance
   const low = points.reduce((best, p) => (p.balance < best.balance ? p : best))
-  const later = before - low.balance
   const billsBefore = events.filter((e) => e.kind === 'bill' && (!payday || e.date < payday))
   const left = low.balance - c(choice.cushion)
+  // What's between today's sums and the lowest day: money to hold back, or paychecks that arrive before the cards are due.
+  const later = now.cash - held + billsBefore.reduce((n, e) => n + e.amount, 0) - low.balance
+  // With no due day a card counts as due today. If that alone puts you below zero, the days are what's missing.
+  const needDays = undated > 0 && low.balance < 0 && low.balance + undated >= 0
   const days = payday ? daysBetween(today, payday) : DAYS_AHEAD
   const age = now.since ? Math.max(0, daysBetween(now.since, today)) : null
 
@@ -268,18 +372,21 @@ export function safeToSpend({ budget, bills = [], paychecks = null, settings = n
     accounts: now.accounts.map((a) => ({ id: a.id, name: a.name, balance: d(a.balance), change: d(a.change), now: d(a.balance + a.change) })),
     loose: d(now.loose),
     pay: d(now.pay),
-    owed: d(now.owed),
+    owed: d(now.cards.reduce((n, x) => n + x.owed, 0)),
+    cards: now.cards.map((x) => ({ id: x.id, name: x.name, owed: d(x.owed), since: x.since, due: cardDue(x, now.cards, bills, choice.dueDays, today, end) })),
+    needDays,
+    plan,
     // These add up to `left`, line by line.
     rows: [
       { id: 'cash', amount: d(now.cash) },
       ...(held ? [{ id: 'cards', amount: -d(held) }] : []),
       { id: 'bills', amount: d(billsBefore.reduce((n, e) => n + e.amount, 0)), count: billsBefore.length },
-      ...(later > 0 ? [{ id: 'later', amount: -d(later), date: low.date }] : []),
+      ...(later > 0 ? [{ id: 'later', amount: -d(later), date: low.date }] : later < 0 ? [{ id: 'help', amount: -d(later) }] : []),
       ...(choice.cushion ? [{ id: 'cushion', amount: -choice.cushion }] : []),
     ],
     low: { date: low.date, balance: d(low.balance) },
     // Cash runs out: the first day below zero and how far it falls.
-    short: low.balance < 0 ? { date: points.find((p) => p.balance < 0).date, by: d(-low.balance) } : null,
+    short: low.balance < 0 && !needDays ? { date: points.find((p) => p.balance < 0).date, by: d(-low.balance) } : null,
     points: points.map((p) => ({ date: p.date, balance: d(p.balance) })),
     events: events.map((e) => ({ ...e, amount: d(e.amount) })),
     notes,
