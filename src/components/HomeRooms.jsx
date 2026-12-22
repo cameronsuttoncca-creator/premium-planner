@@ -10,6 +10,7 @@ import { formatTime } from '../lib/time'
 import { formatMoney } from '../lib/money'
 import { formatHours } from '../lib/health'
 import { heroLine } from '../lib/lifeDash'
+import { SafeLine } from './SafeToSpend'
 import { nextSevenDays, savingsRoom, wealthRoom } from '../lib/homeRooms'
 import { deckStats } from '../lib/flashcards'
 import { ArrowIcon, CheckIcon, PlusIcon } from './Icons'
@@ -128,6 +129,7 @@ export function HomeRooms({
   balancesDue,
   cardDue,
   reviewReady,
+  safe,
   name,
   now,
   onNavigate,
@@ -276,6 +278,7 @@ export function HomeRooms({
           ) : (
             <p className="hr-muted">No money in or out recorded this month yet.</p>
           )}
+          <SafeLine safe={safe} onNavigate={onNavigate} className="is-dark" />
           <ul className="hr-list" data-testid="home-bills">
             {w.bills.length === 0 && <li className="hr-muted">No bills due in the next 30 days.</li>}
             {w.bills.map((b) => (

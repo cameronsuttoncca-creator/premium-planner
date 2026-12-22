@@ -3,6 +3,8 @@
 import { trackerNames } from './lib/paychecks'
 import { withLinkedLogs } from './lib/habitLinks'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { safeToSpend } from './lib/safeToSpend'
+import { SafeToSpendView } from './components/SafeToSpend'
 import { useBackTrail } from './hooks/useBack'
 import { usePlannerData } from './hooks/usePlannerData'
 import { useNow } from './hooks/useNow'
@@ -115,6 +117,12 @@ export default function App() {
   const moneyBudget = useMemo(
     () => (data.settings.moneySource === 'app' ? appMoneyView(data.budget, today) : data.budget),
     [data.settings.moneySource, data.budget, today],
+  )
+
+  // Step 182: what's safe to spend until payday, for its page, Home, the Wealth overview and the phone's Wealth tab.
+  const safe = useMemo(
+    () => safeToSpend({ budget: moneyBudget, bills: data.bills, paychecks: data.paychecks, settings: data.settings.safeToSpend }, today),
+    [moneyBudget, data.bills, data.paychecks, data.settings.safeToSpend, today],
   )
 
   const [view, setView] = useState('home') // the app always opens on the (Planner & Life) Dashboard
@@ -457,6 +465,7 @@ export default function App() {
           {shownView.startsWith('hub:') && (
             <Hub
               hub={shownView.slice(4)}
+              safe={safe}
               data={dataShown}
               today={today}
               upcoming={counts.upcoming}
@@ -496,6 +505,7 @@ export default function App() {
                 return { year: y, line: bits.filter(Boolean).join(' · ') }
               })()}
               budget={moneyBudget}
+              safe={safe}
               paychecks={data.paychecks}
               onOpenDay={openDay}
               name={data.settings.name}
@@ -508,8 +518,12 @@ export default function App() {
               onGoToSettings={() => setView('settings')}
             />
           )}
+          {shownView === 'safe' && (
+            <SafeToSpendView safe={safe} budget={moneyBudget} now={now} onChange={(safeToSpend) => planner.updateSettings({ safeToSpend })} onNavigate={selectView} />
+          )}
           {shownView === 'dashboard' && (
             <DashboardView
+              safe={safe}
               bills={data.bills}
               paychecks={data.paychecks}
               budget={moneyBudget}
