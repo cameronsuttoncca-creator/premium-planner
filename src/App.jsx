@@ -140,7 +140,7 @@ export default function App() {
   const look = data.settings.look
   useEffect(() => {
     document.documentElement.dataset.look = look
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', look === 'navy' ? '#0b1324' : '#14213d')
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', look === 'navy' ? '#08101e' : '#14213d')
   }, [look])
 
   // Press "/" (or Ctrl K / ⌘ K) anywhere, except while typing, to jump to the search box.

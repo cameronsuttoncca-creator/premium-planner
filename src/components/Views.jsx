@@ -665,7 +665,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
           <div className="look-pills" role="radiogroup" aria-label="Look">
             {[
               ['wealth', 'Navy & gold'],
-              ['navy', 'Dark navy'],
+              ['navy', 'Midnight Gold (dark)'],
             ].map(([id, label]) => (
               <label key={id} className={`look-pill ${data.settings.look === id ? 'is-selected' : ''}`}>
                 <input
@@ -840,7 +840,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
   )
 
   const sections = [
-    { id: 'you', title: 'You', icon: '👤', color: '#14213d', state: `${data.settings.name || 'No name yet'} · ${data.settings.look === 'navy' ? 'Dark navy' : 'Navy & gold'}`, blurb: 'Your name, the app’s colours and its size on a phone.', settings: ['Your name', 'Look', 'Colours', 'Size on a phone', 'Zoom'], content: youRows },
+    { id: 'you', title: 'You', icon: '👤', color: '#14213d', state: `${data.settings.name || 'No name yet'} · ${data.settings.look === 'navy' ? 'Midnight Gold' : 'Navy & gold'}`, blurb: 'Your name, the app’s colours and its size on a phone.', settings: ['Your name', 'Look', 'Colours', 'Size on a phone', 'Zoom'], content: youRows },
     {
       id: 'categories', title: 'Categories', icon: '🏷', color: '#6b4fa0', state: `${data.categories.length} · new tasks: ${defaultCat?.label ?? defaultCat?.name ?? '—'}`, blurb: 'Colours and order used in every list.', settings: ['Default for new tasks', 'Add category', 'Rename', 'Colour', 'Reorder', 'Delete category'],
       content: (

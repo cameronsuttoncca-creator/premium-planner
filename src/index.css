@@ -4,44 +4,44 @@
    ========================================================== */
 :root {
   /* Backgrounds (darkest → lightest navy) */
-  --bg: #0b1324;
-  --sidebar: #0e1830;
-  --surface: #131f3a;
-  --surface-2: #1a2848;
-  --surface-hover: #1e2e52;
-  --border: #23345a;
-  --border-strong: #2f4573;
+  --bg: #0c1424;
+  --sidebar: #08101e;
+  --surface: #141f36;
+  --surface-2: #1a2743;
+  --surface-hover: #1f2e4e;
+  --border: #26365a;
+  --border-strong: #374a75;
 
   /* Text */
-  --text: #e8edf7;
-  --text-muted: #9aa8c7;
-  --text-faint: #8796b8; /* Step 122: readable (4.5:1) on cards */
+  --text: #ece7da;
+  --text-muted: #a3adc3;
+  --text-faint: #8f9bb5; /* Step 122: readable (4.5:1) on cards */
 
   /* Accent (buttons, highlights) */
-  --accent: #5b8cff;
-  --accent-hover: #7aa2ff;
-  --accent-soft: rgba(91, 140, 255, 0.14);
+  --accent: #d4b06a;
+  --accent-hover: #e2c389;
+  --accent-soft: rgba(212, 176, 106, 0.14);
 
   /* Status colors (same meaning as the spreadsheet) */
-  --danger: #ff6b7a;
-  --critical: #ff4d5e;
-  --danger-soft: rgba(255, 107, 122, 0.12);
-  --warning: #f5b544;
-  --success: #4fd1a5;
-  --success-soft: rgba(79, 209, 165, 0.12);
+  --danger: #ff7a7a;
+  --critical: #ff6262;
+  --danger-soft: rgba(255, 122, 122, 0.13);
+  --warning: #f0b24a;
+  --success: #5ccf9b;
+  --success-soft: rgba(92, 207, 155, 0.13);
   --info: #6cb6ff;
   --waiting: #b794f6;
 
   /* Categories in a split bar (largest first), then "Other" */
-  --cat-1: #338ced;
-  --cat-2: #e76624;
-  --cat-3: #00a888;
-  --cat-4: #d28e05;
+  --cat-1: #d4b06a;
+  --cat-2: #7b9ad6;
+  --cat-3: #5ccf9b;
+  --cat-4: #c98a6a;
   --cat-other: #6b7a9c;
 
   /* Chart series (checked for colour-blind readers against the card colour) */
-  --series-income: #5b8cff;
-  --series-spending: #e76624;
+  --series-income: #7b9ad6;
+  --series-spending: #d4b06a;
 
   --radius: 12px;
   --radius-sm: 8px;
@@ -49,6 +49,18 @@
   --font: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
   color-scheme: dark;
+
+  /* Step 176 (Midnight Gold): gold words, lettering on gold buttons, and "ink", the colour that is navy
+     on cream and ivory on dark. "fill" is the strong bar colour: navy on cream, soft blue on dark. */
+  --gold: #d4b06a;
+  --gold-text: #e2c389;
+  --on-accent: #1a1406;
+  --navy: #ece7da;
+  --line: #26365a;
+  --muted: #a3adc3;
+  --fill: #7b9ad6;
+  --band: #16264a;
+  --font-serif: 'Cormorant Garamond Variable', 'Cormorant Garamond', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;
 }
 
 *,
@@ -83,6 +95,7 @@ textarea {
 
 button {
   cursor: pointer;
+  background-color: transparent; /* Step 176: never the browser's grey */
 }
 
 :focus-visible {
@@ -124,7 +137,7 @@ h3 {
 
 /* ---------- Sidebar ---------- */
 .sidebar {
-  background: var(--sidebar);
+  background: var(--band);
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
@@ -238,16 +251,24 @@ h3 {
   gap: 8px;
   padding: 9px 16px;
   border-radius: var(--radius-sm);
-  border: 1px solid transparent;
+  border: 1px solid var(--border-strong);
+  background: var(--surface); /* Step 176: buttons without a style of their own were the browser's grey */
+  color: var(--text);
   font-weight: 600;
   font-size: 14px;
   white-space: nowrap;
   transition: background 0.12s, border-color 0.12s, color 0.12s;
 }
 
+.button-primary,
+.button-danger,
+.button-danger-ghost {
+  border-color: transparent;
+}
+
 .button-primary {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent, #fff);
 }
 
 .button-primary:hover {
@@ -992,6 +1013,7 @@ input[type='number'] {
   padding: 9px 10px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
+  background: transparent;
   font-size: 14px;
   font-weight: 550;
   color: var(--text-muted);
@@ -1426,7 +1448,7 @@ input[type='number'] {
 
 .month-cell.is-today .month-date {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent, #fff);
 }
 
 .month-items {
@@ -5012,7 +5034,7 @@ input.habit-amount {
     grid-template-columns: repeat(5, 1fr);
     height: var(--tab-space);
     padding-bottom: env(safe-area-inset-bottom, 0px);
-    background: var(--sidebar);
+    background: var(--band);
     border-top: 1px solid var(--border);
   }
 
@@ -5056,7 +5078,7 @@ input.habit-amount {
     padding: 0 4px;
     border-radius: 999px;
     background: var(--accent);
-    color: var(--bg);
+    color: var(--on-accent, #fff);
     font-size: 10.5px;
     font-weight: 700;
     line-height: 17px;
@@ -7310,7 +7332,7 @@ input.habit-amount {
 
 .dash-size button[aria-pressed='true'] {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent, #fff);
 }
 
 .dash-arrow {
@@ -7450,7 +7472,7 @@ input.habit-amount {
 
 .dash-height button[aria-pressed='true'] {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent, #fff);
 }
 
 .dash-lineup {
@@ -8113,6 +8135,13 @@ input.habit-amount {
   --gold: #b08d57; /* bars, lines and fills */
   --gold-text: #86672f; /* gold words, dark enough to read on cream */
 
+  --on-accent: #fff;
+  --navy: #14213d;
+  --line: #e5ded0;
+  --muted: #6b6b6b;
+  --fill: #14213d;
+  --band: #14213d;
+
   --danger: #b4232f;
   --critical: #c81e2c;
   --danger-soft: rgba(180, 35, 47, 0.09);
@@ -8359,7 +8388,7 @@ input.habit-amount {
    DeskDashboard.jsx shrinks evenly (CSS zoom) to fit the window, so it never scrolls.
    ========================================================================== */
 .desk-dash {
-  --d-dark: var(--sidebar);
+  --d-dark: var(--band);
   --d-ink: var(--text);
   --d-gold: var(--gold, #d4b06a);
   --d-gold-text: var(--gold-text, #d4b06a);
@@ -9112,7 +9141,7 @@ input.habit-amount {
    not planned, this month's spending; a calendar switch; a header row with the month).
    ========================================================================== */
 .budget-view.is-desk {
-  --d-dark: var(--sidebar);
+  --d-dark: var(--band);
   --d-ink: var(--text);
   --d-gold: var(--gold, #d4b06a);
   --d-gold-text: var(--gold-text, #d4b06a);
@@ -9817,7 +9846,7 @@ circle.bd-big {
   --fc-date-t: #8a2f3c;
   --fc-line: var(--border);
   --d-serif: var(--font-serif, var(--font));
-  --d-dark: var(--sidebar);
+  --d-dark: var(--band);
   --d-gold-text: var(--gold-text, var(--accent));
 }
 
@@ -9921,7 +9950,7 @@ circle.bd-big {
 
 .fc-check input {
   margin: 0;
-  accent-color: var(--d-dark, var(--accent));
+  accent-color: var(--fill);
 }
 
 .fc-dot {
@@ -9986,7 +10015,7 @@ circle.bd-big {
 
 .fc-mini .is-today {
   border-radius: 50%;
-  background: var(--d-dark, var(--accent));
+  background: var(--fill);
   color: #fff;
 }
 
@@ -10039,7 +10068,7 @@ circle.bd-big {
 }
 
 .fc-day.is-today {
-  outline: 2px solid var(--d-dark, var(--accent));
+  outline: 2px solid var(--fill);
   outline-offset: -2px;
 }
 
@@ -10193,7 +10222,7 @@ circle.bd-big {
    and Where the money came from. The same parts stack in one column on a phone.
    ========================================================================== */
 .by-view {
-  --d-dark: var(--sidebar);
+  --d-dark: var(--band);
   --d-gold: var(--gold, #d4b06a);
   --d-gold-text: var(--gold-text, #d4b06a);
   --d-serif: var(--font-serif, var(--font));
@@ -10594,7 +10623,7 @@ button.by-tile:hover {
    The tiles stack in one column on a phone.
    ========================================================================== */
 .bl-view {
-  --d-dark: var(--sidebar);
+  --d-dark: var(--band);
   --d-ink: var(--text);
   --d-gold: var(--gold, #d4b06a);
   --d-gold-text: var(--gold-text, #d4b06a);
@@ -11331,7 +11360,7 @@ span.bl-tick {
   --of-hero-text: #f3ecdc;
   --of-hero-muted: rgba(243, 236, 220, 0.68);
   --of-hero-line: rgba(255, 255, 255, 0.12);
-  --of-navy: var(--d-dark);
+  --of-navy: var(--fill);
 }
 
 .of-head {
@@ -12654,7 +12683,7 @@ span.of-card-title {
   font-size: 32px;
   font-weight: 400;
   line-height: 1.2;
-  color: var(--d-dark);
+  color: var(--navy);
 }
 
 .of-gap-value {
@@ -12678,7 +12707,7 @@ span.of-card-title {
 .of-gap-ratio-value {
   font-family: var(--d-serif);
   font-size: 30px;
-  color: var(--d-dark);
+  color: var(--navy);
 }
 
 .of-gap-ratio .bl-muted {
@@ -12717,7 +12746,7 @@ span.of-card-title {
 
 .of-gap-line.is-own,
 .of-gap-dot.is-own {
-  stroke: var(--d-dark);
+  stroke: var(--fill);
 }
 
 .of-gap-line.is-owe,
@@ -12731,7 +12760,7 @@ span.of-card-title {
 }
 
 .of-gap-dot.is-own.is-active {
-  fill: var(--d-dark);
+  fill: var(--fill);
 }
 
 .of-gap-dot.is-owe.is-active {
@@ -12756,7 +12785,7 @@ span.of-card-title {
 }
 
 .of-gap-end.is-own {
-  fill: var(--d-dark);
+  fill: var(--fill);
 }
 
 .of-gap-end.is-owe {
@@ -12779,7 +12808,7 @@ span.of-card-title {
   height: 3px;
   margin-right: 6px;
   vertical-align: middle;
-  background: var(--d-dark);
+  background: var(--fill);
 }
 
 .of-gap-key .is-owe::before {
@@ -12808,22 +12837,22 @@ span.of-card-title {
 
 .of-blocks.is-own .is-shade-0,
 .of-key.is-own.is-shade-0 {
-  background: var(--d-dark);
+  background: var(--fill);
 }
 
 .of-blocks.is-own .is-shade-1,
 .of-key.is-own.is-shade-1 {
-  background: color-mix(in srgb, var(--d-dark) 72%, #fff);
+  background: color-mix(in srgb, var(--fill) 72%, #fff);
 }
 
 .of-blocks.is-own .is-shade-2,
 .of-key.is-own.is-shade-2 {
-  background: color-mix(in srgb, var(--d-dark) 48%, #fff);
+  background: color-mix(in srgb, var(--fill) 48%, #fff);
 }
 
 .of-blocks.is-own .is-shade-3,
 .of-key.is-own.is-shade-3 {
-  background: color-mix(in srgb, var(--d-dark) 30%, #fff);
+  background: color-mix(in srgb, var(--fill) 30%, #fff);
 }
 
 .of-blocks.is-owe .is-shade-0,
@@ -12910,7 +12939,7 @@ span.of-card-title {
   font-family: var(--d-serif);
   font-size: 44px;
   line-height: 1.1;
-  color: var(--d-dark);
+  color: var(--navy);
 }
 
 .of-sv-facts {
@@ -12929,7 +12958,7 @@ span.of-card-title {
   margin: 2px 0 0;
   font-family: var(--d-serif);
   font-size: 24px;
-  color: var(--d-dark);
+  color: var(--navy);
 }
 
 .of-sv-key {
@@ -12943,7 +12972,7 @@ span.of-card-title {
 
 .of-sv-key.is-start,
 .of-split .is-start {
-  background: var(--d-dark);
+  background: var(--fill);
 }
 
 .of-sv-key.is-added,
@@ -13154,7 +13183,7 @@ span.of-card-title {
   margin-top: 4px !important;
   font-family: var(--d-serif);
   font-size: 30px;
-  color: var(--d-dark);
+  color: var(--navy);
 }
 
 .of-board {
@@ -13165,7 +13194,7 @@ span.of-card-title {
 }
 
 .of-board-col {
-  --of-col: var(--d-dark);
+  --of-col: var(--fill);
   padding: 12px;
   border-radius: 8px;
   background: color-mix(in srgb, var(--d-track) 70%, var(--bg, #f7f3ea));
@@ -13188,7 +13217,7 @@ span.of-card-title {
 
 .of-board-col.is-reached,
 .of-goal-card.is-reached {
-  --of-col: var(--d-dark);
+  --of-col: var(--fill);
 }
 
 .of-board-col-head {
@@ -13207,7 +13236,7 @@ span.of-card-title {
   padding: 1px 7px;
   border-radius: 999px;
   background: var(--surface, #fffdf8);
-  color: var(--d-dark);
+  color: var(--navy);
   font-size: 11px;
   text-align: center;
 }
@@ -13256,7 +13285,7 @@ span.of-card-title {
 .of-goal-saved {
   font-family: var(--d-serif);
   font-size: 20px;
-  color: var(--d-dark);
+  color: var(--navy);
 }
 
 .of-goal-bar {
@@ -13320,7 +13349,7 @@ span.of-card-title {
   font-family: var(--d-serif);
   font-size: 38px;
   line-height: 1.1;
-  color: var(--d-dark);
+  color: var(--navy);
 }
 
 .of-inv-sub {
@@ -13328,7 +13357,7 @@ span.of-card-title {
 }
 
 .of-inv .is-c0 {
-  background: var(--d-dark);
+  background: var(--fill);
 }
 
 .of-inv .is-c1 {
@@ -13336,7 +13365,7 @@ span.of-card-title {
 }
 
 .of-inv .is-c2 {
-  background: color-mix(in srgb, var(--d-dark) 72%, #fff);
+  background: color-mix(in srgb, var(--fill) 72%, #fff);
 }
 
 .of-inv .is-c3 {
@@ -13501,7 +13530,7 @@ span.of-card-title {
    ========================================================================== */
 
 .report-view {
-  --d-dark: var(--sidebar);
+  --d-dark: var(--band);
   --d-gold: var(--gold, #d4b06a);
   --d-gold-text: var(--gold-text, #d4b06a);
   --d-serif: var(--font-serif, var(--font));
@@ -13526,7 +13555,7 @@ span.of-card-title {
   font-family: var(--d-serif);
   font-size: 20px;
   font-weight: 400;
-  color: var(--d-dark);
+  color: var(--navy);
 }
 
 .report-view .bl-card.report-section {
@@ -13562,7 +13591,7 @@ span.of-card-title {
   font-family: var(--d-serif);
   font-size: 36px;
   line-height: 1.1;
-  color: var(--d-dark);
+  color: var(--navy);
   overflow-wrap: anywhere;
 }
 
@@ -13713,7 +13742,7 @@ span.of-card-title {
   gap: 12px;
   margin: 0;
   padding: 10px 0 0;
-  border-top: 2px solid var(--d-dark);
+  border-top: 2px solid var(--fill);
   font-variant-numeric: tabular-nums;
 }
 
@@ -13756,7 +13785,7 @@ span.of-card-title {
   font-family: var(--d-serif);
   font-size: 30px;
   line-height: 1.15;
-  color: var(--d-dark);
+  color: var(--navy);
 }
 
 .rp-year-value.is-neg {
@@ -13804,7 +13833,7 @@ span.of-card-title {
 }
 
 .rp-bars-in {
-  fill: var(--d-dark);
+  fill: var(--fill);
 }
 
 .rp-bars-out {
@@ -13859,7 +13888,7 @@ span.of-card-title {
   margin-right: 6px;
   border-radius: 2px;
   vertical-align: -1px;
-  background: var(--d-dark);
+  background: var(--fill);
 }
 
 .rp-bars-key .is-out::before {
@@ -13954,7 +13983,7 @@ span.of-card-title {
    ========================================================================== */
 
 .life-dash {
-  --d-dark: var(--sidebar);
+  --d-dark: var(--band);
   --d-gold: var(--gold, #d4b06a);
   --d-gold-text: var(--gold-text, #d4b06a);
   --d-serif: var(--font-serif, var(--font));
@@ -14133,7 +14162,7 @@ span.of-card-title {
   font-family: var(--d-serif);
   font-size: 32px;
   line-height: 1.15;
-  color: var(--d-dark);
+  color: var(--navy);
   overflow-wrap: anywhere;
 }
 
@@ -14499,7 +14528,7 @@ span.of-card-title {
   --t-gold-text: var(--gold-text, #d4b06a);
   --t-serif: var(--font-serif, var(--font));
   --t-track: var(--surface-2);
-  --t-navy: var(--sidebar);
+  --t-navy: var(--fill);
   --t-navy-2: #3b4d75;
 }
 
@@ -14535,7 +14564,7 @@ span.of-card-title {
 .passport-card {
   padding: 22px 24px;
   border-radius: 12px;
-  background: var(--t-navy);
+  background: var(--band);
   box-shadow: inset 0 0 0 6px color-mix(in srgb, #fff 6%, var(--t-navy));
   color: #f3ecdc;
   font-variant-numeric: tabular-nums lining-nums;
@@ -15066,7 +15095,7 @@ span.of-card-title {
   margin-bottom: 18px;
   padding: 22px 26px;
   border-radius: 12px;
-  background: var(--sidebar);
+  background: var(--band);
   color: #f3ecdc;
 }
 
@@ -15416,8 +15445,8 @@ span.of-card-title {
 }
 
 .place-state.is-visited {
-  border: 1px solid var(--sidebar);
-  background: var(--sidebar);
+  border: 1px solid var(--band);
+  background: var(--band);
   color: #f3ecdc;
 }
 
@@ -15507,8 +15536,8 @@ span.of-card-title {
 
 .health-tiles-view {
   --h-serif: var(--font-serif, var(--font));
-  --h-line: var(--accent);
-  --h-good: var(--accent);
+  --h-line: var(--fill);
+  --h-good: var(--fill);
   --h-short: var(--gold, #d4b06a);
   --h-band: color-mix(in srgb, var(--success) 12%, transparent);
   font-variant-numeric: tabular-nums lining-nums;
@@ -17327,7 +17356,7 @@ span.of-card-title {
   margin: 0 0 18px;
   padding: 18px 22px;
   border-radius: var(--radius);
-  background: #14213d;
+  background: var(--band);
   color: #fff;
 }
 
@@ -17570,9 +17599,9 @@ span.of-card-title {
 }
 
 .urgent-card.is-first {
-  border-color: #14213d;
+  border-color: var(--band);
   border-top-color: var(--gold, var(--warning));
-  background: #14213d;
+  background: var(--band);
   color: #fff;
 }
 
@@ -17960,7 +17989,7 @@ span.of-card-title {
 }
 
 .look-pill.is-selected {
-  background: #14213d;
+  background: var(--band);
   color: #fff;
 }
 
@@ -18983,7 +19012,7 @@ span.of-card-title {
 
 .health-plan-chip.is-today {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent, #fff);
 }
 
 .health-plan-chip.is-today .health-plan-dow {
@@ -19494,7 +19523,7 @@ span.of-card-title {
   flex-direction: column;
   align-items: center;
   padding: 22px 20px 18px;
-  background: var(--sidebar, #14213d);
+  background: var(--band);
   color: #f3ecdc;
   text-align: center;
 }
@@ -19614,7 +19643,7 @@ span.of-card-title {
    STEP 85: Paychecks (design PY1 "A card per paycheck")
    ================================================================ */
 .paychecks-view {
-  --kind-bills: var(--accent);
+  --kind-bills: var(--fill);
   --kind-savings: var(--success);
   --kind-loans: var(--danger);
   --kind-other: var(--gold, var(--warning));
@@ -19660,7 +19689,7 @@ span.of-card-title {
   margin-bottom: 16px;
   padding: 18px 22px;
   border-radius: 6px;
-  background: var(--sidebar, #16213a);
+  background: var(--band);
   color: #fff;
 }
 .pay-strip-label {
@@ -20401,7 +20430,7 @@ span.of-card-title {
 }
 .books-view-switch button.is-on {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent, #fff);
   font-weight: 600;
 }
 .book-cover {
@@ -20991,7 +21020,7 @@ span.of-card-title {
   position: fixed;
   inset: 0;
   z-index: 200;
-  background: #14213d;
+  background: var(--band);
   color: #f3ecdc;
   display: flex;
   align-items: center;
@@ -21205,7 +21234,7 @@ span.of-card-title {
   .hub-summary {
     padding: 16px 18px 15px;
     border-radius: 16px;
-    background: var(--sidebar, #14213d);
+    background: var(--band);
     color: #f3ecdc;
     box-shadow: 0 6px 18px rgba(20, 33, 61, 0.18);
   }
@@ -21407,7 +21436,7 @@ span.of-card-title {
   .pay-phone-summary {
     padding: 16px 18px;
     border-radius: 16px;
-    background: var(--sidebar, #14213d);
+    background: var(--band);
     color: #f3ecdc;
     box-shadow: 0 6px 18px rgba(20, 33, 61, 0.18);
   }
@@ -21875,7 +21904,7 @@ span.of-card-title {
     display: block;
     height: 100%;
     border-radius: inherit;
-    background: var(--sidebar, var(--accent));
+    background: var(--fill);
   }
 
   .phone-minibar.is-over i {
@@ -22240,8 +22269,8 @@ span.of-card-title {
   }
 
   .pn-chip[aria-pressed='true'] {
-    border-color: var(--sidebar, #14213d);
-    background: var(--sidebar, #14213d);
+    border-color: var(--band);
+    background: var(--band);
     color: #f3ecdc;
   }
 
@@ -22371,13 +22400,13 @@ span.of-card-title {
   }
 
   .hb-sq.is-met {
-    border-color: var(--sidebar, #14213d);
-    background: var(--sidebar, #14213d);
+    border-color: var(--band);
+    background: var(--band);
   }
 
   :root:not([data-look='wealth']) .hb-plus:not(.is-met) {
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
   }
 
   :root:not([data-look='wealth']) .hb-sq.is-met {
@@ -22403,7 +22432,7 @@ span.of-card-title {
     min-height: 36px;
     border: 0;
     border-radius: 999px;
-    background: var(--sidebar, #14213d);
+    background: var(--band);
     color: #f3ecdc;
     font: inherit;
     font-weight: 700;
@@ -22532,7 +22561,7 @@ summary:active {
 .ph-band {
   margin: -18px -16px 6px;
   padding: 6px 20px 22px;
-  background: var(--sidebar);
+  background: var(--band);
   color: #f3ecdc;
   border-radius: 0 0 32px 32px;
 }
@@ -23183,7 +23212,7 @@ summary:active {
   font-variant-numeric: tabular-nums;
 }
 .which-quarter {
-  background: var(--sidebar);
+  background: var(--band);
   color: #fff;
   border-radius: 16px;
   padding: 14px 16px;
@@ -23318,8 +23347,8 @@ summary:active {
   cursor: pointer;
 }
 .which-chip.is-on {
-  background: var(--sidebar);
-  border-color: var(--sidebar);
+  background: var(--band);
+  border-color: var(--band);
   color: #fff;
 }
 @media (max-width: 760px) {
@@ -23703,7 +23732,7 @@ summary:active {
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: #14213d;
+  background: var(--band);
   color: #fff;
   font-size: 12px;
 }
@@ -23769,7 +23798,7 @@ summary:active {
   max-width: calc(100vw - 32px);
   padding: 11px 16px;
   border-radius: 12px;
-  background: #14213d;
+  background: var(--band);
   color: #fff;
   font-size: 14px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
@@ -23856,7 +23885,7 @@ summary:active {
   gap: 4px 10px;
   padding: 12px 16px;
   border-radius: 14px;
-  background: #14213d;
+  background: var(--band);
   color: #f3ecdc;
 }
 .ac-preview .ac-eyebrow {
@@ -24838,7 +24867,7 @@ button.rp-check-foot {
   white-space: nowrap;
 }
 .txf-kinds4 label.is-selected {
-  background: var(--navy, #14213d);
+  background: var(--band);
   color: #fff;
 }
 .txf-kinds4 input,
@@ -25108,7 +25137,7 @@ button.rp-check-foot {
 .lc-btn-p {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent, #fff);
 }
 .lc-btn-p:hover:not(:disabled) {
   background: var(--accent-hover);
@@ -25897,7 +25926,7 @@ button.lc-tr:hover {
 }
 .lc-seg button.is-on {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent, #fff);
 }
 .lc-phone .lc-ttl {
   flex-direction: column;
@@ -27112,7 +27141,7 @@ input.lc-nb-h3 {
 }
 .lc-ex-ch.is-on .lc-ex-l {
   background: var(--accent);
-  color: var(--surface, #fff);
+  color: var(--on-accent, #fff);
   border-color: var(--accent);
 }
 .lc-ex-calc {
@@ -27182,7 +27211,7 @@ input.lc-nb-h3 {
 }
 .lc-ex-grid button.is-ans {
   background: var(--accent);
-  color: var(--surface, #fff);
+  color: var(--on-accent, #fff);
   border-color: var(--accent);
 }
 .lc-ex-grid button.is-flag {
@@ -28481,9 +28510,9 @@ input.lc-nb-h3 {
   cursor: pointer;
 }
 .which-qtab.is-on {
-  background: var(--sidebar);
+  background: var(--band);
   color: #fff;
-  border-color: var(--sidebar);
+  border-color: var(--band);
 }
 
 /* Step 123: the pop-up itself takes focus when it opens; no outline box around the whole window. */
@@ -28690,7 +28719,7 @@ input.lc-nb-h3 {
   background: var(--accent);
   border-color: var(--accent);
   border-style: solid;
-  color: var(--accent-contrast, #fff);
+  color: var(--on-accent, #fff);
 }
 .pay-strip-months button.is-on span {
   color: inherit;
@@ -28736,7 +28765,7 @@ input.lc-nb-h3 {
 .log-tag { border: 0; background: var(--surface-2); color: var(--gold-text); border-radius: 6px; padding: 3px 8px; font: inherit; font-size: 0.78rem; font-weight: 600; cursor: pointer; }
 .log-add-stop { font-size: 0.78rem; margin-left: auto; }
 .log-side { display: grid; gap: 14px; position: sticky; top: 12px; }
-.log-figures { background: var(--sidebar); color: #fff; border-radius: 12px; padding: 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.log-figures { background: var(--band); color: #fff; border-radius: 12px; padding: 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .log-figures span { display: block; font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); font-weight: 700; }
 .log-figures b { display: block; font-family: var(--font-serif); font-size: 1.7rem; font-weight: 500; line-height: 1.2; }
 .log-figures small { font-size: 0.75rem; color: #c9cfdd; }
@@ -28753,7 +28782,7 @@ input.lc-nb-h3 {
 .log-empty p { margin: 0; }
 .log-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .log-chip { border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 0.85rem; cursor: pointer; }
-.log-chip[aria-pressed="true"] { background: var(--sidebar); color: #fff; border-color: var(--sidebar); }
+.log-chip[aria-pressed="true"] { background: var(--band); color: #fff; border-color: var(--band); }
 .log-table-card { padding: 4px 8px; overflow-x: auto; }
 .log-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .log-table th { text-align: left; font-size: 0.78rem; font-weight: 600; color: var(--text-muted); padding: 10px 8px; border-bottom: 1px solid var(--border); }
@@ -28934,7 +28963,7 @@ input.lc-nb-h3 {
   min-width: 18px;
   padding: 0 4px;
   font: 700 11px/18px var(--font);
-  color: #fff;
+  color: var(--on-accent, #fff);
   background: var(--accent);
 }
 .lc-dg-box.is-empty { border-style: dashed; }
@@ -28949,7 +28978,7 @@ input.lc-nb-h3 {
   place-items: center;
   height: 24px;
   font: 700 12px var(--font);
-  color: #fff;
+  color: var(--on-accent, #fff);
   background: var(--accent);
   border-radius: 2px;
 }
@@ -29038,7 +29067,7 @@ input.lc-nb-h3 {
   margin-bottom: 16px;
   padding: 18px 22px;
   border-radius: 14px;
-  background: var(--sidebar);
+  background: var(--band);
   color: #f3ecdc;
 }
 
@@ -29136,7 +29165,7 @@ input.lc-nb-h3 {
   width: 26px;
   height: 26px;
   border-radius: 8px;
-  color: #fff;
+  color: var(--on-accent, #fff);
   background: var(--accent);
 }
 
@@ -29390,7 +29419,7 @@ input.lc-nb-h3 {
 }
 
 .yr-seg button.is-on {
-  background: var(--sidebar);
+  background: var(--band);
   color: #fff;
 }
 
@@ -29484,8 +29513,8 @@ input.lc-nb-h3 {
 }
 
 .lt-chip.is-on {
-  background: var(--sidebar);
-  border-color: var(--sidebar);
+  background: var(--band);
+  border-color: var(--band);
   color: #fff;
 }
 
@@ -29658,7 +29687,7 @@ input.lc-nb-h3 {
   margin: 12px auto 6px;
   padding: 2px 14px;
   border-radius: 999px;
-  background: var(--sidebar);
+  background: var(--band);
   color: #fff;
   font-family: var(--font-serif, Georgia, serif);
   font-size: 1rem;
@@ -29920,7 +29949,7 @@ input.lc-nb-h3 {
 .lc-new-course { display: block; margin: 6px 0 0; font-size: 0.85rem; }
 
 /* Batch 3 (TR2): Places with region cards and Travel Log counts */
-.places-strip { display: flex; flex-wrap: wrap; gap: 14px 40px; background: var(--navy, #14213d); color: #fff; border-radius: 14px; padding: 16px 22px; margin-bottom: 8px; }
+.places-strip { display: flex; flex-wrap: wrap; gap: 14px 40px; background: var(--band); color: #fff; border-radius: 14px; padding: 16px 22px; margin-bottom: 8px; }
 .places-strip > div { display: grid; }
 .places-strip b { font-family: var(--font-serif, Georgia, serif); font-weight: 400; font-size: 1.75rem; line-height: 1.1; }
 .places-strip span { color: #b9c1d3; font-size: 0.85rem; }
@@ -29965,7 +29994,7 @@ input.lc-nb-h3 {
 .cg-sub { display: block; font-weight: 400; font-size: 0.78rem; color: var(--text-muted); }
 .cg-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; vertical-align: middle; flex: none; }
 .cg-card .which-checked { padding: 10px 16px; margin: 0; }
-.cg-month { background: var(--navy, #14213d); color: #fff; border-radius: 14px; padding: 16px 20px; }
+.cg-month { background: var(--band); color: #fff; border-radius: 14px; padding: 16px 20px; }
 .cg-eyebrow { margin: 0; font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold, #c9a45c); font-weight: 700; }
 .cg-month-name { margin: 4px 0 2px; font-family: var(--font-serif, Georgia, serif); font-size: 1.6rem; }
 .cg-month-sub { margin: 0; color: #b9c1d3; font-size: 0.86rem; }
@@ -30016,7 +30045,7 @@ input.lc-nb-h3 {
 .lc-sc-k-app { color: var(--accent); }
 .lc-sc-k-book { color: #8a6a2e; background: rgba(176, 141, 87, 0.12); border-color: rgba(176, 141, 87, 0.7); }
 .lc-sc-k-outside { color: var(--text-muted); }
-.lc-sc-k-official { color: #fff; background: var(--accent); border-color: var(--accent); }
+.lc-sc-k-official { color: var(--on-accent, #fff); background: var(--accent); border-color: var(--accent); }
 .lc-sc-bar {
   position: relative;
   height: 8px;
@@ -31717,7 +31746,7 @@ circle.lc-sc-ring { fill: var(--surface); stroke: var(--gold, #b08d57); stroke-w
 }
 .hr-room.is-dark {
   border-color: transparent;
-  background: var(--d-dark, #14213d);
+  background: var(--band);
   color: #f3ecdc;
   --text: #f3ecdc;
   --text-muted: #b9c1d3;
@@ -32357,7 +32386,7 @@ button.hr-row-label:hover {
   gap: 24px;
   padding: 20px 24px;
   border-radius: 4px;
-  background: var(--d-dark, #14213d);
+  background: var(--band);
   color: #f3ecdc;
   --gold-text: #d2b27a;
 }
@@ -32568,7 +32597,7 @@ button.hr-row-label:hover {
 }
 .wo-flow-bars .is-in,
 .wo-flow-key .is-in::before {
-  background: var(--d-dark, #14213d);
+  background: var(--fill);
 }
 .wo-flow-bars .is-out,
 .wo-flow-key .is-out::before {
@@ -33095,7 +33124,7 @@ button.hr-row-label:hover {
   margin-bottom: 16px;
   padding: 12px 18px;
   border-radius: 6px;
-  background: var(--d-navy, #14213d);
+  background: var(--band);
   color: #f4efe4;
 }
 .bl-nextbar-tag {
@@ -33349,7 +33378,7 @@ button.bl-tick:hover {
   font-size: 11.5px;
 }
 .pay-table tr.is-open {
-  background: var(--cream-2, #f3eee3);
+  background: var(--surface-2);
 }
 .pay-row-open {
   background: none;
@@ -33670,7 +33699,7 @@ button.sg-name:hover {
   display: block;
   height: 100%;
   border-radius: 4px;
-  background: var(--navy, #14213d);
+  background: var(--fill);
 }
 .sg-bar.is-reached > span {
   background: var(--success, #2e7d4f);
@@ -33778,7 +33807,7 @@ button.sg-name:hover {
   color: var(--muted, #6b6b6b);
 }
 .nw-side .of-payoff-bars span {
-  background: var(--navy, #14213d);
+  background: var(--fill);
 }
 .nw-side .of-payoff-bars span.is-after {
   background: var(--gold, #b08d57);
@@ -33824,9 +33853,9 @@ button.sg-name:hover {
 [data-testid='in-mix'] .of-inv-bar {
   margin: 4px 0 10px;
 }
-[data-testid='investments-tab'] .is-c0 { background: var(--d-dark); }
+[data-testid='investments-tab'] .is-c0 { background: var(--fill); }
 [data-testid='investments-tab'] .is-c1 { background: var(--d-gold); }
-[data-testid='investments-tab'] .is-c2 { background: color-mix(in srgb, var(--d-dark) 72%, #fff); }
+[data-testid='investments-tab'] .is-c2 { background: color-mix(in srgb, var(--fill) 72%, #fff); }
 [data-testid='investments-tab'] .is-c3 { background: var(--d-pos); }
 [data-testid='investments-tab'] .is-c4 { background: color-mix(in srgb, var(--d-gold) 55%, #fff); }
 [data-testid='investments-tab'] .is-c5 { background: color-mix(in srgb, var(--d-pos) 55%, #fff); }
@@ -33910,7 +33939,7 @@ button.sg-name:hover {
   font-size: 12px;
 }
 .fc-page .fc-day.is-today {
-  box-shadow: inset 0 0 0 2px var(--d-dark, #14213d);
+  box-shadow: inset 0 0 0 2px var(--gold);
 }
 .fc-page .fc-ev.is-pay {
   font-weight: 600;
@@ -34044,7 +34073,7 @@ button.sg-name:hover {
 }
 .rp-kept-path {
   fill: none;
-  stroke: var(--d-dark, #14213d);
+  stroke: var(--fill);
   stroke-width: 2;
 }
 .rp-kept-label {
@@ -34060,7 +34089,7 @@ button.sg-name:hover {
 
 /* Step 168: Budget's Year view inside the Report: the month tiles and where the money came from */
 .rp-desk {
-  --d-dark: var(--sidebar);
+  --d-dark: var(--band);
   --d-gold: var(--gold, #d4b06a);
   --d-gold-text: var(--gold-text, #d4b06a);
   --d-serif: var(--font-serif, var(--font));
@@ -34263,7 +34292,7 @@ button.sg-name:hover {
   gap: 20px;
   padding: 12px 20px;
   border-radius: 4px;
-  background: #14213d;
+  background: var(--band);
   color: #fff;
 }
 .upn-kicker {
@@ -34668,7 +34697,7 @@ button.sg-name:hover {
 .dates-desk .dates-block .dates-block-wd {
   width: 100%;
   padding: 2px 0;
-  background: #14213d;
+  background: var(--band);
   color: #fff;
   font-size: 9.5px;
   letter-spacing: 0.08em;
@@ -34817,7 +34846,7 @@ button.sg-name:hover {
   width: 100%;
   min-height: 2px;
   border-radius: 2px 2px 0 0;
-  background: #14213d;
+  background: var(--fill);
 }
 .co-bar.is-today i {
   background: var(--gold);
@@ -35519,4 +35548,77 @@ button.sg-name:hover {
 }
 .meal-plan.is-week .meal-cell:focus-within .meal-text {
   display: none;
+}
+
+/* ==============================================================
+   Step 176: Midnight Gold, the dark look
+   ============================================================== */
+/* Words on a gold fill are dark; green words are the bright green. */
+:root:not([data-look='wealth']) :is(.look-pill.is-selected, .bl-nextbar .bl-pay, .yr-seg button.is-on, .health-plan-chip.is-today, .health-plan-chip.is-today .health-plan-dow, .health-plan-chip.is-today .health-plan-mark, .dates-block.is-past .dates-block-wd) {
+  color: var(--on-accent);
+}
+:root:not([data-look='wealth']) .look-pill.is-selected {
+  background: var(--accent);
+}
+:root:not([data-look='wealth']) :is(.of-chip-btn.is-on, .of-chip-btn[aria-pressed='true']) {
+  border-color: var(--gold);
+  background: var(--accent-soft);
+  color: var(--gold-text);
+}
+:root:not([data-look='wealth']) :is(.fc-page .is-up, .rp-strip-change.is-better) {
+  color: var(--success);
+}
+/* A labelled tick box in a form: the round task-tick style above made these words see-through. */
+label.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  color: var(--text);
+  font-size: 14px;
+}
+label.check:hover {
+  color: var(--text);
+}
+:root:not([data-look='wealth']) :is(.bl-tick.is-on, .sheet-sq.is-met, .txf-quick button.is-on, .book-tile-tag) {
+  color: var(--on-accent);
+}
+:root:not([data-look='wealth']) :is(.recipe-star:not(.is-on), .book-stars-off) {
+  color: #5f7099;
+}
+/* Learning: its navy buttons become gold, and its small tags use light words. */
+:root:not([data-look='wealth']) :is(.lc-view .lc-btn-p, .lc-view .lc-seg button.is-on, .lc-view .lc-cr-go, .lc-view .lc-btn-gd, .lc-btn-gd, .lc-cr-go) {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+:root:not([data-look='wealth']) .lc-prog-tag.is-book {
+  color: var(--gold-text);
+}
+:root:not([data-look='wealth']) .lc-prog-tag.is-app {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.link-button {
+  padding: 4px 6px;
+  border: 0;
+  color: var(--gold-text, var(--accent));
+  font-size: 13px;
+  font-weight: 600;
+}
+.link-button:hover {
+  text-decoration: underline;
+}
+/* Phone Transactions: the title starts at the left, with the buttons below it. */
+@media (max-width: 760px) {
+  .tx-page-head {
+    display: block;
+    text-align: left;
+  }
+  .tx-page-head .tx-page-buttons {
+    margin-top: 10px;
+  }
 }

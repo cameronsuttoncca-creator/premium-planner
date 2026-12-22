@@ -816,7 +816,43 @@ await step('Settings: save name and it appears in the greeting', async () => {
   assert.match(await page.getByRole('heading', { level: 1 }).textContent(), /, Cameron( · .+)?$/)
 })
 
-await step('Settings: Look switches between Navy & gold and Dark navy, and is remembered', async () => {
+// Step 176: words whose colour is too close to what is behind them (contrast under 2.5), for the dark look.
+const faintWords = () => {
+  const cx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+  const rgba = (c) => {
+    cx.clearRect(0, 0, 1, 1)
+    cx.fillStyle = c
+    cx.fillRect(0, 0, 1, 1)
+    const d = cx.getImageData(0, 0, 1, 1).data
+    return [d[0], d[1], d[2], d[3] / 255]
+  }
+  const over = (a, b) => [0, 1, 2].map((i) => a[i] * a[3] + b[i] * (1 - a[3])).concat(1)
+  const light = (c) => {
+    const [r, g, b] = c.slice(0, 3).map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const found = []
+  for (const el of document.querySelectorAll('body *')) {
+    if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) || el.closest('[disabled], [aria-hidden="true"], svg')) continue
+    const box = el.getBoundingClientRect()
+    const style = getComputedStyle(el)
+    if (!box.width || box.height < 4 || style.visibility === 'hidden') continue
+    const layers = []
+    for (let x = el; x; x = x.parentElement) {
+      const s = getComputedStyle(x)
+      const gradient = s.backgroundImage.includes('gradient') && s.backgroundImage.match(/(?:rgba?|color|oklab)\([^)]*\)/)
+      if (gradient) layers.push(rgba(gradient[0]))
+      layers.push(rgba(s.backgroundColor))
+    }
+    const back = layers.reverse().reduce((b, c) => over(c, b), [12, 20, 36, 1])
+    const [a, b] = [light(over(rgba(style.color), back)), light(back)]
+    const contrast = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+    if (contrast < 2.5) found.push(`${el.textContent.trim().slice(0, 30)} (${contrast.toFixed(1)})`)
+  }
+  return found
+}
+
+await step('Settings: Look switches between Navy & gold and Midnight Gold, and is remembered', async () => {
   const look = () => page.evaluate(() => document.documentElement.dataset.look)
   const pageColour = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
   const sideColour = () => page.evaluate(() => getComputedStyle(document.querySelector('.topnav')).backgroundColor)
@@ -828,13 +864,18 @@ await step('Settings: Look switches between Navy & gold and Dark navy, and is re
   const card = page.getByTestId('look-card')
   assert.equal(await card.getByRole('radio', { name: /Navy & gold/ }).isChecked(), true)
   await page.screenshot({ path: `${OUT}/101-look-wealth.png` })
-  await card.getByText('Dark navy').click()
+  await card.getByText('Midnight Gold (dark)').click()
   assert.equal(await look(), 'navy')
-  assert.equal(await pageColour(), 'rgb(11, 19, 36)', 'dark navy page')
+  assert.equal(await pageColour(), 'rgb(12, 20, 36)', 'midnight page')
   await reloadToToday()
   assert.equal(await look(), 'navy', 'remembered after reopening')
   const saved = await page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).settings.look)
   assert.equal(saved, 'navy', 'saved with your data')
+  // Step 176: on every main page, words stand out from what is behind them in the dark look.
+  for (const name of ['Home', 'Today', 'Upcoming', 'Planner', 'Habits', 'Notes', 'Budget', 'Transactions', 'Bills', 'Paychecks', 'Net worth', 'Savings', 'Debt', 'Card Guide', 'Calendar', 'Report', 'Travel', 'Bucket List', 'Books', 'Recipes', 'Health', 'Year in review', 'Learning']) {
+    await goTo(name)
+    assert.deepEqual(await page.evaluate(faintWords), [], `faint words on ${name}`)
+  }
   await openSettings('You')
   await page.getByTestId('look-card').getByText('Navy & gold').click()
   assert.equal(await look(), 'wealth')
