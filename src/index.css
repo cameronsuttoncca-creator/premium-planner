@@ -35990,3 +35990,30 @@ label.check:hover {
 :root[data-look='wealth'] .status-chip {
   color: color-mix(in srgb, var(--status) 45%, #14213d);
 }
+
+/* Step 186: some of the extra copies, before they're removed. */
+.dbl-list {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+.dbl-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 7px 0;
+  border-top: 1px solid var(--border);
+}
+.dbl-list small {
+  color: var(--text-muted);
+}
+.dbl-list li > :last-child {
+  font-variant-numeric: tabular-nums;
+}
+.dbl-list ~ .field-hint {
+  margin: 8px 0 0;
+}
+.dbl-list ~ .modal-actions {
+  margin-top: 16px;
+}

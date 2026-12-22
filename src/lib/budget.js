@@ -14,6 +14,7 @@ import { normalizeAmount, parseSignedAmount } from './money'
 
 export { parseSignedAmount }
 import { isValidDateKey } from './dates'
+import { sheetIds } from './doubles'
 import { makeId } from './tasks'
 import { normalizeDebt, normalizeGoals, normalizeInvestments, normalizeNetWorth, normalizeReport, normalizeSavings } from './finance'
 import { normalizeAccounts, normalizeAnnual, normalizeExpenses, normalizeIncome, normalizeInsights, normalizeOverview } from './moneyTabs'
@@ -519,7 +520,8 @@ export function parseTransactionRows(rows, source = 'csv') {
  */
 export function replaceTransactions(budget, transactions, now = new Date()) {
   const kept = budget.transactions.filter((t) => t.origin && t.origin !== 'sheet')
-  const read = transactions.map((t) => ({ ...t, id: t.id ?? makeId(), origin: 'sheet' }))
+  // Step 186: the same row gets the same id on every device, so syncing can't double the list.
+  const read = sheetIds(transactions).map((t) => ({ ...t, origin: 'sheet' }))
   return { ...budget, transactions: [...read, ...kept], importedAt: now.toISOString() }
 }
 

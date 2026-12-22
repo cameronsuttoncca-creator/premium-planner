@@ -6934,6 +6934,50 @@ patientReload(mobile)
 mobile.on('pageerror', (e) => errors.push(`phone: ${e.message}`))
 const tab = (name) => mobile.locator('.tab', { hasText: name })
 
+await step('Transactions in twice (Step 186): the notice shows what would go, removes only the extra copies, and it can be undone', async () => {
+  const own = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce', deviceScaleFactor: 2, serviceWorkers: 'block' })
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  p.on('pageerror', (e) => errors.push(`doubled: ${e.message}`))
+  const rows = Array.from({ length: 12 }, (_, i) => ({ date: plus(-i), type: 'expense', description: `Test Shop ${i}`, category: 'Food', account: 'Test Checking', amount: -(i + 1), notes: '' }))
+  const count = () => p.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).budget.transactions.length)
+  try {
+    await p.goto(URL)
+    await p.evaluate((d) => localStorage.setItem('premium-planner:data', JSON.stringify(d)), {
+      version: 35,
+      settings: { name: 'Test', moneySource: 'app' },
+      tasks: [],
+      budget: { categories: [{ id: 'food', name: 'Food', group: 'variable' }], transactions: [...['a', 'b'].flatMap((side) => rows.map((t, i) => ({ ...t, id: `${side}${i}`, origin: 'sheet' }))), { ...rows[0], id: 'mine', origin: 'manual' }] },
+    })
+    await p.reload()
+    await nav('Transactions', p)
+    const notice = p.getByTestId('doubled-notice')
+    assert.match(await notice.textContent(), /here twice\..*12 are extra copies/)
+    await notice.getByRole('button', { name: 'Review' }).click()
+    const dialog = p.getByRole('dialog')
+    await dialog.getByText('And 6 more.').waitFor()
+    await p.screenshot({ path: `${OUT}/186-doubled.png` })
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    assert.equal(await count(), 25, 'nothing goes before you say so')
+    await notice.getByRole('button', { name: 'Review' }).click()
+    await dialog.getByRole('button', { name: 'Remove 12 copies' }).click()
+    await p.getByTestId('doubled-done').waitFor()
+    await notice.waitFor({ state: 'detached' })
+    await p.waitForTimeout(300)
+    assert.equal(await count(), 13)
+    await openSettings('Backups', p)
+    const undo = p.getByTestId('undo-import')
+    await undo.getByText(/Extra copies/).waitFor()
+    await undo.getByRole('button', { name: 'Undo import…' }).click()
+    await undo.getByRole('button', { name: 'Yes, undo' }).click()
+    await p.getByText('Extra copies undone: everything is back as it was before.').waitFor()
+    await p.waitForTimeout(300)
+    assert.equal(await count(), 25, 'undo puts every copy back')
+  } finally {
+    await own.close()
+  }
+})
+
 await step('Phone: the Back button goes back one thing at a time and only leaves from Home (Step 181)', async () => {
   const own = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block', hasTouch: true, isMobile: true })
   const p = await own.newPage()

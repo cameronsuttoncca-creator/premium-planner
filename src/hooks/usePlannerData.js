@@ -35,6 +35,7 @@ import { applyChoresImport, planChoresImport } from '../lib/chores'
 import { isValidDateKey } from '../lib/dates'
 import { createHabit, logHabit as logHabitOn, moveHabit as moveHabitIn, normalizeHabit } from '../lib/habits'
 import * as budgetRules from '../lib/budget'
+import { removeDoubles } from '../lib/doubles'
 import * as txRules from '../lib/transactions'
 import * as bankRules from '../lib/bankImport'
 import * as spendRules from '../lib/tripSpending'
@@ -678,6 +679,9 @@ export function usePlannerData() {
     [withImportCopy, updateBudget],
   )
 
+  /** Step 186: take out the extra copies of spreadsheet transactions (undo: Settings → Backups). */
+  const removeDoubledTransactions = useCallback(() => withImportCopy('Extra copies', (d) => ({ ...d, budget: removeDoubles(d.budget) })), [withImportCopy])
+
   /** The live spreadsheet: link it, update its transactions, or unlink it. */
   const connectSheet = useCallback(
     (sheet, transactions) => updateBudget((b) => budgetRules.connectSheet(b, sheet, transactions)),
@@ -889,6 +893,7 @@ export function usePlannerData() {
     editBudgetCategory,
     deleteBudgetCategory,
     importTransactions,
+    removeDoubledTransactions,
     importBudgetPlan,
     addTransaction,
     editTransaction,
