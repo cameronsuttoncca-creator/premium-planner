@@ -7517,6 +7517,23 @@ await step('Phone: the app opens at 85% size; Settings → You → "Size on a ph
   const meta = () => mobile.evaluate(() => document.querySelector('meta[name="viewport"]').content)
   assert.match(await meta(), /initial-scale=0\.85/)
   assert.ok((await mobile.evaluate(() => innerWidth)) > 440, 'the page has more room than the 390px screen')
+  // Step 189: at any size, no words smaller than 12px on the glass, and buttons are big enough to tap.
+  const tooSmall = () =>
+    mobile.evaluate(() => {
+      const zoom = window.visualViewport.scale
+      const shown = (el) => el.getClientRects().length && !el.closest('svg')
+      const out = [...document.querySelectorAll('body *')]
+        .filter((el) => shown(el) && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(el).fontSize) * zoom < 11.9)
+        .map((el) => `text ${el.className}: ${el.textContent.slice(0, 20)}`)
+      for (const el of document.querySelectorAll('.button, .tab, .hub-row, .sc-nav-item, .view-switch button, select')) {
+        if (shown(el) && el.getBoundingClientRect().height * zoom < 39.5) out.push(`button ${el.className}: ${el.textContent.slice(0, 20)}`)
+      }
+      return out
+    })
+  for (const page of ['Budget', 'Bills', 'Today', 'Important Dates', 'Books']) {
+    await phoneGo(mobile, page)
+    assert.deepEqual(await tooSmall(), [], `${page} at 85%`)
+  }
   await phoneGo(mobile, 'Settings')
   await mobile.getByTestId('settings-section').filter({ hasText: 'You' }).first().click()
   const row = mobile.getByTestId('phone-size')
@@ -7528,6 +7545,7 @@ await step('Phone: the app opens at 85% size; Settings → You → "Size on a ph
   await mobile.reload()
   await mobile.locator('.tab-bar').waitFor()
   assert.match(await meta(), /initial-scale=0\.9$/, 'remembered after a reload')
+  assert.deepEqual(await tooSmall(), [], 'at 90%')
   await phoneGo(mobile, 'Settings')
   await mobile.getByTestId('settings-section').filter({ hasText: 'You' }).first().click()
   await mobile.getByTestId('phone-size').getByText('85%', { exact: true }).click()

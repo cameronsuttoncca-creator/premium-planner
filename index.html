@@ -11,6 +11,7 @@
         var s = Number(localStorage.getItem('premium-planner:phone-size') || 85)
         if ([100, 90, 85, 80].indexOf(s) < 0) s = 85
         document.querySelector('meta[name="viewport"]').setAttribute('content', 'width=device-width, initial-scale=' + s / 100)
+        document.documentElement.style.setProperty('--phone-zoom', s / 100) // Step 189: the stylesheet keeps text and buttons big enough
       } catch (e) {
         document.querySelector('meta[name="viewport"]').setAttribute('content', 'width=device-width, initial-scale=0.85')
       }
