@@ -25,6 +25,7 @@ import {
   sectionLabel,
   sortRecipes,
 } from '../lib/recipes'
+import { useBack } from '../hooks/useBack'
 import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
 import { PlusIcon, RecipeIcon, SearchIcon } from './Icons'
 import { ConfirmDialog, Modal } from './Modal'
@@ -214,15 +215,15 @@ export function RecipesView({ recipes, startAdding = false, actions }) {
       </button>
     </div>
   )
+  const clearFilter = () => {
+    setFilter('all')
+    setQuery('')
+  }
+  // Step 181: the phone's Back button does the same as the links below.
+  useBack(narrow && (filter !== 'all' || Boolean(query)), clearFilter)
+  useBack(narrow && Boolean(pane), () => setPane(null))
   const phoneFilterBack = narrow && !pane && !phoneHome && (
-    <button
-      type="button"
-      className="button button-ghost button-small note-back"
-      onClick={() => {
-        setFilter('all')
-        setQuery('')
-      }}
-    >
+    <button type="button" className="button button-ghost button-small note-back" onClick={clearFilter}>
       <span aria-hidden="true">‹</span> {filter === 'all' ? 'Clear search' : `${chipList.find((c) => c.id === filter)?.label ?? 'All'} · all sections`}
     </button>
   )
@@ -933,6 +934,7 @@ function MealInput({ label, value, onCommit }) {
 }
 
 function CookingMode({ recipe, onClose }) {
+  useBack(true, onClose)
   const [step, setStep] = useState(0)
   const [showIng, setShowIng] = useState(false)
   const total = recipe.steps.length

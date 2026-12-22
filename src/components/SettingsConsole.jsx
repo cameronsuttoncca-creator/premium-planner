@@ -6,6 +6,7 @@
 // Every section stays on the page while you're in Settings (the others are hidden), so half-typed text and
 // file pickers keep working when you switch.
 import { useEffect, useMemo, useState } from 'react'
+import { useBack } from '../hooks/useBack'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 
 const LAST_KEY = 'premium-planner:settings-section'
@@ -84,6 +85,7 @@ export function SettingsConsole({ sections, open, message, footer }) {
   const list = useMemo(() => matchSections(sections, query), [sections, query])
   const sec = sections.find((s) => s.id === shown)
   const showList = !narrow || !sec
+  useBack(narrow && Boolean(sec), () => setCurrent(null), { direct: true }) // Step 181
 
   return (
     <div className={`view settings-view sc ${narrow ? 'is-phone' : 'is-wide'}`} data-testid="settings-console">

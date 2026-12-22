@@ -33,6 +33,7 @@ import { GapChart } from './GapChart'
 import { PhoneFinanceHome, PhoneRow } from './MoneyPhone'
 import { AccountForm, BalancesBar } from './AccountsEdit'
 import { AddMoneyForm, DebtControls, DebtForm, GoalForm, HoldingForm, InvestForm } from './MoneyPlans'
+import { useBack } from '../hooks/useBack'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 
 const money = (n, opts) => (n == null ? '—' : formatMoney(n, opts))
@@ -61,6 +62,7 @@ const DESK_MOVED = Object.keys(DESK_PAGE)
 export function FinanceView({ budget, sheets, now, startTab, onOpenBudget, accountActions = null, planActions = null, page = null, onOpenPage = null }) {
   const narrow = useNarrowScreen()
   const [tab, setTab] = useState(TABS.some((t) => t.id === startTab) && !(!narrow && DESK_MOVED.includes(startTab)) ? startTab : 'overview')
+  useBack(narrow && tab !== 'overview', () => setTab('overview'), { direct: true }) // Step 181
   const openTab = (id) => (!narrow && DESK_PAGE[id] && onOpenPage ? onOpenPage(DESK_PAGE[id]) : setTab(id))
   // Step 103: on App (Settings → Money), accounts can be added and checked in here.
   const hasData = Boolean(accountActions || budget.accounts || budget.debt || budget.savings || budget.goals || budget.netWorth || budget.investments)

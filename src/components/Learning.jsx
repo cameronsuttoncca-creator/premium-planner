@@ -3,6 +3,7 @@
 // on the right. Phone: Desk / Library tabs, a back link on each page and the rail's sections underneath.
 import { useEffect, useState } from 'react'
 import { Modal, ConfirmDialog } from './Modal'
+import { useBackTrail } from '../hooks/useBack'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { todayKey } from '../lib/dates'
 import { shortDate, longDate, stampDate } from './learningFormat'
@@ -130,6 +131,20 @@ export function LearningView({ target, learning, now, update }) {
     (sel.kind === 'tree' && !tree) ||
     (sel.kind === 'makeCards' && !madeFrom)
   const view = gone ? { kind: sel.kind === 'source' ? 'library' : sel.kind === 'course' ? 'subjects' : ['timeline', 'tree', 'makeCards'].includes(sel.kind) ? 'atlas' : 'desk' } : sel
+
+  // Step 181: Back goes through what you opened here before it leaves the Learning center.
+  useBackTrail(
+    {
+      key: [view.kind, view.id ?? (view.kind === 'makeCards' ? view.src.id : '')].join(':'),
+      level: view.kind === 'desk' ? 'root' : ['attempt', 'review', 'makeCards'].includes(view.kind) ? 'pass' : tabForKind(view.kind) === view.kind ? 'front' : null,
+      sel: view,
+      phoneTab,
+    },
+    (was) => {
+      setPhoneTab(was.phoneTab)
+      open(was.sel)
+    },
+  )
 
   const open = (next) => {
     setSel(next)

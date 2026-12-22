@@ -61,6 +61,16 @@ const browser = await chromium.launch()
 const context = await browser.newContext({ viewport: { width: 1280, height: 820 }, acceptDownloads: true, reducedMotion: 'reduce', deviceScaleFactor: 2, serviceWorkers: 'block' })
 const page = await context.newPage()
 page.setDefaultTimeout(8000)
+// Step 181: closing something takes its step off the browser's history a moment later. A reload in that
+// same moment would be cancelled, which only a script is quick enough to do, so wait it out.
+function patientReload(pg) {
+  const reloadNow = pg.reload.bind(pg)
+  pg.reload = async (options) => {
+    await pg.waitForTimeout(60)
+    return reloadNow(options)
+  }
+}
+patientReload(page)
 // Book covers (Step 90) come from Open Library; the checks never reach the internet.
 await context.route(/openlibrary\.org/, (route) => route.abort().catch(() => {}))
 const errors = []
@@ -6864,8 +6874,95 @@ await appContext.close()
 // ---------- Phone layout (bottom tabs, More menu, + button, compact rows, full-screen forms) ----------
 const mobileContext = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', deviceScaleFactor: 2, serviceWorkers: 'block', hasTouch: true, isMobile: true })
 const mobile = await mobileContext.newPage()
+patientReload(mobile)
 mobile.on('pageerror', (e) => errors.push(`phone: ${e.message}`))
 const tab = (name) => mobile.locator('.tab', { hasText: name })
+
+await step('Phone: the Back button goes back one thing at a time and only leaves from Home (Step 181)', async () => {
+  const own = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block', hasTouch: true, isMobile: true })
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  p.on('pageerror', (e) => errors.push(`back button: ${e.message}`))
+  const steps = () => p.evaluate(() => window.history.state?.ppBack ?? 0)
+  const settled = (n) => p.waitForFunction((want) => (window.history.state?.ppBack ?? 0) === want, n)
+  const back = () => p.evaluate(() => window.history.back())
+  const title = (name) => p.getByRole('heading', { name, level: 1 }).waitFor()
+  try {
+    await p.goto('about:blank')
+    await p.goto(URL)
+    await p.evaluate((d) => localStorage.setItem('premium-planner:data', JSON.stringify(d)), {
+      version: 35,
+      settings: { name: 'Test' },
+      tasks: [{ id: 'a', title: 'Water the plants', dueDate: plus(0), createdAt: '2026-12-01T12:00:00' }],
+      notes: [{ id: 'n1', title: 'Garden ideas', body: 'Tomatoes', createdAt: '2026-12-01T12:00:00', updatedAt: '2026-12-01T12:00:00' }],
+      bills: [{ id: 'b1', name: 'Phone', amount: 40, dueDate: plus(3), repeat: { unit: 'month', interval: 1 } }],
+    })
+    await p.reload()
+    await p.getByRole('heading', { name: /Good / }).waitFor()
+    // Tab → page → pop-up: Back undoes them one by one.
+    await p.locator('.tab', { hasText: 'Wealth' }).click()
+    await p.getByTestId('hub-row-bills').click()
+    await title('Bills')
+    await settled(2)
+    await p.locator('.top-bar').getByRole('button', { name: /new|add/i }).first().click()
+    await p.getByTestId('new-menu').waitFor()
+    await settled(3)
+    await back()
+    await p.getByTestId('new-menu').waitFor({ state: 'detached' })
+    await title('Bills')
+    await back()
+    await p.getByTestId('hub-money').waitFor()
+    // Closing something yourself leaves no extra press behind.
+    await p.getByTestId('hub-row-bills').click()
+    await title('Bills')
+    await settled(2)
+    await p.locator('.top-back').click()
+    await p.getByTestId('hub-money').waitFor()
+    await settled(1)
+    // A level inside a page: an open note goes back to the list, then the hub, then Home.
+    await phoneGo(p, 'Notes')
+    await p.locator('.note-item').first().click()
+    await p.getByTestId('note-page').waitFor()
+    await settled(3)
+    await back()
+    await p.getByTestId('note-page').waitFor({ state: 'detached' })
+    await p.locator('.note-item').first().waitFor()
+    await back()
+    await p.getByTestId('hub-planner').waitFor()
+    // A search comes back with its words and results.
+    await p.locator('.top-bar').getByRole('button', { name: /search/i }).click()
+    const box = p.locator('.top-bar input')
+    await box.fill('Garden')
+    await p.locator('.main').getByText('Garden ideas').first().click()
+    await p.getByTestId('note-page').waitFor()
+    await back()
+    await p.locator('.main').getByText('Garden ideas').first().waitFor()
+    assert.equal(await box.inputValue(), 'Garden')
+    await back()
+    await p.getByTestId('hub-planner').waitFor()
+    await back()
+    await p.getByRole('heading', { name: /Good / }).waitFor()
+    await settled(0)
+    // Two quick presses, and a reload in the middle, leave nothing behind.
+    await p.locator('.tab', { hasText: 'Wealth' }).click()
+    await p.getByTestId('hub-row-bills').click()
+    await title('Bills')
+    await settled(2)
+    await p.evaluate(() => (window.history.back(), window.history.back()))
+    await p.getByRole('heading', { name: /Good / }).waitFor()
+    await p.locator('.tab', { hasText: 'Life' }).click()
+    await settled(1)
+    await p.reload()
+    await p.getByRole('heading', { name: /Good / }).waitFor()
+    await settled(0)
+    assert.equal(await steps(), 0)
+    // From Home, Back leaves the app.
+    await back().catch(() => {}) // the page is gone before it can answer
+    await p.waitForURL('about:blank')
+  } finally {
+    await own.close()
+  }
+})
 
 await step('Phone: bottom tabs Home · Planner · Money · Life · Search; a section tab opens its hub', async () => {
   await mobile.goto(URL)

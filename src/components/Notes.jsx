@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import { fromDateKey, timeAgo, todayKey } from '../lib/dates'
 import { filterNotes, noteCounts, notePreview, noteTitle, sortNotes } from '../lib/notes'
 import { useCategories } from '../hooks/useCategories'
+import { useBack } from '../hooks/useBack'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { NoteIcon, PlusIcon, SearchIcon } from './Icons'
 import { ConfirmDialog } from './Modal'
@@ -76,6 +77,7 @@ export function NotesView({ notes, now, taskIds, initialId, actions, focusTitle:
     if (selectedId && selectedId !== id) dropIfEmpty(selectedId)
     setSelectedId(id)
   }
+  useBack(narrow && Boolean(selected), () => select(null), { direct: true }) // Step 181
   const newNote = () => {
     if (selected && isEmpty(selected)) {
       setFocusTitle(true)
