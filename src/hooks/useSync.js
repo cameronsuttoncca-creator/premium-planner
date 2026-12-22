@@ -11,22 +11,28 @@ import { downloadFile } from '../lib/download'
 import * as drive from '../lib/drive'
 import { DRIVE_SCOPE, SignInNeeded } from '../lib/googleApi'
 import {
+  NO_LAST_SYNC,
   UPLOAD_DELAY_MS,
+  compareStamp,
   decideSync,
   fingerprint,
   isEmptyData,
   loadSyncState,
+  nextStamp,
+  readStamp,
   saveSyncState,
 } from '../lib/sync'
 
-const OFF_STATE = { enabled: false, fileId: null, lastPrint: null, remoteModified: null, lastSyncedAt: null }
+const OFF_STATE = { enabled: false, fileId: null, lastSyncedAt: null, ...NO_LAST_SYNC }
 const isOnline = () => globalThis.navigator?.onLine !== false
 
 // The copy both sides had at the last sync (Step 125). Merging needs it to tell who changed what.
 export const SYNC_BASE_KEY = 'premium-planner:sync-base'
-function loadBase(print) {
+// The copy from the sync before that (Step 179), for when another device's upload passed ours over.
+export const SYNC_BASE_BEFORE_KEY = 'premium-planner:sync-base-before'
+function loadBase(print, key = SYNC_BASE_KEY) {
   try {
-    const text = bigStore.getItem(SYNC_BASE_KEY)
+    const text = bigStore.getItem(key)
     if (!text) return null
     const base = JSON.parse(text)
     return fingerprint(base) === print ? base : null // only if it really is the last synced copy
@@ -34,8 +40,10 @@ function loadBase(print) {
     return null
   }
 }
-const saveBase = (data) => {
+const saveBase = (data, keepBefore) => {
   try {
+    const before = keepBefore && bigStore.getItem(SYNC_BASE_KEY)
+    if (before) bigStore.setItem(SYNC_BASE_BEFORE_KEY, before)
     bigStore.setItem(SYNC_BASE_KEY, JSON.stringify(data))
   } catch {
     // No room: the next clash falls back to asking which copy to keep.
@@ -53,7 +61,7 @@ export function useSync(data, replaceAll, google, keepSignIn = false, unsure = f
     stateRef.current = loadSyncState()
     if (unsure && stateRef.current.lastPrint) {
       // Forget the last sync, so this counts as a first time: it asks before anything is uploaded.
-      stateRef.current = { ...stateRef.current, lastPrint: null, remoteModified: null }
+      stateRef.current = { ...stateRef.current, ...NO_LAST_SYNC }
       saveSyncState(stateRef.current)
     }
   }
@@ -80,10 +88,22 @@ export function useSync(data, replaceAll, google, keepSignIn = false, unsure = f
     if ('lastSyncedAt' in changes) setLastSyncedAt(changes.lastSyncedAt)
   }, [])
 
+  /** Remember what this device and Drive now have in common. `stamp`: the Drive copy's version (null when it has none). */
   const recordSynced = useCallback(
-    (print, remote, synced) => {
-      if (synced) saveBase(synced)
-      update({ lastPrint: print, remoteModified: remote.modifiedTime, fileId: remote.id, lastSyncedAt: new Date().toISOString() })
+    (print, remote, synced, stamp) => {
+      const was = stateRef.current
+      const rev = stamp?.rev ?? null
+      const isNew = rev !== was.rev
+      saveBase(synced, isNew)
+      update({
+        lastPrint: print,
+        remoteModified: remote.modifiedTime,
+        fileId: remote.id,
+        lastSyncedAt: new Date().toISOString(),
+        rev,
+        history: stamp?.history ?? null,
+        ...(isNew ? { prevRev: was.rev, prevPrint: was.lastPrint } : {}),
+      })
       setError(null)
       setStatus('synced')
     },
@@ -106,32 +126,48 @@ export function useSync(data, replaceAll, google, keepSignIn = false, unsure = f
       const remote = await drive.findFile(token)
       const local = dataRef.current
       const localPrint = fingerprint(local)
-      const action = decideSync({ localPrint, remote, state: s })
-      let remoteData = null
-      if (action === 'download' || action === 'conflict' || action === 'first') {
-        remoteData = parseBackupText(await drive.readFile(token, remote.id))
-        if (fingerprint(remoteData) === localPrint) return recordSynced(localPrint, remote, local) // already the same
+      let action = decideSync({ localPrint, remote, state: s })
+      const upload = async (data, stamp) => {
+        const written = await drive.writeFile(token, remote?.id ?? null, toBackupText({ ...data, syncStamp: stamp }))
+        recordSynced(fingerprint(data), written, data, stamp)
       }
-      const base = action === 'conflict' ? loadBase(s.lastPrint) : null
+      let remoteData = null
+      let stamp = null
+      let base = null
+      if (action === 'download' || action === 'conflict' || action === 'first') {
+        const text = await drive.readFile(token, remote.id)
+        if (!text.trim()) {
+          // An empty file: a first upload that broke off before Step 179. There is nothing to compare with.
+          return await upload(local, nextStamp(s, null, { newFile: true }))
+        }
+        remoteData = parseBackupText(text)
+        stamp = readStamp(text)
+        if (fingerprint(remoteData) === localPrint) return recordSynced(localPrint, remote, local, stamp) // already the same
+        const link = action === 'first' ? null : compareStamp(s, stamp)
+        if (link === 'overwritten' || link === 'apart') {
+          // Another device uploaded at the same moment, without this device's last changes: put them back.
+          action = 'conflict'
+          base = link === 'overwritten' ? loadBase(s.prevPrint, SYNC_BASE_BEFORE_KEY) : null
+        } else if (action === 'conflict') base = loadBase(s.lastPrint)
+      }
+      // `local` goes with every replaceAll: anything typed since this sync began is kept, and uploads next.
       if (action === 'upload') {
-        const written = await drive.writeFile(token, remote?.id ?? null, toBackupText(local))
-        recordSynced(localPrint, written, local)
+        await upload(local, nextStamp(s, null, { newFile: !remote }))
       } else if (action === 'download') {
-        replaceAll(remoteData)
-        recordSynced(fingerprint(remoteData), remote, remoteData)
+        replaceAll(remoteData, local)
+        recordSynced(fingerprint(remoteData), remote, remoteData, stamp)
       } else if (base) {
         // Both devices changed things: combine them item by item, then share the result.
         const merged = mergeData(base, local, remoteData)
-        const written = await drive.writeFile(token, remote.id, toBackupText(merged.data))
-        replaceAll(merged.data)
-        recordSynced(fingerprint(merged.data), written, merged.data)
+        await upload(merged.data, nextStamp(s, stamp))
+        replaceAll(merged.data, local)
         setLastMerge({ at: new Date().toISOString(), clashes: merged.clashes, deleted: merged.deleted })
       } else if (action === 'first' || action === 'conflict') {
-        setChoice({ kind: action, remoteData, remote })
+        setChoice({ kind: action, remoteData, remote, stamp })
         setChoiceOpen(true)
         setStatus('choice')
       } else {
-        recordSynced(localPrint, remote, local)
+        recordSynced(localPrint, remote, local, s.rev ? { rev: s.rev, history: s.history ?? ['*'] } : null)
       }
     } catch (e) {
       if (e instanceof SignInNeeded) {
@@ -202,6 +238,7 @@ export function useSync(data, replaceAll, google, keepSignIn = false, unsure = f
     setLastSyncedAt(null)
     setLastMerge(null)
     bigStore.removeItem(SYNC_BASE_KEY)
+    bigStore.removeItem(SYNC_BASE_BEFORE_KEY)
     setError(null)
     if (!keepSignIn) await google.signOut()
   }, [google, keepSignIn])
@@ -210,17 +247,17 @@ export function useSync(data, replaceAll, google, keepSignIn = false, unsure = f
   const resolveChoice = useCallback(
     (useDrive) => {
       if (!choice) return
-      const { remoteData, remote } = choice
+      const { remoteData, remote, stamp } = choice
       const local = dataRef.current
       const day = todayKey()
       if (useDrive) {
         if (!isEmptyData(local)) downloadFile(`premium-planner-this-device-${day}.json`, toBackupText(local))
         replaceAll(remoteData)
-        recordSynced(fingerprint(remoteData), remote, remoteData)
+        recordSynced(fingerprint(remoteData), remote, remoteData, stamp)
       } else {
         if (!isEmptyData(remoteData)) downloadFile(`premium-planner-google-drive-copy-${day}.json`, toBackupText(remoteData))
         // Treat the Drive copy as seen, so this device's copy uploads over it.
-        update({ lastPrint: fingerprint(remoteData), remoteModified: remote.modifiedTime, fileId: remote.id })
+        update({ ...NO_LAST_SYNC, lastPrint: fingerprint(remoteData), remoteModified: remote.modifiedTime, fileId: remote.id, rev: stamp?.rev ?? null, history: stamp?.history ?? null })
         setTimeout(runSync, 0)
       }
       setChoice(null)

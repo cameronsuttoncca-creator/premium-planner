@@ -1,7 +1,7 @@
 // Automatic checks for syncing across devices. Run with: npm test
 
 import { describe, expect, it } from 'vitest'
-import { decideSync, describeCopy, fingerprint, isEmptyData, loadSyncState, saveSyncState, stableStringify, statusText } from './sync'
+import { compareStamp, decideSync, describeCopy, fingerprint, isEmptyData, loadSyncState, nextStamp, readStamp, saveSyncState, stableStringify, statusText } from './sync'
 import { emptyData, parseBackupText, toBackupText } from './storage'
 import { createTask } from './tasks'
 
@@ -58,5 +58,53 @@ describe('words on screen', () => {
     expect(statusText('synced', '2026-12-03T11:59:40', now)).toBe('Synced just now')
     expect(statusText('offline', null, now)).toBe('Offline: will sync later')
     expect(statusText('sign-in', null, now)).toBe('Sync paused: sign in')
+  })
+})
+
+describe('version stamps (Step 179): noticing an upload that passed ours over', () => {
+  /** What a device remembers after syncing to `stamp`, coming from `was`. */
+  const after = (was, stamp) => ({ rev: stamp.rev, history: stamp.history, prevRev: was.rev ?? null })
+  const start = after({}, nextStamp({}, null, { newFile: true }))
+
+  it('two uploads from the same version: the device that was passed over notices, and combining settles it', () => {
+    const a = nextStamp(start)
+    const b = nextStamp(start) // written just after a, without knowing about it
+    const A = after(start, a)
+    const B = after(start, b)
+    expect(compareStamp(A, b)).toBe('overwritten')
+    const merged = nextStamp(A, b)
+    expect(compareStamp(B, merged)).toBe('seen')
+    expect(compareStamp(A, merged)).toBe('seen')
+  })
+
+  it('a normal later version, however far on, counts as seen', () => {
+    let s = start
+    for (let i = 0; i < 50; i++) s = after(s, nextStamp(s))
+    expect(compareStamp(start, s)).toBe('seen')
+  })
+
+  it("can't tell with files from older versions or a cut-off history; asks when nothing is shared", () => {
+    expect(compareStamp(start, null)).toBe('unknown')
+    expect(compareStamp({}, nextStamp(start))).toBe('unknown')
+    let s = start
+    for (let i = 0; i < 300; i++) s = after(s, nextStamp(s))
+    expect(s.history.length).toBe(201)
+    expect(compareStamp(start, s)).toBe('unknown')
+    expect(compareStamp(start, nextStamp({}, null, { newFile: true }))).toBe('apart')
+  })
+
+  it('still notices for people who synced before stamps existed', () => {
+    const s = after({}, nextStamp({}))
+    expect(s.history).toEqual(['*'])
+    expect(compareStamp(after(s, nextStamp(s)), nextStamp(s))).toBe('overwritten')
+  })
+
+  it('travels in the file without becoming part of the data', () => {
+    const stamp = nextStamp(start)
+    const data = emptyData()
+    const text = toBackupText({ ...data, syncStamp: stamp })
+    expect(readStamp(text)).toEqual(stamp)
+    expect(fingerprint(parseBackupText(text))).toBe(fingerprint(data))
+    expect(readStamp(toBackupText(data))).toBeNull()
   })
 })

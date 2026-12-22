@@ -4116,7 +4116,7 @@ await step('Completed (Step 77): finished late or early is labelled; older days 
 })
 
 // ---------- Sync across devices (with a pretend Google sign-in and Google Drive) ----------
-const fakeDrive = { file: null, writes: 0 }
+const fakeDrive = { file: null, writes: 0, slowRead: 0, slowWrite: 0 }
 // Step 87: the itinerary folder and Google Docs the app saves (separate from the sync file).
 const fakeItin = { folder: null, docs: {}, creates: 0, updates: 0, scopes: [] }
 // Step 106: the backups folder and backup files (made-up data only).
@@ -4361,7 +4361,7 @@ async function useFakeGoogle(ctx) {
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, PATCH, DELETE, OPTIONS' }
   const json = (route, body) => route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(body) })
   await ctx.route('https://accounts.google.com/gsi/client', (route) => route.fulfill({ contentType: 'text/javascript', body: FAKE_GSI }))
-  await ctx.route('https://www.googleapis.com/**', (route) => {
+  await ctx.route('https://www.googleapis.com/**', async (route) => {
     const req = route.request()
     const path = new globalThis.URL(req.url()).pathname
     const f = fakeDrive.file
@@ -4408,6 +4408,13 @@ async function useFakeGoogle(ctx) {
       fakeItin.folder = 'itin-folder-1'
       return json(route, { id: fakeItin.folder })
     }
+    // Step 179: the sync file is made and filled in one request.
+    if (req.method() === 'POST' && path === '/upload/drive/v3/files' && body.includes('"name":"premium-planner-data.json"')) {
+      const content = body.split('\r\n\r\n').slice(2).join('\r\n\r\n').replace(/\r\n--premium-planner-[\w-]+--\r\n$/, '')
+      fakeDrive.file = { id: 'file-1', modifiedTime: driveStamp(), content }
+      fakeDrive.writes++
+      return json(route, { id: 'file-1', modifiedTime: fakeDrive.file.modifiedTime })
+    }
     if (req.method() === 'POST' && path === '/upload/drive/v3/files' && qs.get('uploadType') === 'multipart') {
       const id = `itin-doc-${++fakeItin.creates}`
       fakeItin.docs[id] = { body: req.postData(), auth }
@@ -4422,12 +4429,13 @@ async function useFakeGoogle(ctx) {
       }
     }
     if (req.method() === 'GET' && path === '/drive/v3/files') return json(route, { files: f ? [{ id: f.id, modifiedTime: f.modifiedTime }] : [] })
-    if (req.method() === 'GET') return route.fulfill({ status: 200, headers: cors, body: f.content })
-    if (req.method() === 'POST') {
-      fakeDrive.file = { id: 'file-1', modifiedTime: driveStamp(), content: '' }
-      return json(route, { id: 'file-1' })
+    if (req.method() === 'GET') {
+      const { content } = f
+      if (fakeDrive.slowRead) await new Promise((r) => setTimeout(r, fakeDrive.slowRead))
+      return route.fulfill({ status: 200, headers: cors, body: content })
     }
     if (req.method() === 'PATCH') {
+      if (fakeDrive.slowWrite) await new Promise((r) => setTimeout(r, fakeDrive.slowWrite))
       fakeDrive.file = { ...fakeDrive.file, content: req.postData(), modifiedTime: driveStamp() }
       fakeDrive.writes++
       return json(route, { id: fakeDrive.file.id, modifiedTime: fakeDrive.file.modifiedTime })
@@ -4547,6 +4555,50 @@ await step('Sync (Step 125): offline edits on both devices are combined item by 
   await comeBack(phone)
   await phone.getByTestId('task').filter({ hasText: 'Merged from computer' }).waitFor()
   await nav('Today')
+})
+
+await step('Sync (Step 179): something typed while a change is downloading is kept', async () => {
+  await phone.getByRole('button', { name: 'Add task' }).first().click()
+  await phone.getByPlaceholder('What needs to get done?').fill('Slow from phone')
+  await phone.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
+  await waitForDrive(() => driveTitles().includes('Slow from phone'), 'Slow from phone')
+  fakeDrive.slowRead = 2500
+  try {
+    await comeBack(page)
+    await addTask({ title: 'Typed during download' })
+    await taskByTitle('Slow from phone').waitFor()
+  } finally {
+    fakeDrive.slowRead = 0
+  }
+  await taskByTitle('Typed during download').waitFor()
+  await waitForDrive(() => driveTitles().includes('Typed during download') && driveTitles().includes('Slow from phone'), 'both tasks')
+  await comeBack(phone)
+  await phone.getByTestId('task').filter({ hasText: 'Typed during download' }).waitFor()
+})
+
+await step('Sync (Step 179): two devices uploading at the same moment both keep their changes', async () => {
+  fakeDrive.slowWrite = 3000
+  const writes = fakeDrive.writes
+  try {
+    await phone.getByRole('button', { name: 'Add task' }).first().click()
+    await phone.getByPlaceholder('What needs to get done?').fill('Same moment phone')
+    await phone.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
+    await addTask({ title: 'Same moment computer' })
+    await waitForDrive(() => fakeDrive.writes >= writes + 2, 'both uploads')
+    assert.ok(!(driveTitles().includes('Same moment phone') && driveTitles().includes('Same moment computer')), 'one upload replaced the other')
+  } finally {
+    fakeDrive.slowWrite = 0
+  }
+  await syncStatusOf(page).getByText('Synced just now').waitFor()
+  await syncStatusOf(phone).getByText('Synced just now').waitFor()
+  await comeBack(page)
+  await comeBack(phone)
+  await waitForDrive(() => driveTitles().includes('Same moment phone') && driveTitles().includes('Same moment computer'), 'both changes')
+  await comeBack(page)
+  await comeBack(phone)
+  await taskByTitle('Same moment phone').waitFor()
+  await phone.getByTestId('task').filter({ hasText: 'Same moment computer' }).waitFor()
+  assert.equal(await page.getByRole('dialog').count(), 0, 'no "which copy?" question')
 })
 
 await step('Sync: with no record of the last sync, it still asks which copy to keep, and saves the other as a backup file', async () => {

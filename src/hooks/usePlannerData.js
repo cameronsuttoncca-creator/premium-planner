@@ -761,9 +761,12 @@ export function usePlannerData() {
     setData((d) => ({ ...d, settings: { ...d.settings, ...changes } }))
   }, [])
 
-  /** Replace everything with data from a backup file. */
-  const replaceAll = useCallback((newData) => {
-    setData(newData)
+  /**
+   * Replace everything with data from sync. `base` (Step 179) is the data sync started from: anything
+   * changed here since then, while it was downloading, is kept.
+   */
+  const replaceAll = useCallback((newData, base = null) => {
+    setData((d) => (base === null || d === base ? newData : mergeData(base, d, newData).data))
   }, [])
   /** Step 121: restoring a backup keeps a copy of the data from just before, so it can be undone. */
   const restoreAll = useCallback((newData) => withImportCopy('Restore from backup', () => newData), [withImportCopy])

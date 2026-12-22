@@ -2,6 +2,7 @@
 // Signing in is in googleApi.js.
 
 import { SYNC_FILE_NAME } from './sync'
+import { backupUpload } from './driveBackup'
 import { call } from './googleApi'
 
 const API = 'https://www.googleapis.com/drive/v3/files'
@@ -21,21 +22,16 @@ export async function readFile(token, id) {
   return res.text()
 }
 
-/** Write the data file (creating it the first time). Returns { id, modifiedTime }. */
+/**
+ * Write the data file. Returns { id, modifiedTime }. The first time, the file is made and filled in one
+ * request (Step 179), so a dropped connection can't leave an empty file behind.
+ */
 export async function writeFile(token, id, text) {
-  let fileId = id
-  if (!fileId) {
-    const res = await call(token, `${API}?fields=id`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: SYNC_FILE_NAME, parents: ['appDataFolder'], mimeType: 'application/json' }),
-    })
-    fileId = (await res.json()).id
-  }
-  const res = await call(token, `${UPLOAD}/${fileId}?uploadType=media&fields=id,modifiedTime`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: text,
+  const made = id ? null : backupUpload({ name: SYNC_FILE_NAME, parents: ['appDataFolder'], mimeType: 'application/json' }, text, `premium-planner-${globalThis.crypto.randomUUID()}`)
+  const res = await call(token, `${UPLOAD}${id ? `/${id}` : ''}?uploadType=${id ? 'media' : 'multipart'}&fields=id,modifiedTime`, {
+    method: id ? 'PATCH' : 'POST',
+    headers: { 'Content-Type': made?.contentType ?? 'application/json' },
+    body: made?.body ?? text,
   })
   return res.json()
 }
