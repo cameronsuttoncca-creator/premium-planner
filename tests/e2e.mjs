@@ -43,6 +43,8 @@ async function step(name, fn) {
     results.push(`PASS  ${name}`)
   } catch (e) {
     results.push(`FAIL  ${name}\n      ${process.env.VERBOSE ? e.message.split('\n').slice(0, 8).join(' | ') : e.message.split('\n')[0]}${(e.stack ?? '').match(/e2e\.mjs:\d+/) ? ` (${e.stack.match(/e2e\.mjs:\d+/)[0]})` : ''}`)
+    // A failed phone check must not leave the later computer checks at phone size.
+    await page.setViewportSize({ width: 1280, height: 820 }).catch(() => {})
   } finally {
     clearTimeout(timer)
   }
@@ -627,26 +629,30 @@ await step('Cancel: task leaves Today and appears on Completed marked Cancelled'
   await page.getByRole('menuitemradio', { name: 'Cancelled' }).click()
   assert.equal(await taskByTitle('Bring documents to MEPS').count(), 0)
   await goTo('Completed')
-  await page.getByRole('heading', { level: 1, name: 'Completed' }).waitFor()
+  await page.getByTestId('completed-headline').waitFor()
   const today = section('Today')
   assert.match(await today.textContent(), /Bring documents to MEPS/)
   assert.match(await taskByTitle('Bring documents to MEPS').textContent(), /Cancelled/)
   assert.match(await today.textContent(), /Pay music streaming/)
-  assert.match(await page.locator('.subtitle').textContent(), /^1 task completed this week/)
+  assert.equal(await page.getByTestId('completed-headline').textContent(), '1 task done this week')
   await page.screenshot({ path: `${OUT}/14-completed-page.png` })
 })
 
-await step('Completed (Step 77): a navy strip of figures, then one card per day with a date stamp and finish times', async () => {
-  assert.equal(await page.getByTestId('stat-week-done').locator('dd').textContent(), '1')
-  assert.equal(await page.getByTestId('stat-today-done').locator('dd').textContent(), '1')
-  assert.match(await page.getByTestId('stat-streak').locator('dd').textContent(), /^\d+ days?$/)
-  assert.match(await page.getByTestId('stat-on-time').locator('dd').textContent(), /^(\d+%|—)$/)
-  assert.match(await page.getByTestId('journal-busiest').textContent(), /^Busiest this week: Today · 1 done$/)
+await step('Completed (Step 77): a strip of figures, one list by day with on time or late, and a 14-day chart', async () => {
+  assert.equal(await page.getByTestId('stat-week-done').locator('b').textContent(), '1')
+  assert.equal(await page.getByTestId('stat-today-done').locator('b').textContent(), '1')
+  assert.match(await page.getByTestId('stat-streak').locator('b').textContent(), /^\d+ days?$/)
+  assert.match(await page.getByTestId('stat-on-time').locator('b').textContent(), /^(\d+%|—)$/)
+  assert.match(await page.getByTestId('journal-busiest').textContent(), /^busiest: Today, 1$/)
   const day = page.getByTestId('journal-day').first()
   assert.equal(await day.getAttribute('data-day'), plus(0))
-  assert.match(await day.locator('.journal-head').textContent(), /^Today1 done$/)
-  // Each row ends with the time it was finished (or cancelled).
-  for (const t of await day.getByTestId('finish-note').allTextContents()) assert.match(t, /\d{1,2}:\d{2} (am|pm)$/)
+  assert.match(await day.locator('.journal-head').textContent(), /^Today.*1 done$/)
+  // The time it was finished (or cancelled) shows when you point at the row's end (Step 173).
+  for (const n of await day.getByTestId('finish-note').all()) assert.match(await n.getAttribute('title'), /^(Finished|Cancelled) at \d{1,2}:\d{2} (am|pm)$/)
+  assert.equal(await page.getByTestId('done-14').locator('.co-bar').count(), 14)
+  await page.getByLabel('Show days').selectOption('week')
+  assert.equal(await day.getAttribute('data-day'), plus(0))
+  await page.getByLabel('Show days').selectOption('all')
   assert.match(await taskByTitle('Bring documents to MEPS').textContent(), /Cancelled/)
   await page.screenshot({ path: `${OUT}/96-completed-wide.png` })
 })
@@ -1312,7 +1318,7 @@ await step('Dashboard: a project opens its page; the Money line opens Bills; pan
   assert.match(await page.locator('.nav-item.is-active').textContent(), /^Today/)
   await goDashboard()
   await homeRoom('Planner').getByRole('navigation', { name: 'Planner pages' }).getByRole('button', { name: 'Dates', exact: true }).click()
-  await page.getByRole('heading', { name: 'Important Dates', level: 1 }).waitFor()
+  await page.getByTestId('dates-subtitle').waitFor()
 })
 
 await step('Home: rooms open their pages, and the next 7 days lists what is coming', async () => {
@@ -1322,7 +1328,7 @@ await step('Home: rooms open their pages, and the next 7 days lists what is comi
   assert.match(await page.locator('.nav-item.is-active').first().textContent(), /^Today/)
   await goDashboard()
   await page.getByRole('button', { name: 'Open Life' }).click()
-  await page.getByRole('heading', { name: 'Travel', level: 1 }).waitFor()
+  await page.getByTestId('travel-subtitle').waitFor()
   await goDashboard()
   await homeRoom('Wealth').getByRole('navigation', { name: 'Wealth pages' }).getByRole('button', { name: 'Bills', exact: true }).click()
   await page.getByTestId('bills-headline').waitFor()
@@ -1630,7 +1636,7 @@ const stored = async () => {
 
 await step('Habits: page opens from the sidebar, empty at first', async () => {
   await goHabits()
-  await page.getByRole('heading', { name: 'Habits & Routines', level: 1 }).waitFor()
+  await page.getByTestId('habits-headline').waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
   assert.equal((await stored()).version, 35)
@@ -1809,8 +1815,10 @@ await step('Habits (computer): one week sheet, Monday to Sunday, today\'s column
   assert.equal(await heads.count(), 7)
   assert.match(await heads.nth(todayIdx).getAttribute('class'), /is-today/)
   const a = await square(habitCard('Morning run'), plus(0)).boundingBox()
-  const b = await square(routineCard('Morning'), plus(0)).boundingBox()
+  const b = await square(habitCard('Water'), plus(0)).boundingBox()
   assert.ok(Math.abs(a.x - b.x) < 2, 'today\'s squares in one column')
+  const r = await routineCard('Morning').boundingBox()
+  assert.ok(r.x > a.x + a.width, 'routines have their own card on the right (Step 172)')
   await page.setViewportSize({ width: 1100, height: 820 })
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   assert.ok(overflow <= 0, `page is ${overflow}px too wide at 1100px`)
@@ -1830,7 +1838,7 @@ await step('Dashboard: Habits panel with quick +1; routines count in the greetin
   assert.match(await page.getByTestId('life-hero-line').textContent(), /1 routine to finish/)
   await panel.screenshot({ path: `${OUT}/30-dashboard-habits.png` })
   await homeRoom('Planner').getByRole('navigation', { name: 'Planner pages' }).getByRole('button', { name: 'Habits', exact: true }).click()
-  await page.getByRole('heading', { name: 'Habits & Routines', level: 1 }).waitFor()
+  await page.getByTestId('habits-headline').waitFor()
   await nav('Today')
   assert.equal(await page.getByText('Make bed').count(), 0)
   await nav('Planner')
@@ -2455,7 +2463,8 @@ await step('Bills: everything is saved after reload; phone layout fits', async (
       await next.getByRole('button', { name: /^Mark ".*" paid$/ }).waitFor()
       assert.ok((await next.boundingBox()).y < (await page.getByTestId('bills-phone-month').boundingBox()).y, 'next up comes first')
       assert.match(await page.getByTestId('bills-phone-month').textContent(), /still to pay in/)
-      assert.ok((await page.getByTestId('bills-phone-row').count()) > 0)
+      // Late in a month there may be nothing after the next bill; then the page says so.
+      assert.ok((await page.getByTestId('bills-phone-row').count()) > 0 || (await page.getByText('Nothing else due in the next 7 days.').count()) === 1)
       await page.screenshot({ path: `${OUT}/39b-bills-phone.png`, fullPage: true })
     }
     if (view === 'All bills') await page.screenshot({ path: `${OUT}/39c-bills-phone-all.png`, fullPage: true })
@@ -2593,7 +2602,7 @@ const addDate = async ({ title, date, remind, category, yearly }) => {
 
 await step('Important Dates: add dates with a countdown; one without a day waits under "Needs a date"', async () => {
   await goDates()
-  await page.getByRole('heading', { level: 1, name: 'Important Dates' }).waitFor()
+  await page.getByTestId('dates-subtitle').waitFor()
   assert.match(await page.getByTestId('dates-coming-up').textContent(), /No dates yet/)
   // The form checks the name and the reminder.
   await page.getByRole('button', { name: 'Add date' }).click()
@@ -2610,21 +2619,34 @@ await step('Important Dates: add dates with a countdown; one without a day waits
   await addDate({ title: 'Lease ends', date: plus(60), remind: 30 })
   await addDate({ title: 'Ship day', category: 'Military' })
   await addDate({ title: 'Friend birthday', date: plus(0), category: 'Birthday', remind: 3, yearly: true })
-  assert.match(await dateRow('Registration renewal').textContent(), /Registration renewal.*Renewal · Reminds 14 days before.*On your Today list since .*In 5 days/)
+  assert.match(await dateRow('Registration renewal').textContent(), /Registration renewal.*Renewal · Reminds 14 days before.*In 5 days/)
   assert.match(await dateRow('Lease ends').textContent(), /In 60 days/)
   assert.match(await dateRow('Friend birthday').textContent(), /Friend birthday.*every year.*Birthday · Reminds 3 days before.*Today/)
-  assert.match(await dateRow('Lease ends').getByTestId('date-reminder-text').textContent(), /^Shows on Today from /)
+  // The reminder's "since" and "from" show when you open the date (Step 172).
+  const reminderOf = async (title) => {
+    await dateRow(title).getByRole('button', { name: title, exact: true }).click()
+    const text = await page.getByTestId('date-form').getByTestId('date-reminder-text').textContent()
+    await page.getByTestId('date-form').getByRole('button', { name: 'Cancel' }).click()
+    return text
+  }
+  assert.match(await reminderOf('Lease ends'), /^Shows on Today from /)
+  assert.match(await reminderOf('Registration renewal'), /^On your Today list since /)
   // Dates sit under a heading for their month, soonest first.
   const monthName = (key) => new Date(`${key}T12:00`).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }).replace(',', '')
   const heads = await page.getByTestId('dates-month').locator('.dates-month-head').allTextContents()
   assert.ok(heads[0].startsWith(monthName(plus(0))), heads.join(' | '))
   assert.ok(heads.at(-1).startsWith(monthName(plus(60))), heads.join(' | '))
   assert.match(await page.getByTestId('dates-needs-date').textContent(), /Needs a date.*Ship day.*Military/)
-  assert.match(await page.getByTestId('dates-subtitle').textContent(), /Next: Friend birthday, today\./)
+  assert.match(await page.getByTestId('dates-subtitle').textContent(), /Next: Friend birthday, today$/)
   // The sidebar counts the dates that are reminding now (today's and the one in 5 days).
   assert.equal(await page.locator('.nav-item', { hasText: 'Important Dates' }).locator('.nav-count').textContent(), '2')
-  assert.equal(await page.getByTestId('stat-reminding').locator('dd').textContent(), '2')
-  assert.equal(await page.getByTestId('stat-needs-date').locator('dd').textContent(), '1')
+  assert.equal(await page.getByTestId('stat-reminding').locator('b').textContent(), '2')
+  assert.equal(await page.getByTestId('stat-needs-date').locator('b').textContent(), '1')
+  // The Kind menu shows one kind at a time.
+  await page.getByLabel('Kind of date').selectOption('Renewal')
+  assert.equal(await dateRow('Registration renewal').count(), 1)
+  assert.equal(await dateRow('Lease ends').count(), 0)
+  await page.getByLabel('Kind of date').selectOption('')
   const d = await storedDate('Registration renewal')
   assert.deepEqual([d.date, d.remindDays, d.yearly, d.done], [plus(5), 14, false, false])
   await page.screenshot({ path: `${OUT}/99-important-dates.png`, fullPage: true })
@@ -2636,7 +2658,7 @@ await step('Important Dates: they show on Today (once reminding), the Dashboard 
   assert.deepEqual(await strip.getByTestId('date-chip').locator('.date-chip-title').allTextContents(), ['Friend birthday', 'Registration renewal'])
   assert.equal(await strip.getByText('Lease ends').count(), 0, 'not reminding yet')
   await strip.getByTestId('date-chip').first().click()
-  await page.getByRole('heading', { level: 1, name: 'Important Dates' }).waitFor()
+  await page.getByTestId('dates-subtitle').waitFor()
   await goDashboard()
   const panel = lifePanel('Important dates')
   assert.equal(await panel.getByTestId('life-dates-big').textContent(), 'Today')
@@ -2649,7 +2671,7 @@ await step('Important Dates: they show on Today (once reminding), the Dashboard 
   await page.getByRole('group', { name: 'Planner view' }).getByRole('button', { name: 'Week' }).click()
   assert.match(await page.locator(`.day-col[data-day="${plus(0)}"]`).getByTestId('date-marker').textContent(), /Friend birthday/)
   await page.locator(`.day-col[data-day="${plus(0)}"]`).getByTestId('date-marker').getByRole('button').click()
-  await page.getByRole('heading', { level: 1, name: 'Important Dates' }).waitFor()
+  await page.getByTestId('dates-subtitle').waitFor()
 })
 
 await step('Important Dates: Done finishes a one-time date (Undo brings it back); a yearly one moves to next year', async () => {
@@ -2742,12 +2764,12 @@ await step('Important Dates: an optional end date — "on now" until its last da
   await addDate({ title: 'Old form', date: plus(-3), category: 'Deadline' })
   const first = page.getByTestId('dates-month').first()
   assert.match(await first.locator('.dates-month-head').textContent(), /^Past, still open/)
-  assert.match(await first.textContent(), /Old form.*Still open — mark it done or move it.*3 days ago/)
-  assert.equal(await page.getByTestId('stat-overdue-dates').locator('dd').textContent(), '1')
+  assert.match(await first.textContent(), /Old form.*3 days ago/)
+  assert.equal(await page.getByTestId('stat-overdue-dates').locator('b').textContent(), '1')
   await dateRow('Old form').getByRole('button', { name: 'Old form', exact: true }).click()
   await page.getByTestId('date-form').getByRole('button', { name: 'Delete' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
-  assert.equal(await page.getByTestId('stat-overdue-dates').locator('dd').textContent(), '0')
+  assert.equal(await page.getByTestId('stat-overdue-dates').locator('b').textContent(), '0')
 })
 
 await step('Import important dates: wrong files refused; a preview, then matching titles update and the rest are added', async () => {
@@ -2789,7 +2811,7 @@ await step('Notes (Step 80): write notes, pin, filter by category, search, link 
   await goTo('Notes')
   await page.getByRole('heading', { level: 1, name: 'Notes' }).waitFor()
   assert.equal(await page.getByTestId('notes-subtitle').textContent(), 'A place to jot things down.')
-  const header = page.locator('.notes-view .view-header')
+  const header = page.locator('.notes-view .nw-head')
   const list = page.getByTestId('note-item')
   const pageCard = page.getByTestId('note-page')
   // A new note opens with its title ready for typing.
@@ -2943,7 +2965,7 @@ const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Satu
 
 await step('Health: log today (sleep, energy, weight, a run, push-ups); sleep hours and pace work themselves out', async () => {
   await goHealth()
-  await page.getByRole('heading', { level: 1, name: 'Health' }).waitFor()
+  await page.getByTestId('health-headline').waitFor()
   await page.getByText(/No days logged yet/).waitFor()
   assert.equal(await page.getByTestId('health-days').count(), 0, 'no tiles or table before anything is logged')
   assert.equal(await page.getByTestId('workout-today').count(), 0, 'the workout routine starts off')
@@ -2974,13 +2996,12 @@ await step('Health: log today (sleep, energy, weight, a run, push-ups); sleep ho
   // The recent-days table: Day | Sleep | Energy | Weight | Run | Push-ups | Notes
   const cells = await page.getByTestId('health-row').first().locator('th, td').allTextContents()
   assert.deepEqual(cells, ['Today', '7h 15m', '7', '182.5 lb', '2 mi · 18:30', '30', ''])
-  // The four tiles
-  assert.match(await page.getByTestId('stat-avg-sleep').textContent(), /last 7 days7h 15mLast night 7h 15m · 7\+ hours on 1 of 1 night/)
-  assert.match(await page.getByTestId('health-last-night').textContent(), /7h 15m/)
-  assert.match(await page.getByTestId('stat-avg-energy').textContent(), /7 \/ 10Today 7 · best this week 7/)
+  // Step 175 (HE1): the figure strip
+  assert.match(await page.getByTestId('stat-avg-sleep').textContent(), /7 days7h 15m7\+ hours on 1 of 1 night/)
+  assert.equal(await page.getByTestId('health-headline').textContent(), 'Today is logged · 7h 15m sleep, energy 7')
+  assert.match(await page.getByTestId('stat-avg-energy').textContent(), /7 \/ 10best this week 7/)
   assert.match(await page.getByTestId('stat-weight').textContent(), /182.5 lbNo change to show yet/)
   assert.match(await page.getByTestId('stat-runs').textContent(), /2 mi1 run · average 9:15 \/mi/)
-  assert.equal(await page.getByTestId('stat-runs').locator('svg rect').count(), 1, 'one bar for the one run')
   assert.match(await page.getByTestId('sleep-chart').textContent(), /average 7h 15m/)
   assert.match(await page.getByTestId('health-strength').textContent(), /Push-ups30Sit-ups—Longest plank—/)
   assert.equal(await page.getByTestId('stat-workouts').count(), 0, 'no workout tally while the routine is off')
@@ -3146,7 +3167,7 @@ const storedTravel = async () => (await stored()).travel
 
 await step('Travel (Step 88): adding a trip asks only its name and status, then opens its trip plan for everything else', async () => {
   await goTravel()
-  await page.getByRole('heading', { level: 1, name: 'Travel' }).waitFor()
+  await page.getByTestId('travel-subtitle').waitFor()
   assert.match(await page.getByTestId('trips-upcoming').textContent(), /Upcoming trips.*No trips planned/)
   await page.getByRole('button', { name: 'Add trip' }).click()
   const form = page.getByTestId('trip-form')
@@ -3202,18 +3223,19 @@ await step('Travel (Step 88): adding a trip asks only its name and status, then 
   const card = tripCard('Test Beach Trip')
   assert.match(await card.textContent(), /Test Beach TripBooked.*Test Coast · 4 days · with Test Friend/)
   assert.equal(await card.locator('.cost-head').textContent(), 'Planned so far $630.50 of $1,000.00 budget$369.50 left')
-  assert.deepEqual(await card.locator('.cost-piece').allTextContents(), ['Hotel $450.50', '', '', '$369.50 left'])
-  assert.equal((await card.getByTestId('cost-small').innerText()).replace(/\s+/g, ' '), 'Gas $80.00 Activities $100.00')
-  assert.deepEqual(await card.locator('.cost-scale span').allTextContents(), ['$0', '$500', '$1,000'])
+  // Step 174 (TV1): one thin bar with the largest costs listed under it, biggest first.
+  assert.equal(await card.locator('.tv-piece').count(), 3)
+  assert.equal((await card.getByTestId('cost-small').innerText()).replace(/\s+/g, ' '), 'Hotel $450.50 Activities $100.00 Gas $80.00')
+  assert.equal(await card.locator('.tv-budget-line').count(), 0, 'not over budget')
   assert.equal(await card.getByTestId('trip-countdown').textContent(), '30days to go')
-  assert.equal(await card.locator('.cost-bar').getAttribute('aria-label'), '$630.50 of $1,000.00: Hotel $450.50, Gas $80.00, Activities $100.00')
+  assert.equal(await card.locator('.cost-bar').getAttribute('aria-label'), '$630.50 of $1,000.00: Hotel $450.50, Activities $100.00, Gas $80.00')
   assert.equal(await card.getByRole('button', { name: 'Open trip plan for Test Beach Trip' }).textContent(), 'Open trip plan →')
   assert.match(await page.getByTestId('travel-subtitle').textContent(), /Next trip: Test Beach Trip, in 30 days/)
   const passport = page.getByTestId('travel-passport')
-  assert.match(await passport.locator('h2').textContent(), /travels$/)
-  assert.match(await page.getByTestId('passport-states').textContent(), /U\.S\. states0 \/ 50/)
-  assert.equal(await page.getByTestId('passport-year').textContent(), 'No trips completed this year yet')
-  assert.equal(await passport.locator('.passport-continents li.is-on').count(), 0)
+  assert.match(await page.getByTestId('passport-states').textContent(), /U\.S\. states0 \/ 50visited/)
+  assert.equal(await page.getByTestId('passport-year').textContent(), 'Trips this year0none completed yet')
+  assert.match(await passport.textContent(), /Continents0 \/ 7/)
+  assert.equal(await page.getByTestId('travel-continents').locator('li.is-on').count(), 0)
   await page.screenshot({ path: `${OUT}/99g-travel.png`, fullPage: true })
 })
 
@@ -3295,7 +3317,7 @@ await step('Travel: finishing a trip with its final cost moves it to Past and sh
   await offer.getByRole('button', { name: 'Not now' }).click()
   await offer.waitFor({ state: 'detached' })
   assert.match(await page.getByTestId('trips-past').textContent(), /Been there1 trip.*Test Beach TripTest Coast.*\$1,050\.00final cost\$50\.00 over/)
-  assert.equal(await page.getByTestId('passport-year').textContent(), plus(33).slice(0, 4) === plus(0).slice(0, 4) ? 'Trips this year: 1 completed · $1,050.00 spent' : 'No trips completed this year yet', 'counted by the year the trip ends')
+  assert.equal(await page.getByTestId('passport-year').textContent(), plus(33).slice(0, 4) === plus(0).slice(0, 4) ? 'Trips this year1completed · $1,050.00 spent' : 'Trips this year0none completed yet', 'counted by the year the trip ends')
   assert.match(await page.getByTestId('trips-upcoming').textContent(), /No trips planned/)
   // A finished trip keeps a small link to its plan.
   await tripCard('Test Beach Trip').getByRole('button', { name: 'Open trip plan for Test Beach Trip' }).waitFor()
@@ -3305,7 +3327,7 @@ await step('Bucket List (its own page under Life): add goals, tick one done (rec
   assert.deepEqual(await page.locator('[role=group][aria-label="Life"]').locator('.nav-item').allTextContents(), ['Travel', 'Bucket List', 'Books', 'Recipes', 'Health', 'Year in review'])
   assert.deepEqual(await page.locator('.finance-tabs button').allTextContents(), ['Trips', 'Journal', 'Experiences', 'Places'], 'Travel no longer has a bucket list tab')
   await goTo('Bucket List')
-  await page.getByRole('heading', { name: 'Bucket List', level: 1 }).waitFor()
+  await page.getByTestId('bucket-hero-title').waitFor()
   for (const [title, priority] of [['Test zip line', 'high'], ['Test hot air balloon', 'low']]) {
     await page.getByRole('button', { name: 'Add goal' }).click()
     const form = page.getByTestId('bucket-form')
@@ -3325,7 +3347,7 @@ await step('Bucket List (its own page under Life): add goals, tick one done (rec
   assert.match(await page.getByTestId('stat-bucket-progress').textContent(), /1/)
   // Step 70: the navy summary, and one card per category with its own count.
   assert.equal(await page.getByTestId('bucket-hero-title').textContent(), '1 goal crossed off, 1 to go')
-  assert.match(await page.getByTestId('bucket-hero-line').textContent(), /^Latest: Test zip line \(\w{3} \d{4}\)$/)
+  assert.match(await page.getByTestId('stat-bucket-latest').textContent(), /^LatestTest zip line\w{3} \d{4}$/)
   assert.match(await page.getByTestId('stat-bucket-high').textContent(), /0/)
   const room = page.getByTestId('bucket-group').filter({ hasText: 'Test Adventures' })
   assert.equal(await room.getByTestId('bucket-group-count').textContent(), '1 of 2 done')
@@ -3338,18 +3360,19 @@ await step('Bucket List (its own page under Life): add goals, tick one done (rec
   await form.getByRole('button', { name: 'Add goal' }).click()
   await form.waitFor({ state: 'detached' })
   assert.equal(await room.getByTestId('bucket-group-count').textContent(), '1 of 3 done')
-  assert.match(await page.getByTestId('bucket-hero-line').textContent(), /next up: Test cliff jump \(high priority\)$/)
+  assert.match(await page.getByTestId('bucket-next').textContent(), /Test cliff jumpNot started/)
+  assert.match(await page.getByTestId('bucket-bars').textContent(), /Test Adventures1 of 3/)
   assert.match(await room.getByTestId('bucket-row').filter({ hasText: 'Test cliff jump' }).textContent(), /High$/)
   await page.getByRole('button', { name: /New category/ }).click()
   assert.equal(await page.getByTestId('bucket-form').getByLabel('Category').inputValue(), '')
   await page.getByTestId('bucket-form').getByRole('button', { name: 'Cancel' }).click()
-  await page.getByRole('button', { name: 'Test cliff jump' }).click()
+  await room.getByRole('button', { name: 'Test cliff jump' }).click()
   await page.getByTestId('bucket-form').getByRole('button', { name: 'Delete' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   assert.equal(await room.getByTestId('bucket-group-count').textContent(), '1 of 2 done')
 })
 
-await step('Bucket List: a travel goal also shows on Travel, and can be ticked off from there', async () => {
+await step('Bucket List: Travel has one line about your travel goals, which opens the Bucket List', async () => {
   await page.getByRole('button', { name: 'Add goal' }).click()
   const form = page.getByTestId('bucket-form')
   await form.getByLabel('Goal').fill('Test northern lights')
@@ -3358,14 +3381,13 @@ await step('Bucket List: a travel goal also shows on Travel, and can be ticked o
   await form.waitFor({ state: 'detached' })
   await goTravel()
   const card = page.getByTestId('travel-goals-card')
-  assert.deepEqual(await card.getByTestId('travel-goal').allTextContents(), ['Test northern lights'], 'only travel goals')
-  assert.equal(await card.getByTestId('travel-goals-count').textContent(), '0 of 1 done')
-  await card.getByRole('checkbox', { name: 'Done: Test northern lights' }).check()
-  assert.equal(await card.getByTestId('travel-goals-count').textContent(), '1 of 1 done')
-  assert.equal((await storedTravel()).bucket.find((b) => b.title === 'Test northern lights').status, 'done')
+  assert.match(await card.textContent(), /Travel goals 0 of 1 done/)
   await card.getByRole('button', { name: /Open Bucket List/ }).click()
-  await page.getByRole('heading', { name: 'Bucket List', level: 1 }).waitFor()
-  assert.equal(await page.getByRole('checkbox', { name: 'Done: Test northern lights' }).isChecked(), true)
+  await page.getByTestId('bucket-hero-title').waitFor()
+  await page.getByRole('checkbox', { name: 'Done: Test northern lights' }).check()
+  assert.equal((await storedTravel()).bucket.find((b) => b.title === 'Test northern lights').status, 'done')
+  await goTravel()
+  assert.equal(await page.getByTestId('travel-goals-count').textContent(), '1 of 1 done')
 })
 
 await step('Places: tick states and add countries; territories and continents are counted separately', async () => {
@@ -3403,11 +3425,11 @@ await step('Places: tick states and add countries; territories and continents ar
   await addCountry('Test Isle', 'North America', true)
   await travelTab('Trips')
   assert.match(await page.getByTestId('passport-states').textContent(), /1 \/ 50/)
-  assert.match(await page.getByTestId('passport-countries').textContent(), /Countries \+ 1 territory1 \/ 195/)
-  assert.deepEqual(await page.getByTestId('travel-passport').locator('.passport-continents li.is-on').allTextContents(), ['NA', 'EU'])
+  assert.match(await page.getByTestId('passport-countries').textContent(), /Countries1 \/ 195\+ 1 territory/)
+  assert.deepEqual(await page.getByTestId('travel-continents').locator('li.is-on').allTextContents(), ['NA', 'EU'])
   assert.deepEqual(await page.getByTestId('travel-stamp').allTextContents(), ['Test IsleTerritory', 'TestlandEurope'])
   assert.equal(await page.getByTestId('travel-stamps').locator('.section-count').textContent(), '1 country · 1 territory')
-  await page.getByTestId('travel-stamps').getByRole('button', { name: 'Add' }).click()
+  await page.getByTestId('travel-stamps').getByRole('button', { name: '+ Add a stamp' }).click()
   await page.getByTestId('places-countries').waitFor()
   await page.getByRole('button', { name: 'Remove Test Isle' }).click()
 })
@@ -3923,19 +3945,19 @@ await step('A completed task\'s "Completed on" day can be corrected (e.g. a task
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
 })
 
-await step('A finished task shows the date it was due, not "N days overdue"', async () => {
+await step('A finished task says how late it was, not "N days overdue"', async () => {
   await addTask({ title: 'Return library book', due: plus(-4) })
   assert.match(await taskByTitle('Return library book').textContent(), /4 days overdue/)
   await page.getByRole('button', { name: 'Mark "Return library book" as done' }).click()
   await goTo('Completed')
   const row = await taskByTitle('Return library book').textContent()
-  assert.match(row, /Due /)
+  assert.match(row, /4 days late/)
   assert.doesNotMatch(row, /overdue/)
 })
 
 await step('Completed (Step 77): finished late or early is labelled; older days load with "Show earlier days"', async () => {
   // "Return library book" was due 4 days ago and finished today.
-  assert.match(await taskByTitle('Return library book').getByTestId('finish-note').textContent(), /^4 days late\d{1,2}:\d{2} (am|pm)$/)
+  assert.match(await taskByTitle('Return library book').getByTestId('finish-note').textContent(), /^4 days late$/)
   const before = await page.getByTestId('journal-day').count()
   assert.ok(before <= 7, `at most 7 days at first, got ${before}`)
   const more = page.getByRole('button', { name: 'Show earlier days' })
@@ -7086,7 +7108,7 @@ await step('Top bar: "/" opens search, the gear opens Settings, + New → Task a
 
 await step('Books (Step 84): add, progress, goal, finish with a rating, tabs, search, Dashboard Reading line, delete', async () => {
   await goTo('Books')
-  await page.getByRole('heading', { name: 'Books', level: 1 }).waitFor()
+  await page.getByTestId('books-subtitle').waitFor()
   const form = page.getByTestId('book-form')
   const rows = page.getByTestId('book-row')
   // A title is required; % read must be 0–100.
@@ -7111,9 +7133,9 @@ await step('Books (Step 84): add, progress, goal, finish with a rating, tabs, se
   await page.getByRole('button', { name: 'Set a goal' }).click()
   await page.getByLabel('Books to finish').fill('3')
   await page.getByRole('button', { name: 'Save goal' }).click()
-  assert.equal(await page.getByTestId('book-goal-big').textContent(), '0 of 3 books')
-  assert.match(await page.getByTestId('book-goal-sub').textContent(), /^3 to go with \d+ days? left · 1 reading now$/)
-  assert.match(await page.getByTestId('book-goal').textContent(), new RegExp(`${year} reading goal`))
+  assert.equal(await page.getByTestId('book-goal-big').textContent(), '0 of 3 books read this year')
+  assert.match(await page.getByTestId('book-goal-sub').textContent(), /^\d+ days? left in \d{4}$/)
+  assert.match(await page.getByTestId('book-goal').textContent(), new RegExp(`${year} reading goal3 to go`))
 
   // Finish it with 4 stars: the goal, average rating and the Finished column update.
   await rows.first().getByRole('button', { name: 'Test Book One' }).click()
@@ -7121,8 +7143,8 @@ await step('Books (Step 84): add, progress, goal, finish with a rating, tabs, se
   await form.getByRole('radio', { name: '4 stars' }).click()
   await form.getByLabel('Notes (optional)').fill('A made-up note')
   await form.getByRole('button', { name: 'Save' }).click()
-  assert.equal(await page.getByTestId('book-goal-big').textContent(), '1 of 3 books')
-  assert.equal(await page.getByTestId('book-avg').textContent(), '4 ★★★★★')
+  assert.equal(await page.getByTestId('book-goal-big').textContent(), '1 of 3 books read this year')
+  assert.equal(await page.getByTestId('book-avg').textContent(), '4')
   assert.equal(await rows.first().getByRole('img', { name: '4 out of 5 stars' }).count(), 1)
   assert.match(await rows.first().innerText(), new RegExp(`A made-up note[\\s\\S]*Finished[\\s\\S]*${year}`))
 
@@ -7142,7 +7164,7 @@ await step('Books (Step 84): add, progress, goal, finish with a rating, tabs, se
   await goDashboard()
   assert.equal((await page.getByTestId('life-reading').innerText()).replace(/\s+/g, ' ').trim(), 'Reading · nothing right now · 1 of 3 this year')
   await page.getByTestId('life-reading').click()
-  await page.getByRole('heading', { name: 'Books', level: 1 }).waitFor()
+  await page.getByTestId('books-subtitle').waitFor()
 
   // Delete.
   await rows.getByRole('button', { name: 'Test Book Two' }).click()
@@ -7183,9 +7205,9 @@ await step('Import books (Step 89): a wrong file is refused; a preview, then new
   assert.equal(one.rating, 5)
   assert.equal(one.notes, 'Re-read it')
   await goTo('Books')
-  await page.getByRole('heading', { name: 'Books', level: 1 }).waitFor()
+  await page.getByTestId('books-subtitle').waitFor()
   assert.match(await page.getByTestId('book-row').first().innerText(), /Test Import Reading\s+I\. Writer\s+Reading\s+25%/)
-  assert.equal(await page.getByTestId('book-goal-big').textContent(), '1 of 5 books')
+  assert.equal(await page.getByTestId('book-goal-big').textContent(), '1 of 5 books read this year')
   await nav('Wealth overview')
 })
 
@@ -7314,8 +7336,8 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal((await stored()).version, 35)
 
   await goTo('Recipes')
-  await page.getByRole('heading', { name: 'Recipes', level: 1 }).waitFor()
-  assert.equal(await page.getByTestId('recipes-subtitle').textContent(), '2 recipes')
+  assert.equal(await page.getByTestId('recipes-headline').textContent(), '2 recipes · 2 meals planned this week')
+  assert.match(await page.getByTestId('recipes-strip').textContent(), /This week2 mealsplanned · 0 items to buy/)
   // Breakfast comes first, and the first recipe is open.
   assert.deepEqual(await page.locator('.recipe-item-name').allTextContents(), ['Test Oat Jars', 'Test Pepper Chicken'])
   await page.getByTestId('recipe-item').filter({ hasText: 'Test Pepper Chicken' }).click()
@@ -7332,6 +7354,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   // Star and notes are saved.
   await pg.getByRole('button', { name: 'Add to favourites' }).click()
   await pg.getByRole('button', { name: 'Favourite', exact: true }).waitFor()
+  await pg.locator('.recipe-fold > summary').click() // storage, swaps and notes fold away (Step 175)
   await pg.getByLabel('Your notes').fill('Extra lemon')
   let rec = (await stored()).recipes.items.find((r) => r.name === 'Test Pepper Chicken')
   assert.equal(rec.favorite, true)
@@ -7347,7 +7370,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   // Grocery list: add a recipe, then the week's meals; the shared olive oil is listed once.
   await pg.getByRole('button', { name: 'Add to grocery list' }).click()
   await page.getByText('3 items added to your grocery list.').waitFor()
-  await page.getByRole('button', { name: /Grocery list \(3\)/ }).click()
+  await page.getByRole('button', { name: 'Grocery list 3', exact: true }).click()
   const gp = page.getByTestId('grocery-pane')
   assert.deepEqual(await gp.locator('.grocery-text').allTextContents(), ['1 lemon', '1 lb chicken breasts', '1 tbsp olive oil'])
   await gp.getByRole('button', { name: "Add this week's meals (1 recipe)" }).click()
@@ -7358,11 +7381,12 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   await gp.getByTestId('grocery-item').filter({ hasText: 'Paper towels' }).waitFor()
   await gp.getByTestId('grocery-item').filter({ hasText: '1 lemon' }).getByRole('checkbox').check()
   await gp.getByText('1 of 5 ticked').waitFor()
-  await gp.getByRole('button', { name: 'Clear ticked' }).click()
+  assert.equal(await page.getByTestId('recipes-headline').textContent(), 'Grocery list: 4 items to buy')
+  await page.getByRole('button', { name: 'Clear ticked' }).click()
   assert.equal((await stored()).recipes.grocery.length, 4)
 
   // Meal plan: the sample week came in; typing a recipe's name links it, other text stays text.
-  await page.getByRole('button', { name: 'Meal plan' }).click()
+  await page.getByRole('button', { name: 'Meal plan', exact: true }).click()
   const pp = page.getByTestId('plan-pane')
   assert.equal(await pp.getByLabel('Mon Breakfast').inputValue(), 'Test Oat Jars')
   assert.equal(await pp.getByLabel('Mon Snack').inputValue(), 'Apple + almonds')
@@ -7376,6 +7400,18 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.deepEqual(plan.wed.lunch, { recipeId: null, text: 'Leftovers' })
   assert.match(await pp.getByTestId('plan-summary').textContent(), /^4 of 28 meals planned · about 355 cal and 29 g protein a day from recipes$/)
   await pp.getByRole('button', { name: 'Open Test Pepper Chicken' }).click()
+
+  // Step 175: a recipe can be put on the plan from its own page, which says what it replaces.
+  await pg.getByRole('button', { name: 'Add to meal plan' }).click()
+  const toPlan = page.getByTestId('add-to-plan')
+  await toPlan.getByLabel('Day').selectOption('wed')
+  await toPlan.getByLabel('Meal').selectOption('lunch')
+  await toPlan.getByText('This replaces “Leftovers”.').waitFor()
+  await toPlan.getByLabel('Day').selectOption('fri')
+  await toPlan.getByLabel('Meal').selectOption('dinner')
+  await toPlan.getByRole('button', { name: 'Add to plan' }).click()
+  await page.getByText('Test Pepper Chicken is planned for Fri dinner.').waitFor()
+  assert.equal((await stored()).recipes.plan.fri.dinner.recipeId, rec.id)
 
   // Cooking mode: one step at a time; Done closes it.
   await pg.getByRole('button', { name: 'Start cooking' }).click()
@@ -8652,18 +8688,19 @@ await step('+ New menu (Step 83): seven choices; each opens its page with the ad
   await page.getByRole('dialog').getByPlaceholder('What needs to get done?').waitFor()
   await page.keyboard.press('Escape')
 
-  for (const [name, heading, title] of [
-    ['Important date', 'Important Dates', 'New important date'],
-    ['Habit', 'Habits & Routines', 'New habit'],
-    ['Routine', 'Habits & Routines', 'New routine'],
-    ['Bill', null, 'New bill'], // Bills' heading says what is still to pay (Step 158)
-    ['Book', 'Books', 'New book'],
-    ['Recipe', 'Recipes', 'New recipe'],
-    ['Trip', 'Travel', 'New trip'],
-    ['Health log', 'Health', /^(Log health|Edit health log)$/],
+  // The computer's page headings say how things stand, so each page is recognised by its headline's id.
+  for (const [name, headline, title] of [
+    ['Important date', 'dates-subtitle', 'New important date'],
+    ['Habit', 'habits-headline', 'New habit'],
+    ['Routine', 'habits-headline', 'New routine'],
+    ['Bill', 'bills-headline', 'New bill'],
+    ['Book', 'book-goal-big', 'New book'],
+    ['Recipe', 'recipes-headline', 'New recipe'],
+    ['Trip', 'travel-subtitle', 'New trip'],
+    ['Health log', 'health-headline', /^(Log health|Edit health log)$/],
   ]) {
     await pick(name)
-    await (heading ? page.getByRole('heading', { name: heading, level: 1 }) : page.getByTestId('bills-headline')).waitFor()
+    await page.getByTestId(headline).waitFor()
     await page.getByRole('dialog').getByRole('heading', { name: title }).waitFor()
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'detached' })
@@ -8854,7 +8891,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   const book = rows.filter({ hasText: /^.*Finished/ }).first()
   if (await book.count()) {
     await book.click()
-    await page.getByRole('heading', { name: 'Books', level: 1 }).waitFor()
+    await page.getByTestId('books-subtitle').waitFor()
     await goTo('Year in review')
     await page.getByRole('tab', { name: 'Timeline' }).click()
   }

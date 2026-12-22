@@ -149,7 +149,7 @@ const MODES = [
 const SUBTITLES = {
   week: 'Drag a task to another day to move it. Faint cards are repeats coming up.',
   hours: 'Drag a block to move it; drag its bottom edge to change how long it takes. Click an empty slot to add a task.',
-  month: 'Click a day to see it below. Drag a task to another day to move it. Task colours show their category.',
+  month: 'Click a day to see it on the right. Drag a task to another day to move it. Task colours show their category.',
 }
 
 const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`

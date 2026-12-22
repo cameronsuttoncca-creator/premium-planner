@@ -168,28 +168,30 @@ export function LifeTimelineView({ data, now, today, narrow, modeSwitch, updateM
 
   return (
     <div className="view yr-view is-wide lt-view" data-testid="life-timeline">
-      <header className="view-header">
+      <header className="nw-head">
         <div>
-          <p className="eyebrow">Life</p>
-          <h1>Year in review</h1>
-          <p className="subtitle" data-testid="lt-subtitle">
-            {events.length ? `${events.length} ${events.length === 1 ? 'moment' : 'moments'} from ${first} to today · newest first` : 'Your life, year by year'}
-          </p>
+          <p className="nw-eyebrow">Life · Year in review</p>
+          <h1>{first ? `Your life since ${first}` : 'Your life, year by year'}</h1>
+          <span className="nw-updated" data-testid="lt-subtitle">
+            {events.length ? `${events.length} ${events.length === 1 ? 'moment' : 'moments'} from ${first} to today · newest first` : 'Add a moment to start'}
+          </span>
         </div>
-        <div className="yr-head-actions">
-          {modeSwitch}
-          <div className="yr-seg" role="tablist" aria-label="Look">
-            {[['list', 'List'], ['spine', 'Spine']].map(([id, label]) => (
-              <button key={id} type="button" role="tab" aria-selected={look === id} className={look === id ? 'is-on' : ''} onClick={() => setLook(id)}>
-                {label}
-              </button>
-            ))}
-          </div>
+        <div className="nw-head-right">
           <button type="button" className="button button-primary" onClick={() => setForm({})}>
             <PlusIcon size={15} /> Add a moment
           </button>
         </div>
       </header>
+      <div className="yr-tabs">
+        {modeSwitch}
+        <div className="yr-seg" role="tablist" aria-label="Look">
+          {[['list', 'List'], ['spine', 'Spine']].map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={look === id} className={look === id ? 'is-on' : ''} onClick={() => setLook(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
 
       <div className="lt-layout">
         <nav className="card lt-jump" aria-label="Jump to a year">

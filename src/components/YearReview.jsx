@@ -35,7 +35,7 @@ function sixValue(s) {
   if (s.key === 'study') return `${num(s.value)} h`
   return num(s.value)
 }
-const sixLabel = (s) => (s.key === 'trips' ? `trips · ${s.extra} new ${s.extra === 1 ? 'state' : 'states'}` : s.key === 'study' ? 'studied' : s.label)
+const sixLabel = (s) => (s.key === 'trips' ? `${s.value === 1 ? 'trip' : 'trips'} · ${s.extra} new ${s.extra === 1 ? 'state' : 'states'}` : s.key === 'study' ? 'studied' : s.label)
 
 function MonthBars({ values, label }) {
   const max = Math.max(1, ...values.map((v) => Math.abs(v)))
@@ -378,28 +378,23 @@ export function YearReviewView({ data, now, today, update, updateMoments, onNavi
 
   return (
     <div className="view yr-view is-wide">
-      <header className="view-header">
+      <header className="nw-head">
         <div>
-          <p className="eyebrow">Life</p>
+          <p className="nw-eyebrow">Life · Year in review</p>
           <h1>Your {year} in review</h1>
-          <p className="subtitle" data-testid="yr-subtitle">
+          <span className="nw-updated" data-testid="yr-subtitle">
             {range}
             {lastYear ? ` · compared with ${lastYear}` : ''}
-          </p>
+          </span>
         </div>
-        <div className="yr-head-actions">
-          {modeSwitch}
+        <div className="nw-head-right">
           {yearPicker}
-          <button
-            type="button"
-            className="button"
-            onClick={() => setEditing(true)}
-            data-testid="yr-edit-reflection"
-          >
+          <button type="button" className="button button-ghost" onClick={() => setEditing(true)} data-testid="yr-edit-reflection">
             <PencilIcon size={15} /> Edit reflection
           </button>
         </div>
       </header>
+      <div className="yr-tabs">{modeSwitch}</div>
 
       <section className="yr-band" data-testid="yr-band" aria-label="The year in six numbers">
         <p className="yr-band-k">The year in six numbers</p>
@@ -420,12 +415,7 @@ export function YearReviewView({ data, now, today, update, updateMoments, onNavi
       <div className="yr-grid">
         {list.map((a) => (
           <section key={a.id} className="card yr-card" data-testid={`yr-card-${a.id}`} aria-labelledby={`yr-h-${a.id}`}>
-            <h2 id={`yr-h-${a.id}`}>
-              <span className={`yr-ico is-${a.tone}`}>
-                <a.Icon size={15} />
-              </span>
-              {a.title}
-            </h2>
+            <h2 id={`yr-h-${a.id}`}>{a.title}</h2>
             <AreaBody a={a} lastYear={lastYear} />
           </section>
         ))}

@@ -34506,3 +34506,1017 @@ button.sg-name:hover {
 .pn-month .day-panel-head h2 {
   margin: 0;
 }
+
+/* ---------- Step 172: the computer Habits & Routines page (HB1) ---------- */
+.hr-hint {
+  margin: 10px 0 0;
+  font-family: var(--font);
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.nw-card-title .hr-hint {
+  margin: 0 0 0 8px;
+}
+.hr-week .sheet-name {
+  padding-left: 0 !important;
+  min-width: 170px;
+}
+.hr-week .sheet-streak {
+  padding-right: 0 !important;
+  min-width: 70px;
+}
+.hr-week .sheet-table thead th.sheet-cell,
+.hr-week .sheet-cell.is-today {
+  background: none;
+}
+.hr-week .sheet-cell {
+  width: 42px;
+  padding-left: 3px;
+  padding-right: 3px;
+}
+.hr-week .sheet-sofar {
+  min-width: 108px;
+}
+.habits-sheet-view .nw-grid .sheet-sq {
+  width: 30px;
+  height: 30px;
+  border-width: 1px;
+  border-radius: 5px;
+}
+.habits-sheet-view .nw-grid .sheet-sq.is-today {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--gold);
+}
+.hr-week .sheet-empty td {
+  padding: 14px 0 !important;
+}
+.hr-week .sheet-sofar-in {
+  position: relative;
+  justify-content: flex-end;
+}
+@media (hover: hover) {
+  .hr-week .sheet-plus {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    margin: 0;
+    transform: translateY(-50%);
+    opacity: 0;
+  }
+  .hr-week .sheet-row:hover .sheet-plus,
+  .hr-week .sheet-plus:focus-visible {
+    opacity: 1;
+  }
+  .hr-week .sheet-row:hover .sheet-sofar-in:has(.sheet-plus) > div,
+  .hr-week .sheet-sofar-in:has(.sheet-plus:focus-visible) > div {
+    padding-right: 40px;
+  }
+}
+.hr-routine-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.hr-routine {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.hr-routine:last-child {
+  border-bottom: 0;
+}
+.hr-routine-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.hr-routine-main {
+  min-width: 0;
+}
+.hr-routine h3 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 650;
+}
+.hr-pill {
+  flex: none;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.hr-pill.is-part {
+  background: var(--s-part);
+  border-color: transparent;
+  color: var(--s-part-text);
+}
+.hr-pill.is-met {
+  background: var(--s-ink);
+  border-color: transparent;
+  color: var(--s-ink-text);
+}
+.hr-routine-week {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 9px;
+}
+.habits-sheet-view .nw-grid .hr-routine-week .sheet-sq {
+  width: 26px;
+  height: 26px;
+  font-size: 10.5px;
+  font-weight: 500;
+}
+.hr-routine-week .sheet-sub {
+  margin-left: auto;
+}
+
+/* ---------- Step 172: the computer Important Dates page (ID1) ---------- */
+.dates-desk .dates-agenda {
+  padding: 6px 18px 14px;
+}
+.dates-desk .dates-month-head {
+  margin: 14px 0 0;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.dates-desk .dates-month.is-past .dates-month-head {
+  color: var(--danger);
+  border-bottom-color: var(--border);
+}
+.dates-desk .dates-agenda-row {
+  grid-template-columns: 46px minmax(0, 1fr) auto;
+  padding: 9px 0;
+}
+.dates-desk .dates-block {
+  justify-content: flex-start;
+  min-height: 0;
+  padding: 0 0 2px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+}
+.dates-desk .dates-block .dates-block-wd {
+  width: 100%;
+  padding: 2px 0;
+  background: #14213d;
+  color: #fff;
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+.dates-desk .dates-block.is-past .dates-block-wd {
+  background: var(--danger);
+}
+.dates-desk .dates-block-day {
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.dates-desk .dates-block .dates-block-to {
+  color: var(--text-muted);
+}
+.dates-desk .dates-agenda-end {
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+}
+.dates-desk .date-countdown {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.dates-desk .date-countdown.is-overdue {
+  color: var(--danger);
+}
+.dates-desk .date-countdown.is-today,
+.dates-desk .date-countdown.is-soon {
+  color: var(--gold-text, #8a6a2f);
+}
+.dates-view .nw-head-right .planner-filter {
+  width: auto;
+  min-width: 130px;
+  margin: 0;
+}
+.dates-desk .dates-card {
+  margin: 0;
+  border-radius: 4px;
+}
+.dates-desk .dates-card-title {
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--text);
+}
+.habits-sheet-view .bl-card > h2.nw-card-title,
+.dates-view .bl-card > h2.nw-card-title {
+  margin: 0 0 6px;
+  font-family: var(--font-serif);
+  font-size: 21px;
+  font-weight: 500;
+}
+.dates-desk .section-count {
+  font-family: var(--font);
+  font-size: 11px;
+}
+
+/* ---------- Step 173: the computer Completed page (CO1) ---------- */
+.co-desk .nw-head-right .filter-bar {
+  margin: 0;
+}
+.co-desk .nw-head-right .planner-filter {
+  width: auto;
+  min-width: 130px;
+  margin: 0;
+}
+.co-list .co-day {
+  margin: 0 0 8px;
+}
+.co-list .journal-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.co-list .co-date {
+  font-weight: 500;
+}
+.co-list .journal-count {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.co-list .task-list {
+  gap: 0;
+}
+.co-list .task {
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  padding-left: 0;
+  padding-right: 0;
+}
+.co-list .task:last-child {
+  border-bottom: 0;
+}
+.co-timing {
+  flex: none;
+  min-width: 78px;
+  margin-left: auto;
+  font-size: 12.5px;
+  text-align: right;
+  color: var(--text-muted);
+}
+.co-timing.is-late {
+  color: var(--gold-text, #8a6a2f);
+  font-weight: 600;
+}
+.co-more {
+  align-self: flex-start;
+  margin-top: 6px;
+}
+.co-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 96px;
+}
+.co-bar {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  height: 100%;
+  position: relative;
+}
+.co-bar i {
+  width: 100%;
+  min-height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: #14213d;
+}
+.co-bar.is-today i {
+  background: var(--gold);
+}
+.co-axis {
+  display: flex;
+  justify-content: space-between;
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* ---------- Step 173: the computer Notes page (NT1) ---------- */
+.notes-layout.nt-desk {
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: 0;
+  align-items: stretch;
+  height: max(520px, calc(100vh - 260px));
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.nt-desk .notes-list-card,
+.nt-desk .note-page {
+  margin: 0;
+  min-height: 0;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.nt-desk .notes-list-card {
+  border-right: 1px solid var(--border);
+}
+.nt-desk .notes-chips {
+  margin: 0;
+  gap: 6px;
+}
+.nt-desk .notes-chips .category-chip {
+  padding: 3px 9px;
+  font-size: 12px;
+}
+.nt-desk .notes-list {
+  flex: 1;
+  gap: 0;
+}
+.nt-desk .note-item {
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+}
+.nt-desk .note-item.is-selected {
+  background: color-mix(in srgb, var(--gold) 13%, var(--surface));
+  box-shadow: inset 3px 0 var(--gold);
+}
+.nt-desk .note-page {
+  padding: 24px 32px;
+  overflow-y: auto;
+}
+.nt-desk .note-title-input {
+  padding: 0;
+  border-bottom-color: transparent;
+  font-size: 34px;
+  font-weight: 500;
+}
+.nt-desk .note-title-input:focus {
+  border-bottom-color: var(--gold);
+}
+.nt-desk .note-fields {
+  align-items: center;
+  gap: 8px;
+}
+.nt-desk .note-field {
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  font-weight: 500;
+}
+.nt-desk .note-field:focus-within {
+  border-color: var(--gold);
+}
+.nt-desk .note-field select,
+.nt-desk .note-field input {
+  height: 28px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  font-size: 13px;
+  outline: none;
+}
+.nt-desk .note-body-input {
+  min-height: 160px;
+  font-size: 15.5px;
+  line-height: 1.75;
+  resize: none;
+}
+.nt-desk .notes-chips {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.nt-desk .note-field > span {
+  white-space: nowrap;
+}
+.nt-desk .note-day-chip {
+  height: 30px;
+  border-color: transparent;
+  background: none;
+  color: var(--gold-text, #8a6a2f);
+  font-weight: 600;
+}
+.notes-layout.nt-desk {
+  height: max(520px, calc(100vh - 285px));
+}
+/* Shared computer pages: serif card titles, and figures that read as numbers (11, not "II") */
+.bl-card > h2.nw-card-title {
+  font-family: var(--font-serif);
+  font-size: 21px;
+  font-weight: 500;
+}
+.nw-head h1,
+.nw-strip b,
+.dates-block-day {
+  font-variant-numeric: lining-nums;
+}
+.nw-head-right .planner-filter {
+  padding: 7px 10px;
+  font-size: 13px;
+}
+
+/* ---------- Step 174: the computer Travel page (TV1) ---------- */
+.nw-strip b > small {
+  font-family: var(--font);
+  font-size: 13px;
+}
+.travel-view .nw-grid .bl-card > .dash-card-head h2,
+.bucket-view .nw-grid .bl-card > .dash-card-head h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 21px;
+  font-weight: 500;
+}
+.travel-view.is-wide .dash-card {
+  border-radius: 4px;
+}
+.travel-view.is-wide .dash-card-head h2 {
+  font-family: var(--font-serif);
+  font-size: 21px;
+  font-weight: 500;
+}
+.tv-grid .nw-main {
+  display: grid;
+  gap: 18px;
+}
+.tv-grid .itin-row {
+  grid-template-columns: 58px minmax(0, 1fr) 84px;
+  padding: 16px 0;
+}
+.tv-grid .itin-date {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: none;
+}
+.tv-grid .itin-title .trip-name {
+  font-family: var(--font-serif);
+  font-size: 23px;
+  font-weight: 500;
+}
+.tv-idea {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.itin-list > .tv-idea:first-child {
+  border-top: 0;
+}
+.tv-idea-when {
+  font-size: 12px;
+  text-align: center;
+  color: var(--text-muted);
+}
+.tv-idea-main {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.tv-idea .trip-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+}
+.tv-idea .trip-sub {
+  margin: 0;
+}
+.tv-bar-wrap {
+  position: relative;
+  margin-top: 6px;
+}
+.cost-bar.tv-bar {
+  height: 10px;
+  margin: 0;
+  border-radius: 3px;
+}
+.tv-piece {
+  min-width: 2px;
+}
+.tv-budget-line {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 0;
+  border-left: 2px solid var(--danger);
+}
+.travel-view {
+  --s0: #14213d;
+  --s1: #3f5a8a;
+  --s2: #7d8db0;
+  --s3: #a7b3cc;
+  --s4: #b08d57;
+  --s5: #d9c7a3;
+  --s6: #cfc8ba;
+}
+:root:not([data-look='wealth']) .travel-view {
+  --s0: #d4b06a;
+  --s1: #7b93bd;
+  --s2: #a7b3cc;
+  --s3: #55678f;
+  --s4: #8f7440;
+  --s5: #6b6250;
+  --s6: #4a5168;
+}
+.tv-money .is-s0 { background: var(--s0); }
+.tv-money .is-s1 { background: var(--s1); }
+.tv-money .is-s2 { background: var(--s2); }
+.tv-money .is-s3 { background: var(--s3); }
+.tv-money .is-s4 { background: var(--s4); }
+.tv-money .is-s5 { background: var(--s5); }
+.tv-money .is-s6 { background: var(--s6); }
+.tv-costs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.tv-costs b {
+  color: var(--text);
+  font-weight: 600;
+}
+.tv-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+}
+.tv-stamps,
+.bk-next,
+.bk-bars,
+.bo-reading,
+.bo-next,
+.bo-authors {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tv-stamps {
+  max-height: 330px;
+  overflow-y: auto;
+}
+.tv-stamps li,
+.bk-next li,
+.bo-next li,
+.bo-authors li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+.tv-stamps li:last-child,
+.bk-next li:last-child,
+.bo-next li:last-child,
+.bo-authors li:last-child {
+  border-bottom: 0;
+}
+.tv-stamps b {
+  font-weight: 500;
+}
+.tv-stamps span,
+.bk-next span,
+.bo-authors small {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.tv-add {
+  align-self: flex-start;
+  margin-top: 8px;
+}
+.tv-continents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  list-style: none;
+  margin: 4px 0 4px;
+  padding: 0;
+}
+.tv-continents li {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.tv-continents li.is-on {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: #14213d;
+}
+.bl-card.tv-goals {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  font-size: 14px;
+}
+.tv-goals .dash-link {
+  margin: 0;
+}
+
+/* ---------- Step 174: the computer Bucket List page (BK1) ---------- */
+.bk-clip {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nw-strip > div {
+  min-width: 0;
+}
+.nw-strip b.bk-latest {
+  overflow: hidden;
+  font-size: 21px;
+  line-height: 34px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bk-group {
+  --k: var(--c0);
+  padding-bottom: 8px;
+}
+.is-k0 { --k: var(--c0); }
+.is-k1 { --k: var(--c1); }
+.is-k2 { --k: var(--c2); }
+.is-k3 { --k: var(--c3); }
+.is-k4 { --k: var(--c4); }
+.bk-group > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0 6px;
+  border-bottom: 1px solid var(--border);
+}
+.bk-group h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 500;
+}
+.bk-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--k);
+}
+.bk-group ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.bk-group .bucket-row {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.bk-tags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.bk-add {
+  margin: 8px 0 4px;
+}
+.bk-next .text-button {
+  padding: 0;
+  font-weight: 500;
+  color: var(--text);
+  text-align: left;
+}
+.bk-bars li {
+  padding: 7px 0;
+}
+.bk-bars li > span {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13.5px;
+}
+.bk-bars small {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.bk-bars i,
+.bo-goal-bar {
+  display: block;
+  height: 5px;
+  margin-top: 5px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  overflow: hidden;
+}
+.bk-bars b {
+  display: block;
+  height: 100%;
+  background: var(--k);
+}
+
+/* ---------- Step 174: the computer Books page (BO1) ---------- */
+.bo-goal-bar {
+  margin: 0 0 16px;
+}
+.bo-goal-bar i {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+}
+.bo-main {
+  display: grid;
+  gap: 18px;
+}
+.bo-grid .books-list {
+  padding: 14px 18px;
+}
+.bo-reading li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(120px, 220px) 44px;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.bo-reading li:last-child {
+  border-bottom: 0;
+}
+.bo-reading li > b {
+  font-size: 13px;
+  text-align: right;
+}
+.bo-reading .book-progress-bar {
+  width: 100%;
+}
+.bo-reading-text {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+}
+.bo-next li > span {
+  display: grid;
+  min-width: 0;
+}
+.bo-next b {
+  font-weight: 600;
+}
+.bo-next small {
+  overflow: hidden;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bo-next .text-button {
+  color: var(--gold-text, #8a6a2f);
+  font-weight: 600;
+}
+.bo-all {
+  align-self: flex-start;
+  margin-top: 6px;
+}
+.bk-group .bucket-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.bk-group .bucket-check {
+  flex: none;
+  margin: 0;
+}
+.bk-group .bucket-row-name {
+  min-width: 0;
+}
+.nw-strip b.bk-latest {
+  line-height: 42px;
+}
+
+/* ---------- Step 175: the computer Recipes page (RC1) ---------- */
+.recipes-view .finance-tabs {
+  margin-bottom: 18px;
+}
+.recipes-layout > .bl-card {
+  align-self: start;
+}
+.recipes-layout .recipe-list-card {
+  max-height: none;
+  min-height: 0;
+  padding: 16px;
+  overflow: visible;
+}
+.recipes-layout .recipe-chips {
+  gap: 6px;
+  margin: 4px 0;
+}
+.recipes-layout .recipe-chips .category-chip {
+  padding: 3px 9px;
+  font-size: 12px;
+}
+.recipes-layout .recipe-item {
+  border-radius: 3px;
+}
+.recipe-page.bl-card,
+.recipe-pane.bl-card {
+  padding: 24px 28px;
+}
+.recipe-page.bl-card .recipe-title {
+  font-family: var(--font-serif);
+  font-size: 32px;
+  font-weight: 500;
+}
+.recipe-page.bl-card .recipe-columns .recipe-h {
+  font-family: var(--font-serif);
+  font-size: 21px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+}
+.recipe-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+.recipe-fold {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.recipe-fold > summary {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.recipe-pane.is-grocery {
+  max-width: 860px;
+}
+.recipe-pane.is-grocery .grocery-items li {
+  border-bottom: 1px solid var(--border);
+}
+.meal-plan.is-week {
+  gap: 10px;
+}
+.meal-plan.is-week .meal-plan-row {
+  grid-template-columns: 82px repeat(7, minmax(0, 1fr));
+  gap: 8px;
+}
+.meal-plan.is-week .meal-cell input {
+  height: 52px;
+  border-style: dashed;
+  border-radius: 3px;
+}
+.meal-plan.is-week .meal-cell.is-set input {
+  border-style: solid;
+  border-left: 3px solid var(--gold);
+  background: color-mix(in srgb, var(--gold) 10%, transparent);
+}
+
+/* ---------- Step 175: the computer Health page (HE1) ---------- */
+.health-view.is-wide .card {
+  border-radius: 4px;
+}
+.health-view.is-wide .nw-grid,
+.health-view.is-wide .nw-strip {
+  margin-top: 18px;
+}
+.he-main {
+  display: grid;
+  gap: 18px;
+}
+.he-main > *,
+.health-view.is-wide .nw-side > * {
+  margin: 0;
+}
+.health-view.is-wide .chart-title,
+.health-view.is-wide .health-recent h2,
+.health-view.is-wide .health-strength h2 {
+  font-family: var(--font-serif);
+  font-size: 21px;
+  font-weight: 500;
+}
+.health-view.is-wide .health-plan-w1 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.health-view.is-wide .nw-side .health-plan-week {
+  padding: 14px 0 0;
+  border-left: 0;
+  border-top: 1px solid var(--border);
+}
+.health-view.is-wide .nw-side .health-plan-strip {
+  gap: 4px;
+}
+
+/* ---------- Step 175: the computer Year in review (YR1, restyled) ---------- */
+.yr-view.is-wide {
+  max-width: var(--yr-max, 1280px);
+}
+.yr-tabs {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+.yr-view.is-wide .yr-band,
+.yr-view.is-wide .card {
+  border-radius: 4px;
+}
+.yr-view.is-wide .yr-card h2,
+.yr-view.is-wide .yr-refl h2,
+.lt-view.is-wide .lt-year-head b {
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 500;
+}
+.yr-view.is-wide .yr-card,
+.yr-view.is-wide .yr-refl {
+  padding: 18px 20px;
+}
+.yr-view.is-wide .yr-figs dd,
+.yr-view.is-wide .yr-six dd {
+  font-variant-numeric: lining-nums;
+}
+.recipes-layout .recipe-chips {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.health-view.is-wide .health-plan-week .health-plan-eyebrow {
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 700;
+}
+/* A planned meal shows its whole name on two lines; clicking it shows the box to type in. */
+.meal-text {
+  position: absolute;
+  inset: 0 24px 0 12px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.25;
+  pointer-events: none;
+}
+.meal-plan.is-week .meal-cell.is-set:not(:focus-within) input {
+  color: transparent;
+}
+.meal-plan.is-week .meal-cell:focus-within .meal-text {
+  display: none;
+}

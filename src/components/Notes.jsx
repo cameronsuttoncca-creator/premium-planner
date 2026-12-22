@@ -125,6 +125,7 @@ export function NotesView({ notes, now, taskIds, initialId, actions, focusTitle:
           </select>
         )}
       </div>
+      {!narrow && notes.length > 0 && chips}
       {shown.length === 0 ? (
         <p className="notes-empty-list">
           {notes.length === 0 ? 'No notes yet.' : query.trim() ? 'No notes match.' : 'No notes in this category.'}
@@ -203,11 +204,16 @@ export function NotesView({ notes, now, taskIds, initialId, actions, focusTitle:
           </select>
         </label>
         <label className="note-field">
-          <span>Day in the Planner</span>
+          <span>{narrow ? 'Day in the Planner' : 'Planner day'}</span>
           <input type="date" value={selected.day ?? ''} onChange={(e) => edit({ day: e.target.value })} aria-label="Day in the Planner" />
         </label>
+        {!narrow && selected.day && (
+          <button type="button" className="note-day-chip" onClick={() => actions.openDay(selected.day)} data-testid="note-day-link">
+            Open in the Planner
+          </button>
+        )}
       </div>
-      {selected.day && (
+      {narrow && selected.day && (
         <p className="note-day-line">
           <button type="button" className="note-day-chip" onClick={() => actions.openDay(selected.day)} data-testid="note-day-link">
             <span aria-hidden="true">📅</span> On {dayText(selected.day, today)} in the Planner
@@ -251,11 +257,11 @@ export function NotesView({ notes, now, taskIds, initialId, actions, focusTitle:
 
   return (
     <div className="view notes-view is-wide">
-      <header className="view-header">
+      <header className={narrow ? 'view-header' : 'nw-head'}>
         <div>
-          <p className="eyebrow">Planner</p>
+          <p className={narrow ? 'eyebrow' : 'nw-eyebrow'}>Planner</p>
           <h1>Notes</h1>
-          <p className="subtitle" data-testid="notes-subtitle">
+          <p className={narrow ? 'subtitle' : 'nw-updated'} data-testid="notes-subtitle">
             {notes.length === 0
               ? 'A place to jot things down.'
               : `${notes.length} ${notes.length === 1 ? 'note' : 'notes'}${pinnedCount ? ` · ${pinnedCount} pinned` : ''}`}
@@ -265,9 +271,8 @@ export function NotesView({ notes, now, taskIds, initialId, actions, focusTitle:
           <PlusIcon size={15} /> New note
         </button>
       </header>
-      {!narrow && chips}
       {narrow ? (selected ? page : list) : (
-        <div className="notes-layout">
+        <div className="notes-layout nt-desk">
           {list}
           {page}
         </div>

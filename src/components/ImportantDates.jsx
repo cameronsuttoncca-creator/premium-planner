@@ -47,14 +47,19 @@ export function ImportantDatesView({ dates, now, actions, startAdding = false })
   const [toDelete, setToDelete] = useState(null)
   const [showAll, setShowAll] = useState(false)
   const narrow = useNarrowScreen()
-  const { upcoming, needsDate, done } = groupDates(dates)
+  const [kind, setKind] = useState('') // '' = all kinds (computer only)
+  const [allDone, setAllDone] = useState(false)
+  const kinds = [...new Set(dates.map((d) => d.category).filter(Boolean))].sort((a, b) => a.localeCompare(b))
+  const kindPick = !narrow && kinds.includes(kind) ? kind : ''
+  const shownDates = kindPick ? dates.filter((d) => d.category === kindPick) : dates
+  const { upcoming, needsDate, done } = groupDates(shownDates)
   const next = upcoming.find((d) => lastDay(d) >= today) ?? null
   const edit = (item) => setForm({ item })
-  const glance = datesGlance(dates, today)
+  const glance = datesGlance(shownDates, today)
 
   // Show the first 10 dates across the month headings, then "Show N more".
   let left = showAll ? Infinity : AGENDA_LIMIT
-  const groups = agendaGroups(dates, today)
+  const groups = agendaGroups(shownDates, today)
     .map((g) => {
       const items = g.items.slice(0, Math.max(0, left))
       left -= items.length
@@ -62,27 +67,6 @@ export function ImportantDatesView({ dates, now, actions, startAdding = false })
     })
     .filter((g) => g.items.length)
   const hidden = upcoming.length - groups.reduce((n, g) => n + g.items.length, 0)
-
-  const stats = (
-    <dl className="dates-stats" aria-label="Important dates at a glance" data-testid="dates-next-card">
-      <div className="dates-stat" data-testid="stat-reminding">
-        <dt>Reminding now</dt>
-        <dd className={glance.reminding ? 'tone-gold' : undefined}>{glance.reminding}</dd>
-      </div>
-      <div className="dates-stat" data-testid="stat-this-month">
-        <dt>Within a month</dt>
-        <dd>{glance.thisMonth}</dd>
-      </div>
-      <div className="dates-stat" data-testid="stat-overdue-dates">
-        <dt>Past, still open</dt>
-        <dd className={glance.overdue ? 'tone-danger' : undefined}>{glance.overdue}</dd>
-      </div>
-      <div className="dates-stat" data-testid="stat-needs-date">
-        <dt>Needs a date</dt>
-        <dd className={glance.needsDate ? 'tone-warning' : undefined}>{glance.needsDate}</dd>
-      </div>
-    </dl>
-  )
 
   const needsCard = needsDate.length > 0 && (
     <section className="dash-card dates-card" aria-labelledby="needs-date-title" data-testid="dates-needs-date">
@@ -108,7 +92,7 @@ export function ImportantDatesView({ dates, now, actions, startAdding = false })
         Done <span className="section-count">{done.length}</span>
       </h2>
       <ul className="dates-mini-list">
-        {done.slice(0, 10).map((item) => (
+        {done.slice(0, narrow ? 10 : allDone ? done.length : 5).map((item) => (
           <li key={item.id} data-testid="date-done-row">
             <span className="dates-mini-main">
               <button type="button" className="dates-mini-name is-done" onClick={() => edit(item)}>
@@ -124,27 +108,61 @@ export function ImportantDatesView({ dates, now, actions, startAdding = false })
           </li>
         ))}
       </ul>
+      {!narrow && done.length > 5 && (
+        <button type="button" className="text-button dates-show-more" onClick={() => setAllDone(!allDone)}>
+          {allDone ? 'Show fewer' : `Show all ${done.length}`}
+        </button>
+      )}
     </section>
   )
+  const past = upcoming.filter((d) => lastDay(d) < today)
+  const soon = upcoming.filter((d) => d.date >= today)
 
   return (
     <div className={`view dates-view ${narrow ? '' : 'is-wide'}`}>
-      <header className="view-header">
-        <div>
-          <p className="eyebrow">{formatLongDate(now)}</p>
-          <h1>Important Dates</h1>
-          <p className="subtitle" data-testid="dates-subtitle">
-            {next
-              ? `Next: ${next.title}, ${dateStatus(next, today).label.toLowerCase()}.`
-              : dates.length
-                ? 'Nothing coming up.'
-                : 'Renewals, deadlines, birthdays and events, with a reminder before each one.'}
-          </p>
-        </div>
-        <button type="button" className="button button-primary fab" onClick={() => setForm({})}>
-          <PlusIcon size={16} /> <span className="fab-label">Add date</span>
-        </button>
-      </header>
+      {narrow ? (
+        <header className="view-header">
+          <div>
+            <p className="eyebrow">{formatLongDate(now)}</p>
+            <h1>Important Dates</h1>
+            <p className="subtitle" data-testid="dates-subtitle">
+              {next
+                ? `Next: ${next.title}, ${dateStatus(next, today).label.toLowerCase()}.`
+                : dates.length
+                  ? 'Nothing coming up.'
+                  : 'Renewals, deadlines, birthdays and events, with a reminder before each one.'}
+            </p>
+          </div>
+          <button type="button" className="button button-primary fab" onClick={() => setForm({})}>
+            <PlusIcon size={16} /> <span className="fab-label">Add date</span>
+          </button>
+        </header>
+      ) : (
+        <header className="nw-head">
+          <div>
+            <p className="nw-eyebrow">Planner · Important Dates</p>
+            <h1 data-testid="dates-subtitle">
+              {next ? `Next: ${next.title}, ${dateStatus(next, today).label.toLowerCase()}` : dates.length ? 'Nothing coming up' : 'Important dates'}
+            </h1>
+            <span className="nw-updated">Renewals, deadlines, birthdays and events, with a reminder before each one</span>
+          </div>
+          <div className="nw-head-right">
+            {kinds.length > 1 && (
+              <select className="planner-filter" value={kindPick} onChange={(e) => setKind(e.target.value)} aria-label="Kind of date">
+                <option value="">All kinds</option>
+                {kinds.map((k) => (
+                  <option key={k} value={k}>
+                    {k}
+                  </option>
+                ))}
+              </select>
+            )}
+            <button type="button" className="button button-primary" onClick={() => setForm({})}>
+              <PlusIcon size={16} /> Add date
+            </button>
+          </div>
+        </header>
+      )}
 
       {narrow && (
         <PhoneDates
@@ -160,8 +178,31 @@ export function ImportantDatesView({ dates, now, actions, startAdding = false })
         />
       )}
       {!narrow && (
-      <div className="dates-agenda-layout">
-        <section className="dash-card dates-agenda" aria-labelledby="dates-coming-title" data-testid="dates-coming-up">
+      <>
+      <section className="nw-strip" aria-label="Important dates at a glance" data-testid="dates-next-card">
+        <div data-testid="stat-reminding">
+          <span className="nw-label">Reminding now</span>
+          <b>{glance.reminding}</b>
+          <small>on your Today list</small>
+        </div>
+        <div data-testid="stat-this-month">
+          <span className="nw-label">Within a month</span>
+          <b>{glance.thisMonth}</b>
+          <small>{glance.thisMonth ? `first: ${shortDate(soon[0].date, today)}` : 'nothing yet'}</small>
+        </div>
+        <div data-testid="stat-overdue-dates">
+          <span className="nw-label">Past, still open</span>
+          <b className={glance.overdue ? 'bl-neg' : undefined}>{glance.overdue}</b>
+          <small>{past[0]?.title ?? 'all handled'}</small>
+        </div>
+        <div data-testid="stat-needs-date">
+          <span className="nw-label">Needs a date</span>
+          <b>{glance.needsDate}</b>
+          <small>{needsDate[0]?.title ?? 'none waiting'}</small>
+        </div>
+      </section>
+      <div className="nw-grid dates-desk">
+        <section className="bl-card dates-agenda" aria-labelledby="dates-coming-title" data-testid="dates-coming-up">
           <h2 className="visually-hidden" id="dates-coming-title">
             Coming up
           </h2>
@@ -175,7 +216,7 @@ export function ImportantDatesView({ dates, now, actions, startAdding = false })
                 </h3>
                 <ul className="dates-agenda-list">
                   {g.items.map((item) => (
-                    <AgendaRow key={item.id} item={item} today={today} narrow={narrow} onEdit={() => edit(item)} onDone={() => actions.done(item.id)} />
+                    <AgendaRow key={item.id} item={item} today={today} onEdit={() => edit(item)} onDone={() => actions.done(item.id)} />
                   ))}
                 </ul>
               </div>
@@ -187,17 +228,24 @@ export function ImportantDatesView({ dates, now, actions, startAdding = false })
             </button>
           )}
         </section>
-        <div className="dates-side">
-          {stats}
+        <div className="nw-side dates-side">
           {needsCard}
           {doneCard}
+          {!needsCard && !doneCard && (
+            <section className="bl-card">
+              <h2 className="nw-card-title">Done</h2>
+              <p className="section-empty">Dates you mark done show here, with Undo.</p>
+            </section>
+          )}
         </div>
       </div>
+      </>
       )}
 
       {form && (
         <DateForm
           item={form.item}
+          today={today}
           onClose={() => setForm(null)}
           onSave={(fields) => {
             if (form.item) actions.edit(form.item.id, fields)
@@ -238,7 +286,7 @@ function PhoneDates({ upcoming, next, today, needsCard, doneCard, needsCount, do
   const coming = upcoming.filter((d) => d !== next && dateStatus(d, today).key !== 'overdue')
   const shown = more ? coming : coming.slice(0, PHONE_SHOWN)
   const names = (list) => list.slice(0, 3).map((d) => d.title).join(', ') + (list.length > 3 ? '…' : '')
-  const row = (item) => <AgendaRow key={item.id} item={item} today={today} narrow onEdit={() => onEdit(item)} onDone={() => onDone(item)} />
+  const row = (item) => <AgendaRow key={item.id} item={item} today={today} onEdit={() => onEdit(item)} onDone={() => onDone(item)} />
   const sheetList = sheet === 'past' ? past : sheet === 'reminding' ? reminding : null
   return (
     <>
@@ -322,16 +370,11 @@ function PhoneDates({ upcoming, next, today, needsCard, doneCard, needsCount, do
 }
 
 /** One date in the agenda: date block, title and details, reminder bar, countdown and Done. */
-function AgendaRow({ item, today, narrow, onEdit, onDone }) {
+function AgendaRow({ item, today, onEdit, onDone }) {
   const status = dateStatus(item, today)
   const win = reminderWindow(item, today)
   const past = status.key === 'overdue'
   const block = past ? 'is-past' : win.started ? 'is-reminding' : ''
-  const reminderText = past
-    ? 'Still open — mark it done or move it'
-    : win.started
-      ? `On your Today list since ${fmt(win.start, { weekday: 'short', month: 'short', day: 'numeric' })}`
-      : `Shows on Today from ${fmt(win.start, { weekday: 'short', month: 'short', day: 'numeric' })}`
   return (
     <li className={`dates-agenda-row is-${status.key}`} data-testid="date-row">
       <span className={`dates-block ${block}`} aria-hidden="true">
@@ -360,16 +403,6 @@ function AgendaRow({ item, today, narrow, onEdit, onDone }) {
             .filter(Boolean)
             .join(' · ')}
         </span>
-        {!narrow && (
-          <span className="dates-reminder">
-            <span className="dates-reminder-bar" aria-hidden="true">
-              <span className={`dates-reminder-fill ${past ? 'is-past' : ''}`} style={{ width: `${Math.round(win.progress * 100)}%` }} />
-            </span>
-            <span className={`dates-reminder-text ${past ? 'tone-danger' : ''}`} data-testid="date-reminder-text">
-              {reminderText}
-            </span>
-          </span>
-        )}
       </span>
       <span className="dates-agenda-end">
         <Countdown item={item} today={today} />
@@ -381,31 +414,15 @@ function AgendaRow({ item, today, narrow, onEdit, onDone }) {
   )
 }
 
-/** The strip on Today: dates whose reminder has started. Hidden when there are none. */
-export function DateReminders({ reminders, today, onOpen }) {
-  if (reminders.length === 0) return null
-  return (
-    <section className="date-strip" aria-label="Important dates coming up" data-testid="date-strip">
-      <h2 className="section-title">
-        Important dates <span className="section-count">{reminders.length}</span>
-      </h2>
-      <ul className="date-chips">
-        {reminders.map((d) => (
-          <li key={d.id}>
-            <button type="button" className="date-chip" onClick={onOpen} data-testid="date-chip">
-              <span className="date-chip-title">{d.title}</span>
-              <Countdown item={d} today={today} />
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
+/** Where a date's reminder stands, shown when you open the date. */
+function reminderText(item, today) {
+  if (dateStatus(item, today).key === 'overdue') return 'Still open — mark it done or move it.'
+  const win = reminderWindow(item, today)
+  const day = fmt(win.start, { weekday: 'short', month: 'short', day: 'numeric' })
+  return win.started ? `On your Today list since ${day}.` : `Shows on Today from ${day}.`
 }
 
-// ---------- Add / edit a date ----------
-
-function DateForm({ item, onSave, onDelete, onUndo, onClose }) {
+function DateForm({ item, today, onSave, onDelete, onUndo, onClose }) {
   const editing = Boolean(item)
   const [title, setTitle] = useState(item?.title ?? '')
   const [date, setDate] = useState(item?.date ?? '')
@@ -496,6 +513,11 @@ function DateForm({ item, onSave, onDelete, onUndo, onClose }) {
             />
           </label>
         </div>
+        {editing && item.date && !item.done && (
+          <p className="field-hint" data-testid="date-reminder-text">
+            {reminderText(item, today)}
+          </p>
+        )}
         <label className="field checkbox-field">
           <input type="checkbox" checked={yearly} onChange={(e) => setYearly(e.target.checked)} />
           <span>

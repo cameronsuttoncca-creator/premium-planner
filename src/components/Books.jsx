@@ -1,5 +1,6 @@
 // Books (Step 84, design BK2 "Reading list"): one table of every book with tabs and search,
-// and a side card with this year's reading goal, the average rating and favourite authors.
+// Step 174 (BO1): on a computer, a headline with this year's goal, a figure strip, Reading now above the
+// table, and Up next and favourite authors beside it.
 
 import { useState } from 'react'
 import { BookCover } from './BookCover'
@@ -31,17 +32,6 @@ export function Stars({ value, label = true }) {
       {'★'.repeat(value)}
       <span className="book-stars-off">{'★'.repeat(5 - value)}</span>
     </span>
-  )
-}
-
-function GoalRing({ pct }) {
-  const r = 40
-  const c = 2 * Math.PI * r
-  return (
-    <svg width="96" height="96" viewBox="0 0 96 96" aria-hidden="true" className="book-ring">
-      <circle cx="48" cy="48" r={r} className="book-ring-track" />
-      <circle cx="48" cy="48" r={r} className="book-ring-fill" strokeDasharray={`${(c * pct) / 100} ${c}`} transform="rotate(-90 48 48)" />
-    </svg>
   )
 }
 
@@ -152,64 +142,81 @@ export function BooksView({ books, now, actions, startAdding = false }) {
   const shown = filterBooks(sortBooks(items), tab, query)
   const y = bookYear(items, goals, today)
 
-  const goalCard = (
-    <section className="dash-card book-goal" data-testid="book-goal">
-      <div className="book-goal-top">
-        {y.goal ? <GoalRing pct={y.percent} /> : null}
-        <p className="eyebrow">{y.year} reading goal</p>
-        <p className="book-goal-big" data-testid="book-goal-big">
-          {y.goal ? `${y.done} of ${y.goal} books` : `${y.done} ${y.done === 1 ? 'book' : 'books'} finished`}
-        </p>
-        <p className="book-goal-sub" data-testid="book-goal-sub">
-          {y.goal
-            ? y.toGo === 0
-              ? `Goal reached${y.reading ? ` · ${y.reading} reading now` : ''}`
-              : `${y.toGo} to go with ${y.daysLeft} ${y.daysLeft === 1 ? 'day' : 'days'} left${y.reading ? ` · ${y.reading} reading now` : ''}`
-            : 'No goal set for this year'}
-        </p>
-        <button type="button" className="text-button book-goal-edit" onClick={() => setGoalForm(true)}>
-          {y.goal ? 'Change goal' : 'Set a goal'}
-        </button>
+  // Step 174 (BO1): the computer page's cards.
+  const readingNow = sortBooks(items).filter((b) => b.status === 'reading')
+  const wanted = sortBooks(items).filter((b) => b.status === 'want')
+  const strip = (
+    <section className="nw-strip" aria-label="Books at a glance">
+      <div data-testid="stat-reading">
+        <span className="nw-label">Reading now</span>
+        <b>{counts.reading}</b>
+        <small className="bk-clip">{readingNow[0] ? `${readingNow[0].title}${readingNow[0].progress !== null ? ` ${readingNow[0].progress}%` : ''}` : 'nothing right now'}</small>
       </div>
-      {(y.avgRating !== null || y.topAuthors.length > 0) && (
-        <div className="book-goal-facts">
-          {y.topAuthors.length > 0 && (
-            <>
-              <p className="book-fact-label">Favourite authors</p>
-              <p className="book-fact" data-testid="book-authors">
-                {y.topAuthors.map((a) => `${a.name} (${a.count})`).join(' · ')}
-              </p>
-            </>
-          )}
-          {y.avgRating !== null && (
-            <>
-              <p className="book-fact-label">Average rating</p>
-              <p className="book-fact book-avg" data-testid="book-avg">
-                <b>{y.avgRating}</b> <Stars value={Math.round(y.avgRating)} label={false} />
-              </p>
-            </>
-          )}
-        </div>
-      )}
+      <div data-testid="stat-want">
+        <span className="nw-label">Want to read</span>
+        <b>{counts.want}</b>
+        <small>on your list</small>
+      </div>
+      <div data-testid="stat-rating">
+        <span className="nw-label">Average rating</span>
+        <b data-testid="book-avg">{y.avgRating ?? '—'}</b>
+        <small>{y.avgRating !== null ? <Stars value={Math.round(y.avgRating)} label={false} /> : 'no ratings yet'}</small>
+      </div>
+      <div data-testid="book-goal">
+        <span className="nw-label">{y.year} reading goal</span>
+        <b>{y.goal ? (y.toGo === 0 ? 'Reached' : `${y.toGo} to go`) : '—'}</b>
+        <small data-testid="book-goal-sub">{y.goal ? `${y.daysLeft} ${y.daysLeft === 1 ? 'day' : 'days'} left in ${y.year}` : 'no goal set yet'}</small>
+      </div>
     </section>
   )
 
   return (
     <div className={`view books-view ${narrow ? '' : 'is-wide'}`}>
-      <header className="view-header">
-        <div>
-          <p className="eyebrow">{formatLongDate(now)}</p>
-          <h1>Books</h1>
-          <p className="subtitle" data-testid="books-subtitle">
-            {items.length === 0
-              ? 'A simple reading list: what you’re reading, what’s next and what you’ve finished.'
-              : `${counts.reading} reading · ${counts.want} to read · ${y.done} finished this year`}
-          </p>
-        </div>
-        <button type="button" className="button button-primary fab" onClick={() => setForm({})}>
-          <PlusIcon size={16} /> <span className="fab-label">Add book</span>
-        </button>
-      </header>
+      {narrow ? (
+        <header className="view-header">
+          <div>
+            <p className="eyebrow">{formatLongDate(now)}</p>
+            <h1>Books</h1>
+            <p className="subtitle" data-testid="books-subtitle">
+              {items.length === 0
+                ? 'A simple reading list: what you’re reading, what’s next and what you’ve finished.'
+                : `${counts.reading} reading · ${counts.want} to read · ${y.done} finished this year`}
+            </p>
+          </div>
+          <button type="button" className="button button-primary fab" onClick={() => setForm({})}>
+            <PlusIcon size={16} /> <span className="fab-label">Add book</span>
+          </button>
+        </header>
+      ) : (
+        <>
+          <header className="nw-head">
+            <div>
+              <p className="nw-eyebrow">Life · Books</p>
+              <h1 data-testid="book-goal-big">
+                {y.goal ? `${y.done} of ${y.goal} books read this year` : `${y.done} ${y.done === 1 ? 'book' : 'books'} read this year`}
+              </h1>
+              <span className="nw-updated" data-testid="books-subtitle">
+                {items.length === 0
+                  ? 'A simple reading list: what you’re reading, what’s next and what you’ve finished'
+                  : `${counts.reading} reading · ${counts.want} to read · ${counts.finished} finished in all`}
+              </span>
+            </div>
+            <div className="nw-head-right">
+              <button type="button" className="button button-ghost" onClick={() => setGoalForm(true)}>
+                {y.goal ? 'Change goal' : 'Set a goal'}
+              </button>
+              <button type="button" className="button button-primary" onClick={() => setForm({})}>
+                <PlusIcon size={16} /> Add book
+              </button>
+            </div>
+          </header>
+          {y.goal > 0 && (
+            <div className="bo-goal-bar" role="img" aria-label={`${y.percent}% of this year’s goal`}>
+              <i style={{ width: `${y.percent}%` }} />
+            </div>
+          )}
+        </>
+      )}
 
       {narrow ? (
         <PhoneBooks
@@ -233,8 +240,33 @@ export function BooksView({ books, now, actions, startAdding = false }) {
           onGoal={() => setGoalForm(true)}
         />
       ) : (
-      <div className="books-layout">
-        <section className="dash-card books-list" aria-label="Reading list">
+      <>
+      {strip}
+      <div className="nw-grid bo-grid">
+        <div className="nw-main bo-main">
+        {readingNow.length > 0 && (
+          <section className="bl-card" aria-label="Reading now" data-testid="reading-now">
+            <h2 className="nw-card-title">Reading now</h2>
+            <ul className="bo-reading">
+              {readingNow.map((b) => (
+                <li key={b.id}>
+                  <BookCover key={coverId(b)} book={b} size="small" />
+                  <span className="bo-reading-text">
+                    <button type="button" className="book-title" onClick={() => setForm({ book: b })} aria-label={`Open ${b.title}`}>
+                      {b.title}
+                    </button>
+                    {b.author && <span className="book-author">{b.author}</span>}
+                  </span>
+                  <span className="book-progress-bar">
+                    <i style={{ width: `${b.progress ?? 0}%` }} />
+                  </span>
+                  <b>{b.progress ?? 0}%</b>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        <section className="bl-card books-list" aria-label="Reading list">
           <div className="books-toolbar">
             <div className="books-tabs" role="tablist" aria-label="Show books">
               {TABS.map((t) => (
@@ -376,8 +408,58 @@ export function BooksView({ books, now, actions, startAdding = false }) {
             </table>
           )}
         </section>
-        {goalCard}
+        </div>
+        <aside className="nw-side">
+          <section className="bl-card" aria-label="Up next" data-testid="books-up-next">
+            <h2 className="nw-card-title">
+              Up next <small>want to read</small>
+            </h2>
+            {wanted.length === 0 ? (
+              <p className="section-empty">Books you want to read wait here.</p>
+            ) : (
+              <ul className="bo-next">
+                {wanted.slice(0, 6).map((b) => (
+                  <li key={b.id}>
+                    <span>
+                      <b>{b.title}</b>
+                      {(b.author || b.notes) && <small>{[b.author, b.notes].filter(Boolean).join(' · ')}</small>}
+                    </span>
+                    <button type="button" className="text-button" onClick={() => actions.edit(b.id, { status: 'reading', progress: 0 })} aria-label={`Start reading ${b.title}`}>
+                      Start
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {wanted.length > 6 && (
+              <button
+                type="button"
+                className="text-button bo-all"
+                onClick={() => {
+                  setTab('want')
+                  setLimit(PAGE)
+                }}
+              >
+                See all {wanted.length}
+              </button>
+            )}
+          </section>
+          {y.topAuthors.length > 0 && (
+            <section className="bl-card" aria-label="Favourite authors" data-testid="book-authors">
+              <h2 className="nw-card-title">Favourite authors</h2>
+              <ul className="bo-authors">
+                {y.topAuthors.map((a) => (
+                  <li key={a.name}>
+                    <span>{a.name}</span>
+                    <small>{a.count} books</small>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </aside>
       </div>
+      </>
       )}
 
       {form && (
@@ -392,6 +474,8 @@ export function BooksView({ books, now, actions, startAdding = false }) {
           onSave={(fields) => {
             if (form.book) actions.edit(form.book.id, fields)
             else actions.add(fields)
+            // Keep a new or moved book in sight.
+            if (tab !== 'all' && fields.status !== tab) setTab('all')
             setForm(null)
           }}
         />

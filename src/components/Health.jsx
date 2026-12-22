@@ -48,22 +48,98 @@ export function HealthView({ health, now, actions, startAdding = false }) {
   const tally = workout.enabled ? workoutTally(workout, entries, today) : null
   const shown = showAll ? entries : entries.slice(0, 14)
 
-  return (
-    <div className="view health-view health-tiles-view">
-      <header className="view-header">
-        <div>
-          <p className="eyebrow">{formatLongDate(now)}</p>
-          <h1>Health</h1>
-          <p className="subtitle" data-testid="health-subtitle">
-            {todays ? 'Today is logged. Tap a day to change it.' : 'Nothing logged today yet. Every field is optional.'}
-          </p>
-        </div>
-        {!narrow && (
-          <button type="button" className="button button-primary fab" onClick={() => setForm({ date: today })}>
-            <PlusIcon size={16} /> <span className="fab-label">{todays ? 'Edit today' : 'Log today'}</span>
+  const recentDays = (
+    <section className="card health-recent" aria-labelledby="health-days-title" data-testid="health-days">
+      <header className="health-card-head">
+        <h2 id="health-days-title">
+          Recent days <span className="section-count">{entries.length}</span>
+        </h2>
+        {entries.length > 14 && (
+          <button type="button" className="button button-ghost button-small" onClick={() => setShowAll(!showAll)}>
+            {showAll ? 'Show last 14' : `Show all ${entries.length}`}
           </button>
         )}
       </header>
+      {narrow ? (
+        <ul className="health-day-list">
+          {shown.map((e) => (
+            <li key={e.date} className="health-row" data-testid="health-row">
+              <button type="button" className="health-day-button" onClick={() => setForm({ date: e.date })}>
+                <b>{dayLabel(e.date, today)}</b>
+                <span>{phoneLine(e) || 'Notes only'}</span>
+                {dayNotes(e) && <span className="health-day-note">{dayNotes(e)}</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="health-table-wrap">
+          <table className="health-table">
+            <thead>
+              <tr>
+                <th scope="col">Day</th>
+                <th scope="col">Sleep</th>
+                <th scope="col">Energy</th>
+                <th scope="col">Weight</th>
+                <th scope="col">Run</th>
+                <th scope="col">Push-ups</th>
+                <th scope="col">Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((e) => {
+                const sleep = sleepHours(e)
+                return (
+                  <tr key={e.date} className="health-row" data-testid="health-row">
+                    <th scope="row">
+                      <button type="button" className="bill-name" onClick={() => setForm({ date: e.date })}>
+                        {dayLabel(e.date, today)}
+                      </button>
+                    </th>
+                    <td className={sleep !== null && sleep < 7 ? 'is-short' : ''}>{sleep === null ? '—' : formatHours(sleep)}</td>
+                    <td>{e.energy ?? '—'}</td>
+                    <td>{e.weight === null ? '—' : `${e.weight} lb`}</td>
+                    <td>{runText(e) || '—'}</td>
+                    <td>{e.pushups ?? '—'}</td>
+                    <td className="health-notes">{dayNotes(e) || ''}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  )
+
+  return (
+    <div className={`view health-view health-tiles-view ${narrow ? '' : 'is-wide'}`}>
+      {narrow ? (
+        <header className="view-header">
+          <div>
+            <p className="eyebrow">{formatLongDate(now)}</p>
+            <h1>Health</h1>
+            <p className="subtitle" data-testid="health-subtitle">
+              {todays ? 'Today is logged. Tap a day to change it.' : 'Nothing logged today yet. Every field is optional.'}
+            </p>
+          </div>
+        </header>
+      ) : (
+        <header className="nw-head">
+          <div>
+            <p className="nw-eyebrow">Life · Health</p>
+            <h1 data-testid="health-headline">{todayLine(todays)}</h1>
+            <span className="nw-updated" data-testid="health-subtitle">
+              {todays ? 'Click any day to change it' : 'Every field is optional'}
+            </span>
+          </div>
+          <div className="nw-head-right">
+            <button type="button" className="button button-primary" onClick={() => setForm({ date: today })}>
+              <PlusIcon size={16} /> {todays ? 'Edit today' : 'Log today'}
+            </button>
+          </div>
+        </header>
+      )}
 
       {narrow && (
         <PhoneHealth
@@ -83,81 +159,26 @@ export function HealthView({ health, now, actions, startAdding = false }) {
         </p>
       )}
 
-      {!narrow && entries.length > 0 && <HealthTiles tiles={tiles} />}
-
-      {!narrow && plan && <WeekPlan plan={plan} today={today} onDone={(done) => actions.setWorkoutDone(today, done)} />}
-
-      {!narrow && entries.length > 0 && (
-        <div className="health-pair">
-          <SleepChart entries={entries} today={today} />
-          <StrengthCard strength={tiles.strength} tally={tally} />
-        </div>
+      {narrow && panel === 'days' && entries.length > 0 && (
+        <Modal title="Recent days" onClose={() => setPanel(null)}>
+          {recentDays}
+        </Modal>
       )}
 
-      {(!narrow || panel === 'days') && entries.length > 0 && (
-        <InPanel open={narrow} title="Recent days" onClose={() => setPanel(null)}>
-        <section className="card health-recent" aria-labelledby="health-days-title" data-testid="health-days">
-          <header className="health-card-head">
-            <h2 id="health-days-title">
-              Recent days <span className="section-count">{entries.length}</span>
-            </h2>
-            {entries.length > 14 && (
-              <button type="button" className="button button-ghost button-small" onClick={() => setShowAll(!showAll)}>
-                {showAll ? 'Show last 14' : `Show all ${entries.length}`}
-              </button>
-            )}
-          </header>
-          {narrow ? (
-            <ul className="health-day-list">
-              {shown.map((e) => (
-                <li key={e.date} className="health-row" data-testid="health-row">
-                  <button type="button" className="health-day-button" onClick={() => setForm({ date: e.date })}>
-                    <b>{dayLabel(e.date, today)}</b>
-                    <span>{phoneLine(e) || 'Notes only'}</span>
-                    {dayNotes(e) && <span className="health-day-note">{dayNotes(e)}</span>}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className="health-table-wrap">
-              <table className="health-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Day</th>
-                    <th scope="col">Sleep</th>
-                    <th scope="col">Energy</th>
-                    <th scope="col">Weight</th>
-                    <th scope="col">Run</th>
-                    <th scope="col">Push-ups</th>
-                    <th scope="col">Notes</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shown.map((e) => {
-                    const sleep = sleepHours(e)
-                    return (
-                      <tr key={e.date} className="health-row" data-testid="health-row">
-                        <th scope="row">
-                          <button type="button" className="bill-name" onClick={() => setForm({ date: e.date })}>
-                            {dayLabel(e.date, today)}
-                          </button>
-                        </th>
-                        <td className={sleep !== null && sleep < 7 ? 'is-short' : ''}>{sleep === null ? '—' : formatHours(sleep)}</td>
-                        <td>{e.energy ?? '—'}</td>
-                        <td>{e.weight === null ? '—' : `${e.weight} lb`}</td>
-                        <td>{runText(e) || '—'}</td>
-                        <td>{e.pushups ?? '—'}</td>
-                        <td className="health-notes">{dayNotes(e) || ''}</td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
+      {!narrow && (entries.length > 0 || plan) && (
+        <>
+          {entries.length > 0 && <HealthStrip tiles={tiles} />}
+          <div className="nw-grid">
+            <div className="nw-main he-main">
+              {entries.length > 0 && <SleepChart entries={entries} today={today} />}
+              {entries.length > 0 && recentDays}
             </div>
-          )}
-        </section>
-        </InPanel>
+            <aside className="nw-side">
+              {plan && <WeekPlan plan={plan} today={today} onDone={(done) => actions.setWorkoutDone(today, done)} />}
+              {entries.length > 0 && <StrengthCard strength={tiles.strength} tally={tally} />}
+            </aside>
+          </div>
+        </>
       )}
 
       {narrow && panel === 'trends' && (
@@ -213,14 +234,46 @@ export function HealthView({ health, now, actions, startAdding = false }) {
   )
 }
 
-/** On a phone, a detail opens in a bottom panel; on a computer it sits on the page. */
-function InPanel({ open, title, onClose, children }) {
-  return open ? (
-    <Modal title={title} onClose={onClose}>
-      {children}
-    </Modal>
-  ) : (
-    children
+/** The headline: "Today is logged · 7h 15m sleep, energy 7". */
+function todayLine(e) {
+  if (!e) return 'Nothing logged today yet'
+  const sleep = sleepHours(e)
+  const parts = [sleep !== null && `${formatHours(sleep)} sleep`, e.energy !== null && e.energy !== undefined && `energy ${e.energy}`].filter(Boolean)
+  return `Today is logged${parts.length ? ` · ${parts.join(', ')}` : ''}`
+}
+
+/** Step 175 (HE1): the computer's figure strip; the phone keeps the tiles with their small lines. */
+function HealthStrip({ tiles: t }) {
+  const change = t.weight.change
+  return (
+    <section className="nw-strip" aria-label="Health at a glance">
+      <div data-testid="stat-avg-sleep">
+        <span className="nw-label">Sleep · 7 days</span>
+        <b>{formatHours(t.sleep.avg7)}</b>
+        <small>{t.sleep.nightsLogged > 0 ? `7+ hours on ${t.sleep.goodNights} of ${plural(t.sleep.nightsLogged, 'night')}` : 'no nights logged'}</small>
+      </div>
+      <div data-testid="stat-avg-energy">
+        <span className="nw-label">Energy · 7 days</span>
+        <b>
+          {t.energy.avg7 ?? '—'}
+          {t.energy.avg7 !== null && <small> / 10</small>}
+        </b>
+        <small>{t.energy.best7 !== null ? `best this week ${t.energy.best7}` : 'not logged this week'}</small>
+      </div>
+      <div data-testid="stat-weight">
+        <span className="nw-label">Weight</span>
+        <b>{t.weight.latest === null ? '—' : `${t.weight.latest} lb`}</b>
+        <small>{change === null || change === undefined ? 'No change to show yet' : `${signed(change)} lb over 4 weeks`}</small>
+      </div>
+      <div data-testid="stat-runs">
+        <span className="nw-label">Running · this week</span>
+        <b>{t.running.miles7 || 0} mi</b>
+        <small>
+          {plural(t.running.runs7 || 0, 'run')}
+          {t.running.pace7 ? ` · average ${formatPace(t.running.pace7)}` : ''}
+        </small>
+      </div>
+    </section>
   )
 }
 

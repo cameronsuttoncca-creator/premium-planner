@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { PRIORITIES, STATUSES, DEFAULT_PRIORITY, DEFAULT_STATUS } from '../lib/constants'
 import { useCategories } from '../hooks/useCategories'
+import { finishNote } from '../lib/journal'
 import { todayKey } from '../lib/dates'
 import { MAX_INTERVAL, REPEAT_PRESETS, REPEAT_UNITS, presetFor } from '../lib/repeat'
 import { DURATION_PRESETS, MAX_DURATION, formatDuration, formatTimeRange } from '../lib/time'
@@ -184,7 +185,7 @@ export function TaskForm({ task, defaultDueDate, defaultTime, defaultCategory, d
                 aria-label="Completed on"
               />
             </label>
-            <p className="field-hint completed-on-hint">Change this if you ticked the task off on the wrong day.</p>
+            <p className="field-hint completed-on-hint">Finished at {finishNote(task).time}. Change this if you ticked the task off on the wrong day.</p>
           </div>
         )}
 

@@ -1,7 +1,7 @@
 // The main screens: Today, Upcoming, Completed and Settings.
 
 import { useRef, useState } from 'react'
-import { formatDueLabel, formatLongDate, fromDateKey, greetingFor, todayKey } from '../lib/dates'
+import { addDays, formatDueLabel, formatLongDate, fromDateKey, greetingFor, todayKey } from '../lib/dates'
 import { countCompletedThisWeek, getTodayGroups, getUpcomingGroups } from '../lib/tasks'
 import { finishNote, journalDays, journalStats } from '../lib/journal'
 import { formatSize, parseBackupText, storageUsage, toBackupText } from '../lib/storage'
@@ -278,63 +278,147 @@ export function CompletedView({ tasks, now, toolbar, ...itemProps }) {
   const streakDays = streak(tasks, today)
   const thisWeek = countCompletedThisWeek(tasks, today)
 
+  // Step 173 (CO1): the computer page can look at just the last 7 or 30 days.
+  const [period, setPeriod] = useState('all')
+  const from = period === 'all' ? '' : addDays(today, period === 'week' ? -6 : -29)
+  const listed = days.filter((d) => d.key >= from)
+  const doneOn = Object.fromEntries(days.map((d) => [d.key, d.done]))
+  const bars = Array.from({ length: 14 }, (_, i) => {
+    const key = addDays(today, i - 13)
+    return { key, n: doneOn[key] ?? 0 }
+  })
+  const barMax = Math.max(1, ...bars.map((b) => b.n))
+  const barDay = (key) => fromDateKey(key).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+
+  if (narrow)
+    return (
+      <div className="view completed-view">
+        <header className="view-header">
+          <div>
+            <p className="eyebrow">History</p>
+            <h1>Completed</h1>
+            <p className="subtitle">
+              {thisWeek} {thisWeek === 1 ? 'task' : 'tasks'} completed this week.
+            </p>
+          </div>
+        </header>
+        {toolbar}
+        <PhoneCompleted days={days} stats={stats} streakDays={streakDays} renderDay={(d) => <JournalDay day={d} today={today} itemProps={itemProps} />} />
+      </div>
+    )
+
   return (
-    <div className={`view completed-view ${narrow ? '' : 'is-wide compact-tasks'}`}>
-      <header className="view-header">
+    <div className="view completed-view is-wide compact-tasks co-desk">
+      <header className="nw-head">
         <div>
-          <p className="eyebrow">History</p>
-          <h1>Completed</h1>
-          <p className="subtitle">
-            {thisWeek} {thisWeek === 1 ? 'task' : 'tasks'} completed this week.
-          </p>
+          <p className="nw-eyebrow">Planner · Completed</p>
+          <h1 data-testid="completed-headline">
+            {thisWeek} {thisWeek === 1 ? 'task' : 'tasks'} done this week
+          </h1>
+          <span className="nw-updated">Everything you finished or cancelled, newest first</span>
+        </div>
+        <div className="nw-head-right">
+          {toolbar}
+          <select className="planner-filter" value={period} onChange={(e) => setPeriod(e.target.value)} aria-label="Show days">
+            <option value="all">All days</option>
+            <option value="week">Last 7 days</option>
+            <option value="month">Last 30 days</option>
+          </select>
         </div>
       </header>
-      {toolbar}
 
-      {narrow ? (
-        <PhoneCompleted days={days} stats={stats} streakDays={streakDays} renderDay={(d) => <JournalDay day={d} today={today} itemProps={itemProps} />} />
-      ) : (
-        <>
-      <section className="journal-strip" aria-label="Completed at a glance" data-testid="completed-strip">
-        <dl>
-          <div data-testid="stat-today-done">
-            <dt>Done today</dt>
-            <dd>{stats.today}</dd>
-          </div>
-          <div data-testid="stat-week-done">
-            <dt>Last 7 days</dt>
-            <dd>{stats.week}</dd>
-          </div>
-          <div data-testid="stat-streak">
-            <dt>Streak</dt>
-            <dd>{streakDays === 1 ? '1 day' : `${streakDays} days`}</dd>
-          </div>
-          <div data-testid="stat-on-time" title="Finished on or before the due date, in the last 30 days (tasks with a due date)">
-            <dt>On time</dt>
-            <dd>{stats.onTime === null ? '—' : `${stats.onTime}%`}</dd>
-          </div>
-        </dl>
-        {stats.busiest && (
-          <p className="journal-busiest" data-testid="journal-busiest">
-            Busiest this week: {stats.busiest.label} · {stats.busiest.count} done
-          </p>
-        )}
+      <section className="nw-strip" aria-label="Completed at a glance" data-testid="completed-strip">
+        <div data-testid="stat-today-done">
+          <span className="nw-label">Done today</span>
+          <b>{stats.today}</b>
+          <small>{new Date(now).toLocaleDateString(undefined, { weekday: 'long' })}</small>
+        </div>
+        <div data-testid="stat-week-done">
+          <span className="nw-label">Last 7 days</span>
+          <b>{stats.week}</b>
+          <small data-testid="journal-busiest">{stats.busiest ? `busiest: ${stats.busiest.label}, ${stats.busiest.count}` : 'nothing yet'}</small>
+        </div>
+        <div data-testid="stat-streak">
+          <span className="nw-label">Streak</span>
+          <b>{streakDays === 1 ? '1 day' : `${streakDays} days`}</b>
+          <small>in a row with one done</small>
+        </div>
+        <div data-testid="stat-on-time" title="Finished on or before the due date, in the last 30 days (tasks with a due date)">
+          <span className="nw-label">On time</span>
+          <b>{stats.onTime === null ? '—' : `${stats.onTime}%`}</b>
+          <small>{stats.dated ? `${stats.dated - stats.late} of ${stats.dated} in 30 days` : 'no due dates yet'}</small>
+        </div>
       </section>
 
-      {days.length === 0 && <p className="empty-state">Tasks you complete or cancel will be listed here.</p>}
-      <div className="journal-days">
-        {days.slice(0, shown).map((d) => (
-          <JournalDay key={d.key} day={d} today={today} itemProps={itemProps} />
-        ))}
+      <div className="nw-grid">
+        <section className="bl-card nw-main co-list" aria-label="Done by day">
+          {listed.length === 0 && (
+            <p className="empty-state">{days.length ? 'Nothing finished in these days.' : 'Tasks you complete or cancel will be listed here.'}</p>
+          )}
+          {listed.slice(0, shown).map((d) => (
+            <DoneDay key={d.key} day={d} today={today} itemProps={itemProps} />
+          ))}
+          {listed.length > shown && (
+            <button type="button" className="text-button co-more" onClick={() => setShown((n) => n + JOURNAL_PAGE)}>
+              Show earlier days
+            </button>
+          )}
+        </section>
+        <aside className="nw-side">
+          <section className="bl-card" aria-label="Tasks done in the last 14 days" data-testid="done-14">
+            <h2 className="nw-card-title">Last 14 days</h2>
+            <div className="co-bars">
+              {bars.map((b) => (
+                <span key={b.key} className={`co-bar ${b.key === today ? 'is-today' : ''}`} title={`${barDay(b.key)}: ${b.n} done`}>
+                  <i style={{ height: `${(b.n / barMax) * 100}%` }} />
+                  <span className="visually-hidden">
+                    {barDay(b.key)}: {b.n} done
+                  </span>
+                </span>
+              ))}
+            </div>
+            <p className="co-axis">
+              <span>{barDay(bars[0].key)}</span>
+              <span>Today</span>
+            </p>
+          </section>
+        </aside>
       </div>
-      {days.length > shown && (
-        <button type="button" className="button button-ghost button-small journal-more" onClick={() => setShown((n) => n + JOURNAL_PAGE)}>
-          Show earlier days
-        </button>
-      )}
-        </>
-      )}
     </div>
+  )
+}
+
+/** One day on the computer's Completed list (Step 173): calm rows with "on time" or how late. */
+function DoneDay({ day, today, itemProps }) {
+  const date = fromDateKey(day.key)
+  return (
+    <section className="task-section co-day" data-testid="journal-day" data-day={day.key}>
+      <h3 className="section-title journal-head">
+        {day.label}
+        {!day.label.includes(',') && <span className="co-date">{date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>}
+        <span className="journal-count">{day.done} done</span>
+      </h3>
+      <ul className="task-list">
+        {day.tasks.map((t) => {
+          const { time, timing } = finishNote(t)
+          const late = timing?.kind === 'late'
+          return (
+            <TaskItem
+              key={t.id}
+              task={t}
+              today={today}
+              showDate={false}
+              {...itemProps}
+              aside={
+                <span className={`co-timing ${late ? 'is-late' : ''}`} data-testid="finish-note" title={`${t.completed ? 'Finished' : 'Cancelled'} at ${time}`}>
+                  {!t.completed ? '' : late ? `${timing.days} ${timing.days === 1 ? 'day' : 'days'} late` : t.dueDate ? 'on time' : ''}
+                </span>
+              }
+            />
+          )
+        })}
+      </ul>
+    </section>
   )
 }
 

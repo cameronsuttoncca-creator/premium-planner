@@ -5,11 +5,12 @@
 // Step 69: the Trips tab is laid out like a passport (passport card, country stamps and travel goals
 // on the left; an itinerary and "Been there" on the right). The old "Next trip" side card is gone.
 // Step 99: on a phone, Travel is TR1 "next trip first" and the Bucket List is BK1 "categories as rows".
+// Step 174: the computer's Travel (TV1) and Bucket List (BK1) follow the shared page pattern: headline, figure
+// strip, one main column and a side column. The passport card, stamp drawings and category rings are gone.
 // Step 68: the bucket list moved to its own page (BucketListView, under Life). Its travel goals
 // (a category that mentions travel) also show on Travel, in a "Travel goals" card.
 
 import { useState } from "react";
-import { niceTicks } from "../lib/chart";
 import { daysBetween, formatLongDate, fromDateKey, todayKey } from "../lib/dates";
 import { formatMoney, parseAmount } from "../lib/money";
 import {
@@ -92,7 +93,7 @@ const TABS = [
 ];
 
 /** `actions`: { addTrip, editTrip, deleteTrip, toggleItem, toggleState, addCountry, removeCountry } */
-export function TravelView({ travel, now, actions, onOpenBucket, google, name = "", startAdding = false, transactions = [] }) {
+export function TravelView({ travel, now, actions, onOpenBucket, google, startAdding = false, transactions = [] }) {
   const today = todayKey(now);
   // Step 129: real spending from Transactions, linked to trips.
   const spend = {
@@ -184,42 +185,59 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, name = 
         {logEls}
       </>
     );
-  const goalsCard = (
-    <TravelGoalsCard items={travel.bucket} onToggle={actions.toggleItem} onOpenBucket={onOpenBucket} />
-  );
 
   return (
     <div className={`view travel-view ${narrow ? "" : "is-wide"}`}>
-      <header className="view-header">
-        <div>
-          <p className="eyebrow">{formatLongDate(now)}</p>
-          <h1>Travel</h1>
-          <p className="subtitle" data-testid="travel-subtitle">
-            {next
-              ? `Next trip: ${next.name}, ${tripCountdown(next, today).label.toLowerCase()}.`
-              : "Trips with their budgets, and the places you’ve been."}
-          </p>
-        </div>
-        {tab === "trips" && (
-          <button
-            type="button"
-            className="button button-primary fab"
-            onClick={() => setTripForm({})}
-          >
-            <PlusIcon size={16} /> <span className="fab-label">Add trip</span>
-          </button>
-        )}
-        {tab === "journal" && !narrow && (
-          <button type="button" className="button button-primary" onClick={() => editStop({})}>
-            <PlusIcon size={16} /> Log a past trip
-          </button>
-        )}
-        {tab === "experiences" && !narrow && (
-          <button type="button" className="button button-primary" onClick={() => editExperience({})}>
-            <PlusIcon size={16} /> Add an experience
-          </button>
-        )}
-      </header>
+      {narrow && (
+        <header className="view-header">
+          <div>
+            <p className="eyebrow">{formatLongDate(now)}</p>
+            <h1>Travel</h1>
+            <p className="subtitle" data-testid="travel-subtitle">
+              {next
+                ? `Next trip: ${next.name}, ${tripCountdown(next, today).label.toLowerCase()}.`
+                : "Trips with their budgets, and the places you’ve been."}
+            </p>
+          </div>
+          {tab === "trips" && (
+            <button type="button" className="button button-primary fab" onClick={() => setTripForm({})}>
+              <PlusIcon size={16} /> <span className="fab-label">Add trip</span>
+            </button>
+          )}
+        </header>
+      )}
+      {!narrow && (
+        <header className="nw-head">
+          <div>
+            <p className="nw-eyebrow">Life · Travel</p>
+            <h1 data-testid="travel-subtitle">
+              {next ? `Next trip: ${next.name}, ${tripCountdown(next, today).label.toLowerCase()}` : "Where to next?"}
+            </h1>
+            <span className="nw-updated">Trips with their budgets, and the places you’ve been</span>
+          </div>
+          <div className="nw-head-right">
+            {tab === "trips" && (
+              <button
+                type="button"
+                className="button button-primary"
+                onClick={() => setTripForm({})}
+              >
+                <PlusIcon size={16} /> Add trip
+              </button>
+            )}
+            {tab === "journal" && (
+              <button type="button" className="button button-primary" onClick={() => editStop({})}>
+                <PlusIcon size={16} /> Log a past trip
+              </button>
+            )}
+            {tab === "experiences" && (
+              <button type="button" className="button button-primary" onClick={() => editExperience({})}>
+                <PlusIcon size={16} /> Add an experience
+              </button>
+            )}
+          </div>
+        </header>
+      )}
 
       {!narrow && <div className="view-switch finance-tabs" role="group" aria-label="Show">
         {TABS.map((t) => (
@@ -273,24 +291,25 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, name = 
           onLog={setTab}
         />
       ) : tab === "trips" ? (
-        <div className={`passport-layout ${narrow ? "is-narrow" : ""}`}>
-          <div className="passport-side">
-            <PassportCard places={travel.places} trips={travel.trips} today={today} name={name} />
-            {!narrow && <StampsCard places={travel.places} onAdd={() => setTab("places")} />}
-            {!narrow && goalsCard}
+        <>
+          <TravelStrip places={travel.places} trips={travel.trips} today={today} />
+          <div className="nw-grid tv-grid">
+            <div className="nw-main">
+              <TripsTab
+                trips={travel.trips}
+                today={today}
+                spend={spend}
+                onEdit={(trip) => setTripForm({ trip })}
+                onItinerary={(trip) => setItineraryId(trip.id)}
+              />
+            </div>
+            <aside className="nw-side">
+              <StampsCard places={travel.places} onAdd={() => setTab("places")} />
+              <ContinentsCard places={travel.places} />
+              <TravelGoalsLine items={travel.bucket} onOpenBucket={onOpenBucket} />
+            </aside>
           </div>
-          <div className="passport-main">
-            <TripsTab
-              trips={travel.trips}
-              today={today}
-              spend={spend}
-              onEdit={(trip) => setTripForm({ trip })}
-              onItinerary={(trip) => setItineraryId(trip.id)}
-            />
-            {narrow && <StampsCard places={travel.places} onAdd={() => setTab("places")} />}
-            {narrow && goalsCard}
-          </div>
-        </div>
+        </>
       ) : (
         <PlacesTab places={travel.places} stops={travel.stops} actions={actions} onPlace={setLogPlace} />
       )}
@@ -302,43 +321,18 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, name = 
   );
 }
 
-/** The Travel page's "Travel goals" card: bucket list goals whose category mentions travel. */
-function TravelGoalsCard({ items, onToggle, onOpenBucket }) {
+/** One line about the bucket list's travel goals (Step 174); the goals themselves live on the Bucket List. */
+function TravelGoalsLine({ items, onOpenBucket }) {
   const goals = travelGoals(items);
   const done = goals.filter((g) => g.status === "done").length;
-  const shown = goals.slice(0, 6);
   return (
-    <section className="dash-card budget-side-card" aria-label="Travel goals" data-testid="travel-goals-card">
-      <header className="dash-card-head">
-        <h2>Travel goals</h2>
-        {goals.length > 0 && (
-          <span className="section-count" data-testid="travel-goals-count">
-            {done} of {goals.length} done
-          </span>
-        )}
-      </header>
-      {goals.length === 0 ? (
-        <p className="dash-empty">
-          No travel goals yet. Add one on the Bucket List with a category like “Travel &amp; Unique Journeys”.
-        </p>
-      ) : (
-        <ul className="travel-goals">
-          {shown.map((item) => (
-            <li key={item.id} className={`travel-goal ${item.status === "done" ? "is-done" : ""}`} data-testid="travel-goal">
-              <input
-                type="checkbox"
-                className="bucket-check"
-                checked={item.status === "done"}
-                onChange={() => onToggle(item.id)}
-                aria-label={`Done: ${item.title}`}
-              />
-              <span className="travel-goal-title">{item.title}</span>
-              {item.location && <span className="travel-goal-place">{item.location}</span>}
-            </li>
-          ))}
-          {goals.length > shown.length && <li className="dash-more">+{goals.length - shown.length} more</li>}
-        </ul>
-      )}
+    <section className="bl-card tv-goals" aria-label="Travel goals" data-testid="travel-goals-card">
+      <span>
+        <b>Travel goals</b>{" "}
+        <span className="section-count" data-testid="travel-goals-count">
+          {goals.length ? `${done} of ${goals.length} done` : "none yet"}
+        </span>
+      </span>
       <button type="button" className="dash-link" onClick={onOpenBucket}>
         Open Bucket List →
       </button>
@@ -354,16 +348,34 @@ export function BucketListView({ items, now, actions }) {
   const [toDelete, setToDelete] = useState(null); // { id, name }
   return (
     <div className={`view bucket-view ${narrow ? "" : "is-wide"}`}>
-      <header className="view-header">
-        <div>
-          <p className="eyebrow">{formatLongDate(now)}</p>
-          <h1>Bucket List</h1>
-          <p className="subtitle">Experiences, places and milestones you want to reach.</p>
-        </div>
-        <button type="button" className="button button-primary fab" onClick={() => setItemForm({})}>
-          <PlusIcon size={16} /> <span className="fab-label">Add goal</span>
-        </button>
-      </header>
+      {narrow ? (
+        <header className="view-header">
+          <div>
+            <p className="eyebrow">{formatLongDate(now)}</p>
+            <h1>Bucket List</h1>
+            <p className="subtitle">Experiences, places and milestones you want to reach.</p>
+          </div>
+          <button type="button" className="button button-primary fab" onClick={() => setItemForm({})}>
+            <PlusIcon size={16} /> <span className="fab-label">Add goal</span>
+          </button>
+        </header>
+      ) : (
+        <header className="nw-head">
+          <div>
+            <p className="nw-eyebrow">Life · Bucket List</p>
+            <h1 data-testid="bucket-hero-title">{bucketTitle(items)}</h1>
+            <span className="nw-updated">Experiences, places and milestones you want to reach</span>
+          </div>
+          <div className="nw-head-right">
+            <button type="button" className="button button-ghost" onClick={() => setItemForm({ category: "" })} title="Type any category when you add a goal">
+              <PlusIcon size={16} /> New category
+            </button>
+            <button type="button" className="button button-primary" onClick={() => setItemForm({})}>
+              <PlusIcon size={16} /> Add goal
+            </button>
+          </div>
+        </header>
+      )}
       {narrow ? (
         <PhoneBucket
           items={items}
@@ -680,7 +692,7 @@ function TripsTab({ trips, today, spend, onEdit, onItinerary }) {
   return (
     <>
       <section
-        className="dash-card itinerary"
+        className="bl-card itinerary"
         aria-labelledby="trips-upcoming-title"
         data-testid="trips-upcoming"
       >
@@ -696,15 +708,19 @@ function TripsTab({ trips, today, spend, onEdit, onItinerary }) {
           </p>
         ) : (
           <div className="itin-list">
-            {upcoming.map((t) => (
-              <TripRow key={t.id} trip={t} today={today} spend={spend} onEdit={() => onEdit(t)} onItinerary={() => onItinerary(t)} />
-            ))}
+            {upcoming.map((t) =>
+              isIdea(t, spend) ? (
+                <IdeaRow key={t.id} trip={t} onEdit={() => onEdit(t)} onItinerary={() => onItinerary(t)} />
+              ) : (
+                <TripRow key={t.id} trip={t} today={today} spend={spend} onEdit={() => onEdit(t)} onItinerary={() => onItinerary(t)} />
+              ),
+            )}
           </div>
         )}
       </section>
       {past.length > 0 && (
         <section
-          className="dash-card been-there"
+          className="bl-card been-there"
           aria-labelledby="trips-past-title"
           data-testid="trips-past"
         >
@@ -720,6 +736,25 @@ function TripsTab({ trips, today, spend, onEdit, onItinerary }) {
         </section>
       )}
     </>
+  );
+}
+
+/** A trip with no dates, costs or spending yet: one short row (Step 174). */
+const isIdea = (trip, spend) => !trip.startDate && !trip.nextStep.trim() && tripCostBar(trip).total === 0 && trip.budget === null && !tripSpent(trip, spend.transactions).items.length;
+
+function IdeaRow({ trip, onEdit, onItinerary }) {
+  return (
+    <article className="tv-idea" data-testid="trip-card">
+      <span className="tv-idea-when">no date</span>
+      <span className="tv-idea-main">
+        <button type="button" className="trip-name" onClick={onEdit} aria-label={`Edit trip ${trip.name}`}>
+          {trip.name}
+        </button>
+        <span className={`trip-status is-${trip.status}`}>{label(TRIP_STATUSES, trip.status)}</span>
+        {trip.destination.trim() && <span className="trip-sub">{trip.destination.trim()}</span>}
+      </span>
+      <PlanButton trip={trip} onClick={onItinerary} small />
+    </article>
   );
 }
 
@@ -742,21 +777,20 @@ function DateBlock({ trip }) {
 }
 
 /**
- * Step 82 ("labels inside the bar"): the trip's planned costs as one bar on a $0-to-budget scale, with
- * names and amounts written inside the bigger pieces and the small ones listed under it.
+ * Step 174 (TV1): the trip's planned costs as one thin bar on a $0-to-budget scale (a red line marks the
+ * budget when the plan is over it), with the six largest costs listed under it. The trip plan has them all.
  */
+const COSTS_SHOWN = 6;
 function CostBar({ trip }) {
   const bar = tripCostBar(trip);
   if (bar.budget === null && bar.total === 0) return null;
   const whole = Math.max(bar.budget ?? 0, bar.total) || 1;
-  const costs = bar.pieces.filter((p) => p.kind !== "left");
+  const costs = bar.pieces.filter((p) => p.kind !== "left").sort((a, b) => b.amount - a.amount);
   const over = bar.left !== null && bar.left < 0;
-  const shade = (p, i) => (p.kind === "cost" ? `is-cost is-c${i % 4}` : `is-${p.kind}`);
-  const fits = (p) => p.amount / whole >= 0.12;
-  const small = costs.filter((p) => !fits(p));
-  const ticks = niceTicks(0, whole, 3).filter((t) => t <= whole + 0.5);
+  const rest = costs.slice(COSTS_SHOWN).reduce((n, p) => n + p.amount, 0);
+  const shown = [...costs.slice(0, COSTS_SHOWN), ...(rest > 0 ? [{ label: `${costs.length - COSTS_SHOWN} more`, amount: rest }] : [])];
   return (
-    <div className="trip-money" data-testid="trip-money">
+    <div className="trip-money tv-money" data-testid="trip-money">
       <p className="cost-head">
         <span>
           {bar.total > 0 ? (
@@ -774,28 +808,19 @@ function CostBar({ trip }) {
           bar.left !== null && bar.total > 0 && <b className="tone-success">{money(bar.left)} left</b>
         )}
       </p>
-      <div className="cost-bar" role="img" aria-label={`${money(bar.total)} of ${bar.budget === null ? "no budget" : money(bar.budget)}: ${costs.map((p) => `${p.label} ${money(p.amount)}`).join(", ")}`}>
-        {bar.pieces.map((p, i) => (
-          <span key={`${p.label}-${i}`} className={`cost-piece ${shade(p, i)}`} style={{ flexGrow: p.amount / whole }} title={`${p.label} ${money(p.amount)}`}>
-            {p.kind === "left" ? fits(p) && `${money(p.amount)} left` : fits(p) && `${p.label} ${money(p.amount)}`}
-          </span>
-        ))}
-        {over && <span className="cost-budget-line" style={{ left: `${(bar.budget / whole) * 100}%` }} aria-hidden="true" />}
-      </div>
-      {ticks.length > 1 && (
-        <div className="cost-scale" aria-hidden="true">
-          {ticks.map((t) => (
-            <span key={t} style={{ left: `${(t / whole) * 100}%` }}>
-              {money(t).replace(/\.00$/, "")}
-            </span>
+      <div className="tv-bar-wrap">
+        <div className="cost-bar tv-bar" role="img" aria-label={`${money(bar.total)} of ${bar.budget === null ? "no budget" : money(bar.budget)}: ${costs.map((p) => `${p.label} ${money(p.amount)}`).join(", ")}`}>
+          {shown.map((p, i) => (
+            <span key={`${p.label}-${i}`} className={`tv-piece is-s${i}`} style={{ width: `${(p.amount / whole) * 100}%` }} title={`${p.label} ${money(p.amount)}`} />
           ))}
         </div>
-      )}
-      {costs.length > 0 && (
-        <p className={`cost-small${small.length ? "" : " is-phone-only"}`} data-testid="cost-small">
-          {costs.map((p, i) => (
-            <span key={`${p.label}-${i}`} className={fits(p) ? "is-phone-only" : undefined}>
-              <i className={`cost-dot ${shade(p, i)}`} aria-hidden="true" />
+        {over && <span className="tv-budget-line" style={{ left: `${(bar.budget / whole) * 100}%` }} title={`Budget ${money(bar.budget)}`} />}
+      </div>
+      {shown.length > 0 && (
+        <p className="tv-costs" data-testid="cost-small">
+          {shown.map((p, i) => (
+            <span key={`${p.label}-${i}`}>
+              <i className={`tv-dot is-s${i}`} aria-hidden="true" />
               {p.label} <b>{money(p.amount)}</b>
             </span>
           ))}
@@ -1040,74 +1065,73 @@ function PastRow({ trip, spend, onEdit, onItinerary }) {
   );
 }
 
-/** The navy passport card: states, countries, continents, and this year's finished trips. */
-function PassportCard({ places, trips, today, name }) {
+/** The figure strip: states, countries, continents and this year's finished trips (Step 174; it was a passport card). */
+function TravelStrip({ places, trips, today }) {
   const p = placesSummary(places);
   const year = travelYear(trips, today);
-  const who = name.trim();
   return (
-    <section className="passport-card" aria-label="Passport" data-testid="travel-passport">
-      <p className="passport-eyebrow">Passport</p>
-      <h2 className="passport-title">{who ? `${who}’s travels` : "Your travels"}</h2>
-      <div className="passport-row" data-testid="passport-states">
-        <span>U.S. states</span>
+    <section className="nw-strip" aria-label="Your travels" data-testid="travel-passport">
+      <div data-testid="passport-states">
+        <span className="nw-label">U.S. states</span>
         <b>
           {p.states}
           <small> / 50</small>
         </b>
+        <small>visited</small>
       </div>
-      <span className="passport-bar" aria-hidden="true">
-        <span style={{ width: `${(p.states / 50) * 100}%` }} />
-      </span>
-      <div className="passport-row" data-testid="passport-countries">
-        <span>
-          Countries
-          {p.territories > 0 && <em> + {plural(p.territories, "territory", "territories")}</em>}
-        </span>
+      <div data-testid="passport-countries">
+        <span className="nw-label">Countries</span>
         <b>
           {p.countries}
           <small> / {SOVEREIGN_COUNTRIES}</small>
         </b>
+        <small>{p.territories > 0 ? `+ ${plural(p.territories, "territory", "territories")}` : "visited"}</small>
       </div>
-      <span className="passport-bar" aria-hidden="true">
-        <span style={{ width: `${Math.min(100, (p.countries / SOVEREIGN_COUNTRIES) * 100)}%` }} />
-      </span>
-      <div className="passport-row" data-testid="passport-continents">
-        <span>Continents</span>
+      <div data-testid="passport-continents">
+        <span className="nw-label">Continents</span>
         <b>
           {p.continents.length}
           <small> / 7</small>
         </b>
+        <small>{p.continents.length === 1 ? p.continents[0] : "visited"}</small>
       </div>
-      <ul className="passport-continents" aria-label="Continents visited">
+      <div data-testid="passport-year">
+        <span className="nw-label">Trips this year</span>
+        <b>{year.completed}</b>
+        <small>{year.completed ? `completed · ${money(year.spent)} spent` : "none completed yet"}</small>
+      </div>
+    </section>
+  );
+}
+
+/** The seven continents as small round marks, visited ones filled in. */
+function ContinentsCard({ places }) {
+  const p = placesSummary(places);
+  return (
+    <section className="bl-card" aria-label="Continents" data-testid="travel-continents">
+      <header className="dash-card-head">
+        <h2>Continents</h2>
+        <span className="section-count">{p.continents.length} of 7</span>
+      </header>
+      <ul className="tv-continents" aria-label="Continents visited">
         {CONTINENTS.map((c) => {
           const been = p.continents.includes(c);
           return (
-            <li
-              key={c}
-              className={been ? "is-on" : undefined}
-              title={c}
-              aria-label={`${c}: ${been ? "visited" : "not yet"}`}
-            >
+            <li key={c} className={been ? "is-on" : undefined} title={c} aria-label={`${c}: ${been ? "visited" : "not yet"}`}>
               {CONTINENT_CODES[c]}
             </li>
           );
         })}
       </ul>
-      <p className="passport-year" data-testid="passport-year">
-        {year.completed
-          ? `Trips this year: ${year.completed} completed · ${money(year.spent)} spent`
-          : "No trips completed this year yet"}
-      </p>
     </section>
   );
 }
 
-/** One stamp per country (and territory) you've been to, plus an "Add" stamp that opens Places. */
+/** Every country and territory you've been to, and "Add a stamp", which opens Places. */
 function StampsCard({ places, onAdd }) {
   const p = placesSummary(places);
   return (
-    <section className="dash-card budget-side-card" aria-label="Stamps" data-testid="travel-stamps">
+    <section className="bl-card" aria-label="Stamps" data-testid="travel-stamps">
       <header className="dash-card-head">
         <h2>Stamps</h2>
         <span className="section-count">
@@ -1119,19 +1143,18 @@ function StampsCard({ places, onAdd }) {
             .join(" · ")}
         </span>
       </header>
-      <ul className="stamps">
-        {places.countries.map((c, i) => (
-          <li key={c.name} className={`stamp is-${i % 5}`} data-testid="travel-stamp">
+      {places.countries.length === 0 && <p className="dash-empty">No countries yet. Add the ones you’ve been to.</p>}
+      <ul className="tv-stamps">
+        {places.countries.map((c) => (
+          <li key={c.name} data-testid="travel-stamp">
             <b>{c.name}</b>
             <span>{c.territory ? "Territory" : c.continent}</span>
           </li>
         ))}
-        <li>
-          <button type="button" className="stamp is-add" onClick={onAdd}>
-            <PlusIcon size={14} /> Add
-          </button>
-        </li>
       </ul>
+      <button type="button" className="text-button tv-add" onClick={onAdd}>
+        + Add a stamp
+      </button>
     </section>
   );
 }
@@ -1252,120 +1275,140 @@ function Ring({ pct, size = 58, stroke = 6, className = "" }) {
 
 const monthYear = (key) => fmt(key, { month: "short", year: "numeric" });
 
-/** Step 70: a navy summary, then one card ("room") per category with its own ring. */
+/** The page's headline: "2 goals crossed off, 3 to go". */
+function bucketTitle(items) {
+  const s = bucketSummary(items);
+  if (s.total === 0) return "Nothing on your list yet";
+  return s.done === s.total ? `All ${plural(s.total, "goal")} crossed off` : `${plural(s.done, "goal")} crossed off, ${s.total - s.done} to go`;
+}
+
+/** Step 174 (BK1): one list grouped by category, with "Next up" and progress by category beside it. */
 function BucketTab({ items, onEdit, onToggle, onAdd }) {
   const s = bucketSummary(items);
   const h = bucketHeadline(items);
-  const line = [
-    h.latest && `Latest: ${h.latest.title} (${monthYear(h.latest.doneOn)})`,
-    h.next && `next up: ${h.next.title} (high priority)`,
-  ].filter(Boolean);
+  const groups = groupBucket(items);
+  const going = items.filter((i) => i.status === "in-progress");
+  const nextUp = items
+    .filter((i) => i.status !== "done" && i.priority === "high")
+    .sort((a, b) => (b.status === "in-progress") - (a.status === "in-progress"));
+  const check = (item) => (
+    <input type="checkbox" className="bucket-check" checked={item.status === "done"} onChange={() => onToggle(item.id)} aria-label={`Done: ${item.title}`} />
+  );
   return (
     <>
-      <section className="bucket-hero" aria-label="Bucket list at a glance" data-testid="bucket-hero">
-        <span className="bucket-hero-ring" data-testid="stat-bucket-percent">
-          <Ring pct={s.percent} size={96} stroke={9} />
-        </span>
-        <div className="bucket-hero-text">
-          <p className="bucket-hero-eyebrow">Your bucket list</p>
-          <h2 className="bucket-hero-title" data-testid="bucket-hero-title">
-            {s.total === 0
-              ? "Nothing on your list yet"
-              : s.done === s.total
-                ? `All ${plural(s.total, "goal")} crossed off`
-                : `${plural(s.done, "goal")} crossed off, ${s.total - s.done} to go`}
-          </h2>
-          {line.length > 0 && (
-            <p className="bucket-hero-line" data-testid="bucket-hero-line">
-              {line.join(" · ")}
-            </p>
-          )}
+      <section className="nw-strip" aria-label="Bucket list at a glance" data-testid="bucket-hero">
+        <div data-testid="stat-bucket-percent">
+          <span className="nw-label">Crossed off</span>
+          <b>{s.percent}%</b>
+          <small>
+            {s.done} of {plural(s.total, "goal")}
+          </small>
         </div>
-        <dl className="bucket-hero-stats">
-          <div data-testid="stat-bucket-progress">
-            <dt>in progress</dt>
-            <dd>{s.inProgress}</dd>
-          </div>
-          <div data-testid="stat-bucket-high">
-            <dt>high priority</dt>
-            <dd>{h.highOpen}</dd>
-          </div>
-        </dl>
+        <div data-testid="stat-bucket-progress">
+          <span className="nw-label">In progress</span>
+          <b>{s.inProgress}</b>
+          <small className="bk-clip">{going[0]?.title ?? "none started"}</small>
+        </div>
+        <div data-testid="stat-bucket-high">
+          <span className="nw-label">High priority</span>
+          <b>{h.highOpen}</b>
+          <small>still to do</small>
+        </div>
+        <div data-testid="stat-bucket-latest">
+          <span className="nw-label">Latest</span>
+          <b className="bk-latest">{h.latest ? h.latest.title : "—"}</b>
+          <small>{h.latest ? monthYear(h.latest.doneOn) : "nothing finished yet"}</small>
+        </div>
       </section>
-      {items.length === 0 && (
-        <p className="empty-state">
-          No goals yet. Add experiences, places and milestones you want to
-          reach.
-        </p>
-      )}
-      <div className="bucket-rooms">
-        {groupBucket(items).map((g, gi) => {
-          const done = g.items.filter((i) => i.status === "done").length;
-          const pct = Math.round((done / g.items.length) * 100);
-          return (
-            <section
-              key={g.name}
-              className={`dash-card bucket-room is-c${gi % 5}`}
-              aria-label={g.name}
-              data-testid="bucket-group"
-            >
-              <header className="bucket-room-head">
-                <Ring pct={pct} />
-                <div className="bucket-room-title">
-                  <h2>{g.name}</h2>
+      <div className="nw-grid">
+        <section className="bl-card nw-main bk-list" aria-label="Goals">
+          {items.length === 0 && <p className="empty-state">No goals yet. Add experiences, places and milestones you want to reach.</p>}
+          {groups.map((g, gi) => {
+            const done = g.items.filter((i) => i.status === "done").length;
+            return (
+              <section key={g.name} className={`bk-group is-k${gi % 5}`} aria-label={g.name} data-testid="bucket-group">
+                <header>
+                  <h2>
+                    <i className="bk-dot" aria-hidden="true" />
+                    {g.name}
+                  </h2>
                   <span className="section-count" data-testid="bucket-group-count">
                     {done} of {g.items.length} done
                   </span>
-                </div>
-              </header>
-              <ul className="bucket-room-list">
-                {g.items.map((item) => (
-                  <li
-                    key={item.id}
-                    className={`bucket-row ${item.status === "done" ? "is-done" : ""}`}
-                    data-testid="bucket-row"
-                  >
-                    <input
-                      type="checkbox"
-                      className="bucket-check"
-                      checked={item.status === "done"}
-                      onChange={() => onToggle(item.id)}
-                      aria-label={`Done: ${item.title}`}
-                    />
-                    <span className="bucket-row-name">
-                      <button
-                        type="button"
-                        className="bill-name"
-                        onClick={() => onEdit(item)}
-                      >
-                        {item.title}
-                      </button>
-                      {item.location && <span className="bucket-row-place">{item.location}</span>}
-                    </span>
-                    {item.status === "done" ? (
-                      item.doneOn && <span className="bucket-row-when">{monthYear(item.doneOn)}</span>
-                    ) : item.status === "in-progress" ? (
-                      <span className="chip-tag is-soon">In progress</span>
-                    ) : item.priority === "high" ? (
-                      <span className="chip-tag is-bad">High</span>
-                    ) : null}
+                </header>
+                <ul>
+                  {g.items.map((item) => (
+                    <li key={item.id} className={`bucket-row ${item.status === "done" ? "is-done" : ""}`} data-testid="bucket-row">
+                      {check(item)}
+                      <span className="bucket-row-name">
+                        <button type="button" className="bill-name" onClick={() => onEdit(item)}>
+                          {item.title}
+                        </button>
+                        {item.location && <span className="bucket-row-place">{item.location}</span>}
+                      </span>
+                      <span className="bk-tags">
+                        {item.status === "in-progress" && <span className="chip-tag is-soon">In progress</span>}
+                        {item.status !== "done" && item.priority === "high" && <span className="chip-tag is-bad">High</span>}
+                        {item.status === "done" && item.doneOn && <span className="bucket-row-when">{monthYear(item.doneOn)}</span>}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <button type="button" className="text-button bk-add" onClick={() => onAdd(g.name === "Other" ? "" : g.name)}>
+                  + Add to {g.name}
+                </button>
+              </section>
+            );
+          })}
+        </section>
+        <aside className="nw-side">
+          <section className="bl-card" aria-label="Next up" data-testid="bucket-next">
+            <header className="dash-card-head">
+              <h2>Next up</h2>
+              <span className="section-count">high priority</span>
+            </header>
+            {nextUp.length === 0 ? (
+              <p className="dash-empty">Give a goal high priority and it shows here.</p>
+            ) : (
+              <ul className="bk-next">
+                {nextUp.slice(0, 6).map((item) => (
+                  <li key={item.id}>
+                    <button type="button" className="text-button" onClick={() => onEdit(item)}>
+                      {item.title}
+                    </button>
+                    <span>{item.status === "in-progress" ? "In progress" : "Not started"}</span>
                   </li>
                 ))}
+                {nextUp.length > 6 && <li className="dash-more">+{nextUp.length - 6} more in the list</li>}
               </ul>
-              <button
-                type="button"
-                className="bucket-room-add"
-                onClick={() => onAdd(g.name === "Other" ? "" : g.name)}
-              >
-                + Add to {g.name}
-              </button>
+            )}
+          </section>
+          {groups.length > 0 && (
+            <section className="bl-card" aria-label="By category" data-testid="bucket-bars">
+              <header className="dash-card-head">
+                <h2>By category</h2>
+              </header>
+              <ul className="bk-bars">
+                {groups.map((g, gi) => {
+                  const done = g.items.filter((i) => i.status === "done").length;
+                  return (
+                    <li key={g.name} className={`is-k${gi % 5}`}>
+                      <span>
+                        {g.name}
+                        <small>
+                          {done} of {g.items.length}
+                        </small>
+                      </span>
+                      <i aria-hidden="true">
+                        <b style={{ width: `${(done / g.items.length) * 100}%` }} />
+                      </i>
+                    </li>
+                  );
+                })}
+              </ul>
             </section>
-          );
-        })}
-        <button type="button" className="bucket-room-new" onClick={() => onAdd("")}>
-          <span>+ New category</span>
-          <small>Type any category when you add a goal</small>
-        </button>
+          )}
+        </aside>
       </div>
     </>
   );
