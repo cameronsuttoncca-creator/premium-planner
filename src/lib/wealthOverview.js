@@ -2,7 +2,7 @@
 // Pure calculations for the page (WealthOverview.jsx). Every figure links to the page where you
 // act on it; the look-back (month and year) lives on Report.
 
-import { addDays, daysBetween } from './dates'
+import { addDays, daysBetween, fromDateKey } from './dates'
 import { budgetAlerts, budgetMonth } from './budget'
 import { billsBetween } from './bills'
 import { goalProgress, netWorthChange, parseMonthLabel, recentMonths } from './dashMoney'
@@ -56,8 +56,10 @@ export function overviewBand(budget, today) {
  * "Needs you": things to act on, most urgent first. Each is
  * { id, tone: 'bad' | 'warn' | 'info', label, value, action, view }.
  */
-export function needsYou({ budget, bills = [], paychecks = null, today, balancesDue = null }) {
+export function needsYou({ budget, bills = [], paychecks = null, today, balancesDue = null, safe = null }) {
   const out = []
+  // Step 182: the forecast says cash runs out in the next five weeks.
+  if (safe?.short) out.push({ id: 'short', tone: 'bad', label: `Cash may run out ${fromDateKey(safe.short.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`, value: -safe.short.by, action: 'See why', view: 'safe' })
   for (const item of billsBetween(bills, today, today, today)) {
     if (item.date >= today) continue
     const late = daysBetween(item.date, today)

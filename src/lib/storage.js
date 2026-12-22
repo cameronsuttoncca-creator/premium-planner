@@ -1,6 +1,7 @@
 // Saving and loading data in the browser's built-in storage ("localStorage"),
 // plus turning data into a backup file and back.
 
+import { safeSettings } from './safeToSpend'
 import { normalizeYearReviews } from './yearReview'
 import { normalizeMoments } from './lifeTimeline'
 import { REPLACED_COPY_KEY, bigStore } from './bigStore'
@@ -160,6 +161,8 @@ export function normalizeData(raw) {
       driveBackupAt: typeof s.driveBackupAt === 'string' ? s.driveBackupAt : null,
       driveBackupSize: Number.isFinite(s.driveBackupSize) && s.driveBackupSize >= 0 ? s.driveBackupSize : null,
       driveBackupFolder: typeof s.driveBackupFolder === 'string' && s.driveBackupFolder.length < 200 ? s.driveBackupFolder : null,
+      // Step 182: what Safe to spend counts (only once you've changed something).
+      ...(s.safeToSpend ? { safeToSpend: safeSettings(s.safeToSpend) } : {}),
     },
     categories,
     projects,

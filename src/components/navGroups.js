@@ -17,6 +17,7 @@ export const GROUPS = [
     title: 'Money',
     items: [
       { id: 'dashboard', label: 'Wealth overview', Icon: GaugeIcon },
+      { id: 'safe', label: 'Safe to spend', Icon: GaugeIcon }, // Step 182
       { id: 'budget', label: 'Budget', Icon: WalletIcon },
       { id: 'transactions', label: 'Transactions', Icon: ChecklistIcon },
       { id: 'bills', label: 'Bills', Icon: ReceiptIcon },

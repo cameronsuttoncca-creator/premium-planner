@@ -8,6 +8,7 @@ import { formatLongDate, fromDateKey, todayKey } from '../lib/dates'
 import { formatMoney } from '../lib/money'
 import { cashFlow, comingUp, haveAndOwe, needsYou, overviewBand, overviewGoals } from '../lib/wealthOverview'
 import { ArrowIcon, PlusIcon } from './Icons'
+import { SafeLine } from './SafeToSpend'
 
 const whole = (n) => formatMoney(n, { whole: true })
 const signedWhole = (n) => `${n < 0 ? '−' : '+'}${formatMoney(Math.abs(n), { whole: true })}`
@@ -84,11 +85,11 @@ function CashFlow({ months }) {
   )
 }
 
-export function WealthOverview({ budget, bills = [], paychecks = null, now, balancesDue = null, onNavigate, onAddTransaction }) {
+export function WealthOverview({ budget, bills = [], paychecks = null, now, balancesDue = null, safe = null, onNavigate, onAddTransaction }) {
   const today = todayKey(now)
   const monthName = MONTHS[Number(today.slice(5, 7)) - 1]
   const band = overviewBand(budget, today)
-  const needs = needsYou({ budget, bills, paychecks, today, balancesDue })
+  const needs = needsYou({ budget, bills, paychecks, today, balancesDue, safe })
   const coming = comingUp({ bills, paychecks, today })
   const flow = cashFlow(budget, today)
   const have = haveAndOwe(budget?.accounts, budget?.goals)
@@ -164,7 +165,7 @@ export function WealthOverview({ budget, bills = [], paychecks = null, now, bala
           )}
         </div>
         <div className="wo-band-fig">
-          <p className="wo-band-label">Left to spend</p>
+          <p className="wo-band-label">Left in budget</p>
           {band.left ? (
             <>
               <p className={`wo-band-big ${band.left.remaining < 0 ? 'is-neg' : ''}`} data-testid="overview-left">
@@ -190,6 +191,8 @@ export function WealthOverview({ budget, bills = [], paychecks = null, now, bala
           </div>
         )}
       </section>
+
+      <SafeLine safe={safe} onNavigate={onNavigate} className="is-strip" />
 
       <div className="wo-grid">
         <Panel
