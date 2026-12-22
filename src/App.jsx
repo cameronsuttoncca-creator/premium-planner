@@ -3,6 +3,7 @@
 import { trackerNames } from './lib/paychecks'
 import { withLinkedLogs } from './lib/habitLinks'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useBackTrail } from './hooks/useBack'
 import { usePlannerData } from './hooks/usePlannerData'
 import { useNow } from './hooks/useNow'
 import { todayKey } from './lib/dates'
@@ -266,6 +267,30 @@ export default function App() {
       setQuery('')
     }
   }
+  // Step 181: the phone's Back button returns to the page before (a search with its results), then to
+  // Home, and only leaves the app from there.
+  useBackTrail(
+    {
+      key: shownView,
+      level: shownView === 'home' ? 'root' : shownView.startsWith('hub:') ? 'tab' : null,
+      view: shownView, query, phoneSearch, plannerDate, learningTarget, financeTab, settingsSection, reportSpan, budgetJump,
+    },
+    (was) => {
+      if (query) rememberSearch(query)
+      setQuery(was.view === 'search' ? was.query : '')
+      setPhoneSearch(was.view === 'search' ? was.phoneSearch : null)
+      setPlannerDate(was.plannerDate)
+      setLearningTarget(was.learningTarget)
+      setFinanceTab(was.financeTab)
+      setSettingsSection(was.settingsSection)
+      setReportSpan(was.reportSpan)
+      setBudgetJump(was.budgetJump)
+      setNoteToOpen(null)
+      setAddReq(null)
+      setView(was.view)
+    },
+    { pages: true },
+  )
   const openDay = (key) => {
     setPlannerDate(key)
     setView('planner')

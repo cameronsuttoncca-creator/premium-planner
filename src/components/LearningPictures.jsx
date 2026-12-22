@@ -1,6 +1,7 @@
 // Pictures in the Learning center (Step 133): choosing or pasting a picture, drawing labelled boxes on a
 // diagram, showing a picture or diagram card, and a full-screen zoom.
 import { useEffect, useRef, useState } from 'react'
+import { useBack } from '../hooks/useBack'
 import { shrinkImage, bytesText, dataBytes } from '../lib/cardImages'
 
 /**
@@ -188,6 +189,7 @@ export function BoxNames({ boxes, setBoxes, picked, setPicked }) {
 
 /** Full-screen picture. Click or double-tap to zoom in and out; pinch works too. Escape closes. */
 export function ZoomView({ pic, alt, onClose, children }) {
+  useBack(true, onClose)
   const [big, setBig] = useState(false)
   useEffect(() => {
     const onKey = (e) => {

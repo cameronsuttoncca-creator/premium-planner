@@ -3,6 +3,7 @@
 // Picking an item opens that page with its add form already open (a task opens where you are).
 
 import { useEffect, useRef } from "react";
+import { useBack } from "../hooks/useBack";
 import {
   BookIcon,
   CheckIcon,
@@ -104,6 +105,7 @@ const NEW_GROUPS = [
 ];
 
 export function NewMenu({ onPick, onClose }) {
+  useBack(true, onClose);
   const ref = useRef(null);
   useEffect(() => {
     ref.current?.querySelector("button")?.focus();

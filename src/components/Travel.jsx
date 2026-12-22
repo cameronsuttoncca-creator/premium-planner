@@ -43,6 +43,7 @@ import {
   travelGoals,
   travelYear,
 } from "../lib/travel";
+import { useBack } from "../hooks/useBack";
 import { useNarrowScreen, wideScreen } from "../hooks/useNarrowScreen";
 import { CloseIcon, PlusIcon } from "./Icons";
 import { ConfirmDialog, Modal } from "./Modal";
@@ -140,6 +141,9 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, startAd
   const editExperience = (item) => setLogEdit({ kind: "experience", item });
   const next = nextTrip(travel.trips, today);
   const itineraryTrip = itineraryId && travel.trips.find((t) => t.id === itineraryId);
+  // Step 181: the phone's Back button does the same as the ‹ links.
+  useBack(narrow && tab !== "trips", () => setTab("trips"));
+  useBack(Boolean(itineraryTrip), () => setItineraryId(null));
   const tripFormEl = tripForm && (
     <TripForm
       trip={tripForm.trip}
@@ -1939,6 +1943,8 @@ function PhonePlaces({ travel, actions, start = null, onExit, onPlan }) {
   const regions = regionProgress(places.states);
   const continents = continentCounts(places.countries);
   const open = (kind, name) => setPlace({ kind, name });
+  useBack(Boolean(list), () => setList(null), { direct: true }); // Step 181
+  useBack(Boolean(place), () => setPlace(null));
   const back = place
     ? () => setPlace(null)
     : list

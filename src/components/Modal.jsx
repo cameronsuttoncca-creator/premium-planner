@@ -1,8 +1,9 @@
 // A pop-up window that sits on top of the page.
-// Closes with the Escape key or by clicking the dark background.
+// Closes with the Escape key, the phone's Back button or by clicking the dark background.
 
 import { useEffect, useRef } from 'react'
 import { CloseIcon } from './Icons'
+import { useBack } from '../hooks/useBack'
 
 // On a phone, pop-ups are panels that slide up from the bottom. Forms (`sheet`, the default) keep
 // Save / Cancel in a bar under the title; small questions (`sheet={false}`) don't.
@@ -13,6 +14,7 @@ import { CloseIcon } from './Icons'
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]'
 
 export function Modal({ title, onClose, children, width = 520, labelledBy = 'modal-title', sheet = true }) {
+  useBack(true, onClose)
   const swipeFrom = useRef(null)
   const box = useRef(null)
   // Where the focus was when the pop-up opened, noted while it's first drawn (before any field
