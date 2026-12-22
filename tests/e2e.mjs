@@ -5335,6 +5335,70 @@ await step('Transactions (Step 102): add with the keypad panel, change, sort, im
   }
 })
 
+await step('Money totals (Step 180): bank files count moves and paid bills once, and every page shows the same net worth', async () => {
+  const own = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce', serviceWorkers: 'block' })
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  p.on('pageerror', (e) => errors.push(`money totals: ${e.message}`))
+  try {
+    await p.goto(URL)
+    const day = (n) => plus(-n)
+    const account = (id, name, group, balance) => ({ id, name, group, balance, updatedOn: day(0) })
+    await p.evaluate((d) => localStorage.setItem('premium-planner:data', JSON.stringify(d)), {
+      version: 35,
+      settings: { name: 'Test', moneySource: 'app' },
+      tasks: [],
+      budget: {
+        accounts: { totals: [], cardOfMonth: null, list: [account('a', 'Test Checking', 'cash', 5000), account('b', 'Test Savings', 'cash', 2000), account('c', 'Test Card', 'cards', 750)] },
+        transactions: [{ id: 'bill-p1', origin: 'bill', type: 'bill', amount: -120, date: day(3), description: 'Electric', category: 'Utilities', account: 'Test Checking' }],
+      },
+    })
+    await p.reload()
+    await p.locator('.nav-item').first().waitFor()
+    const money = () => p.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).budget.transactions)
+    // Every page: no check-in has been saved, and they all add up the accounts.
+    await p.getByText('$6,250').first().waitFor()
+    await nav('Overview', p)
+    await p.getByText('$6,250').first().waitFor()
+    await nav('Net worth & accounts', p)
+    assert.equal(await p.getByTestId('nw-headline').textContent(), 'Net worth $6,250')
+    await nav('Transactions', p)
+    const pickFile = async (accountName, rows) => {
+      await p.getByRole('button', { name: 'Import bank file' }).click()
+      const form = p.getByTestId('bank-import')
+      await form.getByLabel('Bank file').setInputFiles({ name: 'test.csv', mimeType: 'text/csv', buffer: Buffer.from(`Date,Description,Amount\n${rows.join('\n')}\n`) })
+      await form.getByPlaceholder('e.g. Checking').fill(accountName)
+      return form
+    }
+    let form = await pickFile('Test Checking', [`${day(4)},ACME PAYROLL,3000`, `${day(3)},CARD AUTOPAY,-500`, `${day(2)},TO SAVINGS,-1000`, `${day(1)},CITY ELEC CO 88,-120`])
+    const matches = form.getByTestId('bank-matches')
+    await matches.getByText(/Your payment of Electric on/).waitFor()
+    assert.equal(await matches.getByRole('checkbox').count(), 3)
+    // Unticking makes it ordinary; ticking brings the match back.
+    await matches.getByRole('checkbox').last().uncheck()
+    await form.getByRole('button', { name: 'Add 4 transactions' }).waitFor()
+    await matches.getByRole('checkbox').last().check()
+    await p.screenshot({ path: `${OUT}/180a-bank-matches.png` })
+    await form.getByRole('button', { name: 'Add 3 transactions' }).click()
+    await p.getByText(/Added 3 transactions from your bank file\. Linked 1 bill payment\./).waitFor()
+    form = await pickFile('Test Card', [`${day(4)},CORNER GROCER,-500`, `${day(2)},PAYMENT THANK YOU,500`])
+    await p.setViewportSize({ width: 390, height: 844 })
+    await form.getByText(/Moved from Test Checking/).waitFor()
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'no sideways scroll on a phone')
+    await p.screenshot({ path: `${OUT}/180b-bank-matches-phone.png` })
+    await p.setViewportSize({ width: 1280, height: 900 })
+    await form.getByRole('button', { name: 'Add 2 transactions' }).click()
+    await form.waitFor({ state: 'detached' })
+    const list = await money()
+    const sum = (test) => list.filter(test).reduce((n, t) => n + t.amount, 0)
+    assert.equal(sum((t) => t.type === 'income'), 3000)
+    assert.equal(sum((t) => t.type === 'expense' || t.type === 'bill'), -620)
+    assert.equal(list.filter((t) => t.type === 'transfer').length, 3)
+  } finally {
+    await own.close()
+  }
+})
+
 await step('Store rules retired (Batch 1, item 14): no Store rules button, saving spending makes no rule, saved rules are kept', async () => {
   const before = (await stored()).budget.storeRules ?? []
   await goTo('Transactions')

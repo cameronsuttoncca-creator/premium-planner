@@ -90,6 +90,40 @@ export const needsCheckIn = (budget, today) => {
   return (budget.accounts?.list ?? []).some((a) => !a.closed) && (age == null || age > CHECK_IN_DAYS)
 }
 
+/** Net worth right now, from the open accounts: { assets, liabilities, netWorth, ratio, assetItems, liabilityItems }. */
+function netWorthOf(list) {
+  const t = totalsOf(list)
+  const items = (wantOwed) => list.filter((a) => !a.closed && owed(a) === wantOwed).map((a) => ({ name: a.name, amount: a.balance ?? 0 }))
+  return {
+    assets: t.own,
+    liabilities: t.owe,
+    netWorth: t.net,
+    // Debt to assets, as a percentage.
+    ratio: t.own ? Math.round((t.owe / t.own) * 100) : null,
+    assetItems: items(false),
+    liabilityItems: items(true),
+  }
+}
+const noNetWorth = () => ({ assets: null, liabilities: null, netWorth: null, ratio: null, assetItems: [], liabilityItems: [], history: [] })
+
+/**
+ * Step 180: the net worth every page shows on App, always added up from your accounts as they are now
+ * (before, some pages showed the last check-in). This month's line in the history follows it.
+ */
+export function liveNetWorth(budget, today) {
+  const list = budget.accounts?.list ?? []
+  if (!list.some((a) => !a.closed)) return budget.netWorth ?? null
+  const now = netWorthOf(list)
+  const nw = budget.netWorth ?? noNetWorth()
+  const month = monthLabelOf(today)
+  const history = nw.history.map((h, i) => {
+    if (h.month !== month) return h
+    const prev = nw.history[i - 1]
+    return { ...h, assets: now.assets, liabilities: now.liabilities, netWorth: now.netWorth, change: prev ? round(now.netWorth - prev.netWorth) : null }
+  })
+  return { ...nw, ...now, history }
+}
+
 /**
  * The check-in: `values` is { [account id]: new balance } (accounts left out keep theirs). Every
  * open account counts as checked today, and the month's net worth is recorded (replacing an
@@ -106,22 +140,16 @@ export function applyCheckIn(budget, values, today) {
   })
   const t = totalsOf(list)
   const month = monthLabelOf(today)
-  const nw = budget.netWorth ?? { assets: null, liabilities: null, netWorth: null, ratio: null, assetItems: [], liabilityItems: [], history: [] }
+  const nw = budget.netWorth ?? noNetWorth()
   const earlier = nw.history.filter((h) => h.month !== month)
   const prev = earlier.at(-1)
   const entry = { month, assets: t.own, liabilities: t.owe, netWorth: t.net, change: prev ? round(t.net - prev.netWorth) : null, checkIn: today }
-  const items = (wantOwed) => list.filter((a) => !a.closed && owed(a) === wantOwed).map((a) => ({ name: a.name, amount: a.balance ?? 0 }))
   return {
     ...budget,
     accounts: { ...accounts, list },
     netWorth: {
       ...nw,
-      assets: t.own,
-      liabilities: t.owe,
-      netWorth: t.net,
-      ratio: t.owe ? round(t.own / t.owe) : null,
-      assetItems: items(false),
-      liabilityItems: items(true),
+      ...netWorthOf(list),
       history: [...earlier, entry],
     },
   }

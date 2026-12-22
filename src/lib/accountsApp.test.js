@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { emptyBudget, normalizeBudget } from './budget'
+import { netWorthChange } from './dashMoney'
 import { withRewards } from './moneyTabs'
-import { addAccount, applyCheckIn, balancesAge, checkInGroups, editAccount, monthLabelOf, needsCheckIn, previewNet, setClosed, totalsOf } from './accountsApp'
+import { addAccount, applyCheckIn, balancesAge, checkInGroups, editAccount, liveNetWorth, monthLabelOf, needsCheckIn, previewNet, setClosed, totalsOf } from './accountsApp'
 
 const base = () =>
   normalizeBudget({
@@ -55,5 +56,28 @@ describe('the monthly check-in', () => {
     expect(needsCheckIn(b, '2027-01-10')).toBe(false)
     expect(needsCheckIn(b, '2027-01-20')).toBe(true)
     expect(needsCheckIn(emptyBudget(), '2027-01-20')).toBe(false)
+  })
+})
+
+describe('one net worth on every page (Step 180)', () => {
+  it('follows the accounts, with or without a check-in', () => {
+    let b = base()
+    const cash = b.accounts.list[0]
+    b = editAccount(b, cash.id, { balance: 5000 }, '2026-12-14').budget
+    expect(b.netWorth.netWorth).toBe(1600) // the saved snapshot is left alone
+    expect(liveNetWorth(b, '2026-12-14')).toMatchObject({ assets: 5000, liabilities: 400, netWorth: 4600, ratio: 8 })
+    expect(liveNetWorth({ ...b, netWorth: null }, '2026-12-14')).toMatchObject({ netWorth: 4600, history: [] })
+    expect(liveNetWorth({ ...b, accounts: null }, '2026-12-14')).toBe(b.netWorth)
+  })
+  it("this month's line follows too, so the change is always against the month before", () => {
+    let b = applyCheckIn(base(), {}, '2026-12-01')
+    b = editAccount(b, b.accounts.list[0].id, { balance: 2100 }, '2026-12-14').budget
+    const nw = liveNetWorth(b, '2026-12-14')
+    expect(nw.history.map((h) => [h.month, h.netWorth, h.change])).toEqual([['Nov 2026', 1400, null], ['Dec 2026', 1700, 300]])
+    expect(netWorthChange(nw)).toEqual({ change: 300, since: 'Nov 2026' })
+  })
+  it('debt to assets is what you owe as a share of what you own', () => {
+    const b = applyCheckIn(base(), { [base().accounts.list[0].id]: 0 }, '2026-12-14')
+    expect(b.netWorth.ratio).toBe(20)
   })
 })

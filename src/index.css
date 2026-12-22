@@ -23784,6 +23784,53 @@ summary:active {
 .bank-counts li.is-gold b {
   color: var(--gold-text);
 }
+/* Step 180: moves and bill payments to check before a bank file is added. */
+.bank-matches {
+  margin: 0 0 14px;
+}
+.bank-matches h4 {
+  margin: 0;
+  font-size: 14px;
+}
+.bank-matches .field-hint {
+  margin: 2px 0 6px;
+}
+.bank-matches ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 280px;
+  overflow-y: auto;
+}
+.bank-matches label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+  cursor: pointer;
+}
+.bank-matches input {
+  flex: none;
+  margin-top: 3px;
+}
+.bank-match-what {
+  flex: 1;
+  min-width: 0;
+}
+.bank-match-what b,
+.bank-match-what small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.bank-match-what small {
+  color: var(--text-soft, var(--text));
+}
+.bank-match-amount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 
 /* Bill paid / added note */
 .app-toast {

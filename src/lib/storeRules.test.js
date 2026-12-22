@@ -10,7 +10,7 @@ import {
   pastMatches,
   ruleMatchFor,
 } from "./storeRules";
-import { planBankImport } from "./transactions";
+import { planBankImport } from "./bankImport";
 import { emptyBudget, normalizeBudget } from "./budget";
 
 const spend = (description, category, extra = {}) => ({
