@@ -110,8 +110,8 @@ export function moneyHub({ budget, bills, paychecks, safe = null }, today) {
     // Step 182: what's safe to spend until payday.
     {
       id: 'safe',
-      sub: !safe?.ready ? 'Needs a cash account' : safe.short ? `Cash may run out ${shortDate(safe.short.date)}` : safe.until ? `Until ${shortDate(safe.until)}` : 'Next five weeks',
-      value: safe?.ready ? money(Math.floor(safe.safe)) : null,
+      sub: !safe?.ready ? 'Needs a cash account' : safe.needDays ? 'Add your card due days' : safe.short ? `Cash may run out ${shortDate(safe.short.date)}` : safe.until ? `Until ${shortDate(safe.until)}` : 'Next five weeks',
+      value: safe?.ready && !safe.needDays ? money(Math.floor(safe.safe)) : null,
       tone: safe?.short ? 'danger' : null,
     },
     // Step 98: no Financial Dashboard row on a phone; it repeated this hub. It stays on the computer.

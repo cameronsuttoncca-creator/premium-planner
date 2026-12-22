@@ -1,9 +1,11 @@
 // Safe to spend (Step 182): the answer in the title, a line for the next five weeks, how the figure
 // is worked out line by line, and what to count. The sums are in src/lib/safeToSpend.js.
+// Step 183: for paying cards in full. The title says how much more can go on your cards, you can
+// update just your cards here, and a list shows what each paycheck covers and what none does.
 
 import { useEffect, useRef, useState } from 'react'
 import { niceTicks, short } from '../lib/chart'
-import { formatLongDate, fromDateKey } from '../lib/dates'
+import { daysBetween, formatLongDate, fromDateKey, todayKey } from '../lib/dates'
 import { formatMoney } from '../lib/money'
 import { cashAccounts, DAYS_AHEAD, ROUGH_AFTER_DAYS } from '../lib/safeToSpend'
 import { ArrowIcon } from './Icons'
@@ -23,11 +25,11 @@ export function SafeLine({ safe, onNavigate, className = '' }) {
       <span className="ss-line-what">
         <b>Safe to spend</b>{' '}
         <span className="ss-line-note">
-          {safe.short ? `Cash may run out ${dayText(safe.short.date)}` : safe.until ? `until ${dayText(safe.until)}` : 'for the next five weeks'}
+          {safe.needDays ? 'Add your card due days' : safe.short ? `Cash may run out ${dayText(safe.short.date)}` : safe.until ? `until ${dayText(safe.until)}` : 'for the next five weeks'}
           {safe.rough && ' · rough'}
         </span>
       </span>
-      <span className="ss-line-value">{whole(safe.safe)}</span>
+      {!safe.needDays && <span className="ss-line-value">{whole(safe.safe)}</span>}
       <ArrowIcon size={12} />
     </button>
   )
@@ -146,6 +148,142 @@ function CashLine({ safe }) {
   )
 }
 
+/** Card balances older than this many days get a nudge: with most spending on cards they go out of date fast. */
+const CARDS_OLD = 7
+
+/** Your cards: what each owes, the day it's due, and new balances without a full check-in. */
+function CardsBox({ safe, today, onDays, onBalances }) {
+  const { cards, choice } = safe
+  const [days, setDays] = useState(() => ({ ...choice.dueDays }))
+  const [owed, setOwed] = useState({})
+  const [message, setMessage] = useState(null)
+  const set = (fn, id) => (e) => {
+    fn((x) => ({ ...x, [id]: e.target.value }))
+    setMessage(null)
+  }
+  const save = (e) => {
+    e.preventDefault()
+    const dueDays = {}
+    const values = {}
+    for (const a of cards) {
+      const day = String(days[a.id] ?? '').trim()
+      if (day) {
+        if (!/^\d{1,2}$/.test(day) || +day < 1 || +day > 31) return setMessage({ bad: true, text: `${a.name}: the due day is a number from 1 to 31.` })
+        dueDays[a.id] = +day
+      }
+      const text = String(owed[a.id] ?? '').replace(/[$,\s]/g, '')
+      if (text) {
+        if (!/^\d*\.?\d*$/.test(text) || !Number.isFinite(Number(text))) return setMessage({ bad: true, text: `${a.name}: type the balance as a number, like 240.50.` })
+        values[a.id] = Number(text)
+      }
+    }
+    if (JSON.stringify(dueDays) !== JSON.stringify(choice.dueDays ?? {})) onDays(dueDays)
+    if (Object.keys(values).length) onBalances(values)
+    setOwed({})
+    setMessage({ text: 'Saved.' })
+  }
+  return (
+    <form className="wo-panel ss-cards" onSubmit={save} aria-label="Your cards" data-testid="safe-cards" noValidate>
+      <header className="wo-panel-head">
+        <h2>Your cards</h2>
+      </header>
+      <p className="ss-note">{onBalances ? 'Copy what each card’s app says you owe. Leave a box empty to keep the balance shown.' : 'Balances come from your spreadsheet. Add the day of the month each card is due.'}</p>
+      {cards.map((a) => (
+        <div key={a.id} className="ss-card-row">
+          <span className="ss-card-name">
+            {a.name}
+            <small>
+              {money(a.owed)}
+              {a.since ? ` · ${a.since === today ? 'updated today' : `from ${shortDay(a.since)}`}` : ''}
+              {a.due ? ` · due ${shortDay(a.due)}` : ''}
+            </small>
+          </span>
+          {onBalances && (
+            <label>
+              <span>New balance</span>
+              <input type="text" inputMode="decimal" value={owed[a.id] ?? ''} placeholder={a.owed.toFixed(2)} onChange={set(setOwed, a.id)} aria-label={`${a.name}: new balance`} />
+            </label>
+          )}
+          <label className="is-day">
+            <span>Due day</span>
+            <input type="text" inputMode="numeric" maxLength={2} value={days[a.id] ?? ''} placeholder={a.due ? String(+a.due.slice(8)) : '–'} onChange={set(setDays, a.id)} aria-label={`${a.name}: due day`} />
+          </label>
+        </div>
+      ))}
+      <div className="ss-card-foot">
+        <button type="submit" className="button button-primary">
+          Save cards
+        </button>
+        <span role="status" className={message?.bad ? 'is-bad' : ''}>
+          {message?.text}
+        </span>
+      </div>
+    </form>
+  )
+}
+
+/** Each paycheck to come with the bills you gave it, in any order, and the bills none covers. */
+function PaycheckPlan({ plan, onNavigate }) {
+  return (
+    <section className="wo-panel" aria-label="What your paychecks cover" data-testid="safe-plan">
+      <header className="wo-panel-head">
+        <h2>What your paychecks cover</h2>
+        <button type="button" className="wo-link" onClick={() => onNavigate('paychecks')} aria-label="Open Paychecks">
+          Paychecks <ArrowIcon size={11} />
+        </button>
+      </header>
+      {plan.checks.length === 0 && <p className="wo-empty">No paychecks are planned for the next five weeks. Plan the month in Paychecks and give each one its bills.</p>}
+      {plan.checks.map((p) => (
+        <div key={`${p.date}-${p.id}`} className="ss-pay" data-testid="safe-pay">
+          <h3>
+            {dayText(p.date)}
+            <span>{money(p.amount)}</span>
+          </h3>
+          {p.lines.length > 0 && (
+            <ul>
+              {p.lines.map((l) => (
+                <li key={l.id}>
+                  <span>
+                    {l.name}
+                    {l.due && <small className={l.late ? 'is-late' : ''}>{l.late ? ` due before this, ${shortDay(l.due)}` : ` due ${shortDay(l.due)}`}</small>}
+                  </span>
+                  <span>{money(l.amount)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className={p.left < 0 ? 'is-late' : ''}>{p.left < 0 ? `${money(-p.left)} more than the paycheck` : p.lines.length ? `${money(p.left)} left over` : 'Nothing given to this paycheck yet'}</p>
+        </div>
+      ))}
+      <div className="ss-open" data-testid="safe-open">
+        <h3>Not on a paycheck yet</h3>
+        {plan.open.length === 0 ? (
+          <p>Every bill in the next five weeks is on a paycheck.</p>
+        ) : (
+          <>
+            <ul>
+              {plan.open.map((x) => (
+                <li key={x.id}>
+                  <span>
+                    {x.name}
+                    <small>
+                      {' '}
+                      due {shortDay(x.date)}
+                      {x.part && ' · the rest of it'}
+                    </small>
+                  </span>
+                  <span>{money(x.amount)}</span>
+                </li>
+              ))}
+            </ul>
+            <p>These are still counted in the figure above.</p>
+          </>
+        )}
+      </div>
+    </section>
+  )
+}
+
 function Choices({ safe, budget, onChange }) {
   const { choice, chosen } = safe
   const [cushion, setCushion] = useState(choice.cushion ? String(choice.cushion) : '')
@@ -174,8 +312,8 @@ function Choices({ safe, budget, onChange }) {
       <label className="ss-check">
         <input type="checkbox" checked={choice.holdCards} onChange={(e) => save({ holdCards: e.target.checked })} />
         <span>
-          Set aside everything I owe on cards
-          <small>Turn this off if you pay a card down over time. Only the card payments in your bills count then.</small>
+          I pay my cards in full
+          <small>Everything you owe is set aside. Turn this off if you pay a card down over time: only the card payments in your bills count then.</small>
         </span>
       </label>
       <label className="ss-cushion">
@@ -201,7 +339,7 @@ function Choices({ safe, budget, onChange }) {
   )
 }
 
-export function SafeToSpendView({ safe, budget, now, onChange, onNavigate }) {
+export function SafeToSpendView({ safe, budget, now, onChange, onBalances = null, onNavigate }) {
   const [all, setAll] = useState(false)
   const head = (title, note) => (
     <header className="wo-head ss-head">
@@ -248,24 +386,41 @@ export function SafeToSpendView({ safe, budget, now, onChange, onNavigate }) {
     )
 
   const { short: runsOut, rows } = safe
-  const title = runsOut
-    ? `Cash may run out on ${dayText(runsOut.date)}`
-    : safe.safe > 0
-      ? `${whole(safe.safe)} is safe to spend${safe.until ? ` until ${dayText(safe.until)}` : ''}`
-      : 'Nothing is safe to spend right now'
-  const note = runsOut
-    ? `At the lowest point you would be ${formatMoney(runsOut.by)} short.`
-    : safe.safe > 0
-      ? `About ${whole(safe.perDay)} a day for ${days(safe.days)}`
-      : safe.left < 0
-        ? `Your cash would dip ${formatMoney(-safe.left)} into your cushion.`
-        : null
+  const today = todayKey(now)
+  const hasCards = safe.cards.length > 0
+  const inFull = hasCards && safe.choice.holdCards
+  const untilPay = safe.until ? ` until ${dayText(safe.until)}` : ''
+  const title = safe.needDays
+    ? 'When are your cards due?'
+    : runsOut
+      ? `Cash may run out on ${dayText(runsOut.date)}`
+      : safe.safe > 0
+        ? inFull
+          ? `You can put ${whole(safe.safe)} more on your cards`
+          : `${whole(safe.safe)} is safe to spend${untilPay}`
+        : inFull
+          ? 'Nothing more should go on your cards right now'
+          : 'Nothing is safe to spend right now'
+  const note = safe.needDays
+    ? 'You owe more on your cards than the cash you have today. Add the day each one is due, so the paychecks that arrive first can count.'
+    : runsOut
+      ? `At the lowest point you would be ${formatMoney(runsOut.by)} short.`
+      : safe.safe > 0
+        ? inFull
+          ? `And still pay them in full, with every bill covered. This is your limit ${safe.until ? `until your next paycheck, ${dayText(safe.until)}` : 'for the next five weeks'}.`
+          : `About ${whole(safe.perDay)} a day for ${days(safe.days)}`
+        : safe.left < 0
+          ? `Your cash would dip ${formatMoney(-safe.left)} into your cushion.`
+          : null
+  const cardDays = safe.cards.filter((a) => a.owed > 0 || a.since).map((a) => (a.since ? daysBetween(a.since, today) : null))
+  const cardsOld = inFull && cardDays.length ? (cardDays.includes(null) ? 'Some card balances have no date.' : Math.max(...cardDays) > CARDS_OLD ? `A card balance is ${days(Math.max(...cardDays))} old.` : null) : null
   const age = safe.age == null ? 'These balances have no check-in date.' : safe.age === 0 ? 'Balances checked in today.' : `Balances from ${dayText(safe.since)}, ${days(safe.age)} ago, brought up to date with what you’ve recorded since.`
   const LABELS = {
     cash: safe.accounts.length === 1 ? `${safe.accounts[0].name} now` : 'Cash now',
-    cards: 'Set aside for cards',
+    cards: 'Owed on cards',
     bills: safe.until ? 'Bills before payday' : 'Bills in the next five weeks',
     later: 'Held back for after payday',
+    help: 'Paychecks before then, after bills',
     cushion: 'Cushion',
   }
   const billsNow = safe.events.filter((e) => e.kind === 'bill' && (!safe.until || e.date < safe.until))
@@ -275,6 +430,8 @@ export function SafeToSpendView({ safe, budget, now, onChange, onNavigate }) {
       safe.pay ? `Paychecks marked as in since check-in ${signed(safe.pay)}` : null,
       safe.loose ? `Spending with no account ${signed(safe.loose)}` : null,
     ].filter(Boolean),
+    cards: safe.cards.filter((a) => a.owed > 0).map((a) => `${a.name} ${money(a.owed)}, ${a.due ? `due ${shortDay(a.due)}` : 'no due day, so counted today'}`),
+    help: [`Up to ${dayText(safe.low.date)}, your lowest day`],
     bills: billsNow.map((e) => `${e.name}${e.late ? ' (late)' : `, ${shortDay(e.date)}`} ${money(-e.amount)}`),
     later: [`${dayText(safe.low.date)} is your lowest day`],
   }
@@ -293,6 +450,13 @@ export function SafeToSpendView({ safe, budget, now, onChange, onNavigate }) {
           </button>
         </p>
       )}
+      {cardsOld && !safe.needDays && (
+        <p className="ss-warn" role="note" data-testid="safe-cards-old">
+          <span>
+            <b>{cardsOld}</b> If you’ve used it since, this figure is too high. Update it under Your cards.
+          </span>
+        </p>
+      )}
       <div className="ss-grid">
         <div className="ss-main">
           <section className="wo-panel" aria-label="Your cash over the next five weeks">
@@ -301,6 +465,7 @@ export function SafeToSpendView({ safe, budget, now, onChange, onNavigate }) {
             </header>
             <CashLine safe={safe} />
           </section>
+          <PaycheckPlan plan={safe.plan} onNavigate={onNavigate} />
           <section className="wo-panel" aria-label="Coming in and going out" data-testid="safe-events">
             <header className="wo-panel-head">
               <h2>Coming in and going out</h2>
@@ -333,7 +498,8 @@ export function SafeToSpendView({ safe, budget, now, onChange, onNavigate }) {
           </section>
         </div>
         <div className="ss-side">
-          <section className="wo-panel" aria-label="How it's worked out" data-testid="safe-working">
+          {hasCards && <CardsBox safe={safe} today={today} onDays={(dueDays) => onChange({ ...safe.choice, dueDays })} onBalances={onBalances} />}
+          <section className="wo-panel ss-working" aria-label="How it's worked out" data-testid="safe-working">
             <header className="wo-panel-head">
               <h2>How it’s worked out</h2>
             </header>
@@ -350,7 +516,7 @@ export function SafeToSpendView({ safe, budget, now, onChange, onNavigate }) {
                 </div>
               ))}
               <div className="ss-total">
-                <dt>{safe.left < 0 ? 'Short by' : 'Safe to spend'}</dt>
+                <dt>{safe.left < 0 ? 'Short by' : inFull ? 'Room on your cards' : 'Safe to spend'}</dt>
                 <dd>{formatMoney(Math.abs(safe.left))}</dd>
               </div>
             </dl>

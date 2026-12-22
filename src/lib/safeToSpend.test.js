@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { normalizeBill } from './bills'
 import { emptyBudget, normalizeBudget } from './budget'
 import { normalizePaychecks } from './paychecks'
-import { defaultAccounts, everydayPerDay, safeSettings, safeToSpend } from './safeToSpend'
+import { defaultAccounts, everydayPerDay, nextDueDay, safeSettings, safeToSpend } from './safeToSpend'
 
 const TODAY = '2026-12-10'
 const acc = (id, name, group, balance, updatedOn = TODAY) => ({ id, name, group, balance, updatedOn, type: group === 'cash' ? 'Cash or savings' : null })
@@ -75,6 +75,54 @@ describe('safe to spend', () => {
     expect(addsUp(run({ budget: budgetOf(list), bills: small, paychecks: oneCheck }, { holdCards: false })).safe).toBe(1950)
   })
 
+  it('takes each card out on its due day, so paychecks before then help (Step 183)', () => {
+    const budget = budgetOf([checking(1000), acc('k', 'Test Card', 'cards', 1500)])
+    // No due day: everything counts as due today, and the page asks for the day instead of raising an alarm.
+    expect(addsUp(run({ budget, paychecks: oneCheck }))).toMatchObject({ safe: 0, left: -500, short: null, needDays: true })
+    const r = addsUp(run({ budget, paychecks: oneCheck }, { dueDays: { k: 5 } }))
+    expect(r).toMatchObject({ safe: 500, needDays: false, short: null, low: { date: '2027-01-05' }, cards: [{ owed: 1500, due: '2027-01-05' }] })
+    expect(r.rows.find((x) => x.id === 'help').amount).toBe(1000)
+    // The bill that pays the card gives the day too, and isn't counted again.
+    expect(addsUp(run({ budget, bills: [bill('Test Card payment', 1500, '2027-01-05', { repeat: null })], paychecks: oneCheck }))).toMatchObject({ safe: 500, cards: [{ due: '2027-01-05' }] })
+    // Due before the paycheck: a real shortfall.
+    expect(addsUp(run({ budget, paychecks: oneCheck }, { dueDays: { k: 15 } }))).toMatchObject({ short: { date: '2026-12-15', by: 500 } })
+  })
+
+  it('knows the next due day at the end of a month', () => {
+    expect(nextDueDay(31, '2026-02-10')).toBe('2026-02-28')
+    expect(nextDueDay(10, TODAY)).toBe(TODAY)
+    expect(nextDueDay(9, TODAY)).toBe('2027-01-09')
+  })
+
+  it('a card payment you recorded comes off the card as well as your cash', () => {
+    const list = [checking(2000, '2026-12-01'), acc('k', 'Bank A Visa', 'cards', 600, '2026-12-01')]
+    const paid = { ...bill('Bank A Visa', 600, '2027-01-08'), payments: [{ id: 'p', paidOn: '2026-12-08', dueDate: '2026-12-08', amount: 600, account: 'Checking' }] }
+    const side = (description, account, amount, more) => ({ date: '2026-12-08', type: 'transfer', description, account, amount, ...more })
+    const is1400 = (data) => expect(addsUp(run({ paychecks: oneCheck, ...data }))).toMatchObject({ safe: 1400, owed: 0 })
+    is1400({ budget: budgetOf(list), bills: [paid] })
+    is1400({ budget: budgetOf(list, [side('BANK A VISA ONLINE PMT', 'Checking', -600)]) })
+    is1400({ budget: budgetOf(list, [side('BANK A VISA ONLINE PMT', 'Checking', -600), side('PAYMENT THANK YOU', 'Bank A Visa', 600)]) })
+    is1400({ budget: budgetOf(list, [side('BANK A VISA ONLINE PMT', 'Checking', -600, { billPayment: 'p' })]), bills: [paid] })
+  })
+
+  it('shows what each paycheck covers in any order, and the bills nothing covers', () => {
+    const line = (id, name, amount, kind = 'bills') => ({ id, name, amount, kind })
+    const checks = pay(
+      { date: '2026-12-04', actual: 900, lines: [line('a', 'Rent', 500), line('b', 'Water', 45)] },
+      { date: '2026-12-18', lines: [line('c', 'Rent', 1000), line('d', 'Card bill', 100), line('e', 'Storage', 60), line('f', 'Electric', 80)] },
+      { date: '2027-01-29', projected: 0 },
+    )
+    const water = { ...bill('Water', 45, '2027-01-08'), payments: [{ id: 'w', paidOn: '2026-12-08', dueDate: '2026-12-08', amount: 45 }] }
+    const bills = [bill('Rent', 1500, '2027-01-01'), bill('Electric', 80, '2026-12-14', { repeat: null }), water, bill('Internet', 70, '2026-12-20', { repeat: null }), bill('Music', 10, '2026-12-22', { repeat: null, subscription: { account: 'Test Card' } })]
+    const r = addsUp(run({ budget: budgetOf([checking(5000, '2026-12-09'), acc('k', 'Test Card', 'cards', 0)]), bills, paychecks: checks }))
+    expect(r.plan.checks).toMatchObject([
+      { date: '2026-12-18', left: -240, lines: [{ name: 'Rent', due: '2027-01-01', late: false }, { name: 'Card bill', card: true }, { name: 'Storage', known: false }, { name: 'Electric', due: '2026-12-14', late: true }] },
+    ])
+    // Rent is split over two paychecks; Water was paid, so December's line doesn't cover January's; Music goes on the card.
+    expect(r.plan.open.map((x) => [x.name, x.amount])).toEqual([['Internet', 70], ['Water', 45]])
+    expect(r.events.filter((e) => e.name === 'Storage')).toMatchObject([{ date: '2026-12-18', amount: -60 }])
+  })
+
   it('leaves out bills paid from elsewhere, and says what it could not count', () => {
     const from = (account) => ({ subscription: { account } })
     const list = [checking(), acc('s', 'Savings', 'cash', 9000), acc('k', 'Test Card', 'cards', 0)]
@@ -130,6 +178,7 @@ describe('safe to spend', () => {
 
   it('cleans saved choices', () => {
     expect(safeSettings({ accounts: ['a', 'a', 3], cushion: '250.555', holdCards: false })).toEqual({ accounts: ['a'], cushion: 250.56, holdCards: false })
+    expect(safeSettings({ dueDays: { a: 5, b: 32, c: '7' } }).dueDays).toEqual({ a: 5 })
     expect(safeSettings({ cushion: -5 })).toEqual({ accounts: null, cushion: 0, holdCards: true })
   })
 })
