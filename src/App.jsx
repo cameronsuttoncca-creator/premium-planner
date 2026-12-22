@@ -3,6 +3,7 @@
 import { trackerNames } from './lib/paychecks'
 import { withLinkedLogs } from './lib/habitLinks'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { DoubledNotice } from './components/DoubledNotice'
 import { takeLaunch } from './lib/launch'
 import { useBackTrail } from './hooks/useBack'
 import { usePlannerData } from './hooks/usePlannerData'
@@ -665,6 +666,7 @@ export default function App() {
               actions={{ editPaycheck: planner.editPaycheck, addPayLine: planner.addPayLine, editPayLine: planner.editPayLine, deletePayLine: planner.deletePayLine, planMonth: planner.planPayMonth, removeMonth: planner.removePayMonth, addPayLines: planner.addPayLines, setLeftoverRule: planner.setLeftoverRule }}
             />
           )}
+          {shownView === 'transactions' && <DoubledNotice transactions={data.budget.transactions} onRemove={planner.removeDoubledTransactions} />}
           {shownView === 'transactions' && (
             <TransactionsView
               budget={data.budget}
