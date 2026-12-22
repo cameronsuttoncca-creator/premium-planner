@@ -3,7 +3,7 @@
 
 import { normalizeYearReviews } from './yearReview'
 import { normalizeMoments } from './lifeTimeline'
-import { bigStore } from './bigStore'
+import { REPLACED_COPY_KEY, bigStore } from './bigStore'
 import { normalizeDashLayout } from './dashLayout'
 import { normalizeTask } from './tasks'
 import { migrateToProjects, normalizeProject, starterProjects } from './projects'
@@ -205,7 +205,11 @@ export function loadData(storage = bigStore) {
   } catch {
     return { data: emptyData(), problem: 'Your browser blocked access to storage. Changes will not be saved.' }
   }
-  if (!text) return { data: emptyData(), problem: null }
+  if (!text) {
+    // Step 178: there was data here before (the browser may have cleared it), so say so.
+    const missing = storage.startProblem === 'missing'
+    return { data: emptyData(), problem: missing ? 'The data saved in this browser is missing, so the app started empty. Your Google Drive copy, if you have one, was not changed.' : null }
+  }
   try {
     const raw = JSON.parse(text)
     const oldVersion = typeof raw?.version === 'number' ? raw.version : 1
@@ -228,7 +232,7 @@ export function loadData(storage = bigStore) {
     }
     return {
       data: emptyData(),
-      problem: 'Saved data could not be read, so the app started fresh. A copy of the old data was kept aside.',
+      problem: 'Saved data could not be read, so the app started fresh. A copy of the old data was kept aside: see Settings → Backups.',
     }
   }
 }
@@ -285,10 +289,13 @@ export function tidyStorage(storage = bigStore) {
   }
 }
 
-/** When storage is full: remove every safety copy (upgrade, import, unreadable). Your data itself is untouched. */
+/**
+ * When storage is full: remove the upgrade and import copies. Your data itself is untouched, and so
+ * are copies kept aside (Step 178): they may be the only place that data still exists.
+ */
 export function freeUpSpace(storage = bigStore) {
   for (const k of allKeys(storage)) {
-    if (k.startsWith(PRE_UPGRADE_KEY) || k === OLD_BILLS_COPY_KEY || k === IMPORT_COPY_KEY || k === RESCUE_KEY) storage.removeItem(k)
+    if (k.startsWith(PRE_UPGRADE_KEY) || k === OLD_BILLS_COPY_KEY || k === IMPORT_COPY_KEY) storage.removeItem(k)
   }
 }
 
@@ -303,7 +310,7 @@ export function storageUsage(storage = bigStore) {
       const size = k.length + (storage.getItem(k)?.length ?? 0)
       used += size
       if (k === STORAGE_KEY) data += size
-      else if (k.startsWith(PRE_UPGRADE_KEY) || k === IMPORT_COPY_KEY || k === RESCUE_KEY || k === OLD_BILLS_COPY_KEY) copies += size
+      else if (k.startsWith(PRE_UPGRADE_KEY) || k === IMPORT_COPY_KEY || k === RESCUE_KEY || k === REPLACED_COPY_KEY || k === OLD_BILLS_COPY_KEY) copies += size
     }
   } catch {
     /* storage blocked: report nothing */
@@ -345,6 +352,22 @@ export function clearImportCopy(storage = bigStore) {
   } catch {
     /* nothing to do */
   }
+}
+
+// ---------- Step 178: copies kept aside ----------
+
+/** Copies of data that was set aside: [{ key, label, data }]; data is null when it still can't be read. */
+export function keptCopies(storage = bigStore) {
+  const labels = { [RESCUE_KEY]: 'Data that could not be read', [REPLACED_COPY_KEY]: 'An older copy that newer data replaced' }
+  return Object.entries(labels).flatMap(([key, label]) => {
+    const text = storage.getItem(key)
+    if (!text) return []
+    try {
+      return [{ key, label, data: normalizeData(JSON.parse(text)) }]
+    } catch {
+      return [{ key, label, data: null }]
+    }
+  })
 }
 
 export function toBackupText(data, now = new Date()) {

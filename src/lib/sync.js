@@ -7,6 +7,11 @@
 //   only Drive changed        → download
 //   both changed              → ask which copy to keep (the other is saved as a backup file)
 //   first time on this device → ask whether to use the Drive copy or this device's copy
+//
+// Step 179: Google Drive can't refuse a write because the file changed a moment ago, so when two
+// devices upload together, the later one replaces the earlier. To notice, every upload carries a
+// stamp: its own random id and the ids of the versions it was built on. A device whose last version
+// isn't among them knows its changes were passed over, and combines them again from the version before.
 
 export const SYNC_FILE_NAME = 'premium-planner-data.json'
 export const SYNC_STATE_KEY = 'premium-planner:sync'
@@ -54,6 +59,49 @@ export function decideSync({ localPrint, remote, state }) {
   return 'none'
 }
 
+const HISTORY_LENGTH = 200
+const texts = (list) => (Array.isArray(list) ? list.filter((x) => typeof x === 'string') : null)
+
+/** Join version histories, oldest first. '*' in front means "and older versions not listed here". */
+function joinHistory(...lists) {
+  const all = [...new Set(lists.flat())].filter(Boolean)
+  const ids = all.filter((x) => x !== '*')
+  const partial = ids.length < all.length || ids.length > HISTORY_LENGTH
+  return [...(partial ? ['*'] : []), ...ids.slice(-HISTORY_LENGTH)]
+}
+
+/** The stamp in a Drive file's text, or null (written by an older version of the app). */
+export function readStamp(text) {
+  try {
+    const s = JSON.parse(text).syncStamp
+    return typeof s?.rev === 'string' && Array.isArray(s.history) ? { rev: s.rev, history: texts(s.history) } : null
+  } catch {
+    return null
+  }
+}
+
+/** The stamp for a new upload from this device. `remote`: the stamp of the Drive copy combined into it, if any. */
+export function nextStamp(state, remote = null, { newFile = false } = {}) {
+  const mine = [...(state.history ?? (newFile ? [] : ['*'])), state.rev]
+  return { rev: globalThis.crypto.randomUUID(), history: joinHistory(remote ? [...remote.history, remote.rev] : [], mine) }
+}
+
+/**
+ * Was this device's last synced version built into the Drive copy?
+ * 'seen': yes. 'unknown': can't tell (older app versions). 'overwritten': no, but the version before it
+ * was. 'apart': the two share nothing known, so only you can say which to keep.
+ */
+export function compareStamp(state, stamp) {
+  if (!stamp || !state.rev) return 'unknown'
+  const has = (rev) => rev === stamp.rev || stamp.history.includes(rev)
+  if (has(state.rev)) return 'seen'
+  if (state.prevRev && has(state.prevRev)) return 'overwritten'
+  return stamp.history.includes('*') ? 'unknown' : 'apart'
+}
+
+/** Sync's memory of what this device last had in common with Drive, when there is nothing yet. */
+export const NO_LAST_SYNC = { lastPrint: null, remoteModified: null, rev: null, history: null, prevRev: null, prevPrint: null }
+
 /** Saved sync settings for this device (never synced themselves). */
 export function loadSyncState(storage = globalThis.localStorage) {
   try {
@@ -65,12 +113,17 @@ export function loadSyncState(storage = globalThis.localStorage) {
         lastPrint: typeof raw.lastPrint === 'string' ? raw.lastPrint : null,
         remoteModified: typeof raw.remoteModified === 'string' ? raw.remoteModified : null,
         lastSyncedAt: typeof raw.lastSyncedAt === 'string' ? raw.lastSyncedAt : null,
+        // Step 179: the version last synced and those before it; the one just before, with its fingerprint.
+        rev: typeof raw.rev === 'string' ? raw.rev : null,
+        history: texts(raw.history),
+        prevRev: typeof raw.prevRev === 'string' ? raw.prevRev : null,
+        prevPrint: typeof raw.prevPrint === 'string' ? raw.prevPrint : null,
       }
     }
   } catch {
     /* fall through to the default */
   }
-  return { enabled: false, fileId: null, lastPrint: null, remoteModified: null, lastSyncedAt: null }
+  return { enabled: false, fileId: null, lastSyncedAt: null, ...NO_LAST_SYNC }
 }
 
 export function saveSyncState(state, storage = globalThis.localStorage) {

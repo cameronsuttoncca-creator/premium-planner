@@ -2,9 +2,11 @@
 // to browser storage automatically.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { applyLearningPlan } from '../lib/learningPlan'
-import { STORAGE_KEY, clearImportCopy, freeUpSpace, keepImportCopy, loadData, readImportCopy, saveData } from '../lib/storage'
-import { bigStore, onWriteResult } from '../lib/bigStore'
+import { STORAGE_KEY, clearImportCopy, freeUpSpace, keepImportCopy, loadData, parseBackupText, readImportCopy, saveData } from '../lib/storage'
+import { bigStore, checkOtherTabs, onOutsideChange, onWriteResult } from '../lib/bigStore'
+import { mergeData } from '../lib/syncMerge'
 import { todayKey } from '../lib/dates'
 import { normalizeRepeat, withAnchor } from '../lib/repeat'
 import { createTask, normalizeSubtasks, setTaskStatus, toggleTaskCompletion, withCompletedOn } from '../lib/tasks'
@@ -40,7 +42,13 @@ import * as planRules from '../lib/moneyPlans'
 import { createRoutine, editRoutine as editRoutineIn, toggleRoutineStep as toggleStepOn } from '../lib/routines'
 
 export function usePlannerData() {
-  const [initial] = useState(() => loadData())
+  const [initial] = useState(() => {
+    // Step 178: nothing usable was saved here, or it was swapped for another copy. Sync then asks
+    // which copy to keep instead of treating this device's data as an edit to upload.
+    const unsure = bigStore.getItem(STORAGE_KEY) === null || bigStore.startProblem !== null
+    const loaded = loadData()
+    return { ...loaded, unsure: unsure || loaded.problem !== null }
+  })
   const [data, setData] = useState(initial.data)
   const [loadProblem, setLoadProblem] = useState(initial.problem)
   const [saveFailed, setSaveFailed] = useState(false)
@@ -50,6 +58,9 @@ export function usePlannerData() {
     return c ? { label: c.label, at: c.at } : null
   })
   const firstRun = useRef(true)
+  // Step 178: the data as last saved or taken in from another tab (nothing to save while it's unchanged).
+  const savedData = useRef(initial.data)
+  const fromOtherTab = useRef(null)
   // Step 124: saving to the big store finishes in the background; a failure there shows the red bar too.
   useEffect(() => onWriteResult((ok, key) => key === STORAGE_KEY && setSaveFailed(!ok)), [])
 
@@ -59,8 +70,33 @@ export function usePlannerData() {
       firstRun.current = false
       return
     }
+    savedData.current = data
+    if (data === fromOtherTab.current) return // already saved, by the other tab
     setSaveFailed(!saveData(data))
   }, [data])
+
+  // Step 178: another tab saved a change: show it here at once, keeping anything not saved yet.
+  useEffect(() => {
+    const stop = onOutsideChange((text) => {
+      let next
+      try {
+        next = parseBackupText(text)
+      } catch {
+        setLoadProblem('Premium Planner was updated in another tab. Reload this page before changing anything here.')
+        return false
+      }
+      const base = savedData.current
+      fromOtherTab.current = next
+      flushSync(() => setData((d) => (d === base ? next : mergeData(base, d, next).data)))
+      return true
+    })
+    const onVisible = () => document.visibilityState === 'visible' && checkOtherTabs()
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      stop()
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [])
 
   /** Step 121: change the data with an import, keeping a copy of how it was just before. */
   const withImportCopy = useCallback((label, apply) => {
@@ -725,15 +761,19 @@ export function usePlannerData() {
     setData((d) => ({ ...d, settings: { ...d.settings, ...changes } }))
   }, [])
 
-  /** Replace everything with data from a backup file. */
-  const replaceAll = useCallback((newData) => {
-    setData(newData)
+  /**
+   * Replace everything with data from sync. `base` (Step 179) is the data sync started from: anything
+   * changed here since then, while it was downloading, is kept.
+   */
+  const replaceAll = useCallback((newData, base = null) => {
+    setData((d) => (base === null || d === base ? newData : mergeData(base, d, newData).data))
   }, [])
   /** Step 121: restoring a backup keeps a copy of the data from just before, so it can be undone. */
   const restoreAll = useCallback((newData) => withImportCopy('Restore from backup', () => newData), [withImportCopy])
 
   return {
     data,
+    startedUnsure: initial.unsure,
     loadProblem,
     dismissLoadProblem: () => setLoadProblem(null),
     saveFailed,

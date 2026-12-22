@@ -100,7 +100,7 @@ export default function App() {
   const now = useNow()
   const google = useGoogleAuth()
   const app = useAppInstall()
-  const sync = useSync(data, planner.replaceAll, google, Boolean(data.budget.sheet))
+  const sync = useSync(data, planner.replaceAll, google, Boolean(data.budget.sheet), planner.startedUnsure)
   const { connectSheet, importTransactions, disconnectSheet, reconnectSheet, replaceFinance, mergePaychecks, markMoneyCopied } = planner
   const sheetActions = useMemo(
     () => ({ connect: connectSheet, replace: importTransactions, replaceFinance, mergePaychecks, disconnect: disconnectSheet, reconnect: reconnectSheet, markCopied: markMoneyCopied }),

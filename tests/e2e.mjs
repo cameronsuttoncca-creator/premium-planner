@@ -2528,6 +2528,69 @@ await step('Larger storage (Step 124): your data lives in IndexedDB, moved there
   await page.getByLabel('Your name').press('Enter')
 })
 
+await step('Two tabs (Step 178): a change in one tab shows in the other, and neither overwrites the other', async () => {
+  const other = await page.context().newPage()
+  await other.goto(URL)
+  await other.locator('.nav-item').first().waitFor()
+  await openSettings('You')
+  const originalName = (await stored()).settings.name
+  await page.getByLabel('Your name').fill('Test Tab One')
+  await page.getByLabel('Your name').press('Enter')
+  await other.waitForFunction(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).settings.name === 'Test Tab One')
+  await nav('Today', other)
+  await other.getByRole('button', { name: 'Add task' }).first().click()
+  await other.getByPlaceholder('What needs to get done?').fill('From the other tab')
+  await other.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
+  await page.waitForFunction(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).tasks.some((t) => t.title === 'From the other tab'))
+  await other.close()
+  await page.getByLabel('Your name').fill(originalName)
+  await page.getByLabel('Your name').press('Enter')
+  await page.reload()
+  await page.locator('.nav-item').first().waitFor()
+  const d = await stored()
+  assert.equal(d.settings.name, originalName)
+  assert.equal(d.tasks.filter((t) => t.title === 'From the other tab').length, 1)
+})
+
+await step('Copies kept aside (Step 178): data replaced at the start can be put back from Settings', async () => {
+  const before = await stored()
+  await page.evaluate((d) => localStorage.setItem('premium-planner:data', JSON.stringify(d)), { ...before, tasks: [] })
+  await page.reload()
+  await page.locator('.nav-item').first().waitFor()
+  assert.equal((await stored()).tasks.length, 0)
+  await openSettings('Backups')
+  const row = page.getByTestId('kept-copy').filter({ hasText: 'An older copy that newer data replaced' })
+  await row.getByRole('button', { name: 'Restore…' }).click()
+  await page.screenshot({ path: `${OUT}/178a-kept-copy.png` })
+  await row.getByRole('button', { name: 'Yes, replace everything' }).click()
+  await page.getByText('The copy kept aside was restored.').waitFor()
+  assert.deepEqual((await stored()).tasks.map((t) => t.id), before.tasks.map((t) => t.id))
+  await row.getByRole('button', { name: 'Remove…' }).click()
+  await row.getByRole('button', { name: 'Yes, remove it' }).click()
+  await row.waitFor({ state: 'detached' })
+})
+
+await step('Saved data that cannot be opened (Step 178): the app says so instead of starting empty', async () => {
+  const before = await stored()
+  const stuck = await page.context().newPage()
+  await stuck.addInitScript(() => {
+    if (sessionStorage.getItem('works')) return
+    window.IDBFactory.prototype.open = () => {
+      const r = {}
+      setTimeout(() => r.onerror?.({}), 0)
+      return r
+    }
+  })
+  await stuck.goto(URL)
+  await stuck.getByRole('heading', { name: 'Your saved data couldn’t be opened' }).waitFor()
+  await stuck.screenshot({ path: `${OUT}/178b-storage-blocked.png` })
+  await stuck.evaluate(() => sessionStorage.setItem('works', '1'))
+  await stuck.getByRole('button', { name: 'Try again' }).click()
+  await stuck.locator('.nav-item').first().waitFor()
+  assert.equal(await stuck.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).tasks.length), before.tasks.length)
+  await stuck.close()
+})
+
 await step('Bills: everything is saved after reload; phone layout fits', async () => {
   await page.reload()
   await goBills()
@@ -4053,7 +4116,7 @@ await step('Completed (Step 77): finished late or early is labelled; older days 
 })
 
 // ---------- Sync across devices (with a pretend Google sign-in and Google Drive) ----------
-const fakeDrive = { file: null, writes: 0 }
+const fakeDrive = { file: null, writes: 0, slowRead: 0, slowWrite: 0 }
 // Step 87: the itinerary folder and Google Docs the app saves (separate from the sync file).
 const fakeItin = { folder: null, docs: {}, creates: 0, updates: 0, scopes: [] }
 // Step 106: the backups folder and backup files (made-up data only).
@@ -4298,7 +4361,7 @@ async function useFakeGoogle(ctx) {
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, PATCH, DELETE, OPTIONS' }
   const json = (route, body) => route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(body) })
   await ctx.route('https://accounts.google.com/gsi/client', (route) => route.fulfill({ contentType: 'text/javascript', body: FAKE_GSI }))
-  await ctx.route('https://www.googleapis.com/**', (route) => {
+  await ctx.route('https://www.googleapis.com/**', async (route) => {
     const req = route.request()
     const path = new globalThis.URL(req.url()).pathname
     const f = fakeDrive.file
@@ -4345,6 +4408,13 @@ async function useFakeGoogle(ctx) {
       fakeItin.folder = 'itin-folder-1'
       return json(route, { id: fakeItin.folder })
     }
+    // Step 179: the sync file is made and filled in one request.
+    if (req.method() === 'POST' && path === '/upload/drive/v3/files' && body.includes('"name":"premium-planner-data.json"')) {
+      const content = body.split('\r\n\r\n').slice(2).join('\r\n\r\n').replace(/\r\n--premium-planner-[\w-]+--\r\n$/, '')
+      fakeDrive.file = { id: 'file-1', modifiedTime: driveStamp(), content }
+      fakeDrive.writes++
+      return json(route, { id: 'file-1', modifiedTime: fakeDrive.file.modifiedTime })
+    }
     if (req.method() === 'POST' && path === '/upload/drive/v3/files' && qs.get('uploadType') === 'multipart') {
       const id = `itin-doc-${++fakeItin.creates}`
       fakeItin.docs[id] = { body: req.postData(), auth }
@@ -4359,12 +4429,13 @@ async function useFakeGoogle(ctx) {
       }
     }
     if (req.method() === 'GET' && path === '/drive/v3/files') return json(route, { files: f ? [{ id: f.id, modifiedTime: f.modifiedTime }] : [] })
-    if (req.method() === 'GET') return route.fulfill({ status: 200, headers: cors, body: f.content })
-    if (req.method() === 'POST') {
-      fakeDrive.file = { id: 'file-1', modifiedTime: driveStamp(), content: '' }
-      return json(route, { id: 'file-1' })
+    if (req.method() === 'GET') {
+      const { content } = f
+      if (fakeDrive.slowRead) await new Promise((r) => setTimeout(r, fakeDrive.slowRead))
+      return route.fulfill({ status: 200, headers: cors, body: content })
     }
     if (req.method() === 'PATCH') {
+      if (fakeDrive.slowWrite) await new Promise((r) => setTimeout(r, fakeDrive.slowWrite))
       fakeDrive.file = { ...fakeDrive.file, content: req.postData(), modifiedTime: driveStamp() }
       fakeDrive.writes++
       return json(route, { id: fakeDrive.file.id, modifiedTime: fakeDrive.file.modifiedTime })
@@ -4484,6 +4555,50 @@ await step('Sync (Step 125): offline edits on both devices are combined item by 
   await comeBack(phone)
   await phone.getByTestId('task').filter({ hasText: 'Merged from computer' }).waitFor()
   await nav('Today')
+})
+
+await step('Sync (Step 179): something typed while a change is downloading is kept', async () => {
+  await phone.getByRole('button', { name: 'Add task' }).first().click()
+  await phone.getByPlaceholder('What needs to get done?').fill('Slow from phone')
+  await phone.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
+  await waitForDrive(() => driveTitles().includes('Slow from phone'), 'Slow from phone')
+  fakeDrive.slowRead = 2500
+  try {
+    await comeBack(page)
+    await addTask({ title: 'Typed during download' })
+    await taskByTitle('Slow from phone').waitFor()
+  } finally {
+    fakeDrive.slowRead = 0
+  }
+  await taskByTitle('Typed during download').waitFor()
+  await waitForDrive(() => driveTitles().includes('Typed during download') && driveTitles().includes('Slow from phone'), 'both tasks')
+  await comeBack(phone)
+  await phone.getByTestId('task').filter({ hasText: 'Typed during download' }).waitFor()
+})
+
+await step('Sync (Step 179): two devices uploading at the same moment both keep their changes', async () => {
+  fakeDrive.slowWrite = 3000
+  const writes = fakeDrive.writes
+  try {
+    await phone.getByRole('button', { name: 'Add task' }).first().click()
+    await phone.getByPlaceholder('What needs to get done?').fill('Same moment phone')
+    await phone.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
+    await addTask({ title: 'Same moment computer' })
+    await waitForDrive(() => fakeDrive.writes >= writes + 2, 'both uploads')
+    assert.ok(!(driveTitles().includes('Same moment phone') && driveTitles().includes('Same moment computer')), 'one upload replaced the other')
+  } finally {
+    fakeDrive.slowWrite = 0
+  }
+  await syncStatusOf(page).getByText('Synced just now').waitFor()
+  await syncStatusOf(phone).getByText('Synced just now').waitFor()
+  await comeBack(page)
+  await comeBack(phone)
+  await waitForDrive(() => driveTitles().includes('Same moment phone') && driveTitles().includes('Same moment computer'), 'both changes')
+  await comeBack(page)
+  await comeBack(phone)
+  await taskByTitle('Same moment phone').waitFor()
+  await phone.getByTestId('task').filter({ hasText: 'Same moment computer' }).waitFor()
+  assert.equal(await page.getByRole('dialog').count(), 0, 'no "which copy?" question')
 })
 
 await step('Sync: with no record of the last sync, it still asks which copy to keep, and saves the other as a backup file', async () => {

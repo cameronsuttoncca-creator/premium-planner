@@ -25,6 +25,7 @@ import { TravelImportDialog } from './Travel'
 import { describeRepeat } from '../lib/repeat'
 import { parseBillsFile, planBillsImport } from '../lib/bills'
 import { downloadFile } from '../lib/download'
+import { KeptCopies } from './KeptCopies'
 import { SettingsGroup, SettingsRow } from './SettingsCard'
 import { SettingsConsole } from './SettingsConsole'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
@@ -746,6 +747,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
           </>
         }
       />
+      <KeptCopies onRestore={onReplaceAll} onMessage={setMessage} />
       <SettingsRow
         title="Undo last import"
         testId="undo-import"
