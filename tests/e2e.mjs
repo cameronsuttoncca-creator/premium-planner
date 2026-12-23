@@ -7032,6 +7032,69 @@ await step('Transactions in twice (Step 186): the notice shows what would go, re
   }
 })
 
+await step('Usual places (Step 190): tap a place, type the amount, save; the category and card come from the last visit', async () => {
+  const own = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', deviceScaleFactor: 2, serviceWorkers: 'block', hasTouch: true, isMobile: true })
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  p.on('pageerror', (e) => errors.push(`places: ${e.message}`))
+  const t = (id, days, description, category, account, origin = 'manual') => ({ id, date: plus(-days), type: 'expense', description, category, account, amount: -20, notes: '', origin })
+  try {
+    await p.goto(URL)
+    await p.evaluate((d) => localStorage.setItem('premium-planner:data', JSON.stringify(d)), {
+      version: 35,
+      settings: { name: 'Test', moneySource: 'app' },
+      tasks: [],
+      budget: {
+        categories: ['Food', 'Gas', 'Clothes'].map((name) => ({ id: name, name, group: 'variable' })),
+        accounts: { list: [{ id: 'c', name: 'Test Checking', group: 'cash', balance: 10 }, { id: 'a', name: 'Test Card A', group: 'cards', balance: 0 }, { id: 'b', name: 'Test Card B', group: 'cards', balance: 0 }] },
+        transactions: [
+          t('1', 9, 'TEST GROCER #12', 'Food', 'Test Card B', 'bank'), t('2', 5, 'TEST GROCER #12', 'Food', 'Test Card B', 'bank'), t('3', 2, 'TEST GROCER #12', 'Food', 'Test Card B', 'bank'),
+          t('4', 8, 'Test Fuel', 'Gas', 'Test Card A'), t('5', 1, 'Test Fuel', 'Gas', 'Test Card A'),
+          t('6', 3, 'Test Boutique', 'Clothes', 'Test Checking', 'bank'),
+        ],
+      },
+    })
+    await p.goto(`${URL}?add=expense`)
+    const form = p.getByTestId('tx-form')
+    const places = form.getByTestId('tx-places')
+    const what = form.getByLabel('Where or what')
+    const now = async () => [await what.inputValue(), await form.getByLabel('Category', { exact: true }).inputValue(), await form.getByTestId('tx-account').inputValue()]
+    await places.waitFor()
+    assert.deepEqual(await places.getByRole('button').allTextContents(), ['Test Grocer', 'Test Fuel'], 'places you went once wait until you type')
+    assert.deepEqual(await now(), ['', '', 'Test Card A'], 'starts on the card you last typed spending for')
+    // A tap fills it in; another place replaces it; a second tap takes it off.
+    await places.getByRole('button', { name: 'Test Grocer' }).tap()
+    assert.deepEqual(await now(), ['Test Grocer', 'Food', 'Test Card B'])
+    await places.getByRole('button', { name: 'Test Fuel' }).tap()
+    assert.deepEqual(await now(), ['Test Fuel', 'Gas', 'Test Card A'])
+    await places.getByRole('button', { name: 'Test Fuel' }).tap()
+    assert.deepEqual(await now(), ['', '', 'Test Card A'])
+    // Typing finds a place you've been to once.
+    await what.pressSequentially('bou')
+    await places.getByRole('button', { name: 'Test Boutique' }).tap()
+    assert.deepEqual(await now(), ['Test Boutique', 'Clothes', 'Test Checking'])
+    // Your own choice stays when you pick another place, and somewhere new keeps nothing.
+    await what.fill('Somewhere new')
+    await what.blur()
+    assert.deepEqual(await now(), ['Somewhere new', '', 'Test Card A'])
+    await form.getByTestId('tx-account').selectOption('Test Checking')
+    await what.fill('')
+    await places.getByRole('button', { name: 'Test Grocer' }).tap()
+    assert.deepEqual(await now(), ['Test Grocer', 'Food', 'Test Checking'])
+    await form.getByTestId('tx-account').selectOption('Test Card B')
+    for (const k of ['7', '.', '5']) await form.getByRole('group', { name: 'Number pad' }).getByRole('button', { name: k, exact: true }).tap()
+    assert.ok(await form.getByRole('button', { name: 'Save' }).evaluate((el) => el.getBoundingClientRect().bottom <= window.innerHeight), 'Save is on the screen without scrolling')
+    await p.screenshot({ path: `${OUT}/190-usual-places.png` })
+    await form.getByRole('button', { name: 'Save' }).tap()
+    await form.waitFor({ state: 'detached' })
+    await p.waitForTimeout(300)
+    const saved = await p.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).budget.transactions.at(-1))
+    assert.deepEqual([saved.description, saved.category, saved.account, saved.amount, saved.date], ['Test Grocer', 'Food', 'Test Card B', -7.5, plus(0)])
+  } finally {
+    await own.close()
+  }
+})
+
 await step('Phone: the Back button goes back one thing at a time and only leaves from Home (Step 181)', async () => {
   const own = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block', hasTouch: true, isMobile: true })
   const p = await own.newPage()

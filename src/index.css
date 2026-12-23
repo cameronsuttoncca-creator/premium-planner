@@ -25025,6 +25025,15 @@ button.rp-check-foot {
   border-color: var(--gold);
   color: #fff;
 }
+.txf-places {
+  margin: -5px 0 12px;
+}
+.txf-places button {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .txf-dir {
   display: flex;
   gap: 6px;
@@ -36259,5 +36268,43 @@ label.check:hover {
     height: 20px;
     font-size: var(--min-text);
     line-height: 20px;
+  }
+}
+
+/* Step 190: tighter on shorter phones, so the number pad and Save fit without scrolling (from about 740px tall). */
+@media (max-width: 760px) and (max-height: 960px) {
+  .txf.is-tf1:has(.txf-pad) {
+    display: flex;
+    flex-direction: column;
+  }
+  .txf.is-tf1:has(.txf-pad) .txf-hint1 {
+    margin: 0 0 4px;
+    min-height: 0;
+    line-height: 1.2;
+  }
+  .txf.is-tf1:has(.txf-pad) .txf-kinds4 {
+    margin-bottom: 4px;
+  }
+  .txf.is-tf1:has(.txf-pad) .txf-amount {
+    font-size: 34px;
+    line-height: 1.15;
+  }
+  .txf.is-tf1:has(.txf-pad) .txf-field {
+    margin-bottom: 7px;
+  }
+  .txf.is-tf1:has(.txf-pad) .txf-field > span,
+  .txf.is-tf1:has(.txf-pad) .txf-field > label > span {
+    margin-bottom: 2px;
+  }
+  .txf.is-tf1:has(.txf-pad) .txf-places {
+    margin: -1px 0 7px;
+  }
+  .txf.is-tf1 .txf-pad {
+    gap: 5px;
+  }
+  .txf.is-tf1 .txf-pad .txf-key {
+    height: auto;
+    min-height: var(--tap-box);
+    padding-block: 0;
   }
 }

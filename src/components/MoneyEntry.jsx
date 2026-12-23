@@ -4,7 +4,7 @@
 //   "need a category · Sort them" row.
 // - IM1 "two-step import": pick a bank's downloaded file, check the columns, see what will be
 //   added (already-in ones skipped, categories guessed), then add them all.
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { fromDateKey } from "../lib/dates";
 import { formatMoney } from "../lib/money";
 import { monthOf, addMonths, TYPE_LABELS } from "../lib/budget";
@@ -23,11 +23,17 @@ import {
   guessCategory,
   headerKey,
   needsCategory,
+  placeKey,
   readBankRows,
   pressKey,
   readCsv,
 } from "../lib/transactions";
 import { planBankImport } from "../lib/bankImport";
+import {
+  lastSpendingAccount,
+  placesFor,
+  placesUsed,
+} from "../lib/usualPlaces";
 import { useNarrowScreen } from "../hooks/useNarrowScreen";
 import { Modal } from "./Modal";
 import { tripOf } from "../lib/tripSpending";
@@ -92,7 +98,26 @@ export function TransactionForm({
       : (tx?.description ?? ""),
   );
   const [category, setCategory] = useState(tx?.category ?? "");
-  const [account, setAccount] = useState(tx?.account ?? accounts[0] ?? "");
+  // Step 190: new spending starts on the account you last typed spending for (often a card).
+  const startAccount = (t) =>
+    t === "expense" ? lastSpendingAccount(budget, accounts) : (accounts[0] ?? "");
+  const [account, setAccount] = useState(
+    () => tx?.account ?? startAccount("expense"),
+  );
+  // Step 190: what you chose yourself is never overwritten by a place's usual category or account.
+  const [mine, setMine] = useState({
+    category: Boolean(tx),
+    account: Boolean(tx),
+  });
+  const pickCategory = (c) => (
+    setCategory(c),
+    setMine((m) => ({ ...m, category: c !== "" }))
+  );
+  const places = useMemo(
+    () => (tx ? [] : placesUsed(budget, today)),
+    [tx, budget, today],
+  );
+  const amountBox = useRef(null);
   const [date, setDate] = useState(tx?.date ?? today);
   const [notes, setNotes] = useState(tx?.notes ?? "");
   const [toAccount, setToAccount] = useState(tx?.toAccount ?? "");
@@ -117,14 +142,43 @@ export function TransactionForm({
   const value = Number(amount) || 0;
   const choices = categoryChoices(budget, type, today);
 
-  // Typing a place used before fills its category (and account) if they're still empty.
-  const guess = () => {
-    // Batch 1 (item 14): store rules are retired; the last time you used the place fills it.
-    const g = guessCategory(budget.transactions, description);
-    if (!g) return;
-    if (!category && type !== "transfer") setCategory(g.category);
-    if (!account && g.account) setAccount(g.account);
+  // A place used before fills its category and account, unless you've picked your own.
+  const fill = (g) => {
+    if (type === "transfer") return;
+    if (!mine.category && g.category) setCategory(g.category);
+    if (!mine.account && g.account) setAccount(g.account);
   };
+  const guess = () => {
+    if (tx) {
+      // Changing one: only what's empty.
+      const g = guessCategory(budget.transactions, description);
+      if (!g || type === "transfer") return;
+      if (!category) setCategory(g.category);
+      if (!account && g.account) setAccount(g.account);
+      return;
+    }
+    const known =
+      type === "expense" &&
+      places.find((p) => p.key === placeKey(description));
+    // Batch 1 (item 14): store rules are retired; the last time you used the place fills it.
+    const g = known || guessCategory(budget.transactions, description);
+    if (g) return fill(g);
+    // Nowhere you've been: don't keep what another place filled in.
+    if (type === "transfer") return;
+    if (!mine.category) setCategory("");
+    if (!mine.account) setAccount(startAccount(type));
+  };
+  const pickPlace = (p) => {
+    const off = p.key === placeKey(description);
+    setDescription(off ? "" : p.name);
+    // A different place replaces what the last one filled in.
+    if (!mine.category) setCategory(off ? "" : p.category);
+    if (!mine.account)
+      setAccount((!off && p.account) || startAccount("expense"));
+    if (!value) amountBox.current?.focus();
+  };
+  const offered =
+    !tx && type === "expense" ? placesFor(places, description) : [];
   const save = (e) => {
     e?.preventDefault();
     if (value <= 0) return;
@@ -165,7 +219,8 @@ export function TransactionForm({
       setBack(true);
     } else {
       if (k !== type && (k === "transfer" || type === "transfer"))
-        setCategory("");
+        pickCategory("");
+      if (k !== type && !mine.account) setAccount(startAccount(k));
       setType(k);
       setBack(k === "transfer" ? back && type === "transfer" : false);
     }
@@ -229,6 +284,7 @@ export function TransactionForm({
           <label className="txf-amount-field">
             <span aria-hidden="true">$</span>
             <input
+              ref={amountBox}
               autoFocus
               inputMode="decimal"
               aria-label="Amount"
@@ -253,6 +309,31 @@ export function TransactionForm({
             onBlur={guess}
           />
         </label>
+        {offered.length > 0 && (
+          <div
+            className="txf-quick txf-places"
+            role="group"
+            aria-label="Your usual places"
+            data-testid="tx-places"
+          >
+            {offered.map((p) => {
+              const on = p.key === placeKey(description);
+              return (
+                <button
+                  key={p.key}
+                  type="button"
+                  className={on ? "is-on" : ""}
+                  aria-pressed={on}
+                  // Keeps the typing box from closing (and guessing) before the tap lands.
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => pickPlace(p)}
+                >
+                  {p.name}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {type === "transfer" ? (
           <>
@@ -383,7 +464,7 @@ export function TransactionForm({
               <select
                 aria-label="Category"
                 value={category}
-                onChange={(e) => setCategory(e.target.value)}
+                onChange={(e) => pickCategory(e.target.value)}
               >
                 <option value="">Choose…</option>
                 {category &&
@@ -397,7 +478,7 @@ export function TransactionForm({
                 ))}
               </select>
             </label>
-            {quick.length > 0 && (
+            {quick.length > 0 && (tx || !category || mine.category) && (
               <div className="txf-quick" role="group" aria-label="Most used">
                 {quick.map((c) => (
                   <button
@@ -405,7 +486,7 @@ export function TransactionForm({
                     type="button"
                     className={category === c ? "is-on" : ""}
                     aria-pressed={category === c}
-                    onClick={() => setCategory(category === c ? "" : c)}
+                    onClick={() => pickCategory(category === c ? "" : c)}
                   >
                     {c}
                   </button>
@@ -421,7 +502,10 @@ export function TransactionForm({
               <span>Account</span>
               <select
                 value={account}
-                onChange={(e) => setAccount(e.target.value)}
+                onChange={(e) => (
+                  setAccount(e.target.value),
+                  setMine((m) => ({ ...m, account: true }))
+                )}
                 data-testid="tx-account"
               >
                 <option value="">No account</option>
