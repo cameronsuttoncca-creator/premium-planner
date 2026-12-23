@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { freezeYear, hasReflection, normalizeYearReviews, reviewReadyYear, reviewYear, reviewYears, saveReflection, setReflection, shownSix, yearReview, yearsToFreeze } from './yearReview'
-import { emptyData, normalizeData } from './storage'
+import { SCHEMA_VERSION, emptyData, normalizeData } from './storage'
 
 const today = '2026-12-16'
 const tx = (date, amount, extra = {}) => ({ id: date + amount, date, amount, type: amount > 0 ? 'income' : 'expense', category: 'Groceries', account: 'Card A', ...extra })
@@ -158,7 +158,7 @@ describe('reflection', () => {
   it('is kept in saved data', () => {
     const d = normalizeData({ ...emptyData(), yearReviews: { 2026: { goals: 'Run a 10k' } } })
     expect(d.yearReviews['2026'].goals).toBe('Run a 10k')
-    expect(d.version).toBe(35)
+    expect(d.version).toBe(SCHEMA_VERSION)
   })
 })
 

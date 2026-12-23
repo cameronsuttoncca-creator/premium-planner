@@ -161,6 +161,12 @@ async function moreOptions(pg = page) {
   if ((await more.count()) && (await more.getAttribute('aria-expanded')) !== 'true') await more.click()
 }
 
+/** Close a form with something typed in it: it asks first (Step 207). */
+async function discardForm(pg = page) {
+  await pg.keyboard.press('Escape')
+  await pg.getByTestId('modal-ask').getByRole('button', { name: 'Discard' }).click()
+}
+
 async function addTask({ title, due, priority, category, notes }) {
   await page.getByRole('button', { name: 'Add task' }).first().click()
   await page.getByPlaceholder('What needs to get done?').fill(title)
@@ -1644,7 +1650,7 @@ await step('Search: "/" and "n" type normally inside the task form and the resul
   await page.getByRole('button', { name: 'Add task' }).first().click()
   await page.getByPlaceholder('What needs to get done?').pressSequentially('a/b')
   assert.equal(await page.getByPlaceholder('What needs to get done?').inputValue(), 'a/b')
-  await page.keyboard.press('Escape')
+  await discardForm()
   await openSearchPage()
   await searchBox().pressSequentially('n/N')
   assert.equal(await searchBox().inputValue(), 'n/N')
@@ -1842,7 +1848,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByTestId('habits-headline').waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 35)
+  assert.equal((await stored()).version, 36)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -5680,7 +5686,7 @@ await step('Transactions (Step 102): add with the keypad panel, change, sort, im
     await form.getByLabel('Date', { exact: true }).waitFor()
     assert.equal(await form.getByTestId('tx-amount').textContent(), '$12.00', 'the amount is kept')
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'no sideways scroll on a phone')
-    await page.keyboard.press('Escape')
+    await discardForm()
     await form.waitFor({ state: 'detached' })
   } finally {
     await page.setViewportSize({ width: 1280, height: 820 })
@@ -5858,7 +5864,7 @@ await step('Accounts (Step 103): on App, add and change an account, check in eve
     await form.getByPlaceholder('e.g. Checking').fill('test vault')
     await form.getByRole('button', { name: 'Add account' }).click()
     await form.getByRole('alert').getByText(/already have an account/).waitFor()
-    await page.keyboard.press('Escape')
+    await discardForm()
     // Change it from its row.
     await page.getByRole('button', { name: 'Change Test Vault' }).click()
     form = page.getByTestId('account-form')
@@ -6180,6 +6186,10 @@ await step('Monthly Report on App (Step 105): worked out from transactions, a ch
     await page.getByTestId('money-copy').getByRole('button', { name: /^Copy/ }).click()
     await page.getByTestId('money-copy-result').getByRole('button', { name: 'Done' }).click()
     await page.getByTestId('money-source').getByText('App', { exact: true }).click()
+    // Step 207: with money kept in the app, copying again asks first.
+    await page.getByTestId('money-copy').getByRole('button', { name: 'Copy again' }).click()
+    await page.getByRole('dialog', { name: 'Copy from your spreadsheet again?' }).getByRole('button', { name: 'Cancel' }).click()
+    assert.equal(await page.getByTestId('money-copy-result').count(), 0)
 
     // Add one transaction in the app, so it's only in the app.
     await goTo('Transactions')
@@ -8484,7 +8494,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 35)
+  assert.equal((await stored()).version, 36)
 
   await goTo('Recipes')
   assert.equal(await page.getByTestId('recipes-headline').textContent(), '2 recipes · 2 meals planned this week')
@@ -8771,7 +8781,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   await rf.waitFor({ state: 'detached' })
   await page.getByTestId('yr-refl-read').getByText('Test goal: read more').waitFor()
   const saved = await stored()
-  assert.equal(saved.version, 35)
+  assert.equal(saved.version, 36)
   assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
   // Reopening shows what was saved.
   await page.getByTestId('yr-edit-reflection').click()
@@ -8848,7 +8858,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await dlg.getByRole('button', { name: 'Add moment' }).click()
   await dlg.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 35)
+  assert.equal(saved.version, 36)
   const m = saved.moments.find((x) => x.title === 'Test moment: started a new job')
   assert.ok(m)
   assert.equal(m.date, '2024-03-08')
@@ -8913,6 +8923,38 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
     await deskAgain()
   }
   await nav('Wealth overview')
+})
+
+await step('Forms ask first (Step 207): a form with typing in it asks before Escape, a tap outside or Back closes it, and covers the top bar', async () => {
+  await nav('Today')
+  const title = page.getByPlaceholder('What needs to get done?')
+  const ask = page.getByTestId('modal-ask')
+  await page.getByRole('button', { name: 'Add task' }).first().click()
+  // Nothing behind the pop-up can be pressed, the top bar included.
+  assert.equal(await page.evaluate(() => Boolean(document.elementFromPoint(300, 30).closest('.topnav'))), false)
+  await title.fill('Half a tho')
+  await page.keyboard.press('Escape')
+  await ask.waitFor()
+  await ask.getByRole('button', { name: 'Keep editing' }).click()
+  assert.equal(await title.inputValue(), 'Half a tho')
+  await page.mouse.click(12, 400)
+  await ask.waitFor()
+  await page.keyboard.press('Escape') // Escape on the question keeps editing
+  await ask.waitFor({ state: 'detached' })
+  await page.waitForTimeout(300)
+  await page.goBack()
+  await ask.waitFor()
+  assert.equal(await title.inputValue(), 'Half a tho')
+  await page.screenshot({ path: `${OUT}/207-form-asks.png` })
+  await ask.getByRole('button', { name: 'Discard' }).click()
+  await title.waitFor({ state: 'detached' })
+  // Nothing typed, or typed and taken out again: it closes at once.
+  await page.getByRole('button', { name: 'Add task' }).first().click()
+  await moreOptions() // showing more of the form isn't a change
+  await title.fill('x')
+  await title.fill('')
+  await page.keyboard.press('Escape')
+  await title.waitFor({ state: 'detached' })
 })
 
 await step('No errors in the browser console', async () => {

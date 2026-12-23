@@ -930,6 +930,7 @@ export default function App() {
                   onUpdateSettings={planner.updateSettings}
                   backup={driveBackup}
                   onClearOld={planner.clearSheetCopies}
+                  onBeforeCopy={() => planner.keepCopyBefore('Copy from spreadsheet')}
                 />
               }
               driveBackupRows={(onRestore) => <DriveBackupRows settings={data.settings} backup={driveBackup} onUpdateSettings={planner.updateSettings} onRestore={onRestore} />}
@@ -985,7 +986,11 @@ export default function App() {
         {toDelete && (
           <ConfirmDialog
             title="Delete task?"
-            message={`"${toDelete.title}" will be permanently deleted.`}
+            message={
+              toDelete.repeat && !toDelete.completed
+                ? `"${toDelete.title}" repeats. Deleting it also stops all the times after this one. To skip only this one, change its date instead.`
+                : `"${toDelete.title}" will be permanently deleted.`
+            }
             onCancel={() => setToDelete(null)}
             onConfirm={() => {
               planner.deleteTask(toDelete.id)

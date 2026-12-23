@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  SCHEMA_VERSION,
   IMPORT_COPY_KEY,
   STORAGE_KEY,
   emptyData,
@@ -148,7 +149,7 @@ describe("what the removed Learning section saved", () => {
     expect("learning" in normalizeData({ version: 35, tasks: [] })).toBe(false);
     expect("learning" in normalizeData({ version: 35, tasks: [], learning: "nope" })).toBe(false);
     expect("learning" in normalizeData({ version: 35, tasks: [], learning: null })).toBe(false);
-    expect(normalizeData(emptyData()).version).toBe(35);
+    expect(normalizeData(emptyData()).version).toBe(SCHEMA_VERSION);
   });
 });
 

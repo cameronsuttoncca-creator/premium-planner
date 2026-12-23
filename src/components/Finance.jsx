@@ -5,7 +5,7 @@
 // Debt Payoff Planner, Savings Tracker, Financial Goals and Investment Tracker tabs, read-only.
 
 import SheetReconnect from './SheetReconnect'
-import { useState } from 'react'
+import { createContext, useContext, useState } from 'react'
 import { daysBetween, formatLongDate, timeAgo, todayKey } from '../lib/dates'
 import { formatMoney } from '../lib/money'
 import { withRewards } from '../lib/moneyTabs'
@@ -73,6 +73,7 @@ export function FinanceView({ budget, sheets, now, onOpenBudget, accountActions 
   )
 
   return (
+    <AppMode.Provider value={sheets.appMode}>
     <div className={`view finance-view bl-view of-view ${narrow ? '' : 'is-wide is-desk'}`}>
       {page === 'networth' && !narrow ? (
         <NetWorthHead accounts={accounts} netWorth={budget.netWorth} budget={budget} today={today} accountActions={accountActions} updated={updated} refresh={refresh} />
@@ -169,13 +170,16 @@ export function FinanceView({ budget, sheets, now, onOpenBudget, accountActions 
         />
       )}
     </div>
+    </AppMode.Provider>
   )
 }
 
+const AppMode = createContext(false)
 function Missing({ what }) {
+  const appMode = useContext(AppMode)
   return (
     <p className="card-text muted" data-testid="finance-missing">
-      No {what} numbers yet. They show here once the tab has been read from your spreadsheet.
+      No {what} numbers yet. {appMode ? 'They show here once you add them in the app.' : 'They show here once the tab has been read from your spreadsheet.'}
     </p>
   )
 }
@@ -1179,7 +1183,7 @@ function SavingsGoalsPage({ savings, goals, actions, today, accounts, updated, r
                             <span className="sg-name">{g.name}</span>
                           )}
                         </th>
-                        <td className="sg-muted">{g.account || (g.manual ? 'by hand' : 'no account linked')}</td>
+                        <td className="sg-muted">{g.account || (g.manual ? 'by hand' : 'no account linked')}{g.sharedWith?.length > 0 && <span className="goal-shared"> · shared with {g.sharedWith.join(', ')}</span>}</td>
                         <td>
                           {g.pct != null && (
                             <span className={`sg-bar is-${g.state}`} role="progressbar" aria-valuenow={g.pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${g.name} progress`}>
@@ -1272,7 +1276,7 @@ function GoalCard({ g, onEdit, onAddMoney }) {
       ) : (
         <b className="of-goal-name">{g.name}</b>
       )}
-      <span className="of-goal-acct bl-muted">{g.account || 'No account linked'}</span>
+      <span className="of-goal-acct bl-muted">{g.account || 'No account linked'}{g.sharedWith?.length > 0 && ` · shared with ${g.sharedWith.join(', ')}`}</span>
       <p className="of-goal-amt">
         <span className="of-goal-saved">{whole(g.current ?? 0)}</span>
         <span className="bl-muted">of {whole(g.target)}</span>

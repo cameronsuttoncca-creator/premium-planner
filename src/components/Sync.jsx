@@ -83,6 +83,8 @@ export function SyncCard({ sync, now }) {
               <span className="sync-merged" data-testid="sync-merged">
                 {' · '}Combined changes from your other device
                 {sync.lastMerge.clashes > 0 && ` (${sync.lastMerge.clashes} edited on both: the newer edit was kept)`}.
+                {sync.lastMerge.dropped?.length > 0 && ` Deleted on one device though changed on the other: ${sync.lastMerge.dropped.join(', ')}.`}
+                {(sync.lastMerge.clashes > 0 || sync.lastMerge.dropped?.length > 0) && ' If that’s wrong, Backups has a copy from just before.'}
               </span>
             )}
           </>

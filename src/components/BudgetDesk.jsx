@@ -267,7 +267,8 @@ function billLine(row) {
 }
 
 function dueLine(row) {
-  if (row.paid) return row.paidOn ? `Paid ${shortDate(row.paidOn)}` : 'Paid'
+  const over = row.over > 0 ? ` · ${money(row.over, true)} over plan` : ''
+  if (row.paid) return `${row.paidOn ? `Paid ${shortDate(row.paidOn)}` : 'Paid'}${over}`
   const open = row.bills.filter((b) => !b.paid)
   if (!open.length) return 'Not paid yet'
   if (open.length === 1) return dayLabel(open[0].date)

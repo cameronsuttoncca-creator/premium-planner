@@ -5,7 +5,7 @@
 // Money out is a negative amount, money in positive (the same as the spreadsheet's transactions).
 
 import { makeId } from './tasks'
-import { parseCsv, parseDate, TYPES } from './budget'
+import { parseCsv, parseDate, rowText, SKIPPED_SHOWN, TYPES } from './budget'
 import { parseSignedAmount } from './money'
 import { toDateKey } from './dates'
 
@@ -74,6 +74,19 @@ export function makeTransaction(fields, origin = 'manual') {
   }
 }
 
+/** Step 207: a spreadsheet row changed here is marked, so the next read of the spreadsheet leaves it alone. */
+function markEdited(before, after) {
+  const old = new Map(before.transactions.map((t) => [t.id, t]))
+  return {
+    ...after,
+    transactions: after.transactions.map((t) => {
+      if (t.origin !== 'sheet' || old.get(t.id) === t) return t
+      // The other half of a move made from it isn't in the spreadsheet: it belongs to the app.
+      return old.has(t.id) ? { ...t, edited: true } : { ...t, origin: 'manual' }
+    }),
+  }
+}
+
 /** Step 180: changing a transaction keeps what links it to a bank file or a bill payment. */
 function keepLinks(before, after) {
   const old = new Map(before.transactions.filter((t) => t.bankText || t.billPayment).map((t) => [t.id, t]))
@@ -139,7 +152,7 @@ export function addTransaction(budget, fields) {
 }
 
 /** Change one transaction (it keeps its id and where it came from). A linked move changes both rows. */
-export const editTransaction = (budget, id, fields) => keepLinks(budget, changeTransaction(budget, id, fields))
+export const editTransaction = (budget, id, fields) => keepLinks(budget, markEdited(budget, changeTransaction(budget, id, fields)))
 
 function changeTransaction(budget, id, fields) {
   const t = budget.transactions.find((x) => x.id === id)
@@ -176,7 +189,11 @@ function changeTransaction(budget, id, fields) {
 /** Delete a transaction (both rows of a linked move). */
 export function deleteTransaction(budget, id) {
   const t = budget.transactions.find((x) => x.id === id)
-  return { ...budget, transactions: budget.transactions.filter((x) => x.id !== id && !(t?.pairId && x.pairId === t.pairId)) }
+  const goes = (x) => x.id === id || Boolean(t?.pairId && x.pairId === t.pairId)
+  const next = { ...budget, transactions: budget.transactions.filter((x) => !goes(x)) }
+  // Step 207: a spreadsheet row stays deleted when the spreadsheet is read again.
+  const rows = budget.transactions.filter((x) => goes(x) && x.id.startsWith('sheet-')).map((x) => x.id)
+  return rows.length ? { ...next, sheetDeleted: [...(budget.sheetDeleted ?? []), ...rows] } : next
 }
 
 // ---------- Guessing categories ----------
@@ -313,6 +330,7 @@ export function guessBankColumns(rows) {
 export function readBankRows(rows, headerAt, map, { account = '', flip = false } = {}) {
   const transactions = []
   let skipped = 0
+  const skippedRows = []
   for (const r of rows.slice(headerAt + 1)) {
     if (r.every((c) => !String(c ?? '').trim())) continue
     const date = parseDate(r[map.date])
@@ -325,6 +343,7 @@ export function readBankRows(rows, headerAt, map, { account = '', flip = false }
     }
     if (!date || !Number.isFinite(amount) || amount === 0) {
       skipped++
+      if (skippedRows.length < SKIPPED_SHOWN) skippedRows.push(rowText(r))
       continue
     }
     transactions.push({
@@ -337,7 +356,7 @@ export function readBankRows(rows, headerAt, map, { account = '', flip = false }
       notes: '',
     })
   }
-  return { transactions, skipped }
+  return { transactions, skipped, skippedRows }
 }
 
 /** Parse CSV text into rows (re-exported for the import screen). */

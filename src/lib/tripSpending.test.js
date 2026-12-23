@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dismissKey, linkKey, moveKey, normalizeTripSpending, tripOf, tripSpent, tripSuggestions, txKey } from './tripSpending'
+import { dismissKey, followKeys, linkKey, normalizeTripSpending, tripOf, tripSpent, tripSuggestions, txKey } from './tripSpending'
 import { normalizeTrip, tripCostBar, tripMoney } from './travel'
 
 const tx = (id, date, amount, description, extra = {}) => ({ id, date, amount, description, type: 'expense', category: '', account: '', ...extra })
@@ -53,7 +53,7 @@ describe('trip spending (Step 129)', () => {
   it('follows a changed transaction to its new key', () => {
     let trips = linkKey([trip('t1')], txKey(list[0]), 't1')
     const changed = { ...list[0], amount: -45 }
-    trips = moveKey(trips, txKey(list[0]), txKey(changed))
+    trips = followKeys(trips, list, [changed, ...list.slice(1)])
     expect(tripOf(trips, changed).id).toBe('t1')
   })
 

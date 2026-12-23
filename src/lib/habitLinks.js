@@ -10,6 +10,8 @@
 //
 // The amount follows the habit's unit: "miles" counts miles run, anything else counts 1 per day.
 
+import { todayKey } from "./dates";
+
 export const HABIT_LINKS = [
   { id: "workout", label: "Workout or run (Health)", short: "workouts" },
   { id: "reading", label: "Reading (Books)", short: "Books" },
@@ -59,11 +61,13 @@ export function linkedAmounts(link, unit, data) {
  * The habits as shown: for a linked habit, `log` is what you ticked by hand plus what the link
  * logged. `manualLog` and `autoLog` keep the two parts apart. Saved data is never changed.
  */
-export function withLinkedLogs(habits, data) {
+export function withLinkedLogs(habits, data, today = todayKey()) {
   return habits.map((h) => {
     if (!h.link) return h;
     const autoLog = linkedAmounts(h.link, h.unit, data);
     const log = { ...h.log };
+    // Step 207: something dated ahead doesn't count until its day comes.
+    for (const day of Object.keys(autoLog)) if (day > today) delete autoLog[day];
     for (const [day, n] of Object.entries(autoLog))
       log[day] = round((log[day] ?? 0) + n);
     return { ...h, log, manualLog: h.log, autoLog };

@@ -57,15 +57,24 @@ export function createRoutine(fields, now = new Date()) {
 }
 
 /** Save edits: name, time of day, days and steps. Ticks for today stay as they are. */
-export function editRoutine(routine, fields) {
+export function editRoutine(routine, fields, today = todayKey()) {
+  const steps = cleanSteps(fields.steps)
+  const was = routine.stepsBefore ?? []
+  const ids = (list) => list.map((s) => s.id).sort().join()
+  // Step 207: past days keep the steps they had. Changed twice in one day: the first change already kept them.
+  const changed = ids(steps) !== ids(routine.steps) && was.at(-1)?.before !== today && todayKey(new Date(routine.createdAt)) < today
   return {
     ...routine,
     name: fields.name.trim().slice(0, MAX_ROUTINE_NAME),
     timeOfDay: validTime(fields.timeOfDay) ? fields.timeOfDay : routine.timeOfDay,
     days: cleanDays(fields.days),
-    steps: cleanSteps(fields.steps),
+    steps,
+    ...(changed ? { stepsBefore: [...was, { before: today, steps: routine.steps }].slice(-30) } : {}),
   }
 }
+
+/** The steps a routine had on a day. */
+export const stepsOn = (routine, key) => routine.stepsBefore?.find((w) => key < w.before)?.steps ?? routine.steps
 
 /** Check one routine read from storage or a backup. Returns a clean routine or null. */
 export function normalizeRoutine(raw) {
@@ -80,6 +89,9 @@ export function normalizeRoutine(raw) {
       }
     }
   }
+  const stepsBefore = (Array.isArray(raw.stepsBefore) ? raw.stepsBefore : [])
+    .filter((w) => w && isValidDateKey(w.before) && Array.isArray(w.steps))
+    .map((w) => ({ before: w.before, steps: cleanSteps(w.steps) }))
   return {
     id: raw.id,
     name: raw.name.trim().slice(0, MAX_ROUTINE_NAME),
@@ -88,6 +100,7 @@ export function normalizeRoutine(raw) {
     steps: cleanSteps(raw.steps),
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
     checks,
+    ...(stepsBefore.length ? { stepsBefore } : {}),
   }
 }
 
@@ -111,7 +124,7 @@ export function describeDays(days) {
 
 /** Tick or untick one step on one day. */
 export function toggleRoutineStep(routine, key, stepId) {
-  if (!routine.steps.some((s) => s.id === stepId)) return routine
+  if (!stepsOn(routine, key).some((s) => s.id === stepId)) return routine
   const current = routine.checks[key] ?? []
   const next = current.includes(stepId) ? current.filter((x) => x !== stepId) : [...current, stepId]
   const checks = { ...routine.checks }
@@ -120,11 +133,12 @@ export function toggleRoutineStep(routine, key, stepId) {
   return { ...routine, checks }
 }
 
-/** Steps done on a day (only counting the routine's current steps). */
+/** Steps done on a day, of the steps the routine had then. */
 export function dayProgress(routine, key) {
   const ticked = new Set(routine.checks[key] ?? [])
-  const done = routine.steps.filter((s) => ticked.has(s.id)).length
-  return { done, total: routine.steps.length, complete: routine.steps.length > 0 && done === routine.steps.length }
+  const steps = stepsOn(routine, key)
+  const done = steps.filter((s) => ticked.has(s.id)).length
+  return { done, total: steps.length, complete: steps.length > 0 && done === steps.length }
 }
 
 /**

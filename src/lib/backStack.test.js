@@ -16,9 +16,11 @@ function pretend(steps = [null], index = steps.length - 1) {
       },
       pushState(state) {
         steps.splice(++index, Infinity, state)
+        if (steps.length > 50) index -= steps.splice(0, steps.length - 50).length // like a real browser
       },
       go(n) {
         setTimeout(() => {
+          if (index + n < 0 && n < -1) return // further than it remembers: nothing happens
           if (index + n < 0) return void (win.left = true)
           index = Math.min(steps.length - 1, index + n)
           onPop()
@@ -67,6 +69,33 @@ describe('the Back button', () => {
     expect(win.left).toBe(false)
     back()
     expect(win.left).toBe(true)
+  })
+
+  it('keeps working after more places than a browser remembers, and after a reload then (Step 207)', () => {
+    const { win, log, open, back } = setup()
+    for (let i = 1; i <= 70; i++) {
+      open(`page ${i}`, true)
+      settle()
+    }
+    back()
+    back()
+    expect(log).toEqual(['page 70', 'page 69'])
+    for (let i = 0; i < 68; i++) back()
+    expect(log).toHaveLength(70)
+    expect(win.left).toBe(false)
+    back()
+    expect(win.left).toBe(true)
+
+    const again = setup()
+    for (let i = 1; i <= 70; i++) {
+      again.open(`page ${i}`, true)
+      settle()
+    }
+    const fresh = setup(again.win) // the page was reloaded
+    fresh.open('form')
+    settle()
+    fresh.back()
+    expect(fresh.log).toEqual(['form'])
   })
 
   it('closing something yourself takes its step off again', () => {

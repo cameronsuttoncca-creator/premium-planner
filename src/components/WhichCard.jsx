@@ -629,7 +629,7 @@ function RatesEditor({ names, budgetCategories = [], onMatch, start, saved, toda
         )}
         {onShowRotating && (
           <label className="which-show-rotating" data-testid="which-show-rotating">
-            <input type="checkbox" checked={showRotating} onChange={(e) => onShowRotating(e.target.checked)} />
+            <input type="checkbox" data-saves-now checked={showRotating} onChange={(e) => onShowRotating(e.target.checked)} />
             Show 5% rotating categories (cards like Discover it that change categories each quarter)
           </label>
         )}

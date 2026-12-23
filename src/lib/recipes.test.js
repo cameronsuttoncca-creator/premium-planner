@@ -100,8 +100,8 @@ describe('grocery list', () => {
   })
   it('adds recipes, skipping headings and merging the same item', () => {
     const { grocery, added } = addToGrocery([], [omelet, chicken])
-    expect(added).toBe(6) // 1 tbsp butter appears in both recipes
-    expect(grocery.find((g) => g.text === '1 tbsp butter').from).toEqual(['Herb Omelet', 'Lemon Pepper Chicken'])
+    expect(added).toBe(6) // 1 tbsp butter appears in both recipes, so the list has 2
+    expect(grocery.find((g) => g.text === '2 tbsp butter').from).toEqual(['Herb Omelet', 'Lemon Pepper Chicken'])
     expect(grocery.some((g) => g.text.startsWith('For the'))).toBe(false)
     const again = addToGrocery(grocery, [chicken])
     expect(again.added).toBe(0)

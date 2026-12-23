@@ -3,7 +3,7 @@
 // come back to it, and when the internet comes back. Rules are in lib/sync.js.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { parseBackupText, toBackupText } from '../lib/storage'
+import { keepMergeCopy, parseBackupText, toBackupText } from '../lib/storage'
 import { bigStore } from '../lib/bigStore'
 import { mergeData } from '../lib/syncMerge'
 import { todayKey } from '../lib/dates'
@@ -160,8 +160,9 @@ export function useSync(data, replaceAll, google, keepSignIn = false, unsure = f
         // Both devices changed things: combine them item by item, then share the result.
         const merged = mergeData(base, local, remoteData)
         await upload(merged.data, nextStamp(s, stamp))
+        if (merged.clashes || merged.dropped.length) keepMergeCopy(local)
         replaceAll(merged.data, local)
-        setLastMerge({ at: new Date().toISOString(), clashes: merged.clashes, deleted: merged.deleted })
+        setLastMerge({ at: new Date().toISOString(), clashes: merged.clashes, deleted: merged.deleted, dropped: merged.dropped })
       } else if (action === 'first' || action === 'conflict') {
         setChoice({ kind: action, remoteData, remote, stamp })
         setChoiceOpen(true)

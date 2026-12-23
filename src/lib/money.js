@@ -38,7 +38,15 @@ export function parseSignedAmount(text) {
     sign = -1
     s = s.slice(1, -1)
   }
-  s = s.replace(/[$,\s]/g, '')
+  // Step 207: other ways banks write amounts: "12.50-", "12.50 CR", "12.50 DR" and "1.234,56".
+  const end = s.match(/\s*(-|CR|DR)$/i)
+  if (end && s.length > end[0].length) {
+    s = s.slice(0, -end[0].length)
+    if (end[1].toUpperCase() !== 'CR') sign = -sign
+  }
+  s = s.replace(/[$€£\s]/g, '')
+  if (/^[-+]?(\d{1,3}(\.\d{3})+|\d+),\d{2}$/.test(s)) s = s.replace(/\./g, '').replace(',', '.')
+  s = s.replace(/,/g, '')
   if (s.startsWith('-')) {
     sign = -sign
     s = s.slice(1)

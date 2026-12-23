@@ -9,9 +9,40 @@ const TRAVEL_WORDS =
   /travel|flight|airline|air fare|airfare|hotel|lodging|vacation|trip|rental car|car rental|airbnb|cruise|resort/i;
 const BEFORE_DAYS = 60;
 
-/** The key a trip remembers a transaction by. */
-export const txKey = (t) =>
+const plainKey = (t) =>
   `${t.date}|${Math.round(Math.abs(t.amount) * 100)}|${placeKey(t.description)}`;
+const baseKey = (t) => `${plainKey(t)}${isMoneyBack(t) ? "|back" : ""}`;
+
+/**
+ * Every transaction's key: Map(id → key). Step 207: money back has its own key, not the purchase's,
+ * and the second of two that look the same (two train tickets) is "…#2".
+ */
+function keysOf(transactions) {
+  const seen = new Map();
+  return new Map(
+    transactions.map((t) => {
+      const k = baseKey(t);
+      const n = (seen.get(k) ?? 0) + 1;
+      seen.set(k, n);
+      return [t.id, n > 1 ? `${k}#${n}` : k];
+    }),
+  );
+}
+
+/** The key a trip remembers a transaction by. */
+export const txKey = (t, transactions = []) =>
+  keysOf(transactions).get(t.id) ?? baseKey(t);
+
+/** Is it in this list of keys? Money back linked before Step 207 went by the purchase's key. */
+function reader(transactions) {
+  const keys = keysOf(transactions);
+  const bought = new Set(
+    transactions.filter((t) => !isMoneyBack(t)).map(plainKey),
+  );
+  return (t, list) =>
+    list.has(keys.get(t.id) ?? baseKey(t)) ||
+    (isMoneyBack(t) && !bought.has(plainKey(t)) && list.has(plainKey(t)));
+}
 
 const keyList = (v) =>
   Array.isArray(v)
@@ -47,8 +78,9 @@ const addDays = (key, n) => {
 export function tripSpent(trip, transactions) {
   const linked = new Set(normalizeTripSpending(trip.spending).linked);
   if (!linked.size) return { items: [], spent: 0 };
+  const isIn = reader(transactions);
   const items = transactions
-    .filter((t) => isSpending(t) && linked.has(txKey(t)))
+    .filter((t) => isSpending(t) && isIn(t, linked))
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
   return { items, spent: cents(items.reduce((n, t) => n + spentBy(t), 0)) };
 }
@@ -67,9 +99,10 @@ export function tripSuggestions(trip, transactions, trips = []) {
   for (const t of trips)
     for (const k of normalizeTripSpending(t.spending).linked) taken.add(k);
   for (const k of own.linked) taken.add(k);
+  const isIn = reader(transactions);
   return transactions
     .filter((t) => {
-      if (!isSpending(t) || !t.date || taken.has(txKey(t))) return false;
+      if (!isSpending(t) || !t.date || isIn(t, taken)) return false;
       if (t.date >= trip.startDate && t.date <= end) return true;
       return (
         t.date >= early &&
@@ -81,11 +114,11 @@ export function tripSuggestions(trip, transactions, trips = []) {
 }
 
 /** The trip a transaction is linked to, or null. */
-export function tripOf(trips, t) {
-  const k = txKey(t);
+export function tripOf(trips, t, transactions = []) {
+  const isIn = reader(transactions);
   return (
     trips.find((trip) =>
-      normalizeTripSpending(trip.spending).linked.includes(k),
+      isIn(t, new Set(normalizeTripSpending(trip.spending).linked)),
     ) ?? null
   );
 }
@@ -125,21 +158,26 @@ export function dismissKey(trips, key, tripId) {
   });
 }
 
-/** When a transaction changes, a trip linked to its old key follows it to the new one. */
-export function moveKey(trips, oldKey, newKey) {
-  if (oldKey === newKey) return trips;
+/** After a transaction is changed or deleted, the trips' links stay on the same transactions. */
+export function followKeys(trips, before, after) {
+  const now = keysOf(after);
+  const moved = new Map();
+  for (const [id, k] of keysOf(before))
+    if (now.has(id) && now.get(id) !== k) moved.set(k, now.get(id));
+  if (!moved.size) return trips;
+  const follow = (list) => [
+    ...new Set(
+      list.flatMap((k) =>
+        moved.has(k) ? [moved.get(k)] : [k],
+      ),
+    ),
+  ];
   return trips.map((trip) => {
     const s = normalizeTripSpending(trip.spending);
-    if (!s.linked.includes(oldKey)) return trip;
+    if (![...s.linked, ...s.dismissed].some((k) => moved.has(k))) return trip;
     return {
       ...trip,
-      spending: {
-        ...s,
-        linked: [
-          ...s.linked.filter((k) => k !== oldKey && k !== newKey),
-          newKey,
-        ],
-      },
+      spending: { linked: follow(s.linked), dismissed: follow(s.dismissed) },
     };
   });
 }

@@ -3,6 +3,7 @@
 // Also the import pop-ups and the small Budget card on the Dashboard.
 
 import SheetReconnect from './SheetReconnect'
+import { SkippedRows } from './SkippedRows'
 import { useRef, useState } from 'react'
 import { fromDateKey, timeAgo, todayKey } from '../lib/dates'
 import {
@@ -266,6 +267,7 @@ function TransactionsImportDialog({ result, current, onCancel, onConfirm, title 
           </li>
         )}
       </ul>
+      <SkippedRows rows={result.skippedRows} />
       <p className="modal-message">
         {current > 0
           ? `This replaces the ${current.toLocaleString()} transactions from your last import. Your plans and categories don't change.`

@@ -13,7 +13,7 @@ import { normalizeStoreRules } from './storeRules'
 import { normalizeAmount, parseSignedAmount } from './money'
 
 export { parseSignedAmount }
-import { isValidDateKey } from './dates'
+import { daysBetween, isValidDateKey } from './dates'
 import { sheetIds } from './doubles'
 import { makeId } from './tasks'
 import { normalizeDebt, normalizeGoals, normalizeInvestments, normalizeNetWorth, normalizeReport, normalizeSavings } from './finance'
@@ -106,6 +106,8 @@ function normalizeTransaction(t) {
     ...(typeof t.bankText === 'string' && t.bankText ? { bankText: t.bankText.slice(0, 120) } : {}),
     ...(t.bankText && isValidDateKey(t.bankDate) && t.bankDate !== t.date ? { bankDate: t.bankDate } : {}),
     ...(typeof t.billPayment === 'string' && t.billPayment ? { billPayment: t.billPayment } : {}),
+    // Step 207: a spreadsheet row you changed in the app: reading the spreadsheet again leaves it alone.
+    ...(t.edited === true && (t.origin ?? 'sheet') === 'sheet' ? { edited: true } : {}),
   }
 }
 
@@ -151,10 +153,13 @@ export function normalizeBudget(raw) {
       if (ids.has(id) && clean != null) plans[month][id] = clean
     }
   }
+  const sheetDeleted = [...new Set((Array.isArray(raw.sheetDeleted) ? raw.sheetDeleted : []).filter((x) => typeof x === 'string' && x))].slice(-2000)
   return {
     categories: Array.isArray(raw.categories) ? categories : defaultBudgetCategories(),
     plans,
     transactions: (Array.isArray(raw.transactions) ? raw.transactions : []).map(normalizeTransaction).filter(Boolean),
+    // Step 207: spreadsheet rows you deleted in the app, so the next read doesn't bring them back.
+    ...(sheetDeleted.length ? { sheetDeleted } : {}),
     importedAt: typeof raw.importedAt === 'string' ? raw.importedAt : null,
     bankMaps: normalizeBankMaps(raw.bankMaps),
     // Step 127: store rules ("Kroger → Groceries, Card A"), see lib/storeRules.js.
@@ -464,12 +469,18 @@ export function parseCsv(text) {
 
 /** "12/02/2026" or "2026-12-02" → "2026-12-02"; null if not a date. */
 export function parseDate(text) {
-  const s = String(text ?? '').trim()
+  // Step 207: a time after the date is ignored.
+  const s = String(text ?? '').trim().replace(/[T ]\d{1,2}:\d{2}.*$/i, '')
+  const monthNo = (name) => 1 + ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'].indexOf(name.slice(0, 3).toLowerCase())
   let y, m, d
-  let match = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/)
-  if (match) [, m, d, y] = match
-  else if ((match = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) [, y, m, d] = match
+  let match = s.match(/^(\d{1,2})([/-])(\d{1,2})\2(\d{4}|\d{2})$/)
+  if (match) [, m, , d, y] = match
+  else if ((match = s.match(/^(\d{4})([/-])(\d{1,2})\2(\d{1,2})$/))) [, y, , m, d] = match
+  else if ((match = s.match(/^([a-z]{3,9})\.? (\d{1,2}),? (\d{4})$/i))) [, m, d, y] = match
+  else if ((match = s.match(/^(\d{1,2})[ -]([a-z]{3,9})\.?,?[ -](\d{4}|\d{2})$/i))) [, d, m, y] = match
   else return null
+  if (y.length === 2) y = `20${y}`
+  if (/[a-z]/i.test(m)) m = monthNo(m)
   const key = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
   return isValidDateKey(key) ? key : null
 }
@@ -484,6 +495,10 @@ export function parseDate(text) {
 export function parseTransactionsCsv(text) {
   return parseTransactionRows(parseCsv(String(text ?? '')), 'csv')
 }
+
+/** How many of the rows that couldn't be read are shown, and one of them as a line of text (Step 207). */
+export const SKIPPED_SHOWN = 20
+export const rowText = (r) => r.map((c) => String(c ?? '').trim()).filter(Boolean).join(' · ').slice(0, 160)
 
 /**
  * Read transactions from rows of cells (a CSV file, or the Transactions tab read
@@ -521,6 +536,7 @@ export function parseTransactionRows(rows, source = 'csv') {
 
   const transactions = []
   let skipped = 0
+  const skippedRows = []
   for (const r of body) {
     if (r.every((c) => !String(c).trim())) continue
     const date = parseDate(r[col('date')])
@@ -528,6 +544,7 @@ export function parseTransactionRows(rows, source = 'csv') {
     const type = norm(r[typeCol])
     if (!date || !Number.isFinite(amount) || !TYPES.includes(type)) {
       skipped++
+      if (skippedRows.length < SKIPPED_SHOWN) skippedRows.push(rowText(r))
       continue
     }
     transactions.push({
@@ -542,7 +559,7 @@ export function parseTransactionRows(rows, source = 'csv') {
   }
   if (transactions.length === 0) return { error: `No transactions were found in ${source === 'sheet' ? 'the Transactions tab' : 'this file'}.` }
   const dates = transactions.map((t) => t.date).sort()
-  return { transactions, skipped, from: dates[0], to: dates[dates.length - 1] }
+  return { transactions, skipped, skippedRows, from: dates[0], to: dates[dates.length - 1] }
 }
 
 /**
@@ -550,10 +567,50 @@ export function parseTransactionRows(rows, source = 'csv') {
  * app (typed, from a bank file or from a paid bill) are kept.
  */
 export function replaceTransactions(budget, transactions, now = new Date()) {
-  const kept = budget.transactions.filter((t) => t.origin && t.origin !== 'sheet')
+  const kept = budget.transactions.filter(inApp)
+  return { ...budget, transactions: [...sheetRows(budget, transactions), ...kept], importedAt: now.toISOString() }
+}
+const inApp = (t) => Boolean(t.origin) && t.origin !== 'sheet'
+
+/**
+ * The rows just read from the spreadsheet, as the app keeps them. Step 207: one you changed in the app
+ * stays changed and one you deleted stays out, and what you added in the app isn't added a second time.
+ * If the row itself changes in the spreadsheet, it counts as a new row.
+ */
+function sheetRows(budget, rows) {
+  const deleted = new Set(budget.sheetDeleted ?? [])
+  const had = new Map(budget.transactions.filter((t) => !inApp(t)).map((t) => [t.id, t]))
   // Step 186: the same row gets the same id on every device, so syncing can't double the list.
-  const read = withNewNames(sheetIds(transactions), budget.categories).map((t) => ({ ...t, origin: 'sheet' }))
-  return { ...budget, transactions: [...read, ...kept], importedAt: now.toISOString() }
+  const read = withNewNames(sheetIds(rows), budget.categories)
+    .filter((t) => !deleted.has(t.id))
+    .map((t) => {
+      const old = had.get(t.id)
+      if (old?.edited) return old
+      const { bankText, bankDate, billPayment } = old ?? {}
+      return { ...t, origin: 'sheet', ...(bankText ? { bankText } : {}), ...(bankDate ? { bankDate } : {}), ...(billPayment ? { billPayment } : {}) }
+    })
+  const twins = alreadyInApp(read, budget.transactions.filter(inApp))
+  return twins.size ? read.filter((t) => !twins.has(t.id)) : read
+}
+
+const BILL_DAYS_APART = 5
+const words = (s) => new Set(String(s ?? '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !/^\d+$/.test(w)))
+/** Spreadsheet rows that are something you also added in the app (one for one): a bill you marked paid, or the same purchase on the same day. */
+function alreadyInApp(read, own) {
+  const out = new Set()
+  if (!own.length) return out
+  const byAmount = new Map()
+  for (const t of read) byAmount.set(t.amount, [...(byAmount.get(t.amount) ?? []), t])
+  for (const mine of own) {
+    const days = mine.origin === 'bill' ? BILL_DAYS_APART : 0
+    const mineWords = [...words(mine.description), ...words(mine.bankText)]
+    const apart = (t) => Math.abs(daysBetween(t.date, mine.date))
+    const match = (byAmount.get(mine.amount) ?? [])
+      .filter((t) => !out.has(t.id) && !t.billPayment && (t.type === 'transfer') === (mine.type === 'transfer') && apart(t) <= days && mineWords.some((w) => words(t.description).has(w)))
+      .sort((a, b) => apart(a) - apart(b))[0]
+    if (match) out.add(match.id)
+  }
+  return out
 }
 
 // ---------- The live Google Sheets connection ----------
@@ -569,12 +626,11 @@ export function parseSheetLink(text) {
   return SHEET_ID.test(id) ? id : null
 }
 
-/** True if two transaction lists are exactly the same. */
 // Step 102: compares a fresh read with the spreadsheet's transactions already kept (ignoring their
 // ids, and the ones added in the app).
 const plainTx = ({ date, description, category, type, amount, account, notes }) => ({ date, description, category, type, amount, account, notes })
-export function sameTransactions(rows, current, categories = []) {
-  const read = withNewNames(rows, categories)
+export function sameTransactions(rows, current, categories = [], sheetDeleted = []) {
+  const read = sheetRows({ transactions: current, categories, sheetDeleted }, rows)
   const fromSheet = current.filter((t) => !t.origin || t.origin === 'sheet')
   return read.length === fromSheet.length && JSON.stringify(read.map(plainTx)) === JSON.stringify(fromSheet.map(plainTx))
 }
@@ -582,17 +638,30 @@ export function sameTransactions(rows, current, categories = []) {
 /** Link a spreadsheet and bring in its transactions. */
 export function connectSheet(budget, sheet, transactions, now = new Date()) {
   const link = { id: sheet.id, title: sheet.title ?? '' }
-  return { ...replaceTransactions(budget, transactions, now), sheet: link, lastSheet: link }
+  // Linking it afresh starts from the spreadsheet as it is: rows deleted in the app come back.
+  return { ...replaceTransactions({ ...budget, sheetDeleted: [] }, transactions, now), sheet: link, lastSheet: link }
 }
 
 /** Everything read from the spreadsheet's tabs other than Transactions. */
 export const FINANCE_FIELDS = ['debt', 'savings', 'goals', 'netWorth', 'investments', 'report', 'accounts', 'overview', 'income', 'expenses', 'annual', 'insights']
 
 /** New numbers from the spreadsheet's other tabs ({ debt, savings, goals, netWorth, investments, report }); missing ones are left as they were. */
-export function replaceFinance(budget, found) {
+export function replaceFinance(budget, found, { keepApp = false } = {}) {
   const next = { ...budget }
   for (const field of FINANCE_FIELDS) if (found[field]) next[field] = found[field]
   if (found.accounts?.list && budget.accounts?.list) next.accounts = { ...found.accounts, list: keepAccountIds(budget.accounts.list, found.accounts.list) }
+  if (!keepApp) return next
+  // Step 207: money is kept in the app, so copying again leaves the accounts and check-ins you added there.
+  if (found.accounts?.list && budget.accounts?.list) {
+    const ids = new Set(next.accounts.list.map((a) => a.id))
+    next.accounts = { ...next.accounts, list: [...next.accounts.list, ...budget.accounts.list.filter((a) => a.updatedOn && !ids.has(a.id))] }
+  }
+  const mine = (budget.netWorth?.history ?? []).filter((h) => h.checkIn)
+  if (found.netWorth && mine.length) {
+    const months = new Set(mine.map((h) => h.month))
+    const at = (h) => Date.parse(`1 ${h.month}`)
+    next.netWorth = { ...found.netWorth, history: [...(found.netWorth.history ?? []).filter((h) => !months.has(h.month)), ...mine].sort((a, b) => at(a) - at(b)) }
+  }
   return next
 }
 

@@ -30234,3 +30234,59 @@ label.check:hover {
     padding-block: 0;
   }
 }
+
+/* ---------- Step 207 ---------- */
+/* A pop-up covers the bar at the top too, so nothing behind it can be pressed. */
+.modal-backdrop {
+  z-index: 50;
+}
+.modal-ask {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text);
+}
+.modal-ask-buttons {
+  display: flex;
+  gap: 8px;
+}
+.skipped-rows {
+  margin: 0 0 14px;
+  font-size: max(13px, var(--min-text));
+}
+.skipped-rows summary {
+  cursor: pointer;
+  padding: 6px 0;
+}
+.skipped-rows ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  max-height: 160px;
+  overflow: auto;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* Gold and amber words dark enough to read on cream, and lighter gold on navy. */
+:root[data-look='wealth'] :is(.bd-eyebrow, .which-reminder) {
+  color: var(--gold-text);
+}
+:root[data-look='wealth'] .of-hero .bl-eyebrow {
+  color: #d2b27a;
+}
+:root[data-look='wealth'] .bl-pay {
+  background: var(--gold-text);
+}
+:root[data-look='wealth'] .bl-chip.is-soon {
+  color: #875209;
+}
