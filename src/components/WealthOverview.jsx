@@ -1,25 +1,23 @@
 // Step 155 (design OV1): the computer's Wealth overview, which replaces the Financial Dashboard and
-// Other Financials › Overview. It answers "where do I stand right now, and what needs me?":
-// a navy statement band (net worth, kept this month, left to spend, 12-month line), then Needs you,
-// Coming up, Cash flow, What you have and owe, and Savings goals. Every panel title links to the
+// Other Financials › Overview. It answers "where do I stand right now?":
+// a navy statement band (net worth, kept this month, left to spend, 12-month line), then Coming up,
+// Cash flow, Savings goals, and What you have and owe. Every panel title links to the
 // page where you act on it. The month and year look-back is on Report. The phone keeps FD1.
 
 import { formatLongDate, fromDateKey, todayKey } from '../lib/dates'
 import { formatMoney } from '../lib/money'
-import { cashFlow, comingUp, haveAndOwe, needsYou, overviewBand, overviewGoals } from '../lib/wealthOverview'
+import { cashFlow, comingUp, haveAndOwe, overviewBand, overviewGoals } from '../lib/wealthOverview'
 import { ArrowIcon, PlusIcon } from './Icons'
 
 const whole = (n) => formatMoney(n, { whole: true })
-const signedWhole = (n) => `${n < 0 ? '−' : '+'}${formatMoney(Math.abs(n), { whole: true })}`
 const signedMoney = (n) => `${n < 0 ? '−' : '+'}${formatMoney(Math.abs(n))}`
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
-function Panel({ title, link, view, onNavigate, className = '', testId, aside, children }) {
+function Panel({ title, link, view, onNavigate, className = '', testId, children }) {
   return (
     <section className={`wo-panel ${className}`} aria-label={title} data-testid={testId}>
       <header className="wo-panel-head">
         <h2>{title}</h2>
-        {aside}
         {link && (
           <button type="button" className="wo-link" onClick={() => onNavigate(view)} aria-label={`Open ${link}`}>
             {link} <ArrowIcon size={11} />
@@ -84,11 +82,10 @@ function CashFlow({ months }) {
   )
 }
 
-export function WealthOverview({ budget, bills = [], paychecks = null, now, balancesDue = null, onNavigate, onAddTransaction }) {
+export function WealthOverview({ budget, bills = [], paychecks = null, now, onNavigate, onAddTransaction }) {
   const today = todayKey(now)
   const monthName = MONTHS[Number(today.slice(5, 7)) - 1]
   const band = overviewBand(budget, today)
-  const needs = needsYou({ budget, bills, paychecks, today, balancesDue })
   const coming = comingUp({ bills, paychecks, today })
   const flow = cashFlow(budget, today)
   const have = haveAndOwe(budget?.accounts, budget?.goals)
@@ -192,30 +189,6 @@ export function WealthOverview({ budget, bills = [], paychecks = null, now, bala
       </section>
 
       <div className="wo-grid">
-        <Panel
-          title="Needs you"
-          testId="overview-needs"
-          onNavigate={onNavigate}
-          aside={needs.length > 0 && <span className="wo-count">{needs.length} thing{needs.length === 1 ? '' : 's'}</span>}
-        >
-          {needs.length === 0 ? (
-            <p className="wo-empty">Nothing needs you right now.</p>
-          ) : (
-            <ul className="wo-list">
-              {needs.map((n) => (
-                <li key={n.id} className={`wo-row wo-need is-${n.tone}`} data-testid="overview-need">
-                  <span className="wo-dot" aria-hidden="true" />
-                  <span className="wo-row-label">{n.label}</span>
-                  {n.value != null && <span className="wo-row-value">{n.value < 0 ? signedWhole(n.value) : formatMoney(n.value)}</span>}
-                  <button type="button" className="wo-act" onClick={() => onNavigate(n.view)}>
-                    {n.action} ›
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
-
         <Panel title="Coming up" link="Calendar" view="fincal" onNavigate={onNavigate} testId="overview-coming">
           {coming.length === 0 ? (
             <p className="wo-empty">No bills or paydays in the next 14 days.</p>
@@ -223,7 +196,7 @@ export function WealthOverview({ budget, bills = [], paychecks = null, now, bala
             <ul className="wo-list">
               {coming.map((c) => (
                 <li key={c.id} className="wo-row" data-testid="overview-coming-row">
-                  <span className="wo-row-date">{day(c.date)}</span>
+                  <span className={`wo-row-date ${c.late ? 'is-late' : ''}`}>{c.late ? 'Late' : day(c.date)}</span>
                   <button type="button" className="wo-row-label wo-row-button" onClick={() => onNavigate(c.kind === 'payday' ? 'paychecks' : 'bills')}>
                     {c.name}
                   </button>
@@ -236,22 +209,6 @@ export function WealthOverview({ budget, bills = [], paychecks = null, now, bala
 
         <Panel title="Cash flow" link="Report" view="report" onNavigate={onNavigate} testId="overview-cashflow">
           <CashFlow months={flow} />
-        </Panel>
-
-        <Panel title="What you have and owe" link="Accounts" view="finance:accounts" onNavigate={onNavigate} className="wo-span-2" testId="overview-have">
-          {have.length === 0 ? (
-            <p className="wo-empty">Your accounts and goals show here once they are in the app or your spreadsheet is linked.</p>
-          ) : (
-            <dl className="wo-strip">
-              {have.map((h) => (
-                <div key={h.id} data-testid="overview-have-item">
-                  <dt>{h.label}</dt>
-                  <dd className={h.owed ? 'is-owed' : ''}>{h.owed ? `−${whole(Math.abs(h.value))}` : whole(h.value)}</dd>
-                  <dd className="wo-strip-note">{h.note}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
         </Panel>
 
         <Panel title="Savings goals" link="Savings" view="finance:goals" onNavigate={onNavigate} testId="overview-goals">
@@ -271,6 +228,23 @@ export function WealthOverview({ budget, bills = [], paychecks = null, now, bala
             </ul>
           )}
         </Panel>
+
+        <Panel title="What you have and owe" link="Accounts" view="finance:accounts" onNavigate={onNavigate} className="wo-span-all" testId="overview-have">
+          {have.length === 0 ? (
+            <p className="wo-empty">Your accounts and goals show here once they are in the app or your spreadsheet is linked.</p>
+          ) : (
+            <dl className="wo-strip">
+              {have.map((h) => (
+                <div key={h.id} data-testid="overview-have-item">
+                  <dt>{h.label}</dt>
+                  <dd className={h.owed ? 'is-owed' : ''}>{h.owed ? `−${whole(Math.abs(h.value))}` : whole(h.value)}</dd>
+                  <dd className="wo-strip-note">{h.note}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </Panel>
+
       </div>
     </div>
   )

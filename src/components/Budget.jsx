@@ -22,8 +22,8 @@ import { ConfirmDialog, Modal } from './Modal'
 import { TransactionsList } from './Transactions'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { BudgetYear } from './BudgetYear'
-import { BudgetDesk } from './BudgetDesk'
-import { budgetHeadline, monthPosition } from '../lib/budgetDesk'
+import { BudgetDesk, FixedCosts, PlanStrip } from './BudgetDesk'
+import { budgetHeadline, fixedCosts, monthPosition } from '../lib/budgetDesk'
 import { PhoneBudgetMonth } from './MoneyPhone'
 
 /** The months in the computer's month picker: up to 3 ahead, back to the first month with transactions (at most 3 years). */
@@ -55,15 +55,6 @@ export function Stat({ label, value, tone, testId }) {
 export function StatusLabel({ status }) {
   if (!status) return <span className="budget-status is-none">—</span>
   return <span className={`budget-status is-${status}`}>{STATUS_LABELS[status]}</span>
-}
-
-export function Meter({ spent, planned, status }) {
-  const pct = planned ? Math.min(100, Math.max(0, (spent / planned) * 100)) : spent > 0 ? 100 : 0
-  return (
-    <span className={`budget-meter is-${status ?? 'none'}`} aria-hidden="true">
-      <span style={{ width: `${pct}%` }} />
-    </span>
-  )
 }
 
 /** The planned amount, typed straight into the table. Saved on Enter or when leaving the box. */
@@ -184,85 +175,65 @@ function AddCategory({ onAdd }) {
   )
 }
 
+/**
+ * One group of the plan while it is being edited: last month for reference, the planned amount to
+ * type, then what is spent and left, with a total underneath.
+ */
 function BudgetTable({ title, rows, month, onSetPlanned, onShowCategory, testId }) {
   const total = (key) => rows.reduce((cents, r) => cents + Math.round((r[key] ?? 0) * 100), 0) / 100
   return (
-    <section className="task-section" aria-label={title} data-testid={testId}>
-      <h2 className="section-title">
-        {title} <span className="section-count">{rows.length}</span>
+    <section className="bd-card" aria-label={title} data-testid={testId}>
+      <h2 className="bd-card-title">
+        {title} <small>{rows.length}</small>
       </h2>
-      <div className="bill-table-wrap">
-        <table className="bill-table budget-table">
+      <div className="mb-plan-wrap">
+        <table className="bd-ledger mb-plan-table">
           <thead>
             <tr>
               <th scope="col">Category</th>
               <th scope="col" className="num">
-                Planned
+                Last month
+              </th>
+              <th scope="col" className="num">
+                Plan
               </th>
               <th scope="col" className="num">
                 Spent
               </th>
               <th scope="col" className="num">
-                Remaining
+                Left
               </th>
-              <th scope="col" className="budget-progress-col">
-                <span className="visually-hidden">Progress</span>
+              <th scope="col">
+                <span className="visually-hidden">Status</span>
               </th>
-              <th scope="col" className="num">
-                Last month
-              </th>
-              <th scope="col">Status</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.id} data-testid="budget-row" data-status={r.status ?? 'none'}>
                 <th scope="row">
-                  {onShowCategory ? (
-                    <button type="button" className="text-button budget-cat-link" aria-describedby="budget-cat-link-hint" onClick={() => onShowCategory(r.name)}>
-                      {r.name}
-                    </button>
-                  ) : (
-                    r.name
-                  )}
+                  <button type="button" className="bd-plain" aria-describedby="budget-cat-link-hint" onClick={() => onShowCategory(String(r.id) === 'unbudgeted:' ? '' : r.name)}>
+                    {r.name}
+                  </button>
                 </th>
+                <td className="num muted">{money(r.lastMonth)}</td>
                 <td className="num">
-                  {onSetPlanned ? (
-                    <PlannedInput key={`${month}:${r.id}:${r.planned}`} row={r} onSave={(v) => onSetPlanned(r.id, v)} />
-                  ) : (
-                    '—'
-                  )}
+                  {onSetPlanned ? <PlannedInput key={`${month}:${r.id}:${r.planned}`} row={r} onSave={(v) => onSetPlanned(r.id, v)} /> : '—'}
                 </td>
                 <td className="num">{money(r.spent)}</td>
-                <td className={`num budget-left ${r.remaining < 0 ? 'is-negative' : ''}`}>
-                  {r.planned || r.spent ? formatMoney(r.remaining) : '—'}
-                  {/* Phone: the Status column is hidden, so screen readers hear it here instead. */}
-                  {r.status && <span className="budget-left-status">, {STATUS_LABELS[r.status]}</span>}
-                </td>
-                <td className="budget-progress-col">
-                  <span className="budget-progress">
-                    <Meter spent={r.spent} planned={r.planned} status={r.status} />
-                    <span className="budget-pct">{r.percent != null ? `${r.percent}%` : ''}</span>
-                  </span>
-                </td>
-                <td className="num muted">{money(r.lastMonth)}</td>
-                <td>
-                  <StatusLabel status={r.status} />
-                </td>
+                <td className={`num ${r.remaining < 0 ? 'is-bad' : ''}`}>{r.planned || r.spent ? formatMoney(r.remaining) : '—'}</td>
+                <td className="mb-plan-status">{r.status && r.status !== 'ok' && <span className={`bd-tag is-${r.status}`}>{STATUS_LABELS[r.status]}</span>}</td>
               </tr>
             ))}
           </tbody>
           <tfoot>
             <tr>
               <th scope="row">Total</th>
-              <td className="num">
-                <strong>{formatMoney(total('planned'))}</strong>
-              </td>
-              <td className="num">
-                <strong>{formatMoney(total('spent'))}</strong>
-              </td>
-              <td className="num">{formatMoney(total('remaining'))}</td>
-              <td colSpan={3} />
+              <td className="num muted">{formatMoney(total('lastMonth'))}</td>
+              <td className="num">{formatMoney(total('planned'))}</td>
+              <td className="num">{formatMoney(total('spent'))}</td>
+              <td className={`num ${total('remaining') < 0 ? 'is-bad' : ''}`}>{formatMoney(total('remaining'))}</td>
+              <td />
             </tr>
           </tfoot>
         </table>
@@ -497,6 +468,7 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCal
   // Computer (Step 52): a header row like the Dashboard's, with the month picker and links.
   const today = todayKey(now)
   const pos = monthPosition(month, today)
+  const planFixed = fixedCosts(m, bills, budget.transactions, today)
   const monthOptions = budgetMonthOptions(budget, thisMonth, month)
   const back = () => {
     setSpan('month')
@@ -530,12 +502,13 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCal
         <span data-testid="stat-remaining">{formatMoney(head.left, { whole: true })}</span> {pos.when === 'past' ? `left over in ${name}` : 'left to spend'}
       </>
     )
+  const editingPlan = span === 'month' && planMode
   const deskHeader = (
     <header className="bd-head">
       <div className="bd-head-text">
         <p className="bd-head-eyebrow">
           Wealth · Budget · {now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
-          {pos.when === 'current' ? ` · ${pos.daysLeft} ${pos.daysLeft === 1 ? 'day' : 'days'} left` : ''}
+          {editingPlan ? ' · Editing the plan' : pos.when === 'current' ? ` · ${pos.daysLeft} ${pos.daysLeft === 1 ? 'day' : 'days'} left` : ''}
         </p>
         <h1 data-testid="budget-headline">{headline}</h1>
       </div>
@@ -567,11 +540,17 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCal
             </button>
           </>
         ) : (
-          <button type="button" className="button button-ghost button-small" onClick={back}>
-            <ArrowIcon dir="left" size={14} /> Back to month
+          <button type="button" className={`button button-small ${editingPlan ? 'button-primary' : 'button-ghost'}`} onClick={back}>
+            {editingPlan ? (
+              'Done'
+            ) : (
+              <>
+                <ArrowIcon dir="left" size={14} /> Back to month
+              </>
+            )}
           </button>
         )}
-        {onAddTransaction && (
+        {onAddTransaction && !editingPlan && (
           <button type="button" className="button button-primary button-small" onClick={onAddTransaction}>
             <PlusIcon size={14} /> Transaction
           </button>
@@ -701,15 +680,9 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCal
       )}
       </div>
       )}
-      {!narrow && span === 'month' && planMode && (
-        <div className="bd-plan-bar">
-          <p className="field-hint">Type a planned amount next to each category. Each new month starts as a copy of the month before.</p>
-          <button type="button" className="button button-ghost button-small" onClick={() => setEditing(!editing)} aria-pressed={editing}>
-            <PencilIcon size={14} /> {editing ? 'Done editing' : 'Edit categories'}
-          </button>
-          <button type="button" className="button button-primary button-small" onClick={back}>
-            Done
-          </button>
+      {!narrow && editingPlan && (
+        <div className="bd is-ledger">
+          <PlanStrip budget={budget} bills={bills} month={month} today={today} />
         </div>
       )}
 
@@ -733,7 +706,6 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCal
           today={today}
           onSetPlanned={(id, value) => actions.setPlanned(month, id, value)}
           onShowCategory={showCategory}
-          onOpenCalendar={onOpenCalendar}
           onShowTransactions={() => {
             setTxFilters(NO_FILTERS)
             setSpan('transactions')
@@ -750,56 +722,70 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCal
           onShowCategory={showCategory}
         />
       ) : (
-      <>
-      {!hasPlans && (
-        <p className="field-hint">Type a planned amount next to each category, or use "Import plan…". Each new month starts as a copy of the month before.</p>
-      )}
-      {budget.importedAt && !m.hasData && <p className="field-hint">No transactions for {monthLabel(month)} in your last import.</p>}
-
-      <div className="budget-main">
-      {editing ? (
-        <section className="card budget-edit" aria-label="Edit budget categories">
-          <h3 className="card-title">Budget categories</h3>
-          <p className="card-text muted">
-            Spending is matched to these by name, exactly as your spreadsheet spells them (capitals ignored). Renaming one here
-            means its spending shows as Unbudgeted until the spreadsheet uses the same name.
-          </p>
-          {GROUPS.map((g) => (
-            <div key={g.id} className="budget-edit-group">
-              <h4 className="routine-group-title">{g.name}</h4>
-              {budget.categories
-                .filter((c) => c.group === g.id)
-                .map((c) => (
-                  <CategoryEditRow key={`${c.id}:${c.name}:${c.group}`} category={c} onSave={actions.editCategory} onDelete={setToDelete} />
-                ))}
+        <div className="bd is-ledger mb-plan-cols">
+          <div className="budget-main">
+            <div className="bd-plan-bar">
+              <p className="field-hint">
+                {editing
+                  ? 'Rename, regroup, add or delete categories.'
+                  : `Type a planned amount next to each category${hasPlans ? '' : ', or use "Import plan…"'}. Each new month starts as a copy of the month before.`}
+                {budget.importedAt && !m.hasData ? ` No transactions for ${monthLabel(month)} in your last import.` : ''}
+              </p>
+              <button type="button" className="button button-ghost button-small" onClick={() => setEditing(!editing)} aria-pressed={editing}>
+                <PencilIcon size={14} /> {editing ? 'Done editing' : 'Edit categories'}
+              </button>
             </div>
-          ))}
-          <AddCategory onAdd={actions.addCategory} />
-        </section>
-      ) : (
-        <>
-          {m.groups.map((g) => (
-            <BudgetTable
-              key={g.id}
-              title={g.name}
-              rows={g.rows}
-              month={month}
-              testId={`budget-group-${g.id}`}
-              onSetPlanned={(id, value) => actions.setPlanned(month, id, value)}
-              onShowCategory={showCategory}
-            />
-          ))}
-          {m.unbudgeted.length > 0 && (
-            <BudgetTable title="Unbudgeted" rows={m.unbudgeted} month={month} testId="budget-group-unbudgeted" onShowCategory={showCategory} />
-          )}
-          <span id="budget-cat-link-hint" hidden>
-            Show this category&apos;s transactions
-          </span>
-          <p className="field-hint">{narrow ? 'Tap' : 'Click'} a category name to see its transactions.</p>
-        </>
-      )}
-      </div>
-      </>
+            {editing ? (
+              <section className="bd-card budget-edit" aria-label="Edit budget categories">
+                <h2 className="bd-card-title">Budget categories</h2>
+                <p className="field-hint">
+                  Spending is matched to these by name, exactly as your spreadsheet spells them (capitals ignored). Renaming one here
+                  means its spending shows as Unbudgeted until the spreadsheet uses the same name.
+                </p>
+                {GROUPS.map((g) => (
+                  <div key={g.id} className="budget-edit-group">
+                    <h3 className="mb-group">{g.name}</h3>
+                    {budget.categories
+                      .filter((c) => c.group === g.id)
+                      .map((c) => (
+                        <CategoryEditRow key={`${c.id}:${c.name}:${c.group}`} category={c} onSave={actions.editCategory} onDelete={setToDelete} />
+                      ))}
+                  </div>
+                ))}
+                <AddCategory onAdd={actions.addCategory} />
+              </section>
+            ) : (
+              <>
+                {m.groups.map((g) => (
+                  <BudgetTable
+                    key={g.id}
+                    title={g.name}
+                    rows={g.rows}
+                    month={month}
+                    testId={`budget-group-${g.id}`}
+                    onSetPlanned={(id, value) => actions.setPlanned(month, id, value)}
+                    onShowCategory={showCategory}
+                  />
+                ))}
+                {m.unbudgeted.length > 0 && (
+                  <BudgetTable title="Unbudgeted" rows={m.unbudgeted} month={month} testId="budget-group-unbudgeted" onShowCategory={showCategory} />
+                )}
+                <span id="budget-cat-link-hint" hidden>
+                  Show this category&apos;s transactions
+                </span>
+              </>
+            )}
+          </div>
+          <aside className="bd-card" aria-label="Bills and fixed costs">
+            <h2 className="bd-card-title">
+              Bills &amp; fixed costs{' '}
+              <small>
+                {planFixed.paidCount} of {planFixed.rows.length} paid
+              </small>
+            </h2>
+            <FixedCosts fc={planFixed} brief onPick={(r) => showCategory(r.name)} />
+          </aside>
+        </div>
       )}
 
       {txImport && (
@@ -873,6 +859,11 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCal
       {!narrow && (
         <footer className="bd-foot">
           <span data-testid="budget-imported">{imported}</span>
+          {onOpenCalendar && (
+            <button type="button" className="desk-link" onClick={onOpenCalendar}>
+              Financial Calendar
+            </button>
+          )}
           <button type="button" className="desk-link" onClick={() => setMenuOpen(true)}>
             Import &amp; sync
           </button>

@@ -1,10 +1,10 @@
 // Entering money in the app (Step 102):
 // - QA1 "keypad first": the add-a-transaction panel (type the amount, tap a category, save).
 // - TL1 "Transactions page": every transaction by day, tap one to change it, and a gold
-//   "need a category · Sort them" row.
+//   "need a category · Sort them" row. On a computer, a quick-add row on top, and sorting as its own view.
 // - IM1 "two-step import": pick a bank's downloaded file, check the columns, see what will be
 //   added (already-in ones skipped, categories guessed), then add them all.
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { fromDateKey } from "../lib/dates";
 import { formatMoney } from "../lib/money";
 import { monthOf, addMonths, TYPE_LABELS } from "../lib/budget";
@@ -37,6 +37,8 @@ import {
 import { useNarrowScreen } from "../hooks/useNarrowScreen";
 import { Modal } from "./Modal";
 import { tripOf } from "../lib/tripSpending";
+import { budgetEffect } from "../lib/moneyViews";
+import { ArrowIcon } from "./Icons";
 
 const monthLabel = (month) =>
   fromDateKey(`${month}-01`).toLocaleDateString(undefined, {
@@ -58,6 +60,7 @@ const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"];
 export function TransactionForm({
   budget,
   tx = null,
+  start = null, // typed in the quick-add row already: { amount, description, category, account, date }
   today,
   onSave,
   onDelete,
@@ -88,26 +91,26 @@ export function TransactionForm({
   const [type, setType] = useState(
     tx ? (tx.type === "bill" ? "expense" : tx.type) : "expense",
   );
-  const [amount, setAmount] = useState(tx ? String(Math.abs(tx.amount)) : "");
+  const [amount, setAmount] = useState(tx ? String(Math.abs(tx.amount)) : (start?.amount ?? ""));
   const [back, setBack] = useState(
     tx ? isMoneyBack(tx) || (tx.type === "transfer" && tx.amount > 0) : false,
   );
   const [description, setDescription] = useState(
     tx?.pairId && /^Transfer (to|from) /.test(tx.description ?? "")
       ? ""
-      : (tx?.description ?? ""),
+      : (tx?.description ?? start?.description ?? ""),
   );
-  const [category, setCategory] = useState(tx?.category ?? "");
+  const [category, setCategory] = useState(tx?.category ?? start?.category ?? "");
   // Step 190: new spending starts on the account you last typed spending for (often a card).
   const startAccount = (t) =>
     t === "expense" ? lastSpendingAccount(budget, accounts) : (accounts[0] ?? "");
   const [account, setAccount] = useState(
-    () => tx?.account ?? startAccount("expense"),
+    () => tx?.account ?? start?.account ?? startAccount("expense"),
   );
   // Step 190: what you chose yourself is never overwritten by a place's usual category or account.
   const [mine, setMine] = useState({
-    category: Boolean(tx),
-    account: Boolean(tx),
+    category: Boolean(tx || start?.category),
+    account: Boolean(tx || start?.account),
   });
   const pickCategory = (c) => (
     setCategory(c),
@@ -118,7 +121,7 @@ export function TransactionForm({
     [tx, budget, today],
   );
   const amountBox = useRef(null);
-  const [date, setDate] = useState(tx?.date ?? today);
+  const [date, setDate] = useState(tx?.date ?? start?.date ?? today);
   const [notes, setNotes] = useState(tx?.notes ?? "");
   const [toAccount, setToAccount] = useState(tx?.toAccount ?? "");
   // Step 116: a move entered in the app is one From → To entry saved as two linked rows. Moves
@@ -1018,6 +1021,358 @@ function BankImport({ budget, onAdd, onClose }) {
   );
 }
 
+// ---------- The computer's quick-add row and sorting view ----------
+
+/**
+ * The quick-add row on top of the list: amount, what, category, account and date on one line; Enter
+ * adds it as spending. "More" opens the full form (money back, income, a move, a trip, a note) with
+ * what was typed. The line underneath says what it does to that category's budget.
+ */
+function QuickAdd({ budget, today, trips, onAdd, onFull }) {
+  const accounts = accountChoices(budget);
+  const usual = () => lastSpendingAccount(budget, accounts);
+  const [amount, setAmount] = useState("");
+  const [what, setWhat] = useState("");
+  const [category, setCategory] = useState("");
+  const [account, setAccount] = useState(usual);
+  const [date, setDate] = useState(today);
+  // What you chose yourself is never overwritten by a place's usual category or account.
+  const [mine, setMine] = useState({ category: false, account: false });
+  const amountBox = useRef(null);
+  const value = Number(amount) || 0;
+  const choices = categoryChoices(budget, "expense", today);
+  // A place used before gives its usual category and account.
+  const usualFor = () => {
+    const g =
+      placesUsed(budget, today).find((p) => p.key === placeKey(what)) ||
+      guessCategory(budget.transactions, what);
+    return {
+      category: mine.category ? category : g?.category || "",
+      account: mine.account ? account : g?.account || usual(),
+    };
+  };
+  const guess = () => {
+    const g = usualFor();
+    setCategory(g.category);
+    setAccount(g.account);
+  };
+  const effect = budgetEffect(budget, { category, amount: value, date });
+  const reset = () => {
+    setAmount("");
+    setWhat("");
+    setCategory("");
+    setAccount(usual());
+    setMine({ category: false, account: false });
+  };
+  return (
+    <form
+      className="mt-quick"
+      data-testid="tx-quick"
+      aria-label="Add spending"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (value <= 0) return;
+        // Enter in the What box: it hasn't been left yet, so look the place up now.
+        const g = usualFor();
+        onAdd({
+          type: "expense",
+          back: false,
+          amount: value,
+          description: what,
+          ...g,
+          toAccount: "",
+          date,
+          notes: "",
+          ...(trips.length ? { trip: null } : {}),
+        });
+        reset();
+        amountBox.current?.focus();
+      }}
+    >
+      <div className="mt-quick-row">
+        <span className="mt-quick-amount">
+          <span aria-hidden="true">$</span>
+          <input
+            ref={amountBox}
+            inputMode="decimal"
+            placeholder="0.00"
+            aria-label="Quick add amount"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
+          />
+        </span>
+        <input
+          className="mt-quick-what"
+          placeholder="Where or what"
+          aria-label="Quick add where or what"
+          value={what}
+          onChange={(e) => setWhat(e.target.value)}
+          onBlur={guess}
+        />
+        <select
+          aria-label="Quick add category"
+          value={category}
+          onChange={(e) => (
+            setCategory(e.target.value),
+            setMine((m) => ({ ...m, category: e.target.value !== "" }))
+          )}
+        >
+          <option value="">Category</option>
+          {category && !choices.includes(category) && (
+            <option value={category}>{category}</option>
+          )}
+          {choices.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Quick add account"
+          value={account}
+          onChange={(e) => (
+            setAccount(e.target.value),
+            setMine((m) => ({ ...m, account: true }))
+          )}
+        >
+          <option value="">No account</option>
+          {account && !accounts.includes(account) && (
+            <option value={account}>{account}</option>
+          )}
+          {accounts.map((a) => (
+            <option key={a} value={a}>
+              {a}
+            </option>
+          ))}
+        </select>
+        <input
+          type="date"
+          aria-label="Quick add date"
+          value={date}
+          onChange={(e) => e.target.value && setDate(e.target.value)}
+        />
+        <button
+          type="submit"
+          className="button button-primary button-small"
+          disabled={value <= 0}
+        >
+          Add
+        </button>
+        <button
+          type="button"
+          className="desk-link mt-link"
+          title="Money back, income, a move, a trip or a note"
+          onClick={() => {
+            onFull({ amount, description: what, category, account, date });
+            reset();
+          }}
+        >
+          More
+        </button>
+      </div>
+      {effect && (
+        <p
+          className={`mt-quick-effect ${effect.planned > 0 && effect.left < 0 ? "is-bad" : ""}`}
+          data-testid="tx-quick-effect"
+        >
+          {effect.planned > 0
+            ? effect.left < 0
+              ? `Puts ${effect.name} ${formatMoney(-effect.left)} over plan`
+              : `Leaves ${formatMoney(effect.left)} in ${effect.name}`
+            : `${effect.name} has no plan that month`}
+        </p>
+      )}
+    </form>
+  );
+}
+
+/**
+ * Sorting the ones without a category: one at a time on the left with the categories as buttons,
+ * the whole list on the right. Keys 1 to 9 pick a category, Enter takes the suggestion, Escape goes
+ * back to the list.
+ */
+function SortDesk({ budget, today, fromSheet, onSet, onClose }) {
+  const [skipped, setSkipped] = useState([]);
+  const [done, setDone] = useState([]); // sorted here, newest last: [{ t, category }]
+  const waiting = needsCategory(budget.transactions);
+  const left = waiting.filter((t) => !skipped.includes(t.id));
+  const t = left[left.length - 1];
+  const choices = categoryChoices(budget, "expense", today);
+  const suggested = t
+    ? (guessCategory(budget.transactions, t.description)?.category ?? null)
+    : null;
+  const total = done.length + waiting.length;
+  const box = useRef(null);
+  const set = (category) => {
+    if (!t) return;
+    setDone((d) => [...d, { t, category }]);
+    onSet(t.id, category);
+    // Off the button just clicked, so Enter takes the next one's suggestion.
+    box.current?.focus();
+  };
+  const undo = () => {
+    const last = done.at(-1);
+    if (!last) return;
+    onSet(last.t.id, "");
+    setDone((d) => d.slice(0, -1));
+    box.current?.focus();
+  };
+  const keys = useRef({});
+  useEffect(() => {
+    keys.current = { set, onClose, choices, suggested };
+  });
+  useEffect(() => {
+    box.current?.focus();
+    const onKey = (e) => {
+      if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName ?? "")) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (document.querySelector('[role="dialog"]')) return;
+      const k = keys.current;
+      if (e.key === "Escape") k.onClose();
+      else if (/^[1-9]$/.test(e.key) && k.choices[Number(e.key) - 1]) {
+        e.preventDefault();
+        k.set(k.choices[Number(e.key) - 1]);
+      } else if (
+        e.key === "Enter" &&
+        k.suggested &&
+        e.target?.tagName !== "BUTTON"
+      ) {
+        e.preventDefault();
+        k.set(k.suggested);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+  return (
+    <div className="txl-grid mt-sort" data-testid="tx-sort">
+      <section
+        ref={box}
+        tabIndex={-1}
+        className="txl-card mt-sort-main"
+        aria-label="Sort this one"
+      >
+        <div className="mt-sort-top">
+          <span className="txl-eyebrow">
+            {t ? `${done.length + 1} of ${total}` : `${done.length} sorted`}
+          </span>
+          <span className="mt-bar" aria-hidden="true">
+            <i
+              style={{
+                width: `${total ? Math.round((done.length / total) * 100) : 100}%`,
+              }}
+            />
+          </span>
+          {done.length > 0 && (
+            <button type="button" className="desk-link mt-link" onClick={undo}>
+              Undo last
+            </button>
+          )}
+        </div>
+        {t ? (
+          <>
+            <p className="mt-sort-what">
+              <b>{t.description || "No description"}</b>
+              <span>{formatMoney(Math.abs(t.amount))}</span>
+            </p>
+            <p className="mt-sort-sub">
+              {[dayLabel(t.date), t.account, t.origin === "bank" && "from a bank file"]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+            <div className="mt-chips" role="group" aria-label="Category">
+              {choices.map((c, i) => (
+                <button
+                  key={c}
+                  type="button"
+                  className={`mt-chip ${suggested === c ? "is-on" : ""}`}
+                  onClick={() => set(c)}
+                >
+                  {i < 9 && <kbd aria-hidden="true">{i + 1}</kbd>}
+                  {c}
+                </button>
+              ))}
+            </div>
+            {fromSheet && (!t.origin || t.origin === "sheet") && (
+              <p className="mt-sort-sub" data-testid="tx-sort-sheet">
+                This one comes from your spreadsheet. Set its category there too,
+                or it goes back to none the next time the spreadsheet is read.
+              </p>
+            )}
+            <div className="mt-sort-actions">
+              <span className="mt-sort-sub">
+                {suggested ? "Enter takes the suggestion, 1 to 9 picks" : "Keys 1 to 9 pick"}
+              </span>
+              <button
+                type="button"
+                className="button button-ghost button-small"
+                onClick={() => (
+                  setSkipped((s) => [...s, t.id]),
+                  box.current?.focus()
+                )}
+              >
+                Skip for now
+              </button>
+              {suggested && (
+                <button
+                  type="button"
+                  className="button button-primary button-small"
+                  onClick={() => set(suggested)}
+                >
+                  Use {suggested}
+                </button>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="mt-sort-what">
+              <b>{waiting.length ? "The rest were skipped" : "All sorted ✓"}</b>
+            </p>
+            <div className="mt-sort-actions">
+              <button
+                type="button"
+                className="button button-primary button-small"
+                onClick={onClose}
+              >
+                Done
+              </button>
+            </div>
+          </>
+        )}
+      </section>
+      <aside className="txl-side">
+        <section className="txl-panel" aria-label="Waiting">
+          <h2>{waiting.length ? `${waiting.length} to sort` : "Nothing left"}</h2>
+          <ul className="mt-queue">
+            {[...waiting].reverse().map((w) => (
+              <li key={w.id} className={w.id === t?.id ? "is-now" : ""}>
+                <span>
+                  {w.description || "No description"}
+                  <small>
+                    {dayLabel(w.date)}
+                    {skipped.includes(w.id) ? " · skipped" : ""}
+                  </small>
+                </span>
+                <b>{signed(w.amount)}</b>
+              </li>
+            ))}
+            {[...done].reverse().map(({ t: d, category }) => (
+              <li key={d.id} className="is-done">
+                <span>
+                  {d.description || "No description"}
+                  <small>✓ {category}</small>
+                </span>
+                <b>{signed(d.amount)}</b>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </aside>
+    </div>
+  );
+}
+
 // ---------- TL1: the Transactions page ----------
 
 export function TransactionsView({
@@ -1034,12 +1389,16 @@ export function TransactionsView({
   const [month, setMonth] = useState(monthOf(today));
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState(startAdding ? "new" : null); // null, 'new' or a transaction
+  const [draft, setDraft] = useState(null); // what the quick-add row hands to the full form
   const [sorting, setSorting] = useState(false);
   const [importing, setImporting] = useState(false);
   const [added, setAdded] = useState("");
   const [limit, setLimit] = useState(60);
   // Step 108.4: Category, Account and Type filters, as on the Budget page's Transactions tab (computer).
   const [pick, setPick] = useState({ category: "", account: "", type: "" });
+
+  const closeForm = () => (setEditing(null), setDraft(null));
+  const sortDesk = sorting && !narrow;
 
   const q = query.trim().toLowerCase();
   const inSpan = budget.transactions.filter(
@@ -1133,7 +1492,7 @@ export function TransactionsView({
         <header className="txl-head">
           <div className="txl-head-text">
             <p className="txl-eyebrow">Wealth · Transactions</p>
-            <h1 data-testid="tx-headline">
+            {sortDesk ? <h1>Sort by category</h1> : <h1 data-testid="tx-headline">
               {span === "month"
                 ? fromDateKey(`${month}-01`).toLocaleDateString(undefined, {
                     month: "long",
@@ -1141,8 +1500,17 @@ export function TransactionsView({
                 : "All time"}
               : {formatMoney(headFlow.moneyOut, { whole: true })} out,{" "}
               {formatMoney(headFlow.moneyIn, { whole: true })} in
-            </h1>
+            </h1>}
           </div>
+          {sortDesk ? (
+            <button
+              type="button"
+              className="button button-ghost button-small"
+              onClick={() => setSorting(false)}
+            >
+              <ArrowIcon dir="left" size={14} /> All transactions
+            </button>
+          ) : (
           <div className="txl-head-right">
             <div className="bd-month">
               <button
@@ -1198,6 +1566,7 @@ export function TransactionsView({
               ＋ Transaction
             </button>
           </div>
+          )}
         </header>
       )}
       {added && (
@@ -1206,6 +1575,16 @@ export function TransactionsView({
         </p>
       )}
 
+      {sortDesk ? (
+        <SortDesk
+          budget={budget}
+          today={today}
+          fromSheet={settings.moneySource !== "app"}
+          onSet={(id, category) => actions.edit(id, { category })}
+          onClose={() => setSorting(false)}
+        />
+      ) : (
+      <>
       <div className={narrow ? "tx-page-bar" : "txl-bar"}>
         {narrow && (
         <div className="look-pills" role="radiogroup" aria-label="Show">
@@ -1335,6 +1714,21 @@ export function TransactionsView({
           </span>
           <span className="tx-unsorted-go">Sort them ›</span>
         </button>
+      )}
+
+      {!narrow && (
+        <QuickAdd
+          budget={budget}
+          today={today}
+          trips={trips}
+          onAdd={(fields) => {
+            actions.add(fields);
+            setAdded(
+              `Added ${formatMoney(fields.amount)}${fields.description.trim() ? ` at ${fields.description.trim()}` : ""}, ${dayLabel(fields.date)}.`,
+            );
+          }}
+          onFull={(d) => (setDraft(d), setEditing("new"))}
+        />
       )}
 
       {visibleDays.length === 0 ? (
@@ -1528,27 +1922,30 @@ export function TransactionsView({
           )}
         </div>
       )}
+      </>
+      )}
 
       {editing && (
         <TransactionForm
+          start={draft}
           budget={budget}
           moreAccounts={moreAccounts}
           trips={trips}
           tx={editing === "new" ? null : editing}
           today={today}
-          onClose={() => setEditing(null)}
+          onClose={closeForm}
           onSave={(fields) => {
             if (editing === "new") actions.add(fields);
             else actions.edit(editing.id, fields);
-            setEditing(null);
+            closeForm();
           }}
           onDelete={() => {
             actions.remove(editing.id);
-            setEditing(null);
+            closeForm();
           }}
         />
       )}
-      {sorting && (
+      {sorting && narrow && (
         <SortSheet
           budget={budget}
           today={today}

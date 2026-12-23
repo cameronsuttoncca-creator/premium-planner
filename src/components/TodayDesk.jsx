@@ -1,6 +1,7 @@
 // The computer Today page (Step 169, design TD1 "One list + day strip"): a headline that says
 // how many things are left, four figures, one list (late first, then by time) and, on the
-// right, a slim timeline of the day, the important dates and anything waiting on others.
+// right, a slim timeline of the day, habits and routines to tick, the important dates and
+// anything waiting on others.
 
 import { greetingFor } from '../lib/dates'
 import { formatDuration } from '../lib/time'
@@ -9,11 +10,12 @@ import { dateStatus } from '../lib/importantDates'
 import { TaskItem, TaskSection } from './TaskItem'
 import { Countdown } from './ImportantDates'
 import { DayRibbon } from './TodaySide'
+import { TodayHabits } from './TodayHabits'
 import { PlusIcon } from './Icons'
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
-export function TodayDesk({ groups, rows, reminders, time, today, now, name, subtitle, toolbar, habits, onAdd, onOpenDates, onOpenHabits, itemProps }) {
+export function TodayDesk({ groups, rows, reminders, time, today, now, name, subtitle, toolbar, habits, routines, onAdd, onOpenDates, onOpenHabits, onLogHabit, onToggleStep, itemProps }) {
   const { overdue, dueToday, waiting, doneToday } = groups
   const remaining = overdue.length + dueToday.length
   const total = remaining + doneToday.length
@@ -111,6 +113,7 @@ export function TodayDesk({ groups, rows, reminders, time, today, now, name, sub
 
         <div className="nw-side td-side">
           <DayRibbon groups={groups} today={today} now={now} time={time} onEdit={itemProps.onEdit} slim />
+          <TodayHabits habits={habits} routines={routines} today={today} onLogHabit={onLogHabit} onToggleStep={onToggleStep} onOpenHabits={onOpenHabits} />
           <section className="bl-card td-dates" aria-label="Important dates coming up" data-testid="date-strip">
             <div className="td-list-head">
               <h2 className="nw-card-title">Dates</h2>

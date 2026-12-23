@@ -1,45 +1,18 @@
-// The search box in the computer's sidebar (the sidebar itself is SideNav.jsx).
+// The search button in the computer's sidebar (the sidebar itself is SideNav.jsx).
+// It opens the "Search or jump to" palette (CommandPalette in Search.jsx); "/" or Ctrl/⌘ K does too.
 
-import { forwardRef } from 'react'
-import { CloseIcon, SearchIcon } from './Icons'
+import { SearchIcon } from './Icons'
 
-/** The search box. Press Enter to see results; Esc clears it. "/" anywhere jumps here. */
-export const SearchBox = forwardRef(function SearchBox({ query, onChange, onSubmit }, ref) {
+const onMac = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform ?? '')
+
+export function SearchBox({ onOpen, open = false }) {
   return (
-    <form
-      className="search-box"
-      role="search"
-      onSubmit={(e) => {
-        e.preventDefault()
-        onSubmit()
-      }}
-    >
-      <SearchIcon size={16} />
-      <input
-        ref={ref}
-        type="search"
-        value={query}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            e.preventDefault()
-            onChange('')
-            e.currentTarget.blur()
-          }
-        }}
-        placeholder="Search everything"
-        aria-label="Search tasks"
-        maxLength={200}
-      />
-      {query ? (
-        <button type="button" className="search-clear" onClick={() => onChange('')} aria-label="Clear search">
-          <CloseIcon size={12} />
-        </button>
-      ) : (
-        <kbd className="search-key" title='Press "/" to search'>
-          /
-        </kbd>
-      )}
-    </form>
+    <button type="button" className="search-box gl-search-open" onClick={onOpen} aria-haspopup="dialog" aria-expanded={open} aria-label="Search or jump to" title='Search or jump to a page (or press "/")'>
+      <SearchIcon size={15} />
+      <span className="gl-search-label">Search or jump to</span>
+      <kbd className="search-key" aria-hidden="true">
+        {onMac() ? '⌘K' : 'Ctrl K'}
+      </kbd>
+    </button>
   )
-})
+}

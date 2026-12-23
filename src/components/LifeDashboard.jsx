@@ -11,14 +11,11 @@ import { ArrowIcon, CheckIcon, PencilIcon, PlusIcon } from './Icons'
 import { Modal } from './Modal'
 import { useFolds } from '../hooks/useFolds'
 import { HomeRooms } from './HomeRooms'
-import { NeedsDialog, NeedsPhoneList } from './NeedsYou'
-import { useNeeds } from '../hooks/useNeeds'
-import { homeNeeds } from '../lib/homeNeeds'
 
 const PANELS = ['Tasks', 'Habits', 'Health', 'Important dates', 'Travel', 'Projects']
 const HIDDEN_KEY = 'premium-planner:life-dash-hidden'
 // Step 97: the phone Home is short labelled lists, with its own Edit Dashboard switches.
-const PHONE_SECTIONS = ['Needs you', 'Today', 'Habits', 'Coming up', 'You']
+const PHONE_SECTIONS = ['Today', 'Habits', 'Coming up', 'You']
 const PHONE_HIDDEN_KEY = 'premium-planner:phone-home-hidden'
 
 const num = (n) => Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 })
@@ -70,10 +67,6 @@ export function LifeDashboard({
   onAdd,
   onOpenDay,
   onGoToSettings,
-  syncNeeds = null,
-  needsLater = null,
-  onNeedsLater,
-  onPayBill,
 }) {
   const today = todayKey(now)
   const hidden = useFolds(HIDDEN_KEY, [])
@@ -83,22 +76,10 @@ export function LifeDashboard({
   const tp = travelPanel(travel, today)
   const reading = readingLine(books, today)
   const pp = projectsPanel(projects, tasks, bills, today)
-  // Step 193: what's waiting for you across the planner.
-  const needsList = useNeeds({
-    needs: homeNeeds({ tasks, bills, dates, budget, paychecks, balancesDue, cardDue, reviewReady, sync: syncNeeds }, today),
-    later: needsLater,
-    today,
-    tasks,
-    onNavigate,
-    onEdit,
-    onPayBill,
-    onLater: onNeedsLater,
-  })
-
   if (hidden.narrow) {
     return (
       <PhoneHome
-        {...{ f, hp, dp, pp, tp, reading, name, now, today, onNavigate, onToggle, onEdit, onLogHabit, onGoToSettings, balancesDue, cardDue, reviewReady, needsList }}
+        {...{ f, hp, dp, pp, tp, reading, name, now, today, onNavigate, onToggle, onEdit, onLogHabit, onGoToSettings, balancesDue, cardDue, reviewReady }}
       />
     )
   }
@@ -106,8 +87,8 @@ export function LifeDashboard({
   // Step 154: the computer Home is the "rooms" page (HomeRooms.jsx).
   return (
     <HomeRooms
-      {...{ f, hp, dp, pp, tp, reading, budget, paychecks, tasks, bills, dates, travel, needsList, name, now }}
-      {...{ onNavigate, onToggle, onEdit, onLogHabit, onAdd, onOpenDay, onGoToSettings }}
+      {...{ f, dp, tp, budget, paychecks, tasks, bills, dates, travel, name, now }}
+      {...{ onNavigate, onToggle, onEdit, onAdd, onOpenDay, onGoToSettings }}
     />
   )
 }
@@ -135,14 +116,12 @@ function PhoneSection({ title, link, onLink, hidden, children }) {
  * the top bar and ends in a wide curve, with the greeting and four numbers. Below it, no
  * cards: Today (tick tasks off), Habits as chips (tap to add 1), Coming up and You.
  */
-function PhoneHome({ f, hp, dp, pp, tp, reading, name, now, today, onNavigate, onToggle, onEdit, onLogHabit, onGoToSettings, balancesDue, cardDue, reviewReady, needsList }) {
+function PhoneHome({ f, hp, dp, pp, tp, reading, name, now, today, onNavigate, onToggle, onEdit, onLogHabit, onGoToSettings, balancesDue, cardDue, reviewReady }) {
   const hidden = useFolds(PHONE_HIDDEN_KEY, [])
   const [editing, setEditing] = useState(false)
   const t = f.tasks
   const h = f.habits
-  // With Needs you switched off, its notices stay in Coming up as before.
-  const noNeeds = hidden.isFolded('Needs you')
-  const coming = noNeeds ? phoneComingUp(dp, pp, tp, balancesDue, cardDue, reviewReady) : { ...phoneComingUp(dp, pp, tp), passed: 0 }
+  const coming = phoneComingUp(dp, pp, tp, balancesDue, cardDue, reviewReady)
   const stats = [
     ['left today', t.left, 'life-stat-left'],
     ['done this week', f.doneWeek, 'life-stat-week'],
@@ -183,11 +162,6 @@ function PhoneHome({ f, hp, dp, pp, tp, reading, name, now, today, onNavigate, o
           </button>
         </p>
       )}
-
-      <PhoneSection title="Needs you" link={needsList.showing.length > 0 ? 'See all' : null} onLink={() => needsList.setOpen(true)} hidden={hidden}>
-        <NeedsPhoneList list={needsList} />
-      </PhoneSection>
-      <NeedsDialog list={needsList} />
 
       <PhoneSection title="Today" link="All tasks" onLink={() => onNavigate('today')} hidden={hidden}>
         {t.next.length === 0 ? (

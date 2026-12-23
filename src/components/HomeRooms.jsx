@@ -1,45 +1,25 @@
-// Step 154 (design D186, "Command Centre home"): the computer Home. A greeting, then a set of
-// "rooms" (Wealth, Planner, Life, Savings), each with live figures and links to the
-// pages inside it, and a "Next 7 days" strip of tasks, bills, paydays, dates and trips.
-// Everything the old Home showed is still here: tasks to tick, habits with +1, projects, health,
-// important dates, travel, reading and the notices (balances, year in review, card due).
+// Step 201: the computer Home, the original "rooms" page made simple. A greeting, three rooms
+// (Wealth, Planner, Life) with only what matters today in each, and the next 7 days. Everything
+// else (habits, health, projects, savings goals, reading) is one click away in the sidebar.
 
-import { useEffect, useState } from 'react'
 import { formatLongDate, fromDateKey, greetingFor, todayKey } from '../lib/dates'
 import { formatTime } from '../lib/time'
 import { formatMoney } from '../lib/money'
-import { formatHours } from '../lib/health'
-import { heroLine } from '../lib/lifeDash'
-import { nextSevenDays, savingsRoom, wealthRoom } from '../lib/homeRooms'
-import { ArrowIcon, CheckIcon, PlusIcon } from './Icons'
-import { NeedsBox, NeedsDialog } from './NeedsYou'
+import { nextSevenDays, wealthRoom } from '../lib/homeRooms'
+import { overviewBand } from '../lib/wealthOverview'
+import { ArrowIcon, PlusIcon } from './Icons'
 
-// Step 154.1/154.2: the week strip shows up to 3 things a day (2 on a short window), so Home fits one screen.
-const SHORT_WINDOW = '(max-height: 880px)'
-function useDayItems() {
-  const media = (q) => (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(q) : null)
-  const [short, setShort] = useState(() => Boolean(media(SHORT_WINDOW)?.matches))
-  useEffect(() => {
-    const query = media(SHORT_WINDOW)
-    if (!query) return undefined
-    const onChange = () => setShort(query.matches)
-    query.addEventListener?.('change', onChange)
-    return () => query.removeEventListener?.('change', onChange)
-  }, [])
-  return short ? 2 : 3
-}
+const DAY_ITEMS = 2 // things shown per day in the week strip
 const MONTH_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const shortKey = (key) => `${MONTH_ABBR[Number(key.slice(5, 7)) - 1]} ${Number(key.slice(8, 10))}`
 const day = (key) => fromDateKey(key).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 const range = (start, end) => (end && end !== start ? `${day(start)} – ${day(end)}` : day(start))
-const num = (n) => Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 })
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 const whole = (n) => formatMoney(n, { whole: true })
 
-/** A room: a labelled card with an "Open" link, its figures, and a row of links to its pages. */
-function Room({ name, id, open, onNavigate, pages, dark = false, className = '', children }) {
+/** A room: a labelled card with an "Open" link and a few figures. */
+function Room({ name, id, open, onNavigate, dark = false, children }) {
   return (
-    <section className={`hr-room ${dark ? 'is-dark' : ''} ${className}`} aria-label={name} data-testid={`home-room-${id}`}>
+    <section className={`hr-room ${dark ? 'is-dark' : ''}`} aria-label={name} data-testid={`home-room-${id}`}>
       <header className="hr-room-head">
         <h2 className="hr-eyebrow">{name}</h2>
         <button type="button" className="hr-open" onClick={() => onNavigate(open)} aria-label={`Open ${name}`}>
@@ -47,28 +27,11 @@ function Room({ name, id, open, onNavigate, pages, dark = false, className = '',
         </button>
       </header>
       <div className="hr-room-body">{children}</div>
-      <nav className="hr-pages" aria-label={`${name} pages`}>
-        {pages.map(([label, view]) => (
-          <button key={view} type="button" onClick={() => onNavigate(view)}>
-            {label}
-          </button>
-        ))}
-      </nav>
     </section>
   )
 }
 
-/** A part inside a room (Habits, Projects, Health, Important dates…), with a small heading. */
-function Part({ name, title = name, children }) {
-  return (
-    <div className="hr-part" data-home-part={name}>
-      {title && <h3 className="hr-part-title">{title}</h3>}
-      {children}
-    </div>
-  )
-}
-
-function Row({ label, value, tone, testId, onClick, wrap = false }) {
+function Row({ label, value, tone, testId, onClick }) {
   const inner = (
     <>
       <span className="hr-row-label">{label}</span>
@@ -76,7 +39,7 @@ function Row({ label, value, tone, testId, onClick, wrap = false }) {
     </>
   )
   return (
-    <li className={`hr-row ${wrap ? 'is-wrap' : ''}`} data-testid={testId}>
+    <li className="hr-row" data-testid={testId}>
       {onClick ? (
         <button type="button" className="hr-row-button" onClick={onClick}>
           {inner}
@@ -108,37 +71,14 @@ function Spark({ points }) {
 
 const KIND_WORD = { task: 'Task', bill: 'Bill', payday: 'Payday', date: 'Date', trip: 'Trip' }
 
-export function HomeRooms({
-  f,
-  hp,
-  dp,
-  pp,
-  tp,
-  reading,
-  budget,
-  paychecks,
-  tasks,
-  bills,
-  dates,
-  travel,
-  needsList,
-  name,
-  now,
-  onNavigate,
-  onToggle,
-  onEdit,
-  onLogHabit,
-  onAdd,
-  onOpenDay,
-  onGoToSettings,
-}) {
-  const DAY_ITEMS = useDayItems()
+export function HomeRooms({ f, dp, tp, budget, paychecks, tasks, bills, dates, travel, name, now, onNavigate, onToggle, onEdit, onAdd, onOpenDay, onGoToSettings }) {
   const today = todayKey(now)
   const t = f.tasks
-  const h = f.habits
-  const w = wealthRoom({ budget, bills, paychecks }, today, { billCount: 5 })
-  const sv = savingsRoom(budget)
+  const w = wealthRoom({ budget, bills, paychecks }, today, { billCount: 1 })
+  const left = overviewBand(budget, today).left
+  const bill = w.bills[0]
   const week = nextSevenDays({ tasks, bills, dates, paychecks, travel }, today)
+  const comingDates = [dp.next, ...dp.more].filter(Boolean)
 
   const openItem = (item) => {
     if (item.kind === 'task') onEdit(item.task)
@@ -157,50 +97,22 @@ export function HomeRooms({
             {greetingFor(now)}
             {name ? `, ${name}` : ''}.
           </h1>
-          <p className="hr-brief" data-testid="life-hero-line">
-            {heroLine(f)}
-          </p>
-        </div>
-        {/* Step 154.1: this sits beside Add task, so Home fits one screen. Step 193: Needs you. */}
-        <div className="hr-head-side">
           {!name && (
-            <div className="hr-notices">
-              <div className="notice">
-                Want a personal greeting?{' '}
-                <button type="button" className="text-button" onClick={onGoToSettings}>
-                  Add your name in Settings
-                </button>
-              </div>
-            </div>
+            <p className="hr-brief">
+              Want a personal greeting?{' '}
+              <button type="button" className="text-button" onClick={onGoToSettings}>
+                Add your name in Settings
+              </button>
+            </p>
           )}
-          <NeedsBox list={needsList} />
-          <button type="button" className="button button-primary hr-add" onClick={() => onAdd(today)}>
-            <PlusIcon size={15} /> Add task
-          </button>
         </div>
+        <button type="button" className="button button-primary hr-add" onClick={() => onAdd(today)}>
+          <PlusIcon size={15} /> Add task
+        </button>
       </section>
 
-      <NeedsDialog list={needsList} />
-
       <div className="hr-grid">
-        {/* ---------- Wealth ---------- */}
-        <Room
-          name="Wealth"
-          id="wealth"
-          open="dashboard"
-          onNavigate={onNavigate}
-          dark
-          className="hr-wealth"
-          pages={[
-            ['Budget', 'budget'],
-            ['Transactions', 'transactions'],
-            ['Bills', 'bills'],
-            ['Paychecks', 'paychecks'],
-            ['Card Guide', 'whichcard'],
-            ['Calendar', 'fincal'],
-            ['Report', 'report'],
-          ]}
-        >
+        <Room name="Wealth" id="wealth" open="dashboard" onNavigate={onNavigate} dark>
           {w.netWorth != null ? (
             <>
               <p className="hr-figure" data-testid="home-net-worth">
@@ -225,42 +137,29 @@ export function HomeRooms({
               </button>
             </p>
           )}
-          {w.month ? (
-            <dl className="hr-trio" data-testid="home-month">
-              <div>
-                <dt>In</dt>
-                <dd>{whole(w.month.income)}</dd>
-              </div>
-              <div>
-                <dt>Out</dt>
-                <dd>{whole(w.month.spent)}</dd>
-              </div>
-              <div>
-                <dt>Kept</dt>
-                <dd className={w.month.kept < 0 ? 'is-neg' : 'is-gold'}>
-                  {w.month.kept < 0 ? '−' : ''}
-                  {whole(Math.abs(w.month.kept))}
-                </dd>
-              </div>
-            </dl>
-          ) : (
-            <p className="hr-muted">No money in or out recorded this month yet.</p>
-          )}
-          <ul className="hr-list" data-testid="home-bills">
-            {w.bills.length === 0 && <li className="hr-muted">No bills due in the next 30 days.</li>}
-            {w.bills.map((b) => (
+          <ul className="hr-list hr-last">
+            {left && <Row label="Left to spend" value={whole(left.remaining)} tone={left.remaining < 0 ? 'neg' : undefined} testId="home-left" onClick={() => onNavigate('budget')} />}
+            {bill ? (
               <Row
-                key={b.id}
                 label={
-                  <>
-                    {b.name} <span className="hr-dim">· {b.overdue ? 'overdue' : shortKey(b.date)}</span>
-                  </>
+                  bill.overdue ? (
+                    <>
+                      <span className="hr-dim">Late ·</span> {bill.name}
+                    </>
+                  ) : (
+                    <>
+                      {bill.name} <span className="hr-dim">· {shortKey(bill.date)}</span>
+                    </>
+                  )
                 }
-                value={b.amount == null ? '—' : formatMoney(b.amount)}
-                tone={b.overdue ? 'neg' : undefined}
+                value={bill.amount == null ? 'Bill' : formatMoney(bill.amount)}
+                tone={bill.overdue ? 'neg' : undefined}
+                testId="home-bill"
                 onClick={() => onNavigate('bills')}
               />
-            ))}
+            ) : (
+              <li className="hr-muted">No bills due in the next 30 days.</li>
+            )}
             {w.payday && (
               <Row
                 label={
@@ -275,262 +174,63 @@ export function HomeRooms({
               />
             )}
           </ul>
-          <button type="button" className="hr-line-link" data-testid="life-money" onClick={() => onNavigate('bills')}>
-            <span>
-              <strong>Money</strong> ·{' '}
-              {pp.bills.count === 0
-                ? 'no bills due in the next 7 days'
-                : `${plural(pp.bills.count, 'bill')} due in 7 days${pp.bills.total > 0 ? ` · ${formatMoney(pp.bills.total)}` : ''}${pp.bills.someMissing && pp.bills.total > 0 ? ' (some have no amount)' : ''}`}
-            </span>
-            <ArrowIcon size={12} />
-          </button>
         </Room>
 
-        {/* ---------- Planner ---------- */}
-        <Room
-          name="Planner"
-          id="planner"
-          open="today"
-          onNavigate={onNavigate}
-          pages={[
-            ['Today', 'today'],
-            ['Upcoming', 'upcoming'],
-            ['Planner', 'planner'],
-            ['Habits', 'habits'],
-            ['Dates', 'dates'],
-            ['Completed', 'completed'],
-            ['Notes', 'notes'],
-          ]}
-        >
-          <Part name="Tasks" title={null}>
-            <p className="hr-headline">
-              <span data-testid="life-tasks-big">{t.total === 0 ? 'Nothing due' : t.left === 0 ? 'All done' : `${t.left} left`}</span>
-              {t.total > 0 && t.left > 0 && <span className="hr-headline-rest"> today</span>}
-            </p>
-            <p className="hr-sub">
-              {t.done} done today{t.overdue ? ` · ${t.overdue} overdue` : ''} · <span data-testid="life-stat-week"><b>{f.doneWeek}</b> done this week</span> ·{' '}
-              <span data-testid="life-stat-streak">
-                <b>{f.streak}</b>-day streak
-              </span>
-            </p>
-            {t.next.length === 0 ? (
-              <p className="hr-muted">{t.total ? 'Every task for today is done. Nice work.' : 'No tasks due today.'}</p>
-            ) : (
-              <ul className="hr-list">
-                {t.next.map(({ task, late }) => (
-                  <li key={task.id} className="hr-row hr-task" data-testid="life-task">
-                    <button type="button" className="ld-check" onClick={() => onToggle(task.id)} aria-label={`Mark "${task.title}" as done`} />
-                    <button type="button" className="hr-row-label ld-title" onClick={() => onEdit(task)}>
-                      {task.title}
-                    </button>
-                    {late ? <span className="hr-row-value is-neg">late</span> : task.time ? <span className="hr-row-value">{formatTime(task.time)}</span> : null}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Part>
-
-          <Part name="Habits" title={h.total === 0 ? 'Habits' : `Habits · ${h.met} of ${h.total} on target${h.best ? ` · best streak ${h.best}` : ''}`}>
-            {h.total === 0 ? (
-              <p className="hr-muted">
-                No habits yet.{' '}
-                <button type="button" className="text-button" onClick={() => onNavigate('habits')}>
-                  Add one
-                </button>
-              </p>
-            ) : (
-              <ul className="hr-list">
-                {h.rows.map((r) => (
-                  <li key={r.habit.id} className="hr-row" data-testid="life-habit">
-                    <span className="hr-row-label">{r.habit.name}</span>
-                    <span className={`hr-row-value ${r.met ? 'is-pos' : ''}`}>
-                      {r.met ? (
-                        <>
-                          <CheckIcon size={12} /> Done
-                        </>
-                      ) : (
-                        `${num(r.done)} of ${num(r.target)}${r.habit.unit ? ` ${r.habit.unit}` : ''}`
-                      )}
-                    </span>
-                    <button type="button" className="ld-plus" onClick={() => onLogHabit(r.habit.id, today, 1)} aria-label={`Add 1 to "${r.habit.name}" for today`}>
-                      +1
-                    </button>
-                  </li>
-                ))}
-                {h.more > 0 && <li className="hr-muted">+{h.more} more on the Habits page</li>}
-              </ul>
-            )}
-          </Part>
-
-          <Part name="Projects" title={pp.active === 0 ? 'Projects' : null}>
-            {pp.active === 0 ? (
-              <p className="hr-muted">No active projects.</p>
-            ) : (
-              <>
-                <h3 className="hr-part-title">
-                  Projects · <span data-testid="life-projects-big">{pp.active} active</span> · {pp.done} of {plural(pp.total, 'task')} done
-                </h3>
-                <ul className="hr-list">
-                  {pp.rows.map((r) => (
-                    <li key={r.project.id} className="hr-row" data-testid="life-project">
-                      <button type="button" className="hr-row-label ld-title" onClick={() => onNavigate(`project:${r.project.id}`)}>
-                        <span className="diamond" style={{ '--project': r.project.color }} aria-hidden="true" />
-                        {r.project.name}
-                      </button>
-                      <span className="hr-row-value">{r.total === 0 ? 'No tasks yet' : `${r.done} of ${r.total}`}</span>
-                    </li>
-                  ))}
-                  {pp.more > 0 && <li className="hr-muted">+{pp.more} more in the Planner menu</li>}
-                </ul>
-              </>
-            )}
-            <p className="hr-foot" data-testid="life-waiting">
-              {dp.waiting === 0 ? 'Nothing waiting on others' : `${plural(dp.waiting, 'thing')} waiting on others · next: ${dp.waitingFirst.title}`}
-            </p>
-          </Part>
-        </Room>
-
-        {/* ---------- Life ---------- */}
-        <Room
-          name="Life"
-          id="life"
-          open="travel"
-          onNavigate={onNavigate}
-          pages={[
-            ['Travel', 'travel'],
-            ['Bucket List', 'bucket'],
-            ['Books', 'books'],
-            ['Recipes', 'recipes'],
-            ['Health', 'health'],
-            ['Year in review', 'review'],
-          ]}
-        >
-          <Part name="Travel" title={null}>
-            {tp?.trip ? (
-              <>
-                <p className="hr-headline" data-testid="life-travel-big">
-                  {tp.trip.name}
-                </p>
-                <p className="hr-sub">{[tp.trip.destination, range(tp.trip.startDate, tp.trip.endDate)].filter(Boolean).join(' · ')}</p>
-                <ul className="hr-list">
-                  <Row label="When" value={<span data-testid="life-stat-trip">{tp.status.label}</span>} testId="life-travel-row" />
-                  {tp.budget !== null && <Row label="Budget" value={`${whole(tp.planned)} of ${whole(tp.budget)}`} tone={tp.planned > tp.budget ? 'neg' : undefined} testId="life-travel-row" />}
-                  {tp.trip.nextStep && <Row label="Next step" value={tp.trip.nextStep} testId="life-travel-row" wrap />}
-                  {tp.bucket.total > 0 && <Row label="Travel goals" value={`${tp.bucket.done} of ${tp.bucket.total} done`} testId="life-travel-row" />}
-                </ul>
-              </>
-            ) : (
-              <>
-                <p className="hr-headline">
-                  <span data-testid="life-stat-trip">No trip planned</span>
-                </p>
-                <p className="hr-sub">
-                  <button type="button" className="text-button" onClick={() => onNavigate('travel')}>
-                    Plan one
+        <Room name="Planner" id="planner" open="today" onNavigate={onNavigate}>
+          <p className="hr-headline">
+            <span data-testid="life-tasks-big">{t.total === 0 ? 'Nothing due' : t.left === 0 ? 'All done' : `${t.left} left`}</span>
+            <span className="hr-headline-rest"> today</span>
+          </p>
+          {t.next.length === 0 ? (
+            <p className="hr-muted">{t.total ? 'Every task for today is done. Nice work.' : 'No tasks due today.'}</p>
+          ) : (
+            <ul className="hr-list" data-testid="home-tasks">
+              {t.next.map(({ task, late }) => (
+                <li key={task.id} className="hr-row hr-task" data-testid="life-task">
+                  <button type="button" className="ld-check" onClick={() => onToggle(task.id)} aria-label={`Mark "${task.title}" as done`} />
+                  <button type="button" className="hr-row-label ld-title" onClick={() => onEdit(task)}>
+                    {task.title}
                   </button>
-                </p>
-                {tp?.bucket.total > 0 && (
-                  <ul className="hr-list">
-                    <Row label="Travel goals" value={`${tp.bucket.done} of ${tp.bucket.total} done`} testId="life-travel-row" />
-                  </ul>
-                )}
-              </>
-            )}
-            {reading && (
-              <button type="button" className="hr-line-link" data-testid="life-reading" onClick={() => onNavigate('books')}>
-                <span>
-                  <strong>Reading</strong> · {reading}
-                </span>
-                <ArrowIcon size={12} />
-              </button>
-            )}
-          </Part>
-
-          {hp && (
-            <Part name="Health">
-              {hp.empty ? (
-                <p className="hr-muted">
-                  Nothing logged yet.{' '}
-                  <button type="button" className="text-button" onClick={() => onNavigate('health')}>
-                    Log sleep, energy or weight
-                  </button>
-                </p>
-              ) : (
-                <ul className="hr-list">
-                  <Row
-                    label="Sleep last night"
-                    value={`${hp.lastNight === null ? '—' : formatHours(hp.lastNight)}${hp.avgSleep !== null ? ` · 7-day average ${formatHours(hp.avgSleep)}` : ''}`}
-                    testId="life-health-row"
-                    wrap
-                  />
-                  <Row label="Energy" value={hp.energy === null ? '—' : `${num(hp.energy)} of 10`} testId="life-health-row" />
-                  <Row label="Weight" value={hp.weight === null ? '—' : `${num(hp.weight)} lb`} testId="life-health-row" />
-                  {hp.workout && <Row label="Workout today" value={`${hp.workout.title}${hp.workout.done ? ' · Done' : ''}`} tone={hp.workout.done ? 'pos' : undefined} testId="life-health-row" />}
-                </ul>
-              )}
-            </Part>
+                  {late ? <span className="hr-row-value is-neg">late</span> : task.time ? <span className="hr-row-value">{formatTime(task.time)}</span> : null}
+                </li>
+              ))}
+            </ul>
           )}
-
-          <Part name="Important dates">
-            {dp.next ? (
-              <ul className="hr-list">
-                <Row label={`${dp.next.item.title} · ${range(dp.next.item.date, dp.next.item.endDate)}`} value={<span data-testid="life-dates-big">{dp.next.status.label}</span>} onClick={() => onNavigate('dates')} />
-                {dp.more.map((m) => (
-                  <Row key={m.item.id} label={m.item.title} value={m.status.label} testId="life-date" />
-                ))}
-              </ul>
-            ) : (
-              <p className="hr-muted">
-                No dates coming up.{' '}
-                <button type="button" className="text-button" onClick={() => onNavigate('dates')}>
-                  Add one
-                </button>
-              </p>
-            )}
-            {dp.passed > 0 && (
-              <button type="button" className="ld-alert" onClick={() => onNavigate('dates')} data-testid="life-dates-passed">
-                {dp.passed === 1 ? '1 past date' : `${dp.passed} past dates`} not marked done <ArrowIcon size={12} />
-              </button>
-            )}
-          </Part>
+          {t.left > t.next.length && (
+            <button type="button" className="hr-more" onClick={() => onNavigate('today')}>
+              {t.left - t.next.length} more today
+            </button>
+          )}
         </Room>
 
-        {/* ---------- Savings ---------- */}
-        <Room
-          name="Savings"
-          id="savings"
-          open="finance:goals"
-          onNavigate={onNavigate}
-          pages={[
-            ['Goals', 'finance:goals'],
-            ['Savings', 'finance:savings'],
-            ['Debt', 'finance:debt'],
-            ['Investments', 'finance:investments'],
-            ['Net worth', 'finance:netWorth'],
-          ]}
-        >
-          {sv.total === 0 ? (
+        <Room name="Life" id="life" open="dates" onNavigate={onNavigate}>
+          {tp?.trip ? (
             <>
-              <p className="hr-headline">No goals yet</p>
-              <p className="hr-sub">Savings goals and how close each one is show here.</p>
+              <p className="hr-headline" data-testid="life-travel-big">
+                {tp.trip.name}
+              </p>
+              <p className="hr-sub">
+                <button type="button" className="hr-more" onClick={() => onNavigate('travel')}>
+                  <span data-testid="life-stat-trip">{tp.status.label}</span> · {range(tp.trip.startDate, tp.trip.endDate)}
+                </button>
+              </p>
             </>
           ) : (
-            <>
-              <p className="hr-headline" data-testid="home-goals">
-                {plural(sv.total, 'goal')}
-              </p>
-              <ul className="hr-list">
-                {sv.goals.map((g) => (
-                  <li key={g.name} className="hr-row hr-goal" data-testid="home-goal">
-                    <span className="hr-row-label">{g.name}</span>
-                    <span className="hr-row-value">{g.done ? 'Reached' : `${g.percent}%`}</span>
-                    <span className="hr-bar" aria-hidden="true">
-                      <span style={{ width: `${g.percent}%` }} />
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </>
+            <p className="hr-headline">{comingDates.length ? 'Coming up' : 'Nothing coming up'}</p>
+          )}
+          {comingDates.length > 0 ? (
+            <ul className="hr-list">
+              {comingDates.map((d) => (
+                <Row key={d.item.id} label={d.item.title} value={d.status.label} testId="life-date" onClick={() => onNavigate('dates')} />
+              ))}
+            </ul>
+          ) : (
+            <p className="hr-muted">
+              No dates coming up.{' '}
+              <button type="button" className="text-button" onClick={() => onNavigate('dates')}>
+                Add one
+              </button>
+            </p>
           )}
         </Room>
       </div>

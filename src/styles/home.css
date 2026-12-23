@@ -1,0 +1,374 @@
+/* Step 201: the computer Home (HomeRooms.jsx): a greeting, three rooms and the next 7 days. */
+.home-rooms {
+  --hr-gap: 20px;
+}
+
+.hr-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 26px;
+}
+
+.hr-date,
+.hr-eyebrow {
+  margin: 0;
+  color: var(--gold-text);
+  font-family: var(--font);
+  font-size: max(11px, var(--min-text));
+  font-weight: 650;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.hr-head h1 {
+  margin: 6px 0 0;
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 42px;
+  font-weight: 500;
+  line-height: 1.05;
+}
+
+.hr-brief {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: max(13.5px, var(--min-text));
+}
+
+.hr-add {
+  flex: none;
+}
+
+.hr-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--hr-gap);
+}
+
+.hr-room,
+.home-rooms .hr-week {
+  min-width: 0;
+  padding: 22px 24px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+
+.hr-room {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The Wealth room is navy in both looks */
+.hr-room.is-dark {
+  --text: #f3ecdc;
+  --text-muted: #b9c1d3;
+  --text-faint: #9aa5bd;
+  --border: rgba(243, 236, 220, 0.14);
+  --gold-text: #d2b27a;
+  --danger: #f0a6a0;
+  --success: #8fd3a6;
+  border-color: transparent;
+  background: var(--band);
+  color: var(--text);
+}
+
+.hr-room-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.hr-open,
+.hr-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gold-text);
+  font: inherit;
+  font-size: max(12.5px, var(--min-text));
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hr-open:hover,
+.hr-more:hover,
+.hr-row-button:hover .hr-row-label,
+button.hr-row-label:hover,
+.hr-day-head:hover,
+.hr-day-item:hover {
+  text-decoration: underline;
+}
+
+.hr-room-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.hr-room-body > .hr-more {
+  align-self: flex-start;
+}
+
+.hr-figure {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 44px;
+  font-weight: 500;
+  font-variant-numeric: lining-nums;
+  line-height: 1;
+}
+
+.hr-headline {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 30px;
+  font-weight: 500;
+  font-variant-numeric: lining-nums;
+  line-height: 1.12;
+}
+
+.hr-headline-rest {
+  color: var(--text-muted);
+  font-size: 22px;
+}
+
+.hr-figure-caption,
+.hr-sub,
+.hr-muted,
+.hr-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: max(13px, var(--min-text));
+}
+
+.hr-sub {
+  margin-top: -6px;
+}
+
+.hr-figure-caption .is-up {
+  color: var(--success);
+}
+
+.hr-figure-caption .is-down {
+  color: var(--danger);
+}
+
+.hr-room.is-dark .text-button {
+  color: var(--gold-text);
+}
+
+.hr-spark {
+  display: block;
+  width: 100%;
+  height: 56px;
+}
+
+.hr-spark-line {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.hr-spark-fill {
+  fill: color-mix(in srgb, var(--gold) 16%, transparent);
+}
+
+.hr-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hr-list.hr-last {
+  margin-top: auto;
+}
+
+.hr-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  border-top: 1px solid var(--border);
+  font-size: max(14px, var(--min-text));
+}
+
+.hr-list > .hr-muted {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.hr-row-button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hr-row-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.hr-row-label {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hr-row-value {
+  flex: none;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.hr-row-value.is-neg {
+  color: var(--danger);
+}
+
+.hr-row-value.is-gold {
+  color: var(--gold-text);
+  font-weight: 600;
+}
+
+.hr-dim {
+  color: var(--text-faint);
+}
+
+/* The next 7 days */
+.home-rooms .hr-week {
+  margin-top: var(--hr-gap);
+}
+
+.hr-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  row-gap: 16px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hr-day {
+  min-width: 0;
+  padding: 0 12px;
+  border-left: 1px solid var(--border);
+}
+
+.hr-day.is-today {
+  border-left: 2px solid var(--gold);
+}
+
+.hr-day-head {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: max(12.5px, var(--min-text));
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hr-day.is-today .hr-day-head {
+  color: var(--gold-text);
+}
+
+.hr-day ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hr-day-item {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  padding: 0 0 0 8px;
+  border: 0;
+  border-left: 2px solid var(--border-strong);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: max(13px, var(--min-text));
+  line-height: 1.4;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.hr-day-item.is-bill {
+  border-left-color: var(--accent);
+}
+
+.hr-day-item.is-payday {
+  border-left-color: var(--success);
+}
+
+.hr-day-item.is-date,
+.hr-day-item.is-trip {
+  border-left-color: var(--gold);
+}
+
+.hr-day-free,
+.hr-day-more {
+  display: block;
+  color: var(--text-faint);
+  font-size: max(12px, var(--min-text));
+}
+
+.hr-day-free {
+  margin-top: 8px;
+}
+
+/* A narrower window: Wealth across the top, Planner and Life side by side, four days a row */
+@media (max-width: 1099px) {
+  .hr-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hr-room.is-dark {
+    grid-column: 1 / -1;
+  }
+
+  .hr-head h1 {
+    font-size: 36px;
+  }
+
+  .hr-days {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
