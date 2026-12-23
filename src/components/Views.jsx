@@ -5,7 +5,6 @@ import { addDays, formatDueLabel, formatLongDate, fromDateKey, greetingFor, toda
 import { countCompletedThisWeek, getTodayGroups, getUpcomingGroups } from '../lib/tasks'
 import { finishNote, journalDays, journalStats } from '../lib/journal'
 import { formatSize, parseBackupText, storageUsage, toBackupText } from '../lib/storage'
-import { imageStats, bytesText, IMAGE_WARN_BYTES } from '../lib/cardImages'
 import { formatDuration, plannedTime } from '../lib/time'
 import { TaskItem, TaskSection } from './TaskItem'
 import { NoDateCard } from './NoDateCard'
@@ -18,8 +17,6 @@ import { parseDatesFile, planDatesImport, remindersFor } from '../lib/importantD
 import { parseChoresFile, planChoresImport } from '../lib/chores'
 import { parseTravelFile, planTravelImport } from '../lib/travel'
 import { parseBooksFile, planBooksImport } from '../lib/books'
-import { parseLearningPlanFile, planLearningPlan } from '../lib/learningPlan'
-import { normalizeLearning } from '../lib/learning'
 import { normalizeRecipes, parseRecipesFile, planRecipesImport } from '../lib/recipes'
 import { TravelImportDialog } from './Travel'
 import { describeRepeat } from '../lib/repeat'
@@ -35,7 +32,11 @@ import { streak } from '../lib/dashboard'
 import { countdownGroups, daysLeft, noDateTasks, urgentTasks, waitingTasks } from '../lib/upcoming'
 import { getPriority } from '../lib/constants'
 import { useCategories } from '../hooks/useCategories'
+import { CALENDAR_SCOPE } from '../lib/googleCalendar'
 import { PHONE_SIZES, applyPhoneSize, readPhoneSize, savePhoneSize } from '../lib/phoneSize'
+import { ExtraRow, ShowKinds } from './PlanExtras'
+import { AGENDA_DAYS, agendaList } from '../lib/planExtras'
+import { usePlanHidden } from '../hooks/usePlanHidden'
 import { PhoneCompleted, PhoneToday, PhoneUpcoming } from './PlannerPhone'
 
 function AddButton({ onClick }) {
@@ -46,7 +47,7 @@ function AddButton({ onClick }) {
   )
 }
 
-export function TodayView({ tasks, dates = [], habits = [], onOpenDates, onOpenHabits, name, now, onAdd, onGoToSettings, toolbar, ...itemProps }) {
+export function TodayView({ tasks, dates = [], habits = [], routines = [], onOpenDates, onOpenHabits, onLogHabit, onToggleStep, name, now, onAdd, onGoToSettings, toolbar, ...itemProps }) {
   const today = todayKey(now)
   const narrow = useNarrowScreen()
   const groups = getTodayGroups(tasks, today)
@@ -56,7 +57,6 @@ export function TodayView({ tasks, dates = [], habits = [], onOpenDates, onOpenH
   const time = plannedTime([...overdue, ...dueToday, ...waiting, ...doneToday])
   const rows = todayList(groups)
   const reminders = remindersFor(dates, today)
-
 
   const subtitle =
     (remaining === 0
@@ -76,7 +76,7 @@ export function TodayView({ tasks, dates = [], habits = [], onOpenDates, onOpenH
 
   if (!narrow) {
     return (
-      <div className="view today-view is-wide compact-tasks td-desk">
+      <div className="view today-view is-wide pa-page pa-narrow pa-today">
         <TodayDesk
           groups={groups}
           rows={rows}
@@ -85,12 +85,14 @@ export function TodayView({ tasks, dates = [], habits = [], onOpenDates, onOpenH
           today={today}
           now={now}
           name={name}
-          subtitle={subtitle}
           toolbar={toolbar}
           habits={habits}
+          routines={routines}
           onAdd={onAdd}
           onOpenDates={onOpenDates}
           onOpenHabits={onOpenHabits}
+          onLogHabit={onLogHabit}
+          onToggleStep={onToggleStep}
           itemProps={itemProps}
         />
         {nameNotice}
@@ -120,7 +122,8 @@ export function TodayView({ tasks, dates = [], habits = [], onOpenDates, onOpenH
   )
 }
 
-export function UpcomingView({ tasks, now, onAdd, onOpenDay, onSetDate, toolbar, ...itemProps }) {
+export function UpcomingView({ tasks, bills = [], paychecks = null, dates = [], travel = null, now, onAdd, onOpenDay, onSetDate, onOpenItem, toolbar, ...itemProps }) {
+  const [hidden, toggleKind] = usePlanHidden()
   const today = todayKey(now)
   const narrow = useNarrowScreen()
   const categories = useCategories()
@@ -143,15 +146,6 @@ export function UpcomingView({ tasks, now, onAdd, onOpenDay, onSetDate, toolbar,
     const n = daysLeft(t, today)
     return (
       <span className="countdown" data-testid="countdown">
-        <button
-          type="button"
-          className="countdown-date"
-          onClick={() => onOpenDay?.(t.dueDate)}
-          title="Open this day in the Planner"
-          aria-label={`Open ${dayName(t.dueDate)} in the Planner`}
-        >
-          {dayName(t.dueDate)}
-        </button>
         <span className="countdown-num">
           <b>{n}</b>
           <small>{n === 1 ? 'day' : 'days'}</small>
@@ -165,7 +159,7 @@ export function UpcomingView({ tasks, now, onAdd, onOpenDay, onSetDate, toolbar,
   const sideCards = (
     <>
       <NoDateCard tasks={noDate} today={today} onToggle={itemProps.onToggle} onEdit={itemProps.onEdit} onSetDate={onSetDate} />
-      <section className="dash-card budget-side-card waiting-card" aria-label="Waiting on others" data-testid="upcoming-waiting">
+      <section className={narrow ? 'dash-card budget-side-card waiting-card' : 'pa-card pa-soft waiting-card'} aria-label="Waiting on others" data-testid="upcoming-waiting">
         <h3 className="section-title tone-waiting">
           Waiting on others
           <span className="section-count">{waiting.length}</span>
@@ -207,20 +201,23 @@ export function UpcomingView({ tasks, now, onAdd, onOpenDay, onSetDate, toolbar,
     )
   }
 
-  // Step 170 (UP1): the computer page follows the shared pattern.
+  // Meridian (P-Upcoming-A): a day-by-day list of what is ahead, with the undated tasks in a tray beside it.
   const n = nextUp ? daysLeft(nextUp, today) : 0
+  // Bills, paydays, dates and trips sit on their days among the tasks; only tasks are counted.
+  const agenda = agendaList(groups, { bills, paychecks, dates, travel }, today, hidden)
+  const others = agenda.some((g) => g.days.some((d) => d.extras.length))
   return (
-    <div className="view upcoming-view is-wide compact-tasks up-desk">
-      <header className="nw-head">
-        <div>
-          <p className="nw-eyebrow">Planner · Planning ahead</p>
-          <h1 data-testid="upcoming-headline">{total === 0 ? 'Nothing planned yet' : `${total} open ${total === 1 ? 'task' : 'tasks'} ahead`}</h1>
-          <span className="nw-updated">
+    <div className="view upcoming-view is-wide pa-page pa-agenda">
+      <header className="pa-head">
+        <div className="pa-head-text">
+          <p className="pa-crumb">Plan</p>
+          <h1 data-testid="upcoming-headline">{total === 0 ? (others ? 'No open tasks ahead' : 'Nothing planned yet') : `${total} open ${total === 1 ? 'task' : 'tasks'} ahead`}</h1>
+          <p className="pa-sentence">
             {[noDate.length > 0 && `${noDate.length} with no due date`, waiting.length > 0 && `${waiting.length} waiting on others`].filter(Boolean).join(' · ') ||
-              'Tasks with a future due date, by how soon they are'}
-          </span>
+              'Tasks with a future due date, day by day'}
+          </p>
         </div>
-        <div className="nw-head-right">
+        <div className="pa-tools">
           {toolbar}
           <button type="button" className="button button-primary" onClick={() => onAdd(tomorrowKey)}>
             <PlusIcon size={16} /> Add task
@@ -228,41 +225,69 @@ export function UpcomingView({ tasks, now, onAdd, onOpenDay, onSetDate, toolbar,
         </div>
       </header>
 
-      {nextUp && (
-        <section className="upn" aria-label="Next up" data-testid="urgent-cards">
-          <div className="upn-inner is-first" data-testid="urgent-card">
-            <span className="upn-kicker">Next up · {getPriority(nextUp.priority).label}</span>
-            <button type="button" className="upn-title" onClick={() => itemProps.onEdit(nextUp)}>
+      <ShowKinds hidden={hidden} onToggle={toggleKind} />
+
+      {nextUp && !hidden.has('task') && (
+        <section className="pa-nextup" aria-label="Next up" data-testid="urgent-cards">
+          <div className="pa-nextup-inner is-first" data-testid="urgent-card">
+            <span className="pa-nextup-kicker">Next up · {getPriority(nextUp.priority).label}</span>
+            <button type="button" className="pa-nextup-title" onClick={() => itemProps.onEdit(nextUp)}>
               {nextUp.title}
             </button>
-            <span className="upn-when">
+            <span className="pa-nextup-when">
               {dayName(nextUp.dueDate)} · in {n} {n === 1 ? 'day' : 'days'} · {categories.get(nextUp.category).label}
             </span>
-            <button type="button" className="button upn-done" onClick={() => itemProps.onToggle(nextUp.id)}>
+            <button type="button" className="button button-small pa-nextup-done" onClick={() => itemProps.onToggle(nextUp.id)}>
               Done
             </button>
           </div>
         </section>
       )}
 
-      <div className="nw-grid up-grid">
-        <section className="bl-card countdown-card up-list" aria-label="Countdown" data-testid="countdown-list">
-          {groups.length === 0 && <p className="empty-state">Tasks with a future due date will show up here.</p>}
-          {groups.map((g) => (
-            <section key={g.id} className="task-section countdown-group" data-testid={`upcoming-${g.id}`}>
-              <h3 className="section-title">
+      <div className="pa-split">
+        <section className="pa-card pa-flush pa-ag-list" aria-label="Day by day" data-testid="countdown-list">
+          {agenda.length === 0 && <p className="pa-empty">{hidden.size ? 'Nothing ahead of the kinds you chose to show.' : 'Tasks with a future due date will show up here.'}</p>}
+          {agenda.map((g) => (
+            <section key={g.id} className="task-section pa-ag-group" data-testid={`upcoming-${g.id}`}>
+              <h3 className="section-title pa-band">
                 {g.label}
-                <span className="section-count">{g.tasks.length}</span>
+                {g.tasks.length > 0 && <span className="section-count">{g.tasks.length}</span>}
               </h3>
-              <ul className="task-list">
-                {g.tasks.map((t) => (
-                  <TaskItem key={t.id} task={t} today={today} showDate={false} aside={countdown(t)} {...itemProps} />
-                ))}
-              </ul>
+              {g.days.map((d) => (
+                <div key={d.key} className="pa-ag-day" data-day={d.key}>
+                  <button
+                    type="button"
+                    className="countdown-date pa-ag-date"
+                    onClick={() => onOpenDay?.(d.key)}
+                    title="Open this day in the Calendar"
+                    aria-label={`Open ${dayName(d.key)} in the Calendar`}
+                  >
+                    <b>{Number(d.key.slice(8))}</b>
+                    <span>{fromDateKey(d.key).toLocaleDateString(undefined, g.id === 'later' ? { month: 'short' } : { weekday: 'short' })}</span>
+                  </button>
+                  <div className="pa-ag-items">
+                    {d.extras.length > 0 && (
+                      <ul className="pa-extra-rows">
+                        {d.extras.map((item) => (
+                          <ExtraRow key={item.id} item={item} onOpen={onOpenItem} />
+                        ))}
+                      </ul>
+                    )}
+                    {d.tasks.length > 0 && (
+                      <ul className="task-list">
+                        {d.tasks.map((t) => (
+                          <TaskItem key={t.id} task={t} today={today} showDate={false} aside={countdown(t)} {...itemProps} />
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              ))}
             </section>
           ))}
+          {others && <p className="pa-ag-note">Bills, paydays, dates and trips are listed {AGENDA_DAYS} days ahead.</p>}
         </section>
-        <aside className="nw-side up-side" aria-label="Not on the countdown">
+        <aside className="pa-side" aria-label="Not on the calendar yet">
           {sideCards}
         </aside>
       </div>
@@ -281,6 +306,7 @@ export function CompletedView({ tasks, now, toolbar, ...itemProps }) {
 
   // Step 173 (CO1): the computer page can look at just the last 7 or 30 days.
   const [period, setPeriod] = useState('all')
+  const [review, setReview] = useState(false)
   const from = period === 'all' ? '' : addDays(today, period === 'week' ? -6 : -29)
   const listed = days.filter((d) => d.key >= from)
   const doneOn = Object.fromEntries(days.map((d) => [d.key, d.done]))
@@ -308,66 +334,73 @@ export function CompletedView({ tasks, now, toolbar, ...itemProps }) {
       </div>
     )
 
+  // Meridian (P-Done-A): a dated log with one summary sentence; the figures and the 14-day chart wait behind "Review".
+  const PERIODS = [
+    ['all', 'All'],
+    ['week', '7 days'],
+    ['month', '30 days'],
+  ]
   return (
-    <div className="view completed-view is-wide compact-tasks co-desk">
-      <header className="nw-head">
-        <div>
-          <p className="nw-eyebrow">Planner · Completed</p>
+    <div className="view completed-view is-wide pa-page pa-narrow pa-done">
+      <header className="pa-head">
+        <div className="pa-head-text">
+          <p className="pa-crumb">Plan</p>
           <h1 data-testid="completed-headline">
             {thisWeek} {thisWeek === 1 ? 'task' : 'tasks'} done this week
           </h1>
-          <span className="nw-updated">Everything you finished or cancelled, newest first</span>
+          <p className="pa-sentence" data-testid="done-sentence">
+            <b>{stats.today}</b> done today · <b>{stats.week}</b> in the last 7 days · <b>{streakDays}</b>-day streak
+            {stats.onTime !== null && (
+              <>
+                {' · '}
+                <b>{stats.onTime}%</b> on time
+              </>
+            )}
+          </p>
         </div>
-        <div className="nw-head-right">
-          {toolbar}
-          <select className="planner-filter" value={period} onChange={(e) => setPeriod(e.target.value)} aria-label="Show days">
-            <option value="all">All days</option>
-            <option value="week">Last 7 days</option>
-            <option value="month">Last 30 days</option>
-          </select>
-        </div>
+        <div className="pa-tools">{toolbar}</div>
       </header>
 
-      <section className="nw-strip" aria-label="Completed at a glance" data-testid="completed-strip">
-        <div data-testid="stat-today-done">
-          <span className="nw-label">Done today</span>
-          <b>{stats.today}</b>
-          <small>{new Date(now).toLocaleDateString(undefined, { weekday: 'long' })}</small>
-        </div>
-        <div data-testid="stat-week-done">
-          <span className="nw-label">Last 7 days</span>
-          <b>{stats.week}</b>
-          <small data-testid="journal-busiest">{stats.busiest ? `busiest: ${stats.busiest.label}, ${stats.busiest.count}` : 'nothing yet'}</small>
-        </div>
-        <div data-testid="stat-streak">
-          <span className="nw-label">Streak</span>
-          <b>{streakDays === 1 ? '1 day' : `${streakDays} days`}</b>
-          <small>in a row with one done</small>
-        </div>
-        <div data-testid="stat-on-time" title="Finished on or before the due date, in the last 30 days (tasks with a due date)">
-          <span className="nw-label">On time</span>
-          <b>{stats.onTime === null ? '—' : `${stats.onTime}%`}</b>
-          <small>{stats.dated ? `${stats.dated - stats.late} of ${stats.dated} in 30 days` : 'no due dates yet'}</small>
-        </div>
-      </section>
-
-      <div className="nw-grid">
-        <section className="bl-card nw-main co-list" aria-label="Done by day">
-          {listed.length === 0 && (
-            <p className="empty-state">{days.length ? 'Nothing finished in these days.' : 'Tasks you complete or cancel will be listed here.'}</p>
-          )}
-          {listed.slice(0, shown).map((d) => (
-            <DoneDay key={d.key} day={d} today={today} itemProps={itemProps} />
-          ))}
-          {listed.length > shown && (
-            <button type="button" className="text-button co-more" onClick={() => setShown((n) => n + JOURNAL_PAGE)}>
-              Show earlier days
+      <div className="pa-bar">
+        <div className="pa-seg" role="group" aria-label="Show days">
+          {PERIODS.map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={period === id} onClick={() => setPeriod(id)}>
+              {label}
             </button>
-          )}
-        </section>
-        <aside className="nw-side">
-          <section className="bl-card" aria-label="Tasks done in the last 14 days" data-testid="done-14">
-            <h2 className="nw-card-title">Last 14 days</h2>
+          ))}
+        </div>
+        <button type="button" className="button button-small pa-review-toggle" aria-expanded={review} onClick={() => setReview(!review)}>
+          {review ? 'Hide review' : 'Review'}
+        </button>
+        <span className="pa-bar-note">Tick a box again to move a task back to To do</span>
+      </div>
+
+      {review && (
+        <div className="pa-review" data-testid="done-review">
+          <section className="pa-stats" aria-label="Completed at a glance" data-testid="completed-strip">
+            <div data-testid="stat-today-done">
+              <span className="pa-label">Done today</span>
+              <b>{stats.today}</b>
+              <small>{new Date(now).toLocaleDateString(undefined, { weekday: 'long' })}</small>
+            </div>
+            <div data-testid="stat-week-done">
+              <span className="pa-label">Last 7 days</span>
+              <b>{stats.week}</b>
+              <small data-testid="journal-busiest">{stats.busiest ? `busiest: ${stats.busiest.label}, ${stats.busiest.count}` : 'nothing yet'}</small>
+            </div>
+            <div data-testid="stat-streak">
+              <span className="pa-label">Streak</span>
+              <b>{streakDays === 1 ? '1 day' : `${streakDays} days`}</b>
+              <small>in a row with one done</small>
+            </div>
+            <div data-testid="stat-on-time" title="Finished on or before the due date, in the last 30 days (tasks with a due date)">
+              <span className="pa-label">On time</span>
+              <b>{stats.onTime === null ? '—' : `${stats.onTime}%`}</b>
+              <small>{stats.dated ? `${stats.dated - stats.late} of ${stats.dated} in 30 days` : 'no due dates yet'}</small>
+            </div>
+          </section>
+          <section className="pa-card pa-chart" aria-label="Tasks done in the last 14 days" data-testid="done-14">
+            <h2 className="pa-card-title">Last 14 days</h2>
             <div className="co-bars">
               {bars.map((b) => (
                 <span key={b.key} className={`co-bar ${b.key === today ? 'is-today' : ''}`} title={`${barDay(b.key)}: ${b.n} done`}>
@@ -383,21 +416,35 @@ export function CompletedView({ tasks, now, toolbar, ...itemProps }) {
               <span>Today</span>
             </p>
           </section>
-        </aside>
-      </div>
+        </div>
+      )}
+
+      <section className="pa-card pa-flush pa-log" aria-label="Done by day">
+        {listed.length === 0 && <p className="pa-empty">{days.length ? 'Nothing finished in these days.' : 'Tasks you complete or cancel will be listed here.'}</p>}
+        {listed.slice(0, shown).map((d) => (
+          <DoneDay key={d.key} day={d} today={today} itemProps={itemProps} />
+        ))}
+      </section>
+      {listed.length > shown && (
+        <button type="button" className="pa-link pa-more" onClick={() => setShown((n) => n + JOURNAL_PAGE)}>
+          Show earlier days
+        </button>
+      )}
     </div>
   )
 }
 
-/** One day on the computer's Completed list (Step 173): calm rows with "on time" or how late. */
+/** One day of the computer's Done log: the day, how many, and calm rows with how late and when. */
 function DoneDay({ day, today, itemProps }) {
   const date = fromDateKey(day.key)
   return (
-    <section className="task-section co-day" data-testid="journal-day" data-day={day.key}>
-      <h3 className="section-title journal-head">
+    <section className="task-section pa-log-day" data-testid="journal-day" data-day={day.key}>
+      <h3 className="section-title journal-head pa-log-head">
         {day.label}
-        {!day.label.includes(',') && <span className="co-date">{date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>}
-        <span className="journal-count">{day.done} done</span>
+        <span className="pa-log-meta">
+          {!day.label.includes(',') && <span className="co-date">{date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · </span>}
+          <span className="journal-count">{day.done} done</span>
+        </span>
       </h3>
       <ul className="task-list">
         {day.tasks.map((t) => {
@@ -411,8 +458,13 @@ function DoneDay({ day, today, itemProps }) {
               showDate={false}
               {...itemProps}
               aside={
-                <span className={`co-timing ${late ? 'is-late' : ''}`} data-testid="finish-note" title={`${t.completed ? 'Finished' : 'Cancelled'} at ${time}`}>
-                  {!t.completed ? '' : late ? `${timing.days} ${timing.days === 1 ? 'day' : 'days'} late` : t.dueDate ? 'on time' : ''}
+                <span className="pa-finish" data-testid="finish-note" title={`${t.completed ? 'Finished' : 'Cancelled'} at ${time}${t.completed && t.dueDate && !late ? ', on time' : ''}`}>
+                  {t.completed && late && (
+                    <span className="pa-chip is-warn">
+                      {timing.days} {timing.days === 1 ? 'day' : 'days'} late
+                    </span>
+                  )}
+                  <span className="pa-finish-time">{time}</span>
                 </span>
               }
             />
@@ -471,18 +523,6 @@ function JournalDay({ day, today, itemProps }) {
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
 /** The books import confirm message (Step 89). */
-function planMessage(file, p) {
-  const parts = []
-  parts.push(p.newSubject ? `New subject “${file.subject}”${p.newCategory ? ` in a new category “${file.category}”` : ''}` : `Your subject “${file.subject}” is kept`)
-  if (p.newTopics || p.oldTopics) parts.push(`${p.newTopics} new topic${p.newTopics === 1 ? '' : 's'}${p.oldTopics ? ` (${p.oldTopics} already there)` : ''}`)
-  if (file.source) parts.push(p.newSource ? `the textbook “${file.source.title}” with ${p.chapters} chapters` : `the textbook “${file.source.title}” is already in your library and is kept as it is`)
-  if (p.newNotes || p.oldNotes) parts.push(`${p.newNotes} study note${p.newNotes === 1 ? '' : 's'}${p.oldNotes ? ` (${p.oldNotes} already there, kept as they are)` : ''}`)
-  if (p.newQuestions || p.oldQuestions) parts.push(`${p.newQuestions} practice question${p.newQuestions === 1 ? '' : 's'} for your question bank${p.oldQuestions ? ` (${p.oldQuestions} already there)` : ''}`)
-  if (p.newExams) parts.push(`${p.newExams} saved exam${p.newExams === 1 ? '' : 's'}`)
-  if (file.course) parts.push(p.newCourse ? `the course “${file.course.name}” with ${p.modules} modules` : `a course called “${file.course.name}” already exists, so it is skipped`)
-  return `This adds: ${parts.join('; ')}. Nothing already in the app is changed or removed.`
-}
-
 function booksMessage({ add, update, goals }) {
   const finished = add.filter((b) => b.status === 'finished').length
   const reading = add.filter((b) => b.status === 'reading').length
@@ -499,7 +539,18 @@ function recipesMessage({ add, update, usePlan }) {
   return `${parts.join(' ')}. Nothing is removed.${usePlan ? ' Your empty meal plan gets the file’s sample week.' : ''}`
 }
 
-export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, onImportTravel, onImportBooks, onImportRecipes, onImportLearningPlan, importCopy = null, onUndoImport, categoryActions, syncCard, installCard, workoutCard, moneyGroup, driveBackupRows, syncOn = false, openSection = null }) {
+/** A small "dot and words" status on a Settings row (a computer's Connections page). */
+function Status({ on, children }) {
+  return (
+    <span className="st-status">
+      <span className={`st-dot ${on ? 'is-on' : ''}`} aria-hidden="true" />
+      {children}
+    </span>
+  )
+}
+
+export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, onImportTravel, onImportBooks, onImportRecipes, importCopy = null, onUndoImport, categoryActions, syncCard, installCard, workoutCard, moneyGroup, driveBackupRows, syncOn = false, openSection = null, google = null }) {
+  const narrow = useNarrowScreen()
   const [nameDraft, setNameDraft] = useState(data.settings.name)
   const [phoneSize, setPhoneSize] = useState(readPhoneSize)
   const [message, setMessage] = useState(null)
@@ -516,8 +567,6 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
   const [booksImport, setBooksImport] = useState(null) // { file, plan }
   const recipesInput = useRef(null)
   const [recipesImport, setRecipesImport] = useState(null) // { file, plan }
-  const planInput = useRef(null)
-  const [planImport, setPlanImport] = useState(null) // { file, plan }
   const [travelImport, setTravelImport] = useState(null) // { file, plan }
 
   const chooseBillsFile = async (e) => {
@@ -574,15 +623,6 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
     setRecipesImport({ file: result, plan: planRecipesImport(data.recipes ?? normalizeRecipes(null), result) })
   }
 
-  const choosePlanFile = async (e) => {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file) return
-    const result = parseLearningPlanFile(await file.text())
-    if (result.error) return setMessage({ tone: 'danger', text: result.error })
-    setPlanImport({ file: result, plan: planLearningPlan(data.learning ?? normalizeLearning(null), result) })
-  }
-
   const saveName = (e) => {
     e.preventDefault()
     onUpdateSettings({ name: nameDraft.trim() })
@@ -615,9 +655,6 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
   // Step 121: how full this browser's storage is, and the copy from before the last import.
   const usage = storageUsage()
   const usedShare = usage.used / usage.limit
-  // Step 133: pictures on flashcards and in study notes.
-  const pics = imageStats(data.learning)
-  const picShare = pics.bytes / IMAGE_WARN_BYTES
   const [confirmUndo, setConfirmUndo] = useState(false)
   const importWhen = importCopy ? new Date(importCopy.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : null
 
@@ -632,13 +669,11 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
     ['travel', 'Travel', 'Trips with budgets and costs, bucket list goals, places you have been, and your Travel Log.', travelInput],
     ['books', 'Books', 'Your reading list with status, rating, finish date and notes, plus your yearly goal.', booksInput],
     ['recipes', 'Recipes', 'Recipes with ingredients, steps, nutrition and swaps, plus a sample meal week.', recipesInput],
-    ...(onImportLearningPlan ? [['learning', 'Learning plan', 'A study plan for the Learning center: a subject with its topics, a textbook with its chapters, and a course of modules.', planInput]] : []),
   ]
   const [importKind, setImportKind] = useState('bills')
   const kind = IMPORTS.find((k) => k[0] === importKind) ?? IMPORTS[0]
 
-  const youRows = (
-    <SettingsGroup title="You">
+  const nameRow = (
       <SettingsRow
         title="Your name"
         note="Used in the greeting on Home and Today."
@@ -658,6 +693,8 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
           </form>
         }
       />
+  )
+  const lookRow = (
       <SettingsRow
         title="Look"
         testId="look-card"
@@ -665,8 +702,8 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
         control={
           <div className="look-pills" role="radiogroup" aria-label="Look">
             {[
-              ['wealth', 'Navy & gold'],
-              ['navy', 'Midnight Gold (dark)'],
+              ['wealth', 'Light'],
+              ['navy', 'Dark'],
             ].map(([id, label]) => (
               <label key={id} className={`look-pill ${data.settings.look === id ? 'is-selected' : ''}`}>
                 <input
@@ -682,6 +719,8 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
           </div>
         }
       />
+  )
+  const sizeRow = (
       <SettingsRow
         title="Size on a phone"
         testId="phone-size"
@@ -707,11 +746,8 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
           </div>
         }
       />
-    </SettingsGroup>
   )
-  const backupRows = (
-    <SettingsGroup title="Backups">
-      {driveBackupRows?.(setPendingImport)}
+  const storageRow = (
       <SettingsRow
         title="Storage used"
         testId="storage-used"
@@ -730,24 +766,8 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
           </>
         }
       />
-      <SettingsRow
-        title="Pictures"
-        testId="pictures-used"
-        note={
-          <>
-            <span className={picShare > 0.8 ? 'is-warn' : ''}>{pics.count ? `${pics.count} picture${pics.count === 1 ? '' : 's'} · ${bytesText(pics.bytes)}` : 'No pictures yet'}</span>
-            <span className="setting-when">
-              On flashcards and in study notes, shrunk and synced with everything else.{picShare > 0.8 ? ' That’s a lot: syncing gets slower as pictures add up.' : ''}
-            </span>
-            {pics.count > 0 && (
-              <span className={`storage-meter ${picShare > 0.8 ? 'is-warn' : ''}`} aria-hidden="true">
-                <span style={{ width: `${Math.min(100, Math.max(1, picShare * 100))}%` }} />
-              </span>
-            )}
-          </>
-        }
-      />
-      <KeptCopies onRestore={onReplaceAll} onMessage={setMessage} />
+  )
+  const undoRow = (
       <SettingsRow
         title="Undo last import"
         testId="undo-import"
@@ -778,6 +798,8 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
           ))
         }
       />
+  )
+  const downloadRow = (
       <SettingsRow
         title="Download a backup"
         testId="backup-row"
@@ -787,11 +809,13 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
           </>
         }
         control={
-          <button type="button" className="button button-primary button-small" onClick={exportBackup}>
+          <button type="button" className={`button ${narrow ? 'button-primary' : 'button-ghost'} button-small`} onClick={exportBackup}>
             Download backup
           </button>
         }
       />
+  )
+  const restoreFileRow = (
       <SettingsRow
         title="Restore from a backup"
         note="Replaces everything in the app. You see what the file holds first."
@@ -801,7 +825,6 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
           </button>
         }
       />
-    </SettingsGroup>
   )
   const importRows = (
     <SettingsGroup title="Import">
@@ -837,30 +860,36 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
       <input ref={travelInput} type="file" accept="application/json,.json" onChange={chooseTravelFile} hidden data-testid="travel-import-input" />
       <input ref={booksInput} type="file" accept="application/json,.json" onChange={chooseBooksFile} hidden data-testid="books-import-input" />
       <input ref={recipesInput} type="file" accept="application/json,.json" onChange={chooseRecipesFile} hidden data-testid="recipes-import-input" />
-      <input ref={planInput} type="file" accept="application/json,.json" onChange={choosePlanFile} hidden data-testid="plan-import-input" />
     </>
   )
 
-  const sections = [
-    { id: 'you', title: 'You', icon: '👤', color: '#14213d', state: `${data.settings.name || 'No name yet'} · ${data.settings.look === 'navy' ? 'Midnight Gold' : 'Navy & gold'}`, blurb: 'Your name, the app’s colours and its size on a phone.', settings: ['Your name', 'Look', 'Colours', 'Size on a phone', 'Zoom'], content: youRows },
-    {
-      id: 'categories', title: 'Categories', icon: '🏷', color: '#6b4fa0', state: `${data.categories.length} · new tasks: ${defaultCat?.label ?? defaultCat?.name ?? '—'}`, blurb: 'Colours and order used in every list.', settings: ['Default for new tasks', 'Add category', 'Rename', 'Colour', 'Reorder', 'Delete category'],
-      content: (
-        <SettingsGroup title="Categories">
-          <CategorySettings
-            categories={data.categories}
-            tasks={data.tasks}
-            defaultId={data.settings.defaultCategory}
-            onSetDefault={(id) => {
-              onUpdateSettings({ defaultCategory: id })
-              setMessage({ tone: 'success', text: 'Default category saved.' })
-            }}
-            actions={categoryActions}
-            onMessage={(text) => setMessage({ tone: 'success', text })}
-          />
-        </SettingsGroup>
-      ),
-    },
+  const lookName = data.settings.look === 'navy' ? 'Dark' : 'Light'
+  const backupState = backupDays == null ? 'No backup yet' : backupDays === 0 ? 'Backed up today' : `Last backup ${backupDays} day${backupDays === 1 ? '' : 's'} ago`
+  const backupWarn = backupDays == null || backupDays > 35 || usedShare > 0.8
+  const categoriesSection = {
+    id: 'categories', title: 'Categories', icon: '🏷', color: '#6b4fa0', state: narrow ? `${data.categories.length} · new tasks: ${defaultCat?.label ?? defaultCat?.name ?? '—'}` : `${data.categories.length}`, blurb: 'Colours and order used in every list.', settings: ['Default for new tasks', 'Add category', 'Rename', 'Colour', 'Reorder', 'Delete category'],
+    content: (
+      <SettingsGroup title="Categories">
+        <CategorySettings
+          categories={data.categories}
+          tasks={data.tasks}
+          defaultId={data.settings.defaultCategory}
+          onSetDefault={(id) => {
+            onUpdateSettings({ defaultCategory: id })
+            setMessage({ tone: 'success', text: 'Default category saved.' })
+          }}
+          actions={categoryActions}
+          onMessage={(text) => setMessage({ tone: 'success', text })}
+        />
+      </SettingsGroup>
+    ),
+  }
+  const healthSection = workoutCard && { id: 'health', title: 'Health', icon: '♥', color: '#a8222d', state: `Workout routine ${data.health?.workout?.enabled ? 'on' : 'off'}`, blurb: 'Your weekly workout plan on the Health page.', settings: ['Workout routine', 'Edit plan', 'Import workout plan'], content: <SettingsGroup title="Health">{workoutCard}</SettingsGroup> }
+
+  // A phone keeps its own list of sections (Step 120); a computer gets the Meridian ones below.
+  const phoneSections = () => [
+    { id: 'you', title: 'You', icon: '👤', color: '#14213d', state: `${data.settings.name || 'No name yet'} · ${lookName}`, blurb: 'Your name, the app’s colours and its size on a phone.', settings: ['Your name', 'Look', 'Light', 'Dark', 'Colours', 'Size on a phone', 'Zoom'], content: <SettingsGroup title="You">{nameRow}{lookRow}{sizeRow}</SettingsGroup> },
+    categoriesSection,
     moneyGroup && { id: 'money', title: 'Money', icon: '$', color: '#2f7d55', state: data.settings.moneySource === 'app' ? 'Kept in the app' : 'Read from spreadsheet', blurb: 'Where your money pages get their numbers.', settings: ['Money comes from', 'Spreadsheet', 'Copy from spreadsheet', 'Switch off spreadsheet', 'What’s in the app'], content: moneyGroup },
     (syncCard || installCard) && {
       id: 'devices', title: 'Devices & sync', icon: '⟳', color: '#2b5ea8', state: syncOn ? 'Sync on' : 'Sync off', blurb: 'Keep your phone and computer the same, and install the app.', settings: ['Sync across devices', 'Google Drive', 'Sign in', 'Install on this device', 'Home screen'],
@@ -871,18 +900,181 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
         </SettingsGroup>
       ),
     },
-    workoutCard && { id: 'health', title: 'Health', icon: '♥', color: '#a8222d', state: `Workout routine ${data.health?.workout?.enabled ? 'on' : 'off'}`, blurb: 'Your weekly workout plan on the Health page.', settings: ['Workout routine', 'Edit plan', 'Import workout plan'], content: <SettingsGroup title="Health">{workoutCard}</SettingsGroup> },
+    healthSection,
     {
-      id: 'backups', title: 'Backups', icon: '⛁', color: '#a07d3c', state: backupDays == null ? 'No backup yet' : backupDays === 0 ? 'Backed up today' : `Last backup ${backupDays} day${backupDays === 1 ? '' : 's'} ago`, warn: backupDays == null || backupDays > 35 || usedShare > 0.8, blurb: 'Copies of everything in the app, in your Google Drive or as a file.', settings: ['Back up to Google Drive', 'Back up now', 'Restore from Google Drive', 'Storage used', 'Pictures', 'Undo last import', 'Download a backup', 'Restore from a backup'], content: backupRows,
+      id: 'backups', title: 'Backups', icon: '⛁', color: '#a07d3c', state: backupState, warn: backupWarn, blurb: 'Copies of everything in the app, in your Google Drive or as a file.', settings: ['Back up to Google Drive', 'Back up now', 'Restore from Google Drive', 'Storage used', 'Pictures', 'Undo last import', 'Download a backup', 'Restore from a backup'],
+      content: (
+        <SettingsGroup title="Backups">
+          {driveBackupRows?.(setPendingImport)}
+          {storageRow}
+          <KeptCopies onRestore={onReplaceAll} onMessage={setMessage} />
+          {undoRow}
+          {downloadRow}
+          {restoreFileRow}
+        </SettingsGroup>
+      ),
     },
-    { id: 'import', title: 'Import', icon: '⇪', color: '#5b6474', state: `${IMPORTS.length} kinds of file`, blurb: 'Bring in a file made for Premium Planner.', settings: ['Import bills', 'Import important dates', 'Import chores', 'Import travel', 'Import books', 'Import recipes', 'Import learning plan'], content: importRows },
-  ].filter(Boolean)
+    { id: 'import', title: 'Import', icon: '⇪', color: '#5b6474', state: `${IMPORTS.length} kinds of file`, blurb: 'Bring in a file made for Premium Planner.', settings: ['Import bills', 'Import important dates', 'Import chores', 'Import travel', 'Import books', 'Import recipes'], content: importRows },
+  ]
+
+  // ----- A computer (Meridian): You, Appearance, Categories, Connections, Health, Data -----
+  const calendarOn = Boolean(google?.scopes?.includes(CALENDAR_SCOPE))
+  const sheetOff = data.settings.moneySource === 'app' && Boolean(data.settings.sheetOffAt)
+  const signedIn = Boolean(google?.scopes?.length)
+  const connected = [syncOn, !sheetOff, calendarOn, Boolean(data.settings.backupAuto)]
+  const shortDay = (iso) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  const longDay = (iso) => new Date(iso).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })
+  const connectionsPanel = () => (
+    <>
+      <section className="st-card st-rows" data-testid="connections-google">
+        <div className="st-google">
+          <span className="st-avatar" aria-hidden="true">
+            G
+          </span>
+          <div className="st-google-text">
+            <h3>Google account</h3>
+            <p>One sign-in for everything below. The app only reads and writes its own files, and only reads your spreadsheet and calendar.</p>
+          </div>
+          <span className={`st-chip ${signedIn ? 'is-on' : ''}`} data-testid="connections-signed-in">
+            <span className={`st-dot ${signedIn ? 'is-on' : ''}`} aria-hidden="true" />
+            {signedIn ? 'Signed in' : 'Not signed in'}
+          </span>
+        </div>
+        {syncCard}
+        {moneyGroup && (
+          <div className="st-conn" data-testid="connections-spreadsheet">
+            <div className="st-conn-line">
+              <div className="st-conn-text">
+                <h3>Spreadsheet</h3>
+                <p>Your Google Sheet as the source of your money pages. It is only ever read, never changed.</p>
+              </div>
+              <Status on={!sheetOff}>{sheetOff ? 'Switched off' : data.settings.moneySource === 'app' ? 'Kept in the app' : 'Read from spreadsheet'}</Status>
+            </div>
+            <div className="st-sub">{moneyGroup}</div>
+          </div>
+        )}
+        {google && (
+          <SettingsRow
+            title="Calendar"
+            testId="connections-calendar"
+            note="Shows your Google Calendar events on the money calendar. Read only."
+            control={
+              <>
+                <Status on={calendarOn}>{calendarOn ? 'Connected' : 'Not connected'}</Status>
+                <button type="button" className="button button-ghost button-small" onClick={google.openCalendar}>
+                  {calendarOn ? 'Open calendar' : 'Connect on Calendar'}
+                </button>
+              </>
+            }
+          />
+        )}
+        <SettingsRow
+          title="Drive backup"
+          testId="connections-backup"
+          note="A full copy saved to your Drive every month, while money is kept in the app."
+          control={
+            <>
+              <Status on={Boolean(data.settings.driveBackupAt)}>{data.settings.driveBackupAt ? `Last ${shortDay(data.settings.driveBackupAt)}` : 'No backup in Drive yet'}</Status>
+              <input type="checkbox" role="switch" className="switch" checked={Boolean(data.settings.backupAuto)} onChange={(e) => onUpdateSettings({ backupAuto: e.target.checked })} aria-label="Back up to Google Drive every month" />
+            </>
+          }
+        />
+      </section>
+      {installCard && (
+        <section className="st-card st-rows" aria-label="This device">
+          {installCard}
+        </section>
+      )}
+    </>
+  )
+  const dataPanel = () => (
+    <>
+      <div className="st-data-top">
+        <section className="st-card st-backup" aria-label="Backup">
+          <div className="st-backup-head">
+            <span className="st-label">Backup</span>
+            <span className={`st-chip ${backupDays == null ? '' : backupDays > 35 ? 'is-warn' : 'is-on'}`}>
+              <span className={`st-dot ${backupDays == null ? '' : backupDays > 35 ? 'is-warn' : 'is-on'}`} aria-hidden="true" />
+              {backupDays == null ? 'Not backed up' : backupDays > 35 ? 'Getting old' : 'Up to date'}
+            </span>
+          </div>
+          <p className="st-backup-title">{lastAnyBackup ? `Backed up ${longDay(lastAnyBackup)}` : 'No backup yet'}</p>
+          <p className="st-backup-sub">A backup is one file holding everything in the app. Keep one in your Google Drive, on this computer, or both.</p>
+          <div className="st-rows">
+            {driveBackupRows?.(setPendingImport, 'backup')}
+            {downloadRow}
+          </div>
+        </section>
+        <section className="st-card st-storage" aria-label="Storage on this device">
+          <span className="st-label">Storage on this device</span>
+          {storageRow}
+        </section>
+      </div>
+
+      <section className="st-import" aria-label="Import" data-testid="import-picker">
+        <div className="st-block-head">
+          <h3>Import</h3>
+          <p>Pick what the file contains. You see what will change before anything is added, and nothing already in the app is removed.</p>
+        </div>
+        <div className="st-tiles">
+          {IMPORTS.map(([id, label, blurb, input]) => (
+            <button key={id} type="button" className="st-tile" data-testid="import-tile" onClick={() => input.current?.click()}>
+              <b>{label}</b>
+              <span>{blurb}</span>
+              <span className="st-tile-go">Choose file…</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="st-card st-restore" aria-label="Restore">
+        <div className="st-block-head is-danger">
+          <h3>Restore</h3>
+          <p>Go back to an earlier copy. Each of these replaces everything on this device, so you are always asked first.</p>
+        </div>
+        <div className="st-rows">
+          {driveBackupRows?.(setPendingImport, 'restore')}
+          {restoreFileRow}
+          <KeptCopies onRestore={onReplaceAll} onMessage={setMessage} />
+          {undoRow}
+        </div>
+      </section>
+    </>
+  )
+  const wideSections = () => [
+    { id: 'you', title: 'You', state: data.settings.name || 'No name yet', blurb: 'Used in greetings only.', settings: ['Your name'], content: <section className="st-card st-rows">{nameRow}</section> },
+    {
+      id: 'appearance', title: 'Appearance', state: lookName, blurb: 'How Planner looks.', settings: ['Look', 'Light', 'Dark', 'Colours', 'Size on a phone', 'Zoom'],
+      content: (
+        <section className="st-card st-rows">
+          {lookRow}
+          {sizeRow}
+        </section>
+      ),
+    },
+    categoriesSection,
+    {
+      id: 'connections', title: 'Connections', state: `${connected.filter(Boolean).length} of ${google ? 4 : 3} on`, blurb: 'Everything Google powers, in one place: sync, your spreadsheet, your calendar and Drive backups.',
+      settings: ['Sync across devices', 'Google Drive', 'Google account', 'Sign in', 'Money comes from', 'Spreadsheet', 'Google Sheet', 'Copy from spreadsheet', 'Switch off spreadsheet', 'What’s in the app', 'Google Calendar', 'Drive backup', 'Install on this device', 'Home screen'],
+      content: connectionsPanel(),
+    },
+    healthSection,
+    {
+      id: 'data', title: 'Data', state: backupState, warn: backupWarn, blurb: 'Back up, bring files in, or go back to an earlier copy.',
+      settings: ['Back up to Google Drive', 'Back up now', 'Download a backup', 'Storage used', 'Pictures', 'Import bills', 'Import important dates', 'Import chores', 'Import travel', 'Import books', 'Import recipes', 'Restore from Google Drive', 'Restore from a backup', 'Copy kept aside', 'Undo last import'],
+      content: dataPanel(),
+    },
+  ]
+  const sections = (narrow ? phoneSections() : wideSections()).filter(Boolean)
+  // Links from elsewhere name a section ("settings:devices"); each layout has its own names for the same things.
+  const alias = narrow ? { connections: 'devices', data: 'backups', appearance: 'you' } : { devices: 'connections', money: 'connections', backups: 'data', import: 'data' }
 
   return (
     <>
       <SettingsConsole
         sections={sections}
         open={openSection}
+        alias={alias}
         message={
           message && (
             <div className={`notice tone-${message.tone}`} role="status">
@@ -968,21 +1160,6 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
             onImportBooks(booksImport.file)
             setBooksImport(null)
             setMessage({ tone: 'success', text: `Books imported: ${add.length} added, ${update.length} updated.` })
-          }}
-        />
-      )}
-
-      {planImport && (
-        <ConfirmDialog
-          title="Import learning plan?"
-          message={planMessage(planImport.file, planImport.plan)}
-          confirmLabel="Import plan"
-          danger={false}
-          onCancel={() => setPlanImport(null)}
-          onConfirm={() => {
-            onImportLearningPlan(planImport.file)
-            setPlanImport(null)
-            setMessage({ tone: 'success', text: `Learning plan imported: ${planImport.file.subject}${planImport.plan.newCourse ? ` with the course “${planImport.file.course.name}”` : ''}. Open it in Learning.` })
           }}
         />
       )}

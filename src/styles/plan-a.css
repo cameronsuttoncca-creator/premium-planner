@@ -1,0 +1,2974 @@
+/* Meridian page styles: plan-a
+   Today (To do, Done) and Calendar (Calendar, Agenda, Dates) on a computer.
+   Everything here sits under .pa-page, the container those pages draw on a computer only. */
+
+/* ---------- The page ---------- */
+.view.pa-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  max-width: 1320px;
+  margin: 0;
+}
+
+.view.pa-page.pa-narrow {
+  max-width: 880px;
+  margin: 0 auto;
+}
+
+.pa-page h1,
+.pa-page h2,
+.pa-page h3,
+.pa-page p {
+  margin: 0;
+}
+
+.pa-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+}
+
+.pa-head-text {
+  flex: 1 1 280px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pa-crumb {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.pa-head h1 {
+  color: var(--text);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.pa-sentence {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.pa-sentence b {
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.pa-late {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.pa-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* Controls, in Meridian's sizes */
+.pa-page .button {
+  height: 36px;
+  padding: 0 14px;
+  gap: 7px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 550;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.pa-page .button-small {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: 12.5px;
+}
+
+.pa-page .button:not(.button-primary):not(.button-danger):not(.button-danger-ghost) {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.pa-page .button:not(.button-primary):not(.button-danger):not(.button-danger-ghost):hover:not(:disabled) {
+  border-color: var(--text-muted);
+  background: var(--surface);
+}
+
+.pa-page select,
+.pa-page .planner-filter,
+.pa-page .category-filter select {
+  height: 36px;
+  min-width: 0;
+  width: auto;
+  max-width: 220px;
+  margin: 0;
+  padding: 0 30px 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background-color: var(--surface);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 550;
+}
+
+.pa-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.pa-link:hover {
+  text-decoration: underline;
+}
+
+/* A segmented switch */
+.pa-page .pa-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--surface-hover);
+}
+
+.pa-page .pa-seg button {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.pa-page .pa-seg button:hover {
+  color: var(--text);
+}
+
+.pa-page .pa-seg button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgba(11, 19, 36, 0.12);
+}
+
+:root[data-look='navy'] .pa-page .pa-seg button[aria-pressed='true'] {
+  background: var(--border-strong);
+  box-shadow: none;
+}
+
+/* Cards */
+.pa-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.pa-card.pa-flush {
+  gap: 0;
+  padding: 0;
+  overflow: clip;
+}
+
+/* A status menu may hang over the card's edge */
+.pa-card.pa-flush:has(.menu) {
+  overflow: visible;
+}
+
+.pa-card.pa-soft {
+  border-color: transparent;
+  background: var(--surface-hover);
+}
+
+.pa-card-title {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.pa-label {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pa-label.is-late {
+  color: var(--danger);
+}
+
+.pa-empty {
+  padding: 28px 20px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.pa-chip {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: 24px;
+  max-width: 180px;
+  padding: 0 9px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-hover);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pa-chip.is-warn {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+/* A band across a flush card: the name of a group */
+:root .pa-page .pa-band {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  padding: 9px 20px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pa-card > :first-child > .pa-band:first-child,
+.pa-card > .pa-band:first-child {
+  border-top: 0;
+}
+
+.pa-page .pa-band .section-count {
+  min-width: 0;
+  padding: 0;
+  background: none;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+/* A folded group: a chevron, a name, and what is inside in a few words */
+.pa-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pa-fold b {
+  flex: none;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.pa-fold svg {
+  flex: none;
+  transform: rotate(-90deg);
+  transition: transform 0.12s;
+}
+
+.pa-fold[aria-expanded='true'] svg {
+  transform: none;
+}
+
+.pa-fold-names {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pa-fold .section-count {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+/* ---------- Task rows inside these pages ---------- */
+.pa-page .task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pa-page .task {
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.pa-page .task:hover {
+  background: var(--surface-2);
+}
+
+.pa-page .task-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 0;
+  padding: 11px 20px;
+}
+
+.pa-page .task .check,
+.pa-page .nodate-row .check {
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: transparent;
+}
+
+.pa-page .task .check:hover,
+.pa-page .nodate-row .check:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.pa-page .task.is-critical .check {
+  border-color: var(--danger);
+}
+
+.pa-page .task .check svg,
+.pa-page .nodate-row .check svg {
+  width: 11px;
+  height: 11px;
+}
+
+.pa-page .task.is-done .check {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.pa-page .task .check.is-cancelled-mark {
+  border-style: dashed;
+  color: var(--text-faint);
+}
+
+.pa-page .task-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  cursor: pointer;
+}
+
+.pa-page .task-title {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.pa-page .task.is-done .task-title,
+.pa-page .task.is-cancelled .task-title {
+  color: var(--text-faint);
+}
+
+.pa-page .task-meta {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0;
+  min-width: 0;
+  min-height: 18px;
+  overflow: visible;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.pa-page .task-meta > * {
+  flex: none;
+}
+
+.pa-page .task-meta .meta-item {
+  gap: 4px;
+  font-weight: 400;
+}
+
+.pa-page .task-meta .meta-priority:not(.prio-medium) ~ .meta-item::before,
+.pa-page .task-meta .meta-priority ~ .meta-item ~ .meta-item::before {
+  content: '·';
+  margin: 0 6px;
+  color: var(--text-faint);
+}
+
+.pa-page .task-meta .meta-item svg {
+  width: 12px;
+  height: 12px;
+}
+
+.pa-page .task-meta .meta-priority .dot {
+  width: 6px;
+  height: 6px;
+}
+
+.pa-page .task-meta .meta-item.is-overdue {
+  color: var(--danger);
+  font-weight: 500;
+}
+
+/* The category: a soft chip at the end of the row, level with the middle of its two lines */
+.pa-page .task-body {
+  position: relative;
+  padding-right: 176px;
+}
+
+.pa-page .task-meta {
+  overflow: hidden;
+}
+
+.pa-page .task-meta .chip {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  max-width: 164px;
+  height: 24px;
+  margin: 0;
+  padding: 0 9px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-hover);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 24px;
+  text-overflow: ellipsis;
+  transform: translateY(-50%);
+}
+
+.pa-page .task.is-done .task-meta {
+  opacity: 1;
+}
+
+:root .pa-page .task.is-critical {
+  border-color: var(--border);
+  box-shadow: none;
+}
+
+/* Edit and delete take no room: pointing at a row draws them over the end of its text, where the
+   category is, so the figures at the end of every row still line up. */
+.pa-page .task-actions {
+  position: relative;
+  z-index: 1;
+  order: 1;
+  flex: none;
+  justify-content: flex-end;
+  gap: 0;
+  width: 0;
+  height: 26px;
+  margin: 0 0 0 -12px;
+  pointer-events: none;
+}
+
+.pa-page .task-actions > * {
+  flex: none;
+  pointer-events: auto;
+}
+
+.pa-page .task-actions .icon-button {
+  border-radius: 0;
+  background: var(--surface-2);
+}
+
+.pa-page .task-actions > :first-child,
+.pa-page .task-actions > :first-child .icon-button {
+  border-radius: 8px 0 0 8px;
+}
+
+.pa-page .task-row > .status-menu {
+  order: 2;
+}
+
+.pa-page .task-row > .expand {
+  order: 3;
+  margin-right: -6px;
+}
+
+.pa-page .task-row > .countdown,
+.pa-page .task-row > .pa-finish {
+  order: 4;
+}
+
+/* While its actions show, the category steps back */
+.pa-page .task-row:hover .task-meta .chip,
+.pa-page .task-row:focus-within:not(:has(.check:focus)) .task-meta .chip,
+.pa-page .task-row:has(.menu) .task-meta .chip {
+  visibility: hidden;
+}
+
+/* No pointer to hover with (a tablet): the actions keep their own room */
+@media (hover: none) {
+  .pa-page .task-actions {
+    width: auto;
+    opacity: 1;
+  }
+
+  .pa-page .task-actions .icon-button {
+    background: none;
+  }
+
+  .pa-page .task-row .task-meta .chip {
+    visibility: visible;
+  }
+}
+
+/* A row with nothing under its name is one line, level with its box */
+.pa-page .task-meta:not(:has(> .meta-item:not(.prio-medium))) {
+  min-height: 0;
+}
+
+.pa-page .task .icon-button {
+  width: 26px;
+  height: 26px;
+}
+
+.pa-page .task .status-label,
+.pa-page .task .status-pill {
+  font-size: 12px;
+}
+
+.pa-page .subtasks {
+  padding: 0 20px 12px 50px;
+}
+
+/* ---------- Today › To do ---------- */
+.pa-quick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pa-quick:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.pa-quick svg {
+  color: var(--text);
+}
+
+.pa-group + .pa-group {
+  border-top: 1px solid var(--border);
+}
+
+.pa-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 16px 20px 6px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.pa-group-note {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.pa-group-note b {
+  font-weight: 400;
+}
+
+.pa-group-note small {
+  font-size: inherit;
+}
+
+.pa-group-note small::before {
+  content: ' · ';
+}
+
+.pa-group .task-list > .task:first-child,
+.pa-group .pa-late-dates > li:first-child {
+  border-top: 0;
+}
+
+.pa-habits .pa-group-head {
+  padding-bottom: 16px;
+}
+
+.pa-habits .pa-link {
+  margin-left: auto;
+}
+
+.pa-habits:has(ul) .pa-group-head {
+  padding-bottom: 8px;
+}
+
+.pa-habit-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0 20px 14px;
+  list-style: none;
+}
+
+.pa-habit-chips li {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.pa-habit {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  height: 34px;
+  padding: 0 12px 0 7px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.pa-habit:hover {
+  border-color: var(--accent);
+}
+
+.pa-habit.is-on {
+  border-color: transparent;
+  background: var(--accent-soft);
+}
+
+.pa-habit-check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 50%;
+  color: var(--accent-ink);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.pa-habit-check.is-count {
+  width: 26px;
+  border-radius: 999px;
+}
+
+.pa-habit.is-on .pa-habit-check,
+.pa-check.is-on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.pa-habit-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pa-habit-count {
+  flex: none;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+.pa-routines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pa-routines > li {
+  border-top: 1px solid var(--border);
+}
+
+.pa-group-head + .pa-routines > li:first-child {
+  border-top: 0;
+}
+
+.pa-routine {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px;
+}
+
+.pa-check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.pa-check:hover,
+.pa-steps button:hover .pa-check {
+  border-color: var(--accent);
+}
+
+.pa-routine-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.pa-routine-name {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pa-routine-count {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pa-routine-bar {
+  flex: none;
+  width: 72px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--surface-hover);
+}
+
+.pa-routine-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.pa-habits .pa-routine .pa-link {
+  min-width: 38px;
+  margin-left: 0;
+  text-align: right;
+}
+
+.pa-steps {
+  margin: 0;
+  padding: 0 20px 10px 50px;
+  list-style: none;
+}
+
+.pa-steps button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 5px 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pa-steps .is-done button {
+  color: var(--text-faint);
+  text-decoration: line-through;
+}
+
+.pa-late-dates {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pa-late-date {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 20px;
+  border-top: 1px solid var(--border);
+}
+
+.pa-late-dates + .task-list > .task:first-child {
+  border-top: 1px solid var(--border);
+}
+
+.pa-late-mark {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 1.5px dashed var(--danger);
+  border-radius: 6px;
+}
+
+.pa-late-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.pa-late-body b {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pa-late-text {
+  color: var(--danger);
+  font-size: 12.5px;
+}
+
+.pa-foot,
+.pa-coming {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  padding: 0 4px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.pa-foot:empty {
+  display: none;
+}
+
+.pa-foot-end {
+  margin-left: auto;
+}
+
+.pa-foot .pa-fold {
+  flex: 1 1 200px;
+}
+
+.pa-coming > b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.pa-coming ul {
+  display: flex;
+  flex: 1 1 300px;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pa-coming-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--teal-soft);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.pa-coming-chip .date-chip-title {
+  max-width: 220px;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pa-coming-chip .date-countdown {
+  padding: 0;
+  background: none;
+  color: var(--teal);
+  font-size: 12px;
+  font-weight: 550;
+  text-transform: lowercase;
+}
+
+.pa-coming-chip .date-countdown.is-overdue {
+  color: var(--danger);
+}
+
+.pa-waiting .task-section {
+  margin: 0;
+}
+
+.pa-page .pa-waiting .section-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  padding: 14px 20px 6px;
+  color: var(--violet);
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pa-page .pa-waiting .section-count {
+  padding: 0;
+  background: none;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.pa-waiting .task-list > .task:first-child {
+  border-top: 0;
+}
+
+.pa-today > .notice {
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* ---------- Today › Done ---------- */
+.pa-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+
+.pa-bar-note {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.pa-review {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.pa-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.pa-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 16px 20px;
+  border-right: 1px solid var(--border);
+}
+
+.pa-stats > div:last-child {
+  border-right: 0;
+}
+
+.pa-stats b {
+  color: var(--text);
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.pa-stats small {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.pa-chart .co-bars {
+  height: 110px;
+}
+
+.pa-chart .co-bars {
+  gap: 10px;
+}
+
+.pa-chart .co-bar i {
+  max-width: 34px;
+  margin: 0 auto;
+  border-radius: 5px 5px 2px 2px;
+  background: var(--border-strong);
+}
+
+.pa-chart .co-bar.is-today i {
+  background: var(--accent);
+}
+
+.pa-log-day + .pa-log-day {
+  border-top: 1px solid var(--border);
+}
+
+.pa-page .pa-log-day {
+  margin: 0;
+}
+
+:root .pa-page h3.pa-log-head {
+  display: flex;
+  justify-content: flex-start;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  padding: 16px 20px 6px;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+
+.pa-log-meta,
+.pa-page .pa-log-meta .journal-count,
+.pa-page .pa-log-meta .co-date {
+  margin: 0;
+  padding: 0;
+  background: none;
+  color: var(--text-muted);
+  font-family: var(--font);
+  font-size: 12.5px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.pa-log .task-list > .task:first-child {
+  border-top: 0;
+}
+
+/* A finished task is one calm line: its name, its category, when it was closed */
+.pa-log .task-body {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+
+.pa-log .task-title {
+  flex: 0 1 auto;
+}
+
+.pa-log .task-meta {
+  flex: 1;
+  min-height: 24px;
+}
+
+.pa-log .task-meta .meta-item {
+  display: none;
+}
+
+
+.pa-finish {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+}
+
+.pa-finish-time {
+  min-width: 62px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-align: right;
+}
+
+.pa-more {
+  align-self: center;
+}
+
+/* ---------- Calendar › Agenda ---------- */
+.pa-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  align-items: start;
+  gap: 20px;
+}
+
+.pa-side {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.pa-nextup-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 13px;
+}
+
+.pa-nextup-kicker {
+  font-weight: 600;
+}
+
+.pa-nextup-title {
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pa-nextup-title:hover {
+  text-decoration: underline;
+}
+
+.pa-nextup-when {
+  flex: 1;
+  min-width: 0;
+}
+
+.pa-page .pa-ag-group {
+  margin: 0;
+}
+
+.pa-ag-day {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  align-items: start;
+  border-top: 1px solid var(--border);
+}
+
+.pa-band + .pa-ag-day {
+  border-top: 0;
+}
+
+.pa-page .pa-ag-date {
+  display: flex;
+  width: auto;
+  min-width: 0;
+  text-align: center;
+  text-decoration: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  margin: 0;
+  padding: 11px 0 8px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  line-height: 1.1;
+  cursor: pointer;
+}
+
+.pa-ag-date b {
+  font-family: var(--font-mono);
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.pa-ag-date span {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pa-ag-date:hover b {
+  color: var(--accent-ink);
+}
+
+.pa-ag-day .task-list > .task:first-child {
+  border-top: 0;
+}
+
+.pa-ag-day .task-row {
+  padding-left: 0;
+}
+
+.pa-page .countdown {
+  display: inline-flex;
+  min-width: 64px;
+  justify-content: flex-end;
+  flex: none;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.pa-page .countdown-num {
+  display: inline-flex;
+  flex-direction: row;
+  white-space: nowrap;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.pa-page .countdown-num::before {
+  content: 'in';
+}
+
+.pa-page .countdown-num b,
+.pa-page .countdown-num small {
+  color: inherit;
+  font-family: var(--font);
+  font-size: inherit;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* The tray: tasks with no date yet */
+.pa-tray {
+  border-color: var(--accent);
+}
+
+.pa-page .nodate-head .section-title,
+.pa-page .waiting-card .section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+
+.pa-page .nodate-head .section-count,
+.pa-page .waiting-card .section-count {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--surface-hover);
+  color: var(--text-muted);
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.pa-page .waiting-card .section-title {
+  color: var(--text-muted);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pa-page .waiting-card .section-count {
+  height: auto;
+  padding: 0;
+  background: none;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.pa-page .nodate-list {
+  margin: 0;
+}
+
+.pa-page .nodate-row {
+  gap: 12px;
+  padding: 11px 0;
+}
+
+.pa-page .nodate-row:last-child {
+  padding-bottom: 0;
+}
+
+.pa-page .nodate-title {
+  font-weight: 500;
+}
+
+.pa-page .nodate-sub {
+  font-size: 12.5px;
+}
+
+.pa-page .nodate-pick {
+  height: 28px;
+  width: 140px;
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  font-size: 12.5px;
+}
+
+.pa-page .section-empty {
+  margin: 0;
+  padding: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.pa-page .waiting-list {
+  margin: 0;
+  padding: 0;
+}
+
+.pa-page .waiting-list button {
+  padding: 8px 0;
+}
+
+.pa-page .waiting-title {
+  font-weight: 500;
+}
+
+/* ---------- Calendar › Dates ---------- */
+.pa-dates-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.view.pa-page.pa-dates.has-panel {
+  max-width: 1240px;
+}
+
+.pa-dates-body.has-panel {
+  grid-template-columns: minmax(0, 1fr) 340px;
+}
+
+.pa-dates-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.pa-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pa-pill {
+  height: 26px;
+  padding: 0 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.pa-pill:hover {
+  border-color: var(--text-muted);
+}
+
+.pa-pill[aria-pressed='true'] {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--surface);
+}
+
+.pa-date-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pa-date-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+}
+
+.pa-date-rows > .pa-date-row:first-child {
+  border-top: 0;
+}
+
+.pa-dates-group.is-past .pa-date-row {
+  background: var(--danger-soft);
+}
+
+.pa-dates-group.is-past .pa-band {
+  border-bottom-color: transparent;
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.pa-count {
+  order: -1;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: 58px;
+  color: var(--text);
+  line-height: 1.1;
+}
+
+.pa-count b {
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.pa-count b.is-word {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.25;
+}
+
+.pa-count small {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.pa-count.is-overdue b,
+.pa-count.is-overdue small {
+  color: var(--danger);
+}
+
+.pa-count.is-today b {
+  color: var(--accent-ink);
+}
+
+.pa-date-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.pa-date-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pa-page .pa-date-title .bill-name {
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pa-page .pa-date-title .bill-name:hover {
+  color: var(--accent-ink);
+}
+
+.pa-page .date-yearly {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  background: none;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.pa-page .pa-date-row .sub-detail {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.pa-dates-group.is-past .sub-detail {
+  color: var(--danger);
+}
+
+.pa-dates-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px 20px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--border);
+}
+
+.pa-needs {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pa-needs h3 {
+  color: var(--warning);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.pa-needs h3 .section-count {
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.pa-needs ul,
+.pa-done-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pa-needs li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+}
+
+.pa-needs-name,
+.pa-done-name {
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pa-needs-name:hover,
+.pa-done-name:hover {
+  color: var(--accent-ink);
+}
+
+.pa-needs-sub {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.pa-dates-done {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 4px;
+}
+
+.pa-dates-done .pa-card {
+  margin: 0 -4px;
+}
+
+.pa-done-rows li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px;
+  border-top: 1px solid var(--border);
+}
+
+.pa-done-rows li:first-child {
+  border-top: 0;
+}
+
+.pa-done-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pa-done-name {
+  color: var(--text-faint);
+  text-decoration: line-through;
+}
+
+.pa-dates-done .dates-show-more {
+  align-self: flex-start;
+  margin: 0;
+  padding: 10px 20px 14px;
+}
+
+/* The "Add date" panel beside the list */
+.pa-panel-slot {
+  position: sticky;
+  top: 12px;
+  min-width: 0;
+}
+
+.pa-panel {
+  gap: 16px;
+  padding: 22px;
+  box-shadow: var(--shadow);
+}
+
+.pa-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pa-panel-head h2 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.pa-panel .task-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+}
+
+.pa-panel .field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+.pa-panel .field-label {
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 550;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.pa-panel .field-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  margin: 0;
+}
+
+.pa-panel input[type='text'],
+.pa-panel input[type='date'],
+.pa-panel input[type='number'],
+.pa-panel textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.pa-panel input[type='text'],
+.pa-panel input[type='date'],
+.pa-panel input[type='number'] {
+  height: 38px;
+}
+
+.pa-panel textarea {
+  padding: 9px 12px;
+}
+
+.pa-panel .field-hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.pa-panel .checkbox-field {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.pa-panel .checkbox-field .field-hint {
+  display: block;
+}
+
+.pa-panel .modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 2px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.pa-panel .modal-actions .form-delete {
+  margin-right: auto;
+}
+
+/* ---------- Narrower computer screens ---------- */
+@media (max-width: 1180px) {
+  .pa-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pa-side {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+    align-items: start;
+  }
+}
+
+@media (max-width: 1020px) {
+  .pa-split,
+  .pa-dates-body.has-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pa-dates-body.has-panel .pa-panel-slot {
+    position: static;
+    order: -1;
+  }
+
+  .pa-bar-note {
+    display: none;
+  }
+
+  .pa-page .task-body {
+    padding-right: 136px;
+  }
+
+  .pa-page .task-meta .chip {
+    max-width: 124px;
+  }
+}
+
+/* ---------- Calendar › Calendar ---------- */
+.pa-cal-head {
+  align-items: center;
+}
+
+.pa-cal-head .pa-head-text {
+  flex: 0 1 auto;
+}
+
+.pa-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  padding: 0 3px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.pa-page .pa-stepper .icon-button {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--text-muted);
+}
+
+.pa-page .pa-stepper .button {
+  height: 28px;
+  padding: 0 8px;
+  border: 0 !important;
+  background: none !important;
+  font-size: 13px;
+}
+
+.pa-page .pa-stepper .button:disabled {
+  opacity: 1;
+  color: var(--text-muted);
+}
+
+.pa-cal-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+.pa-cal-bar .pa-sentence {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.pa-page .filter-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+}
+
+.pa-page .planner-filter,
+.pa-page .filter-select {
+  margin: 0;
+}
+
+.pa-cal-bar .planner-summary-label {
+  margin: 0;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.pa-cal-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* "Show": a chip per kind, pressed while it shows. Colour says the kind: task blue, bill amber,
+   payday green, date teal, trip violet. */
+.pa-show {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.pa-show-label {
+  margin-right: 2px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.pa-key {
+  --kind: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pa-key:hover {
+  border-color: var(--text-muted);
+}
+
+.pa-key::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--kind);
+  border-radius: 3px;
+  background: var(--kind);
+}
+
+.pa-key[aria-pressed='false'] {
+  border-style: dashed;
+  background: transparent;
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.pa-key[aria-pressed='false']::before {
+  background: transparent;
+}
+
+.pa-key.is-bill,
+.pa-extra.is-bill,
+.pa-extra-row.is-bill {
+  --kind: var(--warning);
+  --kind-soft: var(--warning-soft);
+}
+
+.pa-key.is-payday,
+.pa-extra.is-payday,
+.pa-extra-row.is-payday {
+  --kind: var(--success);
+  --kind-soft: var(--success-soft);
+}
+
+.pa-key.is-date,
+.pa-extra.is-date,
+.pa-extra-row.is-date {
+  --kind: var(--teal);
+  --kind-soft: var(--teal-soft);
+}
+
+.pa-key.is-trip,
+.pa-extra.is-trip,
+.pa-extra-row.is-trip {
+  --kind: var(--violet);
+  --kind-soft: var(--violet-soft);
+}
+
+/* A bill, payday or trip on a calendar day (read-only; opens the page it comes from) */
+.pa-extra {
+  min-width: 0;
+  border-radius: 5px;
+  background: var(--kind-soft);
+  list-style: none;
+}
+
+.pa-extra:hover {
+  box-shadow: inset 0 0 0 1px var(--kind);
+}
+
+.pa-extra button {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  padding: 2px 6px;
+  border: 0;
+  background: none;
+  color: var(--kind);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pa-extra-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pa-extra-end {
+  order: 2;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A month cell is narrow: the amount leads and the name wraps to a second line, as a task's does */
+.pa-cal .month-cell .pa-extra button {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.pa-cal .month-cell .pa-extra-name {
+  white-space: normal;
+}
+
+.pa-cal .month-cell .pa-extra-end {
+  font-weight: 600;
+}
+
+@media (max-width: 1180px) {
+  .pa-cal .hours-anytime .pa-extra button,
+  .pa-cal .day-col .pa-extra button {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .pa-cal .hours-anytime .pa-extra-name,
+  .pa-cal .day-col .pa-extra-name {
+    white-space: normal;
+  }
+}
+
+.pa-extra.is-paid {
+  background: var(--surface-hover);
+}
+
+.pa-extra.is-paid button {
+  color: var(--text-muted);
+}
+
+/* The same as a row: in the day panel and the Agenda */
+.pa-extra-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pa-extra-row + .pa-extra-row {
+  border-top: 1px solid var(--border);
+}
+
+.pa-extra-row button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pa-extra-row button:hover .pa-extra-title {
+  color: var(--accent-ink);
+}
+
+.pa-extra-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  background: var(--kind);
+}
+
+.pa-extra-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pa-extra-title {
+  overflow-wrap: anywhere;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.pa-extra-sub {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.pa-extra-sub.is-late {
+  color: var(--danger);
+}
+
+.pa-extra-amount {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+.pa-extra-row.is-payday .pa-extra-amount {
+  color: var(--success);
+}
+
+.pa-ag-day .pa-extra-row button {
+  padding: 10px 20px 10px 4px;
+}
+
+.pa-ag-day .pa-extra-dot {
+  width: 10px;
+  height: 10px;
+  margin: 0 4px;
+}
+
+.pa-ag-day .pa-extra-rows + .task-list {
+  border-top: 1px solid var(--border);
+}
+
+.pa-ag-note {
+  margin: 0;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.pa-page .pa-hint {
+  padding: 0 4px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+/* The time grid (Week and Day) */
+.pa-cal .hours {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.pa-cal .hours-scroll {
+  height: clamp(420px, calc(100vh - 290px), 760px);
+}
+
+.pa-cal .hours-top {
+  border-bottom: 1px solid var(--border-strong);
+  box-shadow: none;
+}
+
+.pa-cal .hours-day-head {
+  align-content: flex-start;
+  align-items: baseline;
+  gap: 1px 6px;
+  padding: 12px 10px 6px;
+  border-left: 0;
+}
+
+.pa-cal .hours-day-head .day-name {
+  color: var(--text-muted);
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pa-cal .hours-day-head .day-num {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.pa-cal .hours-day-head.is-today .day-name,
+.pa-cal .hours-day-head.is-today .day-num {
+  color: var(--accent-ink);
+}
+
+.pa-cal .hours-day-head .day-add {
+  margin-left: auto;
+  width: 22px;
+  height: 22px;
+}
+
+.pa-cal .hours-planned {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.pa-cal .hours-anytime-label {
+  padding: 8px 8px 8px 0;
+  border-top: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.3;
+  text-transform: none;
+}
+
+.pa-cal .hours-anytime {
+  max-height: 124px;
+  gap: 4px;
+  padding: 4px 4px 8px;
+  border-top: 0;
+  border-left: 0;
+}
+
+.pa-cal .hour-label {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: lowercase;
+}
+
+.pa-cal .hour-col {
+  background-image: linear-gradient(to bottom, var(--border) 1px, transparent 1px);
+  background-size: 100% 48px;
+  background-position: 0 0;
+}
+
+.pa-cal .hour-col.is-past,
+.pa-cal .hour-col.is-today {
+  background-color: transparent;
+}
+
+/* Colour says what kind of thing it is: a task is blue, a date is teal */
+.pa-cal .hour-block {
+  gap: 0;
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  box-shadow: 0 0 0 1px var(--surface);
+}
+
+.pa-cal .hour-block .hour-title {
+  color: var(--accent-ink);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.pa-cal .hour-block .hour-time,
+.pa-cal .hour-block .hour-time-inline,
+.pa-cal .hour-block .hour-note {
+  color: var(--accent-ink);
+  font-size: 11.5px;
+  font-weight: 400;
+  opacity: 0.85;
+}
+
+.pa-cal .hour-block .check.check-small {
+  width: 13px;
+  height: 13px;
+  border: 1.5px solid var(--accent-ink);
+  border-radius: 4px;
+  background: transparent;
+}
+
+.pa-cal .hour-block.is-critical {
+  box-shadow: 0 0 0 1px var(--surface), inset 3px 0 0 var(--danger);
+}
+
+.pa-cal .hour-block.is-overdue {
+  background: var(--danger-soft);
+}
+
+.pa-cal .hour-block.is-overdue .hour-title,
+.pa-cal .hour-block.is-overdue .hour-time,
+.pa-cal .hour-block.is-overdue .hour-time-inline {
+  color: var(--danger);
+}
+
+.pa-cal .hour-block.is-overdue .check.check-small {
+  border-color: var(--danger);
+}
+
+.pa-cal .hour-block.is-done {
+  background: var(--surface-hover);
+  opacity: 1;
+}
+
+.pa-cal .hour-block.is-done .hour-title,
+.pa-cal .hour-block.is-done .hour-time,
+.pa-cal .hour-block.is-done .hour-time-inline {
+  color: var(--text-faint);
+  text-decoration: line-through;
+}
+
+.pa-cal .hour-block.is-done .check.check-small {
+  border-color: var(--text-faint);
+  background: var(--text-faint);
+  color: var(--surface);
+}
+
+.pa-cal .hour-block.is-preview {
+  border: 1px dashed var(--accent);
+  background: var(--surface);
+  opacity: 0.75;
+}
+
+.pa-cal .hour-block.is-preview .hour-title {
+  color: var(--accent-ink);
+  font-weight: 400;
+}
+
+.pa-cal .hour-ghost,
+.pa-cal .hour-slot-hover {
+  border: 1px dashed var(--accent);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--accent-ink);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.pa-cal .now-line {
+  background: var(--danger);
+}
+
+/* Small chips: a task on a month day or in the "Anytime" row */
+.pa-cal .month-chip {
+  border: 0;
+  border-radius: 5px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.pa-cal .month-chip button,
+.pa-cal .month-chip button:hover {
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  padding: 2px 6px;
+  color: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.pa-cal .month-chip .plan-text,
+.pa-cal .month-chip .chip-time {
+  color: inherit;
+}
+
+.pa-cal .month-chip .chip-time {
+  font-weight: 400;
+  opacity: 0.85;
+}
+
+.pa-cal .month-chip:hover {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.pa-cal .month-chip .chip-dot {
+  display: block;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--prio);
+}
+
+.pa-cal .month-chip.is-overdue {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.pa-cal .month-chip.is-overdue button {
+  color: inherit;
+}
+
+.pa-cal .month-chip.is-done {
+  background: var(--surface-hover);
+  color: var(--text-faint);
+}
+
+.pa-cal .month-chip.is-done .plan-text {
+  color: inherit;
+}
+
+.pa-cal .month-chip.is-preview .chip-dot {
+  display: none;
+}
+
+.pa-cal .month-chip.is-preview {
+  padding: 2px 6px;
+  border: 1px dashed var(--accent);
+  background: transparent;
+  color: var(--accent-ink);
+  font-size: 11.5px;
+  opacity: 0.75;
+}
+
+.pa-cal .date-marker,
+.pa-cal .date-marker.is-chip {
+  border: 0;
+  border-radius: 5px;
+  background: var(--teal-soft);
+}
+
+.pa-cal .date-marker button,
+.pa-cal .date-marker button:hover {
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  padding: 2px 6px;
+  color: var(--teal);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.pa-cal .date-marker .date-marker-star,
+.pa-cal .date-marker .date-marker-text {
+  color: var(--teal);
+}
+
+.pa-cal .month-bar {
+  border: 0;
+  border-radius: 5px;
+  background: var(--teal-soft);
+  color: var(--teal);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.pa-cal .month-bar.is-trip {
+  background: var(--violet-soft);
+  color: var(--violet);
+}
+
+/* Month */
+.pa-cal .pn-grid-wrap {
+  padding: 0;
+  overflow: clip;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.pa-cal .month-grid {
+  border: 0;
+  border-radius: 0;
+}
+
+.pa-cal .month-weekday {
+  padding: 8px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.pa-cal .month-date {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.pa-cal .month-cell.is-today .month-date {
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.pa-cal .month-cell.is-selected {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.pa-cal .month-cell.is-outside {
+  background: var(--surface-2);
+}
+
+.pa-cal .month-more {
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+/* The chosen day beside the month, and beside the hours in Day */
+.pa-cal .day-panel {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.pa-cal .day-panel-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pa-cal .day-panel-head h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.pa-cal .day-panel-total,
+.pa-cal .day-panel-facts {
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.pa-cal .day-panel-head .button {
+  margin-top: 6px;
+}
+
+.pa-cal .day-panel-parts > * {
+  min-width: 0;
+  width: 100%;
+}
+
+.pa-cal .day-panel-parts {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pa-cal .day-panel .task-section {
+  margin: 0;
+}
+
+.pa-cal .day-panel .section-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 4px;
+  padding: 0;
+  border: 0;
+  color: var(--text-muted);
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pa-cal .day-panel .section-count {
+  padding: 0;
+  background: none;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.pa-cal .day-panel .day-panel-empty,
+.pa-cal .day-panel .section-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.pa-cal .day-panel .task-row {
+  padding: 10px 0;
+}
+
+.pa-cal .day-panel .task-list > .task:first-child {
+  border-top: 0;
+}
+
+.pa-cal .day-panel .task-title {
+  white-space: normal;
+}
+
+.pa-cal .day-panel .task-meta {
+  flex-wrap: wrap;
+  white-space: normal;
+}
+
+.pa-cal .day-panel .task-meta .chip {
+  display: none;
+}
+
+.pa-cal .day-panel .task-body {
+  padding-right: 0;
+}
+
+:root .pa-cal .day-panel .task-actions {
+  position: relative;
+  top: auto;
+  right: auto;
+  box-shadow: none;
+}
+
+/* In this narrow column the details wrap, so a gap parts them instead of dots */
+:root .pa-cal .day-panel .task-meta {
+  gap: 2px 10px;
+  min-height: 0;
+}
+
+:root .pa-cal .day-panel .task-meta .meta-item::before {
+  content: none;
+}
+
+.pa-cal .day-panel .plan-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Day: a strip of the week, the hours, and the day's list */
+.pa-day {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pa-daystrip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pa-daychip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 46px;
+  padding: 6px 8px 7px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pa-daychip:hover {
+  background: var(--surface-hover);
+}
+
+.pa-daychip[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+.pa-daychip-wd {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.pa-daychip b {
+  font-size: 15px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.pa-daychip.is-today b {
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.pa-daychip-dots {
+  display: flex;
+  gap: 3px;
+  height: 7px;
+}
+
+.pa-daychip-dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.pa-daychip-dots i.is-date {
+  background: var(--teal);
+}
+
+.pa-daychip-dots i.is-bill {
+  background: var(--warning);
+}
+
+.pa-daychip-dots i.is-payday {
+  background: var(--success);
+}
+
+.pa-daychip-dots i.is-trip {
+  background: var(--violet);
+}
+
+.pa-day-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 0.9fr);
+  align-items: start;
+  gap: 20px;
+}
+
+/* List: seven columns of cards */
+.pa-cal .week-grid {
+  gap: 12px;
+}
+
+.pa-cal .day-col {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.pa-cal .day-col.is-today {
+  border-color: var(--accent);
+}
+
+.pa-cal .day-col.is-drop {
+  background: var(--accent-soft);
+}
+
+.pa-cal .day-col .day-name {
+  color: var(--text-muted);
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pa-cal .day-col .day-num {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.pa-cal .day-col.is-today .day-name,
+.pa-cal .day-col.is-today .day-num {
+  color: var(--accent-ink);
+}
+
+.pa-cal .plan-card {
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  box-shadow: none;
+}
+
+.pa-cal .plan-card .plan-text {
+  color: var(--accent-ink);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.pa-cal .plan-card .plan-meta {
+  color: var(--accent-ink);
+  font-size: 11.5px;
+}
+
+.pa-cal .plan-card .check.check-small {
+  border: 1.5px solid var(--accent-ink);
+  border-radius: 4px;
+  background: transparent;
+}
+
+.pa-cal .plan-card.is-overdue {
+  background: var(--danger-soft);
+}
+
+.pa-cal .plan-card.is-overdue .plan-text,
+.pa-cal .plan-card.is-overdue .plan-meta {
+  color: var(--danger);
+}
+
+.pa-cal .plan-card.is-done {
+  background: var(--surface-hover);
+  opacity: 1;
+}
+
+.pa-cal .plan-card.is-done .plan-text,
+.pa-cal .plan-card.is-done .plan-meta {
+  color: var(--text-faint);
+}
+
+.pa-cal .plan-card.is-done .check.check-small {
+  border-color: var(--text-faint);
+  background: var(--text-faint);
+  color: var(--surface);
+}
+
+.pa-cal .plan-card.is-preview {
+  border: 1px dashed var(--accent);
+  background: transparent;
+  color: var(--accent-ink);
+  opacity: 0.75;
+}
+
+.pa-cal .day-empty,
+.pa-cal .day-total {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+@media (max-width: 1100px) {
+  .pa-day-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.pa-cal .pn-month {
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 20px;
+}
+
+@media (max-width: 1099px) {
+  .pa-cal .pn-month {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* List: a status or project word reads in the quiet ink, not its own pale colour */
+.pa-cal .plan-card .plan-meta > span[style*='color'] {
+  color: var(--text-muted) !important;
+}
+
+.pa-cal .planner-month,
+.pa-cal .week-grid {
+  margin-top: 0;
+}
+
+.pa-cal .planner-filter {
+  max-width: 160px;
+}
+
+/* Agenda: how long until each task, ending on the card's own edge */
+.pa-page .task-row > .countdown {
+  width: 72px;
+  min-width: 72px;
+}
+
+.pa-page .task-row > .countdown .countdown-num {
+  width: auto;
+  margin-left: auto;
+}
+
+/* The day column beside the month: a long time wraps instead of being cut */
+:root .pa-cal .day-panel .task-meta > .meta-item {
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: normal;
+}
+
+:root .pa-cal .day-panel .task-meta > .meta-item svg {
+  flex: none;
+}
+
+@media (max-width: 1100px) {
+  .pa-page .pa-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .pa-page .pa-stats > div {
+    padding-right: 10px;
+    padding-left: 14px;
+  }
+
+  /* Beside the open form the list is narrow, so names wrap instead of being cut */
+  .pa-dates-body.has-panel .pa-date-title {
+    flex-wrap: wrap;
+  }
+
+  .pa-dates-body.has-panel .pa-date-title .bill-name {
+    overflow: visible;
+    white-space: normal;
+  }
+}
+
+@media (max-width: 1020px) {
+  /* Narrow days: the plus sits level with the hours planned, not on a line of its own */
+  .pa-cal .hours-day-head {
+    position: relative;
+    min-height: 56px;
+  }
+
+  .pa-cal .hours-day-head .day-add {
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+  }
+}

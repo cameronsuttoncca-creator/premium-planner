@@ -90,6 +90,26 @@ export function scheduleDays(it, trip) {
 /** The trip's cost lines and activities that have something in them (for the page and the Doc). */
 export const planCosts = (trip) => trip.costs.filter((c) => c.category.trim() || c.amount)
 export const planActivities = (trip) => trip.excursions.filter((x) => x.name.trim())
+/** The minute of the day a typed time stands for ("9:30 AM", "7 pm", "14:00"), or null when it isn't a time. */
+export function typedMinutes(text) {
+  const t = /^\s*(\d{1,2})(?::(\d{2}))?\s*([ap])?\.?(?:m\.?)?(?!\w)/i.exec(String(text ?? ''))
+  if (!t || (!t[2] && !t[3])) return null
+  const h = Number(t[1])
+  const min = Number(t[2] ?? 0)
+  if (min > 59 || h > 23 || (t[3] && (h < 1 || h > 12))) return null
+  return (t[3] ? (h % 12) + (t[3].toLowerCase() === 'p' ? 12 : 0) : h) * 60 + min
+}
+
+/** How many of a day's times come before an activity: where it sits among them (first when either has no time). */
+export function activitySlot(items, activity) {
+  const at = typedMinutes(activity.time)
+  if (at === null) return 0
+  return items.reduce((slot, x, i) => {
+    const t = typedMinutes(x.time)
+    return t !== null && t <= at ? i + 1 : slot
+  }, 0)
+}
+
 /** What an activity costs after its discount. */
 export const activityCost = (x) => Math.round((x.listPrice - x.discount) * 100) / 100
 

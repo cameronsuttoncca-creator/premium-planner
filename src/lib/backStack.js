@@ -95,7 +95,7 @@ export function createBackStack(win) {
  *   'root'  nothing before it (Home);
  *   'tab'   sits right above the first place (the phone's bottom tabs);
  *   'front' goes back to its earlier visit when there is one;
- *   'pass'  is never gone back to (an exam under way).
+ *   'pass'  is never gone back to (something under way that can't be returned to).
  */
 export function nextTrail(trail, was, here) {
   if (here.level === 'root') return { keep: 0, add: false }

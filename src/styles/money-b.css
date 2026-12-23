@@ -1,0 +1,2318 @@
+/* ==========================================================
+   MERIDIAN: Bills & income on a computer (Bills, the money calendar, Paychecks).
+   Every class here starts with mb-; rules for older classes are scoped under .mb-page.
+   The phone layouts are untouched (none of these wrappers are drawn at 760px and under).
+   ========================================================== */
+
+/* ---------- The page: header, crumb, switch, month stepper ---------- */
+.mb-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  max-width: 1320px;
+  margin: 0;
+  padding-top: 20px;
+}
+
+.mb-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin: 0;
+}
+
+.mb-head-text {
+  min-width: 0;
+}
+
+.mb-crumb {
+  margin: 0 0 2px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.mb-head h1 {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.mb-head-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.mb-page .button {
+  height: 36px;
+  padding: 0 14px;
+  font-size: 13.5px;
+  font-weight: 550;
+}
+
+.mb-page .button-small {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 7px;
+  font-size: 12.5px;
+}
+
+.mb-page .button-ghost {
+  border-color: transparent;
+  color: var(--accent-ink);
+}
+
+.mb-page .button-ghost:hover {
+  background: var(--accent-soft);
+}
+
+.mb-page .button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.mb-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--surface-hover);
+}
+
+.mb-seg button {
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  font: 500 13px var(--font);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mb-seg button:hover {
+  color: var(--text);
+}
+
+.mb-seg button.is-on {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-card), 0 0 0 1px var(--border);
+}
+
+.mb-monthnav {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  padding: 0 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 13.5px;
+  font-weight: 550;
+}
+
+.mb-monthnav > span {
+  min-width: 124px;
+  padding: 0 6px;
+  text-align: center;
+}
+
+.mb-monthnav button {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.mb-monthnav button:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.mb-monthnav select {
+  height: 28px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* ---------- Shared pieces ---------- */
+.mb-narrow {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+.mb-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  margin: 0;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.mb-card.mb-flush {
+  gap: 0;
+  padding: 0;
+  overflow: clip;
+}
+
+.mb-card-title {
+  margin: 0;
+  color: var(--text);
+  font: 600 15px var(--font);
+  letter-spacing: -0.01em;
+}
+
+.mb-label {
+  margin: 0;
+  color: var(--text-muted);
+  font: 600 11px var(--font);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.mb-big {
+  color: var(--text);
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.mb-mid {
+  margin: 0;
+  color: var(--text);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.mb-mid.is-text {
+  font-size: 18px;
+  letter-spacing: -0.02em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mb-sub,
+.mb-quiet {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.mb-quiet {
+  padding: 0 20px 16px;
+  font-size: 13px;
+}
+
+.mb-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-ink);
+  font: 550 13px var(--font);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mb-link:hover {
+  text-decoration: underline;
+}
+
+.mb-up {
+  color: var(--success);
+}
+
+.mb-down {
+  color: var(--danger);
+}
+
+.mb-warn {
+  color: var(--warning);
+}
+
+.mb-clip {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mb-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--surface-hover);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.mb-chip.is-acc {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.mb-chip.is-ok {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.mb-chip.is-warn {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.mb-av {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--surface-hover);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.mb-av.is-bad {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.mb-av.is-warn {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.mb-av.is-ok {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.mb-av.is-teal {
+  background: var(--teal-soft);
+}
+
+.mb-av.is-cal {
+  --c: var(--violet);
+  background: color-mix(in srgb, var(--c) 18%, var(--surface));
+  box-shadow: inset 3px 0 0 var(--c);
+}
+
+.mb-date {
+  flex: none;
+  width: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-family: var(--font);
+  line-height: 1.1;
+  text-align: center;
+}
+
+button.mb-date {
+  cursor: pointer;
+}
+
+.mb-date b {
+  display: block;
+  font-size: 17px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+
+.mb-date span {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.mb-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mb-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+
+.mb-rows > .mb-row:first-child {
+  border-top: 0;
+}
+
+.mb-flush .mb-row {
+  padding: 12px 20px;
+}
+
+.mb-row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.mb-row-name {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.mb-row-name {
+  align-self: flex-start;
+  cursor: pointer;
+}
+
+button.mb-row-name:hover {
+  color: var(--accent-ink);
+}
+
+.mb-row-sub {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.mb-row-amt {
+  flex: none;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mb-row-amt.is-quiet {
+  color: var(--text-muted);
+}
+
+.mb-row-amt.mb-up {
+  color: var(--success);
+}
+
+.mb-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  padding: 0;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  list-style: none;
+}
+
+.mb-legend > * {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mb-legend b {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.mb-sw {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  background: var(--border-strong);
+}
+
+.mb-sw.is-ok {
+  background: var(--success);
+}
+
+.mb-meter {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--surface-hover);
+}
+
+.mb-meter > i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--success);
+}
+
+.mb-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.mb-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 16px 20px;
+  border-right: 1px solid var(--border);
+}
+
+.mb-stat:last-child {
+  border-right: 0;
+}
+
+.mb-banner {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--r-m);
+  font-size: 13px;
+}
+
+.mb-banner.is-warn {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.mb-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 24px 20px;
+  color: var(--text-muted);
+}
+
+.mb-empty p {
+  margin: 0;
+}
+
+/* ---------- Bills: notices kept from before ---------- */
+.mb-bills .move-bills,
+.mb-bills .bills-unknown {
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+.mb-bills .move-bills {
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.mb-bills .move-bills .card-title {
+  font: 600 15px var(--font);
+}
+
+.mb-bills .bills-unknown {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+/* ---------- Bills: Upcoming ---------- */
+.mb-month {
+  gap: 12px;
+}
+
+.mb-month-figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0;
+}
+
+.mb-month-figure small,
+.mb-month-count {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.mb-month-count {
+  margin-left: auto;
+}
+
+.mb-group {
+  border-top: 1px solid var(--border);
+}
+
+.mb-group:first-child {
+  border-top: 0;
+}
+
+.mb-group > .mb-label {
+  padding: 18px 20px 4px;
+}
+
+.mb-row.is-late .mb-row-name {
+  font-weight: 600;
+}
+
+.mb-paid-head {
+  border-top: 0;
+}
+
+.mb-tick {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin: 0 11px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.mb-tick::after {
+  content: '';
+  width: 8px;
+  height: 4px;
+  margin-top: -2px;
+  border: solid var(--on-accent);
+  border-width: 0 0 2px 2px;
+  transform: rotate(-45deg);
+}
+
+.mb-rows.is-paid {
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.mb-rows.is-paid .mb-row-name,
+.mb-rows.is-paid .mb-row-amt {
+  color: var(--text-muted);
+}
+
+.mb-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: -4px 0 0;
+  padding: 0 10px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.mb-foot-right {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+}
+
+.mb-foot b {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-weight: 500;
+}
+
+/* ---------- Bills: All bills (the table keeps its markup; the phone draws it its own way) ---------- */
+.mb-bills .mb-all {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 20px;
+  align-items: start;
+}
+
+.mb-bills .mb-all .bl-cards {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.mb-bills .mb-all .bl-sum {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 16px 20px;
+  border: 0;
+  border-right: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.mb-bills .mb-all .bl-sum:last-child {
+  border-right: 0;
+}
+
+.mb-bills .mb-all .bl-eyebrow {
+  margin: 0;
+  color: var(--text-muted);
+  font: 600 11px var(--font);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.mb-bills .mb-all .bl-sum-value {
+  margin: 0;
+  color: var(--text);
+  font: 600 22px var(--font);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.mb-bills .mb-all .bl-sum-value.bl-pos {
+  color: var(--success);
+}
+
+.mb-bills .mb-all .bl-sum-value.bl-neg {
+  color: var(--danger);
+}
+
+.mb-bills .mb-all .bl-ledger {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: clip;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.mb-bills .mb-all .bl-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.mb-bills .mb-all .bl-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mb-bills .mb-all .bl-filter {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: 550 12px var(--font);
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+}
+
+.mb-bills .mb-all .bl-filter span {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.mb-bills .mb-all .bl-filter.is-on {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.mb-bills .mb-all .bl-filter.is-on span {
+  color: inherit;
+}
+
+.mb-bills .mb-all .bl-search {
+  width: 220px;
+  max-width: 100%;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: 400 13.5px var(--font);
+}
+
+.mb-bills .mb-all .bl-empty {
+  margin: 0;
+  padding: 24px 20px;
+  color: var(--text-muted);
+}
+
+.mb-bills .mb-all .bl-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13.5px;
+}
+
+.mb-bills .mb-all .bl-table thead th {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: var(--text-muted);
+  font: 600 11px var(--font);
+  letter-spacing: 0.06em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.mb-bills .mb-all .bl-table td,
+.mb-bills .mb-all .bl-table tfoot th {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.mb-bills .mb-all .bl-table th.num,
+.mb-bills .mb-all .bl-table td.num {
+  font-family: var(--font-mono);
+  letter-spacing: -0.02em;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.mb-bills .mb-all .bl-table td.num b {
+  font-weight: 500;
+}
+
+.mb-bills .mb-all .bl-table th:first-child,
+.mb-bills .mb-all .bl-table td:first-child {
+  width: 46px;
+  padding-left: 20px;
+}
+
+.mb-bills .mb-all .bl-table th:last-child,
+.mb-bills .mb-all .bl-table td:last-child {
+  padding-right: 20px;
+}
+
+.mb-bills .mb-all .bl-table tbody tr:hover td {
+  background: var(--surface-2);
+}
+
+.mb-bills .mb-all .bl-table tfoot td,
+.mb-bills .mb-all .bl-table tfoot th {
+  border-top: 1px solid var(--border-strong);
+  border-bottom: 0;
+  font-weight: 600;
+}
+
+.mb-bills .mb-all .bl-table tfoot .bl-foot-label {
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.mb-bills .mb-all .bl-table .muted {
+  color: var(--text-muted);
+}
+
+.mb-bills .mb-all .bl-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mb-bills .mb-all .bl-name .bill-name {
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.mb-bills .mb-all .bl-row-paid .bill-name,
+.mb-bills .mb-all .bl-row-paid td.num {
+  color: var(--text-muted);
+}
+
+.mb-bills .mb-all .badge.autopay {
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font: 550 11.5px var(--font);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.mb-bills .mb-all .bl-due {
+  white-space: nowrap;
+}
+
+.mb-bills .mb-all .bl-due small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.mb-bills .mb-all .bl-row-overdue .bl-due small {
+  color: var(--danger);
+}
+
+.mb-bills .mb-all .bl-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-hover);
+  color: var(--text-muted);
+  font: 550 12px var(--font);
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.mb-bills .mb-all .bl-chip.is-bad {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.mb-bills .mb-all .bl-chip.is-soon {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.mb-bills .mb-all .bl-chip.is-ok {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.mb-bills .mb-all .bl-tick {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: transparent;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.mb-bills .mb-all button.bl-tick {
+  cursor: pointer;
+}
+
+.mb-bills .mb-all button.bl-tick:hover {
+  border-color: var(--accent);
+}
+
+.mb-bills .mb-all .bl-tick.is-on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* The next 6 months, beside the table */
+.mb-months .chart {
+  margin: 0;
+}
+
+.mb-months .chart-plot {
+  height: 120px;
+}
+
+.mb-months .chart-cols {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  height: 100%;
+}
+
+.mb-months .chart-col {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  justify-content: center;
+  height: 100%;
+  min-width: 0;
+  border-radius: 6px;
+}
+
+.mb-months .chart-bar {
+  width: 100%;
+  max-width: 34px;
+  border-radius: 5px 5px 2px 2px;
+  background: var(--border-strong);
+}
+
+.mb-months .chart-col.is-now .chart-bar {
+  background: var(--accent);
+}
+
+.mb-months .chart-col.is-active .chart-bar {
+  background: var(--accent-hover);
+}
+
+.mb-months .chart-tip {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  z-index: 2;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--text);
+  color: var(--surface);
+  font-size: 12px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.mb-months .chart-col:first-child .chart-tip {
+  left: 0;
+  transform: none;
+}
+
+.mb-months .chart-col:last-child .chart-tip {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
+.mb-months .bills-months-axis {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.mb-months .bills-months-axis span {
+  flex: 1;
+  text-align: center;
+}
+
+.mb-months .bills-months-caption {
+  margin-top: 12px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  text-align: left;
+}
+
+/* ---------- Bills: History and past subscriptions ---------- */
+.mb-history-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid var(--border);
+  font: 600 15px var(--font);
+  letter-spacing: -0.01em;
+}
+
+.mb-history-total {
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.mb-history-date {
+  flex: none;
+  width: 116px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.mb-history .mb-quiet {
+  padding-top: 14px;
+}
+
+/* ---------- Bills: Subscriptions ---------- */
+.mb-subs {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.mb-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 20px;
+}
+
+.mb-tile {
+  position: relative;
+  gap: 14px;
+  transition: border-color 0.12s;
+}
+
+.mb-tile:hover {
+  border-color: var(--border-strong);
+}
+
+.mb-tile:focus-within {
+  border-color: var(--accent);
+}
+
+.mb-tile-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.mb-tile .mb-av {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 15px;
+}
+
+.mb-tile-name {
+  align-self: flex-start;
+  max-width: 100%;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* The whole tile opens the subscription */
+.mb-tile-name::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius);
+}
+
+.mb-tile-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin: 0;
+}
+
+.mb-tile-price small {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.mb-tile-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.mb-tile-add {
+  min-height: 150px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--accent-ink);
+  font: 550 14px var(--font);
+  cursor: pointer;
+}
+
+.mb-tile-add:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.mb-subs-empty {
+  padding: 0;
+}
+
+/* ---------- The pay-a-bill panel (a drawer on a computer) ---------- */
+.mb-paybill-note {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--r-m);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 13px;
+}
+
+@media (min-width: 761px) {
+  .mb-paybill .money-input input[aria-label='Amount paid'] {
+    font-family: var(--font-mono);
+    font-size: 20px;
+    letter-spacing: -0.02em;
+  }
+
+  .mb-paybill .pay-bill-note {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+
+  .mb-paybill .pay-bill-note.is-part {
+    padding: 10px 14px;
+    border-radius: var(--r-m);
+    background: var(--warning-soft);
+    color: var(--warning);
+  }
+
+  .mb-paybill .modal-actions {
+    margin-top: 4px;
+  }
+
+  .mb-paybill .modal-actions .button-primary {
+    flex: 1;
+    justify-content: center;
+  }
+}
+
+/* ---------- Paychecks ---------- */
+.mb-pay {
+  --kind-bills: var(--text);
+  --kind-savings: var(--accent);
+  --kind-loans: color-mix(in srgb, var(--accent) 45%, var(--surface));
+  --kind-other: var(--border-strong);
+}
+
+.mb-pay-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 820px) minmax(260px, 320px);
+  gap: 20px;
+  align-items: start;
+  justify-content: center;
+}
+
+.mb-pay-main,
+.mb-pay-rail,
+.mb-pay-open {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.mb-pay-rail.is-alone,
+.mb-pay > .mb-pay-empty,
+.mb-pay > .pay-dist,
+.mb-pay > .pay-dist-missing,
+.mb-pay > .pay-error {
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+.mb-pay .pay-bar {
+  height: 12px;
+  gap: 2px;
+  border-radius: 99px;
+  background: var(--surface-hover);
+}
+
+.mb-pay .pay-bar-piece {
+  border-right: 0;
+}
+
+.mb-pay .pay-bar-piece.is-open {
+  background: var(--warning-soft);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--warning) 55%, var(--warning-soft));
+}
+
+.mb-pay .pay-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+}
+
+.mb-pay .pay-dot.is-open {
+  background: var(--warning-soft);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--warning) 55%, var(--warning-soft));
+}
+
+.mb-pay-status {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--surface-hover);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.mb-pay-status.is-received {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.mb-pay-status.is-next {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.mb-pay-status.is-late {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+/* The switch between the month's paychecks */
+.mb-pay-switch {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mb-pay-switch button {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  align-items: center;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-m);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mb-pay-switch button:hover {
+  border-color: var(--border-strong);
+}
+
+.mb-pay-switch .is-open button {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.mb-pay-switch-name {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mb-pay-switch-date {
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.mb-pay-switch .mb-pay-status {
+  justify-self: start;
+  height: 20px;
+  padding: 0 7px;
+  font-size: 11.5px;
+}
+
+.mb-pay-switch-amt {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: -0.02em;
+}
+
+.mb-pay-switch-flag {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: var(--warning);
+}
+
+/* The open paycheck */
+.mb-pay-card {
+  gap: 16px;
+}
+
+.mb-pay-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mb-pay-card-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mb-pay-card-eyebrow h3 {
+  margin: 0;
+}
+
+.mb-pay-card-date {
+  margin: 6px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.mb-pay-figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.mb-pay-jobs {
+  margin-left: auto;
+}
+
+.mb-pay-jobs b {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.mb-pay-jobs b.mb-warn {
+  color: var(--warning);
+}
+
+.mb-pay-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mb-pay-lines li + li {
+  border-top: 1px solid var(--border);
+}
+
+.mb-pay-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  padding: 11px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mb-pay-line:hover {
+  background: var(--surface-2);
+}
+
+.mb-pay-line-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.mb-pay-line-name small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+
+.mb-pay-line-amt {
+  flex: none;
+  min-width: 84px;
+  font-family: var(--font-mono);
+  letter-spacing: -0.02em;
+  text-align: right;
+}
+
+.mb-pay .mb-chip[class*='kind-'] {
+  background: var(--surface-hover);
+  color: var(--text-muted);
+}
+
+.mb-pay .mb-chip.kind-savings {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.mb-pay .mb-pay-card .mb-quiet {
+  padding: 0;
+}
+
+.mb-pay-add {
+  align-self: flex-start;
+}
+
+/* The leftover */
+.mb-pay-left {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+
+.mb-pay-left > div {
+  display: flex;
+  flex: 1 1 260px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.mb-pay-left.is-open {
+  border-color: color-mix(in srgb, var(--warning) 55%, var(--warning-soft));
+}
+
+.mb-pay-left.is-done {
+  padding: 14px 20px;
+  border-color: transparent;
+  background: var(--success-soft);
+}
+
+.mb-pay-left.is-over {
+  border-color: var(--danger);
+}
+
+.mb-pay-left-text {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.mb-pay-left.is-done .mb-pay-left-text {
+  color: var(--success);
+  font-size: 13.5px;
+}
+
+.mb-pay-left.is-over .mb-pay-left-text {
+  color: var(--danger);
+}
+
+/* The month's other paychecks */
+.mb-pay-others ul {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mb-pay-others li {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 0;
+  border-top: 1px solid var(--border);
+}
+
+.mb-pay-others li:first-child {
+  padding-top: 2px;
+  border-top: 0;
+}
+
+.mb-pay-others li:last-child {
+  padding-bottom: 0;
+}
+
+.mb-pay-other-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mb-pay-other-name {
+  font-weight: 550;
+}
+
+.mb-pay-other-top .mb-link {
+  margin-left: auto;
+}
+
+.mb-pay-other-amt {
+  min-width: 92px;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  text-align: right;
+}
+
+/* Savings: planned and actual */
+.mb-pay .mb-pay-dist {
+  gap: 12px;
+}
+
+.mb-pay .pay-dist-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13.5px;
+}
+
+.mb-pay .pay-dist-table th,
+.mb-pay .pay-dist-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.mb-pay .pay-dist-table thead th {
+  color: var(--text-muted);
+  font: 600 11px var(--font);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.mb-pay .pay-dist-table th:first-child {
+  padding-left: 0;
+  font-family: var(--font);
+  letter-spacing: 0;
+  text-align: left;
+  white-space: normal;
+}
+
+.mb-pay .pay-dist-table tbody th {
+  font-weight: 500;
+}
+
+.mb-pay .pay-dist-table td:last-child,
+.mb-pay .pay-dist-table th:last-child {
+  padding-right: 0;
+}
+
+.mb-pay .pay-dist-table tfoot th,
+.mb-pay .pay-dist-table tfoot td {
+  border-top: 1px solid var(--border-strong);
+  border-bottom: 0;
+  font-weight: 600;
+}
+
+.mb-pay .pay-dist-barcol {
+  width: 22%;
+}
+
+.mb-pay .pay-dist-bar {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--surface-hover);
+}
+
+.mb-pay .pay-dist-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--accent);
+}
+
+.mb-pay .pay-dist-table .pay-down {
+  color: var(--danger);
+}
+
+.mb-pay .pay-dist-table .pay-up {
+  color: var(--success);
+}
+
+.mb-pay .pay-dist-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.mb-pay-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  padding: 0 4px;
+}
+
+.mb-pay-source {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.mb-pay-source .mb-link {
+  font-size: 12.5px;
+}
+
+/* The rail: the month in numbers, what still needs a job, the months ahead */
+.mb-pay-numbers {
+  gap: 0;
+  padding: 4px 20px;
+}
+
+.mb-pay-numbers > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+
+.mb-pay-numbers > div:first-child {
+  border-top: 0;
+}
+
+.mb-pay-needs ul {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mb-pay-needs li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13.5px;
+}
+
+.mb-pay-needs li b {
+  color: var(--warning);
+  font-family: var(--font-mono);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.mb-pay-months {
+  gap: 2px;
+}
+
+.mb-pay-months .mb-card-title {
+  margin-bottom: 8px;
+}
+
+.mb-pay-months button {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 -8px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.mb-pay-months button:hover {
+  background: var(--surface-2);
+}
+
+.mb-pay-months button b {
+  font-weight: 500;
+}
+
+.mb-pay-months button span {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  letter-spacing: -0.02em;
+}
+
+.mb-pay-months button.is-empty span {
+  color: var(--accent-ink);
+  font-family: var(--font);
+  letter-spacing: 0;
+}
+
+.mb-pay-months button.is-on {
+  background: var(--accent-soft);
+}
+
+.mb-pay-months button.is-on b {
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+/* Nothing for the month yet */
+.mb-pay .mb-pay-empty {
+  align-items: flex-start;
+  gap: 12px;
+  text-align: left;
+}
+
+.mb-pay .mb-pay-empty p {
+  margin: 0;
+}
+
+.mb-pay .mb-pay-empty > p:first-child {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.mb-pay .mb-pay-empty .pay-empty-sub {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.mb-pay .mb-pay-empty .pay-plan-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mb-pay .pay-dist-missing {
+  padding: 0 4px;
+}
+
+/* ---------- The money calendar ---------- */
+.mb-fc {
+  --fc-line: var(--border);
+}
+
+.mb-fc-status {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.mb-fc-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 20px;
+  align-items: start;
+}
+
+.mb-fc-side {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+/* Show: a chip for each layer and each Google calendar */
+.mb-fc-show {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 20px;
+}
+
+.mb-fc-show-label {
+  margin-right: 4px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.mb-fc-show .fc-check {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 220px;
+  height: 26px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.mb-fc-show .fc-check:has(input:not(:checked)) {
+  border-style: dashed;
+  color: var(--text-faint);
+}
+
+.mb-fc-show .fc-check:has(input:not(:checked)) .fc-dot {
+  opacity: 0.35;
+}
+
+.mb-fc-show .fc-check:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.mb-fc-show .fc-check input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.mb-fc .fc-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 3px;
+}
+
+.mb-fc .fc-dot.is-bill {
+  background: var(--warning);
+}
+
+.mb-fc .fc-dot.is-pay {
+  background: var(--success);
+}
+
+.mb-fc .fc-dot.is-date {
+  background: var(--teal);
+}
+
+.mb-fc .fc-dot.is-spend {
+  background: var(--text-faint);
+}
+
+.mb-fc-connect {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin-left: auto;
+}
+
+.mb-fc-connect .mb-link {
+  font-size: 12.5px;
+}
+
+.mb-fc-connect small {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.mb-fc-show .fc-connect,
+.mb-fc-show .fc-fine {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--r-m);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.mb-fc-show .fc-connect.is-warn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.mb-fc-show .fc-connect p {
+  margin: 0;
+}
+
+.mb-fc-show .fc-connect .fc-fine {
+  flex-basis: auto;
+  padding: 0;
+  background: none;
+  color: inherit;
+}
+
+/* The month */
+.mb-fc .mb-fc-grid {
+  border-top: 1px solid var(--border);
+  border-left: 0;
+  border-radius: 0;
+  background: var(--surface);
+}
+
+.mb-fc .mb-fc-grid .fc-dow {
+  padding: 8px;
+  background: none;
+  color: var(--text-muted);
+  font: 600 11px var(--font);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.mb-fc .mb-fc-grid .fc-day {
+  gap: 4px;
+  min-height: 104px;
+  padding: 6px 8px;
+  cursor: pointer;
+}
+
+.mb-fc .mb-fc-grid .fc-dow:nth-child(7n),
+.mb-fc .mb-fc-grid .fc-day:nth-child(7n) {
+  border-right: 0;
+}
+
+.mb-fc .mb-fc-grid .fc-day:nth-last-child(-n + 7) {
+  border-bottom: 0;
+}
+
+.mb-fc .mb-fc-grid .fc-day:hover {
+  background: var(--surface-2);
+}
+
+.mb-fc .mb-fc-grid .fc-day.is-out {
+  background: var(--surface-2);
+}
+
+.mb-fc .mb-fc-grid .fc-day.is-today {
+  outline: 0;
+  box-shadow: none;
+}
+
+.mb-fc .mb-fc-grid .fc-day.is-picked {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.mb-fc .mb-fc-grid .fc-n {
+  min-width: 20px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-muted);
+  font: 400 12px var(--font-mono);
+  line-height: 20px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.mb-fc .mb-fc-grid .fc-day.is-out .fc-n {
+  color: var(--text-faint);
+  opacity: 0.7;
+}
+
+.mb-fc .mb-fc-grid .fc-day.is-today .fc-n {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 500;
+}
+
+.mb-fc .mb-fc-grid .fc-spent {
+  color: var(--text-muted);
+  font: 400 11px var(--font-mono);
+  line-height: 20px;
+}
+
+.mb-fc .mb-fc-grid .fc-ev {
+  display: block;
+  height: auto;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+.mb-fc .mb-fc-grid .fc-ev:has(.mb-fc-evname) {
+  display: flex;
+  gap: 4px;
+}
+
+.mb-fc .mb-fc-grid .mb-fc-evname {
+  overflow: hidden;
+  min-width: 0;
+  flex: 0 1 auto;
+  text-overflow: ellipsis;
+}
+
+.mb-fc .mb-fc-grid .fc-ev.is-bill {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.mb-fc .mb-fc-grid .fc-ev.is-bill.is-paid {
+  background: var(--surface-hover);
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.mb-fc .mb-fc-grid .fc-day.has-late .fc-ev.is-bill:not(.is-paid) {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.mb-fc .mb-fc-grid .fc-ev.is-pay {
+  background: var(--success-soft);
+  color: var(--success);
+  font-weight: 550;
+}
+
+.mb-fc .mb-fc-grid .fc-ev.is-date {
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+
+.mb-fc .mb-fc-grid .fc-ev.is-google {
+  --c: var(--violet);
+  border-left: 3px solid var(--c);
+  background: color-mix(in srgb, var(--c) 14%, var(--surface));
+  color: var(--text);
+}
+
+.mb-fc .mb-fc-grid .fc-more {
+  padding: 0 6px;
+  color: var(--accent-ink);
+  font: 550 11.5px var(--font);
+}
+
+/* The day you picked, and the week ahead */
+.mb-fc-daypanel {
+  gap: 4px;
+}
+
+.mb-fc-daytitle {
+  margin: 0 0 8px;
+  font: 600 17px var(--font);
+  letter-spacing: -0.015em;
+}
+
+.mb-fc-list .mb-row {
+  flex-wrap: wrap;
+}
+
+.mb-fc-list .mb-fc-pay {
+  flex: 1 0 100%;
+  justify-content: center;
+  height: 36px;
+  margin-top: 2px;
+  font-size: 13.5px;
+}
+
+.mb-fc-list .mb-row.is-spent {
+  padding-bottom: 0;
+}
+
+.mb-fc-next {
+  gap: 4px;
+}
+
+.mb-fc-next .mb-row:last-child {
+  padding-bottom: 0;
+}
+
+/* ---------- Narrower computer screens ---------- */
+@media (max-width: 1240px) {
+  .mb-pay-cols {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 820px;
+    margin: 0 auto;
+    width: 100%;
+  }
+
+  .mb-pay-rail {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    align-items: start;
+  }
+
+  .mb-fc-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mb-fc-side {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    align-items: start;
+  }
+}
+
+@media (max-width: 1160px) {
+  .mb-bills .mb-all {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mb-bills .mb-all .bl-col-often,
+  .mb-bills .mb-all .bl-col-month {
+    display: none;
+  }
+}
+
+@media (max-width: 960px) {
+  .mb-pay-switch {
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  }
+
+  /* Too narrow for both: the bill's name matters more, the amount is in the day panel */
+  .mb-fc .mb-fc-grid .mb-fc-evname + span {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .mb-bills .mb-all .bl-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mb-bills .mb-all .bl-sum:nth-child(2) {
+    border-right: 0;
+  }
+
+  .mb-bills .mb-all .bl-sum:nth-child(-n + 2) {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .mb-fc .mb-fc-grid .fc-spent {
+    display: none;
+  }
+}
+
+/* ---------- Older rules these pages no longer want ---------- */
+.mb-page.mb-fc,
+.mb-page.mb-pay,
+.mb-page.mb-bills {
+  gap: 20px;
+  max-width: 1320px;
+  min-height: 0;
+}
+
+.mb-pay-main .mb-pay-dist {
+  max-width: none;
+  margin-top: 0;
+}
+
+.mb-fc .mb-head h1 {
+  font-family: var(--font);
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.mb-fc .fc-head-right {
+  margin-left: 0;
+}
+
+.mb-tile-price .mb-chip {
+  margin-top: 4px;
+}
+
+/* The bill's name gives way first, so the amounts always fit */
+.mb-bills .mb-all .bl-table td:nth-child(2) {
+  width: 40%;
+  max-width: 0;
+}
+
+.mb-bills .mb-all .bl-name .bill-name {
+  flex: 0 1 auto;
+}
+
+.mb-bills .mb-all .bl-name .badge {
+  flex: none;
+}
+
+@media (max-width: 1500px) {
+  .mb-bills .mb-all .bl-col-often {
+    display: none;
+  }
+}
+
+/* The bill form: a hint sits just under its own field */
+@media (min-width: 761px) {
+  .mb-bill-form .field > select + .field-hint {
+    margin: 2px 0 0;
+  }
+
+  .mb-bill-form > .checkbox-field {
+    padding-top: 0;
+  }
+}

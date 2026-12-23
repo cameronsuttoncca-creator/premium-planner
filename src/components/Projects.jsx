@@ -1,8 +1,11 @@
 // Projects: the page with every project, a project's own page, and the pop-up form to create or edit one.
+// On a computer (Meridian): a card per active project with its next step, and a project's page with its
+// tasks in the order you would do them beside "Will it be done in time?". Phones keep their own lists.
 
 import { useState } from 'react'
 import { formatDueLabel, fromDateKey, todayKey } from '../lib/dates'
 import { PROJECT_COLORS, getProjectGroups, projectOpenGroups, projectPace, projectRow, projectsOverview } from '../lib/projects'
+import { projectBoard } from '../lib/projectBoard'
 import { TaskItem } from './TaskItem'
 import { CheckIcon, PencilIcon, PlusIcon, RestoreIcon } from './Icons'
 import { Modal } from './Modal'
@@ -133,16 +136,61 @@ function Bar({ done, total }) {
   )
 }
 
-/** Step 177 (PJ1): every project in one table: progress, the next task and the target date. */
-export function ProjectsView({ projects, tasks, now, onOpen, onNew, onEditTask }) {
+/** The small coloured label on a project's card: late tasks first, else how its pace looks. */
+function paceChip(row, pace) {
+  if (row.late > 0) return { tone: 'neg', text: `${row.late} late` }
+  if (pace.state === 'ontrack') return { tone: 'pos', text: 'On pace' }
+  if (pace.state === 'behind') return { tone: 'warn', text: 'Behind pace' }
+  if (pace.state === 'past') return { tone: 'neg', text: 'Past target' }
+  if (pace.state === 'ready') return { tone: 'pos', text: 'All done' }
+  return null
+}
+
+/** The few words that answer "Will it be done in time?", above the sentence that explains them. */
+function paceVerdict(pace) {
+  switch (pace.state) {
+    case 'ontrack':
+      return { tone: 'pos', text: 'Yes, at this pace' }
+    case 'behind':
+      return { tone: 'warn', text: 'Not at this pace' }
+    case 'past':
+      return { tone: 'neg', text: 'The target date has passed' }
+    case 'ready':
+      return { tone: 'pos', text: 'Everything is done' }
+    case 'done':
+      return { tone: 'pos', text: 'Finished' }
+    case 'nodate':
+      return { tone: '', text: 'No target date yet' }
+    default:
+      return { tone: '', text: 'Nothing to measure yet' }
+  }
+}
+
+/** "1.5", "2", "0.3": tasks a week, never long decimals. */
+const perWeekText = (n) => String(Math.round(n * 10) / 10)
+
+function Swatch({ color }) {
+  return <span className="pb-swatch" style={{ '--project': color }} aria-hidden="true" />
+}
+
+function Meter({ done, total, color }) {
+  const pct = percent(done, total)
+  return (
+    <span className="pb-meter" role="img" aria-label={`${pct}% of project tasks done`} style={color ? { '--project': color } : undefined}>
+      <i style={{ width: `${pct}%` }} />
+    </span>
+  )
+}
+
+/** Step 177 (PJ1): every project on one page: progress, the next step and the target date. */
+export function ProjectsView({ projects, tasks, now, onOpen, onNew, onEditTask, onToggleTask, onReopen }) {
   const today = todayKey(now)
   const narrow = useNarrowScreen()
   const [showDone, setShowDone] = useState(false)
+  const [tab, setTab] = useState('active') // the computer's switch: 'active' | 'done'
   const o = projectsOverview(projects, tasks, today)
   const n = o.rows.length
   const next = o.nextFinish
-  const nextText = next && (next.daysLeft === 0 ? 'today' : next.daysLeft === 1 ? 'tomorrow' : `in ${next.daysLeft} days`)
-  const when = (r) => (r.next?.dueDate ? formatDueLabel(r.next.dueDate, today) : 'no date')
 
   const finished = o.finished.length > 0 && (
     <section className="pj-finished" aria-label="Finished projects">
@@ -204,110 +252,168 @@ export function ProjectsView({ projects, tasks, now, onOpen, onNew, onEditTask }
       </div>
     )
 
+
+  const year = today.slice(0, 4)
+  const nextPace = next && projectPace(next.project, tasks, today)
+  const doneList = (rows) => (
+    <ul className="pb-done-list">
+      {rows.map((r) => (
+        <li key={r.project.id}>
+          <span className="pb-done-mark" aria-hidden="true">
+            <CheckIcon size={11} />
+          </span>
+          <button type="button" className="pb-done-name" onClick={() => onOpen(r.project.id)} data-testid="project-finished">
+            {r.project.name}
+          </button>
+          <span className="pb-done-meta">{[r.total > 0 && plural(r.total, 'task'), r.on && `finished ${shortDate(r.on, today)}`].filter(Boolean).join(' · ')}</span>
+          <button type="button" className="pb-link" onClick={() => onReopen(r.project.id)} aria-label={`Reopen ${r.project.name}`}>
+            Reopen
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+
   return (
-    <div className="view projects-view is-wide">
-      <header className="nw-head">
-        <div>
-          <p className="nw-eyebrow">Planner · Projects</p>
-          <h1 data-testid="projects-headline">{n === 0 ? 'No projects on the go' : `${plural(n, 'project')} on the go`}</h1>
-          <span className="nw-updated">{next ? `Next to finish: ${next.project.name}, ${nextText}` : 'Goals that several tasks work toward'}</span>
+    <div className="view projects-view is-wide pb-page">
+      <header className="pb-head">
+        <div className="pb-head-title">
+          <p className="pb-crumb">Plan</p>
+          <h1>Projects</h1>
         </div>
-        <div className="nw-head-right">
-          <button type="button" className="button button-primary" onClick={onNew}>
-            <PlusIcon size={16} /> New project
+        <div className="pb-head-actions">
+          <div className="pb-seg" role="group" aria-label="Show">
+            <button type="button" aria-pressed={tab === 'active'} onClick={() => setTab('active')}>
+              Active
+            </button>
+            <button type="button" aria-pressed={tab === 'done'} onClick={() => setTab('done')}>
+              Done{o.finished.length > 0 && <span className="pb-seg-n">{o.finished.length}</span>}
+            </button>
+          </div>
+          <button type="button" className="pb-btn is-primary" onClick={onNew}>
+            New project
           </button>
         </div>
       </header>
 
-      <section className="nw-strip" aria-label="Projects at a glance" data-testid="projects-strip">
-        <div>
-          <span className="nw-label">Tasks done</span>
-          <b>
-            {o.done} of {o.total}
-          </b>
-          <small>across active projects</small>
-        </div>
-        <div>
-          <span className="nw-label">Late</span>
-          <b className={o.late ? 'bl-neg' : ''}>{o.late}</b>
-          <small>{o.late === 0 ? 'nothing late' : o.lateIn.length === 1 ? o.lateIn[0] : `in ${o.lateIn.length} projects`}</small>
-        </div>
-        <div>
-          <span className="nw-label">Next finish</span>
-          <b>{next ? shortDate(next.project.targetDate, today) : '—'}</b>
-          <small>{next ? next.project.name : 'no target dates ahead'}</small>
-        </div>
-        <div>
-          <span className="nw-label">Finished in {today.slice(0, 4)}</span>
-          <b>{o.finishedThisYear.length}</b>
-          <small>{o.finishedThisYear.length ? `${o.finishedThisYear[0].project.name} was last` : 'none yet'}</small>
-        </div>
-      </section>
-
-      {n === 0 ? (
-        <p className="empty-state">No active projects. Press New project to start one, then choose it in any task&apos;s form.</p>
+      {tab === 'done' ? (
+        o.finished.length === 0 ? (
+          <p className="pb-empty">No finished projects yet. Mark a project finished on its own page and it moves here.</p>
+        ) : (
+          <section className="pb-card is-flush" aria-label="Finished projects">
+            <div className="pb-card-head">
+              <h2>Finished</h2>
+              <span className="pb-sub">{plural(o.finished.length, 'project')}</span>
+            </div>
+            {doneList(o.finished)}
+          </section>
+        )
       ) : (
-        <section className="bl-card pj-card" aria-label="Active projects">
-          <table className="pj-table">
-            <thead>
-              <tr>
-                <th>Project</th>
-                <th>Progress</th>
-                <th>Next task</th>
-                <th className="num">Target</th>
-              </tr>
-            </thead>
-            <tbody>
-              {o.rows.map((r) => (
-                <tr key={r.project.id} data-testid="project-row">
-                  <td>
-                    <button type="button" className="pj-name" onClick={() => onOpen(r.project.id)}>
-                      <span className="diamond" style={{ '--project': r.project.color }} aria-hidden="true" />
-                      <span>
-                        <b>{r.project.name}</b>
-                        {r.project.description && <small>{r.project.description}</small>}
-                      </span>
-                    </button>
-                  </td>
-                  <td>
-                    <span className="pj-progress">
+        <>
+          <p className="pb-lede" data-testid="projects-headline">
+            {n === 0 ? (
+              'No projects on the go.'
+            ) : (
+              <>
+                {o.total === 0 ? `${plural(n, 'project')} on the go, no tasks yet.` : `${o.done} of ${o.total} tasks done across ${plural(n, 'project')}.`}
+                {o.late > 0 && ` ${o.late === 1 ? 'One task is' : `${o.late} tasks are`} late.`}
+                {next && (
+                  <>
+                    {' '}
+                    <b>{next.project.name}</b> finishes next, {next.daysLeft === 0 ? 'today' : next.daysLeft === 1 ? 'tomorrow' : `on ${shortDate(next.project.targetDate, today)}`}
+                    {nextPace.state === 'behind' ? ', and is running behind' : nextPace.state === 'ontrack' ? ', and is on pace' : ''}.
+                  </>
+                )}
+              </>
+            )}
+          </p>
+
+          {n === 0 ? (
+            <p className="pb-empty">No active projects. Press New project to start one, then choose it in any task&apos;s form.</p>
+          ) : (
+            <section className="pb-pcards" aria-label="Active projects">
+              {o.rows.map((r) => {
+                const chip = paceChip(r, projectPace(r.project, tasks, today))
+                return (
+                  <article key={r.project.id} className="pb-card pb-pcard" data-testid="project-row">
+                    <div className="pb-pcard-top">
+                      <Swatch color={r.project.color} />
+                      <h2>
+                        <button type="button" className="pb-pcard-name" onClick={() => onOpen(r.project.id)}>
+                          {r.project.name}
+                        </button>
+                      </h2>
+                      {chip && <span className={`pb-chip is-${chip.tone}`}>{chip.text}</span>}
+                    </div>
+                    {r.project.description && <p className="pb-pcard-desc">{r.project.description}</p>}
+                    <p className="pb-pcard-count">
                       {r.total === 0 ? (
-                        'No tasks yet'
+                        <span>No tasks yet</span>
                       ) : (
                         <>
-                          <b>
-                            {r.done} of {r.total}
-                          </b>{' '}
-                          done
+                          <b>{r.done}</b>
+                          <span>
+                            of {r.total} {r.total === 1 ? 'task' : 'tasks'} done
+                          </span>
                         </>
                       )}
-                      {r.late > 0 && <em className="pj-late">{r.late} late</em>}
-                    </span>
-                    <Bar done={r.done} total={r.total} />
-                  </td>
-                  <td>
-                    {r.next ? (
-                      <button type="button" className="pj-next" onClick={() => onEditTask(r.next)}>
-                        <b>{r.next.title}</b>
-                        <small>{when(r)}</small>
+                    </p>
+                    <Meter done={r.done} total={r.total} color={r.project.color} />
+                    <div className="pb-pcard-next">
+                      <span className="pb-label">Next step</span>
+                      {r.next ? (
+                        <div className="pb-step">
+                          <button type="button" className="pb-check" onClick={() => onToggleTask(r.next.id)} aria-label={`Mark "${r.next.title}" as done`} />
+                          <button type="button" className="pb-step-body" onClick={() => onEditTask(r.next)} data-testid="project-next">
+                            <b>{r.next.title}</b>
+                            <small className={r.next.dueDate && r.next.dueDate < today ? 'is-late' : ''}>
+                              {r.next.dueDate ? formatDueLabel(r.next.dueDate, today) : 'No date'}
+                              {r.next.status === 'waiting' && ' · waiting on someone'}
+                            </small>
+                          </button>
+                        </div>
+                      ) : (
+                        <p className="pb-step-none">{r.total > 0 ? 'All done. Mark it finished when you’re ready.' : 'Add its first task.'}</p>
+                      )}
+                    </div>
+                    <div className="pb-pcard-foot">
+                      <span className={r.daysLeft != null && r.daysLeft < 0 ? 'is-late' : ''}>
+                        {r.daysLeft == null ? 'No target date' : `Target ${shortDate(r.project.targetDate, today)} · ${countdown(r.daysLeft).toLowerCase()}`}
+                      </span>
+                      <button type="button" className="pb-link" onClick={() => onOpen(r.project.id)} aria-label={`Open ${r.project.name}`}>
+                        Open
                       </button>
-                    ) : (
-                      <small>{r.total > 0 ? 'All done' : '—'}</small>
-                    )}
-                  </td>
-                  <td className="num">
-                    <b>{r.project.targetDate ? shortDate(r.project.targetDate, today) : '—'}</b>
-                    <small className={r.daysLeft != null && r.daysLeft < 0 ? 'tone-danger' : r.daysLeft != null && r.daysLeft <= 7 ? 'pj-soon' : ''}>
-                      {r.daysLeft == null ? 'no target' : countdown(r.daysLeft)}
-                    </small>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
+                    </div>
+                  </article>
+                )
+              })}
+            </section>
+          )}
+
+          {o.finishedThisYear.length > 0 && (
+            <section className="pb-card is-flush" aria-label="Finished this year">
+              <div className="pb-card-head">
+                <h2>Finished this year</h2>
+                <span className="pb-sub">{plural(o.finishedThisYear.length, 'project')}</span>
+                {o.finished.length > o.finishedThisYear.length && (
+                  <button type="button" className="pb-link pb-push" onClick={() => setTab('done')}>
+                    Show all done
+                  </button>
+                )}
+              </div>
+              {doneList(o.finishedThisYear)}
+            </section>
+          )}
+          {o.finishedThisYear.length === 0 && o.finished.length > 0 && (
+            <p className="pb-foot-note">
+              Nothing finished in {year} yet.{' '}
+              <button type="button" className="pb-link" onClick={() => setTab('done')}>
+                Show {plural(o.finished.length, 'finished project')}
+              </button>
+            </p>
+          )}
+        </>
       )}
-      {finished}
     </div>
   )
 }
@@ -352,19 +458,25 @@ function PaceText({ pace, onEditProject }) {
   )
 }
 
+const LATER_SHOWN = 3 // "Later" shows this many tasks until you ask for the rest
+
 export function ProjectView({ project, tasks, allTasks = tasks, projects = [], now, onAdd, onAll, onOpenProject, onSetDate, onEditProject, onToggleProjectComplete, toolbar, ...itemProps }) {
   const today = todayKey(now)
   const narrow = useNarrowScreen()
   const [showDone, setShowDone] = useState(false)
+  const [tabPick, setTab] = useState('todo') // the computer's switch: 'todo' | 'done'
+  const [allLater, setAllLater] = useState(false)
   const [dating, setDating] = useState(null) // the undated task whose quick date box is open
   const groups = projectOpenGroups(tasks, project.id, today)
+  const board = projectBoard(tasks, project.id, today)
   const closed = getProjectGroups(tasks, project.id, today)[4].tasks
+  const tab = closed.length === 0 ? 'todo' : tabPick
   // The figures count every task, even while the list shows one category.
   const row = projectRow(project, allTasks, today)
-  const { done, total, late, next, daysLeft } = row
-  const pct = percent(done, total)
+  const { done, total, open, daysLeft } = row
   const others = projectsOverview(projects, allTasks, today).rows.filter((r) => r.project.id !== project.id)
-  const lateTasks = getProjectGroups(allTasks, project.id, today)[0].tasks
+  const pace = projectPace(project, allTasks, today)
+  const verdict = paceVerdict(pace)
 
   const due = (t) =>
     t.dueDate ? (
@@ -386,7 +498,7 @@ export function ProjectView({ project, tasks, allTasks = tasks, projects = [], n
       </button>
     )
 
-  const list = (
+  const phoneList = (
     <>
       {groups.length === 0 && closed.length === 0 && (
         <p className="empty-state">
@@ -470,92 +582,183 @@ export function ProjectView({ project, tasks, allTasks = tasks, projects = [], n
           </p>
           <Bar done={done} total={total} />
         </div>
-        {list}
+        {phoneList}
       </div>
     )
 
+
   return (
-    <div className="view project-view is-wide compact-tasks pj-desk">
-      <button type="button" className="text-button pj-back" onClick={onAll}>
-        ‹ All projects
-      </button>
-      <header className="nw-head">
-        <div>
-          <p className="nw-eyebrow">{project.completed ? 'Finished project' : 'Project'}</p>
+    <div className="view project-view is-wide pb-page">
+      <header className="pb-head">
+        <div className="pb-head-title">
+          <p className="pb-crumb">
+            <button type="button" className="pb-link" onClick={onAll}>
+              Projects
+            </button>
+            <span aria-hidden="true">/</span>
+            <span>{project.completed ? 'Finished project' : project.name}</span>
+          </p>
           <h1>
-            <span className="diamond" style={{ '--project': project.color }} aria-hidden="true" />
+            <Swatch color={project.color} />
             {project.name}
           </h1>
-          {project.description && <span className="nw-updated">{project.description}</span>}
+          {project.description && <p className="pb-head-sub">{project.description}</p>}
         </div>
-        <div className="nw-head-right">
+        <div className="pb-head-actions">
           {toolbar}
-          <button type="button" className="button button-ghost" onClick={onEditProject} aria-label="Edit project">
+          <button type="button" className="pb-btn" onClick={onEditProject} aria-label="Edit project">
             Edit
           </button>
-          <button type="button" className="button button-ghost" onClick={onToggleProjectComplete}>
+          <button type="button" className="pb-btn" onClick={onToggleProjectComplete}>
             {project.completed ? 'Reopen project' : 'Mark finished'}
           </button>
           {!project.completed && (
-            <button type="button" className="button button-primary" onClick={onAdd}>
-              <PlusIcon size={16} /> Add task
+            <button type="button" className="pb-btn is-primary" onClick={onAdd}>
+              Add task
             </button>
           )}
         </div>
       </header>
 
-      <section className="nw-strip pj-strip" aria-label="Project at a glance">
-        <div data-testid="stat-project-done">
-          <span className="nw-label">Done</span>
-          <b>
-            {done} of {total}
-          </b>
-          <small>{total === 0 ? 'no tasks yet' : `${pct}%`}</small>
-        </div>
-        <div data-testid="stat-project-overdue">
-          <span className="nw-label">Late</span>
-          <b className={late ? 'bl-neg' : ''}>{late}</b>
-          <small>{late === 0 ? 'nothing late' : late === 1 ? lateTasks[0].title : `${lateTasks[0].title} and ${late - 1} more`}</small>
-        </div>
-        <div data-testid="stat-project-next">
-          <span className="nw-label">Next</span>
-          <b>{!next ? '—' : next.dueDate ? shortDate(next.dueDate, today) : 'No date'}</b>
-          <small>{next?.title ?? 'nothing left to do'}</small>
-        </div>
-        <div data-testid="stat-project-target">
-          <span className="nw-label">Target</span>
-          <b className={daysLeft != null && daysLeft < 0 && !project.completed ? 'bl-neg' : ''}>
-            {project.completed ? 'Finished' : daysLeft == null ? '—' : countdown(daysLeft)}
-          </b>
-          <small>{project.targetDate ? shortDate(project.targetDate, today, true) : 'no target date'}</small>
-        </div>
-      </section>
-      <Bar done={done} total={total} />
-
-      <div className="nw-grid pj-grid">
-        <section className="bl-card up-list" aria-label="Tasks" data-testid="project-tasks">
-          {list}
-        </section>
-        <aside className="nw-side" aria-label={`${project.name} at a glance`}>
-          <section className="bl-card" data-testid="project-pace">
-            <h2 className="nw-card-title">Will it be done in time?</h2>
-            <p className="pj-pace">
-              <PaceText pace={projectPace(project, allTasks, today)} onEditProject={onEditProject} />
+      <div className="pb-split">
+        <section className="pb-card is-flush pb-tasks" aria-label="Tasks" data-testid="project-tasks">
+          <div className="pb-tasks-head">
+            <p className="pb-tasks-count" data-testid="stat-project-done">
+              {total === 0 ? (
+                <span>No tasks yet</span>
+              ) : (
+                <>
+                  <b>
+                    {done} of {total}
+                  </b>
+                  <span>
+                    {total === 1 ? 'task' : 'tasks'} done{open > 0 && ` · ${open} to go`}
+                  </span>
+                </>
+              )}
             </p>
-          </section>
-          {others.length > 0 && (
-            <section className="bl-card" data-testid="project-others">
-              <div className="pj-others-head">
-                <h2 className="nw-card-title">Other projects</h2>
-                <button type="button" className="text-button" onClick={onAll}>
-                  All ›
+            {closed.length > 0 && (
+              <div className="pb-seg" role="group" aria-label="Show tasks">
+                <button type="button" aria-pressed={tab === 'todo'} onClick={() => setTab('todo')}>
+                  To do
+                </button>
+                <button type="button" aria-pressed={tab === 'done'} onClick={() => setTab('done')}>
+                  Done<span className="pb-seg-n">{closed.length}</span>
                 </button>
               </div>
-              <ul className="pj-others">
+            )}
+            <Meter done={done} total={total} color={project.color} />
+          </div>
+
+          {tab === 'done' ? (
+            <section className="pb-group" aria-label="Finished tasks">
+              <h3 className="pb-group-title">
+                Finished <span>{plural(closed.length, 'task')}</span>
+              </h3>
+              <ul className="task-list">
+                {closed.map((t) => (
+                  <TaskItem key={t.id} task={t} today={today} {...itemProps} />
+                ))}
+              </ul>
+            </section>
+          ) : (
+            <>
+              {board.length === 0 && (
+                <p className="pb-tasks-empty">
+                  {closed.length > 0
+                    ? 'Nothing left to do here.'
+                    : total > 0
+                      ? 'No tasks in this category.'
+                      : "No tasks in this project yet. Add one, or choose this project in any task's form."}
+                </p>
+              )}
+              {board.map((g) => {
+                const fold = g.id === 'later' && !allLater && g.tasks.length > LATER_SHOWN + 1
+                const shown = fold ? g.tasks.slice(0, LATER_SHOWN) : g.tasks
+                return (
+                  <section key={g.id} className="pb-group" data-testid={`project-group-${g.id}`}>
+                    <h3 className={`pb-group-title ${g.tone ? `is-${g.tone}` : ''}`}>
+                      {g.label} <span>{plural(g.tasks.length, 'task')}</span>
+                    </h3>
+                    <ul className="task-list">
+                      {shown.map((t) => (
+                        <TaskItem key={t.id} task={t} today={today} showDate={false} aside={due(t)} {...itemProps} />
+                      ))}
+                    </ul>
+                    {fold && (
+                      <button type="button" className="pb-link pb-group-more" onClick={() => setAllLater(true)}>
+                        Show {g.tasks.length - LATER_SHOWN} more
+                      </button>
+                    )}
+                  </section>
+                )
+              })}
+            </>
+          )}
+          {!project.completed && (
+            <div className="pb-tasks-foot">
+              <button type="button" className="pb-link" onClick={onAdd} aria-label="Add a task to this project">
+                + Add a task
+              </button>
+            </div>
+          )}
+        </section>
+
+        <aside className="pb-side" aria-label={`${project.name} at a glance`}>
+          <section className="pb-card" data-testid="project-pace">
+            <h2 className="pb-label">Will it be done in time?</h2>
+            <p className={`pb-verdict ${verdict.tone ? `is-${verdict.tone}` : ''}`}>{verdict.text}</p>
+            <p className="pb-pace-text">
+              <PaceText pace={pace} onEditProject={onEditProject} />
+            </p>
+            {(pace.state === 'ontrack' || pace.state === 'behind') && pace.daysLeft > 0 && (
+              <dl className="pb-pair">
+                <div>
+                  <dt className="pb-label">Your pace</dt>
+                  <dd>
+                    <b>{perWeekText(pace.recent / 2)}</b> a week
+                  </dd>
+                </div>
+                <div>
+                  <dt className="pb-label">Pace needed</dt>
+                  <dd>
+                    <b>{perWeekText(pace.perWeek)}</b> a week
+                  </dd>
+                </div>
+              </dl>
+            )}
+            <dl className="pb-pair is-ruled">
+              <div data-testid="stat-project-target">
+                <dt className="pb-label">Target</dt>
+                <dd>
+                  <b>{project.targetDate ? shortDate(project.targetDate, today) : 'None'}</b>
+                </dd>
+                <dd className={`pb-sub ${daysLeft != null && daysLeft < 0 && !project.completed ? 'is-late' : ''}`}>
+                  {project.completed ? 'Finished' : daysLeft == null ? 'no target date' : countdown(daysLeft)}
+                </dd>
+              </div>
+              <div>
+                <dt className="pb-label">Late</dt>
+                <dd>
+                  <b className={row.late ? 'is-late' : ''}>{row.late}</b>
+                </dd>
+                <dd className="pb-sub">{row.late === 0 ? 'nothing late' : row.late === 1 ? 'task past its date' : 'tasks past their date'}</dd>
+              </div>
+            </dl>
+          </section>
+          {others.length > 0 && (
+            <section className="pb-card" data-testid="project-others">
+              <div className="pb-card-head is-plain">
+                <h2>Other projects</h2>
+                <button type="button" className="pb-link pb-push" onClick={onAll}>
+                  All projects
+                </button>
+              </div>
+              <ul className="pb-others">
                 {others.map((r) => (
                   <li key={r.project.id}>
                     <button type="button" onClick={() => onOpenProject(r.project.id)}>
-                      <span className="diamond" style={{ '--project': r.project.color }} aria-hidden="true" />
+                      <Swatch color={r.project.color} />
                       <span>{r.project.name}</span>
                       <small>{r.total === 0 ? 'no tasks yet' : `${r.done} of ${r.total}`}</small>
                     </button>

@@ -1,0 +1,973 @@
+/* Meridian page styles: global — the pieces every page shares on a computer:
+   "Search or jump to" (the sidebar button, the palette, the results page), the + New menu,
+   the task editor (small pop-up to add, side panel to edit) and task rows.
+   Everything here is for the computer layout (761px and wider); the phone keeps its own. */
+
+/* A key cap, as shown beside shortcuts. */
+.gl-key {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.gl-modal-eyebrow {
+  display: none;
+}
+
+@media (min-width: 761px) {
+  /* ---------- Sidebar: Search or jump to, with New under it ---------- */
+  .sidenav {
+    position: relative;
+  }
+
+  .sidenav .search-box.gl-search-open {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 36px;
+    padding: 0 7px 0 10px;
+    font: inherit;
+    font-size: 12.5px;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .sidenav .search-box.gl-search-open:hover,
+  .sidenav .search-box.gl-search-open[aria-expanded='true'] {
+    border-color: var(--side-accent);
+    color: #fff;
+  }
+
+  .sidenav .search-box.gl-search-open:focus-visible {
+    outline: 2px solid var(--side-accent);
+    outline-offset: 2px;
+  }
+
+  .gl-search-label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sidenav .gl-search-open .search-key {
+    flex: none;
+    padding: 1px 4px;
+    font-family: var(--font);
+    font-size: 10.5px;
+    white-space: nowrap;
+  }
+
+  /* New sits beside the name at the top, so the search button has the full width of the sidebar */
+  .sidenav .sidenav-tools .nav-new {
+    position: absolute;
+    top: 14px;
+    right: 12px;
+    height: 30px;
+    padding: 0 8px 0 10px;
+  }
+
+  .sidenav .sidenav-tools .nav-new::after {
+    content: 'N';
+    content: 'N' / ''; /* the key is a hint for the eye only; the button is still called New */
+    margin-left: 2px;
+    padding: 1px 5px;
+    border: 1px solid color-mix(in srgb, #fff 35%, transparent);
+    border-radius: 4px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 500;
+    line-height: 1.3;
+    opacity: 0.85;
+  }
+
+  /* ---------- The palette ---------- */
+  .gl-cmd-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 96px 24px 24px;
+    background: color-mix(in srgb, var(--side-bg) 42%, transparent);
+  }
+
+  .gl-cmd {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 620px;
+    max-height: min(560px, calc(100dvh - 140px));
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+  }
+
+  .gl-cmd-top {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: none;
+    padding: 0 20px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text-muted);
+  }
+
+  .gl-cmd-top input {
+    flex: 1;
+    min-width: 0;
+    height: 58px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--text);
+    font-size: 17px;
+  }
+
+  .gl-cmd-top input:focus {
+    outline: none;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .gl-cmd-top input::placeholder {
+    color: var(--text-faint);
+  }
+
+  .gl-cmd-esc {
+    cursor: pointer;
+  }
+
+  .gl-cmd-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 6px 8px 10px;
+    scrollbar-width: thin;
+  }
+
+  .gl-cmd-heading {
+    margin: 12px 12px 6px;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .gl-cmd-empty {
+    margin: 0 12px 6px;
+    color: var(--text-faint);
+    font-size: 13px;
+  }
+
+  .gl-cmd-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 6px 12px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    scroll-margin: 8px;
+  }
+
+  .gl-cmd-item.is-active {
+    background: var(--accent-soft);
+  }
+
+  .gl-cmd-tile {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 30px;
+    height: 30px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .gl-cmd-tile.tone-task,
+  .gl-cmd-tile.tone-projects,
+  .gl-cmd-tile.tone-habits,
+  .gl-cmd-tile.tone-routines {
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+  }
+
+  .gl-cmd-tile.tone-bills,
+  .gl-cmd-tile.tone-transactions,
+  .gl-cmd-tile.tone-goals {
+    background: var(--warning-soft);
+    color: var(--warning);
+  }
+
+  .gl-cmd-tile.tone-dates {
+    background: var(--teal-soft);
+    color: var(--teal);
+  }
+
+  .gl-cmd-tile.tone-trips,
+  .gl-cmd-tile.tone-bucket,
+  .gl-cmd-tile.tone-places {
+    background: var(--violet-soft);
+    color: var(--violet);
+  }
+
+  .gl-cmd-title {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .gl-cmd-title mark {
+    background: none;
+    color: var(--accent-ink);
+    font-weight: 600;
+  }
+
+  .gl-cmd-sub {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .gl-cmd-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+    margin-left: auto;
+    color: var(--text-muted);
+    font-size: 12px;
+  }
+
+  .gl-cmd-foot {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex: none;
+    padding: 10px 20px;
+    border-top: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text-muted);
+    font-size: 12px;
+  }
+
+  .gl-cmd-foot span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .gl-cmd-foot .gl-cmd-foot-end {
+    margin-left: auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* ---------- The results page ---------- */
+  .search-view.is-wide {
+    max-width: 880px;
+    margin-inline: auto;
+  }
+
+  .search-view .view-header > div {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .search-view .view-header h1 {
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+  }
+
+  .gl-search-field {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 44px;
+    margin: 14px 0 10px;
+    padding: 0 14px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text-muted);
+  }
+
+  .gl-search-field:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+
+  .gl-search-field input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font-size: 15px;
+  }
+
+  .gl-search-field input:focus {
+    outline: none;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .gl-search-field input::-webkit-search-cancel-button {
+    display: none;
+  }
+
+  .gl-search-clear {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--surface-2);
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+
+  .search-view .view-header .eyebrow {
+    color: var(--text-muted);
+    font-size: 13px;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  .search-view .task-section .section-title {
+    margin-top: 8px;
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  .search-view .search-notes,
+  .search-view .task-list {
+    gap: 0;
+    padding: 4px 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+
+  .search-view .search-note {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 12px;
+    padding: 11px 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .search-view .search-notes li + li {
+    border-top: 1px solid var(--border);
+  }
+
+  .search-view .search-note strong {
+    flex: none;
+    max-width: 55%;
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .search-view .search-note span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .search-view .search-note:hover strong {
+    color: var(--accent-ink);
+  }
+
+  .search-view .task-list .task {
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .search-view .task-list .task + .task {
+    border-top: 1px solid var(--border);
+  }
+
+  .search-view .task-list .task-row {
+    padding-inline: 0;
+  }
+
+  /* ---------- + New: a compact list with a key beside each kind ---------- */
+  .new-menu {
+    width: 364px;
+    max-height: calc(100dvh - 24px);
+    padding: 6px;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+
+  .new-menu .new-menu-heading {
+    margin: 10px 10px 4px;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+  }
+
+  .new-menu .new-menu-group:first-of-type .new-menu-heading {
+    margin-top: 6px;
+  }
+
+  .new-menu .new-menu-group + .new-menu-group {
+    margin-top: 6px;
+    padding-top: 2px;
+  }
+
+  .new-menu .new-menu-group {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 4px;
+  }
+
+  .new-menu .new-menu-heading {
+    grid-column: 1 / -1;
+  }
+
+  .new-menu .new-menu-item {
+    gap: 8px;
+    min-height: 34px;
+    padding: 5px 8px 5px 10px;
+    border-radius: var(--radius-sm);
+  }
+
+  .new-menu .new-menu-item:hover,
+  .new-menu .new-menu-item:focus-visible {
+    background: var(--accent-soft);
+  }
+
+  .new-menu .new-menu-icon {
+    width: auto;
+    height: auto;
+    background: none;
+    color: var(--text-muted);
+  }
+
+  .new-menu .new-menu-icon svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .new-menu .new-menu-item:hover .new-menu-icon,
+  .new-menu .new-menu-item:focus-visible .new-menu-icon {
+    background: none;
+    color: var(--accent-ink);
+  }
+
+  .new-menu .new-menu-text {
+    flex: 1;
+  }
+
+  .new-menu .new-menu-text b {
+    overflow: hidden;
+    font-size: 13.5px;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* the one-line description is for the phone's roomier list; the computer shows the key instead */
+  .new-menu .new-menu-text span {
+    display: none;
+  }
+
+  .new-menu .gl-key {
+    flex: none;
+  }
+
+  .gl-new-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin: 6px 0 0;
+    padding: 10px 10px 6px;
+    border-top: 1px solid var(--border);
+    color: var(--text-muted);
+    font-size: 12px;
+  }
+
+  /* ---------- Pop-ups ---------- */
+  .gl-modal-eyebrow {
+    display: block;
+    margin-bottom: 2px;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  /* A panel down the right-hand side */
+  .modal-backdrop.gl-drawer-backdrop {
+    place-items: stretch end;
+    padding: 0;
+    background: color-mix(in srgb, var(--side-bg) 32%, transparent);
+    backdrop-filter: none;
+  }
+
+  .modal.gl-drawer {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    max-height: none;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    border-left: 1px solid var(--border);
+    border-radius: 0;
+    box-shadow: var(--shadow);
+    animation: gl-drawer-in 0.18s ease-out;
+  }
+
+  @keyframes gl-drawer-in {
+    from {
+      transform: translateX(24px);
+      opacity: 0;
+    }
+  }
+
+  .modal.gl-drawer > .modal-header {
+    flex: none;
+    margin: 0;
+    padding: 18px 22px 10px;
+  }
+
+  .modal.gl-drawer > form,
+  .modal.gl-drawer > .gl-drawer-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 22px;
+    scrollbar-width: thin;
+  }
+
+  .modal.gl-drawer > form > .modal-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin: auto -22px 0;
+    padding: 14px 22px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  /* ---------- The task editor ---------- */
+  .gl-task-add.modal {
+    padding: 18px 22px 20px;
+    border-radius: var(--radius);
+  }
+
+  .gl-task-add .modal-header {
+    margin-bottom: 6px;
+  }
+
+  .gl-task-add .modal-header h2,
+  .gl-task-drawer .modal-header h2 {
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .gl-task-drawer .modal-header h2 {
+    font-size: 0; /* the panel is headed by the task's own title; "Task" above it says what it is */
+  }
+
+  .gl-task-drawer .modal-header .gl-modal-eyebrow {
+    margin: 0;
+    font-size: 11px;
+  }
+
+  .gl-tf.task-form {
+    gap: 14px;
+  }
+
+  .gl-tf .gl-tf-title .field-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .gl-tf .gl-tf-title input {
+    padding: 4px 0 8px;
+    border: 0;
+    border-bottom: 1px solid transparent;
+    border-radius: 0;
+    background: none;
+    color: var(--text);
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+  }
+
+  .gl-tf .gl-tf-title input:focus {
+    border-bottom-color: var(--accent);
+    box-shadow: none;
+  }
+
+  .gl-tf .gl-tf-title input[aria-invalid='true'] {
+    border-bottom-color: var(--danger);
+  }
+
+  .gl-tf .gl-tf-title input::placeholder {
+    color: var(--text-faint);
+    font-weight: 500;
+  }
+
+  .gl-tf .field-label {
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .gl-tf input[type='date'],
+  .gl-tf input[type='time'],
+  .gl-tf input[type='number'],
+  .gl-tf select {
+    min-height: 36px;
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+  }
+
+  .gl-tf .date-input input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .gl-tf .segmented {
+    gap: 6px;
+  }
+
+  .gl-tf .segmented.wrap .segment {
+    flex: 0 1 auto;
+  }
+
+  .gl-tf .segment {
+    min-height: 34px;
+    padding: 4px 10px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+  }
+
+  .gl-tf-trio {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .gl-tf-quick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: -4px;
+  }
+
+  .gl-tf-day {
+    display: inline-flex;
+    align-items: center;
+    line-height: 1;
+    gap: 6px;
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .gl-tf-day span {
+    color: var(--text-faint);
+    font-family: var(--font-mono);
+    font-size: 11px;
+  }
+
+  .gl-tf-day:hover {
+    border-color: var(--border-strong);
+    background: var(--surface-hover);
+  }
+
+  .gl-tf-day.is-on {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+  }
+
+  .gl-tf-day.is-on span {
+    color: var(--accent-ink);
+  }
+
+  .gl-tf-more {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    margin-top: 2px;
+    padding: 12px 0 2px;
+    border: 0;
+    border-top: 1px solid var(--border);
+    background: none;
+    color: var(--text);
+    font-size: 13.5px;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .gl-tf-more b {
+    font-weight: 600;
+  }
+
+  .gl-tf-more span {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .gl-tf-more svg {
+    flex: none;
+    color: var(--text-muted);
+    transform: rotate(-90deg);
+    transition: transform 0.15s;
+  }
+
+  .gl-tf-more.is-open svg {
+    transform: none;
+  }
+
+  .gl-tf-more:hover b {
+    color: var(--accent-ink);
+  }
+
+  .gl-tf-rest {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .gl-tf .mini-check[aria-pressed='true'] {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+
+  .gl-tf-hint {
+    align-self: center;
+    color: var(--text-muted);
+    font-size: 12.5px;
+  }
+
+  .gl-tf-add .modal-actions {
+    margin-top: 4px;
+  }
+
+  /* the side panel: four short sections */
+  .gl-tf-edit.task-form {
+    gap: 0;
+  }
+
+  .gl-tf-edit .gl-tf-title input {
+    font-size: 19px;
+  }
+
+  .gl-tf-section {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+
+  .gl-tf-section:last-of-type {
+    padding-bottom: 20px;
+  }
+
+  .gl-tf-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .gl-tf-count {
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  /* Steps and Notes are named by their section headings */
+  .gl-tf-section #steps-label,
+  .gl-tf-section[aria-label='Notes'] .field-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .status-menu .menu.is-up {
+    top: auto;
+    bottom: calc(100% + 6px);
+  }
+
+  /* ---------- Task rows: calmer ---------- */
+  .task .check:not(.is-cancelled-mark) {
+    width: 18px;
+    height: 18px;
+    border: 1.5px solid var(--border-strong);
+    border-radius: 5px;
+  }
+
+  .task .check:not(.is-cancelled-mark):hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .task.is-done .check:not(.is-cancelled-mark) {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+
+  .task .task-title {
+    font-weight: 500;
+  }
+
+  .task .task-meta {
+    font-size: 12.5px;
+  }
+
+  /* the category: a quiet label with a small dot of its colour */
+  .task .task-meta .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 1px 8px;
+    background: var(--surface-2);
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+
+  .task .task-meta .chip::before {
+    content: '';
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--chip);
+  }
+
+  /* priority: a small dot and a word, and nothing at all for the everyday "Medium" */
+  .task .meta-priority.prio-medium {
+    display: none;
+  }
+
+  .task .meta-priority .dot {
+    width: 6px;
+    height: 6px;
+  }
+
+  .task .meta-priority.prio-critical,
+  .task .meta-priority.prio-high {
+    color: var(--text);
+    font-weight: 500;
+  }
+}
+
+/* the slimmer sidebar: New without its key hint, so it clears the name */
+@media (min-width: 761px) and (max-width: 1099px) {
+  .sidenav .search-box.gl-search-open {
+    gap: 5px;
+    padding: 0 5px 0 8px;
+    font-size: 12px;
+  }
+
+  .sidenav .sidenav-tools .nav-new {
+    padding: 0 10px;
+  }
+
+  .sidenav .sidenav-tools .nav-new::after {
+    content: none;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 900px) {
+  .gl-cmd-foot .gl-cmd-foot-end {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal.gl-drawer {
+    animation: none;
+  }
+}

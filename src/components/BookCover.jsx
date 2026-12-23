@@ -7,7 +7,8 @@ import { useEffect, useRef, useState } from 'react'
 import { coverIdFrom, coverKey, coverSearchUrl, coverTone, idCoverUrl, isbnCoverUrl } from '../lib/books'
 
 const CACHE_KEY = 'premium-planner:covers'
-const TONES = ['#14213d', '#3b4d75', '#86672f', '#2f6b4f', '#8a4b3c', '#55678f', '#a07a3f', '#4f6b5f']
+// A book with no cover gets one of the app's soft tones (the same one every time, from its title).
+const TONES = ['acc', 'pos', 'vio', 'warn', 'teal', 'ink']
 let cache = null
 
 function readCache() {
@@ -68,7 +69,7 @@ function lookup(book) {
   return p
 }
 
-/** size: 'small' (a row thumbnail) or 'big' (the covers grid). */
+/** size: 'small' (a row thumbnail), 'big' (the covers grid) or 'hero' (the book being read). */
 export function BookCover({ book, size = 'big' }) {
   const ref = useRef(null)
   const [stage, setStage] = useState(book.isbn ? 'isbn' : 'find') // isbn | find | id | none
@@ -116,7 +117,7 @@ export function BookCover({ book, size = 'big' }) {
       {src ? (
         <img src={src} alt="" loading="lazy" decoding="async" onError={() => setStage(stage === 'isbn' ? 'find' : 'none')} />
       ) : (
-        <span className="book-cover-letter" style={{ background: coverTone(book.title, TONES) }} aria-hidden="true">
+        <span className={`book-cover-letter is-tone-${coverTone(book.title, TONES)}`} aria-hidden="true">
           {[...book.title.trim()][0]?.toUpperCase() ?? '?'}
         </span>
       )}

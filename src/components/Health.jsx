@@ -1,7 +1,8 @@
-// The Health page (Step 43, laid out as trend tiles in Step 72): log a day's sleep, energy,
-// weight and exercise; four tiles with 28-day lines, this week's plan from the Workout
-// Routine (only once it's switched on in Settings), sleep night by night, strength bests
-// and a table of recent days.
+// The Health page (Step 43). On a computer (Meridian) today comes first: a log in three short groups
+// (Sleep, Body, Training) saved one at a time, four figures under it, and this week's plan from the
+// Workout Routine (only once it's switched on in Settings) with strength bests beside it. The four
+// trend tiles wait behind "See trends" and the table of every day behind "History". "Log a day"
+// opens the full form for any date. The phone keeps its own layout.
 
 import { useRef, useState } from 'react'
 import { formatLongDate, fromDateKey, todayKey } from '../lib/dates'
@@ -33,7 +34,7 @@ const dayLabel = (key, today) =>
 const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`
 const signed = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}`
 
-/** `actions`: { save(date, values), remove(date), setWorkoutDone(date, done) } */
+/** `actions`: { save(date, values), remove(date), setWorkoutDone(date, done), setWorkoutDay(index, day) (optional: lets the page edit the plan) } */
 export function HealthView({ health, now, actions, startAdding = false }) {
   const today = todayKey(now)
   const narrow = useNarrowScreen()
@@ -41,6 +42,8 @@ export function HealthView({ health, now, actions, startAdding = false }) {
   const [toDelete, setToDelete] = useState(null)
   const [showAll, setShowAll] = useState(false)
   const [panel, setPanel] = useState(null) // phone: which detail is open in a bottom panel
+  const [pane, setPane] = useState('today') // computer: 'today' | 'trends' | 'history'
+  const [editPlan, setEditPlan] = useState(false)
   const { entries, workout } = health
   const todays = entryFor(entries, today)
   const tiles = healthTiles(entries, today)
@@ -49,13 +52,13 @@ export function HealthView({ health, now, actions, startAdding = false }) {
   const shown = showAll ? entries : entries.slice(0, 14)
 
   const recentDays = (
-    <section className="card health-recent" aria-labelledby="health-days-title" data-testid="health-days">
-      <header className="health-card-head">
+    <section className={narrow ? 'card health-recent' : 'lb-card is-flush'} aria-labelledby="health-days-title" data-testid="health-days">
+      <header className={narrow ? 'health-card-head' : 'lb-card-h lb-pad'}>
         <h2 id="health-days-title">
-          Recent days <span className="section-count">{entries.length}</span>
+          {narrow ? 'Recent days' : 'History'} <span className={narrow ? 'section-count' : 'lb-sub'}>{narrow ? entries.length : `${plural(entries.length, 'day')} logged · click a day to change it`}</span>
         </h2>
         {entries.length > 14 && (
-          <button type="button" className="button button-ghost button-small" onClick={() => setShowAll(!showAll)}>
+          <button type="button" className={narrow ? 'button button-ghost button-small' : 'lb-link lb-more'} onClick={() => setShowAll(!showAll)}>
             {showAll ? 'Show last 14' : `Show all ${entries.length}`}
           </button>
         )}
@@ -73,8 +76,8 @@ export function HealthView({ health, now, actions, startAdding = false }) {
           ))}
         </ul>
       ) : (
-        <div className="health-table-wrap">
-          <table className="health-table">
+        <div className="lb-scroll-x">
+          <table className="lb-table lb-history">
             <thead>
               <tr>
                 <th scope="col">Day</th>
@@ -92,16 +95,16 @@ export function HealthView({ health, now, actions, startAdding = false }) {
                 return (
                   <tr key={e.date} className="health-row" data-testid="health-row">
                     <th scope="row">
-                      <button type="button" className="bill-name" onClick={() => setForm({ date: e.date })}>
+                      <button type="button" className="lb-book-name" onClick={() => setForm({ date: e.date })}>
                         {dayLabel(e.date, today)}
                       </button>
                     </th>
-                    <td className={sleep !== null && sleep < 7 ? 'is-short' : ''}>{sleep === null ? '—' : formatHours(sleep)}</td>
+                    <td className={sleep !== null && sleep < 7 ? 'lb-short' : ''}>{sleep === null ? '—' : formatHours(sleep)}</td>
                     <td>{e.energy ?? '—'}</td>
                     <td>{e.weight === null ? '—' : `${e.weight} lb`}</td>
                     <td>{runText(e) || '—'}</td>
                     <td>{e.pushups ?? '—'}</td>
-                    <td className="health-notes">{dayNotes(e) || ''}</td>
+                    <td className="is-muted lb-history-notes">{dayNotes(e) || ''}</td>
                   </tr>
                 )
               })}
@@ -113,7 +116,7 @@ export function HealthView({ health, now, actions, startAdding = false }) {
   )
 
   return (
-    <div className={`view health-view health-tiles-view ${narrow ? '' : 'is-wide'}`}>
+    <div className={narrow ? 'view health-view health-tiles-view' : 'view lb lb-health'}>
       {narrow ? (
         <header className="view-header">
           <div>
@@ -125,17 +128,32 @@ export function HealthView({ health, now, actions, startAdding = false }) {
           </div>
         </header>
       ) : (
-        <header className="nw-head">
-          <div>
-            <p className="nw-eyebrow">Life · Health</p>
-            <h1 data-testid="health-headline">{todayLine(todays)}</h1>
-            <span className="nw-updated" data-testid="health-subtitle">
-              {todays ? 'Click any day to change it' : 'Every field is optional'}
-            </span>
+        <header className="lb-head">
+          <div className="lb-head-text">
+            <p className="lb-crumb">Life</p>
+            <h1 className="lb-title">Health</h1>
+            <p className="lb-head-sub" data-testid="health-headline">
+              {todayLine(todays)}
+            </p>
           </div>
-          <div className="nw-head-right">
-            <button type="button" className="button button-primary" onClick={() => setForm({ date: today })}>
-              <PlusIcon size={16} /> {todays ? 'Edit today' : 'Log today'}
+          <div className="lb-head-actions">
+            {pane !== 'today' && (
+              <button type="button" className="lb-btn" onClick={() => setPane('today')}>
+                Back to today
+              </button>
+            )}
+            {pane !== 'trends' && (
+              <button type="button" className="lb-btn" onClick={() => setPane('trends')}>
+                See trends
+              </button>
+            )}
+            {pane !== 'history' && (
+              <button type="button" className="lb-btn" onClick={() => setPane('history')}>
+                History
+              </button>
+            )}
+            <button type="button" className="lb-btn" onClick={() => setForm({ date: today })}>
+              <PlusIcon size={15} /> Log a day
             </button>
           </div>
         </header>
@@ -154,8 +172,10 @@ export function HealthView({ health, now, actions, startAdding = false }) {
       )}
 
       {entries.length === 0 && (
-        <p className="empty-state health-start">
-          No days logged yet. Press &ldquo;Log today&rdquo; to start; fill in only what you want. Your trends, sleep chart and strength bests appear here as you log.
+        <p className={narrow ? 'empty-state health-start' : 'lb-note'}>
+          {narrow
+            ? 'No days logged yet. Press “Log today” to start; fill in only what you want. Your trends, sleep chart and strength bests appear here as you log.'
+            : 'No days logged yet. Fill in only what you want below; your trends, history and strength bests appear as you log.'}
         </p>
       )}
 
@@ -165,21 +185,23 @@ export function HealthView({ health, now, actions, startAdding = false }) {
         </Modal>
       )}
 
-      {!narrow && (entries.length > 0 || plan) && (
-        <>
-          {entries.length > 0 && <HealthStrip tiles={tiles} />}
-          <div className="nw-grid">
-            <div className="nw-main he-main">
-              {entries.length > 0 && <SleepChart entries={entries} today={today} />}
-              {entries.length > 0 && recentDays}
-            </div>
-            <aside className="nw-side">
-              {plan && <WeekPlan plan={plan} today={today} onDone={(done) => actions.setWorkoutDone(today, done)} />}
-              {entries.length > 0 && <StrengthCard strength={tiles.strength} tally={tally} />}
-            </aside>
+      {!narrow && pane === 'today' && (
+        <div className="lb-split lb-health-split">
+          <div className="lb-col">
+            <TodayLog key={todays?.updatedAt ?? 'new'} entry={todays} planned={plannedWorkout(workout, today)} now={now} onSave={(values) => actions.save(today, values)} />
+            {entries.length > 0 && <DeskStrip tiles={tiles} />}
           </div>
-        </>
+          {(plan || entries.length > 0) && (
+            <aside className="lb-col">
+              {plan && <DeskWeek plan={plan} today={today} onDone={(done) => actions.setWorkoutDone(today, done)} onEditPlan={actions.setWorkoutDay ? () => setEditPlan(true) : null} />}
+              {entries.length > 0 && <DeskStrength strength={tiles.strength} tally={tally} />}
+            </aside>
+          )}
+        </div>
       )}
+      {!narrow && pane === 'trends' && (entries.length > 0 ? <DeskTrends tiles={tiles} entries={entries} today={today} /> : null)}
+      {!narrow && pane === 'history' && entries.length > 0 && recentDays}
+      {editPlan && <WorkoutPlanDialog workout={workout} onSaveDay={actions.setWorkoutDay} onClose={() => setEditPlan(false)} />}
 
       {narrow && panel === 'trends' && (
         <Modal title="Last 7 days" onClose={() => setPanel(null)}>
@@ -242,38 +264,506 @@ function todayLine(e) {
   return `Today is logged${parts.length ? ` · ${parts.join(', ')}` : ''}`
 }
 
-/** Step 175 (HE1): the computer's figure strip; the phone keeps the tiles with their small lines. */
-function HealthStrip({ tiles: t }) {
+// ---------- Computer (Meridian): today first, trends and history behind their buttons ----------
+
+/** What is wrong with a day's typed values, or '' when they can be saved. Shared by the window and the page's own log. */
+function logProblem(v, runSeconds) {
+  if (Number.isNaN(runSeconds)) return 'Run time should look like 18:30 (minutes:seconds) or 1:05:00.'
+  for (const [key, name] of [
+    ['energy', 'Energy'],
+    ['effort', 'Effort'],
+  ]) {
+    const n = Number(v[key])
+    if (v[key] !== '' && (!Number.isInteger(n) || n < 1 || n > 10)) return `${name} should be a whole number from 1 to 10.`
+  }
+  if (v.weight !== '' && !(Number(v.weight) >= 50 && Number(v.weight) <= 700)) return 'Weight should be in pounds, between 50 and 700.'
+  if ((v.bedtime && !v.wake) || (!v.bedtime && v.wake)) return 'For sleep, fill in both bedtime and wake time (or neither).'
+  return ''
+}
+
+/** A row of ten buttons for a 1–10 score; clicking the chosen one clears it. */
+function Scale({ label, value, onChange }) {
+  return (
+    <div className="lb-scale" role="radiogroup" aria-label={label}>
+      {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+        <button key={n} type="button" role="radio" aria-checked={value === String(n)} className={value === String(n) ? 'is-on' : ''} onClick={() => onChange(value === String(n) ? '' : String(n))}>
+          {n}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** P-Health-B: today's log in three short groups (Sleep, Body, Training) and a note, each saved on its own. */
+function TodayLog({ entry, planned, now, onSave }) {
+  const [v, setV] = useState(() => valuesFrom(entry))
+  const done = {
+    sleep: Boolean(entry?.bedtime && entry?.wake),
+    body: Boolean(entry) && (entry.energy !== null || entry.weight !== null),
+    training: Boolean(entry) && (entry.workoutDone || entry.runMiles !== null || entry.pushups !== null || entry.situps !== null || entry.plankSeconds !== null || entry.effort !== null),
+  }
+  const [open, setOpen] = useState(() => ['sleep', 'body', 'training'].find((g) => !done[g]) ?? null)
+  const [error, setError] = useState('')
+  const set = (key) => (e) => {
+    const value = typeof e === 'string' ? e : e.target.type === 'checkbox' ? e.target.checked : e.target.value
+    setV((old) => ({ ...old, [key]: value }))
+    setError('')
+  }
+  const runSeconds = parseRunTime(v.runTime)
+  const sleep = sleepHours({ bedtime: v.bedtime, wake: v.wake })
+  const savedSleep = entry ? sleepHours(entry) : null
+  const pace = Number(v.runMiles) > 0 && runSeconds > 0 ? Math.round(runSeconds / Number(v.runMiles)) : null
+  const save = (next) => (e) => {
+    e.preventDefault()
+    const problem = logProblem(v, runSeconds)
+    if (problem) return setError(problem)
+    const { runTime, ...rest } = v
+    void runTime
+    onSave({ ...rest, runSeconds, workoutDone: Boolean(planned) && v.workoutDone })
+    setOpen(next)
+  }
+  const bump = (by) => {
+    const n = Number(v.weight)
+    if (v.weight === '' || !Number.isFinite(n)) return
+    set('weight')(String(Math.round((n + by) * 10) / 10))
+  }
+  const count = Object.values(done).filter(Boolean).length
+  const group = (id, title, sub, right, body, next) => (
+    <section className={`lb-log-group ${open === id ? 'is-open' : ''}`} data-testid={`health-log-${id}`}>
+      <button type="button" className="lb-log-head" aria-expanded={open === id} onClick={() => setOpen(open === id ? null : id)}>
+        <span className={`lb-check ${done[id] ? 'is-on' : ''}`} aria-hidden="true">
+          {done[id] && <CheckIcon size={11} />}
+        </span>
+        <span className="lb-li-text">
+          <b>{title}</b>
+          <span className="lb-sub">{sub}</span>
+        </span>
+        {right && <span className="lb-log-fig">{right}</span>}
+        <span className="lb-link">{open === id ? 'Close' : done[id] ? 'Edit' : 'Log'}</span>
+      </button>
+      {open === id && (
+        <form className="lb-log-body" onSubmit={save(next)} noValidate>
+          {body}
+          {error && (
+            <p className="lb-error" role="alert">
+              {error}
+            </p>
+          )}
+        </form>
+      )}
+    </section>
+  )
+  const trainingLine = entry
+    ? [entry.workoutDone && 'Workout done', runText(entry) && `${runText(entry)} run`, entry.pushups !== null && `${entry.pushups} push-ups`, entry.situps !== null && `${entry.situps} sit-ups`, entry.plankSeconds && `${formatRunTime(entry.plankSeconds)} plank`]
+        .filter(Boolean)
+        .join(' · ')
+    : ''
+  return (
+    <section className="lb-card lb-log" aria-label="Log today" data-testid="health-today-log">
+      <div className="lb-card-h">
+        <h2 className="lb-log-title">Log today</h2>
+        <span className="lb-sub">{formatLongDate(now)}</span>
+        <span className={`lb-chip lb-more ${count === 3 ? 'is-pos' : 'is-acc'}`} data-testid="health-log-count">
+          {count} of 3
+        </span>
+      </div>
+      {group(
+        'sleep',
+        'Sleep',
+        done.sleep ? `${formatTime(entry.bedtime)} to ${formatTime(entry.wake)}` : 'Last night: bedtime and wake time',
+        savedSleep !== null ? formatHours(savedSleep) : null,
+        <>
+          <div className="lb-log-row">
+            <label className="lb-field">
+              Bedtime
+              <input className="lb-in" type="time" value={v.bedtime} onChange={set('bedtime')} />
+            </label>
+            <label className="lb-field">
+              Wake time
+              <input className="lb-in" type="time" value={v.wake} onChange={set('wake')} />
+            </label>
+            <span className="lb-sub lb-log-hint">{sleep !== null ? `${formatHours(sleep)} of sleep` : 'the night before'}</span>
+            <button type="submit" className="lb-btn is-pri">
+              Save sleep
+            </button>
+          </div>
+        </>,
+        done.body ? null : 'body',
+      )}
+      {group(
+        'body',
+        'Body',
+        done.body ? 'Energy and weight' : 'Energy and weight: two taps',
+        done.body ? [entry.energy !== null && `energy ${entry.energy}`, entry.weight !== null && `${entry.weight} lb`].filter(Boolean).join(' · ') : null,
+        <>
+          <div className="lb-field">
+            <span id="lb-energy-label">Energy</span>
+            <Scale label="Energy (1–10)" value={v.energy} onChange={set('energy')} />
+          </div>
+          <div className="lb-log-row">
+            <div className="lb-field is-auto">
+              <span>Weight</span>
+              <span className="lb-stepper">
+                <button type="button" className="lb-ibtn" onClick={() => bump(-0.1)} aria-label="0.1 lb less" disabled={v.weight === ''}>
+                  −
+                </button>
+                <input className="lb-in lb-num" type="number" inputMode="decimal" step="0.1" min={50} max={700} value={v.weight} onChange={set('weight')} aria-label="Weight (lb)" />
+                <button type="button" className="lb-ibtn" onClick={() => bump(0.1)} aria-label="0.1 lb more" disabled={v.weight === ''}>
+                  +
+                </button>
+              </span>
+            </div>
+            <span className="lb-sub lb-log-hint">lb</span>
+            <button type="submit" className="lb-btn is-pri">
+              Save body
+            </button>
+          </div>
+        </>,
+        done.training ? null : 'training',
+      )}
+      {group(
+        'training',
+        'Training',
+        trainingLine || (planned ? [planned.title, planned.run].filter(Boolean).join(' · ') || 'Today’s planned workout' : 'A run, push-ups, sit-ups, plank and effort'),
+        null,
+        <>
+          {planned && (
+            <label className="lb-log-tick">
+              <input type="checkbox" checked={v.workoutDone} onChange={set('workoutDone')} />
+              <span>
+                Did the planned workout <span className="lb-sub">{[planned.title, planned.run].filter(Boolean).join(' · ')}</span>
+              </span>
+            </label>
+          )}
+          <div className="lb-log-row">
+            <label className="lb-field">
+              Run (miles)
+              <input className="lb-in" type="number" inputMode="decimal" step="0.01" min={0} value={v.runMiles} onChange={set('runMiles')} />
+            </label>
+            <label className="lb-field">
+              Run time
+              <input className="lb-in" type="text" inputMode="numeric" value={v.runTime} onChange={set('runTime')} placeholder="18:30" />
+            </label>
+            <span className="lb-sub lb-log-hint">{pace ? `Pace ${formatPace(pace)}` : ''}</span>
+          </div>
+          <div className="lb-log-row">
+            <label className="lb-field">
+              Push-ups
+              <input className="lb-in" type="number" inputMode="numeric" min={0} value={v.pushups} onChange={set('pushups')} />
+            </label>
+            <label className="lb-field">
+              Sit-ups
+              <input className="lb-in" type="number" inputMode="numeric" min={0} value={v.situps} onChange={set('situps')} />
+            </label>
+            <label className="lb-field">
+              Plank (sec)
+              <input className="lb-in" type="number" inputMode="numeric" min={0} value={v.plankSeconds} onChange={set('plankSeconds')} />
+            </label>
+            <span className="lb-sub lb-log-hint">best single set</span>
+          </div>
+          <div className="lb-field">
+            <span>Effort</span>
+            <Scale label="Effort (1–10)" value={v.effort} onChange={set('effort')} />
+          </div>
+          <div className="lb-log-row is-end">
+            <button type="submit" className="lb-btn is-pri">
+              Save training
+            </button>
+          </div>
+        </>,
+        null,
+      )}
+      <section className="lb-log-group" data-testid="health-log-note">
+        {open === 'note' ? (
+          <form className="lb-log-body is-note" onSubmit={save(null)} noValidate>
+            <label className="lb-field">
+              Note
+              <textarea className="lb-in" value={v.notes} onChange={set('notes')} rows={2} maxLength={2000} autoFocus />
+            </label>
+            {error && (
+              <p className="lb-error" role="alert">
+                {error}
+              </p>
+            )}
+            <div className="lb-log-row is-end">
+              <button type="button" className="lb-link" onClick={() => setOpen(null)}>
+                Cancel
+              </button>
+              <button type="submit" className="lb-btn is-pri">
+                Save note
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="lb-log-note">
+            {entry?.notes && <p>{entry.notes}</p>}
+            <button type="button" className="lb-link" onClick={() => setOpen('note')}>
+              {entry?.notes ? 'Edit note' : '+ Add a note'}
+            </button>
+          </div>
+        )}
+      </section>
+    </section>
+  )
+}
+
+/** The four figures under the log (and above the trends). */
+function DeskStrip({ tiles: t }) {
   const change = t.weight.change
   return (
-    <section className="nw-strip" aria-label="Health at a glance">
-      <div data-testid="stat-avg-sleep">
-        <span className="nw-label">Sleep · 7 days</span>
-        <b>{formatHours(t.sleep.avg7)}</b>
-        <small>{t.sleep.nightsLogged > 0 ? `7+ hours on ${t.sleep.goodNights} of ${plural(t.sleep.nightsLogged, 'night')}` : 'no nights logged'}</small>
+    <section className="lb-stats" aria-label="Health at a glance">
+      <div className="lb-stat" data-testid="stat-avg-sleep">
+        <span className="lb-lbl">Sleep · 7 days</span>
+        <b className="lb-mid">{formatHours(t.sleep.avg7)}</b>
+        <small className="lb-sub">{t.sleep.nightsLogged > 0 ? `7+ hours on ${t.sleep.goodNights} of ${plural(t.sleep.nightsLogged, 'night')}` : 'no nights logged'}</small>
       </div>
-      <div data-testid="stat-avg-energy">
-        <span className="nw-label">Energy · 7 days</span>
-        <b>
+      <div className="lb-stat" data-testid="stat-avg-energy">
+        <span className="lb-lbl">Energy · 7 days</span>
+        <b className="lb-mid">
           {t.energy.avg7 ?? '—'}
           {t.energy.avg7 !== null && <small> / 10</small>}
         </b>
-        <small>{t.energy.best7 !== null ? `best this week ${t.energy.best7}` : 'not logged this week'}</small>
+        <small className="lb-sub">{t.energy.best7 !== null ? `best this week ${t.energy.best7}` : 'not logged this week'}</small>
       </div>
-      <div data-testid="stat-weight">
-        <span className="nw-label">Weight</span>
-        <b>{t.weight.latest === null ? '—' : `${t.weight.latest} lb`}</b>
-        <small>{change === null || change === undefined ? 'No change to show yet' : `${signed(change)} lb over 4 weeks`}</small>
+      <div className="lb-stat" data-testid="stat-weight">
+        <span className="lb-lbl">Weight</span>
+        <b className="lb-mid">{t.weight.latest === null ? '—' : `${t.weight.latest} lb`}</b>
+        <small className="lb-sub">{change === null || change === undefined ? 'No change to show yet' : `${signed(change)} lb over 4 weeks`}</small>
       </div>
-      <div data-testid="stat-runs">
-        <span className="nw-label">Running · this week</span>
-        <b>{t.running.miles7 || 0} mi</b>
-        <small>
+      <div className="lb-stat" data-testid="stat-runs">
+        <span className="lb-lbl">Running · this week</span>
+        <b className="lb-mid">{t.running.miles7 || 0} mi</b>
+        <small className="lb-sub">
           {plural(t.running.runs7 || 0, 'run')}
           {t.running.pace7 ? ` · average ${formatPace(t.running.pace7)}` : ''}
         </small>
       </div>
     </section>
+  )
+}
+
+/** P-Health-C: today's planned workout to mark done, then the week as a list with what is left. */
+function DeskWeek({ plan, today, onDone, onEditPlan }) {
+  const t = plan.find((d) => d.date === today)
+  const done = t?.status === 'done'
+  const workouts = plan.filter((d) => d.status !== 'rest' && d.status !== 'none')
+  const n = (s) => workouts.filter((d) => d.status === s).length
+  const toGo = n('coming') + n('today')
+  const summary = [`${n('done')} done`, n('missed') ? `${n('missed')} missed` : null, toGo ? `${toGo} to go` : null].filter(Boolean).join(' · ')
+  const titleOf = (d) => d.day.title || (d.rest ? 'Rest day' : d.status !== 'none' ? 'Workout' : 'Nothing planned')
+  return (
+    <section className="lb-card lb-week" aria-label="This week’s plan" data-testid="health-week-plan">
+      <div className="lb-card-h">
+        <h2>This week</h2>
+        <span className="lb-sub" data-testid="health-plan-summary">
+          {workouts.length ? summary : 'No workouts planned'}
+        </span>
+        {onEditPlan && (
+          <button type="button" className="lb-link lb-more" onClick={onEditPlan}>
+            Edit plan
+          </button>
+        )}
+      </div>
+      {workouts.length > 0 && (
+        <span className="lb-bar" role="img" aria-label={`${n('done')} of ${workouts.length} workouts done this week`}>
+          <i style={{ width: `${(n('done') / workouts.length) * 100}%` }} />
+        </span>
+      )}
+      {t && t.status !== 'none' && !t.rest && (
+        <div className="lb-week-today" data-testid="workout-today">
+          <p className="lb-lbl">Today’s workout</p>
+          <h3 className="lb-week-name">{titleOf(t)}</h3>
+          {t.day.run && <p className="lb-sub">Run: {t.day.run}</p>}
+          {t.day.exercises.length > 0 && (
+            <ul className="lb-week-ex">
+              {t.day.exercises.map((x, i) => (
+                <li key={i}>{x}</li>
+              ))}
+            </ul>
+          )}
+          <div>
+            <button type="button" className={`lb-btn ${done ? '' : 'is-pri'}`} onClick={() => onDone(!done)} aria-pressed={done}>
+              {done ? (
+                <>
+                  <CheckIcon size={14} /> Done · Undo
+                </>
+              ) : (
+                'Mark done'
+              )}
+            </button>
+          </div>
+        </div>
+      )}
+      <ol className="lb-list">
+        {plan.map((d) => {
+          const isToday = d.date === today
+          return (
+            <li key={d.date} className={`lb-li lb-week-day is-${d.status} ${isToday ? 'is-today' : ''}`} data-testid={isToday ? 'health-plan-today' : 'health-plan-day'}>
+              <span className={`lb-check ${d.status === 'done' ? 'is-on' : d.status === 'rest' || d.status === 'none' ? 'is-none' : ''}`} aria-hidden="true">
+                {d.status === 'done' && <CheckIcon size={11} />}
+              </span>
+              <span className="lb-li-text">
+                <span className="lb-li-t">{titleOf(d)}</span>
+                {(d.day.run || d.day.exercises.length > 0) && <span className="lb-sub lb-li-t">{[d.day.run, d.day.exercises.length > 0 && plural(d.day.exercises.length, 'exercise')].filter(Boolean).join(' · ')}</span>}
+              </span>
+              <span className="lb-sub lb-li-r">
+                {isToday ? 'Today' : `${WEEKDAY_NAMES[d.index].slice(0, 3)} ${fromDateKey(d.date).getDate()}`}
+                {d.status === 'missed' && <span className="lb-neg"> · missed</span>}
+              </span>
+              <span className="visually-hidden">{PLAN_TEXT[d.status]}</span>
+            </li>
+          )
+        })}
+      </ol>
+    </section>
+  )
+}
+
+function DeskStrength({ strength: s, tally }) {
+  const rows = [
+    ['Push-ups', s.pushups === null ? '—' : s.pushups],
+    ['Sit-ups', s.situps === null ? '—' : s.situps],
+    ['Longest plank', s.plankSeconds ? formatRunTime(s.plankSeconds) : '—'],
+  ]
+  return (
+    <section className="lb-card" aria-labelledby="health-strength-title" data-testid="health-strength">
+      <div className="lb-card-h">
+        <h2 id="health-strength-title">Strength bests</h2>
+        <span className="lb-sub">last 4 weeks</span>
+      </div>
+      <dl className="lb-strength">
+        {rows.map(([k, v]) => (
+          <div key={k}>
+            <dt className="lb-lbl">{k}</dt>
+            <dd className="lb-mid">{v}</dd>
+          </div>
+        ))}
+        {tally && (
+          <div data-testid="stat-workouts" className="is-wide">
+            <dt className="lb-lbl">Workouts done</dt>
+            <dd className="lb-mid">
+              {tally.done} <small>of {tally.planned} planned</small>
+            </dd>
+          </div>
+        )}
+      </dl>
+    </section>
+  )
+}
+
+/** A line (or bars) through the last 28 days for a trend tile. */
+function TrendLine({ values, bars = false }) {
+  const W = 400
+  const H = 96
+  const nums = values.filter((v) => v !== null && v !== undefined)
+  if (nums.length === 0) return <div className="lb-trend-chart is-empty">Nothing logged in the last 28 days.</div>
+  const lo = bars ? 0 : Math.min(...nums)
+  const hi = Math.max(...nums)
+  const span = hi - lo || 1
+  const x = (i) => (i / (values.length - 1)) * W
+  const y = (v) => H - 6 - ((v - lo) / span) * (H - 14)
+  if (bars) {
+    return (
+      <div className="lb-trend-bars" aria-hidden="true">
+        {values.map((v, i) => (
+          <i key={i} className={v ? '' : 'is-zero'} style={{ height: v ? `${Math.max(6, (v / hi) * 100)}%` : '2px' }} />
+        ))}
+      </div>
+    )
+  }
+  const pts = values.map((v, i) => (v === null || v === undefined ? null : `${x(i).toFixed(1)},${y(v).toFixed(1)}`)).filter(Boolean)
+  return (
+    <svg className="lb-trend-chart" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+      <polyline points={pts.join(' ')} vectorEffect="non-scaling-stroke" />
+    </svg>
+  )
+}
+
+/** P-Health-A: four trend tiles for the last four weeks. */
+function DeskTrends({ tiles: t, entries, today }) {
+  const days = dailySeries(entries, today, 28, sleepHours)
+  const logged = days.filter((d) => d.value !== null)
+  const change = t.weight.change
+  const weighIns = t.weight.series.filter((v) => v !== null).length
+  const axis = (
+    <div className="lb-trend-axis" aria-hidden="true">
+      <span>{fmt(days[0].key, { month: 'short', day: 'numeric' })}</span>
+      <span>Today</span>
+    </div>
+  )
+  return (
+    <div className="lb-g2" data-testid="health-trends">
+      <figure className="lb-card lb-trend" data-testid="sleep-chart">
+        <figcaption className="lb-lbl">Sleep</figcaption>
+        <p className="lb-trend-fig">
+          <b className="lb-big">{formatHours(t.sleep.avg7)}</b>
+          <span className="lb-sub">
+            average, last 7 nights · 28 nights: {logged.length ? `average ${formatHours(logged.reduce((n, d) => n + d.value, 0) / logged.length)}` : 'nothing logged yet'}
+          </span>
+        </p>
+        <div className="lb-trend-bars" aria-hidden="true">
+          {days.map((d) => (
+            <i
+              key={d.key}
+              className={d.value === null ? 'is-zero' : d.value >= 7 ? '' : 'is-short'}
+              style={{ height: d.value === null ? '2px' : `${(Math.min(d.value, 10) / 10) * 100}%` }}
+              title={`${dayLabel(d.key, today)}: ${d.value === null ? 'not logged' : `${formatHours(d.value)} sleep`}`}
+            />
+          ))}
+        </div>
+        {axis}
+        <p className="lb-sub lb-trend-key" aria-hidden="true">
+          <i /> 7 hours or more <i className="is-short" /> under 7 hours
+        </p>
+        <table className="visually-hidden">
+          <caption>Hours slept each night, last 28 days</caption>
+          <tbody>
+            {days.map((d) => (
+              <tr key={d.key}>
+                <th scope="row">{dayLabel(d.key, today)}</th>
+                <td>{d.value === null ? 'Not logged' : formatHours(d.value)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </figure>
+      <figure className="lb-card lb-trend">
+        <figcaption className="lb-lbl">Energy</figcaption>
+        <p className="lb-trend-fig">
+          <b className="lb-big">{t.energy.avg7 ?? '—'}</b>
+          <span className="lb-sub">out of 10, last 7 days</span>
+        </p>
+        <TrendLine values={t.energy.series} />
+        {axis}
+        <p className="lb-sub">
+          {t.energy.today === null ? 'Not logged today' : `Today ${t.energy.today}`}
+          {t.energy.best7 !== null && ` · best this week ${t.energy.best7}`}
+        </p>
+      </figure>
+      <figure className="lb-card lb-trend">
+        <figcaption className="lb-lbl">Weight</figcaption>
+        <p className="lb-trend-fig">
+          <b className="lb-big">{t.weight.latest === null ? '—' : `${t.weight.latest} lb`}</b>
+          <span className="lb-sub">{change === null || change === undefined ? 'No change to show yet' : `${signed(change)} lb over 4 weeks`}</span>
+        </p>
+        <TrendLine values={t.weight.series} />
+        {axis}
+        <p className="lb-sub">Weighed {plural(weighIns, 'time')} in the last 4 weeks.</p>
+      </figure>
+      <figure className="lb-card lb-trend">
+        <figcaption className="lb-lbl">Running</figcaption>
+        <p className="lb-trend-fig">
+          <b className="lb-big">{t.running.miles7 || 0} mi</b>
+          <span className="lb-sub">
+            this week · {plural(t.running.runs7 || 0, 'run')}
+            {t.running.pace7 ? ` · average ${formatPace(t.running.pace7)}` : ''}
+          </span>
+        </p>
+        <TrendLine values={t.running.series} bars />
+        {axis}
+        <p className="lb-sub">Miles run each day, last 4 weeks.</p>
+      </figure>
+    </div>
   )
 }
 
@@ -659,16 +1149,8 @@ function HealthForm({ initialDate, entries, workout, today, onSave, onDelete, on
   const submit = (e) => {
     e.preventDefault()
     if (date > today) return setError("You can't log a day that hasn't happened yet.")
-    if (Number.isNaN(runSeconds)) return setError('Run time should look like 18:30 (minutes:seconds) or 1:05:00.')
-    for (const [key, name] of [
-      ['energy', 'Energy'],
-      ['effort', 'Effort'],
-    ]) {
-      const n = Number(v[key])
-      if (v[key] !== '' && (!Number.isInteger(n) || n < 1 || n > 10)) return setError(`${name} should be a whole number from 1 to 10.`)
-    }
-    if (v.weight !== '' && !(Number(v.weight) >= 50 && Number(v.weight) <= 700)) return setError('Weight should be in pounds, between 50 and 700.')
-    if ((v.bedtime && !v.wake) || (!v.bedtime && v.wake)) return setError('For sleep, fill in both bedtime and wake time (or neither).')
+    const problem = logProblem(v, runSeconds)
+    if (problem) return setError(problem)
     const { runTime, ...rest } = v
     void runTime
     onSave(date, { ...rest, runSeconds, workoutDone: Boolean(planned) && v.workoutDone })

@@ -9,8 +9,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { formatMoney, parseAmount } from '../lib/money'
 import { makeId } from '../lib/tasks'
-import { activityText, changedSinceDrive, filledSections, generalLines, itineraryTitle, linesOf, longDay, newItinerary, planActivities, priceLines, scheduleDays, travelDates } from '../lib/itinerary'
-import { TRIP_STATUSES, tripMoney } from '../lib/travel'
+import { activityCost, activitySlot, activityText, changedSinceDrive, filledSections, generalLines, itineraryTitle, linesOf, longDay, newItinerary, planActivities, priceLines, scheduleDays, travelDates } from '../lib/itinerary'
+import { daysBetween, fromDateKey, todayKey } from '../lib/dates'
+import { TRIP_STATUSES, tripCostBar, tripCountdown, tripDays, tripMoney } from '../lib/travel'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { FILE_SCOPE, SignInNeeded } from '../lib/googleApi'
 import { FOLDER_NAME, saveItineraryDoc } from '../lib/itineraryDrive'
@@ -19,7 +20,7 @@ import { Modal } from './Modal'
 
 const money = (n) => formatMoney(n)
 
-export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now = new Date() }) {
+export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now = new Date(), today = null, spending = null, spendingNote = null }) {
   const narrow = useNarrowScreen()
   const it = trip.itinerary ?? newItinerary(trip, now)
   const latest = useRef(it)
@@ -86,6 +87,32 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now =
       setDriveState({ busy: false, error: e instanceof SignInNeeded ? 'Google needs you to sign in again. Press Save to Drive to try again.' : e.message || 'Could not save to Drive.' })
     }
   }
+
+  // The computer's trip page: which part of the plan is showing, and which Details sections are unfolded.
+  const [seg, setSeg] = useState(trip.startDate ? 'days' : 'details')
+  const [openSecs, setOpenSecs] = useState(() => new Set(['itin-basics']))
+  const [openActs, setOpenActs] = useState(() => new Set()) // the activities whose fields are open
+  // One day's times (the same rows on a phone and on the computer). `order` leaves a gap for the activities between them.
+  const dayRows = (d) => (
+    <>
+      {d.items.map((x, i) => (
+        <div key={x.id} className="itin-line is-time" data-testid="itin-item" style={narrow ? undefined : { order: 2 * i + 1 }}>
+          <input type="text" aria-label="Time" value={x.time} placeholder="9:00 AM" onChange={(e) => setDay(d.key, d.items.map((y) => (y.id === x.id ? { ...y, time: e.target.value } : y)))} />
+          <Grow label="What" value={x.text} placeholder="What's happening" onChange={(v) => setDay(d.key, d.items.map((y) => (y.id === x.id ? { ...y, text: v } : y)))} />
+          <Booked on={x.booked} onChange={(booked) => setDay(d.key, d.items.map((y) => (y.id === x.id ? { ...y, booked } : y)))} />
+          <Remove label={`Remove ${x.text || 'item'}`} onClick={() => setDay(d.key, d.items.filter((y) => y.id !== x.id))} />
+        </div>
+      ))}
+      <Add onClick={() => setDay(d.key, [...d.items, { id: makeId(), time: '', text: '', booked: false }])}>Add a time</Add>
+    </>
+  )
+  const nextStepField = <Text label="Next step" value={trip.nextStep} onChange={(v) => saveTrip({ nextStep: v })} placeholder="e.g. Book the excursions" />
+  const notesField = (
+    <label className="field">
+      <span className="field-label">Notes</span>
+      <textarea rows={3} value={trip.notes} maxLength={2000} onChange={(e) => saveTrip({ notes: e.target.value })} />
+    </label>
+  )
 
   // Step 99: each section is a card on the computer and a row that opens a bottom panel on a phone.
   const sections = [
@@ -209,7 +236,19 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now =
       title: 'Activities & excursions',
       body: (
         <>
-          {trip.excursions.map((x) => (
+          {trip.excursions.map((x) =>
+            // On the computer an activity is one line until you open it.
+            !narrow && !openActs.has(x.id) ? (
+              <button key={x.id} type="button" className="la-act-row" data-testid="itin-activity-row" onClick={() => setOpenActs((old) => new Set(old).add(x.id))}>
+                <span className="la-day-what">
+                  <b>{x.name.trim() || 'Unnamed activity'}</b>
+                  <small>{activityFacts(x) || 'No day yet'}</small>
+                </span>
+                {x.booked && <span className="la-chip is-ok">Booked</span>}
+                {activityCost(x) > 0 && <span className="la-num">{money(activityCost(x))}</span>}
+                <span className="la-act-edit">Edit</span>
+              </button>
+            ) : (
             <div key={x.id} className="itin-act" data-testid="itin-activity">
               <div className="itin-act-top">
                 <Grow label="Activity" value={x.name} placeholder="Museum visit" maxLength={200} onChange={(v) => setList('excursions', x.id, { name: v })} />
@@ -228,9 +267,31 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now =
                 <Amount label="Discount" value={x.discount || null} onChange={(v) => setList('excursions', x.id, { discount: v ?? 0 })} />
               </label>
               <Booked on={x.booked} onChange={(booked) => setList('excursions', x.id, { booked })} />
+              {!narrow && (
+                <button
+                  type="button"
+                  className="la-btn la-act-done"
+                  onClick={() =>
+                    setOpenActs((old) => {
+                      const next = new Set(old)
+                      next.delete(x.id)
+                      return next
+                    })
+                  }
+                >
+                  Done
+                </button>
+              )}
             </div>
-          ))}
-          <Add onClick={() => addTo('excursions', { name: '', port: '', listPrice: 0, discount: 0, duration: '', day: null, time: '', booked: false })}>Add an activity</Add>
+            ),
+          )}
+          <Add
+            onClick={() => {
+              const id = makeId()
+              setOpenActs((old) => new Set(old).add(id))
+              saveTrip({ excursions: [...trip.excursions, { id, name: '', port: '', listPrice: 0, discount: 0, duration: '', day: null, time: '', booked: false }] })
+            }}
+          >Add an activity</Add>
         </>
       ),
     },
@@ -243,15 +304,7 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now =
           {days.map((d) => (
             <div key={d.key} className="itin-day" data-testid="itin-day">
               <h3>{longDay(d.key)}</h3>
-              {d.items.map((x) => (
-                <div key={x.id} className="itin-line is-time" data-testid="itin-item">
-                  <input type="text" aria-label="Time" value={x.time} placeholder="9:00 AM" onChange={(e) => setDay(d.key, d.items.map((y) => (y.id === x.id ? { ...y, time: e.target.value } : y)))} />
-                  <Grow label="What" value={x.text} placeholder="What's happening" onChange={(v) => setDay(d.key, d.items.map((y) => (y.id === x.id ? { ...y, text: v } : y)))} />
-                  <Booked on={x.booked} onChange={(booked) => setDay(d.key, d.items.map((y) => (y.id === x.id ? { ...y, booked } : y)))} />
-                  <Remove label={`Remove ${x.text || 'item'}`} onClick={() => setDay(d.key, d.items.filter((y) => y.id !== x.id))} />
-                </div>
-              ))}
-              <Add onClick={() => setDay(d.key, [...d.items, { id: makeId(), time: '', text: '', booked: false }])}>Add a time</Add>
+              {dayRows(d)}
             </div>
           ))}
         </>
@@ -262,11 +315,8 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now =
       title: 'Notes',
       body: (
         <>
-          <Text label="Next step" value={trip.nextStep} onChange={(v) => saveTrip({ nextStep: v })} placeholder="e.g. Book the excursions" />
-          <label className="field">
-            <span className="field-label">Notes</span>
-            <textarea rows={3} value={trip.notes} maxLength={2000} onChange={(e) => saveTrip({ notes: e.target.value })} />
-          </label>
+          {nextStepField}
+          {notesField}
           <p className="field-hint itin-hint">The next step shows on the trip card.</p>
         </>
       ),
@@ -312,54 +362,184 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now =
       </div>
     )
 
+  // Meridian (P-Travel-B): one trip page. The plan sits in one card with a switch (day by day first), and the
+  // countdown, budget and next step sit beside it. Nothing is typed anywhere else.
+  const byId = Object.fromEntries(sections.map((sec) => [sec.id, sec]))
+  const subs = sectionSummaries(trip, it, days, m)
+  const totalDays = tripDays(trip)
+  const facts = [
+    trip.startDate ? travelDates(trip) : 'No dates yet',
+    totalDays > 1 && `${totalDays - 1} ${totalDays === 2 ? 'night' : 'nights'}`,
+    trip.destination.trim(),
+    trip.companions.trim() && `with ${trip.companions.trim()}`,
+    trip.budget !== null && `budget ${money(trip.budget)}`,
+  ].filter(Boolean)
+  const toggleSec = (id) =>
+    setOpenSecs((old) => {
+      const next = new Set(old)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  const dayActs = (key) => planActivities(trip).filter((x) => x.day === key)
   return (
-    <div className={`view itinerary-view ${narrow ? '' : 'is-wide'}`}>
-      <header className="view-header">
-        <div>
-          <button type="button" className="text-button itin-back" onClick={onBack}>
-            ‹ Back to Travel
-          </button>
-          <p className="eyebrow itin-eyebrow">Trip plan</p>
-          <h1>{trip.name}</h1>
-          <p className="subtitle" data-testid="plan-subtitle">
-            {[statusLabel, trip.startDate && travelDates(trip), trip.budget !== null && `budget ${money(trip.budget)}`].filter(Boolean).join(' · ')}
-            {onEditTrip && (
-              <>
-                {' · '}
-                <button type="button" className="text-button itin-edit-trip" onClick={onEditTrip}>
-                  Edit trip
-                </button>
-              </>
-            )}
+    <div className="view itinerary-view is-wide la-page la-trip">
+      <header className="la-head">
+        <div className="la-head-main">
+          <p className="la-crumb">
+            <button type="button" onClick={onBack}>
+              Travel
+            </button>
+            <span aria-hidden="true">/</span>
+            <button type="button" onClick={onBack} aria-label="Back to trips">
+              Trips
+            </button>
+            <span aria-hidden="true">/</span>
+            <span>Trip plan</span>
+          </p>
+          <div className="la-title-row">
+            <h1>{trip.name}</h1>
+            {statusLabel && <span className={`la-chip is-${trip.status}`}>{statusLabel}</span>}
+          </div>
+          <p className="la-head-sub" data-testid="plan-subtitle">
+            {facts.join(' · ')}
           </p>
         </div>
-        <div className="itin-actions">
-          <button type="button" className="button button-gold" onClick={saveToDrive} disabled={driveState.busy} data-testid="itin-drive">
-            {driveState.busy ? 'Saving…' : 'Save to Drive'}
-          </button>
-          <button type="button" className="button button-primary" onClick={printPdf} data-testid="itin-pdf">
-            Save as PDF
-          </button>
+        <div className="la-head-actions">
+          <details className="la-menu">
+            <summary className="la-btn is-quiet">Export</summary>
+            <div className="la-menu-panel">
+              <button type="button" className="la-btn" onClick={printPdf} data-testid="itin-pdf">
+                Save as PDF
+              </button>
+              <button type="button" className="la-btn" onClick={saveToDrive} disabled={driveState.busy} data-testid="itin-drive">
+                {driveState.busy ? 'Saving…' : 'Save to Drive'}
+              </button>
+              <DriveStatus it={it} error={driveState.error} now={now} />
+            </div>
+          </details>
+          {onEditTrip && (
+            <button type="button" className="la-btn" onClick={onEditTrip}>
+              Edit trip
+            </button>
+          )}
         </div>
       </header>
-      <DriveStatus it={it} error={driveState.error} now={now} />
 
-      <div className="itin-layout">
-        <div className="itin-fields">
-          {sections.map((sec) => (
-            <section key={sec.id} className="dash-card itin-card" aria-labelledby={sec.id}>
-              <h2 id={sec.id} className="card-title">
-                {sec.title}
-              </h2>
-              {sec.body}
-            </section>
-          ))}
-        </div>
+      <div className="la-split">
+        <section className="la-card la-plan" aria-label="Plan">
+          <header className="la-card-head">
+            <h2>Plan</h2>
+            <div className="la-seg" role="group" aria-label="Plan sections">
+              {PLAN_SEGS.map(([id, label]) => (
+                <button key={id} type="button" aria-pressed={seg === id} onClick={() => setSeg(id)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </header>
 
-        <div className="itin-preview">
-          <p className="itin-preview-label">Live page · updates as you type</p>
-          <ItineraryPage trip={trip} it={it} />
-        </div>
+          {seg === 'days' && (
+            <div className="la-days" data-testid="plan-days">
+              {!days.length && (
+                <p className="la-empty">
+                  Add dates to the trip to plan each day.{' '}
+                  <button type="button" className="la-link" onClick={() => (setSeg('details'), setOpenSecs((old) => new Set(old).add('itin-basics')))}>
+                    Add dates
+                  </button>
+                </p>
+              )}
+              {days.map((d) => {
+                const date = fromDateKey(d.key)
+                return (
+                  <div key={d.key} className="la-day itin-day" data-testid="itin-day">
+                    <h3 className="la-day-date" aria-label={longDay(d.key)}>
+                      <b>{date.getDate()}</b>
+                      <span>{date.toLocaleDateString('en-US', { weekday: 'short' })}</span>
+                    </h3>
+                    <div className="la-day-rows">
+                      {dayActs(d.key).map((x) => (
+                        <p key={x.id} className="la-day-act" data-testid="day-activity" style={{ order: 2 * activitySlot(d.items, x) }}>
+                          <span className="la-day-time">{x.time}</span>
+                          <span className="la-day-what">
+                            <b>{x.name}</b>
+                            {[x.port, x.duration].filter(Boolean).length > 0 && <small>{[x.port, x.duration].filter(Boolean).join(' · ')}</small>}
+                          </span>
+                          {x.booked && <span className="la-chip is-ok">Booked</span>}
+                          {activityCost(x) > 0 && <span className="la-num">{money(activityCost(x))}</span>}
+                        </p>
+                      ))}
+                      {dayRows(d)}
+                    </div>
+                  </div>
+                )
+              })}
+              <div className="la-acts">
+                <h3 className="la-sub-title">
+                  Activities &amp; excursions <span>{subs['itin-acts']}</span>
+                </h3>
+                {byId['itin-acts'].body}
+              </div>
+            </div>
+          )}
+
+          {seg === 'details' && (
+            <div className="la-fold-list">
+              {DETAIL_SECTIONS.map((id) => {
+                const on = openSecs.has(id)
+                return (
+                  <section key={id} className={`la-fold ${on ? 'is-open' : ''}`} aria-labelledby={id}>
+                    <button type="button" className="la-fold-head" aria-expanded={on} onClick={() => toggleSec(id)}>
+                      <span id={id} className="la-fold-title">
+                        {byId[id].title}
+                      </span>
+                      <span className="la-fold-sub">{subs[id] || 'Nothing yet'}</span>
+                      <span className="la-fold-mark" aria-hidden="true">
+                        {on ? '–' : '+'}
+                      </span>
+                    </button>
+                    {on && <div className="la-fold-body">{byId[id].body}</div>}
+                  </section>
+                )
+              })}
+            </div>
+          )}
+
+          {seg === 'costs' && (
+            <div className="la-costs">
+              {byId['itin-prices'].body}
+              {spending && (
+                <div className="la-spending">
+                  <h3 className="la-sub-title">From your transactions</h3>
+                  {spending}
+                </div>
+              )}
+            </div>
+          )}
+
+          {seg === 'notes' && (
+            <div className="la-notes">
+              {notesField}
+              <p className="field-hint itin-hint">Notes print on the trip&rsquo;s page. The next step is on the right, and shows on the trip&rsquo;s card.</p>
+            </div>
+          )}
+
+          {seg === 'page' && (
+            <div className="la-paper">
+              <p className="la-paper-note">This is the page that is saved as a PDF or to Drive. It updates as you type.</p>
+              <ItineraryPage trip={trip} it={it} />
+            </div>
+          )}
+        </section>
+
+        <aside className="la-side">
+          <TripHero trip={trip} today={today ?? todayKey(now)} note={spendingNote} onCosts={() => setSeg('costs')} />
+          <section className="la-card la-next">
+            <h2>Next step</h2>
+            {nextStepField}
+            <p className="field-hint itin-hint">The next step shows on the trip&rsquo;s card.</p>
+          </section>
+        </aside>
       </div>
       {/* A copy outside the app, which is the only thing printed by "Save as PDF". */}
       {createPortal(
@@ -369,6 +549,80 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now =
         document.body,
       )}
     </div>
+  )
+}
+
+const PLAN_SEGS = [
+  ['days', 'Day by day'],
+  ['details', 'Details'],
+  ['costs', 'Costs'],
+  ['notes', 'Notes'],
+  ['page', 'Printed page'],
+]
+const DETAIL_SECTIONS = ['itin-basics', 'itin-general', 'itin-transport', 'itin-flights', 'itin-hotel']
+const HERO_COSTS = 4
+
+/** The dark card beside the plan: how long until the trip, and its money as one bar with the largest costs under it. */
+function TripHero({ trip, today, note, onCosts }) {
+  const status = tripCountdown(trip, today)
+  const until = trip.startDate ? daysBetween(today, trip.startDate) : null
+  const counting = status.key === 'soon' || status.key === 'later'
+  const bar = tripCostBar(trip)
+  const whole = Math.max(bar.budget ?? 0, bar.total) || 1
+  const costs = bar.pieces.filter((p) => p.kind !== 'left').sort((a, b) => b.amount - a.amount)
+  const rest = costs.slice(HERO_COSTS).reduce((n, p) => n + p.amount, 0)
+  const shown = [...costs.slice(0, HERO_COSTS), ...(rest > 0 ? [{ label: `${costs.length - HERO_COSTS} more`, amount: rest }] : [])]
+  const over = bar.left !== null && bar.left < 0
+  return (
+    <section className="la-card la-hero" aria-label="At a glance" data-testid="trip-hero">
+      <p className="la-label">{counting ? 'Leaving in' : 'When'}</p>
+      <p className="la-hero-when" data-testid="trip-countdown">
+        {counting ? (
+          <>
+            <b>{until}</b>
+            <span>
+              {until === 1 ? 'day' : 'days'} · {fromDateKey(trip.startDate).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+            </span>
+          </>
+        ) : (
+          <b className="is-words">{status.label}</b>
+        )}
+      </p>
+      <div className="la-hero-money" data-testid="trip-money">
+        {bar.total > 0 || bar.budget !== null ? (
+          <>
+            <p className="la-hero-line">
+              <b>{money(bar.total)}</b>
+              <span>{bar.budget !== null ? `planned of ${money(bar.budget)}` : 'planned · no budget set'}</span>
+              {bar.left !== null && bar.total > 0 && <em className={over ? 'is-over' : ''}>{over ? `${money(-bar.left)} over` : `${money(bar.left)} left`}</em>}
+            </p>
+            <div className="la-stack" role="img" aria-label={`${money(bar.total)} of ${bar.budget === null ? 'no budget' : money(bar.budget)}: ${costs.map((p) => `${p.label} ${money(p.amount)}`).join(', ')}`}>
+              {shown.map((p, i) => (
+                <i key={`${p.label}-${i}`} className={`is-s${i}`} style={{ width: `${(p.amount / whole) * 100}%` }} />
+              ))}
+            </div>
+            {shown.length > 0 && (
+              <ul className="la-hero-costs" data-testid="cost-small">
+                {shown.map((p, i) => (
+                  <li key={`${p.label}-${i}`}>
+                    <i className={`is-s${i}`} aria-hidden="true" />
+                    <span>{p.label}</span>
+                    <b>{money(p.amount)}</b>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="la-hero-line">
+            <span>No budget or costs yet.</span>
+          </p>
+        )}
+        <button type="button" className="la-hero-link" onClick={onCosts}>
+          {note ? `${note} · see costs` : 'See costs'}
+        </button>
+      </div>
+    </section>
   )
 }
 
@@ -639,14 +893,17 @@ function savedWhen(iso, now) {
   return `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} at ${time}`
 }
 
-/** Step 99: the trip plan on a phone. Each section is a row showing what's in it; tap to fill it in a bottom panel. */
-function PhonePlan({ trip, it, days, m, sections }) {
-  const [open, setOpen] = useState(null)
+/** "Thu, Dec 31 · 10:00 AM · Hocking Hills · 3 hours" under an activity's name. */
+const activityFacts = (x) =>
+  [x.day && fromDateKey(x.day).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }), x.time, x.port, x.duration].filter((v) => v && v.trim()).join(' · ')
+
+/** One line about what is in each section of the plan (the phone's rows and the computer's folded sections). */
+function sectionSummaries(trip, it, days, m) {
   const n = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`
   const booked = trip.excursions.filter((x) => x.booked).length
   const filled = (list) => list.filter((x) => x && String(x).trim()).join(' · ')
   const flight = it.flights.find((f) => f.route.trim())
-  const sub = {
+  return {
     'itin-basics': filled([trip.startDate && travelDates(trip), trip.destination, trip.companions]),
     'itin-general': filled([it.airline, trip.stay, trip.transport]),
     'itin-transport': it.transport.length ? n(it.transport.length, 'group') : '',
@@ -660,6 +917,12 @@ function PhonePlan({ trip, it, days, m, sections }) {
     'itin-days': days.length ? n(days.length, 'day') : '',
     'itin-notes': trip.nextStep ? `Next: ${trip.nextStep}` : trip.notes ? 'Has notes' : '',
   }
+}
+
+/** Step 99: the trip plan on a phone. Each section is a row showing what's in it; tap to fill it in a bottom panel. */
+function PhonePlan({ trip, it, days, m, sections }) {
+  const [open, setOpen] = useState(null)
+  const sub = sectionSummaries(trip, it, days, m)
   const current = sections.find((s) => s.id === open)
   return (
     <>

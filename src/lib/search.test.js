@@ -1,7 +1,7 @@
 // Automatic checks for Search and the category filter. Run with: npm test
 
 import { describe, expect, it } from 'vitest'
-import { matchesCategory, matchesSearch, searchEverything, searchTasks, searchWords } from './search'
+import { highlightParts, matchDestinations, matchesCategory, matchesSearch, pageDestinations, rankByTitle, readableSub, searchEverything, searchTasks, searchWords } from './search'
 import { createTask } from './tasks'
 
 const task = (o) => ({ ...createTask({ title: o.title ?? o.id, ...o }), ...o })
@@ -88,5 +88,65 @@ describe('searching everything (Step 107)', () => {
     expect(found('lake')).toEqual({ trips: ['Test Lake Trip'] })
     expect(searchEverything(data, 'lights')[0]).toMatchObject({ id: 'bucket', view: 'bucket' })
     expect(searchEverything(data, '  ')).toEqual([])
+  })
+})
+
+describe('the "Search or jump to" palette (Meridian)', () => {
+  const tabs = (...pairs) => pairs.map(([id, label]) => ({ id, label }))
+  const nav = [
+    { id: 'money', title: 'Money', items: [{ id: 'budget', label: 'Budget' }, { id: 'networth', label: 'Net worth', tabs: tabs(['networth', 'Accounts'], ['savings', 'Goals'], ['debt', 'Debt']) }] },
+    { id: 'plan', title: 'Plan', items: [{ id: 'today', label: 'Today', tabs: tabs(['today', 'To do'], ['completed', 'Done']) }, { id: 'notes', label: 'Notes' }] },
+  ]
+  const pages = pageDestinations(nav)
+
+  it('lists Home, every page, every other tab view, Search and Settings', () => {
+    expect(pages.map((p) => p.view)).toEqual(['home', 'budget', 'networth', 'savings', 'debt', 'today', 'completed', 'notes', 'search', 'settings'])
+    expect(pages.find((p) => p.view === 'savings')).toMatchObject({ label: 'Goals', crumb: 'Money › Net worth' })
+    expect(pages.find((p) => p.view === 'budget')).toMatchObject({ label: 'Budget', crumb: 'Money' })
+  })
+
+  it('matches what is typed, best first, and nothing for nothing', () => {
+    const views = (q, limit) => matchDestinations(pages, q, limit).map((p) => p.view)
+    expect(views('')).toEqual([])
+    expect(views('bud')).toEqual(['budget'])
+    expect(views('NET')).toEqual(['networth', 'savings', 'debt']) // the page, then its tab views (matched by the page's name)
+    expect(views('worth')).toEqual(['networth', 'savings', 'debt'])
+    expect(views('goals')).toEqual(['savings'])
+    expect(views('do')).toEqual(['completed', 'today']) // "Done" starts with it; "To do" has a word that does
+    expect(views('money', 2)).toEqual(['budget', 'networth'])
+    expect(views('zzz')).toEqual([])
+    expect(views('oney')).toEqual([]) // other words match from their start only
+    expect(views('net goals')).toEqual(['savings']) // every word must match
+  })
+
+  it('cuts a title at the match, ignoring case and accents', () => {
+    expect(highlightParts('Renew car registration', 'ren')).toEqual([{ text: 'Ren', match: true }, { text: 'ew car registration', match: false }])
+    expect(highlightParts('Café run', 'cafe')).toEqual([{ text: 'Café', match: true }, { text: ' run', match: false }])
+    expect(highlightParts('Budget', 'xyz')).toEqual([{ text: 'Budget', match: false }])
+    expect(highlightParts('Budget', '')).toEqual([{ text: 'Budget', match: false }])
+  })
+})
+
+describe('Search or jump to: ordering and wording', () => {
+  const nav = [{ title: 'Plan', items: [{ id: 'today', label: 'Today', tabs: [{ id: 'today', label: 'To do' }, { id: 'completed', label: 'Done' }] }, { id: 'notes', label: 'Notes' }] }]
+
+  it('takes extra views (placed after another) and other words to find a page by', () => {
+    const more = pageDestinations(nav, { extra: [{ view: 'bucket', label: 'Someday', crumb: 'Life', words: 'someday bucket', after: 'today' }], alias: { completed: 'finished' } })
+    expect(more.map((p) => p.view)).toEqual(['home', 'today', 'bucket', 'completed', 'notes', 'search', 'settings'])
+    expect(matchDestinations(more, 'bucket').map((p) => p.view)).toEqual(['bucket'])
+    expect(matchDestinations(more, 'finished').map((p) => p.view)).toEqual(['completed'])
+  })
+
+  it('puts titles that start with what was typed first, keeping the order otherwise', () => {
+    const rows = ['Lease renewal', 'Current', 'Notes only', 'Rent', 'Passport renewal', 'Renew gym'].map((title) => ({ title }))
+    expect(rankByTitle(rows, 'ren').map((r) => r.title)).toEqual(['Rent', 'Renew gym', 'Lease renewal', 'Passport renewal', 'Current', 'Notes only'])
+    expect(rankByTitle(rows, '')).toBe(rows)
+  })
+
+  it('shows dates and amounts in results in plain form', () => {
+    expect(readableSub('2026-12-01 · Housing · -$1450.00', '2026-12-23')).toBe('Dec 1 · Housing · -$1,450.00')
+    expect(readableSub('2027-01-14', '2026-12-23')).toBe('Jan 14, 2027')
+    expect(readableSub('Atomic Habits · $12.50', '2026-12-23')).toBe('Atomic Habits · $12.50')
+    expect(readableSub(null, '2026-12-23')).toBe(null)
   })
 })

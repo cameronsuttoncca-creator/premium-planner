@@ -1,6 +1,6 @@
 // Step 67: the Dashboard for Planner & Life ("Life areas"). The page the app opens on.
-// Step 154: on a computer this is the "rooms" page (HomeRooms.jsx); on a phone it is
-// short labelled lists (PhoneHome below), where "Edit Dashboard" can hide any section.
+// On a computer this is "the brief" (HomeBrief.jsx): one sentence, one prioritised list. On a phone
+// it is short labelled lists (PhoneHome below), where "Edit Dashboard" can hide any section.
 
 import { useState } from 'react'
 import { formatLongDate, greetingFor, todayKey } from '../lib/dates'
@@ -10,16 +10,10 @@ import { datesPanel, healthPanel, heroFacts, phoneBandLine, phoneComingUp, proje
 import { ArrowIcon, CheckIcon, PencilIcon, PlusIcon } from './Icons'
 import { Modal } from './Modal'
 import { useFolds } from '../hooks/useFolds'
-import { learningLine } from '../lib/learning'
-import { attention as studyAttention } from '../lib/analytics'
-import { courseLine } from '../lib/courses'
-import { HomeRooms } from './HomeRooms'
+import { HomeBrief } from './HomeBrief'
 import { NeedsDialog, NeedsPhoneList } from './NeedsYou'
 import { useNeeds } from '../hooks/useNeeds'
 import { homeNeeds } from '../lib/homeNeeds'
-
-const MONTH_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-const shortKey = (key) => `${MONTH_ABBR[Number(key.slice(5, 7)) - 1]} ${Number(key.slice(8, 10))}`
 
 const PANELS = ['Tasks', 'Habits', 'Health', 'Important dates', 'Travel', 'Projects']
 const HIDDEN_KEY = 'premium-planner:life-dash-hidden'
@@ -62,7 +56,6 @@ export function LifeDashboard({
   health = null,
   travel = null,
   books = null,
-  learning = null,
   balancesDue = null,
   cardDue = null,
   reviewReady = null,
@@ -89,9 +82,6 @@ export function LifeDashboard({
   const dp = datesPanel(dates, tasks, today)
   const tp = travelPanel(travel, today)
   const reading = readingLine(books, today)
-  const study = learningLine(learning, now)
-  const course = learning ? courseLine(learning, now) : null
-  const needs = learning && study ? studyAttention(learning, now).length : 0 // Step 118
   const pp = projectsPanel(projects, tasks, bills, today)
   // Step 193: what's waiting for you across the planner.
   const needsList = useNeeds({
@@ -108,15 +98,16 @@ export function LifeDashboard({
   if (hidden.narrow) {
     return (
       <PhoneHome
-        {...{ f, hp, dp, pp, tp, reading, study, course, needs, name, now, today, onNavigate, onToggle, onEdit, onLogHabit, onGoToSettings, balancesDue, cardDue, reviewReady, needsList }}
+        {...{ f, hp, dp, pp, tp, reading, name, now, today, onNavigate, onToggle, onEdit, onLogHabit, onGoToSettings, balancesDue, cardDue, reviewReady, needsList }}
       />
     )
   }
 
-  // Step 154: the computer Home is the "rooms" page (HomeRooms.jsx).
+  // The computer Home is one prioritised list with three figures beside it (HomeBrief.jsx). What the old
+  // "rooms" Home showed besides (projects, health, reading, savings goals) is on its own page.
   return (
-    <HomeRooms
-      {...{ f, hp, dp, pp, tp, reading, study, course, needs, learning, budget, paychecks, tasks, bills, dates, travel, needsList, name, now }}
+    <HomeBrief
+      {...{ f, budget, paychecks, tasks, projects, bills, dates, travel, needsList, name, now }}
       {...{ onNavigate, onToggle, onEdit, onLogHabit, onAdd, onOpenDay, onGoToSettings }}
     />
   )
@@ -145,7 +136,7 @@ function PhoneSection({ title, link, onLink, hidden, children }) {
  * the top bar and ends in a wide curve, with the greeting and four numbers. Below it, no
  * cards: Today (tick tasks off), Habits as chips (tap to add 1), Coming up and You.
  */
-function PhoneHome({ f, hp, dp, pp, tp, reading, study, course, needs = 0, name, now, today, onNavigate, onToggle, onEdit, onLogHabit, onGoToSettings, balancesDue, cardDue, reviewReady, needsList }) {
+function PhoneHome({ f, hp, dp, pp, tp, reading, name, now, today, onNavigate, onToggle, onEdit, onLogHabit, onGoToSettings, balancesDue, cardDue, reviewReady, needsList }) {
   const hidden = useFolds(PHONE_HIDDEN_KEY, [])
   const [editing, setEditing] = useState(false)
   const t = f.tasks
@@ -163,9 +154,6 @@ function PhoneHome({ f, hp, dp, pp, tp, reading, study, course, needs = 0, name,
   if (hp && !hp.empty && hp.lastNight !== null) you.push({ id: 'sleep', label: `Slept ${formatHours(hp.lastNight)}`, value: hp.energy === null ? '' : `energy ${num(hp.energy)} of 10`, view: 'health' })
   if (hp?.workout) you.push({ id: 'workout', label: hp.workout.title, value: hp.workout.done ? 'Done' : 'Today', view: 'health' })
   if (reading) you.push({ id: 'reading', label: `Reading ${reading.split(' · ')[0]}`, value: reading.split(' · ')[1] ?? '', view: 'books' })
-  if (study) you.push({ id: 'learning', label: `${study.running ? 'Studying now' : 'Studying'} ${study.what}`, value: `${study.week} this week`, view: study.topicId ? `learning:topic:${study.topicId}` : 'learning' })
-  if (course) you.push({ id: 'course', label: `${course.name} · Module ${course.n} of ${course.of}`, value: course.due ? (course.behind > 0 ? `${course.behind}d behind` : `due ${shortKey(course.due)}`) : '', view: `learning:course:${course.id}` })
-  if (needs) you.push({ id: 'attention', label: 'Study · needs attention', value: `${needs} thing${needs === 1 ? '' : 's'}`, view: 'learning:analytics:all' })
 
   return (
     <div className="view life-dash phone-home">

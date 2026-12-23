@@ -1,15 +1,16 @@
 // The Notes page (Step 80): a searchable list of notes on the left and the chosen note
-// open as a page on the right. Notes can have a category (filter chips across the top),
+// open as a page on the right. On a computer (Meridian) a quick capture box sits on top:
+// type, press Enter, and it is a note (its first line is the title). Notes can have a category (filter chips across the top),
 // a day (they then also show on that day in the Planner), a pin, and can become a task.
 // On a phone the list and the page are two screens.
 
 import { useEffect, useRef, useState } from 'react'
-import { fromDateKey, timeAgo, todayKey } from '../lib/dates'
+import { addDays, fromDateKey, timeAgo, todayKey } from '../lib/dates'
 import { filterNotes, noteCounts, notePreview, noteTitle, sortNotes } from '../lib/notes'
 import { useCategories } from '../hooks/useCategories'
 import { useBack } from '../hooks/useBack'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
-import { NoteIcon, PlusIcon, SearchIcon } from './Icons'
+import { NoteIcon, PlusIcon, SearchIcon, TrashIcon } from './Icons'
 import { ConfirmDialog } from './Modal'
 
 const dayText = (key, today) =>
@@ -20,6 +21,13 @@ const dayText = (key, today) =>
     ...(key.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }),
   })
 const isEmpty = (n) => !n.title.trim() && !n.body.trim()
+/** "Today", "Yesterday" or "Dec 19": when a note was last edited, for the list. */
+const shortWhen = (iso, today) => {
+  const key = todayKey(new Date(iso))
+  if (key === today) return 'Today'
+  if (key === addDays(today, -1)) return 'Yesterday'
+  return fromDateKey(key).toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(key.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }) })
+}
 
 /** The pin mark: a small filled pin. */
 function PinMark({ size = 14 }) {
@@ -44,6 +52,8 @@ export function NotesView({ notes, now, taskIds, initialId, actions, focusTitle:
   const [toDelete, setToDelete] = useState(null)
   const titleRef = useRef(null)
   const [focusTitle, setFocusTitle] = useState(focusFirst)
+  const [draft, setDraft] = useState('') // the computer's quick capture box
+  const [draftCategory, setDraftCategory] = useState(null) // null: follow the category being shown
 
   const sorted = sortNotes(notes)
   const shown = filterNotes(sorted, query, category)
@@ -91,25 +101,215 @@ export function NotesView({ notes, now, taskIds, initialId, actions, focusTitle:
 
   const catOf = (n) => (n.category ? categories.get(n.category) : null)
 
-  const chips = (
-    <div className="category-chips notes-chips" role="group" aria-label="Show category">
-      {[{ id: 'all', label: 'All' }, ...categories.list.filter((c) => counts[c.id] || category === c.id)].map((c) => (
-        <button
-          key={c.id}
-          type="button"
-          className="category-chip"
-          style={c.color ? { '--chip': c.color } : undefined}
-          aria-pressed={category === c.id}
-          onClick={() => setCategory(category === c.id && c.id !== 'all' ? 'all' : c.id)}
-        >
-          {c.color && <span className="category-chip-dot" aria-hidden="true" />}
-          {c.label}
-          <span className="category-chip-count">{counts[c.id] ?? 0}</span>
-        </button>
-      ))}
-    </div>
+  const shownCats = [{ id: 'all', label: 'All' }, ...categories.list.filter((c) => counts[c.id] || category === c.id)]
+  const subtitle =
+    notes.length === 0 ? 'A place to jot things down.' : `${notes.length} ${notes.length === 1 ? 'note' : 'notes'}${pinnedCount ? ` · ${pinnedCount} pinned` : ''}`
+
+  const confirm = toDelete && (
+    <ConfirmDialog
+      title="Delete this note?"
+      message={`“${noteTitle(toDelete)}” will be deleted. This can't be undone.`}
+      onConfirm={() => {
+        actions.remove(toDelete.id)
+        setSelectedId(null)
+        setToDelete(null)
+      }}
+      onCancel={() => setToDelete(null)}
+    />
   )
 
+  // ---------------------------------------------------------------- Computer (Meridian)
+  if (!narrow) {
+    // Quick capture: the first line becomes the title, the rest the text.
+    const draftCat = draftCategory ?? (category !== 'all' ? category : '')
+    const capture = (e) => {
+      e?.preventDefault()
+      const lines = draft.split('\n')
+      const first = lines.findIndex((l) => l.trim())
+      if (first < 0) return
+      const note = actions.add({ title: lines[first].trim(), body: lines.slice(first + 1).join('\n').trim(), category: draftCat || null })
+      setDraft('')
+      setDraftCategory(null)
+      select(note.id)
+    }
+    const hasTask = (n) => Boolean(n.taskId && taskIds.has(n.taskId))
+    const item = (n) => {
+      const cat = catOf(n)
+      const preview = notePreview(n)
+      const meta = [cat?.label, n.day && `on ${dayText(n.day, today)}`, hasTask(n) && 'has a task'].filter(Boolean).join(' · ')
+      return (
+        <li key={n.id}>
+          <button
+            type="button"
+            className={`pb-note ${n.id === selectedId ? 'is-selected' : ''}`}
+            aria-current={n.id === selectedId ? 'true' : undefined}
+            onClick={() => select(n.id)}
+            data-testid="note-item"
+          >
+            <span className="pb-note-top">
+              <span className="pb-note-title">
+                {n.pinned && <span className="visually-hidden">Pinned: </span>}
+                {noteTitle(n)}
+                {n.pinned && <PinMark size={12} />}
+              </span>
+              <span className="pb-note-when">{shortWhen(n.updatedAt, today)}</span>
+            </span>
+            {preview && <span className="pb-note-preview">{preview}</span>}
+            {meta && <span className="pb-note-meta">{meta}</span>}
+          </button>
+        </li>
+      )
+    }
+    const pinned = shown.filter((n) => n.pinned)
+    const rest = shown.filter((n) => !n.pinned)
+
+    return (
+      <div className="view notes-view is-wide pb-page">
+        <header className="pb-head">
+          <div className="pb-head-title">
+            <p className="pb-crumb" data-testid="notes-subtitle">
+              {subtitle}
+            </p>
+            <h1>Notes</h1>
+          </div>
+          <div className="pb-head-actions">
+            <label className="pb-search">
+              <SearchIcon size={15} />
+              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search notes" aria-label="Search notes" />
+            </label>
+            <button type="button" className="pb-btn is-primary" onClick={newNote}>
+              New note
+            </button>
+          </div>
+        </header>
+
+        <form className="pb-capture" onSubmit={capture} aria-label="Capture a note">
+          <textarea
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) capture(e)
+            }}
+            rows={2}
+            placeholder="Jot something down. Enter saves it as a note."
+            aria-label="Quick note"
+          />
+          <div className="pb-capture-foot">
+            <select className="pb-chip-select" value={draftCat} onChange={(e) => setDraftCategory(e.target.value)} aria-label="Category for the new note">
+              <option value="">No category</option>
+              {categories.list.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+            <span className="pb-capture-hint">Title comes from the first line · Shift+Enter for a new line</span>
+            <button type="submit" className="pb-btn is-primary" disabled={!draft.trim()}>
+              Save note
+            </button>
+          </div>
+        </form>
+
+        {notes.length > 0 && (
+          <div className="pb-chips pb-note-chips" role="group" aria-label="Show category">
+            {shownCats.map((c) => (
+              <button key={c.id} type="button" className="pb-filter" aria-pressed={category === c.id} onClick={() => setCategory(category === c.id && c.id !== 'all' ? 'all' : c.id)}>
+                {c.label}
+                <span>{counts[c.id] ?? 0}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="pb-notes">
+          <section className="pb-card is-flush pb-notes-list" aria-label="All notes">
+            {shown.length === 0 ? (
+              <p className="pb-notes-none">{notes.length === 0 ? 'No notes yet.' : query.trim() ? 'No notes match.' : 'No notes in this category.'}</p>
+            ) : (
+              <>
+                {pinned.length > 0 && (
+                  <>
+                    <h2 className="pb-label pb-notes-label">Pinned</h2>
+                    <ul>{pinned.map(item)}</ul>
+                    {rest.length > 0 && <h2 className="pb-label pb-notes-label">Everything else</h2>}
+                  </>
+                )}
+                {rest.length > 0 && <ul>{rest.map(item)}</ul>}
+              </>
+            )}
+          </section>
+
+          {selected ? (
+            <article className="pb-card pb-note-page" aria-label={`Note: ${noteTitle(selected)}`} data-testid="note-page">
+              <div className="pb-note-bar">
+                <select className="pb-chip-select" value={selected.category ?? ''} onChange={(e) => edit({ category: e.target.value })} aria-label="Category">
+                  <option value="">No category</option>
+                  {categories.list.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+                <label className={`pb-note-day ${selected.day ? 'is-set' : ''}`}>
+                  <span>{selected.day ? 'Linked to' : 'Link to a day'}</span>
+                  <input type="date" value={selected.day ?? ''} onChange={(e) => edit({ day: e.target.value })} aria-label="Day in the Planner" />
+                </label>
+                {selected.day && (
+                  <button type="button" className="pb-link" onClick={() => actions.openDay(selected.day)} data-testid="note-day-link">
+                    Open in the calendar
+                  </button>
+                )}
+                <div className="pb-note-tools" data-testid="note-meta">
+                  <button
+                    type="button"
+                    className={`pb-btn is-small ${selected.pinned ? 'is-on' : ''}`}
+                    aria-pressed={selected.pinned}
+                    aria-label={selected.pinned ? 'Unpin' : 'Pin to top'}
+                    onClick={() => edit({ pinned: !selected.pinned })}
+                  >
+                    <PinMark size={13} /> {selected.pinned ? 'Pinned' : 'Pin'}
+                  </button>
+                  {hasTask(selected) ? (
+                    <button type="button" className="pb-btn is-small" onClick={() => actions.openTask(selected.taskId)}>
+                      Open task
+                    </button>
+                  ) : (
+                    <button type="button" className="pb-btn is-small" onClick={() => actions.makeTask(selected)} disabled={isEmpty(selected)}>
+                      Make a task
+                    </button>
+                  )}
+                  <button type="button" className="pb-btn is-small is-icon" onClick={() => setToDelete(selected)} aria-label="Delete" title="Delete this note">
+                    <TrashIcon size={15} />
+                  </button>
+                </div>
+              </div>
+              <input
+                ref={titleRef}
+                className="pb-note-title-input"
+                value={selected.title}
+                onChange={(e) => edit({ title: e.target.value })}
+                placeholder="Title"
+                aria-label="Note title"
+              />
+              <textarea className="pb-note-body" value={selected.body} onChange={(e) => edit({ body: e.target.value })} placeholder="Write anything…" aria-label="Note text" />
+              <p className="pb-note-foot">Plain text · saves as you type · edited {timeAgo(selected.updatedAt, now)}</p>
+            </article>
+          ) : (
+            <section className="pb-card pb-note-page is-empty" aria-label="No note open">
+              <NoteIcon size={28} />
+              <p>{notes.length === 0 ? 'Jot down anything: ideas, lists, things to remember.' : 'Pick a note on the left, or start a new one.'}</p>
+              <button type="button" className="pb-btn is-primary" onClick={newNote}>
+                New note
+              </button>
+            </section>
+          )}
+        </div>
+        {confirm}
+      </div>
+    )
+  }
+
+  // ---------------------------------------------------------------- Phone (unchanged)
   const list = (
     <section className="dash-card notes-list-card" aria-label="All notes">
       <div className="notes-search-row">
@@ -117,17 +317,14 @@ export function NotesView({ notes, now, taskIds, initialId, actions, focusTitle:
           <SearchIcon size={15} />
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search notes" aria-label="Search notes" />
         </label>
-        {narrow && (
-          <select className="notes-cat-select" value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Show category">
-            {[{ id: 'all', label: 'All' }, ...categories.list.filter((c) => counts[c.id] || category === c.id)].map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.label} ({counts[c.id] ?? 0})
-              </option>
-            ))}
-          </select>
-        )}
+        <select className="notes-cat-select" value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Show category">
+          {shownCats.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.label} ({counts[c.id] ?? 0})
+            </option>
+          ))}
+        </select>
       </div>
-      {!narrow && notes.length > 0 && chips}
       {shown.length === 0 ? (
         <p className="notes-empty-list">
           {notes.length === 0 ? 'No notes yet.' : query.trim() ? 'No notes match.' : 'No notes in this category.'}
@@ -172,11 +369,9 @@ export function NotesView({ notes, now, taskIds, initialId, actions, focusTitle:
 
   const page = selected ? (
     <article className="dash-card note-page" aria-label={`Note: ${noteTitle(selected)}`} data-testid="note-page">
-      {narrow && (
-        <button type="button" className="button button-ghost button-small note-back" onClick={() => select(null)}>
-          <span aria-hidden="true">‹</span> All notes
-        </button>
-      )}
+      <button type="button" className="button button-ghost button-small note-back" onClick={() => select(null)}>
+        <span aria-hidden="true">‹</span> All notes
+      </button>
       <p className="note-page-meta" data-testid="note-meta">
         {selected.pinned && (
           <span className="note-pinned-tag">
@@ -206,16 +401,11 @@ export function NotesView({ notes, now, taskIds, initialId, actions, focusTitle:
           </select>
         </label>
         <label className="note-field">
-          <span>{narrow ? 'Day in the Planner' : 'Planner day'}</span>
+          <span>Day in the Planner</span>
           <input type="date" value={selected.day ?? ''} onChange={(e) => edit({ day: e.target.value })} aria-label="Day in the Planner" />
         </label>
-        {!narrow && selected.day && (
-          <button type="button" className="note-day-chip" onClick={() => actions.openDay(selected.day)} data-testid="note-day-link">
-            Open in the Planner
-          </button>
-        )}
       </div>
-      {narrow && selected.day && (
+      {selected.day && (
         <p className="note-day-line">
           <button type="button" className="note-day-chip" onClick={() => actions.openDay(selected.day)} data-testid="note-day-link">
             <span aria-hidden="true">📅</span> On {dayText(selected.day, today)} in the Planner
@@ -259,38 +449,20 @@ export function NotesView({ notes, now, taskIds, initialId, actions, focusTitle:
 
   return (
     <div className="view notes-view is-wide">
-      <header className={narrow ? 'view-header' : 'nw-head'}>
+      <header className="view-header">
         <div>
-          <p className={narrow ? 'eyebrow' : 'nw-eyebrow'}>Planner</p>
+          <p className="eyebrow">Planner</p>
           <h1>Notes</h1>
-          <p className={narrow ? 'subtitle' : 'nw-updated'} data-testid="notes-subtitle">
-            {notes.length === 0
-              ? 'A place to jot things down.'
-              : `${notes.length} ${notes.length === 1 ? 'note' : 'notes'}${pinnedCount ? ` · ${pinnedCount} pinned` : ''}`}
+          <p className="subtitle" data-testid="notes-subtitle">
+            {subtitle}
           </p>
         </div>
         <button type="button" className="button button-primary" onClick={newNote}>
           <PlusIcon size={15} /> New note
         </button>
       </header>
-      {narrow ? (selected ? page : list) : (
-        <div className="notes-layout nt-desk">
-          {list}
-          {page}
-        </div>
-      )}
-      {toDelete && (
-        <ConfirmDialog
-          title="Delete this note?"
-          message={`“${noteTitle(toDelete)}” will be deleted. This can't be undone.`}
-          onConfirm={() => {
-            actions.remove(toDelete.id)
-            setSelectedId(null)
-            setToDelete(null)
-          }}
-          onCancel={() => setToDelete(null)}
-        />
-      )}
+      {selected ? page : list}
+      {confirm}
     </div>
   )
 }

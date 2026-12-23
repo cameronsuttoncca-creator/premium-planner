@@ -1,10 +1,10 @@
 // Phone only: the bar of tabs along the bottom of the screen, and the slim bar at the top.
-// (On a computer these are hidden and the navy top bar is used instead.)
+// (On a computer these are hidden and the sidebar is used instead.)
 
-import { CloseIcon, DollarIcon, HeartIcon, HomeIcon, PlusIcon, SearchIcon, StudyIcon, SunIcon } from './Icons'
+import { CloseIcon, DollarIcon, HeartIcon, HomeIcon, PlusIcon, SearchIcon, SunIcon } from './Icons'
 import { hubOf, HUB_TITLES } from '../lib/phoneHubs'
 
-// Step 92 (design NV1), Step 153 (design D186): Home · Wealth · Planner · Life · Learning.
+// Step 92 (design NV1), Step 153 (design D186): Home · Wealth · Planner · Life.
 // Each section tab opens its hub; tapping it again while on one of its pages goes back to the hub.
 // Search is the magnifying glass in the top bar.
 const TABS = [
@@ -12,7 +12,6 @@ const TABS = [
   { id: 'hub:money', label: 'Wealth', Icon: DollarIcon, hub: 'money' },
   { id: 'hub:planner', label: 'Planner', Icon: SunIcon, hub: 'planner' },
   { id: 'hub:life', label: 'Life', Icon: HeartIcon, hub: 'life' },
-  { id: 'learning', label: 'Learning', Icon: StudyIcon },
 ]
 
 export function TabBar({ view, counts, searching, onSelect }) {
@@ -21,7 +20,7 @@ export function TabBar({ view, counts, searching, onSelect }) {
     <nav className="tab-bar" aria-label="Tabs">
       {TABS.map((tab) => {
         const { id, label, Icon } = tab
-        const active = !searching && (tab.hub ? section === tab.hub && view !== 'learning' : view === id)
+        const active = !searching && (tab.hub ? section === tab.hub : view === id)
         const badge = tab.hub === 'planner' ? counts.today : 0
         return (
           <button
@@ -81,7 +80,7 @@ export function TopBar({ view, searching, query, onQueryChange, onCancel, onNew,
       </header>
     )
   // Home shows the app's name; a hub shows its title; a page shows "‹ Money" to go back to its hub.
-  const section = view === 'learning' ? null : hubOf(view)
+  const section = hubOf(view)
   const onHub = view?.startsWith('hub:')
   return (
     <header className="top-bar">

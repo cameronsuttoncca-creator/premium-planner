@@ -1,15 +1,14 @@
 // Step 135 (E2, design LT2 + spine): the Life timeline inside Year in review. One list of the
-// moments in your life the app knows about — trips, books, exams, finished projects, bucket list
+// moments in your life the app knows about — trips, books, finished projects, bucket list
 // goals, milestone dates and net worth milestones — plus moments you add yourself:
 // data.moments = [{ id, date, title, kind, note, createdAt, updatedAt }].
 import { isValidDateKey, toDateKey } from './dates'
 import { makeId } from './tasks'
-import { resultScore } from './exams'
 import { formatMoney } from './money'
 
 export const TIMELINE_GROUPS = [
   { id: 'travel', label: 'Travel' },
-  { id: 'learning', label: 'Books & learning' },
+  { id: 'books', label: 'Books' },
   { id: 'money', label: 'Money' },
   { id: 'goals', label: 'Goals' },
   { id: 'moments', label: 'Your moments' },
@@ -17,7 +16,6 @@ export const TIMELINE_GROUPS = [
 
 export const MOMENT_KINDS = ['Life event', 'Home', 'Work', 'Health', 'Family', 'Other']
 
-const PASS = 70
 const NET_WORTH_MARKS = [1000, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000]
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const low = (s) => (typeof s === 'string' ? s.trim().toLowerCase() : '')
@@ -82,19 +80,11 @@ export function lifeTimeline(data, today) {
     add({ id: `exp:${e.id}`, date: e.date, group: 'travel', icon: 'star', title: e.name, detail: ['Favourite experience', e.city || e.country].filter(Boolean).join(' · '), view: 'travel' })
   }
 
-  // Books & learning: books finished, and the first pass of each exam.
+  // Books finished.
   for (const b of data.books?.items ?? []) {
     if (b.status !== 'finished' || !isValidDateKey(b.finishedOn)) continue
-    add({ id: `book:${b.id}`, date: b.finishedOn, group: 'learning', icon: 'book', title: `Finished ${b.title}`, detail: `Book${b.author ? ` by ${b.author}` : ''}${stars(b.rating)}`, view: 'books' })
+    add({ id: `book:${b.id}`, date: b.finishedOn, group: 'books', icon: 'book', title: `Finished ${b.title}`, detail: `Book${b.author ? ` by ${b.author}` : ''}${stars(b.rating)}`, view: 'books' })
   }
-  const passed = new Map()
-  for (const r of data.learning?.results ?? []) {
-    const score = resultScore(r)
-    if (score < PASS || !isValidDateKey(r.date)) continue
-    const cur = passed.get(r.name)
-    if (!cur || r.date < cur.date) passed.set(r.name, { ...r, score })
-  }
-  for (const r of passed.values()) add({ id: `exam:${r.id}`, date: r.date, group: 'learning', icon: 'check', title: `Passed ${r.name}`, detail: `Exam · ${r.score}%`, view: 'learning' })
 
   // Money: net worth passing round numbers and becoming debt-free, from your balance check-ins.
   const hist = (data.budget?.netWorth?.history ?? [])
@@ -133,7 +123,7 @@ export function lifeTimeline(data, today) {
   return out.sort((a, b) => sortKey(b.date).localeCompare(sortKey(a.date)) || a.title.localeCompare(b.title))
 }
 
-/** Counts per group, for the filter chips: { all, travel, learning, money, goals, moments }. */
+/** Counts per group, for the filter chips: { all, travel, books, money, goals, moments }. */
 export function timelineCounts(events) {
   const c = { all: events.length }
   for (const g of TIMELINE_GROUPS) c[g.id] = events.filter((e) => e.group === g.id).length
@@ -158,7 +148,6 @@ export function timelineYears(events) {
       const summary = [
         n(count((e) => e.group === 'travel' && e.icon === 'trip'), 'trip', 'trips'),
         n(count((e) => e.id.startsWith('book:')), 'book', 'books'),
-        n(count((e) => e.id.startsWith('exam:')), 'exam passed', 'exams passed'),
         n(count((e) => e.group === 'money'), 'money milestone', 'money milestones'),
         n(count((e) => e.group === 'goals'), 'goal', 'goals'),
         n(count((e) => e.group === 'moments'), 'moment of yours', 'moments of yours'),
