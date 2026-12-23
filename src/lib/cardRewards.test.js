@@ -31,7 +31,11 @@ describe('which card (Step 100)', () => {
   it('applies a rotating card\'s 5% only in the quarter it was set for', () => {
     const saved = setRotating(empty, 'Discover it', '2026-Q4', ['gas', 'online', 'nonsense'])
     expect(saved.cards['discover it'].byQuarter['2026-Q4']).toEqual(['gas', 'online'])
-    const now = cardInfo('Discover it', saved, TODAY)
+    // Step 194: until it's activated it pays the base rate, and the guide says so.
+    expect(cardInfo('Discover it', saved, TODAY).rates.gas).toBe(1)
+    const gas = bestByCategory(['Active Cash', 'Discover it'], saved, TODAY).find((c) => c.id === 'gas')
+    expect([gas.best.card, gas.waiting]).toEqual(['Active Cash', ['Discover it']])
+    const now = cardInfo('Discover it', setActivated(saved, 'Discover it', '2026-Q4', true), TODAY)
     expect(now.rotatingSet).toBe(true)
     expect(now.rates.gas).toBe(5)
     expect(now.notes.gas).toMatch(/activate/)
@@ -96,7 +100,7 @@ describe('rewards earned and limits (Step 128)', () => {
   })
 
   it('works out each card with its rate on the day, the 5% in its quarter and the $1,500 limit', () => {
-    let s = setRotating(normalizeCardRewards(null), 'Freedom Flex', '2026-Q4', ['online'])
+    const s = setActivated(setRotating(normalizeCardRewards(null), 'Freedom Flex', '2026-Q4', ['online']), 'Freedom Flex', '2026-Q4', true)
     const names = ['Freedom Flex', 'Active Cash']
     const txs = [
       tx('2026-10-05', -1000, 'Amazon', 'Freedom Flex'), // 5% → $50

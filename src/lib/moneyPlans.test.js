@@ -145,7 +145,7 @@ describe('money plans (Step 104)', () => {
   it('says when payments never cover the interest', () => {
     const order = [{ a: { balance: 10000 }, d: { apr: 30 }, pay: 50 }]
     expect(simulatePayoff(order, '2026-12')).toBeNull()
-    expect(simulatePayoff([{ a: { balance: 100 }, d: { apr: 0 }, pay: 50 }], '2026-12')).toEqual({ months: 2, payoff: [2], interest: [0] })
+    expect(simulatePayoff([{ a: { balance: 100 }, d: { apr: 0 }, pay: 50 }], '2026-12')).toEqual({ months: 2, payoff: [2], interest: [0], totals: [100, 50] })
   })
 
   it('lists holdings under investment accounts and picks the card of the month from the rotation', () => {

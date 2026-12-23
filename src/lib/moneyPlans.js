@@ -291,21 +291,15 @@ export function setDebtDetails(budget, accountId, fields, today) {
   return withPlans(budget, { ...plans, debt: { ...plans.debt, details: { ...plans.debt.details, [accountId]: { ...plans.debt.details[accountId], ...fields } } } })
 }
 
-/**
- * Each loan account's balance follows the debts it stands for (e.g. the Nelnet groups add up to
- * "Nelnet Student Loans"). Step 180: a lender can hold several accounts (an auto loan and a mortgage),
- * so then each debt goes to the one account whose name fits it best. If that isn't clear, those
- * accounts keep the balances you gave them.
- */
-function syncLoanAccounts(budget, loans) {
-  if (!budget.accounts?.list) return budget
-  const accounts = budget.accounts.list.filter((a) => !a.closed && a.group === 'loans')
-  const sums = new Map()
+/** Which debts each loan account stands for: Map(account → its debts). Unclear accounts are left out. */
+function debtsByAccount(budget, loans) {
+  const accounts = (budget.accounts?.list ?? []).filter((a) => !a.closed && a.group === 'loans')
+  const out = new Map()
   const unclear = new Set()
   for (const l of loans) {
-    if (!l.lender) continue
     const lender = lower(l.lender)
-    const fits = accounts.filter((a) => lower(a.name).includes(lender) || lower(a.institution) === lender)
+    let fits = lender ? accounts.filter((a) => lower(a.name).includes(lender) || lower(a.institution) === lender) : []
+    if (!fits.length) fits = accounts.filter((a) => lower(a.name) === lower(l.name))
     if (!fits.length) continue
     let mine = fits[0]
     if (fits.length > 1) {
@@ -318,10 +312,40 @@ function syncLoanAccounts(budget, loans) {
       }
       mine = scored[0].a
     }
-    sums.set(mine, (sums.get(mine) ?? 0) + l.balance)
+    out.set(mine, [...(out.get(mine) ?? []), l])
   }
+  for (const a of unclear) out.delete(a)
+  return out
+}
+
+/**
+ * Step 194: the other way round. After a check-in or an edit, the debt an account stands for gets the
+ * account's new balance, so the payoff plan uses it too. `ids` are the accounts you gave a balance.
+ * When several debts share one account there's no telling which was paid, so those stay as they are.
+ */
+export function loansFollowAccounts(budget, ids, today) {
+  if (!budget.accounts?.list) return budget
+  const plans = seedMoneyPlans(budget, today)
+  const next = new Map()
+  for (const [a, mine] of debtsByAccount(budget, plans.debt.loans)) {
+    const owed = cents(Math.abs(a.balance ?? 0))
+    if (ids.includes(a.id) && mine.length === 1 && cents(mine[0].balance) !== owed) next.set(mine[0].id, owed)
+  }
+  if (!next.size) return budget
+  return withPlans(budget, { ...plans, debt: { ...plans.debt, loans: plans.debt.loans.map((l) => (next.has(l.id) ? { ...l, balance: next.get(l.id) } : l)) } })
+}
+
+/**
+ * Each loan account's balance follows the debts it stands for (e.g. the Nelnet groups add up to
+ * "Nelnet Student Loans"). Step 180: a lender can hold several accounts (an auto loan and a mortgage),
+ * so then each debt goes to the one account whose name fits it best. If that isn't clear, those
+ * accounts keep the balances you gave them.
+ */
+function syncLoanAccounts(budget, loans) {
+  if (!budget.accounts?.list) return budget
+  const sums = new Map([...debtsByAccount(budget, loans)].map(([a, mine]) => [a, mine.reduce((n, l) => n + l.balance, 0)]))
   const list = budget.accounts.list.map((a) => {
-    if (!sums.has(a) || unclear.has(a)) return a
+    if (!sums.has(a)) return a
     const total = cents(sums.get(a))
     return { ...a, balance: (a.balance ?? 0) < 0 ? -total : total }
   })
@@ -485,9 +509,11 @@ export function simulatePayoff(order, start, maxMonths = 600) {
   let pool = order.reduce((s, x, k) => s + (x.pay - mins[k]), 0)
   if (!(order.reduce((s, x) => s + x.pay, 0) > 0)) return null
   let first = null
+  const totals = [] // still owed at the start of each month (the chart)
   for (let i = 0; i < maxMonths; i++) {
     const total = left.reduce((a, b) => a + b, 0)
-    if (total < 0.005) return { months: i, payoff: done, interest: interest.map(cents) }
+    if (total < 0.005) return { months: i, payoff: done, interest: interest.map(cents), totals }
+    totals.push(cents(total))
     if (i === 0) first = total
     if (i === 12 && total >= first) return null
     const month = addMonths(start, i)
@@ -581,6 +607,16 @@ export function debtFrom(budget, plans, today) {
     },
     debts,
     milestones: payoffMilestones(order, run, start),
+    // Step 194: the chart is drawn from the same month-by-month plan as the figures above it.
+    curve:
+      run && order.length
+        ? {
+            months: run.totals.map((total, i) => ({ label: monthText(addMonths(start, i)), total })),
+            paidOff: order
+              .map((x, k) => ({ name: x.a.name, month: run.payoff[k] - 1, label: monthText(addMonths(start, run.payoff[k] - 1)) }))
+              .sort((p, q) => p.month - q.month),
+          }
+        : null,
     left: left.map((a) => ({ id: a.id, name: a.name })),
     missing,
     noPlan: order.length > 0 && !run,

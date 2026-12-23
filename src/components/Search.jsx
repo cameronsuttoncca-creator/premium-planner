@@ -60,7 +60,7 @@ export function SearchView({
                   ]
                     .filter(Boolean)
                     .join(", ")}.`
-              : "Type in the search box to search everything: tasks, notes, bills, important dates, transactions, money goals, habits, routines, trips, places, your bucket list, books and recipes."}
+              : "Type in the search box to search everything: tasks, notes, bills, important dates, transactions, money goals, projects, habits, routines, trips and their plans, places, your bucket list, books, recipes, groceries and health notes."}
           </p>
         </div>
       </header>

@@ -225,13 +225,17 @@ export function appAnnual(budget, year, today) {
     const key = `${year}-${String(i + 1).padStart(2, '0')}`
     const si = sheetCell('total income', m)
     const ss = sheetCell('total spending', m)
-    if (copyMonth && key < copyMonth && si != null && ss != null) {
+    // Step 194: once you've added something to a month whose spreadsheet rows are here too, those rows
+    // are the fuller record (and what the month's own report uses).
+    const rows = inMonth(budget.transactions, key)
+    const added = rows.some((t) => t.origin === 'sheet') && rows.some((t) => t.origin !== 'sheet' && t.type !== 'transfer')
+    if (copyMonth && key < copyMonth && si != null && ss != null && !added) {
       income.push(si)
       spending.push(ss)
       copied.push(m)
       return
     }
-    if (key > thisMonth || !inMonth(budget.transactions, key).length) {
+    if (key > thisMonth || !rows.length) {
       income.push(null)
       spending.push(null)
       return
@@ -255,8 +259,12 @@ export function appAnnual(budget, year, today) {
     ],
   }
 
-  // This year vs last year, when last year has transactions.
-  const lastYear = budget.transactions.filter((t) => t.date.startsWith(`${year - 1}-`))
+  // This year vs last year, when last year has transactions. Step 194: while the year is
+  // still going, only up to the same day, so part of a year isn't held against a whole one.
+  const running = String(year) === today.slice(0, 4) && today.slice(5) < '12-31'
+  const lastYear = budget.transactions.filter(
+    (t) => t.date.startsWith(`${year - 1}-`) && (!running || t.date.slice(5) <= today.slice(5)),
+  )
   let compare = null
   if (lastYear.length) {
     const pIn = total(lastYear.filter(isIncome))
@@ -294,5 +302,5 @@ export function appAnnual(budget, year, today) {
       }
     : null
 
-  return { year: String(year), months, compare, categories, snapshot: [], copied, app: true }
+  return { year: String(year), months, compare, categories, snapshot: [], copied, app: true, ...(running && compare ? { toDate: true } : {}) }
 }

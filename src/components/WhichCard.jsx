@@ -94,7 +94,13 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
   const coming = nextQuarter(quarter)
   const reminders = rotatingReminders(names, cardRewards, today).filter((r) => r.soon)
   // Step 128 (WC1): what each card earned this year from your transactions, and limits used.
-  const earned = rewardsEarned(budget?.transactions ?? [], names, cardRewards, today)
+  const earned = rewardsEarned(
+    budget?.transactions ?? [],
+    names,
+    cardRewards,
+    today,
+    (budget?.accounts?.list ?? []).filter((a) => a.group !== 'cards').map((a) => a.name),
+  )
   const daysLeft = Math.round((new Date(`${quarterStart(coming)}T12:00:00`) - new Date(`${today}T12:00:00`)) / 86400000)
   const money0 = (n) => formatMoney(n).replace(/\.00$/, '')
   const limitText = (l) => `${money0(l.used)} of ${money0(l.amount)} used this ${l.per}`
@@ -217,7 +223,9 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
   const nextText = (c) => {
     const next = c.ranked.find((r) => r.card !== c.best.card && r.rate > 0)
     const l = limitFor(earned.limits, c.best.card, c.id, infos.find((x) => x.name === c.best.card))
-    const extra = l ? limitText(l) : c.best.note
+    const usual = l ? limitText(l) : c.best.note
+    // Step 194: a 5% category you haven't activated isn't the best card yet, so say what to do.
+    const extra = c.waiting.length && cardRewards.showRotating ? [`${c.waiting[0]} pays 5% once activated`, usual].filter(Boolean).join(' · ') : usual
     return { next, extra }
   }
 

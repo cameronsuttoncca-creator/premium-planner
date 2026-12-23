@@ -178,6 +178,8 @@ export function cardInfo(name, saved, today) {
   const quarter = currentQuarter(today)
   const set = Boolean(cat?.rotating) && Array.isArray(mine.byQuarter[quarter])
   const rotatingNow = set ? mine.byQuarter[quarter] : []
+  // Step 194: a rotating category only pays 5% once you've activated it on the card's app or website.
+  const activated = Boolean(cat?.rotating) && mine.activated.includes(quarter)
   const standard = (id) => cat?.rates[id] ?? cat?.rates.other ?? null
   const rates = {}
   const notes = {}
@@ -185,7 +187,7 @@ export function cardInfo(name, saved, today) {
     const own = mine.rates[id]
     let rate = own ?? standard(id) ?? (id === 'other' ? 1 : (mine.rates.other ?? 1))
     let note = own === undefined ? (cat?.notes?.[id] ?? null) : null
-    if (rotatingNow.includes(id) && rate < ROTATING_RATE) {
+    if (activated && rotatingNow.includes(id) && rate < ROTATING_RATE) {
       rate = ROTATING_RATE
       note = cat.notes?.rotating ?? null
     }
@@ -200,7 +202,9 @@ export function cardInfo(name, saved, today) {
     rotatingSet: set,
     rotatingNow,
     byQuarter: mine.byQuarter,
-    activated: cat?.rotating ? mine.activated.includes(quarter) : false,
+    activated,
+    // Kinds of purchase that would pay 5% if you activated it.
+    waiting: activated ? [] : rotatingNow.filter((id) => rates[id] < ROTATING_RATE),
     rates,
     notes,
     changed: Object.keys(mine.rates).length > 0,
@@ -222,7 +226,8 @@ export function bestByCategory(cardNames, saved, today) {
     const ranked = infos
       .map((info, i) => ({ card: info.name, rate: info.rates[c.id], unit: info.unit, note: info.notes[c.id], i }))
       .sort((a, b) => b.rate - a.rate || a.i - b.i)
-    return { ...c, best: ranked[0] ?? null, ranked }
+    const waiting = infos.filter((i) => i.waiting.includes(c.id) && ROTATING_RATE > (ranked[0]?.rate ?? 0)).map((i) => i.name)
+    return { ...c, best: ranked[0] ?? null, ranked, waiting }
   })
 }
 
@@ -261,31 +266,50 @@ export function setMatching(saved, category, id) {
   return normalizeCardRewards({ ...saved, matching })
 }
 
-/** The card in your list a transaction's account means (same name, or one name inside the other). */
-function cardFor(account, names) {
+/**
+ * The card in your list a transaction's account means: the same name, or the only card whose name is
+ * part of it (or the other way round). Step 194: never one of your other accounts (`others`, like a
+ * savings account at the same bank), and null when two cards fit.
+ */
+function cardFor(account, names, others) {
   const a = key(account)
   if (!a) return null
-  return names.find((n) => key(n) === a) ?? names.find((n) => key(n).includes(a) || a.includes(key(n))) ?? null
+  const exact = names.find((n) => key(n) === a)
+  if (exact) return exact
+  if (others.has(a)) return null
+  const fits = names.filter((n) => key(n).includes(a) || a.includes(key(n)))
+  return fits.length === 1 ? fits[0] : null
 }
 
 const periodOf = (date, per) => (per === 'quarter' ? currentQuarter(date) : date.slice(0, 4))
 
 /**
+ * Which limit a purchase counts toward. Step 194: a card keeps its limit when you type your own rate for
+ * it, as long as the rate is still above the card's everyday one.
+ */
+function capFor(info, cat, type) {
+  if (info.activated && info.rotatingNow.includes(type) && info.rates[type] === ROTATING_RATE) return 'rotating'
+  return cat?.caps?.[type] && info.rates[type] > info.rates.other ? type : null
+}
+
+/**
  * Rewards earned this year from your transactions, worked out card by card with each purchase's
  * rate on its day (the 5% only in its quarter) and spending limits (past a limit, the card's base
- * rate). Money back takes spending down. Returns
+ * rate). Money back takes spending down (Step 194: refunds from a bank file or spreadsheet too, and it
+ * frees up the limit it used). Returns
  * { total, spent, cards: [{ name, spent, earned }], limits: [{ card, label, used, amount, per, category }] }
  * where limits are for the current quarter or year.
  */
-export function rewardsEarned(transactions, names, saved, today) {
+export function rewardsEarned(transactions, names, saved, today, otherAccounts = []) {
+  const others = new Set(otherAccounts.map(key))
   const year = today.slice(0, 4)
   const byCard = new Map(names.map((n) => [n, { name: n, spent: 0, earned: 0 }]))
   const used = new Map() // "card|capKey|period" -> amount
   const list = (transactions ?? [])
-    .filter((t) => t.date?.slice(0, 4) === year && t.date <= today && t.type !== 'transfer' && t.type !== 'income' && (t.amount < 0 || t.back))
+    .filter((t) => t.date?.slice(0, 4) === year && t.date <= today && t.type !== 'transfer' && t.type !== 'income' && t.amount !== 0)
     .sort((a, b) => a.date.localeCompare(b.date))
   for (const t of list) {
-    const name = cardFor(t.account, names)
+    const name = cardFor(t.account, names, others)
     if (!name) continue
     const cat = catalogueFor(name)
     const info = cardInfo(name, saved, t.date)
@@ -293,15 +317,16 @@ export function rewardsEarned(transactions, names, saved, today) {
     const spend = -t.amount // money back is a negative spend
     const row = byCard.get(name)
     row.spent += spend
-    let rate = info.rates[type]
-    const rotatingHere = info.rotatingNow.includes(type)
-    const capKey = rotatingHere ? 'rotating' : cat?.caps?.[type] && info.rates[type] === (cat.rates[type] ?? null) ? type : null
+    const rate = info.rates[type]
+    const capKey = capFor(info, cat, type)
     const cap = capKey ? cat.caps[capKey] : null
-    if (cap && spend > 0) {
+    if (cap) {
       const k = `${name}|${capKey}|${periodOf(t.date, cap.per)}`
       const before = used.get(k) ?? 0
-      const inside = Math.max(0, Math.min(spend, cap.amount - before))
-      used.set(k, before + spend)
+      const after = Math.max(0, before + spend)
+      // The part inside the limit, for a purchase or (as a minus) for a refund.
+      const inside = Math.min(after, cap.amount) - Math.min(before, cap.amount) + Math.min(0, before + spend)
+      used.set(k, after)
       const base = info.rates.other
       row.earned += (inside * rate + (spend - inside) * base) / 100
     } else {
@@ -314,7 +339,7 @@ export function rewardsEarned(transactions, names, saved, today) {
     const info = cardInfo(name, saved, today)
     for (const [capKey, cap] of Object.entries(cat?.caps ?? {})) {
       if (capKey === 'rotating' && !info.rotatingSet) continue
-      if (capKey !== 'rotating' && info.rates[capKey] !== (cat.rates[capKey] ?? null)) continue
+      if (capKey !== 'rotating' && !(info.rates[capKey] > info.rates.other)) continue
       const label = capKey === 'rotating' ? '5%' : `${rateText(info.rates[capKey], info.unit)} ${CATEGORIES.find((c) => c.id === capKey).label.toLowerCase()}`
       limits.push({ card: name, key: capKey, label, used: Math.round(used.get(`${name}|${capKey}|${periodOf(today, cap.per)}`) ?? 0), amount: cap.amount, per: cap.per })
     }
@@ -327,6 +352,6 @@ export function rewardsEarned(transactions, names, saved, today) {
 
 /** The limit (if any) that applies to a card's rate for a kind of purchase today. */
 export function limitFor(limits, card, typeId, info) {
-  const k = info?.rotatingNow?.includes(typeId) ? 'rotating' : typeId
+  const k = info?.activated && info.rotatingNow.includes(typeId) ? 'rotating' : typeId
   return limits.find((l) => l.card === card && l.key === k) ?? null
 }

@@ -7,10 +7,9 @@ import { shortDate } from './learningFormat'
 import { subjectOf, topicOf, categoryOf, topicCode } from '../lib/learning'
 import {
   GRADES, GRADE_LABELS, CARD_TYPE_LABELS, NEW_PER_DAY, queue, decks, deckStats, forecast, reviewStreak, reviewedToday, retention,
-  hardestCards, estimateMinutes, schedule, intervalText, gradeCard, clozePieces, cardPrompt, cardProblem, addCards, saveCard,
+  hardestCards, estimateMinutes, schedule, studyDay, intervalText, gradeCard, clozePieces, cardPrompt, cardProblem, addCards, saveCard,
   removeCard, setSuspended, resetCard, suggestionsFromNotes, parseDeckText, logReviewTime, CARD_TYPES, DIAGRAM_PROMPT, PICTURE_PROMPT,
 } from '../lib/flashcards'
-import { todayKey } from '../lib/dates'
 import { addImage, imageOf } from '../lib/cardImages'
 import { PicturePicker, PicturePreview, DiagramEditor, DiagramTools, BoxNames, CardPicture, ZoomView } from './LearningPictures'
 import { useBoxHistory } from '../hooks/useBoxHistory'
@@ -196,7 +195,7 @@ export function CardsPage({ l, now, narrow, tab, setTab, openDesk, startReview, 
                             </span>
                           </td>
                           <td className="r lc-n">{d.retention == null ? '—' : `${d.retention}%`}</td>
-                          <td className="r lc-n lc-fa">{d.next ? (d.next <= todayKey(now) ? 'today' : shortDate(d.next)) : '—'}</td>
+                          <td className="r lc-n lc-fa">{d.next ? (d.next <= studyDay(now) ? 'today' : shortDate(d.next)) : '—'}</td>
                           <td className="r">
                             <button type="button" className="lc-btn lc-btn-q" disabled={!q} onClick={() => startReview({ subjectId: d.subjectId, topicId: d.topicId })} aria-label={`Review ${d.name}`}>
                               Review
@@ -562,7 +561,7 @@ export function ReviewSession({ l, deck, now, paused, act, onEnd, setForm }) {
           {GRADES.map((g, i) => (
             <button key={g} type="button" className={`lc-fc-g lc-fc-g-${g}`} onClick={() => grade(g)}>
               <b>{GRADE_LABELS[g]}</b>
-              <span className="lc-n">{intervalText(schedule(card, g).interval)}</span>
+              <span className="lc-n">{intervalText(schedule(card, g, studyDay(now)).interval)}</span>
               <kbd>{i + 1}</kbd>
             </button>
           ))}

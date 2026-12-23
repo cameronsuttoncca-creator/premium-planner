@@ -24,7 +24,11 @@ export const PASS_MARK = 70 // percent
 export const WEAK_BELOW = 80 // topics under this share right count as weak
 
 const str = (v, max = 4000) => (typeof v === 'string' ? v.slice(0, max) : '')
-const num = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v))
+/** A number, also when typed with thousands commas ("1,000"); null when it isn't one. */
+const num = (v) => {
+  const t = typeof v === 'string' && /^\s*[-+]?\d{1,3}(,\d{3})+(\.\d*)?\s*$/.test(v) ? v.replace(/,/g, '') : v
+  return t === '' || t == null || !Number.isFinite(Number(t)) ? null : Number(t)
+}
 const oneOf = (v, list, d) => (list.includes(v) ? v : d)
 const stamp = (now) => (now instanceof Date ? now : new Date(now)).toISOString()
 
@@ -199,7 +203,7 @@ export function responseText(q, response) {
 
 /**
  * Mark an answer: true / false, or null when it needs you to mark it (short answers).
- * Calculations are right within the tolerance (or 1% of the answer when no tolerance is set).
+ * Calculations are right within the tolerance (or 1% of the answer when no tolerance is set, 0.01 when the answer is 0).
  */
 export function autoMark(q, response) {
   if (response == null || response === '') return false
@@ -208,7 +212,7 @@ export function autoMark(q, response) {
   if (q.type === 'calc') {
     const v = num(response)
     if (v == null || q.answer == null) return false
-    const tol = q.tolerance ?? Math.abs(q.answer) * 0.01
+    const tol = q.tolerance ?? (q.answer === 0 ? 0.01 : Math.abs(q.answer) * 0.01)
     return Math.abs(v - q.answer) <= tol + 1e-9
   }
   return null
@@ -251,8 +255,12 @@ export function weakestTopics(l, n = 5) {
     .slice(0, n)
 }
 
+/** A result as a whole percent. Step 194: 16 of 23 (69.6%) is under the pass mark, so it isn't rounded up to it. */
 export function resultScore(r) {
-  return r.items.length ? Math.round((r.items.filter((i) => i.correct).length / r.items.length) * 100) : 0
+  if (!r.items.length) return 0
+  const exact = (r.items.filter((i) => i.correct).length / r.items.length) * 100
+  const p = Math.round(exact)
+  return p >= PASS_MARK && exact < PASS_MARK ? PASS_MARK - 1 : p
 }
 
 /** The last result with the same name before this one. */

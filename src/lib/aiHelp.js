@@ -263,6 +263,9 @@ export function extractJson(text) {
   const tries = [...fences];
   const a = s.indexOf("{");
   const b = s.lastIndexOf("}");
+  // Step 194: a plain list, [ { … }, { … } ], without the usual wrapper.
+  const [c, d] = [s.indexOf("["), s.lastIndexOf("]")];
+  if (c >= 0 && d > c && (a < 0 || c < a)) tries.push(s.slice(c, d + 1));
   if (a >= 0 && b > a) tries.push(s.slice(a, b + 1));
   for (const t of tries) {
     for (const v of [t, t.replace(/[“”]/g, '"').replace(/[‘’]/g, "'")]) {
@@ -328,11 +331,15 @@ function readQuestion(q) {
       .filter(Boolean)
       .slice(0, 8);
     let a = q.answer;
-    if (typeof a === "string" && /^[A-Ha-h]$/.test(a.trim()))
+    // Step 194: the answer's own words first, so "2" among 1, 2, 3, 4 is the choice that says 2.
+    const worded =
+      typeof a === "string"
+        ? choices.findIndex((x) => x.toLowerCase() === a.trim().toLowerCase())
+        : -1;
+    if (worded >= 0) a = worded;
+    else if (typeof a === "string" && /^[A-Ha-h]$/.test(a.trim()))
       a = a.trim().toUpperCase().charCodeAt(0) - 65;
     else if (typeof a === "string" && /^\d+$/.test(a.trim())) a = Number(a);
-    else if (typeof a === "string")
-      a = choices.findIndex((x) => x.toLowerCase() === a.trim().toLowerCase());
     if (
       choices.length < 2 ||
       !Number.isInteger(a) ||

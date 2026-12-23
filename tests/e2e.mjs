@@ -106,6 +106,8 @@ const taskByTitle = (t) => tasks().filter({ hasText: t })
 async function nav(name, pg = page) {
   const label = name === 'Dashboard' ? 'Home' : name
   await pg.locator('.topnav-nav').waitFor() // after a reload the bar may not be drawn yet
+  // Settings is always on the bar, so wait for it: a quick look can land while a page is still reloading (Step 194).
+  if (label === 'Settings') return pg.locator('.topnav .nav-settings').click()
   const direct = pg.locator('.topnav-nav > .nav-item, .topnav .nav-settings', { hasText: label })
   if (await direct.count()) return direct.first().click()
   const item = pg.locator('.topnav-menu .nav-item', { hasText: label }).first()
@@ -3913,8 +3915,8 @@ await step('Budget: Transactions tab lists the month with account and notes, and
   await page.getByRole('button', { name: 'Back to month' }).waitFor()
   assert.equal(await page.getByRole('button', { name: 'Edit categories' }).count(), 0)
   assert.equal(await rows.count(), 7) // this month only; last month's row isn't here
-  // Money in: 1,200 paycheck + 10 refund; money out: 500 + 130 + 280 + 110 + 60
-  assert.match(await summary(), /7 transactions.*Money in \$1,210\.00.*Money out \$1,080\.00/)
+  // Money in: 1,200 paycheck. Money out: 130 + 280 + 110 + 60, less the 10 refund; the 500 moved isn't either (Step 194).
+  assert.match(await summary(), /7 transactions.*Money in \$1,200\.00.*Money out \$570\.00/)
   assert.match(await rows.first().textContent(), /Vet/) // newest first
   assert.match(await rows.nth(1).textContent(), /Supermarket\s*Weekly shop.*Groceries.*Card.*Expense.*-\$280\.00/)
   const wrap = page.locator('.tx-card')
@@ -3942,7 +3944,7 @@ await step('Budget: Transactions tab lists the month with account and notes, and
   await envelope('Groceries').getByRole('button', { name: 'Groceries' }).click()
   assert.equal(await page.getByLabel('Category', { exact: true }).inputValue(), 'Groceries')
   assert.deepEqual(await rows.locator('.tx-desc').allTextContents(), ['Supermarket', 'Returned item'])
-  assert.match(await summary(), /2 of 7 transactions.*Money in \$10\.00.*Money out \$280\.00/)
+  assert.match(await summary(), /2 of 7 transactions.*Money in \$0\.00.*Money out \$270\.00/)
   // Phone: a compact list that fits the screen.
   await page.setViewportSize({ width: 390, height: 844 })
   try {
@@ -5710,7 +5712,10 @@ await step('Which card? (Step 122): a 5% card keeps a calendar of quarters, swit
     await picker.getByRole('button', { name: /Groceries/ }).click()
     await picker.getByRole('button', { name: /^Save / }).click()
     await picker.waitFor({ state: 'detached' })
-    assert.match(await page.getByTestId('which-row').filter({ hasText: 'Gas' }).textContent(), /Discover it.*5%/)
+    // Step 194: it isn't the best card for gas until you've activated the 5%.
+    assert.match(await page.getByTestId('which-row').filter({ hasText: 'Gas' }).textContent(), /Discover it pays 5% once activated/)
+    await q.getByRole('checkbox').check()
+    await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="which-row"]')].some((r) => /Gas.*Discover it.*5%/.test(r.textContent) && !/once activated/.test(r.textContent)))
     // Step 128 (WC1): next best and the 5% limit on the row, the limit on the quarter card, and what was earned.
     assert.match(await page.getByTestId('which-row').filter({ hasText: 'Gas' }).textContent(), /Next best: .*of \$1,500 used this quarter/)
     assert.match(await q.getByTestId('which-quarter-use').textContent(), /\$[\d,]+ of \$1,500 used this quarter.*days left/)
@@ -5719,6 +5724,7 @@ await step('Which card? (Step 122): a 5% card keeps a calendar of quarters, swit
     const saved = async () => (await page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')))).cardRewards.cards['discover it']
     assert.equal(Object.keys((await saved()).byQuarter).length, 2)
     // Home reminds you to activate it, until you tick Activated.
+    await q.getByRole('checkbox').uncheck()
     await goDashboard()
     const cardNeed = await need(page, 'card')
     assert.match(await cardNeed.textContent(), /Activate Discover it 5%/)
