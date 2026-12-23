@@ -101,19 +101,58 @@ page.on('console', (m) => m.type() === 'error' && !m.location().url.includes('sh
 const tasks = () => page.getByTestId('task')
 const taskByTitle = (t) => tasks().filter({ hasText: t })
 
-// Step 153: pages are reached from the navy top bar. Home and Settings sit on the bar;
-// every other page is in its section's menu (Wealth, Planner or Life), opened first if it's closed.
-async function nav(name, pg = page) {
-  const label = name === 'Dashboard' ? 'Home' : name
-  await pg.locator('.topnav-nav').waitFor() // after a reload the bar may not be drawn yet
-  // Settings is always on the bar, so wait for it: a quick look can land while a page is still reloading (Step 194).
-  if (label === 'Settings') return pg.locator('.topnav .nav-settings').click()
-  const direct = pg.locator('.topnav-nav > .nav-item, .topnav .nav-settings', { hasText: label })
-  if (await direct.count()) return direct.first().click()
-  const item = pg.locator('.topnav-menu .nav-item', { hasText: label }).first()
-  if (!(await item.isVisible())) await item.locator('xpath=ancestor::div[contains(@class,"topnav-section")]').locator('.topnav-link').click()
-  await item.click()
+// Step 196 (Meridian): every page is reached from the sidebar. A page that shares its sidebar entry with
+// others (Bills & income, Net worth, Today, Calendar, Travel) is one more click, on the tabs at the top of the page.
+// The names the steps use are the pages' own names; this says where each one sits now.
+const NAV_ROUTES = {
+  Dashboard: ['Home'],
+  'Wealth overview': ['Overview'],
+  Overview: ['Overview'],
+  Bills: ['Bills & income', 'Bills'],
+  Paychecks: ['Bills & income', 'Paychecks'],
+  'Financial Calendar': ['Bills & income', 'Calendar'],
+  'Net worth & accounts': ['Net worth', 'Accounts'],
+  'Net worth': ['Net worth', 'Accounts'],
+  'Savings & goals': ['Net worth', 'Goals'],
+  Savings: ['Net worth', 'Goals'],
+  Debt: ['Net worth', 'Debt'],
+  Investments: ['Net worth', 'Investments'],
+  'Card Guide': ['Cards'],
+  'Monthly Report': ['Reports'],
+  Today: ['Today', 'To do'],
+  Completed: ['Today', 'Done'],
+  Planner: ['Calendar', 'Calendar'],
+  Upcoming: ['Calendar', 'Agenda'],
+  'Important Dates': ['Calendar', 'Dates'],
+  'Habits & Routines': ['Habits'],
+  Travel: ['Travel', 'Travel'],
+  'Bucket List': ['Travel', 'Someday'],
 }
+async function nav(name, pg = page) {
+  const [side, tab] = NAV_ROUTES[name] ?? [name]
+  await pg.locator('.sidenav-nav').waitFor() // after a reload the sidebar may not be drawn yet
+  if (side === 'Settings') return pg.locator('.sidenav .nav-settings').click()
+  await pg.locator('.sidenav-nav .nav-item:not(.nav-project)').filter({ has: pg.locator('.nav-label', { hasText: new RegExp(`^${side.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) }).first().click()
+  if (tab) await pg.locator('.section-tabs .section-tab').filter({ has: pg.locator('.tab-label', { hasText: new RegExp(`^${tab}$`) }) }).click()
+}
+
+// The colour a design token (a CSS variable in src/meridian.css) stands for right now, the way the browser reports colours.
+const token = (name, pg = page) =>
+  pg.evaluate((n) => {
+    const el = document.createElement('i')
+    el.style.backgroundColor = `var(${n})`
+    document.body.append(el)
+    const c = getComputedStyle(el).backgroundColor
+    el.remove()
+    return c
+  }, name)
+// How light a colour is, 0 (black) to 255 (white).
+const lightness = (rgb) => { const [r, g, b] = rgb.match(/[\d.]+/g).map(Number); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
+// The sidebar entry that is marked as the page you are on (a project's own row is marked too, so those are left out).
+const sideOn = (pg = page) => pg.locator('.sidenav .nav-item.is-active:not(.nav-project) .nav-label')
+// The row of tabs at the top of a page that shares its sidebar entry.
+const pageTabLabels = (pg = page) => pg.locator('.section-tabs .section-tab .tab-label').allTextContents()
+const pageTabOn = (pg = page) => pg.locator('.section-tabs .section-tab.is-active .tab-label')
 
 async function addTask({ title, due, priority, category, notes }) {
   await page.getByRole('button', { name: 'Add task' }).first().click()
@@ -130,23 +169,26 @@ async function addTask({ title, due, priority, category, notes }) {
 
 await page.goto(URL)
 
-await step('App opens on Home with a greeting; the Wealth overview is first under Wealth', async () => {
+await step('App opens on Home with a greeting; the Overview is first under Money', async () => {
   await page.getByRole('heading', { level: 1 }).waitFor()
   // Step 154: the app opens on Home: four rooms (Wealth, Planner, Life, Savings) and the next 7 days.
   assert.match(await page.getByRole('heading', { level: 1 }).textContent(), /^Good (morning|afternoon|evening)\.$/)
-  assert.equal(await page.locator('.topnav-nav > .nav-item.is-active').textContent(), 'Home')
+  assert.equal(await page.locator('.sidenav-nav .nav-item.is-active').textContent(), 'Home')
   assert.equal(await page.getByRole('navigation', { name: 'Main' }).locator('.nav-item').first().textContent(), 'Home')
+  assert.equal(await page.locator('.section-tabs').count(), 0, 'Home has no tabs')
   assert.deepEqual(await page.locator('.hr-room').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label'))), ['Wealth', 'Planner', 'Life', 'Savings'])
   assert.equal(await page.getByTestId('home-day').count(), 7, 'the next 7 days')
   assert.equal(await page.getByTestId('life-hero-line').textContent(), 'No tasks due today')
   assert.equal(await page.getByRole('button', { name: 'Edit Dashboard' }).count(), 0, 'every panel shows on a computer')
   await page.screenshot({ path: `${OUT}/01-empty-dashboard.png` })
-  // Step 155: the Wealth overview (OV1), first under Wealth, with the date in its eyebrow line.
+  // Step 155: the Wealth overview (OV1), first under Money in the sidebar, with the date in its eyebrow line.
   await nav('Wealth overview')
   assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Where you stand')
   assert.match(await page.locator('.wo-eyebrow').textContent(), /^Wealth · Overview · \w+day, \w+ \d+$/)
-  assert.equal(await page.locator('[role=group][aria-label="Wealth"]').locator('.nav-item').first().textContent(), 'Wealth overview')
+  assert.equal(await page.locator('[role=group][aria-label="Money"]').locator('.nav-item').first().textContent(), 'Overview')
+  assert.equal(await sideOn().textContent(), 'Overview')
   await nav('Today')
+  assert.deepEqual(await pageTabLabels(), ['To do', 'Done'], 'Today and Completed share one sidebar entry')
   await page.screenshot({ path: `${OUT}/01-empty-today.png` })
 })
 
@@ -705,18 +747,22 @@ await step('Clean up Critical/status test task', async () => {
 })
 
 const projectNav = (name) => page.locator('nav[aria-label="Projects"]').locator('.nav-item', { hasText: name })
-// Step 153: projects live in the Planner menu, so open it before clicking one.
-const openPlannerMenu = async () => { if (!(await page.locator('.topnav-menu.is-open [aria-label="Projects"]').count())) await page.locator('.topnav-link', { hasText: 'Planner' }).click() }
+// Step 196: the sidebar lists the projects under Projects, while you are on Projects or a project's page.
+const openPlannerMenu = async () => { if (!(await page.locator('nav[aria-label="Projects"]').count())) await goTo('Projects') }
 
 await step('Projects: the two starter projects are in the sidebar', async () => {
   await goTo('Today')
+  assert.equal(await page.locator('nav[aria-label="Projects"]').count(), 0, 'the list of projects is not in the sidebar on other pages')
+  await goTo('Projects')
   assert.equal(await projectNav('Air Force Preparation').count(), 1)
   assert.equal(await projectNav('Personal Finances').count(), 1)
+  assert.ok(await projectNav('Personal Finances').isVisible(), 'in view without opening anything')
+  await page.locator('.sidenav').getByRole('button', { name: 'New project' }).waitFor()
 })
 
 await step('Projects: create a project (name required, no duplicates)', async () => {
   await openPlannerMenu()
-  await page.getByRole('button', { name: 'New project' }).click()
+  await page.locator('.sidenav').getByRole('button', { name: 'New project' }).click()
   await page.getByRole('button', { name: 'Create project' }).click()
   await page.getByText('Please give the project a name.').waitFor()
   await page.getByPlaceholder('e.g. Air Force Enlistment').fill('personal finances')
@@ -798,19 +844,19 @@ await step('Projects: mark complete hides it; "Show completed projects" reveals 
 await step('Projects (Step 177): one page lists every project, opens one, dates a task, and folds finished ones', async () => {
   await goTo('Projects')
   assert.equal(await page.getByTestId('projects-headline').textContent(), '3 projects on the go')
-  assert.match(await page.locator('.section-tab.is-active').textContent(), /^Projects$/)
+  assert.equal(await sideOn().textContent(), 'Projects')
   const rows = page.getByTestId('project-row')
   assert.equal(await rows.count(), 3)
   assert.match(await rows.first().textContent(), /Garage cleanup.*1 of 1 done.*All done.*30 days left/, 'the one with a target date is first')
   assert.match(await rows.filter({ hasText: 'Air Force Preparation' }).textContent(), /0 of 1 done.*Run 2 miles.*no target/)
   await page.screenshot({ path: `${OUT}/177-projects.png` })
-  // The next task opens its form; the project name opens the project, still under the Projects tab.
+  // The next task opens its form; the project name opens the project, still under Projects in the sidebar.
   await rows.filter({ hasText: 'Air Force Preparation' }).locator('.pj-next').click()
   await page.getByRole('dialog').waitFor()
   await page.keyboard.press('Escape')
   await rows.first().locator('.pj-name').click()
   await page.getByRole('heading', { level: 1, name: 'Garage cleanup' }).waitFor()
-  assert.match(await page.locator('.section-tab.is-active').textContent(), /^Projects$/)
+  assert.equal(await sideOn().textContent(), 'Projects')
   assert.match(await page.getByTestId('project-others').textContent(), /Air Force Preparation0 of 1.*Personal Finances/)
   // A task with no date gets one right in the list, and can be taken off again by undoing it.
   await page.getByRole('button', { name: /Show 1 finished task/ }).click()
@@ -919,31 +965,40 @@ const faintWords = () => {
 await step('Settings: Look switches between Navy & gold and Midnight Gold, and is remembered', async () => {
   const look = () => page.evaluate(() => document.documentElement.dataset.look)
   const pageColour = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
-  const sideColour = () => page.evaluate(() => getComputedStyle(document.querySelector('.topnav')).backgroundColor)
-  assert.equal(await look(), 'wealth', 'Navy & gold is the default')
-  assert.equal(await pageColour(), 'rgb(247, 243, 234)', 'cream page')
-  assert.equal(await sideColour(), 'rgb(20, 33, 61)', 'navy top bar')
-  assert.match(await page.evaluate(() => getComputedStyle(document.querySelector('.today-view h1')).fontFamily), /Cormorant Garamond/, 'serif page title (Cormorant Garamond)')
+  const sideColour = () => page.evaluate(() => getComputedStyle(document.querySelector('.sidenav')).backgroundColor)
+  // Step 196 (Meridian): the light look is a cool light page beside a navy sidebar; the colours come from the design tokens.
+  assert.equal(await look(), 'wealth', 'the light look is the default')
+  const lightPage = await pageColour()
+  const lightSide = await sideColour()
+  assert.equal(lightPage, await token('--bg'), 'the page is the --bg colour')
+  assert.equal(lightSide, await token('--side-bg'), 'the sidebar is the --side-bg colour')
+  assert.ok(lightness(lightSide) < 40 && Number(lightSide.match(/\d+/g)[2]) > Number(lightSide.match(/\d+/g)[0]), `a navy sidebar, got ${lightSide}`)
+  assert.match(await page.evaluate(() => getComputedStyle(document.querySelector('.today-view h1')).fontFamily), /^"?Geist Variable/, 'page title in Geist')
   await openSettings('You')
   const card = page.getByTestId('look-card')
   assert.equal(await card.getByRole('radio', { name: /Navy & gold/ }).isChecked(), true)
   await page.screenshot({ path: `${OUT}/101-look-wealth.png` })
   await card.getByText('Midnight Gold (dark)').click()
   assert.equal(await look(), 'navy')
-  assert.equal(await pageColour(), 'rgb(12, 20, 36)', 'midnight page')
+  const darkPage = await pageColour()
+  assert.equal(darkPage, await token('--bg'), 'the page is still the --bg colour')
+  assert.equal(await sideColour(), await token('--side-bg'))
+  assert.ok(lightness(await sideColour()) < lightness(lightSide), 'the sidebar goes darker too')
+  assert.ok(lightness(darkPage) < 40 && lightness(lightPage) > 215, `a midnight page (${darkPage}) and a light one (${lightPage})`)
   await reloadToToday()
   assert.equal(await look(), 'navy', 'remembered after reopening')
   const saved = await page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).settings.look)
   assert.equal(saved, 'navy', 'saved with your data')
   // Step 176: on every main page, words stand out from what is behind them in the dark look.
-  for (const name of ['Home', 'Today', 'Upcoming', 'Planner', 'Projects', 'Habits', 'Notes', 'Budget', 'Transactions', 'Bills', 'Paychecks', 'Net worth', 'Savings', 'Debt', 'Card Guide', 'Calendar', 'Report', 'Travel', 'Bucket List', 'Books', 'Recipes', 'Health', 'Year in review']) {
+  for (const name of ['Home', 'Today', 'Upcoming', 'Planner', 'Projects', 'Habits', 'Notes', 'Budget', 'Transactions', 'Bills', 'Paychecks', 'Net worth', 'Savings', 'Debt', 'Card Guide', 'Financial Calendar', 'Monthly Report', 'Travel', 'Bucket List', 'Books', 'Recipes', 'Health', 'Year in review']) {
     await goTo(name)
     assert.deepEqual(await page.evaluate(faintWords), [], `faint words on ${name}`)
   }
   await openSettings('You')
   await page.getByTestId('look-card').getByText('Navy & gold').click()
   assert.equal(await look(), 'wealth')
-  assert.equal(await pageColour(), 'rgb(247, 243, 234)')
+  assert.equal(await pageColour(), lightPage)
+  assert.equal(await sideColour(), lightSide)
   await nav('Today')
 })
 
@@ -1022,7 +1077,9 @@ await step('Upgrade: data saved by the old version gets projects automatically',
   await reloadToToday()
   assert.match(await taskByTitle('Log music streaming payment').textContent(), /Personal Finances/)
   assert.doesNotMatch(await taskByTitle('Something else').textContent(), /Personal Finances|Air Force/)
+  await goTo('Projects')
   assert.match(await projectNav('Personal Finances').textContent(), /1/)
+  await goTo('Today')
   const kept = await page.evaluate(() => window.premiumPlannerStore.getItem('premium-planner:copy-before-upgrade-v1'))
   assert.ok(kept && JSON.parse(kept).version === 1, 'old copy kept')
 })
@@ -1199,7 +1256,7 @@ await step('Planner (computer, Step 171 PN1): the counts are the headline, the c
   const grid = await page.locator('.month-grid').boundingBox()
   let panel = await page.locator('.day-panel').boundingBox()
   assert.ok(panel.x >= grid.x + grid.width, 'the day panel sits beside the calendar at 1280px')
-  assert.ok(grid.width > 700, `the month is still roomy, got ${grid.width}`)
+  assert.ok(grid.width > 600, `the month is still roomy beside the sidebar and the day panel, got ${grid.width}`) // Step 196: the sidebar takes its share of 1280px
   await page.setViewportSize({ width: 1100, height: 820 })
   panel = await page.locator('.day-panel').boundingBox()
   const grid2 = await page.locator('.month-grid').boundingBox()
@@ -1371,7 +1428,7 @@ await step('Dashboard: opens first, with greeting, overdue alert and today\'s ta
   }
   await page.evaluate((d) => localStorage.setItem('premium-planner:data', JSON.stringify(d)), data)
   await page.reload()
-  assert.equal(await page.locator('.topnav-nav > .nav-item.is-active').textContent(), 'Home')
+  assert.equal(await page.locator('.sidenav-nav .nav-item.is-active').textContent(), 'Home')
   assert.match(await page.getByRole('heading', { level: 1 }).textContent(), /, Cameron\.$/)
   assert.equal(await page.getByTestId('life-hero-line').textContent(), '3 tasks left today (1 overdue)')
   const panel = lifePanel('Tasks')
@@ -1452,7 +1509,9 @@ await step('Home: rooms open their pages, and the next 7 days lists what is comi
   assert.ok(gap >= 0 && gap < 40, `space under the week strip: ${gap}px`)
   await deskAgain()
   await days.nth(1).locator('.hr-day-head').click()
-  await page.locator('.section-tab.is-active', { hasText: /^Planner$/ }).waitFor()
+  await pageTabOn().filter({ hasText: /^Calendar$/ }).waitFor() // the Planner is the Calendar tab of Calendar
+  assert.equal(await sideOn().textContent(), 'Calendar')
+  assert.deepEqual(await pageTabLabels(), ['Calendar', 'Agenda', 'Dates'])
   await goDashboard()
 })
 
@@ -2807,7 +2866,10 @@ await step('Important Dates: add dates with a countdown; one without a day waits
   assert.match(await page.getByTestId('dates-needs-date').textContent(), /Needs a date.*Ship day.*Military/)
   assert.match(await page.getByTestId('dates-subtitle').textContent(), /Next: Friend birthday, today$/)
   // The sidebar counts the dates that are reminding now (today's and the one in 5 days).
-  assert.equal(await page.locator('.nav-item', { hasText: 'Important Dates' }).locator('.nav-count').textContent(), '2')
+  // Step 196: Dates is a tab of Calendar now, so the number sits on its tab.
+  assert.equal(await sideOn().textContent(), 'Calendar')
+  assert.equal(await pageTabOn().textContent(), 'Dates')
+  assert.equal(await page.locator('.section-tab.is-active .nav-count').textContent(), '2')
   assert.equal(await page.getByTestId('stat-reminding').locator('b').textContent(), '2')
   assert.equal(await page.getByTestId('stat-needs-date').locator('b').textContent(), '1')
   // The Kind menu shows one kind at a time.
@@ -3506,8 +3568,9 @@ await step('Travel: finishing a trip with its final cost moves it to Past and sh
   await tripCard('Test Beach Trip').getByRole('button', { name: 'Open trip plan for Test Beach Trip' }).waitFor()
 })
 
-await step('Bucket List (its own page under Life): add goals, tick one done (records today), and the numbers update', async () => {
-  assert.deepEqual(await page.locator('[role=group][aria-label="Life"]').locator('.nav-item').allTextContents(), ['Travel', 'Bucket List', 'Books', 'Recipes', 'Health', 'Year in review'])
+await step('Bucket List (its own page, the Someday tab of Travel): add goals, tick one done (records today), and the numbers update', async () => {
+  assert.deepEqual(await page.locator('[role=group][aria-label="Life"]').locator('.nav-item').allTextContents(), ['Travel', 'Books', 'Recipes', 'Health', 'Year in review'])
+  assert.deepEqual(await pageTabLabels(), ['Travel', 'Someday'], 'the Bucket List is the Someday tab beside Travel')
   assert.deepEqual(await page.locator('.finance-tabs button').allTextContents(), ['Trips', 'Journal', 'Experiences', 'Places'], 'Travel no longer has a bucket list tab')
   await goTo('Bucket List')
   await page.getByTestId('bucket-hero-title').waitFor()
@@ -4044,7 +4107,8 @@ await step('Budget (computer): envelopes, bills & fixed costs with a linked bill
   await page.getByRole('main').getByRole('button', { name: 'Financial Calendar', exact: true }).click()
   // Step 166 (FC1): the headline counts the month's bills and paydays; the next 7 days list sits on the right.
   assert.match(await page.getByTestId('fincal-headline').textContent(), /^[A-Z][a-z]+: \d+ bills?, \d+ paydays?$/)
-  assert.match(await page.locator('.nav-item.is-active').textContent(), /Financial Calendar/)
+  assert.equal(await sideOn().textContent(), 'Bills & income') // Step 196: the Financial Calendar is the Calendar tab of Bills & income
+  assert.equal(await pageTabOn().textContent(), 'Calendar')
   assert.equal(await page.locator('.fc-mini').count(), 0, 'no second, small month calendar')
   await page.getByTestId('fincal-next').waitFor()
   assert.match(await page.locator(`[data-testid="fincal-day"][data-day="${key(new Date())}"]`).textContent(), /Test Insurer/)
@@ -4901,10 +4965,13 @@ await step('Financial Calendar: shows your Google calendars (read-only) next to 
 
 
 await step('Other Financials (Step 57): linking the spreadsheet also read the other tabs; on a computer each has its own page (Step 164)', async () => {
-  // Step 164: on a computer Other Financials is gone from the menu; each of its tabs is its own Wealth page.
+  // Step 164: on a computer Other Financials is gone from the menu; each of its tabs is its own page (Step 196: a tab of Net worth).
   await nav('Wealth overview')
-  assert.equal(await page.locator('.section-tabs .section-tab', { hasText: 'Other Financials' }).count(), 0)
+  assert.equal(await page.locator('.sidenav .nav-item, .section-tabs .section-tab', { hasText: 'Other Financials' }).count(), 0)
   await goFinance()
+  assert.equal(await sideOn().textContent(), 'Net worth')
+  assert.deepEqual(await pageTabLabels(), ['Accounts', 'Goals', 'Debt', 'Investments'])
+  assert.equal(await pageTabOn().textContent(), 'Accounts')
   await financeTab('Accounts', 'accounts-tab')
   assert.match(await page.locator('.finance-view').getAttribute('class'), /is-wide/, 'full width on a computer')
   // Step 160 (NW1): Accounts and Net worth share a page; the headline and strip are worked out from the accounts,
@@ -5297,7 +5364,7 @@ await step('Transactions (Step 102): add with the keypad panel, change, sort, im
   assert.equal((await txs()).filter((x) => x.origin !== 'sheet').length, 0)
   // + New → Transaction opens the same panel from any page.
   await goTo('Today')
-  await page.locator('.topnav').getByRole('button', { name: 'New', exact: true }).click()
+  await page.locator('.sidenav').getByRole('button', { name: 'New', exact: true }).click()
   await page.getByRole('menu', { name: 'Add new' }).getByRole('menuitem', { name: /^Transaction/ }).click()
   await page.getByRole('dialog').getByRole('heading', { name: 'Add a transaction' }).waitFor()
   await page.keyboard.press('Escape')
@@ -7838,23 +7905,58 @@ await step('Phone: category rows fit the screen; tapping one opens a full-screen
   assert.equal(await rows.count(), before.length)
 })
 
-await step('Desktop: no tabs or phone top bar; the cream page and navy sidebar (like the phone), with search in a bar along the top', async () => {
+await step('Desktop: no tabs or phone top bar; the light page and navy sidebar, with search, + New, sync and Settings in the sidebar', async () => {
   assert.equal(await page.locator('.tab-bar').isVisible(), false)
   assert.equal(await page.locator('.top-bar').isVisible(), false)
-  assert.equal(await page.locator('.topnav').isVisible(), true)
+  const side = page.locator('.sidenav')
+  assert.equal(await side.isVisible(), true)
+  assert.equal(await page.locator('.topnav').count(), 0, 'the old top bar is gone')
   const colour = (sel) => page.locator(sel).first().evaluate((el) => getComputedStyle(el).backgroundColor)
-  assert.equal(await colour('body'), 'rgb(247, 243, 234)', 'cream page, same as the phone')
-  assert.equal(await colour('.topnav'), 'rgb(20, 33, 61)', 'navy top bar')
-  assert.equal(await page.locator('.topnav').getByRole('searchbox', { name: 'Search tasks' }).count(), 1)
-  // Step 153: Home · Wealth · Planner · Life across the top, each section with its own menu.
-  assert.deepEqual((await page.locator('.topnav-nav > .nav-item, .topnav-link').allTextContents()).map((t) => t.trim()), ['Home', 'Wealth', 'Planner', 'Life'])
+  assert.equal(await colour('body'), await token('--bg'), 'the page is the --bg colour')
+  assert.ok(lightness(await colour('body')) > 215, 'a light page')
+  assert.equal(await colour('.sidenav'), await token('--side-bg'), 'the sidebar is the --side-bg colour')
+  assert.ok(lightness(await colour('.sidenav')) < 40, 'a navy sidebar')
+  // Step 196: the sidebar is always in view, the whole height of the window, on the left of the page.
+  const sideBox = await side.boundingBox()
+  const mainBox = await page.locator('main').boundingBox()
+  assert.ok(sideBox.x === 0 && sideBox.y === 0 && Math.abs(sideBox.height - 820) <= 1, JSON.stringify(sideBox))
+  assert.ok(mainBox.x >= sideBox.width - 1, 'the page sits beside the sidebar')
+  assert.equal(await side.getByRole('searchbox', { name: 'Search tasks' }).count(), 1)
+  assert.ok(await side.getByRole('searchbox', { name: 'Search tasks' }).isVisible())
+  assert.ok(await side.getByRole('button', { name: 'New', exact: true }).isVisible())
+  assert.ok(await side.locator('.sidenav-foot').getByRole('button', { name: 'Settings' }).isVisible())
+  assert.equal(await side.locator('.sidenav-sync').count(), 1, 'sync status at the foot')
+  // Home, then Money, Plan and Life with every page one click away: nothing opens or folds.
+  assert.deepEqual(await side.locator('.sidenav-nav .nav-heading').allTextContents(), ['Money', 'Plan', 'Life'])
+  const labels = (group) => side.locator(`[role=group][aria-label="${group}"] .nav-item:not(.nav-project):not(.nav-add):not(.nav-toggle) .nav-label`).allTextContents()
+  assert.equal(await side.locator('.sidenav-nav > .nav-item .nav-label').textContent(), 'Home')
+  assert.deepEqual(await labels('Money'), ['Overview', 'Budget', 'Transactions', 'Bills & income', 'Net worth', 'Cards', 'Reports'])
+  assert.deepEqual(await labels('Plan'), ['Today', 'Calendar', 'Projects', 'Habits', 'Notes'])
+  assert.deepEqual(await labels('Life'), ['Travel', 'Books', 'Recipes', 'Health', 'Year in review'])
+  for (const item of await side.locator('.sidenav-nav .nav-item').all()) assert.ok(await item.isVisible(), `${await item.textContent()} is in view`)
+  // Pages that share a sidebar entry are tabs at the top of the page.
+  for (const [name, on, tabs] of [
+    ['Paychecks', 'Bills & income', ['Bills', 'Calendar', 'Paychecks']],
+    ['Debt', 'Net worth', ['Accounts', 'Goals', 'Debt', 'Investments']],
+    ['Completed', 'Today', ['To do', 'Done']],
+    ['Important Dates', 'Calendar', ['Calendar', 'Agenda', 'Dates']],
+    ['Bucket List', 'Travel', ['Travel', 'Someday']],
+  ]) {
+    await goTo(name)
+    assert.equal(await sideOn().textContent(), on, name)
+    assert.deepEqual(await pageTabLabels(), tabs, name)
+    assert.equal(await pageTabOn().textContent(), tabs[tabs.indexOf(NAV_ROUTES[name][1])], name)
+    assert.equal(await page.locator('.section-tabs [aria-current="page"]').count(), 1, name)
+  }
+  await nav('Wealth overview')
 })
 
 await step('Wealth overview (Step 155 OV1): navy band, then Needs you · Coming up · Cash flow, then What you have and owe beside Savings goals; links open their pages', async () => {
   await nav('Wealth overview')
   await page.getByTestId('overview-band').waitFor()
   assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Where you stand')
-  assert.deepEqual(await page.locator('.section-tabs .section-tab').allTextContents(), ['Overview', 'Budget', 'Transactions', 'Bills', 'Paychecks', 'Net worth', 'Savings', 'Debt', 'Investments', 'Card Guide', 'Calendar', 'Report'])
+  assert.equal(await sideOn().textContent(), 'Overview')
+  assert.equal(await page.locator('.section-tabs').count(), 0, 'the Overview is a page on its own, with no tabs')
   const box = (name) => page.getByRole('region', { name, exact: true }).boundingBox()
   const band = await page.getByTestId('overview-band').boundingBox()
   const [needs, coming, flow, have, goals] = await Promise.all(['Needs you', 'Coming up', 'Cash flow', 'What you have and owe', 'Savings goals'].map(box))
@@ -7868,9 +7970,13 @@ await step('Wealth overview (Step 155 OV1): navy band, then Needs you · Coming 
   await page.getByRole('button', { name: 'Open Savings' }).click()
   await page.getByTestId('goals-tab').waitFor()
   await page.getByTestId('sg-headline').waitFor() // Step 161: its own page on a computer
+  assert.equal(await sideOn().textContent(), 'Net worth')
+  assert.equal(await pageTabOn().textContent(), 'Goals')
   await nav('Wealth overview')
   await page.getByRole('button', { name: 'Open Calendar' }).click()
   await page.getByTestId('fincal-headline').waitFor() // Step 166: "<Month>: N bills, N paydays"
+  assert.equal(await sideOn().textContent(), 'Bills & income')
+  assert.equal(await pageTabOn().textContent(), 'Calendar')
   await nav('Wealth overview')
   // A narrower window: the band and panels wrap to fewer columns, still no sideways scroll.
   await page.setViewportSize({ width: 1024, height: 768 })
@@ -7879,16 +7985,22 @@ await step('Wealth overview (Step 155 OV1): navy band, then Needs you · Coming 
   await page.setViewportSize({ width: 1280, height: 820 })
 })
 
-await step('Top bar: "/" opens search, the gear opens Settings, + New → Task adds a task', async () => {
+await step('Sidebar: "/" and Ctrl K open search, the gear opens Settings, + New → Task adds a task', async () => {
   await nav('Wealth overview')
+  const inSideSearch = () => document.activeElement?.getAttribute('aria-label') === 'Search tasks' && Boolean(document.activeElement.closest('.sidenav'))
   await page.locator('main').click({ position: { x: 5, y: 80 } })
   await page.keyboard.press('/')
-  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Search tasks')
+  await page.waitForFunction(inSideSearch)
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') !== 'Search tasks')
+  await page.keyboard.press('Control+k')
+  await page.waitForFunction(inSideSearch)
   await page.keyboard.press('Escape')
   await nav('Wealth overview')
-  await page.locator('.topnav-right').getByRole('button', { name: 'Settings' }).click()
-  await page.locator('.topnav-right [aria-current="page"]').waitFor()
-  await page.locator('.topnav').getByRole('button', { name: 'New', exact: true }).click()
+  await page.locator('.sidenav-foot').getByRole('button', { name: 'Settings' }).click()
+  await page.locator('.sidenav-foot .nav-settings[aria-current="page"]').waitFor()
+  assert.equal(await page.locator('.sidenav-nav [aria-current="page"]').count(), 0, 'nothing else is marked while Settings is open')
+  await page.locator('.sidenav').getByRole('button', { name: 'New', exact: true }).click()
   await page.getByRole('menuitem', { name: /^Task/ }).click()
   await page.getByRole('dialog').getByPlaceholder('What needs to get done?').waitFor()
   await page.keyboard.press('Escape')
@@ -8280,7 +8392,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
 })
 
 await step('+ New menu (Step 83): seven choices; each opens its page with the add form showing; Esc closes; phone bottom panel', async () => {
-  const newButton = page.locator('.topnav').getByRole('button', { name: 'New', exact: true })
+  const newButton = page.locator('.sidenav').getByRole('button', { name: 'New', exact: true })
   const menu = page.getByRole('menu', { name: 'Add new' })
   const pick = async (name) => {
     await newButton.click()
@@ -8288,6 +8400,10 @@ await step('+ New menu (Step 83): seven choices; each opens its page with the ad
   }
   await newButton.click()
   assert.equal(await newButton.getAttribute('aria-expanded'), 'true')
+  // Step 196: on a computer the menu opens right under its button in the sidebar, all of it on the screen
+  // (measured here, checked at the end of the step so the menu is not left open over the steps that follow).
+  await menu.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+  const [newBox, menuBox, win] = [await newButton.boundingBox(), await menu.boundingBox(), page.viewportSize()]
   assert.deepEqual(
     await menu.getByRole('menuitem').locator('b').allTextContents(),
     ['Task', 'Note', 'Important date', 'Habit', 'Routine', 'Transaction', 'Bill', 'Trip', 'Health log', 'Book', 'Recipe'],
@@ -8346,6 +8462,9 @@ await step('+ New menu (Step 83): seven choices; each opens its page with the ad
   await page.keyboard.press('Escape')
   await deskAgain()
   await nav('Wealth overview')
+  const where = `button ${JSON.stringify(newBox)}, menu ${JSON.stringify(menuBox)}`
+  assert.ok(menuBox.x >= 0 && menuBox.y >= 0 && menuBox.x + menuBox.width <= win.width && menuBox.y + menuBox.height <= win.height, `the whole menu is on the screen: ${where}`)
+  assert.ok(menuBox.y >= newBox.y + newBox.height - 1 && menuBox.y <= newBox.y + newBox.height + 16 && menuBox.x <= newBox.x, `the menu opens under its button: ${where}`)
 })
 
 await step('Year in review (Step 134): six numbers from your data, area cards, a saved reflection, the Home line, phone rows', async () => {

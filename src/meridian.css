@@ -1,0 +1,564 @@
+/* ==========================================================
+   MERIDIAN (Step 196): the app's design system.
+   Loaded after index.css. It sets the colours, type, radii and shadows every page draws from,
+   and lays out the computer's shell: one navy sidebar, a cool light page, electric blue for
+   the thing you can act on. "wealth" is the light look (the default); "navy" is the dark look.
+   ========================================================== */
+
+:root,
+:root[data-look='wealth'] {
+  /* Ground and surfaces */
+  --bg: #f2f4f7;
+  --sidebar: #0a1222;
+  --surface: #ffffff;
+  --surface-2: #f4f6f9;
+  --surface-hover: #edf0f5;
+  --border: #dfe3ea;
+  --border-strong: #c9cfd9;
+
+  /* Ink */
+  --text: #0b1324;
+  --text-muted: #566074;
+  --text-faint: #6b7588;
+
+  /* Accent: electric blue */
+  --accent: #2747e6;
+  --accent-hover: #1c36bf;
+  --accent-soft: #e7ecfe;
+  --accent-ink: #1c36bf;
+  --on-accent: #ffffff;
+
+  /* Status */
+  --danger: #bf2f2a;
+  --critical: #bf2f2a;
+  --danger-soft: #fbe3e1;
+  --warning: #9a5600;
+  --warning-soft: #fbebd0;
+  --success: #0b7a63;
+  --success-soft: #ddf3ec;
+  --info: #2747e6;
+  --waiting: #6a3fd9;
+  --violet: #6a3fd9;
+  --violet-soft: #ece6fc;
+  --teal: #0c7c8c;
+  --teal-soft: #ddf1f4;
+
+  /* Split bars and chart series */
+  --cat-1: #2747e6;
+  --cat-2: #0c7c8c;
+  --cat-3: #6a3fd9;
+  --cat-4: #b5651d;
+  --cat-other: #8a93a6;
+  --series-income: #0b7a63;
+  --series-spending: #2747e6;
+
+  /* Names older rules use: "gold" is now the accent, "navy" is ink, the serif is the sans */
+  --gold: #2747e6;
+  --gold-text: #1c36bf;
+  --navy: #0b1324;
+  --line: #dfe3ea;
+  --muted: #566074;
+  --fill: #2747e6;
+  --band: #0a1222;
+
+  /* Sidebar */
+  --side-bg: #0a1222;
+  --side-raised: #131d33;
+  --side-line: #24304a;
+  --side-text: #c6cedd;
+  --side-muted: #93a0b8;
+  --side-on: #1b2a4e;
+  --side-accent: #8fa6ff;
+
+  /* Shape */
+  --radius: 14px;
+  --radius-sm: 8px;
+  --r-s: 6px;
+  --r-m: 10px;
+  --r-l: 14px;
+  --shadow: 0 1px 2px rgba(11, 19, 36, 0.05), 0 12px 32px -12px rgba(11, 19, 36, 0.18);
+  --shadow-card: 0 1px 2px rgba(11, 19, 36, 0.04);
+
+  /* Type */
+  --font: 'Geist Variable', 'Geist', 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-serif: var(--font);
+  --font-mono: 'Geist Mono Variable', 'Geist Mono', 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+
+  color-scheme: light;
+}
+
+:root[data-look='navy'] {
+  --bg: #090e1b;
+  --sidebar: #060a14;
+  --surface: #111a2e;
+  --surface-2: #162038;
+  --surface-hover: #1b2743;
+  --border: #212c47;
+  --border-strong: #33415f;
+
+  --text: #e8ecf5;
+  --text-muted: #a5b0c6;
+  --text-faint: #8f9bb5;
+
+  --accent: #3f5df0;
+  --accent-hover: #5672f5;
+  --accent-soft: rgba(91, 124, 255, 0.16);
+  --accent-ink: #a3b5ff;
+  --on-accent: #ffffff;
+
+  --danger: #ff8078;
+  --critical: #ff6a61;
+  --danger-soft: rgba(255, 128, 120, 0.14);
+  --warning: #f0b24a;
+  --warning-soft: rgba(240, 178, 74, 0.14);
+  --success: #4fd0a5;
+  --success-soft: rgba(79, 208, 165, 0.14);
+  --info: #8fa6ff;
+  --waiting: #b79bff;
+  --violet: #b79bff;
+  --violet-soft: rgba(183, 155, 255, 0.16);
+  --teal: #5cc8d6;
+  --teal-soft: rgba(92, 200, 214, 0.14);
+
+  --cat-1: #8fa6ff;
+  --cat-2: #5cc8d6;
+  --cat-3: #b79bff;
+  --cat-4: #e0a070;
+  --cat-other: #6b7a9c;
+  --series-income: #4fd0a5;
+  --series-spending: #8fa6ff;
+
+  --gold: #8fa6ff;
+  --gold-text: #a3b5ff;
+  --navy: #e8ecf5;
+  --line: #212c47;
+  --muted: #a5b0c6;
+  --fill: #8fa6ff;
+  --band: #162038;
+
+  --side-bg: #060a14;
+  --side-raised: #0f172a;
+  --side-line: #1c2640;
+  --side-text: #c6cedd;
+  --side-muted: #8f9bb5;
+  --side-on: #17223f;
+  --side-accent: #8fa6ff;
+
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 16px 40px -12px rgba(0, 0, 0, 0.6);
+  --shadow-card: none;
+
+  color-scheme: dark;
+}
+
+/* ---------- Type ---------- */
+body {
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.45;
+  letter-spacing: -0.003em;
+  font-feature-settings: 'ss01', 'cv11';
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font);
+  letter-spacing: -0.02em;
+}
+
+/* Money and counts line up in columns */
+.num,
+.money,
+[class*='-amount'],
+[class*='-figure'],
+[class*='-value'],
+[class*='-total'],
+td.is-num,
+th.is-num {
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: var(--accent-soft);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- The computer's shell ---------- */
+.sidenav {
+  display: none;
+}
+
+@media (min-width: 761px) {
+  .app {
+    grid-template-columns: 232px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .sidenav {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 0;
+    padding: 16px 12px 12px;
+    background: var(--side-bg);
+    color: var(--side-text);
+    color-scheme: dark;
+    /* inside the sidebar the page's names mean the sidebar's colours */
+    --surface: var(--side-raised);
+    --surface-2: var(--side-raised);
+    --surface-hover: var(--side-raised);
+    --border: var(--side-line);
+    --border-strong: var(--side-line);
+    --text: #ffffff;
+    --text-muted: var(--side-text);
+    --text-faint: var(--side-muted);
+    --accent-soft: var(--side-on);
+  }
+
+  .sidenav-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 2px 8px;
+    border: 0;
+    background: none;
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .sidenav-mark {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    background: var(--accent);
+    color: #fff;
+  }
+
+  .sidenav .brand-name {
+    font-family: var(--font);
+    font-size: 15px;
+    font-weight: 600;
+    color: #fff;
+  }
+
+  .sidenav-tools {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .sidenav .search-box {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+    height: 34px;
+    margin: 0;
+    padding: 0 10px;
+    border: 1px solid var(--side-line);
+    border-radius: 8px;
+    background: var(--side-raised);
+    color: var(--side-muted);
+  }
+
+  .sidenav .search-box input {
+    min-width: 0;
+    color: #fff;
+    font-size: 13px;
+  }
+
+  .sidenav .search-box input::placeholder {
+    color: var(--side-muted);
+  }
+
+  .sidenav .search-box:focus-within {
+    border-color: var(--side-accent);
+  }
+
+  .sidenav .search-key {
+    border-color: var(--side-line);
+    background: none;
+    color: var(--side-muted);
+    font-family: var(--font-mono);
+  }
+
+  .sidenav .nav-new {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    height: 34px;
+    margin: 0;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .sidenav .nav-new:hover,
+  .sidenav .nav-new.is-open {
+    background: var(--accent-hover);
+  }
+
+  .sidenav-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    margin: 0 -4px;
+    padding: 2px 4px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--side-line) transparent;
+  }
+
+  .sidenav .nav-group {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .sidenav .nav-heading {
+    margin: 0;
+    padding: 0 10px 6px;
+    color: var(--side-muted);
+    font-family: var(--font);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }
+
+  .sidenav .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    height: 32px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--side-text);
+    font-size: 13.5px;
+    font-weight: 450;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .sidenav .nav-item > svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    opacity: 0.85;
+    color: inherit;
+  }
+
+  .sidenav .nav-item:hover {
+    background: var(--side-raised);
+    color: #fff;
+  }
+
+  .sidenav .nav-item.is-active {
+    background: var(--side-on);
+    color: #fff;
+    font-weight: 550;
+    box-shadow: inset 2px 0 0 var(--side-accent);
+  }
+
+  .sidenav .nav-item.is-active > svg {
+    color: var(--side-accent);
+    opacity: 1;
+  }
+
+  .sidenav .nav-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sidenav .nav-count {
+    margin-left: auto;
+    min-width: 0;
+    padding: 0;
+    background: none;
+    color: var(--side-muted);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  .sidenav .nav-projects {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    margin: 2px 0 2px 17px;
+    padding: 0 0 0 8px;
+    border: 0;
+    border-left: 1px solid var(--side-line);
+  }
+
+  .sidenav .nav-projects .nav-item {
+    height: 28px;
+    font-size: 13px;
+  }
+
+  .sidenav .nav-add,
+  .sidenav .nav-toggle {
+    color: var(--side-muted);
+    font-size: 12.5px;
+  }
+
+  .sidenav-foot {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding-top: 10px;
+    border-top: 1px solid var(--side-line);
+  }
+
+  .sidenav-sync .sync-status {
+    padding: 6px 10px;
+    color: var(--side-muted);
+    font-size: 12px;
+  }
+
+  .sidenav-sync .sync-text {
+    color: var(--side-muted);
+  }
+
+  /* The page */
+  .main {
+    padding: 28px 32px 56px;
+  }
+
+  .desk-bar {
+    position: static;
+    margin: -8px 0 20px;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .desk-bar.is-empty {
+    display: none;
+  }
+
+  .main.is-dashboard > .desk-bar:not(.is-empty) {
+    margin: -8px 0 20px;
+  }
+
+  .section-tabs {
+    display: flex;
+    gap: 22px;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .section-tab {
+    position: relative;
+    flex: none;
+    padding: 0 0 11px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--text-muted);
+    font-family: var(--font);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .section-tab:hover {
+    background: none;
+    color: var(--text);
+  }
+
+  .section-tab.is-active {
+    background: none;
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+}
+
+/* A narrower computer screen: a slimmer sidebar */
+@media (min-width: 761px) and (max-width: 1099px) {
+  .app {
+    grid-template-columns: 204px minmax(0, 1fr);
+  }
+
+  .main {
+    padding: 22px 20px 48px;
+  }
+}
+
+/* ---------- Small labels ---------- */
+[class*='eyebrow'] {
+  color: var(--text-muted);
+  font-family: var(--font);
+  font-size: max(11px, var(--min-text));
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.sidenav .nav-new {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* ---------- Things that used to hang off the top bar ---------- */
+@media (min-width: 761px) {
+  /* + New opens under its button in the sidebar */
+  .new-menu {
+    top: 100px;
+    right: auto;
+    left: 12px;
+  }
+
+  .section-tab .nav-count {
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  /* the Overview used to run edge to edge under the top bar; it now sits in the page like the rest */
+  .main.is-dashboard {
+    padding: 28px 32px 56px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .home-rooms {
+    min-height: calc(100dvh - 30px);
+  }
+}

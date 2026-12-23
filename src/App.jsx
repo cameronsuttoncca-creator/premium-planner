@@ -12,8 +12,9 @@ import { todayKey } from './lib/dates'
 import { addRecentSearch, readRecentSearches } from './lib/search'
 import { countTodayRemaining, getUpcomingGroups } from './lib/tasks'
 import { countOpenInProject, splitProjects } from './lib/projects'
-import { SearchBox, SectionTabs, TopNav } from './components/Sidebar'
-import { sectionOf } from './components/topNav'
+import { SearchBox } from './components/Sidebar'
+import { PageTabs, SideNav } from './components/SideNav'
+import { pageTabs } from './components/nav'
 import { wideScreen } from './hooks/useNarrowScreen'
 import { NewMenu } from './components/NewMenu'
 import { CompletedView, TodayView, UpcomingView, SettingsView } from './components/Views'
@@ -148,7 +149,7 @@ export default function App() {
   const look = data.settings.look
   useEffect(() => {
     document.documentElement.dataset.look = look
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', look === 'navy' ? '#08101e' : '#14213d')
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', look === 'navy' ? '#060a14' : '#0a1222')
   }, [look])
 
   // Press "/" (or Ctrl K / ⌘ K) anywhere, except while typing, to jump to the search box.
@@ -415,7 +416,7 @@ export default function App() {
             )}
           </div>
         )}
-        <TopNav
+        <SideNav
           view={shownView}
           onSelect={selectView}
           counts={counts}
@@ -430,9 +431,9 @@ export default function App() {
         <TabBar view={shownView} counts={counts} searching={Boolean(phoneSearch)} onSelect={selectView} />
 
         <main className={`main ${shownView === 'dashboard' ? 'is-dashboard' : ''}`}>
-          {/* Computer only: the current section's pages as tabs, under the top bar (Step 153). */}
-          <header className={`desk-bar ${['wealth', 'planner', 'life'].includes(sectionOf(shownView)) ? '' : 'is-empty'}`}>
-            <SectionTabs view={shownView} onSelect={selectView} />
+          {/* Computer only: the views that share this page's sidebar entry, as tabs at the top of the page (Step 196). */}
+          <header className={`desk-bar ${pageTabs(shownView).length > 1 ? '' : 'is-empty'}`}>
+            <PageTabs view={shownView} onSelect={selectView} counts={counts} />
           </header>
           {planner.loadProblem && (
             <div className="notice tone-danger" role="alert">
