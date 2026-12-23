@@ -107,10 +107,14 @@ describe('money plans (Step 104)', () => {
     const a = b.moneyPlans.debt.loans.find((l) => l.name === 'Group A')
     // A 0% offer moves it after the 6% group.
     expect(appMoneyView(saveLoan(b, a.id, { ...a, promoEnd: '2027-06' }, TODAY).budget, TODAY).debt.debts[0].name).toBe('Group B')
-    // The same rate: the highest balance first ($2,000 Group B before $1,000 Group A), whatever the saved strategy.
+    // The same rate: the order they were added, whatever the balances or the saved strategy.
     b = saveLoan(b, a.id, { ...a, apr: 6 }, TODAY).budget
     b = setDebtPlan(b, { strategy: 'snowball' }, TODAY)
-    expect(appMoneyView(b, TODAY).debt.debts.map((x) => x.name)).toEqual(['Group B', 'Group A'])
+    const added = b.moneyPlans.debt.loans.map((l) => l.name)
+    expect(appMoneyView(b, TODAY).debt.debts.map((x) => x.name)).toEqual(added)
+    // Step 203: the spreadsheet's order when it has them.
+    const sheet = { summary: {}, debts: [...added].reverse().map((name) => ({ name })) }
+    expect(appMoneyView({ ...b, debt: sheet }, TODAY).debt.debts.map((x) => x.name)).toEqual([...added].reverse())
     // "Pay this one last" wins over the order.
     b = saveLoan(b, a.id, { ...a, apr: 24, last: true }, TODAY).budget
     d = appMoneyView(b, TODAY).debt

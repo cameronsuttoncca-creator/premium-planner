@@ -1298,7 +1298,7 @@ function DebtPage({ debt, today, plans, actions, updated, refresh }) {
                   <h2 className="nw-card-title" id="db-order-title">
                     Payoff order
                   </h2>
-                  <span className="sg-muted">{actions ? 'highest interest first · ties: highest balance' : 'the order from your spreadsheet'}</span>
+                  <span className="sg-muted">{actions ? 'highest interest first · ties: spreadsheet order' : 'the order from your spreadsheet'}</span>
                 </div>
                 {list.length === 0 ? (
                   <p className="bl-muted">{actions ? 'No loans with a balance. Nice!' : 'No debts listed. Nice!'}</p>

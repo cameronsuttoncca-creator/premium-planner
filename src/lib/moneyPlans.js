@@ -544,10 +544,13 @@ function debtOrder(budget, plans, extra) {
     .map((l) => ({ a: { id: l.id, name: l.name, institution: l.lender, type: l.type, balance: l.balance }, d: { apr: l.apr, minimum: l.minimum, promoEnd: l.promoEnd, nextDue: l.nextDue, laterApr: l.laterApr, laterFrom: l.laterFrom }, last: l.last }))
   const now = budget.__today
   const rateNow = (x) => (x.d.promoEnd && now && x.d.promoEnd >= now ? 0 : (x.d.apr ?? 0))
+  // Step 203: with the same rate, the spreadsheet's order; debts it doesn't have come after, as added.
+  const copied = (budget.debt?.debts ?? []).map((d) => lower(d.name))
+  const place = (x) => (copied.includes(lower(x.a.name)) ? copied.indexOf(lower(x.a.name)) : copied.length)
   list.sort(
     (x, y) =>
-      // Highest interest first; with the same rate, the highest balance first. "Pay last" ones go last.
-      Number(x.last) - Number(y.last) || rateNow(y) - rateNow(x) || y.a.balance - x.a.balance,
+      // Highest interest first. "Pay last" ones go last. (Equal ones stay in the order they were added.)
+      Number(x.last) - Number(y.last) || rateNow(y) - rateNow(x) || place(x) - place(y),
   )
   return {
     left: [],
@@ -675,7 +678,7 @@ export function debtFrom(budget, plans, today) {
       debtFreeDate: run && order.length ? monthText(addMonths(start, run.months - 1)) : order.length ? null : 'Debt-free',
       projectedInterest,
       monthsLeft: run ? String(run.months) : null,
-      strategy: 'Highest interest first, then highest balance',
+      strategy: 'Highest interest first',
       extraPayment: extra,
       projectionStarts: monthText(start),
     },

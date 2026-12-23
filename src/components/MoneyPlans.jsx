@@ -168,7 +168,7 @@ export function DebtControls({ debt, onPlan, onTakeSheet }) {
   const commit = (v) => onPlan({ extra: Math.max(0, Number(v) || 0) })
   return (
     <section className="bl-card mp-debt" data-testid="debt-plan">
-      <p className="mp-order-note" data-testid="debt-order-rule">Paid highest interest first; with the same rate, the highest balance first.</p>
+      <p className="mp-order-note" data-testid="debt-order-rule">Paid highest interest first; with the same rate, in your spreadsheet&apos;s order.</p>
       <div className="mp-extra">
         <label htmlFor="debt-extra">Extra each month</label>
         <input
