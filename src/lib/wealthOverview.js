@@ -6,11 +6,26 @@ import { addDays } from './dates'
 import { budgetMonth } from './budget'
 import { billsBetween } from './bills'
 import { budgetHeadline } from './budgetDesk'
+import { formatMoney } from './money'
 import { goalProgress, netWorthChange, parseMonthLabel, recentMonths } from './dashMoney'
 import { nextPayday } from './paychecks'
 import { registerTotals } from './financeOverview'
 
 const cents = (n) => Math.round((n ?? 0) * 100)
+
+const whole = (n) => formatMoney(n, { whole: true })
+
+/**
+ * The line under Left to spend: a daily amount while there's everyday money left; otherwise that
+ * it's gone (over plan, or only bill money left), with the bills still to come.
+ */
+export function leftNote({ remaining, daysLeft, billsLeft, perDay }) {
+  if (remaining >= 0 && perDay > 0) {
+    return `${daysLeft} day${daysLeft === 1 ? '' : 's'} · ${whole(perDay)} a day${billsLeft > 0 ? ` after ${whole(billsLeft)} in bills` : ''}`
+  }
+  const state = remaining < 0 ? 'over plan' : 'everyday money used up'
+  return billsLeft > 0 ? `${state} · ${whole(billsLeft)} in bills still to come` : state
+}
 
 /**
  * The navy statement band: { netWorth, change, yearChange, spark, month, left } (parts are null

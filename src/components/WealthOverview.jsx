@@ -6,7 +6,7 @@
 
 import { formatLongDate, fromDateKey, todayKey } from '../lib/dates'
 import { formatMoney } from '../lib/money'
-import { cashFlow, comingUp, haveAndOwe, overviewBand, overviewGoals } from '../lib/wealthOverview'
+import { cashFlow, comingUp, haveAndOwe, leftNote, overviewBand, overviewGoals } from '../lib/wealthOverview'
 import { ArrowIcon, PlusIcon } from './Icons'
 
 const whole = (n) => formatMoney(n, { whole: true })
@@ -168,8 +168,7 @@ export function WealthOverview({ budget, bills = [], paychecks = null, now, onNa
                 {whole(band.left.remaining)}
               </p>
               <p className="wo-band-note">
-                {band.left.daysLeft} day{band.left.daysLeft === 1 ? '' : 's'} · {formatMoney(band.left.perDay, { whole: true })} a day
-                {band.left.billsLeft > 0 && ` after ${whole(band.left.billsLeft)} in bills`}
+                {leftNote(band.left)}
               </p>
             </>
           ) : (
