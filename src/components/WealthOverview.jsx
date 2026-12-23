@@ -169,6 +169,7 @@ export function WealthOverview({ budget, bills = [], paychecks = null, now, onNa
               </p>
               <p className="wo-band-note">
                 {band.left.daysLeft} day{band.left.daysLeft === 1 ? '' : 's'} · {formatMoney(band.left.perDay, { whole: true })} a day
+                {band.left.billsLeft > 0 && ` after ${whole(band.left.billsLeft)} in bills`}
               </p>
             </>
           ) : (
