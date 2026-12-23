@@ -66,7 +66,7 @@
 .pb-head-actions select {
   width: auto;
   height: 36px;
-  border-radius: 8px;
+  border-radius: 3px;
   font-size: 13.5px;
 }
 
@@ -90,7 +90,7 @@
   height: 36px;
   padding: 0 14px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: 3px;
   background: var(--surface);
   color: var(--text);
   font-family: var(--font);
@@ -123,7 +123,7 @@
 .pb-btn.is-small {
   height: 28px;
   padding: 0 10px;
-  border-radius: 7px;
+  border-radius: 3px;
   font-size: 12.5px;
 }
 
@@ -172,7 +172,7 @@
   display: inline-flex;
   gap: 2px;
   padding: 3px;
-  border-radius: 9px;
+  border-radius: 4px;
   background: var(--surface-hover);
 }
 
@@ -183,7 +183,7 @@
   height: 28px;
   padding: 0 12px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 3px;
   background: transparent;
   color: var(--text-muted);
   font-family: var(--font);
@@ -294,7 +294,7 @@
   height: 18px;
   padding: 0;
   border: 1.5px solid var(--border-strong);
-  border-radius: 6px;
+  border-radius: 3px;
   background: var(--surface);
   color: transparent;
   cursor: pointer;
@@ -878,7 +878,7 @@
   height: 36px;
   padding: 0 4px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: 3px;
   background: var(--surface);
   font-size: 13.5px;
 }
@@ -896,7 +896,7 @@
   height: 26px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: 3px;
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
@@ -1197,7 +1197,7 @@
   margin: 0 auto;
   padding: 0;
   border: 2px solid transparent;
-  border-radius: 7px;
+  border-radius: 3px;
   background: var(--surface-hover);
   color: var(--text-muted);
   font-family: var(--font-mono);
@@ -1441,7 +1441,7 @@
   height: 32px;
   min-height: 0;
   padding: 0 12px;
-  border-radius: 8px;
+  border-radius: 3px;
   font-family: var(--font);
   font-size: 12.5px;
   font-weight: 550;
@@ -1491,7 +1491,7 @@
   height: 28px;
   min-height: 0;
   padding: 0 10px;
-  border-radius: 7px;
+  border-radius: 3px;
   font-size: 12.5px;
   letter-spacing: 0;
   text-transform: none;
@@ -1577,7 +1577,7 @@
   flex: 1 1 0;
   min-width: 2px;
   height: 22px;
-  border-radius: 5px;
+  border-radius: 3px;
   background: var(--surface-hover);
 }
 
@@ -1721,7 +1721,7 @@
   height: 36px;
   padding: 0 10px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: 3px;
   background: var(--surface);
   color: var(--text-muted);
 }

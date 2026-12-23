@@ -114,7 +114,7 @@
 .ma-btn.is-small {
   height: 28px;
   padding: 0 10px;
-  border-radius: 7px;
+  border-radius: 3px;
   font-size: 12.5px;
 }
 
@@ -291,7 +291,7 @@
   place-items: center;
   width: 32px;
   height: 32px;
-  border-radius: 9px;
+  border-radius: 4px;
   background: var(--surface-hover);
   color: var(--text);
   font-size: 12px;
@@ -335,7 +335,7 @@
   align-items: center;
   gap: 8px 12px;
   padding: 10px 14px;
-  border-radius: 10px;
+  border-radius: 4px;
   background: var(--accent-soft);
   color: var(--text);
   font-size: 13px;
@@ -476,7 +476,7 @@
   overflow: hidden;
   padding: 3px 7px;
   border: 0;
-  border-radius: 5px;
+  border-radius: 3px;
   background: var(--warning-soft);
   color: var(--text);
   font: inherit;
@@ -619,7 +619,7 @@
   height: 26px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: 3px;
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
@@ -639,7 +639,7 @@
   height: 28px;
   padding: 0 6px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 3px;
   background: transparent;
   color: var(--text);
   font: inherit;
@@ -662,7 +662,7 @@
   height: 28px;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: 3px;
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
@@ -864,7 +864,7 @@
   width: 18px;
   height: 18px;
   border: 1.5px solid var(--border-strong);
-  border-radius: 6px;
+  border-radius: 3px;
   background: var(--surface);
   color: var(--on-accent);
   font-size: 11px;
@@ -1594,7 +1594,7 @@ select.ma-pick-more {
     margin: 0;
     padding: 3px;
     border: 0;
-    border-radius: 9px;
+    border-radius: 4px;
     background: var(--surface-2);
   }
 
@@ -1603,7 +1603,7 @@ select.ma-pick-more {
     height: 30px;
     padding: 0 8px;
     border: 0;
-    border-radius: 7px;
+    border-radius: 3px;
     background: transparent;
     color: var(--text-muted);
     font-size: 13px;
@@ -1749,7 +1749,7 @@ select.ma-pick-more {
     gap: 4px 12px;
     margin: 0;
     padding: 10px 14px;
-    border-radius: 10px;
+    border-radius: 4px;
     background: var(--surface-2);
     color: var(--text);
     font-size: 13px;
@@ -1843,7 +1843,7 @@ select.ma-pick-more {
     margin: 0 auto 16px;
     padding: 10px 14px;
     border: 0;
-    border-radius: 10px;
+    border-radius: 4px;
     background: var(--warning-soft);
     color: var(--text);
     font-size: 13px;
@@ -1862,7 +1862,7 @@ select.ma-pick-more {
     height: 28px;
     padding: 0 10px;
     border: 1px solid var(--border-strong);
-    border-radius: 7px;
+    border-radius: 3px;
     background: var(--surface);
     color: var(--text);
     font-size: 12.5px;

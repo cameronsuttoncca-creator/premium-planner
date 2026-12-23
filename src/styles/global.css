@@ -11,7 +11,7 @@
   height: 20px;
   padding: 0 5px;
   border: 1px solid var(--border-strong);
-  border-radius: 5px;
+  border-radius: 3px;
   background: var(--surface);
   color: var(--text-muted);
   font-family: var(--font-mono);
@@ -884,7 +884,7 @@
     width: 18px;
     height: 18px;
     border: 1.5px solid var(--border-strong);
-    border-radius: 5px;
+    border-radius: 3px;
   }
 
   .task .check:not(.is-cancelled-mark):hover {

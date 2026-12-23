@@ -103,11 +103,11 @@ export function LifeDashboard({
     )
   }
 
-  // The computer Home is one prioritised list with three figures beside it (HomeBrief.jsx). What the old
+  // The computer Home is tiles: three figures, then Needs you, Today and Coming up (HomeBrief.jsx). What the old
   // "rooms" Home showed besides (projects, health, reading, savings goals) is on its own page.
   return (
     <HomeBrief
-      {...{ f, budget, paychecks, tasks, projects, bills, dates, travel, needsList, name, now }}
+      {...{ f, budget, paychecks, tasks, projects, habits, bills, dates, travel, needsList, name, now }}
       {...{ onNavigate, onToggle, onEdit, onLogHabit, onAdd, onOpenDay, onGoToSettings }}
     />
   )

@@ -1,10 +1,10 @@
-/* Meridian page styles: home ("The brief": one sentence, one prioritised list, three figures) */
+/* Meridian page styles: home ("The brief" in tiles: one sentence, three figures, then Needs you, Today and Coming up side by side) */
 
 .hm-home {
   max-width: 1320px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
   font-size: 14px;
   color: var(--text);
 }
@@ -129,33 +129,48 @@
   min-width: 0;
 }
 
-/* ---------- The list beside the figures ---------- */
-.hm-split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 272px;
-  gap: 20px;
-  align-items: start;
-}
-
+/* ---------- Three cards side by side, always the same height ---------- */
 .hm-list {
-  overflow: clip;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
 }
 
-.hm-group + .hm-group {
-  border-top: 1px solid var(--border);
+.hm-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.hm-group-title {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  white-space: nowrap;
 }
 
 .hm-group-head {
   display: flex;
   align-items: baseline;
-  gap: 10px;
-  padding: 16px 20px 6px;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--border);
 }
 
 .hm-group-side {
   margin-left: auto;
   font-size: 12.5px;
   color: var(--text-muted);
+}
+
+/* "See all" and the like: at the bottom of the card, however many rows there are */
+.hm-group-foot {
+  margin-top: auto;
+  padding: 11px 16px;
+  border-top: 1px solid var(--border);
 }
 
 .hm-rows {
@@ -169,12 +184,18 @@
 }
 
 .hm-row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
   min-width: 0;
-  min-height: 56px;
-  padding: 10px 20px;
+  min-height: 68px;
+  padding: 9px 16px;
+}
+
+/* the same height in all three cards, so the rows line up across */
+.hm-rows > li {
+  min-height: 69px;
 }
 
 button.hm-row {
@@ -188,24 +209,36 @@ button.hm-row {
 }
 
 button.hm-row:hover,
-.hm-row:has(> button.hm-main:hover) {
+.hm-row:has(.hm-open:hover) {
   background: var(--surface-2);
 }
 
-.hm-row.is-more {
-  min-height: 0;
-  padding: 10px 20px 10px 64px;
-}
-
+/* Nothing to list: a quiet mark and a line, in the middle of the card */
 .hm-empty {
-  margin: 0;
-  padding: 2px 20px 16px;
-  font-size: 13px;
-  color: var(--text-muted);
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 170px;
+  padding: 24px;
+  text-align: center;
+  text-wrap: balance;
 }
 
-.hm-group:not(:has(.hm-rows, .hm-empty)) .hm-group-head {
-  padding-bottom: 16px;
+.hm-empty p {
+  margin: 0;
+}
+
+.hm-empty .hm-mark {
+  margin-bottom: 6px;
+}
+
+.hm-empty-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
 }
 
 .hm-lead {
@@ -218,7 +251,7 @@ button.hm-row:hover,
 .hm-mark {
   width: 32px;
   height: 32px;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   display: grid;
   place-items: center;
   background: var(--surface-2);
@@ -263,7 +296,7 @@ button.hm-row:hover,
   height: 18px;
   padding: 0;
   border: 1.5px solid var(--border-strong);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   cursor: pointer;
   position: relative;
@@ -287,25 +320,80 @@ button.hm-row:hover,
   display: flex;
   flex-direction: column;
   gap: 1px;
+  text-align: left;
+}
+
+/* the second line: what it is on the left, the time or the buttons on the right */
+.hm-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.hm-line .hm-detail {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+/* a task's title is its button; the whole row opens it, except the tick box and Later */
+.hm-open {
   padding: 0;
   border: 0;
   background: none;
   font: inherit;
-  color: inherit;
   text-align: left;
-}
-
-button.hm-main {
   cursor: pointer;
 }
 
+.hm-open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+/* index.css dims a pressed button with a filter, which would shrink the area above to the title and lose the press */
+.hm-open:active {
+  filter: none !important;
+}
+
+.hm-row .hm-check,
+.hm-row-end .hm-link,
+.hm-row-end .hm-btn {
+  z-index: 1;
+}
+
+.hm-row-end .hm-link {
+  position: relative;
+}
+
 .hm-title {
+  max-width: 100%;
   font-size: 14px;
   font-weight: 500;
   color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* a long name is shortened; what is wrong with it always shows */
+.hm-need-label {
+  display: flex;
+}
+
+.hm-need-label > span {
+  white-space: pre;
+}
+
+.hm-need-label > :first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hm-need-label > :nth-child(2) {
+  flex: none;
 }
 
 .hm-detail {
@@ -320,7 +408,7 @@ button.hm-main {
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   margin-left: auto;
 }
 
@@ -334,7 +422,7 @@ button.hm-main {
   height: 28px;
   padding: 0 10px;
   border: 1px solid var(--border-strong);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   font: inherit;
   font-size: 12.5px;
@@ -348,9 +436,12 @@ button.hm-main {
   border-color: var(--text-muted);
 }
 
-/* Habits: one row of chips, each adds 1 for today */
+/* Habits: one band of chips, each adds 1 for today */
 .hm-habits {
-  flex-wrap: wrap;
+  display: flex;
+  align-items: center;
+  gap: 12px 28px;
+  padding: 14px 16px;
 }
 
 .hm-habits-name {
@@ -368,11 +459,10 @@ button.hm-main {
 }
 
 .hm-chips {
-  flex: 1 1 260px;
+  flex: 1 1 auto;
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -384,7 +474,7 @@ button.hm-main {
   height: 30px;
   padding: 0 11px 0 7px;
   border: 1px solid var(--border-strong);
-  border-radius: 99px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   font: inherit;
   font-size: 13px;
@@ -392,6 +482,11 @@ button.hm-main {
   color: var(--text);
   white-space: nowrap;
   cursor: pointer;
+}
+
+.hm-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .hm-chip:hover {
@@ -414,7 +509,7 @@ button.hm-main {
   width: 18px;
   height: 18px;
   border: 1.5px solid var(--border-strong);
-  border-radius: 50%;
+  border-radius: var(--radius-sm);
   display: grid;
   place-items: center;
   color: var(--on-accent);
@@ -440,9 +535,7 @@ button.hm-main {
   align-items: center;
   flex-wrap: wrap;
   gap: 8px 18px;
-  padding: 12px 20px;
-  border-top: 1px solid var(--border);
-  background: var(--surface-2);
+  padding: 12px 16px;
 }
 
 .hm-foot-text {
@@ -453,51 +546,47 @@ button.hm-main {
   white-space: nowrap;
 }
 
-/* ---------- Three figures ---------- */
+/* ---------- Three figure tiles ---------- */
 .hm-figures {
-  display: flex;
-  flex-direction: column;
-  padding: 6px 20px 16px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
 }
 
 .hm-stat {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 6px;
-  min-width: 0;
-  padding: 14px 0;
-  border: 0;
-  border-bottom: 1px solid var(--border);
-  background: none;
+  gap: 12px;
+  min-height: 148px;
+  padding: 16px;
   font: inherit;
   color: inherit;
   text-align: left;
   cursor: pointer;
 }
 
+.hm-stat:hover {
+  border-color: var(--border-strong);
+}
+
+/* the line under the figure sits at the bottom of the tile, level across the three */
+.hm-stat > :last-child:not(.hm-big) {
+  margin-top: auto;
+}
+
 .hm-stat:hover .hm-label {
   color: var(--accent-ink);
 }
 
-.hm-big,
-.hm-mid {
+.hm-big {
   font-family: var(--font);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--text);
-}
-
-.hm-big {
   font-size: 34px;
   line-height: 1.05;
   letter-spacing: -0.035em;
-}
-
-.hm-mid {
-  font-size: 22px;
-  line-height: 1.1;
-  letter-spacing: -0.025em;
 }
 
 .hm-big.is-bad {
@@ -507,7 +596,7 @@ button.hm-main {
 .hm-bar {
   display: block;
   height: 6px;
-  border-radius: 99px;
+  border-radius: var(--radius-sm);
   background: var(--surface-2);
   overflow: hidden;
 }
@@ -515,15 +604,8 @@ button.hm-main {
 .hm-bar > i {
   display: block;
   height: 100%;
-  border-radius: 99px;
+  border-radius: var(--radius-sm);
   background: var(--accent);
-}
-
-.hm-figure-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 16px;
-  padding-top: 14px;
 }
 
 /* ---------- Next 7 days: one row until opened ---------- */
@@ -531,7 +613,7 @@ button.hm-main {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 0 20px 0 0;
+  padding: 0 16px 0 0;
 }
 
 .hm-week-toggle {
@@ -540,7 +622,7 @@ button.hm-main {
   display: flex;
   align-items: baseline;
   gap: 10px;
-  padding: 15px 0 15px 20px;
+  padding: 14px 0 14px 16px;
   border: 0;
   background: none;
   font: inherit;
@@ -580,7 +662,7 @@ button.hm-main {
 .hm-days {
   list-style: none;
   margin: 0;
-  padding: 2px 20px 20px;
+  padding: 2px 16px 16px;
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 12px;
@@ -631,7 +713,7 @@ button.hm-main {
   width: 100%;
   padding: 3px 7px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: var(--surface-2);
   font: inherit;
   font-size: 12px;
@@ -690,27 +772,35 @@ button.hm-main {
 
 /* ---------- Narrower windows ---------- */
 @media (max-width: 1099px) {
-  .hm-split {
-    grid-template-columns: minmax(0, 1fr);
+  /* Needs you and Today side by side, Coming up across under them */
+  .hm-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  /* the figures move above the list and sit side by side */
-  .hm-figures {
-    order: -1;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    column-gap: 24px;
-    padding: 6px 20px 14px;
-  }
-
-  .hm-stat {
-    border-bottom: 0;
-  }
-
-  .hm-figure-links {
+  .hm-group:last-child {
     grid-column: 1 / -1;
-    padding-top: 12px;
-    border-top: 1px solid var(--border);
+  }
+
+  /* its rows in two columns */
+  .hm-group:last-child .hm-rows {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hm-group:last-child .hm-rows > li:nth-child(2) {
+    border-top: 0;
+  }
+
+  .hm-group:last-child .hm-rows > li:nth-child(odd):not(:only-child) {
+    border-right: 1px solid var(--border);
+  }
+
+  .hm-group:last-child .hm-empty {
+    min-height: 0;
+  }
+
+  .hm-habits {
+    flex-wrap: wrap;
   }
 
   .hm-days {
@@ -724,7 +814,16 @@ button.hm-main {
     font-size: 26px;
   }
 
-  .hm-mid {
-    font-size: 20px;
+  .hm-row,
+  .hm-row-end {
+    gap: 8px;
+  }
+
+  .hm-line {
+    gap: 6px;
+  }
+
+  .hm-btn {
+    padding: 0 8px;
   }
 }

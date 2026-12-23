@@ -180,7 +180,7 @@ await page.goto(URL)
 
 await step('App opens on Home with a greeting; the Overview is first under Money', async () => {
   await page.getByRole('heading', { level: 1 }).waitFor()
-  // Meridian: the app opens on Home, one list in priority order (Needs you, Today, Coming up) beside three figures;
+  // Meridian: the app opens on Home: three figure tiles, then Needs you, Today and Coming up as cards side by side;
   // the next 7 days are one row, closed until you open it.
   assert.match(await page.getByRole('heading', { level: 1 }).textContent(), /^Good (morning|afternoon|evening)\.$/)
   assert.equal(await page.locator('.sidenav-nav .nav-item.is-active').textContent(), 'Home')
@@ -188,6 +188,7 @@ await step('App opens on Home with a greeting; the Overview is first under Money
   assert.equal(await page.locator('.section-tabs').count(), 0, 'Home has no tabs')
   assert.deepEqual(await page.locator('.hm-group').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label'))), ['Needs you', 'Today', 'Coming up'])
   assert.deepEqual(await page.getByRole('complementary', { name: 'Key figures' }).locator('.hm-label').allTextContents(), ['Left to spend', 'Net worth', 'Next payday'])
+  assert.equal(await page.getByTestId('needs-clear').textContent(), 'Nothing needs you')
   assert.equal(await page.getByTestId('home-week').getByRole('button', { name: /Next 7 days/ }).getAttribute('aria-expanded'), 'false')
   assert.equal(await page.getByTestId('home-day').count(), 0, 'the next 7 days start closed')
   assert.equal(await page.getByTestId('life-hero-line').textContent(), 'No tasks due today.')
@@ -505,7 +506,7 @@ const goTo = async (name) => {
   await page.locator('.page-loading').waitFor({ state: 'detached' }) // Step 123: pages load on demand
 }
 // Step 120: Settings shows one section at a time; this opens Settings on a section.
-// Step 193: an item on Home's Needs you list (the first group of Home's list), with the whole list open.
+// Step 193: an item on Home's Needs you card, with the whole list open.
 const need = async (on, id) => {
   const all = on.getByTestId('needs-box').getByRole('button', { name: 'See all' })
   if (await all.count()) await all.click()
@@ -529,7 +530,7 @@ async function phoneMoney() {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('heading', { name: 'Wealth overview', level: 1 }).waitFor()
 }
-// Meridian: Home is one list in groups (Needs you, Today, Coming up); homeGroup() is one of them.
+// Meridian: Home has three cards (Needs you, Today, Coming up); homeGroup() is one of them.
 const homeGroup = (name) => page.locator('.hm-group').filter({ has: page.getByRole('heading', { name, exact: true, level: 2 }) })
 const goDashboard = () => nav('Dashboard')
 const deskAgain = () => page.setViewportSize({ width: 1280, height: 820 })
@@ -1030,7 +1031,7 @@ await step('Settings: Look switches between Light and Dark, and is remembered', 
   const lightSide = await sideColour()
   assert.equal(lightPage, await token('--bg'), 'the page is the --bg colour')
   assert.equal(lightSide, await token('--side-bg'), 'the sidebar is the --side-bg colour')
-  assert.ok(lightness(lightSide) < 40 && Number(lightSide.match(/\d+/g)[2]) > Number(lightSide.match(/\d+/g)[0]), `a navy sidebar, got ${lightSide}`)
+  assert.ok(lightness(lightSide) < 70 && Number(lightSide.match(/\d+/g)[2]) > Number(lightSide.match(/\d+/g)[0]), `a dark slate sidebar, got ${lightSide}`)
   assert.match(await page.evaluate(() => getComputedStyle(document.querySelector('.today-view h1')).fontFamily), /^"?Geist Variable/, 'page title in Geist')
   await openSettings('Appearance')
   const card = page.getByTestId('look-card')
@@ -1514,6 +1515,12 @@ await step('Dashboard: ticking a task in the Today group works and updates the n
   assert.equal(Number(await week.textContent()), before + 1)
   assert.equal(await homeGroup('Today').getByTestId('life-tasks-big').textContent(), '1 task to go')
   assert.match(await page.locator('.hm-foot').textContent(), /^2 done today: /)
+  // Anywhere on a row opens the task, not only its title.
+  const row = await homeGroup('Today').getByTestId('life-task').first().boundingBox()
+  await page.mouse.click(row.x + row.width - 24, row.y + row.height - 14)
+  await page.getByRole('dialog').getByPlaceholder('What needs to get done?').waitFor()
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
   // Put it back from Today.
   await goTo('Today')
   await page.getByRole('button', { name: 'Mark "Run 2 miles" as not done' }).click()
@@ -1536,13 +1543,14 @@ await step('Dashboard: a bill shows once; projects and what is waiting on others
   assert.equal(await page.locator('main').getByRole('button', { name: 'Air Force Preparation', exact: true }).count(), 0, 'projects are on the Projects page')
 })
 
-await step('Dashboard: the figures and their links open their pages; a bill under Needs you opens Bills', async () => {
+await step('Dashboard: the figure tiles open their pages; a bill under Needs you opens Bills', async () => {
   const figures = page.getByRole('complementary', { name: 'Key figures' })
-  await figures.getByRole('button', { name: 'Calendar', exact: true }).click()
-  assert.equal(await sideOn().textContent(), 'Calendar')
+  assert.equal(await figures.getByRole('button').count(), 3, 'each tile is the link')
+  await figures.getByRole('button', { name: /^Net worth/ }).click()
+  assert.equal(await sideOn().textContent(), 'Net worth')
   await goDashboard()
-  await figures.getByRole('button', { name: 'Money overview', exact: true }).click()
-  assert.equal(await sideOn().textContent(), 'Overview')
+  await figures.getByTestId('home-payday').click()
+  assert.equal(await sideOn().textContent(), 'Bills & income')
   await goDashboard()
   await figures.getByTestId('home-left').click()
   assert.equal(await sideOn().textContent(), 'Budget')
@@ -1571,6 +1579,11 @@ await step('Home: the next 7 days open from one row, list what is coming, and st
   for (const width of [1440, 1024, 800]) {
     await page.setViewportSize({ width, height: 900 })
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `no sideways scroll at ${width}px`)
+    // The three cards sit side by side at the same height; on a narrower window Coming up goes under the other two.
+    const boxes = await page.locator('.hm-group').evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((b) => ({ top: Math.round(b.top), height: Math.round(b.height) })))
+    assert.deepEqual(boxes[0], boxes[1], `Needs you and Today match at ${width}px`)
+    if (width >= 1100) assert.deepEqual(boxes[1], boxes[2], `Coming up matches at ${width}px`)
+    else assert.ok(boxes[2].top >= boxes[0].top + boxes[0].height, `Coming up is under them at ${width}px`)
   }
   await deskAgain()
   await days.nth(1).locator('.hm-day-head').click()
@@ -7694,7 +7707,7 @@ await step('Needs you (Step 193): Home lists what is waiting, each item does som
     await p.reload()
     const box = p.getByTestId('needs-box')
     await box.getByRole('heading', { name: 'Needs you' }).waitFor()
-    // The first four show; more than that sit behind "See all".
+    // The first five show; more than that sit behind "See all".
     assert.deepEqual((await box.getByTestId('need-label').allTextContents()).slice(0, 4), ['Test Rent is 2 days late', '2 tasks are overdue', 'Test Power is due tomorrow', 'Renew passport'])
     assert.match(await p.getByTestId('life-hero-line').textContent(), /^\d things need you\. /)
     // A bill is on Home once: the ones under Needs you are not under Coming up too; autopay ones wait there.
@@ -8425,7 +8438,7 @@ await step('Desktop: no tabs or phone top bar; the light page and navy sidebar, 
   assert.equal(await colour('body'), await token('--bg'), 'the page is the --bg colour')
   assert.ok(lightness(await colour('body')) > 215, 'a light page')
   assert.equal(await colour('.sidenav'), await token('--side-bg'), 'the sidebar is the --side-bg colour')
-  assert.ok(lightness(await colour('.sidenav')) < 40, 'a navy sidebar')
+  assert.ok(lightness(await colour('.sidenav')) < 70, 'a dark slate sidebar')
   // Step 196: the sidebar is always in view, the whole height of the window, on the left of the page.
   const sideBox = await side.boundingBox()
   const mainBox = await page.locator('main').boundingBox()

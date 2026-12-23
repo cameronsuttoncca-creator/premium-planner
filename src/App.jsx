@@ -149,7 +149,7 @@ export default function App() {
   const look = data.settings.look
   useEffect(() => {
     document.documentElement.dataset.look = look
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', look === 'navy' ? '#060a14' : '#0a1222')
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', look === 'navy' ? '#0f141b' : '#1f2a37')
   }, [look])
 
   // Press "/" (or Ctrl K / ⌘ K) anywhere, except while typing, to open "Search or jump to" (Meridian);

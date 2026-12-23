@@ -101,7 +101,7 @@
   height: 36px;
   padding: 0 14px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: 3px;
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -134,7 +134,7 @@
 .mc-btn.is-small {
   height: 28px;
   padding: 0 10px;
-  border-radius: 7px;
+  border-radius: 3px;
   font-size: 12.5px;
 }
 
@@ -177,7 +177,7 @@
   display: inline-flex;
   gap: 2px;
   padding: 3px;
-  border-radius: 9px;
+  border-radius: 4px;
   background: var(--surface-hover);
 }
 
@@ -185,7 +185,7 @@
   height: 28px;
   padding: 0 12px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 3px;
   background: transparent;
   color: var(--text-muted);
   font: inherit;
@@ -218,7 +218,7 @@
   height: 36px;
   padding: 0 4px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: 3px;
   background: var(--surface);
   font-size: 13.5px;
   font-weight: 550;
@@ -238,7 +238,7 @@
   width: 26px;
   height: 26px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 3px;
   background: transparent;
   color: var(--text-muted);
   font: inherit;
@@ -260,7 +260,7 @@
   min-width: 200px;
   padding: 0 12px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: 3px;
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -319,7 +319,7 @@ button.mc-chip[aria-pressed='true'] {
   min-width: 0;
   padding: 20px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 4px;
   background: var(--surface);
 }
 
@@ -422,7 +422,7 @@ button.mc-chip[aria-pressed='true'] {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 4px;
   background: var(--surface);
   overflow: clip;
 }
@@ -495,7 +495,7 @@ button.mc-chip[aria-pressed='true'] {
   align-items: center;
   gap: 10px;
   padding: 12px 14px;
-  border-radius: 10px;
+  border-radius: 4px;
   background: var(--accent-soft);
   color: var(--accent-ink);
   font-size: 13px;
@@ -642,7 +642,7 @@ button.mc-chip[aria-pressed='true'] {
   place-items: center;
   width: 32px;
   height: 32px;
-  border-radius: 9px;
+  border-radius: 4px;
   background: var(--surface-hover);
   color: var(--text-muted);
   font-size: 12px;
@@ -652,7 +652,7 @@ button.mc-chip[aria-pressed='true'] {
 .mc-tag {
   padding: 1px 6px;
   border: 1px solid var(--border-strong);
-  border-radius: 5px;
+  border-radius: 3px;
   color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: 11px;
@@ -1143,7 +1143,7 @@ table.mc-table {
   height: 36px;
   padding: 0 10px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: 3px;
   background: var(--surface);
   color: var(--text-muted);
 }
@@ -1170,7 +1170,7 @@ table.mc-table {
   width: 32px;
   height: 32px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: 3px;
   background: var(--surface);
   color: var(--text-muted);
   font: inherit;
@@ -1423,7 +1423,7 @@ table.mc-table {
   place-items: center;
   width: 32px;
   height: 32px;
-  border-radius: 9px;
+  border-radius: 4px;
   background: var(--surface-hover);
   color: var(--text-muted);
   font-size: 12.5px;
@@ -1520,7 +1520,7 @@ table.mc-table {
   height: 36px;
   padding: 0 10px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: 3px;
   background: var(--surface);
   color: var(--text);
   font-family: var(--font-mono);
@@ -1538,7 +1538,7 @@ table.mc-table {
 .mc-whatif .mp-warn {
   margin: 0;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: 4px;
   background: var(--warning-soft);
   color: var(--warning);
   font-size: 13px;
@@ -1588,7 +1588,7 @@ table.mc-table {
   place-items: center;
   width: 32px;
   height: 32px;
-  border-radius: 9px;
+  border-radius: 4px;
   color: var(--text-muted);
   font-size: 20px;
   line-height: 1;
@@ -1693,7 +1693,7 @@ table.mc-table {
   height: 36px;
   padding: 0 12px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: 3px;
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -1732,7 +1732,7 @@ table.mc-table {
   width: 168px;
   height: 106px;
   padding: 12px;
-  border-radius: 10px;
+  border-radius: 4px;
   background: var(--side-bg);
   color: #fff;
   font-size: 12.5px;
@@ -1882,7 +1882,7 @@ table.mc-table {
   margin: 0;
   padding: 20px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 4px;
   background: var(--surface);
   box-shadow: none;
 }
@@ -2227,7 +2227,7 @@ table.mc-table {
   width: 100%;
   padding: 10px 12px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 4px;
   background: var(--warning-soft);
   color: var(--warning);
   font: inherit;
@@ -2291,7 +2291,7 @@ button.mc-check-foot {
   width: 100%;
   max-width: 44px;
   min-height: 2px;
-  border-radius: 5px 5px 2px 2px;
+  border-radius: 3px 3px 2px 2px;
   background: var(--accent);
   opacity: 0.32;
 }
@@ -2327,7 +2327,7 @@ button.mc-check-foot {
   align-items: baseline;
   gap: 6px 24px;
   padding: 12px 16px;
-  border-radius: 10px;
+  border-radius: 4px;
   background: var(--surface-2);
   font-size: 13px;
 }

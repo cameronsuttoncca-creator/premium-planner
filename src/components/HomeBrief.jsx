@@ -1,8 +1,8 @@
-// The computer Home (Meridian, "The brief"): the date and greeting, one sentence that sums up the
-// day, then ONE list in priority order where everything shows exactly once: what needs you, today's
-// tasks and habits, then what is coming. Beside it sit three figures (left to spend, net worth, next
-// payday); under it the next 7 days fold away into one row. Everything else has its own page in the
-// sidebar. The phone Home is PhoneHome in LifeDashboard.jsx.
+// The computer Home (Meridian, "The brief", in tiles): the date and greeting, one sentence that sums
+// up the day, then three figure tiles (left to spend, net worth, next payday) and three cards side by
+// side in priority order, where everything shows exactly once: what needs you, today's tasks, what is
+// coming. Under them: habits, what is done today, and the next 7 days folded into one row. Everything
+// else has its own page in the sidebar. The phone Home is PhoneHome in LifeDashboard.jsx.
 
 import { useState } from 'react'
 import { formatLongDate, fromDateKey, greetingFor, todayKey } from '../lib/dates'
@@ -10,13 +10,13 @@ import { formatTimeRange } from '../lib/time'
 import { formatMoney } from '../lib/money'
 import { getPriority } from '../lib/constants'
 import { needsCover } from '../lib/homeNeeds'
+import { habitsPanel } from '../lib/lifeDash'
 import { homeBrief, homeComing, homeFigures, homeToday, nextSevenDays } from '../lib/homeRooms'
 import { ArrowIcon, CalendarIcon, CheckIcon, ChevronIcon, PlusIcon, SyncIcon } from './Icons'
 
 const WEEK_OPEN_KEY = 'premium-planner:home-week-open'
-const NEEDS_SHOWN = 4 // more than this fold behind "See all"
-const TASKS_SHOWN = 6
-const COMING_SHOWN = 4
+const ROWS_SHOWN = 5 // in each card; more than this fold behind the link at its bottom
+const HABITS_SHOWN = 8
 const DAY_ITEMS = 4
 
 const num = (n) => Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 })
@@ -61,6 +61,24 @@ function needKind(n) {
   return 'Money'
 }
 
+/** A Needs you label in two parts, so a long name is shortened and what is wrong ("is 5 days late") still shows. */
+function NeedLabel({ label }) {
+  const [, what, state] = /^(.+?)( is (?:\d+ days? (?:late|overdue)|due (?:today|tomorrow|in \d+ days)))$/.exec(label) ?? [null, label, null]
+  return (
+    <span className="hm-title hm-need-label" data-testid="need-label" title={label}>
+      <span>{what}</span>
+      {state && <span>{state}</span>}
+    </span>
+  )
+}
+
+/** The line under it: what kind of thing and its amount or note; a group ("3 tasks are overdue") only needs the note. */
+function needDetail(n) {
+  const extra = n.value != null ? formatMoney(Math.abs(n.value)) : n.note
+  if (extra && n.value == null && /^\d+ /.test(n.label)) return extra[0].toUpperCase() + extra.slice(1)
+  return [needKind(n), extra].filter(Boolean).join(' · ')
+}
+
 /** The small square at the start of a Needs you row: a count when the row speaks for several things. */
 function NeedMark({ n }) {
   const several = /^(\d+) /.exec(n.label)?.[1]
@@ -73,11 +91,12 @@ function NeedMark({ n }) {
   )
 }
 
-function Group({ title, note, noteTestId, side, testId, children }) {
+/** One of the three cards: title and count, rows, and the link to the rest at the bottom (`foot`). */
+function Group({ title, note, noteTestId, side, testId, foot, children }) {
   return (
-    <section className="hm-group" aria-label={title} data-testid={testId}>
+    <section className="hm-card hm-group" aria-label={title} data-testid={testId}>
       <header className="hm-group-head">
-        <h2 className="hm-label">{title}</h2>
+        <h2 className="hm-group-title">{title}</h2>
         {note && (
           <span className="hm-sub" data-testid={noteTestId}>
             {note}
@@ -86,11 +105,27 @@ function Group({ title, note, noteTestId, side, testId, children }) {
         {side && <span className="hm-group-side">{side}</span>}
       </header>
       {children}
+      {foot && <div className="hm-group-foot">{foot}</div>}
     </section>
   )
 }
 
-/** A task you can tick off; its title opens it for editing. */
+/** What a card says when it has no rows. */
+function Empty({ icon, title, testId, children }) {
+  return (
+    <div className="hm-empty">
+      <span className="hm-mark" aria-hidden="true">
+        {icon}
+      </span>
+      <p className="hm-empty-title" data-testid={testId}>
+        {title}
+      </p>
+      <p className="hm-sub">{children}</p>
+    </div>
+  )
+}
+
+/** A task you can tick off; the rest of the row opens it for editing (.hm-open covers it). */
 function TaskRow({ task, project, detail, right, onToggle, onEdit, need = null }) {
   const bits = [project?.name, task.priority === 'critical' || task.priority === 'high' ? getPriority(task.priority).label : null].filter(Boolean)
   return (
@@ -98,15 +133,19 @@ function TaskRow({ task, project, detail, right, onToggle, onEdit, need = null }
       <span className="hm-lead">
         <button type="button" className="hm-check" onClick={() => onToggle(task.id)} aria-label={`Mark "${task.title}" as done`} />
       </span>
-      <button type="button" className="hm-main" onClick={() => onEdit(task)} aria-label={`Open "${task.title}"`}>
-        <span className="hm-title">{task.title}</span>
-        <span className="hm-detail">
-          Task
-          {detail && <> · {detail}</>}
-          {bits.map((b) => ` · ${b}`).join('')}
+      <span className="hm-main">
+        <button type="button" className="hm-title hm-open" onClick={() => onEdit(task)} aria-label={`Open "${task.title}"`} title={task.title}>
+          {task.title}
+        </button>
+        <span className="hm-line">
+          <span className="hm-detail">
+            Task
+            {detail && <> · {detail}</>}
+            {bits.map((b) => ` · ${b}`).join('')}
+          </span>
+          {right}
         </span>
-      </button>
-      {right}
+      </span>
     </li>
   )
 }
@@ -115,6 +154,7 @@ export function HomeBrief({
   f,
   tasks,
   projects = [],
+  habits = [],
   bills,
   dates,
   travel,
@@ -142,13 +182,13 @@ export function HomeBrief({
   const coming = homeComing({ bills, dates, paychecks, travel }, today, { cover: needsCover({ bills, dates }, today) })
   const week = nextSevenDays({ tasks, bills, dates, paychecks, travel }, today)
   const projectOf = (task) => projects.find((p) => p.id === task.projectId) ?? null
-  const h = f.habits
+  const h = habitsPanel(habits, today, HABITS_SHOWN) // the band has room for more than the phone's four
 
   // A single overdue task on the Needs you list is shown as the task itself, so it can be ticked here.
   const taskOfNeed = (n) => (n.taskId && n.id.startsWith('tasks-') ? (tasks.find((t) => t.id === n.taskId) ?? null) : null)
-  const needs = allNeeds ? showing : showing.slice(0, NEEDS_SHOWN)
-  const todayRows = day.open.slice(0, TASKS_SHOWN)
-  const comingRows = allComing ? coming : coming.slice(0, COMING_SHOWN)
+  const needs = allNeeds ? showing : showing.slice(0, ROWS_SHOWN)
+  const todayRows = day.open.slice(0, ROWS_SHOWN)
+  const comingRows = allComing ? coming : coming.slice(0, ROWS_SHOWN)
 
   const openItem = (item) => {
     if (item.kind === 'task') onEdit(item.task)
@@ -202,271 +242,280 @@ export function HomeBrief({
         </button>
       </header>
 
-      <div className="hm-split">
-        <div className="hm-card hm-list" role="group" aria-label="Your day, in order">
-          {/* ---------- Needs you ---------- */}
-          <Group
-            title="Needs you"
-            testId="needs-box"
-            note={showing.length ? (showing.some((n) => n.tone === 'bad') ? 'Do these first' : plural(showing.length, 'thing')) : null}
-            side={
-              hidden.length > 0 && (
-                <>
-                  {hidden.length} put off ·{' '}
-                  <button type="button" className="hm-link" onClick={needsList.showHidden}>
-                    Show {hidden.length === 1 ? 'it' : 'them'} again
-                  </button>
-                </>
-              )
-            }
-          >
-            {showing.length === 0 ? (
-              <p className="hm-empty" data-testid="needs-clear">
-                Nothing needs you right now.
-              </p>
-            ) : (
-              <ul className="hm-rows" data-testid="needs-all">
-                {needs.map((n) => {
-                  const task = taskOfNeed(n)
-                  if (task)
-                    return (
-                      <TaskRow
-                        key={n.id}
-                        task={task}
-                        need={n}
-                        project={projectOf(task)}
-                        detail={<span className="is-bad">{n.label.slice(task.title.length + 4)}</span>}
-                        right={<span className="hm-row-end">{later(n)}</span>}
-                        onToggle={onToggle}
-                        onEdit={onEdit}
-                      />
-                    )
-                  const extra = n.value != null ? formatMoney(Math.abs(n.value)) : n.note
+      {/* ---------- Three figures ---------- */}
+      <aside className="hm-figures" aria-label="Key figures">
+        <button type="button" className="hm-card hm-stat" onClick={() => onNavigate('budget')} data-testid="home-left">
+          <span className="hm-label">Left to spend</span>
+          {figures.left ? (
+            <>
+              <span className={`hm-big ${figures.left.remaining < 0 ? 'is-bad' : ''}`}>
+                {figures.left.remaining < 0 ? '−' : ''}
+                {whole(Math.abs(figures.left.remaining))}
+              </span>
+              <span className="hm-bar" aria-hidden="true">
+                <i style={{ width: `${figures.left.pct}%` }} />
+              </span>
+              <span className="hm-sub">
+                {figures.left.remaining < 0 ? `Over this month’s plan of ${whole(figures.left.planned)}` : `${plural(figures.left.daysLeft, 'day')} left · about ${whole(figures.left.perDay)} a day`}
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="hm-sub">Plan this month’s budget to see what is left.</span>
+              <span className="hm-link">Open Budget</span>
+            </>
+          )}
+        </button>
+        <button type="button" className="hm-card hm-stat" onClick={() => onNavigate(figures.netWorth != null ? 'finance:netWorth' : 'finance:accounts')}>
+          <span className="hm-label">Net worth</span>
+          {figures.netWorth != null ? (
+            <>
+              <span className="hm-big" data-testid="home-net-worth">
+                {whole(figures.netWorth)}
+              </span>
+              {figures.change && figures.change.change !== 0 && (
+                <span className={`hm-sub ${figures.change.change > 0 ? 'is-good' : 'is-bad'}`}>
+                  {figures.change.change > 0 ? '+' : '−'}
+                  {whole(Math.abs(figures.change.change))} since {figures.change.since}
+                </span>
+              )}
+            </>
+          ) : (
+            <>
+              <span className="hm-sub">Shows once your accounts are in the app or your spreadsheet is linked.</span>
+              <span className="hm-link">Add accounts</span>
+            </>
+          )}
+        </button>
+        <button type="button" className="hm-card hm-stat" onClick={() => onNavigate('paychecks')} data-testid="home-payday">
+          <span className="hm-label">Next payday</span>
+          {figures.payday ? (
+            <>
+              <span className="hm-big">
+                {weekday(figures.payday.date)} {Number(figures.payday.date.slice(8, 10))}
+              </span>
+              <span className="hm-sub">{[figures.payday.amount != null ? formatMoney(figures.payday.amount) : null, figures.payday.name, inDays(figures.payday.days)].filter(Boolean).join(' · ')}</span>
+            </>
+          ) : (
+            <>
+              <span className="hm-sub">No payday planned yet.</span>
+              <span className="hm-link">Plan a paycheck</span>
+            </>
+          )}
+        </button>
+      </aside>
+
+      <div className="hm-list" role="group" aria-label="Your day, in order">
+        {/* ---------- Needs you ---------- */}
+        <Group
+          title="Needs you"
+          testId="needs-box"
+          note={showing.length && !hidden.length ? (showing.some((n) => n.tone === 'bad') ? 'Do these first' : plural(showing.length, 'thing')) : null}
+          side={
+            hidden.length > 0 && (
+              <>
+                {hidden.length} put off ·{' '}
+                <button type="button" className="hm-link" onClick={needsList.showHidden}>
+                  Show {hidden.length === 1 ? 'it' : 'them'} again
+                </button>
+              </>
+            )
+          }
+          foot={
+            showing.length > ROWS_SHOWN && (
+              <button type="button" className="hm-link" onClick={() => setAllNeeds(!allNeeds)} aria-expanded={allNeeds}>
+                {allNeeds ? 'Show fewer' : `See all ${showing.length}`}
+              </button>
+            )
+          }
+        >
+          {showing.length === 0 ? (
+            <Empty icon={<CheckIcon size={15} />} title="Nothing needs you" testId="needs-clear">
+              Late bills, overdue tasks and dates to act on show here.
+            </Empty>
+          ) : (
+            <ul className="hm-rows" data-testid="needs-all">
+              {needs.map((n) => {
+                const task = taskOfNeed(n)
+                if (task)
                   return (
-                    <li key={n.id} className="hm-row" data-testid="needs-item" data-need={n.id}>
+                    <TaskRow
+                      key={n.id}
+                      task={task}
+                      need={n}
+                      project={projectOf(task)}
+                      detail={<span className="is-bad">{n.label.slice(task.title.length + 4)}</span>}
+                      right={<span className="hm-row-end">{later(n)}</span>}
+                      onToggle={onToggle}
+                      onEdit={onEdit}
+                    />
+                  )
+                return (
+                  <li key={n.id} className="hm-row" data-testid="needs-item" data-need={n.id}>
+                    <span className="hm-lead">
+                      <NeedMark n={n} />
+                    </span>
+                    <span className="hm-main">
+                      <NeedLabel label={n.label} />
+                      <span className="hm-line">
+                        <span className="hm-detail">{needDetail(n)}</span>
+                        <span className="hm-row-end">
+                          {later(n)}
+                          <button type="button" className="hm-btn" onClick={() => needsList.act(n)} aria-label={`${n.action}: ${n.label}`}>
+                            {n.action}
+                          </button>
+                        </span>
+                      </span>
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </Group>
+
+        {/* ---------- Today ---------- */}
+        <Group
+          title="Today"
+          testId="home-today"
+          noteTestId="life-tasks-big"
+          note={day.open.length ? `${plural(day.open.length, 'task')} to go` : f.tasks.left > 0 ? 'Nothing else due today' : f.tasks.total ? 'Every task for today is done' : 'No tasks due today'}
+          foot={
+            day.open.length > todayRows.length && (
+              <button type="button" className="hm-link" onClick={() => onNavigate('today')}>
+                {day.open.length - todayRows.length} more today
+              </button>
+            )
+          }
+        >
+          {todayRows.length === 0 ? (
+            <Empty icon={<CheckIcon size={15} />} title={f.tasks.total && !f.tasks.left ? 'All done for today' : f.tasks.left > 0 ? 'Only late tasks left' : 'Your day is clear'}>
+              <button type="button" className="hm-link" onClick={() => onAdd(today)}>
+                Add something for today
+              </button>
+            </Empty>
+          ) : (
+            <ul className="hm-rows">
+              {todayRows.map((task) => (
+                <TaskRow
+                  key={task.id}
+                  task={task}
+                  project={projectOf(task)}
+                  right={<span className="hm-row-end hm-when">{formatTimeRange(task.time, task.duration) ?? 'Any time'}</span>}
+                  onToggle={onToggle}
+                  onEdit={onEdit}
+                />
+              ))}
+            </ul>
+          )}
+        </Group>
+
+        {/* ---------- Coming up ---------- */}
+        <Group
+          title="Coming up"
+          testId="home-coming"
+          note={coming.length ? 'Nothing to do yet' : null}
+          foot={
+            coming.length > ROWS_SHOWN && (
+              <button type="button" className="hm-link" onClick={() => setAllComing(!allComing)} aria-expanded={allComing}>
+                {allComing ? 'Show fewer' : `${coming.length - ROWS_SHOWN} more coming up`}
+              </button>
+            )
+          }
+        >
+          {coming.length === 0 ? (
+            <Empty icon={<CalendarIcon size={15} />} title="Nothing coming up">
+              No bills, paydays or dates in the next 7 days.
+            </Empty>
+          ) : (
+            <ul className="hm-rows">
+              {comingRows.map((c) => {
+                const kind = { bill: 'Bill', payday: 'Payday', date: 'Date', trip: 'Trip' }[c.kind]
+                const bits = [
+                  kind,
+                  c.kind === 'date' ? c.category : null,
+                  c.kind === 'trip' ? c.place : null,
+                  c.amount != null ? formatMoney(c.amount) : null,
+                  inDays(c.days),
+                  c.kind === 'bill' ? (c.autopay ? 'autopay' : 'pay by hand') : null,
+                ].filter(Boolean)
+                return (
+                  <li key={`${c.kind}-${c.id}`}>
+                    <button type="button" className="hm-row is-link" onClick={() => openItem(c)} data-testid="home-coming-row" data-kind={c.kind}>
                       <span className="hm-lead">
-                        <NeedMark n={n} />
+                        <span className={`hm-mark is-${c.kind}`} aria-hidden="true">
+                          {Number(c.date.slice(8, 10))}
+                        </span>
                       </span>
                       <span className="hm-main">
-                        <span className="hm-title" data-testid="need-label">
-                          {n.label}
-                        </span>
-                        <span className="hm-detail">{[needKind(n), extra].filter(Boolean).join(' · ')}</span>
-                      </span>
-                      <span className="hm-row-end">
-                        {later(n)}
-                        <button type="button" className="hm-btn" onClick={() => needsList.act(n)} aria-label={`${n.action}: ${n.label}`}>
-                          {n.action}
-                        </button>
-                      </span>
-                    </li>
-                  )
-                })}
-                {showing.length > NEEDS_SHOWN && (
-                  <li className="hm-row is-more">
-                    <button type="button" className="hm-link" onClick={() => setAllNeeds(!allNeeds)} aria-expanded={allNeeds}>
-                      {allNeeds ? 'Show fewer' : `See all ${showing.length}`}
-                    </button>
-                  </li>
-                )}
-              </ul>
-            )}
-          </Group>
-
-          {/* ---------- Today ---------- */}
-          <Group
-            title="Today"
-            testId="home-today"
-            noteTestId="life-tasks-big"
-            note={day.open.length ? `${plural(day.open.length, 'task')} to go` : f.tasks.left > 0 ? 'Nothing else due today' : f.tasks.total ? 'Every task for today is done' : 'No tasks due today'}
-          >
-            {(todayRows.length > 0 || h.total > 0) && (
-              <ul className="hm-rows">
-                {todayRows.map((task) => (
-                  <TaskRow
-                    key={task.id}
-                    task={task}
-                    project={projectOf(task)}
-                    right={<span className="hm-row-end hm-when">{formatTimeRange(task.time, task.duration) ?? 'Any time'}</span>}
-                    onToggle={onToggle}
-                    onEdit={onEdit}
-                  />
-                ))}
-                {day.open.length > todayRows.length && (
-                  <li className="hm-row is-more">
-                    <button type="button" className="hm-link" onClick={() => onNavigate('today')}>
-                      {day.open.length - todayRows.length} more today
-                    </button>
-                  </li>
-                )}
-                {h.total > 0 && (
-                  <li className="hm-row hm-habits" data-testid="home-habits">
-                    <span className="hm-lead">
-                      <span className="hm-mark" aria-hidden="true">
-                        {h.total}
-                      </span>
-                    </span>
-                    <button type="button" className="hm-habits-name" onClick={() => onNavigate('habits')} aria-label="Open Habits">
-                      <span className="hm-title">Habits</span>
-                      <span className="hm-detail">
-                        {h.met} of {h.total} on target
-                      </span>
-                    </button>
-                    <span className="hm-chips">
-                      {h.rows.map((r) => (
-                        <button
-                          key={r.habit.id}
-                          type="button"
-                          className={`hm-chip ${r.met ? 'is-on' : ''}`}
-                          data-testid="life-habit"
-                          onClick={() => onLogHabit(r.habit.id, today, 1)}
-                          aria-label={`Add 1 to "${r.habit.name}" for today (${r.met ? 'on target, ' : ''}${num(r.done)} of ${num(r.target)}${r.habit.unit ? ` ${r.habit.unit}` : ''})`}
-                          title="Add 1 for today"
-                        >
-                          <span className="hm-chip-dot">{r.met && <CheckIcon size={11} />}</span>
-                          {r.habit.name}
-                          <span className="hm-chip-count">{r.met ? 'Done' : `${num(r.done)}/${num(r.target)}`}</span>
-                        </button>
-                      ))}
-                      {h.more > 0 && (
-                        <button type="button" className="hm-chip is-more" onClick={() => onNavigate('habits')}>
-                          +{h.more} more
-                        </button>
-                      )}
-                    </span>
-                  </li>
-                )}
-              </ul>
-            )}
-          </Group>
-
-          {/* ---------- Coming up ---------- */}
-          <Group title="Coming up" testId="home-coming" note={coming.length ? 'Nothing to do yet' : null}>
-            {coming.length === 0 ? (
-              <p className="hm-empty">No bills, paydays or dates in the next 7 days.</p>
-            ) : (
-              <ul className="hm-rows">
-                {comingRows.map((c) => {
-                  const kind = { bill: 'Bill', payday: 'Payday', date: 'Date', trip: 'Trip' }[c.kind]
-                  const bits = [
-                    kind,
-                    c.kind === 'date' ? c.category : null,
-                    c.kind === 'trip' ? c.place : null,
-                    c.amount != null ? formatMoney(c.amount) : null,
-                    inDays(c.days),
-                    c.kind === 'bill' ? (c.autopay ? 'autopay' : 'pay by hand') : null,
-                  ].filter(Boolean)
-                  return (
-                    <li key={`${c.kind}-${c.id}`}>
-                      <button type="button" className="hm-row is-link" onClick={() => openItem(c)} data-testid="home-coming-row" data-kind={c.kind}>
-                        <span className="hm-lead">
-                          <span className={`hm-mark is-${c.kind}`} aria-hidden="true">
-                            {Number(c.date.slice(8, 10))}
-                          </span>
-                        </span>
-                        <span className="hm-main">
-                          <span className="hm-title">{c.title}</span>
+                        <span className="hm-title">{c.title}</span>
+                        <span className="hm-line">
                           <span className="hm-detail">{bits.join(' · ')}</span>
+                          <span className="hm-row-end hm-when">{c.days <= 6 ? weekday(c.date) : monthDay(c.date)}</span>
                         </span>
-                        <span className="hm-row-end hm-when">{c.days <= 6 ? weekday(c.date) : monthDay(c.date)}</span>
-                      </button>
-                    </li>
-                  )
-                })}
-                {coming.length > COMING_SHOWN && (
-                  <li className="hm-row is-more">
-                    <button type="button" className="hm-link" onClick={() => setAllComing(!allComing)} aria-expanded={allComing}>
-                      {allComing ? 'Show fewer' : `${coming.length - COMING_SHOWN} more coming up`}
+                      </span>
                     </button>
                   </li>
-                )}
-              </ul>
-            )}
-          </Group>
-
-          <footer className="hm-foot">
-            <span className="hm-sub hm-foot-text">
-              {day.done.length === 0 ? 'Nothing done yet today' : `${day.done.length} done today: ${day.done.slice(0, 2).map((t) => t.title).join(', ')}${day.done.length > 2 ? '…' : ''}`}
-              {' · '}
-              <span data-testid="life-stat-week">
-                <b>{f.doneWeek}</b> this week
-              </span>
-              {' · '}
-              <span data-testid="life-stat-streak">
-                <b>{f.streak}</b>-day streak
-              </span>
-            </span>
-            <button type="button" className="hm-link" onClick={() => onNavigate('completed')}>
-              Show done
-            </button>
-            <button type="button" className="hm-link" onClick={() => onAdd(today)}>
-              + Add a task
-            </button>
-          </footer>
-        </div>
-
-        {/* ---------- Three figures ---------- */}
-        <aside className="hm-card hm-figures" aria-label="Key figures">
-          <button type="button" className="hm-stat" onClick={() => onNavigate('budget')} data-testid="home-left">
-            <span className="hm-label">Left to spend</span>
-            {figures.left ? (
-              <>
-                <span className={`hm-big ${figures.left.remaining < 0 ? 'is-bad' : ''}`}>
-                  {figures.left.remaining < 0 ? '−' : ''}
-                  {whole(Math.abs(figures.left.remaining))}
-                </span>
-                <span className="hm-bar" aria-hidden="true">
-                  <i style={{ width: `${figures.left.pct}%` }} />
-                </span>
-                <span className="hm-sub">
-                  {figures.left.remaining < 0 ? `Over this month’s plan of ${whole(figures.left.planned)}` : `${plural(figures.left.daysLeft, 'day')} left · about ${whole(figures.left.perDay)} a day`}
-                </span>
-              </>
-            ) : (
-              <span className="hm-sub">Plan this month’s budget to see what is left.</span>
-            )}
-          </button>
-          <button type="button" className="hm-stat" onClick={() => onNavigate(figures.netWorth != null ? 'finance:netWorth' : 'finance:accounts')}>
-            <span className="hm-label">Net worth</span>
-            {figures.netWorth != null ? (
-              <>
-                <span className="hm-mid" data-testid="home-net-worth">
-                  {whole(figures.netWorth)}
-                </span>
-                {figures.change && figures.change.change !== 0 && (
-                  <span className={`hm-sub ${figures.change.change > 0 ? 'is-good' : 'is-bad'}`}>
-                    {figures.change.change > 0 ? '+' : '−'}
-                    {whole(Math.abs(figures.change.change))} since {figures.change.since}
-                  </span>
-                )}
-              </>
-            ) : (
-              <span className="hm-sub">Shows once your accounts are in the app or your spreadsheet is linked.</span>
-            )}
-          </button>
-          <button type="button" className="hm-stat" onClick={() => onNavigate('paychecks')} data-testid="home-payday">
-            <span className="hm-label">Next payday</span>
-            {figures.payday ? (
-              <>
-                <span className="hm-mid">
-                  {weekday(figures.payday.date)} {Number(figures.payday.date.slice(8, 10))}
-                </span>
-                <span className="hm-sub">{[figures.payday.amount != null ? formatMoney(figures.payday.amount) : null, figures.payday.name, inDays(figures.payday.days)].filter(Boolean).join(' · ')}</span>
-              </>
-            ) : (
-              <span className="hm-sub">No payday planned yet.</span>
-            )}
-          </button>
-          <nav className="hm-figure-links" aria-label="More">
-            <button type="button" className="hm-link" onClick={() => onNavigate('dashboard')}>
-              Money overview
-            </button>
-            <button type="button" className="hm-link" onClick={() => onNavigate('planner')}>
-              Calendar
-            </button>
-          </nav>
-        </aside>
+                )
+              })}
+            </ul>
+          )}
+        </Group>
       </div>
+
+      {/* ---------- Habits: one tap adds 1 for today ---------- */}
+      {h.total > 0 && (
+        <section className="hm-card hm-habits" aria-label="Habits" data-testid="home-habits">
+          <button type="button" className="hm-habits-name" onClick={() => onNavigate('habits')} aria-label="Open Habits">
+            <span className="hm-group-title">Habits</span>
+            <span className="hm-sub">
+              {h.met} of {h.total} on target
+            </span>
+          </button>
+          <span className="hm-chips">
+            {h.rows.map((r) => (
+              <button
+                key={r.habit.id}
+                type="button"
+                className={`hm-chip ${r.met ? 'is-on' : ''}`}
+                data-testid="life-habit"
+                onClick={() => onLogHabit(r.habit.id, today, 1)}
+                aria-label={`Add 1 to "${r.habit.name}" for today (${r.met ? 'on target, ' : ''}${num(r.done)} of ${num(r.target)}${r.habit.unit ? ` ${r.habit.unit}` : ''})`}
+                title="Add 1 for today"
+              >
+                <span className="hm-chip-dot">{r.met && <CheckIcon size={11} />}</span>
+                <span className="hm-chip-name">{r.habit.name}</span>
+                <span className="hm-chip-count">{r.met ? 'Done' : `${num(r.done)}/${num(r.target)}`}</span>
+              </button>
+            ))}
+            {h.more > 0 && (
+              <button type="button" className="hm-chip is-more" onClick={() => onNavigate('habits')}>
+                +{h.more} more
+              </button>
+            )}
+          </span>
+        </section>
+      )}
+
+      <footer className="hm-card hm-foot">
+        <span className="hm-sub hm-foot-text">
+          {day.done.length === 0 ? 'Nothing done yet today' : `${day.done.length} done today: ${day.done.slice(0, 2).map((t) => t.title).join(', ')}${day.done.length > 2 ? '…' : ''}`}
+          {' · '}
+          <span data-testid="life-stat-week">
+            <b>{f.doneWeek}</b> this week
+          </span>
+          {' · '}
+          <span data-testid="life-stat-streak">
+            <b>{f.streak}</b>-day streak
+          </span>
+        </span>
+        <button type="button" className="hm-link" onClick={() => onNavigate('completed')}>
+          Show done
+        </button>
+        <button type="button" className="hm-link" onClick={() => onAdd(today)}>
+          + Add a task
+        </button>
+      </footer>
 
       {/* ---------- The next 7 days, folded away until asked for ---------- */}
       <section className={`hm-card hm-week ${weekOpen ? 'is-open' : ''}`} aria-label="Next 7 days" data-testid="home-week">
