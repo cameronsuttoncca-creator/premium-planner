@@ -522,6 +522,15 @@ export default function App() {
               onLogHabit={planner.logHabit}
               onAdd={onAdd}
               onGoToSettings={() => setView('settings')}
+              syncNeeds={sync.enabled && ['sign-in', 'choice'].includes(sync.status) ? sync.status : null}
+              needsLater={data.settings.needsLater ?? null}
+              onNeedsLater={(needsLater) => planner.updateSettings({ needsLater })}
+              onPayBill={(id) => {
+                // Only when the panel to check the payment first can open; otherwise the Bills page does.
+                if (!appMoney || !(data.bills.find((b) => b.id === id)?.amount > 0)) return false
+                setPaying(id)
+                return true
+              }}
             />
           )}
           {shownView === 'dashboard' && (

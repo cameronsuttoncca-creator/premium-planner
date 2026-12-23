@@ -14,6 +14,9 @@ import { learningLine } from '../lib/learning'
 import { attention as studyAttention } from '../lib/analytics'
 import { courseLine } from '../lib/courses'
 import { HomeRooms } from './HomeRooms'
+import { NeedsDialog, NeedsPhoneList } from './NeedsYou'
+import { useNeeds } from '../hooks/useNeeds'
+import { homeNeeds } from '../lib/homeNeeds'
 
 const MONTH_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const shortKey = (key) => `${MONTH_ABBR[Number(key.slice(5, 7)) - 1]} ${Number(key.slice(8, 10))}`
@@ -21,7 +24,7 @@ const shortKey = (key) => `${MONTH_ABBR[Number(key.slice(5, 7)) - 1]} ${Number(k
 const PANELS = ['Tasks', 'Habits', 'Health', 'Important dates', 'Travel', 'Projects']
 const HIDDEN_KEY = 'premium-planner:life-dash-hidden'
 // Step 97: the phone Home is short labelled lists, with its own Edit Dashboard switches.
-const PHONE_SECTIONS = ['Today', 'Habits', 'Coming up', 'You']
+const PHONE_SECTIONS = ['Needs you', 'Today', 'Habits', 'Coming up', 'You']
 const PHONE_HIDDEN_KEY = 'premium-planner:phone-home-hidden'
 
 const num = (n) => Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 })
@@ -74,6 +77,10 @@ export function LifeDashboard({
   onAdd,
   onOpenDay,
   onGoToSettings,
+  syncNeeds = null,
+  needsLater = null,
+  onNeedsLater,
+  onPayBill,
 }) {
   const today = todayKey(now)
   const hidden = useFolds(HIDDEN_KEY, [])
@@ -86,11 +93,22 @@ export function LifeDashboard({
   const course = learning ? courseLine(learning, now) : null
   const needs = learning && study ? studyAttention(learning, now).length : 0 // Step 118
   const pp = projectsPanel(projects, tasks, bills, today)
+  // Step 193: what's waiting for you across the planner.
+  const needsList = useNeeds({
+    needs: homeNeeds({ tasks, bills, dates, budget, paychecks, balancesDue, cardDue, reviewReady, sync: syncNeeds }, today),
+    later: needsLater,
+    today,
+    tasks,
+    onNavigate,
+    onEdit,
+    onPayBill,
+    onLater: onNeedsLater,
+  })
 
   if (hidden.narrow) {
     return (
       <PhoneHome
-        {...{ f, hp, dp, pp, tp, reading, study, course, needs, name, now, today, onNavigate, onToggle, onEdit, onLogHabit, onGoToSettings, balancesDue, cardDue, reviewReady }}
+        {...{ f, hp, dp, pp, tp, reading, study, course, needs, name, now, today, onNavigate, onToggle, onEdit, onLogHabit, onGoToSettings, balancesDue, cardDue, reviewReady, needsList }}
       />
     )
   }
@@ -98,7 +116,7 @@ export function LifeDashboard({
   // Step 154: the computer Home is the "rooms" page (HomeRooms.jsx).
   return (
     <HomeRooms
-      {...{ f, hp, dp, pp, tp, reading, study, course, needs, learning, budget, paychecks, tasks, bills, dates, travel, balancesDue, cardDue, reviewReady, name, now }}
+      {...{ f, hp, dp, pp, tp, reading, study, course, needs, learning, budget, paychecks, tasks, bills, dates, travel, needsList, name, now }}
       {...{ onNavigate, onToggle, onEdit, onLogHabit, onAdd, onOpenDay, onGoToSettings }}
     />
   )
@@ -127,12 +145,14 @@ function PhoneSection({ title, link, onLink, hidden, children }) {
  * the top bar and ends in a wide curve, with the greeting and four numbers. Below it, no
  * cards: Today (tick tasks off), Habits as chips (tap to add 1), Coming up and You.
  */
-function PhoneHome({ f, hp, dp, pp, tp, reading, study, course, needs = 0, name, now, today, onNavigate, onToggle, onEdit, onLogHabit, onGoToSettings, balancesDue, cardDue, reviewReady }) {
+function PhoneHome({ f, hp, dp, pp, tp, reading, study, course, needs = 0, name, now, today, onNavigate, onToggle, onEdit, onLogHabit, onGoToSettings, balancesDue, cardDue, reviewReady, needsList }) {
   const hidden = useFolds(PHONE_HIDDEN_KEY, [])
   const [editing, setEditing] = useState(false)
   const t = f.tasks
   const h = f.habits
-  const coming = phoneComingUp(dp, pp, tp, balancesDue, cardDue, reviewReady)
+  // With Needs you switched off, its notices stay in Coming up as before.
+  const noNeeds = hidden.isFolded('Needs you')
+  const coming = noNeeds ? phoneComingUp(dp, pp, tp, balancesDue, cardDue, reviewReady) : { ...phoneComingUp(dp, pp, tp), passed: 0 }
   const stats = [
     ['left today', t.left, 'life-stat-left'],
     ['done this week', f.doneWeek, 'life-stat-week'],
@@ -176,6 +196,11 @@ function PhoneHome({ f, hp, dp, pp, tp, reading, study, course, needs = 0, name,
           </button>
         </p>
       )}
+
+      <PhoneSection title="Needs you" link={needsList.showing.length > 0 ? 'See all' : null} onLink={() => needsList.setOpen(true)} hidden={hidden}>
+        <NeedsPhoneList list={needsList} />
+      </PhoneSection>
+      <NeedsDialog list={needsList} />
 
       <PhoneSection title="Today" link="All tasks" onLink={() => onNavigate('today')} hidden={hidden}>
         {t.next.length === 0 ? (

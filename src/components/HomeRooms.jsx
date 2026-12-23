@@ -13,6 +13,7 @@ import { heroLine } from '../lib/lifeDash'
 import { nextSevenDays, savingsRoom, wealthRoom } from '../lib/homeRooms'
 import { deckStats } from '../lib/flashcards'
 import { ArrowIcon, CheckIcon, PlusIcon } from './Icons'
+import { NeedsBox, NeedsDialog } from './NeedsYou'
 
 // Step 154.1/154.2: the week strip shows up to 3 things a day (2 on a short window), so Home fits one screen.
 const SHORT_WINDOW = '(max-height: 880px)'
@@ -125,9 +126,7 @@ export function HomeRooms({
   bills,
   dates,
   travel,
-  balancesDue,
-  cardDue,
-  reviewReady,
+  needsList,
   name,
   now,
   onNavigate,
@@ -168,49 +167,26 @@ export function HomeRooms({
             {heroLine(f)}
           </p>
         </div>
-        {/* Step 154.1: notices sit beside Add task, so Home fits one screen. */}
+        {/* Step 154.1: this sits beside Add task, so Home fits one screen. Step 193: Needs you. */}
         <div className="hr-head-side">
-          {(balancesDue || reviewReady || cardDue || !name) && (
+          {!name && (
             <div className="hr-notices">
-              {balancesDue && (
-                <button type="button" className="ld-balances" onClick={() => onNavigate('finance:accounts')} data-testid="home-balances">
-                  <span>
-                    Check in your balances · <b>{balancesDue.age == null ? 'not done yet' : `${balancesDue.age} days old`}</b>
-                  </span>
-                  <span className="ld-balances-go">Check in ›</span>
+              <div className="notice">
+                Want a personal greeting?{' '}
+                <button type="button" className="text-button" onClick={onGoToSettings}>
+                  Add your name in Settings
                 </button>
-              )}
-              {reviewReady && (
-                <button type="button" className="ld-balances" onClick={() => onNavigate('review')} data-testid="home-year-review">
-                  <span>
-                    Your {reviewReady.year} in review is ready · <b>{reviewReady.line}</b>
-                  </span>
-                  <span className="ld-balances-go">See it ›</span>
-                </button>
-              )}
-              {cardDue && (
-                <button type="button" className="ld-balances" onClick={() => onNavigate('whichcard')} data-testid="home-card-due">
-                  <span>
-                    {cardDue.label} · <b>{cardDue.value}</b>
-                  </span>
-                  <span className="ld-balances-go">Card Guide ›</span>
-                </button>
-              )}
-              {!name && (
-                <div className="notice">
-                  Want a personal greeting?{' '}
-                  <button type="button" className="text-button" onClick={onGoToSettings}>
-                    Add your name in Settings
-                  </button>
-                </div>
-              )}
+              </div>
             </div>
           )}
+          <NeedsBox list={needsList} />
           <button type="button" className="button button-primary hr-add" onClick={() => onAdd(today)}>
             <PlusIcon size={15} /> Add task
           </button>
         </div>
       </section>
+
+      <NeedsDialog list={needsList} />
 
       <div className="hr-grid">
         {/* ---------- Wealth ---------- */}
