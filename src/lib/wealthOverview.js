@@ -5,20 +5,17 @@
 import { addDays } from './dates'
 import { budgetMonth } from './budget'
 import { billsBetween } from './bills'
+import { budgetHeadline } from './budgetDesk'
 import { goalProgress, netWorthChange, parseMonthLabel, recentMonths } from './dashMoney'
 import { nextPayday } from './paychecks'
 import { registerTotals } from './financeOverview'
 
 const cents = (n) => Math.round((n ?? 0) * 100)
-const daysInMonth = (month) => {
-  const [y, m] = month.split('-').map(Number)
-  return new Date(y, m, 0).getDate()
-}
 
 /**
  * The navy statement band: { netWorth, change, yearChange, spark, month, left } (parts are null
- * when there's nothing to show). `left` is what's left to spend this month, with days left and a
- * per-day amount.
+ * when there's nothing to show). `left` is what's left to spend this month, with days left, bills
+ * still to come and Budget's own per-day amount (everyday money only, so bills are set aside first).
  */
 export function overviewBand(budget, today) {
   const nw = budget?.netWorth ?? null
@@ -36,10 +33,10 @@ export function overviewBand(budget, today) {
   if (nw?.netWorth != null && spark.at(-1) !== nw.netWorth) spark.push(nw.netWorth)
 
   const m = budget ? budgetMonth(budget, month) : null
-  const daysLeft = daysInMonth(month) - Number(today.slice(8, 10)) + 1
+  const head = m ? budgetHeadline(m, today) : null
   const left =
     m && m.planned > 0
-      ? { remaining: m.remaining, daysLeft, perDay: m.remaining > 0 ? Math.floor((m.remaining / daysLeft) * 100) / 100 : 0 }
+      ? { remaining: m.remaining, daysLeft: head.daysLeft, billsLeft: head.billsLeft, perDay: head.perDay ?? 0 }
       : null
   return {
     netWorth: nw?.netWorth ?? null,

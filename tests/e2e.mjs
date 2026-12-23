@@ -4317,7 +4317,7 @@ await step('Wealth overview (computer, Step 155 OV1): the band shows net worth, 
   assert.match(await page.getByTestId('overview-band').textContent(), new RegExp(`Kept in ${month}`))
   // $625 planned, $570 spent: $55 left, with the days left and a daily amount.
   assert.equal(await page.getByTestId('overview-left').textContent(), '$55')
-  assert.match(await page.getByTestId('overview-band').textContent(), /\d+ days? · \$\d[\d,]* a day/)
+  assert.match(await page.getByTestId('overview-band').textContent(), /\d+ days? · \$\d[\d,]* a day( after \$\d[\d,]* in bills)?/)
   assert.deepEqual(await page.locator('.wo-panel h2').allTextContents(), ['Coming up', 'Cash flow', 'Savings goals', 'What you have and owe'])
   await page.screenshot({ path: `${OUT}/43-wealth-overview.png` })
   await page.getByRole('button', { name: 'Open Report' }).click()
