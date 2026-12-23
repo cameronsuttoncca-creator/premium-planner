@@ -3,15 +3,24 @@
 // (Needs Playwright installed; used during development.)
 
 import { spawn } from 'node:child_process'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import assert from 'node:assert/strict'
 
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright')
 
 const PORT = Number(process.env.E2E_PORT) || 4179
-const DIST = process.env.E2E_DIST || 'dist' // parts that run at the same time each use their own copy
+// Always a copy: some steps change its files, and the real sign-in service's address is taken out (Step 192),
+// so these checks only ever talk to a pretend Google. Parts that run at the same time make their own copy.
+const COPY = process.env.E2E_DIST ? null : mkdtempSync(join(tmpdir(), 'planner-e2e-'))
+if (COPY) cpSync('dist', COPY, { recursive: true })
+const DIST = COPY ?? process.env.E2E_DIST
+const builtPage = readFileSync(join(DIST, 'index.html'), 'utf8')
+if (!/name="sign-in-service" content="(https:[^"]+)?"/.test(builtPage)) throw new Error('index.html has no sign-in-service line')
+writeFileSync(join(DIST, 'index.html'), builtPage.replace(/(name="sign-in-service" content=")[^"]*"/, '$1"'))
 // E2E_PART="1-80,233-248" runs only those steps (tests/e2e-parts.mjs runs all the parts side by side).
 const PART = (process.env.E2E_PART || '1-9999').split(',').map((r) => r.split('-').map(Number))
 let stepNumber = 0
@@ -9815,6 +9824,7 @@ await step('No errors in the browser console', async () => {
 
 await browser.close()
 server.kill()
+if (COPY) rmSync(COPY, { recursive: true, force: true })
 
 console.log(results.join('\n'))
 const failed = results.filter((r) => r.startsWith('FAIL')).length
