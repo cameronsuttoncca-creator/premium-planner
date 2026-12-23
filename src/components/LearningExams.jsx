@@ -578,7 +578,7 @@ function AnswerInput({ q, item, locked, onAnswer }) {
   if (q.type === 'calc') {
     return (
       <label className="lc-ex-calc">
-        <input className="lc-inp" type="number" inputMode="decimal" step="any" value={item.response ?? ''} disabled={locked} onChange={(e) => onAnswer(e.target.value === '' ? null : e.target.value)} aria-label="Your answer" />
+        <input className="lc-inp" type="text" inputMode="decimal" autoComplete="off" value={item.response ?? ''} disabled={locked} onChange={(e) => onAnswer(e.target.value === '' ? null : e.target.value)} aria-label="Your answer" />
         {q.unit && <span>{q.unit}</span>}
       </label>
     )

@@ -31,6 +31,8 @@ export function monthAfter(start, i) {
  * never clear it (they don't cover the interest), or it takes longer than `maxMonths`.
  */
 export function debtPayoff(debt, today, { maxMonths = 600 } = {}) {
+  // Step 194: money kept in the app already has its month-by-month plan.
+  if (debt && 'curve' in debt) return debt.curve
   const list = (debt?.debts ?? []).filter((d) => d.balance > 0)
   if (!list.length) return null
   const start = parseMonth(debt.summary?.projectionStarts) ?? { year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) - 1 }

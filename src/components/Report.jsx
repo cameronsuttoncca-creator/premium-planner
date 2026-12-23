@@ -534,7 +534,7 @@ function YearSummary({ annual, connected, onOpenBudget, appYear }) {
       id: 'stat-year-income',
       label: 'Income so far',
       value: whole(f.income),
-      sub: f.incomePrior != null ? `Last year ${whole(f.incomePrior)}` : null,
+      sub: f.incomePrior != null ? `${annual.toDate ? 'By this day last year' : 'Last year'} ${whole(f.incomePrior)}` : null,
     },
     f.spending != null && {
       id: 'stat-year-spending',
@@ -553,7 +553,7 @@ function YearSummary({ annual, connected, onOpenBudget, appYear }) {
   ].filter(Boolean)
   const tables = [
     annual.compare?.rows.length > 0 && {
-      title: 'This year vs last year',
+      title: annual.toDate ? 'This year vs last year, to this date' : 'This year vs last year',
       section: narrow ? keep(annual.compare, ['this year', 'prior year', 'change']) : annual.compare,
     },
     annual.categories?.rows.length > 0 && {
@@ -892,7 +892,7 @@ function DeskYear({ annual, connected, onOpenBudget, appYear, budget, now, onOpe
   const y = phoneYear(annual)
   const months = yearMonths(annual)
   const cards = [
-    f.income != null && { id: 'stat-year-income', label: 'Came in', value: whole(f.income), sub: f.incomePrior != null ? `Last year ${whole(f.incomePrior)}` : null },
+    f.income != null && { id: 'stat-year-income', label: 'Came in', value: whole(f.income), sub: f.incomePrior != null ? `${annual.toDate ? 'By this day last year' : 'Last year'} ${whole(f.incomePrior)}` : null },
     f.spending != null && {
       id: 'stat-year-spending',
       label: 'Went out',
@@ -903,7 +903,7 @@ function DeskYear({ annual, connected, onOpenBudget, appYear, budget, now, onOpe
     f.best && { id: 'stat-year-best', label: 'Best month', value: f.best.month, sub: `${whole(f.best.kept)} ${f.best.kept < 0 ? 'short' : 'kept'}` },
   ].filter(Boolean)
   const tables = [
-    annual.compare?.rows.length > 0 && { title: 'This year vs last year', section: annual.compare },
+    annual.compare?.rows.length > 0 && { title: annual.toDate ? 'This year vs last year, to this date' : 'This year vs last year', section: annual.compare },
     annual.categories?.rows.length > 0 && { title: 'Where it went', section: annual.categories },
   ].filter(Boolean)
   return (

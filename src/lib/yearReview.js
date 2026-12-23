@@ -16,8 +16,8 @@ const blank12 = () => Array.from({ length: 12 }, () => 0)
 const PASS = 70
 const REFLECT_MAX = 4000
 
-/** Spending counts expenses and bills (money back takes off); transfers and income don't. */
-const isSpend = (t) => t.type !== 'transfer' && t.type !== 'income' && (t.amount < 0 || t.back)
+/** Spending counts expenses and bills (money back and refunds take off); transfers and income don't. */
+const isSpend = (t) => t.type !== 'transfer' && t.type !== 'income'
 
 function moneyYear(data, year, today) {
   const budget = data.budget ?? {}

@@ -2,6 +2,7 @@
 
 import { closedAt, compareTasks, isOpen } from "./tasks";
 import { searchLearning } from "./learning";
+import { toDateKey } from "./dates";
 
 /** Lowercase and remove accents, so "Café" matches "cafe". */
 export function simplify(text) {
@@ -100,6 +101,22 @@ const hit = (words, ...fields) => {
 };
 const signedMoney = (n) => `${n < 0 ? "-" : "+"}$${Math.abs(n).toFixed(2)}`;
 
+/** The words in a trip's plan: where you're staying, what you're doing, flights and each day. */
+const planText = (t) => {
+  const it = t.itinerary ?? {};
+  return [
+    t.companions,
+    t.stay,
+    t.transport,
+    t.nextStep,
+    ...(t.excursions ?? []).flatMap((x) => [x.name, x.port]),
+    it.airline,
+    ...(it.transport ?? []).flatMap((g) => [g.heading, g.lines]),
+    ...(it.flights ?? []).flatMap((f) => [f.route, f.reservation]),
+    ...Object.values(it.days ?? {}).flatMap((day) => day.map((x) => x.text)),
+  ];
+};
+
 /**
  * Everything else that matches a search, in groups: [{ id, title, view, items: [{ id, title, sub }] }].
  * `view` is the page a result opens. Empty groups are left out; transactions show the newest 20.
@@ -112,6 +129,26 @@ export function searchEverything(data, query) {
     if (items.length) groups.push({ id, title, view, items });
   };
 
+  // Step 194: projects, trip plans, the travel journal, health notes, recipe steps, groceries and moments.
+  add(
+    "projects",
+    "Projects",
+    "projects",
+    (data.projects ?? [])
+      .filter((p) => hit(words, p.name, p.description))
+      .map((p) => ({
+        id: p.id,
+        title: p.name,
+        sub: p.completed
+          ? p.completedAt
+            ? `Finished ${toDateKey(new Date(p.completedAt))}`
+            : "Finished"
+          : p.targetDate
+            ? `Due ${p.targetDate}`
+            : "Project",
+        view: `project:${p.id}`,
+      })),
+  );
   add(
     "bills",
     "Bills",
@@ -194,13 +231,34 @@ export function searchEverything(data, query) {
     "Trips",
     "travel",
     (travel.trips ?? [])
-      .filter((t) => hit(words, t.name, t.destination, t.notes))
+      .filter((t) => hit(words, t.name, t.destination, t.notes, ...planText(t)))
       .map((t) => ({
         id: t.id,
         title: t.name,
         sub: [t.destination, t.startDate].filter(Boolean).join(" · ") || null,
       })),
   );
+  const inJournal = [
+    ...(travel.stops ?? [])
+      .filter((s) =>
+        hit(words, s.trip, s.destination, s.city, s.state, s.country, s.highlights, s.notes),
+      )
+      .map((s) => ({
+        id: s.id,
+        title: s.city || s.destination || s.state || s.country,
+        sub: [s.trip, s.start].filter(Boolean).join(" · ") || null,
+      })),
+    ...(travel.experiences ?? [])
+      .filter((e) =>
+        hit(words, e.name, e.venue, e.city, e.state, e.country, e.category, e.notes, ...(e.trips ?? [])),
+      )
+      .map((e) => ({
+        id: e.id,
+        title: e.name,
+        sub: [e.city || e.country, e.date].filter(Boolean).join(" · ") || null,
+      })),
+  ];
+  add("journal", "Travel journal", "travel", inJournal.slice(0, 20));
   const places = [
     ...(travel.places?.states ?? []).map((s) => ({
       id: `state-${s}`,
@@ -240,12 +298,38 @@ export function searchEverything(data, query) {
     "Recipes",
     "recipes",
     (data.recipes?.items ?? [])
-      .filter((r) => hit(words, r.name, r.summary, ...(r.ingredients ?? [])))
+      .filter((r) => hit(words, r.name, r.summary, ...(r.ingredients ?? []), ...(r.steps ?? [])))
       .map((r) => ({
         id: r.id,
         title: r.name,
         sub: r.summary ? r.summary.slice(0, 80) : null,
       })),
+  );
+  add(
+    "groceries",
+    "Grocery list",
+    "recipes",
+    (data.recipes?.grocery ?? [])
+      .filter((g) => hit(words, g.text))
+      .map((g) => ({ id: g.id, title: g.text, sub: g.done ? "Bought" : null })),
+  );
+  add(
+    "health",
+    "Health notes",
+    "health",
+    [...(data.health?.entries ?? [])]
+      .filter((e) => hit(words, e.notes))
+      .sort((a, b) => (a.date < b.date ? 1 : -1))
+      .slice(0, 20)
+      .map((e) => ({ id: e.date, title: e.notes.slice(0, 80), sub: e.date })),
+  );
+  add(
+    "moments",
+    "Life timeline",
+    "review",
+    (data.moments ?? [])
+      .filter((m) => hit(words, m.title, m.kind, m.note))
+      .map((m) => ({ id: m.id, title: m.title, sub: m.date })),
   );
   add(
     "learning",

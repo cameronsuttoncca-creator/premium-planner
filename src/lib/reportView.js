@@ -190,11 +190,12 @@ export function phoneYear(annual) {
   const pctOf = (now, then) => (now != null && then ? Math.round(((now - then) / then) * 100) : null)
   const inc = pctOf(f.income, f.incomePrior)
   const sp = pctOf(f.spending, f.spendingPrior)
+  const then = annual.toDate ? 'by this day last year' : 'last year'
   const word = (p, more, less) => (p === 0 ? 'the same as' : `${Math.abs(p)}% ${p > 0 ? more : less} than`)
   const parts = []
   if (inc != null && sp != null) {
     const keptMore = f.income - f.spending > f.incomePrior - f.spendingPrior
-    parts.push(`You earned ${word(inc, 'more', 'less')} last year and spent ${word(sp, 'more', 'less')} last year, so you kept ${keptMore ? 'more' : 'less'}.`)
+    parts.push(`You earned ${word(inc, 'more', 'less')} ${then} and spent ${word(sp, 'more', 'less')} ${then}, so you kept ${keptMore ? 'more' : 'less'}.`)
   }
   const over = yearMonths(annual).filter((m) => m.kept != null && m.kept < 0)
   if (over.length === 1) parts.push(`${LONG_MONTH[over[0].month] ?? over[0].month} was the only month you spent more than came in.`)

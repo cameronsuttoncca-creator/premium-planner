@@ -656,7 +656,7 @@ export function usePlannerData() {
   const updateBudget = useCallback((fn) => setData((d) => ({ ...d, budget: fn(d.budget) })), [])
 
   const setPlanned = useCallback(
-    (month, categoryId, amount) => updateBudget((b) => budgetRules.setPlanned(b, month, categoryId, amount)),
+    (month, categoryId, amount) => updateBudget((b) => budgetRules.setPlanned(b, month, categoryId, amount, todayKey().slice(0, 7))),
     [updateBudget],
   )
 
@@ -710,9 +710,13 @@ export function usePlannerData() {
 
   // Step 103: accounts and the monthly check-in. Add and change return an error message or null.
   const addAccount = (fields) => applyCategoryChange(accountRules.addAccount(data.budget, fields, todayKey()))
-  const editAccount = (id, fields) => applyCategoryChange(accountRules.editAccount(data.budget, id, fields, todayKey()))
+  const editAccount = (id, fields) => {
+    const r = accountRules.editAccount(data.budget, id, fields, todayKey())
+    // Step 194: a loan's new balance goes into the payoff plan too.
+    return applyCategoryChange(r.budget && 'balance' in fields ? { ...r, budget: planRules.loansFollowAccounts(r.budget, [id], todayKey()) } : r)
+  }
   const closeAccount = useCallback((id, closed = true) => updateBudget((b) => accountRules.setClosed(b, id, closed)), [updateBudget])
-  const checkInBalances = useCallback((values) => updateBudget((b) => accountRules.applyCheckIn(b, values, todayKey())), [updateBudget])
+  const checkInBalances = useCallback((values) => updateBudget((b) => planRules.loansFollowAccounts(accountRules.applyCheckIn(b, values, todayKey()), Object.keys(values), todayKey())), [updateBudget])
 
   // Step 104: goals, debt, investments and the card rotation kept in the app.
   const moneyPlans = {

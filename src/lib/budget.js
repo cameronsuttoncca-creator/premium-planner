@@ -197,13 +197,18 @@ export function planFor(budget, month) {
   return earlier.length ? budget.plans[earlier[earlier.length - 1]] : {}
 }
 
-/** Set one category's planned amount for a month (null clears it). */
-export function setPlanned(budget, month, categoryId, amount) {
+/**
+ * Set one category's planned amount for a month (null clears it). Later months without a plan of their
+ * own follow along, but (Step 194) changing a month that's over leaves the months after it as they were.
+ */
+export function setPlanned(budget, month, categoryId, amount, thisMonth = null) {
+  const after = addMonths(month, 1)
+  const keep = thisMonth && month < thisMonth && !budget.plans[after] ? { [after]: planFor(budget, after) } : {}
   const plan = { ...planFor(budget, month) }
   const clean = normalizeAmount(amount)
   if (clean == null) delete plan[categoryId]
   else plan[categoryId] = clean
-  return { ...budget, plans: { ...budget.plans, [month]: plan } }
+  return { ...budget, plans: { ...budget.plans, ...keep, [month]: plan } }
 }
 
 // ---------- Categories ----------
@@ -404,13 +409,17 @@ export function filterTransactions(list, { query = '', category = '', account = 
   )
 }
 
-/** { count, moneyIn, moneyOut } (money out as a positive number). */
+/**
+ * { count, moneyIn, moneyOut } (money out as a positive number). Step 194: moves between your own
+ * accounts are neither, and a refund takes money out down, as everywhere else.
+ */
 export function transactionTotals(list) {
   let inCents = 0
   let outCents = 0
   for (const t of list) {
     const c = Math.round(t.amount * 100)
-    if (c > 0) inCents += c
+    if (t.type === 'transfer') continue
+    if (t.type === 'income' || (c > 0 && !isSpending(t))) inCents += c
     else outCents -= c
   }
   return { count: list.length, moneyIn: inCents / 100, moneyOut: outCents / 100 }

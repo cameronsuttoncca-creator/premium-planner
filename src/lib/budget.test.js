@@ -91,7 +91,7 @@ describe('the Transactions list', () => {
     expect(list.map((t) => t.description)).toEqual(['Card payment', 'Paycheck', 'Storage unit', 'Snacks, "big" bag', 'Refund'])
     expect(monthTransactions(b(), '2026-11').map((t) => t.date)).toEqual(['2026-11-21', '2026-11-20'])
     expect(transactionChoices(list)).toEqual({ categories: ['Credit Card Payment', 'Miscellaneous', 'Paycheck', 'Storage'], accounts: ['Card', 'Checking'] })
-    expect(transactionTotals(list)).toEqual({ count: 5, moneyIn: 1505, moneyOut: 580.2 })
+    expect(transactionTotals(list)).toEqual({ count: 5, moneyIn: 1500, moneyOut: 143.1 })
   })
 
   it('narrows by search, category, account and type', () => {

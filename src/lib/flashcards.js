@@ -12,7 +12,7 @@
 //
 // Scheduling follows classic Anki (SM-2) with four grades. Intervals are whole days, because the planner
 // works in days: "Again" puts a card back into today's session, and later reviews come back on a date.
-import { isValidDateKey, todayKey, addDays } from './dates'
+import { isValidDateKey, todayKey, addDays, daysBetween } from './dates'
 import { makeId } from './tasks'
 import { subjectOf, topicOf, logSession } from './learning'
 import { pruneImages } from './cardImages'
@@ -154,12 +154,19 @@ export function normalizeCards(raw, subIds, topicIds, sourceIds, noteIds, imageI
 
 // ---------- Scheduling ----------
 
+/** Step 194: the study day starts at 4 am, so cards done just before midnight aren't due again just after it. */
+export const studyDay = (now = new Date()) => {
+  const d = new Date(now)
+  return todayKey(d.getHours() < 4 ? new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 12) : d)
+}
+
 /**
  * What a grade would do to a card today: { state, interval (days, 0 = back into today's session), ease, lapses }.
  * New and learning cards: Again → today, Hard/Good → 1 day, Easy → 4 days.
  * Review cards: Again → relearn today (ease −0.20); Hard → ×1.2 (ease −0.15); Good → ×ease; Easy → ×ease×1.3 (ease +0.15).
+ * Step 194: with `today`, a card you still knew days late gets credit for the wait (as Anki does): half of it for Good, all of it for Easy.
  */
-export function schedule(card, grade) {
+export function schedule(card, grade, today = null) {
   const ease = card.ease ?? START_EASE
   if (card.state !== 'review') {
     if (grade === 'again') return { state: 'learning', interval: 0, ease, lapses: card.lapses }
@@ -169,9 +176,10 @@ export function schedule(card, grade) {
   const ivl = Math.max(1, card.interval)
   if (grade === 'again') return { state: 'learning', interval: 0, ease: Math.max(MIN_EASE, ease - 0.2), lapses: card.lapses + 1 }
   if (grade === 'hard') return { state: 'review', interval: Math.min(36500, Math.max(ivl + 1, Math.round(ivl * 1.2))), ease: Math.max(MIN_EASE, ease - 0.15), lapses: card.lapses }
-  const good = Math.min(36500, Math.max(ivl + 1, Math.round(ivl * ease)))
+  const late = today && card.due && card.due < today ? daysBetween(card.due, today) : 0
+  const good = Math.min(36500, Math.max(ivl + 1, Math.round((ivl + late / 2) * ease)))
   if (grade === 'good') return { state: 'review', interval: good, ease, lapses: card.lapses }
-  return { state: 'review', interval: Math.min(36500, Math.max(good + 1, Math.round(ivl * ease * 1.3))), ease: ease + 0.15, lapses: card.lapses }
+  return { state: 'review', interval: Math.min(36500, Math.max(good + 1, Math.round((ivl + late) * ease * 1.3))), ease: ease + 0.15, lapses: card.lapses }
 }
 
 /** "today", "1 d", "3 wk", "4 mo", "1.2 yr" — how long until a card comes back. */
@@ -185,12 +193,12 @@ export function intervalText(days) {
 
 /** Grade a card. Returns the new learning data. */
 export function gradeCard(l, cardId, grade, now = new Date()) {
-  const today = todayKey(now)
+  const today = studyDay(now)
   return {
     ...l,
     cards: (l.cards ?? []).map((c) => {
       if (c.id !== cardId) return c
-      const r = schedule(c, grade)
+      const r = schedule(c, grade, today)
       return {
         ...c,
         state: r.state,
@@ -210,7 +218,7 @@ const isDue = (c, today) => !c.suspended && c.state !== 'new' && c.due && c.due 
 
 /** New cards still allowed today (NEW_PER_DAY minus those first seen today). */
 export function newLeftToday(l, now = new Date()) {
-  const today = todayKey(now)
+  const today = studyDay(now)
   return Math.max(0, NEW_PER_DAY - (l.cards ?? []).filter((c) => c.firstSeen === today && c.history[0]?.date === today).length)
 }
 
@@ -219,7 +227,7 @@ export function newLeftToday(l, now = new Date()) {
  * `deck` is { subjectId?, topicId? } — a topic deck includes its subtopics. Empty = all decks.
  */
 export function queue(l, deck = {}, now = new Date()) {
-  const today = todayKey(now)
+  const today = studyDay(now)
   const inDeck = deckFilter(l, deck)
   const cards = (l.cards ?? []).filter(inDeck)
   const due = cards.filter((c) => isDue(c, today)).sort((a, b) => (a.state === 'learning' ? 0 : 1) - (b.state === 'learning' ? 0 : 1) || a.due.localeCompare(b.due))
@@ -241,7 +249,7 @@ export function deckFilter(l, { subjectId, topicId } = {}) {
 
 /** Figures for a deck: { cards, due, new, learning, mature, retention (0–100 or null), next }. */
 export function deckStats(l, deck = {}, now = new Date()) {
-  const today = todayKey(now)
+  const today = studyDay(now)
   const cards = (l.cards ?? []).filter(deckFilter(l, deck))
   const live = cards.filter((c) => !c.suspended)
   const due = live.filter((c) => isDue(c, today)).length
@@ -262,7 +270,7 @@ export function deckStats(l, deck = {}, now = new Date()) {
 
 /** Share of reviews (not first sightings) in the last 30 days that weren't "Again". */
 export function retention(cards, now = new Date()) {
-  const from = addDays(todayKey(now), -29)
+  const from = addDays(studyDay(now), -29)
   let n = 0
   let ok = 0
   for (const c of cards) {
@@ -292,7 +300,7 @@ export function decks(l, now = new Date()) {
 
 /** Reviews due on each of the next `days` days (overdue counts as today). */
 export function forecast(l, now = new Date(), days = 14) {
-  const today = todayKey(now)
+  const today = studyDay(now)
   const out = Array.from({ length: days }, (_, i) => ({ date: addDays(today, i), count: 0 }))
   for (const c of l.cards ?? []) {
     if (c.suspended || c.state === 'new' || !c.due) continue
@@ -305,7 +313,7 @@ export function forecast(l, now = new Date(), days = 14) {
 /** Days in a row (ending today or yesterday) with at least one review. */
 export function reviewStreak(l, now = new Date()) {
   const days = new Set((l.cards ?? []).flatMap((c) => c.history.map((h) => h.date)))
-  let d = todayKey(now)
+  let d = studyDay(now)
   if (!days.has(d)) d = addDays(d, -1)
   let n = 0
   while (days.has(d)) {
@@ -316,7 +324,7 @@ export function reviewStreak(l, now = new Date()) {
 }
 
 export function reviewedToday(l, now = new Date()) {
-  const today = todayKey(now)
+  const today = studyDay(now)
   return (l.cards ?? []).reduce((a, c) => a + c.history.filter((h) => h.date === today).length, 0)
 }
 
