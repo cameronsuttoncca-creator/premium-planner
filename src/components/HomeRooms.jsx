@@ -1,8 +1,8 @@
 // Step 154 (design D186, "Command Centre home"): the computer Home. A greeting, then a set of
-// "rooms" (Wealth, Planner, Life, Savings, Learning), each with live figures and links to the
+// "rooms" (Wealth, Planner, Life, Savings), each with live figures and links to the
 // pages inside it, and a "Next 7 days" strip of tasks, bills, paydays, dates and trips.
 // Everything the old Home showed is still here: tasks to tick, habits with +1, projects, health,
-// important dates, travel, reading, learning and the notices (balances, year in review, card due).
+// important dates, travel, reading and the notices (balances, year in review, card due).
 
 import { useEffect, useState } from 'react'
 import { formatLongDate, fromDateKey, greetingFor, todayKey } from '../lib/dates'
@@ -11,7 +11,6 @@ import { formatMoney } from '../lib/money'
 import { formatHours } from '../lib/health'
 import { heroLine } from '../lib/lifeDash'
 import { nextSevenDays, savingsRoom, wealthRoom } from '../lib/homeRooms'
-import { deckStats } from '../lib/flashcards'
 import { ArrowIcon, CheckIcon, PlusIcon } from './Icons'
 import { NeedsBox, NeedsDialog } from './NeedsYou'
 
@@ -116,10 +115,6 @@ export function HomeRooms({
   pp,
   tp,
   reading,
-  study,
-  course,
-  needs,
-  learning,
   budget,
   paychecks,
   tasks,
@@ -144,7 +139,6 @@ export function HomeRooms({
   const w = wealthRoom({ budget, bills, paychecks }, today, { billCount: 5 })
   const sv = savingsRoom(budget)
   const week = nextSevenDays({ tasks, bills, dates, paychecks, travel }, today)
-  const cards = learning?.cards?.length ? deckStats(learning, {}, now) : null
 
   const openItem = (item) => {
     if (item.kind === 'task') onEdit(item.task)
@@ -537,54 +531,6 @@ export function HomeRooms({
                 ))}
               </ul>
             </>
-          )}
-        </Room>
-
-        {/* ---------- Learning ---------- */}
-        <Room
-          name="Learning"
-          id="learning"
-          open="learning"
-          onNavigate={onNavigate}
-          pages={[
-            ['Today', 'learning'],
-            ['Subjects', 'learning:subjects:all'],
-            ['Library', 'learning:library:all'],
-            ['Practice', 'learning:practice:all'],
-            ['Progress', 'learning:analytics:all'],
-          ]}
-        >
-          <p className="hr-headline" data-testid="home-cards-due">
-            {cards ? (cards.due === 0 ? 'No cards due' : `${plural(cards.due, 'card')} due`) : study ? `${study.week} this week` : 'Start studying'}
-          </p>
-          <ul className="hr-list">
-            {study && <Row label="This week" value={`${study.week}${study.streak > 1 ? ` · ${study.streak}-day streak` : ''}`} />}
-            {!study && !cards && <li className="hr-muted">Log a study session or add flashcards to see your progress here.</li>}
-          </ul>
-          {study && (
-            <button type="button" className="hr-line-link" data-testid="life-learning" onClick={() => onNavigate(study.topicId ? `learning:topic:${study.topicId}` : 'learning')}>
-              <span>
-                <strong>{study.running ? 'Studying now' : 'Next'}</strong> · {study.what}
-              </span>
-              <ArrowIcon size={12} />
-            </button>
-          )}
-          {course && (
-            <button type="button" className="hr-line-link" data-testid="life-course" onClick={() => onNavigate(`learning:course:${course.id}`)}>
-              <span>
-                <strong>{course.name}</strong> · Module {course.n} of {course.of}
-                {course.due ? ` · ${course.behind > 0 ? `${course.behind} day${course.behind === 1 ? '' : 's'} behind` : `due ${shortKey(course.due)}`}` : ''}
-              </span>
-              <ArrowIcon size={12} />
-            </button>
-          )}
-          {needs > 0 && (
-            <button type="button" className="hr-line-link" data-testid="life-attention" onClick={() => onNavigate('learning:analytics:all')}>
-              <span>
-                <strong>Study</strong> · {needs} thing{needs === 1 ? '' : 's'} need{needs === 1 ? 's' : ''} attention
-              </span>
-              <ArrowIcon size={12} />
-            </button>
           )}
         </Room>
       </div>

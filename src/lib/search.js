@@ -1,7 +1,6 @@
 // Rules for Search and the category filter.
 
 import { closedAt, compareTasks, isOpen } from "./tasks";
-import { searchLearning } from "./learning";
 import { toDateKey } from "./dates";
 
 /** Lowercase and remove accents, so "Café" matches "cafe". */
@@ -330,17 +329,6 @@ export function searchEverything(data, query) {
     (data.moments ?? [])
       .filter((m) => hit(words, m.title, m.kind, m.note))
       .map((m) => ({ id: m.id, title: m.title, sub: m.date })),
-  );
-  add(
-    "learning",
-    "Learning",
-    "learning",
-    searchLearning(data.learning, words).map((h) => ({
-      id: h.id,
-      title: h.title,
-      sub: h.sub,
-      view: `learning:${h.kind === "subject" || h.kind === "source" || h.kind === "note" || h.kind === "card" || h.kind === "question" || h.kind === "course" || h.kind === "timeline" || h.kind === "tree" ? h.kind : "topic"}:${h.topicId ?? h.id}`,
-    })),
   );
   return groups;
 }

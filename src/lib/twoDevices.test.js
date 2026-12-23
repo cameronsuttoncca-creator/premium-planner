@@ -244,9 +244,53 @@ describe('nothing either device did is lost', () => {
     expect(go(['A', 'B', 'C'], ['C', 'B', 'A'], ['A', 'B', 'C', 'D'])).toEqual(['C', 'D', 'B', 'A'])
   })
 
-  it('flashcards reviewed on both keep every review', () => {
-    const card = (...days) => ({ learning: { cards: [{ id: 'c', history: days.map((date) => ({ date, grade: 'good', interval: 1 })) }] } })
-    expect(mergeData(card('a'), card('a', 'c'), card('a', 'b')).data.learning.cards[0].history.map((h) => h.date)).toEqual(['a', 'b', 'c'])
+  // The Learning section was removed; what it saved is carried along as one piece, never read.
+  describe('what the removed Learning section saved', () => {
+    const learning = { subjects: [{ id: 's1', name: 'Anatomy' }], sessions: [{ id: 'x', subjectId: 's1', date: '2026-06-01', minutes: 90 }], cards: [{ id: 'c', history: [{ date: '2026-06-02', grade: 'good' }] }], timer: null, images: { i1: 'data:image/png;base64,AAAA' } }
+    const text = JSON.stringify(learning)
+    const plan = (more = {}) => saved({ version: 35, settings: { moneySource: 'app' }, tasks: [], ...more })
+
+    it('is kept when both devices have it and other things changed on each', () => {
+      const base = plan({ learning })
+      const l = saved({ ...base, tasks: [createTask({ title: 'Here' }, at('10'))] })
+      const r = saved({ ...base, notes: [{ id: 'n1', title: 'There', body: '', createdAt: at('11').toISOString(), updatedAt: at('11').toISOString() }] })
+      const out = saved(mergeData(base, l, r).data)
+      expect(JSON.stringify(out.learning)).toBe(text)
+      expect(out.tasks.length).toBe(1)
+      expect(out.notes.length).toBe(1)
+    })
+
+    it('is kept when the other device has none (a new plan), whichever side that is, with or without a last sync', () => {
+      const [withIt, without] = [plan({ learning, tasks: [createTask({ title: 'A' }, at('10'))] }), plan({ tasks: [createTask({ title: 'B' }, at('11'))] })]
+      for (const base of [undefined, plan(), plan({ learning })]) {
+        expect(JSON.stringify(mergeData(base, withIt, without).data.learning)).toBe(text)
+        expect(JSON.stringify(mergeData(base, without, withIt).data.learning)).toBe(text)
+      }
+      expect('learning' in mergeData(plan(), plan({ tasks: [createTask({ title: 'A' }, at('10'))] }), plan({ tasks: [createTask({ title: 'B' }, at('11'))] })).data).toBe(false)
+    })
+
+    it('changed on one device only (one still running an older version) takes that change whole', () => {
+      const newer = { ...learning, sessions: [...learning.sessions, { id: 'y', subjectId: 's1', date: '2026-06-03', minutes: 30 }] }
+      const base = plan({ learning })
+      const here = saved({ ...base, tasks: [createTask({ title: 'Here' }, at('10'))] })
+      expect(mergeData(base, here, plan({ learning: newer })).data.learning).toEqual(newer)
+      expect(mergeData(base, saved({ ...here, learning: newer }), base).data.learning).toEqual(newer)
+    })
+
+    it('changed on both is never mixed: this device\'s copy is kept whole', () => {
+      const mine = { ...learning, sessions: [] }
+      const theirs = { ...learning, cards: [] }
+      const out = mergeData(plan({ learning }), plan({ learning: mine }), plan({ learning: theirs }))
+      expect(out.data.learning).toEqual(mine)
+    })
+
+    it('is not touched when the same thing was added on both devices and ids are matched up', () => {
+      const base = plan({ learning })
+      const add = (id) => saved({ ...base, tasks: [{ ...createTask({ title: 'Same task', dueDate: T }, at('10')), id }] })
+      const out = mergeData(base, add('task-here'), add('task-there')).data
+      expect(out.tasks.length).toBe(1)
+      expect(JSON.stringify(out.learning)).toBe(text)
+    })
   })
 
   it('spreadsheet pages come whole from the device that read it last', () => {

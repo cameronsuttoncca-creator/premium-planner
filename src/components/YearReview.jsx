@@ -1,11 +1,11 @@
 // Step 134 (D1, design YR1): Year in review — a navy band with six headline numbers, then one card
-// per area (Money, Planner & habits, Travel & bucket list, Reading, learning & health) with three
+// per area (Money, Planner & habits, Travel & bucket list, Reading & health) with three
 // figures, a small month chart and highlights, then your own reflection. On a phone: a curved navy
 // band with four numbers and a row per area that opens it.
 import { useEffect, useMemo, useState } from 'react'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { formatMoney } from '../lib/money'
-import { REFLECTION_FIELDS, freezeYear, hasReflection, reviewYears, saveReflection, yearReview, yearsToFreeze } from '../lib/yearReview'
+import { REFLECTION_FIELDS, freezeYear, hasReflection, reviewYears, saveReflection, shownSix, yearReview, yearsToFreeze } from '../lib/yearReview'
 import { Modal } from './Modal'
 import { LifeTimelineView } from './LifeTimeline'
 import { BookIcon, CheckIcon, PlaneIcon, WalletIcon, PencilIcon, ChevronIcon } from './Icons'
@@ -32,10 +32,9 @@ function sixValue(s) {
   if (s.value === null || s.value === undefined) return dash
   if (s.key === 'kept') return whole(s.value)
   if (s.key === 'worth') return signedMoney(s.value)
-  if (s.key === 'study') return `${num(s.value)} h`
   return num(s.value)
 }
-const sixLabel = (s) => (s.key === 'trips' ? `${s.value === 1 ? 'trip' : 'trips'} · ${s.extra} new ${s.extra === 1 ? 'state' : 'states'}` : s.key === 'study' ? 'studied' : s.label)
+const sixLabel = (s) => (s.key === 'trips' ? `${s.value === 1 ? 'trip' : 'trips'} · ${s.extra} new ${s.extra === 1 ? 'state' : 'states'}` : s.key === 'workouts' ? (s.value === 1 ? 'workout' : 'workouts') : s.label)
 
 function MonthBars({ values, label }) {
   const max = Math.max(1, ...values.map((v) => Math.abs(v)))
@@ -129,22 +128,19 @@ function areas(r, last) {
     },
     {
       id: 'growth',
-      title: 'Reading, learning & health',
+      title: 'Reading & health',
       Icon: BookIcon,
       tone: 'purple',
       has: g.has,
-      empty: 'No books, study or health logs this year yet.',
+      empty: 'No books or health logs this year yet.',
       figs: [
         { value: num(g.booksFinished), label: 'books finished', change: ch(g.booksFinished, lg?.booksFinished) },
-        { value: `${num(g.studyHours)} h · ${num(g.cardsReviewed)}`, label: 'studied · cards', change: ch(g.studyHours, lg?.studyHours) },
+        { value: num(g.workouts ?? 0), label: 'workouts', change: ch(g.workouts ?? null, lg?.workouts) },
         { value: g.avgSleep === null ? dash : `${g.avgSleep} h`, label: 'average sleep', change: ch(g.avgSleep, lg?.avgSleep) },
       ],
       bars: null,
       highlights: [
         g.favouriteBook && ['Favourite book', `${g.favouriteBook.title} (${'★'.repeat(g.favouriteBook.rating)})`],
-        g.topSubject && ['Most studied', `${g.topSubject.name} (${num(g.topSubject.hours)} h)`],
-        g.workouts > 0 && ['Workouts', String(g.workouts)],
-        g.examsPassed > 0 && ['Exams passed', String(g.examsPassed)],
       ].filter(Boolean),
     },
   ]
@@ -255,6 +251,7 @@ export function YearReviewView({ data, now, today, update, updateMoments, onNavi
   // Item 17: a finished year shows its frozen copy, so later changes can't alter it.
   const review = saved?.frozen?.review ?? live
   const frozenAt = saved?.frozen?.at ?? null
+  const six = shownSix(review)
   // Freeze every finished year (from Jan 15 of the next year) that isn't frozen yet.
   const due = yearsToFreeze(data.yearReviews, years, today).join(',')
   useEffect(() => {
@@ -315,7 +312,7 @@ export function YearReviewView({ data, now, today, update, updateMoments, onNavi
   if (mode === 'timeline') return <LifeTimelineView data={data} now={now} today={today} narrow={narrow} modeSwitch={modeSwitch} updateMoments={updateMoments} onNavigate={onNavigate} />
 
   if (narrow) {
-    const four = review.six.filter((s) => ['kept', 'tasks', 'books', 'study'].includes(s.key))
+    const four = six.filter((s) => ['kept', 'tasks', 'books', 'workouts'].includes(s.key))
     const openArea = list.find((a) => a.id === open)
     return (
       <div className="view yr-view yr-phone">
@@ -399,7 +396,7 @@ export function YearReviewView({ data, now, today, update, updateMoments, onNavi
       <section className="yr-band" data-testid="yr-band" aria-label="The year in six numbers">
         <p className="yr-band-k">The year in six numbers</p>
         <dl className="yr-six">
-          {review.six.map((s) => (
+          {six.map((s) => (
             <div key={s.key} data-testid={`yr-six-${s.key}`}>
               <dd>{sixValue(s)}</dd>
               <dt>{sixLabel(s)}</dt>

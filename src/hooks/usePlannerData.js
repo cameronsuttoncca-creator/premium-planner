@@ -3,7 +3,6 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { applyLearningPlan } from '../lib/learningPlan'
 import { STORAGE_KEY, clearImportCopy, freeUpSpace, keepImportCopy, loadData, parseBackupText, readImportCopy, saveData } from '../lib/storage'
 import { bigStore, checkOtherTabs, onOutsideChange, onWriteResult } from '../lib/bigStore'
 import { mergeData } from '../lib/syncMerge'
@@ -28,7 +27,6 @@ import * as logRules from '../lib/travelLog'
 import * as noteRules from '../lib/notes'
 import * as bookRules from '../lib/books'
 import * as recipeRules from '../lib/recipes'
-import { normalizeLearning } from '../lib/learning'
 import * as cardRules from '../lib/cardRewards'
 import * as payRules from '../lib/paychecks'
 import { applyChoresImport, planChoresImport } from '../lib/chores'
@@ -352,14 +350,6 @@ export function usePlannerData() {
         return { ...b, goals }
       }),
     [updateBooks],
-  )
-
-  // ---------- Learning center (Steps 110-119) ----------
-  // The Learning center changes its data with the helpers in lib/learning*.js through this one function.
-  const updateLearning = useCallback((fn) => setData((d) => ({ ...d, learning: fn(d.learning ?? normalizeLearning(null)) })), [])
-  const importLearningPlan = useCallback(
-    (plan) => withImportCopy('Learning plan', (d) => ({ ...d, learning: applyLearningPlan(d.learning ?? normalizeLearning(null), plan) })),
-    [withImportCopy],
   )
 
   // ---------- Recipes (Step 91) ----------
@@ -835,8 +825,6 @@ export function usePlannerData() {
     editExperience,
     deleteExperience,
     importBooks,
-    importLearningPlan,
-    updateLearning,
     updateYearReviews,
     updateMoments,
     addRecipe,

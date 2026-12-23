@@ -74,7 +74,6 @@ function lazyPage(load, name) {
 }
 const BooksView = lazyPage(() => import('./components/Books'), 'BooksView')
 const RecipesView = lazyPage(() => import('./components/Recipes'), 'RecipesView')
-const LearningView = lazyPage(() => import('./components/Learning'), 'LearningView')
 const PlannerView = lazyPage(() => import('./components/Planner'), 'PlannerView')
 const HabitsView = lazyPage(() => import('./components/Habits'), 'HabitsView')
 const BillsView = lazyPage(() => import('./components/Bills'), 'BillsView')
@@ -94,10 +93,13 @@ const ReportView = lazyPage(() => import('./components/Report'), 'ReportView')
 if (typeof window !== 'undefined') window.setTimeout(() => LAZY_PAGES.forEach((load) => load()), 1000)
 
 
+// Pages that no longer exist: an old link or Back entry pointing at one opens Home instead.
+const RETIRED_VIEWS = ['learning']
+
 export default function App() {
   const planner = usePlannerData()
   const { data } = planner
-  // Habits that tick themselves (Step 126): shown with what Learning, Health and Books logged.
+  // Habits that tick themselves (Step 126): shown with what Health and Books logged.
   const habitsShown = useMemo(() => withLinkedLogs(data.habits, data), [data])
   const now = useNow()
   // Step 188: a yearly date that has passed shows on its next day.
@@ -238,7 +240,6 @@ export default function App() {
   useEffect(() => {
     openDeskSearchRef.current = openDeskSearch
   })
-  const [learningTarget, setLearningTarget] = useState(null)
   const [financeTab, setFinanceTab] = useState(null) // the Other Financials tab a Dashboard link asked for
   const [settingsSection, setSettingsSection] = useState(null) // Step 120: "settings:devices" opens that section
   // Step 168: the Report remembers Month or Year (Budget's Year link opens Year); a Report month tile opens that Budget month.
@@ -246,15 +247,13 @@ export default function App() {
   const [budgetJump, setBudgetJump] = useState(null)
   const selectView = (target) => {
     // "finance:goals" opens Other Financials on its Goals tab; plain "finance" opens it on Accounts.
-    const [id, tab, ref] = target.split(':')
+    const [id, tab] = target.split(':')
     // Step 160: on a computer, Accounts and Net worth live on the "Net worth & accounts" page.
     // Step 161: and Savings and Goals on "Savings & goals"; Step 162: Debt and Step 163: Investments on their own pages.
     const deskPage = id === 'finance' && wideScreen() ? { accounts: 'networth', netWorth: 'networth', savings: 'savings', goals: 'savings', debt: 'debt', investments: 'investments' }[tab] : null
     // Step 164: every Other Financials tab has its own page on a computer, so plain "finance" opens the Wealth overview there.
-    const nextView = deskPage ?? (id === 'finance' && wideScreen() ? 'dashboard' : id === 'finance' || id === 'learning' || id === 'settings' ? id : target)
+    const nextView = deskPage ?? (id === 'finance' && wideScreen() ? 'dashboard' : id === 'finance' || id === 'settings' ? id : RETIRED_VIEWS.includes(id) ? 'home' : target)
     if (id === 'settings') setSettingsSection(tab ? { id: tab, n: Date.now() } : null)
-    // Step 110: "learning:topic:<id>" opens the Learning center on that topic (from Search or Home).
-    if (id === 'learning') setLearningTarget(tab && ref ? { kind: tab, id: ref, n: Date.now() } : null)
     if (id === 'finance') setFinanceTab(tab ?? null)
     if (id === 'planner') setPlannerDate(null) // the sidebar always opens the Planner on this month
     if (id === 'notes') setNoteToOpen(null)
@@ -278,21 +277,20 @@ export default function App() {
     {
       key: shownView,
       level: shownView === 'home' ? 'root' : shownView.startsWith('hub:') ? 'tab' : null,
-      view: shownView, query, phoneSearch, plannerDate, learningTarget, financeTab, settingsSection, reportSpan, budgetJump,
+      view: shownView, query, phoneSearch, plannerDate, financeTab, settingsSection, reportSpan, budgetJump,
     },
     (was) => {
       if (query) rememberSearch(query)
       setQuery(was.view === 'search' ? was.query : '')
       setPhoneSearch(was.view === 'search' ? was.phoneSearch : null)
       setPlannerDate(was.plannerDate)
-      setLearningTarget(was.learningTarget)
       setFinanceTab(was.financeTab)
       setSettingsSection(was.settingsSection)
       setReportSpan(was.reportSpan)
       setBudgetJump(was.budgetJump)
       setNoteToOpen(null)
       setAddReq(null)
-      setView(was.view)
+      setView(RETIRED_VIEWS.includes(was.view) ? 'home' : was.view)
     },
     { pages: true },
   )
@@ -494,7 +492,6 @@ export default function App() {
               health={data.health}
               travel={data.travel}
               books={data.books}
-              learning={data.learning}
               balancesDue={appMoney && needsCheckIn(data.budget, today) ? { age: balancesAge(data.budget, today) } : null}
               cardDue={(() => {
                 // Step 122: a rotating 5% card to activate (or set up two weeks before a new quarter).
@@ -721,9 +718,6 @@ export default function App() {
             />
           )}
           {shownView === 'review' && <YearReviewView data={dataShown} now={now} today={today} update={planner.updateYearReviews} updateMoments={planner.updateMoments} onNavigate={selectView} />}
-          {shownView === 'learning' && (
-            <LearningView key={`${addKey('learning')}-${learningTarget?.n ?? 0}`} target={learningTarget} learning={data.learning} now={now} update={planner.updateLearning} />
-          )}
           {shownView === 'recipes' && (
             <RecipesView
               key={addKey('recipes')}
@@ -933,7 +927,6 @@ export default function App() {
               onImportTravel={planner.importTravel}
               onImportBooks={planner.importBooks}
               onImportRecipes={planner.importRecipes}
-              onImportLearningPlan={planner.importLearningPlan}
               moneyGroup={
                 <MoneySourceGroup
                   budget={data.budget}

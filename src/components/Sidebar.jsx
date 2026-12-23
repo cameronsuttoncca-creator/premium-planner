@@ -1,11 +1,10 @@
 // The computer's navigation: the navy top bar with its section menus, and the section tabs (Step 153).
 
 import { forwardRef, useEffect, useRef, useState } from 'react'
-import { CloseIcon, GearIcon, HomeIcon, PlusIcon, SearchIcon, StudyIcon } from './Icons'
+import { CloseIcon, GearIcon, HomeIcon, PlusIcon, SearchIcon } from './Icons'
 import { SECTIONS, sectionOf } from './topNav'
 
 const HOME_ITEM = { id: 'home', label: 'Home', Icon: HomeIcon }
-const LEARNING_ITEM = { id: 'learning', label: 'Learning', Icon: StudyIcon }
 
 function NavButton({ item, active, count, onSelect }) {
   const { Icon } = item
@@ -92,7 +91,7 @@ const Chevron = () => (
 
 /**
  * Step 153 (design D186): the navy bar across the top of the computer screen.
- * Home and Learning go straight to their page; Wealth, Planner and Life open a menu of their pages
+ * Home goes straight to its page; Wealth, Planner and Life open a menu of their pages
  * (Planner's menu also holds Projects). Search, + New, sync and Settings sit on the right.
  * The menus stay in the page (hidden) so their counts can be read; only one is shown at a time.
  */
@@ -182,7 +181,6 @@ export function TopNav({ view, onSelect, counts, projects, projectCounts, onNewP
             </div>
           </div>
         ))}
-        <NavButton item={LEARNING_ITEM} active={view === 'learning'} count={counts.learning} onSelect={go} />
       </nav>
 
       <div className="topnav-right">
@@ -208,7 +206,7 @@ export function TopNav({ view, onSelect, counts, projects, projectCounts, onNewP
   )
 }
 
-/** The row under the top bar: the current section's pages as tabs (empty on Home, Learning and Settings). */
+/** The row under the top bar: the current section's pages as tabs (empty on Home and Settings). */
 export function SectionTabs({ view, onSelect }) {
   const s = SECTIONS.find((x) => x.id === sectionOf(view))
   if (!s) return null

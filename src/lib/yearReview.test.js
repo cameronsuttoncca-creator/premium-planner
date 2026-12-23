@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { freezeYear, hasReflection, normalizeYearReviews, reviewReadyYear, reviewYear, reviewYears, saveReflection, setReflection, yearReview, yearsToFreeze } from './yearReview'
+import { freezeYear, hasReflection, normalizeYearReviews, reviewReadyYear, reviewYear, reviewYears, saveReflection, setReflection, shownSix, yearReview, yearsToFreeze } from './yearReview'
 import { emptyData, normalizeData } from './storage'
 
 const today = '2026-12-16'
@@ -51,9 +51,8 @@ function sample() {
     { date: '2026-05-01', bedtime: '23:00', wake: '07:00', workoutDone: true },
     { date: '2026-05-02', bedtime: '22:00', wake: '07:00', runMiles: 2 },
   ], workout: { enabled: false, days: [] } }
-  d.learning = { ...d.learning, sessions: [
-    { id: 'x', subjectId: d.learning.subjects[0]?.id, date: '2026-06-01', minutes: 90 },
-  ] }
+  // Saved by the Learning section, which was removed: it no longer counts for anything.
+  d.learning = { subjects: [{ id: 'sub', name: 'Anatomy' }], sessions: [{ id: 'x', subjectId: 'sub', date: '2023-06-01', minutes: 90 }] }
   return d
 }
 
@@ -85,7 +84,8 @@ describe('reviewYear', () => {
     expect(r.travel.experiences).toBe(1)
     expect(r.travel.topStop).toEqual({ name: 'Denver', rating: 9 })
   })
-  it('counts books, study time, sleep and workouts', () => {
+  it('counts books, sleep and workouts, and nothing from the removed Learning section', () => {
+    expect(Object.keys(r.growth).sort()).toEqual(['avgSleep', 'booksFinished', 'favouriteBook', 'has', 'workouts'])
     expect(r.growth.booksFinished).toBe(2)
     expect(r.growth.favouriteBook).toEqual({ title: 'Blue Hill', rating: 5 })
     expect(r.growth.avgSleep).toBe(8.5)
@@ -102,6 +102,24 @@ describe('yearReview', () => {
     expect(y.last).not.toBeNull()
     expect(y.six.find((s) => s.key === 'kept')).toMatchObject({ value: 2040, change: 1040 })
     expect(y.six.find((s) => s.key === 'tasks')).toMatchObject({ value: 2, change: 1 })
+    expect(y.six.map((s) => s.key)).toEqual(['kept', 'worth', 'tasks', 'trips', 'books', 'workouts'])
+    expect(y.six.find((s) => s.key === 'workouts')).toMatchObject({ value: 2, label: 'workouts logged' })
+  })
+  it('shows a year frozen with the old study figure without it, with the workouts the copy holds', () => {
+    const live = yearReview(sample(), 2026, today)
+    expect(shownSix(live)).toEqual(live.six)
+    const old = JSON.parse(JSON.stringify(live))
+    old.six = [...old.six.filter((s) => s.key !== 'workouts'), { key: 'study', label: 'hours studied', kind: 'count', value: 12.5, change: 2 }]
+    old.now.growth = { ...old.now.growth, studyHours: 12.5, cardsReviewed: 40, examsPassed: 1, topSubject: { name: 'Anatomy', hours: 9 } }
+    const before = JSON.stringify(old)
+    const six = shownSix(old)
+    expect(six.map((s) => s.key)).toEqual(['kept', 'worth', 'tasks', 'trips', 'books', 'workouts'])
+    expect(six.at(-1)).toMatchObject({ value: 2, kind: 'count' })
+    expect(JSON.stringify(old)).toBe(before) // the saved copy is not changed
+    // It still loads from saved data as it was.
+    const d = normalizeData({ ...emptyData(), yearReviews: { 2025: { frozen: { at: '2026-01-15T12:00:00.000Z', review: old } } } })
+    expect(JSON.stringify(d.yearReviews['2025'].frozen.review)).toBe(before)
+    expect(shownSix(null)).toEqual([])
   })
   it('has no changes when last year is empty', () => {
     const y = yearReview(sample(), 2024, today)

@@ -12,9 +12,6 @@ import { lifeTimeline } from './lifeTimeline'
 import { emptyData } from './storage'
 import { reviewYear } from './yearReview'
 import { searchEverything } from './search'
-import { autoMark, resultScore } from './exams'
-import { gradeCard, queue, schedule, studyDay } from './flashcards'
-import { parseReply } from './aiHelp'
 
 const tx = (date, type, amount, more = {}) => ({ id: `${date}${type}${amount}`, date, type, amount, category: 'Shopping', description: 'Test', account: 'Test Card', notes: '', origin: 'sheet', ...more })
 
@@ -123,36 +120,5 @@ describe('search', () => {
     const found = searchEverything(data, 'zebra')
     expect(found.map((g) => [g.id, g.items.length])).toEqual([['projects', 1], ['trips', 1], ['journal', 2], ['recipes', 1], ['groceries', 1], ['health', 1], ['moments', 1]])
     expect(found[0].items[0].view).toBe('project:p1')
-  })
-})
-
-describe('Learning', () => {
-  const result = (right, n) => ({ items: Array.from({ length: n }, (_, i) => ({ correct: i < right })) })
-  it('does not round a fail up to a pass', () => {
-    expect([resultScore(result(16, 23)), resultScore(result(7, 10)), resultScore(result(17, 23))]).toEqual([69, 70, 74])
-  })
-  it('accepts thousands commas, and a hair either side of 0', () => {
-    const calc = (answer, tolerance = null) => ({ type: 'calc', answer, tolerance })
-    expect([autoMark(calc(1000), '1,000'), autoMark(calc(0), '0.005'), autoMark(calc(0), '0.5'), autoMark(calc(15), '1,5'), autoMark(calc(0, 0), '0.005')]).toEqual([true, true, false, false, false])
-  })
-  it('the study day ends at 4 am, not midnight', () => {
-    expect([studyDay(new Date(2026, 11, 24, 0, 1)), studyDay(new Date(2026, 11, 24, 4, 0)), studyDay(new Date(2027, 0, 1, 3, 59))]).toEqual(['2026-12-23', '2026-12-24', '2026-12-31'])
-    const l = { cards: [{ id: 'c', state: 'new', ease: 2.5, interval: 0, reps: 0, lapses: 0, history: [] }] }
-    const after = gradeCard(l, 'c', 'good', new Date(2026, 11, 23, 23, 59))
-    expect(queue(after, {}, new Date(2026, 11, 24, 0, 1))).toEqual([])
-    expect(queue(after, {}, new Date(2026, 11, 24, 8, 0)).length).toBe(1)
-  })
-  it('gives credit for a card you still knew late', () => {
-    const card = { state: 'review', interval: 10, ease: 2.5, lapses: 0, due: '2026-10-01' }
-    const days = (grade, today) => schedule(card, grade, today).interval
-    expect([days('good', '2026-10-01'), days('good', '2026-10-21'), days('hard', '2026-10-21')]).toEqual([25, 50, 12])
-    expect(days('easy', '2026-10-21')).toBeGreaterThan(days('good', '2026-10-21'))
-  })
-  it('reads a plain list, and an answer given in its own words', () => {
-    const q = { type: 'mcq', prompt: 'One and one?', choices: ['1', '2', '3', '4'], answer: '2' }
-    const read = (text) => parseReply('questions', text)
-    expect(read(`Here you go: ${JSON.stringify([q])}`).items[0].answer).toBe(1)
-    expect(read(JSON.stringify([q, { ...q, answer: 2 }, { ...q, answer: 'A' }])).items.map((x) => x.answer)).toEqual([1, 2, 0])
-    expect(read(`See [1]: ${JSON.stringify({ questions: [q] })}`).items.length).toBe(1)
   })
 })

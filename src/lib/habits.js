@@ -16,7 +16,7 @@ export const HABIT_PERIODS = [
 export const MAX_TARGET = 10000
 
 // Habits that tick themselves (Step 126): what a habit can follow. See lib/habitLinks.js.
-export const HABIT_LINK_IDS = ['study', 'workout', 'reading', 'health']
+export const HABIT_LINK_IDS = ['workout', 'reading', 'health']
 const validLink = (v) => HABIT_LINK_IDS.includes(v)
 export const MAX_HABIT_NAME = 80
 export const MAX_UNIT = 20
@@ -65,6 +65,54 @@ export function pastTargets(habit, fields, today) {
 
 /** The target that counted on a day. */
 export const targetOn = (habit, key) => habit.was?.find((w) => key < w.before)?.target ?? habit.target
+
+/**
+ * Habits that used to tick themselves from the Learning section, which was removed. What that link
+ * counted was never saved in the habit: it was worked out each time from the study records. So,
+ * once, those amounts are written into the habit's own log (on top of what was ticked by hand) and
+ * the link is taken off: the habit keeps its history and streaks and carries on as an ordinary one.
+ * Runs on habits as read from storage or a backup, before they are checked; a habit without the
+ * old link is returned as it is, so running it again changes nothing.
+ *
+ * The amounts follow the habit's unit, as the link did: "minutes" or "hours" count study time
+ * (sessions, and time spent on finished exams); anything else counts 1 for each day with a session,
+ * a finished exam or a flashcard review.
+ */
+export function migrateStudyHabits(rawHabits, rawLearning) {
+  if (!Array.isArray(rawHabits) || !rawHabits.some((h) => h && typeof h === 'object' && h.link === 'study')) return rawHabits
+  const l = rawLearning && typeof rawLearning === 'object' ? rawLearning : {}
+  const list = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : [])
+  const round = (n) => Math.round(n * 100) / 100
+  const amounts = (unit) => {
+    const u = String(unit ?? '').trim().toLowerCase()
+    const per = /^(min|mins|minute|minutes)$/.test(u) ? 1 : /^(h|hr|hrs|hour|hours)$/.test(u) ? 1 / 60 : null
+    const out = {}
+    const add = (day, n) => {
+      if (isValidDateKey(day) && Number.isFinite(n) && n > 0) out[day] = round((out[day] ?? 0) + n)
+    }
+    const once = (day) => {
+      if (isValidDateKey(day)) out[day] = 1
+    }
+    if (per) {
+      for (const s of list(l.sessions)) add(s.date, (Number(s.minutes) || 0) * per)
+      for (const r of list(l.results)) add(r.date, ((Number(r.seconds) || 0) / 60) * per)
+    } else {
+      for (const s of list(l.sessions)) once(s.date)
+      for (const r of list(l.results)) once(r.date)
+      for (const c of list(l.cards)) for (const h of list(c.history)) once(h.date)
+    }
+    return out
+  }
+  return rawHabits.map((h) => {
+    if (!h || typeof h !== 'object' || h.link !== 'study') return h
+    const log = { ...(h.log && typeof h.log === 'object' ? h.log : {}) }
+    for (const [day, n] of Object.entries(amounts(h.unit))) {
+      const mine = Number(log[day])
+      log[day] = round((Number.isFinite(mine) && mine > 0 ? mine : 0) + n)
+    }
+    return { ...h, link: null, log }
+  })
+}
 
 /** Check one habit read from storage or a backup. Returns a clean habit or null. */
 export function normalizeHabit(raw) {

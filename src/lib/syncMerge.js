@@ -46,7 +46,7 @@ const LIST_KEYS = {
 };
 /** Values taken whole from one side: half of each would be wrong. */
 const WHOLE =
-  /^(yearReviews\.\*\.frozen|learning\.timer|learning\.questions\[\]\.choices|recipes\.plan\.\w+\.\w+|paychecks\.leftoverRule|(tasks|bills)\[\]\.repeat)$/;
+  /^(yearReviews\.\*\.frozen|learning|recipes\.plan\.\w+\.\w+|paychecks\.leftoverRule|(tasks|bills)\[\]\.repeat)$/;
 /** What was read from the spreadsheet: whole, from the device that read it last. */
 const SHEET =
   /^budget\.(debt|savings|goals|investments|report|overview|income|expenses|annual|insights)$/;
@@ -63,14 +63,16 @@ const blank = (v) => v === undefined || v === null || v === "";
 
 function mergeValue(base, local, remote, prefer, stats, path) {
   if (same(local, remote)) return local;
+  // What the removed Learning section saved is carried along as one piece and never read. A device
+  // that has none (a new plan) can't take it away from one that has: the side that has it keeps it.
+  if (path === "learning" && !isObj(local) !== !isObj(remote))
+    return isObj(local) ? local : remote;
   if (same(base, local)) return remote;
   if (same(base, remote)) return local;
 
   // Both sides changed it.
   if (SHEET.test(path) || (path === "budget.netWorth" && !stats.app))
     return stats.sheet === "remote" ? remote : local;
-  if (path === "learning.cards[].history" && local?.length && remote?.length)
-    return mergeHistory(base ?? [], local, remote);
   if (WHOLE.test(path)) {
     // falls through to "the newer edit wins"
   } else if (Array.isArray(local) && Array.isArray(remote)) {
@@ -125,19 +127,6 @@ function mergeValue(base, local, remote, prefer, stats, path) {
   // The same value changed on both sides: the newer edit wins.
   stats.clashes += 1;
   return prefer === "remote" ? remote : local;
-}
-
-/** Reviews of a flashcard done on both devices: all of them, by day. */
-function mergeHistory(base, local, remote) {
-  const left = base.map((x) => JSON.stringify(x));
-  const extra = remote.filter((x) => {
-    const i = left.indexOf(JSON.stringify(x));
-    if (i >= 0) left.splice(i, 1);
-    return i < 0;
-  });
-  return [...local, ...extra].sort((a, b) =>
-    a.date === b.date ? 0 : a.date < b.date ? -1 : 1,
-  );
 }
 
 /** Added on both devices and changed since on only one: that one is the newer. */
@@ -237,7 +226,12 @@ export function mergeData(base, local, remote) {
   stats.sheet = read(remote) > read(local) ? "remote" : "local";
   stats.app = local?.settings?.moneySource === "app";
   const twins = findTwins(base, local, remote);
-  const theirs = renameIds(remote, twins);
+  const renamed = renameIds(remote, twins);
+  // Learning's saved data is left exactly as Drive has it.
+  const theirs =
+    renamed !== remote && isObj(remote?.learning)
+      ? { ...renamed, learning: remote.learning }
+      : renamed;
   const merged = mergeValue(base, local, theirs, "local", stats, "");
   return done(settle(base, local, theirs, merged, twins));
 }

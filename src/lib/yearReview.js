@@ -5,7 +5,6 @@ import { addDays, isValidDateKey, toDateKey } from './dates'
 import { targetOn } from './habits'
 import { sleepHours } from './health'
 import { dayProgress, isScheduled } from './routines'
-import { resultScore } from './exams'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const money = (n) => Math.round(n * 100) / 100
@@ -13,7 +12,6 @@ const low = (s) => (typeof s === 'string' ? s.trim().toLowerCase() : '')
 const inYear = (key, year) => typeof key === 'string' && key.slice(0, 4) === String(year)
 const monthIndex = (key) => Number(key.slice(5, 7)) - 1
 const blank12 = () => Array.from({ length: 12 }, () => 0)
-const PASS = 70
 const REFLECT_MAX = 4000
 
 /** Spending counts expenses and bills (money back and refunds take off); transfers and income don't. */
@@ -165,26 +163,13 @@ function travelYear(data, year, today) {
 function growthYear(data, year, today) {
   const books = (data.books?.items ?? []).filter((b) => b.status === 'finished' && inYear(b.finishedOn, year) && b.finishedOn <= today)
   const fav = [...books].filter((b) => b.rating).sort((a, b) => b.rating - a.rating || (b.finishedOn ?? '').localeCompare(a.finishedOn ?? ''))[0]
-  const l = data.learning ?? {}
-  const sessions = (l.sessions ?? []).filter((s) => inYear(s.date, year) && s.date <= today)
-  const minutes = sessions.reduce((n, s) => n + s.minutes, 0)
-  const bySubject = new Map()
-  for (const s of sessions) bySubject.set(s.subjectId, (bySubject.get(s.subjectId) ?? 0) + s.minutes)
-  const topSub = [...bySubject.entries()].sort((a, b) => b[1] - a[1])[0]
-  const subject = topSub ? (l.subjects ?? []).find((s) => s.id === topSub[0]) : null
-  const reviews = (l.cards ?? []).reduce((n, c) => n + (c.history ?? []).filter((h) => inYear(h.date, year) && h.date <= today).length, 0)
-  const passed = (l.results ?? []).filter((r) => inYear(r.date, year) && resultScore(r) >= PASS).length
   const entries = (data.health?.entries ?? []).filter((e) => inYear(e.date, year) && e.date <= today)
   const sleeps = entries.map(sleepHours).filter((h) => h !== null)
   const workouts = entries.filter((e) => e.workoutDone || e.runMiles || e.pushups || e.situps || e.plankSeconds).length
   return {
-    has: books.length > 0 || minutes > 0 || reviews > 0 || entries.length > 0,
+    has: books.length > 0 || entries.length > 0,
     booksFinished: books.length,
     favouriteBook: fav ? { title: fav.title, rating: fav.rating } : null,
-    studyHours: Math.round((minutes / 60) * 10) / 10,
-    topSubject: subject ? { name: subject.name, hours: Math.round((topSub[1] / 60) * 10) / 10 } : null,
-    cardsReviewed: reviews,
-    examsPassed: passed,
     avgSleep: sleeps.length ? Math.round((sleeps.reduce((a, b) => a + b, 0) / sleeps.length) * 10) / 10 : null,
     workouts,
   }
@@ -208,7 +193,6 @@ export function reviewYears(data, today) {
   for (const t of data.budget?.transactions ?? []) add(t.date)
   for (const t of data.tasks ?? []) if (t.completed && t.completedAt) add(toDateKey(new Date(t.completedAt)))
   for (const b of data.books?.items ?? []) add(b.finishedOn)
-  for (const s of data.learning?.sessions ?? []) add(s.date)
   for (const s of data.travel?.stops ?? []) add(s.start)
   for (const e of data.health?.entries ?? []) add(e.date)
   return [...ys].sort().reverse().map(Number)
@@ -229,9 +213,26 @@ export function yearReview(data, year, today) {
     { key: 'tasks', label: 'tasks done', kind: 'count', value: now.planner.tasksDone, change: diff(now.planner.tasksDone, last?.planner.tasksDone ?? null, 'planner') },
     { key: 'trips', label: 'trips · new states', kind: 'pair', value: now.travel.trips, extra: now.travel.newStates, change: diff(now.travel.trips, last?.travel.trips ?? null, 'travel') },
     { key: 'books', label: 'books finished', kind: 'count', value: now.growth.booksFinished, change: diff(now.growth.booksFinished, last?.growth.booksFinished ?? null, 'growth') },
-    { key: 'study', label: 'hours studied', kind: 'count', value: now.growth.studyHours, change: diff(now.growth.studyHours, last?.growth.studyHours ?? null, 'growth') },
+    { key: 'workouts', label: 'workouts logged', kind: 'count', value: now.growth.workouts, change: diff(now.growth.workouts, last?.growth.workouts ?? null, 'growth') },
   ]
   return { year: Number(year), now, last, six }
+}
+
+/**
+ * The six numbers to show for a review. A year frozen before the workouts figure existed has a
+ * different sixth number saved; it is left out and the workouts count, which the frozen copy also
+ * holds, is shown in its place. The saved copy itself is never changed.
+ */
+export function shownSix(review) {
+  const KEYS = ['kept', 'worth', 'tasks', 'trips', 'books', 'workouts']
+  const six = (Array.isArray(review?.six) ? review.six : []).filter((s) => s && KEYS.includes(s.key))
+  const g = review?.now?.growth
+  if (!six.some((s) => s.key === 'workouts') && Number.isFinite(g?.workouts)) {
+    const lg = review.last?.growth
+    const change = lg?.has && Number.isFinite(lg.workouts) ? g.workouts - lg.workouts : null
+    six.push({ key: 'workouts', label: 'workouts logged', kind: 'count', value: g.workouts, change })
+  }
+  return six
 }
 
 /**

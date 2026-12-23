@@ -978,7 +978,6 @@ export function HabitForm({ habit, onSave, onClose }) {
           </select>
           {link && (
             <span className="field-hint" data-testid="habit-link-hint">
-              {link === 'study' && 'Study sessions, flashcard reviews and exams count. Use "minutes" or "hours" as the unit to count time.'}
               {link === 'workout' && 'Runs, push-ups, sit-ups, planks and "Workout done" in Health count. Use "miles" as the unit to count miles.'}
               {link === 'reading' && 'Days you update a book or finish one count, from now on.'}
               {link === 'health' && 'Any day you log something in Health counts.'} Anything you tick by hand is added on top.

@@ -1,4 +1,4 @@
-// Step 153 (design D186): the computer's navy top bar. Home · Wealth · Planner · Life · Learning,
+// Step 153 (design D186): the computer's navy top bar. Home · Wealth · Planner · Life,
 // each section opening a menu of its pages, and a row of the section's pages under the bar.
 // Built from GROUPS (navGroups.js), which the phone's hubs also use, so both stay in step.
 
@@ -33,10 +33,9 @@ export const SECTIONS = [
   },
 ]
 
-/** The top-bar section a view belongs to: 'home' | 'wealth' | 'planner' | 'life' | 'learning' | null. */
+/** The top-bar section a view belongs to: 'home' | 'wealth' | 'planner' | 'life' | null. */
 export function sectionOf(view) {
   if (!view || view === 'home') return 'home'
-  if (view === 'learning') return 'learning'
   if (view.startsWith('project:')) return 'planner'
   if (view.startsWith('finance')) return 'wealth' // Step 164: Other Financials is phone-only, but still a Wealth page
   const id = view.split(':')[0]

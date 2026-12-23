@@ -16,7 +16,7 @@ const BLOCKS = [
   ['Bills: open Finance tasks are offered', 2], // its own data; the money steps build on each other
   ['Transactions in twice (Step 186)', 1], // its own window, like the phone steps after it
   ['Desktop: no tabs or phone top bar', 2], // carries on from the money steps
-  ['Books (Step 84)', 3], // books, recipes and Learning only build on each other
+  ['Books (Step 84)', 3], // books and recipes only build on each other
   ['+ New menu (Step 83)', 2], // carries on from the money steps
 ]
 
