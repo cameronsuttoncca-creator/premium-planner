@@ -66,7 +66,7 @@ export function warmUpCalendar(google, month) {
 export function useGoogleCalendar(google, month) {
   const token = google.getToken(CALENDAR_SCOPE)
   const hasScope = google.auth.scopes.includes(CALENDAR_SCOPE)
-  const [status, setStatus] = useState(() => (!token ? 'sign-in' : memory.months.has(month) ? 'ready' : 'loading'))
+  const [status, setStatus] = useState(() => (!token ? (google.isWaiting() ? 'loading' : 'sign-in') : memory.months.has(month) ? 'ready' : 'loading'))
   const [error, setError] = useState(null)
   const [, redraw] = useState(0)
   const shown = useRef(month)
@@ -76,7 +76,7 @@ export function useGoogleCalendar(google, month) {
     async (force = false) => {
       const t = google.getToken(CALENDAR_SCOPE)
       if (!t) {
-        setStatus('sign-in')
+        setStatus(google.isWaiting() ? 'loading' : 'sign-in')
         return
       }
       const hit = memory.months.get(month)
@@ -118,7 +118,7 @@ export function useGoogleCalendar(google, month) {
   /** Must be started by a click: opens Google's sign-in to allow reading your calendars. */
   const connect = useCallback(async () => {
     try {
-      await google.signIn()
+      await google.signIn([], 'calendar')
     } catch (e) {
       setError(e.message)
     }

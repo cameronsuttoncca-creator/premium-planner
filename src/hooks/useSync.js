@@ -73,7 +73,7 @@ export function useSync(data, replaceAll, google, keepSignIn = false, unsure = f
   const initialStatus = () => {
     const s = stateRef.current
     if (!s.enabled) return 'off'
-    return google.getToken(DRIVE_SCOPE) ? 'syncing' : 'sign-in'
+    return google.getToken(DRIVE_SCOPE) || google.isWaiting() ? 'syncing' : 'sign-in'
   }
   const [status, setStatus] = useState(initialStatus)
   const [lastSyncedAt, setLastSyncedAt] = useState(stateRef.current.lastSyncedAt)
@@ -115,7 +115,7 @@ export function useSync(data, replaceAll, google, keepSignIn = false, unsure = f
     if (!s.enabled) return
     if (!isOnline()) return setStatus('offline')
     const token = google.getToken(DRIVE_SCOPE)
-    if (!token) return setStatus('sign-in')
+    if (!token) return setStatus(google.isWaiting() ? 'syncing' : 'sign-in')
     if (busy.current) {
       again.current = true
       return
@@ -219,7 +219,7 @@ export function useSync(data, replaceAll, google, keepSignIn = false, unsure = f
   const signIn = useCallback(async () => {
     setError(null)
     try {
-      await google.signIn()
+      await google.signIn([], 'sync')
       update({ enabled: true })
       await runSync()
     } catch (e) {
@@ -227,6 +227,16 @@ export function useSync(data, replaceAll, google, keepSignIn = false, unsure = f
       if (!stateRef.current.enabled) setStatus('off')
     }
   }, [google, runSync, update])
+
+  // Back from Google's page (Step 191): finish turning sync on.
+  const { returned } = google
+  const handled = useRef(null)
+  useEffect(() => {
+    if (!returned?.ok || returned.after !== 'sync' || handled.current === returned) return
+    handled.current = returned
+    update({ enabled: true })
+    runSync()
+  }, [returned, runSync, update])
 
   /** Turn sync off on this device. Data on this device and in Drive is kept. */
   const turnOff = useCallback(async () => {
@@ -280,6 +290,7 @@ export function useSync(data, replaceAll, google, keepSignIn = false, unsure = f
     signIn,
     turnOff,
     keepsSignIn: keepSignIn,
+    staysSignedIn: google.stays,
     syncNow: runSync,
   }
 }

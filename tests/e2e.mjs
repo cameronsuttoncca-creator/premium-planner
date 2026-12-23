@@ -7095,6 +7095,116 @@ await step('Usual places (Step 190): tap a place, type the amount, save; the cat
   }
 })
 
+await step('Staying signed in (Step 191): one Google sign-in, then new access by itself; the older window is the fallback', async () => {
+  const { handle } = await import('../service/worker.js')
+  const driveBefore = fakeDrive.file
+  fakeDrive.file = null
+  const own = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce', serviceWorkers: 'block' })
+  await useFakeGoogle(own)
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  p.on('pageerror', (e) => errors.push(`stay signed in: ${e.message}`))
+  await p.clock.install()
+  // The real service, talking to a pretend Google.
+  const google = { down: false, ended: false, email: 'test@example.com', asked: [], cancel: false }
+  const googleTokens = async (_url, { body }) => {
+    const f = Object.fromEntries(body)
+    google.asked.push(f.grant_type)
+    if (google.ended) return new Response('{"error":"invalid_grant"}', { status: 400 })
+    const who = Buffer.from(JSON.stringify({ aud: f.client_id, email: google.email, email_verified: true })).toString('base64url')
+    return new Response(JSON.stringify({ access_token: `fake-token-${google.asked.length}`, expires_in: 3600, scope: google.scope, ...(f.grant_type === 'authorization_code' ? { refresh_token: 'fake-refresh', id_token: `x.${who}.x` } : {}) }))
+  }
+  await own.route('https://sign-in.test/**', async (route) => {
+    if (google.down) return route.abort()
+    const q = route.request()
+    const res = await handle(new Request(q.url(), { method: q.method(), headers: q.headers(), body: q.postData() ?? undefined }), { GOOGLE_CLIENT_SECRET: 'fake-secret', ALLOWED_EMAIL: 'test@example.com', APP_URL: URL }, googleTokens)
+    await route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body: await res.text() })
+  })
+  await own.route('https://accounts.google.com/o/oauth2/v2/auth**', (route) => {
+    const q = new globalThis.URL(route.request().url()).searchParams
+    google.page = Object.fromEntries(q)
+    google.scope = q.get('scope')
+    const to = `${q.get('redirect_uri')}?state=${q.get('state')}&${google.cancel ? 'error=access_denied' : 'code=fake-code'}`
+    return route.fulfill({ contentType: 'text/html', body: `<script>location.href=${JSON.stringify(to)}</script>` })
+  })
+  await own.route((u) => u.origin + '/' === URL && u.pathname === '/', async (route) => {
+    const res = await route.fetch()
+    await route.fulfill({ response: res, body: (await res.text()).replace('name="sign-in-service" content=""', 'name="sign-in-service" content="https://sign-in.test/"') })
+  })
+  const auth = () => p.evaluate(() => JSON.parse(localStorage.getItem('premium-planner:google')))
+  const age = () => p.evaluate(() => {
+    const a = JSON.parse(localStorage.getItem('premium-planner:google'))
+    localStorage.setItem('premium-planner:google', JSON.stringify({ ...a, expiresAt: Date.now() - 1000 }))
+  })
+  const toast = p.getByTestId('app-toast')
+  const status = p.getByTestId('sync-card-status')
+  try {
+    await p.goto(URL)
+    await openSettings('Devices & sync', p)
+    const turnOn = p.getByRole('switch', { name: 'Turn on sync (sign in with Google)' })
+    // Changing your mind on Google's page.
+    google.cancel = true
+    await turnOn.click()
+    await toast.getByText('Google sign-in was cancelled.').waitFor()
+    assert.equal(p.url(), URL, 'the address is clean again')
+    google.cancel = false
+    // The wrong account is turned away and nothing is kept.
+    google.email = 'someone-else@example.com'
+    await openSettings('Devices & sync', p)
+    await turnOn.click()
+    await toast.getByText(/isn’t the Google account/).waitFor()
+    assert.equal((await auth())?.pass, undefined)
+    google.email = 'test@example.com'
+    // Signing in turns sync on.
+    await openSettings('Devices & sync', p)
+    await turnOn.click()
+    await toast.getByText('Signed in to Google').waitFor()
+    assert.deepEqual([google.page.access_type, google.page.prompt, google.page.code_challenge_method, p.url()], ['offline', 'consent', 'S256', URL])
+    await openSettings('Devices & sync', p)
+    await p.getByTestId('stays-signed-in').waitFor()
+    await status.getByText(/^Synced/).waitFor()
+    const { pass, token } = await auth()
+    assert.ok(pass.length > 40 && !pass.includes('fake-refresh'), 'the pass is sealed')
+    // Left open, it gets a new hour a few minutes before the old one ends.
+    const askedBefore = google.asked.length
+    await p.clock.fastForward('54:00')
+    await p.waitForTimeout(300)
+    assert.equal(google.asked.length, askedBefore, 'not before it is needed')
+    await p.clock.fastForward('02:00')
+    await p.waitForFunction((t) => JSON.parse(localStorage.getItem('premium-planner:google')).token !== t, token)
+    assert.equal(google.asked.length, askedBefore + 1, 'one renewal, not several')
+    assert.equal(await p.getByRole('button', { name: 'Sign in with Google' }).count(), 0)
+    const renewed = (await auth()).token
+    // The hour runs out: opening the app gets a new one without asking.
+    await age()
+    await p.reload()
+    await p.waitForFunction((t) => { const a = JSON.parse(localStorage.getItem('premium-planner:google')); return a.token !== t && a.expiresAt > Date.now() }, renewed)
+    assert.equal(google.asked.at(-1), 'refresh_token')
+    assert.equal((await auth()).pass, pass)
+    assert.equal(await p.getByRole('button', { name: 'Sign in', exact: true }).count(), 0, 'no sign-in asked for')
+    // The service is down: the pass is kept, and Sign in opens Google's older window.
+    google.down = true
+    await age()
+    await p.reload()
+    await openSettings('Devices & sync', p)
+    await p.getByRole('button', { name: 'Sign in with Google' }).click()
+    await p.waitForFunction(() => JSON.parse(localStorage.getItem('premium-planner:google')).token === 'fake-token')
+    assert.equal((await auth()).pass, pass)
+    google.down = false
+    // Google ends the sign-in: the pass goes, and the app asks again.
+    google.ended = true
+    await age()
+    await p.reload()
+    await p.waitForFunction(() => !JSON.parse(localStorage.getItem('premium-planner:google')).pass)
+    await openSettings('Devices & sync', p)
+    await p.getByRole('button', { name: 'Sign in with Google' }).waitFor()
+    await p.screenshot({ path: `${OUT}/191-signed-out.png` })
+  } finally {
+    fakeDrive.file = driveBefore
+    await own.close()
+  }
+})
+
 await step('Phone: the Back button goes back one thing at a time and only leaves from Home (Step 181)', async () => {
   const own = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block', hasTouch: true, isMobile: true })
   const p = await own.newPage()

@@ -34,6 +34,6 @@ export default defineConfig({
   plugins: [react(), offlineHelper()],
   base: './',
   test: {
-    include: ['src/**/*.test.js'],
+    include: ['src/**/*.test.js', 'service/**/*.test.js'],
   },
 })
