@@ -91,7 +91,7 @@ describe('searching everything (Step 107)', () => {
   })
 })
 
-describe('the "Search or jump to" palette (Meridian)', () => {
+describe('the "Search or jump to" palette', () => {
   const tabs = (...pairs) => pairs.map(([id, label]) => ({ id, label }))
   const nav = [
     { id: 'money', title: 'Money', items: [{ id: 'budget', label: 'Budget' }, { id: 'networth', label: 'Net worth', tabs: tabs(['networth', 'Accounts'], ['savings', 'Goals'], ['debt', 'Debt']) }] },

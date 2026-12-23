@@ -7,14 +7,16 @@ import {
   DATE_CATEGORIES,
   DEFAULT_REMIND_DAYS,
   MAX_REMIND_DAYS,
+  agendaGroups,
   canUndo,
   dateStatus,
+  datesGlance,
   groupDates,
   lastDay,
   reminderWindow,
 } from '../lib/importantDates'
 import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
-import { ChevronIcon, CloseIcon, PlusIcon, RepeatIcon } from './Icons'
+import { PlusIcon, RepeatIcon } from './Icons'
 import { ConfirmDialog, Modal } from './Modal'
 import { GroupTitle, PhoneRow, Rows } from './MoneyPhone'
 
@@ -47,13 +49,24 @@ export function ImportantDatesView({ dates, now, actions, startAdding = false })
   const narrow = useNarrowScreen()
   const [kind, setKind] = useState('') // '' = all kinds (computer only)
   const [allDone, setAllDone] = useState(false)
-  const [doneOpen, setDoneOpen] = useState(false)
   const kinds = [...new Set(dates.map((d) => d.category).filter(Boolean))].sort((a, b) => a.localeCompare(b))
   const kindPick = !narrow && kinds.includes(kind) ? kind : ''
   const shownDates = kindPick ? dates.filter((d) => d.category === kindPick) : dates
   const { upcoming, needsDate, done } = groupDates(shownDates)
   const next = upcoming.find((d) => lastDay(d) >= today) ?? null
   const edit = (item) => setForm({ item })
+  const glance = datesGlance(shownDates, today)
+
+  // Show the first 10 dates across the month headings, then "Show N more".
+  let left = showAll ? Infinity : AGENDA_LIMIT
+  const groups = agendaGroups(shownDates, today)
+    .map((g) => {
+      const items = g.items.slice(0, Math.max(0, left))
+      left -= items.length
+      return { ...g, items }
+    })
+    .filter((g) => g.items.length)
+  const hidden = upcoming.length - groups.reduce((n, g) => n + g.items.length, 0)
 
   const needsCard = needsDate.length > 0 && (
     <section className="dash-card dates-card" aria-labelledby="needs-date-title" data-testid="dates-needs-date">
@@ -103,42 +116,10 @@ export function ImportantDatesView({ dates, now, actions, startAdding = false })
     </section>
   )
   const past = upcoming.filter((d) => lastDay(d) < today)
-
-  const formNode = form && (
-    <DateForm
-      key={form.item?.id ?? 'new'}
-      item={form.item}
-      today={today}
-      panel={!narrow}
-      onClose={() => setForm(null)}
-      onSave={(fields) => {
-        if (form.item) actions.edit(form.item.id, fields)
-        else actions.add(fields)
-        setForm(null)
-      }}
-      onUndo={form.item && canUndo(form.item) && !form.item.done ? () => (actions.undo(form.item.id), setForm(null)) : null}
-      onDelete={() => {
-        setToDelete(form.item)
-        setForm(null)
-      }}
-    />
-  )
-
-  // The computer's countdown list: what has passed and is still open, what is reminding now, then the rest.
-  const shownItems = showAll ? upcoming : upcoming.slice(0, AGENDA_LIMIT)
-  const deskHidden = upcoming.length - shownItems.length
-  const isReminding = (d) => lastDay(d) >= today && reminderWindow(d, today).started
-  const deskGroups = [
-    { key: 'past', label: 'Past, still open', testId: 'stat-overdue-dates', all: past },
-    { key: 'reminding', label: 'Reminding you now', testId: 'stat-reminding', all: upcoming.filter(isReminding) },
-    { key: 'coming', label: 'Coming up', testId: 'stat-coming', all: upcoming.filter((d) => lastDay(d) >= today && !isReminding(d)) },
-  ]
-    .map((g) => ({ ...g, count: g.all.length, items: g.all.filter((d) => shownItems.includes(d)) }))
-    .filter((g) => g.items.length)
-  const then = next ? upcoming.find((d) => d !== next && lastDay(d) >= today) : null
+  const soon = upcoming.filter((d) => d.date >= today)
 
   return (
-    <div className={`view dates-view ${narrow ? '' : 'is-wide pa-page pa-narrow pa-dates'} ${!narrow && form ? 'has-panel' : ''}`}>
+    <div className={`view dates-view ${narrow ? '' : 'is-wide'}`}>
       {narrow ? (
         <header className="view-header">
           <div>
@@ -157,19 +138,25 @@ export function ImportantDatesView({ dates, now, actions, startAdding = false })
           </button>
         </header>
       ) : (
-        <header className="pa-head">
-          <div className="pa-head-text">
-            <p className="pa-crumb">Plan</p>
+        <header className="nw-head">
+          <div>
+            <p className="nw-eyebrow">Planner · Important Dates</p>
             <h1 data-testid="dates-subtitle">
               {next ? `Next: ${next.title}, ${dateStatus(next, today).label.toLowerCase()}` : dates.length ? 'Nothing coming up' : 'Important dates'}
             </h1>
-            <p className="pa-sentence">
-              {next
-                ? [longDate(next.date, today), then && `then ${then.title} ${dateStatus(then, today).label.toLowerCase()}`].filter(Boolean).join(' · ')
-                : 'Renewals, deadlines, birthdays and events, with a reminder before each one'}
-            </p>
+            <span className="nw-updated">Renewals, deadlines, birthdays and events, with a reminder before each one</span>
           </div>
-          <div className="pa-tools">
+          <div className="nw-head-right">
+            {kinds.length > 1 && (
+              <select className="planner-filter" value={kindPick} onChange={(e) => setKind(e.target.value)} aria-label="Kind of date">
+                <option value="">All kinds</option>
+                {kinds.map((k) => (
+                  <option key={k} value={k}>
+                    {k}
+                  </option>
+                ))}
+              </select>
+            )}
             <button type="button" className="button button-primary" onClick={() => setForm({})}>
               <PlusIcon size={16} /> Add date
             </button>
@@ -191,109 +178,87 @@ export function ImportantDatesView({ dates, now, actions, startAdding = false })
         />
       )}
       {!narrow && (
-        <div className={`pa-dates-body ${form ? 'has-panel' : ''}`}>
-          <div className="pa-dates-main">
-            {kinds.length > 1 && (
-              <div className="pa-kinds" role="group" aria-label="Kind of date">
-                <button type="button" className="pa-pill" aria-pressed={kindPick === ''} onClick={() => setKind('')}>
-                  All
-                </button>
-                {kinds.map((k) => (
-                  <button key={k} type="button" className="pa-pill" aria-pressed={kindPick === k} onClick={() => setKind(k)}>
-                    {k}
-                  </button>
-                ))}
-              </div>
-            )}
-            <section className="pa-card pa-flush pa-countdown" aria-labelledby="dates-coming-title" data-testid="dates-coming-up">
-              <h2 className="visually-hidden" id="dates-coming-title">
-                Coming up
-              </h2>
-              {deskGroups.length === 0 && <p className="pa-empty">{upcoming.length ? 'Nothing else is coming up.' : 'No dates yet. Add a renewal, deadline, birthday or event.'}</p>}
-              {deskGroups.map((g) => (
-                <div key={g.key} className={`pa-dates-group is-${g.key}`} data-testid="dates-group" data-group={g.key}>
-                  <h3 className="pa-band" data-testid={g.testId}>
-                    {g.label} <b className="section-count">{g.count}</b>
-                  </h3>
-                  <ul className="pa-date-rows">
-                    {g.items.map((item) => (
-                      <CountRow key={item.id} item={item} today={today} onEdit={() => edit(item)} onDone={() => actions.done(item.id)} />
-                    ))}
-                  </ul>
-                </div>
-              ))}
-              {(deskHidden > 0 || (showAll && upcoming.length > AGENDA_LIMIT) || needsDate.length > 0) && (
-                <div className="pa-dates-foot">
-                  {(deskHidden > 0 || showAll) && upcoming.length > AGENDA_LIMIT && (
-                    <button type="button" className="pa-link dates-show-more" onClick={() => setShowAll(!showAll)}>
-                      {showAll ? 'Show fewer' : `Show ${deskHidden} more`}
-                    </button>
-                  )}
-                  {needsDate.length > 0 && (
-                    <section className="pa-needs" aria-labelledby="needs-date-title" data-testid="dates-needs-date">
-                      <h3 id="needs-date-title" data-testid="stat-needs-date">
-                        Needs a date <b className="section-count">{needsDate.length}</b>
-                      </h3>
-                      <ul>
-                        {needsDate.map((item) => (
-                          <li key={item.id} data-testid="date-row">
-                            <button type="button" className="pa-needs-name" onClick={() => edit(item)}>
-                              {item.title}
-                            </button>
-                            <span className="pa-needs-sub">{item.category || 'No category'}</span>
-                            <button type="button" className="button button-small" onClick={() => edit(item)} aria-label={`Set a date for "${item.title}"`}>
-                              Set date
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    </section>
-                  )}
-                </div>
-              )}
-            </section>
-
-            {done.length > 0 && (
-              <section className="pa-dates-done" aria-labelledby="dates-done-title" data-testid="dates-done">
-                <button type="button" className="pa-fold" aria-expanded={doneOpen} onClick={() => setDoneOpen(!doneOpen)} id="dates-done-title">
-                  <ChevronIcon size={14} />
-                  <b>Done</b> <span className="section-count">{done.length}</span>
-                  {!doneOpen && <span className="pa-fold-names">Dates you marked done, with Undo</span>}
-                </button>
-                {doneOpen && (
-                  <div className="pa-card pa-flush">
-                    <ul className="pa-done-rows">
-                      {done.slice(0, allDone ? done.length : 5).map((item) => (
-                        <li key={item.id} data-testid="date-done-row">
-                          <span className="pa-done-main">
-                            <button type="button" className="pa-done-name" onClick={() => edit(item)}>
-                              {item.title}
-                            </button>
-                            <span className="pa-needs-sub">
-                              {[item.doneOn ? `Done ${fmt(item.doneOn, { month: 'short', day: 'numeric' })}` : 'Done', item.category].filter(Boolean).join(' · ')}
-                            </span>
-                          </span>
-                          <button type="button" className="button button-small" onClick={() => actions.undo(item.id)} aria-label={`Undo done for "${item.title}"`}>
-                            Undo
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                    {done.length > 5 && (
-                      <button type="button" className="pa-link dates-show-more" onClick={() => setAllDone(!allDone)}>
-                        {allDone ? 'Show fewer' : `Show all ${done.length}`}
-                      </button>
-                    )}
-                  </div>
-                )}
-              </section>
-            )}
-          </div>
-          {form && <aside className="pa-panel-slot" aria-label={form.item ? 'Edit date' : 'New date'}>{formNode}</aside>}
+      <>
+      <section className="nw-strip" aria-label="Important dates at a glance" data-testid="dates-next-card">
+        <div data-testid="stat-reminding">
+          <span className="nw-label">Reminding now</span>
+          <b>{glance.reminding}</b>
+          <small>on your Today list</small>
         </div>
+        <div data-testid="stat-this-month">
+          <span className="nw-label">Within a month</span>
+          <b>{glance.thisMonth}</b>
+          <small>{glance.thisMonth ? `first: ${shortDate(soon[0].date, today)}` : 'nothing yet'}</small>
+        </div>
+        <div data-testid="stat-overdue-dates">
+          <span className="nw-label">Past, still open</span>
+          <b className={glance.overdue ? 'bl-neg' : undefined}>{glance.overdue}</b>
+          <small>{past[0]?.title ?? 'all handled'}</small>
+        </div>
+        <div data-testid="stat-needs-date">
+          <span className="nw-label">Needs a date</span>
+          <b>{glance.needsDate}</b>
+          <small>{needsDate[0]?.title ?? 'none waiting'}</small>
+        </div>
+      </section>
+      <div className="nw-grid dates-desk">
+        <section className="bl-card dates-agenda" aria-labelledby="dates-coming-title" data-testid="dates-coming-up">
+          <h2 className="visually-hidden" id="dates-coming-title">
+            Coming up
+          </h2>
+          {groups.length === 0 ? (
+            <p className="empty-state">No dates yet. Add a renewal, deadline, birthday or event.</p>
+          ) : (
+            groups.map((g) => (
+              <div key={g.key} className={`dates-month ${g.key === 'past' ? 'is-past' : ''}`} data-testid="dates-month">
+                <h3 className="dates-month-head">
+                  {g.label} <span className="dates-month-count">{g.items.length}</span>
+                </h3>
+                <ul className="dates-agenda-list">
+                  {g.items.map((item) => (
+                    <AgendaRow key={item.id} item={item} today={today} onEdit={() => edit(item)} onDone={() => actions.done(item.id)} />
+                  ))}
+                </ul>
+              </div>
+            ))
+          )}
+          {(hidden > 0 || showAll) && upcoming.length > AGENDA_LIMIT && (
+            <button type="button" className="text-button dates-show-more" onClick={() => setShowAll(!showAll)}>
+              {showAll ? 'Show fewer' : `Show ${hidden} more`}
+            </button>
+          )}
+        </section>
+        <div className="nw-side dates-side">
+          {needsCard}
+          {doneCard}
+          {!needsCard && !doneCard && (
+            <section className="bl-card">
+              <h2 className="nw-card-title">Done</h2>
+              <p className="section-empty">Dates you mark done show here, with Undo.</p>
+            </section>
+          )}
+        </div>
+      </div>
+      </>
       )}
 
-      {narrow && formNode}
+      {form && (
+        <DateForm
+          item={form.item}
+          today={today}
+          onClose={() => setForm(null)}
+          onSave={(fields) => {
+            if (form.item) actions.edit(form.item.id, fields)
+            else actions.add(fields)
+            setForm(null)
+          }}
+          onUndo={form.item && canUndo(form.item) && !form.item.done ? () => (actions.undo(form.item.id), setForm(null)) : null}
+          onDelete={() => {
+            setToDelete(form.item)
+            setForm(null)
+          }}
+        />
+      )}
       {toDelete && (
         <ConfirmDialog
           title="Delete this date?"
@@ -449,66 +414,6 @@ function AgendaRow({ item, today, onEdit, onDone }) {
   )
 }
 
-/** The countdown as a large figure: "5 days", "2 days ago", or a word (Today, Tomorrow, On now…). Its text is the status label. */
-function BigCount({ item, today }) {
-  const status = dateStatus(item, today)
-  const ahead = status.label.match(/^In (\d+) days$/)
-  const ago = status.label.match(/^(\d+) (days?) ago$/)
-  return (
-    <span className={`pa-count is-${status.key}`} data-testid="date-countdown">
-      {ahead ? (
-        <>
-          <span className="visually-hidden">In </span>
-          <b>{ahead[1]}</b>
-          <small> days</small>
-        </>
-      ) : ago ? (
-        <>
-          <b>{ago[1]}</b>
-          <small> {ago[2]} ago</small>
-        </>
-      ) : (
-        <b className="is-word">{status.label}</b>
-      )}
-    </span>
-  )
-}
-
-/** One date on the computer's countdown list: the day count, the name and its details, its kind, and Done. */
-function CountRow({ item, today, onEdit, onDone }) {
-  const status = dateStatus(item, today)
-  return (
-    <li className={`pa-date-row is-${status.key}`} data-testid="date-row">
-      <span className="pa-date-main">
-        <span className="pa-date-title">
-          <button type="button" className="bill-name" onClick={onEdit}>
-            {item.title}
-          </button>
-          {item.yearly && (
-            <span className="date-yearly" title="Every year">
-              <RepeatIcon size={13} /> every year
-            </span>
-          )}
-        </span>
-        <span className="sub-detail">
-          {[
-            status.key === 'overdue' ? `Was ${dateText(item, today)}` : dateText(item, today),
-            item.endDate && plural(daysBetween(item.date, item.endDate) + 1, 'day'),
-            status.key === 'overdue' ? 'still open' : item.remindDays === 0 ? 'Reminds on the day' : `Reminds ${plural(item.remindDays, 'day')} before`,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </span>
-      </span>
-      {item.category && <span className="pa-chip">{item.category}</span>}
-      <BigCount item={item} today={today} />
-      <button type="button" className="button button-small pa-date-done" onClick={onDone} aria-label={`Mark "${item.title}" done`}>
-        {status.key === 'overdue' ? 'Mark done' : 'Done'}
-      </button>
-    </li>
-  )
-}
-
 /** Where a date's reminder stands, shown when you open the date. */
 function reminderText(item, today) {
   if (dateStatus(item, today).key === 'overdue') return 'Still open — mark it done or move it.'
@@ -517,7 +422,7 @@ function reminderText(item, today) {
   return win.started ? `On your Today list since ${day}.` : `Shows on Today from ${day}.`
 }
 
-function DateForm({ item, today, onSave, onDelete, onUndo, onClose, panel = false }) {
+function DateForm({ item, today, onSave, onDelete, onUndo, onClose }) {
   const editing = Boolean(item)
   const [title, setTitle] = useState(item?.title ?? '')
   const [date, setDate] = useState(item?.date ?? '')
@@ -538,138 +443,120 @@ function DateForm({ item, today, onSave, onDelete, onUndo, onClose, panel = fals
     onSave({ title, date: date || null, endDate: endDate && endDate > date ? endDate : null, category, remindDays: n, yearly, notes })
   }
 
-  const fields = (
-    <form onSubmit={submit} className="task-form" noValidate data-testid="date-form">
-      <label className="field">
-        <span className="field-label">Name</span>
-        <input
-          type="text"
-          value={title}
-          onChange={(e) => {
-            setTitle(e.target.value)
-            setError('')
-          }}
-          placeholder="e.g. Car registration renewal, Mom's birthday"
-          maxLength={200}
-          autoFocus={wideScreen()}
-        />
-      </label>
-      <div className="field-row">
-        <label className="field">
-          <span className="field-label">Date (optional)</span>
-          <input
-            type="date"
-            value={date}
-            onChange={(e) => {
-              setDate(e.target.value)
-              setError('')
-            }}
-            aria-label="Date"
-          />
-        </label>
-        <label className="field">
-          <span className="field-label">End date (optional)</span>
-          <input
-            type="date"
-            value={endDate}
-            min={date || undefined}
-            onChange={(e) => {
-              setEndDate(e.target.value)
-              setError('')
-            }}
-            aria-label="End date"
-          />
-        </label>
-      </div>
-      <p className="field-hint">Add an end date for something that lasts more than a day, like a trip or a conference.</p>
-      <div className="field-row">
-        <label className="field">
-          <span className="field-label">Category (optional)</span>
-          <input type="text" list="date-categories" value={category} onChange={(e) => setCategory(e.target.value)} maxLength={60} placeholder="e.g. Renewal" />
-          <datalist id="date-categories">
-            {DATE_CATEGORIES.map((c) => (
-              <option key={c} value={c} />
-            ))}
-          </datalist>
-        </label>
-        <label className="field">
-          <span className="field-label">Remind me (days before)</span>
-          <input
-            type="number"
-            min={0}
-            max={MAX_REMIND_DAYS}
-            value={remindDays}
-            onChange={(e) => {
-              setRemindDays(e.target.value)
-              setError('')
-            }}
-            aria-label="Remind me (days before)"
-          />
-        </label>
-      </div>
-      {editing && item.date && !item.done && (
-        <p className="field-hint" data-testid="date-reminder-text">
-          {reminderText(item, today)}
-        </p>
-      )}
-      <label className="field checkbox-field">
-        <input type="checkbox" checked={yearly} onChange={(e) => setYearly(e.target.checked)} />
-        <span>
-          Every year
-          <span className="field-hint">It moves to next year by itself once the day has passed, or as soon as you press Done.</span>
-        </span>
-      </label>
-      {!date && <p className="field-hint">No date yet? It waits under &ldquo;Needs a date&rdquo; until you add one.</p>}
-      <label className="field">
-        <span className="field-label">Notes (optional)</span>
-        <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} maxLength={2000} />
-      </label>
-      {editing && item.yearly && item.doneOn && !item.done && (
-        <p className="field-hint">Last done {fmt(item.doneOn, { month: 'short', day: 'numeric', year: 'numeric' })}.</p>
-      )}
-      {error && (
-        <p className="field-error" role="alert">
-          {error}
-        </p>
-      )}
-      <div className="modal-actions">
-        {editing && (
-          <button type="button" className="button button-danger-ghost form-delete" onClick={onDelete}>
-            Delete
-          </button>
-        )}
-        {onUndo && (
-          <button type="button" className="button button-ghost" onClick={onUndo}>
-            Undo last Done
-          </button>
-        )}
-        <button type="button" className="button button-ghost" onClick={onClose}>
-          Cancel
-        </button>
-        <button type="submit" className="button button-primary">
-          {editing ? 'Save' : 'Add date'}
-        </button>
-      </div>
-    </form>
-  )
-
-  // On a computer the form is a panel beside the list (P-Dates-C); on a phone it is a sheet.
-  if (panel)
-    return (
-      <section className="pa-card pa-panel" aria-labelledby="date-form-title" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-        <header className="pa-panel-head">
-          <h2 id="date-form-title">{editing ? 'Edit date' : 'New date'}</h2>
-          <button type="button" className="icon-button" onClick={onClose} aria-label="Close">
-            <CloseIcon size={16} />
-          </button>
-        </header>
-        {fields}
-      </section>
-    )
-
   return (
     <Modal title={editing ? 'Edit date' : 'New important date'} onClose={onClose} labelledBy="date-form-title">
-      {fields}
+      <form onSubmit={submit} className="task-form" noValidate data-testid="date-form">
+        <label className="field">
+          <span className="field-label">Name</span>
+          <input
+            type="text"
+            value={title}
+            onChange={(e) => {
+              setTitle(e.target.value)
+              setError('')
+            }}
+            placeholder="e.g. Car registration renewal, Mom's birthday"
+            maxLength={200}
+            autoFocus={wideScreen()}
+          />
+        </label>
+        <div className="field-row">
+          <label className="field">
+            <span className="field-label">Date (optional)</span>
+            <input
+              type="date"
+              value={date}
+              onChange={(e) => {
+                setDate(e.target.value)
+                setError('')
+              }}
+              aria-label="Date"
+            />
+          </label>
+          <label className="field">
+            <span className="field-label">End date (optional)</span>
+            <input
+              type="date"
+              value={endDate}
+              min={date || undefined}
+              onChange={(e) => {
+                setEndDate(e.target.value)
+                setError('')
+              }}
+              aria-label="End date"
+            />
+          </label>
+        </div>
+        <p className="field-hint">Add an end date for something that lasts more than a day, like a trip or a conference.</p>
+        <div className="field-row">
+          <label className="field">
+            <span className="field-label">Category (optional)</span>
+            <input type="text" list="date-categories" value={category} onChange={(e) => setCategory(e.target.value)} maxLength={60} placeholder="e.g. Renewal" />
+            <datalist id="date-categories">
+              {DATE_CATEGORIES.map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
+          </label>
+          <label className="field">
+            <span className="field-label">Remind me (days before)</span>
+            <input
+              type="number"
+              min={0}
+              max={MAX_REMIND_DAYS}
+              value={remindDays}
+              onChange={(e) => {
+                setRemindDays(e.target.value)
+                setError('')
+              }}
+              aria-label="Remind me (days before)"
+            />
+          </label>
+        </div>
+        {editing && item.date && !item.done && (
+          <p className="field-hint" data-testid="date-reminder-text">
+            {reminderText(item, today)}
+          </p>
+        )}
+        <label className="field checkbox-field">
+          <input type="checkbox" checked={yearly} onChange={(e) => setYearly(e.target.checked)} />
+          <span>
+            Every year
+            <span className="field-hint">It moves to next year by itself once the day has passed, or as soon as you press Done.</span>
+          </span>
+        </label>
+        {!date && <p className="field-hint">No date yet? It waits under &ldquo;Needs a date&rdquo; until you add one.</p>}
+        <label className="field">
+          <span className="field-label">Notes (optional)</span>
+          <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} maxLength={2000} />
+        </label>
+        {editing && item.yearly && item.doneOn && !item.done && (
+          <p className="field-hint">Last done {fmt(item.doneOn, { month: 'short', day: 'numeric', year: 'numeric' })}.</p>
+        )}
+        {error && (
+          <p className="field-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="modal-actions">
+          {editing && (
+            <button type="button" className="button button-danger-ghost form-delete" onClick={onDelete}>
+              Delete
+            </button>
+          )}
+          {onUndo && (
+            <button type="button" className="button button-ghost" onClick={onUndo}>
+              Undo last Done
+            </button>
+          )}
+          <button type="button" className="button button-ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="button button-primary">
+            {editing ? 'Save' : 'Add date'}
+          </button>
+        </div>
+      </form>
     </Modal>
   )
 }

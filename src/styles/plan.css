@@ -1,0 +1,547 @@
+/* Today, Calendar, Agenda and Habits on a computer: features added to the original pages. */
+
+/* ---------- Kinds on the Calendar and the Agenda ---------- */
+.plx-key,
+.plx-extra,
+.plx-row {
+  --kind: var(--fill);
+}
+.plx-key.is-bill,
+.plx-extra.is-bill,
+.plx-row.is-bill {
+  --kind: var(--info);
+}
+.plx-key.is-payday,
+.plx-extra.is-payday,
+.plx-row.is-payday {
+  --kind: var(--success);
+}
+.plx-key.is-date,
+.plx-extra.is-date,
+.plx-row.is-date {
+  --kind: var(--gold);
+}
+.plx-key.is-trip,
+.plx-extra.is-trip,
+.plx-row.is-trip,
+.month-bar.is-trip {
+  --kind: var(--waiting);
+}
+
+.plx-show {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.plx-show-label {
+  margin-right: 4px;
+  font-size: max(12.5px, var(--min-text));
+  color: var(--text-muted);
+}
+.plx-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: max(12.5px, var(--min-text));
+  font-weight: 600;
+  color: var(--text);
+}
+.plx-key:hover {
+  border-color: var(--gold);
+}
+.plx-key::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--kind);
+  border-radius: 2px;
+  background: var(--kind);
+}
+.plx-key[aria-pressed='false'] {
+  border-style: dashed;
+  background: transparent;
+  color: var(--text-muted);
+}
+.plx-key[aria-pressed='false']::before {
+  background: transparent;
+}
+.plx-calbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  margin-top: 14px;
+}
+.plx-calbar .planner-hint {
+  font-size: max(12.5px, var(--min-text));
+  color: var(--text-muted);
+}
+
+/* A bill, payday or trip on a calendar day: read-only, opens the page it comes from */
+.plx-extra {
+  min-width: 0;
+  list-style: none;
+}
+.plx-extra button {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  padding: 2px 5px;
+  border: 0;
+  border-left: 3px solid var(--kind);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--kind) 12%, transparent);
+  color: var(--text);
+  font-size: max(12px, var(--min-text));
+  line-height: 1.3;
+  text-align: left;
+}
+.plx-extra button:hover {
+  background: color-mix(in srgb, var(--kind) 22%, transparent);
+}
+.plx-extra-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.plx-extra-end {
+  order: 2;
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.plx-extra-end.is-late {
+  color: var(--danger);
+}
+.plx-extra.is-paid button {
+  background: transparent;
+  color: var(--text-muted);
+}
+/* Narrow day columns: the name can take two lines, with the amount first */
+.month-cell .plx-extra button,
+.week-grid .plx-extra button,
+.hours-anytime .plx-extra button {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.month-cell .plx-extra-name,
+.week-grid .plx-extra-name,
+.hours-anytime .plx-extra-name {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.month-bar.is-trip {
+  border-left-color: var(--kind);
+  background: color-mix(in srgb, var(--kind) 18%, var(--surface));
+}
+.month-bar.is-trip:hover {
+  background: color-mix(in srgb, var(--kind) 28%, var(--surface));
+}
+
+/* The same as a row: in the day panel and the Agenda */
+.plx-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plx-row {
+  border-bottom: 1px solid var(--border);
+  list-style: none;
+}
+.plx-row:last-child {
+  border-bottom: 0;
+}
+.plx-row button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 7px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.plx-row button:hover .plx-row-title {
+  text-decoration: underline;
+}
+.plx-row-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--kind);
+}
+.plx-row-text {
+  flex: 1;
+  min-width: 0;
+}
+.plx-row-title {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: max(14px, var(--min-text));
+  font-weight: 550;
+}
+.plx-row-sub {
+  display: block;
+  font-size: max(12.5px, var(--min-text));
+  color: var(--text-muted);
+}
+.plx-row-sub.is-late {
+  color: var(--danger);
+}
+.plx-row-amount {
+  flex: none;
+  font-size: max(13.5px, var(--min-text));
+  font-variant-numeric: tabular-nums;
+}
+.plx-row.is-payday .plx-row-amount {
+  color: var(--success);
+}
+
+/* ---------- Agenda ---------- */
+@media (min-width: 761px) {
+  .up-list .plx-show {
+    margin: 10px 0 8px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  /* One calm line each, so the tasks stand out */
+  .up-list .plx-row button {
+    min-height: 38px;
+    padding: 4px 12px 4px 14px;
+  }
+  .up-list .plx-row-text {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 10px;
+  }
+  .up-list .plx-row-title {
+    font-weight: 450;
+  }
+  .pn-month .day-panel-parts {
+    margin-top: 10px;
+  }
+  .up-list .plx-row-dot {
+    margin: 0 5px;
+  }
+  .up-list .plx-row .countdown-date:hover {
+    color: var(--text-muted);
+    text-decoration: none;
+  }
+
+  /* ---------- Task rows: the title has its own line, the details sit under it ---------- */
+  .td-desk .task-body,
+  .up-desk .task-body {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+  }
+  .td-desk .task-title,
+  .up-desk .task-title {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .td-desk .task-meta,
+  .up-desk .task-meta {
+    flex: none;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+  }
+  /* The ring already shows the priority: only High and Critical are spelled out. */
+  .td-desk .prio-medium,
+  .td-desk .prio-low,
+  .up-desk .prio-medium,
+  .up-desk .prio-low {
+    display: none;
+  }
+  /* The row's buttons show on hover, over the empty end of the row, so they take no room from the title.
+     A row with a status or steps keeps them beside those, so nothing is covered. */
+  .td-desk .task-row,
+  .up-desk .task-row {
+    position: relative;
+  }
+  .td-desk .task-row:not(:has(> .expand, > .status-menu)) > .task-actions,
+  .up-desk .task-row:not(:has(> .expand, > .status-menu)) > .task-actions {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    padding-left: 6px;
+    background: var(--surface);
+    box-shadow: -10px 0 10px var(--surface);
+    transform: translateY(-50%);
+  }
+  .up-desk .task-row:not(:has(> .expand, > .status-menu)) > .task-actions {
+    right: 200px; /* left of the date and the days */
+  }
+  /* A touch screen has no hover: the unseen buttons must not catch a tap */
+  @media (hover: none) {
+    .td-desk .task:not(:hover, :focus-within) .task-actions:not(:has(.menu)),
+    .up-desk .task:not(:hover, :focus-within) .task-actions:not(:has(.menu)) {
+      pointer-events: none;
+    }
+  }
+  .td-desk .task-actions:has(.menu),
+  .up-desk .task-actions:has(.menu) {
+    z-index: 20; /* the status menu opens over the rows below */
+  }
+  .td-waiting .task-actions > .icon-button:not(.danger),
+  .up-desk .task-row:has(> .expand, > .status-menu) > .task-actions > .icon-button:not(.danger) {
+    display: none; /* the title opens the task */
+  }
+
+  /* ---------- Calendar ---------- */
+  .pn-desk .hours {
+    margin-top: 14px;
+  }
+  .pn-desk .week-grid,
+  .pn-month {
+    margin-top: 14px;
+  }
+  /* The day panel is narrow: a status or the steps arrow goes under the title, not beside it */
+  .pn-month .day-panel .task-row:has(> .expand, > .status-menu) {
+    flex-wrap: wrap;
+  }
+  .pn-month .day-panel .task-row:has(> .expand, > .status-menu) > .task-body {
+    flex: 1 1 calc(100% - 40px);
+  }
+  .pn-month .day-panel .task-row > .status-menu,
+  .pn-month .day-panel .task-row > .check + .task-body + .expand {
+    margin-left: 32px;
+  }
+}
+/* A smaller computer window: a slimmer day panel, then the panel under the month */
+@media (min-width: 761px) and (max-width: 1240px) {
+  .pn-month {
+    grid-template-columns: minmax(0, 1fr) 250px;
+    gap: 14px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1000px) {
+  .pn-month {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pn-month .day-panel {
+    position: static;
+  }
+}
+
+/* ---------- Today: habits and routines ---------- */
+.plx-habits,
+.plx-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plx-routines {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.plx-habit,
+.plx-routine {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.plx-habit-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: max(14px, var(--min-text));
+}
+.plx-habit:hover .plx-habit-name {
+  text-decoration: underline;
+}
+.plx-habit.is-on .plx-habit-name,
+.plx-routine.is-on .plx-habit-name {
+  color: var(--text-muted);
+}
+.plx-habit-count,
+.plx-routine-count {
+  font-size: max(12.5px, var(--min-text));
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.plx-tick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.plx-habit:hover .plx-tick,
+.plx-routine-tick:hover .plx-tick {
+  border-color: var(--gold);
+}
+.plx-tick.is-count {
+  width: 30px;
+  margin: 0 -4px;
+  border-radius: 999px;
+}
+.is-on > .plx-tick,
+.is-on > .plx-routine-tick > .plx-tick {
+  border-color: var(--success);
+  background: var(--success);
+  color: var(--surface);
+}
+.plx-routine-tick {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.plx-routine-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.plx-steps {
+  padding: 0 0 6px 34px;
+}
+.plx-habit.is-step {
+  min-height: 30px;
+}
+.plx-habit.is-step .plx-tick {
+  width: 18px;
+  height: 18px;
+}
+
+/* ---------- Habits: History ---------- */
+.plx-hist {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: max(13.5px, var(--min-text));
+}
+.plx-hist th,
+.plx-hist td {
+  padding: 12px 0 12px 18px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  white-space: nowrap;
+}
+.plx-hist th:first-child {
+  padding-left: 0;
+  text-align: left;
+  font-weight: 400;
+  white-space: normal;
+}
+.plx-hist tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.plx-hist thead th {
+  padding-top: 4px;
+  padding-bottom: 8px;
+  font-size: max(10.5px, var(--min-text));
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.plx-hist tbody b {
+  display: block;
+  font-size: max(14.5px, var(--min-text));
+  font-weight: 650;
+}
+.plx-hist small {
+  font-size: max(12px, var(--min-text));
+  color: var(--text-muted);
+}
+.plx-hist-span span + span {
+  float: right;
+}
+.plx-hist-span span:first-child {
+  float: left;
+}
+.plx-heat {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(12px, 24px));
+  gap: 4px;
+  justify-content: end;
+}
+.plx-heat i {
+  aspect-ratio: 1;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+}
+.plx-heat i[class*='is-l']:not(.is-l0) {
+  border-color: transparent;
+}
+.plx-heat .is-l1 {
+  background: color-mix(in srgb, var(--fill) 25%, var(--surface));
+}
+.plx-heat .is-l2 {
+  background: color-mix(in srgb, var(--fill) 50%, var(--surface));
+}
+.plx-heat .is-l3 {
+  background: color-mix(in srgb, var(--fill) 75%, var(--surface));
+}
+.plx-heat .is-l4 {
+  background: var(--fill);
+}
+.plx-heat .is-before {
+  border-style: dashed;
+  opacity: 0.6;
+}
+.plx-kept {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plx-kept li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 0 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: max(13px, var(--min-text));
+  color: var(--text-muted);
+}
+.plx-kept li:last-child {
+  border-bottom: 0;
+}
+.plx-kept b {
+  font-size: max(14.5px, var(--min-text));
+  font-weight: 650;
+  color: var(--text);
+}
+.plx-meter {
+  flex: 0 0 100%;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--surface-2);
+}
+.plx-meter i {
+  display: block;
+  height: 100%;
+  background: var(--fill);
+}

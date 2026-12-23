@@ -19,7 +19,7 @@ import {
 // Step 122: grouped like the sidebar, with Book, Recipe and Routine added and shorter hints.
 export const NEW_GROUPS = [
   {
-    title: "Plan",
+    title: "Planner",
     items: [
       {
         kind: "task",
@@ -56,7 +56,7 @@ export const NEW_GROUPS = [
         hint: "A checklist you run through",
         Icon: ChecklistIcon,
       },
-      // Meridian: a project too (computer only; the phone adds projects on its Projects page).
+      // A project too (computer only; the phone adds projects on its Projects page).
       {
         kind: "project",
         shortcut: "J",
@@ -68,7 +68,8 @@ export const NEW_GROUPS = [
     ],
   },
   {
-    title: "Money",
+    title: "Wealth",
+    phoneTitle: "Money", // the phone's own name for this group
     items: [
       // Step 102: a transaction opens the keypad panel.
       {

@@ -1,7 +1,7 @@
 // The "+ New" menu (Step 83): one place to add anything. On a computer it drops down under the
 // sidebar's New button; on a phone the same list slides up from the bottom of the screen.
 // Picking an item opens that page with its add form already open (a task opens where you are).
-// Meridian: on a computer it is a compact list with a one-key shortcut beside each kind: with the menu
+// On a computer it is a compact list with a one-key shortcut beside each kind: with the menu
 // open, pressing the key picks it (and "N" anywhere opens the menu).
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -18,7 +18,7 @@ export function NewMenu({ onPick, onClose }) {
     const onKey = (e) => {
       if (e.key === "Escape") return onClose();
       // A kind's own letter picks it (computer only, where the letters are shown).
-      if (narrow || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
+      if (narrow || e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.key.length !== 1) return;
       const item = NEW_KINDS.find((i) => i.shortcut === e.key.toUpperCase());
       if (!item) return;
       e.preventDefault();
@@ -35,8 +35,8 @@ export function NewMenu({ onPick, onClose }) {
     const side = button?.closest(".sidenav")?.getBoundingClientRect();
     setPlace(box && box.width ? { top: box.bottom + 6, left: Math.min(box.left, (side?.left ?? 0) + 12), right: "auto" } : null);
   }, [narrow]);
-  // The phone keeps its own name for the first group.
-  const heading = (g) => (narrow && g.title === "Plan" ? "Planner" : g.title);
+  // The groups are named like the menu beside them: Wealth in the sidebar, Money on the phone.
+  const heading = (g) => (narrow ? (g.phoneTitle ?? g.title) : g.title);
   // Up and down arrows move between the choices.
   const move = (e) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;

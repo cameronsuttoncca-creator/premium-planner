@@ -1,7 +1,6 @@
 // Batch 1 (item 15): the panel that opens when you mark a bill paid with money kept in the app.
 import { useState } from 'react'
-import { amountDue, dueIn, lastPayAccount } from '../lib/bills'
-import { daysBetween } from '../lib/dates'
+import { amountDue, lastPayAccount } from '../lib/bills'
 import { formatMoney, parseAmount } from '../lib/money'
 import { Modal } from './Modal'
 import { wideScreen } from '../hooks/useNarrowScreen'
@@ -20,13 +19,10 @@ export function PayBillPanel({ bill, accounts = [], today, onPay, onClose }) {
   const value = parseAmount(amount)
   const ok = value != null && value > 0
   const rest = due != null && ok && value < due - 0.004 ? Math.round((due - value) * 100) / 100 : 0
-  const wide = wideScreen() // the phone's panel is unchanged
-  const late = bill.dueDate && bill.dueDate < today ? daysBetween(bill.dueDate, today) : 0
-  const when = !bill.dueDate ? '' : late > 0 ? `${late} ${late === 1 ? 'day' : 'days'} late` : `Due ${dueIn(bill.dueDate, today).label.toLowerCase()}`
   return (
-    <Modal title={`Pay ${bill.name}`} onClose={onClose} sheet={!wide} presentation="drawer" width={420} eyebrow={wide && when ? `${when} · ${bill.autopay ? 'autopay' : 'paid by hand'}` : null}>
+    <Modal title={`Pay ${bill.name}`} onClose={onClose} sheet={!wideScreen()}>
       <form
-        className="task-form mb-paybill"
+        className="task-form"
         data-testid="pay-bill-form"
         onSubmit={(e) => {
           e.preventDefault()
@@ -64,11 +60,6 @@ export function PayBillPanel({ bill, accounts = [], today, onPay, onClose }) {
         {rest > 0 && (
           <p className="pay-bill-note is-part" data-testid="pay-bill-part">
             Part payment: {formatMoney(rest)} stays due on this bill.
-          </p>
-        )}
-        {wide && ok && (
-          <p className="mb-paybill-note" data-testid="pay-bill-adds">
-            Adds a {formatMoney(value)} payment to Transactions{rest > 0 ? '.' : bill.repeat && bill.dueDate ? ', and moves this bill to its next due date.' : ', and marks this bill as paid.'}
           </p>
         )}
         <div className="modal-actions">

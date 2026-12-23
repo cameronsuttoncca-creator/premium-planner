@@ -13,9 +13,9 @@ import { useBack } from '../hooks/useBack'
 // the focus goes back to whatever opened it.
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]'
 
-// Meridian: `presentation="drawer"` shows the pop-up as a panel down the right-hand side of a computer's
-// screen (a phone keeps the bottom panel). `eyebrow` is a small label above the title; `className` adds to the box.
-export function Modal({ title, onClose, children, width = 520, labelledBy = 'modal-title', sheet = true, presentation = 'modal', eyebrow = null, className = '' }) {
+// `presentation="drawer"` shows the pop-up as a panel down the right-hand side of a computer's screen
+// (a phone keeps the bottom panel); `className` adds to the box.
+export function Modal({ title, onClose, children, width = 520, labelledBy = 'modal-title', sheet = true, presentation = 'modal', className = '' }) {
   const drawer = presentation === 'drawer'
   useBack(true, onClose)
   const swipeFrom = useRef(null)
@@ -84,10 +84,7 @@ export function Modal({ title, onClose, children, width = 520, labelledBy = 'mod
             swipeFrom.current = null
           }}
         >
-          <h2 id={labelledBy}>
-            {eyebrow && <span className="gl-modal-eyebrow">{eyebrow}</span>}
-            {title}
-          </h2>
+          <h2 id={labelledBy}>{title}</h2>
           <button type="button" className="icon-button" onClick={onClose} aria-label="Close">
             <CloseIcon />
           </button>

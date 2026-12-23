@@ -237,7 +237,7 @@ function SummaryList({ rows, problems }) {
  * Step 106 (design BK1): Settings → Your data rows for backup files in Google Drive: monthly by
  * itself (while money is kept in the app), Back up now, and Restore from one of them.
  */
-export function DriveBackupRows({ settings, backup, onUpdateSettings, onRestore, part = null }) {
+export function DriveBackupRows({ settings, backup, onUpdateSettings, onRestore }) {
   const [picking, setPicking] = useState(null) // null, or { loading, files, error }
   const last = settings.driveBackupAt ? `Last: ${day(settings.driveBackupAt)}${settings.driveBackupSize != null ? ` · ${sizeText(settings.driveBackupSize)}` : ''}` : 'No backup in Drive yet'
   const open = async () => {
@@ -257,10 +257,8 @@ export function DriveBackupRows({ settings, backup, onUpdateSettings, onRestore,
       setPicking((p) => ({ ...p, error: backup.friendly(e) }))
     }
   }
-  // `part` shows only the backing-up row or only the restoring one (a computer's Data page keeps them in separate cards).
   return (
     <>
-      {part !== 'restore' && (
       <SettingsRow
         title="Back up to Google Drive"
         testId="drive-backup"
@@ -284,8 +282,6 @@ export function DriveBackupRows({ settings, backup, onUpdateSettings, onRestore,
           </span>
         }
       />
-      )}
-      {part !== 'backup' && (
       <SettingsRow
         title="Restore from Google Drive"
         note="Replaces everything in the app. You're asked first."
@@ -295,7 +291,6 @@ export function DriveBackupRows({ settings, backup, onUpdateSettings, onRestore,
           </button>
         }
       />
-      )}
       {picking && (
         <Modal title="Your backups in Drive" onClose={() => setPicking(null)} labelledBy="drive-backups-title">
           <div data-testid="drive-backup-list">

@@ -1,6 +1,6 @@
 // The small pop-up menu for changing a task's status straight from the list.
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { STATUSES, getStatus } from '../lib/constants'
 import { CheckIcon, FlagIcon } from './Icons'
 
@@ -26,15 +26,6 @@ export function StatusMenu({ task, onSetStatus, showLabel }) {
       document.removeEventListener('mousedown', onDown)
       document.removeEventListener('keydown', onKey, true)
     }
-  }, [open])
-
-  // Near the bottom of the window the menu opens upwards, so every choice is in view.
-  const menu = useRef(null)
-  useLayoutEffect(() => {
-    if (!open || !menu.current || !ref.current) return
-    const button = ref.current.getBoundingClientRect()
-    const height = menu.current.offsetHeight + 14
-    menu.current.classList.toggle('is-up', button.bottom + height > window.innerHeight && button.top > height)
   }, [open])
 
   const choose = (id) => {
@@ -70,7 +61,7 @@ export function StatusMenu({ task, onSetStatus, showLabel }) {
         </button>
       )}
       {open && (
-        <div ref={menu} className="menu" role="menu">
+        <div className="menu" role="menu">
           {STATUSES.map((s) => (
             <button
               key={s.id}

@@ -1,829 +1,374 @@
-/* Meridian page styles: home ("The brief" in tiles: one sentence, three figures, then Needs you, Today and Coming up side by side) */
+/* Step 201: the computer Home (HomeRooms.jsx): a greeting, three rooms and the next 7 days. */
+.home-rooms {
+  --hr-gap: 20px;
+}
 
-.hm-home {
-  max-width: 1320px;
+.hr-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 26px;
+}
+
+.hr-date,
+.hr-eyebrow {
+  margin: 0;
+  color: var(--gold-text);
+  font-family: var(--font);
+  font-size: max(11px, var(--min-text));
+  font-weight: 650;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.hr-head h1 {
+  margin: 6px 0 0;
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 42px;
+  font-weight: 500;
+  line-height: 1.05;
+}
+
+.hr-brief {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: max(13.5px, var(--min-text));
+}
+
+.hr-add {
+  flex: none;
+}
+
+.hr-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--hr-gap);
+}
+
+.hr-room,
+.home-rooms .hr-week {
+  min-width: 0;
+  padding: 22px 24px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+
+.hr-room {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  font-size: 14px;
+}
+
+/* The Wealth room is navy in both looks */
+.hr-room.is-dark {
+  --text: #f3ecdc;
+  --text-muted: #b9c1d3;
+  --text-faint: #9aa5bd;
+  --border: rgba(243, 236, 220, 0.14);
+  --gold-text: #d2b27a;
+  --danger: #f0a6a0;
+  --success: #8fd3a6;
+  border-color: transparent;
+  background: var(--band);
   color: var(--text);
 }
 
-/* ---------- Date, greeting and the one-sentence brief ---------- */
-.hm-head {
+.hr-room-head {
   display: flex;
-  align-items: flex-start;
-  gap: 16px 24px;
-  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
 }
 
-.hm-head-text {
-  flex: 1 1 420px;
-  min-width: 0;
-}
-
-.hm-crumb {
-  margin: 0;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-muted);
-}
-
-.hm-head h1 {
-  margin: 2px 0 0;
-  font-family: var(--font);
-  font-size: 24px;
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.025em;
-  color: var(--text);
-}
-
-.hm-brief {
-  margin: 8px 0 0;
-  max-width: 800px;
-  font-size: 19px;
-  font-weight: 600;
-  line-height: 1.35;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
-  color: var(--text);
-}
-
-.hm-brief .is-bad {
-  color: var(--danger);
-}
-
-.hm-brief .is-quiet {
-  color: var(--text-muted);
-}
-
-.hm-name-note {
-  margin: 8px 0 0;
-}
-
-.hm-add.button {
-  flex: none;
-  height: 36px;
-  padding: 0 14px;
-  font-size: 13.5px;
-}
-
-/* ---------- Shared small pieces ---------- */
-.hm-label {
-  margin: 0;
-  font-family: var(--font);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.hm-sub {
-  font-size: 12.5px;
-  color: var(--text-muted);
-}
-
-.hm-sub b {
-  font-weight: 600;
-  color: var(--text);
-}
-
-.hm-sub.is-good {
-  color: var(--success);
-}
-
-.hm-sub.is-bad,
-.hm-detail .is-bad {
-  color: var(--danger);
-}
-
-.hm-link {
+.hr-open,
+.hr-more {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   padding: 0;
   border: 0;
   background: none;
+  color: var(--gold-text);
   font: inherit;
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--accent-ink);
+  font-size: max(12.5px, var(--min-text));
+  font-weight: 600;
+  text-align: left;
   cursor: pointer;
-  white-space: nowrap;
 }
 
-.hm-link:hover {
+.hr-open:hover,
+.hr-more:hover,
+.hr-row-button:hover .hr-row-label,
+button.hr-row-label:hover,
+.hr-day-head:hover,
+.hr-day-item:hover {
   text-decoration: underline;
 }
 
-.hm-link.is-quiet {
-  color: var(--text-muted);
-}
-
-.hm-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  min-width: 0;
-}
-
-/* ---------- Three cards side by side, always the same height ---------- */
-.hm-list {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.hm-group {
+.hr-room-body {
   display: flex;
-  flex-direction: column;
-}
-
-.hm-group-title {
-  margin: 0;
-  font-family: var(--font);
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--text);
-  white-space: nowrap;
-}
-
-.hm-group-head {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 2px 10px;
-  padding: 14px 16px 12px;
-  border-bottom: 1px solid var(--border);
-}
-
-.hm-group-side {
-  margin-left: auto;
-  font-size: 12.5px;
-  color: var(--text-muted);
-}
-
-/* "See all" and the like: at the bottom of the card, however many rows there are */
-.hm-group-foot {
-  margin-top: auto;
-  padding: 11px 16px;
-  border-top: 1px solid var(--border);
-}
-
-.hm-rows {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.hm-rows > li + li {
-  border-top: 1px solid var(--border);
-}
-
-.hm-row {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  min-height: 68px;
-  padding: 9px 16px;
-}
-
-/* the same height in all three cards, so the rows line up across */
-.hm-rows > li {
-  min-height: 69px;
-}
-
-button.hm-row {
-  width: 100%;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-button.hm-row:hover,
-.hm-row:has(.hm-open:hover) {
-  background: var(--surface-2);
-}
-
-/* Nothing to list: a quiet mark and a line, in the middle of the card */
-.hm-empty {
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-height: 170px;
-  padding: 24px;
-  text-align: center;
-  text-wrap: balance;
-}
-
-.hm-empty p {
-  margin: 0;
-}
-
-.hm-empty .hm-mark {
-  margin-bottom: 6px;
-}
-
-.hm-empty-title {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--text);
-}
-
-.hm-lead {
-  flex: none;
-  width: 32px;
-  display: grid;
-  place-items: center;
-}
-
-.hm-mark {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-sm);
-  display: grid;
-  place-items: center;
-  background: var(--surface-2);
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.hm-mark.is-bad {
-  background: var(--danger-soft);
-  color: var(--danger);
-}
-
-.hm-mark.is-warn {
-  background: var(--warning-soft);
-  color: var(--warning);
-}
-
-.hm-mark.is-info {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-}
-
-.hm-mark.is-payday {
-  background: var(--success-soft);
-  color: var(--success);
-}
-
-.hm-mark.is-date {
-  background: var(--teal-soft);
-  color: var(--teal);
-}
-
-.hm-mark.is-trip {
-  background: var(--violet-soft);
-  color: var(--violet);
-}
-
-.hm-check {
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  border: 1.5px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  cursor: pointer;
-  position: relative;
-}
-
-/* a comfortable target around the small box */
-.hm-check::after {
-  content: '';
-  position: absolute;
-  inset: -10px;
-}
-
-.hm-check:hover {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.hm-main {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  text-align: left;
-}
-
-/* the second line: what it is on the left, the time or the buttons on the right */
-.hm-line {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.hm-line .hm-detail {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-
-/* a task's title is its button; the whole row opens it, except the tick box and Later */
-.hm-open {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.hm-open::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
-
-/* index.css dims a pressed button with a filter, which would shrink the area above to the title and lose the press */
-.hm-open:active {
-  filter: none !important;
-}
-
-.hm-row .hm-check,
-.hm-row-end .hm-link,
-.hm-row-end .hm-btn {
-  z-index: 1;
-}
-
-.hm-row-end .hm-link {
-  position: relative;
-}
-
-.hm-title {
-  max-width: 100%;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* a long name is shortened; what is wrong with it always shows */
-.hm-need-label {
-  display: flex;
-}
-
-.hm-need-label > span {
-  white-space: pre;
-}
-
-.hm-need-label > :first-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.hm-need-label > :nth-child(2) {
-  flex: none;
-}
-
-.hm-detail {
-  font-size: 12.5px;
-  color: var(--text-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.hm-row-end {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  margin-left: auto;
-}
-
-.hm-when {
-  font-size: 12.5px;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.hm-btn {
-  height: 28px;
-  padding: 0 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--text);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.hm-btn:hover {
-  border-color: var(--text-muted);
-}
-
-/* Habits: one band of chips, each adds 1 for today */
-.hm-habits {
-  display: flex;
-  align-items: center;
-  gap: 12px 28px;
-  padding: 14px 16px;
-}
-
-.hm-habits-name {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.hm-chips {
-  flex: 1 1 auto;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-width: 0;
-}
-
-.hm-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  max-width: 100%;
-  height: 30px;
-  padding: 0 11px 0 7px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.hm-chip-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.hm-chip:hover {
-  border-color: var(--accent);
-}
-
-.hm-chip.is-on {
-  background: var(--accent-soft);
-  border-color: transparent;
-  color: var(--accent-ink);
-}
-
-.hm-chip.is-more {
-  padding: 0 11px;
-  color: var(--text-muted);
-}
-
-.hm-chip-dot {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  border: 1.5px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  display: grid;
-  place-items: center;
-  color: var(--on-accent);
-}
-
-.hm-chip.is-on .hm-chip-dot {
-  background: var(--accent);
-  border-color: var(--accent);
-}
-
-.hm-chip-count {
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  color: var(--text-muted);
-}
-
-.hm-chip.is-on .hm-chip-count {
-  color: inherit;
-}
-
-.hm-foot {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 18px;
-  padding: 12px 16px;
-}
-
-.hm-foot-text {
-  flex: 1 1 240px;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* ---------- Three figure tiles ---------- */
-.hm-figures {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.hm-stat {
-  display: flex;
+  flex: 1;
   flex-direction: column;
   align-items: stretch;
   gap: 12px;
-  min-height: 148px;
-  padding: 16px;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
 }
 
-.hm-stat:hover {
-  border-color: var(--border-strong);
-}
-
-/* the line under the figure sits at the bottom of the tile, level across the three */
-.hm-stat > :last-child:not(.hm-big) {
-  margin-top: auto;
-}
-
-.hm-stat:hover .hm-label {
-  color: var(--accent-ink);
-}
-
-.hm-big {
-  font-family: var(--font);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--text);
-  font-size: 34px;
-  line-height: 1.05;
-  letter-spacing: -0.035em;
-}
-
-.hm-big.is-bad {
-  color: var(--danger);
-}
-
-.hm-bar {
-  display: block;
-  height: 6px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-  overflow: hidden;
-}
-
-.hm-bar > i {
-  display: block;
-  height: 100%;
-  border-radius: var(--radius-sm);
-  background: var(--accent);
-}
-
-/* ---------- Next 7 days: one row until opened ---------- */
-.hm-week-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 0 16px 0 0;
-}
-
-.hm-week-toggle {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  padding: 14px 0 14px 16px;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.hm-week-toggle h2 {
-  margin: 0;
-  font-family: var(--font);
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--text);
-  white-space: nowrap;
-}
-
-.hm-week-toggle .hm-sub {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.hm-week-chevron {
-  flex: none;
-  align-self: center;
-  color: var(--text-muted);
-  transform: rotate(-90deg);
-  transition: transform 0.15s;
-}
-
-.hm-week.is-open .hm-week-chevron {
-  transform: none;
-}
-
-.hm-days {
-  list-style: none;
-  margin: 0;
-  padding: 2px 16px 16px;
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.hm-day {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.hm-day ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.hm-day-head {
+.hr-room-body > .hr-more {
   align-self: flex-start;
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  cursor: pointer;
 }
 
-.hm-day.is-today .hm-day-head,
-.hm-day-head:hover {
-  color: var(--accent-ink);
-}
-
-.hm-day-free {
-  font-size: 12.5px;
-  color: var(--text-faint);
-}
-
-.hm-day-item {
-  display: block;
-  width: 100%;
-  padding: 3px 7px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-  font: inherit;
-  font-size: 12px;
+.hr-figure {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 44px;
   font-weight: 500;
+  font-variant-numeric: lining-nums;
+  line-height: 1;
+}
+
+.hr-headline {
+  margin: 0;
   color: var(--text);
-  text-align: left;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  cursor: pointer;
+  font-family: var(--font-serif);
+  font-size: 30px;
+  font-weight: 500;
+  font-variant-numeric: lining-nums;
+  line-height: 1.12;
 }
 
-.hm-day-item.is-task {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
+.hr-headline-rest {
+  color: var(--text-muted);
+  font-size: 22px;
 }
 
-.hm-day-item.is-bill {
-  background: var(--warning-soft);
-  color: var(--warning);
+.hr-figure-caption,
+.hr-sub,
+.hr-muted,
+.hr-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: max(13px, var(--min-text));
 }
 
-.hm-day-item.is-payday {
-  background: var(--success-soft);
+.hr-sub {
+  margin-top: -6px;
+}
+
+.hr-figure-caption .is-up {
   color: var(--success);
 }
 
-.hm-day-item.is-date {
-  background: var(--teal-soft);
-  color: var(--teal);
+.hr-figure-caption .is-down {
+  color: var(--danger);
 }
 
-.hm-day-item.is-trip {
-  background: var(--violet-soft);
-  color: var(--violet);
+.hr-room.is-dark .text-button {
+  color: var(--gold-text);
 }
 
-.hm-day-item:hover {
-  filter: brightness(0.96);
+.hr-spark {
+  display: block;
+  width: 100%;
+  height: 56px;
 }
 
-.hm-day-more {
-  padding: 0 7px;
+.hr-spark-line {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.hr-spark-fill {
+  fill: color-mix(in srgb, var(--gold) 16%, transparent);
+}
+
+.hr-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hr-list.hr-last {
+  margin-top: auto;
+}
+
+.hr-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  border-top: 1px solid var(--border);
+  font-size: max(14px, var(--min-text));
+}
+
+.hr-list > .hr-muted {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.hr-row-button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 0;
   border: 0;
   background: none;
+  color: inherit;
   font: inherit;
-  font-size: 12px;
-  color: var(--text-muted);
+  text-align: left;
   cursor: pointer;
 }
 
-.hm-home :is(button, a):focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+.hr-row-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* ---------- Narrower windows ---------- */
+button.hr-row-label {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hr-row-value {
+  flex: none;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.hr-row-value.is-neg {
+  color: var(--danger);
+}
+
+.hr-row-value.is-gold {
+  color: var(--gold-text);
+  font-weight: 600;
+}
+
+.hr-dim {
+  color: var(--text-faint);
+}
+
+/* The next 7 days */
+.home-rooms .hr-week {
+  margin-top: var(--hr-gap);
+}
+
+.hr-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  row-gap: 16px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hr-day {
+  min-width: 0;
+  padding: 0 12px;
+  border-left: 1px solid var(--border);
+}
+
+.hr-day.is-today {
+  border-left: 2px solid var(--gold);
+}
+
+.hr-day-head {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: max(12.5px, var(--min-text));
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hr-day.is-today .hr-day-head {
+  color: var(--gold-text);
+}
+
+.hr-day ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hr-day-item {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  padding: 0 0 0 8px;
+  border: 0;
+  border-left: 2px solid var(--border-strong);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: max(13px, var(--min-text));
+  line-height: 1.4;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.hr-day-item.is-bill {
+  border-left-color: var(--accent);
+}
+
+.hr-day-item.is-payday {
+  border-left-color: var(--success);
+}
+
+.hr-day-item.is-date,
+.hr-day-item.is-trip {
+  border-left-color: var(--gold);
+}
+
+.hr-day-free,
+.hr-day-more {
+  display: block;
+  color: var(--text-faint);
+  font-size: max(12px, var(--min-text));
+}
+
+.hr-day-free {
+  margin-top: 8px;
+}
+
+/* A narrower window: Wealth across the top, Planner and Life side by side, four days a row */
 @media (max-width: 1099px) {
-  /* Needs you and Today side by side, Coming up across under them */
-  .hm-list {
+  .hr-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .hm-group:last-child {
+  .hr-room.is-dark {
     grid-column: 1 / -1;
   }
 
-  /* its rows in two columns */
-  .hm-group:last-child .hm-rows {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .hr-head h1 {
+    font-size: 36px;
   }
 
-  .hm-group:last-child .hm-rows > li:nth-child(2) {
-    border-top: 0;
-  }
-
-  .hm-group:last-child .hm-rows > li:nth-child(odd):not(:only-child) {
-    border-right: 1px solid var(--border);
-  }
-
-  .hm-group:last-child .hm-empty {
-    min-height: 0;
-  }
-
-  .hm-habits {
-    flex-wrap: wrap;
-  }
-
-  .hm-days {
+  .hr-days {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    row-gap: 16px;
-  }
-}
-
-@media (max-width: 900px) {
-  .hm-big {
-    font-size: 26px;
-  }
-
-  .hm-row,
-  .hm-row-end {
-    gap: 8px;
-  }
-
-  .hm-line {
-    gap: 6px;
-  }
-
-  .hm-btn {
-    padding: 0 8px;
   }
 }

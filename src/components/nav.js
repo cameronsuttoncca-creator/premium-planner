@@ -1,7 +1,7 @@
-// Step 196 (Meridian): the computer's navigation. One sidebar that is always in view:
-// Home, then Money, Plan and Life with every page one click away, and Settings at the foot.
+// Step 201: the computer's navigation. One sidebar that is always in view:
+// Home, then Wealth, Planner and Life with every page one click away, and Settings at the foot.
 // Pages that used to be separate menu entries now sit together: a sidebar entry can hold a few
-// views, shown as a row of tabs at the top of the page (Bills & income, Net worth, Today, Calendar).
+// views, shown as a row of tabs at the top of the page (Bills & income, Net worth, Today, Calendar, Travel).
 
 import { BookIcon, CalendarIcon, CardIcon, ChecklistIcon, FlagIcon, GaugeIcon, HeartPulseIcon, NoteIcon, PencilIcon, PlaneIcon, ReceiptIcon, RecipeIcon, StarDateIcon, SunIcon, TargetIcon, TrendIcon, WalletIcon } from './Icons'
 
@@ -9,8 +9,8 @@ const tabs = (...pairs) => pairs.map(([id, label]) => ({ id, label }))
 
 export const NAV = [
   {
-    id: 'money',
-    title: 'Money',
+    id: 'wealth',
+    title: 'Wealth',
     items: [
       { id: 'dashboard', label: 'Overview', Icon: GaugeIcon },
       { id: 'budget', label: 'Budget', Icon: WalletIcon },
@@ -22,8 +22,8 @@ export const NAV = [
     ],
   },
   {
-    id: 'plan',
-    title: 'Plan',
+    id: 'planner',
+    title: 'Planner',
     items: [
       { id: 'today', label: 'Today', Icon: SunIcon, tabs: tabs(['today', 'To do'], ['completed', 'Done']) },
       { id: 'planner', label: 'Calendar', Icon: CalendarIcon, tabs: tabs(['planner', 'Calendar'], ['upcoming', 'Agenda'], ['dates', 'Dates']) },
@@ -36,8 +36,7 @@ export const NAV = [
     id: 'life',
     title: 'Life',
     items: [
-      // Travel's own switch (Trips · Places · Journal · Experiences · Someday) also opens the Someday list, so there is one row of tabs.
-      { id: 'travel', label: 'Travel', Icon: PlaneIcon, also: ['bucket'] },
+      { id: 'travel', label: 'Travel', Icon: PlaneIcon, tabs: tabs(['travel', 'Travel'], ['bucket', 'Someday']) },
       { id: 'books', label: 'Books', Icon: BookIcon },
       { id: 'recipes', label: 'Recipes', Icon: RecipeIcon },
       { id: 'health', label: 'Health', Icon: HeartPulseIcon },
@@ -62,7 +61,7 @@ export function pageTabs(view) {
   return navItemOf(view)?.tabs ?? []
 }
 
-/** 'home' | 'money' | 'plan' | 'life' | 'settings' | null (Search). */
+/** 'home' | 'wealth' | 'planner' | 'life' | 'settings' | null (Search). */
 export function sectionOf(view) {
   const id = pageOf(view)
   if (id === 'home') return 'home'

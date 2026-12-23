@@ -1,4 +1,4 @@
-// Search. On a computer (Meridian) the sidebar's "Search or jump to" opens the CommandPalette: type to
+// Search. On a computer the sidebar's "Search or jump to" opens the CommandPalette: type to
 // jump to a page, find anything, or start something new. "See all results" opens the SearchView page,
 // which has its own search box on a computer; on a phone the box is in the top bar.
 
@@ -198,11 +198,10 @@ export function SearchView({
   );
 }
 
-// ---------- Meridian: the "Search or jump to" palette (computer) ----------
+// ---------- The "Search or jump to" palette (computer) ----------
 
-// Someday is one of Travel's own tabs, so the sidebar's map does not list it; the other words are the names pages used to have.
+// Every page and tab in the sidebar's map; the extra words are the names pages used to have.
 const PAGES = pageDestinations(NAV, {
-  extra: [{ view: "bucket", label: "Someday", crumb: "Life › Travel", words: "someday bucket list travel life", after: "travel" }],
   alias: {
     dashboard: "wealth",
     fincal: "financial",
@@ -215,6 +214,7 @@ const PAGES = pageDestinations(NAV, {
     upcoming: "upcoming",
     habits: "routines",
     travel: "trips places journal experiences",
+    bucket: "bucket list",
     books: "reading",
     recipes: "groceries cooking meals",
   },
@@ -308,7 +308,6 @@ export function CommandPalette({
         id: `task-${t.id}`,
         kind: "hit",
         tile: "T",
-        tone: "task",
         title: t.title,
         mark: true,
         sub: ["Task", !isOpen(t) ? (t.status === "cancelled" ? "cancelled" : "done") : t.dueDate ? formatDueLabel(t.dueDate, today) : ""].filter(Boolean).join(" · "),
@@ -320,7 +319,6 @@ export function CommandPalette({
           id: `note-${n.id}`,
           kind: "hit",
           tile: "N",
-          tone: "note",
           title: noteTitle(n),
           mark: true,
           sub: ["Note", notePreview(n)].filter(Boolean).join(" · "),
@@ -331,7 +329,6 @@ export function CommandPalette({
             id: `${g.id}-${it.id}`,
             kind: "hit",
             tile: g.title.slice(0, 1),
-            tone: g.id,
             title: it.title,
             mark: true,
             sub: [g.title, readableSub(it.sub, today)].filter(Boolean).join(" · "),
@@ -443,7 +440,7 @@ export function CommandPalette({
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={it.go}
                   >
-                    <span className={`gl-cmd-tile ${it.tone ? `tone-${it.tone}` : ""}`} aria-hidden="true">
+                    <span className="gl-cmd-tile" aria-hidden="true">
                       {it.kind === "page" ? <ArrowIcon size={14} /> : it.kind === "action" ? <PlusIcon size={14} /> : it.kind === "recent" || it.kind === "all" ? <SearchIcon size={14} /> : it.tile}
                     </span>
                     <span className="gl-cmd-title">{it.mark ? <Marked text={it.title} query={q} /> : it.title}</span>
@@ -471,7 +468,6 @@ export function CommandPalette({
             <kbd className="gl-key">ctrl</kbd>
             <kbd className="gl-key">↵</kbd> all results
           </span>
-          <span className="gl-cmd-foot-end">Pages, everything you have saved, and new things</span>
         </div>
       </div>
     </div>

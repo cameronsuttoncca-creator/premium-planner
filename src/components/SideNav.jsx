@@ -1,5 +1,5 @@
-// Step 196 (Meridian): the computer's sidebar and the row of tabs at the top of a page.
-// The sidebar never changes: brand, search, + New, Home, then Money, Plan and Life, with sync and
+// Step 201: the computer's sidebar and the row of tabs at the top of a page.
+// The sidebar never changes: brand, search, + New, Home, then Wealth, Planner and Life, with sync and
 // Settings at the foot. The page you are on is marked; nothing opens or folds away.
 
 import { useState, Fragment } from 'react'
@@ -48,11 +48,11 @@ export function SideNav({ view, onSelect, counts, projects, projectCounts, onNew
     <aside className="sidenav">
       <button type="button" className="sidenav-brand" onClick={() => onSelect('home')} aria-label="Premium Planner, Home">
         <span className="sidenav-mark" aria-hidden="true">
-          <svg viewBox="0 0 16 16" width="14" height="14">
-            <path d="M3 12V4l5 5 5-5v8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          PP
         </span>
-        <span className="brand-name">Planner</span>
+        <span className="brand-name">
+          Premium <span className="brand-accent">Planner</span>
+        </span>
       </button>
 
       <div className="sidenav-tools">

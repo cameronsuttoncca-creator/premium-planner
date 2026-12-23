@@ -137,7 +137,6 @@ export default function App() {
   const [recentSearches, setRecentSearches] = useState(() => readRecentSearches())
   const rememberSearch = (q) => setRecentSearches(addRecentSearch(q))
   const [categoryFilter, setCategoryFilter] = useState('all') // shared by all task pages; resets when the app reopens
-  const searchRef = useRef(null)
 
   // Read this month's Google Calendar events in the background (memory only), so Financial Calendar opens at once.
   const thisMonth = today.slice(0, 7)
@@ -149,10 +148,10 @@ export default function App() {
   const look = data.settings.look
   useEffect(() => {
     document.documentElement.dataset.look = look
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', look === 'navy' ? '#0f141b' : '#1f2a37')
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', look === 'navy' ? '#08101e' : '#14213d')
   }, [look])
 
-  // Press "/" (or Ctrl K / ⌘ K) anywhere, except while typing, to open "Search or jump to" (Meridian);
+  // Press "/" (or Ctrl K / ⌘ K) anywhere, except while typing, to open "Search or jump to";
   // "N" opens the + New menu, where one more letter picks what to add. Computer only.
   useEffect(() => {
     const onKey = (e) => {
@@ -204,15 +203,6 @@ export default function App() {
     dates: remindersFor(datesShown, today).length,
   }
 
-  // The Calendar and the Agenda also show bills, paydays, dates and trips; each opens the page it comes from.
-  const planExtras = {
-    bills: data.bills,
-    paychecks: data.paychecks,
-    travel: data.travel,
-    dates: datesShown,
-    onOpenItem: (kind) => selectView({ bill: 'bills', payday: 'paychecks', date: 'dates', trip: 'travel' }[kind]),
-  }
-
   const itemProps = {
     onToggle: planner.toggleComplete,
     onToggleSubtask: planner.toggleSubtask,
@@ -221,6 +211,14 @@ export default function App() {
     onDelete: (task) => setToDelete(task),
     projectsById,
     currentProjectId: currentProject?.id,
+  }
+  // The Calendar and the Agenda also show bills, paydays, dates and trips; each opens the page it comes from.
+  const planExtras = {
+    bills: data.bills,
+    paychecks: data.paychecks,
+    travel: data.travel,
+    dates: datesShown,
+    onOpenItem: (kind) => selectView({ bill: 'bills', payday: 'paychecks', date: 'dates', trip: 'travel' }[kind]),
   }
   const onAdd = (defaultDueDate, defaultTime) => setForm({ defaultDueDate, defaultTime })
   // The + New menu: which page should open with its add form showing ({ view, n }), so a page
@@ -243,7 +241,7 @@ export default function App() {
     setView(phoneSearch?.from ?? 'home')
     setPhoneSearch(null)
   }
-  // Computer (Meridian): the sidebar's search button, "/" and Ctrl/⌘ K open "Search or jump to" over the page.
+  // Computer: the sidebar's search button, "/" and Ctrl/⌘ K open "Search or jump to" over the page.
   const [paletteOpen, setPaletteOpen] = useState(false)
   const closePalette = useCallback(() => setPaletteOpen(false), [])
   const openDeskSearch = () => {
@@ -459,7 +457,7 @@ export default function App() {
           newOpen={newOpen}
           onNewProject={() => setProjectForm({})}
           syncStatus={<SyncStatus sync={sync} now={now} onOpenSettings={() => selectView('settings:devices')} />}
-          search={<SearchBox ref={searchRef} open={paletteOpen} onOpen={openDeskSearch} />}
+          search={<SearchBox open={paletteOpen} onOpen={openDeskSearch} />}
         />
         <TabBar view={shownView} counts={counts} searching={Boolean(phoneSearch)} onSelect={selectView} />
 
@@ -553,15 +551,6 @@ export default function App() {
               onLogHabit={planner.logHabit}
               onAdd={onAdd}
               onGoToSettings={() => setView('settings')}
-              syncNeeds={sync.enabled && ['sign-in', 'choice'].includes(sync.status) ? sync.status : null}
-              needsLater={data.settings.needsLater ?? null}
-              onNeedsLater={(needsLater) => planner.updateSettings({ needsLater })}
-              onPayBill={(id) => {
-                // Only when the panel to check the payment first can open; otherwise the Bills page does.
-                if (!appMoney || !(data.bills.find((b) => b.id === id)?.amount > 0)) return false
-                setPaying(id)
-                return true
-              }}
             />
           )}
           {shownView === 'dashboard' && (
@@ -570,7 +559,6 @@ export default function App() {
               paychecks={data.paychecks}
               budget={moneyBudget}
               now={now}
-              balancesDue={appMoney && needsCheckIn(data.budget, today) ? { age: balancesAge(data.budget, today) } : null}
               onNavigate={selectView}
               onAddTransaction={() => setQuickAdd(true)}
             />
@@ -781,7 +769,7 @@ export default function App() {
               startAdding={addReq?.view === 'health'}
               health={data.health}
               now={now}
-              actions={{ save: planner.saveHealthDay, remove: planner.deleteHealthDay, setWorkoutDone: planner.setWorkoutDone, setWorkoutDay: planner.setWorkoutDay }}
+              actions={{ save: planner.saveHealthDay, remove: planner.deleteHealthDay, setWorkoutDone: planner.setWorkoutDone }}
             />
           )}
           {shownView === 'travel' && (
@@ -818,7 +806,6 @@ export default function App() {
             <BucketListView
               items={data.travel.bucket}
               now={now}
-              onOpenTravel={() => selectView('travel')}
               actions={{
                 addItem: planner.addBucketItem,
                 editItem: planner.editBucketItem,
@@ -908,7 +895,7 @@ export default function App() {
               planActions={appMoney ? planner.moneyPlans : null}
             />
           )}
-          {shownView === 'fincal' && <FinancialCalendarView budget={data.budget} bills={data.bills} dates={datesShown} paychecks={data.paychecks} google={google} now={now} onPayBill={payBill} />}
+          {shownView === 'fincal' && <FinancialCalendarView budget={data.budget} bills={data.bills} dates={datesShown} paychecks={data.paychecks} google={google} now={now} />}
           {shownView === 'report' && (
             <ReportView
               key={sheets.appMode ? 'app' : 'sheet'}
@@ -933,7 +920,7 @@ export default function App() {
             <CompletedView tasks={visibleTasks} now={now} toolbar={toolbar} {...itemProps} />
           )}
           {shownView === 'projects' && (
-            <ProjectsView projects={data.projects} tasks={data.tasks} now={now} onOpen={(id) => setView(`project:${id}`)} onNew={() => setProjectForm({})} onEditTask={itemProps.onEdit} onToggleTask={itemProps.onToggle} onReopen={planner.toggleProjectComplete} />
+            <ProjectsView projects={data.projects} tasks={data.tasks} now={now} onOpen={(id) => setView(`project:${id}`)} onNew={() => setProjectForm({})} onEditTask={itemProps.onEdit} />
           )}
           {currentProject && (
             <ProjectView
@@ -977,8 +964,7 @@ export default function App() {
                   onClearOld={planner.clearSheetCopies}
                 />
               }
-              driveBackupRows={(onRestore, part) => <DriveBackupRows settings={data.settings} backup={driveBackup} onUpdateSettings={planner.updateSettings} onRestore={onRestore} part={part} />}
-              google={{ scopes: google.auth.scopes, openCalendar: () => selectView('fincal') }}
+              driveBackupRows={(onRestore) => <DriveBackupRows settings={data.settings} backup={driveBackup} onUpdateSettings={planner.updateSettings} onRestore={onRestore} />}
               syncCard={<SyncCard sync={sync} now={now} />}
               syncOn={Boolean(sync.enabled)}
               openSection={settingsSection}

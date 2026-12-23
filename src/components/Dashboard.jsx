@@ -1,5 +1,5 @@
-// The Money overview (Step 155; before that the Financial Dashboard, and before Step 66 "the Dashboard").
-// On a computer it's WealthOverview.jsx (Meridian: one calm column). On a phone (Step 93, design FD1) it's a short
+// The Wealth overview (Step 155; before that the Financial Dashboard, and before Step 66 "the Dashboard").
+// On a computer it's WealthOverview (design OV1). On a phone (Step 93, design FD1) it's a short
 // snapshot: this month's money, then a row each for Bills, Budget, Net worth and the next payday.
 // The planner and life cards moved to the new Dashboard (LifeDashboard.jsx).
 // This file also keeps the 14-day completion chart, which the Completed page uses.
@@ -64,11 +64,11 @@ export function CompletionChart({ days, today }) {
   )
 }
 
-export function DashboardView({ bills: billList = [], paychecks = null, budget, now, balancesDue = null, onNavigate, onAddTransaction }) {
+export function DashboardView({ bills: billList = [], paychecks = null, budget, now, onNavigate, onAddTransaction }) {
   const today = todayKey(now)
   const narrow = useNarrowScreen()
 
-  // The computer gets the Money overview (Meridian).
+  // Step 155 (design OV1): the computer gets the Wealth overview.
   if (!narrow) {
     return (
       <WealthOverview
@@ -76,7 +76,6 @@ export function DashboardView({ bills: billList = [], paychecks = null, budget, 
         bills={billList}
         paychecks={paychecks}
         now={now}
-        balancesDue={balancesDue}
         onNavigate={onNavigate}
         onAddTransaction={onAddTransaction}
       />

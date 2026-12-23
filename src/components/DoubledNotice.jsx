@@ -15,7 +15,7 @@ export function DoubledNotice({ transactions, onRemove }) {
   const [done, setDone] = useState(null)
   if (!found)
     return done ? (
-      <div className="notice tone-success ma-doubled is-good" role="status" data-testid="doubled-done">
+      <div className="notice tone-success" role="status" data-testid="doubled-done">
         <span>
           Removed {done} extra {done === 1 ? 'copy' : 'copies'}. To put them back, use Settings → Backups → Undo last import.
         </span>
@@ -25,7 +25,7 @@ export function DoubledNotice({ transactions, onRemove }) {
   const sample = [...found.extra].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6)
   return (
     <>
-      <div className="notice tone-warning ma-doubled" role="status" data-testid="doubled-notice">
+      <div className="notice tone-warning" role="status" data-testid="doubled-notice">
         <span>
           <strong>Your spreadsheet transactions are here {found.times === 2 ? 'twice' : `${found.times} times`}.</strong> {n.toLocaleString()} are extra copies, so your totals are too high.
         </span>

@@ -1,4 +1,4 @@
-// The tray beside the Agenda (Meridian, P-Upcoming-C). Batch 3 (UP1): tasks with no due date as two-line rows with a quick "+ Date", and
+// Batch 3 (UP1): tasks with no due date as two-line rows with a quick "+ Date", and
 // "Give them dates" to date several at once. Opening a row still opens the full task.
 
 import { useState } from 'react'
@@ -45,7 +45,7 @@ export function NoDateCard({ tasks, today, onToggle, onEdit, onSetDate }) {
   const [dating, setDating] = useState(null) // the task whose quick date box is open
   const [all, setAll] = useState(false)
   return (
-    <section className="pa-card pa-tray nodate-card" data-testid="upcoming-nodate" aria-label="No due date">
+    <section className="dash-card budget-side-card nodate-card" data-testid="upcoming-nodate" aria-label="No due date">
       <div className="nodate-head">
         <h3 className="section-title">
           No due date

@@ -1,5 +1,5 @@
 // The form used for both "Add task" and "Edit task".
-// Phone: a panel from the bottom. Computer: a small pop-up to add, a panel down the side to edit (Meridian).
+// Phone: a panel from the bottom. Computer: a small pop-up to add, a panel down the side to edit.
 
 import { useState } from 'react'
 import { PRIORITIES, STATUSES, DEFAULT_PRIORITY, DEFAULT_STATUS } from '../lib/constants'
@@ -45,7 +45,7 @@ export function TaskForm({ task, defaultTitle, defaultDueDate, defaultTime, defa
 
   // On a phone the form starts short (Title, Due date, Category); "More options" shows the rest.
   // A task that already uses any of the other fields opens with everything shown.
-  // Meridian: on a computer a new task is a small pop-up (Title, Date, Project, Priority) with the rest
+  // On a computer a new task is a small pop-up (Title, Date, Project, Priority) with the rest
   // behind "More options"; editing opens a panel down the side with every field.
   const narrow = useNarrowScreen()
   const [showMore, setShowMore] = useState(() =>
@@ -461,7 +461,7 @@ export function TaskForm({ task, defaultTitle, defaultDueDate, defaultTime, defa
   // ----- Computer, editing: a panel down the right-hand side with every field, in four short sections. -----
   if (editing) {
     return (
-      <Modal title="Edit task" eyebrow="Task" onClose={onClose} presentation="drawer" width={460} className="gl-task-drawer">
+      <Modal title="Edit task" onClose={onClose} presentation="drawer" width={460} className="gl-task-drawer">
         <form onSubmit={submit} className="task-form gl-tf gl-tf-edit" noValidate>
           {titleField}
           <section className="gl-tf-section" aria-label="When">
@@ -557,7 +557,7 @@ export function TaskForm({ task, defaultTitle, defaultDueDate, defaultTime, defa
   )
 }
 
-/** The quick choices under the date in the small "new task" pop-up: today, tomorrow, this weekend, next week, no date. */
+/** The quick choices under the date in the small "new task" pop-up: today, tomorrow, the weekend, next week, no date. */
 function quickDates(today) {
   const day = fromDateKey(today)
   const weekday = day.getDay() // 0 Sunday … 6 Saturday
@@ -571,7 +571,7 @@ function quickDates(today) {
   return [
     { label: 'Today', key: today, note: '' },
     { label: 'Tomorrow', key: tomorrow, note: '' },
-    ...(saturday !== tomorrow ? [{ label: 'This weekend', key: saturday, note: short(saturday) }] : []),
+    ...(saturday !== tomorrow ? [{ label: 'Weekend', key: saturday, note: short(saturday) }] : []),
     ...(monday !== tomorrow ? [{ label: 'Next week', key: monday, note: short(monday) }] : []),
     { label: 'No date', key: '', note: '' },
   ]

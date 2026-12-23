@@ -19,12 +19,19 @@ const detailText = (item) => detail(item).filter(Boolean).join(' · ')
 /** Tasks · Bills · Paydays · Dates · Trips: press one to hide or show that kind. */
 export function ShowKinds({ hidden, onToggle }) {
   return (
-    <div className="pa-show" role="group" aria-label="Show" data-testid="plan-show">
-      <span className="pa-show-label" aria-hidden="true">
+    <div className="plx-show" role="group" aria-label="Show" data-testid="plan-show">
+      <span className="plx-show-label" aria-hidden="true">
         Show
       </span>
       {PLAN_KINDS.map((k) => (
-        <button key={k.id} type="button" className={`pa-key is-${k.id}`} aria-pressed={!hidden.has(k.id)} onClick={() => onToggle(k.id)} title={hidden.has(k.id) ? `Show ${k.label.toLowerCase()}` : `Hide ${k.label.toLowerCase()}`}>
+        <button
+          key={k.id}
+          type="button"
+          className={`plx-key is-${k.id}`}
+          aria-pressed={!hidden.has(k.id)}
+          onClick={() => onToggle(k.id)}
+          title={`${hidden.has(k.id) ? 'Show' : 'Hide'} ${k.label.toLowerCase()}`}
+        >
           {k.label}
         </button>
       ))}
@@ -32,11 +39,11 @@ export function ShowKinds({ hidden, onToggle }) {
   )
 }
 
-/** A chip on a calendar day: the amount sits at the end of the line, or leads it in a narrow month cell. */
+/** A chip on a calendar day: what it is, and how much for a bill or a payday. */
 export function ExtraChip({ item, onOpen }) {
   const amount = amountText(item)
   return (
-    <li className={`pa-extra is-${item.kind} ${item.paid ? 'is-paid' : ''}`} data-testid="plan-extra" data-kind={item.kind}>
+    <li className={`plx-extra is-${item.kind} ${item.paid ? 'is-paid' : ''}`} data-testid="plan-extra" data-kind={item.kind}>
       <button
         type="button"
         onClick={(e) => {
@@ -46,8 +53,8 @@ export function ExtraChip({ item, onOpen }) {
         title={[item.title, amount, detailText(item)].filter(Boolean).join(' · ')}
       >
         <span className="visually-hidden">{KIND[item.kind]}: </span>
-        {(item.late || amount) && <span className="pa-extra-end">{item.late ? 'Late' : amount}</span>}{' '}
-        <span className="pa-extra-name">
+        {(item.late || amount) && <span className={`plx-extra-end ${item.late ? 'is-late' : ''}`}>{item.late ? 'Late' : amount}</span>}{' '}
+        <span className="plx-extra-name">
           {item.paid && '✓ '}
           {item.title}
         </span>
@@ -57,17 +64,17 @@ export function ExtraChip({ item, onOpen }) {
 }
 
 /** A row in the day panel or the Agenda: what it is, what it's for and how much. */
-export function ExtraRow({ item, onOpen, right = null }) {
+export function ExtraRow({ item, day, onOpen, right = null }) {
   const amount = item.amount == null ? null : formatMoney(item.amount)
   return (
-    <li className={`pa-extra-row is-${item.kind}`} data-testid="plan-extra" data-kind={item.kind}>
+    <li className={`plx-row is-${item.kind}`} data-testid="plan-extra" data-kind={item.kind} data-day={day}>
       <button type="button" onClick={() => onOpen?.(item.kind)}>
-        <span className="pa-extra-dot" aria-hidden="true" />
-        <span className="pa-extra-text">
-          <span className="pa-extra-title">{item.title}</span>
-          <span className={`pa-extra-sub ${item.late ? 'is-late' : ''}`}>{detailText(item)}</span>
+        <span className="plx-row-dot" aria-hidden="true" />
+        <span className="plx-row-text">
+          <span className="plx-row-title">{item.title}</span>
+          <span className={`plx-row-sub ${item.late ? 'is-late' : ''}`}>{detailText(item)}</span>
         </span>
-        {amount && <span className="pa-extra-amount">{item.kind === 'payday' ? `+${amount}` : amount}</span>}
+        {amount && <span className="plx-row-amount">{item.kind === 'payday' ? `+${amount}` : amount}</span>}
         {right}
       </button>
     </li>

@@ -4,29 +4,29 @@ import { NAV, navCount, navItemOf, pageTabs, sectionOf } from './nav'
 
 // Every view id the app can show on a computer, with where it sits in the sidebar: [entry id, group id, has tabs].
 const VIEWS = {
-  dashboard: ['dashboard', 'money', false],
-  budget: ['budget', 'money', false],
-  transactions: ['transactions', 'money', false],
-  bills: ['bills', 'money', true],
-  fincal: ['bills', 'money', true],
-  paychecks: ['bills', 'money', true],
-  networth: ['networth', 'money', true],
-  savings: ['networth', 'money', true],
-  debt: ['networth', 'money', true],
-  investments: ['networth', 'money', true],
-  finance: ['networth', 'money', true],
-  whichcard: ['whichcard', 'money', false],
-  report: ['report', 'money', false],
-  today: ['today', 'plan', true],
-  completed: ['today', 'plan', true],
-  planner: ['planner', 'plan', true],
-  upcoming: ['planner', 'plan', true],
-  dates: ['planner', 'plan', true],
-  projects: ['projects', 'plan', false],
-  habits: ['habits', 'plan', false],
-  notes: ['notes', 'plan', false],
-  travel: ['travel', 'life', false],
-  bucket: ['travel', 'life', false],
+  dashboard: ['dashboard', 'wealth', false],
+  budget: ['budget', 'wealth', false],
+  transactions: ['transactions', 'wealth', false],
+  bills: ['bills', 'wealth', true],
+  fincal: ['bills', 'wealth', true],
+  paychecks: ['bills', 'wealth', true],
+  networth: ['networth', 'wealth', true],
+  savings: ['networth', 'wealth', true],
+  debt: ['networth', 'wealth', true],
+  investments: ['networth', 'wealth', true],
+  finance: ['networth', 'wealth', true],
+  whichcard: ['whichcard', 'wealth', false],
+  report: ['report', 'wealth', false],
+  today: ['today', 'planner', true],
+  completed: ['today', 'planner', true],
+  planner: ['planner', 'planner', true],
+  upcoming: ['planner', 'planner', true],
+  dates: ['planner', 'planner', true],
+  projects: ['projects', 'planner', false],
+  habits: ['habits', 'planner', false],
+  notes: ['notes', 'planner', false],
+  travel: ['travel', 'life', true],
+  bucket: ['travel', 'life', true],
   books: ['books', 'life', false],
   recipes: ['recipes', 'life', false],
   health: ['health', 'life', false],
@@ -35,7 +35,7 @@ const VIEWS = {
 
 describe('the sidebar (Step 196, Meridian)', () => {
   it('has Money, Plan and Life, with these entries in this order', () => {
-    expect(NAV.map((g) => g.title)).toEqual(['Money', 'Plan', 'Life'])
+    expect(NAV.map((g) => g.title)).toEqual(['Wealth', 'Planner', 'Life'])
     expect(NAV.map((g) => g.items.map((i) => i.label))).toEqual([
       ['Overview', 'Budget', 'Transactions', 'Bills & income', 'Net worth', 'Cards', 'Reports'],
       ['Today', 'Calendar', 'Projects', 'Habits', 'Notes'],
@@ -69,16 +69,16 @@ describe('the sidebar (Step 196, Meridian)', () => {
     expect(labels('debt')).toEqual(['Accounts', 'Goals', 'Debt', 'Investments'])
     expect(labels('completed')).toEqual(['To do', 'Done'])
     expect(labels('dates')).toEqual(['Calendar', 'Agenda', 'Dates'])
-    expect(labels('bucket')).toEqual([]) // Travel draws its own switch, with Someday on it
+    expect(labels('bucket')).toEqual(['Travel', 'Someday'])
     expect(labels('budget')).toEqual([])
   })
 
   it('reads views with a part after the colon', () => {
     expect(navItemOf('project:x').id).toBe('projects')
-    expect(sectionOf('project:x')).toBe('plan')
+    expect(sectionOf('project:x')).toBe('planner')
     expect(pageTabs('project:x')).toEqual([])
     expect(navItemOf('finance:debt').id).toBe('networth')
-    expect(sectionOf('finance:debt')).toBe('money')
+    expect(sectionOf('finance:debt')).toBe('wealth')
     expect(pageTabs('finance:debt').map((t) => t.id)).toEqual(['networth', 'savings', 'debt', 'investments'])
     expect(navItemOf('settings:data')).toBe(null)
     expect(sectionOf('settings:data')).toBe('settings')

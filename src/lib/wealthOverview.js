@@ -1,14 +1,13 @@
-// Step 155 (design OV1): the Wealth overview, "where you stand right now, and what needs you".
+// Step 155 (design OV1): the Wealth overview, "where you stand right now".
 // Pure calculations for the page (WealthOverview.jsx). Every figure links to the page where you
 // act on it; the look-back (month and year) lives on Report.
 
-import { addDays, daysBetween } from './dates'
-import { budgetAlerts, budgetMonth } from './budget'
+import { addDays } from './dates'
+import { budgetMonth } from './budget'
 import { billsBetween } from './bills'
 import { goalProgress, netWorthChange, parseMonthLabel, recentMonths } from './dashMoney'
-import { nextPayday, paycheckMonth } from './paychecks'
+import { nextPayday } from './paychecks'
 import { registerTotals } from './financeOverview'
-import { needsCategory } from './transactions'
 
 const cents = (n) => Math.round((n ?? 0) * 100)
 const daysInMonth = (month) => {
@@ -52,55 +51,12 @@ export function overviewBand(budget, today) {
   }
 }
 
-/**
- * "Needs you": things to act on, most urgent first. Each is
- * { id, tone: 'bad' | 'warn' | 'info', label, value, action, view }.
- */
-export function needsYou({ budget, bills = [], paychecks = null, today, balancesDue = null }) {
-  const out = []
-  for (const item of billsBetween(bills, today, today, today)) {
-    if (item.date >= today) continue
-    const late = daysBetween(item.date, today)
-    out.push({
-      id: `bill-${item.id}`,
-      tone: 'bad',
-      label: `${item.bill.name} is ${late} day${late === 1 ? '' : 's'} late`,
-      value: item.amount,
-      action: 'Pay',
-      view: 'bills',
-    })
-  }
-  if (budget) {
-    for (const row of budgetAlerts(budgetMonth(budget, today.slice(0, 7)))) {
-      if (row.status !== 'over') continue
-      out.push({ id: `cat-${row.id}`, tone: 'warn', label: `${row.name} is over plan`, value: -(row.spent - (row.planned ?? 0)), action: 'Budget', view: 'budget' })
-    }
-    const unsorted = needsCategory((budget.transactions ?? []).filter((t) => t.date?.slice(0, 7) === today.slice(0, 7))).length
-    if (unsorted) out.push({ id: 'uncategorized', tone: 'warn', label: `${unsorted} transaction${unsorted === 1 ? '' : 's'} need a category`, value: null, action: 'Sort', view: 'transactions' })
-  }
-  if (balancesDue) {
-    out.push({
-      id: 'balances',
-      tone: 'warn',
-      label: balancesDue.age == null ? 'Balances not checked in yet' : `Balances not checked in ${balancesDue.age} days`,
-      value: null,
-      action: 'Check in',
-      view: 'finance:accounts',
-    })
-  }
-  const pm = paycheckMonth(paychecks?.months?.[today.slice(0, 7)], today)
-  for (const c of pm?.checks ?? []) {
-    if (c.status === 'late') out.push({ id: `pay-${c.id}`, tone: 'info', label: `${c.name} not in yet`, value: c.amount, action: 'Paychecks', view: 'paychecks' })
-  }
-  return out
-}
-
-/** Bills and paydays in the next `days` days (overdue bills left out; they're in Needs you): [{ id, date, name, amount, kind }]. */
+/** Bills and paydays in the next `days` days late bills first: [{ id, date, name, amount, kind, late }]. */
 export function comingUp({ bills = [], paychecks = null, today }, days = 14, count = 5) {
   const to = addDays(today, days)
-  const rows = billsBetween(bills, today, to, today, { includeOverdue: false }).map((b) => ({ id: b.id, date: b.date, name: b.bill.name, amount: -(b.amount ?? 0), kind: 'bill' }))
+  const rows = billsBetween(bills, today, to, today, { includeOverdue: true }).map((b) => ({ id: b.id, date: b.date, name: b.bill.name, amount: -(b.amount ?? 0), kind: 'bill', late: b.date < today }))
   const pay = nextPayday(paychecks, today)
-  if (pay && pay.date <= to) rows.push({ id: `pay-${pay.date}`, date: pay.date, name: pay.name, amount: pay.amount ?? 0, kind: 'payday' })
+  if (pay && pay.date <= to) rows.push({ id: `pay-${pay.date}`, date: pay.date, name: pay.name, amount: pay.amount ?? 0, kind: 'payday', late: false })
   return rows.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).slice(0, count)
 }
 

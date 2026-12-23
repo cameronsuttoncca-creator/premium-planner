@@ -1,8 +1,8 @@
-// The Calendar page: a Week view (time grid, in HoursGrid.jsx), a Month view (calendar grid
-// with the chosen day beside it), a Day view (one day's hours and its list) and a List view (7 columns).
+// The Planner page: a Week view (7 columns), an Hours view (time grid, in
+// HoursGrid.jsx) and a Month view (calendar grid).
 // Tasks can be dragged to another day in every view. Repeating tasks also show
 // faint "preview" copies on the days they will come back. On a computer bills, paydays, dates and
-// trips sit beside the tasks (read-only), each kind in its own colour; the "Show" chips hide a kind.
+// trips sit beside the tasks (read-only); the "Show" chips hide a kind.
 
 import { useState } from 'react'
 import { getPriority, getStatus } from '../lib/constants'
@@ -16,17 +16,17 @@ import { isOpen } from '../lib/tasks'
 import { splitProjects } from '../lib/projects'
 import { moneyByDay, tripDates } from '../lib/planExtras'
 import { TaskSection } from './TaskItem'
-import { ExtraChip, ExtraRow, ShowKinds } from './PlanExtras'
 import { ArrowIcon, CheckIcon, NoteIcon, PlusIcon, RepeatIcon } from './Icons'
 import { NoteMarker } from './Notes'
 import { HoursGrid } from './HoursGrid'
+import { ExtraChip, ExtraRow, ShowKinds } from './PlanExtras'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { useCategories } from '../hooks/useCategories'
 import { usePlanHidden } from '../hooks/usePlanHidden'
 
 const DRAG_TYPE = 'application/x-premium-planner-task'
 const MONTH_CELL_LIMIT = 5
-const MONTH_EXTRAS = 3 // bills, paydays and trips a month day shows when it also has tasks
+const MONTH_EXTRAS = 2 // bills, paydays and trips a month day shows when it also has tasks
 const NONE_HIDDEN = new Set()
 
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
@@ -146,24 +146,16 @@ function PreviewCard({ preview, chip = false, chipColor }) {
   )
 }
 
-// Meridian: a computer opens on the week's time grid. "List" is the seven columns of cards
-// (every task of the week, timed or not, dragged from day to day). A phone keeps Week and Month.
 const MODES = [
-  { id: 'hours', label: 'Week' },
-  { id: 'month', label: 'Month' },
-  { id: 'day', label: 'Day' },
-  { id: 'week', label: 'List' },
-]
-const PHONE_MODES = [
+  { id: 'hours', label: 'Hours' },
   { id: 'week', label: 'Week' },
   { id: 'month', label: 'Month' },
 ]
 
 const SUBTITLES = {
   week: 'Drag a task to another day to move it. Faint cards are repeats coming up.',
-  hours: 'Click an empty slot to add a task. Drag a block to move it; drag its bottom edge to change how long it takes. Dashed ones are repeats coming up.',
-  day: 'Click an empty slot to add a task. Drag a block to move it; drag its bottom edge to change how long it takes. Dashed ones are repeats coming up.',
-  month: 'Click a day to see it on the right. Drag a task to another day to move it. The dot on a task is its category; dashed ones are repeats coming up.',
+  hours: 'Drag a block to move it; drag its bottom edge to change how long it takes. Click an empty slot to add a task.',
+  month: 'Click a day to see it on the right. Drag a task to another day to move it. Task colours show their category.',
 }
 
 const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`
@@ -207,7 +199,7 @@ export function DateMarker({ item, onOpen, chip = false }) {
 }
 
 /** Month view: the chosen day, in a wide panel under the calendar (Step 76). */
-function DayPanel({ dayKey, day, today, narrow, dateItems, markers, noteItems, noteMarkers, onAdd, itemProps, timedInGrid = false, extras = [], onOpenItem, hidden = NONE_HIDDEN }) {
+function DayPanel({ dayKey, day, today, narrow, dateItems, markers, noteItems, noteMarkers, onAdd, itemProps, extras = [], onOpenItem, hidden = NONE_HIDDEN }) {
   const noTasks = hidden.has('task')
   const planned = dayPlanned(day)
   const done = day.tasks.filter((t) => t.completed).length
@@ -248,7 +240,7 @@ function DayPanel({ dayKey, day, today, narrow, dateItems, markers, noteItems, n
             <h3 className="section-title">
               Also on this day <span className="section-count">{extras.length}</span>
             </h3>
-            <ul className="pa-extra-rows">
+            <ul className="plx-rows">
               {extras.map((item) => (
                 <ExtraRow key={item.id} item={item} onOpen={onOpenItem} />
               ))}
@@ -269,11 +261,9 @@ function DayPanel({ dayKey, day, today, narrow, dateItems, markers, noteItems, n
           </div>
         ) : (
           <>
-            {!timedInGrid && (
-              <div className="day-panel-part" data-testid="day-panel-timed">
-                <TaskSection title="With a time" tasks={timed} today={today} showDate={showDate} emptyText="Nothing at a set time." {...itemProps} />
-              </div>
-            )}
+            <div className="day-panel-part" data-testid="day-panel-timed">
+              <TaskSection title="With a time" tasks={timed} today={today} showDate={showDate} emptyText="Nothing at a set time." {...itemProps} />
+            </div>
             <div className="day-panel-part" data-testid="day-panel-anytime">
               <TaskSection title="Any time" tasks={anyTime} today={today} showDate={showDate} emptyText="Nothing without a time." {...itemProps} />
             </div>
@@ -360,17 +350,18 @@ function PhoneWeek({ week, days, today, selected, onSelect, dateMap, noteMap, ma
 
 export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, travel = null, onOpenItem, onOpenDates, notes = [], onOpenNote, projects, now, initialDate, onAdd, onMove, onReschedule, toolbar, ...itemProps }) {
   const today = todayKey(now)
-  // A computer opens on the week's time grid, a phone on its week of chips; a day opened from
-  // another page (Home, Agenda, a note) opens as that day on a computer, as its week on a phone.
-  const [mode, setMode] = useState(() => (window.matchMedia?.('(max-width: 760px)').matches ? 'week' : initialDate ? 'day' : 'hours'))
+  // A computer opens on Month, a phone on Week; a day from the Dashboard always opens its week.
+  const [mode, setMode] = useState(() =>
+    initialDate || window.matchMedia?.('(max-width: 760px)').matches ? 'week' : 'month',
+  )
   const [anchor, setAnchor] = useState(initialDate ?? today)
   const [filter, setFilter] = useState('all')
   const [selected, setSelected] = useState(null)
   const [dragId, setDragId] = useState(null)
   const [dropKey, setDropKey] = useState(null)
   const narrow = useNarrowScreen()
-  // Phones (Step 94, PN1): no time grid; the week is a strip of 7 days with the chosen day under it.
-  const oneDay = !narrow && mode === 'day'
+  // Phones (Step 94, PN1): no Hours view; the week is a strip of 7 days with the chosen day under it.
+  const oneDay = false
   const isMonth = mode === 'month'
   const phoneWeek = narrow && !isMonth
 
@@ -440,10 +431,10 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
 
   const summary = periodSummary(taskDays, shownKeys, today)
   const monthLabel = fmt(`${month}-01`, month.slice(0, 4) === today.slice(0, 4) ? { month: 'long' } : { month: 'long', year: 'numeric' })
-  const periodLabel = isMonth ? monthLabel : oneDay ? fmt(anchor, { weekday: 'long' }) : `Week of ${fmt(week[0], { month: 'short', day: 'numeric' })}`
+  const periodLabel = isMonth ? monthLabel : `Week of ${fmt(week[0], { month: 'short', day: 'numeric' })}`
 
   return (
-    <div className={`view is-wide ${narrow ? '' : `pn-desk pa-page pa-cal is-${mode}`}`}>
+    <div className={`view is-wide ${narrow ? '' : 'pn-desk'}`}>
       {narrow ? (
         <>
           <header className="view-header">
@@ -458,8 +449,8 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
           </header>
           <div className="planner-toolbar">
         <div className="view-switch" role="group" aria-label="Planner view">
-          {PHONE_MODES.map((m) => (
-            <button key={m.id} type="button" aria-pressed={(isMonth ? 'month' : 'week') === m.id} onClick={() => setMode(m.id)}>
+          {MODES.filter((m) => !narrow || m.id !== 'hours').map((m) => (
+            <button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => setMode(m.id)}>
               {m.label}
             </button>
           ))}
@@ -487,48 +478,11 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
           </div>
         </>
       ) : (
-        // Meridian: the period is the title, its counts are the sentence under it; the view switch
-        // and the arrows sit beside the title, the filters on their own quiet line.
-        <>
-          <header className="pa-head pa-cal-head">
-            <div className="pa-head-text">
-              <p className="pa-crumb">Plan</p>
-              <h1 data-testid="planner-title">{isMonth ? fmt(`${month}-01`, { month: 'long', year: 'numeric' }) : oneDay ? longDay(anchor) : weekTitle(week)}</h1>
-            </div>
-            <div className="view-switch pa-seg" role="group" aria-label="Planner view">
-              {MODES.map((m) => (
-                <button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => setMode(m.id)}>
-                  {m.label}
-                </button>
-              ))}
-            </div>
-            <div className="pa-tools">
-              <div className="planner-nav pa-stepper">
-                <button type="button" className="icon-button" onClick={() => step(-1)} aria-label={`Previous ${unit}`}>
-                  <ArrowIcon dir="left" size={16} />
-                </button>
-                <button
-                  type="button"
-                  className="button button-ghost button-small"
-                  onClick={() => {
-                    setAnchor(today)
-                    setSelected(null)
-                  }}
-                  disabled={isThisPeriod}
-                >
-                  {thisLabel}
-                </button>
-                <button type="button" className="icon-button" onClick={() => step(1)} aria-label={`Next ${unit}`}>
-                  <ArrowIcon size={16} />
-                </button>
-              </div>
-              <button type="button" className="button button-primary" onClick={() => onAdd(addDefault)}>
-                <PlusIcon size={16} /> Add task
-              </button>
-            </div>
-          </header>
-          <div className="pa-cal-bar">
-            <p className="pa-sentence" data-testid="planner-summary">
+        // Step 171 (PN1): the shared page header; the counts are the headline.
+        <header className="nw-head pn-head">
+          <div>
+            <p className="nw-eyebrow">Planner · {MODES.find((m) => m.id === mode)?.label}</p>
+            <h1 data-testid="planner-summary">
               <span className="planner-summary-label">{periodLabel}</span>:{' '}
               <span data-testid="summary-tasks">{plural(summary.tasks, 'task')}</span>
               {summary.tasks > 0 && (
@@ -536,43 +490,66 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
                   , <span data-testid="summary-done">{summary.done} done</span>
                 </>
               )}
+            </h1>
+            <span className="nw-updated pn-sub">
               {summary.overdue > 0 && (
-                <>
-                  {' · '}
-                  <span className="pa-late" data-testid="summary-overdue">
-                    {summary.overdue} overdue
-                  </span>
-                </>
+                <span className="tone-danger" data-testid="summary-overdue">
+                  {summary.overdue} overdue
+                </span>
               )}
-              {summary.planned > 0 && (
-                <>
-                  {' · '}
-                  <span data-testid="summary-planned">{formatDuration(summary.planned)} planned</span>
-                </>
-              )}
-              {summary.repeats > 0 && (
-                <>
-                  {' · '}
-                  <span data-testid="summary-repeats">{plural(summary.repeats, 'repeat')} coming up</span>
-                </>
-              )}
-            </p>
-            <ShowKinds hidden={hidden} onToggle={toggleKind} />
-            <div className="pa-cal-filters">
-              {toolbar}
-              <select className="planner-filter" value={shownFilter} onChange={(e) => setFilter(e.target.value)} aria-label="Show project">
-                <option value="all">All projects</option>
-                {[...active, ...done].map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                    {p.completed ? ' (completed)' : ''}
-                  </option>
-                ))}
-                <option value="none">No project</option>
-              </select>
-            </div>
+              {summary.planned > 0 && <span data-testid="summary-planned">{formatDuration(summary.planned)} planned</span>}
+              {summary.repeats > 0 && <span data-testid="summary-repeats">{plural(summary.repeats, 'repeat')} coming up</span>}
+            </span>
           </div>
-        </>
+          <div className="nw-head-right pn-tools">
+        <div className="view-switch" role="group" aria-label="Planner view">
+          {MODES.filter((m) => !narrow || m.id !== 'hours').map((m) => (
+            <button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => setMode(m.id)}>
+              {m.label}
+            </button>
+          ))}
+        </div>
+        <div className="planner-nav">
+          <button type="button" className="icon-button" onClick={() => step(-1)} aria-label={`Previous ${unit}`}>
+            <ArrowIcon dir="left" size={18} />
+          </button>
+          <button
+            type="button"
+            className="button button-ghost button-small"
+            onClick={() => {
+              setAnchor(today)
+              setSelected(null)
+            }}
+            disabled={isThisPeriod}
+          >
+            {thisLabel}
+          </button>
+          <button type="button" className="icon-button" onClick={() => step(1)} aria-label={`Next ${unit}`}>
+            <ArrowIcon size={18} />
+          </button>
+        </div>
+            {toolbar}
+        <select className="planner-filter" value={shownFilter} onChange={(e) => setFilter(e.target.value)} aria-label="Show project">
+          <option value="all">All projects</option>
+          {[...active, ...done].map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+              {p.completed ? ' (completed)' : ''}
+            </option>
+          ))}
+          <option value="none">No project</option>
+        </select>
+            <button type="button" className="button button-primary" onClick={() => onAdd(addDefault)}>
+              <PlusIcon size={16} /> Add task
+            </button>
+          </div>
+        </header>
+      )}
+      {!narrow && (
+        <div className="plx-calbar">
+          <ShowKinds hidden={hidden} onToggle={toggleKind} />
+          <span className="planner-hint">{SUBTITLES[mode]}</span>
+        </div>
       )}
 
       {phoneWeek ? (
@@ -589,69 +566,9 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
           cardProps={cardProps}
           onAdd={onAdd}
         />
-      ) : oneDay ? (
-        <div className="pa-day">
-          <div className="pa-daystrip" role="group" aria-label="Choose a day" data-testid="day-strip">
-            {week.map((key) => {
-              const open = days[key].tasks.filter((t) => isOpen(t)).length
-              const marked = dateMap[key]?.length ?? 0
-              const extras = extrasOn(key)
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  className={`pa-daychip ${key === today ? 'is-today' : ''}`}
-                  aria-pressed={key === anchor}
-                  onClick={() => setAnchor(key)}
-                  data-day={key}
-                  aria-label={`${longDay(key)}${open ? `, ${plural(open, 'open task')}` : ''}${marked ? `, ${plural(marked, 'important date')}` : ''}${extrasText(extras)}`}
-                >
-                  <span className="pa-daychip-wd">{fmt(key, { weekday: 'short' })}</span>
-                  <b>{Number(key.slice(8))}</b>
-                  <span className="pa-daychip-dots" aria-hidden="true">
-                    {Array.from({ length: Math.min(open, 3) }, (_, i) => (
-                      <i key={i} />
-                    ))}
-                    {marked > 0 && <i className="is-date" />}
-                    {['bill', 'payday', 'trip'].map((kind) => extras.some((x) => x.kind === kind) && <i key={kind} className={`is-${kind}`} />)}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-          <div className="pa-day-grid">
-            <HoursGrid
-              dayKeys={[anchor]}
-              days={days}
-              markers={(key) => [...markers(key, true), ...chips(extrasOn(key))]}
-              today={today}
-              now={now}
-              onToggle={itemProps.onToggle}
-              onEdit={itemProps.onEdit}
-              onAdd={onAdd}
-              onReschedule={onReschedule}
-            />
-            <DayPanel
-              dayKey={anchor}
-              day={days[anchor]}
-              today={today}
-              narrow={false}
-              dateItems={dateMap[anchor]}
-              markers={markers(anchor)}
-              noteItems={noteMap[anchor]}
-              noteMarkers={noteMarkers(anchor)}
-              onAdd={onAdd}
-              itemProps={itemProps}
-              extras={extrasOn(anchor)}
-              onOpenItem={onOpenItem}
-              hidden={hidden}
-              timedInGrid
-            />
-          </div>
-        </div>
       ) : mode === 'hours' ? (
         <HoursGrid
-          dayKeys={week}
+          dayKeys={oneDay ? [anchor] : week}
           days={days}
           markers={(key) => [...markers(key, true), ...chips(extrasOn(key))]}
           today={today}
@@ -696,8 +613,8 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
                 )}
                 <ul className="plan-list">
                   {markers(key)}
-                  {chips(extrasOn(key))}
                   {noteMarkers(key)}
+                  {chips(extrasOn(key))}
                   {day.tasks.map((t) => (
                     <PlanCard key={t.id} task={t} {...cardProps} />
                   ))}
@@ -831,7 +748,6 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
           />
         </div>
       )}
-      {!narrow && <p className="pa-hint planner-hint">{SUBTITLES[mode]}</p>}
     </div>
   )
 }

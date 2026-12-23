@@ -333,7 +333,7 @@ export function searchEverything(data, query) {
   return groups;
 }
 
-// ---------- Meridian: the "Search or jump to" palette ----------
+// ---------- The "Search or jump to" palette ----------
 
 /**
  * Every place the palette can jump to, from the sidebar's map (src/components/nav.js is passed in):
