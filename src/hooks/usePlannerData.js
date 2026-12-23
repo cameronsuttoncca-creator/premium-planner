@@ -713,6 +713,7 @@ export function usePlannerData() {
     saveGoal: (id, fields) => applyCategoryChange(planRules.saveGoal(data.budget, id, fields, todayKey())),
     deleteGoal: (id) => updateBudget((b) => planRules.deleteGoal(b, id, todayKey())),
     addToGoal: (id, amount) => updateBudget((b) => planRules.addToGoal(b, id, amount, todayKey())),
+    takeSheetDebts: () => updateBudget((b) => planRules.takeSheetDebts(b, todayKey())),
     setDebtPlan: (fields) => updateBudget((b) => planRules.setDebtPlan(b, fields, todayKey())),
     setDebtDetails: (accountId, fields) => updateBudget((b) => planRules.setDebtDetails(b, accountId, fields, todayKey())),
     saveLoan: (id, fields) => applyCategoryChange(planRules.saveLoan(data.budget, id, fields, todayKey())),

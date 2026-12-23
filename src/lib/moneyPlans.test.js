@@ -13,6 +13,7 @@ import {
   setDebtPlan,
   setRotation,
   simulatePayoff,
+  takeSheetDebts,
   payoffMilestones,
   setCardRewards,
   rewardsShown,
@@ -236,5 +237,63 @@ describe('several loans at one lender (Step 180)', () => {
   it("keeps the balances when it isn't clear which account a loan is", () => {
     const b = loan(none(at('Test Bank Auto Loan', 'Test Bank Mortgage')), 'Boat', 3000)
     expect(balances(b)).toEqual([8000, 200000])
+  })
+})
+
+describe('paid ahead, later rates and the spreadsheet\'s numbers (Step 202)', () => {
+  it('skips the minimum until the next payment is due, sending it to the first debt', () => {
+    const order = [
+      { a: { name: 'A', balance: 200 }, d: { apr: 0 }, min: 50, pay: 50 },
+      { a: { name: 'B', balance: 100 }, d: { apr: 0, nextDue: '2027-03-12' }, min: 50, pay: 50 },
+    ]
+    // Jan and Feb: A gets 100 a month (paid in Feb). March: B gets its 50 and A's 50.
+    expect(simulatePayoff(order, '2027-01')).toMatchObject({ payoff: [2, 3], totals: [300, 200, 100] })
+  })
+
+  it('uses the later rate from its month on', () => {
+    const order = [{ a: { name: 'A', balance: 1200 }, d: { apr: 0, laterApr: 12, laterFrom: '2027-02' }, min: 600, pay: 600 }]
+    // January has no interest; February's is 1% of $600; March's is 1% of the $6 left.
+    expect(simulatePayoff(order, '2027-01')).toMatchObject({ months: 3, interest: [6.06] })
+  })
+
+  it('milestones follow the money when a "pay last" loan finishes in between', () => {
+    const order = [
+      { a: { name: 'A', balance: 500 }, d: { apr: 0 }, min: 50, pay: 60 },
+      { a: { name: 'Car', balance: 300 }, d: { apr: 0 }, min: 100, pay: 100 },
+    ]
+    const ms = payoffMilestones(order, simulatePayoff(order, '2027-01'), '2027-01')
+    expect(ms[0]).toMatchObject({ loan: 'Car', movesTo: 'A', when: 'Mar 2027', amount: 100, newPayment: 160 })
+    expect(ms[1]).toMatchObject({ loan: 'A', movesTo: 'Debt-free' })
+  })
+
+  it('offers the spreadsheet\'s newer numbers, and takes them only when asked', () => {
+    const start = budgetWith([], {
+      moneyPlans: normalizeMoneyPlans({ debt: { extra: 10, loans: [{ id: 'x', name: 'Group A', balance: 900, apr: 4, minimum: 20, last: true }, { id: 'y', name: 'Mine', balance: 5 }] } }),
+      debt: {
+        summary: { extraPayment: 25 },
+        debts: [
+          { name: 'group a', type: 'Student Loan', balance: 800, apr: 4, minimum: 20, nextDue: '2027-12-12', laterApr: 4.75, laterFrom: '2028-08' },
+          { name: 'Group B', type: 'Student Loan', balance: 100, apr: 3, minimum: 10 },
+        ],
+      },
+    })
+    const view = appMoneyView(start, TODAY).debt
+    expect(view.debts.find((d) => d.name === 'Group A').balance).toBe(900)
+    expect(view.sheetChanges).toEqual([
+      { name: 'Group A', text: 'owed $800.00, next payment Dec 12, 2027, later rate 4.75%, later rate starts Aug 2028' },
+      { name: 'Group B', text: 'new' },
+      { name: 'Extra each month', text: '$25.00' },
+    ])
+    const next = takeSheetDebts(start, TODAY)
+    expect(next.moneyPlans.debt.extra).toBe(25)
+    expect(next.moneyPlans.debt.loans.map((l) => l.name)).toEqual(['Group A', 'Mine', 'Group B'])
+    expect(next.moneyPlans.debt.loans[0]).toMatchObject({ id: 'x', balance: 800, nextDue: '2027-12-12', laterApr: 4.75, last: true })
+    expect(appMoneyView(next, TODAY).debt.sheetChanges).toEqual([])
+    expect(takeSheetDebts(next, TODAY)).toBe(next)
+  })
+
+  it('needs both halves of a later rate', () => {
+    const b = budgetWith([], { moneyPlans: normalizeMoneyPlans({ debt: { loans: [] } }) })
+    expect(saveLoan(b, null, { name: 'A', balance: 1, laterApr: 5 }, TODAY).error).toMatch(/both the new rate/)
   })
 })
