@@ -1,6 +1,7 @@
 // Saving and loading data in the browser's built-in storage ("localStorage"),
 // plus turning data into a backup file and back.
 
+import { normalizeLater } from './homeNeeds'
 import { normalizeYearReviews } from './yearReview'
 import { normalizeMoments } from './lifeTimeline'
 import { REPLACED_COPY_KEY, bigStore } from './bigStore'
@@ -160,6 +161,8 @@ export function normalizeData(raw) {
       driveBackupAt: typeof s.driveBackupAt === 'string' ? s.driveBackupAt : null,
       driveBackupSize: Number.isFinite(s.driveBackupSize) && s.driveBackupSize >= 0 ? s.driveBackupSize : null,
       driveBackupFolder: typeof s.driveBackupFolder === 'string' && s.driveBackupFolder.length < 200 ? s.driveBackupFolder : null,
+      // Step 193: what you put off on Home's Needs you list, and until when.
+      ...(normalizeLater(s.needsLater) ? { needsLater: normalizeLater(s.needsLater) } : {}),
     },
     categories,
     projects,
