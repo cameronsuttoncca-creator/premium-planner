@@ -1,7 +1,7 @@
 // A pop-up window that sits on top of the page.
 // Closes with the Escape key, the phone's Back button or by clicking the dark background.
 
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { CloseIcon } from './Icons'
 import { useBack } from '../hooks/useBack'
 
@@ -13,10 +13,26 @@ import { useBack } from '../hooks/useBack'
 // the focus goes back to whatever opened it.
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]'
 
+/** Everything filled in on a pop-up's forms, as one text, to tell whether anything changed. */
+function filledIn(dialog) {
+  if (!dialog) return null
+  return [...dialog.querySelectorAll('form input:not([type="search"], [data-saves-now]), form select, form textarea, form [data-typed], form [contenteditable="true"]')]
+    .map((el) => (el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.type === 'file' ? '' : (el.value ?? el.textContent)))
+    .join('\u0001')
+}
+
 export function Modal({ title, onClose, children, width = 520, labelledBy = 'modal-title', sheet = true }) {
-  useBack(true, onClose)
   const swipeFrom = useRef(null)
   const box = useRef(null)
+  // Step 195: a form with something typed in it asks before Escape, Back, a swipe or a tap outside throws it away.
+  const start = useRef(null)
+  const touched = useRef(false)
+  const [asking, setAsking] = useState(false)
+  const leave = useCallback(() => {
+    if (touched.current && start.current !== null && filledIn(box.current) !== start.current) setAsking(true)
+    else onClose()
+  }, [onClose])
+  useBack(true, leave)
   // Where the focus was when the pop-up opened, noted while it's first drawn (before any field
   // inside it takes the focus with autoFocus).
   const openerRef = useRef(undefined)
@@ -24,8 +40,11 @@ export function Modal({ title, onClose, children, width = 520, labelledBy = 'mod
   useEffect(() => {
     const opener = openerRef.current
     const dialog = box.current
+    // At once, for someone who types straight away; again in a frame, for fields that fill themselves in.
+    start.current = filledIn(dialog)
     // Wait a frame so fields with autoFocus (or focus set by the page) go first.
     const raf = requestAnimationFrame(() => {
+      if (!touched.current) start.current = filledIn(dialog)
       if (dialog && !dialog.contains(document.activeElement)) dialog.focus({ preventScroll: true })
     })
     const onTab = (e) => {
@@ -59,25 +78,29 @@ export function Modal({ title, onClose, children, width = 520, labelledBy = 'mod
   }, [])
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key !== 'Escape') return
+      const all = document.querySelectorAll('.modal[role="dialog"]')
+      if (all[all.length - 1] !== box.current) return // only the top-most pop-up
+      if (asking) setAsking(false)
+      else leave()
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [asking, leave])
 
   return (
     <div
       className="modal-backdrop"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose()
+        if (e.target === e.currentTarget) leave()
       }}
     >
-      <div ref={box} tabIndex={-1} className={`modal ${sheet ? 'is-sheet' : ''}`} role="dialog" aria-modal="true" aria-labelledby={labelledBy} style={{ maxWidth: width }}>
+      <div ref={box} onInput={() => (touched.current = true)} onClick={() => (touched.current = true)} tabIndex={-1} className={`modal ${sheet ? 'is-sheet' : ''}`} role="dialog" aria-modal="true" aria-labelledby={labelledBy} style={{ maxWidth: width }}>
         <div
           className="modal-header"
           onTouchStart={(e) => (swipeFrom.current = e.touches[0].clientY)}
           onTouchEnd={(e) => {
-            if (swipeFrom.current != null && e.changedTouches[0].clientY - swipeFrom.current > 60) onClose()
+            if (swipeFrom.current != null && e.changedTouches[0].clientY - swipeFrom.current > 60) leave()
             swipeFrom.current = null
           }}
         >
@@ -86,6 +109,19 @@ export function Modal({ title, onClose, children, width = 520, labelledBy = 'mod
             <CloseIcon />
           </button>
         </div>
+        {asking && (
+          <div className="modal-ask" role="alertdialog" aria-label="Discard your changes?" data-testid="modal-ask">
+            <span>Close without saving? What you changed here will be lost.</span>
+            <span className="modal-ask-buttons">
+              <button type="button" className="button button-ghost button-small" onClick={() => setAsking(false)} autoFocus>
+                Keep editing
+              </button>
+              <button type="button" className="button button-danger button-small" onClick={onClose}>
+                Discard
+              </button>
+            </span>
+          </div>
+        )}
         {children}
       </div>
     </div>

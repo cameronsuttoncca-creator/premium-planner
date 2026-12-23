@@ -443,9 +443,16 @@ export function rewardsShown(typed, copied, card) {
 export function goalsFrom(budget, plans, today) {
   const accts = openAccounts(budget)
   const now = today.slice(0, 7)
+  // Step 195: goals sharing one account share its money. Each fills up in turn, in the list's order, and
+  // the last one holds whatever is left, so together they never show more than the account has.
+  const left = new Map(accts.map((a) => [a.id, Math.max(0, a.balance ?? 0)]))
+  const sharing = (id) => plans.goals.filter((x) => x.accountId === id)
   const items = plans.goals.map((g) => {
     const acct = g.accountId ? accts.find((a) => a.id === g.accountId) : null
-    const current = cents(acct ? Math.max(0, acct.balance ?? 0) : g.saved)
+    const group = acct ? sharing(acct.id) : []
+    const pot = acct ? left.get(acct.id) : 0
+    const current = cents(!acct ? g.saved : g === group.at(-1) ? pot : Math.min(pot, g.target))
+    if (acct) left.set(acct.id, pot - current)
     const remaining = cents(Math.max(0, g.target - current))
     const percent = g.target ? Math.round((current / g.target) * 100) : null
     const monthsLeft = g.targetMonth ? Math.max(1, monthsBetween(now, g.targetMonth)) : null
@@ -457,6 +464,7 @@ export function goalsFrom(budget, plans, today) {
       accountId: g.accountId,
       name: g.name,
       account: acct?.name ?? null,
+      sharedWith: group.filter((x) => x !== g).map((x) => x.name),
       target: g.target,
       current,
       remaining,

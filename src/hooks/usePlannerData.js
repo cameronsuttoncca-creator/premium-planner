@@ -697,8 +697,13 @@ export function usePlannerData() {
   const reconnectSheet = useCallback(() => updateBudget((b) => budgetRules.reconnectSheet(b)), [updateBudget])
   const markMoneyCopied = useCallback((when) => updateBudget((b) => budgetRules.markCopied(b, when)), [updateBudget])
   // Step 106: remove the numbers copied from the spreadsheet that only cover past months (reports and year summary).
+  /** Step 195: remember how everything is now, for "Undo last import". */
+  const keepCopyBefore = useCallback((label) => withImportCopy(label, (d) => d), [withImportCopy])
   const clearSheetCopies = useCallback(() => updateBudget((b) => budgetRules.clearSheetCopies(b)), [updateBudget])
-  const replaceFinance = useCallback((finance) => updateBudget((b) => budgetRules.replaceFinance(b, finance)), [updateBudget])
+  const replaceFinance = useCallback(
+    (finance) => setData((d) => ({ ...d, budget: budgetRules.replaceFinance(d.budget, finance, { keepApp: d.settings.moneySource === 'app' }) })),
+    [],
+  )
 
   const importBudgetPlan = useCallback(
     (file) => {
@@ -738,12 +743,11 @@ export function usePlannerData() {
   // Batch 1 (item 14): store rules are retired. Rules saved before stay in the data, unused.
   // Step 129: the form's Trip box comes in as fields.trip (a trip id, or null for none; left out = no change).
   const withTrip = (d, before, budget, tripId) => {
-    const old = before ? spendRules.txKey(before) : null
     const had = new Set(d.budget.transactions.map((t) => t.id))
     const saved = before ? budget.transactions.find((t) => t.id === before.id) : budget.transactions.find((t) => !had.has(t.id))
     let trips = d.travel.trips
-    if (saved && old) trips = spendRules.moveKey(trips, old, spendRules.txKey(saved))
-    if (saved && tripId !== undefined && saved.type !== 'transfer') trips = spendRules.linkKey(trips, spendRules.txKey(saved), tripId)
+    if (saved && before) trips = spendRules.followKeys(trips, d.budget.transactions, budget.transactions)
+    if (saved && tripId !== undefined && saved.type !== 'transfer') trips = spendRules.linkKey(trips, spendRules.txKey(saved, budget.transactions), tripId)
     return trips === d.travel.trips ? { ...d, budget } : { ...d, budget, travel: { ...d.travel, trips } }
   }
   const addTransaction = useCallback(
@@ -763,7 +767,15 @@ export function usePlannerData() {
     (key, tripId) => updateTravel((t) => ({ ...t, trips: spendRules.dismissKey(t.trips, key, tripId) })),
     [updateTravel],
   )
-  const deleteTransaction = useCallback((id) => updateBudget((b) => txRules.deleteTransaction(b, id)), [updateBudget])
+  const deleteTransaction = useCallback(
+    (id) =>
+      setData((d) => {
+        const budget = txRules.deleteTransaction(d.budget, id)
+        const trips = spendRules.followKeys(d.travel.trips, d.budget.transactions, budget.transactions)
+        return { ...d, budget, ...(trips === d.travel.trips ? {} : { travel: { ...d.travel, trips } }) }
+      }),
+    [],
+  )
   const addBankTransactions = useCallback(
     (plan, layoutKey, layout) => updateBudget((b) => bankRules.addBankTransactions(b, plan, layoutKey, layout)),
     [updateBudget],
@@ -919,6 +931,7 @@ export function usePlannerData() {
     reconnectSheet,
     markMoneyCopied,
     clearSheetCopies,
+    keepCopyBefore,
     replaceFinance,
     updateSettings,
     replaceAll,

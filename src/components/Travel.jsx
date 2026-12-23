@@ -953,7 +953,7 @@ function TripSpending({ trip, spend, all = false }) {
           <ul className="trip-spend-list" aria-label="Spent on this trip">
             {items.map((t) => (
               <SpendRow key={t.id} t={t}>
-                <button type="button" className="text-button" onClick={() => spend.link(txKey(t), null)} aria-label={`Take ${t.description || "this"} off ${trip.name}`}>
+                <button type="button" className="text-button" onClick={() => spend.link(txKey(t, spend.transactions), null)} aria-label={`Take ${t.description || "this"} off ${trip.name}`}>
                   Remove
                 </button>
               </SpendRow>
@@ -970,10 +970,10 @@ function TripSpending({ trip, spend, all = false }) {
             {maybe.map((t) => (
               <SpendRow key={t.id} t={t}>
                 <span className="trip-maybe-actions">
-                  <button type="button" className="button button-small" onClick={() => spend.link(txKey(t), trip.id)} aria-label={`Add ${t.description || "this"} to ${trip.name}`}>
+                  <button type="button" className="button button-small" onClick={() => spend.link(txKey(t, spend.transactions), trip.id)} aria-label={`Add ${t.description || "this"} to ${trip.name}`}>
                     Add
                   </button>
-                  <button type="button" className="text-button" onClick={() => spend.dismiss(txKey(t), trip.id)} aria-label={`${t.description || "This"} is not for ${trip.name}`}>
+                  <button type="button" className="text-button" onClick={() => spend.dismiss(txKey(t, spend.transactions), trip.id)} aria-label={`${t.description || "This"} is not for ${trip.name}`}>
                     Not this trip
                   </button>
                 </span>

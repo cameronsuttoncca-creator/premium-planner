@@ -81,7 +81,7 @@ export function moneyHub({ budget, bills, paychecks }, today) {
     ? {
         eyebrow: monthLabel(month),
         big: money(head.left),
-        unit: head.left < 0 ? 'over plan' : 'left this month',
+        unit: head.left < 0 ? 'over the whole plan' : 'left this month',
         pct: Math.min(100, Math.round((m.spent / m.planned) * 100)),
         line: `${money(m.spent)} of ${money(m.planned)} spent · ${plural(head.daysLeft, 'day')} to go`,
         line2: kept,
@@ -109,7 +109,7 @@ export function moneyHub({ budget, bills, paychecks }, today) {
     // Step 98: no Financial Dashboard row on a phone; it repeated this hub. It stays on the computer.
     {
       id: 'budget',
-      sub: m.planned ? 'Everyday spending' : 'No plan for this month yet',
+      sub: m.planned ? 'Everyday spending, without bills' : 'No plan for this month yet',
       value: m.planned ? `${money(Math.abs(head.everydayLeft))} ${head.everydayLeft < 0 ? 'over' : 'left'}` : null,
       tone: head.everydayLeft < 0 ? 'danger' : null,
     },

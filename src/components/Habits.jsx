@@ -33,6 +33,7 @@ import {
   isScheduled,
   nextScheduledDay,
   routineWeek,
+  stepsOn,
   routinesForDay,
 } from '../lib/routines'
 import { useCategories } from '../hooks/useCategories'
@@ -333,7 +334,7 @@ function DayPanel({ selected, habit, routine, today, isFirst, isLast, actions, o
         )}
       </header>
       <ul className="routine-steps sheet-steps">
-        {routine.steps.map((s) => {
+        {stepsOn(routine, day).map((s) => {
           const done = (routine.checks[day] ?? []).includes(s.id)
           return (
             <li key={s.id} className={`routine-step ${done ? 'is-done' : ''}`}>

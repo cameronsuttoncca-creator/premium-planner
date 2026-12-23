@@ -115,6 +115,12 @@ async function nav(name, pg = page) {
   await item.click()
 }
 
+/** Close a form with something typed in it: it asks first (Step 195). */
+async function discardForm(pg = page) {
+  await pg.keyboard.press('Escape')
+  await pg.getByTestId('modal-ask').getByRole('button', { name: 'Discard' }).click()
+}
+
 async function addTask({ title, due, priority, category, notes }) {
   await page.getByRole('button', { name: 'Add task' }).first().click()
   await page.getByPlaceholder('What needs to get done?').fill(title)
@@ -1570,7 +1576,7 @@ await step('Search: "/" types normally inside the task form', async () => {
   await page.getByRole('button', { name: 'Add task' }).first().click()
   await page.getByPlaceholder('What needs to get done?').pressSequentially('a/b')
   assert.equal(await page.getByPlaceholder('What needs to get done?').inputValue(), 'a/b')
-  await page.keyboard.press('Escape')
+  await discardForm()
 })
 
 await step('Filter: choosing a category filters Today and shows a chip', async () => {
@@ -1761,7 +1767,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByTestId('habits-headline').waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 35)
+  assert.equal((await stored()).version, 36)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -5404,7 +5410,7 @@ await step('Transactions (Step 102): add with the keypad panel, change, sort, im
     assert.equal(await form.getByTestId('tx-amount').textContent(), '$12.00')
     await page.screenshot({ path: `${OUT}/101c-keypad-phone.png` })
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'no sideways scroll on a phone')
-    await page.keyboard.press('Escape')
+    await discardForm()
     await form.waitFor({ state: 'detached' })
   } finally {
     await page.setViewportSize({ width: 1280, height: 820 })
@@ -5582,7 +5588,7 @@ await step('Accounts (Step 103): on App, add and change an account, check in eve
     await form.getByPlaceholder('e.g. Checking').fill('test vault')
     await form.getByRole('button', { name: 'Add account' }).click()
     await form.getByRole('alert').getByText(/already have an account/).waitFor()
-    await page.keyboard.press('Escape')
+    await discardForm()
     // Change it from its row.
     await page.getByRole('button', { name: 'Change Test Vault' }).click()
     form = page.getByTestId('account-form')
@@ -5910,6 +5916,10 @@ await step('Monthly Report on App (Step 105): worked out from transactions, a ch
     await page.getByTestId('money-copy').getByRole('button', { name: /^Copy/ }).click()
     await page.getByTestId('money-copy-result').getByRole('button', { name: 'Done' }).click()
     await page.getByTestId('money-source').getByText('App', { exact: true }).click()
+    // Step 195: with money kept in the app, copying again asks first.
+    await page.getByTestId('money-copy').getByRole('button', { name: 'Copy again' }).click()
+    await page.getByRole('dialog', { name: 'Copy from your spreadsheet again?' }).getByRole('button', { name: 'Cancel' }).click()
+    assert.equal(await page.getByTestId('money-copy-result').count(), 0)
 
     // Add one transaction in the app, so it's only in the app.
     await goTo('Transactions')
@@ -8139,7 +8149,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 35)
+  assert.equal((await stored()).version, 36)
 
   await goTo('Recipes')
   assert.equal(await page.getByTestId('recipes-headline').textContent(), '2 recipes · 2 meals planned this week')
@@ -8381,7 +8391,7 @@ await step('Learning center (Step 110): 21 subjects in the index, disciplines an
 
   // Saved as data version 29.
   const saved = await stored()
-  assert.equal(saved.version, 35)
+  assert.equal(saved.version, 36)
   assert.equal(saved.learning.topics.length, 1)
   assert.equal(saved.learning.sessions.length, 2)
 
@@ -8500,7 +8510,7 @@ await step('Learning library and notes (Step 111): a textbook with chapters, log
 
   // Saved as version 29 with the source, reading and note.
   const saved = await stored()
-  assert.equal(saved.version, 35)
+  assert.equal(saved.version, 36)
   assert.equal(saved.learning.sources.length, 1)
   assert.equal(saved.learning.sources[0].currentPage, 150)
   assert.equal(saved.learning.readingLog.length, 1)
@@ -8519,6 +8529,13 @@ await step('Learning library and notes (Step 111): a textbook with chapters, log
   await page.getByTestId('search-learning').getByTestId('search-hit').first().click()
   await page.getByTestId('learning-note').waitFor()
   await page.screenshot({ path: `${OUT}/111-learning-library.png` })
+
+  // Step 195: leaving a note straight after typing keeps the last words.
+  await page.getByTestId('learning-note').getByRole('button', { name: 'Edit' }).click()
+  await page.getByTestId('learning-cornell').getByLabel('Summary').fill('Test last words')
+  await page.getByTestId('learning-index-library').click()
+  await page.getByTestId('learning-library').waitFor()
+  assert.equal((await stored()).learning.notes[0].summary, 'Test last words')
 
   // Step 151: Library's Notes view lists every study note.
   await page.getByTestId('learning-index-library').click()
@@ -8629,7 +8646,7 @@ await step('Flashcards (Step 112): basic and cloze cards, cards from notes, Anki
   await cf.getByRole('button', { name: 'Save' }).click()
   await cf.waitFor({ state: 'detached' })
   saved = await stored()
-  assert.equal(saved.version, 35)
+  assert.equal(saved.version, 36)
   assert.equal(saved.learning.cards.find((c) => c.front === 'Test imp one').back, 'uno!')
 
   // Phone: the Cards tab, decks as rows, no sideways scrolling.
@@ -8760,7 +8777,7 @@ await step('Exams (Step 113): four question types, build and save an exam, take 
   await qf.getByRole('button', { name: 'Save', exact: true }).click()
   await qf.waitFor({ state: 'detached' })
   saved = await stored()
-  assert.equal(saved.version, 35)
+  assert.equal(saved.version, 36)
   assert.equal(saved.learning.results.length, 2)
 
   // Phone: the Exams tab, rows not tables, no sideways scrolling.
@@ -9001,7 +9018,7 @@ await step('Picture flashcards (Step 133): a diagram with labelled boxes (full p
   await cf.getByRole('button', { name: 'Add 2 cards' }).click()
   await cf.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 35)
+  assert.equal(saved.version, 36)
   const dg = saved.learning.cards.filter((c) => c.type === 'diagram')
   assert.equal(dg.length, 2)
   assert.equal(new Set(dg.map((c) => c.group)).size, 1)
@@ -9174,7 +9191,7 @@ await step('Timelines & trees (Step 132): a timeline with eras and events (ruler
   const list = page.getByTestId('timeline-list')
   assert.match(await list.innerText(), /Test early age[\s\S]*c\. 1450 BCE[\s\S]*Test palace built[\s\S]*1250–1180 BCE[\s\S]*Test long war[\s\S]*Test late age[\s\S]*490 BCE[\s\S]*Test battle/)
   let saved = await stored()
-  assert.equal(saved.version, 35)
+  assert.equal(saved.version, 36)
   const tl = saved.learning.timelines[0]
   assert.equal(tl.events.find((e) => e.title === 'Test battle').year, -490)
   assert.equal(tl.events.find((e) => e.title === 'Test palace built').approx, true)
@@ -9574,7 +9591,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   await rf.waitFor({ state: 'detached' })
   await page.getByTestId('yr-refl-read').getByText('Test goal: read more').waitFor()
   const saved = await stored()
-  assert.equal(saved.version, 35)
+  assert.equal(saved.version, 36)
   assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
   // Reopening shows what was saved.
   await page.getByTestId('yr-edit-reflection').click()
@@ -9659,7 +9676,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await dlg.getByRole('button', { name: 'Add moment' }).click()
   await dlg.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 35)
+  assert.equal(saved.version, 36)
   const m = saved.moments.find((x) => x.title === 'Test moment: started a new job')
   assert.ok(m)
   assert.equal(m.date, '2024-03-08')
@@ -9891,6 +9908,37 @@ await step('Scores (Step 147): goals and groups from a plan, Log score on a cour
     const ids = new Set(l.courses.map((c) => c.id))
     assert.equal(l.scores.every((s) => !s.itemRef || ids.has(s.itemRef.courseId)), true) // links to the deleted course are dropped
   }
+})
+
+await step('Forms ask first (Step 195): a form with typing in it asks before Escape, a tap outside or Back closes it, and covers the top bar', async () => {
+  await nav('Today')
+  const title = page.getByPlaceholder('What needs to get done?')
+  const ask = page.getByTestId('modal-ask')
+  await page.getByRole('button', { name: 'Add task' }).first().click()
+  // Nothing behind the pop-up can be pressed, the top bar included.
+  assert.equal(await page.evaluate(() => Boolean(document.elementFromPoint(300, 30).closest('.topnav'))), false)
+  await title.fill('Half a tho')
+  await page.keyboard.press('Escape')
+  await ask.waitFor()
+  await ask.getByRole('button', { name: 'Keep editing' }).click()
+  assert.equal(await title.inputValue(), 'Half a tho')
+  await page.mouse.click(12, 400)
+  await ask.waitFor()
+  await page.keyboard.press('Escape') // Escape on the question keeps editing
+  await ask.waitFor({ state: 'detached' })
+  await page.waitForTimeout(300)
+  await page.goBack()
+  await ask.waitFor()
+  assert.equal(await title.inputValue(), 'Half a tho')
+  await page.screenshot({ path: `${OUT}/195-form-asks.png` })
+  await ask.getByRole('button', { name: 'Discard' }).click()
+  await title.waitFor({ state: 'detached' })
+  // Nothing typed, or typed and taken out again: it closes at once.
+  await page.getByRole('button', { name: 'Add task' }).first().click()
+  await title.fill('x')
+  await title.fill('')
+  await page.keyboard.press('Escape')
+  await title.waitFor({ state: 'detached' })
 })
 
 await step('No errors in the browser console', async () => {

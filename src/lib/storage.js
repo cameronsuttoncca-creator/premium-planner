@@ -47,7 +47,9 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 33 = Learning center: picture and diagram flashcards, picture blocks in study notes (learning.images, Step 133).
 // 34 = Year in review: your reflection for each year (yearReviews, Step 134).
 // 35 = Life timeline: moments you add yourself (moments, Step 135).
-export const SCHEMA_VERSION = 35
+// 36 = nothing new to upgrade: raised so an app from before Step 195 stops and asks to be updated
+//      instead of dropping fields it doesn't know. Raise it whenever a saved field is added (Step 195).
+export const SCHEMA_VERSION = 36
 
 /** The colour looks you can pick in Settings. Older data gets the default. */
 export const LOOKS = ['wealth', 'navy']
@@ -85,7 +87,7 @@ export function normalizeData(raw) {
     throw new Error('This does not look like Premium Planner data.')
   }
   if (typeof raw.version === 'number' && raw.version > SCHEMA_VERSION) {
-    throw new Error('This data was made by a newer version of the app.')
+    throw new Error('This data was made by a newer version of Premium Planner. Close the app fully and open it again to update it.')
   }
   const seen = new Set()
   const tasks = []
@@ -298,7 +300,7 @@ export function tidyStorage(storage = bigStore) {
  */
 export function freeUpSpace(storage = bigStore) {
   for (const k of allKeys(storage)) {
-    if (k.startsWith(PRE_UPGRADE_KEY) || k === OLD_BILLS_COPY_KEY || k === IMPORT_COPY_KEY) storage.removeItem(k)
+    if (k.startsWith(PRE_UPGRADE_KEY) || k === OLD_BILLS_COPY_KEY || k === IMPORT_COPY_KEY || k === MERGE_COPY_KEY) storage.removeItem(k)
   }
 }
 
@@ -313,7 +315,7 @@ export function storageUsage(storage = bigStore) {
       const size = k.length + (storage.getItem(k)?.length ?? 0)
       used += size
       if (k === STORAGE_KEY) data += size
-      else if (k.startsWith(PRE_UPGRADE_KEY) || k === IMPORT_COPY_KEY || k === RESCUE_KEY || k === REPLACED_COPY_KEY || k === OLD_BILLS_COPY_KEY) copies += size
+      else if (k.startsWith(PRE_UPGRADE_KEY) || k === IMPORT_COPY_KEY || k === RESCUE_KEY || k === REPLACED_COPY_KEY || k === MERGE_COPY_KEY || k === OLD_BILLS_COPY_KEY) copies += size
     }
   } catch {
     /* storage blocked: report nothing */
@@ -359,9 +361,19 @@ export function clearImportCopy(storage = bigStore) {
 
 // ---------- Step 178: copies kept aside ----------
 
+/** Step 195: how this device was before sync combined changes and had to drop something. */
+export const MERGE_COPY_KEY = 'premium-planner:copy-before-merge'
+export function keepMergeCopy(data, storage = bigStore) {
+  try {
+    storage.setItem(MERGE_COPY_KEY, JSON.stringify(data))
+  } catch {
+    /* no room: the merge itself matters more */
+  }
+}
+
 /** Copies of data that was set aside: [{ key, label, data }]; data is null when it still can't be read. */
 export function keptCopies(storage = bigStore) {
-  const labels = { [RESCUE_KEY]: 'Data that could not be read', [REPLACED_COPY_KEY]: 'An older copy that newer data replaced' }
+  const labels = { [RESCUE_KEY]: 'Data that could not be read', [REPLACED_COPY_KEY]: 'An older copy that newer data replaced', [MERGE_COPY_KEY]: 'This device just before it last combined changes with another one' }
   return Object.entries(labels).flatMap(([key, label]) => {
     const text = storage.getItem(key)
     if (!text) return []

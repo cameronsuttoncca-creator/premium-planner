@@ -319,6 +319,30 @@ export function filterExperiences(experiences, chip = "all") {
   );
 }
 
+/** Places whose name holds another place's name. */
+const LONGER_NAMES = [
+  "west virginia",
+  "new mexico",
+  "south sudan",
+  "papua new guinea",
+  "equatorial guinea",
+  "guinea-bissau",
+  "washington dc",
+  "washington, dc",
+  "washington d.c.",
+  "washington, d.c.",
+];
+/** Does a text name this place? "West Virginia" doesn't name Virginia, and "Arkansas" doesn't name Kansas. */
+export function mentionsPlace(s, name) {
+  const wanted = low(name);
+  let rest = low(s);
+  for (const longer of LONGER_NAMES)
+    if (longer !== wanted && longer.includes(wanted))
+      rest = rest.replaceAll(longer, " ");
+  const exact = wanted.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^\\p{L}])${exact}($|[^\\p{L}])`, "u").test(rest);
+}
+
 /**
  * A place page (a U.S. state or a country): its stops, experiences, the trips they were on,
  * your planned trips heading there and bucket list goals that mention it.
@@ -337,7 +361,7 @@ export function placePage(travel, place) {
       hit(e) ||
       (!e.state && !e.country && experienceTrips(e).some((x) => tripsHere.has(low(x)))),
   );
-  const mentions = (s) => low(s).includes(low(place.name));
+  const mentions = (s) => mentionsPlace(s, place.name);
   return {
     stops,
     experiences,
@@ -361,12 +385,39 @@ export const addStop = (travel, fields) => {
   const s = normalizeStop({ ...fields, id: makeId() });
   return s ? { ...travel, stops: [...(travel.stops ?? []), s] } : travel;
 };
-export const editStop = (travel, id, fields) => ({
-  ...travel,
-  stops: (travel.stops ?? []).map((s) =>
-    s.id === id ? (normalizeStop({ ...s, ...fields, id }) ?? s) : s,
-  ),
-});
+/**
+ * Change a stop. Step 195: a trip is its name, so typing a new name renames the whole trip (its other
+ * stops and its experiences). Typing the name of another trip moves just this stop there.
+ */
+export function editStop(travel, id, fields) {
+  const stops = travel.stops ?? [];
+  const old = stops.find((s) => s.id === id);
+  const next = old && normalizeStop({ ...old, ...fields, id });
+  if (!next) return travel;
+  const changed = stops.map((s) => (s.id === id ? next : s));
+  if (!old.trip || old.trip === next.trip) return { ...travel, stops: changed };
+  const others = stops.filter((s) => s.id !== id);
+  const moves =
+    !same(old.trip, next.trip) && others.some((s) => same(s.trip, next.trip));
+  if (moves && others.some((s) => same(s.trip, old.trip)))
+    return { ...travel, stops: changed };
+  const name = (t) => (same(t, old.trip) ? next.trip : t);
+  return {
+    ...travel,
+    stops: changed.map((s) =>
+      same(s.trip, old.trip) ? { ...s, trip: next.trip } : s,
+    ),
+    experiences: (travel.experiences ?? []).map((e) =>
+      experienceTrips(e).some((t) => same(t, old.trip))
+        ? (normalizeExperience({
+            ...e,
+            trip: name(e.trip),
+            trips: experienceTrips(e).map(name),
+          }) ?? e)
+        : e,
+    ),
+  };
+}
 export const deleteStop = (travel, id) => ({
   ...travel,
   stops: (travel.stops ?? []).filter((s) => s.id !== id),

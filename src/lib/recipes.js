@@ -297,19 +297,60 @@ export function groceryText(line) {
 
 const itemKey = (t) => simplify(t).replace(/[^a-z0-9]+/g, ' ').trim()
 
-/** Add the ingredients of these recipes to the list. An item already on it (same words) just notes the recipe. */
+const FRACTIONS = { '¼': 0.25, '½': 0.5, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3, '⅛': 0.125 }
+/** "1 1/2 cups flour" → { n: 1.5, rest: 'cups flour' }; null when it doesn't start with one plain amount ("2-3 eggs", "salt"). */
+function amountOf(line) {
+  const m = line.match(/^(?:(\d+(?:\.\d+)?)(?:\s+(\d+)\/(\d+)|\s*([¼½¾⅓⅔⅛]))?|(\d+)\/(\d+)|([¼½¾⅓⅔⅛]))\s+(?![-–]|to\s)(.+)$/)
+  if (!m) return null
+  const [, whole, a, b, f, c, d, only, rest] = m
+  const n = Number(whole ?? 0) + (a ? a / b : 0) + (f ? FRACTIONS[f] : 0) + (c ? c / d : 0) + (only ? FRACTIONS[only] : 0)
+  return Number.isFinite(n) && n > 0 ? { n, rest } : null
+}
+const ONE_OF = /^(cup|egg|teaspoon|tablespoon|pound|ounce|can|clove|slice|onion|carrot|lemon|lime|apple|banana|avocado)\b/i
+/** 1.5 → "1 1/2". */
+function amountText(n) {
+  const whole = Math.floor(n + 0.01)
+  const part = n - whole
+  const f = [[1, 8], [1, 4], [1, 3], [1, 2], [2, 3], [3, 4]].find(([a, b]) => Math.abs(part - a / b) < 0.01)
+  if (Math.abs(part) < 0.01) return String(whole)
+  return f ? `${whole ? `${whole} ` : ''}${f[0]}/${f[1]}` : String(Math.round(n * 100) / 100)
+}
+/** What an item is, without how much ("2 cups flour" and "1 cup flour" are both "cup flour"). */
+const thingKey = (line) => {
+  const a = amountOf(line)
+  if (!a) return null
+  const [first, ...more] = itemKey(a.rest).split(' ')
+  return [first.length > 3 ? first.replace(/s$/, '') : first, ...more].join(' ')
+}
+
+/**
+ * Add the ingredients of these recipes to the list. Step 195: amounts of the same thing add up (a recipe
+ * planned twice counts twice). A recipe already on the list from before isn't added again.
+ */
 export function addToGrocery(grocery, recipes) {
   const next = grocery.map((g) => ({ ...g }))
-  const byKey = new Map(next.map((g) => [itemKey(g.text), g]))
+  const keyOf = (t) => thingKey(t) ?? itemKey(t)
+  const byKey = new Map(next.map((g) => [keyOf(g.text), g]))
+  const before = new Map(next.map((g) => [g.id, g.from]))
   let added = 0
   for (const r of recipes) {
     for (const line of r.ingredients) {
       if (isHeading(line)) continue
       const t = groceryText(line)
       if (!t) continue
-      const key = itemKey(t)
+      const key = keyOf(t)
       const have = byKey.get(key)
       if (have) {
+        const [was, more] = [amountOf(have.text), amountOf(t)]
+        if (before.get(have.id)?.includes(r.name)) continue
+        if (was && more) {
+          // Already ticked off: that amount is bought, so only the new one is needed.
+          const n = more.n + (have.done ? 0 : was.n)
+          const rest = have.done || more.n > was.n ? more.rest : was.rest
+          have.text = `${amountText(n)} ${n > 1 && Math.max(was.n, more.n) <= 1 ? rest.replace(ONE_OF, '$1s') : rest}`
+          if (have.done) added += 1
+          have.done = false
+        }
         if (!have.from.includes(r.name)) have.from = [...have.from, r.name]
         continue
       }

@@ -36,6 +36,7 @@ import {
 } from "../lib/usualPlaces";
 import { useNarrowScreen } from "../hooks/useNarrowScreen";
 import { Modal } from "./Modal";
+import { SkippedRows } from "./SkippedRows";
 import { tripOf } from "../lib/tripSpending";
 
 const monthLabel = (month) =>
@@ -76,7 +77,7 @@ export function TransactionForm({
           ? 1
           : 0,
     );
-  const [trip, setTrip] = useState(() => (tx ? (tripOf(trips, tx)?.id ?? "") : ""));
+  const [trip, setTrip] = useState(() => (tx ? (tripOf(trips, tx, budget.transactions)?.id ?? "") : ""));
   const accounts = accountChoices(budget);
   // Step 114: where a move went — your accounts plus the names on paycheck Savings lines.
   const toChoices = [
@@ -274,6 +275,7 @@ export function TransactionForm({
 
         {narrow ? (
           <p
+            data-typed
             className={`txf-amount ${value ? "" : "is-empty"}`}
             aria-live="polite"
             data-testid="tx-amount"
@@ -961,6 +963,7 @@ function BankImport({ budget, onAdd, onClose }) {
                 </li>
               )}
             </ul>
+            <SkippedRows rows={read.skippedRows} />
             {matches.length > 0 && (
               <div className="bank-matches" data-testid="bank-matches">
                 <h4>Check these</h4>

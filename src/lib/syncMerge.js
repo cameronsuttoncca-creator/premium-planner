@@ -127,6 +127,10 @@ function mergeValue(base, local, remote, prefer, stats, path) {
   return prefer === "remote" ? remote : local;
 }
 
+/** What to call something in a message. */
+const nameOf = (x) =>
+  String(x.title || x.name || x.description || x.text || "").slice(0, 60);
+
 /** Reviews of a flashcard done on both devices: all of them, by day. */
 function mergeHistory(base, local, remote) {
   const left = base.map((x) => JSON.stringify(x));
@@ -193,6 +197,8 @@ function mergeById(base, local, remote, prefer, stats, path, field = "id") {
       );
     } else if (b) {
       stats.deleted += 1; // deleted on one side: stays deleted
+      const kept = l ?? r;
+      if (kept && !same(kept, b)) stats.dropped.push(nameOf(kept)); // though it was changed on the other
     } else {
       out.push(l ?? r); // new on one side
     }
@@ -225,11 +231,12 @@ function mergeText(base, local, remote) {
  * Returns { data, clashes, deleted }: clashes = values changed on both sides (the newer kept).
  */
 export function mergeData(base, local, remote) {
-  const stats = { clashes: 0, deleted: 0 };
+  const stats = { clashes: 0, deleted: 0, dropped: [] };
   const done = (data) => ({
     data,
     clashes: stats.clashes,
     deleted: stats.deleted,
+    dropped: stats.dropped.filter(Boolean).slice(0, 10),
   });
   if (same(local, remote) || same(base, remote)) return done(local);
   if (same(base, local)) return done(remote);

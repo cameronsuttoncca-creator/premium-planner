@@ -55,7 +55,11 @@ export function createDate(raw, now = new Date()) {
 }
 
 export function updateDate(item, changes, now = new Date()) {
-  return { ...item, ...fields({ ...item, ...changes }), updatedAt: now.toISOString() }
+  const next = { ...item, ...fields({ ...item, ...changes }), updatedAt: now.toISOString() }
+  if (next.date === item.date) return next
+  // Step 195: moved to another day: "Undo" must not bring the old one back.
+  const { leapDay: _was, ...rest } = next
+  return { ...rest, prevDate: null, prevEndDate: null, doneOn: next.done ? next.doneOn : null }
 }
 
 /** Check and clean a saved date; null if it can't be used. */
@@ -71,6 +75,8 @@ export function normalizeDate(raw) {
     doneOn: isValidDateKey(raw.doneOn) ? raw.doneOn : null,
     prevDate: isValidDateKey(raw.prevDate) ? raw.prevDate : null,
     prevEndDate: isValidDateKey(raw.prevEndDate) ? raw.prevEndDate : null,
+    // Step 195: really February 29, shown on the 28th in a normal year.
+    ...(raw.leapDay === true && f.yearly && f.date?.endsWith('-02-28') ? { leapDay: true } : {}),
     createdAt: stamp,
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : stamp,
   }
@@ -91,6 +97,9 @@ const inYear = (key, year) => {
   return `${year}-${md === '02-29' && !leap ? '02-28' : md}`
 }
 
+/** The day a yearly date is kept on: February 29 stays February 29, whatever year it was moved to. */
+const yearlyDay = (item) => (item.leapDay && item.date.endsWith('-02-28') ? `${item.date.slice(0, 4)}-02-29` : item.date)
+
 /**
  * Step 188: a yearly date whose day has passed, shown on its next one, without waiting for Done. The
  * saved date isn't changed (`firstDate` keeps it), so a birth year stays and every device agrees.
@@ -100,8 +109,9 @@ export function rollDate(item, today) {
   const span = item.endDate ? daysBetween(item.date, item.endDate) : 0
   const from = addDays(today, -span)
   let year = Number(from.slice(0, 4))
-  if (inYear(item.date, year) < from) year += 1
-  const date = inYear(item.date, year)
+  const day = yearlyDay(item)
+  if (inYear(day, year) < from) year += 1
+  const date = inYear(day, year)
   return { ...item, date, endDate: item.endDate ? addDays(date, span) : null, firstDate: item.date }
 }
 
@@ -113,12 +123,15 @@ export function markDone(item, today, now = new Date()) {
   if (item.done || !item.date) return item
   if (item.yearly) {
     // Move past today, so a birthday handled late doesn't come straight back as overdue.
-    let next = nextYear(item.date)
-    while (next < today) next = nextYear(next)
+    const day = yearlyDay(item)
+    let year = Number(day.slice(0, 4)) + 1
+    while (inYear(day, year) < today) year += 1
+    const next = inYear(day, year)
     // An end date moves with it, keeping the same number of days.
     const endDate = item.endDate ? addDays(next, daysBetween(item.date, item.endDate)) : null
-    const { firstDate: _shown, ...saved } = item
-    return { ...saved, date: next, endDate, prevDate: item.date, prevEndDate: item.endDate ?? null, doneOn: today, updatedAt: now.toISOString() }
+    const { firstDate: _shown, leapDay: _was, ...saved } = item
+    const leap = day.endsWith('-02-29') && next.endsWith('-02-28') ? { leapDay: true } : {}
+    return { ...saved, ...leap, date: next, endDate, prevDate: item.date, prevEndDate: item.endDate ?? null, doneOn: today, updatedAt: now.toISOString() }
   }
   return { ...item, done: true, doneOn: today, updatedAt: now.toISOString() }
 }
@@ -127,7 +140,7 @@ export function markDone(item, today, now = new Date()) {
 export function undoDone(item, now = new Date()) {
   if (item.done) return { ...item, done: false, doneOn: null, updatedAt: now.toISOString() }
   if (item.yearly && item.prevDate)
-    return { ...item, date: item.prevDate, endDate: item.prevEndDate ?? null, prevDate: null, prevEndDate: null, doneOn: null, updatedAt: now.toISOString() }
+    return { ...item, ...(item.leapDay && !item.prevDate.endsWith('-02-28') ? { leapDay: false } : {}), date: item.prevDate, endDate: item.prevEndDate ?? null, prevDate: null, prevEndDate: null, doneOn: null, updatedAt: now.toISOString() }
   return item
 }
 
@@ -187,7 +200,7 @@ export function datesByDay(dates, from, to) {
   for (const d of dates) {
     if (d.done || !d.date) continue
     const span = d.endDate ? Math.min(daysBetween(d.date, d.endDate), MAX_SPAN_DAYS) : 0
-    const first = d.firstDate ?? d.date
+    const first = yearlyDay(d.firstDate ? { ...d, date: d.firstDate } : d)
     // Yearly: start from the last one before these days, however long ago the first was (a birth year).
     let year = Math.max(Number(first.slice(0, 4)), Number(from.slice(0, 4)) - 1)
     let key = d.yearly ? inYear(first, year) : first

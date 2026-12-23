@@ -950,6 +950,18 @@ export function NotePage({ l, note: n, narrow, openSubject, openTopic, openSourc
     }, 500)
     return () => clearTimeout(id)
   }, [draft, dirty, n.id])
+  // Step 195: leaving the note before that moment is up saves it too.
+  const unsaved = useRef(null)
+  useEffect(() => {
+    unsaved.current = dirty ? draft : null
+  })
+  useEffect(
+    () => () => {
+      const d = unsaved.current
+      if (d) actRef.current((x) => (x.notes.some((o) => o.id === n.id) ? saveNote(x, n.id, { ...d, topicId: d.topicId || null, sourceId: d.sourceId || null }, new Date()) : x))
+    },
+    [n.id],
+  )
 
   const change = (patch) => {
     setDraft((d) => ({ ...d, ...patch }))

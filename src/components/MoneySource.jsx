@@ -3,6 +3,7 @@
 
 import { useState } from 'react'
 import { hasSheetCopies } from '../lib/budget'
+import { daysBetween, todayKey } from '../lib/dates'
 import { sizeText } from '../lib/driveBackup'
 import { canKeepInApp, copiedText, copySummary } from '../lib/moneySource'
 import { ConfirmDialog, Modal } from './Modal'
@@ -10,10 +11,11 @@ import { SettingsGroup, SettingsRow } from './SettingsCard'
 
 const day = (iso) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
 
-export function MoneySourceGroup({ budget, paychecks, settings, sheets, onUpdateSettings, backup, onClearOld }) {
+export function MoneySourceGroup({ budget, paychecks, settings, sheets, onUpdateSettings, backup, onClearOld, onBeforeCopy }) {
   const [copying, setCopying] = useState(false)
   const [switching, setSwitching] = useState(false) // the "Switch off the spreadsheet?" panel
   const [clearing, setClearing] = useState(false)
+  const [again, setAgain] = useState(false) // Step 195: "Copy again" asks first
   const off = settings.moneySource === 'app' && Boolean(settings.sheetOffAt)
   const [result, setResult] = useState(null) // { problems, error } after Copy
   const [showing, setShowing] = useState(false) // "What's in the app"
@@ -97,7 +99,7 @@ export function MoneySourceGroup({ budget, paychecks, settings, sheets, onUpdate
         testId="money-copy"
         note={sheets.linked ? <span className="setting-when">{copiedText(budget.copiedAt)}</span> : 'A one-time copy of transactions, accounts, goals and reports. Link the spreadsheet on Budget first.'}
         control={
-          <button type="button" className="button button-ghost button-small" onClick={copy} disabled={!sheets.linked || copying}>
+          <button type="button" className="button button-ghost button-small" onClick={() => (source === 'app' && budget.copiedAt ? setAgain(true) : copy())} disabled={!sheets.linked || copying}>
             {copying ? 'Copying…' : budget.copiedAt ? 'Copy again' : 'Copy'}
           </button>
         }
@@ -163,6 +165,20 @@ export function MoneySourceGroup({ budget, paychecks, settings, sheets, onUpdate
             <p className="setting-note money-off-later">You can link it again later in Settings.</p>
           </div>
         </Modal>
+      )}
+      {again && (
+        <ConfirmDialog
+          title="Copy from your spreadsheet again?"
+          message="Your spreadsheet's numbers replace the ones in the app: account balances, debts, savings, goals and reports. Accounts and transactions you added in the app stay, and so do your check-ins. You can undo this in Backups."
+          confirmLabel="Copy again"
+          danger={false}
+          onCancel={() => setAgain(false)}
+          onConfirm={() => {
+            setAgain(false)
+            onBeforeCopy?.()
+            copy()
+          }}
+        />
       )}
       {clearing && (
         <ConfirmDialog
@@ -239,7 +255,8 @@ function SummaryList({ rows, problems }) {
  */
 export function DriveBackupRows({ settings, backup, onUpdateSettings, onRestore }) {
   const [picking, setPicking] = useState(null) // null, or { loading, files, error }
-  const last = settings.driveBackupAt ? `Last: ${day(settings.driveBackupAt)}${settings.driveBackupSize != null ? ` · ${sizeText(settings.driveBackupSize)}` : ''}` : 'No backup in Drive yet'
+  const ago = settings.driveBackupAt ? daysBetween(todayKey(new Date(settings.driveBackupAt)), todayKey()) : 0
+  const last = settings.driveBackupAt ? `Last: ${day(settings.driveBackupAt)}${ago > 0 ? ` (${ago} ${ago === 1 ? 'day' : 'days'} ago)` : ''}${settings.driveBackupSize != null ? ` · ${sizeText(settings.driveBackupSize)}` : ''}` : 'No backup in Drive yet'
   const open = async () => {
     setPicking({ loading: true, files: [], error: '' })
     try {
@@ -264,7 +281,7 @@ export function DriveBackupRows({ settings, backup, onUpdateSettings, onRestore 
         testId="drive-backup"
         note={
           <>
-            Monthly into “Premium Planner Backups” in your Drive while money is kept in the app; the last 12 are kept.{' '}
+            Monthly into “Premium Planner Backups” in your Drive when you open the app; the last 12 are kept.{' '}
             <span className="setting-when" data-testid="drive-backup-last">
               {last}
             </span>

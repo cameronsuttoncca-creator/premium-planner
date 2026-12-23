@@ -558,6 +558,9 @@ export function StopForm({ stop, tripNames, onSave, onDelete, onClose }) {
         <label className="field">
           <span className="field-label">Trip name</span>
           <input type="text" value={f.trip} onChange={set("trip")} list="log-trip-names" maxLength={200} placeholder="e.g. Mountain Weekend" autoFocus={wideScreen() && !stop?.trip} />
+          {editing && f.trip.trim() && f.trip.trim() !== stop.trip && !tripNames.some((n) => n.toLowerCase() === f.trip.trim().toLowerCase()) && (
+            <span className="field-hint">Renames the whole trip, with its other stops and experiences.</span>
+          )}
           <datalist id="log-trip-names">
             {tripNames.map((n) => (
               <option key={n} value={n} />

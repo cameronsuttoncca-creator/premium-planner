@@ -1,5 +1,5 @@
 // Step 106 (design BK1): backup files in Google Drive. "Back up now" asks Google for the
-// "files this app creates" permission the first time; after that, while money is kept in the app,
+// "files this app creates" permission the first time; after that
 // a backup is saved by itself once a month when the app opens (only if that permission is already
 // there — it never opens a sign-in window by itself).
 
@@ -70,11 +70,11 @@ export function useDriveBackup(data, google, onUpdateSettings) {
   /** One backup's data, checked and cleaned like a backup file. */
   const read = useCallback(async (id) => parseBackupText(await readBackup(await token(true), id)), [token])
 
-  // Once a month, by itself, while money is kept in the app.
+  // Once a month, by itself (Step 195: wherever money comes from; the rest of the planner matters too).
   const auth = google?.auth
   useEffect(() => {
     const s = data.settings
-    if (tried.current || s.moneySource !== 'app' || !backupDue(s)) return
+    if (tried.current || !backupDue(s)) return
     const t = google?.getToken(FILE_SCOPE)
     if (!t) return
     tried.current = true
