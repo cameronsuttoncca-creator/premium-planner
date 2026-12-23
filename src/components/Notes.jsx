@@ -269,9 +269,11 @@ export function NotesView({ notes, now, taskIds, initialId, actions, focusTitle:
               : `${notes.length} ${notes.length === 1 ? 'note' : 'notes'}${pinnedCount ? ` · ${pinnedCount} pinned` : ''}`}
           </p>
         </div>
-        <button type="button" className="button button-primary" onClick={newNote}>
-          <PlusIcon size={15} /> New note
-        </button>
+        {!narrow && (
+          <button type="button" className="button button-primary" onClick={newNote}>
+            <PlusIcon size={15} /> New note
+          </button>
+        )}
       </header>
       {narrow ? (selected ? page : list) : (
         <div className="notes-layout nt-desk">

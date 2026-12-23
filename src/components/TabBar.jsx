@@ -1,50 +1,79 @@
-// Phone only: the bar of tabs along the bottom of the screen, and the slim bar at the top.
+// Phone only: the header at the top, the row of page buttons under it, and the bar along the bottom.
 // (On a computer these are hidden and the sidebar is used instead.)
+//
+// Step 206 (design A, "center + button"): Home · Wealth · + · Planner · Life. A section opens straight on
+// its first page, and the other pages of that section are one tap away in the row under the title. The
+// pages, their order and their names come from nav.js, so the phone and the computer always match.
 
-import { CloseIcon, DollarIcon, HeartIcon, HomeIcon, PlusIcon, SearchIcon, SunIcon } from './Icons'
-import { hubOf, HUB_TITLES } from '../lib/phoneHubs'
+import { useEffect, useRef } from 'react'
+import { CloseIcon, DollarIcon, GearIcon, HeartIcon, HomeIcon, PlusIcon, SearchIcon, SunIcon } from './Icons'
+import { NAV, navItemOf, sectionOf } from './nav'
+import { greetingFor } from '../lib/dates'
 
-// Step 92 (design NV1), Step 153 (design D186): Home · Wealth · Planner · Life.
-// Each section tab opens its hub; tapping it again while on one of its pages goes back to the hub.
-// Search is the magnifying glass in the top bar.
 const TABS = [
   { id: 'home', label: 'Home', Icon: HomeIcon },
-  { id: 'hub:money', label: 'Wealth', Icon: DollarIcon, hub: 'money' },
-  { id: 'hub:planner', label: 'Planner', Icon: SunIcon, hub: 'planner' },
-  { id: 'hub:life', label: 'Life', Icon: HeartIcon, hub: 'life' },
+  { id: 'wealth', label: 'Wealth', Icon: DollarIcon },
+  { id: 'planner', label: 'Planner', Icon: SunIcon },
+  { id: 'life', label: 'Life', Icon: HeartIcon },
 ]
+const group = (id) => NAV.find((g) => g.id === id)
 
-export function TabBar({ view, counts, searching, onSelect }) {
-  const section = hubOf(view)
+/** The page a tab opens: Home, or the first page of its section. */
+const firstPage = (id) => group(id)?.items[0].id ?? 'home'
+
+export function TabBar({ view, counts, searching, onSelect, onNew, newOpen = false }) {
+  const section = searching ? null : sectionOf(view)
+  const tab = (item) => {
+    const { id, label, Icon } = item
+    const active = section === id
+    const badge = id === 'planner' ? counts.today : 0
+    return (
+      <button key={id} type="button" className={`tab ${active ? 'is-active' : ''}`} onClick={() => onSelect(firstPage(id))} aria-current={active ? 'page' : undefined}>
+        <span className="tab-icon">
+          <Icon size={22} />
+          {badge > 0 && <span className="tab-badge">{badge}</span>}
+        </span>
+        <span className="tab-label">{label}</span>
+      </button>
+    )
+  }
   return (
     <nav className="tab-bar" aria-label="Tabs">
-      {TABS.map((tab) => {
-        const { id, label, Icon } = tab
-        const active = !searching && (tab.hub ? section === tab.hub : view === id)
-        const badge = tab.hub === 'planner' ? counts.today : 0
-        return (
-          <button
-            key={id}
-            type="button"
-            className={`tab ${active ? 'is-active' : ''}`}
-            onClick={() => onSelect(id)}
-            aria-current={active ? 'page' : undefined}
-          >
-            <span className="tab-icon">
-              <Icon size={22} />
-              {badge > 0 && <span className="tab-badge">{badge}</span>}
-            </span>
-            <span className="tab-label">{label}</span>
-          </button>
-        )
-      })}
+      {TABS.slice(0, 2).map(tab)}
+      <button type="button" className="tab-add" onClick={onNew} aria-label="Add new" aria-haspopup="menu" aria-expanded={newOpen}>
+        <PlusIcon size={26} />
+      </button>
+      {TABS.slice(2).map(tab)}
     </nav>
   )
 }
 
-// The magnifying glass turns the bar into a search box; results show on the page as you type.
+/** The pages of the section you're in, as a row that slides sideways. Nothing on Home, Search and Settings. */
+export function PageChips({ view, onSelect }) {
+  const row = useRef(null)
+  const items = group(sectionOf(view))?.items
+  const current = navItemOf(view)?.id
+  // The open page's button is always in sight.
+  useEffect(() => {
+    const el = row.current
+    const on = el?.querySelector('.is-active')
+    if (on) el.scrollLeft = on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2
+  }, [current])
+  if (!items) return null
+  return (
+    <nav className="page-chips" aria-label={`${group(sectionOf(view)).title} pages`} ref={row}>
+      {items.map((i) => (
+        <button key={i.id} type="button" className={`page-chip ${current === i.id ? 'is-active' : ''}`} onClick={() => onSelect(i.id)} aria-current={current === i.id ? 'page' : undefined}>
+          {i.short ?? i.label}
+        </button>
+      ))}
+    </nav>
+  )
+}
+
+// The magnifying glass turns the header into a search box; results show on the page as you type.
 // Cancel closes it and goes back to the page you were on.
-export function TopBar({ view, searching, query, onQueryChange, onCancel, onNew, onBack, onSearch, alert = null }) {
+export function TopBar({ view, name, now, searching, query, onQueryChange, onCancel, onSearch, onSettings, alert = null }) {
   if (searching)
     return (
       <header className="top-bar is-searching">
@@ -79,38 +108,24 @@ export function TopBar({ view, searching, query, onQueryChange, onCancel, onNew,
         </button>
       </header>
     )
-  // Home shows the app's name; a hub shows its title; a page shows "‹ Money" to go back to its hub.
-  const section = hubOf(view)
-  const onHub = view?.startsWith('hub:')
+  const section = sectionOf(view)
   return (
     <header className="top-bar">
-      {onHub ? (
-        <h2 className="top-title">{HUB_TITLES[section]}</h2>
-      ) : section ? (
-        <button type="button" className="top-back" onClick={() => onBack(`hub:${section}`)} aria-label={`Back to ${HUB_TITLES[section]}`}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-            <path d="M15 6l-6 6 6 6" />
-          </svg>
-          {HUB_TITLES[section]}
-        </button>
+      {section === 'home' ? (
+        <h1 className="top-title">
+          {greetingFor(now)}
+          {name ? `, ${name}` : ''}
+        </h1>
       ) : (
-        <span className="top-brand">
-          <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true">
-            <path d="M16 3l11 13-11 13L5 16z" fill="var(--accent)" />
-            <path d="M16 9l6 7-6 7-6-7z" fill="var(--bg)" opacity="0.55" />
-          </svg>
-          Premium Planner
-        </span>
+        <p className="top-title">{section === 'settings' ? 'Settings' : (group(section)?.title ?? 'Search')}</p>
       )}
       {alert}
-      {onSearch && (
-        <button type="button" className="icon-button top-search" onClick={onSearch} aria-label="Search">
-          <SearchIcon size={20} />
-        </button>
-      )}
-      {onNew && (
-        <button type="button" className="icon-button top-new" onClick={onNew} aria-label="Add new" aria-haspopup="menu">
-          <PlusIcon size={20} />
+      <button type="button" className="icon-button top-search" onClick={onSearch} aria-label="Search">
+        <SearchIcon size={21} />
+      </button>
+      {section === 'home' && (
+        <button type="button" className="icon-button top-settings" onClick={onSettings} aria-label="Settings">
+          <GearIcon size={21} />
         </button>
       )}
     </header>

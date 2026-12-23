@@ -380,7 +380,7 @@ function AgendaRow({ item, today, onEdit, onDone }) {
       <span className={`dates-block ${block}`} aria-hidden="true">
         <span className="dates-block-wd">{fmt(item.date, { weekday: 'short' })}</span>
         <span className="dates-block-day">{Number(item.date.slice(8, 10))}</span>
-        {item.endDate && <span className="dates-block-to">to {item.endDate.slice(0, 7) === item.date.slice(0, 7) ? Number(item.endDate.slice(8, 10)) : shortDate(item.endDate, today)}</span>}
+        {item.endDate && <span className="dates-block-to">to {item.endDate.slice(0, 7) === item.date.slice(0, 7) ? Number(item.endDate.slice(8, 10)) : fromDateKey(item.endDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>}
       </span>
       <span className="dates-agenda-main">
         <span className="dates-agenda-title">

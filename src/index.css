@@ -3485,9 +3485,6 @@ button.bill-name:hover {
   margin-left: auto;
   color: var(--gold, #d4b06a);
 }
-.top-bar .top-sync + .top-new {
-  margin-left: 0;
-}
 .top-sync-dot {
   position: absolute;
   top: 9px;
@@ -4890,14 +4887,6 @@ input.habit-amount {
     padding: env(safe-area-inset-top, 0px) 8px 0 16px;
     background: var(--sidebar);
     border-bottom: 1px solid var(--border);
-  }
-
-  .top-brand {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    font-weight: 650;
-    font-size: 15px;
   }
 
   .top-search {
@@ -8171,8 +8160,7 @@ input.habit-amount {
 /* The sidebar (and the phone's "More" menu), the phone's top bar and tab bar stay navy:
    inside them the colours switch back to light-on-navy, with gold for the page you're on. */
 :root[data-look='wealth'] .sidebar,
-:root[data-look='wealth'] .tab-bar,
-:root[data-look='wealth'] .top-bar {
+:root[data-look='wealth'] .tab-bar {
   --surface: #1d2c4d;
   --surface-2: #22345a;
   --surface-hover: #22345a;
@@ -19271,12 +19259,6 @@ span.of-card-title {
 }
 
 @media (max-width: 760px) {
-  .top-bar .top-new {
-    width: 44px;
-    height: 44px;
-    margin-left: auto;
-    margin-right: -10px;
-  }
 
   .new-menu {
     right: 0;
@@ -21191,9 +21173,6 @@ span.of-card-title {
    a navy summary card, then one row per page with its key number.
    ============================================================ */
 @media (max-width: 760px) {
-  .top-bar .top-new {
-    margin-right: 0;
-  }
 
   .top-title {
     margin: 0;
@@ -21203,219 +21182,6 @@ span.of-card-title {
     letter-spacing: 0.01em;
   }
 
-  .top-back {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    min-height: 44px;
-    margin-left: -8px;
-    padding: 0 10px 0 4px;
-    border: 0;
-    border-radius: 10px;
-    background: none;
-    color: var(--text);
-    font: inherit;
-    font-size: 15px;
-    font-weight: 600;
-  }
-
-  .top-back svg {
-    color: var(--accent);
-  }
-
-  .hub {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    padding-bottom: 8px;
-  }
-
-  .hub-summary {
-    padding: 16px 18px 15px;
-    border-radius: 16px;
-    background: var(--band);
-    color: #f3ecdc;
-    box-shadow: 0 6px 18px rgba(20, 33, 61, 0.18);
-  }
-
-  .hub-eyebrow {
-    margin: 0 0 4px;
-    color: var(--gold, var(--accent));
-    font-size: max(11.5px, var(--min-text));
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-  }
-
-  .hub-big {
-    display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin: 0;
-  }
-
-  .hub-big strong {
-    font-size: 32px;
-    line-height: 1.05;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .hub-big > span {
-    color: #c9cfdb;
-    font-size: max(14px, var(--min-text));
-  }
-
-  .hub-summary.tone-danger .hub-big strong {
-    color: #ff9a9a;
-  }
-
-  .hub-badge {
-    margin-left: auto;
-    padding: 2px 9px;
-    border-radius: 999px;
-    background: rgba(255, 120, 120, 0.18);
-    color: #ffb4b4 !important;
-    font-size: max(12.5px, var(--min-text)) !important;
-    font-weight: 700;
-  }
-
-  .hub-bar {
-    display: block;
-    height: 6px;
-    margin: 12px 0 8px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.14);
-    overflow: hidden;
-  }
-
-  .hub-bar > span {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    background: var(--gold, var(--accent));
-  }
-
-  .hub-line {
-    margin: 4px 0 0;
-    color: #c9cfdb;
-    font-size: max(13px, var(--min-text));
-  }
-
-  .hub-heading {
-    margin: 4px 4px -4px;
-    color: var(--text-muted);
-    font-size: max(12px, var(--min-text));
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
-
-  .hub-list {
-    margin: 0;
-    padding: 0 14px;
-    list-style: none;
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    background: var(--surface);
-  }
-
-  .hub-list > li + li {
-    border-top: 1px solid var(--border);
-  }
-
-  .hub-row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    min-height: 64px;
-    padding: 10px 0;
-    border: 0;
-    background: none;
-    color: var(--text);
-    font: inherit;
-    text-align: left;
-  }
-
-  .hub-row:active {
-    opacity: 0.7;
-  }
-
-  .hub-icon {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 40px;
-    height: 40px;
-    border-radius: 11px;
-    background: var(--surface-2);
-    color: var(--accent);
-  }
-
-  .hub-row.is-project .diamond {
-    width: 11px;
-    height: 11px;
-    background: var(--project);
-    transform: rotate(45deg);
-    border-radius: 2px;
-  }
-
-  .hub-row.is-add .hub-label {
-    color: var(--accent);
-  }
-
-  .hub-text {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-width: 0;
-  }
-
-  .hub-label {
-    font-size: 16px;
-    font-weight: 650;
-  }
-
-  .hub-sub {
-    overflow: hidden;
-    color: var(--text-muted);
-    font-size: max(13.5px, var(--min-text));
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .hub-value {
-    display: flex;
-    flex: none;
-    flex-direction: column;
-    align-items: flex-end;
-    max-width: 42%;
-  }
-
-  .hub-num {
-    font-size: 16px;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-
-  .hub-num-sub {
-    color: var(--text-muted);
-    font-size: max(12.5px, var(--min-text));
-    white-space: nowrap;
-  }
-
-  .hub-num.tone-danger,
-  .hub-num-sub.tone-danger {
-    color: var(--danger);
-  }
-
-  .hub-chevron {
-    flex: none;
-    color: var(--text-faint);
-  }
 }
 
 /* ---- Step 92: the phone page pattern (Health, Paychecks, Books for now) ----
@@ -22565,22 +22331,9 @@ summary:active {
   border-radius: 0 0 32px 32px;
 }
 
-.app:has(.phone-home) .top-bar {
-  position: relative;
-  z-index: 2;
-  border-bottom: 0;
-  box-shadow: 0 1px 0 0 var(--sidebar); /* covers the hairline seam at 85% size */
-}
-
-/* In Dark navy the page is almost as dark as the band, so the band gets a soft edge. */
 :root:not([data-look='wealth']) .ph-band {
   background: var(--surface-2, var(--sidebar));
   box-shadow: 0 1px 0 var(--border);
-}
-
-:root:not([data-look='wealth']) .app:has(.phone-home) .top-bar {
-  background: var(--surface-2, var(--sidebar));
-  box-shadow: 0 1px 0 0 var(--surface-2, var(--sidebar));
 }
 
 .ph-date {
@@ -22599,12 +22352,6 @@ summary:active {
   font-size: 1.6rem;
   line-height: 1.2;
   color: #f3ecdc;
-}
-
-.ph-line {
-  margin: 0;
-  font-size: max(0.85rem, var(--min-text));
-  color: #b8c0d0;
 }
 
 .ph-stats {
@@ -22637,148 +22384,6 @@ summary:active {
   color: var(--text-muted);
 }
 
-.ph-sec {
-  margin-top: 16px;
-}
-
-.ph-sec-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  margin-bottom: 2px;
-}
-
-.ph-sec-head h2 {
-  margin: 0;
-  font-family: inherit;
-  font-size: max(0.68rem, var(--min-text));
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--gold-text, var(--accent));
-}
-
-.ph-sec-link {
-  padding: 4px 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-size: max(0.8rem, var(--min-text));
-  color: var(--text-faint, var(--text-muted));
-  cursor: pointer;
-}
-
-.ph-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ph-list > li + li {
-  border-top: 1px solid var(--border);
-}
-
-.ph-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 44px;
-  padding: 8px 0;
-}
-
-.ph-row-link {
-  border: 0;
-  background: none;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.ph-row .ld-check {
-  width: 20px;
-  height: 20px;
-  border-radius: 6px;
-}
-
-.ph-row-label {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-weight: 550;
-  color: var(--text);
-  text-align: left;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.ph-row-value {
-  flex-shrink: 0;
-  font-size: max(0.82rem, var(--min-text));
-  color: var(--text-muted);
-}
-
-.ph-more {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-size: max(0.85rem, var(--min-text));
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-.ph-empty {
-  margin: 6px 0;
-  font-size: max(0.88rem, var(--min-text));
-  color: var(--text-muted);
-}
-
-.ph-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding-top: 6px;
-}
-
-.ph-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 6px 12px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
-  font: inherit;
-  font-size: max(0.85rem, var(--min-text));
-  font-weight: 600;
-  color: var(--text);
-  cursor: pointer;
-}
-
-.ph-chip-count {
-  font-weight: 500;
-  color: var(--text-muted);
-}
-
-.ph-chip.is-met {
-  background: color-mix(in srgb, var(--success, #2f6b4f) 14%, var(--surface));
-  border-color: color-mix(in srgb, var(--success, #2f6b4f) 28%, var(--surface));
-  color: var(--success, #2f6b4f);
-  cursor: default;
-}
-
-.ph-chip.is-more {
-  color: var(--text-muted);
-}
-
 .ph-alert {
   display: flex;
   align-items: center;
@@ -22794,20 +22399,6 @@ summary:active {
   font-weight: 600;
   color: var(--danger, #b4232f);
   text-align: left;
-  cursor: pointer;
-}
-
-.ph-edit {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin: 18px 0 0;
-  padding: 6px 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-size: max(0.82rem, var(--min-text));
-  color: var(--text-muted);
   cursor: pointer;
 }
 
@@ -23853,9 +23444,6 @@ summary:active {
   color: var(--gold);
   font-weight: 700;
 }
-.hub-num-sub.tone-gold {
-  color: var(--gold-text);
-}
 
 @media (max-width: 760px) {
   .tx-page-head h1 {
@@ -24068,11 +23656,6 @@ summary:active {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
-}
-.ph-row-link.is-gold .ph-row-label,
-.ph-row-link.is-gold .ph-row-value {
-  color: var(--gold-text);
-  font-weight: 600;
 }
 
 /* ---------- Step 104: goals, debt, investments and the card rotation kept in the app ---------- */
@@ -26837,8 +26420,7 @@ button.rp-check-foot {
     color: var(--text);
   }
 
-  .top-bar .top-sync + .top-search,
-  .top-bar .top-search + .top-new {
+  .top-bar .top-sync + .top-search {
     margin-left: 0;
   }
 }
@@ -30295,19 +29877,6 @@ label.check:hover {
   padding: 0;
   list-style: none;
 }
-.hub-heading-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-}
-.hub-heading-link {
-  margin-right: 4px;
-  padding: 0;
-  border: 0;
-  color: var(--gold-text, var(--accent));
-  font-size: max(13px, var(--min-text));
-  font-weight: 600;
-}
 .pj-phone {
   margin: 0 0 14px;
   padding: 0 16px;
@@ -30450,17 +30019,15 @@ label.check:hover {
 
   /* 1. Small things that look right small: an invisible area around them takes the tap. */
   :where(
-    .check, .ld-check, .icon-button, .ph-sec-link, .ph-more, .ph-edit, .ph-chip, .hub-heading-link, .phone-group-link,
-    .pj-back, .hb-name, .hb-plus, .hb-sq, .bill-name, .phone-big-link, .phone-gold-pill, .swatch,
-    .top-back, .pay-month button, .books-empty button, .bl-tick, .sc-back, .phone-back-link,
+    .check, .ld-check, .icon-button, .phone-group-link,
+    .pj-back, .hb-name, .hb-plus, .hb-sq, .bill-name, .phone-big-link, .phone-gold-pill, .swatch, .pay-month button, .books-empty button, .bl-tick, .sc-back, .phone-back-link,
     .of-ph-money, .link-button, .txf-add-note, .txf-delete, .search-clear
   ) {
     position: relative;
   }
   :is(
-    .check, .ld-check, .icon-button, .ph-sec-link, .ph-more, .ph-edit, .ph-chip, .hub-heading-link, .phone-group-link,
-    .pj-back, .hb-plus, .bill-name, .phone-big-link, .phone-gold-pill,
-    .top-back, .pay-month button, .books-empty button, .bl-tick, .sc-back, .phone-back-link,
+    .check, .ld-check, .icon-button, .phone-group-link,
+    .pj-back, .hb-plus, .bill-name, .phone-big-link, .phone-gold-pill, .pay-month button, .books-empty button, .bl-tick, .sc-back, .phone-back-link,
     .of-ph-money, .link-button, .txf-add-note, .txf-delete, .search-clear
   )::after {
     content: '';
@@ -30503,8 +30070,7 @@ label.check:hover {
   .yr-seg button,
   .yr-year select,
   .phone-gold-pill,
-  .hb-plus,
-  .ph-chip {
+  .hb-plus {
     min-height: var(--tap-box);
   }
   .txf-quick > button,
@@ -30544,7 +30110,6 @@ label.check:hover {
   }
 
   /* 3. Rows: the whole height takes the tap, not just the words. */
-  .ph-row,
   .fc-check,
   .fc-side > summary {
     min-height: var(--tap);
@@ -30562,13 +30127,6 @@ label.check:hover {
   .month-cell .month-chip,
   .month-cell .date-marker.is-chip {
     pointer-events: none;
-  }
-  .ph-row {
-    padding-block: 2px;
-  }
-  .ph-row button.ph-row-label {
-    align-self: stretch;
-    min-height: calc(var(--tap) - 4px);
   }
   .plan-card {
     align-items: center;

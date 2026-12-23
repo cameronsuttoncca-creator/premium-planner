@@ -3,13 +3,14 @@
 // then a short list, with the rest one tap away in a bottom panel. The computer pages don't use this.
 
 import { useState } from 'react'
-import { formatDueLabel, formatLongDate, fromDateKey } from '../lib/dates'
+import { formatDueLabel, fromDateKey } from '../lib/dates'
 import { formatDuration, formatTime } from '../lib/time'
 import { daysLeft } from '../lib/upcoming'
 import { getPriority } from '../lib/constants'
 import { TaskItem } from './TaskItem'
 import { Modal } from './Modal'
-import { GroupTitle, PhoneRow, Rows } from './MoneyPhone'
+import { GroupTitle, PhoneCard, PhoneRow, Rows } from './MoneyPhone'
+import { PhoneHabits, PhoneRoutines } from './TodayHabits'
 import { Countdown } from './ImportantDates'
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
@@ -29,55 +30,39 @@ function TaskRows({ tasks, label, testId, today, itemProps, showDate = false, as
 
 // ---------- TD1: Today ----------
 
-export function PhoneToday({ groups, rows, reminders, time, today, now, onOpenDates, itemProps }) {
+export function PhoneToday({ groups, rows, reminders, time, today, toolbar, habits, routines, onOpenDates, onOpenHabits, onLogHabit, onToggleStep, itemProps }) {
   const [sheet, setSheet] = useState(null) // 'dates' | 'waiting'
   const { overdue, dueToday, waiting, doneToday } = groups
   const remaining = overdue.length + dueToday.length
-  const total = remaining + doneToday.length
-  const pct = total ? Math.round((doneToday.length / total) * 100) : 0
-  const next = dueToday.filter((t) => t.time).sort((a, b) => a.time.localeCompare(b.time))[0]
   const late = rows.filter((r) => r.group === 'overdue')
   const todays = rows.filter((r) => r.group !== 'overdue')
   const facts = [
-    `${doneToday.length} done`,
+    remaining ? `${remaining} left` : doneToday.length ? 'All done' : 'Nothing due',
+    doneToday.length > 0 && `${doneToday.length} done`,
     time.planned > 0 && `${formatDuration(time.planned)} planned`,
-    overdue.length > 0 && `${overdue.length} late`,
   ].filter(Boolean)
 
   return (
     <>
-      <section className="phone-summary" data-testid="today-phone-summary" aria-label="Today so far">
-        <div className="phone-summary-top">
-          <div>
-            <span className="phone-eyebrow">{formatLongDate(now)}</span>
-            <p className="phone-big">{remaining === 0 ? (total === 0 ? 'Nothing due' : 'All done') : `${remaining} left`}</p>
-            <p className="phone-summary-line">{facts.join(' · ')}</p>
-            {next && (
-              <p className="phone-summary-line phone-next" data-testid="today-phone-next">
-                Next: <b>{formatTime(next.time)}</b> {next.title}
-              </p>
-            )}
-          </div>
-        </div>
-        {total > 0 && (
-          <div className="phone-meter is-good" role="img" aria-label={`${pct}% of today's tasks done`}>
-            <i style={{ width: `${pct}%` }} />
-          </div>
-        )}
-      </section>
+      <div className="phone-line">
+        <p data-testid="today-phone-summary">{facts.join(' · ')}</p>
+        {toolbar}
+      </div>
+      <PhoneHabits habits={habits} today={today} onLogHabit={onLogHabit} onOpenHabits={onOpenHabits} />
 
       {late.length > 0 && (
-        <>
-          <GroupTitle>Late · {late.length}</GroupTitle>
+        <PhoneCard title={`Late · ${late.length}`} className="has-tasks">
           <TaskRows tasks={late} label="Late" testId="today-phone-late" today={today} showDate itemProps={itemProps} />
-        </>
+        </PhoneCard>
       )}
-      <GroupTitle>Today · {todays.length}</GroupTitle>
-      {todays.length === 0 ? (
-        <p className="phone-note">No tasks due today. Tap ＋ to add one.</p>
-      ) : (
-        <TaskRows tasks={todays} label="Today" testId="today-list" today={today} itemProps={itemProps} />
-      )}
+      <PhoneCard title={`Today · ${dueToday.length}`} className="has-tasks">
+        {todays.length === 0 ? (
+          <p className="phone-empty">No tasks due today. Tap ＋ to add one.</p>
+        ) : (
+          <TaskRows tasks={todays} label="Today" testId="today-list" today={today} itemProps={itemProps} />
+        )}
+      </PhoneCard>
+      <PhoneRoutines routines={routines} today={today} onToggleStep={onToggleStep} onOpenHabits={onOpenHabits} />
 
       {(reminders.length > 0 || waiting.length > 0) && (
         <Rows label="Also today" testId="today-phone-rows">

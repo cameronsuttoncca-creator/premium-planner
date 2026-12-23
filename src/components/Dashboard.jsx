@@ -8,7 +8,7 @@ import { useState } from 'react'
 import { fromDateKey, todayKey } from '../lib/dates'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { WealthOverview } from './WealthOverview'
-import { PhoneFinDash } from './MoneyPhone'
+import { PhoneOverview } from './MoneyPhone'
 
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
@@ -64,7 +64,7 @@ export function CompletionChart({ days, today }) {
   )
 }
 
-export function DashboardView({ bills: billList = [], paychecks = null, budget, now, onNavigate, onAddTransaction }) {
+export function DashboardView({ bills: billList = [], paychecks = null, budget, now, onNavigate, onAddTransaction, onPayBill }) {
   const today = todayKey(now)
   const narrow = useNarrowScreen()
 
@@ -82,16 +82,13 @@ export function DashboardView({ bills: billList = [], paychecks = null, budget, 
     )
   }
 
-  // Step 93 (design FD1): the phone's snapshot. This month's money first, then one row each for
-  // Bills, Budget, Net worth and the next payday, and two lines from your spreadsheet's insights.
+  // Step 206 (design A): net worth, this month in two rows, then what's due, with late bills to pay.
   return (
-    <div className="view dashboard findash-phone">
+    <div className="view dashboard phone-overview">
       <header className="view-header">
-        <div>
-          <h1>Wealth overview</h1>
-        </div>
+        <h1>Wealth overview</h1>
       </header>
-      <PhoneFinDash budget={budget} bills={billList} paychecks={paychecks} today={today} onNavigate={onNavigate} />
+      <PhoneOverview budget={budget} bills={billList} paychecks={paychecks} today={today} onNavigate={onNavigate} onPayBill={onPayBill} />
     </div>
   )
 }

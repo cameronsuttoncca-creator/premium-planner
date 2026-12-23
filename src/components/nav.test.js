@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { GROUPS } from './navGroups'
 import { NAV, navCount, navItemOf, pageTabs, sectionOf } from './nav'
 
 // Every view id the app can show on a computer, with where it sits in the sidebar: [entry id, group id, has tabs].
@@ -14,7 +13,6 @@ const VIEWS = {
   savings: ['networth', 'wealth', true],
   debt: ['networth', 'wealth', true],
   investments: ['networth', 'wealth', true],
-  finance: ['networth', 'wealth', true],
   whichcard: ['whichcard', 'wealth', false],
   report: ['report', 'wealth', false],
   today: ['today', 'planner', true],
@@ -43,11 +41,9 @@ describe('the sidebar (Step 196, Meridian)', () => {
     ])
   })
 
-  it('holds every page of the phone hubs exactly once (as an entry, a tab or an "also"), except Home and Settings', () => {
-    const held = NAV.flatMap((g) => g.items.flatMap((i) => [...new Set([i.id, ...(i.tabs ?? []).map((t) => t.id), ...(i.also ?? [])])]))
+  it('holds every page exactly once, as an entry or a tab', () => {
+    const held = NAV.flatMap((g) => g.items.flatMap((i) => [...new Set([i.id, ...(i.tabs ?? []).map((t) => t.id)])]))
     expect(new Set(held).size).toBe(held.length)
-    const all = GROUPS.flatMap((g) => g.items.map((i) => i.id)).filter((id) => !['home', 'settings'].includes(id))
-    expect([...held].sort()).toEqual([...all].sort())
     expect([...held].sort()).toEqual(Object.keys(VIEWS).sort())
   })
 
@@ -60,7 +56,7 @@ describe('the sidebar (Step 196, Meridian)', () => {
     expect(sectionOf(view)).toBe(group)
     const tabs = pageTabs(view)
     expect(tabs.length > 1).toBe(tabbed)
-    if (tabbed && view !== 'finance') expect(tabs.map((t) => t.id)).toContain(view)
+    if (tabbed) expect(tabs.map((t) => t.id)).toContain(view)
   })
 
   it('names the tabs of the grouped pages', () => {
@@ -77,9 +73,6 @@ describe('the sidebar (Step 196, Meridian)', () => {
     expect(navItemOf('project:x').id).toBe('projects')
     expect(sectionOf('project:x')).toBe('planner')
     expect(pageTabs('project:x')).toEqual([])
-    expect(navItemOf('finance:debt').id).toBe('networth')
-    expect(sectionOf('finance:debt')).toBe('wealth')
-    expect(pageTabs('finance:debt').map((t) => t.id)).toEqual(['networth', 'savings', 'debt', 'investments'])
     expect(navItemOf('settings:data')).toBe(null)
     expect(sectionOf('settings:data')).toBe('settings')
     expect(pageTabs('settings:data')).toEqual([])
