@@ -74,7 +74,7 @@
   width: 100%;
   padding: 10px 12px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 4px;
   background: transparent;
   color: var(--text-muted);
   font: inherit;
@@ -251,7 +251,7 @@
   gap: 2px;
   padding: 3px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 4px;
   background: var(--surface-2);
 }
 
@@ -260,7 +260,7 @@
   align-items: center;
   min-height: 28px;
   padding: 0 12px;
-  border-radius: 7px;
+  border-radius: 3px;
   font-size: 13px;
   font-weight: 500;
   color: var(--text-muted);
@@ -365,7 +365,7 @@
   flex: none;
   width: 40px;
   height: 40px;
-  border-radius: 10px;
+  border-radius: 4px;
   background: var(--accent-soft);
   color: var(--accent-ink);
   font-size: 15px;
@@ -400,7 +400,7 @@
 
 .st-sub {
   margin-top: 12px;
-  border-radius: var(--r-m, 10px);
+  border-radius: var(--r-m, 4px);
   background: var(--bg);
 }
 
@@ -533,7 +533,7 @@
   gap: 4px;
   padding: 14px 16px;
   border: 1px dashed var(--border-strong);
-  border-radius: var(--r-m, 10px);
+  border-radius: var(--r-m, 4px);
   background: var(--surface);
   color: var(--text-muted);
   font: inherit;

@@ -1,31 +1,31 @@
 /* ==========================================================
    MERIDIAN (Step 196): the app's design system.
    Loaded after index.css. It sets the colours, type, radii and shadows every page draws from,
-   and lays out the computer's shell: one navy sidebar, a cool light page, electric blue for
+   and lays out the computer's shell: one dark slate sidebar, a soft grey page, a classic blue for
    the thing you can act on. "wealth" is the light look (the default); "navy" is the dark look.
    ========================================================== */
 
 :root,
 :root[data-look='wealth'] {
   /* Ground and surfaces */
-  --bg: #f2f4f7;
-  --sidebar: #0a1222;
-  --surface: #ffffff;
-  --surface-2: #f4f6f9;
-  --surface-hover: #edf0f5;
-  --border: #dfe3ea;
-  --border-strong: #c9cfd9;
+  --bg: #e9ecef;
+  --sidebar: #1f2a37;
+  --surface: #f8f9fa;
+  --surface-2: #eef0f3;
+  --surface-hover: #e4e7eb;
+  --border: #d0d5dc;
+  --border-strong: #b8bfc9;
 
   /* Ink */
-  --text: #0b1324;
-  --text-muted: #566074;
-  --text-faint: #6b7588;
+  --text: #1b2430;
+  --text-muted: #525d6b;
+  --text-faint: #687382;
 
-  /* Accent: electric blue */
-  --accent: #2747e6;
-  --accent-hover: #1c36bf;
-  --accent-soft: #e7ecfe;
-  --accent-ink: #1c36bf;
+  /* Accent: classic blue */
+  --accent: #1f5fa8;
+  --accent-hover: #174a85;
+  --accent-soft: #dde9f6;
+  --accent-ink: #174a85;
   --on-accent: #ffffff;
 
   /* Status */
@@ -36,7 +36,7 @@
   --warning-soft: #fbebd0;
   --success: #0b7a63;
   --success-soft: #ddf3ec;
-  --info: #2747e6;
+  --info: #1f5fa8;
   --waiting: #6a3fd9;
   --violet: #6a3fd9;
   --violet-soft: #ece6fc;
@@ -44,38 +44,38 @@
   --teal-soft: #ddf1f4;
 
   /* Split bars and chart series */
-  --cat-1: #2747e6;
+  --cat-1: #1f5fa8;
   --cat-2: #0c7c8c;
   --cat-3: #6a3fd9;
   --cat-4: #b5651d;
   --cat-other: #8a93a6;
   --series-income: #0b7a63;
-  --series-spending: #2747e6;
+  --series-spending: #1f5fa8;
 
   /* Names older rules use: "gold" is now the accent, "navy" is ink, the serif is the sans */
-  --gold: #2747e6;
-  --gold-text: #1c36bf;
-  --navy: #0b1324;
-  --line: #dfe3ea;
-  --muted: #566074;
-  --fill: #2747e6;
-  --band: #0a1222;
+  --gold: #1f5fa8;
+  --gold-text: #174a85;
+  --navy: #1b2430;
+  --line: #d0d5dc;
+  --muted: #525d6b;
+  --fill: #1f5fa8;
+  --band: #1f2a37;
 
   /* Sidebar */
-  --side-bg: #0a1222;
-  --side-raised: #131d33;
-  --side-line: #24304a;
-  --side-text: #c6cedd;
-  --side-muted: #93a0b8;
-  --side-on: #1b2a4e;
-  --side-accent: #8fa6ff;
+  --side-bg: #1f2a37;
+  --side-raised: #2a3646;
+  --side-line: #374457;
+  --side-text: #d3d9e2;
+  --side-muted: #9aa5b4;
+  --side-on: #31415a;
+  --side-accent: #9cc3ee;
 
   /* Shape */
-  --radius: 14px;
-  --radius-sm: 8px;
-  --r-s: 6px;
-  --r-m: 10px;
-  --r-l: 14px;
+  --radius: 4px;
+  --radius-sm: 3px;
+  --r-s: 2px;
+  --r-m: 3px;
+  --r-l: 4px;
   --shadow: 0 1px 2px rgba(11, 19, 36, 0.05), 0 12px 32px -12px rgba(11, 19, 36, 0.18);
   --shadow-card: 0 1px 2px rgba(11, 19, 36, 0.04);
 
@@ -88,22 +88,22 @@
 }
 
 :root[data-look='navy'] {
-  --bg: #090e1b;
-  --sidebar: #060a14;
-  --surface: #111a2e;
-  --surface-2: #162038;
-  --surface-hover: #1b2743;
-  --border: #212c47;
-  --border-strong: #33415f;
+  --bg: #141a22;
+  --sidebar: #0f141b;
+  --surface: #1c242f;
+  --surface-2: #232c39;
+  --surface-hover: #2a3442;
+  --border: #2f3a4a;
+  --border-strong: #435064;
 
-  --text: #e8ecf5;
-  --text-muted: #a5b0c6;
-  --text-faint: #8f9bb5;
+  --text: #e6eaf0;
+  --text-muted: #a7b1bf;
+  --text-faint: #8f9aa9;
 
-  --accent: #3f5df0;
-  --accent-hover: #5672f5;
-  --accent-soft: rgba(91, 124, 255, 0.16);
-  --accent-ink: #a3b5ff;
+  --accent: #3d7cc9;
+  --accent-hover: #5391da;
+  --accent-soft: rgba(83, 145, 218, 0.16);
+  --accent-ink: #9cc3ee;
   --on-accent: #ffffff;
 
   --danger: #ff8078;
@@ -113,36 +113,36 @@
   --warning-soft: rgba(240, 178, 74, 0.14);
   --success: #4fd0a5;
   --success-soft: rgba(79, 208, 165, 0.14);
-  --info: #8fa6ff;
+  --info: #8ab8ea;
   --waiting: #b79bff;
   --violet: #b79bff;
   --violet-soft: rgba(183, 155, 255, 0.16);
   --teal: #5cc8d6;
   --teal-soft: rgba(92, 200, 214, 0.14);
 
-  --cat-1: #8fa6ff;
+  --cat-1: #8ab8ea;
   --cat-2: #5cc8d6;
   --cat-3: #b79bff;
   --cat-4: #e0a070;
-  --cat-other: #6b7a9c;
+  --cat-other: #6f7c8e;
   --series-income: #4fd0a5;
-  --series-spending: #8fa6ff;
+  --series-spending: #8ab8ea;
 
-  --gold: #8fa6ff;
-  --gold-text: #a3b5ff;
-  --navy: #e8ecf5;
-  --line: #212c47;
-  --muted: #a5b0c6;
-  --fill: #8fa6ff;
-  --band: #162038;
+  --gold: #8ab8ea;
+  --gold-text: #9cc3ee;
+  --navy: #e6eaf0;
+  --line: #2f3a4a;
+  --muted: #a7b1bf;
+  --fill: #8ab8ea;
+  --band: #232c39;
 
-  --side-bg: #060a14;
-  --side-raised: #0f172a;
-  --side-line: #1c2640;
-  --side-text: #c6cedd;
-  --side-muted: #8f9bb5;
-  --side-on: #17223f;
-  --side-accent: #8fa6ff;
+  --side-bg: #0f141b;
+  --side-raised: #18202a;
+  --side-line: #263140;
+  --side-text: #d3d9e2;
+  --side-muted: #8f9aa9;
+  --side-on: #22303f;
+  --side-accent: #9cc3ee;
 
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 16px 40px -12px rgba(0, 0, 0, 0.6);
   --shadow-card: none;
@@ -241,7 +241,7 @@ th.is-num {
     flex: none;
     width: 26px;
     height: 26px;
-    border-radius: 7px;
+    border-radius: 3px;
     background: var(--accent);
     color: #fff;
   }
@@ -267,7 +267,7 @@ th.is-num {
     margin: 0;
     padding: 0 10px;
     border: 1px solid var(--side-line);
-    border-radius: 8px;
+    border-radius: 3px;
     background: var(--side-raised);
     color: var(--side-muted);
   }
@@ -302,7 +302,7 @@ th.is-num {
     margin: 0;
     padding: 0 12px;
     border: 0;
-    border-radius: 8px;
+    border-radius: 3px;
     background: var(--accent);
     color: #fff;
     font-size: 13px;
@@ -356,7 +356,7 @@ th.is-num {
     height: 32px;
     padding: 0 10px;
     border: 0;
-    border-radius: 7px;
+    border-radius: 3px;
     background: transparent;
     color: var(--side-text);
     font-size: 13.5px;
@@ -570,4 +570,22 @@ th.is-num {
     max-width: 1480px;
     margin-inline: auto;
   }
+}
+
+/* Dark panels on the phone (page headers, summaries, the bars): labels use the light blue that reads on slate. */
+.ph-band,
+.phone-summary,
+.pay-phone-summary,
+.top-bar,
+.tab-bar {
+  --gold: var(--side-accent);
+  --gold-text: var(--side-accent);
+  --accent-ink: var(--side-accent);
+}
+
+/* ...and a button on one of those panels is the light blue with dark text. */
+.ph-band,
+.phone-summary,
+.pay-phone-summary {
+  --on-accent: var(--side-bg);
 }

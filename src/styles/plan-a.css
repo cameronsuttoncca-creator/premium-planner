@@ -83,7 +83,7 @@
   height: 36px;
   padding: 0 14px;
   gap: 7px;
-  border-radius: 8px;
+  border-radius: 3px;
   font-size: 13.5px;
   font-weight: 550;
   letter-spacing: 0;
@@ -93,7 +93,7 @@
 .pa-page .button-small {
   height: 28px;
   padding: 0 10px;
-  border-radius: 7px;
+  border-radius: 3px;
   font-size: 12.5px;
 }
 
@@ -118,7 +118,7 @@
   margin: 0;
   padding: 0 30px 0 12px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: 3px;
   background-color: var(--surface);
   color: var(--text);
   font-size: 13.5px;
@@ -146,7 +146,7 @@
   gap: 2px;
   padding: 3px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 4px;
   background: var(--surface-hover);
 }
 
@@ -154,7 +154,7 @@
   height: 28px;
   padding: 0 12px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 3px;
   background: transparent;
   color: var(--text-muted);
   font-size: 13px;
@@ -185,7 +185,7 @@
   min-width: 0;
   padding: 20px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 4px;
   background: var(--surface);
   box-shadow: none;
 }
@@ -367,7 +367,7 @@
   width: 18px;
   height: 18px;
   border: 1.5px solid var(--border-strong);
-  border-radius: 6px;
+  border-radius: 3px;
   background: var(--surface);
   color: transparent;
 }
@@ -530,7 +530,7 @@
 
 .pa-page .task-actions > :first-child,
 .pa-page .task-actions > :first-child .icon-button {
-  border-radius: 8px 0 0 8px;
+  border-radius: 3px 0 0 3px;
 }
 
 .pa-page .task-row > .status-menu {
@@ -597,7 +597,7 @@
   height: 44px;
   padding: 0 16px;
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
+  border-radius: 4px;
   background: var(--surface);
   color: var(--text-muted);
   font: inherit;
@@ -770,7 +770,7 @@
   height: 18px;
   padding: 0;
   border: 1.5px solid var(--border-strong);
-  border-radius: 6px;
+  border-radius: 3px;
   background: var(--surface);
   cursor: pointer;
 }
@@ -875,7 +875,7 @@
   width: 18px;
   height: 18px;
   border: 1.5px dashed var(--danger);
-  border-radius: 6px;
+  border-radius: 3px;
 }
 
 .pa-late-body {
@@ -1035,7 +1035,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 4px;
   background: var(--surface);
 }
 
@@ -1077,7 +1077,7 @@
 .pa-chart .co-bar i {
   max-width: 34px;
   margin: 0 auto;
-  border-radius: 5px 5px 2px 2px;
+  border-radius: 3px 3px 2px 2px;
   background: var(--border-strong);
 }
 
@@ -1186,7 +1186,7 @@
   align-items: center;
   gap: 4px 10px;
   padding: 10px 14px;
-  border-radius: 10px;
+  border-radius: 4px;
   background: var(--accent-soft);
   color: var(--accent-ink);
   font-size: 13px;
@@ -1397,7 +1397,7 @@
   width: 140px;
   padding: 0 6px;
   border: 1px solid var(--border-strong);
-  border-radius: 7px;
+  border-radius: 3px;
   font-size: 12.5px;
 }
 
@@ -1773,7 +1773,7 @@
   min-width: 0;
   padding: 0 12px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: 3px;
   background: var(--surface);
   color: var(--text);
   font-size: 14px;
@@ -1872,14 +1872,14 @@
   height: 36px;
   padding: 0 3px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: 3px;
   background: var(--surface);
 }
 
 .pa-page .pa-stepper .icon-button {
   width: 28px;
   height: 28px;
-  border-radius: 6px;
+  border-radius: 3px;
   color: var(--text-muted);
 }
 
@@ -2024,7 +2024,7 @@
 /* A bill, payday or trip on a calendar day (read-only; opens the page it comes from) */
 .pa-extra {
   min-width: 0;
-  border-radius: 5px;
+  border-radius: 3px;
   background: var(--kind-soft);
   list-style: none;
 }
@@ -2204,7 +2204,7 @@
 /* The time grid (Week and Day) */
 .pa-cal .hours {
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 4px;
   background: var(--surface);
 }
 
@@ -2299,7 +2299,7 @@
   gap: 0;
   padding: 3px 7px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 3px;
   background: var(--accent-soft);
   color: var(--accent-ink);
   box-shadow: 0 0 0 1px var(--surface);
@@ -2378,7 +2378,7 @@
 .pa-cal .hour-ghost,
 .pa-cal .hour-slot-hover {
   border: 1px dashed var(--accent);
-  border-radius: 6px;
+  border-radius: 3px;
   background: var(--surface);
   color: var(--accent-ink);
   font-size: 11.5px;
@@ -2392,7 +2392,7 @@
 /* Small chips: a task on a month day or in the "Anytime" row */
 .pa-cal .month-chip {
   border: 0;
-  border-radius: 5px;
+  border-radius: 3px;
   background: var(--accent-soft);
   color: var(--accent-ink);
 }
@@ -2400,7 +2400,7 @@
 .pa-cal .month-chip button,
 .pa-cal .month-chip button:hover {
   border: 0;
-  border-radius: 5px;
+  border-radius: 3px;
   background: transparent;
   padding: 2px 6px;
   color: inherit;
@@ -2466,14 +2466,14 @@
 .pa-cal .date-marker,
 .pa-cal .date-marker.is-chip {
   border: 0;
-  border-radius: 5px;
+  border-radius: 3px;
   background: var(--teal-soft);
 }
 
 .pa-cal .date-marker button,
 .pa-cal .date-marker button:hover {
   border: 0;
-  border-radius: 5px;
+  border-radius: 3px;
   background: transparent;
   padding: 2px 6px;
   color: var(--teal);
@@ -2488,7 +2488,7 @@
 
 .pa-cal .month-bar {
   border: 0;
-  border-radius: 5px;
+  border-radius: 3px;
   background: var(--teal-soft);
   color: var(--teal);
   font-size: 11.5px;
@@ -2505,7 +2505,7 @@
   padding: 0;
   overflow: clip;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 4px;
   background: var(--surface);
   box-shadow: none;
 }
@@ -2532,7 +2532,7 @@
 }
 
 .pa-cal .month-cell.is-today .month-date {
-  border-radius: 6px;
+  border-radius: 3px;
   background: var(--accent);
   color: var(--on-accent);
 }
@@ -2558,7 +2558,7 @@
   gap: 16px;
   padding: 20px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 4px;
   background: var(--surface);
   box-shadow: none;
 }
@@ -2714,7 +2714,7 @@
   min-width: 46px;
   padding: 6px 8px 7px;
   border: 1px solid transparent;
-  border-radius: 10px;
+  border-radius: 4px;
   background: none;
   color: var(--text);
   font: inherit;
@@ -2789,7 +2789,7 @@
 
 .pa-cal .day-col {
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 4px;
   background: var(--surface);
   box-shadow: none;
 }
@@ -2825,7 +2825,7 @@
 
 .pa-cal .plan-card {
   border: 0;
-  border-radius: 8px;
+  border-radius: 3px;
   background: var(--accent-soft);
   box-shadow: none;
 }
