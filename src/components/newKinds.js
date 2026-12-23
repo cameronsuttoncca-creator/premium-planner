@@ -56,20 +56,17 @@ export const NEW_GROUPS = [
         hint: "A checklist you run through",
         Icon: ChecklistIcon,
       },
-      // A project too (computer only; the phone adds projects on its Projects page).
       {
         kind: "project",
         shortcut: "J",
         label: "Project",
         hint: "A goal with its own tasks",
         Icon: FlagIcon,
-        wideOnly: true,
       },
     ],
   },
   {
     title: "Wealth",
-    phoneTitle: "Money", // the phone's own name for this group
     items: [
       // Step 102: a transaction opens the keypad panel.
       {
@@ -126,3 +123,21 @@ export const NEW_GROUPS = [
 /** Every kind the menu offers, in order (the command palette lists them as "New …" actions). */
 export const NEW_KINDS = NEW_GROUPS.flatMap((g) => g.items);
 
+
+/** The phone's + sheet: two big buttons, then the rest as a grid (kind -> the short name under its icon). */
+export const PHONE_BIG = [
+  ["transaction", "Expense"],
+  ["task", "Task"],
+];
+export const PHONE_GRID = [
+  ["bill", "Bill"],
+  ["note", "Note"],
+  ["date", "Date"],
+  ["habit", "Habit"],
+  ["project", "Project"],
+  ["trip", "Trip"],
+  ["health", "Health log"],
+  ["book", "Book"],
+  ["recipe", "Recipe"],
+  ["routine", "Routine"],
+];

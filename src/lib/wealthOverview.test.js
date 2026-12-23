@@ -31,7 +31,7 @@ describe('Wealth overview band (Step 155)', () => {
     expect(b.yearChange).toBe(1500)
     expect(b.spark).toEqual([3000, 3500, 4600, 5000])
     expect(b.month).toEqual({ income: 2000, spent: 150, kept: 1850 })
-    expect(b.left).toEqual({ remaining: 250, daysLeft: 11, billsLeft: 0, perDay: 22.72 })
+    expect(b.left).toEqual({ planned: 400, spent: 150, remaining: 250, daysLeft: 11, billsLeft: 0, perDay: 22.72 })
   })
 
   it('sets bills still to come aside in the per-day amount, the same as Budget', () => {
@@ -39,7 +39,7 @@ describe('Wealth overview band (Step 155)', () => {
     const id = (name) => budget.categories.find((c) => c.name === name).id
     budget.plans = { '2026-12': { [id('Groceries')]: 400, [id('Utilities')]: 110 } }
     const { left } = overviewBand(budget, TODAY)
-    expect(left).toEqual({ remaining: 360, daysLeft: 11, billsLeft: 110, perDay: 22.72 }) // not 360 / 11
+    expect(left).toEqual({ planned: 510, spent: 150, remaining: 360, daysLeft: 11, billsLeft: 110, perDay: 22.72 }) // not 360 / 11
     expect(left.perDay).toBe(budgetHeadline(budgetMonth(budget, '2026-12'), TODAY).perDay)
     // Everyday money used up: nothing a day, even with bill money still there.
     budget.plans['2026-12'][id('Groceries')] = 100

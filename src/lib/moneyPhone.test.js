@@ -1,9 +1,8 @@
 // Automatic checks for the phone's Money pages (Step 93). Run with: npm test
 
 import { describe, expect, it } from 'vitest'
-import { agendaDays, billsDue, finSnapshot } from './moneyPhone'
+import { agendaDays, billsDue } from './moneyPhone'
 import { createBill } from './bills'
-import { emptyBudget } from './budget'
 import { normalizePaychecks } from './paychecks'
 
 const TODAY = '2026-12-10'
@@ -11,30 +10,6 @@ const NOW = new Date(`${TODAY}T12:00:00`)
 const bill = (o) => ({ ...createBill({ name: o.name, amount: o.amount ?? 10, dueDate: o.dueDate, repeat: o.repeat ?? null, autopay: o.autopay ?? false }, NOW), ...o })
 const paychecks = normalizePaychecks({
   months: { '2026-12': { checks: [{ id: 'p', name: 'Paycheck 3', date: '2026-12-16', projected: 620, actual: 0, lines: [] }] } },
-})
-
-describe('the phone Financial Dashboard (FD1)', () => {
-  it('adds up the month, bills in the next 14 days (late ones counted) and the next payday', () => {
-    const budget = {
-      ...emptyBudget(),
-      transactions: [
-        { id: 'a', date: '2026-12-02', amount: 2000, type: 'income', category: 'Paycheck', description: '' },
-        { id: 'b', date: '2026-12-03', amount: -1200, type: 'expense', category: 'Rent', description: '' },
-        { id: 'c', date: '2026-11-03', amount: 1500, type: 'income', category: 'Paycheck', description: '' },
-        { id: 'd', date: '2026-11-04', amount: -900, type: 'expense', category: 'Rent', description: '' },
-      ],
-      netWorth: { netWorth: -1000, assets: 4000, liabilities: 5000, history: [{ month: 'Nov', netWorth: -1500 }, { month: 'Dec', netWorth: -1000 }], assetItems: [], liabilityItems: [] },
-      insights: { bullets: ['One.', 'Two.', 'Three.'] },
-    }
-    const bills = [bill({ name: 'Late', dueDate: '2026-12-08', amount: 96 }), bill({ name: 'Phone', dueDate: '2026-12-15', amount: 40 }), bill({ name: 'Far', dueDate: '2027-01-20' })]
-    const s = finSnapshot({ budget, bills, paychecks }, TODAY)
-    expect(s).toMatchObject({ cameIn: 2000, wentOut: 1200, kept: 800, vsLast: 200 })
-    expect(s.bills).toEqual({ count: 2, total: 136, overdue: 1 })
-    expect(s.netWorth).toEqual({ value: -1000, own: 4000, owe: 5000, change: 500 })
-    expect(s.payday).toMatchObject({ name: 'Paycheck 3', amount: 620, days: 6 })
-    expect(s.insights).toEqual(['One.', 'Two.'])
-    expect(s.budget).toBe(null) // no plan for December
-  })
 })
 
 describe('the phone Bills page (BL1)', () => {

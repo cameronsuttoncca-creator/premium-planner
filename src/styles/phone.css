@@ -1,0 +1,1129 @@
+/* ============================================================
+   Step 206: the phone app, design A "center + button".
+   A cream header with the section's name, the section's pages as a row of buttons, one page of cards,
+   and a bar along the bottom with a round + in the middle. Loaded last; phones only, so the computer
+   pages never see it.
+   ============================================================ */
+/* A computer has the sidebar instead of the page buttons, and a status pill instead of the word. */
+.page-chips,
+.meta-status {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .meta-status {
+    display: inline;
+  }
+
+  :root {
+    --fab-lift: 18px;
+  }
+
+  /* ---- Header ---- */
+  .top-bar {
+    min-height: 58px;
+    padding: calc(env(safe-area-inset-top, 0px) + 6px) 8px 0 18px;
+    border: 0;
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  .top-title {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    color: var(--text);
+    font-family: var(--font-serif, inherit);
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: 0;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .top-bar .icon-button {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: none;
+    color: var(--text);
+  }
+
+  .top-bar {
+    gap: 2px;
+  }
+
+  /* ---- The section's pages ---- */
+  .main {
+    padding-top: 4px;
+  }
+
+  .page-chips {
+    position: sticky;
+    top: -4px;
+    z-index: 5;
+    display: flex;
+    gap: 8px;
+    margin: 0 -16px 10px;
+    padding: 6px 16px;
+    overflow-x: auto;
+    background: var(--bg);
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+
+  .page-chips::-webkit-scrollbar,
+  .section-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .page-chip {
+    flex: none;
+    min-height: var(--tap-box, 40px);
+    padding: 0 15px;
+    border: 1px solid var(--border-strong, var(--border));
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .page-chip.is-active {
+    border-color: var(--band);
+    background: var(--band);
+    color: #f3ecdc;
+  }
+
+  /* Pages that belong together (Bills · Calendar · Paychecks): a quieter row under it. */
+  .desk-bar:not(.is-empty),
+  .main.is-dashboard > .desk-bar:not(.is-empty) {
+    display: block;
+    margin: 0 0 12px;
+    padding: 0;
+    border: 0;
+    background: none;
+    position: static;
+  }
+
+  .desk-bar.is-empty {
+    display: none;
+  }
+
+  .section-tabs {
+    display: flex;
+    gap: 20px;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--border);
+    scrollbar-width: none;
+  }
+
+  .section-tab {
+    flex: none;
+    min-height: var(--tap-box, 42px);
+    margin-bottom: -1px;
+    padding: 0 1px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .section-tab.is-active {
+    border-bottom-color: var(--gold, var(--accent));
+    color: var(--text);
+  }
+
+  /* The lit button and tab already say which page this is; the heading stays for screen readers. */
+  .main.is-section .fc-head h1,
+  .main.is-section .view-header:not(.keeps-title) h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .main.is-section .view-header:not(.keeps-title) .eyebrow {
+    display: none;
+  }
+
+  .main.is-section .view-header:not(.keeps-title) {
+    margin-bottom: 10px;
+  }
+
+  .main.is-section .view-header:not(.keeps-title):not(:has(> :not(h1))) {
+    margin: 0;
+  }
+
+  /* ---- Bottom bar ---- */
+  .tab-bar {
+    grid-template-columns: 1fr 1fr 76px 1fr 1fr;
+    border-top: 0;
+  }
+
+  .tab.is-active .tab-icon {
+    background: none;
+  }
+
+  .tab-add {
+    display: grid;
+    place-items: center;
+    justify-self: center;
+    width: 60px;
+    height: 60px;
+    margin-top: calc(var(--fab-lift) * -1);
+    border: 0;
+    border-radius: 50%;
+    background: #c9a66b;
+    color: #14213d;
+    box-shadow: 0 4px 14px rgba(10, 18, 38, 0.35);
+  }
+
+  .tab-add:active {
+    transform: scale(0.96);
+  }
+
+  .main {
+    padding-bottom: calc(var(--tab-space) + var(--fab-lift) + 26px);
+  }
+
+  .update-notice {
+    bottom: calc(var(--tab-space) + var(--fab-lift) + 12px);
+  }
+
+  /* One + for the whole app: the pages' own round buttons are for the computer. */
+  .fab {
+    display: none;
+  }
+
+  /* ---- The + sheet ---- */
+  .add-sheet {
+    padding: 8px 16px calc(var(--tab-space) + 18px);
+  }
+
+  .add-big {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin: 6px 0 18px;
+  }
+
+  .add-big .button {
+    min-height: 54px;
+    border-radius: 14px;
+    font-size: 17px;
+  }
+
+  .add-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 14px 4px;
+  }
+
+  .add-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-size: max(12.5px, var(--min-text));
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+  }
+
+  .add-icon {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    border-radius: 14px;
+    background: var(--surface-2);
+    color: var(--text);
+  }
+
+  /* ---- Cards ---- */
+  .phone-summary {
+    display: block;
+    width: 100%;
+    border: 0;
+    font: inherit;
+    text-align: left;
+  }
+
+  .phone-summary .phone-big {
+    display: block;
+    font-family: var(--font-serif, inherit);
+    font-size: 42px;
+    font-weight: 600;
+    font-variant-numeric: lining-nums;
+    line-height: 1.05;
+  }
+
+  .phone-summary .phone-big-unit {
+    color: inherit;
+    font: inherit;
+  }
+
+  .phone-summary .phone-summary-line {
+    display: block;
+  }
+
+  .phone-summary .phone-meter {
+    display: block;
+  }
+
+  .phone-change.is-up b {
+    color: #8fd0ad;
+  }
+
+  .phone-change.is-down b {
+    color: #ff9a8f;
+  }
+
+  .phone-change b {
+    font-weight: 600;
+  }
+
+  .phone-spark {
+    display: block;
+    width: 100%;
+    height: 58px;
+    margin-top: 12px;
+  }
+
+  .phone-spark polygon {
+    fill: rgba(201, 166, 107, 0.16);
+  }
+
+  .phone-spark polyline {
+    fill: none;
+    stroke: #c9a66b;
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+  }
+
+  :root:not([data-look='wealth']) .phone-summary {
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+
+  .phone-card2 {
+    margin-top: 12px;
+    padding: 12px 14px 4px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+  }
+
+  .phone-card2-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 26px;
+  }
+
+  .phone-card2-head h2 {
+    flex: 1;
+    margin: 0;
+    color: var(--gold-text, var(--accent));
+    font-family: inherit;
+    font-size: max(12px, var(--min-text));
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .phone-card2-note {
+    color: var(--text-muted);
+    font-size: max(13px, var(--min-text));
+  }
+
+  .phone-card2-link {
+    min-height: var(--tap-box, 40px);
+    margin: -8px 0;
+    padding: 0 0 0 12px;
+    border: 0;
+    background: none;
+    color: var(--gold-text, var(--accent));
+    font: inherit;
+    font-size: max(14px, var(--min-text));
+    font-weight: 600;
+  }
+
+  .phone-rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .phone-rows > li + li {
+    border-top: 1px solid var(--border);
+  }
+
+  .phone-rows > li.has-pay {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .phone-rows > li.has-pay .phone-row {
+    min-width: 0;
+  }
+
+  .phone-pay {
+    flex: none;
+    min-height: var(--tap-box, 40px);
+    padding: 0 16px;
+    border: 0;
+    border-radius: 12px;
+    background: #c9a66b;
+    color: #14213d;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  .phone-empty {
+    margin: 0;
+    padding: 8px 0 12px;
+    color: var(--text-muted);
+    font-size: max(14px, var(--min-text));
+  }
+
+  .phone-task {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 58px;
+  }
+
+  .phone-task .ld-check {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+  }
+
+  .phone-task-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-self: stretch;
+    justify-content: center;
+    min-width: 0;
+    padding: 8px 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .phone-task .phone-row-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: 1.3;
+    white-space: normal;
+  }
+
+  .ph-alert {
+    width: 100%;
+    min-height: var(--tap-box, 44px);
+    margin: 4px 0;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--danger) 10%, transparent);
+    color: var(--danger);
+    font: inherit;
+    font-size: max(14px, var(--min-text));
+    font-weight: 600;
+    text-align: left;
+  }
+
+  /* A quiet line of facts, with the page's filter at its end. */
+  .phone-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 2px 10px;
+  }
+
+  .phone-line > p {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    color: var(--text-muted);
+    font-size: max(14px, var(--min-text));
+  }
+
+  .phone-line .view-toolbar,
+  .phone-line .toolbar {
+    margin: 0;
+  }
+
+  /* ---- Budget ---- */
+  .phone-month {
+    display: flex;
+    align-items: center;
+    margin: -8px 0 0 -12px;
+  }
+
+  .phone-month .phone-eyebrow {
+    margin: 0;
+  }
+
+  .phone-month > button {
+    width: 40px;
+    height: 40px;
+    border: 0;
+    background: none;
+    color: #c9a66b;
+    font-size: 22px;
+    line-height: 1;
+  }
+
+  .phone-month > button:disabled {
+    opacity: 0.35;
+  }
+
+  .phone-month-note {
+    margin-left: auto;
+    color: #c9cfdb;
+    font-size: max(13.5px, var(--min-text));
+  }
+
+  .phone-budget-row {
+    display: block;
+    width: 100%;
+    padding: 10px 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+  }
+
+  .phone-budget-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .phone-budget-row .phone-minibar {
+    margin: 7px 0 5px;
+  }
+
+  .phone-minibar.is-close i {
+    background: var(--gold, var(--accent));
+  }
+
+  .phone-minibar i {
+    background: var(--fill, var(--accent));
+  }
+
+  .phone-minibar.is-over i {
+    background: var(--danger);
+  }
+
+  .phone-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 20px;
+    margin: 16px 4px 0;
+    color: var(--text-faint);
+    font-size: max(13px, var(--min-text));
+  }
+
+  .phone-foot .text-button {
+    min-height: var(--tap-box, 44px);
+  }
+
+  /* ---- Today ---- */
+  .phone-habits {
+    display: flex;
+    gap: 4px;
+    margin: 2px -14px 0;
+    padding: 6px 10px 10px;
+    overflow-x: auto;
+    list-style: none;
+    scrollbar-width: none;
+  }
+
+  .phone-habits > li {
+    flex: 1 0 74px;
+    max-width: 104px;
+  }
+
+  .phone-habit {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font: inherit;
+  }
+
+  .phone-habit-ring {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border: 2px solid var(--gold, var(--accent));
+    border-radius: 50%;
+    font-size: max(12.5px, var(--min-text));
+    font-weight: 700;
+  }
+
+  .phone-habit.is-on .phone-habit-ring {
+    border-color: #2f6b4f;
+    background: #2f6b4f;
+    color: #fff;
+  }
+
+  .phone-habit-name {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: max(12.5px, var(--min-text));
+    font-weight: 600;
+    line-height: 1.25;
+    text-align: center;
+  }
+
+  /* Tasks: one card, a thin line between rows, details as plain words. */
+  .phone-card2.has-tasks {
+    overflow: hidden;
+  }
+
+  .phone-card2 .phone-task-list {
+    margin: 0 -14px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .phone-task-list .task {
+    position: relative;
+    margin: 0 -14px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .phone-task-list .task-row {
+    position: relative;
+    touch-action: pan-y;
+    background: var(--surface);
+  }
+
+  .task-swipe {
+    position: absolute;
+    inset: 0 auto 0 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-left: 16px;
+    overflow: hidden;
+    background: #2f6b4f;
+    color: #fff;
+    font-size: 15px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  /* ---- Calendar ---- */
+  .pn-phone-head {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0;
+    margin: 0 -10px 4px;
+  }
+
+  .pn-phone-head h1 {
+    margin: 0;
+    font-size: 20px;
+    white-space: nowrap;
+  }
+
+  .pn-phone-head .icon-button {
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: none;
+  }
+
+  .pn-phone-head .text-button {
+    min-height: var(--tap-box, 44px);
+    margin-left: auto;
+    padding: 0 10px;
+  }
+
+  .phone-line .view-switch {
+    margin: 0;
+  }
+
+  .pn-day + .pn-day {
+    margin-top: 12px;
+  }
+
+  /* ---- Quick expense ---- */
+  .txf.is-quick .txf-quick {
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin-inline: -16px;
+    padding: 2px 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .txf.is-quick .txf-quick button {
+    flex: none;
+    min-height: var(--tap-box, 42px);
+    padding: 0 15px;
+    border-radius: 999px;
+    font-size: 15px;
+  }
+
+  .txf.is-quick .txf-quick button.is-on {
+    border-color: var(--band);
+    background: var(--band);
+    color: #f3ecdc;
+  }
+
+  .txf.is-quick .txf-amount {
+    font-family: var(--font-serif, inherit);
+    font-size: 50px;
+    font-weight: 600;
+    font-variant-numeric: lining-nums;
+  }
+
+  .txf-hint1.is-good {
+    color: var(--success);
+  }
+
+  .txf-hint1.is-over {
+    color: var(--danger);
+  }
+
+  .txf.is-quick .txf-more {
+    align-self: center;
+    min-height: var(--tap-box, 40px);
+  }
+
+  .phone-home {
+    padding-top: 6px;
+  }
+
+  /* Headings that only repeat the lit button. */
+  .main.is-section .view-header:not(.keeps-title) {
+    gap: 0;
+  }
+
+  .habits-view .view-header .header-actions,
+  .main.is-section .view-header:not(.keeps-title) .subtitle:only-child {
+    margin: 0;
+  }
+
+  .habits-view .view-header,
+  .recipes-view > .view-header,
+  .settings-view .view-header {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .habits-view .view-header .header-actions {
+    display: none; /* adding is on the center + and in the lists */
+  }
+
+  /* A finished or open task: its details are plain words with a dot between them. */
+  .task-row .task-title {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: 1.3;
+    white-space: normal;
+  }
+
+  .task-row .task-meta {
+    display: block;
+    color: var(--text-muted);
+    font-size: max(13.5px, var(--min-text));
+    line-height: 1.4;
+  }
+
+  .task-row .task-meta > * {
+    display: inline;
+  }
+
+  .task-row .task-meta > .meta-priority {
+    display: none;
+  }
+
+  .task-row .task-meta .diamond {
+    display: inline-block;
+    margin-right: 4px;
+  }
+
+  .task-row .task-meta .chip {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--text-muted);
+    font-size: max(13.5px, var(--min-text));
+    font-weight: 400;
+  }
+
+  .task-row .task-meta > :not(:first-child)::before {
+    color: var(--text-faint);
+    content: ' · ';
+    font-weight: 400;
+    white-space: pre-wrap;
+  }
+
+  .task-row .task-meta .meta-item {
+    font-weight: 400;
+  }
+
+  .task-row .task-meta .meta-item.is-overdue {
+    font-weight: 600;
+  }
+
+  .task-row .task-meta svg {
+    display: none;
+  }
+
+  .task-row .task-meta .meta-item[title='Has notes'] {
+    display: none;
+  }
+
+  .task-row > .status-menu,
+  .task-row > .status-wrap {
+    display: none;
+  }
+
+  .phone-task-list .task-list > li + li,
+  .phone-task-list > .task + .task {
+    border-top: 1px solid var(--border);
+  }
+
+  /* The filter beside a line of facts. */
+  .phone-line .filter-bar {
+    flex: none;
+    margin: 0;
+  }
+
+  .phone-line .filter-select {
+    max-width: 150px;
+    min-height: var(--tap-box, 40px);
+    border: 0;
+    background-color: transparent;
+    color: var(--gold-text, var(--accent));
+    font-size: max(14px, var(--min-text));
+    font-weight: 600;
+    text-align: right;
+  }
+
+  .phone-line {
+    min-height: var(--tap-box, 44px);
+  }
+
+  .phone-line > p {
+    align-self: center;
+  }
+
+  .view-header.pn-phone-head {
+    flex-direction: row;
+  }
+
+  .view-header.pn-phone-head h1 {
+    font-variant-numeric: lining-nums;
+  }
+
+  /* Calendar rows: one style for tasks, bills and dates. */
+  .pn-day .plan-list {
+    gap: 0;
+  }
+
+  .pn-day .plan-list > li {
+    margin: 0;
+    padding-inline: 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .pn-day .plan-list > li:first-child {
+    border-top: 0;
+  }
+
+  .pn-day .plan-list > li button:not(.check) {
+    padding-inline: 0;
+    border: 0;
+    background: none;
+  }
+
+  .pn-day .plan-list > .is-preview {
+    min-height: var(--tap-box, 40px);
+    color: var(--text-faint);
+  }
+
+  .phone-fold {
+    margin-top: 12px;
+  }
+
+  .phone-fold > summary {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    padding: 0 16px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+    font-size: 15px;
+    font-weight: 600;
+    list-style: none;
+  }
+
+  .phone-fold > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .phone-fold > summary::after {
+    margin-left: auto;
+    color: var(--text-faint);
+    font-size: 20px;
+    content: '›';
+  }
+
+  .phone-fold[open] > summary::after {
+    transform: rotate(90deg);
+  }
+
+  .yr-phone .ph-band {
+    margin: 0 0 12px;
+    padding: 12px 18px 16px;
+    border-radius: 16px;
+  }
+
+  .yr-phone .ph-band h1,
+  .yr-phone .ph-stats dd {
+    font-variant-numeric: lining-nums;
+  }
+
+  .yr-phone .ph-stats dd {
+    font-size: 24px;
+  }
+
+  .dates-block-to {
+    white-space: nowrap;
+  }
+
+  .pay-phone-summary .pay-strip-big {
+    font-variant-numeric: lining-nums;
+  }
+
+  .phone-summary .button-primary {
+    background: #c9a66b;
+    color: #14213d;
+  }
+
+  .bl-card {
+    border-radius: 16px;
+  }
+
+  .phone-fold + * {
+    margin-top: 12px;
+  }
+
+  .view-header.rp-phone-head {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+
+  .view-header.rp-phone-head h1 {
+    margin: 0;
+    font-size: 22px;
+    font-variant-numeric: lining-nums;
+  }
+
+  .fc-head:not(:has(> :not(h1))) {
+    margin: 0;
+  }
+
+  .dates-block-to {
+    display: none; /* the line beside it says both dates */
+  }
+
+  [data-testid='savings-tab'] + * {
+    margin-top: 16px;
+  }
+}
+
+/* ---- The lock screen (any device it's switched on for) ---- */
+.lock-app {
+  display: contents;
+}
+
+.lock-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 32px 24px calc(32px + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  background: #14213d;
+  color: #f3ecdc;
+  outline: none;
+}
+
+.lock-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  color: #c9a66b;
+}
+
+.lock-top h1 {
+  margin: 0;
+  color: #f3ecdc;
+  font-family: var(--font-serif, serif);
+  font-size: 32px;
+  font-weight: 600;
+}
+
+.lock-error {
+  min-height: 22px;
+  margin: 0;
+  color: #ffb4a8;
+  font-size: 15px;
+  text-align: center;
+}
+
+.lock-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(300px, 100%);
+}
+
+.lock-pin {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong, var(--border));
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 24px;
+  letter-spacing: 0.3em;
+  text-align: center;
+}
+
+.lock-screen .lock-pin {
+  border-color: #3a4d75;
+  background: #1d2c4d;
+  color: #f3ecdc;
+}
+
+.lock-main {
+  min-height: 54px;
+  border: 0;
+  border-radius: 14px;
+  background: #c9a66b;
+  color: #14213d;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.lock-other,
+.lock-help {
+  min-height: var(--tap-box, 44px);
+  border: 0;
+  background: none;
+  color: #c9cfdb;
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.lock-screen button:focus-visible,
+.lock-screen .lock-pin:focus-visible {
+  outline: 2px solid #f3ecdc;
+  outline-offset: 2px;
+}
+
+.lock-help-text {
+  max-width: 340px;
+  margin: 0;
+  color: #c9cfdb;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.lock-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.lock-setup label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.lock-fine {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 14px;
+}

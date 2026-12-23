@@ -5,7 +5,7 @@
 import SheetReconnect from './SheetReconnect'
 import { useMemo, useState } from 'react'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
-import { formatLongDate, timeAgo } from '../lib/dates'
+import { timeAgo } from '../lib/dates'
 import { formatMoney } from '../lib/money'
 import { keep } from '../lib/moneyTabs'
 import { monthScoreboard, phoneYear, yearFigures, yearMonths } from '../lib/reportView'
@@ -120,15 +120,14 @@ export function ReportView({ report: sheetReport, annual: sheetAnnual, sheets, n
       />
     )
 
+  const period = span === 'year' ? (app ? month.slice(0, 4) : annual?.year) : app ? longMonth(month) : report?.month // what the phone's title shows
   return (
     <div className={`view report-view ${narrow ? '' : 'is-wide'}`}>
-      <header className="view-header">
+      <header className="view-header keeps-title rp-phone-head">
         <div>
-          <p className="eyebrow">{formatLongDate(now)}</p>
           <h1>
-            {span === 'year'
-              ? `Year summary${app ? `: ${month.slice(0, 4)}` : annual?.year ? `: ${annual.year}` : ''}`
-              : `Monthly Report${app ? `: ${longMonth(month)}` : report?.month ? `: ${report.month}` : ''}`}
+            <span className={period ? 'visually-hidden' : undefined}>{span === 'year' ? 'Year summary' : 'Monthly Report'}{period && ': '}</span>
+            {period}
           </h1>
           <p className="subtitle" data-testid="report-updated">
             {updated}

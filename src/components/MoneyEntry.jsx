@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fromDateKey } from "../lib/dates";
 import { formatMoney } from "../lib/money";
-import { monthOf, addMonths, TYPE_LABELS } from "../lib/budget";
+import { budgetMonth, monthOf, addMonths, TYPE_LABELS } from "../lib/budget";
 import {
   KINDS,
   accountChoices,
@@ -54,6 +54,21 @@ const dayLabel = (key) =>
 const signed = (n) => (n > 0 ? `+${formatMoney(n)}` : formatMoney(n));
 
 // ---------- QA1: the keypad panel ----------
+
+const wholeMoney = (n) => formatMoney(Math.abs(n), { whole: true });
+
+/** "Leaves $142 in Groceries": what this spending does to its category's plan (null without a plan). */
+function leftInCategory(budget, date, category, value) {
+  const m = budgetMonth(budget, monthOf(date));
+  const row = m.groups
+    .flatMap((g) => g.rows)
+    .find((r) => r.name.toLowerCase() === category.toLowerCase());
+  if (!(row?.planned > 0)) return null;
+  const left = row.planned - row.spent - value;
+  return left < 0
+    ? { over: true, text: `${wholeMoney(left)} over in ${row.name}` }
+    : { over: false, text: `Leaves ${wholeMoney(left)} in ${row.name}` };
+}
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"];
 
@@ -141,6 +156,10 @@ export function TransactionForm({
   const pairMode = type === "transfer" && !single;
   const [noTo, setNoTo] = useState(false);
   const [showMore, setShowMore] = useState(Boolean(tx));
+  // Step 206: on a phone, new spending is just the amount, a category, the place and the account;
+  // "More options" shows the rest (money back, income, moves, the date, a trip and a note).
+  const [more, setMore] = useState(!narrow || Boolean(tx));
+  const simple = !more;
   const [sure, setSure] = useState(false);
   const value = Number(amount) || 0;
   const choices = categoryChoices(budget, type, today);
@@ -228,13 +247,14 @@ export function TransactionForm({
       setBack(k === "transfer" ? back && type === "transfer" : false);
     }
   };
-  const quick = choices.slice(0, 4);
+  const quick = choices.slice(0, simple ? 10 : 4);
   if (
     category &&
     !quick.some((c) => c.toLowerCase() === category.toLowerCase()) &&
     quick.length
   )
     quick[quick.length - 1] = category;
+  const leaves = simple && category ? leftInCategory(budget, date, category, value) : null;
   const moveKinds = [
     ...new Set([
       ...TRANSFER_KINDS,
@@ -250,13 +270,13 @@ export function TransactionForm({
 
   return (
     <Modal
-      title={tx ? "Change transaction" : "Add a transaction"}
+      title={tx ? "Change transaction" : simple ? "Expense" : "Add a transaction"}
       onClose={onClose}
       labelledBy="tx-form-title"
       width={480}
     >
-      <form className="txf is-tf1" onSubmit={save} data-testid="tx-form">
-        <div className="txf-kinds4" role="radiogroup" aria-label="Kind">
+      <form className={`txf is-tf1 ${simple ? "is-quick" : ""}`} onSubmit={save} data-testid="tx-form">
+        {!simple && <div className="txf-kinds4" role="radiogroup" aria-label="Kind">
           {[
             ["expense", "Spent"],
             ["back", "Money back"],
@@ -273,7 +293,7 @@ export function TransactionForm({
               {label}
             </label>
           ))}
-        </div>
+        </div>}
 
         {narrow ? (
           <p
@@ -300,7 +320,9 @@ export function TransactionForm({
             />
           </label>
         )}
-        <p className="txf-hint1">{hint || "\u00a0"}</p>
+        <p className={`txf-hint1 ${leaves?.over ? "is-over" : leaves ? "is-good" : ""}`}>
+          {leaves?.text || hint || "\u00a0"}
+        </p>
 
         <label className="txf-field">
           <span>What</span>
@@ -461,11 +483,12 @@ export function TransactionForm({
             )}
           </>
         ) : (
-          <div className="txf-field">
-            <label>
+          <div className="txf-field txf-cat">
+            <label className={simple ? "visually-hidden" : undefined}>
               <span>Category</span>
               <select
                 aria-label="Category"
+                tabIndex={simple ? -1 : undefined}
                 value={category}
                 onChange={(e) => pickCategory(e.target.value)}
               >
@@ -481,7 +504,7 @@ export function TransactionForm({
                 ))}
               </select>
             </label>
-            {quick.length > 0 && (tx || !category || mine.category) && (
+            {quick.length > 0 && (tx || simple || !category || mine.category) && (
               <div className="txf-quick" role="group" aria-label="Most used">
                 {quick.map((c) => (
                   <button
@@ -524,16 +547,18 @@ export function TransactionForm({
               </select>
             </label>
           )}
-          <label className="txf-field">
-            <span>Date</span>
-            <input
-              type="date"
-              value={date}
-              onChange={(e) => e.target.value && setDate(e.target.value)}
-            />
-          </label>
+          {!simple && (
+            <label className="txf-field">
+              <span>Date</span>
+              <input
+                type="date"
+                value={date}
+                onChange={(e) => e.target.value && setDate(e.target.value)}
+              />
+            </label>
+          )}
         </div>
-        {type === "expense" && tripChoices.length > 0 && (
+        {!simple && type === "expense" && tripChoices.length > 0 && (
           <label className="txf-field">
             <span>Trip</span>
             <select
@@ -550,7 +575,15 @@ export function TransactionForm({
             </select>
           </label>
         )}
-        {showMore ? (
+        {simple ? (
+          <button
+            type="button"
+            className="text-button txf-more"
+            onClick={() => setMore(true)}
+          >
+            More options
+          </button>
+        ) : showMore ? (
           <label className="txf-field">
             <span>Note</span>
             <input
@@ -1454,31 +1487,21 @@ export function TransactionsView({
     >
       {narrow ? (
         <>
-      <header className="view-header tx-page-head">
-        <div>
-          <h1>Transactions</h1>
-          <p className="view-subtitle">
-            {span === "month" ? monthLabel(month) : "Everything"} ·{" "}
-            {formatMoney(moneyOut)} out · {formatMoney(moneyIn)} in
-          </p>
-        </div>
-        <div className="tx-page-buttons">
-          <button
-            type="button"
-            className="button button-ghost"
-            onClick={() => setImporting(true)}
-          >
-            Import bank file
-          </button>
-          <button
-            type="button"
-            className="button button-primary"
-            onClick={() => setEditing("new")}
-          >
-            ＋ Transaction
-          </button>
-        </div>
+      <header className="view-header">
+        <h1>Transactions</h1>
       </header>
+      <div className="phone-line">
+        <p className="view-subtitle">
+          {formatMoney(moneyOut)} out · {formatMoney(moneyIn)} in
+        </p>
+        <button
+          type="button"
+          className="text-button"
+          onClick={() => setImporting(true)}
+        >
+          Import bank file
+        </button>
+      </div>
 
       {narrow && settings.moneySource !== "app" && (
         <p className="field-hint tx-sheet-note" data-testid="tx-sheet-note">
