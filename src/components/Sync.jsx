@@ -78,6 +78,7 @@ export function SyncCard({ sync, now }) {
           <>
             <span>On: changes go to your Google Drive in seconds; other devices pick them up when they open.</span>{' '}
             <span data-testid="sync-card-status">{statusText(sync.status, sync.lastSyncedAt, now)}</span>
+            {sync.staysSignedIn && <span data-testid="stays-signed-in"> · This device stays signed in to Google.</span>}
             {sync.lastMerge && (
               <span className="sync-merged" data-testid="sync-merged">
                 {' · '}Combined changes from your other device

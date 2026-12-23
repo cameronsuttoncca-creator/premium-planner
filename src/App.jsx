@@ -311,6 +311,11 @@ export default function App() {
     const t = setTimeout(() => setToast(null), 6000)
     return () => clearTimeout(t)
   }, [toast])
+  // Step 191: back from Google's sign-in page.
+  const { returned } = google
+  useEffect(() => {
+    if (returned) setToast({ text: returned.ok ? 'Signed in to Google' : returned.error })
+  }, [returned])
   // Batch 1 (item 15): with money kept in the app, Mark paid opens a panel to check the amount,
   // date and account first; the spreadsheet way stays one tap.
   const [paying, setPaying] = useState(null)

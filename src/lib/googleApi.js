@@ -12,7 +12,7 @@ export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata'
 export const SHEETS_SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly'
 export const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.readonly'
 export const FILE_SCOPE = 'https://www.googleapis.com/auth/drive.file'
-const SCOPES = [DRIVE_SCOPE, SHEETS_SCOPE, CALENDAR_SCOPE]
+export const SCOPES = [DRIVE_SCOPE, SHEETS_SCOPE, CALENDAR_SCOPE]
 const GSI_URL = 'https://accounts.google.com/gsi/client'
 export const AUTH_KEY = 'premium-planner:google'
 
@@ -98,8 +98,8 @@ export async function call(token, url, options = {}) {
 export function loadAuth(storage = globalThis.localStorage) {
   try {
     const raw = JSON.parse(storage.getItem(AUTH_KEY) ?? 'null')
-    if (raw && typeof raw.token === 'string') {
-      return { token: raw.token, expiresAt: Number(raw.expiresAt) || 0, scopes: Array.isArray(raw.scopes) ? raw.scopes : [] }
+    if (raw && (typeof raw.token === 'string' || typeof raw.pass === 'string')) {
+      return { token: raw.token ?? null, expiresAt: Number(raw.expiresAt) || 0, scopes: Array.isArray(raw.scopes) ? raw.scopes : [], ...(typeof raw.pass === 'string' ? { pass: raw.pass } : {}) }
     }
     // Before Step 14 the sign-in was kept with the sync settings (Drive permission only).
     const old = JSON.parse(storage.getItem('premium-planner:sync') ?? 'null')

@@ -74,6 +74,8 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const request = event.request
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return
+  // The privacy page (Step 191) is a page of its own, not the app.
+  if (new URL(request.url).pathname.endsWith('/privacy.html')) return
   // Opening the app (any page address) → the saved app page.
   const wanted = request.mode === 'navigate' ? new URL('index.html', self.registration.scope).href : request
   event.respondWith(

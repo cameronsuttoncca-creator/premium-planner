@@ -145,7 +145,7 @@ export function useSheets(budget, actions, google, { appMode = false } = {}) {
       force = force || copy || forceNext.current || neverRead
       const token = google.getToken(SHEETS_SCOPE)
       if (!token) {
-        setStatus('sign-in')
+        setStatus(google.isWaiting() ? 'refreshing' : 'sign-in')
         return null
       }
       if (globalThis.navigator?.onLine === false) return { error: 'You’re offline. Copy again when you’re back online.' }
@@ -286,7 +286,7 @@ export function useSheets(budget, actions, google, { appMode = false } = {}) {
   /** Sign in again after the hourly sign-in ran out, then refresh. */
   const signIn = useCallback(async () => {
     try {
-      await google.signIn()
+      await google.signIn([], 'sheets')
       await refresh({ force: true })
     } catch (e) {
       setError(e.message)
