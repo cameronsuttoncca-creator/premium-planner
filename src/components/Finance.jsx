@@ -32,6 +32,7 @@ import {
 import { GapChart } from './GapChart'
 import { PhoneFinanceHome, PhoneRow } from './MoneyPhone'
 import { AccountForm, BalancesBar } from './AccountsEdit'
+import { dayText, laterRateText, nextDueText } from '../lib/moneyPlans'
 import { AddMoneyForm, DebtControls, DebtForm, GoalForm, HoldingForm, InvestForm } from './MoneyPlans'
 import { useBack } from '../hooks/useBack'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
@@ -1068,7 +1069,7 @@ function NetWorthTab({ netWorth }) {
 // ---------- Debt ----------
 
 /** The falling balance, a bar a month (grouped when there are many), worked out from each debt. */
-function PayoffBars({ plan }) {
+function PayoffBars({ plan, fromSheet = false }) {
   const step = Math.max(1, Math.ceil(plan.months.length / 36))
   const bars = plan.months.filter((_, i) => i % step === 0)
   const top = plan.months[0].total
@@ -1096,7 +1097,7 @@ function PayoffBars({ plan }) {
         )}
         <span>{end.label}</span>
       </figcaption>
-      <p className="of-payoff-note">Estimated from each debt&apos;s balance, rate and payment</p>
+      <p className="of-payoff-note">{fromSheet ? 'Month by month, from your spreadsheet' : <>Estimated from each debt&apos;s balance, rate and payment</>}</p>
     </figure>
   )
 }
@@ -1119,7 +1120,7 @@ function DebtTab({ debt, today, plans = null, actions = null }) {
   if (narrow)
     return (
       <div data-testid="debt-tab">
-        <PhoneDebt debt={debt} actions={actions} onAdd={() => setEditing('new')} onEdit={setEditing} />
+        <PhoneDebt debt={debt} today={today} actions={actions} onAdd={() => setEditing('new')} onEdit={setEditing} />
         {form}
       </div>
     )
@@ -1128,6 +1129,7 @@ function DebtTab({ debt, today, plans = null, actions = null }) {
     s.strategy && `Strategy: ${s.strategy}`,
     s.extraPayment != null && `Extra payment: ${formatMoney(s.extraPayment)} a month`,
     s.projectionStarts && `Projection starts ${s.projectionStarts}`,
+    s.discountEnds && `Auto debit discount drops ${dayText(s.discountEnds)}`,
   ].filter(Boolean)
 
   return (
@@ -1143,9 +1145,9 @@ function DebtTab({ debt, today, plans = null, actions = null }) {
           { label: 'A month', value: money(s.monthlyPayment), testId: 'stat-monthly' },
           { label: 'Interest still to pay', value: money(s.projectedInterest), testId: 'stat-interest' },
         ]}
-        aside={plan && <PayoffBars plan={plan} />}
+        aside={plan && <PayoffBars plan={plan} fromSheet={!actions && Boolean(debt.curve)} />}
       />
-      {actions && <DebtControls debt={debt} onPlan={actions.setDebtPlan} />}
+      {actions && <DebtControls debt={debt} onPlan={actions.setDebtPlan} onTakeSheet={actions.takeSheetDebts} />}
       {actions && (
         <div className="ac-bar">
           <button type="button" className="button button-ghost" onClick={() => setEditing('new')} data-testid="debt-add">
@@ -1173,6 +1175,8 @@ function DebtTab({ debt, today, plans = null, actions = null }) {
               <dl className="of-facts">
                 <Fact label="A month" value={`${money(d.payment)}${d.extra ? ` (incl. ${formatMoney(d.extra)} extra)` : ''}`} />
                 {d.payoffDate && <Fact label="Paid off" value={`${d.payoffDate}${d.months ? ` · ${d.months} ${d.months === '1' ? 'month' : 'months'}` : ''}`} />}
+                {laterRateText(d, today) && <Fact label="Rate later" value={laterRateText(d, today)} />}
+                {nextDueText(d, today) && <Fact label="Next payment due" value={dayText(d.nextDue)} />}
                 {d.interest != null && <Fact label="Interest left" value={money(d.interest)} />}
               </dl>
               {d.notes && <p className="of-note">{d.notes}</p>}
@@ -1227,6 +1231,7 @@ function DebtPage({ debt, today, plans, actions, updated, refresh }) {
     s.strategy && `Strategy: ${s.strategy}`,
     s.extraPayment != null && `Extra payment: ${formatMoney(s.extraPayment)} a month`,
     s.projectionStarts && `Projection starts ${s.projectionStarts}`,
+    s.discountEnds && `Auto debit discount drops ${dayText(s.discountEnds)}`,
   ].filter(Boolean)
   return (
     <div data-testid="debt-tab">
@@ -1297,7 +1302,7 @@ function DebtPage({ debt, today, plans, actions, updated, refresh }) {
                   <h2 className="nw-card-title" id="db-order-title">
                     Payoff order
                   </h2>
-                  <span className="sg-muted">{actions ? 'highest interest first · ties: highest balance' : 'the order from your spreadsheet'}</span>
+                  <span className="sg-muted">{actions ? 'highest interest first · ties: spreadsheet order' : 'the order from your spreadsheet'}</span>
                 </div>
                 {list.length === 0 ? (
                   <p className="bl-muted">{actions ? 'No loans with a balance. Nice!' : 'No debts listed. Nice!'}</p>
@@ -1336,8 +1341,12 @@ function DebtPage({ debt, today, plans, actions, updated, refresh }) {
                             )}
                             {(d.lender || d.type) && <small className="sg-detail">{[d.lender, d.type].filter(Boolean).join(' · ')}</small>}
                             {d.notes && <small className="sg-detail">{d.notes}</small>}
+                            {nextDueText(d, today) && <small className="sg-detail">{nextDueText(d, today)}</small>}
                           </th>
-                          <td className="num">{d.apr != null ? `${d.apr}%` : '—'}</td>
+                          <td className="num">
+                            {d.apr != null ? `${d.apr}%` : '—'}
+                            {laterRateText(d, today) && <small className="sg-detail db-later">{laterRateText(d, today)}</small>}
+                          </td>
                           <td className="num">
                             <b>{money(d.balance)}</b>
                           </td>
@@ -1356,7 +1365,7 @@ function DebtPage({ debt, today, plans, actions, updated, refresh }) {
                   </table>
                 )}
               </section>
-              {actions && <DebtControls debt={debt} onPlan={actions.setDebtPlan} />}
+              {actions && <DebtControls debt={debt} onPlan={actions.setDebtPlan} onTakeSheet={actions.takeSheetDebts} />}
             </div>
             <div className="nw-side">
               {plan && (
@@ -1364,7 +1373,7 @@ function DebtPage({ debt, today, plans, actions, updated, refresh }) {
                   <h2 className="nw-card-title" id="db-chart-title">
                     Balance until debt-free
                   </h2>
-                  <PayoffBars plan={plan} />
+                  <PayoffBars plan={plan} fromSheet={!actions && Boolean(debt.curve)} />
                 </section>
               )}
               {debt.milestones.length > 0 && (
@@ -2364,7 +2373,7 @@ function PhoneNetWorth({ netWorth }) {
   )
 }
 
-function PhoneDebt({ debt, actions, onAdd, onEdit }) {
+function PhoneDebt({ debt, today, actions, onAdd, onEdit }) {
   const s = debt.summary
   return (
     <>
@@ -2390,12 +2399,12 @@ function PhoneDebt({ debt, actions, onAdd, onEdit }) {
       ) : (
         <>
           <h2 className="phone-group-title">In the order they get paid</h2>
-          <ul className="phone-list" data-testid="debt-list">
+          <ul className="phone-list db-phone-list" data-testid="debt-list">
             {debt.debts.map((d) => (
               <li key={d.id ?? d.name} data-testid="debt-card" aria-label={d.name}>
                 <PhoneRow
                   title={`${d.priority != null ? `${d.priority}. ` : ''}${d.name}`}
-                  sub={[d.apr != null ? `${d.apr}%` : actions && 'Add rate & minimum', d.payment != null && `${whole(d.payment)} a month`].filter(Boolean).join(' · ') || null}
+                  sub={[d.apr != null ? `${d.apr}%` : actions && 'Add rate & minimum', d.payment != null && `${whole(d.payment)} a month`, laterRateText(d, today), nextDueText(d, today)].filter(Boolean).join(' · ') || null}
                   num={money(d.balance)}
                   numSub={d.payoffDate ?? null}
                   onClick={actions ? () => onEdit(d) : null}
@@ -2407,7 +2416,7 @@ function PhoneDebt({ debt, actions, onAdd, onEdit }) {
       )}
       {actions && (
         <>
-          <DebtControls debt={debt} onPlan={actions.setDebtPlan} />
+          <DebtControls debt={debt} onPlan={actions.setDebtPlan} onTakeSheet={actions.takeSheetDebts} />
           <button type="button" className="button button-ghost of-ph-add" onClick={onAdd} data-testid="debt-add">
             ＋ Add a debt
           </button>

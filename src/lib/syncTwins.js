@@ -7,7 +7,7 @@
 //
 // Only things that are new on BOTH sides since the last sync are ever matched, one to one, so two
 // equal rows in one bank file stay two rows. Things that can honestly happen twice (a transaction you
-// typed yourself, a study session, an exam result) are never matched.
+// typed yourself) are never matched.
 
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const low = (...parts) =>
@@ -70,22 +70,9 @@ const KEYS = {
   "travel.stops": (x) =>
     low(x.trip, x.destination, x.city, x.state, x.country, x.start),
   "travel.experiences": (x) => low(x.trip, x.name),
-  "learning.categories": byName,
-  "learning.subjects": byName,
-  "learning.topics": (x, id) => low(x.name, id(x.subjectId), id(x.parentId)),
-  "learning.sources": byTitle,
-  "learning.sources[].chapters": byTitle,
-  "learning.questions": (x, id) => low(x.prompt, id(x.subjectId)),
-  "learning.exams": byName,
-  "learning.courses": byName,
-  "learning.sessions": never,
-  "learning.readingLog": never,
-  "learning.results": never,
-  "learning.scores": never,
-  "learning.log": never,
 };
 // Read before the rest, because other things point to them.
-const FIRST = ["categories", "subjects", "topics", "accounts", "sources"];
+const FIRST = ["categories", "accounts"];
 
 /** "paychecks.months.2026-12.checks" → "paychecks.months.*.checks" */
 export const step = (path, key) =>
@@ -156,6 +143,8 @@ export function findTwins(base, local, remote) {
 
   function walk(path, b, l, r) {
     if (l === r) return;
+    // What the removed Learning section saved is merged as one piece (syncMerge.js), never matched.
+    if (path === "learning") return;
     if (idList(l) && idList(r)) return lists(path, b, l, r);
     if (!isObj(l) || !isObj(r)) return;
     const keys = Object.keys(l).filter((k) => k in r);

@@ -3,7 +3,6 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { applyLearningPlan } from '../lib/learningPlan'
 import { STORAGE_KEY, clearImportCopy, freeUpSpace, keepImportCopy, loadData, parseBackupText, readImportCopy, saveData } from '../lib/storage'
 import { bigStore, checkOtherTabs, onOutsideChange, onWriteResult } from '../lib/bigStore'
 import { mergeData } from '../lib/syncMerge'
@@ -28,7 +27,6 @@ import * as logRules from '../lib/travelLog'
 import * as noteRules from '../lib/notes'
 import * as bookRules from '../lib/books'
 import * as recipeRules from '../lib/recipes'
-import { normalizeLearning } from '../lib/learning'
 import * as cardRules from '../lib/cardRewards'
 import * as payRules from '../lib/paychecks'
 import { applyChoresImport, planChoresImport } from '../lib/chores'
@@ -352,14 +350,6 @@ export function usePlannerData() {
         return { ...b, goals }
       }),
     [updateBooks],
-  )
-
-  // ---------- Learning center (Steps 110-119) ----------
-  // The Learning center changes its data with the helpers in lib/learning*.js through this one function.
-  const updateLearning = useCallback((fn) => setData((d) => ({ ...d, learning: fn(d.learning ?? normalizeLearning(null)) })), [])
-  const importLearningPlan = useCallback(
-    (plan) => withImportCopy('Learning plan', (d) => ({ ...d, learning: applyLearningPlan(d.learning ?? normalizeLearning(null), plan) })),
-    [withImportCopy],
   )
 
   // ---------- Recipes (Step 91) ----------
@@ -697,7 +687,7 @@ export function usePlannerData() {
   const reconnectSheet = useCallback(() => updateBudget((b) => budgetRules.reconnectSheet(b)), [updateBudget])
   const markMoneyCopied = useCallback((when) => updateBudget((b) => budgetRules.markCopied(b, when)), [updateBudget])
   // Step 106: remove the numbers copied from the spreadsheet that only cover past months (reports and year summary).
-  /** Step 195: remember how everything is now, for "Undo last import". */
+  /** Step 206: remember how everything is now, for "Undo last import". */
   const keepCopyBefore = useCallback((label) => withImportCopy(label, (d) => d), [withImportCopy])
   const clearSheetCopies = useCallback(() => updateBudget((b) => budgetRules.clearSheetCopies(b)), [updateBudget])
   const replaceFinance = useCallback(
@@ -728,6 +718,7 @@ export function usePlannerData() {
     saveGoal: (id, fields) => applyCategoryChange(planRules.saveGoal(data.budget, id, fields, todayKey())),
     deleteGoal: (id) => updateBudget((b) => planRules.deleteGoal(b, id, todayKey())),
     addToGoal: (id, amount) => updateBudget((b) => planRules.addToGoal(b, id, amount, todayKey())),
+    takeSheetDebts: () => updateBudget((b) => planRules.takeSheetDebts(b, todayKey())),
     setDebtPlan: (fields) => updateBudget((b) => planRules.setDebtPlan(b, fields, todayKey())),
     setDebtDetails: (accountId, fields) => updateBudget((b) => planRules.setDebtDetails(b, accountId, fields, todayKey())),
     saveLoan: (id, fields) => applyCategoryChange(planRules.saveLoan(data.budget, id, fields, todayKey())),
@@ -847,8 +838,6 @@ export function usePlannerData() {
     editExperience,
     deleteExperience,
     importBooks,
-    importLearningPlan,
-    updateLearning,
     updateYearReviews,
     updateMoments,
     addRecipe,

@@ -155,13 +155,20 @@ export function AddMoneyForm({ goal, onSave, onClose }) {
 // ---------- Debt ----------
 
 const STEP = 25
-export function DebtControls({ debt, onPlan }) {
+export function DebtControls({ debt, onPlan, onTakeSheet }) {
   const s = debt.summary
   const [extra, setExtra] = useState(String(s.extraPayment ?? 0))
+  // The extra can also change from outside (Step 202: taking the spreadsheet's numbers).
+  const [shownExtra, setShownExtra] = useState(s.extraPayment)
+  if (shownExtra !== s.extraPayment) {
+    setShownExtra(s.extraPayment)
+    setExtra(String(s.extraPayment ?? 0))
+  }
+  const changes = debt.sheetChanges ?? []
   const commit = (v) => onPlan({ extra: Math.max(0, Number(v) || 0) })
   return (
     <section className="bl-card mp-debt" data-testid="debt-plan">
-      <p className="mp-order-note" data-testid="debt-order-rule">Paid highest interest first; with the same rate, the highest balance first.</p>
+      <p className="mp-order-note" data-testid="debt-order-rule">Paid highest interest first; with the same rate, in your spreadsheet&apos;s order.</p>
       <div className="mp-extra">
         <label htmlFor="debt-extra">Extra each month</label>
         <input
@@ -202,6 +209,22 @@ export function DebtControls({ debt, onPlan }) {
           These payments don&apos;t cover the interest, so the debt never goes away. Raise a minimum or the extra.
         </p>
       )}
+      {changes.length > 0 && (
+        <details className="mp-sheet" data-testid="debt-sheet">
+          <summary>Your spreadsheet copy has different numbers</summary>
+          <ul>
+            {changes.map((c) => (
+              <li key={c.name}>
+                <b>{c.name}</b>: {c.text}
+              </li>
+            ))}
+          </ul>
+          <p className="bl-muted">To get the latest first: Settings → Money → Copy from spreadsheet.</p>
+          <button type="button" className="button button-ghost button-small" onClick={onTakeSheet}>
+            Use these numbers
+          </button>
+        </details>
+      )}
       {debt.left.length > 0 && <p className="bl-muted mp-left">Left out of the plan: {debt.left.map((d) => d.name).join(', ')}</p>}
     </section>
   )
@@ -219,6 +242,9 @@ export function DebtForm({ loan = null, today, onSave, onDelete, onClose }) {
     apr: loan?.apr != null ? String(loan.apr) : '',
     minimum: loan?.minimum != null ? String(loan.minimum) : '',
     promoEnd: loan?.promoEnd ?? '',
+    nextDue: loan?.nextDue ?? '',
+    laterApr: loan?.laterApr != null ? String(loan.laterApr) : '',
+    laterFrom: loan?.laterFrom ?? '',
     last: loan?.last === true,
   })
   const [error, setError] = useState(null)
@@ -231,6 +257,9 @@ export function DebtForm({ loan = null, today, onSave, onDelete, onClose }) {
       apr: f.apr === '' ? null : Number(f.apr),
       minimum: f.minimum === '' ? null : Number(f.minimum),
       promoEnd: f.promoEnd || null,
+      nextDue: f.nextDue || null,
+      laterApr: f.laterApr === '' ? null : Number(f.laterApr),
+      laterFrom: f.laterFrom || null,
     })
     if (r) setError(r)
     else onClose()
@@ -279,6 +308,20 @@ export function DebtForm({ loan = null, today, onSave, onDelete, onClose }) {
             <input type="month" value={f.promoEnd} onChange={set('promoEnd')} min={addMonths(today.slice(0, 7), -24)} />
           </label>
         </div>
+        <div className="ac-form-two">
+          <label>
+            <span>Later rate (APR %, optional)</span>
+            <input inputMode="decimal" value={f.laterApr} onChange={set('laterApr', true)} placeholder="e.g. 4.74" />
+          </label>
+          <label>
+            <span>Later rate starts</span>
+            <input type="month" value={f.laterFrom} onChange={set('laterFrom')} />
+          </label>
+        </div>
+        <label>
+          <span>Next payment due, if paid ahead (optional)</span>
+          <input type="date" value={f.nextDue} onChange={set('nextDue')} />
+        </label>
         <label className="tx-check">
           <input type="checkbox" checked={f.last} onChange={(e) => setF({ ...f, last: e.target.checked })} />
           <span>Pay this one last (it never gets the extra, like your auto loan)</span>

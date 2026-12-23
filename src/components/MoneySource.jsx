@@ -15,7 +15,7 @@ export function MoneySourceGroup({ budget, paychecks, settings, sheets, onUpdate
   const [copying, setCopying] = useState(false)
   const [switching, setSwitching] = useState(false) // the "Switch off the spreadsheet?" panel
   const [clearing, setClearing] = useState(false)
-  const [again, setAgain] = useState(false) // Step 195: "Copy again" asks first
+  const [again, setAgain] = useState(false) // Step 206: "Copy again" asks first
   const off = settings.moneySource === 'app' && Boolean(settings.sheetOffAt)
   const [result, setResult] = useState(null) // { problems, error } after Copy
   const [showing, setShowing] = useState(false) // "What's in the app"

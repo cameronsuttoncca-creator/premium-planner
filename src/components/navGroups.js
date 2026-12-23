@@ -1,7 +1,7 @@
-// The app's pages, grouped Money, Planner and Life: used by the sidebar on a computer and by the
-// phone's section hubs (Step 92).
+// The app's pages, grouped Money, Planner and Life: used by the phone's section hubs (Step 92).
+// The computer's sidebar has its own list, in nav.js (Step 196).
 
-import { BookIcon, StudyIcon, CardIcon, ChecklistIcon, RecipeIcon, FlagIcon, ArchiveIcon, CalendarIcon, MoneyCalendarIcon, GaugeIcon, GearIcon, GridIcon, HeartPulseIcon, PlaneIcon, NoteIcon, PaycheckIcon, PencilIcon, ReceiptIcon, StarDateIcon, SunIcon, TargetIcon, TrendIcon, WalletIcon } from './Icons'
+import { BookIcon, CardIcon, ChecklistIcon, RecipeIcon, FlagIcon, ArchiveIcon, CalendarIcon, MoneyCalendarIcon, GaugeIcon, GearIcon, GridIcon, HeartPulseIcon, PlaneIcon, NoteIcon, PaycheckIcon, PencilIcon, ReceiptIcon, StarDateIcon, SunIcon, TargetIcon, TrendIcon, WalletIcon } from './Icons'
 
 // Step 51: grouped like the Dashboard design: Money, Planner, Life (Settings is in Life).
 // Step 66: the Dashboard is now the Financial Dashboard, first under Money.
@@ -11,7 +11,7 @@ import { BookIcon, StudyIcon, CardIcon, ChecklistIcon, RecipeIcon, FlagIcon, Arc
 // Step 85: Paychecks under Money, after Bills.
 // Step 100: "Which card?" under Money, after Paychecks.
 // Step 102: Transactions under Money, after Budget.
-// Step 134: Year in review under Life, after Learning.
+// Step 134: Year in review under Life, after Recipes.
 export const GROUPS = [
   {
     title: 'Money',
@@ -52,7 +52,6 @@ export const GROUPS = [
       { id: 'bucket', label: 'Bucket List', Icon: FlagIcon },
       { id: 'books', label: 'Books', Icon: BookIcon },
       { id: 'recipes', label: 'Recipes', Icon: RecipeIcon },
-      { id: 'learning', label: 'Learning', Icon: StudyIcon },
       { id: 'review', label: 'Year in review', Icon: StarDateIcon },
       { id: 'settings', label: 'Settings', Icon: GearIcon },
     ],

@@ -135,7 +135,7 @@ export function LifeTimelineView({ data, now, today, narrow, modeSwitch, updateM
   )
   const empty = (
     <p className="lt-empty" data-testid="lt-empty">
-      {events.length ? 'Nothing of this kind yet.' : 'As trips, books, exams, goals and check-ins add up, they appear here. You can also add your own moments.'}
+      {events.length ? 'Nothing of this kind yet.' : 'As trips, books, goals and check-ins add up, they appear here. You can also add your own moments.'}
     </p>
   )
   const formEl = form && <MomentForm initial={form.id ? form : null} today={today} onSave={save} onDelete={del} onClose={() => setForm(null)} />

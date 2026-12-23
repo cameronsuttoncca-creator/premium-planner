@@ -1,7 +1,7 @@
-// Step 154 (design D186): the computer Home is a set of "rooms" (Wealth, Planner, Life, Savings,
-// Learning) with live figures and links to the pages inside each, then a "Next 7 days" strip.
-// These are the figures behind the Wealth and Savings rooms and the strip; the Planner, Life and
-// Learning rooms reuse the helpers the old Home already had (lifeDash.js, learning.js).
+// Step 154 (design D186): the computer Home is a set of "rooms" (Wealth, Planner, Life,
+// Savings) with live figures and links to the pages inside each, then a "Next 7 days" strip.
+// These are the figures behind the Wealth and Savings rooms and the strip; the Planner and Life
+// rooms reuse the helpers the old Home already had (lifeDash.js).
 
 import { addDays } from './dates'
 import { budgetMonth } from './budget'

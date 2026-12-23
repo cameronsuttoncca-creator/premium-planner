@@ -1,0 +1,550 @@
+/* The computer's Budget (mb-) and Transactions (mt-) pages. They build on the bd- and txl- rules in index.css. */
+
+/* ---------- Budget: the month ---------- */
+.mb-group {
+  margin: 0;
+  padding: 16px 0 6px;
+  color: var(--gold-text);
+  font: 650 max(11px, var(--min-text)) var(--font);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.mb-group.is-first {
+  padding-top: 6px;
+}
+
+.mb-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mb-rows li {
+  border-top: 1px solid var(--border);
+}
+
+.mb-row,
+.mb-total {
+  display: grid;
+  grid-template-columns: minmax(140px, 1.2fr) minmax(70px, 1fr) 116px 88px;
+  align-items: center;
+  gap: 16px;
+  margin: 0;
+  font-size: max(14px, var(--min-text));
+  font-variant-numeric: tabular-nums;
+}
+
+.mb-row {
+  width: calc(100% + 36px);
+  margin: 0 -18px;
+  padding: 12px 18px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mb-row:hover {
+  background: var(--surface-2);
+}
+
+.mb-row.is-open {
+  background: var(--surface-2);
+  box-shadow: inset 3px 0 0 var(--gold);
+}
+
+.mb-row-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.mb-row-name b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.mb-row-of {
+  color: var(--text-muted);
+  font-size: max(13px, var(--min-text));
+  text-align: right;
+}
+
+.mb-row-left {
+  font-weight: 600;
+  text-align: right;
+}
+
+.mb-row-left.is-bad,
+.mb-facts .is-bad {
+  color: var(--danger);
+}
+
+.mb-total {
+  grid-template-columns: minmax(0, 1fr) auto 88px;
+  padding: 12px 0 8px;
+  border-top: 1.5px solid var(--border-strong);
+}
+
+/* Bills & fixed costs: one line that opens into the checklist */
+.mb-fixed-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mb-fixed-head .bd-card-title {
+  flex: none;
+}
+
+.mb-fixed-head small {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: max(13px, var(--min-text));
+}
+
+.mb-fixed-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--gold-text);
+  font-size: max(13px, var(--min-text));
+  font-weight: 600;
+}
+
+.mb-fixed-head[aria-expanded='true'] .mb-fixed-toggle svg {
+  transform: rotate(180deg);
+}
+
+.mb-bills {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mb-bills li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  margin: 0 -18px;
+  padding: 11px 18px;
+  border-top: 1px solid var(--border);
+  font-size: max(14px, var(--min-text));
+  font-variant-numeric: tabular-nums;
+}
+
+.mb-bills li.is-open {
+  background: var(--surface-2);
+  box-shadow: inset 3px 0 0 var(--gold);
+}
+
+.mb-bills li.is-paid .bd-plain,
+.mb-bills li.is-paid .bd-amt {
+  color: var(--text-muted);
+}
+
+/* The chosen category, on the right */
+.bd-rail-card.mb-panel {
+  padding-bottom: 14px;
+  box-shadow: inset 0 3px 0 var(--gold);
+}
+
+.bd-rail-card.mb-panel > h2 {
+  align-items: center;
+  gap: 10px;
+  font-size: 24px;
+  font-weight: 500;
+}
+
+.mb-panel h2 .bd-tag {
+  margin-left: 6px;
+  font-family: var(--font);
+  vertical-align: middle;
+}
+
+.mb-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-muted);
+}
+
+.mb-close:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.mb-facts {
+  margin: 8px 0 0;
+}
+
+.mb-facts > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 38px;
+  border-top: 1px solid var(--border);
+  font-size: max(14px, var(--min-text));
+}
+
+.mb-facts dt {
+  color: var(--text-muted);
+}
+
+.mb-facts dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.mb-panel-input input {
+  width: 92px;
+  flex: none;
+  padding: 4px 8px;
+  text-align: right;
+}
+
+.mb-panel-input input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+/* ---------- Budget: editing the plan ---------- */
+.mb-plan-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 22px;
+  align-items: start;
+}
+
+.mb-plan-table tbody td,
+.mb-plan-table tbody th {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.mb-plan-table .muted {
+  color: var(--text-muted);
+}
+
+.mb-plan-table th:nth-child(6),
+.mb-plan-status {
+  width: 96px;
+  text-align: right;
+}
+
+.budget-view.is-desk .bd-card.budget-edit {
+  margin-top: 0;
+}
+
+.bd-foot .desk-link + .desk-link {
+  margin-left: 10px;
+}
+
+@media (max-width: 1180px) {
+  .mb-cols {
+    grid-template-columns: minmax(0, 1fr) 280px;
+  }
+
+  .mb-cols .mb-row {
+    grid-template-columns: minmax(0, 1fr) 108px 78px;
+    gap: 12px;
+  }
+
+  .mb-cols .mb-row .bd-meter {
+    display: none;
+  }
+
+  .mb-next {
+    display: none;
+  }
+
+  .mb-cols .mb-total {
+    grid-template-columns: minmax(0, 1fr) auto 78px;
+    gap: 12px;
+  }
+
+  .mb-plan-cols {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+@media (max-width: 960px) {
+  .mb-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mb-cols.has-panel .mb-panel-side {
+    order: -1;
+  }
+
+  .bd.is-ledger .bd-strip > div {
+    padding: 12px 10px;
+  }
+}
+
+/* ---------- Transactions: the quick-add row ---------- */
+.mt-quick {
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--band) 6%, transparent);
+}
+
+.mt-quick-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.mt-quick-row input,
+.mt-quick-row select {
+  box-sizing: border-box;
+  width: auto;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background-color: var(--surface);
+  color: var(--text);
+  font-size: max(13.5px, var(--min-text));
+}
+
+.mt-quick-row select {
+  flex: 0 1 160px;
+  padding-right: 26px;
+}
+
+.mt-quick-amount {
+  position: relative;
+  flex: 0 0 104px;
+}
+
+.mt-quick-amount > span {
+  position: absolute;
+  top: 0;
+  left: 10px;
+  color: var(--text-muted);
+  line-height: 34px;
+}
+
+.mt-quick-row .mt-quick-amount input {
+  width: 100%;
+  padding-left: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.mt-quick-row .mt-quick-what {
+  flex: 1 1 170px;
+}
+
+.mt-quick-effect {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: max(13px, var(--min-text));
+}
+
+.mt-quick-effect.is-bad {
+  color: var(--danger);
+}
+
+.desk-link.mt-link {
+  color: var(--gold-text);
+}
+
+.mt-quick-row .mt-link {
+  padding: 0 6px;
+}
+
+@media (min-width: 961px) and (max-width: 1180px) {
+  .mt-quick-row {
+    flex-wrap: nowrap;
+  }
+
+  .mt-quick-row select {
+    flex: 0 1 124px;
+  }
+
+  .mt-quick-row .mt-quick-what {
+    flex: 1 1 100px;
+  }
+
+  .mt-quick-amount {
+    flex-basis: 88px;
+  }
+}
+
+/* The side column keeps to its width; long names are cut short. */
+.txl-side {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.txl-panel h2 {
+  font-variant-numeric: lining-nums;
+}
+
+/* ---------- Transactions: sorting ---------- */
+.mt-sort-main {
+  padding: 20px 26px 18px;
+  outline: none;
+}
+
+.mt-sort-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.mt-bar {
+  flex: 1;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--surface-2);
+}
+
+.mt-bar i {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+}
+
+.mt-sort-what {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 20px;
+  margin: 22px 0 2px;
+  font-family: var(--font-serif);
+  font-size: 32px;
+  line-height: 1.15;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.mt-sort-what b {
+  font-weight: 500;
+}
+
+.mt-sort-sub {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: max(13px, var(--min-text));
+}
+
+.mt-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 22px 0;
+}
+
+.mt-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: max(14px, var(--min-text));
+}
+
+.mt-chip:hover {
+  border-color: var(--gold);
+  background: var(--surface-2);
+}
+
+.mt-chip.is-on {
+  border-color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 16%, var(--surface));
+  font-weight: 600;
+}
+
+.mt-chip kbd {
+  color: var(--gold-text);
+  font: 600 max(12px, var(--min-text)) var(--font);
+}
+
+.mt-sort-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.mt-sort-actions .mt-sort-sub {
+  margin-right: auto;
+}
+
+.mt-queue {
+  max-height: 60vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.mt-queue li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid var(--border);
+  font-size: max(13.5px, var(--min-text));
+}
+
+.mt-queue li > span {
+  min-width: 0;
+}
+
+.mt-queue small {
+  display: block;
+  color: var(--text-muted);
+  font-size: max(12px, var(--min-text));
+}
+
+.mt-queue b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.mt-queue .is-now {
+  box-shadow: inset 3px 0 0 var(--gold);
+  padding-left: 10px;
+}
+
+.mt-queue .is-done {
+  color: var(--text-muted);
+}

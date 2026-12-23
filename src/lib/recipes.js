@@ -324,7 +324,7 @@ const thingKey = (line) => {
 }
 
 /**
- * Add the ingredients of these recipes to the list. Step 195: amounts of the same thing add up (a recipe
+ * Add the ingredients of these recipes to the list. Step 206: amounts of the same thing add up (a recipe
  * planned twice counts twice). A recipe already on the list from before isn't added again.
  */
 export function addToGrocery(grocery, recipes) {

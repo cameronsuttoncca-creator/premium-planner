@@ -185,7 +185,7 @@ export function phoneBandLine(f) {
   if (f.tasks.overdue) parts.push(`${f.tasks.overdue} overdue`)
   if (f.habits.total) parts.push(`${f.habits.met} of ${f.habits.total} habits on target`)
   if (f.routinesLeft) parts.push(`${f.routinesLeft} ${f.routinesLeft === 1 ? 'routine' : 'routines'} to finish`)
-  return parts.length ? parts.join(' · ') : 'Nothing else needs you today'
+  return parts.length ? parts.join(' · ') : 'Nothing else for today'
 }
 
 /**

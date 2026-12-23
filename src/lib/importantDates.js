@@ -57,7 +57,7 @@ export function createDate(raw, now = new Date()) {
 export function updateDate(item, changes, now = new Date()) {
   const next = { ...item, ...fields({ ...item, ...changes }), updatedAt: now.toISOString() }
   if (next.date === item.date) return next
-  // Step 195: moved to another day: "Undo" must not bring the old one back.
+  // Step 206: moved to another day: "Undo" must not bring the old one back.
   const { leapDay: _was, ...rest } = next
   return { ...rest, prevDate: null, prevEndDate: null, doneOn: next.done ? next.doneOn : null }
 }
@@ -75,7 +75,7 @@ export function normalizeDate(raw) {
     doneOn: isValidDateKey(raw.doneOn) ? raw.doneOn : null,
     prevDate: isValidDateKey(raw.prevDate) ? raw.prevDate : null,
     prevEndDate: isValidDateKey(raw.prevEndDate) ? raw.prevEndDate : null,
-    // Step 195: really February 29, shown on the 28th in a normal year.
+    // Step 206: really February 29, shown on the 28th in a normal year.
     ...(raw.leapDay === true && f.yearly && f.date?.endsWith('-02-28') ? { leapDay: true } : {}),
     createdAt: stamp,
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : stamp,

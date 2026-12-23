@@ -1,7 +1,6 @@
 // Saving and loading data in the browser's built-in storage ("localStorage"),
 // plus turning data into a backup file and back.
 
-import { normalizeLater } from './homeNeeds'
 import { normalizeYearReviews } from './yearReview'
 import { normalizeMoments } from './lifeTimeline'
 import { REPLACED_COPY_KEY, bigStore } from './bigStore'
@@ -9,7 +8,7 @@ import { normalizeDashLayout } from './dashLayout'
 import { normalizeTask } from './tasks'
 import { migrateToProjects, normalizeProject, starterProjects } from './projects'
 import { normalizeCategories, resolveDefaultCategory } from './categories'
-import { normalizeHabit } from './habits'
+import { migrateStudyHabits, normalizeHabit } from './habits'
 import { normalizeRoutine } from './routines'
 import { normalizeBudget } from './budget'
 import { normalizeBill } from './bills'
@@ -19,7 +18,6 @@ import { normalizeTravel } from './travel'
 import { normalizeNote } from './notes'
 import { normalizeBooks } from './books'
 import { normalizeRecipes } from './recipes'
-import { normalizeLearning } from './learning'
 import { normalizeCardRewards } from './cardRewards'
 import { normalizePaychecks } from './paychecks'
 
@@ -47,8 +45,10 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 33 = Learning center: picture and diagram flashcards, picture blocks in study notes (learning.images, Step 133).
 // 34 = Year in review: your reflection for each year (yearReviews, Step 134).
 // 35 = Life timeline: moments you add yourself (moments, Step 135).
-// 36 = nothing new to upgrade: raised so an app from before Step 195 stops and asks to be updated
-//      instead of dropping fields it doesn't know. Raise it whenever a saved field is added (Step 195).
+//      (Still 35: the Learning section was removed; data.learning is no longer made for new plans,
+//      and is carried along untouched where it exists.)
+// 36 = nothing new to upgrade: raised so an app from before Step 206 stops and asks to be updated
+//      instead of dropping fields it doesn't know. Raise it whenever a saved field is added (Step 206).
 export const SCHEMA_VERSION = 36
 
 /** The colour looks you can pick in Settings. Older data gets the default. */
@@ -70,7 +70,6 @@ export function emptyData() {
     notes: [],
     books: normalizeBooks(null),
     recipes: normalizeRecipes(null),
-    learning: normalizeLearning(null),
     cardRewards: normalizeCardRewards(null),
     paychecks: normalizePaychecks(null),
     health: normalizeHealth(null),
@@ -139,7 +138,8 @@ export function normalizeData(raw) {
     }
     return out
   }
-  const habits = cleanList(raw.habits, normalizeHabit).map((h) =>
+  // A habit that followed the removed Learning section keeps what that counted, in its own log.
+  const habits = cleanList(migrateStudyHabits(raw.habits, raw.learning), normalizeHabit).map((h) =>
     h.category && !categoryIds.has(h.category) ? { ...h, category: null } : h,
   )
   const routines = cleanList(raw.routines, normalizeRoutine)
@@ -163,8 +163,6 @@ export function normalizeData(raw) {
       driveBackupAt: typeof s.driveBackupAt === 'string' ? s.driveBackupAt : null,
       driveBackupSize: Number.isFinite(s.driveBackupSize) && s.driveBackupSize >= 0 ? s.driveBackupSize : null,
       driveBackupFolder: typeof s.driveBackupFolder === 'string' && s.driveBackupFolder.length < 200 ? s.driveBackupFolder : null,
-      // Step 193: what you put off on Home's Needs you list, and until when.
-      ...(normalizeLater(s.needsLater) ? { needsLater: normalizeLater(s.needsLater) } : {}),
     },
     categories,
     projects,
@@ -184,7 +182,9 @@ export function normalizeData(raw) {
     // Books (version 17; older data starts with an empty reading list and no goals).
     books: normalizeBooks(raw.books),
     recipes: normalizeRecipes(raw.recipes),
-    learning: normalizeLearning(raw.learning),
+    // The Learning section was removed from the app. What it saved is kept exactly as it is (never
+    // read, checked or changed), so it stays in this browser, in backups and in sync.
+    ...(raw.learning && typeof raw.learning === 'object' ? { learning: raw.learning } : {}),
     cardRewards: normalizeCardRewards(raw.cardRewards),
     paychecks: normalizePaychecks(raw.paychecks),
     // Health log and workout routine (version 9; older data starts empty, routine off).
@@ -361,7 +361,7 @@ export function clearImportCopy(storage = bigStore) {
 
 // ---------- Step 178: copies kept aside ----------
 
-/** Step 195: how this device was before sync combined changes and had to drop something. */
+/** Step 206: how this device was before sync combined changes and had to drop something. */
 export const MERGE_COPY_KEY = 'premium-planner:copy-before-merge'
 export function keepMergeCopy(data, storage = bigStore) {
   try {

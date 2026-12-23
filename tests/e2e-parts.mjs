@@ -1,6 +1,7 @@
 // Runs the browser checks in parts, side by side, so the whole suite finishes sooner.
 // Every step still runs exactly once (the last one, "No errors", runs in every part).
 // Run with: npx vite build && node tests/e2e-parts.mjs
+// (E2E_DIST and E2E_PORT pick another build folder and first port, so two runs can go on at once.)
 //
 // A part has to hold every step its own steps build on, in order. Each block below begins at a step
 // that puts its own data in place or uses its own window, and says which part it runs in.
@@ -16,7 +17,7 @@ const BLOCKS = [
   ['Bills: open Finance tasks are offered', 2], // its own data; the money steps build on each other
   ['Transactions in twice (Step 186)', 1], // its own window, like the phone steps after it
   ['Desktop: no tabs or phone top bar', 2], // carries on from the money steps
-  ['Books (Step 84)', 3], // books, recipes and Learning only build on each other
+  ['Books (Step 84)', 3], // books and recipes only build on each other
   ['+ New menu (Step 83)', 2], // carries on from the money steps
 ]
 
@@ -37,11 +38,11 @@ const runs = parts.map(
   (part, i) =>
     new Promise((resolve) => {
       const dist = join(copies, `dist${i}`)
-      cpSync('dist', dist, { recursive: true })
+      cpSync(process.env.E2E_DIST || 'dist', dist, { recursive: true })
       mkdirSync(out, { recursive: true })
       let text = ''
       const child = spawn(process.execPath, ['tests/e2e.mjs'], {
-        env: { ...process.env, E2E_PART: part, E2E_PORT: String(4179 + i), E2E_DIST: dist, SCREENSHOT_DIR: out },
+        env: { ...process.env, E2E_PART: part, E2E_PORT: String(Number(process.env.E2E_PORT || 4179) + i), E2E_DIST: dist, SCREENSHOT_DIR: out },
       })
       child.stdout.on('data', (d) => (text += d))
       child.stderr.on('data', (d) => (text += d))

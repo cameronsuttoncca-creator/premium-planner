@@ -13,23 +13,29 @@ import { useBack } from '../hooks/useBack'
 // the focus goes back to whatever opened it.
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]'
 
-/** Everything filled in on a pop-up's forms, as one text, to tell whether anything changed. */
+/** The fields on a pop-up's forms and what's in each, to tell whether anything changed. */
 function filledIn(dialog) {
   if (!dialog) return null
-  return [...dialog.querySelectorAll('form input:not([type="search"], [data-saves-now]), form select, form textarea, form [data-typed], form [contenteditable="true"]')]
-    .map((el) => (el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.type === 'file' ? '' : (el.value ?? el.textContent)))
-    .join('\u0001')
+  return [...dialog.querySelectorAll('form input:not([type="search"], [data-saves-now]), form select, form textarea, form [data-typed], form [contenteditable="true"]')].map((el) => ({
+    el,
+    value: String(el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.type === 'file' ? '' : (el.value ?? el.textContent)),
+  }))
 }
+const sameValues = (a, b) => a.length === b.length && a.every((x, i) => x.value === b[i].value)
 
-export function Modal({ title, onClose, children, width = 520, labelledBy = 'modal-title', sheet = true }) {
+// `presentation="drawer"` shows the pop-up as a panel down the right-hand side of a computer's screen
+// (a phone keeps the bottom panel); `className` adds to the box.
+export function Modal({ title, onClose, children, width = 520, labelledBy = 'modal-title', sheet = true, presentation = 'modal', className = '' }) {
+  const drawer = presentation === 'drawer'
   const swipeFrom = useRef(null)
   const box = useRef(null)
-  // Step 195: a form with something typed in it asks before Escape, Back, a swipe or a tap outside throws it away.
+  // Step 206: a form with something typed in it asks before Escape, Back, a swipe or a tap outside throws it away.
   const start = useRef(null)
   const touched = useRef(false)
+  const typed = useRef(false)
   const [asking, setAsking] = useState(false)
   const leave = useCallback(() => {
-    if (touched.current && start.current !== null && filledIn(box.current) !== start.current) setAsking(true)
+    if (touched.current && start.current !== null && !sameValues(filledIn(box.current), start.current)) setAsking(true)
     else onClose()
   }, [onClose])
   useBack(true, leave)
@@ -47,6 +53,15 @@ export function Modal({ title, onClose, children, width = 520, labelledBy = 'mod
       if (!touched.current) start.current = filledIn(dialog)
       if (dialog && !dialog.contains(document.activeElement)) dialog.focus({ preventScroll: true })
     })
+    // Showing more of a form ("More options") isn't a change: before anything is typed, new fields
+    // join the starting point as long as every earlier field is still there, unchanged.
+    const grown = new MutationObserver(() => {
+      if (typed.current || !start.current) return
+      const now = filledIn(dialog)
+      const values = new Map(now.map((x) => [x.el, x.value]))
+      if (start.current.every((x) => values.get(x.el) === x.value)) start.current = now
+    })
+    if (dialog) grown.observe(dialog, { childList: true, subtree: true })
     const onTab = (e) => {
       if (e.key !== 'Tab' || !dialog) return
       // Only the top-most pop-up keeps the keyboard.
@@ -72,6 +87,7 @@ export function Modal({ title, onClose, children, width = 520, labelledBy = 'mod
     document.addEventListener('keydown', onTab)
     return () => {
       cancelAnimationFrame(raf)
+      grown.disconnect()
       document.removeEventListener('keydown', onTab)
       if (opener instanceof HTMLElement && opener !== document.body && document.contains(opener) && !dialog?.contains(opener)) opener.focus({ preventScroll: true })
     }
@@ -90,12 +106,12 @@ export function Modal({ title, onClose, children, width = 520, labelledBy = 'mod
 
   return (
     <div
-      className="modal-backdrop"
+      className={`modal-backdrop ${drawer ? 'gl-drawer-backdrop' : ''}`}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) leave()
       }}
     >
-      <div ref={box} onInput={() => (touched.current = true)} onClick={() => (touched.current = true)} tabIndex={-1} className={`modal ${sheet ? 'is-sheet' : ''}`} role="dialog" aria-modal="true" aria-labelledby={labelledBy} style={{ maxWidth: width }}>
+      <div ref={box} onInput={() => (touched.current = typed.current = true)} onClick={() => (touched.current = true)} tabIndex={-1} className={`modal ${sheet ? 'is-sheet' : ''} ${drawer ? 'gl-drawer' : ''} ${className}`} role="dialog" aria-modal="true" aria-labelledby={labelledBy} style={{ maxWidth: width }}>
         <div
           className="modal-header"
           onTouchStart={(e) => (swipeFrom.current = e.touches[0].clientY)}

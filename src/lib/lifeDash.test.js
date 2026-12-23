@@ -171,10 +171,10 @@ describe('the Reading line (Step 84)', () => {
 
 describe('phone Home (Step 97)', () => {
   const f = (o) => ({ tasks: { overdue: 0, ...o.tasks }, habits: { met: 0, total: 0, ...o.habits }, routinesLeft: o.routinesLeft ?? 0 })
-  it('the band line covers overdue tasks, habits and routines, or says nothing else needs you', () => {
+  it('the band line covers overdue tasks, habits and routines, or says there is nothing else', () => {
     expect(phoneBandLine(f({ tasks: { overdue: 1 }, habits: { met: 1, total: 4 }, routinesLeft: 2 }))).toBe('1 overdue · 1 of 4 habits on target · 2 routines to finish')
     expect(phoneBandLine(f({ routinesLeft: 1 }))).toBe('1 routine to finish')
-    expect(phoneBandLine(f({}))).toBe('Nothing else needs you today')
+    expect(phoneBandLine(f({}))).toBe('Nothing else for today')
   })
   it('Coming up lists dates, then bills due this week as one line, then the next trip', () => {
     const dp = { next: { item: { id: 'a', title: 'Birthday' }, status: { label: 'Today' } }, more: [{ item: { id: 'b', title: 'Renewal' }, status: { label: 'In 5 days' } }], passed: 1 }

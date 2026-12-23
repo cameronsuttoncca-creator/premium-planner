@@ -1,7 +1,6 @@
 // Rules for Search and the category filter.
 
 import { closedAt, compareTasks, isOpen } from "./tasks";
-import { searchLearning } from "./learning";
 import { toDateKey } from "./dates";
 
 /** Lowercase and remove accents, so "Café" matches "cafe". */
@@ -331,16 +330,129 @@ export function searchEverything(data, query) {
       .filter((m) => hit(words, m.title, m.kind, m.note))
       .map((m) => ({ id: m.id, title: m.title, sub: m.date })),
   );
-  add(
-    "learning",
-    "Learning",
-    "learning",
-    searchLearning(data.learning, words).map((h) => ({
-      id: h.id,
-      title: h.title,
-      sub: h.sub,
-      view: `learning:${h.kind === "subject" || h.kind === "source" || h.kind === "note" || h.kind === "card" || h.kind === "question" || h.kind === "course" || h.kind === "timeline" || h.kind === "tree" ? h.kind : "topic"}:${h.topicId ?? h.id}`,
-    })),
-  );
   return groups;
+}
+
+// ---------- The "Search or jump to" palette ----------
+
+/**
+ * Every place the palette can jump to, from the sidebar's map (src/components/nav.js is passed in):
+ * Home, each sidebar page, each of a page's tab views ("Net worth › Goals"), Search and Settings.
+ * [{ view, label, crumb, words }] where `words` is what typing is matched against.
+ * `extra` adds views the sidebar's map does not list as tabs ({ view, label, crumb, words, after }); `alias`
+ * gives a view more words to be found by (the names pages used to have).
+ */
+export function pageDestinations(nav, { extra = [], alias = {} } = {}) {
+  const out = [{ view: "home", label: "Home", crumb: "", words: "home dashboard start" }];
+  for (const group of nav) {
+    for (const item of group.items) {
+      // (the name of the page's own first tab finds the page too: "To do" finds Today)
+      const own = (item.tabs ?? []).find((t) => t.id === item.id)?.label ?? "";
+      out.push({ view: item.id, label: item.label, crumb: group.title, words: `${item.label} ${group.title} ${own}` });
+      for (const tab of item.tabs ?? []) {
+        if (tab.id === item.id) continue; // the page's first view is the page itself
+        out.push({
+          view: tab.id,
+          label: tab.label,
+          crumb: `${group.title} › ${item.label}`,
+          words: `${tab.label} ${item.label} ${group.title}`,
+        });
+      }
+    }
+  }
+  for (const { after, ...entry } of extra) {
+    const at = out.findIndex((p) => p.view === after);
+    out.splice(at < 0 ? out.length : at + 1, 0, entry);
+  }
+  out.push({ view: "search", label: "Search", crumb: "All results", words: "search find results recent" });
+  out.push({ view: "settings", label: "Settings", crumb: "", words: "settings preferences options look backup" });
+  return out.map((p) => (alias[p.view] ? { ...p, words: `${p.words} ${alias[p.view]}` } : p));
+}
+
+/**
+ * The entries (anything with `label` and optional `words`) that match what was typed, best first:
+ * a label that starts with it, then a word in the label that starts with it, then a match anywhere
+ * in the label, then the start of one of its other words. Every typed word must match. Nothing typed: none.
+ */
+export function matchDestinations(list, query, limit = Infinity) {
+  const words = searchWords(query);
+  if (words.length === 0) return [];
+  const q = words.join(" ");
+  const scored = [];
+  list.forEach((entry, i) => {
+    const label = simplify(entry.label);
+    // A typed word may sit anywhere in the label, but must start one of the other words
+    // (so "ren" does not find Settings through "preferences").
+    const extra = simplify(entry.words ?? "").split(/[^a-z0-9]+/);
+    if (!words.every((w) => label.includes(w) || extra.some((x) => x.startsWith(w)))) return;
+    const score = label.startsWith(q)
+      ? 0
+      : label.split(/[^a-z0-9]+/).some((part) => part.startsWith(words[0]))
+        ? 1
+        : words.every((w) => label.includes(w))
+          ? 2
+          : 3;
+    scored.push({ entry, score, i });
+  });
+  return scored
+    .sort((a, b) => a.score - b.score || a.i - b.i)
+    .slice(0, limit)
+    .map((s) => s.entry);
+}
+
+/**
+ * A piece of text cut at what was typed, for showing the match in bold:
+ * [{ text, match }] (the first place the first typed word appears; accents and case are ignored).
+ */
+export function highlightParts(text, query) {
+  const str = String(text ?? "");
+  const word = searchWords(query)[0];
+  if (!word) return [{ text: str, match: false }];
+  // Compare letter by letter so the cut lands in the right place even when accents are removed.
+  const plain = [...str].map((ch) => simplify(ch) || ch);
+  const flat = plain.join("");
+  const at = flat.indexOf(word);
+  if (at < 0 || flat.length !== [...str].length) return [{ text: str, match: false }];
+  const chars = [...str];
+  return [
+    { text: chars.slice(0, at).join(""), match: false },
+    { text: chars.slice(at, at + word.length).join(""), match: true },
+    { text: chars.slice(at + word.length).join(""), match: false },
+  ].filter((p) => p.text);
+}
+
+/**
+ * Found things in the best order for a short list: a title that starts with what was typed, then one with
+ * a word that starts with it, then the rest. Otherwise the order they came in (open tasks first) is kept.
+ */
+export function rankByTitle(rows, query) {
+  const q = simplify(query ?? "").trim();
+  if (!q) return rows;
+  const score = (title) => {
+    const t = simplify(title);
+    if (t.startsWith(q)) return 0;
+    const at = t.indexOf(q);
+    if (at < 0) return 3;
+    return /[^a-z0-9]/.test(t[at - 1]) ? 1 : 2;
+  };
+  return rows
+    .map((row, i) => ({ row, i, s: score(row.title) }))
+    .sort((a, b) => a.s - b.s || a.i - b.i)
+    .map((x) => x.row);
+}
+
+/**
+ * The small text beside a result, easier to read: "2026-12-31" as "Dec 31" (with the year when it
+ * isn't this one) and "$1450.00" as "$1,450.00".
+ */
+export function readableSub(text, today) {
+  if (!text) return text;
+  return String(text)
+    .replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (all, y, m, d) => {
+      const date = new Date(Number(y), Number(m) - 1, Number(d));
+      if (Number.isNaN(date.getTime()) || date.getMonth() !== Number(m) - 1) return all;
+      const year = y === today.slice(0, 4) ? {} : { year: "numeric" };
+      return date.toLocaleDateString(undefined, { month: "short", day: "numeric", ...year });
+    })
+    .replace(/\$(\d{4,})(?=\.\d{2}\b)/g, (_, n) => "$" + n.replace(/\B(?=(\d{3})+$)/g, ","));
 }

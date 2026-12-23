@@ -101,21 +101,67 @@ page.on('console', (m) => m.type() === 'error' && !m.location().url.includes('sh
 const tasks = () => page.getByTestId('task')
 const taskByTitle = (t) => tasks().filter({ hasText: t })
 
-// Step 153: pages are reached from the navy top bar. Home, Learning and Settings sit on the bar;
-// every other page is in its section's menu (Wealth, Planner or Life), opened first if it's closed.
+// Step 201: every page is reached from the sidebar. A page that shares its sidebar entry with
+// others (Bills & income, Net worth, Today, Calendar, Travel) is one more click, on the tabs at the top of the page.
+// The names the steps use are the pages' own names; this says where each one sits now.
+const NAV_ROUTES = {
+  Dashboard: ['Home'],
+  'Wealth overview': ['Overview'],
+  Overview: ['Overview'],
+  Bills: ['Bills & income', 'Bills'],
+  Paychecks: ['Bills & income', 'Paychecks'],
+  'Financial Calendar': ['Bills & income', 'Calendar'],
+  'Net worth & accounts': ['Net worth', 'Accounts'],
+  'Net worth': ['Net worth', 'Accounts'],
+  'Savings & goals': ['Net worth', 'Goals'],
+  Savings: ['Net worth', 'Goals'],
+  Debt: ['Net worth', 'Debt'],
+  Investments: ['Net worth', 'Investments'],
+  'Card Guide': ['Cards'],
+  'Monthly Report': ['Reports'],
+  Today: ['Today', 'To do'],
+  Completed: ['Today', 'Done'],
+  Planner: ['Calendar', 'Calendar'],
+  Upcoming: ['Calendar', 'Agenda'],
+  'Important Dates': ['Calendar', 'Dates'],
+  'Habits & Routines': ['Habits'],
+  Travel: ['Travel', 'Travel'],
+  'Bucket List': ['Travel', 'Someday'],
+}
 async function nav(name, pg = page) {
-  const label = name === 'Dashboard' ? 'Home' : name
-  await pg.locator('.topnav-nav').waitFor() // after a reload the bar may not be drawn yet
-  // Settings is always on the bar, so wait for it: a quick look can land while a page is still reloading (Step 194).
-  if (label === 'Settings') return pg.locator('.topnav .nav-settings').click()
-  const direct = pg.locator('.topnav-nav > .nav-item, .topnav .nav-settings', { hasText: label })
-  if (await direct.count()) return direct.first().click()
-  const item = pg.locator('.topnav-menu .nav-item', { hasText: label }).first()
-  if (!(await item.isVisible())) await item.locator('xpath=ancestor::div[contains(@class,"topnav-section")]').locator('.topnav-link').click()
-  await item.click()
+  const [side, tab] = NAV_ROUTES[name] ?? [name]
+  await pg.locator('.sidenav-nav').waitFor() // after a reload the sidebar may not be drawn yet
+  if (side === 'Settings') return pg.locator('.sidenav .nav-settings').click()
+  await pg.locator('.sidenav-nav .nav-item:not(.nav-project)').filter({ has: pg.locator('.nav-label', { hasText: new RegExp(`^${side.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) }).first().click()
+  if (tab) await pg.locator('.section-tabs .section-tab').filter({ has: pg.locator('.tab-label', { hasText: new RegExp(`^${tab}$`) }) }).click()
 }
 
-/** Close a form with something typed in it: it asks first (Step 195). */
+// The colour a design token (a CSS variable in src/index.css or src/styles/nav.css) stands for right now, the way the browser reports colours.
+const token = (name, pg = page) =>
+  pg.evaluate((n) => {
+    const el = document.createElement('i')
+    el.style.backgroundColor = `var(${n})`
+    document.body.append(el)
+    const c = getComputedStyle(el).backgroundColor
+    el.remove()
+    return c
+  }, name)
+// How light a colour is, 0 (black) to 255 (white).
+const lightness = (rgb) => { const [r, g, b] = rgb.match(/[\d.]+/g).map(Number); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
+// The sidebar entry that is marked as the page you are on (a project's own row is marked too, so those are left out).
+const sideOn = (pg = page) => pg.locator('.sidenav .nav-item.is-active:not(.nav-project) .nav-label')
+// The row of tabs at the top of a page that shares its sidebar entry.
+const pageTabLabels = (pg = page) => pg.locator('.section-tabs .section-tab .tab-label').allTextContents()
+const pageTabOn = (pg = page) => pg.locator('.section-tabs .section-tab.is-active .tab-label')
+
+// On a computer a new task is a small pop-up (Title, Date, Project, Priority); the other fields
+// (time, duration, repeat, category, status, subtasks, notes) are behind "More options". This opens them if they are closed.
+async function moreOptions(pg = page) {
+  const more = pg.getByRole('dialog').getByRole('button', { name: /More options/ })
+  if ((await more.count()) && (await more.getAttribute('aria-expanded')) !== 'true') await more.click()
+}
+
+/** Close a form with something typed in it: it asks first (Step 206). */
 async function discardForm(pg = page) {
   await pg.keyboard.press('Escape')
   await pg.getByTestId('modal-ask').getByRole('button', { name: 'Discard' }).click()
@@ -129,6 +175,7 @@ async function addTask({ title, due, priority, category, notes }) {
     else await page.locator('input[type=date]').fill(due)
   }
   if (priority) await page.locator('.segment', { hasText: priority }).click()
+  if (category || notes) await moreOptions()
   if (category) await page.getByLabel('Category', { exact: true }).selectOption({ label: category })
   if (notes) await page.getByPlaceholder('Optional details').fill(notes)
   await page.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
@@ -136,23 +183,26 @@ async function addTask({ title, due, priority, category, notes }) {
 
 await page.goto(URL)
 
-await step('App opens on Home with a greeting; the Wealth overview is first under Wealth', async () => {
+await step('App opens on Home with a greeting; the Overview is first under Wealth', async () => {
   await page.getByRole('heading', { level: 1 }).waitFor()
-  // Step 154: the app opens on Home: five rooms (Wealth, Planner, Life, Savings, Learning) and the next 7 days.
+  // Step 154: the app opens on Home: three rooms (Wealth, Planner, Life) and the next 7 days.
   assert.match(await page.getByRole('heading', { level: 1 }).textContent(), /^Good (morning|afternoon|evening)\.$/)
-  assert.equal(await page.locator('.topnav-nav > .nav-item.is-active').textContent(), 'Home')
+  assert.equal(await page.locator('.sidenav-nav .nav-item.is-active').textContent(), 'Home')
   assert.equal(await page.getByRole('navigation', { name: 'Main' }).locator('.nav-item').first().textContent(), 'Home')
-  assert.deepEqual(await page.locator('.hr-room').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label'))), ['Wealth', 'Planner', 'Life', 'Savings', 'Learning'])
+  assert.equal(await page.locator('.section-tabs').count(), 0, 'Home has no tabs')
+  assert.deepEqual(await page.locator('.hr-room').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label'))), ['Wealth', 'Planner', 'Life'])
   assert.equal(await page.getByTestId('home-day').count(), 7, 'the next 7 days')
-  assert.equal(await page.getByTestId('life-hero-line').textContent(), 'No tasks due today')
+  assert.match(await page.getByTestId('home-room-planner').textContent(), /Nothing due today.*No tasks due today/)
   assert.equal(await page.getByRole('button', { name: 'Edit Dashboard' }).count(), 0, 'every panel shows on a computer')
   await page.screenshot({ path: `${OUT}/01-empty-dashboard.png` })
-  // Step 155: the Wealth overview (OV1), first under Wealth, with the date in its eyebrow line.
+  // Step 155: the Wealth overview (OV1), first under Wealth in the sidebar, with the date in its eyebrow line.
   await nav('Wealth overview')
   assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Where you stand')
   assert.match(await page.locator('.wo-eyebrow').textContent(), /^Wealth · Overview · \w+day, \w+ \d+$/)
-  assert.equal(await page.locator('[role=group][aria-label="Wealth"]').locator('.nav-item').first().textContent(), 'Wealth overview')
+  assert.equal(await page.locator('[role=group][aria-label="Wealth"]').locator('.nav-item').first().textContent(), 'Overview')
+  assert.equal(await sideOn().textContent(), 'Overview')
   await nav('Today')
+  assert.deepEqual(await pageTabLabels(), ['To do', 'Done'], 'Today and Completed share one sidebar entry')
   await page.screenshot({ path: `${OUT}/01-empty-today.png` })
 })
 
@@ -280,6 +330,7 @@ await step('Subtasks: rename and remove steps, then save', async () => {
 
 await step('Categories: all 11 are offered', async () => {
   await page.getByRole('button', { name: 'Add task' }).first().click()
+  await moreOptions()
   const labels = await page.getByLabel('Category', { exact: true }).locator('option').allTextContents()
   assert.deepEqual(labels, ['Personal', 'Work', 'Education', 'Health & Fitness', 'Finance', 'Household', 'Errands', 'Travel', 'Administrative', 'Air Force Prep', 'Other'])
   await page.keyboard.press('Escape')
@@ -431,7 +482,7 @@ await step('Delete from inside the edit form', async () => {
 const HUB_FOR = {
   'Wealth overview': 'Wealth', Budget: 'Wealth', Bills: 'Wealth', Paychecks: 'Wealth', 'Card Guide': 'Wealth', Transactions: 'Wealth', 'Financial Calendar': 'Wealth', 'Other Financials': 'Wealth', 'Monthly Report': 'Wealth',
   Today: 'Planner', Upcoming: 'Planner', Planner: 'Planner', 'Habits & Routines': 'Planner', 'Important Dates': 'Planner', Completed: 'Planner', Notes: 'Planner',
-  Health: 'Life', Travel: 'Life', 'Bucket List': 'Life', Books: 'Life', Recipes: 'Life', Learning: 'Life', 'Year in review': 'Life', Settings: 'Life',
+  Health: 'Life', Travel: 'Life', 'Bucket List': 'Life', Books: 'Life', Recipes: 'Life', 'Year in review': 'Life', Settings: 'Life',
 }
 async function phoneGo(pg, label) {
   const hub = HUB_FOR[label]
@@ -449,36 +500,13 @@ const goTo = async (name) => {
   await page.locator('.page-loading').waitFor({ state: 'detached' }) // Step 123: pages load on demand
 }
 // Step 120: Settings shows one section at a time; this opens Settings on a section.
-// Step 151: Flashcards and Exams are reached from the Learning center's Practice tab.
-const openFlashcards = async () => {
-  await page.getByTestId('learning-index-practice').click()
-  await page.getByTestId('learning-pr-decks').getByRole('button', { name: /^All cards/ }).click()
-  await page.getByTestId('learning-cards').getByRole('tab', { name: /^Decks/ }).click()
-}
-const openExamsPage = async () => {
-  await page.getByTestId('learning-index-practice').click()
-  await page.getByTestId('learning-pr-saved').getByRole('button', { name: /^Question bank/ }).click()
-}
-// Step 151: a study plan (course) opens from its subject's Study plan tab.
-const openPlan = async (subject, plan) => {
-  await page.getByTestId('learning-index-subjects').click()
-  await page.getByTestId('learning-studying').locator('.lc-studying', { hasText: subject }).click()
-  await page.getByTestId('learning-subject').getByRole('tab', { name: /^Study plan/ }).click()
-  await page.getByTestId('learning-subject-plan').filter({ hasText: plan }).getByRole('button', { name: 'Whole plan ›' }).click()
-}
-// Step 193: an item on Home's Needs you list, with the whole list open.
-const need = async (on, id) => {
-  const all = on.getByTestId('needs-box').getByRole('button', { name: 'See all' })
-  if (await all.count()) await all.click()
-  return on.locator(`[data-testid="needs-item"][data-need^="${id}"]`)
-}
 const openSettings = async (section, on = page) => {
   await nav('Settings', on)
   await on.getByTestId('settings-section').filter({ hasText: section }).first().click()
 }
 // Step 67: the phone's Financial Dashboard (under More) keeps the money cards: Bills & payments,
 // Budget, Other Financials and Money insights. phoneMoney() switches to phone size and opens it;
-// deskAgain() goes back to computer size. lifePanel() is a panel on the new (Planner & Life) Dashboard.
+// deskAgain() goes back to computer size. homeRoom() is one of Home's three rooms.
 async function phoneMoney() {
   // Step 98: the phone's Money hub has no Financial Dashboard row, so open it on the computer first.
   await deskAgain()
@@ -486,8 +514,6 @@ async function phoneMoney() {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('heading', { name: 'Wealth overview', level: 1 }).waitFor()
 }
-// Step 154: the old panels are now parts of the Home rooms (Tasks, Habits and Projects in Planner; Travel, Health and Important dates in Life).
-const lifePanel = (name) => page.locator(`[data-home-part="${name}"]`)
 const homeRoom = (name) => page.getByRole('region', { name, exact: true })
 const goDashboard = () => nav('Dashboard')
 const deskAgain = () => page.setViewportSize({ width: 1280, height: 820 })
@@ -511,6 +537,7 @@ await step('Repeat: add a monthly task (overdue) and it shows "Monthly"', async 
   await page.getByRole('button', { name: 'Add task' }).first().click()
   await page.getByPlaceholder('What needs to get done?').fill('Pay rent')
   await page.locator('input[type=date]').fill(plus(-3))
+  await moreOptions()
   await page.getByLabel('Repeat', { exact: true }).selectOption({ label: 'Monthly' })
   await page.getByText('When you complete this task, the next one is added right away.').waitFor()
   await page.screenshot({ path: `${OUT}/10-repeat-form.png` })
@@ -549,6 +576,7 @@ await step('Repeat: custom "every 2 weeks" fills in today when there is no date'
   await page.getByRole('button', { name: 'Add task' }).first().click()
   await page.getByPlaceholder('What needs to get done?').fill('Water plants')
   await page.getByRole('button', { name: 'Clear' }).click()
+  await moreOptions()
   await page.getByLabel('Repeat', { exact: true }).selectOption({ label: 'Custom…' })
   assert.equal(await page.locator('input[type=date]').inputValue(), plus(0))
   await page.getByLabel('Repeat every (number)').fill('0')
@@ -599,6 +627,7 @@ await step('Repeat: cancelling one occurrence still creates the next copy; resto
   await goTo('Today')
   await page.getByRole('button', { name: 'Add task' }).first().click()
   await page.getByPlaceholder('What needs to get done?').fill('Pay phone bill')
+  await moreOptions()
   await page.getByLabel('Repeat', { exact: true }).selectOption({ label: 'Monthly' })
   await page.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
   await page.getByRole('button', { name: 'Change status of "Pay phone bill"' }).click({ force: true })
@@ -728,18 +757,22 @@ await step('Clean up Critical/status test task', async () => {
 })
 
 const projectNav = (name) => page.locator('nav[aria-label="Projects"]').locator('.nav-item', { hasText: name })
-// Step 153: projects live in the Planner menu, so open it before clicking one.
-const openPlannerMenu = async () => { if (!(await page.locator('.topnav-menu.is-open [aria-label="Projects"]').count())) await page.locator('.topnav-link', { hasText: 'Planner' }).click() }
+// Step 196: the sidebar lists the projects under Projects, while you are on Projects or a project's page.
+const openPlannerMenu = async () => { if (!(await page.locator('nav[aria-label="Projects"]').count())) await goTo('Projects') }
 
 await step('Projects: the two starter projects are in the sidebar', async () => {
   await goTo('Today')
+  assert.equal(await page.locator('nav[aria-label="Projects"]').count(), 0, 'the list of projects is not in the sidebar on other pages')
+  await goTo('Projects')
   assert.equal(await projectNav('Air Force Preparation').count(), 1)
   assert.equal(await projectNav('Personal Finances').count(), 1)
+  assert.ok(await projectNav('Personal Finances').isVisible(), 'in view without opening anything')
+  await page.locator('.sidenav').getByRole('button', { name: 'New project' }).waitFor()
 })
 
 await step('Projects: create a project (name required, no duplicates)', async () => {
   await openPlannerMenu()
-  await page.getByRole('button', { name: 'New project' }).click()
+  await page.locator('.sidenav').getByRole('button', { name: 'New project' }).click()
   await page.getByRole('button', { name: 'Create project' }).click()
   await page.getByText('Please give the project a name.').waitFor()
   await page.getByPlaceholder('e.g. Air Force Enlistment').fill('personal finances')
@@ -821,19 +854,19 @@ await step('Projects: mark complete hides it; "Show completed projects" reveals 
 await step('Projects (Step 177): one page lists every project, opens one, dates a task, and folds finished ones', async () => {
   await goTo('Projects')
   assert.equal(await page.getByTestId('projects-headline').textContent(), '3 projects on the go')
-  assert.match(await page.locator('.section-tab.is-active').textContent(), /^Projects$/)
+  assert.equal(await sideOn().textContent(), 'Projects')
   const rows = page.getByTestId('project-row')
   assert.equal(await rows.count(), 3)
   assert.match(await rows.first().textContent(), /Garage cleanup.*1 of 1 done.*All done.*30 days left/, 'the one with a target date is first')
   assert.match(await rows.filter({ hasText: 'Air Force Preparation' }).textContent(), /0 of 1 done.*Run 2 miles.*no target/)
   await page.screenshot({ path: `${OUT}/177-projects.png` })
-  // The next task opens its form; the project name opens the project, still under the Projects tab.
+  // The next task opens its form; the project name opens the project, still under Projects in the sidebar.
   await rows.filter({ hasText: 'Air Force Preparation' }).locator('.pj-next').click()
   await page.getByRole('dialog').waitFor()
   await page.keyboard.press('Escape')
   await rows.first().locator('.pj-name').click()
   await page.getByRole('heading', { level: 1, name: 'Garage cleanup' }).waitFor()
-  assert.match(await page.locator('.section-tab.is-active').textContent(), /^Projects$/)
+  assert.equal(await sideOn().textContent(), 'Projects')
   assert.match(await page.getByTestId('project-others').textContent(), /Air Force Preparation0 of 1.*Personal Finances/)
   // A task with no date gets one right in the list, and can be taken off again by undoing it.
   await page.getByRole('button', { name: /Show 1 finished task/ }).click()
@@ -886,12 +919,12 @@ await step('Settings: save name and it appears in the greeting', async () => {
   const nameBox = await page.getByLabel('Your name').boundingBox()
   assert.ok(nameBox.x > nameRow.x + nameRow.width / 2, 'the control sits on the right of its row')
   await secs.filter({ hasText: 'Backups' }).click()
-  assert.deepEqual(await page.getByTestId('settings-pane-backups').locator('.setting-title').allTextContents(), ['Back up to Google Drive', 'Restore from Google Drive', 'Storage used', 'Pictures', 'Undo last import', 'Download a backup', 'Restore from a backup'])
+  assert.deepEqual(await page.getByTestId('settings-pane-backups').locator('.setting-title').allTextContents(), ['Back up to Google Drive', 'Restore from Google Drive', 'Storage used', 'Undo last import', 'Download a backup', 'Restore from a backup'])
   // Find a setting: typing narrows the list to sections holding a match.
   await page.getByLabel('Find a setting').fill('recipes')
   assert.deepEqual(await secs.locator('b').allTextContents(), ['Import'])
   await secs.click()
-  assert.equal(await page.getByLabel('Kind of file').locator('option').count(), 7) // Learning plan added after Batch 3
+  assert.equal(await page.getByLabel('Kind of file').locator('option').count(), 6)
   await page.getByLabel('Find a setting').waitFor()
   await secs.filter({ hasText: 'You' }).click()
   await page.setViewportSize({ width: 1600, height: 900 })
@@ -942,10 +975,14 @@ const faintWords = () => {
 await step('Settings: Look switches between Navy & gold and Midnight Gold, and is remembered', async () => {
   const look = () => page.evaluate(() => document.documentElement.dataset.look)
   const pageColour = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
-  const sideColour = () => page.evaluate(() => getComputedStyle(document.querySelector('.topnav')).backgroundColor)
-  assert.equal(await look(), 'wealth', 'Navy & gold is the default')
-  assert.equal(await pageColour(), 'rgb(247, 243, 234)', 'cream page')
-  assert.equal(await sideColour(), 'rgb(20, 33, 61)', 'navy top bar')
+  const sideColour = () => page.evaluate(() => getComputedStyle(document.querySelector('.sidenav')).backgroundColor)
+  // Step 201: the light look is a light page beside a navy sidebar; the colours come from the design tokens.
+  assert.equal(await look(), 'wealth', 'the light look is the default')
+  const lightPage = await pageColour()
+  const lightSide = await sideColour()
+  assert.equal(lightPage, await token('--bg'), 'the page is the --bg colour')
+  assert.equal(lightSide, await token('--side-bg'), 'the sidebar is the --side-bg colour')
+  assert.ok(lightness(lightSide) < 40 && Number(lightSide.match(/\d+/g)[2]) > Number(lightSide.match(/\d+/g)[0]), `a navy sidebar, got ${lightSide}`)
   assert.match(await page.evaluate(() => getComputedStyle(document.querySelector('.today-view h1')).fontFamily), /Cormorant Garamond/, 'serif page title (Cormorant Garamond)')
   await openSettings('You')
   const card = page.getByTestId('look-card')
@@ -953,20 +990,25 @@ await step('Settings: Look switches between Navy & gold and Midnight Gold, and i
   await page.screenshot({ path: `${OUT}/101-look-wealth.png` })
   await card.getByText('Midnight Gold (dark)').click()
   assert.equal(await look(), 'navy')
-  assert.equal(await pageColour(), 'rgb(12, 20, 36)', 'midnight page')
+  const darkPage = await pageColour()
+  assert.equal(darkPage, await token('--bg'), 'the page is still the --bg colour')
+  assert.equal(await sideColour(), await token('--side-bg'))
+  assert.ok(lightness(await sideColour()) < lightness(lightSide), 'the sidebar goes darker too')
+  assert.ok(lightness(darkPage) < 40 && lightness(lightPage) > 215, `a midnight page (${darkPage}) and a light one (${lightPage})`)
   await reloadToToday()
   assert.equal(await look(), 'navy', 'remembered after reopening')
   const saved = await page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).settings.look)
   assert.equal(saved, 'navy', 'saved with your data')
   // Step 176: on every main page, words stand out from what is behind them in the dark look.
-  for (const name of ['Home', 'Today', 'Upcoming', 'Planner', 'Projects', 'Habits', 'Notes', 'Budget', 'Transactions', 'Bills', 'Paychecks', 'Net worth', 'Savings', 'Debt', 'Card Guide', 'Calendar', 'Report', 'Travel', 'Bucket List', 'Books', 'Recipes', 'Health', 'Year in review', 'Learning']) {
+  for (const name of ['Home', 'Today', 'Upcoming', 'Planner', 'Projects', 'Habits', 'Notes', 'Budget', 'Transactions', 'Bills', 'Paychecks', 'Net worth', 'Savings', 'Debt', 'Card Guide', 'Financial Calendar', 'Monthly Report', 'Travel', 'Bucket List', 'Books', 'Recipes', 'Health', 'Year in review']) {
     await goTo(name)
     assert.deepEqual(await page.evaluate(faintWords), [], `faint words on ${name}`)
   }
   await openSettings('You')
   await page.getByTestId('look-card').getByText('Navy & gold').click()
   assert.equal(await look(), 'wealth')
-  assert.equal(await pageColour(), 'rgb(247, 243, 234)')
+  assert.equal(await pageColour(), lightPage)
+  assert.equal(await sideColour(), lightSide)
   await nav('Today')
 })
 
@@ -1045,7 +1087,9 @@ await step('Upgrade: data saved by the old version gets projects automatically',
   await reloadToToday()
   assert.match(await taskByTitle('Log music streaming payment').textContent(), /Personal Finances/)
   assert.doesNotMatch(await taskByTitle('Something else').textContent(), /Personal Finances|Air Force/)
+  await goTo('Projects')
   assert.match(await projectNav('Personal Finances').textContent(), /1/)
+  await goTo('Today')
   const kept = await page.evaluate(() => window.premiumPlannerStore.getItem('premium-planner:copy-before-upgrade-v1'))
   assert.ok(kept && JSON.parse(kept).version === 1, 'old copy kept')
 })
@@ -1222,7 +1266,7 @@ await step('Planner (computer, Step 171 PN1): the counts are the headline, the c
   const grid = await page.locator('.month-grid').boundingBox()
   let panel = await page.locator('.day-panel').boundingBox()
   assert.ok(panel.x >= grid.x + grid.width, 'the day panel sits beside the calendar at 1280px')
-  assert.ok(grid.width > 700, `the month is still roomy, got ${grid.width}`)
+  assert.ok(grid.width > 600, `the month is still roomy beside the sidebar and the day panel, got ${grid.width}`) // Step 196: the sidebar takes its share of 1280px
   await page.setViewportSize({ width: 1100, height: 820 })
   panel = await page.locator('.day-panel').boundingBox()
   const grid2 = await page.locator('.month-grid').boundingBox()
@@ -1272,6 +1316,7 @@ await step('Times: add a task with a time and a quick duration', async () => {
   await nav('Today')
   await page.getByRole('button', { name: 'Add task' }).first().click()
   await page.getByPlaceholder('What needs to get done?').fill('Morning workout')
+  await moreOptions()
   await page.getByLabel('Time', { exact: true }).fill('07:00')
   await durationButton('1h').click()
   await page.getByRole('dialog').getByText('7:00 – 8:00 AM').waitFor()
@@ -1283,6 +1328,7 @@ await step('Times: add a task with a time and a quick duration', async () => {
 await step('Times: custom duration (and a bad one is rejected)', async () => {
   await page.getByRole('button', { name: 'Add task' }).first().click()
   await page.getByPlaceholder('What needs to get done?').fill('Evening study')
+  await moreOptions()
   await page.getByLabel('Time', { exact: true }).fill('19:30')
   await durationButton('Custom').click()
   await page.getByLabel('Duration hours').fill('0')
@@ -1337,6 +1383,9 @@ await step('Today (computer): one list, with a slim timeline of the day beside i
   assert.deepEqual(await page.getByTestId('today-strip').locator('.nw-label').allTextContents(), ['Left to do', 'Planned time', 'Habits on track', 'Dates to note'])
   await page.setViewportSize({ width: 1600, height: 900 })
   await page.screenshot({ path: `${OUT}/94-today-wide.png` })
+  // The title has its own line above the details, so it isn't cut short.
+  const row = todaySection().getByTestId('task').filter({ hasText: 'Evening study' })
+  assert.ok((await row.locator('.task-meta').boundingBox()).y >= (await row.locator('.task-title').boundingBox()).y + 15, 'details under the title')
   await page.setViewportSize({ width: 1280, height: 820 })
 })
 
@@ -1394,59 +1443,40 @@ await step('Dashboard: opens first, with greeting, overdue alert and today\'s ta
   }
   await page.evaluate((d) => localStorage.setItem('premium-planner:data', JSON.stringify(d)), data)
   await page.reload()
-  assert.equal(await page.locator('.topnav-nav > .nav-item.is-active').textContent(), 'Home')
+  assert.equal(await page.locator('.sidenav-nav .nav-item.is-active').textContent(), 'Home')
   assert.match(await page.getByRole('heading', { level: 1 }).textContent(), /, Cameron\.$/)
-  assert.equal(await page.getByTestId('life-hero-line').textContent(), '3 tasks left today (1 overdue)')
-  const panel = lifePanel('Tasks')
+  const panel = homeRoom('Planner')
   assert.equal(await panel.getByTestId('life-tasks-big').textContent(), '3 left')
-  assert.match(await panel.textContent(), /1 done today · 1 overdue/)
   assert.deepEqual(await panel.getByTestId('life-task').locator('.ld-title').allTextContents(), ['Old chore', 'Timed later', 'Run 2 miles'])
   assert.match(await panel.getByTestId('life-task').first().textContent(), /late$/)
   assert.match(await panel.getByTestId('life-task').nth(1).textContent(), /11:59 PM$/)
   await page.screenshot({ path: `${OUT}/23-dashboard.png` })
 })
 
-await step('Dashboard: ticking a task in the Tasks panel works and updates the numbers', async () => {
-  const week = page.getByTestId('life-stat-week').locator('b')
-  const before = Number(await week.textContent())
-  await lifePanel('Tasks').getByRole('button', { name: 'Mark "Run 2 miles" as done' }).click()
-  assert.equal(Number(await week.textContent()), before + 1)
-  assert.equal(await lifePanel('Tasks').getByTestId('life-tasks-big').textContent(), '2 left')
-  assert.match(await lifePanel('Tasks').textContent(), /2 done today/)
+await step('Dashboard: ticking a task in the Planner room works and updates the number', async () => {
+  const left = homeRoom('Planner').getByTestId('life-tasks-big')
+  await homeRoom('Planner').getByRole('button', { name: 'Mark "Run 2 miles" as done' }).click()
+  assert.equal(await left.textContent(), '2 left')
   // Put it back from Today.
   await goTo('Today')
   await page.getByRole('button', { name: 'Mark "Run 2 miles" as not done' }).click()
   await goDashboard()
-  assert.equal(Number(await week.textContent()), before)
+  assert.equal(await left.textContent(), '3 left')
 })
 
-await step('Dashboard: the week in numbers (done, day streak, next trip)', async () => {
-  assert.equal(await page.getByTestId('life-stat-week').locator('b').textContent(), '2')
-  assert.equal(await page.getByTestId('life-stat-streak').locator('b').textContent(), '2')
-  assert.equal(await page.getByTestId('life-stat-trip').textContent(), 'No trip planned')
+await step('Dashboard: Home is short: no Needs you, page links, habits, projects or health (Step 201)', async () => {
+  const text = await page.locator('main').textContent()
+  assert.doesNotMatch(text, /needs? you|habit|project|streak|energy/i)
+  assert.equal(await page.locator('.hr-room').count(), 3)
+  for (const name of ['Wealth', 'Planner', 'Life']) assert.ok((await homeRoom(name).locator('.hr-row').count()) <= 3, `${name} has at most three rows`)
 })
 
-await step('Dashboard: the Money line, what is waiting on others, and projects', async () => {
-  assert.match(await page.getByTestId('life-money').textContent(), /^Money · 1 bill due in 7 days$/)
-  assert.equal(await page.getByTestId('life-waiting').textContent(), '1 thing waiting on others · next: Hear back from recruiter')
-  const projects = lifePanel('Projects')
-  assert.equal(await projects.getByTestId('life-projects-big').textContent(), '2 active')
-  assert.match(await projects.textContent(), /1 of 2 tasks done/)
-  assert.deepEqual(await projects.getByTestId('life-project').allTextContents(), ['Air Force Preparation1 of 2', 'Personal FinancesNo tasks yet'])
-})
-
-await step('Dashboard: a project opens its page; the Money line opens Bills; panel links open their pages', async () => {
-  await lifePanel('Projects').getByRole('button', { name: 'Air Force Preparation' }).click()
-  assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Air Force Preparation')
-  await goDashboard()
-  await page.getByTestId('life-money').click()
+await step('Dashboard: the next bill opens Bills; a late one says so', async () => {
+  const bill = homeRoom('Wealth').getByTestId('home-bill')
+  assert.match(await bill.textContent(), /^Pay rent · \w+ \d+/)
+  await bill.getByRole('button').click()
   await page.getByTestId('bills-headline').waitFor()
   await goDashboard()
-  await homeRoom('Planner').getByRole('navigation', { name: 'Planner pages' }).getByRole('button', { name: 'Today', exact: true }).click()
-  assert.match(await page.locator('.nav-item.is-active').textContent(), /^Today/)
-  await goDashboard()
-  await homeRoom('Planner').getByRole('navigation', { name: 'Planner pages' }).getByRole('button', { name: 'Dates', exact: true }).click()
-  await page.getByTestId('dates-subtitle').waitFor()
 })
 
 await step('Home: rooms open their pages, and the next 7 days lists what is coming', async () => {
@@ -1456,10 +1486,10 @@ await step('Home: rooms open their pages, and the next 7 days lists what is comi
   assert.match(await page.locator('.nav-item.is-active').first().textContent(), /^Today/)
   await goDashboard()
   await page.getByRole('button', { name: 'Open Life' }).click()
-  await page.getByTestId('travel-subtitle').waitFor()
+  await page.getByTestId('dates-subtitle').waitFor()
   await goDashboard()
-  await homeRoom('Wealth').getByRole('navigation', { name: 'Wealth pages' }).getByRole('button', { name: 'Bills', exact: true }).click()
-  await page.getByTestId('bills-headline').waitFor()
+  await page.getByRole('button', { name: 'Open Wealth' }).click()
+  await page.getByTestId('overview-band').waitFor()
   await goDashboard()
   // The strip starts today; tasks due today are listed under it, and a day opens in the Planner.
   const days = page.getByTestId('home-day')
@@ -1469,21 +1499,31 @@ await step('Home: rooms open their pages, and the next 7 days lists what is comi
   // Step 154.1: in a 1280 × 900 window Home fits without scrolling.
   await page.setViewportSize({ width: 1280, height: 900 })
   assert.ok(await page.locator('main').evaluate((m) => m.scrollHeight <= m.clientHeight + 2), 'Home fits one screen')
-  // Step 154.2: in a tall window Home stretches to the bottom, with no empty space under the week strip.
-  await page.setViewportSize({ width: 1440, height: 1150 })
-  const gap = await page.evaluate(() => document.querySelector('main').getBoundingClientRect().bottom - document.querySelector('.hr-week').getBoundingClientRect().bottom)
-  assert.ok(gap >= 0 && gap < 40, `space under the week strip: ${gap}px`)
   await deskAgain()
   await days.nth(1).locator('.hr-day-head').click()
-  await page.locator('.section-tab.is-active', { hasText: /^Planner$/ }).waitFor()
+  await pageTabOn().filter({ hasText: /^Calendar$/ }).waitFor() // the Planner is the Calendar tab of Calendar
+  assert.equal(await sideOn().textContent(), 'Calendar')
+  assert.deepEqual(await pageTabLabels(), ['Calendar', 'Agenda', 'Dates'])
   await goDashboard()
 })
 
 // ---------- Search & category filter ----------
-const searchBox = () => page.getByRole('searchbox', { name: 'Search tasks' })
+// On a computer the sidebar's "Search or jump to" button (also "/" and Ctrl K) opens a palette over the
+// page; "See all results" (Ctrl+Enter) opens the Search page, which has the search box itself.
+const searchBox = () => page.locator('.search-view').getByRole('searchbox', { name: 'Search tasks' })
+const palette = () => page.getByRole('dialog', { name: 'Search or jump to' })
+const paletteBox = () => palette().getByRole('combobox', { name: 'Search or jump to' })
+// Opens the Search page from wherever you are (the palette's "Search" destination).
+async function openSearchPage() {
+  if (await searchBox().count()) return
+  await page.locator('.sidenav').getByRole('button', { name: 'Search or jump to' }).click()
+  await paletteBox().fill('search')
+  await palette().getByRole('option', { name: /^Search/ }).first().click()
+  await searchBox().waitFor()
+}
 const resultSection = (name) => page.locator('.task-section', { has: page.locator('h3', { hasText: new RegExp(`^${name}`) }) })
 
-await step('Search: "/" jumps to the search box; Enter shows results from titles, notes and steps', async () => {
+await step('Search: "/" opens Search or jump to; all results shows matches from titles, notes and steps', async () => {
   const t = (id, title, o = {}) => ({ id, title, dueDate: TODAY, createdAt: '2026-12-01T12:00:00', ...o })
   const data = {
     version: 2,
@@ -1502,9 +1542,28 @@ await step('Search: "/" jumps to the search box; Enter shows results from titles
   await page.reload()
   await page.locator('main').click({ position: { x: 5, y: 5 } })
   await page.keyboard.press('/')
-  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Search tasks') // the Dashboard opens the search page first
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Search or jump to' && Boolean(document.activeElement.closest('[role="dialog"]')))
+  // With nothing typed the palette offers things to start and every page to jump to.
+  assert.deepEqual(await palette().locator('.gl-cmd-heading').allTextContents(), ['Actions', 'Go to'])
+  assert.ok((await palette().getByTestId('cmd-pages').getByRole('option').count()) >= 28, 'all the pages and their tab views')
   await page.keyboard.type('amex')
+  // The same search as the results page, the best few shown: open tasks first; arrows move, the first is chosen.
+  assert.equal(await palette().getByTestId('cmd-found').locator('.gl-cmd-heading').textContent(), 'Found · 4')
+  assert.deepEqual(await palette().getByTestId('cmd-found').locator('.gl-cmd-title').allTextContents(), ['Pay off AMEX', 'Bank stuff', 'Card bill', 'Paid AMEX October', 'See all results'])
+  assert.equal(await palette().locator('[role=option][aria-selected=true] .gl-cmd-title').textContent(), 'Pay off AMEX')
+  await page.keyboard.press('ArrowDown')
+  assert.equal(await palette().locator('[role=option][aria-selected=true] .gl-cmd-title').textContent(), 'Bank stuff')
+  assert.match(await palette().getByTestId('cmd-actions').textContent(), /New task “amex”/)
+  // Enter on a task opens it; Esc there, then the palette again: "See all results" opens the Search page.
   await page.keyboard.press('Enter')
+  assert.equal(await page.getByRole('dialog').getByPlaceholder('What needs to get done?').inputValue(), 'Bank stuff')
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
+  await page.locator('main').click({ position: { x: 5, y: 5 } })
+  await page.keyboard.press('/')
+  await paletteBox().fill('amex')
+  await palette().getByRole('option', { name: 'See all results' }).click()
+  await palette().waitFor({ state: 'detached' })
   assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Results for “amex”')
   assert.match(await page.locator('.subtitle').first().textContent(), /4 results: 4 tasks/)
   assert.deepEqual(await resultSection('Open').locator('.task-title').allTextContents(), ['Pay off AMEX', 'Bank stuff', 'Card bill'])
@@ -1540,10 +1599,15 @@ await step('Search (Step 122): needs 3 letters, remembers recent searches, and t
   await searchBox().fill('amex')
   await page.locator('.task-title', { hasText: 'Pay off AMEX' }).waitFor()
   await nav('Today')
-  assert.equal(await searchBox().inputValue(), '', 'the box is empty after leaving the results')
   assert.equal(await page.evaluate(() => document.querySelector('.main').scrollTop), 0, 'pages open at the top')
-  await searchBox().focus()
-  await page.keyboard.press('Enter') // an empty search opens the page with your recent searches
+  // The palette offers the recent search; picking it types it in.
+  await page.locator('.sidenav').getByRole('button', { name: 'Search or jump to' }).click()
+  await palette().getByTestId('cmd-recent').getByRole('option', { name: /amex/ }).click()
+  assert.equal(await paletteBox().inputValue(), 'amex')
+  await page.keyboard.press('Escape')
+  await palette().waitFor({ state: 'detached' })
+  await openSearchPage() // an empty search opens the page with your recent searches
+  assert.equal(await searchBox().inputValue(), '', 'the box is empty after leaving the results')
   await page.getByTestId('search-recent').getByRole('button', { name: 'amex' }).click()
   assert.equal(await searchBox().inputValue(), 'amex')
   await page.locator('.task-title', { hasText: 'Pay off AMEX' }).waitFor()
@@ -1571,12 +1635,18 @@ await step('Pop-ups (Step 123): Tab and Shift+Tab stay inside the window, and cl
   assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), 'Add task', 'focus goes back to the button that opened it')
 })
 
-await step('Search: "/" types normally inside the task form', async () => {
+await step('Search: "/" and "n" type normally inside the task form and the results page box', async () => {
   await nav('Today')
   await page.getByRole('button', { name: 'Add task' }).first().click()
   await page.getByPlaceholder('What needs to get done?').pressSequentially('a/b')
   assert.equal(await page.getByPlaceholder('What needs to get done?').inputValue(), 'a/b')
   await discardForm()
+  await openSearchPage()
+  await searchBox().pressSequentially('n/N')
+  assert.equal(await searchBox().inputValue(), 'n/N')
+  assert.equal(await page.locator('[role="menu"], [role="dialog"]').count(), 0, 'no shortcut while typing')
+  await searchBox().fill('')
+  await nav('Today')
 })
 
 await step('Filter: choosing a category filters Today and shows a chip', async () => {
@@ -1598,15 +1668,15 @@ await step('Filter: stays on across Upcoming, Planner and Search', async () => {
   assert.equal(await page.getByLabel('Category filter', { exact: true }).inputValue(), 'finance')
   assert.equal(await card('Grocery run').count(), 0)
   assert.equal(await card('Pay off AMEX').count(), 1)
+  await openSearchPage()
   await searchBox().fill('amex')
-  await searchBox().press('Enter')
   assert.equal(await page.locator('.task-title').filter({ hasText: 'Bank stuff' }).count(), 0, 'admin task filtered out')
 })
 
 await step('Filter: the Dashboard always shows everything', async () => {
   await goDashboard()
   assert.equal(await page.getByTestId('filter-chip').count(), 0)
-  assert.ok((await lifePanel('Tasks').locator('.ld-title').allTextContents()).includes('Run 2 miles'))
+  assert.ok((await homeRoom('Planner').locator('.ld-title').allTextContents()).includes('Run 2 miles'))
 })
 
 await step('Filter: the chip clears it; reopening the app resets it', async () => {
@@ -1625,6 +1695,7 @@ const goSettings = () => openSettings('Categories')
 const formCategoryOptions = async () => {
   await nav('Today')
   await page.getByRole('button', { name: 'Add task' }).first().click()
+  await moreOptions()
   const options = await page.getByRole('dialog').getByLabel('Category', { exact: true }).locator('option').allTextContents()
   const selected = await page.getByRole('dialog').getByLabel('Category', { exact: true }).inputValue()
   await page.keyboard.press('Escape')
@@ -1953,22 +2024,56 @@ await step('Habits (computer): one week sheet, Monday to Sunday, today\'s column
   await page.setViewportSize({ width: 1600, height: 900 })
   await page.screenshot({ path: `${OUT}/98-habits-wide.png` })
   await page.setViewportSize({ width: 1280, height: 820 })
+  // History: a square a week for 12 weeks, how much was kept and the streaks; routines beside it.
+  const views = page.getByRole('group', { name: 'Habits view' })
+  await views.getByRole('button', { name: 'History', exact: true }).click()
+  const hist = page.getByTestId('history-row').filter({ hasText: 'Morning run' })
+  assert.equal(await hist.locator('.plx-heat i').count(), 12)
+  assert.equal(await hist.getByTestId('history-kept').textContent(), '19%', 'two full weeks and a third of this one, over 12')
+  assert.equal(await hist.getByTestId('history-streak').textContent(), '2 weeks')
+  assert.equal(await hist.getByTestId('history-best').textContent(), '2 weeks')
+  assert.match(await page.getByTestId('routine-kept').filter({ hasText: 'Morning' }).textContent(), /0 of \d+|Nothing to count yet/)
+  assert.equal(await page.getByRole('group', { name: 'Choose a week' }).count(), 0)
+  await page.screenshot({ path: `${OUT}/196-habits-history.png` })
+  await views.getByRole('button', { name: 'Week', exact: true }).click()
+  await page.getByTestId('habit-sheet').waitFor()
 })
 
-await step('Dashboard: Habits panel with quick +1; routines count in the greeting but stay out of Today', async () => {
-  await goDashboard()
-  const panel = lifePanel('Habits')
-  const run = panel.getByTestId('life-habit').filter({ hasText: 'Morning run' })
-  assert.match(await run.textContent(), /1 of 3/)
-  assert.match(await panel.getByTestId('life-habit').filter({ hasText: 'Water' }).textContent(), /Done/)
-  await run.getByRole('button', { name: 'Add 1 to "Morning run" for today' }).click()
-  assert.match(await run.textContent(), /2 of 3/)
-  assert.match(await page.getByTestId('life-hero-line').textContent(), /1 routine to finish/)
-  await panel.screenshot({ path: `${OUT}/30-dashboard-habits.png` })
-  await homeRoom('Planner').getByRole('navigation', { name: 'Planner pages' }).getByRole('button', { name: 'Habits', exact: true }).click()
-  await page.getByTestId('habits-headline').waitFor()
+
+await step('Today: habits and routine steps tick right on the page', async () => {
   await nav('Today')
+  // Today names today's routine and how far it is; its steps open when asked for.
+  const routine = page.getByTestId('today-routine')
+  const count = routine.getByTestId('today-routine-count')
+  assert.equal(await routine.count(), 1, 'Gym is not today')
+  assert.equal(await count.textContent(), '2 of 3 steps · next: Vitamins')
   assert.equal(await page.getByText('Make bed').count(), 0)
+  // Habits tick right here, with the same rules as the Habits page: +1, or 1 back off once it's done today.
+  const habit = (name) => page.getByTestId('today-habit').filter({ hasText: name })
+  const logged = async (name) => (await stored()).habits.find((h) => h.name === name).log[plus(0)]
+  assert.equal(await habit('Water').getAttribute('aria-pressed'), 'true')
+  await page.getByRole('button', { name: 'Take 1 off "Water" for today' }).click()
+  assert.match(await habit('Water').textContent(), /\+1Water7\/8/)
+  assert.equal(await habit('Water').getAttribute('aria-pressed'), 'false')
+  assert.equal(await logged('Water'), 7)
+  assert.match(await page.getByTestId('stat-habits').textContent(), /0 of 2/)
+  await page.getByRole('button', { name: 'Add 1 to "Water" for today' }).click()
+  assert.match(await habit('Water').textContent(), /Water8\/8/)
+  assert.equal(await logged('Water'), 8)
+  assert.equal(await logged('Morning run'), 1, 'only the pressed habit changed')
+  // Routine steps tick here too, one by one or all that is left.
+  await routine.getByRole('button', { name: 'Show the steps of "Morning"' }).click()
+  assert.equal(await routine.getByRole('button', { name: 'Untick "Make bed" (Morning)' }).getAttribute('aria-pressed'), 'true')
+  await routine.getByRole('button', { name: 'Tick "Vitamins" (Morning)' }).click()
+  assert.equal(await count.textContent(), '3 of 3 steps · all done')
+  await routine.getByRole('button', { name: 'Untick "Vitamins" (Morning)' }).click()
+  await routine.getByRole('button', { name: 'Finish "Morning"' }).click()
+  assert.equal((await stored()).routines.find((r) => r.name === 'Morning').checks[plus(0)].length, 3)
+  await routine.getByRole('button', { name: 'Untick "Vitamins" (Morning)' }).click()
+  assert.equal(await count.textContent(), '2 of 3 steps · next: Vitamins')
+  await page.screenshot({ path: `${OUT}/197-today-habits.png` })
+  await page.getByTestId('today-habits').getByRole('button', { name: 'Open Habits' }).click()
+  await page.getByTestId('habits-headline').waitFor()
   await nav('Planner')
   assert.equal(await page.getByText('Make bed').count(), 0)
 })
@@ -1992,7 +2097,7 @@ await step('Habits: deleting asks first; everything is saved after reload', asyn
   await page.reload()
   await goHabits()
   assert.deepEqual(await page.getByTestId('habit').locator('h3').allTextContents(), ['Morning run', 'Water'])
-  assert.match(await habitCard('Morning run').getByTestId('habit-progress').textContent(), /2 \/ 3 this week/)
+  assert.match(await habitCard('Morning run').getByTestId('habit-progress').textContent(), /1 \/ 3 this week/)
   assert.match(await routineCard('Morning').getByTestId('routine-count').textContent(), /2\/3/)
   assert.equal(await routineCard('Gym').count(), 0)
 })
@@ -2291,7 +2396,107 @@ await step('Bills: they no longer show up as tasks (Today, Planner)', async () =
   await nav('Planner')
   await page.getByRole('button', { name: 'Month', exact: true }).click()
   await page.locator('.month-cell').first().waitFor()
-  assert.equal(await page.locator('main').getByText(/Phone|Pay rent/).count(), 0)
+  // On the Calendar they are bills (read-only), not tasks.
+  assert.equal(await page.getByTestId('plan-card').filter({ hasText: /Phone|Pay rent/ }).count(), 0)
+  await nav('Upcoming')
+  assert.equal(await page.getByTestId('upcoming-headline').textContent(), 'No open tasks ahead')
+  const ahead = page.getByTestId('countdown-list')
+  assert.equal(await ahead.getByTestId('task').count(), 0)
+  assert.match(await ahead.locator(`[data-testid="plan-extra"][data-day="${plus(5)}"]`).textContent(), /^PhoneBill · autopay\$40\.00.*5days$/)
+
+  // Bills, paydays, dates and trips beside tasks, each kind in its colour, with the money kept either way.
+  const before = await page.evaluate(() => window.premiumPlannerStore.getItem('premium-planner:data'))
+  const load = async (text) => {
+    await page.evaluate((d) => localStorage.setItem('premium-planner:data', d), text)
+    await page.reload()
+    await page.waitForFunction(() => window.premiumPlannerStore)
+  }
+  const withAll = (moneySource) => {
+    const d = JSON.parse(before)
+    d.settings.moneySource = moneySource
+    d.bills.push({ id: 'cal-bill', name: 'Test insurance', dueDate: plus(0), amount: 148.2, payments: [] })
+    const pay = (id, key, actual) => {
+      const m = ((d.paychecks ??= { months: {} }).months[key.slice(0, 7)] ??= { checks: [], other: null, distribution: [] })
+      m.checks.push({ id, name: 'Test paycheck', date: key, projected: 1842, actual, lines: [] })
+    }
+    pay('cal-pay', plus(0), 0)
+    pay('cal-pay2', plus(7), 0)
+    d.dates.push({ id: 'cal-date', title: 'Test holiday', date: plus(0) })
+    d.travel.trips.push({ id: 'cal-trip', name: 'Test cruise', destination: 'Bahamas', startDate: plus(0), endDate: null, status: 'booked' }, { id: 'cal-trip2', name: 'Test cabin', destination: '', startDate: plus(3), endDate: plus(5), status: 'booked' })
+    return JSON.stringify(d)
+  }
+  const show = (name) => page.getByTestId('plan-show').getByRole('button', { name, exact: true })
+  const kindsIn = (box) => box.getByTestId('plan-extra').evaluateAll((els) => els.map((e) => e.dataset.kind).sort())
+  const view = (name) => page.getByRole('group', { name: 'Planner view' }).getByRole('button', { name, exact: true }).click()
+  const strip = page.locator(`[data-anytime="${plus(0)}"]`)
+  try {
+    for (const source of ['app', 'sheet']) {
+      await load(withAll(source))
+      await nav('Planner')
+      await view('Hours')
+      await strip.waitFor()
+      assert.deepEqual(await kindsIn(strip), ['bill', 'payday', 'trip'], source)
+      assert.match(await strip.getByTestId('date-marker').textContent(), /Test holiday/)
+      assert.equal(await page.getByTestId('summary-tasks').textContent(), '2 tasks', 'only tasks are counted')
+    }
+    const extra = (box, kind) => box.locator(`[data-testid="plan-extra"][data-kind="${kind}"]`)
+    assert.match(await extra(strip, 'bill').textContent(), /Bill: \$148 Test insurance/)
+    // Not draggable: pulling a bill onto the hours moves nothing, and its day stays the same.
+    assert.equal(await strip.locator('[data-testid="plan-extra"][draggable]').count(), 0)
+    await extra(strip, 'bill').scrollIntoViewIfNeeded() // the Anytime strip scrolls when a day has a lot
+    await dragLikeAPerson(extra(strip, 'bill'), page.locator(`[data-hour-col="${plus(0)}"]`).getByTestId('now-line'))
+    assert.equal(await page.getByTestId('hour-ghost').count(), 0)
+    assert.equal((await stored()).bills.find((b) => b.id === 'cal-bill').dueDate, plus(0))
+    await nav('Planner')
+    await view('Hours')
+    // The project filter is for tasks only.
+    await page.getByLabel('Show project').selectOption('none')
+    assert.equal(await extra(strip, 'bill').count(), 1)
+    // Each kind hides on its own, and stays hidden after a reload and on the Agenda.
+    await show('Bills').click()
+    assert.deepEqual(await kindsIn(strip), ['payday', 'trip'])
+    await show('Dates').click()
+    assert.equal(await strip.getByTestId('date-marker').count(), 0)
+    await show('Tasks').click()
+    assert.equal(await strip.getByTestId('anytime-item').count(), 0)
+    assert.equal(await page.getByTestId('summary-tasks').textContent(), '2 tasks')
+    await page.reload()
+    await nav('Upcoming')
+    await ahead.getByTestId('plan-extra').first().waitFor()
+    assert.equal(await show('Bills').getAttribute('aria-pressed'), 'false')
+    assert.equal(await show('Paydays').getAttribute('aria-pressed'), 'true')
+    assert.deepEqual([...new Set(await kindsIn(ahead))], ['payday', 'trip'])
+    await page.getByTestId('plan-show').screenshot({ path: `${OUT}/197-show-chips.png` })
+    for (const k of ['Bills', 'Dates', 'Tasks']) await show(k).click()
+    assert.match(await ahead.locator(`[data-kind="payday"][data-day="${plus(7)}"]`).textContent(), /^Test paycheckPayday\+\$1,842\.00.*7days$/)
+    assert.equal(await extra(ahead, 'trip').count(), 1, 'a trip of several days is listed once')
+    assert.match(await ahead.locator(`[data-kind="trip"][data-day="${plus(3)}"]`).textContent(), /Test cabin/)
+    await page.screenshot({ path: `${OUT}/197-agenda-kinds.png` })
+    // Month: chips in the day, a longer trip as a bar, and everything in the day panel.
+    await nav('Planner')
+    await view('Month')
+    await page.getByTestId('day-panel-also').waitFor()
+    const cell = page.locator(`.month-cell[data-day="${plus(0)}"]`)
+    assert.deepEqual(await kindsIn(cell), ['bill', 'payday', 'trip'])
+    assert.deepEqual(await kindsIn(page.getByTestId('day-panel-also')), ['bill', 'payday', 'trip'])
+    if ((await page.locator(`.month-cell[data-day="${plus(3)}"]`).count()) === 1) assert.ok((await page.getByTestId('trip-bar').filter({ hasText: 'Test cabin' }).count()) >= 1)
+    await page.screenshot({ path: `${OUT}/197-month-kinds.png` })
+    assert.equal(await cell.getByTestId('date-marker').filter({ hasText: 'Test holiday' }).count(), 1, 'an important date shows once')
+    await view('Week')
+    assert.deepEqual(await kindsIn(page.locator(`.day-col[data-day="${plus(0)}"]`)), ['bill', 'payday', 'trip'])
+    // Each opens the page it comes from.
+    for (const [kind, side, tab] of [['bill', 'Bills & income', 'Bills'], ['payday', 'Bills & income', 'Paychecks'], ['trip', 'Travel', null]]) {
+      await nav('Planner')
+      await view('Hours')
+      await extra(strip, kind).getByRole('button').click()
+      await page.waitForFunction((s) => document.querySelector('.sidenav .nav-item.is-active:not(.nav-project) .nav-label')?.textContent === s, side)
+      if (tab) assert.equal(await pageTabOn().textContent(), tab)
+    }
+  } finally {
+    await load(before)
+  }
+  await nav('Planner')
+  assert.equal(await page.getByTestId('plan-extra').filter({ hasText: 'Test' }).count(), 0)
 })
 
 await step('Bills: the bill form adds a bill; bad amounts are caught', async () => {
@@ -2830,7 +3035,10 @@ await step('Important Dates: add dates with a countdown; one without a day waits
   assert.match(await page.getByTestId('dates-needs-date').textContent(), /Needs a date.*Ship day.*Military/)
   assert.match(await page.getByTestId('dates-subtitle').textContent(), /Next: Friend birthday, today$/)
   // The sidebar counts the dates that are reminding now (today's and the one in 5 days).
-  assert.equal(await page.locator('.nav-item', { hasText: 'Important Dates' }).locator('.nav-count').textContent(), '2')
+  // Step 196: Dates is a tab of Calendar now, so the number sits on its tab.
+  assert.equal(await sideOn().textContent(), 'Calendar')
+  assert.equal(await pageTabOn().textContent(), 'Dates')
+  assert.equal(await page.locator('.section-tab.is-active .nav-count').textContent(), '2')
   assert.equal(await page.getByTestId('stat-reminding').locator('b').textContent(), '2')
   assert.equal(await page.getByTestId('stat-needs-date').locator('b').textContent(), '1')
   // The Kind menu shows one kind at a time.
@@ -2851,10 +3059,9 @@ await step('Important Dates: they show on Today (once reminding), the Dashboard 
   await strip.getByTestId('date-chip').first().click()
   await page.getByTestId('dates-subtitle').waitFor()
   await goDashboard()
-  const panel = lifePanel('Important dates')
-  assert.equal(await panel.getByTestId('life-dates-big').textContent(), 'Today')
-  assert.match(await panel.textContent(), /Friend birthday/)
-  assert.equal(await panel.getByTestId('life-date').count(), 2)
+  const panel = homeRoom('Life')
+  assert.match(await panel.getByTestId('life-date').first().textContent(), /Friend birthday.*Today/)
+  assert.equal(await panel.getByTestId('life-date').count(), 3)
   await nav('Planner')
   const cell = page.locator(`.month-cell[data-day="${plus(0)}"]`)
   assert.match(await cell.getByTestId('date-marker').textContent(), /Friend birthday/)
@@ -3087,12 +3294,11 @@ await step('Notes (Step 80): write notes, pin, filter by category, search, link 
     await page.getByTestId('day-panel-notes').getByText('Plumber questions').waitFor()
   }
   // The search box finds notes too.
+  await openSearchPage()
   await searchBox().fill('sink')
-  await searchBox().press('Enter')
   await page.getByTestId('search-notes').getByRole('button', { name: /Plumber questions/ }).click()
   await page.getByRole('heading', { level: 1, name: 'Notes' }).waitFor()
   assert.equal(await page.getByTestId('note-page').getByLabel('Note title').inputValue(), 'Plumber questions')
-  await searchBox().fill('')
   await page.screenshot({ path: `${OUT}/80-notes.png` })
   // Delete asks first.
   await list.filter({ hasText: 'Gift ideas' }).click()
@@ -3105,7 +3311,7 @@ await step('Notes (Step 80): write notes, pin, filter by category, search, link 
 await step('Chores: "Count from when it\'s done" makes a late chore\'s next copy due one repeat after today', async () => {
   await goTo('Today')
   await page.getByRole('button', { name: 'Add task' }).first().click()
-  await page.getByRole('button', { name: 'More options' }).click().catch(() => {})
+  await moreOptions()
   const dialog = page.getByRole('dialog')
   await dialog.getByPlaceholder('What needs to get done?').fill('Mop floors')
   await dialog.locator('input[type=date]').first().fill(plus(-2))
@@ -3347,8 +3553,6 @@ await step('Workout routine: edit a day\'s plan in Settings; switching it off hi
   await dialog.waitFor({ state: 'detached' })
   const day = (await storedHealth()).workout.days[todayIdx]
   assert.deepEqual(day, { title: 'Test Legs & Core', run: '2 miles', exercises: ['Squats – 2×15', 'Plank – 2×30 seconds'] })
-  await goDashboard()
-  assert.match(await lifePanel('Health').textContent(), /7-day average 7h 15m.*Workout todayTest Legs & Core · Done/)
   await openSettings('Health')
   await card.getByRole('switch', { name: 'Show my workout plan' }).uncheck()
   await goHealth()
@@ -3529,8 +3733,9 @@ await step('Travel: finishing a trip with its final cost moves it to Past and sh
   await tripCard('Test Beach Trip').getByRole('button', { name: 'Open trip plan for Test Beach Trip' }).waitFor()
 })
 
-await step('Bucket List (its own page under Life): add goals, tick one done (records today), and the numbers update', async () => {
-  assert.deepEqual(await page.locator('[role=group][aria-label="Life"]').locator('.nav-item').allTextContents(), ['Travel', 'Bucket List', 'Books', 'Recipes', 'Health', 'Year in review'])
+await step('Bucket List (its own page, the Someday tab of Travel): add goals, tick one done (records today), and the numbers update', async () => {
+  assert.deepEqual(await page.locator('[role=group][aria-label="Life"]').locator('.nav-item').allTextContents(), ['Travel', 'Books', 'Recipes', 'Health', 'Year in review'])
+  assert.deepEqual(await pageTabLabels(), ['Travel', 'Someday'], 'the Bucket List is the Someday tab beside Travel')
   assert.deepEqual(await page.locator('.finance-tabs button').allTextContents(), ['Trips', 'Journal', 'Experiences', 'Places'], 'Travel no longer has a bucket list tab')
   await goTo('Bucket List')
   await page.getByTestId('bucket-hero-title').waitFor()
@@ -3752,7 +3957,7 @@ await step('Import travel: a preview, then trips, bucket list goals and places a
   assert.deepEqual(t.places.states, ['Florida', 'Texas'])
   // The Dashboard shows the next trip.
   await goDashboard()
-  assert.match(await lifePanel('Travel').textContent(), /Test Mountain Trip.*WhenIn 10 days.*Budget\$300 of \$500.*Travel goals1 of 1 done/)
+  assert.match(await homeRoom('Life').textContent(), /Test Mountain Trip/)
   assert.equal(await page.getByTestId('life-stat-trip').textContent(), 'In 10 days')
   // Saved after a reload, and the page fits a phone.
   await page.reload()
@@ -3800,8 +4005,15 @@ const editPlan = async () => {
   await page.getByTestId('budget-group-variable').waitFor()
 }
 const backToMonth = async () => {
-  await page.getByRole('button', { name: 'Back to month' }).click()
+  // "Done" leaves Edit plan; "Back to month" leaves the transactions list.
+  await page.locator('.bd-head').getByRole('button', { name: /^(Back to month|Done)$/ }).click()
   await page.getByTestId('budget-hero').waitFor()
+}
+// Bills & fixed costs is one line on the Budget page; clicking it opens the checklist.
+const showFixed = async () => {
+  const head = page.locator('.mb-fixed-head')
+  if ((await head.getAttribute('aria-expanded')) === 'false') await head.click()
+  await page.getByTestId('budget-fixed').waitFor()
 }
 const budgetMenu = async (label) => {
   await page.getByRole('button', { name: 'Import & sync' }).click()
@@ -3843,7 +4055,8 @@ await step('Budget: opens from the sidebar with the 19 spreadsheet categories', 
   await editPlan()
   assert.equal(await page.getByTestId('budget-group-variable').getByTestId('budget-row').count(), 13)
   assert.equal(await page.getByTestId('budget-group-fixed').getByTestId('budget-row').count(), 6)
-  assert.equal(await page.getByRole('button', { name: 'Back to month' }).count(), 1)
+  assert.match(await page.locator('.bd-head-eyebrow').textContent(), /Editing the plan$/)
+  assert.equal(await headLink('Done').count(), 1)
 })
 
 await step('Budget: typing planned amounts saves them; a bad amount is not saved', async () => {
@@ -3879,20 +4092,20 @@ await step('Budget: import transactions — wrong files refused, preview first, 
   assert.match(await page.getByTestId('budget-imported').textContent(), /Last imported .* · 8 transactions/)
   // Groceries: 280 − 10 refund = 270 of 300 → 90% → Near limit; last month $95.50
   const groceries = await budgetRow('Groceries').textContent()
-  assert.match(groceries, /\$270\.00\$30\.00.*90%\$95\.50Near limit/)
+  assert.match(groceries, /\$95\.50.*\$270\.00\$30\.00Near limit/)
   assert.equal(await budgetRow('Gas').getAttribute('data-status'), 'over')
   assert.match(await budgetRow('Gas').textContent(), /-\$10\.00/)
   assert.equal(await budgetRow('Storage').getAttribute('data-status'), 'ok') // fixed costs used in full are on track
-  assert.match(await page.getByTestId('budget-group-unbudgeted').textContent(), /Pet Care\s*—\$60\.00.*Unbudgeted/)
+  assert.match(await page.getByTestId('budget-group-unbudgeted').textContent(), /Pet Care——\$60\.00.*Unbudgeted/)
   // Spent 270 + 110 + 130 + 60 = 570 (the card payment transfer is ignored)
-  // Computer, Edit plan: no tiles on the right (Step 54.3); the tables use the full width and fit without sideways scrolling.
-  assert.equal(await page.locator('.budget-side').count(), 0, 'no side tiles under Edit plan')
+  // Computer, Edit plan: the plan tables with the bills checklist beside them; the tables fit without sideways scrolling.
+  await page.getByRole('complementary', { name: 'Bills and fixed costs' }).getByTestId('budget-fixed-row').first().waitFor()
   const table = page.getByTestId('budget-group-variable')
   const mainBox = await page.locator('.budget-main').boundingBox()
-  assert.ok((await table.boundingBox()).width > mainBox.width - 2, 'tables use the full width')
-  assert.ok(await table.locator('.bill-table-wrap').evaluate((el) => el.scrollWidth <= el.clientWidth), 'table fits')
+  assert.ok((await table.boundingBox()).width > mainBox.width - 2, 'tables use the full width of their column')
+  assert.ok(await table.locator('.mb-plan-wrap').evaluate((el) => el.scrollWidth <= el.clientWidth), 'table fits')
   await page.setViewportSize({ width: 1600, height: 900 })
-  assert.ok(await table.locator('.bill-table-wrap').evaluate((el) => el.scrollWidth <= el.clientWidth), 'table fits when wide')
+  assert.ok(await table.locator('.mb-plan-wrap').evaluate((el) => el.scrollWidth <= el.clientWidth), 'table fits when wide')
   await page.screenshot({ path: `${OUT}/90-budget-wide.png` })
   await page.setViewportSize({ width: 1280, height: 820 })
   assert.equal(await page.locator('.budget-stats').count(), 0, 'no number tiles on a computer')
@@ -3945,9 +4158,18 @@ await step('Budget: Transactions tab lists the month with account and notes, and
   assert.deepEqual(await rows.locator('.tx-desc').allTextContents(), ['Supermarket'])
   await monthPicker().selectOption(thisMonthKey)
   await page.screenshot({ path: `${OUT}/41b-budget-transactions.png`, fullPage: true })
-  // Clicking an envelope's name opens its transactions.
+  // Clicking an everyday row shows it on the right: the plan, last month and this month's transactions; a link opens them all.
   await backToMonth()
   await envelope('Groceries').getByRole('button', { name: 'Groceries' }).click()
+  const panel = page.getByTestId('budget-panel')
+  assert.equal(await panel.getByLabel('Planned for Groceries').inputValue(), '300')
+  assert.match(await panel.textContent(), /Spent\$270\.00Left\$30\.00Last month\$95\.502 transactions/)
+  assert.equal(await panel.getByTestId('budget-panel-tx').count(), 2)
+  await page.keyboard.press('Escape')
+  await panel.waitFor({ state: 'detached' })
+  await page.getByTestId('budget-day').first().waitFor() // the latest spending is back
+  await envelope('Groceries').getByRole('button', { name: 'Groceries' }).click()
+  await panel.getByRole('button', { name: 'Open in transactions' }).click()
   assert.equal(await page.getByLabel('Category', { exact: true }).inputValue(), 'Groceries')
   assert.deepEqual(await rows.locator('.tx-desc').allTextContents(), ['Supermarket', 'Returned item'])
   assert.match(await summary(), /2 of 7 transactions.*Money in \$0\.00.*Money out \$270\.00/)
@@ -4027,14 +4249,15 @@ await step('Budget (computer): envelopes, bills & fixed costs with a linked bill
   assert.equal(await monthPicker().inputValue(), thisMonthKey)
   // Import & sync and the last-updated line sit at the bottom of the page.
   assert.match(await page.locator('.bd-foot').textContent(), /transactions.*Import & sync$/)
-  // Everyday envelopes: Groceries $30 left (near), Gas $10 over, Haircuts untouched.
+  // Everyday spending, what needs attention first: Gas $10 over, Groceries $30 left (near), then Haircuts untouched.
   assert.deepEqual(
     await page.getByTestId('budget-envelope').evaluateAll((els) => els.map((e) => `${e.getAttribute('aria-label')}:${e.dataset.status}`)),
-    ['Groceries:near', 'Gas:over', 'Haircuts:untouched'],
+    ['Gas:over', 'Groceries:near', 'Haircuts:untouched'],
   )
-  // Step 108 (DB1): each everyday category is a table row: plan, spent, left.
-  assert.equal(await envelope('Groceries').textContent(), 'GroceriesNear limit$300$270$30')
-  assert.match(await page.getByTestId('budget-envelopes').locator('tfoot').textContent(), /^Total/)
+  assert.deepEqual(await page.getByTestId('budget-envelopes').locator('h3').allTextContents(), ['Needs attention', 'On track'])
+  assert.equal(await envelope('Groceries').textContent(), 'GroceriesNear limit$270 of $300$30 left')
+  assert.match(await page.getByTestId('budget-everyday-total').textContent(), /^Total\$380 of \$445\$65 left$/)
+  await showFixed()
   // Fixed costs: Storage used in full and Pet Care over plan both count as paid.
   assert.equal(await fixedRow('Storage').getByRole('img').getAttribute('aria-label'), 'Paid')
   assert.match(await page.getByTestId('budget-fixed-summary').textContent(), /^2 of 2 paid/)
@@ -4057,6 +4280,7 @@ await step('Budget (computer): envelopes, bills & fixed costs with a linked bill
   await form.waitFor({ state: 'detached' })
   assert.equal((await storedBill('Test Insurer')).budgetCategory, 'insurance')
   await goBudget()
+  await showFixed()
   assert.match(await fixedRow('Insurance').textContent(), /Test Insurer · pay by hand/)
   assert.match(await page.getByTestId('budget-fixed-summary').textContent(), /^2 of 3 paid/)
   // The rail lists the month's spending by day, with a note.
@@ -4067,7 +4291,8 @@ await step('Budget (computer): envelopes, bills & fixed costs with a linked bill
   await page.getByRole('main').getByRole('button', { name: 'Financial Calendar', exact: true }).click()
   // Step 166 (FC1): the headline counts the month's bills and paydays; the next 7 days list sits on the right.
   assert.match(await page.getByTestId('fincal-headline').textContent(), /^[A-Z][a-z]+: \d+ bills?, \d+ paydays?$/)
-  assert.match(await page.locator('.nav-item.is-active').textContent(), /Financial Calendar/)
+  assert.equal(await sideOn().textContent(), 'Bills & income') // Step 196: the Financial Calendar is the Calendar tab of Bills & income
+  assert.equal(await pageTabOn().textContent(), 'Calendar')
   assert.equal(await page.locator('.fc-mini').count(), 0, 'no second, small month calendar')
   await page.getByTestId('fincal-next').waitFor()
   assert.match(await page.locator(`[data-testid="fincal-day"][data-day="${key(new Date())}"]`).textContent(), /Test Insurer/)
@@ -4098,13 +4323,8 @@ await step('Wealth overview (computer, Step 155 OV1): the band shows net worth, 
   assert.match(await page.getByTestId('overview-band').textContent(), new RegExp(`Kept in ${month}`))
   // $625 planned, $570 spent: $55 left, with the days left and a daily amount.
   assert.equal(await page.getByTestId('overview-left').textContent(), '$55')
-  assert.match(await page.getByTestId('overview-band').textContent(), /\d+ days? · \$\d[\d,]* a day/)
-  assert.deepEqual(await page.locator('.wo-panel h2').allTextContents(), ['Needs you', 'Coming up', 'Cash flow', 'What you have and owe', 'Savings goals'])
-  // Needs you either lists things to fix (each with a button) or says nothing needs you.
-  const needs = page.getByRole('region', { name: 'Needs you', exact: true })
-  const needRows = await page.getByTestId('overview-need').count()
-  if (needRows) assert.equal(await page.getByTestId('overview-need').getByRole('button').count(), needRows)
-  else await needs.getByText('Nothing needs you right now.').waitFor()
+  assert.match(await page.getByTestId('overview-band').textContent(), /\d+ days? · \$\d[\d,]* a day( after \$\d[\d,]* in bills)?/)
+  assert.deepEqual(await page.locator('.wo-panel h2').allTextContents(), ['Coming up', 'Cash flow', 'Savings goals', 'What you have and owe'])
   await page.screenshot({ path: `${OUT}/43-wealth-overview.png` })
   await page.getByRole('button', { name: 'Open Report' }).click()
   await page.getByTestId('report-headline').waitFor() // Step 167: "<Month>: you kept $X"
@@ -4618,6 +4838,7 @@ await step('Sync (Step 125): offline edits on both devices are combined item by 
 await step('Sync (Step 187): a repeating task ticked on both devices gets one next copy', async () => {
   await page.getByRole('button', { name: 'Add task' }).first().click()
   await page.getByPlaceholder('What needs to get done?').fill('Water the plants')
+  await moreOptions()
   await page.getByLabel('Repeat', { exact: true }).selectOption({ label: 'Monthly' })
   await page.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
   await waitForDrive(() => driveTitles().includes('Water the plants'), 'Water the plants')
@@ -4924,10 +5145,13 @@ await step('Financial Calendar: shows your Google calendars (read-only) next to 
 
 
 await step('Other Financials (Step 57): linking the spreadsheet also read the other tabs; on a computer each has its own page (Step 164)', async () => {
-  // Step 164: on a computer Other Financials is gone from the menu; each of its tabs is its own Wealth page.
+  // Step 164: on a computer Other Financials is gone from the menu; each of its tabs is its own page (Step 196: a tab of Net worth).
   await nav('Wealth overview')
-  assert.equal(await page.locator('.section-tabs .section-tab', { hasText: 'Other Financials' }).count(), 0)
+  assert.equal(await page.locator('.sidenav .nav-item, .section-tabs .section-tab', { hasText: 'Other Financials' }).count(), 0)
   await goFinance()
+  assert.equal(await sideOn().textContent(), 'Net worth')
+  assert.deepEqual(await pageTabLabels(), ['Accounts', 'Goals', 'Debt', 'Investments'])
+  assert.equal(await pageTabOn().textContent(), 'Accounts')
   await financeTab('Accounts', 'accounts-tab')
   assert.match(await page.locator('.finance-view').getAttribute('class'), /is-wide/, 'full width on a computer')
   // Step 160 (NW1): Accounts and Net worth share a page; the headline and strip are worked out from the accounts,
@@ -5251,7 +5475,7 @@ await step('Transactions (Step 102): add with the keypad panel, change, sort, im
   await row.waitFor({ state: 'detached' })
   await page.getByRole('button', { name: 'Clear filters' }).click()
   await row.waitFor()
-  await page.getByRole('combobox', { name: 'Category' }).selectOption(chipName)
+  await page.getByRole('combobox', { name: 'Category', exact: true }).selectOption(chipName)
   await row.waitFor()
   await page.getByRole('button', { name: 'Clear filters' }).click()
   // Change it: tap the row, new amount.
@@ -5269,11 +5493,43 @@ await step('Transactions (Step 102): add with the keypad panel, change, sort, im
   await form.getByRole('button', { name: 'Save $5.00' }).click()
   await form.waitFor({ state: 'detached' })
   await page.getByTestId('tx-unsorted').click()
+  // On a computer, sorting is its own view: the one being sorted, and the list of those waiting beside it.
   const sort = page.getByTestId('tx-sort')
-  await sort.getByText('Mystery Shop').waitFor()
+  await page.getByRole('heading', { name: 'Sort by category' }).waitFor()
+  await sort.getByRole('region', { name: 'Sort this one' }).getByText('Mystery Shop').waitFor()
   await sort.getByRole('button', { name: chipName, exact: true }).click()
   assert.equal((await txs()).find((x) => x.description === 'Mystery Shop').category, chipName)
+  await sort.getByRole('button', { name: 'Undo last' }).click()
+  assert.equal((await txs()).find((x) => x.description === 'Mystery Shop').category, '')
+  // Key 1 picks the first category, which is the one used most.
+  const firstName = (await sort.getByRole('group', { name: 'Category' }).getByRole('button').first().textContent()).slice(1)
+  await page.keyboard.press('1')
+  assert.equal((await txs()).find((x) => x.description === 'Mystery Shop').category, firstName)
+  await page.screenshot({ path: `${OUT}/101c-transactions-sort.png` })
   await page.keyboard.press('Escape')
+  await sort.waitFor({ state: 'detached' })
+  // The quick-add row: a place used before brings its category and account; Enter adds it and empties the row.
+  const quickAdd = page.getByTestId('tx-quick')
+  await quickAdd.getByLabel('Quick add amount').fill('3.75')
+  await quickAdd.getByLabel('Quick add where or what').fill('Test Grocer')
+  await quickAdd.getByLabel('Quick add where or what').press('Enter')
+  await page.getByText(/^Added \$3\.75 at Test Grocer, /).waitFor()
+  assert.equal(await quickAdd.getByLabel('Quick add amount').inputValue(), '')
+  const quickOne = (await txs()).find((x) => x.amount === -3.75)
+  assert.deepEqual([quickOne.description, quickOne.category, quickOne.account, quickOne.type, quickOne.origin], ['Test Grocer', chipName, acct, 'expense', 'manual'])
+  // "More" opens the full form with what was typed.
+  await quickAdd.getByLabel('Quick add amount').fill('8')
+  await quickAdd.getByLabel('Quick add where or what').fill('Half typed')
+  await quickAdd.getByRole('button', { name: 'More' }).click()
+  form = page.getByTestId('tx-form')
+  assert.equal(await form.getByLabel('Amount').inputValue(), '8')
+  assert.equal(await form.getByLabel('Where or what').inputValue(), 'Half typed')
+  await page.keyboard.press('Escape')
+  await form.waitFor({ state: 'detached' })
+  await page.getByTestId('tx-item').filter({ hasText: '$3.75' }).click()
+  await form.getByRole('button', { name: 'Delete' }).click()
+  await form.getByRole('button', { name: 'Delete for sure' }).click()
+  await form.waitFor({ state: 'detached' })
   // A spreadsheet read keeps what was added in the app.
   await page.reload()
   await goTo('Transactions')
@@ -5320,7 +5576,7 @@ await step('Transactions (Step 102): add with the keypad panel, change, sort, im
   assert.equal((await txs()).filter((x) => x.origin !== 'sheet').length, 0)
   // + New → Transaction opens the same panel from any page.
   await goTo('Today')
-  await page.locator('.topnav').getByRole('button', { name: 'New', exact: true }).click()
+  await page.locator('.sidenav').getByRole('button', { name: 'New', exact: true }).click()
   await page.getByRole('menu', { name: 'Add new' }).getByRole('menuitem', { name: /^Transaction/ }).click()
   await page.getByRole('dialog').getByRole('heading', { name: 'Add a transaction' }).waitFor()
   await page.keyboard.press('Escape')
@@ -5661,11 +5917,6 @@ await step('Accounts (Step 103): on App, add and change an account, check in eve
     await form.waitFor({ state: 'detached' })
     assert.equal(await page.getByRole('button', { name: 'Change Test Vault' }).count(), 0)
     assert.equal((await budget()).accounts.list.find((a) => a.name === 'Test Vault').closed, true)
-    // Home has no "Check in your balances" line, as balances are up to date.
-    await goDashboard()
-    await page.getByTestId('life-hero').waitFor()
-    assert.equal(await (await need(page, 'balances')).count(), 0)
-    await page.keyboard.press('Escape')
     // Phone: the check-in fits the screen.
     await page.setViewportSize({ width: 390, height: 844 })
     try {
@@ -5729,12 +5980,12 @@ await step('Which card? (Step 122): a 5% card keeps a calendar of quarters, swit
     assert.match(await page.getByTestId('which-next').textContent(), /Groceries/)
     const saved = async () => (await page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')))).cardRewards.cards['discover it']
     assert.equal(Object.keys((await saved()).byQuarter).length, 2)
-    // Home reminds you to activate it, until you tick Activated.
+    // The phone's Home reminds you to activate it, until you tick Activated.
     await q.getByRole('checkbox').uncheck()
-    await goDashboard()
-    const cardNeed = await need(page, 'card')
-    assert.match(await cardNeed.textContent(), /Activate Discover it 5%/)
-    await cardNeed.getByRole('button', { name: /^Card Guide/ }).click()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.locator('.tab-bar').getByRole('button', { name: 'Home' }).click()
+    await page.getByTestId('life-coming').filter({ hasText: 'Activate Discover it 5%' }).click()
+    await deskAgain()
     await q.getByRole('checkbox').check()
     assert.equal((await saved()).activated.length, 1)
     await page.screenshot({ path: `${OUT}/122-which-quarter.png`, fullPage: true })
@@ -5916,7 +6167,7 @@ await step('Monthly Report on App (Step 105): worked out from transactions, a ch
     await page.getByTestId('money-copy').getByRole('button', { name: /^Copy/ }).click()
     await page.getByTestId('money-copy-result').getByRole('button', { name: 'Done' }).click()
     await page.getByTestId('money-source').getByText('App', { exact: true }).click()
-    // Step 195: with money kept in the app, copying again asks first.
+    // Step 206: with money kept in the app, copying again asks first.
     await page.getByTestId('money-copy').getByRole('button', { name: 'Copy again' }).click()
     await page.getByRole('dialog', { name: 'Copy from your spreadsheet again?' }).getByRole('button', { name: 'Cancel' }).click()
     assert.equal(await page.getByTestId('money-copy-result').count(), 0)
@@ -6153,7 +6404,7 @@ await step('Step 107: money back stays a +, totals count it as less spent, the a
   await page.locator('main').click({ position: { x: 5, y: 5 } })
   await page.keyboard.press('/')
   await page.keyboard.type('Test Payback')
-  await page.keyboard.press('Enter')
+  await page.keyboard.press('Control+Enter') // all results (plain Enter would open the first one)
   await page.getByTestId('search-transactions').waitFor()
   assert.match(await page.getByTestId('search-transactions').textContent(), /Test Payback/)
   } finally {
@@ -6549,10 +6800,11 @@ await step('Paychecks (Step 85): read from the Paycheck Log, distribution accoun
   const saved = (await stored()).paychecks.months
   const key = `${payY}-${String(payM).padStart(2, '0')}`
   assert.equal(saved[key].edited, true)
-  // Step 155: the Wealth overview lists the next payday under Coming up (or Needs you if it's late) and opens Paychecks.
+  // Step 155: the Wealth overview lists the next payday under Coming up and opens Paychecks.
   await goTo('Wealth overview')
-  const pay = page.getByTestId('overview-coming-row').filter({ hasText: '+$600.00' }).or(page.getByTestId('overview-need').filter({ hasText: 'not in yet' })).first()
-  await pay.getByRole('button').click()
+  const pay = page.getByTestId('overview-coming-row').filter({ hasText: '+$600.00' }).first()
+  if (await pay.count()) await pay.getByRole('button').click()
+  else await nav('Paychecks') // late in some months the payday has already gone by
   await page.getByTestId('pay-headline').waitFor() // Step 159: the title says what's still to come
   // Refresh asks before replacing your edits; Cancel keeps them, Replace brings the spreadsheet's back.
   await page.getByRole('button', { name: 'Refresh from spreadsheet' }).click()
@@ -7134,69 +7386,6 @@ await step('Usual places (Step 190): tap a place, type the amount, save; the cat
   }
 })
 
-await step('Needs you (Step 193): Home lists what is waiting, each item does something, and Later puts it off', async () => {
-  const own = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce', deviceScaleFactor: 2, serviceWorkers: 'block' })
-  const p = await own.newPage()
-  p.setDefaultTimeout(8000)
-  p.on('pageerror', (e) => errors.push(`needs you: ${e.message}`))
-  const bill = (id, days, more) => ({ id, name: `Test ${id}`, amount: 50, dueDate: plus(days), repeat: null, payments: [], done: false, ...more })
-  const task = (id, days) => ({ id, title: `Test task ${id}`, dueDate: plus(days), completed: false })
-  const labels = () => p.getByTestId('needs-item').locator('.ny-label').allTextContents()
-  const saved = () => p.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')))
-  try {
-    await p.goto(URL)
-    await p.evaluate((d) => localStorage.setItem('premium-planner:data', JSON.stringify(d)), {
-      version: 35,
-      settings: { name: 'Test', moneySource: 'app' },
-      tasks: [task('a', -9), task('b', -2), task('c', 0)],
-      bills: [bill('Rent', -2), bill('Power', 1), bill('Phone', 2, { autopay: true }), bill('Water', 20)],
-      dates: [{ id: 'd1', title: 'Renew passport', date: plus(12), category: 'Renewal', remindDays: 30, yearly: false }, { id: 'd2', title: 'Test birthday', date: plus(12), category: 'Birthday', remindDays: 30, yearly: true }],
-    })
-    await p.reload()
-    const box = p.getByTestId('needs-box')
-    await box.getByRole('heading', { name: 'Needs you' }).waitFor()
-    assert.deepEqual(await box.locator('.ny-label').allTextContents(), ['Test Rent is 2 days late', '2 tasks are overdue'])
-    assert.ok(await p.locator('main').evaluate((m) => m.scrollHeight <= m.clientHeight + 2), 'Home still fits one screen')
-    await p.screenshot({ path: `${OUT}/193-needs-desk.png` })
-    await box.getByRole('button', { name: 'See all' }).click()
-    // The year in review joins from Dec 15 to Jan 15.
-    const mine = async () => (await labels()).filter((l) => !/in review is ready/.test(l))
-    assert.deepEqual(await mine(), ['Test Rent is 2 days late', '2 tasks are overdue', 'Test Power is due tomorrow', 'Renew passport'])
-    await p.screenshot({ path: `${OUT}/193-needs-all.png` })
-    // Later hides one; it's remembered, and can be brought back.
-    await p.getByRole('button', { name: /^Later: hide "2 tasks/ }).click()
-    assert.equal((await mine()).length, 3)
-    await p.waitForTimeout(300)
-    assert.deepEqual((await saved()).settings.needsLater, { tasks: plus(1) })
-    await p.reload()
-    await box.waitFor()
-    assert.ok(!(await box.textContent()).includes('tasks are overdue'), 'still put off after a reload')
-    await box.getByRole('button', { name: 'See all' }).click()
-    await p.getByRole('button', { name: 'Show it again' }).click()
-    assert.equal((await mine()).length, 4)
-    // Pay opens the payment panel; once paid, the bill leaves the list.
-    await p.getByRole('button', { name: 'Pay: Test Rent is 2 days late' }).click()
-    await p.getByRole('dialog').getByRole('button', { name: 'Record $50.00' }).click()
-    await p.waitForFunction(() => !document.querySelector('[data-testid="needs-box"]').textContent.includes('Rent'))
-    assert.equal((await saved()).bills.find((b) => b.id === 'Rent').payments.length, 1)
-    // Phone: the first list on Home, and nothing too wide.
-    await p.setViewportSize({ width: 390, height: 844 })
-    await p.reload()
-    const first = p.getByTestId('phone-home-section').first()
-    await first.getByRole('heading', { name: 'Needs you' }).waitFor()
-    assert.equal(await first.getByTestId('need').count(), 3)
-    await p.screenshot({ path: `${OUT}/193-needs-phone.png` })
-    await first.getByRole('button', { name: 'See all' }).click()
-    await p.getByTestId('needs-all').waitFor()
-    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'no sideways scroll')
-    await p.screenshot({ path: `${OUT}/193-needs-phone-all.png` })
-    await p.getByRole('button', { name: /^See tasks/ }).last().click()
-    await p.getByTestId('task').filter({ hasText: 'Test task a' }).waitFor()
-  } finally {
-    await own.close()
-  }
-})
-
 await step('Staying signed in (Step 191): one Google sign-in, then new access by itself; the older window is the fallback', async () => {
   const { handle } = await import('../service/worker.js')
   const driveBefore = fakeDrive.file
@@ -7414,7 +7603,7 @@ await step('Phone: bottom tabs Home · Planner · Money · Life · Search; a sec
   await mobile.reload()
   await mobile.getByRole('heading', { name: /Good (morning|afternoon|evening), Sam/ }).waitFor()
   assert.equal(await mobile.locator('.sidebar').isVisible(), false)
-  assert.deepEqual(await mobile.locator('.tab .tab-label').allTextContents(), ['Home', 'Wealth', 'Planner', 'Life', 'Learning'])
+  assert.deepEqual(await mobile.locator('.tab .tab-label').allTextContents(), ['Home', 'Wealth', 'Planner', 'Life'])
   assert.match(await tab('Home').getAttribute('class'), /is-active/)
   assert.equal(await tab('Planner').locator('.tab-badge').textContent(), '3', 'tasks left today')
   // A section tab opens its hub; a row opens the page; the top bar's back button returns to the hub.
@@ -7449,7 +7638,7 @@ await step('Phone: the Planner, Money and Life hubs list every page; projects ar
   await tab('Wealth').click()
   assert.deepEqual(await rows(), ['Budget', 'Transactions', 'Bills', 'Paychecks', 'Card Guide', 'Financial Calendar', 'Other Financials', 'Monthly Report'], 'no Financial Dashboard on a phone (Step 98)')
   await tab('Life').click()
-  assert.deepEqual(await rows(), ['Health', 'Travel', 'Bucket List', 'Books', 'Recipes', 'Learning', 'Year in review', 'Settings'])
+  assert.deepEqual(await rows(), ['Health', 'Travel', 'Bucket List', 'Books', 'Recipes', 'Year in review', 'Settings'])
   await mobile.screenshot({ path: `${OUT}/70-phone-hub-life.png` })
   const h = await mobile.locator('.hub').evaluate((el) => el.getBoundingClientRect().bottom)
   assert.ok(h < 844 - 60, `the Life hub fits on one screen (ends at ${h})`)
@@ -7636,7 +7825,7 @@ await step('Phone: Home is a curved navy band, then plain lists (Today, Habits, 
   const section = (name) => mobile.getByTestId('phone-home-section').filter({ has: mobile.getByRole('heading', { name, exact: true, level: 2 }) })
   await mobile.getByTestId('life-hero').waitFor()
   // Habits and You only show once there's something in them (this test phone has neither yet).
-  assert.deepEqual(await mobile.getByTestId('phone-home-section').locator('h2').allTextContents(), ['Needs you', 'Today', 'Coming up'])
+  assert.deepEqual(await mobile.getByTestId('phone-home-section').locator('h2').allTextContents(), ['Today', 'Coming up'])
   assert.equal(await mobile.getByTestId('life-panel').count(), 0, 'no cards on a phone')
   // The band joins the top bar and has rounded bottom corners only.
   const [bar, band] = [await mobile.locator('.top-bar').boundingBox(), await mobile.getByTestId('life-hero').boundingBox()]
@@ -7654,7 +7843,7 @@ await step('Phone: Home is a curved navy band, then plain lists (Today, Habits, 
   await mobile.screenshot({ path: `${OUT}/73a-phone-dashboard.png`, fullPage: true })
   await mobile.getByRole('button', { name: 'Edit Dashboard' }).click()
   const dialog = mobile.getByRole('dialog', { name: 'Edit Dashboard' })
-  assert.equal(await dialog.getByRole('switch').count(), 5)
+  assert.equal(await dialog.getByRole('switch').count(), 4)
   await dialog.getByRole('switch', { name: 'Coming up' }).click()
   await dialog.getByRole('button', { name: 'Done' }).click()
   assert.equal(await section('Coming up').count(), 0, 'Coming up is hidden')
@@ -7865,28 +8054,64 @@ await step('Phone: category rows fit the screen; tapping one opens a full-screen
   assert.equal(await rows.count(), before.length)
 })
 
-await step('Desktop: no tabs or phone top bar; the cream page and navy sidebar (like the phone), with search in a bar along the top', async () => {
+await step('Desktop: no tabs or phone top bar; the light page and navy sidebar, with search, + New, sync and Settings in the sidebar', async () => {
   assert.equal(await page.locator('.tab-bar').isVisible(), false)
   assert.equal(await page.locator('.top-bar').isVisible(), false)
-  assert.equal(await page.locator('.topnav').isVisible(), true)
+  const side = page.locator('.sidenav')
+  assert.equal(await side.isVisible(), true)
+  assert.equal(await page.locator('.topnav').count(), 0, 'the old top bar is gone')
   const colour = (sel) => page.locator(sel).first().evaluate((el) => getComputedStyle(el).backgroundColor)
-  assert.equal(await colour('body'), 'rgb(247, 243, 234)', 'cream page, same as the phone')
-  assert.equal(await colour('.topnav'), 'rgb(20, 33, 61)', 'navy top bar')
-  assert.equal(await page.locator('.topnav').getByRole('searchbox', { name: 'Search tasks' }).count(), 1)
-  // Step 153: Home · Wealth · Planner · Life · Learning across the top, each section with its own menu.
-  assert.deepEqual((await page.locator('.topnav-nav > .nav-item, .topnav-link').allTextContents()).map((t) => t.trim()), ['Home', 'Wealth', 'Planner', 'Life', 'Learning'])
+  assert.equal(await colour('body'), await token('--bg'), 'the page is the --bg colour')
+  assert.ok(lightness(await colour('body')) > 215, 'a light page')
+  assert.equal(await colour('.sidenav'), await token('--side-bg'), 'the sidebar is the --side-bg colour')
+  assert.ok(lightness(await colour('.sidenav')) < 40, 'a navy sidebar')
+  // Step 196: the sidebar is always in view, the whole height of the window, on the left of the page.
+  const sideBox = await side.boundingBox()
+  const mainBox = await page.locator('main').boundingBox()
+  assert.ok(sideBox.x === 0 && sideBox.y === 0 && Math.abs(sideBox.height - 820) <= 1, JSON.stringify(sideBox))
+  assert.ok(mainBox.x >= sideBox.width - 1, 'the page sits beside the sidebar')
+  assert.equal(await side.getByRole('button', { name: 'Search or jump to' }).count(), 1)
+  assert.ok(await side.getByRole('button', { name: 'Search or jump to' }).isVisible())
+  assert.ok(await side.locator('.gl-search-label').evaluate((el) => el.scrollWidth <= el.clientWidth), 'the search label is not cut short')
+  assert.ok(await side.getByRole('button', { name: 'New', exact: true }).isVisible())
+  assert.ok(await side.locator('.sidenav-foot').getByRole('button', { name: 'Settings' }).isVisible())
+  assert.equal(await side.locator('.sidenav-sync').count(), 1, 'sync status at the foot')
+  // Home, then Money, Plan and Life with every page one click away: nothing opens or folds.
+  assert.deepEqual(await side.locator('.sidenav-nav .nav-heading').allTextContents(), ['Wealth', 'Planner', 'Life'])
+  const labels = (group) => side.locator(`[role=group][aria-label="${group}"] .nav-item:not(.nav-project):not(.nav-add):not(.nav-toggle) .nav-label`).allTextContents()
+  assert.equal(await side.locator('.sidenav-nav > .nav-item .nav-label').textContent(), 'Home')
+  assert.deepEqual(await labels('Wealth'), ['Overview', 'Budget', 'Transactions', 'Bills & income', 'Net worth', 'Cards', 'Reports'])
+  assert.deepEqual(await labels('Planner'), ['Today', 'Calendar', 'Projects', 'Habits', 'Notes'])
+  assert.deepEqual(await labels('Life'), ['Travel', 'Books', 'Recipes', 'Health', 'Year in review'])
+  for (const item of await side.locator('.sidenav-nav .nav-item').all()) assert.ok(await item.isVisible(), `${await item.textContent()} is in view`)
+  // Pages that share a sidebar entry are tabs at the top of the page.
+  for (const [name, on, tabs] of [
+    ['Paychecks', 'Bills & income', ['Bills', 'Calendar', 'Paychecks']],
+    ['Debt', 'Net worth', ['Accounts', 'Goals', 'Debt', 'Investments']],
+    ['Completed', 'Today', ['To do', 'Done']],
+    ['Important Dates', 'Calendar', ['Calendar', 'Agenda', 'Dates']],
+    ['Bucket List', 'Travel', ['Travel', 'Someday']],
+  ]) {
+    await goTo(name)
+    assert.equal(await sideOn().textContent(), on, name)
+    assert.deepEqual(await pageTabLabels(), tabs, name)
+    assert.equal(await pageTabOn().textContent(), tabs[tabs.indexOf(NAV_ROUTES[name][1])], name)
+    assert.equal(await page.locator('.section-tabs [aria-current="page"]').count(), 1, name)
+  }
+  await nav('Wealth overview')
 })
 
-await step('Wealth overview (Step 155 OV1): navy band, then Needs you · Coming up · Cash flow, then What you have and owe beside Savings goals; links open their pages', async () => {
+await step('Wealth overview (Step 155 OV1): navy band, then Coming up · Cash flow · Savings goals, then What you have and owe; links open their pages', async () => {
   await nav('Wealth overview')
   await page.getByTestId('overview-band').waitFor()
   assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Where you stand')
-  assert.deepEqual(await page.locator('.section-tabs .section-tab').allTextContents(), ['Overview', 'Budget', 'Transactions', 'Bills', 'Paychecks', 'Net worth', 'Savings', 'Debt', 'Investments', 'Card Guide', 'Calendar', 'Report'])
+  assert.equal(await sideOn().textContent(), 'Overview')
+  assert.equal(await page.locator('.section-tabs').count(), 0, 'the Overview is a page on its own, with no tabs')
   const box = (name) => page.getByRole('region', { name, exact: true }).boundingBox()
   const band = await page.getByTestId('overview-band').boundingBox()
-  const [needs, coming, flow, have, goals] = await Promise.all(['Needs you', 'Coming up', 'Cash flow', 'What you have and owe', 'Savings goals'].map(box))
-  assert.ok(needs.y > band.y + band.height && Math.abs(needs.y - coming.y) < 2 && Math.abs(needs.y - flow.y) < 2 && needs.x < coming.x && coming.x < flow.x, 'three across under the band')
-  assert.ok(have.y > needs.y + needs.height && Math.abs(have.y - goals.y) < 2 && have.width > goals.width * 1.8, 'What you have and owe is two columns wide')
+  const [coming, flow, goals, have] = await Promise.all(['Coming up', 'Cash flow', 'Savings goals', 'What you have and owe'].map(box))
+  assert.ok(coming.y > band.y + band.height && Math.abs(coming.y - flow.y) < 2 && Math.abs(coming.y - goals.y) < 2 && coming.x < flow.x && flow.x < goals.x, 'three across under the band')
+  assert.ok(have.y > coming.y + coming.height && Math.abs(have.width - band.width) < 4, 'What you have and owe runs the full width')
   // Savings goals: the first three goals with a bar each.
   assert.ok((await page.getByTestId('overview-goal').count()) <= 3)
   // Nothing scrolls sideways.
@@ -7895,9 +8120,13 @@ await step('Wealth overview (Step 155 OV1): navy band, then Needs you · Coming 
   await page.getByRole('button', { name: 'Open Savings' }).click()
   await page.getByTestId('goals-tab').waitFor()
   await page.getByTestId('sg-headline').waitFor() // Step 161: its own page on a computer
+  assert.equal(await sideOn().textContent(), 'Net worth')
+  assert.equal(await pageTabOn().textContent(), 'Goals')
   await nav('Wealth overview')
   await page.getByRole('button', { name: 'Open Calendar' }).click()
   await page.getByTestId('fincal-headline').waitFor() // Step 166: "<Month>: N bills, N paydays"
+  assert.equal(await sideOn().textContent(), 'Bills & income')
+  assert.equal(await pageTabOn().textContent(), 'Calendar')
   await nav('Wealth overview')
   // A narrower window: the band and panels wrap to fewer columns, still no sideways scroll.
   await page.setViewportSize({ width: 1024, height: 768 })
@@ -7906,16 +8135,36 @@ await step('Wealth overview (Step 155 OV1): navy band, then Needs you · Coming 
   await page.setViewportSize({ width: 1280, height: 820 })
 })
 
-await step('Top bar: "/" opens search, the gear opens Settings, + New → Task adds a task', async () => {
+await step('Sidebar: "/" and Ctrl K open search, the gear opens Settings, + New → Task adds a task', async () => {
   await nav('Wealth overview')
+  const inSideSearch = () => document.activeElement?.getAttribute('aria-label') === 'Search or jump to' && Boolean(document.activeElement.closest('[role="dialog"]'))
   await page.locator('main').click({ position: { x: 5, y: 80 } })
   await page.keyboard.press('/')
-  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Search tasks')
+  await page.waitForFunction(inSideSearch)
   await page.keyboard.press('Escape')
+  await palette().waitFor({ state: 'detached' })
+  await page.keyboard.press('Control+k')
+  await page.waitForFunction(inSideSearch)
+  // Type to jump: "goals" is the Goals view of Net worth; Enter goes there.
+  await page.keyboard.type('goals')
+  assert.match(await palette().locator('[role=option][aria-selected=true]').textContent(), /^Goals\s*Wealth › Net worth/)
+  await page.keyboard.press('Enter')
+  await palette().waitFor({ state: 'detached' })
+  assert.equal(await sideOn().textContent(), 'Net worth')
+  assert.equal(await pageTabOn().textContent(), 'Goals')
+  // "N" (not while typing) opens + New; one more letter picks: T is a task.
+  await page.locator('main').click({ position: { x: 5, y: 80 } })
+  await page.keyboard.press('n')
+  await page.getByRole('menu', { name: 'Add new' }).waitFor()
+  await page.keyboard.press('t')
+  await page.getByRole('dialog').getByPlaceholder('What needs to get done?').waitFor()
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
   await nav('Wealth overview')
-  await page.locator('.topnav-right').getByRole('button', { name: 'Settings' }).click()
-  await page.locator('.topnav-right [aria-current="page"]').waitFor()
-  await page.locator('.topnav').getByRole('button', { name: 'New', exact: true }).click()
+  await page.locator('.sidenav-foot').getByRole('button', { name: 'Settings' }).click()
+  await page.locator('.sidenav-foot .nav-settings[aria-current="page"]').waitFor()
+  assert.equal(await page.locator('.sidenav-nav [aria-current="page"]').count(), 0, 'nothing else is marked while Settings is open')
+  await page.locator('.sidenav').getByRole('button', { name: 'New', exact: true }).click()
   await page.getByRole('menuitem', { name: /^Task/ }).click()
   await page.getByRole('dialog').getByPlaceholder('What needs to get done?').waitFor()
   await page.keyboard.press('Escape')
@@ -7975,12 +8224,6 @@ await step('Books (Step 84): add, progress, goal, finish with a rating, tabs, se
   await page.getByLabel('Search books').fill('made-up note')
   assert.deepEqual(await rows.getByRole('button').allTextContents(), ['Test Book One'])
   await page.getByLabel('Search books').fill('')
-
-  // The Dashboard's Reading line, which opens Books.
-  await goDashboard()
-  assert.equal((await page.getByTestId('life-reading').innerText()).replace(/\s+/g, ' ').trim(), 'Reading · nothing right now · 1 of 3 this year')
-  await page.getByTestId('life-reading').click()
-  await page.getByTestId('books-subtitle').waitFor()
 
   // Delete.
   await rows.getByRole('button', { name: 'Test Book Two' }).click()
@@ -8306,1187 +8549,8 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   await nav('Wealth overview')
 })
 
-await step('Learning center (Step 110): 21 subjects in the index, disciplines and topics, objectives, a logged session and the timer, search, Home line, phone', async () => {
-  await goTo('Learning')
-  await page.getByTestId('learning-desk').waitFor()
-  // Step 151: Today has three headline numbers and offers a study plan when there is none.
-  assert.match(await page.getByTestId('learning-strip').textContent(), /this week.*day streak.*cards to study/)
-  assert.match(await page.getByTestId('learning-ov-course').textContent(), /No study plan yet/)
-  // Step 151: the five header tabs.
-  assert.deepEqual(await page.getByTestId('learning-tabs').locator('nav button').allTextContents(), ['Today', 'Subjects', 'Library', 'Practice', 'Progress'])
-  await page.getByTestId('learning-index-subjects').click()
-  const subjects = page.getByTestId('learning-subjects')
-  assert.equal(await subjects.locator('.lc-studying').count(), 0, 'nothing studied yet')
-  assert.equal(await subjects.locator('.lc-rest-sub').count(), 21, 'the 21 starting subjects fold under Not started')
-  // The category chips and the find box narrow the list.
-  await subjects.getByRole('button', { name: 'Mythology', exact: true }).click()
-  assert.equal(await subjects.locator('.lc-rest-sub').count(), 4)
-  await subjects.getByRole('button', { name: 'All', exact: true }).click()
-  await subjects.getByLabel('Find a subject or topic').fill('anat')
-  assert.equal(await subjects.locator('.lc-rest-sub').count(), 1)
-  await subjects.getByLabel('Find a subject or topic').fill('')
-
-  // Open Anatomy; add a section (discipline) and a topic under it.
-  await subjects.locator('.lc-rest-sub', { hasText: 'Anatomy' }).click()
-  assert.equal(await page.getByTestId('learning-index-subjects').getAttribute('aria-current'), 'page', 'a subject page lights up Subjects')
-  const ws = page.getByTestId('learning-subject')
-  await ws.getByRole('heading', { name: 'Anatomy', level: 1 }).waitFor()
-  assert.deepEqual(await ws.getByRole('tab').allTextContents(), ['Topics0', 'Notes & books0', 'Study plan'], 'Step 151: three subject tabs')
-  await page.getByTestId('learning-disciplines').locator('summary').click()
-  await page.getByLabel('New discipline').fill('Test gross anatomy')
-  await page.getByTestId('learning-disciplines').getByRole('button', { name: 'Add' }).click()
-  await page.getByTestId('learning-disciplines').getByText('Test gross anatomy').waitFor()
-  await page.locator('.lc-grp', { hasText: 'Test gross anatomy' }).getByRole('button', { name: '＋ Topic' }).click()
-  const tf = page.getByTestId('learning-topic-form')
-  await tf.getByLabel('Name').fill('Test bones')
-  assert.equal(await tf.getByLabel('Discipline').inputValue() !== '', true, 'the discipline is picked')
-  await tf.getByRole('button', { name: 'Add', exact: true }).click()
-  const syl = page.getByTestId('learning-syllabus')
-  await syl.getByRole('button', { name: 'Test bones' }).waitFor()
-  assert.equal(await syl.getByText('ANAT-01').evaluate((e) => getComputedStyle(e).fontSize), '0px', 'Step 150: codes stay off screen')
-  await syl.getByRole('button', { name: 'Test bones' }).click()
-
-  // The topic page: medical note, status, an objective ticked off.
-  const tp = page.getByTestId('learning-topic')
-  await tp.getByRole('heading', { name: 'Test bones', level: 1 }).waitFor()
-  await page.getByTestId('learning-med-note').waitFor()
-  await tp.getByRole('radio', { name: 'Learning' }).click()
-  assert.equal(await tp.getByRole('radio', { name: 'Learning' }).getAttribute('aria-checked'), 'true')
-  await page.getByLabel('New objective').fill('Test: name the cranial bones')
-  await page.getByTestId('learning-objectives').getByRole('button', { name: 'Add' }).click()
-  await page.getByLabel('Done: Test: name the cranial bones').check()
-  assert.match(await page.getByTestId('learning-objectives').textContent(), /1 of 1 met/)
-
-  // A logged 30-minute session, then the timer.
-  await tp.getByRole('button', { name: 'Log session' }).click()
-  const sf = page.getByTestId('learning-session-form')
-  assert.equal(await sf.getByLabel('Topic (optional)').locator('option:checked').textContent(), 'Test bones')
-  await sf.getByLabel('Minutes').fill('30')
-  await sf.getByRole('button', { name: 'Log session' }).click()
-  // Step 152: study history is folded on the topic page.
-  await tp.getByTestId('learning-topic-history').locator('summary').click()
-  await tp.getByTestId('learning-topic-history').getByRole('cell', { name: '30 min' }).waitFor()
-  await tp.getByRole('button', { name: '▶ Study' }).click()
-  const timer = page.getByTestId('learning-timer')
-  await timer.waitFor()
-  assert.match(await timer.textContent(), /Test bones/)
-  await timer.getByRole('button', { name: 'Pause' }).click()
-  await timer.getByRole('button', { name: 'Resume' }).waitFor()
-  await timer.getByRole('button', { name: 'Stop & save' }).click()
-  await timer.waitFor({ state: 'detached' })
-  assert.match(await tp.getByTestId('learning-topic-history').locator('summary').textContent(), /^Study history ?2 sessions ·/)
-  // Step 152: Practise this topic, and priority/difficulty are no longer shown on the page.
-  assert.match(await tp.getByTestId('learning-topic-practice').textContent(), /no flashcards yet[\s\S]*no scores yet/)
-  assert.equal(await page.getByText('Priority', { exact: true }).count(), 0)
-  await page.screenshot({ path: `${OUT}/110-learning-topic.png` })
-
-  // Today picks up where you left off, and Anatomy moves up to Studying now.
-  await page.getByTestId('learning-index-today').click()
-  assert.match(await page.getByTestId('learning-ov-recent').textContent(), /Test bones/)
-  assert.match(await page.getByTestId('learning-strip').textContent(), /^\d+ min/)
-  await page.getByTestId('learning-index-subjects').click()
-  assert.match(await page.getByTestId('learning-studying').textContent(), /Anatomy/)
-  await page.getByTestId('learning-index-today').click()
-  await page.screenshot({ path: `${OUT}/110-learning-desk.png` })
-
-  // Saved as data version 29.
-  const saved = await stored()
-  assert.equal(saved.version, 36)
-  assert.equal(saved.learning.topics.length, 1)
-  assert.equal(saved.learning.sessions.length, 2)
-
-  // Search finds the topic and opens it.
-  await searchBox().fill('test bones')
-  await searchBox().press('Enter')
-  await page.getByTestId('search-learning').getByTestId('search-hit').first().click()
-  await page.getByTestId('learning-topic').getByRole('heading', { name: 'Test bones' }).waitFor()
-
-  // The Dashboard's Learning line opens the topic.
-  await goDashboard()
-  assert.match(await page.getByTestId('life-learning').innerText(), /Anatomy › Test bones/)
-  await page.getByTestId('life-learning').click()
-  await page.getByTestId('learning-topic').waitFor()
-
-  // Phone: the Life hub row, Desk / Library tabs and no index pane.
-  await nav('Wealth overview')
-  await page.setViewportSize({ width: 390, height: 844 })
-  try {
-    await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
-    await page.locator('.hub-row', { hasText: 'Anatomy › Test bones' }).waitFor()
-    await phoneGo(page, 'Learning')
-    await page.getByTestId('learning-desk').waitFor()
-    assert.equal(await page.getByTestId('learning-tabs').count(), 0)
-    await page.getByRole('tab', { name: 'Subjects' }).click()
-    await page.getByTestId('learning-subjects').getByRole('button', { name: /Anatomy/ }).click()
-    await page.getByTestId('learning-subject').waitFor()
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
-    assert.ok(overflow <= 1, `no sideways scrolling (${overflow}px)`)
-    await page.screenshot({ path: `${OUT}/110-learning-phone.png` })
-  } finally {
-    await page.setViewportSize({ width: 1280, height: 820 })
-  }
-})
-
-await step('Learning library and notes (Step 111): a textbook with chapters, logging pages, a Blocks note with a definition, the Cornell switch, export, search, phone', async () => {
-  await goTo('Learning')
-  await page.getByTestId('learning-index-library').click()
-  const lib = page.getByTestId('learning-library')
-  await lib.getByRole('heading', { name: 'Library', level: 1 }).waitFor()
-  await lib.getByRole('tab', { name: /^Books/ }).waitFor()
-  await lib.getByRole('button', { name: '＋ Book or link' }).click()
-  const sf = page.getByTestId('learning-source-form')
-  await sf.getByLabel('Title').fill('Test anatomy textbook')
-  await sf.getByLabel('Authors').fill('Testauthor, A.')
-  await sf.getByLabel('Pages').fill('300')
-  await sf.getByLabel('Add a subject').selectOption({ label: 'ANAT · Anatomy' })
-  await sf.getByRole('button', { name: 'Add source' }).click()
-
-  // The source record opens; type its chapters by pasting a list.
-  const src = page.getByTestId('learning-source')
-  await src.getByRole('heading', { name: 'Test anatomy textbook', level: 1 }).waitFor()
-  assert.doesNotMatch(await src.textContent(), /TXT-01/) // Step 152: reference codes stay off the page
-  await page.getByTestId('learning-contents').getByRole('button', { name: '＋ Add chapters' }).click()
-  const cf = page.getByTestId('learning-chapters-form')
-  await cf.getByLabel('Chapter list').fill('1 Test intro 1-100\n2 Test bones chapter 101-200\n3 Test joints 201-300')
-  await cf.getByRole('button', { name: 'Save chapters' }).click()
-  const contents = page.getByTestId('learning-contents')
-  await contents.getByText('Test bones chapter').waitFor()
-  assert.equal(await contents.locator('tbody tr').count(), 3)
-
-  // Log reading to page 150 with 25 minutes: chapter 1 ticks, chapter 2 is current, a study session is added.
-  await src.getByRole('button', { name: 'Log pages' }).click()
-  const rf = page.getByTestId('learning-reading-form')
-  await rf.getByLabel('Now on page').fill('150')
-  assert.match(await rf.textContent(), /150 pages · Ch 2 Test bones chapter/)
-  await rf.getByLabel('Minutes (optional)').fill('25')
-  await rf.getByRole('button', { name: 'Log reading' }).click()
-  await rf.waitFor({ state: 'detached' })
-  assert.equal(await contents.getByLabel('Chapter 1 done').isChecked(), true)
-  assert.equal(await contents.getByLabel('Chapter 2 done').isChecked(), false)
-  assert.match(await src.locator('.lc-strip').textContent(), /50%p\. 150 of 300.*1 \/ 3chapters done.*25 minreading time/)
-  await src.getByTestId('learning-reading-log').locator('summary').click() // Step 152: the log is folded
-  await page.getByTestId('learning-reading-log').getByRole('cell', { name: '1–150' }).waitFor()
-
-  // A Blocks note from this source: heading, text with a highlight, a definition.
-  await src.getByRole('button', { name: '＋ Note' }).first().click()
-  const nf = page.getByTestId('learning-note-form')
-  await nf.getByLabel('Title').fill('Test skull note')
-  await nf.getByRole('button', { name: 'Create note' }).click()
-  const note = page.getByTestId('learning-note')
-  await note.getByLabel('Note title').waitFor()
-  assert.match(await note.textContent(), /N-ANAT-01/)
-  await note.getByLabel('Text', { exact: true }).fill('The skull has ==22 bones==.')
-  await note.getByRole('group', { name: 'Add a block' }).getByRole('button', { name: 'Definition' }).click()
-  await note.getByLabel('Term').fill('Test suture')
-  await note.getByLabel('Definition', { exact: true }).fill('A fibrous joint')
-  await note.getByLabel('Definition page').fill('192')
-  await note.getByText('Saved').waitFor()
-  await note.getByRole('button', { name: 'Done' }).click()
-  await note.locator('mark', { hasText: '22 bones' }).waitFor()
-  assert.match(await page.getByTestId('learning-note-defs').textContent(), /Definitions · 1Test suturep\. 192A fibrous joint/)
-
-  // The Cornell switch adds cues and a summary.
-  await note.getByRole('radio', { name: 'Cornell' }).click()
-  await note.getByRole('button', { name: 'Edit' }).click()
-  const corn = page.getByTestId('learning-cornell')
-  await corn.getByRole('button', { name: '＋ Cue' }).click()
-  await corn.getByLabel('Cue', { exact: true }).fill('How many bones in the skull?')
-  await corn.getByLabel('Summary').fill('Test summary line')
-  await note.getByText('Saved').waitFor()
-  await note.getByRole('button', { name: 'Done' }).click()
-  await corn.getByText('How many bones in the skull?').waitFor()
-  await page.screenshot({ path: `${OUT}/111-learning-note.png` })
-
-  // Export: a printable page of the subject's notes.
-  await note.getByRole('button', { name: 'Export' }).click()
-  const ex = page.getByTestId('learning-export')
-  await ex.getByRole('radio', { name: /All Anatomy notes/ }).click()
-  assert.match(await ex.textContent(), /Study notes.*For study only — not medical advice.*Test skull note.*Test summary line/)
-  assert.equal(await page.locator('#lc-print .lc-pr-note').count(), 1, 'the print copy is ready')
-  await ex.getByRole('button', { name: 'Print / Save as PDF' }).waitFor()
-  await page.keyboard.press('Escape')
-  await ex.waitFor({ state: 'detached' })
-  assert.equal(await page.locator('#lc-print').count(), 0, 'print copy removed when closed')
-
-  // Saved as version 29 with the source, reading and note.
-  const saved = await stored()
-  assert.equal(saved.version, 36)
-  assert.equal(saved.learning.sources.length, 1)
-  assert.equal(saved.learning.sources[0].currentPage, 150)
-  assert.equal(saved.learning.readingLog.length, 1)
-  assert.equal(saved.learning.notes[0].layout, 'cornell')
-  assert.equal(saved.learning.notes[0].cues.length, 1)
-  assert.equal(saved.learning.sessions.at(-1).minutes, 25)
-
-  // The subject's Notes tab lists it; the topic page and search find it.
-  await page.getByTestId('learning-index-subjects').click()
-  await page.getByTestId('learning-subjects').locator('.lc-subj-card', { hasText: 'Anatomy' }).click()
-  await page.getByTestId('learning-subject').getByRole('tab', { name: /^Notes & books/ }).click()
-  await page.getByTestId('learning-subject-notes').getByRole('button', { name: 'Test skull note' }).waitFor()
-  await page.getByTestId('learning-subject-readings').getByText('Test anatomy textbook').waitFor()
-  await searchBox().fill('test suture')
-  await searchBox().press('Enter')
-  await page.getByTestId('search-learning').getByTestId('search-hit').first().click()
-  await page.getByTestId('learning-note').waitFor()
-  await page.screenshot({ path: `${OUT}/111-learning-library.png` })
-
-  // Step 195: leaving a note straight after typing keeps the last words.
-  await page.getByTestId('learning-note').getByRole('button', { name: 'Edit' }).click()
-  await page.getByTestId('learning-cornell').getByLabel('Summary').fill('Test last words')
-  await page.getByTestId('learning-index-library').click()
-  await page.getByTestId('learning-library').waitFor()
-  assert.equal((await stored()).learning.notes[0].summary, 'Test last words')
-
-  // Step 151: Library's Notes view lists every study note.
-  await page.getByTestId('learning-index-library').click()
-  await page.getByTestId('learning-library').getByRole('tab', { name: /^Notes/ }).click()
-  await page.getByTestId('learning-all-notes').getByRole('button', { name: 'Test skull note' }).waitFor()
-
-  // Phone: the Library tab, a row per book, no sideways scrolling.
-  await nav('Wealth overview')
-  await page.setViewportSize({ width: 390, height: 844 })
-  try {
-    await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
-    await phoneGo(page, 'Learning')
-    await page.getByRole('tab', { name: 'Library', exact: true }).click()
-    await page.getByTestId('learning-reading').getByRole('button', { name: /Test anatomy textbook/ }).first().click()
-    await page.getByTestId('learning-source').waitFor()
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
-    assert.ok(overflow <= 1, `no sideways scrolling (${overflow}px)`)
-    await page.screenshot({ path: `${OUT}/111-learning-phone.png` })
-  } finally {
-    await page.setViewportSize({ width: 1280, height: 820 })
-  }
-})
-
-await step('Flashcards (Step 112): basic and cloze cards, cards from notes, Anki/Quizlet import, a review with keys and grades, search, phone', async () => {
-  await goTo('Learning')
-  await openFlashcards()
-  const fc = page.getByTestId('learning-cards')
-  await fc.getByRole('heading', { name: 'Flashcards', level: 1 }).waitFor()
-
-  // A basic card, then a cloze card with two blanks (two cards).
-  await fc.getByRole('button', { name: '＋ Card' }).click()
-  let cf = page.getByTestId('learning-card-form')
-  await cf.getByLabel('Front').fill('Test flash front')
-  await cf.getByLabel('Back').fill('Test flash back')
-  await cf.getByLabel('Subject', { exact: true }).selectOption({ label: 'Anatomy' })
-  await cf.getByRole('button', { name: 'Add card' }).click()
-  await cf.waitFor({ state: 'detached' })
-  await fc.getByRole('button', { name: '＋ Card' }).click()
-  cf = page.getByTestId('learning-card-form')
-  await cf.getByRole('radio', { name: 'Cloze' }).click()
-  await cf.getByLabel('Text with blanks').fill('Test {{alpha}} joins test {{beta}}.')
-  assert.match(await cf.textContent(), /2 blanks → 2 cards/)
-  await cf.getByLabel('Subject', { exact: true }).selectOption({ label: 'Anatomy' })
-  await cf.getByRole('button', { name: 'Add card' }).click()
-  await cf.waitFor({ state: 'detached' })
-  assert.equal((await stored()).learning.cards.length, 3)
-
-  // From notes: the Step 111 note's definition, highlight and Cornell cue (which needs an answer).
-  await fc.getByRole('button', { name: 'From notes' }).click()
-  const fn = page.getByTestId('learning-from-notes')
-  await fn.getByLabel('Subject').selectOption({ label: 'Anatomy' })
-  assert.match(await fn.textContent(), /DefinitionN-ANAT-01Test suture/)
-  assert.match(await fn.textContent(), /Highlight/)
-  await fn.getByLabel('Answer for How many bones in the skull?').fill('22')
-  const before = (await stored()).learning.cards.length
-  await fn.getByRole('button', { name: /^Add \d+ cards?$/ }).click()
-  await fn.getByText(/added to your decks/).waitFor()
-  const fromNotes = (await stored()).learning.cards.filter((c) => c.origin)
-  assert.ok(fromNotes.length >= 3, `cards made from notes (${fromNotes.length})`)
-  assert.ok(fromNotes.some((c) => c.front === 'How many bones in the skull?' && c.back === '22'))
-  assert.ok(fromNotes.some((c) => c.type === 'cloze' && c.front.includes('{{22 bones}}')))
-  assert.equal(await fn.getByLabel('Answer for How many bones in the skull?').count(), 0, 'made cards leave the list')
-  const afterNotes = before + fromNotes.length
-
-  // Import a Quizlet-style export (tab between term and definition).
-  await openFlashcards()
-  await fc.getByRole('button', { name: 'Import' }).click()
-  const im = page.getByTestId('learning-import-form')
-  await im.getByLabel('Cards to import').fill('Test imp one\tuno\nTest imp two\tdos')
-  await im.getByLabel('Subject', { exact: true }).selectOption({ label: 'Anatomy' })
-  assert.match(await page.getByTestId('learning-import-preview').textContent(), /2 cards found/)
-  await im.getByRole('button', { name: 'Import 2 cards' }).click()
-  await im.waitFor({ state: 'detached' })
-  const total = afterNotes + 2
-  assert.equal((await stored()).learning.cards.length, total)
-  await page.screenshot({ path: `${OUT}/112-cards.png` })
-
-  // Review everything: Space shows the answer, 1 = Again (comes back this session), then Good.
-  await page.getByTestId('learning-queue').getByRole('button', { name: 'Start review' }).click()
-  const rv = page.getByTestId('learning-review')
-  await rv.waitFor()
-  assert.match(await rv.textContent(), new RegExp(`card 1 of ${total}`))
-  await page.keyboard.press('Space')
-  await rv.getByRole('group', { name: 'How well did you remember?' }).waitFor()
-  await page.screenshot({ path: `${OUT}/112-review.png` })
-  await page.keyboard.press('1')
-  await rv.getByText(new RegExp(`card 2 of ${total + 1}`)).waitFor()
-  for (let i = 0; i < total + 5 && (await rv.count()); i++) {
-    await rv.getByRole('button', { name: /^Show answer/ }).click()
-    await rv.getByRole('button', { name: /^Good/ }).click()
-  }
-  const done = page.getByTestId('learning-review-done')
-  await done.getByRole('heading', { name: 'Session complete' }).waitFor()
-  assert.match(await done.textContent(), new RegExp(`${total + 1}answers`))
-  let saved = await stored()
-  assert.ok(saved.learning.cards.every((c) => c.state === 'review' && c.due && c.reps >= 1), 'every card graded and scheduled')
-  assert.ok(saved.learning.cards.some((c) => c.history.map((h) => h.grade).join() === 'again,good'))
-  await done.getByRole('button', { name: 'Back to flashcards' }).click()
-  assert.match(await fc.locator('.lc-strip').textContent(), new RegExp(`0in today's queue.*${total + 1}reviewed today`))
-
-  // Search finds a card and opens it to edit.
-  await searchBox().fill('test imp one')
-  await searchBox().press('Enter')
-  await page.getByTestId('search-learning').getByTestId('search-hit').first().click()
-  cf = page.getByTestId('learning-card-form')
-  assert.equal(await cf.getByLabel('Back').inputValue(), 'uno')
-  await cf.getByLabel('Back').fill('uno!')
-  await cf.getByRole('button', { name: 'Save' }).click()
-  await cf.waitFor({ state: 'detached' })
-  saved = await stored()
-  assert.equal(saved.version, 36)
-  assert.equal(saved.learning.cards.find((c) => c.front === 'Test imp one').back, 'uno!')
-
-  // Phone: the Cards tab, decks as rows, no sideways scrolling.
-  await nav('Wealth overview')
-  await page.setViewportSize({ width: 390, height: 844 })
-  try {
-    await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
-    await phoneGo(page, 'Learning')
-    await page.getByRole('tab', { name: 'Practice', exact: true }).click()
-    await page.getByTestId('learning-pr-decks').getByText('Anatomy').first().waitFor()
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
-    assert.ok(overflow <= 1, `no sideways scrolling (${overflow}px)`)
-    await page.screenshot({ path: `${OUT}/112-cards-phone.png` })
-  } finally {
-    await page.setViewportSize({ width: 1280, height: 820 })
-  }
-})
-
-await step('Exams (Step 113): four question types, build and save an exam, take it with a flag, mark a short answer, results, cards from misses, practice mode, search, phone', async () => {
-  await goTo('Learning')
-  await openExamsPage()
-  const ex = page.getByTestId('learning-exams')
-  await ex.getByRole('heading', { name: 'Exams', level: 1 }).waitFor()
-
-  // Four questions, one of each type, all in Anatomy.
-  const addQ = async (type, fill) => {
-    await ex.getByRole('button', { name: '＋ Question' }).click()
-    const qf = page.getByTestId('learning-question-form')
-    await qf.getByRole('radio', { name: type }).click()
-    await fill(qf)
-    await qf.getByLabel('Subject', { exact: true }).selectOption({ label: 'Anatomy' })
-    await qf.getByRole('button', { name: 'Add question' }).click()
-    await qf.waitFor({ state: 'detached' })
-  }
-  await addQ('Multiple choice', async (qf) => {
-    await qf.getByLabel('Question', { exact: true }).fill('Test exam bones in the adult skeleton?')
-    await qf.getByLabel('Choice A', { exact: true }).fill('206')
-    await qf.getByLabel('Choice B', { exact: true }).fill('208')
-    await qf.getByLabel('Choice C', { exact: true }).fill('210')
-    await qf.getByLabel('Choice A is right').check()
-    await qf.getByLabel('Explanation').fill('Test exam: many bones fuse.')
-  })
-  await addQ('True / false', async (qf) => {
-    await qf.getByLabel('Question', { exact: true }).fill('Test exam the patella is a sesamoid bone.')
-    await qf.getByRole('radiogroup', { name: 'The statement is' }).getByRole('radio', { name: 'True' }).click()
-  })
-  await addQ('Short answer', async (qf) => {
-    await qf.getByLabel('Question', { exact: true }).fill('Test exam name a heart chamber.')
-    await qf.getByLabel('Model answer').fill('Left atrium')
-  })
-  await addQ('Calculation', async (qf) => {
-    await qf.getByLabel('Question', { exact: true }).fill('Test exam what is 2 × 2.5?')
-    await qf.getByLabel('Answer', { exact: true }).fill('5')
-    await qf.getByLabel('Unit').fill('units')
-  })
-  let saved = await stored()
-  assert.deepEqual(saved.learning.questions.map((q) => q.code), ['Q-ANAT-001', 'Q-ANAT-002', 'Q-ANAT-003', 'Q-ANAT-004'])
-  assert.equal(saved.learning.questions[0].answer, 0)
-  assert.match(await page.getByTestId('learning-bank').textContent(), /4 of 4/)
-
-  // Build an exam (in order, no time limit) and save it.
-  const bd = page.getByTestId('learning-builder')
-  await bd.getByLabel('Anatomy', { exact: true }).check()
-  await bd.getByLabel('Number of questions').fill('4')
-  await bd.getByLabel('Shuffle questions and choices').uncheck()
-  await bd.getByLabel('Exam name').fill('Test exam one')
-  await bd.getByRole('button', { name: 'Save exam' }).click()
-  saved = await stored()
-  assert.equal(saved.learning.exams.length, 1)
-  assert.equal(saved.learning.exams[0].name, 'Test exam one')
-  await ex.getByRole('tab', { name: /Saved exams/ }).click()
-  await page.getByTestId('learning-saved-exams').getByRole('button', { name: 'Start Test exam one' }).click()
-
-  // Take it: MCQ right, T/F wrong, short typed (marked right later), calculation right; flag one.
-  const at = page.getByTestId('learning-attempt')
-  await at.waitFor()
-  const answers = []
-  for (let i = 0; i < 4; i++) {
-    const text = await at.locator('.lc-ex-prompt').textContent()
-    if (/bones/.test(text)) await at.getByRole('radio', { name: /206$/ }).click()
-    else if (/patella/.test(text)) {
-      await at.getByRole('radio', { name: /False$/ }).click()
-      await at.getByRole('button', { name: /Flag for review/ }).click()
-    } else if (/heart/.test(text)) await at.getByLabel('Your answer').fill('left atrium')
-    else await at.getByLabel('Your answer').fill('5')
-    answers.push(text)
-    if (i < 3) await at.getByRole('button', { name: 'Next ›' }).click()
-  }
-  assert.match(await page.getByTestId('learning-navigator').textContent(), /4 answered · 1 flagged/)
-  await page.screenshot({ path: `${OUT}/113-attempt.png` })
-  assert.ok((await stored()).learning.attempt, 'the attempt is saved while you take it')
-  await page.getByTestId('learning-navigator').getByRole('button', { name: 'Finish exam' }).click()
-
-  // The short answer needs marking.
-  const mk = page.getByTestId('learning-marking')
-  await mk.getByRole('radiogroup', { name: /Mark question/ }).getByRole('radio', { name: /Right/ }).click()
-  await mk.getByRole('button', { name: 'See results' }).click()
-  const rs = page.getByTestId('learning-result')
-  await rs.getByRole('heading', { name: 'Test exam one — 75%' }).waitFor()
-  assert.match(await rs.textContent(), /3 of 4 correct/)
-  assert.match(await page.getByTestId('learning-missed').textContent(), /patella.*Your answer: False.*Answer: True/)
-  assert.match(await page.getByTestId('learning-by-topic').textContent(), /3\/4/)
-  await page.screenshot({ path: `${OUT}/113-result.png` })
-  saved = await stored()
-  assert.equal(saved.learning.attempt, null)
-  assert.equal(saved.learning.results.length, 1)
-  assert.equal(saved.learning.results[0].items.length, 4)
-
-  // One flashcard from the miss; then practise the missed question with instant feedback.
-  const cardsBefore = saved.learning.cards.length
-  await rs.getByRole('button', { name: 'Make 1 flashcard from misses' }).click()
-  saved = await stored()
-  assert.equal(saved.learning.cards.length, cardsBefore + 1)
-  assert.equal(saved.learning.cards.at(-1).front, 'Test exam the patella is a sesamoid bone.')
-  await rs.getByRole('button', { name: 'Practise the 1 missed' }).click()
-  await at.getByRole('radio', { name: /True$/ }).click()
-  await at.getByRole('button', { name: 'Check', exact: true }).click()
-  assert.match(await page.getByTestId('learning-feedback').textContent(), /Right/)
-  await page.getByTestId('learning-navigator').getByRole('button', { name: 'Finish practice' }).click()
-  await rs.getByRole('heading', { name: 'Test exam one — missed — 100%' }).waitFor()
-
-  // Search opens a question to edit.
-  await searchBox().fill('test exam heart chamber')
-  await searchBox().press('Enter')
-  await page.getByTestId('search-learning').getByTestId('search-hit').first().click()
-  const qf = page.getByTestId('learning-question-form')
-  assert.equal(await qf.getByLabel('Model answer').inputValue(), 'Left atrium')
-  await qf.getByRole('button', { name: 'Save', exact: true }).click()
-  await qf.waitFor({ state: 'detached' })
-  saved = await stored()
-  assert.equal(saved.version, 36)
-  assert.equal(saved.learning.results.length, 2)
-
-  // Phone: the Exams tab, rows not tables, no sideways scrolling.
-  await nav('Wealth overview')
-  await page.setViewportSize({ width: 390, height: 844 })
-  try {
-    await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
-    await phoneGo(page, 'Learning')
-    await page.getByRole('tab', { name: 'Practice' }).click()
-    await page.getByTestId('learning-pr-saved').getByRole('button', { name: /^Question bank/ }).click()
-    await page.getByTestId('learning-exams').getByText('Test exam bones in the adult skeleton?').waitFor()
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
-    assert.ok(overflow <= 1, `no sideways scrolling (${overflow}px)`)
-    await page.screenshot({ path: `${OUT}/113-exams-phone.png` })
-  } finally {
-    await page.setViewportSize({ width: 1280, height: 820 })
-  }
-})
-
-await step('Courses (Step 117): build a course, items tick from the library (exam at 70%), tick by hand, schedule, Home line, search, phone, delete', async () => {
-  await goTo('Learning')
-  // Step 151: a study plan (course) starts from Today's "＋ Study plan" card.
-  await page.getByTestId('learning-index-today').click()
-  await page.getByTestId('learning-ov-course').getByTestId('learning-new-plan').click()
-  const cf = page.getByTestId('learning-course-form')
-  await cf.getByLabel('Course name').fill('Test course')
-  await cf.getByLabel('Subject', { exact: true }).selectOption({ label: 'Anatomy' })
-  await cf.getByLabel('Module 1 title').fill('Test module one')
-  await cf.getByLabel('Module 1 target date').fill('2099-01-20')
-  const m1 = cf.getByTestId('learning-course-form-module').nth(0)
-  await m1.getByRole('button', { name: '＋ Other' }).click()
-  await m1.getByLabel('Item', { exact: true }).fill('Test watch the lecture')
-  await m1.getByRole('button', { name: '＋ Exam' }).click()
-  await m1.getByLabel('Saved exam').selectOption({ label: 'Test exam one' })
-  await cf.getByRole('button', { name: '＋ Module' }).click()
-  await cf.getByLabel('Module 2 title').fill('Test module two')
-  await cf.getByRole('button', { name: 'Add course' }).click()
-  await cf.waitFor({ state: 'detached' })
-
-  // The new course opens as a syllabus; the exam ticked itself (best 75% ≥ 70%), the other item didn't.
-  const cv = page.getByTestId('learning-course')
-  await cv.getByRole('heading', { name: 'Test course', level: 1 }).waitFor()
-  assert.equal(await page.getByTestId('learning-module').count(), 2)
-  assert.match(await page.getByTestId('learning-course-strip').innerText(), /1 of 2[\s\S]*50%[\s\S]*On schedule/)
-  assert.match(await cv.innerText(), /best 75% · ticks at 70%/)
-  assert.equal(await cv.getByRole('button', { name: 'Done: Test exam one' }).isDisabled(), true)
-  let saved = await stored()
-  assert.equal(saved.learning.courses.length, 1)
-  assert.equal(saved.learning.courses[0].modules[0].items[1].kind, 'exam')
-  assert.equal(saved.learning.courses[0].modules[0].items[1].done, false, 'the exam tick is worked out, not stored')
-
-  // Tick the other item by hand: module one is done and module two becomes current.
-  await cv.getByRole('button', { name: 'Not done: Test watch the lecture' }).click()
-  assert.match(await page.getByTestId('learning-course-strip').innerText(), /2 of 2/)
-  assert.match(await page.getByTestId('learning-module').nth(0).innerText(), /Done/)
-  assert.match(await page.getByTestId('learning-course-schedule').innerText(), /Give modules target dates|At your pace/)
-  await page.screenshot({ path: `${OUT}/117-course.png` })
-
-  // Edit: rename module two; the tick by hand stays.
-  await cv.getByRole('button', { name: 'Edit course' }).click()
-  await cf.getByLabel('Module 2 title').fill('Test module two renamed')
-  await cf.getByRole('button', { name: 'Save course' }).click()
-  await cf.waitFor({ state: 'detached' })
-  saved = await stored()
-  assert.equal(saved.learning.courses[0].modules[1].title, 'Test module two renamed')
-  assert.equal(saved.learning.courses[0].modules[0].items[0].done, true)
-
-  // Step 151: the subject's Study plan tab shows it, and Today shows this week's checklist.
-  await page.getByTestId('learning-index-subjects').click()
-  await page.getByTestId('learning-studying').locator('.lc-studying', { hasText: 'Anatomy' }).click()
-  await page.getByTestId('learning-subject').getByRole('tab', { name: /^Study plan/ }).click()
-  assert.match(await page.getByTestId('learning-subject-plan').innerText(), /Test course[\s\S]*Test module two renamed/)
-  await page.getByTestId('learning-index-today').click()
-  assert.match(await page.getByTestId('learning-ov-course').innerText(), /Test module two renamed/)
-
-  // Home shows the course line and opens it.
-  await goDashboard()
-  assert.match(await page.getByTestId('life-course').innerText(), /Test course · Module 2 of 2/)
-  await page.getByTestId('life-course').click()
-  await cv.getByRole('heading', { name: 'Test course', level: 1 }).waitFor()
-
-  // Search finds a module and opens the course.
-  await searchBox().fill('test module two renamed')
-  await searchBox().press('Enter')
-  await page.getByTestId('search-learning').getByTestId('search-hit').first().click()
-  await cv.getByRole('heading', { name: 'Test course', level: 1 }).waitFor()
-
-  // Phone: the Courses tab, the course page, no sideways scrolling.
-  await nav('Wealth overview')
-  await page.setViewportSize({ width: 390, height: 844 })
-  try {
-    await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
-    await phoneGo(page, 'Learning')
-    await page.getByRole('tab', { name: 'Subjects' }).click()
-    await page.getByTestId('learning-studying').locator('.lc-studying', { hasText: 'Anatomy' }).click()
-    await page.getByTestId('learning-subject').getByRole('tab', { name: /^Study plan/ }).click()
-    await page.getByTestId('learning-subject-plan').getByRole('button', { name: 'Whole plan ›' }).click()
-    await cv.getByRole('heading', { name: 'Test course', level: 1 }).waitFor()
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
-    assert.ok(overflow <= 1, `no sideways scrolling (${overflow}px)`)
-    await page.screenshot({ path: `${OUT}/117-course-phone.png` })
-  } finally {
-    await page.setViewportSize({ width: 1280, height: 820 })
-  }
-
-  // Delete the course; the exam stays in the library.
-  await goTo('Learning')
-  await openPlan('Anatomy', 'Test course')
-  await cv.getByRole('button', { name: 'Delete course' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
-  await page.getByTestId('learning-subject').waitFor()
-  saved = await stored()
-  assert.equal(saved.learning.courses.length, 0)
-  assert.equal(saved.learning.exams.length, 1)
-})
-
-await step('Learning plan import: one file adds a subject, topics, a textbook with chapters and a course; importing again changes nothing', async () => {
-  const plan = {
-    kind: 'premium-planner-learning-plan',
-    version: 1,
-    category: { name: 'Test Prep' },
-    subject: { name: 'Test Exam', scope: 'A made-up exam.' },
-    topics: [
-      { key: 'w', name: 'Test Words' },
-      { key: 'n', name: 'Test Numbers' },
-    ],
-    source: { title: 'Test Exam Guide', totalPages: 120, chapters: [{ num: 1, title: 'Test words chapter', startPage: 1, endPage: 50, topic: 'w' }, { num: 2, title: 'Test numbers chapter', startPage: 51, endPage: 110, topic: 'n' }] },
-    course: {
-      name: 'Test Exam Plan',
-      goal: 'A made-up goal.',
-      modules: [
-        { title: 'Week 1 · Test words', items: [{ kind: 'reading', fromPage: 1, toPage: 50, label: 'Ch 1 (pp. 1–50)' }, { kind: 'deck', topic: 'w' }, { kind: 'other', label: 'Test practice set' }] },
-        { title: 'Week 2 · Test numbers', items: [{ kind: 'reading', fromPage: 51, toPage: 110 }, { kind: 'notes', label: 'Test notes' }, { kind: 'notes', note: 'tn' }] },
-      ],
-    },
-    notes: [{ key: 'tn', title: 'Test chapter summary', topic: 'w', pages: '1–50', blocks: [{ type: 'h2', text: 'Test big idea' }, { type: 'key', text: 'A made-up key point.' }] }],
-  }
-  const load = async (body) => {
-    await openSettings('Import')
-    await page.getByLabel('Kind of file').selectOption('learning')
-    assert.match(await page.getByTestId('import-picker').textContent(), /a textbook with its chapters/)
-    await page.getByTestId('plan-import-input').setInputFiles({ name: 'plan.json', mimeType: 'application/json', buffer: Buffer.from(body) })
-  }
-  await load('{"kind":"books"}')
-  await page.getByText('That file isn’t a learning plan. Pick a file made for Learning plan import.').waitFor()
-  await load(JSON.stringify(plan))
-  let dialog = page.getByRole('dialog')
-  assert.match(await dialog.textContent(), /New subject “Test Exam” in a new category “Test Prep”; 2 new topics; the textbook “Test Exam Guide” with 2 chapters; 1 study note; the course “Test Exam Plan” with 2 modules/)
-  await dialog.getByRole('button', { name: 'Import plan' }).click()
-  await page.getByText(/Learning plan imported: Test Exam with the course “Test Exam Plan”/).waitFor()
-  let saved = await stored()
-  const sub = saved.learning.subjects.find((x) => x.name === 'Test Exam')
-  assert.deepEqual(saved.learning.topics.filter((t) => t.subjectId === sub.id).map((t) => t.name), ['Test Words', 'Test Numbers'])
-  const src = saved.learning.sources.find((x) => x.title === 'Test Exam Guide')
-  assert.deepEqual(src.chapters.map((c) => [c.startPage, c.endPage]), [[1, 50], [51, 110]])
-  const course = saved.learning.courses.find((c) => c.name === 'Test Exam Plan')
-  assert.equal(course.modules[0].items[0].sourceId, src.id)
-  const tn = saved.learning.notes.find((n) => n.title === 'Test chapter summary')
-  assert.deepEqual([tn.sourceId, tn.pages, tn.blocks.map((b) => b.type)], [src.id, '1–50', ['h2', 'key']])
-  assert.equal(course.modules[1].items[2].noteId, tn.id)
-
-  // The course shows in Learning, with the textbook pages as its first item.
-  await goTo('Learning')
-  await openPlan('Test Exam', 'Test Exam Plan')
-  const cv = page.getByTestId('learning-course')
-  await cv.getByText('Ch 1 (pp. 1–50)').first().waitFor()
-  await page.screenshot({ path: `${OUT}/141-learning-plan.png`, fullPage: true })
-
-  // Importing the same file again only reports what's already there.
-  await load(JSON.stringify(plan))
-  dialog = page.getByRole('dialog')
-  assert.match(await dialog.textContent(), /Your subject “Test Exam” is kept; 0 new topics \(2 already there\); the textbook “Test Exam Guide” is already in your library.*0 study notes \(1 already there, kept as they are\).*a course called “Test Exam Plan” already exists, so it is skipped/)
-  await dialog.getByRole('button', { name: 'Import plan' }).click()
-  saved = await stored()
-  assert.equal(saved.learning.courses.filter((c) => c.name === 'Test Exam Plan').length, 1)
-  assert.equal(saved.learning.sources.filter((x) => x.title === 'Test Exam Guide').length, 1)
-
-  // Tidy up: delete the course (the subject and textbook stay, as with any course).
-  await goTo('Learning')
-  await openPlan('Test Exam', 'Test Exam Plan')
-  await cv.getByRole('button', { name: 'Delete course' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
-  await page.getByTestId('learning-subject').waitFor()
-})
-
-await step('Picture flashcards (Step 133): a diagram with labelled boxes (full page, undo), a pasted picture card, review with hidden boxes and zoom, a note picture, Settings, phone', async () => {
-  // A made-up test picture, drawn in the browser.
-  const pngOf = async (fill) =>
-    Buffer.from(
-      (
-        await page.evaluate((c) => {
-          const cv = document.createElement('canvas')
-          cv.width = 900
-          cv.height = 600
-          const x = cv.getContext('2d')
-          x.fillStyle = c
-          x.fillRect(0, 0, 900, 600)
-          x.fillStyle = '#fff'
-          x.fillRect(100, 100, 200, 150)
-          x.fillRect(500, 300, 250, 200)
-          return cv.toDataURL('image/png')
-        }, fill)
-      ).split(',')[1],
-      'base64',
-    )
-  await goTo('Learning')
-  await openFlashcards()
-  const fc = page.getByTestId('learning-cards')
-  const before = (await stored()).learning.cards.length
-
-  // Diagram: choose the picture, drag a box, add another, name both.
-  await fc.getByRole('button', { name: '＋ Card' }).click()
-  let cf = page.getByTestId('learning-card-form')
-  await cf.getByRole('radio', { name: 'Diagram' }).click()
-  await cf.getByLabel('Picture file').setInputFiles({ name: 'test-diagram.png', mimeType: 'image/png', buffer: await pngOf('#3a6ea5') })
-  const ed = cf.getByTestId('diagram-editor')
-  await ed.waitFor()
-  const r = await ed.boundingBox()
-  assert.ok(r.width > 300 && Math.abs(r.width / r.height - 1.5) < 0.05, `the picture shows at its own shape (${Math.round(r.width)}×${Math.round(r.height)})`)
-  await page.mouse.move(r.x + r.width * 0.12, r.y + r.height * 0.18)
-  await page.mouse.down()
-  await page.mouse.move(r.x + r.width * 0.3, r.y + r.height * 0.4, { steps: 5 })
-  await page.mouse.up()
-  await cf.getByLabel('Box 1 name').fill('Test part one')
-  await cf.getByRole('button', { name: '＋ Add box' }).click()
-  await cf.getByLabel('Box 2 name').fill('Test part two')
-  // A third box, then Undo takes it away again.
-  await cf.getByRole('button', { name: '＋ Add box' }).click()
-  assert.equal(await cf.getByLabel('Box 3 name').count(), 1)
-  await cf.getByRole('button', { name: 'Undo' }).click()
-  assert.equal(await cf.getByLabel('Box 3 name').count(), 0)
-  await cf.getByLabel('Subject', { exact: true }).selectOption({ label: 'Anatomy' })
-  // The big page: picture in the middle, names on the right.
-  await cf.getByRole('button', { name: '⤢ Open full page' }).click()
-  await page.getByRole('heading', { name: 'Label the diagram' }).waitFor()
-  assert.equal(await cf.getByRole('radio', { name: 'Hide all, ask one' }).getAttribute('aria-checked'), 'true')
-  await page.screenshot({ path: `${OUT}/133-diagram-full.png` })
-  await cf.getByRole('button', { name: 'Add 2 cards' }).click()
-  await cf.waitFor({ state: 'detached' })
-  let saved = await stored()
-  assert.equal(saved.version, 36)
-  const dg = saved.learning.cards.filter((c) => c.type === 'diagram')
-  assert.equal(dg.length, 2)
-  assert.equal(new Set(dg.map((c) => c.group)).size, 1)
-  assert.deepEqual(dg.map((c) => c.back), ['Test part one', 'Test part two'])
-  assert.ok(dg.every((c) => c.hideAll === true && c.boxes.length === 2))
-  assert.equal(saved.learning.images.length, 1)
-  assert.ok(saved.learning.images[0].data.startsWith('data:image/jpeg;base64,'), 'shrunk to a JPEG')
-  assert.ok(saved.learning.images[0].w <= 1200)
-
-  // Picture card from a pasted picture.
-  await fc.getByRole('button', { name: '＋ Card' }).click()
-  cf = page.getByTestId('learning-card-form')
-  await cf.getByRole('radio', { name: 'Picture' }).click()
-  const b64 = (await pngOf('#a8222d')).toString('base64')
-  await page.evaluate((data) => {
-    const bytes = Uint8Array.from(atob(data), (ch) => ch.charCodeAt(0))
-    const dt = new DataTransfer()
-    dt.items.add(new File([bytes], 'pasted.png', { type: 'image/png' }))
-    window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt }))
-  }, b64)
-  await cf.locator('.lc-pic-prev').waitFor()
-  await cf.getByLabel('Question').fill('Test which shape?')
-  await cf.getByLabel('Answer').fill('Test red shape')
-  await cf.getByLabel('Subject', { exact: true }).selectOption({ label: 'Anatomy' })
-  await cf.getByRole('button', { name: 'Add card' }).click()
-  await cf.waitFor({ state: 'detached' })
-  saved = await stored()
-  assert.equal(saved.learning.cards.length, before + 3)
-  assert.equal(saved.learning.images.length, 2)
-
-  // Review: the asked box is gold and the other covered; the answer names it; zoom opens and closes.
-  await page.getByTestId('learning-queue').getByRole('button', { name: 'Start review' }).click()
-  const rv = page.getByTestId('learning-review')
-  await rv.waitFor()
-  let sawDiagram = false
-  let sawPicture = false
-  for (let i = 0; i < 40 && (await rv.count()); i++) {
-    if (!sawDiagram && (await rv.locator('.lc-dg-mark.is-asked').count())) {
-      sawDiagram = true
-      assert.equal(await rv.locator('.lc-dg-mark.is-covered').count(), 1, 'hide all: the other box is covered')
-      const fr = await rv.locator('.lc-fc-frame').boundingBox()
-      assert.ok(fr.width > 300, `the review picture shows (${Math.round(fr.width)}px wide)`)
-      assert.match(await rv.innerText(), /Name the labelled part/)
-      await page.screenshot({ path: `${OUT}/133-review-diagram.png` })
-      await rv.getByRole('button', { name: '⤢ Zoom' }).click()
-      await page.getByTestId('picture-zoom').waitFor()
-      await page.keyboard.press('Escape')
-      await page.getByTestId('picture-zoom').waitFor({ state: 'detached' })
-      await rv.waitFor()
-      await rv.getByRole('button', { name: /^Show answer/ }).click()
-      assert.match(await rv.locator('.lc-dg-mark.is-answer').textContent(), /^Test part (one|two)$/)
-    } else if (!sawPicture && (await rv.getByText('Test which shape?').count())) {
-      sawPicture = true
-      await rv.getByRole('button', { name: /^Show answer/ }).click()
-      await rv.getByText('Test red shape').waitFor()
-    } else await rv.getByRole('button', { name: /^Show answer/ }).click()
-    await rv.getByRole('button', { name: /^Good/ }).click()
-  }
-  assert.ok(sawDiagram && sawPicture, 'both picture cards came up in the review')
-  await page.getByTestId('learning-review-done').getByRole('button', { name: 'Back to flashcards' }).click()
-
-  // A picture in a study note, with a caption, then "Make diagram card" from it.
-  await searchBox().fill('test suture')
-  await searchBox().press('Enter')
-  await page.getByTestId('search-learning').getByTestId('search-hit').first().click()
-  const note = page.getByTestId('learning-note')
-  await note.getByRole('button', { name: 'Edit', exact: true }).click()
-  await note.getByRole('group', { name: 'Add a block' }).getByLabel('Picture file').setInputFiles({ name: 'test-note.png', mimeType: 'image/png', buffer: await pngOf('#2f6b4f') })
-  await note.getByLabel('Picture caption').fill('Test note caption')
-  await note.getByRole('button', { name: 'Done', exact: true }).click()
-  await note.locator('figure.lc-nb-fig').getByText('Test note caption').waitFor()
-  await page.waitForTimeout(700)
-  saved = await stored()
-  const noteBlock = saved.learning.notes.flatMap((n) => n.blocks).find((b) => b.type === 'image')
-  assert.ok(noteBlock && noteBlock.text === 'Test note caption')
-  assert.ok(saved.learning.images.some((m) => m.id === noteBlock.imageId), 'the note picture is stored')
-  await note.getByRole('button', { name: '▣ Make diagram card' }).click()
-  cf = page.getByTestId('learning-card-form')
-  await cf.getByTestId('diagram-editor').waitFor()
-  assert.equal(await cf.getByRole('radio', { name: 'Diagram' }).getAttribute('aria-checked'), 'true')
-  await cf.getByRole('button', { name: 'Cancel' }).click()
-  await cf.waitFor({ state: 'detached' })
-
-  // Settings › Backups lists the pictures.
-  await openSettings('Backups')
-  assert.match(await page.getByTestId('pictures-used').textContent(), /^Pictures3 pictures · \d+ KB/)
-
-  // Phone: editing the diagram card fits the screen (picture above the names), with no sideways scrolling.
-  await searchBox().fill('test part two')
-  await searchBox().press('Enter')
-  await page.getByTestId('search-learning').getByTestId('search-hit').first().click()
-  cf = page.getByTestId('learning-card-form')
-  await cf.getByTestId('diagram-editor').waitFor()
-  assert.equal(await cf.getByLabel('Box 2 name').inputValue(), 'Test part two')
-  await page.setViewportSize({ width: 390, height: 844 })
-  try {
-    await cf.getByRole('button', { name: '⤢ Open full page' }).click()
-    await page.getByRole('heading', { name: 'Label the diagram' }).waitFor()
-    const ed2 = await cf.getByTestId('diagram-editor').boundingBox()
-    assert.ok(ed2.width > 250, `the picture fills the phone width (${Math.round(ed2.width)}px)`)
-    const names = await cf.getByLabel('Box 1 name').boundingBox()
-    assert.ok(names.y > ed2.y + ed2.height - 1, 'names sit under the picture on a phone')
-    const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
-    assert.ok(wide <= 1, `no sideways scroll on the phone (${wide}px)`)
-    await page.screenshot({ path: `${OUT}/133-diagram-phone.png` })
-  } finally {
-    await deskAgain()
-  }
-  await cf.getByRole('button', { name: 'Cancel' }).click()
-  await cf.waitFor({ state: 'detached' })
-})
-
-await step('Timelines & trees (Step 132): a timeline with eras and events (ruler and list), a family tree (whole and focus), make cards, search, phone, delete', async () => {
-  await goTo('Learning')
-  await page.getByTestId('learning-index-subjects').click()
-  await page.getByTestId('learning-subjects').locator('.lc-rest-sub', { hasText: 'Greek Mythology' }).click()
-  // Step 151: a subject without timelines offers one under its topics; the tab appears once there is one.
-  assert.equal(await page.getByRole('tab', { name: /^Timelines & trees/ }).count(), 0)
-  await page.getByTestId('learning-subject').getByRole('button', { name: 'timeline', exact: true }).click()
-  const tf = page.getByTestId('learning-timeline-form')
-  await tf.getByLabel('Name').fill('Test age of heroes')
-  await tf.getByRole('button', { name: 'Create' }).click()
-  const tv = page.getByTestId('learning-timeline')
-  await tv.getByRole('heading', { name: 'Test age of heroes', level: 1 }).waitFor()
-
-  // Two eras, then events: BCE years, an "about" date, a span; a bad end year is caught.
-  const era = async (name, from, to) => {
-    await tv.getByRole('button', { name: '＋ Era' }).click()
-    const f = page.getByTestId('learning-era-form')
-    await f.getByLabel('Era', { exact: true }).fill(name)
-    await f.getByLabel('From', { exact: true }).fill(String(from))
-    await f.getByLabel('To', { exact: true }).fill(String(to))
-    await f.getByRole('button', { name: 'Add era' }).click()
-    await f.waitFor({ state: 'detached' })
-  }
-  await era('Test early age', 1600, 1100)
-  await era('Test late age', 800, 480)
-  const ef = page.getByTestId('learning-event-form')
-  const event = async (title, year, end, about) => {
-    await tv.getByRole('button', { name: '＋ Event' }).click()
-    await ef.getByLabel('Event', { exact: true }).fill(title)
-    await ef.getByLabel('Year', { exact: true }).fill(String(year))
-    if (end) await ef.getByLabel('End year', { exact: true }).fill(String(end))
-    if (about) await ef.getByLabel(/About this year/).check()
-    await ef.getByRole('button', { name: 'Add event' }).click()
-  }
-  await event('Test bad dates', 1200, 1300)
-  assert.match(await ef.getByRole('alert').innerText(), /end year must be after/)
-  await ef.getByLabel('Year', { exact: true }).fill('1250')
-  await ef.getByLabel('End year', { exact: true }).fill('1180')
-  await ef.getByLabel('Event', { exact: true }).fill('Test long war')
-  await ef.getByRole('button', { name: 'Add event' }).click()
-  await ef.waitFor({ state: 'detached' })
-  await event('Test palace built', 1450, null, true)
-  await ef.waitFor({ state: 'detached' })
-  await event('Test battle', 490)
-  await ef.waitFor({ state: 'detached' })
-  assert.match(await tv.innerText(), /1600 BCE – 480 BCE · 1120 years|1600 BCE – 480 BCE · 1,120 years/)
-  assert.equal(await page.getByTestId('timeline-ruler').locator('.tl-era').count(), 2)
-  assert.equal(await page.getByTestId('timeline-ruler').locator('.tl-ev').count(), 3)
-
-  // Clicking an event shows it in the rail; it falls in the late age by its year.
-  await page.getByRole('button', { name: 'Test battle, 490 BCE' }).click()
-  const rail = page.getByTestId('timeline-rail-event')
-  assert.match(await rail.innerText(), /490 BCE[\s\S]*Test battle[\s\S]*Test late age/)
-  await page.screenshot({ path: `${OUT}/132-timeline-ruler.png` })
-
-  // The list groups by era, oldest first, with c. for an about date.
-  await tv.getByRole('tab', { name: 'List' }).click()
-  const list = page.getByTestId('timeline-list')
-  assert.match(await list.innerText(), /Test early age[\s\S]*c\. 1450 BCE[\s\S]*Test palace built[\s\S]*1250–1180 BCE[\s\S]*Test long war[\s\S]*Test late age[\s\S]*490 BCE[\s\S]*Test battle/)
-  let saved = await stored()
-  assert.equal(saved.version, 36)
-  const tl = saved.learning.timelines[0]
-  assert.equal(tl.events.find((e) => e.title === 'Test battle').year, -490)
-  assert.equal(tl.events.find((e) => e.title === 'Test palace built').approx, true)
-
-  // Make cards: untick one, add the rest; they don't come back as drafts.
-  await tv.getByRole('button', { name: 'Make cards' }).click()
-  const mc = page.getByTestId('timeline-make-cards')
-  const drafts = await mc.locator('tbody tr').count()
-  assert.ok(drafts >= 6, `${drafts} drafts`)
-  await mc.getByRole('checkbox', { name: 'Add card: When did Test battle happen?' }).uncheck()
-  await mc.getByRole('button', { name: `Add ${drafts - 1} cards` }).click()
-  await mc.getByRole('status').waitFor()
-  assert.equal(await mc.locator('tbody tr').count(), 1)
-  saved = await stored()
-  const made = saved.learning.cards.filter((c) => String(c.origin ?? '').startsWith('tl:'))
-  assert.equal(made.length, drafts - 1)
-  assert.ok(made.some((c) => c.front === 'When was Test long war?' && c.back === '1250–1180 BCE'))
-  await mc.getByRole('button', { name: 'Test age of heroes' }).click()
-
-  // A family tree: two parents, partners, children; the whole tree and the focus view.
-  await page.getByRole('button', { name: 'Greek Mythology' }).first().click()
-  await page.getByRole('tab', { name: /^Timelines & trees/ }).click()
-  await page.getByTestId('learning-subject-trees').getByRole('button', { name: '＋ New family tree' }).click()
-  const trf = page.getByTestId('learning-tree-form')
-  await trf.getByLabel('Name').fill('Test sky family')
-  await trf.getByRole('button', { name: 'Create' }).click()
-  const trv = page.getByTestId('learning-tree')
-  await trv.getByRole('heading', { name: 'Test sky family', level: 1 }).waitFor()
-  const pf = page.getByTestId('learning-person-form')
-  const person = async (name, desc, parents = [], partners = []) => {
-    await trv.getByRole('button', { name: '＋ Person' }).click()
-    await pf.getByLabel('Name').fill(name)
-    if (desc) await pf.getByLabel(/Short description/).fill(desc)
-    for (const [i, p] of parents.entries()) await pf.getByLabel(`Parent ${i + 1}`).selectOption({ label: p })
-    for (const p of partners) await pf.getByRole('checkbox', { name: p }).check()
-    await pf.getByRole('button', { name: 'Add person' }).click()
-    await pf.waitFor({ state: 'detached' })
-  }
-  await person('Test Sky', 'The first sky')
-  await person('Test Earth', 'The first land', [], ['Test Sky'])
-  await person('Test Titan', 'Eldest', ['Test Sky', 'Test Earth'])
-  await person('Test Titaness', 'Mother of gods', ['Test Sky', 'Test Earth'], ['Test Titan'])
-  await person('Test King', 'King of gods', ['Test Titan', 'Test Titaness'])
-  const whole = page.getByTestId('tree-whole')
-  assert.equal(await whole.locator('.tl-person').count(), 5)
-  assert.equal(await whole.locator('.tl-couple').count(), 2)
-  assert.match(await trv.innerText(), /5 people · 3 generations/)
-  await whole.getByRole('button', { name: /Test Titan\b/ }).first().click()
-  assert.match(await page.getByTestId('tree-rail-person').innerText(), /Parents\s*Test Sky, Test Earth[\s\S]*Partners\s*Test Titaness[\s\S]*Children\s*Test King/)
-  await page.screenshot({ path: `${OUT}/132-tree-whole.png` })
-
-  // ＋ Child from the rail prefills both parents.
-  await page.getByTestId('tree-rail-person').getByRole('button', { name: '＋ Child' }).click()
-  assert.equal(await pf.getByLabel('Parent 2').inputValue() !== '', true)
-  await pf.getByLabel('Name').fill('Test Queen')
-  await pf.getByRole('button', { name: 'Add person' }).click()
-  await pf.waitFor({ state: 'detached' })
-
-  await trv.getByRole('tab', { name: 'Focus' }).click()
-  const fx = page.getByTestId('tree-focus')
-  await fx.getByRole('button', { name: 'Sibling: Test King' }).click()
-  assert.match(await page.getByTestId('tree-focus-person').innerText(), /Test King/)
-  assert.match(await fx.innerText(), /Parents\s*2[\s\S]*Test Titan[\s\S]*Siblings\s*1[\s\S]*Test Queen/i)
-  await page.screenshot({ path: `${OUT}/132-tree-focus.png` })
-  saved = await stored()
-  const tree = saved.learning.trees[0]
-  const id = (n) => tree.people.find((p) => p.name === n).id
-  assert.deepEqual(tree.people.find((p) => p.name === 'Test Titan').partners, [id('Test Titaness')])
-  assert.deepEqual(tree.people.find((p) => p.name === 'Test Titaness').partners, [id('Test Titan')])
-
-  // Tree cards.
-  await trv.getByRole('button', { name: 'Make cards' }).click()
-  assert.match(await mc.innerText(), /Who are Test King's parents\?\s*Test Titan and Test Titaness|Who are Test King's parents\?\s*Test Titaness and Test Titan/)
-
-  // Library lists both; search finds an event and opens its timeline.
-  await page.getByTestId('learning-index-library').click()
-  await page.getByTestId('learning-library').getByRole('tab', { name: /^Timelines & trees/ }).click()
-  assert.match(await page.getByTestId('learning-atlas').innerText(), /Test age of heroes[\s\S]*Greek Mythology · 3 events[\s\S]*Test sky family[\s\S]*6 people · 3 generations/)
-  await searchBox().fill('age of heroes')
-  await searchBox().press('Enter')
-  await page.getByTestId('search-learning').getByTestId('search-hit').first().click()
-  await tv.getByRole('heading', { name: 'Test age of heroes', level: 1 }).waitFor()
-
-  // Phone: the Timelines tab, the list (never the ruler) and the focus view; no sideways scrolling.
-  await nav('Wealth overview')
-  await page.setViewportSize({ width: 390, height: 844 })
-  try {
-    await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
-    await phoneGo(page, 'Learning')
-    await page.getByRole('tab', { name: 'Library', exact: true }).click()
-    await page.getByTestId('learning-library').getByRole('tab', { name: /^Timelines & trees/ }).click()
-    await page.getByTestId('learning-atlas').getByRole('button', { name: /Test age of heroes/ }).click()
-    await page.getByTestId('timeline-list').waitFor()
-    assert.equal(await page.getByTestId('timeline-ruler').count(), 0)
-    await page.getByTestId('timeline-list').getByRole('button', { name: /Test battle/ }).click()
-    assert.match(await page.getByTestId('timeline-event').innerText(), /Test late age/)
-    let overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
-    assert.ok(overflow <= 1, `no sideways scrolling (${overflow}px)`)
-    await page.screenshot({ path: `${OUT}/132-timeline-phone.png`, fullPage: true })
-    await tv.getByRole('button', { name: '‹ Greek Mythology' }).click()
-    await page.getByRole('tab', { name: /^Timelines & trees/ }).click()
-    await page.getByTestId('learning-subject-trees').getByRole('button', { name: /Test sky family/ }).click()
-    await page.getByTestId('tree-focus').waitFor()
-    assert.equal(await page.getByTestId('tree-whole').count(), 0)
-    overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
-    assert.ok(overflow <= 1, `no sideways scrolling (${overflow}px)`)
-    await page.screenshot({ path: `${OUT}/132-tree-phone.png`, fullPage: true })
-  } finally {
-    await page.setViewportSize({ width: 1280, height: 820 })
-  }
-
-  // Delete an event (from its form), then both; the cards made from them stay.
-  await goTo('Learning')
-  await page.getByTestId('learning-index-library').click()
-  await page.getByTestId('learning-library').getByRole('tab', { name: /^Timelines & trees/ }).click()
-  await page.getByTestId('learning-atlas').getByRole('button', { name: /Test age of heroes/ }).click()
-  await page.getByRole('button', { name: 'Test palace built, c. 1450 BCE' }).click()
-  await page.getByTestId('timeline-rail-event').getByRole('button', { name: 'Edit event' }).click()
-  await ef.getByRole('button', { name: 'Delete' }).click()
-  await page.getByRole('dialog', { name: /Delete Test palace built/ }).getByRole('button', { name: 'Delete' }).click()
-  await ef.waitFor({ state: 'detached' })
-  assert.equal(await page.getByTestId('timeline-ruler').locator('.tl-ev').count(), 2)
-  await tv.getByRole('button', { name: 'Delete timeline' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
-  await page.getByTestId('learning-subject-timelines').waitFor()
-  await page.getByRole('tab', { name: /^Timelines & trees/ }).click()
-  await page.getByTestId('learning-subject-trees').getByRole('button', { name: /Test sky family/ }).click()
-  await trv.getByRole('button', { name: 'Delete tree' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
-  await page.getByTestId('learning-subject').waitFor()
-  saved = await stored()
-  assert.equal(saved.learning.timelines.length, 0)
-  assert.equal(saved.learning.trees.length, 0)
-  assert.equal(saved.learning.cards.filter((c) => String(c.origin ?? '').startsWith('tl:')).length, drafts - 1)
-})
-
-await step('Study analytics (Step 118): an idle subject needs attention, its button opens it; charts, figures, range switch, Home count, phone tabs', async () => {
-  // Make a subject you're learning that hasn't been studied for 30 days.
-  const before = await stored()
-  const data = JSON.parse(JSON.stringify(before))
-  const sub = data.learning.subjects.find((x) => x.name === 'Roman Mythology')
-  sub.status = 'le'
-  const d = new Date()
-  d.setDate(d.getDate() - 30)
-  const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-  data.learning.sessions.push({ id: 'sess-test-idle', subjectId: sub.id, topicId: null, date: key, minutes: 45, note: '', createdAt: `${key}T10:00:00.000Z` })
-  await page.evaluate((x) => localStorage.setItem('premium-planner:data', JSON.stringify(x)), data)
-  await page.reload()
-  try {
-    await goTo('Learning')
-    await page.getByTestId('learning-index-progress').click()
-    const an = page.getByTestId('learning-analytics')
-    await an.getByRole('heading', { name: 'Progress', level: 1 }).waitFor()
-    await an.getByTestId('learning-weeks').waitFor()
-    // Step 152: the detailed charts fold away at the bottom of Progress.
-    await an.getByTestId('learning-more-charts').locator('summary').click()
-    await an.getByTestId('learning-cat-status').waitFor()
-    const idle = page.getByTestId('learning-attention-item').filter({ hasText: 'Roman Mythology · not studied for 30 days' })
-    assert.match(await idle.innerText(), /Last studied/)
-    await page.getByTestId('learning-time-chart').waitFor()
-    await page.getByTestId('learning-memory-chart').waitFor()
-    assert.match(await page.getByTestId('learning-month-figures').innerText(), /studied[\s\S]*memory[\s\S]*exam average/)
-    assert.match(await page.getByTestId('learning-top-subjects').innerText(), /Roman Mythology/)
-    // Range: 12 months reaches back into last year.
-    await an.getByRole('button', { name: '12 mo' }).click()
-    assert.match(await an.locator('.lc-prog-more-h .lc-fa').innerText(), new RegExp(`^${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][(new Date().getMonth() + 1) % 12]} `))
-    await page.screenshot({ path: `${OUT}/118-analytics.png` })
-    // The button opens the subject.
-    await idle.getByRole('button', { name: /^Open: Roman Mythology/ }).click()
-    await page.getByRole('heading', { name: 'Roman Mythology', level: 1 }).waitFor()
-
-    // Home counts what needs attention and opens Analytics.
-    await goDashboard()
-    assert.match(await page.getByTestId('life-attention').innerText(), /Study · \d+ things? needs? attention/)
-    await page.getByTestId('life-attention').click()
-    await page.getByTestId('learning-analytics').waitFor()
-
-    // Phone: the Analytics tab with Overview / Time / Memory / Attention, no sideways scrolling.
-    await nav('Wealth overview')
-    await page.setViewportSize({ width: 390, height: 844 })
-    try {
-      await page.locator('.tab-bar .tab', { hasText: 'Life' }).click()
-      await phoneGo(page, 'Learning')
-      await page.getByRole('tab', { name: 'Progress' }).click()
-      await page.getByTestId('learning-attention-item').filter({ hasText: 'Roman Mythology' }).waitFor()
-      await page.getByTestId('learning-more-charts').locator('summary').click()
-      await page.getByTestId('learning-month-figures').waitFor()
-      await page.getByTestId('learning-time-chart').waitFor()
-      await page.getByTestId('learning-memory-chart').waitFor()
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
-      assert.ok(overflow <= 1, `no sideways scrolling (${overflow}px)`)
-      await page.screenshot({ path: `${OUT}/118-analytics-phone.png` })
-    } finally {
-      await page.setViewportSize({ width: 1280, height: 820 })
-    }
-  } finally {
-    await page.evaluate((x) => localStorage.setItem('premium-planner:data', JSON.stringify(x)), before)
-    await page.reload()
-  }
-})
-
-await step('Ask Claude (Step 119): copy a request from a note, paste a reply, keep cards; questions from a topic; explain a missed exam question into a new note; phone panel', async () => {
-  const before = await stored()
-  await goTo('Learning')
-  await page.getByTestId('learning-index-subjects').click()
-  await page.getByTestId('learning-subjects').locator('.lc-subj-card', { hasText: 'Anatomy' }).click()
-  await page.getByTestId('learning-subject').getByRole('tab', { name: /^Notes/ }).click()
-  await page.getByTestId('learning-subject-notes').getByRole('button', { name: 'Test skull note' }).click()
-  const note = page.getByTestId('learning-note')
-  await note.getByTestId('learning-ask-claude').click()
-  await page.getByRole('menuitem', { name: /Flashcards/ }).click()
-  const ai = page.getByTestId('learning-ai')
-  // Step 1: the request holds the note's own words and asks for JSON.
-  const req = await page.getByTestId('learning-ai-request').inputValue()
-  assert.match(req, /Make about 10 flashcards/)
-  assert.match(req, /22 bones/)
-  assert.match(req, /Do not give medical advice/)
-  await ai.getByRole('button', { name: 'Copy request' }).click()
-  await ai.getByRole('button', { name: /Next: paste answer/ }).click()
-  // Step 2: a reply that can't be read says so.
-  await ai.getByLabel('Claude’s answer').fill('Sorry, I can’t help with that.')
-  await ai.getByRole('button', { name: /Read answer/ }).click()
-  await ai.getByRole('alert').filter({ hasText: /Couldn’t find the list/ }).waitFor()
-  const reply = 'Sure:\n```json\n' + JSON.stringify({ cards: [
-    { type: 'basic', front: 'Test AI front one', back: 'Test AI back one' },
-    { type: 'cloze', text: 'Test AI {{c1::cloze}} card' },
-    { type: 'basic', front: 'Test AI front skipped', back: 'x' },
-  ], warnings: ['Test AI warning'] }) + '\n```'
-  await ai.getByLabel('Claude’s answer').fill(reply)
-  await ai.getByRole('button', { name: /Read answer/ }).click()
-  // Step 3: review, untick one, save.
-  assert.match(await page.getByTestId('learning-ai-warnings').innerText(), /Test AI warning/)
-  assert.equal(await page.getByTestId('learning-ai-item').count(), 3)
-  await ai.getByLabel('Keep: Test AI front skipped').uncheck()
-  await page.screenshot({ path: `${OUT}/119-ai-review.png` })
-  await ai.getByRole('button', { name: 'Add 2 cards' }).click()
-  await page.getByTestId('learning-ai-done').filter({ hasText: 'Added 2 cards' }).waitFor()
-  await page.getByRole('button', { name: 'Close' }).last().click()
-  const cards = (await stored()).learning.cards.filter((c) => String(c.origin).startsWith('ai:note:'))
-  assert.deepEqual(cards.map((c) => c.front).sort(), ['Test AI front one', 'Test AI {{cloze}} card'])
-  assert.equal(cards[0].subjectId, before.learning.subjects.find((x) => x.name === 'Anatomy').id)
-
-  // Exam questions from a topic page.
-  await page.getByTestId('learning-index-subjects').click()
-  await page.getByTestId('learning-subjects').locator('.lc-subj-card', { hasText: 'Anatomy' }).click()
-  await page.getByTestId('learning-subject').getByRole('tab', { name: /^Topics/ }).click()
-  await page.getByTestId('learning-subject').getByRole('button', { name: 'Test bones' }).first().click()
-  await page.getByTestId('learning-topic').getByTestId('learning-ask-claude').click()
-  await page.getByRole('menuitem', { name: /Exam questions/ }).click()
-  assert.match(await page.getByTestId('learning-ai-request').inputValue(), /exam questions/)
-  await ai.getByRole('button', { name: /Next: paste answer/ }).click()
-  await ai.getByLabel('Claude’s answer').fill(JSON.stringify({ questions: [
-    { type: 'mcq', level: 'easy', prompt: 'Test AI MCQ?', choices: ['A', 'B', 'C'], answer: 'B', explanation: 'Test why.' },
-    { type: 'tf', level: 'hard', prompt: 'Test AI TF?', answer: 'true' },
-  ] }))
-  await ai.getByRole('button', { name: /Read answer/ }).click()
-  await ai.getByRole('button', { name: 'Add 2 questions' }).click()
-  await page.getByTestId('learning-ai-done').getByRole('button', { name: 'Open question bank' }).click()
-  const qs = (await stored()).learning.questions.filter((q) => q.prompt.startsWith('Test AI'))
-  assert.deepEqual(qs.map((q) => [q.type, q.answer, q.level]), [['mcq', 1, 'easy'], ['tf', true, 'hard']])
-
-  // Explain a missed exam question; the explanation becomes a new note.
-  await openExamsPage()
-  await page.getByRole('tab', { name: /^Results/ }).click()
-  await page.getByRole('row').filter({ hasText: 'Test exam one' }).filter({ hasText: '75%' }).first().getByRole('button', { name: 'Test exam one' }).click()
-  await page.getByTestId('learning-result').getByTestId('learning-ask-claude').click()
-  assert.match(await page.getByTestId('learning-ai-request').inputValue(), /questions I got wrong[\s\S]*My answer: False[\s\S]*Correct answer: True/)
-  await ai.getByRole('button', { name: /Next: paste answer/ }).click()
-  await ai.getByLabel('Claude’s answer').fill('## Test AI heading\nTest AI explanation with **bold**.')
-  await ai.getByRole('button', { name: /Read answer/ }).click()
-  await page.getByTestId('learning-ai-preview').getByText('Test AI heading').waitFor()
-  await ai.getByRole('button', { name: 'Save', exact: true }).click()
-  await page.getByTestId('learning-note').getByRole('heading', { name: /Explained — Test exam one/ }).waitFor()
-  assert.match(await page.getByTestId('learning-note').innerText(), /From Claude[\s\S]*Test AI heading[\s\S]*Test AI explanation/)
-
-  // Phone: the window is a bottom panel with the steps.
-  await page.setViewportSize({ width: 390, height: 844 })
-  try {
-    await page.getByTestId('learning-note').getByTestId('learning-ask-claude').click()
-    await page.getByRole('menuitem', { name: /Study guide/ }).click()
-    await page.getByRole('link', { name: /Open claude.ai/ }).waitFor()
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'no sideways scrolling')
-    await page.screenshot({ path: `${OUT}/119-ai-phone.png` })
-    await page.keyboard.press('Escape')
-  } finally {
-    await deskAgain()
-  }
-
-  // Put the data back as it was.
-  await page.evaluate((x) => localStorage.setItem('premium-planner:data', JSON.stringify(x)), before)
-  await page.reload()
-})
-
 await step('+ New menu (Step 83): seven choices; each opens its page with the add form showing; Esc closes; phone bottom panel', async () => {
-  const newButton = page.locator('.topnav').getByRole('button', { name: 'New', exact: true })
+  const newButton = page.locator('.sidenav').getByRole('button', { name: 'New', exact: true })
   const menu = page.getByRole('menu', { name: 'Add new' })
   const pick = async (name) => {
     await newButton.click()
@@ -9494,12 +8558,18 @@ await step('+ New menu (Step 83): seven choices; each opens its page with the ad
   }
   await newButton.click()
   assert.equal(await newButton.getAttribute('aria-expanded'), 'true')
+  // Step 196: on a computer the menu opens right under its button in the sidebar, all of it on the screen
+  // (measured here, checked at the end of the step so the menu is not left open over the steps that follow).
+  await menu.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+  const [newBox, menuBox, win] = [await newButton.boundingBox(), await menu.boundingBox(), page.viewportSize()]
   assert.deepEqual(
     await menu.getByRole('menuitem').locator('b').allTextContents(),
-    ['Task', 'Note', 'Important date', 'Habit', 'Routine', 'Transaction', 'Bill', 'Trip', 'Health log', 'Book', 'Recipe'],
+    ['Task', 'Note', 'Important date', 'Habit', 'Routine', 'Project', 'Transaction', 'Bill', 'Trip', 'Health log', 'Book', 'Recipe'],
   )
-  // Step 122: grouped under Planner, Money and Life headings.
-  assert.deepEqual(await menu.locator('.new-menu-heading').allTextContents(), ['Planner', 'Money', 'Life'])
+  // Each kind shows its one-key shortcut.
+  assert.deepEqual(await menu.getByRole('menuitem').locator('kbd').allTextContents(), ['T', 'N', 'D', 'H', 'U', 'J', 'E', 'B', 'P', 'L', 'K', 'R'])
+  // Grouped like the sidebar.
+  assert.deepEqual(await menu.locator('.new-menu-heading').allTextContents(), ['Planner', 'Wealth', 'Life'])
   // The first choice has the focus; arrow keys move, Esc closes without adding anything.
   await page.waitForFunction(() => document.activeElement?.textContent?.startsWith('Task'))
   await page.keyboard.press('ArrowDown')
@@ -9510,6 +8580,16 @@ await step('+ New menu (Step 83): seven choices; each opens its page with the ad
   await pick('Task')
   await page.getByRole('dialog').getByPlaceholder('What needs to get done?').waitFor()
   await page.keyboard.press('Escape')
+  // A project can be started here too, and a kind's letter picks it while the menu is open.
+  await pick('Project')
+  await page.getByRole('dialog').getByRole('heading', { name: 'New project' }).waitFor()
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
+  await newButton.click()
+  await page.keyboard.press('b')
+  await page.getByRole('dialog').getByRole('heading', { name: 'New bill' }).waitFor()
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
 
   // The computer's page headings say how things stand, so each page is recognised by its headline's id.
   for (const [name, headline, title] of [
@@ -9552,6 +8632,9 @@ await step('+ New menu (Step 83): seven choices; each opens its page with the ad
   await page.keyboard.press('Escape')
   await deskAgain()
   await nav('Wealth overview')
+  const where = `button ${JSON.stringify(newBox)}, menu ${JSON.stringify(menuBox)}`
+  assert.ok(menuBox.x >= 0 && menuBox.y >= 0 && menuBox.x + menuBox.width <= win.width && menuBox.y + menuBox.height <= win.height, `the whole menu is on the screen: ${where}`)
+  assert.ok(menuBox.y >= newBox.y + newBox.height - 1 && menuBox.y <= newBox.y + newBox.height + 16 && menuBox.x <= newBox.x, `the menu opens under its button: ${where}`)
 })
 
 await step('Year in review (Step 134): six numbers from your data, area cards, a saved reflection, the Home line, phone rows', async () => {
@@ -9569,6 +8652,11 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   assert.equal((await page.getByTestId('yr-six-tasks').locator('dd').innerText()).replace(/,/g, ''), String(doneThisYear))
   const booksThisYear = data.books.items.filter((b) => b.status === 'finished' && b.finishedOn?.startsWith(String(year))).length
   assert.equal(await page.getByTestId('yr-six-books').locator('dd').innerText(), String(booksThisYear))
+  // The sixth number is workouts logged in Health this year (it used to be hours studied).
+  const workoutsThisYear = (data.health?.entries ?? []).filter((e) => e.date?.startsWith(String(year)) && (e.workoutDone || e.runMiles || e.pushups || e.situps || e.plankSeconds)).length
+  assert.equal(await page.getByTestId('yr-six-workouts').locator('dd').innerText(), String(workoutsThisYear))
+  assert.equal(await page.getByTestId('yr-six-study').count(), 0)
+  assert.doesNotMatch(await page.getByTestId('yr-card-growth').innerText(), /stud|exam/i)
   for (const id of ['money', 'planner', 'travel', 'growth']) await page.getByTestId(`yr-card-${id}`).waitFor()
   assert.match(await page.getByTestId('yr-card-planner').innerText(), /tasks done/)
 
@@ -9616,14 +8704,6 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   }
   await page.getByTestId('yr-refl-read').getByText('Test highlight: learned to plan ahead').waitFor()
 
-  // From Dec 15 to Jan 15, Home says the review is ready and links to it.
-  const md = `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-  if (md >= '12-15' || md <= '01-15') {
-    await nav('Dashboard')
-    await (await need(page, 'review-')).getByRole('button', { name: /^See it/ }).click()
-    await page.getByRole('heading', { name: /in review$/, level: 1 }).waitFor()
-  }
-
   // Phone: a curved band with four numbers, and a row per area that opens it.
   await page.setViewportSize({ width: 390, height: 844 })
   try {
@@ -9657,10 +8737,10 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   assert.match(await page.getByTestId('lt-subtitle').innerText(), /moments? from \d{4} to today/)
 
   // A filter chip narrows the list; All brings everything back.
-  await page.getByTestId('lt-chip-learning').click()
-  const learning = await rows.count()
-  assert.ok(learning <= before)
-  for (const t of await rows.allInnerTexts()) assert.match(t, /Book|Exam|Finished|Passed/)
+  await page.getByTestId('lt-chip-books').click()
+  const books = await rows.count()
+  assert.ok(books <= before)
+  for (const t of await rows.allInnerTexts()) assert.match(t, /Book|Finished/)
   await page.getByTestId('lt-chip-all').click()
   assert.equal(await rows.count(), before)
 
@@ -9708,7 +8788,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await page.getByRole('tab', { name: 'List' }).click()
 
   // A finished book opens the Books page.
-  await page.getByTestId('lt-chip-learning').click()
+  await page.getByTestId('lt-chip-books').click()
   const book = rows.filter({ hasText: /^.*Finished/ }).first()
   if (await book.count()) {
     await book.click()
@@ -9743,174 +8823,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await nav('Wealth overview')
 })
 
-await step('Scores (Step 147): goals and groups from a plan, Log score on a course item ticks it, a full test, official results and jobs, review links, edit and delete, phone', async () => {
-  const plan = {
-    kind: 'premium-planner-learning-plan',
-    version: 1,
-    category: { name: 'Test Prep' },
-    subject: { name: 'Test Score Exam' },
-    topics: [
-      { key: 'v', name: 'Test Vocab' },
-      { key: 'm', name: 'Test Maths' },
-      { key: 'ms', name: 'Test Shapes', parent: 'm' },
-      { key: 't', name: 'Test Tools' },
-    ],
-    notes: [{ key: 'sn', title: 'Test shapes notes', topic: 'ms', blocks: [{ type: 'h2', text: 'Area and volume' }, { type: 'text', text: 'Made-up notes.' }] }],
-    course: {
-      name: 'Test Score Plan',
-      modules: [{ title: 'Week 1 · Test shapes', items: [{ kind: 'deck', topic: 'ms' }, { kind: 'other', label: "Book's 20 practice questions: do them in the book" }, { kind: 'score', label: 'Test full practice test', scoreKind: 'full' }] }],
-    },
-    scoreGoals: [{ topic: 'v', pct: 85 }, { topic: 'm', pct: 85 }, { topic: 't', pct: 75 }],
-    scoreGroups: [{ name: 'Test core', topics: ['v', 'm'] }],
-  }
-  await openSettings('Import')
-  await page.getByLabel('Kind of file').selectOption('learning')
-  await page.getByTestId('plan-import-input').setInputFiles({ name: 'plan.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(plan)) })
-  await page.getByRole('dialog').getByRole('button', { name: 'Import plan' }).click()
-  await page.getByText(/Learning plan imported: Test Score Exam/).waitFor()
-  let saved = (await stored()).learning
-  assert.equal(saved.scoreGoals.length, 3)
-  assert.equal(saved.scoreGroups[0].name, 'Test core')
-
-  // The course item "Book's 20 practice questions" gets a Log score button that opens the window filled in.
-  await goTo('Learning')
-  await openPlan('Test Score Exam', 'Test Score Plan')
-  const cv = page.getByTestId('learning-course')
-  await cv.getByTestId('learning-log-score').first().click()
-  let dlg = page.getByRole('dialog', { name: 'Log a score' })
-  assert.equal(await dlg.getByLabel('Number of questions').inputValue(), '20')
-  assert.equal(await dlg.getByLabel('What').inputValue(), "Book's 20 practice questions")
-  assert.match(await dlg.getByLabel('Topic').locator('option:checked').textContent(), /Test Shapes/) // from the week's deck
-  await dlg.getByLabel('Right answers').fill('16')
-  await dlg.getByRole('button', { name: '＋ Add a group' }).click()
-  await dlg.getByLabel('Group 1 name').fill('Area & volume')
-  await dlg.getByLabel('Group 1 questions').fill('8')
-  await dlg.getByLabel('Group 1 missed').fill('4')
-  assert.match(await dlg.textContent(), /Saving ticks .*\(80% ≥ pass mark 70%\)/)
-  await page.screenshot({ path: `${OUT}/147-log-score.png` })
-  await dlg.getByRole('button', { name: 'Save score' }).click()
-  await dlg.waitFor({ state: 'detached' })
-  const item = cv.locator('.lc-cr-it').filter({ hasText: "Book's 20 practice questions" })
-  assert.match(await item.textContent(), /best 80% · ticks at 70%/)
-  assert.equal(await item.locator('.lc-cr-ck').getAttribute('aria-pressed'), 'true')
-
-  // The full-test item opens the window on Book full test, with the subtests from the goals and groups.
-  await cv.getByTestId('learning-log-score').nth(1).click()
-  dlg = page.getByRole('dialog', { name: 'Log a score' })
-  assert.equal(await dlg.getByRole('button', { name: 'Book full test' }).getAttribute('aria-pressed'), 'true')
-  for (const [i, right, total] of [[1, 30, 35], [2, 18, 25], [3, 10, 20]]) {
-    await dlg.getByLabel(`Subtest ${i} right`).fill(String(right))
-    await dlg.getByLabel(`Subtest ${i} questions`).fill(String(total))
-  }
-  await dlg.getByRole('button', { name: 'Save score' }).click()
-  await dlg.waitFor({ state: 'detached' })
-  saved = (await stored()).learning
-  assert.deepEqual(saved.scores.map((s) => [s.kind, s.right, s.total]), [['chapter', 16, 20], ['full', 58, 80]])
-
-  // Step 152: scores live on Progress — the goal table in its group, recent activity, review links and the summary.
-  await page.getByTestId('learning-index-progress').click()
-  const sc = page.getByTestId('learning-analytics')
-  const rowsOf = async () => (await sc.getByTestId('learning-goal-row').allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim())
-  const rows = await rowsOf()
-  assert.match(rows[0], /Test Vocab.*86%.*86%.*85%.*Met/)
-  assert.match(rows[1], /Test Maths.*72%.*80%.*85%.*13 to go/) // latest is the full test's 18 of 25
-  assert.match(rows[2], /Test Tools.*50%.*75%.*25 to go/)
-  // Step 150: the trend line opens under a topic's row when you click it, and closes again.
-  assert.equal(await sc.getByTestId('learning-goal-trend').count(), 0)
-  await sc.getByTestId('learning-goal-row').nth(1).click()
-  const trend = sc.getByTestId('learning-goal-trend')
-  await trend.locator('.lc-sc-trend').waitFor()
-  assert.match(await trend.textContent(), /72%.*Test full practice test/)
-  await sc.getByTestId('learning-goal-row').nth(1).click()
-  await trend.waitFor({ state: 'detached' })
-  const sumText = await sc.getByTestId('learning-progress-summary').textContent()
-  assert.match(sumText, /Your Test core average is 79% against a 85% goal — Test Vocab is there, Test Maths needs the most work/, sumText)
-  assert.equal(await sc.getByTestId('learning-activity-row').filter({ hasText: /Test full practice test|Book's 20 practice questions/ }).count(), 2)
-  const review = page.getByTestId('learning-review-next')
-  assert.match(await review.textContent(), /Area & volume.*4 of 8 missed/)
-  await page.screenshot({ path: `${OUT}/147-scores.png`, fullPage: true })
-  await review.getByRole('button', { name: 'Test shapes notes › Area and volume' }).click()
-  await page.getByTestId('learning-note').waitFor()
-  await page.getByTestId('learning-index-progress').click()
-
-  // Official results and a job target: the side shows what's short.
-  await page.getByRole('button', { name: '＋ Add official results' }).click()
-  dlg = page.getByRole('dialog', { name: 'Official results' })
-  await dlg.getByLabel('Headline score', { exact: true }).fill('72')
-  await dlg.getByLabel('Line scores 1 name').fill('gt')
-  await dlg.getByLabel('Line scores 1 score').fill('104')
-  await dlg.getByLabel('Job 1 name').fill('Test job one')
-  await dlg.getByLabel('Job 1 minimums').fill('GT 107')
-  await dlg.getByLabel('Job 2 name').fill('Test job two')
-  await dlg.getByLabel('Job 2 minimums').fill('GT 100')
-  assert.match(await dlg.textContent(), /Short: GT 3.*Meets \(\+4\)/)
-  await dlg.getByRole('button', { name: 'Save' }).click()
-  await dlg.waitFor({ state: 'detached' })
-  assert.match(await page.getByTestId('learning-jobs').textContent(), /Test job one.*GT −3.*Test job two.*Meets \+4/)
-  assert.match(await page.getByTestId('learning-official').textContent(), /Percentile72/)
-
-  // Goals: change one goal; the table follows.
-  await sc.getByRole('button', { name: 'Goals' }).click()
-  dlg = page.getByRole('dialog', { name: 'Score goals' })
-  await dlg.getByLabel('Goal for Test Tools').fill('50')
-  await dlg.getByRole('button', { name: 'Save goals' }).click()
-  await dlg.waitFor({ state: 'detached' })
-  assert.match((await rowsOf())[2], /Test Tools.*50%.*Met/)
-
-  // An outside test logged from the tab, then edited and deleted from the history.
-  await sc.getByRole('button', { name: '＋ Log a score' }).click()
-  dlg = page.getByRole('dialog', { name: 'Log a score' })
-  await dlg.getByRole('button', { name: 'Outside test' }).click()
-  await dlg.getByLabel('What').fill('Test website quiz')
-  await dlg.getByLabel('Topic').selectOption({ label: (await dlg.getByLabel('Topic').locator('option', { hasText: 'Test Vocab' }).textContent()).trim() })
-  await dlg.getByLabel('Right answers').fill('9')
-  await dlg.getByLabel('Number of questions').fill('8')
-  await dlg.getByRole('button', { name: 'Save score' }).click()
-  await dlg.getByText('Right answers must be between 0 and 8.').waitFor()
-  await dlg.getByLabel('Right answers').fill('6')
-  await dlg.getByRole('button', { name: 'Save score' }).click()
-  await dlg.waitFor({ state: 'detached' })
-  assert.match((await rowsOf())[0], /Test Vocab.*75%.*86%.*10 to go/)
-  await sc.getByTestId('learning-activity').getByRole('button', { name: /^Test website quiz/ }).click()
-  dlg = page.getByRole('dialog', { name: 'Edit score' })
-  await dlg.getByRole('button', { name: 'Delete' }).click()
-  await page.getByRole('dialog', { name: 'Delete this score?' }).getByRole('button', { name: 'Delete' }).click()
-  await dlg.waitFor({ state: 'detached' })
-  assert.equal((await stored()).learning.scores.length, 2)
-
-  // Analytics counts the book scores (drawn as hollow diamonds) and lists the topic under its goal.
-  await page.getByTestId('learning-more-charts').locator('summary').click()
-  assert.ok((await page.getByTestId('learning-memory-chart').locator('.lc-an-book').count()) >= 2)
-
-  // Phone: Progress is one column with the goals, official results and jobs; nothing scrolls sideways.
-  await page.setViewportSize({ width: 390, height: 844 })
-  try {
-    await phoneGo(page, 'Learning')
-    await page.getByRole('tab', { name: 'Progress', exact: true }).click()
-    await page.getByTestId('learning-analytics').waitFor()
-    assert.equal(await page.getByTestId('learning-goal-row').count(), 3)
-    await page.getByTestId('learning-jobs').waitFor()
-    const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
-    assert.equal(wide, false)
-    await page.screenshot({ path: `${OUT}/147-scores-phone.png` })
-  } finally {
-    await deskAgain()
-  }
-
-  // Tidy up: delete the course.
-  await goTo('Learning')
-  await openPlan('Test Score Exam', 'Test Score Plan')
-  await cv.getByRole('button', { name: 'Delete course' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
-  await page.getByTestId('learning-subject').waitFor()
-  {
-    const l = (await stored()).learning
-    const ids = new Set(l.courses.map((c) => c.id))
-    assert.equal(l.scores.every((s) => !s.itemRef || ids.has(s.itemRef.courseId)), true) // links to the deleted course are dropped
-  }
-})
-
-await step('Forms ask first (Step 195): a form with typing in it asks before Escape, a tap outside or Back closes it, and covers the top bar', async () => {
+await step('Forms ask first (Step 206): a form with typing in it asks before Escape, a tap outside or Back closes it, and covers the top bar', async () => {
   await nav('Today')
   const title = page.getByPlaceholder('What needs to get done?')
   const ask = page.getByTestId('modal-ask')
@@ -9930,11 +8843,12 @@ await step('Forms ask first (Step 195): a form with typing in it asks before Esc
   await page.goBack()
   await ask.waitFor()
   assert.equal(await title.inputValue(), 'Half a tho')
-  await page.screenshot({ path: `${OUT}/195-form-asks.png` })
+  await page.screenshot({ path: `${OUT}/206-form-asks.png` })
   await ask.getByRole('button', { name: 'Discard' }).click()
   await title.waitFor({ state: 'detached' })
   // Nothing typed, or typed and taken out again: it closes at once.
   await page.getByRole('button', { name: 'Add task' }).first().click()
+  await moreOptions() // showing more of the form isn't a change
   await title.fill('x')
   await title.fill('')
   await page.keyboard.press('Escape')

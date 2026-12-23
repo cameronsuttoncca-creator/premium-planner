@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  SCHEMA_VERSION,
   IMPORT_COPY_KEY,
   STORAGE_KEY,
   emptyData,
@@ -7,10 +8,12 @@ import {
   keepImportCopy,
   loadData,
   normalizeData,
+  parseBackupText,
   readImportCopy,
   saveData,
   storageUsage,
   tidyStorage,
+  toBackupText,
 } from "./storage";
 
 /** A tiny stand-in for the browser's storage, with an optional size limit. */
@@ -108,8 +111,50 @@ describe("Step 121: keeping storage tidy", () => {
   });
 });
 
+describe("what the removed Learning section saved", () => {
+  // Anything at all: the app no longer knows what is in here, and must not care.
+  const learning = {
+    subjects: [{ id: "s1", name: "Anatomy", extra: { deep: [1, 2, 3] } }],
+    sessions: [{ id: "x", subjectId: "s1", date: "2026-06-01", minutes: 90 }],
+    cards: [{ id: "c", front: "Q", back: "A", history: [{ date: "2026-06-02", grade: "good" }] }],
+    images: { i1: "data:image/png;base64,AAAA" },
+    timer: null,
+    somethingNew: "kept too",
+  };
+
+  it("is kept exactly as it is when data is loaded, saved and loaded again", () => {
+    const text = JSON.stringify(learning);
+    const first = normalizeData({ version: 35, tasks: [], learning: JSON.parse(text) });
+    expect(JSON.stringify(first.learning)).toBe(text);
+    expect(Object.keys(first).indexOf("learning")).toBeGreaterThan(-1);
+    const s = fakeStorage();
+    expect(saveData(first, s)).toBe(true);
+    const { data, problem } = loadData(s);
+    expect(problem).toBe(null);
+    expect(JSON.stringify(data.learning)).toBe(text);
+    // Loaded and saved once more, its stored text is the same to the letter.
+    saveData(data, s);
+    expect(s.getItem(STORAGE_KEY)).toContain(`"learning":${text},`);
+    expect(JSON.stringify(loadData(s).data.learning)).toBe(text);
+  });
+
+  it("goes into a backup file and comes back out of one", () => {
+    const data = normalizeData({ version: 35, tasks: [], learning });
+    const back = parseBackupText(toBackupText(data, new Date("2026-12-16T10:00:00Z")));
+    expect(JSON.stringify(back.learning)).toBe(JSON.stringify(learning));
+  });
+
+  it("is not made for a new plan, and something that is not an object is dropped", () => {
+    expect("learning" in emptyData()).toBe(false);
+    expect("learning" in normalizeData({ version: 35, tasks: [] })).toBe(false);
+    expect("learning" in normalizeData({ version: 35, tasks: [], learning: "nope" })).toBe(false);
+    expect("learning" in normalizeData({ version: 35, tasks: [], learning: null })).toBe(false);
+    expect(normalizeData(emptyData()).version).toBe(SCHEMA_VERSION);
+  });
+});
+
 describe('old Study data (Step 123)', () => {
-  it('is dropped when data is cleaned; the Learning center replaced it', () => {
+  it('is dropped when data is cleaned (the page it belonged to was replaced long ago)', () => {
     const d = normalizeData({ version: 29, tasks: [], study: { subjects: [{ id: 's', name: 'Old' }], decks: [], cards: [] } })
     expect(d.study).toBeUndefined()
     expect(d.version).toBeGreaterThanOrEqual(30)

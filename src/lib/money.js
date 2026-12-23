@@ -38,7 +38,7 @@ export function parseSignedAmount(text) {
     sign = -1
     s = s.slice(1, -1)
   }
-  // Step 195: other ways banks write amounts: "12.50-", "12.50 CR", "12.50 DR" and "1.234,56".
+  // Step 206: other ways banks write amounts: "12.50-", "12.50 CR", "12.50 DR" and "1.234,56".
   const end = s.match(/\s*(-|CR|DR)$/i)
   if (end && s.length > end[0].length) {
     s = s.slice(0, -end[0].length)

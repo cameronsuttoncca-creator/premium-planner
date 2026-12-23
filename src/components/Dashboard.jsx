@@ -64,7 +64,7 @@ export function CompletionChart({ days, today }) {
   )
 }
 
-export function DashboardView({ bills: billList = [], paychecks = null, budget, now, balancesDue = null, onNavigate, onAddTransaction }) {
+export function DashboardView({ bills: billList = [], paychecks = null, budget, now, onNavigate, onAddTransaction }) {
   const today = todayKey(now)
   const narrow = useNarrowScreen()
 
@@ -76,7 +76,6 @@ export function DashboardView({ bills: billList = [], paychecks = null, budget, 
         bills={billList}
         paychecks={paychecks}
         now={now}
-        balancesDue={balancesDue}
         onNavigate={onNavigate}
         onAddTransaction={onAddTransaction}
       />

@@ -14,7 +14,7 @@ const plainKey = (t) =>
 const baseKey = (t) => `${plainKey(t)}${isMoneyBack(t) ? "|back" : ""}`;
 
 /**
- * Every transaction's key: Map(id → key). Step 195: money back has its own key, not the purchase's,
+ * Every transaction's key: Map(id → key). Step 206: money back has its own key, not the purchase's,
  * and the second of two that look the same (two train tickets) is "…#2".
  */
 function keysOf(transactions) {
@@ -33,7 +33,7 @@ function keysOf(transactions) {
 export const txKey = (t, transactions = []) =>
   keysOf(transactions).get(t.id) ?? baseKey(t);
 
-/** Is it in this list of keys? Money back linked before Step 195 went by the purchase's key. */
+/** Is it in this list of keys? Money back linked before Step 206 went by the purchase's key. */
 function reader(transactions) {
   const keys = keysOf(transactions);
   const bought = new Set(

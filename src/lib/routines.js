@@ -61,7 +61,7 @@ export function editRoutine(routine, fields, today = todayKey()) {
   const steps = cleanSteps(fields.steps)
   const was = routine.stepsBefore ?? []
   const ids = (list) => list.map((s) => s.id).sort().join()
-  // Step 195: past days keep the steps they had. Changed twice in one day: the first change already kept them.
+  // Step 206: past days keep the steps they had. Changed twice in one day: the first change already kept them.
   const changed = ids(steps) !== ids(routine.steps) && was.at(-1)?.before !== today && todayKey(new Date(routine.createdAt)) < today
   return {
     ...routine,

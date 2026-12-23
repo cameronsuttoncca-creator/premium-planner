@@ -22,7 +22,7 @@ function sample() {
     bucket: [{ id: 'g1', title: 'Ride a zip line', status: 'done', doneOn: '2026-05-01' }, { id: 'g2', title: 'Skydive', status: 'not-started' }],
   }
   d.books = { goals: {}, items: [{ id: 'b1', title: 'North', author: 'A. Writer', status: 'finished', finishedOn: '2026-12-03', rating: 5 }, { id: 'b2', title: 'Later', status: 'reading' }] }
-  d.learning = { ...d.learning, results: [
+  d.learning = { results: [
     { id: 'r1', name: 'Anatomy 3', date: '2026-07-10', items: [{ correct: false }, { correct: false }] },
     { id: 'r2', name: 'Anatomy 3', date: '2026-07-15', items: [{ correct: true }, { correct: true }, { correct: true }, { correct: false }] },
     { id: 'r3', name: 'Anatomy 3', date: '2026-08-01', items: [{ correct: true }] },
@@ -54,8 +54,10 @@ describe('lifeTimeline', () => {
     expect(titles).toContain('Sunset sail')
     expect(titles).not.toContain('Museum')
   })
-  it('keeps the first pass of each exam', () => {
-    expect(ev.filter((e) => e.title === 'Passed Anatomy 3')).toEqual([expect.objectContaining({ date: '2026-07-15', detail: 'Exam · 75%' })])
+  it('shows nothing from the removed Learning section; books have their own group', () => {
+    expect(titles.some((t) => t.includes('Anatomy'))).toBe(false)
+    expect(ev.some((e) => e.view === 'learning' || e.group === 'learning')).toBe(false)
+    expect(ev.find((e) => e.title === 'Finished North')).toMatchObject({ group: 'books', view: 'books' })
   })
   it('finds net worth milestones and becoming debt-free from check-ins', () => {
     expect(ev.filter((e) => e.group === 'money').map((e) => [e.title, e.date])).toEqual([
