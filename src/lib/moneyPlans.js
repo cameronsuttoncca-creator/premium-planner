@@ -22,6 +22,7 @@ const num = (v) => {
 }
 const str = (v, max = 120) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null)
 const isMonth = (v) => typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v)
+const isDay = (v) => typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v)
 const lower = (s) => String(s ?? '').trim().toLowerCase()
 
 export const REWARD_TYPES = ['Cash back', 'Points', 'Miles']
@@ -32,6 +33,8 @@ export const STRATEGIES = [
 ]
 
 /** "2026-12" → "Dec 2026". */
+/** "2027-12-12" → "Dec 12, 2027" */
+export const dayText = (d) => `${MONTHS[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(8, 10))}, ${d.slice(0, 4)}`
 export const monthText = (m) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`
 /** "2026-12" plus n months. */
 export function addMonths(m, n) {
@@ -138,6 +141,7 @@ export function normalizeMoneyPlans(raw) {
             apr: apr != null && apr >= 0 && apr <= 100 ? cents(apr) : null,
             minimum: minimum != null && minimum >= 0 ? cents(minimum) : null,
             promoEnd: isMonth(l.promoEnd) ? l.promoEnd : null,
+            ...laterFields(l),
             last: l.last === true,
           }
         })
@@ -157,6 +161,12 @@ export function normalizeMoneyPlans(raw) {
  * spreadsheet, matching goals, debts and investments to accounts by name. Ids made here are fixed
  * (seed-…) so the same item keeps the same id until it is first saved.
  */
+const laterFields = (l) => {
+  const laterApr = num(l.laterApr)
+  const both = laterApr != null && laterApr >= 0 && laterApr <= 100 && isMonth(l.laterFrom)
+  return { nextDue: isDay(l.nextDue) ? l.nextDue : null, laterApr: both ? cents(laterApr) : null, laterFrom: both ? l.laterFrom : null }
+}
+
 const isCard = (type) => /credit|card/i.test(type ?? '')
 
 /** The debt list to start from: the spreadsheet's Debt Payoff Planner (cards left out), else your loan accounts. */
@@ -172,6 +182,7 @@ export function seedLoans(budget, details = {}) {
       apr: d.apr ?? null,
       minimum: d.minimum ?? d.payment ?? null,
       promoEnd: null,
+      ...laterFields(d),
       // Your spreadsheet keeps the auto loan last, so the extra goes to the student loans.
       last: /auto/i.test(d.type ?? d.name),
     }))
@@ -359,6 +370,7 @@ export function saveLoan(budget, id, fields, today) {
   if (!name) return { error: 'Give the debt a name.' }
   const balance = num(fields.balance)
   if (balance == null || balance < 0) return { error: 'Type what you still owe (0 or more).' }
+  if ((num(fields.laterApr) != null) !== isMonth(fields.laterFrom)) return { error: 'For a rate that changes later, fill in both the new rate and the month it starts.' }
   if (plans.debt.loans.some((l) => l.id !== id && lower(l.name) === lower(name))) return { error: `You already have a debt called "${name}".` }
   const loan = {
     name,
@@ -368,11 +380,60 @@ export function saveLoan(budget, id, fields, today) {
     apr: num(fields.apr),
     minimum: num(fields.minimum),
     promoEnd: isMonth(fields.promoEnd) ? fields.promoEnd : null,
+    ...laterFields(fields),
     last: fields.last === true,
   }
   const loans = id ? plans.debt.loans.map((l) => (l.id === id ? { ...l, ...loan } : l)) : [...plans.debt.loans, { id: makeId(), ...loan }]
   const next = withPlans(budget, { ...plans, debt: { ...plans.debt, loans } })
   return { budget: syncLoanAccounts(next, next.moneyPlans.debt.loans) }
+}
+
+/** "4.74% from Aug 2028" for a debt whose rate goes up later, else null (nothing once it has started). */
+export const laterRateText = (d, today) => (d.laterApr != null && d.laterFrom && d.laterFrom > today.slice(0, 7) ? `${d.laterApr}% from ${monthText(d.laterFrom)}` : null)
+
+/** "Next payment due Dec 12, 2027" while that day is still ahead, else null. */
+export const nextDueText = (d, today) => (d.nextDue && d.nextDue >= today ? `Next payment due ${dayText(d.nextDue)}` : null)
+
+// What "Use these numbers" takes from the spreadsheet's debts, and how each is shown.
+const SHEET_LOAN_FIELDS = [
+  ['balance', 'owed', (v) => `$${v.toLocaleString('en-US', { minimumFractionDigits: 2 })}`],
+  ['apr', 'rate', (v) => `${v}%`],
+  ['minimum', 'minimum', (v) => `$${v.toLocaleString('en-US', { minimumFractionDigits: 2 })}`],
+  ['nextDue', 'next payment', (v) => dayText(v)],
+  ['laterApr', 'later rate', (v) => `${v}%`],
+  ['laterFrom', 'later rate starts', (v) => monthText(v)],
+]
+
+/** Step 202: how the spreadsheet's copied debts differ from the app's: [{ name, text }] (empty when they agree). */
+export function sheetDebtChanges(budget, plans) {
+  if (!budget?.debt?.debts?.length || !plans.debt.loans) return []
+  const out = []
+  for (const d of seedLoans(budget)) {
+    const mine = plans.debt.loans.find((l) => lower(l.name) === lower(d.name))
+    if (!mine) {
+      out.push({ name: d.name, text: 'new' })
+      continue
+    }
+    const parts = SHEET_LOAN_FIELDS.filter(([f]) => d[f] != null && d[f] !== mine[f]).map(([f, label, show]) => `${label} ${show(d[f])}`)
+    if (parts.length) out.push({ name: mine.name, text: parts.join(', ') })
+  }
+  const extra = budget.debt.summary?.extraPayment
+  if (extra != null && cents(extra) !== plans.debt.extra) out.push({ name: 'Extra each month', text: `$${extra.toFixed(2)}` })
+  return out
+}
+
+/** Takes those numbers. Debts only in the app, and blanks in the spreadsheet, are left as they are. */
+export function takeSheetDebts(budget, today) {
+  const plans = seedMoneyPlans(budget, today)
+  if (!sheetDebtChanges(budget, plans).length) return budget
+  const loans = [...plans.debt.loans]
+  for (const d of seedLoans(budget)) {
+    const i = loans.findIndex((l) => lower(l.name) === lower(d.name))
+    if (i < 0) loans.push({ ...d, id: makeId() })
+    else loans[i] = { ...loans[i], ...Object.fromEntries(SHEET_LOAN_FIELDS.filter(([f]) => d[f] != null).map(([f]) => [f, d[f]])) }
+  }
+  const next = withPlans(budget, { ...plans, debt: { ...plans.debt, loans, extra: budget.debt.summary?.extraPayment ?? plans.debt.extra } })
+  return syncLoanAccounts(next, next.moneyPlans.debt.loans)
 }
 
 export function deleteLoan(budget, id, today) {
@@ -480,13 +541,16 @@ export function goalsFrom(budget, plans, today) {
 function debtOrder(budget, plans, extra) {
   const list = (plans.debt.loans ?? [])
     .filter((l) => l.balance > 0)
-    .map((l) => ({ a: { id: l.id, name: l.name, institution: l.lender, type: l.type, balance: l.balance }, d: { apr: l.apr, minimum: l.minimum, promoEnd: l.promoEnd }, last: l.last }))
+    .map((l) => ({ a: { id: l.id, name: l.name, institution: l.lender, type: l.type, balance: l.balance }, d: { apr: l.apr, minimum: l.minimum, promoEnd: l.promoEnd, nextDue: l.nextDue, laterApr: l.laterApr, laterFrom: l.laterFrom }, last: l.last }))
   const now = budget.__today
   const rateNow = (x) => (x.d.promoEnd && now && x.d.promoEnd >= now ? 0 : (x.d.apr ?? 0))
+  // Step 203: with the same rate, the spreadsheet's order; debts it doesn't have come after, as added.
+  const copied = (budget.debt?.debts ?? []).map((d) => lower(d.name))
+  const place = (x) => (copied.includes(lower(x.a.name)) ? copied.indexOf(lower(x.a.name)) : copied.length)
   list.sort(
     (x, y) =>
-      // Highest interest first; with the same rate, the highest balance first. "Pay last" ones go last.
-      Number(x.last) - Number(y.last) || rateNow(y) - rateNow(x) || y.a.balance - x.a.balance,
+      // Highest interest first. "Pay last" ones go last. (Equal ones stay in the order they were added.)
+      Number(x.last) - Number(y.last) || rateNow(y) - rateNow(x) || place(x) - place(y),
   )
   return {
     left: [],
@@ -500,6 +564,8 @@ function debtOrder(budget, plans, extra) {
  * in the order. When a debt is paid off, its minimum joins the extra from the next month on
  * (anything left over in the month it's paid off isn't moved). null when the payments don't
  * cover the interest.
+ * Step 202, also like the spreadsheet: a loan paid ahead gets no minimum until the month its next
+ * payment is due (that money goes to the first debt instead), and a later rate counts from its month.
  */
 export function simulatePayoff(order, start, maxMonths = 600) {
   const left = order.map((x) => Math.abs(x.a.balance))
@@ -519,16 +585,18 @@ export function simulatePayoff(order, start, maxMonths = 600) {
     const month = addMonths(start, i)
     order.forEach((x, k) => {
       if (left[k] <= 0) return
-      const apr = x.d.promoEnd && month <= x.d.promoEnd ? 0 : (x.d.apr ?? 0)
+      const apr = x.d.promoEnd && month <= x.d.promoEnd ? 0 : ((x.d.laterFrom && month >= x.d.laterFrom ? x.d.laterApr : x.d.apr) ?? 0)
       const add = left[k] * (apr / 100 / 12)
       left[k] += add
       interest[k] += add
     })
     const target = left.findIndex((v) => v > 0.005)
     const freed = []
+    const ahead = order.map((x) => Boolean(x.d.nextDue) && month < x.d.nextDue.slice(0, 7))
+    const spare = pool + mins.reduce((s, m, k) => s + (ahead[k] && left[k] > 0.005 ? m : 0), 0)
     order.forEach((x, k) => {
       if (left[k] <= 0.005) return
-      left[k] -= Math.min(left[k], mins[k] + (k === target ? pool : 0))
+      left[k] -= Math.min(left[k], (ahead[k] ? 0 : mins[k]) + (k === target ? spare : 0))
       if (left[k] < 0.005) {
         left[k] = 0
         done[k] = i + 1
@@ -544,22 +612,28 @@ export function simulatePayoff(order, start, maxMonths = 600) {
 
 /**
  * Payoff milestones like the spreadsheet's: each loan in the order it's paid off, and where its
- * monthly payment rolls once it's gone (the next loan still open). The last one says Debt-free.
+ * monthly payment rolls once it's gone (the first loan still open). The last one says Debt-free.
  */
 export function payoffMilestones(order, run, start) {
   if (!run) return []
   const when = order.map((x, k) => ({ k, m: run.payoff[k] })).filter((x) => x.m != null)
   when.sort((a, b) => a.m - b.m || a.k - b.k)
-  let rolled = 0
-  return when.map(({ k, m }, i) => {
-    rolled = cents(rolled + order[k].pay)
-    const next = when[i + 1]
+  // Step 202: a payment goes to the first loan still open in the order (where the plan really sends
+  // it), which isn't always the next one to be paid off: a car loan can finish in between.
+  const min = (k) => order[k].min ?? order[k].pay
+  let pool = order.reduce((s, x, k) => s + (x.pay - min(k)), 0)
+  const open = order.map((x, k) => k).filter((k) => run.payoff[k] != null)
+  return when.map(({ k, m }) => {
+    const amount = min(k) + (open[0] === k ? pool : 0)
+    pool += min(k)
+    open.splice(open.indexOf(k), 1)
+    const next = open[0]
     return {
       loan: order[k].a.name,
-      movesTo: next ? order[next.k].a.name : 'Debt-free',
+      movesTo: next != null ? order[next].a.name : 'Debt-free',
       when: monthText(addMonths(start, m - 1)),
-      amount: next ? rolled : null,
-      newPayment: next ? cents(rolled + order[next.k].pay) : null,
+      amount: next != null ? cents(amount) : null,
+      newPayment: next != null ? cents(pool + min(next)) : null,
     }
   })
 }
@@ -592,6 +666,9 @@ export function debtFrom(budget, plans, today) {
     interest: run ? run.interest[k] : null,
     notes: [x.d.promoEnd && `0% until ${monthText(x.d.promoEnd)}`, x.last && 'Paid last'].filter(Boolean).join(' · ') || null,
     promoEnd: x.d.promoEnd,
+    nextDue: x.d.nextDue ?? null,
+    laterApr: x.d.laterApr ?? null,
+    laterFrom: x.d.laterFrom ?? null,
   }))
   const projectedInterest = run ? cents(run.interest.reduce((a, c) => a + c, 0)) : null
   return {
@@ -601,7 +678,7 @@ export function debtFrom(budget, plans, today) {
       debtFreeDate: run && order.length ? monthText(addMonths(start, run.months - 1)) : order.length ? null : 'Debt-free',
       projectedInterest,
       monthsLeft: run ? String(run.months) : null,
-      strategy: 'Highest interest first, then highest balance',
+      strategy: 'Highest interest first',
       extraPayment: extra,
       projectionStarts: monthText(start),
     },
@@ -617,6 +694,7 @@ export function debtFrom(budget, plans, today) {
               .sort((p, q) => p.month - q.month),
           }
         : null,
+    sheetChanges: sheetDebtChanges(budget, plans),
     left: left.map((a) => ({ id: a.id, name: a.name })),
     missing,
     noPlan: order.length > 0 && !run,

@@ -24139,6 +24139,26 @@ summary:active {
   color: var(--danger);
   font-size: max(0.9rem, var(--min-text));
 }
+/* Step 202: the later rate wraps under the rate, so the table stays inside its card. */
+.db-table .db-later {
+  max-width: 76px;
+  margin-left: auto;
+  white-space: normal;
+}
+.db-phone-list .phone-row-sub {
+  white-space: normal;
+}
+.mp-sheet {
+  margin-top: 10px;
+  font-size: 13px;
+}
+.mp-sheet summary {
+  cursor: pointer;
+}
+.mp-sheet ul {
+  margin: 8px 0;
+  padding-left: 18px;
+}
 .mp-left {
   margin: 0;
   font-size: max(0.85rem, var(--min-text));

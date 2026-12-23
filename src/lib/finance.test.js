@@ -91,6 +91,7 @@ describe('the Debt Payoff Planner tab', () => {
       strategy: 'Snowball',
       extraPayment: 40,
       projectionStarts: 'Jan 2027',
+      discountEnds: null,
     })
     expect(debt.debts.map((d) => d.name)).toEqual(['School loan', 'Car loan'])
     expect(debt.debts[0]).toEqual({
@@ -107,12 +108,52 @@ describe('the Debt Payoff Planner tab', () => {
       payoffDate: 'Sep 2028',
       interest: 99.75,
       notes: 'Pay this first',
+      nextDue: null,
+      laterApr: null,
+      laterFrom: null,
     })
     expect(debt.debts[1]).toMatchObject({ extra: null, notes: null })
     expect(debt.milestones).toEqual([
       { loan: 'School loan', movesTo: 'Car loan', when: 'Sep 2028', amount: 100, newPayment: 300 },
       { loan: 'Car loan', movesTo: 'Debt-free!', when: 'Dec 2028', amount: 300, newPayment: null },
     ])
+  })
+  it('reads next payment dates, the later rate and the month-by-month table (Step 202)', () => {
+    const rows = [
+      ['Projection starts', 'Jan 2027'],
+      ['Auto debit discount drops', 'Jul 1, 2028'],
+      [],
+      ['Debt', 'Current Balance', 'APR', 'Total Monthly Payment', 'Priority', 'Months to Payoff', 'Est. Payoff Date', 'Next Payment Due', 'APR After Discount Drops'],
+      ['School loan', '$100.00', '4.00%', '$60.00', '#1', '2', 'Feb 2027', 'Feb 12, 2027', '4.75%'],
+      ['Car loan', '$200.00', '9.50%', '$70.00', '#2', '3', 'Mar 2027', '', ''],
+      ['', '', '', '–'],
+      ['Total', '$300.00'],
+      [],
+      ['Month #', 'Month', 'Focus Priority', 'Extra Pool', 'School loan', 'Car loan', 'Debt 3', 'Total Balance', 'Interest', 'Payment'],
+      ['0', 'Start', '', '', '$100', '$200', '–', '$300'],
+      ['1', 'Jan 2027', '1', '$0', '$40', '$132', '–', '$172', '$2', '$130'],
+      ['2', 'Feb 2027', '1', '$0', '–', '$63', '–', '$63', '$1', '$110'],
+      ['3', 'Mar 2027', '2', '$60', '–', '–', '–', '–', '$0', '$63'],
+      ['4', 'Apr 2027', '999', '$130', '–', '–', '–', '–', '–', '–'],
+    ]
+    const { debt } = parseDebtRows(rows)
+    expect(debt.summary.discountEnds).toBe('2028-07-01')
+    expect(debt.debts[0]).toMatchObject({ nextDue: '2027-02-12', laterApr: 4.75, laterFrom: '2028-08' })
+    expect(debt.debts[1]).toMatchObject({ nextDue: null, laterApr: null, laterFrom: null })
+    expect(debt.curve).toEqual({
+      months: [
+        { label: 'Jan 2027', total: 300 },
+        { label: 'Feb 2027', total: 172 },
+        { label: 'Mar 2027', total: 63 },
+      ],
+      paidOff: [
+        { name: 'School loan', month: 1, label: 'Feb 2027' },
+        { name: 'Car loan', month: 2, label: 'Mar 2027' },
+      ],
+    })
+    expect(normalizeDebt(JSON.parse(JSON.stringify(debt)))).toEqual(debt)
+    // A plan that never reaches zero in the table has no curve; the chart is then worked out.
+    expect(parseDebtRows(rows.slice(0, 13)).debt).not.toHaveProperty('curve')
   })
   it('still works when rows and columns move; explains a tab it cannot use', () => {
     const moved = [[], [], ...DEBT_ROWS.slice(7, 12).map((r) => ['', ...r])]

@@ -64,6 +64,52 @@ const cell = (row, i) => (i >= 0 ? row[i] : undefined)
 
 // ---------- Debt Payoff Planner ----------
 
+const MONTH_NAMES = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+
+/** "Dec 12, 2027" (or "12/12/2027") → "2027-12-12", or null. */
+export function dayOf(cell) {
+  const s = clean(cell)
+  const words = /^([a-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})$/i.exec(s)
+  const slashes = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s)
+  const month = words ? MONTH_NAMES.indexOf(words[1].toLowerCase()) + 1 : Number(slashes?.[1])
+  const day = Number(words?.[2] ?? slashes?.[2])
+  if (!(month >= 1 && month <= 12 && day >= 1 && day <= 31)) return null
+  return `${words?.[3] ?? slashes[3]}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+}
+
+/** The month after a day's month: "2028-07-01" → "2028-08" (the first payment at the later rate). */
+function monthAfterDay(day) {
+  if (!day) return null
+  const n = Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7))
+  return `${Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, '0')}`
+}
+
+/**
+ * Step 202: the spreadsheet's own month-by-month table, as the chart draws it (what's owed at the
+ * start of each month). null if there is no table or it doesn't reach zero.
+ */
+function payoffCurve(rows, debts) {
+  const table = findTable(rows, ['month #', 'month', 'total balance'])
+  if (!table) return null
+  const month = table.col('month')
+  const balance = table.col('total balance')
+  const body = tableBody(rows, table.at, table.col('month #'))
+  const months = []
+  for (let i = 0; i < body.length; i++) {
+    const owed = money(cell(body[i], balance))
+    if (!(owed > 0)) break
+    const label = text(cell(body[i + 1] ?? [], month))
+    if (!label) return null
+    months.push({ label, total: owed })
+  }
+  if (!months.length) return null
+  const paidOff = debts
+    .filter((d) => d.payoffDate && /^\d+$/.test(d.months ?? ''))
+    .map((d) => ({ name: d.name, month: Number(d.months) - 1, label: d.payoffDate }))
+    .sort((a, b) => a.month - b.month)
+  return { months, paidOff }
+}
+
 /** Reads the Debt Payoff Planner tab. Returns { debt } or { error }. */
 export function parseDebtRows(rows) {
   const table = findTable(rows, ['debt', 'current balance'])
@@ -83,6 +129,15 @@ export function parseDebtRows(rows) {
     payoffDate: col('est. payoff date', 'payoff date'),
     interest: col('projected interest'),
     notes: col('notes'),
+    nextDue: col('next payment due'),
+    laterApr: col('apr after discount drops'),
+  }
+  // Step 202: when the auto debit discount drops, each student loan's rate goes up.
+  const discountRow = rows.slice(0, at).find((row) => key(row[0]) === 'auto debit discount drops')
+  const discountEnds = dayOf(discountRow?.[1])
+  const laterRate = (row) => {
+    const later = percent(cell(row, c.laterApr))
+    return discountEnds && later != null && later !== percent(cell(row, c.apr)) ? later : null
   }
   const debts = tableBody(rows, at, c.name)
     .filter((row) => text(cell(row, c.name)))
@@ -100,6 +155,9 @@ export function parseDebtRows(rows) {
       payoffDate: text(cell(row, c.payoffDate)),
       interest: money(cell(row, c.interest)),
       notes: text(cell(row, c.notes)),
+      nextDue: dayOf(cell(row, c.nextDue)),
+      laterApr: laterRate(row),
+      laterFrom: laterRate(row) != null ? monthAfterDay(discountEnds) : null,
     }))
     .sort((a, b) => (a.priority ?? 99) - (b.priority ?? 99))
 
@@ -113,6 +171,7 @@ export function parseDebtRows(rows) {
     strategy: null,
     extraPayment: null,
     projectionStarts: null,
+    discountEnds,
   }
   const labels = { 'total debt': 'totalDebt', 'monthly payment': 'monthlyPayment', 'debt-free date': 'debtFreeDate', 'projected interest': 'projectedInterest', 'months to debt-free': 'monthsLeft' }
   rows.slice(0, at).forEach((row, r) => {
@@ -152,7 +211,8 @@ export function parseDebtRows(rows) {
     }
   }
 
-  return { debt: { summary, debts, milestones } }
+  const curve = payoffCurve(rows, debts)
+  return { debt: { summary, debts, milestones, ...(curve && { curve }) } }
 }
 
 // ---------- Savings Tracker ----------
@@ -465,6 +525,7 @@ export function normalizeDebt(raw) {
       strategy: str(s.strategy),
       extraPayment: num(s.extraPayment),
       projectionStarts: str(s.projectionStarts),
+      discountEnds: str(s.discountEnds),
     },
     debts: list(raw.debts)
       .filter((d) => str(d.name))
@@ -482,10 +543,20 @@ export function normalizeDebt(raw) {
         payoffDate: str(d.payoffDate),
         interest: num(d.interest),
         notes: str(d.notes),
+        nextDue: str(d.nextDue),
+        laterApr: num(d.laterApr),
+        laterFrom: str(d.laterFrom),
       })),
     milestones: list(raw.milestones)
       .filter((m) => str(m.loan))
       .map((m) => ({ loan: str(m.loan), movesTo: str(m.movesTo), when: str(m.when), amount: num(m.amount), newPayment: num(m.newPayment) })),
+    // Only there when the spreadsheet has its month-by-month table (else the chart is worked out).
+    ...(list(raw.curve?.months).length && {
+      curve: {
+        months: list(raw.curve.months).map((m) => ({ label: str(m.label), total: num(m.total) ?? 0 })),
+        paidOff: list(raw.curve.paidOff).map((p) => ({ name: str(p.name), month: num(p.month), label: str(p.label) })),
+      },
+    }),
   }
 }
 
