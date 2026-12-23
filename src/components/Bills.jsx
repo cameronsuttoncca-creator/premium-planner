@@ -1,15 +1,17 @@
-// The Bills page (redesigned in Step 56). Four views, picked in the header:
-// - Overview: one screen of tiles (Next up, this month's progress, how bills are paid, this month's
-//   bills, the next 6 months and subscriptions).
-// - All bills: one table of every bill with this month's status, filter chips, search and ticks.
-// - Subscriptions: subscriptions with their price changes, and past ones.
+// The Bills page (Meridian, Step 196). Four views, picked with one switch in the header:
+// - Upcoming: one calm list (Late, Coming up, Paid this month folded away) under the month's progress.
+// - All bills: one table of every bill with this month's status, filter chips, search and ticks,
+//   with the next 6 months beside it.
+// - Subscriptions: a tile for each, with its price and yearly cost; open one for its price history.
 // - History: what you paid in the last 3 months (with Undo).
+// The phone keeps its own layout (Due, All bills, Subscriptions).
 // Add or edit a bill with the bill form; the one-time "move your bills out of tasks" panel and the
 // "Import bills" preview are here too.
 
 import { useState } from 'react'
 import { daysBetween, formatLongDate, fromDateKey, todayKey } from '../lib/dates'
 import {
+  billsComingUp,
   billsThisMonth,
   describeChange,
   dueIn,
@@ -20,7 +22,7 @@ import {
   priceHistory,
   subscriptionSummary,
 } from '../lib/bills'
-import { LEDGER_FILTERS, billLedger, filterCounts, filterLedger, howPaid, nextUp, priceRises } from '../lib/billsOverview'
+import { LEDGER_FILTERS, billLedger, filterCounts, filterLedger, howPaid, priceRises } from '../lib/billsOverview'
 import { formatMoney, parseAmount } from '../lib/money'
 import { MAX_INTERVAL, REPEAT_PRESETS, REPEAT_UNITS, describeRepeat, presetFor } from '../lib/repeat'
 import { PlusIcon } from './Icons'
@@ -36,7 +38,7 @@ const monthDay = (key) => fmt(key, { month: 'short', day: 'numeric' })
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
 const VIEWS = [
-  { id: 'overview', label: 'Overview' },
+  { id: 'overview', label: 'Upcoming' },
   { id: 'all', label: 'All bills' },
   { id: 'subs', label: 'Subscriptions' },
   { id: 'history', label: 'History' },
@@ -79,17 +81,10 @@ export function BillsView({ bills, tasks, billsMoved, now, actions, budgetCatego
   const narrow = useNarrowScreen()
   const view = narrow && picked === 'history' ? 'overview' : picked // History is computer-only
 
-  // Step 158 (BL1): on a computer the views are header buttons; Overview shows only when you're elsewhere.
   const nav = (
-    <nav className={narrow ? 'bl-tabs' : 'bl-views'} aria-label="Bills views">
-      {(narrow ? PHONE_VIEWS : VIEWS.filter((v) => v.id !== 'overview' || view !== 'overview')).map((v) => (
-        <button
-          key={v.id}
-          type="button"
-          className={narrow ? `bl-tab ${view === v.id ? 'is-on' : ''}` : `button button-ghost button-small ${view === v.id ? 'is-on' : ''}`}
-          aria-pressed={view === v.id}
-          onClick={() => setView(v.id)}
-        >
+    <nav className={narrow ? 'bl-tabs' : 'mb-seg'} aria-label="Bills views">
+      {(narrow ? PHONE_VIEWS : VIEWS).map((v) => (
+        <button key={v.id} type="button" className={narrow ? `bl-tab ${view === v.id ? 'is-on' : ''}` : view === v.id ? 'is-on' : ''} aria-pressed={view === v.id} onClick={() => setView(v.id)}>
           {v.label}
         </button>
       ))}
@@ -102,7 +97,7 @@ export function BillsView({ bills, tasks, billsMoved, now, actions, budgetCatego
   )
 
   return (
-    <div className={`view bills-view bl-view ${narrow ? '' : 'is-wide is-desk'}`}>
+    <div className={`view bills-view bl-view ${narrow ? '' : 'is-wide is-desk mb-page mb-bills'}`}>
       {narrow ? (
         <>
           <header className="view-header">
@@ -115,9 +110,9 @@ export function BillsView({ bills, tasks, billsMoved, now, actions, budgetCatego
           {nav}
         </>
       ) : (
-        <header className="bl-head2">
-          <div className="bl-head-text">
-            <p className="bl-head-eyebrow">Wealth · Bills</p>
+        <header className="mb-head">
+          <div className="mb-head-text">
+            <p className="mb-crumb">Money</p>
             <h1 data-testid="bills-headline">
               {view === 'overview' ? (
                 month.toPay > 0 ? (
@@ -132,7 +127,7 @@ export function BillsView({ bills, tasks, billsMoved, now, actions, budgetCatego
               )}
             </h1>
           </div>
-          <div className="bl-head-right">
+          <div className="mb-head-right">
             {nav}
             {addButton}
           </div>
@@ -150,20 +145,22 @@ export function BillsView({ bills, tasks, billsMoved, now, actions, budgetCatego
 
       {view === 'overview' && narrow && <PhoneBillsDue bills={bills} today={today} actions={actions} onEdit={edit} />}
       {view === 'overview' && !narrow && (
-        <Overview bills={bills} today={today} month={month} monthName={monthName} subs={subs} actions={actions} onEdit={edit} onView={setView} />
+        <Upcoming bills={bills} today={today} month={month} monthName={monthName} actions={actions} onEdit={edit} onAdd={() => setForm({})} onView={setView} />
       )}
-      {view === 'all' && <AllBills bills={bills} today={today} monthName={monthName} actions={actions} onEdit={edit} />}
-      {view === 'subs' && (
+      {view === 'all' && <AllBills bills={bills} today={today} monthName={monthName} actions={actions} onEdit={edit} desk={!narrow} />}
+      {view === 'subs' && narrow && (
         <>
-          <SubscriptionsSection subs={subs} narrow={narrow} onOpen={edit} />
+          <SubscriptionsSection subs={subs} onOpen={edit} />
           {subs.past.length > 0 && <PastSubscriptions past={subs.past} onOpen={edit} />}
         </>
       )}
+      {view === 'subs' && !narrow && <SubscriptionTiles subs={subs} onOpen={edit} onAdd={() => setForm({ asSubscription: true })} />}
       {view === 'history' && !narrow && <PaidHistory history={paidHistory(bills, today)} actions={actions} onEdit={edit} />}
 
       {form && (
         <BillForm
           bill={form.bill}
+          asSubscription={Boolean(form.asSubscription)}
           today={today}
           budgetCategories={budgetCategories}
           onClose={() => setForm(null)}
@@ -193,168 +190,185 @@ export function BillsView({ bills, tasks, billsMoved, now, actions, budgetCatego
   )
 }
 
-// ---------- Overview: one screen of tiles ----------
+// ---------- Upcoming: the month's progress, then Late, Coming up and Paid this month ----------
 
+const weekday = (key) => fmt(key, { weekday: 'short' })
+/** "Tomorrow", "In 5 days", "Today". */
+const whenText = (date, today) => dueIn(date, today).label
 
-function Overview({ bills, today, month, monthName, subs, actions, onEdit, onView }) {
-  const next = nextUp(bills, today)
+function Upcoming({ bills, today, month, monthName, actions, onEdit, onAdd, onView }) {
+  const [showPaid, setShowPaid] = useState(false)
   const paidWay = howPaid(bills, today)
   const thisMonth = billsThisMonth(bills, today)
-  const rows = [...thisMonth.rows].sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0))
-  const left = rows.filter((r) => r.status !== 'paid').length
+  const byDate = (x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0)
+  const due = thisMonth.rows.filter((r) => r.status !== 'paid').sort(byDate)
+  const paid = thisMonth.rows.filter((r) => r.status === 'paid').sort(byDate)
+  const late = due.filter((r) => r.status === 'overdue')
+  // Bills in the first days of next month are shown too, so the end of a month isn't a blank page.
+  const early = billsComingUp(bills, today, 14)
+    .filter((i) => i.date > month.monthEnd)
+    .map((i) => ({ ...i, status: 'scheduled', early: true }))
+  const coming = [...due.filter((r) => r.status !== 'overdue'), ...early]
   const pct = month.total > 0 ? Math.round((month.paid / month.total) * 100) : 0
-  const rises = priceRises(subs)
-  const first = next?.first
-  const late = first && first.date < today
+  const nextMonth = nextMonths(bills, today, 2)[1]
+  const payButton = (r, primary) =>
+    r.preview ? null : (
+      <button type="button" className={`button button-small ${primary ? 'button-primary' : ''} mb-pay`} onClick={() => actions.pay(r.bill.id)} aria-label={`Mark "${r.bill.name}" paid`}>
+        Mark paid
+      </button>
+    )
 
   return (
-    <div className="bl-overview" data-testid="bills-overview">
-      {/* Step 158 (BL1): a slim navy Next up line. */}
-      <section className={`bl-nextbar ${late ? 'is-late' : ''}`} aria-label="Next up" data-testid="bills-next">
-        {first ? (
-          <>
-            <span className="bl-nextbar-tag">{late ? `Next up · ${lateText(first.date, today)}` : 'Next up'}</span>
-            <button type="button" className="bl-next-name" onClick={() => onEdit(first.bill)}>
-              {first.bill.name}
-            </button>
-            <span className="bl-nextbar-when" data-testid="bills-next-when">
-              {late ? `was due ${shortDay(first.date)}` : `due ${shortDay(first.date)} · ${dueIn(first.date, today).label.toLowerCase()}`}
-              {first.bill.autopay ? ' · autopay' : ' · paid by hand'}
+    <div className="mb-narrow mb-upcoming" data-testid="bills-overview">
+      <section className="mb-card mb-month" aria-label={`${monthName} progress`} data-testid="bills-month-card">
+        <p className="mb-label">{fmt(month.monthStart, { month: 'long', year: 'numeric' })}</p>
+        <p className="mb-month-figure">
+          <span className="mb-big">{formatMoney(month.total)}</span> <small data-testid="stat-total">in bills</small>
+          <span className="mb-month-count">{due.length === 0 ? (paid.length ? 'all paid' : 'nothing due') : `${plural(due.length, 'bill')} left · ${paid.length} paid`}</span>
+        </p>
+        <div className="mb-meter" role="img" aria-label={`${pct}% of ${monthName}'s bills paid`}>
+          <i style={{ width: `${pct}%` }} />
+        </div>
+        <p className="mb-legend">
+          <span>
+            <i className="mb-sw is-ok" aria-hidden="true" />
+            Paid <b data-testid="stat-paid">{formatMoney(month.paid)}</b>
+          </span>
+          {paidWay.byHandDue > 0 && (
+            <span data-testid="bills-by-hand-due">
+              By hand still due <b>{formatMoney(paidWay.byHandDue)}</b>
             </span>
-            <span className="bl-nextbar-amt">{money(first.amount)}</span>
-            <button type="button" className="bl-pay" onClick={() => actions.pay(first.bill.id)} aria-label={`Mark "${first.bill.name}" paid`}>
-              Mark paid
-            </button>
-          </>
-        ) : (
-          <span className="bl-nextbar-when">{bills.length ? 'Nothing due in the next 30 days.' : 'Add your bills to see what’s due next.'}</span>
-        )}
+          )}
+          {paidWay.autopay + paidWay.byHand > 0 && (
+            <span data-testid="bills-autopay">
+              {paidWay.autopay} on autopay · {paidWay.byHand} by hand
+            </span>
+          )}
+        </p>
       </section>
 
-      <div className="bl-cols">
-        <section className="bl-tile bl-card bl-table-card" aria-labelledby="bl-month-title" data-testid="bills-this-month">
-          <h2 id="bl-month-title">
-            {monthName}, by due date
-            {rows.length > 0 && (
-              <button type="button" className="bl-link" onClick={() => onView('all')}>
-                All bills ›
-              </button>
-            )}
-          </h2>
-          {rows.length === 0 ? (
-            <p className="bl-muted">Nothing due or paid in {monthName}.</p>
-          ) : (
-            <table className="bl-due-table">
-              <thead>
-                <tr>
-                  <th scope="col">Due</th>
-                  <th scope="col">Bill</th>
-                  <th scope="col">How</th>
-                  <th scope="col">Status</th>
-                  <th scope="col" className="num">
-                    Amount
-                  </th>
-                  <th scope="col">
-                    <span className="visually-hidden">Paid</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.id} className={r.status === 'paid' ? 'is-paid' : undefined} data-testid="month-row">
-                    <td className="bl-date">{monthDay(r.date)}</td>
-                    <td>
-                      <button type="button" className="bill-name" onClick={() => onEdit(r.bill)}>
-                        {r.bill.name}
-                      </button>
-                    </td>
-                    <td className="bl-muted">{r.bill.autopay ? 'Autopay' : 'By hand'}</td>
-                    <td>{r.status === 'overdue' ? <span className="bl-chip is-bad">{lateText(r.date, today)}</span> : <StatusChip status={r.status} />}</td>
-                    <td className="num bl-amt">{money(r.amount)}</td>
-                    <td className="bl-tick-cell">
-                      {r.status === 'paid' ? (
-                        <span className="bl-tick is-done" role="img" aria-label="Paid" />
-                      ) : (
-                        <button type="button" className="bl-tick" onClick={() => actions.pay(r.bill.id)} aria-label={`Pay "${r.bill.name}"`} title="Mark paid" />
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </section>
-
-        <div className="bl-side">
-          <section className="bl-tile bl-card" aria-label={`${monthName} progress`} data-testid="bills-month-card">
-            <p className="bl-eyebrow">{fmt(month.monthStart, { month: 'long', year: 'numeric' })}</p>
-            <p className="bl-big">
-              {formatMoney(month.total)} <small data-testid="stat-total">in bills</small>
-            </p>
-            <div className="bd-meter bl-meter" role="img" aria-label={`${pct}% of ${monthName}'s bills paid`}>
-              <i style={{ width: `${pct}%` }} />
-            </div>
-            <p className="bl-muted bl-month-foot">
-              <span className="bl-pos" data-testid="stat-paid">
-                {formatMoney(month.paid)} paid
-              </span>
-              {' · '}
-              {left === 0 ? 'all paid' : `${left} to go`}
-              {paidWay.autopay + paidWay.byHand > 0 && (
-                <span data-testid="bills-autopay">
-                  {' · '}
-                  {paidWay.autopay} on autopay · {paidWay.byHand} by hand
-                </span>
-              )}
-            </p>
-            {paidWay.byHandDue > 0 && (
-              <p className="bl-muted" data-testid="bills-by-hand-due">
-                By hand still due: <b>{formatMoney(paidWay.byHandDue)}</b>
-              </p>
-            )}
-          </section>
-
-          <section className="bl-tile bl-card" aria-labelledby="bl-subs-title" data-testid="bills-subs-card">
-            <h2 id="bl-subs-title">
-              Subscriptions{' '}
-              {subs.active.length > 0 && (
-                <button type="button" className="bl-link" onClick={() => onView('subs')} data-testid="stat-subs-month">
-                  {formatMoney(subs.monthlyTotal)}/mo ›
-                </button>
-              )}
-            </h2>
-            {subs.active.length === 0 ? (
-              <p className="bl-muted">No subscriptions yet. Open a bill and tick &ldquo;This is a subscription&rdquo;.</p>
-            ) : (
-              <>
-                <ul className="bl-subs">
-                  {subs.active.slice(0, 5).map(({ bill }) => (
-                    <li key={bill.id}>
-                      <button type="button" className="bill-name" onClick={() => onEdit(bill)}>
-                        {bill.name}
-                      </button>
-                      <span>{money(bill.amount)}</span>
+      <section className="mb-card mb-flush mb-due" aria-label="This month's bills" data-testid="bills-this-month">
+        {bills.length === 0 ? (
+          <div className="mb-empty">
+            <p>Add your bills to see what&rsquo;s due next.</p>
+            <button type="button" className="button button-primary" onClick={onAdd}>
+              Add a bill
+            </button>
+          </div>
+        ) : (
+          <>
+            {late.length > 0 && (
+              <div className="mb-group" data-testid="bills-late">
+                <h2 className="mb-label">Late</h2>
+                <ul className="mb-rows">
+                  {late.map((r) => (
+                    <li key={r.id} className="mb-row is-late" data-testid="month-row" data-date={r.date}>
+                      <span className="mb-av is-bad" aria-hidden="true">
+                        !
+                      </span>
+                      <span className="mb-row-text">
+                        <button type="button" className="bill-name mb-row-name" onClick={() => onEdit(r.bill)}>
+                          {r.bill.name}
+                        </button>
+                        <span className="mb-row-sub">
+                          Was due {shortDay(r.date)} · {lateText(r.date, today)} · {r.bill.autopay ? 'autopay' : 'you pay this by hand'}
+                        </span>
+                      </span>
+                      <span className="mb-row-amt">{money(r.amount)}</span>
+                      {payButton(r, true)}
                     </li>
                   ))}
                 </ul>
-                <p className="bl-muted bl-subs-year" data-testid="stat-subs-year">
-                  {formatMoney(subs.yearlyTotal)} a year
-                </p>
-                {rises.map((r) => (
-                  <p key={r.bill.id} className="bl-warn" data-testid="price-rise">
-                    {r.bill.name} goes up {formatMoney(r.change)} in {fmt(r.date, { month: 'long' })}
-                  </p>
-                ))}
-              </>
+              </div>
             )}
-          </section>
+            <div className="mb-group" data-testid="bills-coming">
+              <h2 className="mb-label">Coming up</h2>
+              {coming.length === 0 ? (
+                <p className="mb-quiet">{late.length ? 'Nothing else due soon.' : `Nothing left to pay in ${monthName}.`}</p>
+              ) : (
+                <ul className="mb-rows">
+                  {coming.map((r) => (
+                    <li key={r.id} className="mb-row" data-testid="month-row" data-date={r.date}>
+                      <span className="mb-date" aria-hidden="true">
+                        <b>{Number(r.date.slice(8))}</b>
+                        <span>{weekday(r.date)}</span>
+                      </span>
+                      <span className="mb-row-text">
+                        <button type="button" className="bill-name mb-row-name" onClick={() => onEdit(r.bill)}>
+                          {r.bill.name}
+                        </button>
+                        <span className="mb-row-sub">
+                          <span className="visually-hidden">{monthDay(r.date)} · </span>
+                          {whenText(r.date, today)}
+                          {r.early ? ` · ${fmt(r.date, { month: 'long' })}` : ''} · {r.bill.autopay ? 'pays itself' : 'by hand'}
+                        </span>
+                      </span>
+                      {r.bill.autopay && <span className="mb-chip is-acc">Autopay</span>}
+                      <span className="mb-row-amt">{money(r.amount)}</span>
+                      {payButton(r, late.length === 0 && r === coming[0])}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            {paid.length > 0 && (
+              <div className="mb-group mb-paid" data-testid="bills-paid">
+                <div className="mb-row mb-paid-head">
+                  <span className="mb-tick" aria-hidden="true" />
+                  <span className="mb-row-text">
+                    <span className="mb-row-name">{paid.length} paid this month</span>
+                    <span className="mb-row-sub mb-clip">{[...new Set(paid.map((r) => r.bill.name))].join(', ')}</span>
+                  </span>
+                  <span className="mb-row-amt is-quiet">{formatMoney(month.paid)}</span>
+                  <button type="button" className="mb-link" onClick={() => setShowPaid((v) => !v)} aria-expanded={showPaid}>
+                    {showPaid ? 'Hide' : 'Show'}
+                  </button>
+                </div>
+                {showPaid && (
+                  <ul className="mb-rows is-paid">
+                    {paid.map((r) => (
+                      <li key={r.id} className="mb-row" data-testid="month-row" data-date={r.date}>
+                        <span className="mb-date" aria-hidden="true">
+                          <b>{Number(r.date.slice(8))}</b>
+                          <span>{weekday(r.date)}</span>
+                        </span>
+                        <span className="mb-row-text">
+                          <button type="button" className="bill-name mb-row-name" onClick={() => onEdit(r.bill)}>
+                            {r.bill.name}
+                          </button>
+                          <span className="mb-row-sub">
+                            Paid {monthDay(r.date)} · {r.bill.autopay ? 'autopay' : 'by hand'}
+                          </span>
+                        </span>
+                        <span className="mb-chip is-ok">Paid</span>
+                        <span className="mb-row-amt">{money(r.amount)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </section>
 
-          <section className="bl-tile bl-card" aria-labelledby="bl-months-title" data-testid="bills-months-card">
-            <h2 id="bl-months-title">Next 6 months</h2>
-            <MonthsChart months={nextMonths(bills, today)} />
-          </section>
-        </div>
-      </div>
+      {bills.length > 0 && (
+        <p className="mb-foot">
+          <button type="button" className="mb-link" onClick={onAdd}>
+            + Add a bill
+          </button>
+          <span className="mb-foot-right">
+            {nextMonth && (
+              <span data-testid="bills-next-month">
+                {fmt(nextMonth.month, { month: 'long' })} looks like <b>{whole(nextMonth.total)}</b>
+              </span>
+            )}
+            <button type="button" className="mb-link" onClick={() => onView('all')}>
+              See all bills
+            </button>
+          </span>
+        </p>
+      )}
     </div>
   )
 }
@@ -403,7 +417,7 @@ function MonthsChart({ months }) {
 
 // ---------- All bills: the full table ----------
 
-function AllBills({ bills, today, monthName, actions, onEdit }) {
+function AllBills({ bills, today, monthName, actions, onEdit, desk = false }) {
   const [filter, setFilter] = useState('all')
   const [search, setSearch] = useState('')
   const ledger = billLedger(bills, today)
@@ -416,7 +430,7 @@ function AllBills({ bills, today, monthName, actions, onEdit }) {
     { label: 'Overdue', value: ledger.overdue, id: 'ledger-overdue', tone: ledger.overdue > 0 ? 'neg' : undefined },
   ]
   return (
-    <div className="bl-all" data-testid="bills-ledger">
+    <div className={`bl-all ${desk ? 'mb-all' : ''}`} data-testid="bills-ledger">
       <div className="bl-cards">
         {cards.map((c) => (
           <div key={c.id} className="bl-card bl-sum" data-testid={c.id}>
@@ -525,6 +539,14 @@ function AllBills({ bills, today, monthName, actions, onEdit }) {
           </table>
         )}
       </section>
+      {desk && (
+        <section className="mb-card mb-months" aria-labelledby="bl-months-title" data-testid="bills-months-card">
+          <h2 id="bl-months-title" className="mb-card-title">
+            Next 6 months
+          </h2>
+          <MonthsChart months={nextMonths(bills, today)} />
+        </section>
+      )}
     </div>
   )
 }
@@ -533,35 +555,39 @@ function AllBills({ bills, today, monthName, actions, onEdit }) {
 
 function PaidHistory({ history, actions, onEdit }) {
   return (
-    <section className="task-section" aria-labelledby="paid-title">
-      <h2 className="section-title tone-success" id="paid-title">
-        Paid · last 3 months
+    <section className="mb-narrow mb-history" aria-labelledby="paid-title">
+      <h2 className="visually-hidden" id="paid-title">
+        Paid in the last 3 months
       </h2>
       {history.every((g) => g.items.length === 0) ? (
-        <p className="empty-state">No bills paid in the last 3 months. Press Mark paid on a bill when you pay it.</p>
+        <div className="mb-card mb-empty">
+          <p>No bills paid in the last 3 months. Press Mark paid on a bill when you pay it.</p>
+        </div>
       ) : (
         history.map((g) => (
-          <div key={g.month} className="paid-month" data-testid="paid-month">
-            <h3 className="routine-group-title">
-              {fmt(g.month, { month: 'long', year: 'numeric' })}
-              <span className="paid-month-total">{formatMoney(g.total)} paid</span>
+          <div key={g.month} className="mb-card mb-flush" data-testid="paid-month">
+            <h3 className="mb-history-head">
+              <span>{fmt(g.month, { month: 'long', year: 'numeric' })}</span>
+              <span className="mb-history-total">{formatMoney(g.total)} paid</span>
             </h3>
             {g.items.length === 0 ? (
-              <p className="dash-empty">Nothing paid.</p>
+              <p className="mb-quiet">Nothing paid.</p>
             ) : (
-              <ul className="bill-list">
+              <ul className="mb-rows">
                 {g.items.map(({ bill, payment, canUndo }) => (
-                  <li key={payment.id} className="bill-row is-paid" data-testid="paid-row">
-                    <span className="bill-date">Paid {monthDay(payment.paidOn)}</span>
-                    <button type="button" className="bill-name" onClick={() => onEdit(bill)}>
-                      {bill.name}
-                    </button>
+                  <li key={payment.id} className="mb-row" data-testid="paid-row">
+                    <span className="mb-history-date">Paid {monthDay(payment.paidOn)}</span>
+                    <span className="mb-row-text">
+                      <button type="button" className="bill-name mb-row-name" onClick={() => onEdit(bill)}>
+                        {bill.name}
+                      </button>
+                    </span>
                     {canUndo && (
-                      <button type="button" className="text-button bill-undo" onClick={() => actions.undo(bill.id)} aria-label={`Undo payment for "${bill.name}"`}>
+                      <button type="button" className="mb-link" onClick={() => actions.undo(bill.id)} aria-label={`Undo payment for "${bill.name}"`}>
                         Undo
                       </button>
                     )}
-                    <span className="bill-amount">{money(payment.amount)}</span>
+                    <span className="mb-row-amt">{money(payment.amount)}</span>
                   </li>
                 ))}
               </ul>
@@ -583,7 +609,118 @@ export function PriceChange({ change }) {
   return <span className={`price-change is-${tone}`}>{text}</span>
 }
 
-function SubscriptionsSection({ subs, narrow, onOpen }) {
+/** The computer's Subscriptions view: what they come to, a tile each, then price rises and past ones. */
+function SubscriptionTiles({ subs, onOpen, onAdd }) {
+  const { active, past } = subs
+  const rises = priceRises(subs)
+  const next = active.filter((s) => s.bill.dueDate).sort((a, b) => (a.bill.dueDate < b.bill.dueDate ? -1 : 1))[0]
+  return (
+    <div className="mb-subs" data-testid="subscriptions">
+      <div className="mb-stats">
+        <div className="mb-stat">
+          <p className="mb-label">Every month</p>
+          <p className="mb-mid" data-testid="subs-monthly-total">
+            <span data-testid="stat-subs-month">{formatMoney(subs.monthlyTotal)}</span>
+          </p>
+          <p className="mb-sub">{plural(active.length, 'subscription')}</p>
+        </div>
+        <div className="mb-stat">
+          <p className="mb-label">Every year</p>
+          <p className="mb-mid" data-testid="stat-subs-year">
+            {formatMoney(subs.yearlyTotal)}
+          </p>
+          <p className="mb-sub">what they add up to in a year</p>
+        </div>
+        <div className="mb-stat">
+          <p className="mb-label">Renews next</p>
+          <p className="mb-mid is-text" data-testid="subs-next">
+            {next ? `${next.bill.name}, ${monthDay(next.bill.dueDate)}` : '—'}
+          </p>
+          <p className="mb-sub">{next ? money(next.bill.amount) : 'Nothing coming up'}</p>
+        </div>
+      </div>
+
+      {rises.map((r) => (
+        <p key={r.bill.id} className="mb-banner is-warn" data-testid="price-rise">
+          <b>A price is going up.</b> {r.bill.name} goes up {formatMoney(r.change)} in {fmt(r.date, { month: 'long' })}.
+        </p>
+      ))}
+
+      <div className="mb-tiles">
+        {active.map(({ bill, yearly, lastChange }) => {
+          const { category, account } = bill.subscription
+          return (
+            <article key={bill.id} className="mb-card mb-tile" data-testid="subscription-row">
+              <div className="mb-tile-top">
+                <span className="mb-av" aria-hidden="true">
+                  {bill.name.trim().charAt(0).toUpperCase()}
+                </span>
+                <span className="mb-row-text">
+                  <button type="button" className="bill-name mb-tile-name" onClick={() => onOpen(bill)}>
+                    {bill.name}
+                  </button>
+                  <span className="mb-row-sub mb-clip">{[category, account].filter(Boolean).join(' · ') || 'Subscription'}</span>
+                </span>
+              </div>
+              <p className="mb-tile-price">
+                <span className="mb-mid">{money(bill.amount)}</span>{' '}
+                <small>
+                  {bill.repeat ? describeRepeat(bill.repeat).toLowerCase() : 'one time'}
+                  {yearly != null && ` · ${formatMoney(yearly)} a year`}
+                </small>
+                {lastChange && (
+                  <span className={`mb-chip ${lastChange.change > 0 ? 'is-warn' : 'is-ok'}`} data-testid="sub-last-change">
+                    {describeChange(lastChange).text} · {lastChange.planned ? 'from ' : ''}
+                    {monthYear(lastChange.date)}
+                  </span>
+                )}
+              </p>
+              <p className="mb-tile-foot">
+                <span>{bill.dueDate && !bill.done ? `Renews ${monthDay(bill.dueDate)}` : 'No next date'}</span>
+                <span>{bill.autopay ? 'Autopay' : 'By hand'}</span>
+              </p>
+            </article>
+          )
+        })}
+        <button type="button" className="mb-tile-add" onClick={onAdd}>
+          + Add a subscription
+        </button>
+      </div>
+      {active.length === 0 && (
+        <p className="mb-quiet mb-subs-empty">No subscriptions yet. Add one, or open a bill and tick &ldquo;This is a subscription&rdquo; to keep its price history.</p>
+      )}
+
+      {past.length > 0 && (
+        <section className="mb-card mb-flush" aria-labelledby="past-subs-title" data-testid="past-subscriptions">
+          <h2 className="mb-history-head" id="past-subs-title">
+            <span>Past subscriptions</span>
+            <span className="mb-history-total">{past.length}</span>
+          </h2>
+          <ul className="mb-rows">
+            {past.map(({ bill, lastPrice }) => {
+              const { started, endedOn, category } = bill.subscription
+              return (
+                <li key={bill.id} className="mb-row" data-testid="past-subscription-row">
+                  <span className="mb-history-date">{endedOn ? `Ended ${monthYear(endedOn)}` : 'Ended'}</span>
+                  <span className="mb-row-text">
+                    <button type="button" className="bill-name mb-row-name" onClick={() => onOpen(bill)}>
+                      {bill.name}
+                    </button>
+                    <span className="mb-row-sub">{[category, started && `since ${started}`].filter(Boolean).join(' · ')}</span>
+                  </span>
+                  <span className="mb-row-amt is-quiet">{money(lastPrice)}</span>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
+    </div>
+  )
+}
+
+/** Phone: the subscriptions as a small table. */
+function SubscriptionsSection({ subs, onOpen }) {
   const { active } = subs
   return (
     <section className="task-section" aria-labelledby="subs-title" data-testid="subscriptions">
@@ -600,18 +737,16 @@ function SubscriptionsSection({ subs, narrow, onOpen }) {
             <thead>
               <tr>
                 <th scope="col">Subscription</th>
-                {!narrow && <th scope="col">How often</th>}
                 <th scope="col" className="num">
                   Price
                 </th>
-                {!narrow && <th scope="col">Last change</th>}
                 <th scope="col" className="num">
                   Per month
                 </th>
               </tr>
             </thead>
             <tbody>
-              {active.map(({ bill, monthly, lastChange }) => {
+              {active.map(({ bill, monthly }) => {
                 const { category, account } = bill.subscription
                 return (
                   <tr key={bill.id} data-testid="subscription-row">
@@ -623,20 +758,7 @@ function SubscriptionsSection({ subs, narrow, onOpen }) {
                         {(category || account) && <span className="sub-detail">{[category, account].filter(Boolean).join(' · ')}</span>}
                       </span>
                     </td>
-                    {!narrow && <td className="muted">{bill.repeat ? describeRepeat(bill.repeat) : 'One time'}</td>}
                     <td className="num">{money(bill.amount)}</td>
-                    {!narrow && (
-                      <td className="muted" data-testid="sub-last-change">
-                        {lastChange ? (
-                          <>
-                            <PriceChange change={lastChange} /> · {lastChange.planned ? 'from ' : ''}
-                            {monthYear(lastChange.date)}
-                          </>
-                        ) : (
-                          'No change'
-                        )}
-                      </td>
-                    )}
                     <td className="num">{monthly == null ? '—' : `≈ ${formatMoney(monthly)}`}</td>
                   </tr>
                 )
@@ -644,7 +766,7 @@ function SubscriptionsSection({ subs, narrow, onOpen }) {
             </tbody>
             <tfoot>
               <tr>
-                <th scope="row" colSpan={narrow ? 2 : 4}>
+                <th scope="row" colSpan={2}>
                   About per month <span className="sub-year">({formatMoney(subs.yearlyTotal)} a year)</span>
                 </th>
                 <td className="num" data-testid="subs-monthly-total">
@@ -769,7 +891,7 @@ function MoveBillsPanel({ candidates, onMove, onLater }) {
 
 // ---------- Add / edit a bill ----------
 
-export function BillForm({ bill, today = todayKey(), budgetCategories = [], onSave, onDelete, onClose }) {
+export function BillForm({ bill, asSubscription = false, today = todayKey(), budgetCategories = [], onSave, onDelete, onClose }) {
   const editing = Boolean(bill)
   const [name, setName] = useState(bill?.name ?? '')
   const [amount, setAmount] = useState(bill?.amount != null ? bill.amount.toFixed(2) : '')
@@ -780,7 +902,7 @@ export function BillForm({ bill, today = todayKey(), budgetCategories = [], onSa
   const [autopay, setAutopay] = useState(bill?.autopay ?? false)
   const [notes, setNotes] = useState(bill?.notes ?? '')
   const [budgetCategory, setBudgetCategory] = useState(bill?.budgetCategory ?? '')
-  const [isSub, setIsSub] = useState(Boolean(bill?.subscription))
+  const [isSub, setIsSub] = useState(Boolean(bill?.subscription) || (!bill && asSubscription))
   const [subCategory, setSubCategory] = useState(bill?.subscription?.category ?? '')
   const [subAccount, setSubAccount] = useState(bill?.subscription?.account ?? '')
   const [subStarted, setSubStarted] = useState(bill?.subscription?.started ?? '')
@@ -812,8 +934,8 @@ export function BillForm({ bill, today = todayKey(), budgetCategories = [], onSa
   }
 
   return (
-    <Modal title={editing ? 'Edit bill' : 'New bill'} onClose={onClose} labelledBy="bill-form-title">
-      <form onSubmit={submit} className="task-form" noValidate data-testid="bill-form">
+    <Modal title={editing ? 'Edit bill' : asSubscription ? 'New subscription' : 'New bill'} onClose={onClose} labelledBy="bill-form-title">
+      <form onSubmit={submit} className="task-form mb-bill-form" noValidate data-testid="bill-form">
         <label className="field">
           <span className="field-label">Name</span>
           <input

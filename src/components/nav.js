@@ -1,7 +1,7 @@
 // Step 196 (Meridian): the computer's navigation. One sidebar that is always in view:
 // Home, then Money, Plan and Life with every page one click away, and Settings at the foot.
 // Pages that used to be separate menu entries now sit together: a sidebar entry can hold a few
-// views, shown as a row of tabs at the top of the page (Bills & income, Net worth, Today, Calendar, Travel).
+// views, shown as a row of tabs at the top of the page (Bills & income, Net worth, Today, Calendar).
 
 import { BookIcon, CalendarIcon, CardIcon, ChecklistIcon, FlagIcon, GaugeIcon, HeartPulseIcon, NoteIcon, PencilIcon, PlaneIcon, ReceiptIcon, RecipeIcon, StarDateIcon, SunIcon, TargetIcon, TrendIcon, WalletIcon } from './Icons'
 
@@ -36,7 +36,8 @@ export const NAV = [
     id: 'life',
     title: 'Life',
     items: [
-      { id: 'travel', label: 'Travel', Icon: PlaneIcon, tabs: tabs(['travel', 'Travel'], ['bucket', 'Someday']) },
+      // Travel's own switch (Trips · Places · Journal · Experiences · Someday) also opens the Someday list, so there is one row of tabs.
+      { id: 'travel', label: 'Travel', Icon: PlaneIcon, also: ['bucket'] },
       { id: 'books', label: 'Books', Icon: BookIcon },
       { id: 'recipes', label: 'Recipes', Icon: RecipeIcon },
       { id: 'health', label: 'Health', Icon: HeartPulseIcon },

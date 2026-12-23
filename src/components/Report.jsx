@@ -684,6 +684,7 @@ function KeptLine({ months }) {
       <line x1="0" x2={w} y1={y(0)} y2={y(0)} className="rp-kept-zero" />
       <path d={`${line} L${x(pts.length - 1).toFixed(1)},${y(lo).toFixed(1)} L${x(0).toFixed(1)},${y(lo).toFixed(1)} Z`} className="rp-kept-area" />
       <path d={line} className="rp-kept-path" />
+      <circle cx={x(pts.length - 1)} cy={y(pts.at(-1).kept)} r="4" className="rp-kept-dot" />
       {pts.map((p, i) => (
         <text key={p.month} x={x(i)} y={h + 14} textAnchor="middle" className="rp-kept-label">
           {p.month}
@@ -693,36 +694,47 @@ function KeptLine({ months }) {
   )
 }
 
+/** "Where the month went": the biggest budget lines by what was spent, the rest added together. */
+function wentRows(budget) {
+  const spent = (budget?.lines ?? []).filter((l) => l.actual > 0).sort((x, y) => y.actual - x.actual)
+  const top = spent.slice(0, 5).map((l) => ({ label: l.label, amount: l.actual, text: l.actualText }))
+  const rest = spent.slice(5)
+  if (rest.length) top.push({ label: 'Everything else', amount: Math.round(rest.reduce((n, l) => n + l.actual * 100, 0)) / 100, text: null, rest: true })
+  return top
+}
+
 /**
- * Step 167 (design MR1): the computer Report. The headline says what you kept; a strip of four figures
- * (the Expense summary folds into them); Budget and income on the left; Worth knowing, the kept line and
- * the savings figures on the right. The Year switch shows the year the same way.
+ * Meridian (Step 196): the computer Reports page. Month is a written summary (what you kept, the figures in
+ * a sentence, what is worth knowing) with two small charts; "See all the numbers" opens the full tables.
+ * Year compares the twelve months.
  */
 function DeskReport({ span, setSpan, app, month, step, thisMonth, report, annual, board, sheets, updated, onOpenBudget, setMonth, budget, now, onOpenBudgetMonth }) {
+  const [numbers, setNumbers] = useState(false)
   const year = span === 'year'
-  const net = board?.figures.find((f) => f.key === 'net')
+  const fig = (key) => board?.figures.find((f) => f.key === key)
+  const net = fig('net')
   const yf = year && annual ? yearFigures(annual) : null
   const yearLabel = app ? month.slice(0, 4) : annual?.year
-  const headline = year
-    ? yf?.kept != null
-      ? `${yearLabel}: ${keptWords(yf.kept)}`
-      : `Year summary${yearLabel ? `: ${yearLabel}` : ''}`
-    : net?.value != null
-    ? `${monthWord(app ? longMonth(month) : report?.month)}: ${keptWords(net.value)}`
-    : `Monthly Report${app ? `: ${longMonth(month)}` : report?.month ? `: ${report.month}` : ''}`
+  const monthLabel = app ? longMonth(month) : report?.month
   const others = board ? board.others.filter((s) => !/^expense summary/i.test(s.title)) : []
+  const went = board ? wentRows(board.budget) : []
+  const biggest = Math.max(1, ...went.map((w) => w.amount))
+  // When "worth knowing" already says what was kept and how that compares, the opening sentence leaves it out.
+  const saysKept = board?.bullets.some((b) => /^You kept \$/.test(b)) ?? false
+  const daysLeft = app && now && month === thisMonth ? new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1 : null // today counted
+  const refresh = () => (sheets.status === 'sign-in' ? sheets.signIn() : sheets.refresh({ force: true }))
   return (
-    <div className="view report-view is-wide rp-desk">
-      <header className="nw-head">
-        <div>
-          <p className="nw-eyebrow">Wealth · Report{year ? ' · Year' : ''}</p>
-          <h1 data-testid="report-headline">{headline}</h1>
-          <span className="nw-updated" data-testid="report-updated">
+    <div className={`view report-view is-wide mc-page ${year ? '' : 'is-narrow'}`}>
+      <header className="mc-head">
+        <div className="mc-head-text">
+          <p className="mc-crumb">Money</p>
+          <h1>Reports</h1>
+          <p className="mc-head-sub" data-testid="report-updated">
             {updated}
-          </span>
+          </p>
         </div>
-        <div className="nw-head-right">
-          <div className="view-switch report-span" role="group" aria-label="Show">
+        <div className="mc-head-actions">
+          <div className="mc-seg" role="group" aria-label="Show">
             <button type="button" aria-pressed={!year} onClick={() => setSpan('month')}>
               Month
             </button>
@@ -731,29 +743,18 @@ function DeskReport({ span, setSpan, app, month, step, thisMonth, report, annual
             </button>
           </div>
           {app && (
-            <div className="fc-monthnav rp-step" role="group" aria-label={year ? 'Pick a year' : 'Pick a month'}>
-              <button type="button" className="icon-button" aria-label={year ? 'Earlier year' : 'Earlier month'} onClick={() => step(year ? -12 : -1)}>
+            <div className={`mc-stepper ${year ? 'is-year' : ''}`} role="group" aria-label={year ? 'Pick a year' : 'Pick a month'}>
+              <button type="button" aria-label={year ? 'Earlier year' : 'Earlier month'} onClick={() => step(year ? -12 : -1)}>
                 ‹
               </button>
-              <span className="rp-step-label">{year ? month.slice(0, 4) : longMonth(month)}</span>
-              <button
-                type="button"
-                className="icon-button"
-                aria-label={year ? 'Later year' : 'Later month'}
-                disabled={year ? month.slice(0, 4) >= thisMonth.slice(0, 4) : month >= thisMonth}
-                onClick={() => step(year ? 12 : 1)}
-              >
+              <span>{year ? month.slice(0, 4) : longMonth(month)}</span>
+              <button type="button" aria-label={year ? 'Later year' : 'Later month'} disabled={year ? month.slice(0, 4) >= thisMonth.slice(0, 4) : month >= thisMonth} onClick={() => step(year ? 12 : 1)}>
                 ›
               </button>
             </div>
           )}
           {sheets.connected && (
-            <button
-              type="button"
-              className="button button-primary button-small"
-              onClick={() => (sheets.status === 'sign-in' ? sheets.signIn() : sheets.refresh({ force: true }))}
-              disabled={sheets.status === 'refreshing'}
-            >
+            <button type="button" className="mc-btn" onClick={refresh} disabled={sheets.status === 'refreshing'}>
               Refresh now
             </button>
           )}
@@ -761,95 +762,157 @@ function DeskReport({ span, setSpan, app, month, step, thisMonth, report, annual
       </header>
 
       {sheets.status === 'sign-in' && (
-        <div className="notice tone-warning">
-          Sign in with Google again to update this report.{' '}
-          <button type="button" className="text-button" onClick={sheets.signIn}>
+        <div className="mc-note is-warn">
+          <span>Sign in with Google again to update this report.</span>
+          <button type="button" className="mc-btn is-small" onClick={sheets.signIn}>
             Sign in
           </button>
         </div>
       )}
       {sheets.connected && (sheets.error || sheets.financeError) && (
-        <div className="notice tone-danger" role="alert">
+        <div className="mc-note is-neg" role="alert">
           {sheets.financeError || sheets.error}
         </div>
       )}
       {!sheets.connected && !sheets.appMode && report && (
-        <div className="notice" data-testid="report-disconnected">
-          Your spreadsheet isn&apos;t connected, so this report isn&apos;t updating.{' '}
-          <SheetReconnect sheets={sheets} onOpenBudget={onOpenBudget} />
+        <div className="mc-note" data-testid="report-disconnected">
+          <span>
+            Your spreadsheet isn&apos;t connected, so this report isn&apos;t updating. <SheetReconnect sheets={sheets} onOpenBudget={onOpenBudget} />
+          </span>
         </div>
       )}
 
       {year ? (
-        <DeskYear annual={annual} connected={sheets.connected} onOpenBudget={onOpenBudget} appYear={app ? month.slice(0, 4) : null} budget={budget} now={now} onOpenBudgetMonth={onOpenBudgetMonth} />
+        <DeskYear annual={annual} connected={sheets.connected} onOpenBudget={onOpenBudget} appYear={app ? month.slice(0, 4) : null} budget={budget} now={now} onOpenBudgetMonth={onOpenBudgetMonth} yearLabel={yearLabel} kept={yf?.kept ?? null} />
       ) : !report && app ? (
-        <section className="card finance-empty" data-testid="report-empty">
-          <h3 className="card-title">Nothing in {longMonth(month)} yet</h3>
-          <p className="card-text">The report is worked out from your transactions. Add some on the Transactions page, or pick another month with the arrows.</p>
+        <section className="mc-card mc-empty" data-testid="report-empty">
+          <h2>Nothing in {longMonth(month)} yet</h2>
+          <p>The report is worked out from your transactions. Add some on the Transactions page, or pick another month with the arrows.</p>
           {app.copyMonth && app.copyMonth !== month && (
-            <button type="button" className="button button-primary" onClick={() => setMonth(app.copyMonth)}>
+            <button type="button" className="mc-btn is-primary" onClick={() => setMonth(app.copyMonth)}>
               Go to {longMonth(app.copyMonth)}
             </button>
           )}
         </section>
       ) : !report ? (
-        <section className="card finance-empty" data-testid="report-empty">
-          <h3 className="card-title">{sheets.connected ? 'Nothing read yet' : 'Connect your spreadsheet'}</h3>
-          <p className="card-text">
+        <section className="mc-card mc-empty" data-testid="report-empty">
+          <h2>{sheets.connected ? 'Nothing read yet' : 'Connect your spreadsheet'}</h2>
+          <p>
             {sheets.connected
               ? 'Your monthly report shows here once your spreadsheet\'s "Monthly Reports" tab has been read. Press Refresh now to try again.'
               : 'The report comes straight from your spreadsheet\'s "Monthly Reports" tab. Connect the spreadsheet on the Budget page first.'}
           </p>
           {!sheets.connected && (
-            <button type="button" className="button button-primary" onClick={onOpenBudget}>
+            <button type="button" className="mc-btn is-primary" onClick={onOpenBudget}>
               Go to Budget
             </button>
           )}
         </section>
       ) : (
         <>
-          <MonthStrip figures={board.figures} />
-          {app && <CheckCard check={app.check} month={month} copyMonth={app.copyMonth} onGo={setMonth} />}
-          <div className="nw-grid rp-cards">
-            <div className="nw-main">
-              {board.budget && <BudgetCard title={board.budgetTitle} budget={board.budget} />}
-              {board.income && (
-                <section className="bl-card report-section" aria-label="Where the money came from" data-testid="report-section">
-                  <h2 className="rp-card-title">Where the money came from</h2>
-                  <div className="table-scroll">
-                    <ReportTable section={keep(board.income, ['this month', 'prior month', 'change'])} />
+          <section aria-label="The month in words">
+            <p className="mc-rp-eyebrow">
+              {monthLabel}
+              {daysLeft != null && ` · ${daysLeft === 1 ? 'last day' : `${daysLeft} days to go`}`}
+            </p>
+            <h2 className="mc-rp-headline" data-testid="report-headline">
+              {net?.value != null ? (
+                <>
+                  {monthWord(monthLabel)}: {net.value < 0 ? 'you were ' : 'you kept '}
+                  <span className={net.value < 0 ? 'mc-neg' : 'mc-pos'}>{whole(Math.abs(net.value))}</span>
+                  {net.value < 0 ? ' short' : ''}
+                </>
+              ) : (
+                `Monthly report${monthLabel ? `: ${monthLabel}` : ''}`
+              )}
+            </h2>
+          </section>
+          <div className="mc-rp-body">
+            {fig('income') && fig('spending') && (
+              <p>
+                <b>{fig('income').text}</b> came in and <b>{fig('spending').text}</b> went out
+                {fig('rate') && !saysKept ? (
+                  <>
+                    , a savings rate of <b>{fig('rate').text}</b>
+                  </>
+                ) : null}
+                .
+                {net?.diff != null && net.diff !== 0 && !saysKept && (
+                  <>
+                    {' '}
+                    That is <b>{whole(Math.abs(net.diff))}</b> {net.diff > 0 ? 'more' : 'less'} kept than last month.
+                  </>
+                )}
+              </p>
+            )}
+            {board.bullets.length > 0 && (
+              <ul data-testid="report-insights" aria-label="Worth knowing" className="mc-rp-body">
+                {board.bullets.map((b, i) => (
+                  <li key={i}>{b}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div className="mc-rp-actions">
+            <button type="button" className="mc-btn" onClick={() => setNumbers(!numbers)} aria-expanded={numbers}>
+              {numbers ? 'Hide the numbers' : 'See all the numbers'}
+            </button>
+          </div>
+          {(annual || went.length > 0) && (
+            <div className="mc-rp-two">
+              {annual && (
+                <section aria-label="Kept this year">
+                  <div className="mc-rp-mini-head">
+                    <h2 className="mc-h2">Kept each month</h2>
                   </div>
+                  <KeptLine months={yearMonths(annual)} />
                 </section>
               )}
-            </div>
-            <div className="nw-side">
-              {board.bullets.length > 0 && (
-                <section className="bl-card report-section" aria-label="Worth knowing" data-testid="report-section">
-                  <h2 className="rp-card-title">Worth knowing</h2>
-                  <ul className="rp-insights">
-                    {board.bullets.map((b, i) => (
-                      <li key={i}>{b}</li>
+              {went.length > 0 && (
+                <section aria-label="Where the money went">
+                  <div className="mc-rp-mini-head">
+                    <h2 className="mc-h2">Where {monthWord(monthLabel) || 'the month'} went</h2>
+                    {board.budget.total?.actualText && <span className="mc-sub mc-num">{board.budget.total.actualText}</span>}
+                  </div>
+                  <ul className="mc-went">
+                    {went.map((w) => (
+                      <li key={w.label}>
+                        <span>{w.label}</span>
+                        <span className={`mc-bar ${w.rest ? 'is-mut' : 'is-ink'}`} aria-hidden="true">
+                          <i style={{ width: `${Math.min(100, (w.amount / biggest) * 100)}%` }} />
+                        </span>
+                        <span className="mc-num">{w.text || whole(w.amount)}</span>
+                      </li>
                     ))}
                   </ul>
                 </section>
               )}
-              {annual && (
-                <section className="bl-card" aria-label="Kept this year">
-                  <h2 className="rp-card-title">Kept, month by month</h2>
-                  <KeptLine months={yearMonths(annual)} />
+            </div>
+          )}
+          {app && <CheckCard check={app.check} month={month} copyMonth={app.copyMonth} onGo={setMonth} />}
+          {numbers && (
+            <div className="mc-numbers rp-cards" data-testid="report-numbers">
+              <MonthStrip figures={board.figures} />
+              {board.budget && <DeskBudgetCard title={board.budgetTitle} budget={board.budget} />}
+              {board.income && (
+                <section className="mc-card report-section" aria-label="Where the money came from" data-testid="report-section">
+                  <h2 className="mc-h2">Where the money came from</h2>
+                  <div className="mc-scroll-x">
+                    <ReportTable section={keep(board.income, ['this month', 'prior month', 'change'])} />
+                  </div>
                 </section>
               )}
               {others.map((s) => (
-                <section key={s.title} className="bl-card report-section" aria-label={s.title} data-testid="report-section">
-                  <h2 className="rp-card-title">{s.title.replace(/ report$/i, '')}</h2>
-                  <div className="table-scroll">
+                <section key={s.title} className="mc-card report-section" aria-label={s.title} data-testid="report-section">
+                  <h2 className="mc-h2">{s.title.replace(/ report$/i, '')}</h2>
+                  <div className="mc-scroll-x">
                     <ReportTable section={s} />
                   </div>
                 </section>
               ))}
             </div>
-          </div>
-          <p className="field-hint">
+          )}
+          <p className="mc-hint">
             {app
               ? 'Worked out from your transactions. Use the arrows at the top to see another month.'
               : `${report.prepared ? `${report.prepared}. ` : ''}To see a different month, change the month on your spreadsheet's Main Dashboard, then press Refresh now.`}
@@ -860,7 +923,7 @@ function DeskReport({ span, setSpan, app, month, step, thisMonth, report, annual
   )
 }
 
-/** The month's four figures as a plain strip, each with last month and whether the change is good news. */
+/** The month's four figures as a strip, each with last month and whether the change is good news. */
 function MonthStrip({ figures }) {
   if (!figures.length) return null
   const change = (f) => {
@@ -870,22 +933,80 @@ function MonthStrip({ figures }) {
     return `${f.better ? '▲ better' : '▼ worse'} by ${size}`
   }
   return (
-    <section className="nw-strip rp-strip" aria-label="This month at a glance">
+    <section className="mc-stats" aria-label="This month at a glance">
       {figures.map((f) => (
-        <div key={f.key} data-testid={SCORE_IDS[f.key]}>
-          <span className="nw-label">{f.label}</span>
-          <b className={f.value != null && f.value < 0 ? 'is-neg' : ''}>{f.text}</b>
-          {f.prior != null && <small>Last month {f.points ? `${f.prior.toFixed(1)}%` : cents(f.prior)}</small>}
-          {change(f) && <small className={`rp-strip-change ${f.better === false ? 'is-worse' : f.better ? 'is-better' : ''}`}>{change(f)}</small>}
+        <div key={f.key} className="mc-stat" data-testid={SCORE_IDS[f.key]}>
+          <span className="mc-label">{f.label}</span>
+          <b className={`mc-mid ${f.value != null && f.value < 0 ? 'mc-neg' : ''}`}>{f.text}</b>
+          {f.prior != null && <span className="mc-sub">Last month {f.points ? `${f.prior.toFixed(1)}%` : cents(f.prior)}</span>}
+          {change(f) && <span className={`mc-sub mc-stat-change ${f.better === false ? 'is-worse' : f.better ? 'is-better' : ''}`}>{change(f)}</span>}
         </div>
       ))}
     </section>
   )
 }
 
-/** Step 167: the computer Year: four figures, month by month, In short and Biggest costs, then the tables. */
-function DeskYear({ annual, connected, onOpenBudget, appYear, budget, now, onOpenBudgetMonth }) {
-  if (!annual) return <YearSummary annual={annual} connected={connected} onOpenBudget={onOpenBudget} appYear={appYear} />
+/** Every budget line with a coloured dot: red over, amber near its limit, blue on budget, green under. */
+function DeskBudgetCard({ title, budget }) {
+  const { lines, total, counts } = budget
+  const tally = ['over', 'near', 'on', 'under'].filter((k) => counts[k]).map((k) => `${counts[k]} ${STATE_WORD[k]}`)
+  const result = (l) => {
+    if (l.state === 'over') return l.diff != null ? `${whole(l.diff)} over` : l.status || 'Over'
+    if (l.state === 'near') return l.diff != null && l.diff < 0 ? `${whole(-l.diff)} left` : 'Near limit'
+    if (l.state === 'under') return `${whole(-l.diff)} under`
+    return 'On budget'
+  }
+  const amounts = (l) => (l.actualText && l.budgetText ? `${l.actualText} of ${l.budgetText}` : l.actualText || l.budgetText)
+  return (
+    <section className="mc-card report-section" aria-label="Budget, category by category" data-testid="report-section">
+      <div className="mc-card-head">
+        <h2>Budget, category by category</h2>
+        <span className="mc-sub" data-testid="budget-tally">
+          {tally.join(' · ') || 'No budget lines'}
+          {title ? ` · from ${title.replace(/\s*\(.*\)$/, '')}` : ''}
+        </span>
+      </div>
+      <ul>
+        {lines.map((l) => (
+          <li key={l.label} className={`mc-budget-row is-${l.state}`} data-testid="budget-line">
+            <i aria-hidden="true" />
+            <span>{l.label}</span>
+            <span>{amounts(l)}</span>
+            <b>{result(l)}</b>
+          </li>
+        ))}
+      </ul>
+      {total && (
+        <p className="mc-budget-total" data-testid="budget-total">
+          <span>{total.label}</span>
+          <b className="mc-num">{amounts(total)}</b>
+        </p>
+      )}
+    </section>
+  )
+}
+
+/** The computer Year: four figures, one bar a month, the year in short beside last year, then every table behind a button. */
+function DeskYear({ annual, connected, onOpenBudget, appYear, budget, now, onOpenBudgetMonth, yearLabel, kept }) {
+  const [numbers, setNumbers] = useState(false)
+  if (!annual)
+    return (
+      <section className="mc-card mc-empty" data-testid="year-empty">
+        <h2>{appYear ? `Nothing in ${appYear} yet` : connected ? 'Nothing read yet' : 'Connect your spreadsheet'}</h2>
+        <p>
+          {appYear
+            ? 'The year is worked out from your transactions. Pick another year with the arrows.'
+            : connected
+              ? 'Your year summary shows here once your spreadsheet\'s "Annual Financial Summary" tab has been read. Press Refresh now to try again.'
+              : 'The year summary comes straight from your spreadsheet\'s "Annual Financial Summary" tab. Connect the spreadsheet on the Budget page first.'}
+        </p>
+        {!appYear && !connected && (
+          <button type="button" className="mc-btn is-primary" onClick={onOpenBudget}>
+            Go to Budget
+          </button>
+        )}
+      </section>
+    )
   // Budget's Year view (Step 168) reads the spreadsheet's trackers, so it shows only for that year.
   const fromBudget = budget && !appYear
   const f = yearFigures(annual)
@@ -899,82 +1020,109 @@ function DeskYear({ annual, connected, onOpenBudget, appYear, budget, now, onOpe
       value: whole(f.spending),
       sub: f.monthsCounted ? `${f.monthsCounted} ${f.monthsCounted === 1 ? 'month' : 'months'} · ${whole(f.perMonth)} a month` : null,
     },
-    f.kept != null && { id: 'stat-year-net', label: f.kept < 0 ? 'Short' : 'Kept', value: whole(f.kept), sub: f.rate != null ? `${f.rate.toFixed(1)}% savings rate` : null },
+    f.kept != null && { id: 'stat-year-net', label: f.kept < 0 ? 'Short' : 'Kept', value: whole(f.kept), sub: f.rate != null ? `${f.rate.toFixed(1)}% savings rate` : null, tone: f.kept < 0 ? 'mc-neg' : 'mc-pos' },
     f.best && { id: 'stat-year-best', label: 'Best month', value: f.best.month, sub: `${whole(f.best.kept)} ${f.best.kept < 0 ? 'short' : 'kept'}` },
   ].filter(Boolean)
   const tables = [
     annual.compare?.rows.length > 0 && { title: annual.toDate ? 'This year vs last year, to this date' : 'This year vs last year', section: annual.compare },
     annual.categories?.rows.length > 0 && { title: 'Where it went', section: annual.categories },
   ].filter(Boolean)
+  const topMost = Math.max(1, ...y.top.map((t) => t.amount))
   return (
-    <div data-testid="year-summary">
+    <div className="mc-col" data-testid="year-summary">
+      <h2 className="mc-ask" data-testid="report-headline">
+        {kept != null ? `${yearLabel}: ${keptWords(kept)}` : `Year summary${yearLabel ? `: ${yearLabel}` : ''}`}
+      </h2>
       {cards.length > 0 && (
-        <section className="nw-strip rp-strip" aria-label="This year at a glance">
+        <section className="mc-stats" aria-label="This year at a glance">
           {cards.map((c) => (
-            <div key={c.id} data-testid={c.id}>
-              <span className="nw-label">{c.label}</span>
-              <b className={c.value.startsWith('−') ? 'is-neg' : ''}>{c.value}</b>
-              {c.sub && <small>{c.sub}</small>}
+            <div key={c.id} className="mc-stat" data-testid={c.id}>
+              <span className="mc-label">{c.label}</span>
+              <b className={`mc-mid ${c.tone ?? ''}`}>{c.value}</b>
+              {c.sub && <span className="mc-sub">{c.sub}</span>}
             </div>
           ))}
         </section>
       )}
-      <div className="nw-grid rp-cards">
-        <div className="nw-main">
-          <section className="bl-card rp-year-chart" aria-label="Month by month">
-            <h2 className="rp-card-title">Month by month</h2>
-            <YearBars months={months} height={300} />
+      <YearBars months={months} />
+      <div className="mc-g3">
+        {(y.inShort || y.top.length > 0) && (
+          <section className="mc-card" aria-label="The year in short">
+            {y.inShort && (
+              <div data-testid="year-in-short">
+                <h2 className="mc-h2">In short</h2>
+                <p style={{ marginTop: 8 }}>{y.inShort}</p>
+              </div>
+            )}
+            {y.top.length > 0 && (
+              <div data-testid="year-top-costs">
+                <p className="mc-label">Biggest costs</p>
+                <ul className="mc-cost">
+                  {y.top.map((t) => (
+                    <li key={t.name} data-testid="year-top-cost">
+                      <span>{t.name}</span>
+                      <span className="mc-bar is-ink" aria-hidden="true">
+                        <i style={{ width: `${(t.amount / topMost) * 100}%` }} />
+                      </span>
+                      <span className="mc-num">
+                        {whole(t.amount)}
+                        {t.change != null && t.change !== 0 && (
+                          <small>
+                            {t.change > 0 ? '▲' : '▼'} {Math.abs(t.change)}%
+                          </small>
+                        )}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </section>
+        )}
+        {annual.compare?.rows.length > 0 && (
+          <section className="mc-card" aria-label="This year against last year">
+            <h2 className="mc-h2">{annual.toDate ? 'This year vs last, to this date' : 'This year vs last'}</h2>
+            <div className="mc-scroll-x">
+              <ReportTable section={keep(annual.compare, ['this year', 'prior year', 'change'])} />
+            </div>
+          </section>
+        )}
+        {annual.snapshot.length > 0 && (
+          <section className="mc-card is-dark mc-snapshot" aria-label="Where you stand" data-testid="year-snapshot">
+            <p className="mc-label">Where you stand</p>
+            <dl className="mc-facts">
+              {annual.snapshot.map((x) => (
+                <div key={x.label}>
+                  <dt>{x.label}</dt>
+                  <dd>{x.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
+      </div>
+      {(tables.length > 0 || fromBudget) && (
+        <div className="mc-rp-actions">
+          <button type="button" className="mc-btn" onClick={() => setNumbers(!numbers)} aria-expanded={numbers}>
+            {numbers ? 'Hide the numbers' : 'See all the numbers'}
+          </button>
+        </div>
+      )}
+      {numbers && (
+        <div className="mc-numbers rp-desk" data-testid="report-numbers">
           {fromBudget && <YearMonthsCard budget={budget} now={now} onOpenMonth={onOpenBudgetMonth} />}
+          {fromBudget && <YearSourcesCard budget={budget} now={now} />}
           {tables.map((t) => (
-            <section key={t.title} className="bl-card report-section" aria-label={t.title} data-testid="year-section">
-              <h2 className="rp-card-title">{t.title}</h2>
-              <div className="table-scroll">
+            <section key={t.title} className="mc-card report-section" aria-label={t.title} data-testid="year-section">
+              <h2 className="mc-h2">{t.title}</h2>
+              <div className="mc-scroll-x">
                 <ReportTable section={t.section} />
               </div>
             </section>
           ))}
         </div>
-        <div className="nw-side">
-          {y.inShort && (
-            <section className="bl-card rp-in-short" data-testid="year-in-short">
-              <h2 className="rp-card-title">In short</h2>
-              <p>{y.inShort}</p>
-            </section>
-          )}
-          {y.top.length > 0 && (
-            <section className="bl-card rp-top-costs" aria-label="Biggest costs" data-testid="year-top-costs">
-              <h2 className="rp-card-title">Biggest costs</h2>
-              <ul>
-                {y.top.map((t) => (
-                  <li key={t.name} data-testid="year-top-cost">
-                    <span>{t.name}</span>
-                    <span>
-                      <b>{whole(t.amount)}</b>
-                      {t.change != null && t.change !== 0 && <small className={t.change > 0 ? 'is-up' : 'is-down'}>{t.change > 0 ? '▲' : '▼'} {Math.abs(t.change)}%</small>}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          {fromBudget && <YearSourcesCard budget={budget} now={now} />}
-          {annual.snapshot.length > 0 && (
-            <section className="bl-card report-section rp-snapshot" aria-label="Wealth snapshot" data-testid="year-snapshot">
-              <h2 className="rp-card-title">Wealth snapshot</h2>
-              <dl className="finance-facts">
-                {annual.snapshot.map((x) => (
-                  <div key={x.label} className="finance-fact">
-                    <dt>{x.label}</dt>
-                    <dd>{x.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          )}
-        </div>
-      </div>
-      <p className="field-hint" data-testid="year-from">
+      )}
+      <p className="mc-hint" data-testid="year-from">
         {appYear
           ? `Worked out from your transactions.${annual.copied?.length ? ' Paler months were copied from your spreadsheet.' : ''}`
           : "So far this year, from your spreadsheet's Annual Financial Summary."}

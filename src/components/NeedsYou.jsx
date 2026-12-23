@@ -1,5 +1,6 @@
-// "Needs you" on Home (Step 193): a short box beside the greeting on a computer, the first list on a
-// phone, and a pop-up with everything on it. The rules are in lib/homeNeeds.js.
+// "Needs you" on the phone Home (Step 193): the first list, and a pop-up with everything on it.
+// On a computer the same items are the first group of Home's list (HomeBrief.jsx). The rules are in
+// lib/homeNeeds.js.
 
 import { formatMoney } from '../lib/money'
 import { Modal } from './Modal'
@@ -14,38 +15,6 @@ function NeedRow({ n, onAct }) {
       {extra(n) && <span className="ny-extra">{extra(n)}</span>}
       <span className="ny-go">{n.action} ›</span>
     </button>
-  )
-}
-
-/** Computer: the most urgent two, beside the greeting. */
-export function NeedsBox({ list }) {
-  const { showing, hidden } = list
-  if (!showing.length)
-    return (
-      <p className="ny-clear" data-testid="needs-clear">
-        Nothing needs you right now.
-        {hidden.length > 0 && (
-          <>
-            {' '}
-            <button type="button" className="text-button" onClick={() => list.setOpen(true)}>
-              {hidden.length} put off
-            </button>
-          </>
-        )}
-      </p>
-    )
-  return (
-    <section className="ny-box" aria-label="Needs you" data-testid="needs-box">
-      <header className="ny-head">
-        <h2 className="hr-eyebrow">Needs you · {showing.length}</h2>
-        <button type="button" className="ny-all" onClick={() => list.setOpen(true)}>
-          See all ›
-        </button>
-      </header>
-      {showing.slice(0, 2).map((n) => (
-        <NeedRow key={n.id} n={n} onAct={list.act} />
-      ))}
-    </section>
   )
 }
 

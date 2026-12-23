@@ -1,7 +1,7 @@
-// Step 134 (D1, design YR1): Year in review — a navy band with six headline numbers, then one card
-// per area (Money, Planner & habits, Travel & bucket list, Reading & health) with three
-// figures, a small month chart and highlights, then your own reflection. On a phone: a curved navy
-// band with four numbers and a row per area that opens it.
+// Year in review (Step 134). On a computer (Meridian): a dark card with the year in one sentence, six
+// figures, a card per area (Money, Planner & habits, Travel & bucket list, Reading & health), your
+// reflection, and the year month by month behind a link. Timeline shows your life as a spine with the
+// reflection beside it. On a phone: a curved band with four numbers and a row per area that opens it.
 import { useEffect, useMemo, useState } from 'react'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { formatMoney } from '../lib/money'
@@ -11,6 +11,7 @@ import { LifeTimelineView } from './LifeTimeline'
 import { BookIcon, CheckIcon, PlaneIcon, WalletIcon, PencilIcon, ChevronIcon } from './Icons'
 
 const MONTH_LETTERS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const whole = (n) => formatMoney(n, { whole: true })
 const signedMoney = (n) => `${n < 0 ? '−' : '+'}${whole(Math.abs(n))}`
 const num = (n) => (Number.isInteger(n) ? n.toLocaleString() : n.toLocaleString(undefined, { maximumFractionDigits: 1 }))
@@ -178,20 +179,6 @@ function AreaBody({ a, lastYear }) {
   )
 }
 
-/** Your reflection as text (read only). */
-function ReflectionText({ value }) {
-  return (
-    <dl className="yr-refl-read" data-testid="yr-refl-read">
-      {REFLECTION_FIELDS.map((f) => (
-        <div key={f.id}>
-          <dt>{f.label}</dt>
-          <dd className={value?.[f.id] ? '' : 'is-empty'}>{value?.[f.id] || 'Not written yet'}</dd>
-        </div>
-      ))}
-    </dl>
-  )
-}
-
 /** Item 16: the reflection window: edit the three boxes, then Save or Cancel. */
 function ReflectionEditor({ year, value, onSave, onClose, sheet }) {
   const [draft, setDraft] = useState(() => Object.fromEntries(REFLECTION_FIELDS.map((f) => [f.id, value?.[f.id] ?? ''])))
@@ -234,6 +221,126 @@ function ReflectionEditor({ year, value, onSave, onClose, sheet }) {
   )
 }
 
+// ---------- Computer (Meridian) ----------
+
+/** How a figure compares with last year, as plain words: "$2,310 more than 2025". */
+function Versus({ value, kind, year, invert = false }) {
+  if (value === null || value === undefined || !year) return null
+  if (value === 0) return <span className="lb-sub">same as {year}</span>
+  const up = value > 0
+  const text = kind === 'money' ? whole(Math.abs(value)) : num(Math.abs(value))
+  return (
+    <span className="lb-sub">
+      <span className={up !== invert ? 'lb-pos' : 'lb-neg'}>
+        {text} {up ? 'more' : 'less'}
+      </span>{' '}
+      than {year}
+    </span>
+  )
+}
+
+/** The year in one sentence, and a second line, both made only from the figures on the page. */
+function shortVersion(six, r) {
+  const v = (key) => six.find((s) => s.key === key)?.value ?? null
+  const kept = v('kept')
+  const worth = v('worth')
+  const tasks = v('tasks')
+  const list = (parts) => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0] ?? '')
+  const main = [
+    kept !== null && (kept >= 0 ? `kept ${whole(kept)}` : `spent ${whole(-kept)} more than came in`),
+    worth !== null && worth !== 0 && (worth > 0 ? `finished ${whole(worth)} wealthier` : `saw net worth fall by ${whole(-worth)}`),
+    tasks ? `got ${num(tasks)} ${tasks === 1 ? 'task' : 'tasks'} done` : null,
+  ].filter(Boolean)
+  const books = v('books')
+  const trips = v('trips')
+  const workouts = v('workouts')
+  const more = [
+    books ? `finished ${num(books)} ${books === 1 ? 'book' : 'books'}` : null,
+    trips ? `took ${num(trips)} ${trips === 1 ? 'trip' : 'trips'}` : null,
+    workouts ? `logged ${num(workouts)} ${workouts === 1 ? 'workout' : 'workouts'}` : null,
+  ].filter(Boolean)
+  const best = r.money.has && r.money.best ? ` Your best month for money was ${r.money.best.name}.` : ''
+  return {
+    title: main.length ? `You ${list(main)}.` : 'Nothing recorded for this year yet.',
+    text: more.length ? `You also ${list(more)}.${best}` : best.trim(),
+  }
+}
+
+function DeskArea({ a, lastYear }) {
+  return (
+    <section className="lb-card lb-area" data-testid={`yr-card-${a.id}`} aria-labelledby={`yr-h-${a.id}`}>
+      <div className="lb-card-h">
+        <span className={`lb-area-ico is-${a.id}`} aria-hidden="true">
+          <a.Icon size={15} />
+        </span>
+        <h2 id={`yr-h-${a.id}`}>{a.title}</h2>
+      </div>
+      {!a.has ? (
+        <p className="lb-sub">{a.empty}</p>
+      ) : (
+        <>
+          <dl className="lb-area-figs">
+            {a.figs.map((f) => (
+              <div key={f.label}>
+                <dt className="lb-lbl">{f.label}</dt>
+                <dd className="lb-mid">{f.value}</dd>
+                <Versus value={f.change} kind={f.kind} year={lastYear} invert={f.lowerIsBetter} />
+              </div>
+            ))}
+          </dl>
+          {a.highlights.length > 0 && (
+            <ul className="lb-area-hi">
+              {a.highlights.map(([k, v]) => (
+                <li key={k}>
+                  <span className="lb-sub">{k}</span>
+                  <b>{v}</b>
+                </li>
+              ))}
+            </ul>
+          )}
+          {a.note && (
+            <p className="lb-sub" data-testid={`yr-note-${a.id}`}>
+              {a.note}
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+
+/** P-Year-B: a row per figure the app keeps by month, as twelve bars. */
+function DeskMonths({ rows, year, currentMonth }) {
+  return (
+    <section className="lb-card lb-months" aria-label={`${year} month by month`} data-testid="yr-months">
+      <div className="lb-card-h">
+        <h2>Month by month</h2>
+        <span className="lb-sub">The figures the app keeps for each month of {year}</span>
+      </div>
+      {rows.map((row) => {
+        const max = Math.max(1, ...row.values.map((v) => Math.abs(v)))
+        return (
+          <div key={row.id} className="lb-months-row">
+            <div className="lb-months-fig">
+              <span className="lb-lbl">{row.label}</span>
+              <b className="lb-mid">{row.total}</b>
+              {row.best && <span className="lb-sub">best month {row.best}</span>}
+            </div>
+            <figure className="lb-months-bars" aria-label={`${row.label} each month`}>
+              {row.values.map((v, i) => (
+                <div key={i} title={`${MONTH_NAMES[i]}: ${row.format(v)}`}>
+                  <i className={`${v < 0 ? 'is-neg' : ''} ${i === currentMonth ? 'is-now' : ''}`} style={{ height: `${v === 0 ? 0 : Math.max(5, (Math.abs(v) / max) * 100)}%` }} />
+                  <span>{MONTH_NAMES[i]}</span>
+                </div>
+              ))}
+            </figure>
+          </div>
+        )
+      })}
+    </section>
+  )
+}
+
 export function YearReviewView({ data, now, today, update, updateMoments, onNavigate }) {
   const narrow = useNarrowScreen()
   const years = useMemo(() => reviewYears(data, today), [data, today])
@@ -246,6 +353,7 @@ export function YearReviewView({ data, now, today, update, updateMoments, onNavi
   // Step 135: Summary (the year's figures) or Timeline (your life, year by year).
   const [mode, setMode] = useState('summary')
   const [editing, setEditing] = useState(false)
+  const [months, setMonths] = useState(false) // computer: the month-by-month card is open
   const saved = data.yearReviews?.[String(year)] ?? null
   const live = useMemo(() => yearReview(data, year, today), [data, year, today])
   // Item 17: a finished year shows its frozen copy, so later changes can't alter it.
@@ -285,7 +393,7 @@ export function YearReviewView({ data, now, today, update, updateMoments, onNavi
   const range = isCurrent ? `Jan 1 – ${new Date(`${today}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${year}` : `Jan 1 – Dec 31, ${year}`
 
   const yearPicker = (
-    <label className="yr-year">
+    <label className={narrow ? 'yr-year' : 'lb-year'}>
       <span className="visually-hidden">Year</span>
       <select value={year} onChange={(e) => setYear(Number(e.target.value))} aria-label="Year" data-testid="yr-year">
         {years.map((y) => (
@@ -298,7 +406,7 @@ export function YearReviewView({ data, now, today, update, updateMoments, onNavi
   )
 
   const modeSwitch = (
-    <div className="yr-seg" role="tablist" aria-label="View">
+    <div className={narrow ? 'yr-seg' : 'lb-seg'} role="tablist" aria-label="View">
       {[
         ['summary', 'Summary'],
         ['timeline', 'Timeline'],
@@ -309,7 +417,45 @@ export function YearReviewView({ data, now, today, update, updateMoments, onNavi
       ))}
     </div>
   )
-  if (mode === 'timeline') return <LifeTimelineView data={data} now={now} today={today} narrow={narrow} modeSwitch={modeSwitch} updateMoments={updateMoments} onNavigate={onNavigate} />
+  const reflectionCard = (compact) => (
+    <section className="lb-card lb-refl" id="yr-reflection" data-testid="yr-reflection" aria-labelledby="yr-refl-h">
+      <div className="lb-card-h">
+        <h2 id="yr-refl-h">{compact ? `Reflection on ${year}` : 'Reflection'}</h2>
+        {!compact && <span className="lb-sub">In your own words</span>}
+        <button type="button" className="lb-link lb-more" onClick={() => setEditing(true)} data-testid="yr-edit-reflection">
+          {hasReflection(reflection) ? 'Edit reflection' : 'Write your reflection'}
+        </button>
+      </div>
+      <dl className={`lb-refl-read ${compact ? 'is-stacked' : ''}`} data-testid="yr-refl-read">
+        {REFLECTION_FIELDS.map((f) => (
+          <div key={f.id}>
+            <dt>{f.label}</dt>
+            <dd className={reflection?.[f.id] ? '' : 'is-empty'}>{reflection?.[f.id] || 'Not written yet'}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+  if (mode === 'timeline')
+    return (
+      <LifeTimelineView
+        data={data}
+        now={now}
+        today={today}
+        narrow={narrow}
+        modeSwitch={modeSwitch}
+        updateMoments={updateMoments}
+        onNavigate={onNavigate}
+        year={year}
+        yearPicker={yearPicker}
+        reflection={
+          <>
+            {reflectionCard(true)}
+            {editor}
+          </>
+        }
+      />
+    )
 
   if (narrow) {
     const four = six.filter((s) => ['kept', 'tasks', 'books', 'workouts'].includes(s.key))
@@ -373,58 +519,87 @@ export function YearReviewView({ data, now, today, update, updateMoments, onNavi
     )
   }
 
+  const short = shortVersion(six, review.now)
+  const bestOf = (values) => {
+    const top = Math.max(...values)
+    return top > 0 ? MONTH_NAMES[values.indexOf(top)] : null
+  }
+  const monthRows = [
+    review.now.money.has && {
+      id: 'kept',
+      label: 'Kept',
+      total: whole(review.now.money.kept),
+      values: review.now.money.months.map((m) => m.kept),
+      best: review.now.money.best?.name ?? null,
+      format: whole,
+    },
+    review.now.planner.has &&
+      Array.isArray(review.now.planner.months) && {
+        id: 'tasks',
+        label: 'Tasks done',
+        total: num(review.now.planner.tasksDone),
+        values: review.now.planner.months,
+        best: bestOf(review.now.planner.months),
+        format: num,
+      },
+  ].filter(Boolean)
+
   return (
-    <div className="view yr-view is-wide">
-      <header className="nw-head">
-        <div>
-          <p className="nw-eyebrow">Life · Year in review</p>
-          <h1>Your {year} in review</h1>
-          <span className="nw-updated" data-testid="yr-subtitle">
+    <div className="view lb lb-year-view">
+      <header className="lb-head">
+        <div className="lb-head-text">
+          <p className="lb-crumb">Life</p>
+          <h1 className="lb-title">Your {year} in review</h1>
+          <p className="lb-head-sub" data-testid="yr-subtitle">
             {range}
             {lastYear ? ` · compared with ${lastYear}` : ''}
-          </span>
+          </p>
         </div>
-        <div className="nw-head-right">
+        <div className="lb-head-actions">
+          {modeSwitch}
           {yearPicker}
-          <button type="button" className="button button-ghost" onClick={() => setEditing(true)} data-testid="yr-edit-reflection">
-            <PencilIcon size={15} /> Edit reflection
-          </button>
         </div>
       </header>
-      <div className="yr-tabs">{modeSwitch}</div>
 
-      <section className="yr-band" data-testid="yr-band" aria-label="The year in six numbers">
-        <p className="yr-band-k">The year in six numbers</p>
-        <dl className="yr-six">
+      <section className="lb-card is-dark lb-year-hero" aria-label={`${year}, the short version`}>
+        <p className="lb-lbl">{year}, the short version</p>
+        <p className="lb-year-line" data-testid="yr-short">
+          {short.title}
+        </p>
+        {short.text && <p className="lb-year-more">{short.text}</p>}
+      </section>
+
+      <section className="lb-card is-flush" data-testid="yr-band" aria-label="The year in six numbers">
+        <dl className="lb-six">
           {six.map((s) => (
             <div key={s.key} data-testid={`yr-six-${s.key}`}>
-              <dd>{sixValue(s)}</dd>
-              <dt>{sixLabel(s)}</dt>
-              {lastYear && <Change value={s.change} kind={s.kind} year={lastYear} light />}
+              <dt className="lb-lbl">{sixLabel(s)}</dt>
+              <dd className="lb-big">{sixValue(s)}</dd>
+              <Versus value={s.change} kind={s.kind} year={lastYear} />
             </div>
           ))}
         </dl>
       </section>
 
-      {frozenNote}
-      {!review.now.has && <p className="yr-empty yr-empty-all">Nothing recorded for {year} yet. As you use the app, this page fills itself in.</p>}
+      {frozenNote && <div className="lb-frozen">{frozenNote}</div>}
+      {!review.now.has && <p className="lb-note">Nothing recorded for {year} yet. As you use the app, this page fills itself in.</p>}
 
-      <div className="yr-grid">
+      <div className="lb-g2">
         {list.map((a) => (
-          <section key={a.id} className="card yr-card" data-testid={`yr-card-${a.id}`} aria-labelledby={`yr-h-${a.id}`}>
-            <h2 id={`yr-h-${a.id}`}>{a.title}</h2>
-            <AreaBody a={a} lastYear={lastYear} />
-          </section>
+          <DeskArea key={a.id} a={a} lastYear={lastYear} />
         ))}
       </div>
 
-      <section className="card yr-refl" id="yr-reflection" data-testid="yr-reflection" aria-labelledby="yr-refl-h">
-        <h2 id="yr-refl-h">Your reflection</h2>
-        <ReflectionText value={reflection} />
-        <button type="button" className="button" onClick={() => setEditing(true)}>
-          <PencilIcon size={15} /> {hasReflection(reflection) ? 'Edit reflection' : 'Write your reflection'}
-        </button>
-      </section>
+      {reflectionCard(false)}
+
+      {monthRows.length > 0 && (
+        <>
+          <button type="button" className="lb-link lb-back" aria-expanded={months} onClick={() => setMonths(!months)} data-testid="yr-months-toggle">
+            {months ? `Hide ${year} month by month` : `See ${year} month by month`}
+          </button>
+          {months && <DeskMonths rows={monthRows} year={year} currentMonth={isCurrent ? Number(today.slice(5, 7)) - 1 : -1} />}
+        </>
+      )}
       {editor}
     </div>
   )

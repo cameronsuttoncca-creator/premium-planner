@@ -4,7 +4,8 @@
 //   "need a category · Sort them" row.
 // - IM1 "two-step import": pick a bank's downloaded file, check the columns, see what will be
 //   added (already-in ones skipped, categories guessed), then add them all.
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { fromDateKey } from "../lib/dates";
 import { formatMoney } from "../lib/money";
 import { monthOf, addMonths, TYPE_LABELS } from "../lib/budget";
@@ -37,6 +38,8 @@ import {
 import { useNarrowScreen } from "../hooks/useNarrowScreen";
 import { Modal } from "./Modal";
 import { tripOf } from "../lib/tripSpending";
+import { budgetEffect } from "../lib/moneyViews";
+import { ArrowIcon, CloseIcon } from "./Icons";
 
 const monthLabel = (month) =>
   fromDateKey(`${month}-01`).toLocaleDateString(undefined, {
@@ -64,6 +67,10 @@ export function TransactionForm({
   onClose,
   moreAccounts = [],
   trips = [],
+  // The Transactions page on a computer passes the element beside its list: the form shows there as a
+  // panel instead of a pop-up (null while the page is still drawing it).
+  panel,
+  start = null, // what was already typed in the page's quick-add row: { amount, description, category, account, date }
 }) {
   const narrow = useNarrowScreen();
   // Step 129: the trip this spending was for (trips remember it by day, amount and place).
@@ -88,26 +95,30 @@ export function TransactionForm({
   const [type, setType] = useState(
     tx ? (tx.type === "bill" ? "expense" : tx.type) : "expense",
   );
-  const [amount, setAmount] = useState(tx ? String(Math.abs(tx.amount)) : "");
+  const [amount, setAmount] = useState(
+    tx ? String(Math.abs(tx.amount)) : (start?.amount ?? ""),
+  );
   const [back, setBack] = useState(
     tx ? isMoneyBack(tx) || (tx.type === "transfer" && tx.amount > 0) : false,
   );
   const [description, setDescription] = useState(
     tx?.pairId && /^Transfer (to|from) /.test(tx.description ?? "")
       ? ""
-      : (tx?.description ?? ""),
+      : (tx?.description ?? start?.description ?? ""),
   );
-  const [category, setCategory] = useState(tx?.category ?? "");
+  const [category, setCategory] = useState(
+    tx?.category ?? start?.category ?? "",
+  );
   // Step 190: new spending starts on the account you last typed spending for (often a card).
   const startAccount = (t) =>
     t === "expense" ? lastSpendingAccount(budget, accounts) : (accounts[0] ?? "");
   const [account, setAccount] = useState(
-    () => tx?.account ?? startAccount("expense"),
+    () => tx?.account ?? start?.account ?? startAccount("expense"),
   );
   // Step 190: what you chose yourself is never overwritten by a place's usual category or account.
   const [mine, setMine] = useState({
-    category: Boolean(tx),
-    account: Boolean(tx),
+    category: Boolean(tx || start?.category),
+    account: Boolean(tx || start?.account),
   });
   const pickCategory = (c) => (
     setCategory(c),
@@ -118,7 +129,7 @@ export function TransactionForm({
     [tx, budget, today],
   );
   const amountBox = useRef(null);
-  const [date, setDate] = useState(tx?.date ?? today);
+  const [date, setDate] = useState(tx?.date ?? start?.date ?? today);
   const [notes, setNotes] = useState(tx?.notes ?? "");
   const [toAccount, setToAccount] = useState(tx?.toAccount ?? "");
   // Step 116: a move entered in the app is one From → To entry saved as two linked rows. Moves
@@ -245,14 +256,21 @@ export function TransactionForm({
         ? "A refund or pay-back · takes this much off what you spent"
         : "";
 
+  // Meridian (P-Command-C): before saving, say what this does to the category's budget this month.
+  const effect =
+    !narrow && type === "expense" && !back
+      ? budgetEffect(budget, { category, amount: value, date, tx })
+      : null;
+  const title = tx ? "Change transaction" : "Add a transaction";
+  const Frame = panel !== undefined && !narrow ? SidePanel : Modal;
+
   return (
-    <Modal
-      title={tx ? "Change transaction" : "Add a transaction"}
-      onClose={onClose}
-      labelledBy="tx-form-title"
-      width={480}
-    >
-      <form className="txf is-tf1" onSubmit={save} data-testid="tx-form">
+    <Frame title={title} onClose={onClose} labelledBy="tx-form-title" width={480} {...(Frame === SidePanel ? { slot: panel } : {})}>
+      <form
+        className="txf is-tf1 ma-txf"
+        onSubmit={save}
+        data-testid="tx-form"
+      >
         <div className="txf-kinds4" role="radiogroup" aria-label="Kind">
           {[
             ["expense", "Spent"],
@@ -601,6 +619,29 @@ export function TransactionForm({
           </div>
         )}
 
+        {effect && (
+          <p
+            className={`ma-txf-effect ${effect.left < 0 ? "is-over" : ""}`}
+            role="status"
+            data-testid="tx-effect"
+          >
+            <span>
+              {effect.name}: {formatMoney(effect.before)} →{" "}
+              {formatMoney(effect.after)}
+              {effect.planned > 0
+                ? ` of ${formatMoney(effect.planned, { whole: true })}`
+                : ""}
+            </span>
+            <b>
+              {effect.planned > 0
+                ? effect.left < 0
+                  ? `${formatMoney(-effect.left)} over`
+                  : `${formatMoney(effect.left)} left`
+                : "no plan this month"}
+            </b>
+          </p>
+        )}
+
         <div className="txf-actions">
           {tx && onDelete && (
             <button
@@ -622,7 +663,38 @@ export function TransactionForm({
           </button>
         </div>
       </form>
-    </Modal>
+    </Frame>
+  );
+}
+
+/** The form as a panel beside the Transactions list (computer). Escape or × closes it. */
+function SidePanel({ slot, title, onClose, labelledBy, children }) {
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  if (!slot) return null;
+  return createPortal(
+    <aside
+      className="ma-card ma-tx-panel"
+      aria-labelledby={labelledBy}
+      data-testid="tx-panel"
+    >
+      <header className="ma-card-head">
+        <h2 id={labelledBy}>{title}</h2>
+        <button
+          type="button"
+          className="ma-icon-btn ma-push"
+          onClick={onClose}
+          aria-label="Close"
+        >
+          <CloseIcon size={16} />
+        </button>
+      </header>
+      {children}
+    </aside>,
+    slot,
   );
 }
 
@@ -1018,6 +1090,472 @@ function BankImport({ budget, onAdd, onClose }) {
   );
 }
 
+// ---------- Meridian: the computer's Transactions page ----------
+
+const shortDay = (key) => {
+  const d = fromDateKey(key);
+  return `${d.toLocaleDateString("en-US", { weekday: "short" })} ${d.getDate()}`;
+};
+const QUICK_CHIPS = 5;
+
+/**
+ * The quick-add row at the top of the ledger (mockup P-Transactions-A): amount, what, account and
+ * date on one line, a category chip, Enter adds it as spending. Anything else (money back, income,
+ * a move, a trip, a note) opens the full panel with what was typed.
+ */
+function QuickAdd({ budget, today, trips, onAdd, onFull }) {
+  const accounts = accountChoices(budget);
+  const [amount, setAmount] = useState("");
+  const [what, setWhat] = useState("");
+  const [category, setCategory] = useState("");
+  const [account, setAccount] = useState(() =>
+    lastSpendingAccount(budget, accounts),
+  );
+  const [date, setDate] = useState(today);
+  const [mine, setMine] = useState({ category: false, account: false });
+  const amountBox = useRef(null);
+  const value = Number(amount) || 0;
+  const choices = categoryChoices(budget, "expense", today);
+  const chips = choices.slice(0, QUICK_CHIPS);
+  if (
+    category &&
+    !chips.some((c) => c.toLowerCase() === category.toLowerCase()) &&
+    chips.length
+  )
+    chips[chips.length - 1] = category;
+  const rest = choices.filter((c) => !chips.includes(c));
+  // A place used before fills its category and account, unless you picked your own.
+  const guess = () => {
+    const known = placesUsed(budget, today).find(
+      (p) => p.key === placeKey(what),
+    );
+    const g = known || guessCategory(budget.transactions, what);
+    if (!g) return;
+    if (!mine.category && g.category) setCategory(g.category);
+    if (!mine.account && g.account) setAccount(g.account);
+  };
+  const pick = (c) => {
+    setCategory(c);
+    setMine((m) => ({ ...m, category: c !== "" }));
+  };
+  const effect = budgetEffect(budget, { category, amount: value, date });
+  const draft = { amount, description: what, category, account, date };
+  return (
+    <form
+      className="ma-tx-quick"
+      data-testid="tx-quick"
+      aria-label="Add spending"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (value <= 0) return;
+        onAdd({
+          type: "expense",
+          back: false,
+          amount: value,
+          description: what,
+          category,
+          account,
+          toAccount: "",
+          date,
+          notes: "",
+          ...(trips.length ? { trip: null } : {}),
+        });
+        setAmount("");
+        setWhat("");
+        setCategory("");
+        setMine({ category: false, account: false });
+        amountBox.current?.focus();
+      }}
+    >
+      <div className="ma-tx-quick-fields">
+        <label className="ma-field ma-tx-quick-amount">
+          <span>Amount</span>
+          <span className="ma-input-money">
+            <span aria-hidden="true">$</span>
+            <input
+              ref={amountBox}
+              inputMode="decimal"
+              placeholder="0.00"
+              aria-label="Quick add amount"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
+            />
+          </span>
+        </label>
+        <label className="ma-field ma-tx-quick-what">
+          <span>What</span>
+          <input
+            className="ma-input"
+            placeholder="Where or what"
+            aria-label="Quick add where or what"
+            value={what}
+            onChange={(e) => setWhat(e.target.value)}
+            onBlur={guess}
+          />
+        </label>
+        <label className="ma-field ma-tx-quick-acct">
+          <span>Account</span>
+          <select
+            className="ma-input"
+            aria-label="Quick add paid with"
+            value={account}
+            onChange={(e) => {
+              setAccount(e.target.value);
+              setMine((m) => ({ ...m, account: true }));
+            }}
+          >
+            <option value="">No account</option>
+            {account &&
+              !accounts.some(
+                (a) => a.toLowerCase() === account.toLowerCase(),
+              ) && <option value={account}>{account}</option>}
+            {accounts.map((a) => (
+              <option key={a} value={a}>
+                {a}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="ma-field">
+          <span>Date</span>
+          <input
+            className="ma-input"
+            type="date"
+            aria-label="Quick add date"
+            value={date}
+            onChange={(e) => e.target.value && setDate(e.target.value)}
+          />
+        </label>
+        <button
+          type="submit"
+          className="ma-btn is-primary"
+          disabled={value <= 0}
+        >
+          Add
+        </button>
+      </div>
+      <div className="ma-tx-quick-more">
+        <span className="ma-sub">Category</span>
+        <div className="ma-tx-chips" role="group" aria-label="Quick add category">
+          {chips.map((c) => (
+            <button
+              key={c}
+              type="button"
+              className={`ma-pick ${category === c ? "is-on" : ""}`}
+              aria-pressed={category === c}
+              onClick={() => pick(category === c ? "" : c)}
+            >
+              {c}
+            </button>
+          ))}
+          {rest.length > 0 && (
+            <select
+              className="ma-pick ma-pick-more"
+              aria-label="More categories"
+              value=""
+              onChange={(e) => e.target.value && pick(e.target.value)}
+            >
+              <option value="">More</option>
+              {rest.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+        {effect && (
+          <span
+            className={`ma-sub ma-tx-quick-effect ${effect.left < 0 ? "is-neg" : ""}`}
+            data-testid="tx-quick-effect"
+          >
+            {effect.planned > 0
+              ? effect.left < 0
+                ? `Takes ${effect.name} ${formatMoney(-effect.left)} over plan`
+                : `Leaves ${formatMoney(effect.left)} in ${effect.name}`
+              : `${effect.name} has no plan this month`}
+          </span>
+        )}
+        <button
+          type="button"
+          className="ma-link ma-push"
+          onClick={() => onFull(draft)}
+        >
+          Not spending? Money back, income, a move, trip or note
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/**
+ * Sorting the ones without a category (mockup P-Transactions-C): one at a time on the left with the
+ * categories as numbered buttons, the whole queue on the right. Keys 1–9 pick a category, Enter
+ * takes the suggestion, Escape goes back to the list.
+ */
+function SortDesk({ budget, today, onSet, onClose }) {
+  const [skipped, setSkipped] = useState([]);
+  const [done, setDone] = useState([]); // sorted here, newest last: [{ t, category }]
+  const waiting = needsCategory(budget.transactions);
+  const left = waiting.filter((t) => !skipped.includes(t.id));
+  const t = left[left.length - 1];
+  const choices = categoryChoices(budget, "expense", today);
+  const suggested = t
+    ? (guessCategory(budget.transactions, t.description)?.category ?? null)
+    : null;
+  const total = done.length + waiting.length;
+  const set = (category) => {
+    if (!t) return;
+    setDone((d) => [...d, { t, category }]);
+    onSet(t.id, category);
+  };
+  const undo = () => {
+    const last = done.at(-1);
+    if (!last) return;
+    onSet(last.t.id, "");
+    setDone((d) => d.slice(0, -1));
+  };
+  const keys = useRef({});
+  keys.current = { set, onClose, choices, suggested };
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.target instanceof HTMLElement && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const k = keys.current;
+      if (e.key === "Escape") k.onClose();
+      else if (/^[1-9]$/.test(e.key) && k.choices[Number(e.key) - 1]) {
+        e.preventDefault();
+        k.set(k.choices[Number(e.key) - 1]);
+      } else if (e.key === "Enter" && k.suggested && !(e.target instanceof HTMLButtonElement)) {
+        e.preventDefault();
+        k.set(k.suggested);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+  const queueTotal = waiting.reduce((c, x) => c + Math.round(Math.abs(x.amount) * 100), 0) / 100;
+  return (
+    <div className="ma-tx-sort" data-testid="tx-sort">
+      <section className="ma-card ma-tx-sort-main" aria-label="Sort this one">
+        <div className="ma-tx-sort-top">
+          <span className="ma-label">
+            {t ? `${done.length + 1} of ${total}` : `${done.length} sorted`}
+          </span>
+          <span
+            className="ma-bar"
+            role="img"
+            aria-label={`${done.length} of ${total} sorted`}
+          >
+            <i style={{ width: `${total ? Math.round((done.length / total) * 100) : 100}%` }} />
+          </span>
+          {done.length > 0 && (
+            <button type="button" className="ma-link" onClick={undo}>
+              Undo last
+            </button>
+          )}
+        </div>
+        {t ? (
+          <>
+            <p className="ma-sub">
+              {[dayLabel(t.date), t.account, t.origin === "bank" && "from a bank file"]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+            <p className="ma-tx-sort-what">
+              <b>{t.description || "No description"}</b>
+              <span className="ma-num">{signed(t.amount)}</span>
+            </p>
+            <p className="ma-label">What was it?</p>
+            <div className="ma-tx-chips" role="group" aria-label="Category">
+              {choices.map((c, i) => (
+                <button
+                  key={c}
+                  type="button"
+                  className={`ma-pick is-big ${suggested === c ? "is-on" : ""}`}
+                  onClick={() => set(c)}
+                >
+                  {i < 9 && (
+                    <kbd aria-hidden="true">{i + 1}</kbd>
+                  )}
+                  {c}
+                </button>
+              ))}
+            </div>
+            <p className="ma-sub">
+              {suggested
+                ? `Suggested: ${suggested}, where this place went before. Press Enter to accept, or 1–9 to pick.`
+                : "Press 1–9 to pick one of the first nine."}
+            </p>
+            <div className="ma-tx-sort-actions">
+              <button
+                type="button"
+                className="ma-btn"
+                onClick={() => setSkipped((s) => [...s, t.id])}
+              >
+                Skip for now
+              </button>
+              {suggested && (
+                <button
+                  type="button"
+                  className="ma-btn is-primary"
+                  onClick={() => set(suggested)}
+                >
+                  {suggested}, next
+                </button>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="ma-tx-sort-what">
+              <b>{waiting.length ? "The rest were skipped" : "All sorted ✓"}</b>
+            </p>
+            <div className="ma-tx-sort-actions">
+              <button
+                type="button"
+                className="ma-btn is-primary"
+                onClick={onClose}
+              >
+                Done
+              </button>
+            </div>
+          </>
+        )}
+      </section>
+      <aside className="ma-card is-flush ma-tx-queue" aria-label="Queue">
+        <header className="ma-card-head">
+          <h2>Queue</h2>
+          <span className="ma-sub">
+            {waiting.length
+              ? `${formatMoney(queueTotal)} still to sort`
+              : "Nothing left"}
+          </span>
+        </header>
+        <ul>
+          {done.map(({ t: d, category }) => (
+            <li key={d.id} className="is-done">
+              <span className="ma-check is-round is-on" aria-hidden="true">
+                ✓
+              </span>
+              <span className="ma-li-text">
+                <b>{d.description || "No description"}</b>
+                <span>{category}</span>
+              </span>
+              <span className="ma-num">{signed(d.amount)}</span>
+            </li>
+          ))}
+          {[...waiting].reverse().map((w) => (
+            <li key={w.id} className={w.id === t?.id ? "is-now" : ""}>
+              <span className="ma-check is-round" aria-hidden="true" />
+              <span className="ma-li-text">
+                <b>{w.description || "No description"}</b>
+                <span>
+                  {dayLabel(w.date)}
+                  {w.id === t?.id
+                    ? " · sorting now"
+                    : skipped.includes(w.id)
+                      ? " · skipped"
+                      : ""}
+                </span>
+              </span>
+              <span className="ma-num">{signed(w.amount)}</span>
+            </li>
+          ))}
+        </ul>
+      </aside>
+    </div>
+  );
+}
+
+/** The ledger: one row per transaction, the day and its total on the day's first row. A row opens the panel. */
+function DeskLedger({ days, editing, onOpen }) {
+  return (
+    <div className="ma-table-wrap">
+      <table
+        className="ma-table ma-tx-table"
+        aria-label="Transactions by day"
+        data-testid="tx-table"
+      >
+        <thead>
+          <tr>
+            <th scope="col">Day</th>
+            <th scope="col">What</th>
+            <th scope="col">Category</th>
+            <th scope="col">Account</th>
+            <th scope="col" className="is-num">
+              Amount
+            </th>
+          </tr>
+        </thead>
+        {days.map((d) => (
+          <tbody key={d.date} data-testid="tx-day">
+            {d.items.map((t, i) => {
+              const sortMe =
+                !t.category && t.type !== "transfer" && t.amount < 0;
+              const moved = t.type === "transfer";
+              const came = t.amount > 0 && !moved;
+              const name = t.description || t.category || "No description";
+              const account = t.toAccount
+                ? `${t.account || "?"} → ${t.toAccount}`
+                : t.account || "";
+              const sub = [isMoneyBack(t) && "money back", t.notes]
+                .filter(Boolean)
+                .join(" · ");
+              return (
+                <tr
+                  key={t.id}
+                  className={`ma-tx-row ${editing?.id === t.id ? "is-open" : ""}`}
+                  data-testid="tx-item"
+                  onClick={() => onOpen(t)}
+                >
+                  <td className="ma-tx-day">
+                    {i === 0 && (
+                      <>
+                        <b title={dayLabel(d.date)}>{shortDay(d.date)}</b>{" "}
+                        <span className={`ma-num ${d.total > 0 ? "is-pos" : ""}`}>
+                          {signed(d.total)}
+                        </span>
+                      </>
+                    )}
+                  </td>
+                  <th scope="row">
+                    <button
+                      type="button"
+                      className="ma-plain"
+                      aria-label={`Change ${t.description || t.category || "transaction"}`}
+                    >
+                      {name}
+                    </button>
+                    {sub && <span className="ma-tx-sub">{sub}</span>}
+                    {/* shown in place of the Account column when there is no room for it */}
+                    {account && (
+                      <span className="ma-tx-sub ma-tx-acct">{account}</span>
+                    )}
+                  </th>
+                  <td>
+                    <span
+                      className={`ma-chip ${sortMe ? "is-warn" : moved ? "is-line" : came ? "is-in" : ""}`}
+                    >
+                      {sortMe
+                        ? "Needs a category"
+                        : t.category || (moved ? "Moved" : came ? "Income" : "—")}
+                    </span>
+                  </td>
+                  <td className="is-muted">{account}</td>
+                  <td className={`is-num ${came ? "is-pos" : ""}`}>
+                    {signed(t.amount)}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        ))}
+      </table>
+    </div>
+  );
+}
+
 // ---------- TL1: the Transactions page ----------
 
 export function TransactionsView({
@@ -1038,6 +1576,8 @@ export function TransactionsView({
   const [importing, setImporting] = useState(false);
   const [added, setAdded] = useState("");
   const [limit, setLimit] = useState(60);
+  const [slot, setSlot] = useState(null); // computer: where the form's panel is drawn
+  const [draft, setDraft] = useState(null); // computer: what the quick-add row hands to the full panel
   // Step 108.4: Category, Account and Type filters, as on the Budget page's Transactions tab (computer).
   const [pick, setPick] = useState({ category: "", account: "", type: "" });
 
@@ -1088,9 +1628,357 @@ export function TransactionsView({
     .sort()
     .reverse();
 
+  const closeForm = () => (setEditing(null), setDraft(null));
+  const saveForm = (fields) => {
+    if (editing === "new") actions.add(fields);
+    else actions.edit(editing.id, fields);
+    closeForm();
+  };
+  const removeForm = () => {
+    actions.remove(editing.id);
+    closeForm();
+  };
+  // Both layouts below hold these two forms at their top level with the same key, so turning a phone
+  // sideways (or resizing the window) keeps what was typed.
+  const txForm = editing && (
+    <TransactionForm
+      key={`form-${editing === "new" ? "new" : editing.id}`}
+      panel={slot}
+      start={draft}
+      budget={budget}
+      moreAccounts={moreAccounts}
+      trips={trips}
+      tx={editing === "new" ? null : editing}
+      today={today}
+      onClose={closeForm}
+      onSave={saveForm}
+      onDelete={removeForm}
+    />
+  );
+  const bankImport = importing && (
+    <BankImport
+      key="bank-import"
+      budget={budget}
+      onClose={() => setImporting(false)}
+      onAdd={(plan, key, layout) => {
+        const added = plan.fresh.length;
+        const linked = plan.links.length;
+        actions.addBank(plan, key, layout);
+        setImporting(false);
+        setSpan("all");
+        setAdded(
+          `Added ${added} ${added === 1 ? "transaction" : "transactions"} from ${layout.name || "your bank file"}.${linked ? ` Linked ${linked} bill ${linked === 1 ? "payment" : "payments"}.` : ""}`,
+        );
+      }}
+    />
+  );
+
+  // Meridian (P-Transactions-A/B/C): the ledger with a quick-add row, the full form as a panel
+  // beside it, and a sorting workspace for the ones that need a category.
+  if (!narrow) {
+    const spanName =
+      span === "month"
+        ? fromDateKey(`${month}-01`).toLocaleDateString(undefined, {
+            month: "long",
+          })
+        : "all time";
+    return (
+      <div className="view tx-page ma-page ma-tx-page" data-testid="tx-page">
+        <header className="ma-head">
+          <div className="ma-head-text">
+            <p className="ma-crumb">Money</p>
+            <h1>Transactions</h1>
+          </div>
+          <div className="ma-head-actions">
+            <button
+              type="button"
+              className="ma-btn"
+              onClick={() => setImporting(true)}
+            >
+              Import bank file
+            </button>
+            <button
+              type="button"
+              className="ma-btn is-primary"
+              onClick={() => (setSorting(false), setDraft(null), setEditing("new"))}
+            >
+              Add transaction
+            </button>
+          </div>
+        </header>
+        {added && (
+          <p className="ma-note is-good" role="status">
+            {added}
+          </p>
+        )}
+
+        {sorting ? (
+          <>
+            <p className="ma-tx-sort-back">
+              <button
+                type="button"
+                className="ma-link"
+                onClick={() => setSorting(false)}
+              >
+                <ArrowIcon dir="left" size={12} /> All transactions
+              </button>
+              <span className="ma-sub">
+                {unsorted
+                  ? `${unsorted} ${unsorted === 1 ? "needs" : "need"} a category`
+                  : "Nothing needs a category"}
+              </span>
+            </p>
+            <SortDesk
+              budget={budget}
+              today={today}
+              onSet={(id, category) => actions.edit(id, { category })}
+              onClose={() => setSorting(false)}
+            />
+          </>
+        ) : (
+          <>
+            <div className="ma-tx-bar">
+              <div className="ma-month">
+                <button
+                  type="button"
+                  aria-label="Previous month"
+                  disabled={span !== "month"}
+                  onClick={() => setMonth((m) => addMonths(m, -1))}
+                >
+                  <ArrowIcon dir="left" size={14} />
+                </button>
+                <select
+                  aria-label="Show month"
+                  value={span === "all" ? "all" : month}
+                  onChange={(e) => {
+                    if (e.target.value === "all") setSpan("all");
+                    else {
+                      setSpan("month");
+                      setMonth(e.target.value);
+                    }
+                  }}
+                >
+                  {monthChoices.map((m) => (
+                    <option key={m} value={m}>
+                      {monthLabel(m)}
+                    </option>
+                  ))}
+                  <option value="all">All time</option>
+                </select>
+                <button
+                  type="button"
+                  aria-label="Next month"
+                  disabled={span !== "month"}
+                  onClick={() => setMonth((m) => addMonths(m, 1))}
+                >
+                  <ArrowIcon dir="right" size={14} />
+                </button>
+              </div>
+              <input
+                type="search"
+                className="ma-input ma-tx-search"
+                placeholder="Search name, note or amount"
+                aria-label="Search transactions"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              <select
+                className="ma-input"
+                aria-label="Category"
+                value={pick.category}
+                onChange={(e) =>
+                  setPick((p) => ({ ...p, category: e.target.value }))
+                }
+              >
+                <option value="">Category</option>
+                {choices.category.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+              <select
+                className="ma-input"
+                aria-label="Account"
+                value={pick.account}
+                onChange={(e) =>
+                  setPick((p) => ({ ...p, account: e.target.value }))
+                }
+              >
+                <option value="">Account</option>
+                {choices.account.map((a) => (
+                  <option key={a} value={a}>
+                    {a}
+                  </option>
+                ))}
+              </select>
+              <select
+                className="ma-input"
+                aria-label="Type"
+                value={pick.type}
+                onChange={(e) =>
+                  setPick((p) => ({ ...p, type: e.target.value }))
+                }
+              >
+                <option value="">Type</option>
+                {Object.entries(TYPE_LABELS).map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              {(picked || q) && (
+                <button
+                  type="button"
+                  className="ma-link"
+                  onClick={() => (
+                    setPick({ category: "", account: "", type: "" }),
+                    setQuery("")
+                  )}
+                >
+                  Clear filters
+                </button>
+              )}
+              <p className="ma-sub ma-push ma-tx-flow" data-testid="tx-headline">
+                In{" "}
+                <span className="ma-num is-pos">
+                  {formatMoney(headFlow.moneyIn, { whole: true })}
+                </span>{" "}
+                · out{" "}
+                <span className="ma-num">
+                  {formatMoney(headFlow.moneyOut, { whole: true })}
+                </span>{" "}
+                · kept{" "}
+                <span className={`ma-num ${figures.kept < 0 ? "is-neg" : ""}`}>
+                  {formatMoney(figures.kept, { whole: true })}
+                </span>
+              </p>
+            </div>
+
+            {unsorted > 0 && (
+              <p className="ma-note is-warn">
+                <span>
+                  <b>
+                    {unsorted} {unsorted === 1 ? "transaction needs" : "transactions need"} a
+                    category.
+                  </b>{" "}
+                  One at a time, a few seconds each.
+                </span>
+                <button
+                  type="button"
+                  className="ma-btn is-small"
+                  onClick={() => (closeForm(), setSorting(true))}
+                  data-testid="tx-unsorted"
+                >
+                  Sort {unsorted === 1 ? "it" : "them"}
+                </button>
+              </p>
+            )}
+
+            <div className={`ma-tx-cols ${editing ? "is-split" : ""}`}>
+              <div className="ma-tx-main">
+                <section className="ma-card is-flush">
+                  {!editing && (
+                    <QuickAdd
+                      budget={budget}
+                      today={today}
+                      trips={trips}
+                      onAdd={actions.add}
+                      onFull={(d) => (setDraft(d), setEditing("new"))}
+                    />
+                  )}
+                  {visibleDays.length === 0 ? (
+                    <p className="ma-sub ma-tx-empty" data-testid="tx-page-empty">
+                      {q || picked
+                        ? "Nothing matches."
+                        : span === "month"
+                          ? `No transactions in ${monthLabel(month)} yet.`
+                          : "No transactions yet."}{" "}
+                      Type an amount above, or use Add transaction.
+                    </p>
+                  ) : (
+                    <DeskLedger
+                      days={visibleDays}
+                      editing={editing === "new" ? null : editing}
+                      onOpen={(t) => (setDraft(null), setEditing(t))}
+                    />
+                  )}
+                  {list.length > 0 && (
+                    <footer className="ma-tx-foot">
+                      <span className="ma-sub">
+                        Showing {Math.min(shown, list.length)} of {list.length}
+                        {span === "month" ? ` in ${spanName}` : ""}
+                      </span>
+                      {places.length > 0 && (
+                        <span className="ma-sub ma-push" data-testid="tx-top-places">
+                          Top places:{" "}
+                          {places.map((pl, i) => (
+                            <span key={pl.name} className="ma-tx-place">
+                              {i > 0 && " · "}
+                              {pl.name} {formatMoney(pl.amount, { whole: true })}
+                            </span>
+                          ))}
+                        </span>
+                      )}
+                      {shown < list.length && (
+                        <button
+                          type="button"
+                          className={`ma-btn is-small ${places.length ? "" : "ma-push"}`}
+                          onClick={() => setLimit((l) => l + 100)}
+                        >
+                          Show more ({list.length - shown} left)
+                        </button>
+                      )}
+                    </footer>
+                  )}
+                </section>
+                <dl className="ma-stats ma-tx-figures" data-testid="tx-figures">
+                  <div className="ma-fig">
+                    <dt className="ma-label">Money in</dt>
+                    <dd className="ma-fig-value is-pos">
+                      {formatMoney(figures.moneyIn)}
+                    </dd>
+                  </div>
+                  <div className="ma-fig">
+                    <dt className="ma-label">Spending</dt>
+                    <dd className="ma-fig-value">
+                      {formatMoney(figures.spending)}
+                    </dd>
+                  </div>
+                  <div className="ma-fig">
+                    <dt className="ma-label">Money back</dt>
+                    <dd className="ma-fig-value">
+                      {formatMoney(figures.moneyBack)}
+                    </dd>
+                  </div>
+                  <div className="ma-fig">
+                    <dt className="ma-label">Bills</dt>
+                    <dd className="ma-fig-value">{formatMoney(figures.bills)}</dd>
+                  </div>
+                  <div className="ma-fig">
+                    <dt className="ma-label">Kept</dt>
+                    <dd
+                      className={`ma-fig-value ${figures.kept < 0 ? "is-neg" : ""}`}
+                    >
+                      {formatMoney(figures.kept)}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+              {/* The add/change form is drawn in here (see txForm). */}
+              <div ref={setSlot} className="ma-tx-slot" />
+            </div>
+          </>
+        )}
+        {txForm}
+        {bankImport}
+      </div>
+    );
+  }
+
   return (
     <div
-      className={`view tx-page ${narrow ? "" : "is-wide txl-page"}`}
+      className="view tx-page"
       data-testid="tx-page"
     >
       {narrow ? (
@@ -1129,84 +2017,14 @@ export function TransactionsView({
         </p>
       )}
         </>
-      ) : (
-        <header className="txl-head">
-          <div className="txl-head-text">
-            <p className="txl-eyebrow">Wealth · Transactions</p>
-            <h1 data-testid="tx-headline">
-              {span === "month"
-                ? fromDateKey(`${month}-01`).toLocaleDateString(undefined, {
-                    month: "long",
-                  })
-                : "All time"}
-              : {formatMoney(headFlow.moneyOut, { whole: true })} out,{" "}
-              {formatMoney(headFlow.moneyIn, { whole: true })} in
-            </h1>
-          </div>
-          <div className="txl-head-right">
-            <div className="bd-month">
-              <button
-                type="button"
-                className="bd-month-step"
-                aria-label="Previous month"
-                disabled={span !== "month"}
-                onClick={() => setMonth((m) => addMonths(m, -1))}
-              >
-                ‹
-              </button>
-              <select
-                className="desk-month"
-                aria-label="Show month"
-                value={span === "all" ? "all" : month}
-                onChange={(e) => {
-                  if (e.target.value === "all") setSpan("all");
-                  else {
-                    setSpan("month");
-                    setMonth(e.target.value);
-                  }
-                }}
-              >
-                {monthChoices.map((m) => (
-                  <option key={m} value={m}>
-                    {monthLabel(m)}
-                  </option>
-                ))}
-                <option value="all">All time</option>
-              </select>
-              <button
-                type="button"
-                className="bd-month-step"
-                aria-label="Next month"
-                disabled={span !== "month"}
-                onClick={() => setMonth((m) => addMonths(m, 1))}
-              >
-                ›
-              </button>
-            </div>
-            <button
-              type="button"
-              className="button button-ghost button-small"
-              onClick={() => setImporting(true)}
-            >
-              Import bank file
-            </button>
-            <button
-              type="button"
-              className="button button-primary button-small"
-              onClick={() => setEditing("new")}
-            >
-              ＋ Transaction
-            </button>
-          </div>
-        </header>
-      )}
+      ) : null}
       {added && (
         <p className="tx-added" role="status">
           {added}
         </p>
       )}
 
-      <div className={narrow ? "tx-page-bar" : "txl-bar"}>
+      <div className="tx-page-bar">
         {narrow && (
         <div className="look-pills" role="radiogroup" aria-label="Show">
           {[
@@ -1252,75 +2070,11 @@ export function TransactionsView({
         <input
           type="search"
           className="tx-search"
-          placeholder={narrow ? "Search" : "Search descriptions, amounts…"}
+          placeholder="Search"
           aria-label="Search transactions"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        {!narrow && (
-          <div className="tx-filters tx-page-filters">
-            <select
-              aria-label="Category"
-              value={pick.category}
-              onChange={(e) =>
-                setPick((p) => ({ ...p, category: e.target.value }))
-              }
-            >
-              <option value="">All categories</option>
-              {choices.category.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Account"
-              value={pick.account}
-              onChange={(e) =>
-                setPick((p) => ({ ...p, account: e.target.value }))
-              }
-            >
-              <option value="">All accounts</option>
-              {choices.account.map((a) => (
-                <option key={a} value={a}>
-                  {a}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Type"
-              value={pick.type}
-              onChange={(e) => setPick((p) => ({ ...p, type: e.target.value }))}
-            >
-              <option value="">All types</option>
-              {Object.entries(TYPE_LABELS).map(([id, label]) => (
-                <option key={id} value={id}>
-                  {label}
-                </option>
-              ))}
-            </select>
-            {picked && (
-              <button
-                type="button"
-                className="button button-ghost button-small"
-                onClick={() => setPick({ category: "", account: "", type: "" })}
-              >
-                Clear filters
-              </button>
-            )}
-          </div>
-        )}
-        {!narrow && unsorted > 0 && (
-          <button
-            type="button"
-            className="txl-unsorted"
-            onClick={() => setSorting(true)}
-            data-testid="tx-unsorted"
-          >
-            {unsorted} {unsorted === 1 ? "needs" : "need"} a category · Sort{" "}
-            {unsorted === 1 ? "it" : "them"}
-          </button>
-        )}
       </div>
 
       {narrow && unsorted > 0 && (
@@ -1348,126 +2102,6 @@ export function TransactionsView({
         </p>
       ) : (
         <div className="tx-days">
-          {!narrow && (
-            <div className="txl-grid">
-              <section
-                className="txl-card"
-                aria-label="Transactions by day"
-                data-testid="tx-table"
-              >
-                {visibleDays.map((d) => (
-                  <div key={d.date} className="txl-day" data-testid="tx-day">
-                    <h2 className="txl-day-head">
-                      <span>{dayLabel(d.date)}</span>
-                      <span className={d.total > 0 ? "is-in" : ""}>
-                        {signed(d.total)}
-                      </span>
-                    </h2>
-                    <ul className="txl-list">
-                      {d.items.map((t) => {
-                        const sortMe =
-                          !t.category && t.type !== "transfer" && t.amount < 0;
-                        const name = t.description || t.category || "—";
-                        const sub = [
-                          t.type === "transfer"
-                            ? t.category || "Transfer"
-                            : t.category ||
-                              (sortMe ? "— needs a category" : null),
-                          isMoneyBack(t) && "money back",
-                          t.notes,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ");
-                        return (
-                          <li key={t.id}>
-                            <button
-                              type="button"
-                              className={`txl-row ${t.type === "transfer" ? "is-transfer" : ""}`}
-                              data-testid="tx-item"
-                              aria-label={`Change ${t.description || t.category || "transaction"}`}
-                              onClick={() => setEditing(t)}
-                            >
-                              <span
-                                className={`txl-initial ${t.amount > 0 && t.type !== "transfer" ? "is-in" : ""}`}
-                                aria-hidden="true"
-                              >
-                                {name.trim().charAt(0).toUpperCase() || "·"}
-                              </span>
-                              <span className="txl-text">
-                                <span className="txl-name">{name}</span>
-                                {sub && (
-                                  <span
-                                    className={`txl-sub ${sortMe ? "is-gold" : ""}`}
-                                    title={sub}
-                                  >
-                                    {sub}
-                                  </span>
-                                )}
-                              </span>
-                              <span className="txl-account">
-                                {t.toAccount
-                                  ? `${t.account || "?"} → ${t.toAccount}`
-                                  : t.account || ""}
-                              </span>
-                              <span
-                                className={`txl-amount ${t.amount > 0 && t.type !== "transfer" ? "is-in" : ""}`}
-                              >
-                                {signed(t.amount)}
-                              </span>
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                ))}
-              </section>
-              <aside className="txl-side">
-                <section className="txl-panel" data-testid="tx-figures">
-                  <h2>{span === "month" ? "This month" : "All time"}</h2>
-                  <dl>
-                    <div>
-                      <dt>Money in</dt>
-                      <dd className="is-in">+{formatMoney(figures.moneyIn)}</dd>
-                    </div>
-                    <div>
-                      <dt>Spending</dt>
-                      <dd>{formatMoney(-figures.spending)}</dd>
-                    </div>
-                    <div>
-                      <dt>Money back</dt>
-                      <dd className="is-in">+{formatMoney(figures.moneyBack)}</dd>
-                    </div>
-                    <div>
-                      <dt>Bills</dt>
-                      <dd>{formatMoney(-figures.bills)}</dd>
-                    </div>
-                    <div className="is-total">
-                      <dt>Kept</dt>
-                      <dd className={figures.kept < 0 ? "is-out" : "is-gold"}>
-                        {formatMoney(figures.kept)}
-                      </dd>
-                    </div>
-                  </dl>
-                </section>
-                {places.length > 0 && (
-                  <section className="txl-panel" data-testid="tx-places">
-                    <h2>Top places</h2>
-                    <dl>
-                      {places.map((pl) => (
-                        <div key={pl.name}>
-                          <dt>{pl.name}</dt>
-                          <dd className="muted">
-                            {formatMoney(pl.amount, { whole: true })}
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
-                  </section>
-                )}
-              </aside>
-            </div>
-          )}
           {narrow &&
             visibleDays.map((d) => (
               <section key={d.date} className="tx-day" data-testid="tx-day">
@@ -1529,25 +2163,7 @@ export function TransactionsView({
         </div>
       )}
 
-      {editing && (
-        <TransactionForm
-          budget={budget}
-          moreAccounts={moreAccounts}
-          trips={trips}
-          tx={editing === "new" ? null : editing}
-          today={today}
-          onClose={() => setEditing(null)}
-          onSave={(fields) => {
-            if (editing === "new") actions.add(fields);
-            else actions.edit(editing.id, fields);
-            setEditing(null);
-          }}
-          onDelete={() => {
-            actions.remove(editing.id);
-            setEditing(null);
-          }}
-        />
-      )}
+      {txForm}
       {sorting && (
         <SortSheet
           budget={budget}
@@ -1556,22 +2172,7 @@ export function TransactionsView({
           onClose={() => setSorting(false)}
         />
       )}
-      {importing && (
-        <BankImport
-          budget={budget}
-          onClose={() => setImporting(false)}
-          onAdd={(plan, key, layout) => {
-            const added = plan.fresh.length;
-            const linked = plan.links.length;
-            actions.addBank(plan, key, layout);
-            setImporting(false);
-            setSpan("all");
-            setAdded(
-              `Added ${added} ${added === 1 ? "transaction" : "transactions"} from ${layout.name || "your bank file"}.${linked ? ` Linked ${linked} bill ${linked === 1 ? "payment" : "payments"}.` : ""}`,
-            );
-          }}
-        />
-      )}
+      {bankImport}
     </div>
   );
 }

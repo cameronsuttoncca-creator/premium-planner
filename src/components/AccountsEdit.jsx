@@ -132,6 +132,141 @@ export function CheckInPanel({ budget, today, onSave, onClose }) {
   )
 }
 
+/**
+ * The check-in as a page (Meridian, on a computer): every account on one list, the net worth it
+ * would give beside it. The same values and the same save as the phone's panel above.
+ */
+export function CheckInPage({ budget, today, onSave, onClose }) {
+  const [values, setValues] = useState({})
+  const groups = checkInGroups(budget)
+  const all = groups.flatMap((g) => g.accounts)
+  const typed = (a) => a.id in values && values[a.id] !== ''
+  const done = all.filter(typed).length
+  const before = totalsOf(all)
+  const after = previewNet(budget, values)
+  const lastMonth = budget.netWorth?.history?.filter((h) => h.month !== monthLabelOf(today)).at(-1)
+  const change = after.net - before.net
+  const month = monthLabelOf(today).split(' ')[0]
+  const day = new Date(`${today}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
+  const set = (id, v) => setValues((x) => ({ ...x, [id]: v }))
+  const undo = (id) =>
+    setValues((x) => {
+      const next = { ...x }
+      delete next[id]
+      return next
+    })
+  const initials = (a) => (a.institution || a.name).trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
+  const signedWhole = (n) => `${n < 0 ? '−' : '+'}${whole(Math.abs(n))}`
+  return (
+    <div className="mc-split" data-testid="checkin">
+      <section className="mc-card is-flush" aria-labelledby="checkin-title">
+        <div className="mc-ck-head">
+          <div>
+            <h2 className="mc-h2" id="checkin-title">
+              Check in balances
+            </h2>
+            <p className="mc-sub">{day} · type what the bank shows, or press Same</p>
+          </div>
+          {done < all.length && (
+            <button type="button" className="mc-link" onClick={() => setValues((v) => ({ ...Object.fromEntries(all.filter((a) => !typed(a)).map((a) => [a.id, String(a.balance ?? 0)])), ...v }))}>
+              Mark the rest Same
+            </button>
+          )}
+        </div>
+        {groups.map((g) => (
+          <div key={g.group} role="group" aria-label={g.label}>
+            <p className="mc-label mc-ck-group">{g.label}</p>
+            {g.accounts.map((a) => {
+              const isDone = typed(a)
+              const now = isDone ? Number(values[a.id]) : null
+              const same = isDone && Number.isFinite(now) && now === (a.balance ?? 0)
+              const diff = isDone && Number.isFinite(now) ? now - (a.balance ?? 0) : null
+              return (
+                <div key={a.id} className={`mc-ck-row ${isDone ? 'is-done' : ''}`} data-testid="checkin-row">
+                  <span className="mc-av" aria-hidden="true">
+                    {initials(a)}
+                  </span>
+                  <div className="mc-li-text">
+                    <span className="mc-t">{a.name}</span>
+                    <span className="mc-s">{[a.institution, `${owedGroup(a.group) ? 'Owed' : 'Was'} ${whole(a.balance)}`].filter(Boolean).join(' · ')}</span>
+                  </div>
+                  {isDone && same && <span className="mc-chip is-pos">Same</span>}
+                  {isDone && !same && diff != null && <span className={`mc-chip ${(diff < 0) === owedGroup(a.group) ? 'is-pos' : 'is-neg'}`}>{signedWhole(diff)}</span>}
+                  {isDone ? (
+                    <button type="button" className="mc-link" onClick={() => undo(a.id)} aria-label={`Undo ${a.name}`}>
+                      Undo
+                    </button>
+                  ) : (
+                    <button type="button" className="mc-btn is-small" onClick={() => set(a.id, String(a.balance ?? 0))}>
+                      Same
+                    </button>
+                  )}
+                  {g.group === 'cash' && (
+                    <button
+                      type="button"
+                      className="mc-ck-minus"
+                      aria-pressed={(values[a.id] ?? '').startsWith('-')}
+                      aria-label={`${a.name} is overdrawn`}
+                      title="Overdrawn (below zero)"
+                      onClick={() => set(a.id, flip(values[a.id] || String(a.balance ?? 0)))}
+                    >
+                      ±
+                    </button>
+                  )}
+                  <label className="mc-ck-input">
+                    <span aria-hidden="true">$</span>
+                    <input
+                      inputMode="decimal"
+                      aria-label={`${a.name} balance`}
+                      placeholder="New amount"
+                      value={values[a.id] ?? ''}
+                      onChange={(e) => set(a.id, balanceText(e.target.value, !owedGroup(a.group)))}
+                    />
+                  </label>
+                </div>
+              )
+            })}
+          </div>
+        ))}
+      </section>
+      <aside className="mc-card is-dark mc-ck-live" aria-label="Net worth after this check-in">
+        <p className="mc-label">Net worth after this check-in</p>
+        <p className="mc-big" data-testid="checkin-net">
+          {whole(after.net)}
+        </p>
+        <p className="mc-sub">
+          {change !== 0 ? <span className={change < 0 ? 'mc-neg' : 'mc-pos'}>{signedWhole(change)}</span> : 'No change'} from this check-in · was {whole(before.net)}
+          {lastMonth ? ` · ${whole(lastMonth.netWorth)} at ${lastMonth.month.split(' ')[0]} month-end` : ''}
+        </p>
+        <span className="mc-bar" aria-hidden="true">
+          <i style={{ width: `${all.length ? (done / all.length) * 100 : 0}%` }} />
+        </span>
+        <p className="mc-sub" data-testid="checkin-progress">
+          {done} of {all.length} updated · accounts you leave stay as they are
+        </p>
+        <div className="mc-ck-two">
+          <div>
+            <span className="mc-label">You have</span>
+            <b className="mc-mid">{whole(after.own)}</b>
+          </div>
+          <div>
+            <span className="mc-label">You owe</span>
+            <b className="mc-mid">{whole(after.owe)}</b>
+          </div>
+        </div>
+        <div className="mc-ck-actions">
+          <button type="button" className="mc-btn is-primary is-wide" onClick={() => onSave(Object.fromEntries(Object.entries(values).filter(([, v]) => v !== '' && v !== '-')))}>
+            Save {month} check-in
+          </button>
+          <button type="button" className="mc-btn" onClick={onClose}>
+            Cancel
+          </button>
+        </div>
+      </aside>
+    </div>
+  )
+}
+
 // Batch 2 (item 1): a card's rewards, typed by hand on App (kind, balance, what it's worth).
 const numText = (v) => (v != null ? String(v) : '')
 const copiedNum = (txt) => {

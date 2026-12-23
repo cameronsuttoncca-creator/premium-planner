@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activityText, filledSections, firstFlight, generalLines, itineraryTitle, linesOf, newItinerary, normalizeItinerary, priceLines, scheduleDays, travelDates } from './itinerary'
+import { activitySlot, activityText, filledSections, firstFlight, generalLines, itineraryTitle, linesOf, newItinerary, normalizeItinerary, priceLines, scheduleDays, travelDates, typedMinutes } from './itinerary'
 import { normalizeTrip } from './travel'
 import { SCHEMA_VERSION, emptyData, normalizeData } from './storage'
 
@@ -113,5 +113,20 @@ describe('the trip plan is the source (Step 88)', () => {
     expect(activityText(t.excursions[1])).toBe('Walk')
     expect(firstFlight(it1)).toBe('AAA to BBB · Mar 12, 9:00 AM')
     expect(firstFlight(null)).toBe('')
+  })
+})
+
+describe('where an activity sits in its day', () => {
+  it('reads the times people type', () => {
+    expect(['9:30 AM', '12:15 am', '12 pm', '7pm', '14:05', '8:00 p.m.'].map(typedMinutes)).toEqual([570, 15, 720, 1140, 845, 1200])
+    expect(['', 'Morning', '9', '25:00', '13 pm', '9:75 AM', null].map(typedMinutes)).toEqual([null, null, null, null, null, null, null])
+  })
+  it('puts it after the times before it, and first when it has no time', () => {
+    const day = [{ time: '11:00 AM' }, { time: '' }, { time: '8:00 PM' }]
+    expect(activitySlot(day, { time: '9:00 AM' })).toBe(0)
+    expect(activitySlot(day, { time: '3:00 PM' })).toBe(1)
+    expect(activitySlot(day, { time: '8:00 PM' })).toBe(3)
+    expect(activitySlot(day, { time: '' })).toBe(0)
+    expect(activitySlot([], { time: '8:00 PM' })).toBe(0)
   })
 })

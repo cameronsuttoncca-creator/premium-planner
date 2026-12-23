@@ -25,8 +25,8 @@ const VIEWS = {
   projects: ['projects', 'plan', false],
   habits: ['habits', 'plan', false],
   notes: ['notes', 'plan', false],
-  travel: ['travel', 'life', true],
-  bucket: ['travel', 'life', true],
+  travel: ['travel', 'life', false],
+  bucket: ['travel', 'life', false],
   books: ['books', 'life', false],
   recipes: ['recipes', 'life', false],
   health: ['health', 'life', false],
@@ -69,7 +69,7 @@ describe('the sidebar (Step 196, Meridian)', () => {
     expect(labels('debt')).toEqual(['Accounts', 'Goals', 'Debt', 'Investments'])
     expect(labels('completed')).toEqual(['To do', 'Done'])
     expect(labels('dates')).toEqual(['Calendar', 'Agenda', 'Dates'])
-    expect(labels('bucket')).toEqual(['Travel', 'Someday'])
+    expect(labels('bucket')).toEqual([]) // Travel draws its own switch, with Someday on it
     expect(labels('budget')).toEqual([])
   })
 

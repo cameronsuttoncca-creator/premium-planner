@@ -1,1 +1,1718 @@
-/* Meridian page styles: life */
+/* Meridian page styles: Life A (Travel, one trip, Places, Journal, Experiences, Someday). Prefix: la- */
+
+/* ---------- Page frame ---------- */
+.view.la-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 1320px;
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.la-page h1,
+.la-page h2,
+.la-page h3,
+.la-page p,
+.la-page ul {
+  margin: 0;
+}
+
+.la-page ul {
+  padding: 0;
+  list-style: none;
+}
+
+.la-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 20px;
+}
+
+.la-head-main {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.la-crumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.la-crumb button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.la-crumb button:hover {
+  text-decoration: underline;
+}
+
+.la-head h1 {
+  margin-top: 2px;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.la-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.la-title-row .la-chip {
+  margin-top: 4px;
+}
+
+.la-head-sub {
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 13.5px;
+}
+
+.la-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.la-page .la-tabs {
+  flex: none;
+}
+
+/* ---------- Controls ---------- */
+.la-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 13.5px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+  list-style: none;
+}
+
+.la-btn::-webkit-details-marker {
+  display: none;
+}
+
+.la-btn:hover:not(:disabled) {
+  border-color: var(--text-muted);
+}
+
+.la-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.la-btn.is-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.la-btn.is-primary:hover:not(:disabled) {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+}
+
+.la-btn.is-quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent-ink);
+}
+
+.la-btn.is-quiet:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--surface-hover);
+}
+
+.la-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-ink);
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.la-link:hover {
+  text-decoration: underline;
+}
+
+.la-more {
+  margin-left: auto;
+}
+
+.la-seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--surface-2);
+}
+
+.la-seg button {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.la-seg button:hover {
+  color: var(--text);
+}
+
+.la-seg button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-card), 0 0 0 1px var(--border);
+}
+
+.la-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 2px 9px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.la-chip small {
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.85;
+}
+
+.la-chip.is-accent {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.la-chip.is-ok,
+.la-chip.is-completed {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.la-chip.is-warn {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.la-chip.is-bad {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.la-chip.is-booked {
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+
+.la-chip.is-idea,
+.la-chip.is-researching,
+.la-chip.is-planning {
+  background: var(--violet-soft);
+  color: var(--violet);
+}
+
+.la-chip.is-line {
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--text-muted);
+}
+
+button.la-chip {
+  cursor: pointer;
+}
+
+button.la-chip.is-line:hover {
+  border-color: var(--text-muted);
+  color: var(--text);
+}
+
+.la-chip.is-plain {
+  background: var(--surface);
+  color: inherit;
+}
+
+.la-label {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.la-sub {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.la-num {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.la-empty {
+  color: var(--text-muted);
+  font-size: 13.5px;
+}
+
+.la-check {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--surface);
+  cursor: pointer;
+  appearance: none;
+}
+
+.la-check:hover {
+  border-color: var(--accent);
+}
+
+.la-check:checked {
+  border-color: var(--accent);
+  background: var(--accent)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6.2l2.3 2.3 4.7-5'/%3E%3C/svg%3E")
+    center / 11px no-repeat;
+}
+
+/* ---------- Surfaces ---------- */
+.la-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.la-card.is-flush {
+  gap: 0;
+  padding: 0;
+  overflow: clip;
+}
+
+.la-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.la-card.is-flush > .la-card-head {
+  padding: 16px 20px 12px;
+}
+
+.la-card h2,
+.la-card-head h2 {
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.la-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  align-items: start;
+  gap: 20px;
+}
+
+.la-side {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.la-bar {
+  height: 6px;
+  border-radius: 99px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.la-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--accent);
+}
+
+.la-bar > i.is-over {
+  background: var(--danger);
+}
+
+.la-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.la-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 11px 20px;
+  border-top: 1px solid var(--border);
+}
+
+.la-row-main {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.la-row-title {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.la-row-title:hover {
+  color: var(--accent-ink);
+}
+
+/* ---------- Trips ---------- */
+.la-upcoming {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.la-empty-card {
+  align-items: flex-start;
+  color: var(--text-muted);
+}
+
+.la-trip-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
+  gap: 20px;
+}
+
+.la-trip-top {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 22px;
+  min-height: 150px;
+  padding: 18px 20px;
+}
+
+.la-trip-card.is-teal .la-trip-top {
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+
+.la-trip-card.is-violet .la-trip-top {
+  background: var(--violet-soft);
+  color: var(--violet);
+}
+
+.la-trip-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.la-trip-count {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.la-card .la-trip-name {
+  color: var(--text);
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.la-trip-facts {
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+.la-trip-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px;
+}
+
+.la-money-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.la-money-line b {
+  color: var(--text);
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.la-money-line em {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.la-money-line em.is-over {
+  color: var(--danger);
+}
+
+.la-trip-card.is-teal .la-bar > i:not(.is-over) {
+  background: var(--teal);
+}
+
+.la-trip-card.is-violet .la-bar > i:not(.is-over) {
+  background: var(--violet);
+}
+
+.la-trip-sugg {
+  align-self: flex-start;
+}
+
+.la-trip-foot {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-top: 4px;
+}
+
+.la-trip-next {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.la-trip-step {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.la-trip-step.is-none {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.la-past-when {
+  flex: none;
+  width: 76px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.la-past-links {
+  display: flex;
+  flex: none;
+  gap: 14px;
+}
+
+.la-past-cost {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 92px;
+  line-height: 1.25;
+}
+
+.la-past-cost b {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.la-past-cost small {
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+.la-past-row > .la-chip {
+  flex: none;
+  justify-content: center;
+  min-width: 96px;
+}
+
+.la-show-all {
+  align-self: flex-start;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+  width: 100%;
+  text-align: left;
+}
+
+.la-strip {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px 32px;
+  padding: 16px 20px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.la-strip b {
+  margin-right: 2px;
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+
+.la-strip-goals {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.la-strip .la-strip-goals b {
+  margin-left: 4px;
+  font-size: 12.5px;
+  letter-spacing: 0;
+}
+
+/* ---------- Places ---------- */
+.la-places-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+}
+
+.la-figure {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.la-figure b {
+  color: var(--text);
+  font-size: 34px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+
+.la-figure.is-small {
+  margin-bottom: 8px;
+  font-size: 12.5px;
+}
+
+.la-figure.is-small b {
+  font-size: 22px;
+  letter-spacing: -0.03em;
+}
+
+.la-region {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 6px;
+}
+
+.la-region header {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.la-card .la-region h2 {
+  color: var(--text-muted);
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.la-states {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.la-states li {
+  position: relative;
+}
+
+.la-page .la-state {
+  height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-family: var(--font);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.la-page .la-state:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.la-page .la-state.is-visited {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.la-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border: 2px solid var(--surface);
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 14px;
+  cursor: pointer;
+}
+
+.la-world {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 18px 20px;
+}
+
+.la-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.la-country {
+  position: relative;
+  padding-right: 4px;
+}
+
+.la-country .la-badge {
+  position: static;
+  border: 0;
+  background: var(--accent-ink);
+  color: var(--surface);
+  line-height: 18px;
+}
+
+.la-chip-x {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  opacity: 0.7;
+  cursor: pointer;
+}
+
+.la-chip-x:hover {
+  background: var(--surface);
+  opacity: 1;
+}
+
+.la-place-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.la-place-add input[type='text'],
+.la-place-add select {
+  flex: 1 1 130px;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 13.5px;
+}
+
+.la-place-add .field-error {
+  flex-basis: 100%;
+}
+
+.la-inline-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.la-journal-list > li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+
+.la-journal-list > li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.la-journal-list > li:last-child {
+  padding-bottom: 0;
+}
+
+.la-journal-top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.la-journal-top b {
+  font-weight: 600;
+}
+
+.la-journal-top .log-score {
+  margin-left: auto;
+}
+
+/* ---------- Someday ---------- */
+.la-someday {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  max-width: 760px;
+  margin: 4px auto 0;
+}
+
+.la-sd-group header {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.la-sd-group h2 {
+  color: var(--text-muted);
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.la-sd-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.la-sd-text {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.la-sd-title {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.la-sd-title:hover {
+  color: var(--accent-ink);
+}
+
+.la-sd-row.is-done .la-sd-title {
+  color: var(--text-faint);
+  font-weight: 400;
+  text-decoration: line-through;
+}
+
+.la-sd-tags {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.la-sd-add {
+  display: flex;
+  gap: 10px;
+}
+
+.la-sd-add input {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 14px;
+}
+
+.la-sd-add .la-btn {
+  height: 44px;
+  padding: 0 18px;
+}
+
+.la-sd-done {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-family: var(--font);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.la-sd-done:hover {
+  color: var(--text);
+}
+
+.la-sd-done-names {
+  font-weight: 400;
+}
+
+/* ---------- One trip ---------- */
+.la-menu {
+  position: relative;
+}
+
+.la-menu-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 300px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-m);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.la-menu-panel .itin-drive-status {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.la-menu-panel .itin-drive-status.is-error {
+  color: var(--danger);
+}
+
+.la-plan {
+  gap: 18px;
+}
+
+.la-plan > .la-card-head {
+  justify-content: space-between;
+}
+
+.la-sub-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.la-sub-title span {
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+
+.la-days,
+.la-costs,
+.la-notes,
+.la-paper,
+.la-acts,
+.la-spending {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.la-acts,
+.la-spending {
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.la-day {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.la-trip .la-day.itin-day {
+  margin: 0;
+}
+
+.la-trip .la-day-date {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0;
+  padding-top: 4px;
+  line-height: 1.1;
+}
+
+.la-day-date b {
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.la-day-date span {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.la-day-rows {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.la-day-act {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.la-day-time {
+  flex: none;
+  width: 78px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+.la-day-what {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.la-day-what b {
+  font-weight: 500;
+}
+
+.la-day-what small {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.la-fold-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.la-fold {
+  border-top: 1px solid var(--border);
+}
+
+.la-fold:first-child {
+  border-top: 0;
+}
+
+.la-fold-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-family: var(--font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.la-fold:first-child .la-fold-head {
+  padding-top: 0;
+}
+
+.la-fold-title {
+  flex: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.la-fold-sub {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.la-fold-mark {
+  flex: none;
+  width: 16px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  text-align: center;
+}
+
+.la-fold-head:hover .la-fold-title {
+  color: var(--accent-ink);
+}
+
+.la-fold-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 18px;
+}
+
+.la-paper-note {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.la-next {
+  gap: 10px;
+}
+
+/* The dark card: the one hero on the page */
+.la-hero {
+  gap: 10px;
+  border-color: var(--side-line);
+  background: var(--side-bg);
+  color: #fff;
+}
+
+.la-hero .la-label {
+  color: var(--side-muted);
+}
+
+.la-hero-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--side-line);
+  color: var(--side-muted);
+  font-size: 12.5px;
+}
+
+.la-hero-when b {
+  color: #fff;
+  font-size: 34px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+
+.la-hero-when b.is-words {
+  font-size: 24px;
+  letter-spacing: -0.025em;
+}
+
+.la-hero-money {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.la-hero-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  color: var(--side-muted);
+  font-size: 12.5px;
+}
+
+.la-hero-line b {
+  color: #fff;
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+
+.la-hero-line em {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-style: normal;
+}
+
+.la-hero-line em.is-over {
+  color: #ff9a93;
+}
+
+.la-stack {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  border-radius: 99px;
+  background: var(--side-line);
+  overflow: hidden;
+}
+
+.la-stack i {
+  display: block;
+  height: 100%;
+}
+
+.la-hero .is-s0 {
+  background: var(--side-accent);
+}
+
+.la-hero .is-s1 {
+  background: #7fe0bf;
+}
+
+.la-hero .is-s2 {
+  background: #c5b2ff;
+}
+
+.la-hero .is-s3 {
+  background: #8fd9e4;
+}
+
+.la-hero .is-s4 {
+  background: var(--side-muted);
+}
+
+.la-hero-costs li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid var(--side-line);
+  font-size: 14px;
+}
+
+.la-hero-costs li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.la-hero-costs i {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+}
+
+.la-hero-costs span {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.la-hero-costs b {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.la-hero-link {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--side-accent);
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.la-hero-link:hover {
+  text-decoration: underline;
+}
+
+/* ---------- The plan's own fields, quietened ---------- */
+/* Day by day reads like a schedule: the boxes only show when you point at or type in them. */
+.la-days .la-day .itin-line {
+  margin: 0;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.la-days .la-day .itin-line input[type='text'],
+.la-days .la-day .itin-line .itin-grow {
+  min-height: 34px;
+  padding: 6px 8px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.la-days .la-day .itin-line input[aria-label='Time'] {
+  width: 86px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+.la-days .la-day .itin-line input[type='text']:hover,
+.la-days .la-day .itin-line .itin-grow:hover {
+  border-color: var(--border-strong);
+}
+
+.la-days .la-day .itin-line input[type='text']:focus,
+.la-days .la-day .itin-line .itin-grow:focus {
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+.la-days .la-day .itin-booked:not(.is-on),
+.la-days .la-day .itin-remove {
+  opacity: 0;
+}
+
+.la-days .la-day .itin-line:hover .itin-booked,
+.la-days .la-day .itin-line:hover .itin-remove,
+.la-days .la-day .itin-line:focus-within .itin-booked,
+.la-days .la-day .itin-line:focus-within .itin-remove {
+  opacity: 1;
+}
+
+.la-days .la-day .itin-add {
+  align-self: flex-start;
+  margin-top: 8px;
+}
+
+.la-day-act {
+  gap: 8px;
+  min-height: 34px;
+  padding-left: 9px;
+}
+
+.la-day-act .la-day-time {
+  width: 77px;
+}
+
+.la-day-act .la-day-what {
+  padding-left: 19px;
+}
+
+.la-day-rows .itin-add {
+  order: 999;
+}
+
+/* An activity is one line until it is opened. */
+.la-act-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.la-act-row:hover b,
+.la-act-row:hover .la-act-edit {
+  text-decoration: underline;
+}
+
+.la-act-edit {
+  color: var(--accent-ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.la-acts .la-act-done {
+  justify-self: end;
+}
+
+/* Boxes on a white card are white, and a row of them lines up whatever its type. */
+.la-trip .la-card :is(input[type='text'], input[type='date'], textarea) {
+  background: var(--surface);
+}
+
+.la-trip .la-card input[type='date'] {
+  height: 42px;
+}
+
+.la-days > .la-day:has(+ .la-acts) {
+  padding-bottom: 4px;
+  border-bottom: 0;
+}
+
+.la-next .field-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.la-spending .trip-spending {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* ---------- Journal and Experiences in the Meridian look ---------- */
+.la-travel .dash-card,
+.la-travel .log-back {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.la-travel .log-year {
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.la-travel .log-trip-title h3 {
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.la-travel .log-figures {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.la-travel .log-figures span {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.la-travel .log-figures b {
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+
+.la-travel .log-figures small {
+  color: var(--text-muted);
+}
+
+.la-travel .log-back h2,
+.la-travel .log-logged h2 {
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.la-travel .log-empty {
+  padding: 20px;
+}
+
+.la-places .log-logged {
+  padding: 20px;
+}
+
+/* The Travel page's own card rule in index.css is as strong as the ones above, so these name the view too. */
+.la-travel.travel-view.is-wide .dash-card,
+.la-travel .log-side > * {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: none;
+}
+
+.la-travel .log-side {
+  gap: 20px;
+}
+
+.la-travel .log-trip {
+  padding: 16px 20px;
+}
+
+.la-travel .log-back {
+  padding: 18px 20px 8px;
+}
+
+.la-travel .log-back h2 {
+  margin-bottom: 8px;
+}
+
+.la-travel .log-back li:last-child,
+.la-travel .log-stops:last-child li:last-child {
+  border-bottom: 0;
+}
+
+.la-travel .log-score.is-mid {
+  background: var(--warning-soft);
+}
+
+.la-travel .log-trip-head {
+  column-gap: 10px;
+}
+
+.la-travel .log-trip-head > .log-score {
+  grid-column: 4;
+  justify-self: end;
+}
+
+.la-travel .log-star:not(.is-on) {
+  color: var(--text-faint);
+}
+
+.la-travel :is(.log-tag, .log-kind) {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.la-travel button.log-tag:hover {
+  color: var(--accent-ink);
+}
+
+/* On the page ground a soft chip needs an edge to be seen. */
+.la-sd-tags .la-chip:not(.is-accent, .is-warn, .is-ok, .is-bad) {
+  border: 1px solid var(--border-strong);
+  background: transparent;
+}
+
+/* The two cards in a row line up their buttons. */
+.la-trip-foot {
+  margin-top: auto;
+}
+
+.la-trip-body {
+  flex: 1;
+}
+
+/* The printed page keeps its own spacing and bullets, the same as the copy that is printed. */
+.la-paper .itin-paper .itin-paper-sub {
+  margin: 2px 0 16px;
+}
+
+.la-paper .itin-paper h2 {
+  margin: 18px 0 6px;
+}
+
+.la-paper .itin-paper h3 {
+  margin: 10px 0 2px;
+}
+
+.la-paper .itin-paper ul {
+  padding-left: 20px;
+  list-style: disc;
+}
+
+/* ---------- Narrower computer screens ---------- */
+@media (max-width: 1180px) {
+  .la-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .la-trip .la-side {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    align-items: start;
+    order: -1;
+  }
+
+  .la-places .la-side {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+    align-items: start;
+  }
+}
+
+@media (max-width: 900px) {
+  .la-trip .la-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .la-past-links {
+    flex-direction: column;
+    gap: 2px;
+    align-items: flex-end;
+  }
+
+  .la-past-when {
+    width: 64px;
+  }
+}
+
+/* Chips in a narrow column wrap inside it */
+.la-chips > li,
+.la-chips > .la-chip {
+  max-width: 100%;
+}
+
+.la-chips .la-chip {
+  flex-wrap: wrap;
+  white-space: normal;
+}

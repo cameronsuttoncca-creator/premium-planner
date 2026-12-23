@@ -3,13 +3,15 @@
 // These are the figures behind the Wealth and Savings rooms and the strip; the Planner and Life
 // rooms reuse the helpers the old Home already had (lifeDash.js).
 
-import { addDays } from './dates'
+import { addDays, daysBetween, fromDateKey } from './dates'
 import { budgetMonth } from './budget'
 import { billsBetween } from './bills'
 import { netWorthChange, goalProgress } from './dashMoney'
 import { nextPayday } from './paychecks'
 import { datesByDay } from './importantDates'
-import { isOpen } from './tasks'
+import { getTodayGroups, isOpen } from './tasks'
+import { formatTime } from './time'
+import { formatMoney } from './money'
 import { nextTrip } from './travel'
 
 /**
@@ -57,7 +59,7 @@ export function nextSevenDays({ tasks = [], bills = [], dates = [], paychecks = 
     at(t.dueDate).items.push({ kind: 'task', id: t.id, title: t.title, task: t, time: t.time ?? null })
   }
   for (const b of billsBetween(bills, today, end, today, { includeOverdue: false })) {
-    at(b.date)?.items.push({ kind: 'bill', id: b.id, title: b.bill.name, amount: b.amount ?? null })
+    at(b.date)?.items.push({ kind: 'bill', id: b.id, title: b.bill.name, amount: b.amount ?? null, billId: b.bill.id, autopay: Boolean(b.bill.autopay) })
   }
   for (const [key, month] of Object.entries(paychecks?.months ?? {})) {
     if (key < today.slice(0, 7) || key > end.slice(0, 7)) continue
@@ -70,12 +72,101 @@ export function nextSevenDays({ tasks = [], bills = [], dates = [], paychecks = 
     for (const d of list) {
       if (seen.has(d.id)) continue // a date that lasts several days shows on its first day here
       seen.add(d.id)
-      at(key)?.items.push({ kind: 'date', id: `${d.id}@${key}`, title: d.title })
+      at(key)?.items.push({ kind: 'date', id: `${d.id}@${key}`, title: d.title, dateId: d.id, category: d.category ?? null })
     }
   }
   const trip = travel ? nextTrip(travel.trips, today) : null
-  if (trip?.startDate && trip.startDate >= today && trip.startDate <= end) at(trip.startDate).items.push({ kind: 'trip', id: trip.id, title: trip.name })
+  if (trip?.startDate && trip.startDate >= today && trip.startDate <= end) at(trip.startDate).items.push({ kind: 'trip', id: trip.id, title: trip.name, place: trip.destination ?? null })
   const order = { date: 0, trip: 1, payday: 2, bill: 3, task: 4 }
   for (const d of days) d.items.sort((a, b) => order[a.kind] - order[b.kind] || (a.time ?? '99').localeCompare(b.time ?? '99'))
   return days
+}
+
+/* ---------- Meridian Home ("The brief") ---------- */
+
+const daysInMonth = (month) => {
+  const [y, m] = month.split('-').map(Number)
+  return new Date(y, m, 0).getDate()
+}
+const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+const short = (text, max = 44) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text)
+
+/**
+ * The three figures beside Home's list. Each part is null when there is nothing to show it from.
+ * left: { remaining, planned, pct (share of the plan still unspent, 0-100), daysLeft, perDay }
+ */
+export function homeFigures({ budget = null, paychecks = null }, today) {
+  const w = wealthRoom({ budget, bills: [], paychecks }, today, { billCount: 0 })
+  const month = today.slice(0, 7)
+  const m = budget ? budgetMonth(budget, month) : null
+  const daysLeft = daysInMonth(month) - Number(today.slice(8, 10)) + 1
+  const left =
+    m && m.planned > 0
+      ? {
+          remaining: m.remaining,
+          planned: m.planned,
+          pct: Math.max(0, Math.min(100, Math.round((m.remaining / m.planned) * 100))),
+          daysLeft,
+          perDay: m.remaining > 0 ? Math.floor((m.remaining / daysLeft) * 100) / 100 : 0,
+        }
+      : null
+  return { left, netWorth: w.netWorth, change: w.change, payday: w.payday }
+}
+
+/** Today's open tasks (not the overdue ones), the ones done today, and the next one with a time still to come. */
+export function homeToday(tasks, today, clock = '00:00') {
+  const { overdue, dueToday, doneToday } = getTodayGroups(tasks, today)
+  const timed = dueToday.filter((t) => t.time).sort((a, b) => a.time.localeCompare(b.time))
+  return { overdue, open: dueToday, done: doneToday, nextTimed: timed.find((t) => t.time >= clock) ?? null }
+}
+
+/**
+ * Home's one-sentence summary, as parts so the page can colour them:
+ * [{ id, text, tone: 'bad' | 'plain' | 'quiet' }], in reading order.
+ */
+export function homeBrief({ needs = 0, left = null, tasks, nextTimed = null, routinesLeft = 0, payday = null }, today) {
+  const parts = []
+  if (needs > 0) parts.push({ id: 'needs', text: `${count(needs, 'thing')} ${needs === 1 ? 'needs' : 'need'} you.`, tone: 'bad' })
+  if (left) {
+    const month = fromDateKey(today).toLocaleDateString(undefined, { month: 'long' })
+    const whole = formatMoney(Math.abs(left.remaining), { whole: true })
+    parts.push({ id: 'left', text: left.remaining < 0 ? `${whole} over plan for ${month}.` : `${whole} left for ${month}.`, tone: 'plain' })
+  }
+  const { left: open, overdue, total } = tasks
+  let line
+  if (total === 0) line = 'No tasks due today.'
+  else if (open === 0) line = 'Every task for today is done.'
+  else {
+    line = `${count(open, 'task')} to go${overdue ? `, ${overdue} overdue` : ''}`
+    line += nextTimed ? `; next is ${short(nextTimed.title)} at ${formatTime(nextTimed.time)}.` : '.'
+  }
+  parts.push({ id: 'tasks', text: line, tone: left || needs > 0 ? 'quiet' : 'plain' })
+  if (routinesLeft) parts.push({ id: 'routines', text: `${count(routinesLeft, 'routine')} to finish.`, tone: 'quiet' })
+  if (payday && payday.days <= 7) {
+    const when = payday.days === 0 ? 'today' : payday.days === 1 ? 'tomorrow' : `on ${fromDateKey(payday.date).toLocaleDateString(undefined, { weekday: 'long' })}`
+    parts.push({ id: 'payday', text: `Payday is ${when}.`, tone: 'quiet' })
+  }
+  return parts
+}
+
+/**
+ * Home's "Coming up": bills, paydays, dates and a trip start over the next 7 days (tasks stay in
+ * Today and the week strip), then the next trip when it starts within `tripDays`. Anything the
+ * Needs you list already speaks for (`cover`, from needsCover) is left out, so nothing shows twice.
+ * [{ kind, id, title, date, days, amount?, autopay?, place? }], soonest first.
+ */
+export function homeComing({ bills = [], dates = [], paychecks = null, travel = null }, today, { cover = null, tripDays = 30 } = {}) {
+  const rows = []
+  for (const d of nextSevenDays({ bills, dates, paychecks, travel }, today)) {
+    for (const item of d.items) {
+      if (item.kind === 'bill' && cover?.bills.has(`${item.id}@${d.key}`)) continue
+      if (item.kind === 'date' && cover?.dates.has(item.dateId)) continue
+      rows.push({ ...item, date: d.key, days: daysBetween(today, d.key) })
+    }
+  }
+  const trip = travel ? nextTrip(travel.trips, today) : null
+  if (trip?.startDate && trip.startDate > addDays(today, 6) && daysBetween(today, trip.startDate) <= tripDays) {
+    rows.push({ kind: 'trip', id: trip.id, title: trip.name, place: trip.destination ?? null, date: trip.startDate, days: daysBetween(today, trip.startDate) })
+  }
+  return rows
 }

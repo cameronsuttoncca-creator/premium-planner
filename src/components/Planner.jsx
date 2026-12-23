@@ -1,5 +1,5 @@
-// The Planner page: a Week view (7 columns), an Hours view (time grid, in
-// HoursGrid.jsx) and a Month view (calendar grid).
+// The Calendar page: a Week view (time grid, in HoursGrid.jsx), a Month view (calendar grid
+// with the chosen day beside it), a Day view (one day's hours and its list) and a List view (7 columns).
 // Tasks can be dragged to another day in every view. Repeating tasks also show
 // faint "preview" copies on the days they will come back.
 
@@ -140,16 +140,24 @@ function PreviewCard({ preview, chip = false, chipColor }) {
   )
 }
 
+// Meridian: a computer opens on the week's time grid. "List" is the seven columns of cards
+// (every task of the week, timed or not, dragged from day to day). A phone keeps Week and Month.
 const MODES = [
-  { id: 'hours', label: 'Hours' },
+  { id: 'hours', label: 'Week' },
+  { id: 'month', label: 'Month' },
+  { id: 'day', label: 'Day' },
+  { id: 'week', label: 'List' },
+]
+const PHONE_MODES = [
   { id: 'week', label: 'Week' },
   { id: 'month', label: 'Month' },
 ]
 
 const SUBTITLES = {
   week: 'Drag a task to another day to move it. Faint cards are repeats coming up.',
-  hours: 'Drag a block to move it; drag its bottom edge to change how long it takes. Click an empty slot to add a task.',
-  month: 'Click a day to see it on the right. Drag a task to another day to move it. Task colours show their category.',
+  hours: 'Click an empty slot to add a task. Drag a block to move it; drag its bottom edge to change how long it takes.',
+  day: 'Click an empty slot to add a task. Drag a block to move it; drag its bottom edge to change how long it takes.',
+  month: 'Click a day to see it on the right. Drag a task to another day to move it. The dot on a task is its category.',
 }
 
 const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`
@@ -185,7 +193,7 @@ export function DateMarker({ item, onOpen, chip = false }) {
 }
 
 /** Month view: the chosen day, in a wide panel under the calendar (Step 76). */
-function DayPanel({ dayKey, day, today, narrow, dateItems, markers, noteItems, noteMarkers, onAdd, itemProps }) {
+function DayPanel({ dayKey, day, today, narrow, dateItems, markers, noteItems, noteMarkers, onAdd, itemProps, timedInGrid = false }) {
   const planned = dayPlanned(day)
   const done = day.tasks.filter((t) => t.completed).length
   const timed = day.tasks.filter((t) => t.time).sort((a, b) => a.time.localeCompare(b.time))
@@ -232,9 +240,11 @@ function DayPanel({ dayKey, day, today, narrow, dateItems, markers, noteItems, n
           </div>
         ) : (
           <>
-            <div className="day-panel-part" data-testid="day-panel-timed">
-              <TaskSection title="With a time" tasks={timed} today={today} showDate={showDate} emptyText="Nothing at a set time." {...itemProps} />
-            </div>
+            {!timedInGrid && (
+              <div className="day-panel-part" data-testid="day-panel-timed">
+                <TaskSection title="With a time" tasks={timed} today={today} showDate={showDate} emptyText="Nothing at a set time." {...itemProps} />
+              </div>
+            )}
             <div className="day-panel-part" data-testid="day-panel-anytime">
               <TaskSection title="Any time" tasks={anyTime} today={today} showDate={showDate} emptyText="Nothing without a time." {...itemProps} />
             </div>
@@ -321,18 +331,17 @@ function PhoneWeek({ week, days, today, selected, onSelect, dateMap, noteMap, ma
 
 export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpenNote, projects, now, initialDate, onAdd, onMove, onReschedule, toolbar, ...itemProps }) {
   const today = todayKey(now)
-  // A computer opens on Month, a phone on Week; a day from the Dashboard always opens its week.
-  const [mode, setMode] = useState(() =>
-    initialDate || window.matchMedia?.('(max-width: 760px)').matches ? 'week' : 'month',
-  )
+  // A computer opens on the week's time grid, a phone on its week of chips; a day opened from
+  // another page (Home, Agenda, a note) opens as that day on a computer, as its week on a phone.
+  const [mode, setMode] = useState(() => (window.matchMedia?.('(max-width: 760px)').matches ? 'week' : initialDate ? 'day' : 'hours'))
   const [anchor, setAnchor] = useState(initialDate ?? today)
   const [filter, setFilter] = useState('all')
   const [selected, setSelected] = useState(null)
   const [dragId, setDragId] = useState(null)
   const [dropKey, setDropKey] = useState(null)
   const narrow = useNarrowScreen()
-  // Phones (Step 94, PN1): no Hours view; the week is a strip of 7 days with the chosen day under it.
-  const oneDay = false
+  // Phones (Step 94, PN1): no time grid; the week is a strip of 7 days with the chosen day under it.
+  const oneDay = !narrow && mode === 'day'
   const isMonth = mode === 'month'
   const phoneWeek = narrow && !isMonth
 
@@ -393,10 +402,10 @@ export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpen
 
   const summary = periodSummary(days, shownKeys, today)
   const monthLabel = fmt(`${month}-01`, month.slice(0, 4) === today.slice(0, 4) ? { month: 'long' } : { month: 'long', year: 'numeric' })
-  const periodLabel = isMonth ? monthLabel : `Week of ${fmt(week[0], { month: 'short', day: 'numeric' })}`
+  const periodLabel = isMonth ? monthLabel : oneDay ? fmt(anchor, { weekday: 'long' }) : `Week of ${fmt(week[0], { month: 'short', day: 'numeric' })}`
 
   return (
-    <div className={`view is-wide ${narrow ? '' : 'pn-desk'}`}>
+    <div className={`view is-wide ${narrow ? '' : `pn-desk pa-page pa-cal is-${mode}`}`}>
       {narrow ? (
         <>
           <header className="view-header">
@@ -411,8 +420,8 @@ export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpen
           </header>
           <div className="planner-toolbar">
         <div className="view-switch" role="group" aria-label="Planner view">
-          {MODES.filter((m) => !narrow || m.id !== 'hours').map((m) => (
-            <button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => setMode(m.id)}>
+          {PHONE_MODES.map((m) => (
+            <button key={m.id} type="button" aria-pressed={(isMonth ? 'month' : 'week') === m.id} onClick={() => setMode(m.id)}>
               {m.label}
             </button>
           ))}
@@ -440,11 +449,48 @@ export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpen
           </div>
         </>
       ) : (
-        // Step 171 (PN1): the shared page header; the counts are the headline.
-        <header className="nw-head pn-head">
-          <div>
-            <p className="nw-eyebrow">Planner · {MODES.find((m) => m.id === mode)?.label}</p>
-            <h1 data-testid="planner-summary">
+        // Meridian: the period is the title, its counts are the sentence under it; the view switch
+        // and the arrows sit beside the title, the filters on their own quiet line.
+        <>
+          <header className="pa-head pa-cal-head">
+            <div className="pa-head-text">
+              <p className="pa-crumb">Plan</p>
+              <h1 data-testid="planner-title">{isMonth ? fmt(`${month}-01`, { month: 'long', year: 'numeric' }) : oneDay ? longDay(anchor) : weekTitle(week)}</h1>
+            </div>
+            <div className="view-switch pa-seg" role="group" aria-label="Planner view">
+              {MODES.map((m) => (
+                <button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => setMode(m.id)}>
+                  {m.label}
+                </button>
+              ))}
+            </div>
+            <div className="pa-tools">
+              <div className="planner-nav pa-stepper">
+                <button type="button" className="icon-button" onClick={() => step(-1)} aria-label={`Previous ${unit}`}>
+                  <ArrowIcon dir="left" size={16} />
+                </button>
+                <button
+                  type="button"
+                  className="button button-ghost button-small"
+                  onClick={() => {
+                    setAnchor(today)
+                    setSelected(null)
+                  }}
+                  disabled={isThisPeriod}
+                >
+                  {thisLabel}
+                </button>
+                <button type="button" className="icon-button" onClick={() => step(1)} aria-label={`Next ${unit}`}>
+                  <ArrowIcon size={16} />
+                </button>
+              </div>
+              <button type="button" className="button button-primary" onClick={() => onAdd(addDefault)}>
+                <PlusIcon size={16} /> Add task
+              </button>
+            </div>
+          </header>
+          <div className="pa-cal-bar">
+            <p className="pa-sentence" data-testid="planner-summary">
               <span className="planner-summary-label">{periodLabel}</span>:{' '}
               <span data-testid="summary-tasks">{plural(summary.tasks, 'task')}</span>
               {summary.tasks > 0 && (
@@ -452,61 +498,47 @@ export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpen
                   , <span data-testid="summary-done">{summary.done} done</span>
                 </>
               )}
-            </h1>
-            <span className="nw-updated pn-sub">
               {summary.overdue > 0 && (
-                <span className="tone-danger" data-testid="summary-overdue">
-                  {summary.overdue} overdue
-                </span>
+                <>
+                  {' · '}
+                  <span className="pa-late" data-testid="summary-overdue">
+                    {summary.overdue} overdue
+                  </span>
+                </>
               )}
-              {summary.planned > 0 && <span data-testid="summary-planned">{formatDuration(summary.planned)} planned</span>}
-              {summary.repeats > 0 && <span data-testid="summary-repeats">{plural(summary.repeats, 'repeat')} coming up</span>}
-              <span className="planner-hint">{SUBTITLES[mode]}</span>
-            </span>
+              {summary.planned > 0 && (
+                <>
+                  {' · '}
+                  <span data-testid="summary-planned">{formatDuration(summary.planned)} planned</span>
+                </>
+              )}
+              {summary.repeats > 0 && (
+                <>
+                  {' · '}
+                  <span data-testid="summary-repeats">{plural(summary.repeats, 'repeat')} coming up</span>
+                </>
+              )}
+            </p>
+            <div className="pa-cal-filters">
+              <span className="pa-legend" aria-label="What the colours mean">
+                <span className="pa-key is-task">Tasks</span>
+                <span className="pa-key is-date">Dates</span>
+                <span className="pa-key is-repeat">Repeats coming up</span>
+              </span>
+              {toolbar}
+              <select className="planner-filter" value={shownFilter} onChange={(e) => setFilter(e.target.value)} aria-label="Show project">
+                <option value="all">All projects</option>
+                {[...active, ...done].map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                    {p.completed ? ' (completed)' : ''}
+                  </option>
+                ))}
+                <option value="none">No project</option>
+              </select>
+            </div>
           </div>
-          <div className="nw-head-right pn-tools">
-        <div className="view-switch" role="group" aria-label="Planner view">
-          {MODES.filter((m) => !narrow || m.id !== 'hours').map((m) => (
-            <button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => setMode(m.id)}>
-              {m.label}
-            </button>
-          ))}
-        </div>
-        <div className="planner-nav">
-          <button type="button" className="icon-button" onClick={() => step(-1)} aria-label={`Previous ${unit}`}>
-            <ArrowIcon dir="left" size={18} />
-          </button>
-          <button
-            type="button"
-            className="button button-ghost button-small"
-            onClick={() => {
-              setAnchor(today)
-              setSelected(null)
-            }}
-            disabled={isThisPeriod}
-          >
-            {thisLabel}
-          </button>
-          <button type="button" className="icon-button" onClick={() => step(1)} aria-label={`Next ${unit}`}>
-            <ArrowIcon size={18} />
-          </button>
-        </div>
-            {toolbar}
-        <select className="planner-filter" value={shownFilter} onChange={(e) => setFilter(e.target.value)} aria-label="Show project">
-          <option value="all">All projects</option>
-          {[...active, ...done].map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-              {p.completed ? ' (completed)' : ''}
-            </option>
-          ))}
-          <option value="none">No project</option>
-        </select>
-            <button type="button" className="button button-primary" onClick={() => onAdd(addDefault)}>
-              <PlusIcon size={16} /> Add task
-            </button>
-          </div>
-        </header>
+        </>
       )}
 
       {phoneWeek ? (
@@ -523,9 +555,63 @@ export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpen
           cardProps={cardProps}
           onAdd={onAdd}
         />
+      ) : oneDay ? (
+        <div className="pa-day">
+          <div className="pa-daystrip" role="group" aria-label="Choose a day" data-testid="day-strip">
+            {week.map((key) => {
+              const open = days[key].tasks.filter((t) => isOpen(t)).length
+              const marked = dateMap[key]?.length ?? 0
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  className={`pa-daychip ${key === today ? 'is-today' : ''}`}
+                  aria-pressed={key === anchor}
+                  onClick={() => setAnchor(key)}
+                  data-day={key}
+                  aria-label={`${longDay(key)}${open ? `, ${plural(open, 'open task')}` : ''}${marked ? `, ${plural(marked, 'important date')}` : ''}`}
+                >
+                  <span className="pa-daychip-wd">{fmt(key, { weekday: 'short' })}</span>
+                  <b>{Number(key.slice(8))}</b>
+                  <span className="pa-daychip-dots" aria-hidden="true">
+                    {Array.from({ length: Math.min(open, 3) }, (_, i) => (
+                      <i key={i} />
+                    ))}
+                    {marked > 0 && <i className="is-date" />}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+          <div className="pa-day-grid">
+            <HoursGrid
+              dayKeys={[anchor]}
+              days={days}
+              today={today}
+              now={now}
+              onToggle={itemProps.onToggle}
+              onEdit={itemProps.onEdit}
+              onAdd={onAdd}
+              onReschedule={onReschedule}
+            />
+            <DayPanel
+              dayKey={anchor}
+              day={days[anchor]}
+              today={today}
+              narrow={false}
+              dateItems={dateMap[anchor]}
+              markers={markers(anchor)}
+              noteItems={noteMap[anchor]}
+              noteMarkers={noteMarkers(anchor)}
+              onAdd={onAdd}
+              itemProps={itemProps}
+              timedInGrid
+            />
+          </div>
+        </div>
       ) : mode === 'hours' ? (
         <HoursGrid
-          dayKeys={oneDay ? [anchor] : week}
+          dayKeys={week}
           days={days}
           markers={(key) => markers(key, true)}
           today={today}
@@ -697,6 +783,7 @@ export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpen
           />
         </div>
       )}
+      {!narrow && <p className="pa-hint planner-hint">{SUBTITLES[mode]}</p>}
     </div>
   )
 }
