@@ -22,7 +22,13 @@ Button names in Google Cloud and Cloudflare change now and then, so look for the
    `https://cameronsuttoncca-creator.github.io/premium-planner/`
 
 4. Under **Client secrets**, add a new secret and copy it. Google may show it only once.
-5. Go to **Audience** (or **OAuth consent screen**) and press **Publish app**, so it says **In production**.
+5. Go to **Branding** and fill in what's missing. Google keeps **Publish app** grey until this is done:
+   - App name `Premium Planner`, your email as the support email, and your email under developer contact
+   - Home page: `https://cameronsuttoncca-creator.github.io/premium-planner/`
+   - Privacy policy: `https://cameronsuttoncca-creator.github.io/premium-planner/privacy.html`
+   - Authorized domain: `cameronsuttoncca-creator.github.io`
+   - Leave the logo and terms of service empty
+6. Go to **Audience** (or **OAuth consent screen**) and press **Publish app**, so it says **In production**.
    If it stays in Testing, Google ends every sign-in after 7 days. You don't need to send the app for verification.
 
 ## Part 3: back in Cloudflare

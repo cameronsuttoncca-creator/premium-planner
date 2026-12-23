@@ -6918,6 +6918,12 @@ await step('Home-screen shortcuts (Step 185): each one opens its form, Back clos
 
 await step('Install: after the first visit, the app opens with no internet and its pages work', async () => {
   await appPage.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 15000 })
+  // Step 191: the privacy page is its own page, also when the app is installed.
+  const privacy = await appPage.context().newPage()
+  await privacy.goto(`${URL}privacy.html`)
+  await privacy.getByRole('heading', { name: 'Privacy', exact: true }).waitFor()
+  await privacy.screenshot({ path: `${OUT}/191-privacy.png` })
+  await privacy.close()
   await appContext.setOffline(true)
   await appPage.reload()
   await appPage.getByRole('heading', { name: /Good (morning|afternoon|evening)/ }).waitFor()
