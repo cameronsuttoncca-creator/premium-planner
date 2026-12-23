@@ -1,0 +1,403 @@
+/* Step 201: the computer's sidebar and the row of tabs at the top of a page (nav.js, SideNav.jsx),
+   in the app's own navy and gold. Loaded after index.css. */
+:root {
+  --side-bg: #08101e;
+  --side-raised: #141f36;
+  --side-line: #26365a;
+  --side-text: #c3cbdb;
+  --side-muted: #8f9bb5;
+  --side-on: rgba(212, 176, 106, 0.14);
+  --side-accent: #d4b06a;
+  --side-ink: #ece7da;
+}
+
+:root[data-look='wealth'] {
+  --side-bg: #14213d;
+  --side-raised: #1d2c4d;
+  --side-line: #2a3b60;
+  --side-text: #ccd3e0;
+  --side-muted: #a3aec3;
+  --side-on: rgba(201, 166, 107, 0.16);
+  --side-accent: #c9a66b;
+  --side-ink: #f3ecdc;
+}
+
+/* ---------- The computer's shell ---------- */
+.sidenav {
+  display: none;
+}
+
+@media (min-width: 761px) {
+  .app {
+    grid-template-columns: 232px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .sidenav {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 0;
+    padding: 16px 12px 12px;
+    background: var(--side-bg);
+    color: var(--side-text);
+    color-scheme: dark;
+    /* inside the sidebar the page's names mean the sidebar's colours */
+    --surface: var(--side-raised);
+    --surface-2: var(--side-raised);
+    --surface-hover: var(--side-raised);
+    --border: var(--side-line);
+    --border-strong: var(--side-line);
+    --text: var(--side-ink);
+    --text-muted: var(--side-text);
+    --text-faint: var(--side-muted);
+    --accent-soft: var(--side-on);
+  }
+
+  .sidenav-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 2px 8px;
+    border: 0;
+    background: none;
+    color: var(--side-ink);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .sidenav-mark {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 30px;
+    height: 30px;
+    border: 1px solid var(--side-accent);
+    border-radius: 50%;
+    color: var(--side-accent);
+    font-family: var(--font-serif);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .sidenav .brand-name {
+    font-family: var(--font-serif);
+    font-size: 19px;
+    font-weight: 500;
+    color: var(--side-ink);
+    white-space: nowrap;
+  }
+
+  .sidenav-tools {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .sidenav .search-box {
+    flex: none;
+    min-width: 0;
+    width: auto;
+    height: 34px;
+    margin: 0;
+    padding: 0 10px;
+    border: 1px solid var(--side-line);
+    border-radius: var(--radius-sm);
+    background: var(--side-raised);
+    color: var(--side-muted);
+  }
+
+  .sidenav .search-box input {
+    min-width: 0;
+    color: var(--side-ink);
+    font-size: 13px;
+  }
+
+  .sidenav .search-box input::placeholder {
+    color: var(--side-muted);
+  }
+
+  .sidenav .search-box:focus-within {
+    border-color: var(--side-accent);
+  }
+
+  .sidenav .search-key {
+    border-color: var(--side-line);
+    background: none;
+    color: var(--side-muted);
+    font-family: var(--font);
+  }
+
+  .sidenav .nav-new {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex: none;
+    height: 34px;
+    margin: 0;
+    padding: 0 11px;
+    border: 1px solid var(--side-accent);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--side-ink);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .sidenav .brand-accent {
+    color: var(--side-accent);
+  }
+
+  .sidenav .nav-new:hover,
+  .sidenav .nav-new.is-open {
+    background: var(--side-on);
+  }
+
+  .sidenav-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    margin: 0 -4px;
+    padding: 2px 4px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--side-line) transparent;
+  }
+
+  .sidenav .nav-group {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .sidenav .nav-heading {
+    margin: 0;
+    padding: 0 10px 6px;
+    color: var(--side-muted);
+    font-family: var(--font);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }
+
+  .sidenav .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    height: 32px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--side-text);
+    font-size: 13.5px;
+    font-weight: 450;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .sidenav .nav-item > svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    opacity: 0.85;
+    color: inherit;
+  }
+
+  .sidenav .nav-item:hover {
+    background: var(--side-raised);
+    color: var(--side-ink);
+  }
+
+  .sidenav .nav-item.is-active {
+    background: var(--side-on);
+    color: var(--side-ink);
+    font-weight: 550;
+    box-shadow: inset 2px 0 0 var(--side-accent);
+  }
+
+  .sidenav .nav-item.is-active > svg {
+    color: var(--side-accent);
+    opacity: 1;
+  }
+
+  .sidenav .nav-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sidenav .nav-count {
+    margin-left: auto;
+    min-width: 0;
+    padding: 0;
+    background: none;
+    color: var(--side-muted);
+    font-family: var(--font);
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  .sidenav .nav-projects {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    margin: 2px 0 2px 17px;
+    padding: 0 0 0 8px;
+    border: 0;
+    border-left: 1px solid var(--side-line);
+  }
+
+  .sidenav .nav-projects .nav-item {
+    height: 28px;
+    font-size: 13px;
+  }
+
+  .sidenav .nav-add,
+  .sidenav .nav-toggle {
+    color: var(--side-muted);
+    font-size: 12.5px;
+  }
+
+  .sidenav-foot {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding-top: 10px;
+    border-top: 1px solid var(--side-line);
+  }
+
+  .sidenav-sync .sync-status {
+    padding: 6px 10px;
+    color: var(--side-muted);
+    font-size: 12px;
+  }
+
+  .sidenav-sync .sync-text {
+    color: var(--side-muted);
+  }
+
+  /* The page */
+  .main {
+    padding: 28px 32px 56px;
+  }
+
+  .desk-bar {
+    position: static;
+    margin: -8px 0 20px;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .desk-bar.is-empty {
+    display: none;
+  }
+
+  .main.is-dashboard > .desk-bar:not(.is-empty) {
+    margin: -8px 0 20px;
+  }
+
+  .section-tabs {
+    display: flex;
+    gap: 22px;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .section-tab {
+    position: relative;
+    flex: none;
+    padding: 0 0 11px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--text-muted);
+    font-family: var(--font);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .section-tab:hover {
+    background: none;
+    color: var(--text);
+  }
+
+  .section-tab.is-active {
+    background: none;
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: inset 0 -2px 0 var(--gold);
+  }
+}
+
+/* A narrower computer screen: a slimmer sidebar */
+@media (min-width: 761px) and (max-width: 1099px) {
+  .app {
+    grid-template-columns: 204px minmax(0, 1fr);
+  }
+
+  .main {
+    padding: 22px 20px 48px;
+  }
+}
+
+/* ---------- Things that used to hang off the top bar ---------- */
+@media (min-width: 761px) {
+  /* + New opens under its button in the sidebar */
+  .new-menu {
+    top: 142px;
+    right: auto;
+    left: 12px;
+  }
+
+  .section-tab .nav-count {
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--text-muted);
+    font-family: var(--font);
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  /* the Overview used to run edge to edge under the top bar; it now sits in the page like the rest */
+  .main.is-dashboard {
+    padding: 28px 32px 56px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .home-rooms {
+    min-height: calc(100dvh - 30px);
+  }
+}
+
+/* On very wide screens the page stays a readable width, centred in the space beside the sidebar. */
+@media (min-width: 1700px) {
+  .main {
+    width: 100%;
+    max-width: 1480px;
+    margin-inline: auto;
+  }
+}
+
