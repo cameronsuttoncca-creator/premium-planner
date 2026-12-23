@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { comingUp, haveAndOwe, overviewBand } from './wealthOverview'
+import { comingUp, haveAndOwe, leftNote, overviewBand } from './wealthOverview'
 import { budgetHeadline } from './budgetDesk'
 import { budgetMonth, emptyBudget } from './budget'
 
@@ -44,6 +44,14 @@ describe('Wealth overview band (Step 155)', () => {
     // Everyday money used up: nothing a day, even with bill money still there.
     budget.plans['2026-12'][id('Groceries')] = 100
     expect(overviewBand(budget, TODAY).left).toMatchObject({ remaining: 60, billsLeft: 110, perDay: 0 })
+  })
+
+  it('says a daily amount, or that the month is over plan', () => {
+    expect(leftNote({ remaining: 820, daysLeft: 9, billsLeft: 195, perDay: 69.44 })).toBe('9 days · $69 a day after $195 in bills')
+    expect(leftNote({ remaining: 50, daysLeft: 1, billsLeft: 0, perDay: 50 })).toBe('1 day · $50 a day')
+    expect(leftNote({ remaining: -2456, daysLeft: 9, billsLeft: 21, perDay: 0 })).toBe('over plan · $21 in bills still to come')
+    expect(leftNote({ remaining: -10, daysLeft: 9, billsLeft: 0, perDay: 0 })).toBe('over plan')
+    expect(leftNote({ remaining: 60, daysLeft: 9, billsLeft: 110, perDay: 0 })).toBe('everyday money used up · $110 in bills still to come')
   })
 
   it('leaves parts out when there is nothing to show', () => {
