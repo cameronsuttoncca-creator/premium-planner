@@ -2,7 +2,7 @@
 // The sidebar never changes: brand, search, + New, Home, then Money, Plan and Life, with sync and
 // Settings at the foot. The page you are on is marked; nothing opens or folds away.
 
-import { useState } from 'react'
+import { useState, Fragment } from 'react'
 import { GearIcon, HomeIcon, PlusIcon } from './Icons'
 import { NAV, navCount, navItemOf, pageTabs } from './nav'
 
@@ -70,27 +70,29 @@ export function SideNav({ view, onSelect, counts, projects, projectCounts, onNew
           <div key={g.id} className="nav-group" role="group" aria-label={g.title}>
             <p className="nav-heading">{g.title}</p>
             {g.items.map((item) => (
-              <NavButton key={item.id} item={item} active={current?.id === item.id} count={navCount(item, counts)} onSelect={onSelect} />
-            ))}
-            {g.id === 'plan' && inProjects && (
-              <nav className="nav-projects" aria-label="Projects">
-                {projects.active.map((p) => (
-                  <ProjectButton key={p.id} project={p} view={view} count={projectCounts[p.id]} onSelect={onSelect} />
-                ))}
-                <button type="button" className="nav-item nav-add" onClick={onNewProject}>
-                  <PlusIcon size={14} />
-                  <span>New project</span>
-                </button>
-                {projects.done.length > 0 && (
-                  <>
-                    <button type="button" className="nav-item nav-toggle" onClick={() => setShowDone((v) => !v)} aria-expanded={showDone}>
-                      {showDone ? 'Hide' : 'Show'} completed projects ({projects.done.length})
+              <Fragment key={item.id}>
+                <NavButton item={item} active={current?.id === item.id} count={navCount(item, counts)} onSelect={onSelect} />
+                {item.id === 'projects' && inProjects && (
+                  <nav className="nav-projects" aria-label="Projects">
+                    {projects.active.map((p) => (
+                      <ProjectButton key={p.id} project={p} view={view} count={projectCounts[p.id]} onSelect={onSelect} />
+                    ))}
+                    <button type="button" className="nav-item nav-add" onClick={onNewProject}>
+                      <PlusIcon size={14} />
+                      <span>New project</span>
                     </button>
-                    {showDone && projects.done.map((p) => <ProjectButton key={p.id} project={p} view={view} onSelect={onSelect} done />)}
-                  </>
+                    {projects.done.length > 0 && (
+                      <>
+                        <button type="button" className="nav-item nav-toggle" onClick={() => setShowDone((v) => !v)} aria-expanded={showDone}>
+                          {showDone ? 'Hide' : 'Show'} completed projects ({projects.done.length})
+                        </button>
+                        {showDone && projects.done.map((p) => <ProjectButton key={p.id} project={p} view={view} onSelect={onSelect} done />)}
+                      </>
+                    )}
+                  </nav>
                 )}
-              </nav>
-            )}
+              </Fragment>
+            ))}
           </div>
         ))}
       </nav>

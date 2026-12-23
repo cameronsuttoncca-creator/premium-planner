@@ -15498,7 +15498,7 @@ span.of-card-title {
 .place-continents li.is-on .place-continent-code {
   border-color: var(--gold, #8fa6ff);
   background: var(--gold, #8fa6ff);
-  color: #0a1222;
+  color: var(--on-accent);
 }
 
 .place-continent-name {
@@ -19265,7 +19265,7 @@ span.of-card-title {
     position: relative;
     z-index: 62;
     background: var(--gold, var(--accent));
-    color: var(--sidebar, #0a1222);
+    color: var(--on-accent);
     font-weight: 700;
   }
 }
@@ -21490,7 +21490,7 @@ span.of-card-title {
     border: 0;
     border-radius: 12px;
     background: var(--gold, var(--accent));
-    color: var(--sidebar, #0a1222);
+    color: var(--on-accent);
     font-size: 16px;
     font-weight: 700;
   }
@@ -21964,7 +21964,7 @@ span.of-card-title {
     border: 0;
     border-radius: 999px;
     background: var(--gold, var(--accent));
-    color: var(--sidebar, #0a1222);
+    color: var(--on-accent);
     font: inherit;
     font-size: max(14.5px, var(--min-text));
     font-weight: 700;
@@ -23246,7 +23246,7 @@ summary:active {
 }
 .which-gold {
   background: var(--gold);
-  color: #0a1222;
+  color: var(--on-accent);
   border: 0;
   border-radius: 999px;
   padding: 6px 14px;
@@ -23483,7 +23483,7 @@ summary:active {
 .txf-chip.is-on {
   background: var(--gold);
   border-color: var(--gold);
-  color: #0a1222;
+  color: var(--on-accent);
 }
 .txf-more {
   color: var(--text-muted);
@@ -23911,7 +23911,7 @@ summary:active {
 .ac-check-button {
   background: var(--gold);
   border-color: var(--gold);
-  color: #0a1222;
+  color: var(--on-accent);
   font-weight: 700;
 }
 .of-reg-edit {
@@ -25428,7 +25428,7 @@ button.rp-check-foot {
 .button-gold {
   background: var(--gold, #2747e6);
   border-color: var(--gold, #2747e6);
-  color: #0a1222;
+  color: var(--on-accent);
   font-weight: 600;
 }
 .button-gold:hover:not(:disabled) {
@@ -29120,7 +29120,7 @@ button.sg-name:hover {
   margin-left: auto;
   border: 0;
   background: var(--gold);
-  color: #0a1222;
+  color: var(--on-accent);
   font-weight: 700;
 }
 .up-grid {
@@ -29866,7 +29866,7 @@ button.sg-name:hover {
 .tv-continents li.is-on {
   border-color: var(--gold);
   background: var(--gold);
-  color: #0a1222;
+  color: var(--on-accent);
 }
 .bl-card.tv-goals {
   flex-direction: row;

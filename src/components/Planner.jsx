@@ -1,7 +1,8 @@
 // The Calendar page: a Week view (time grid, in HoursGrid.jsx), a Month view (calendar grid
 // with the chosen day beside it), a Day view (one day's hours and its list) and a List view (7 columns).
 // Tasks can be dragged to another day in every view. Repeating tasks also show
-// faint "preview" copies on the days they will come back.
+// faint "preview" copies on the days they will come back. On a computer bills, paydays, dates and
+// trips sit beside the tasks (read-only), each kind in its own colour; the "Show" chips hide a kind.
 
 import { useState } from 'react'
 import { getPriority, getStatus } from '../lib/constants'
@@ -13,15 +14,20 @@ import { describeRepeat } from '../lib/repeat'
 import { formatDuration, formatTimeShort, plannedTime } from '../lib/time'
 import { isOpen } from '../lib/tasks'
 import { splitProjects } from '../lib/projects'
+import { moneyByDay, tripDates } from '../lib/planExtras'
 import { TaskSection } from './TaskItem'
+import { ExtraChip, ExtraRow, ShowKinds } from './PlanExtras'
 import { ArrowIcon, CheckIcon, NoteIcon, PlusIcon, RepeatIcon } from './Icons'
 import { NoteMarker } from './Notes'
 import { HoursGrid } from './HoursGrid'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { useCategories } from '../hooks/useCategories'
+import { usePlanHidden } from '../hooks/usePlanHidden'
 
 const DRAG_TYPE = 'application/x-premium-planner-task'
 const MONTH_CELL_LIMIT = 5
+const MONTH_EXTRAS = 3 // bills, paydays and trips a month day shows when it also has tasks
+const NONE_HIDDEN = new Set()
 
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
 const longDay = (key) => fmt(key, { weekday: 'long', month: 'long', day: 'numeric' })
@@ -155,12 +161,20 @@ const PHONE_MODES = [
 
 const SUBTITLES = {
   week: 'Drag a task to another day to move it. Faint cards are repeats coming up.',
-  hours: 'Click an empty slot to add a task. Drag a block to move it; drag its bottom edge to change how long it takes.',
-  day: 'Click an empty slot to add a task. Drag a block to move it; drag its bottom edge to change how long it takes.',
-  month: 'Click a day to see it on the right. Drag a task to another day to move it. The dot on a task is its category.',
+  hours: 'Click an empty slot to add a task. Drag a block to move it; drag its bottom edge to change how long it takes. Dashed ones are repeats coming up.',
+  day: 'Click an empty slot to add a task. Drag a block to move it; drag its bottom edge to change how long it takes. Dashed ones are repeats coming up.',
+  month: 'Click a day to see it on the right. Drag a task to another day to move it. The dot on a task is its category; dashed ones are repeats coming up.',
 }
 
 const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`
+
+/** ", 2 bills, 1 payday": what else is on a day, for its button's spoken name. */
+const extrasText = (extras) =>
+  ['bill', 'payday', 'trip']
+    .map((kind) => [kind, extras.filter((x) => x.kind === kind).length])
+    .filter(([, n]) => n > 0)
+    .map(([kind, n]) => `, ${plural(n, kind)}`)
+    .join('')
 
 /** Computer only: one line above the calendar about the week or month shown. */
 /** Planned minutes on a day, counting repeat previews (they're coming up for real). */
@@ -193,7 +207,8 @@ export function DateMarker({ item, onOpen, chip = false }) {
 }
 
 /** Month view: the chosen day, in a wide panel under the calendar (Step 76). */
-function DayPanel({ dayKey, day, today, narrow, dateItems, markers, noteItems, noteMarkers, onAdd, itemProps, timedInGrid = false }) {
+function DayPanel({ dayKey, day, today, narrow, dateItems, markers, noteItems, noteMarkers, onAdd, itemProps, timedInGrid = false, extras = [], onOpenItem, hidden = NONE_HIDDEN }) {
+  const noTasks = hidden.has('task')
   const planned = dayPlanned(day)
   const done = day.tasks.filter((t) => t.completed).length
   const timed = day.tasks.filter((t) => t.time).sort((a, b) => a.time.localeCompare(b.time))
@@ -211,7 +226,7 @@ function DayPanel({ dayKey, day, today, narrow, dateItems, markers, noteItems, n
           {planned > 0 && <span className="day-panel-total">{formatDuration(planned)} planned</span>}
         </h2>
         <p className="day-panel-facts" data-testid="day-panel-facts">
-          {facts.join(' · ')}
+          {noTasks ? 'Tasks are hidden' : facts.join(' · ')}
         </p>
         {!narrow && (
           <button type="button" className="button button-ghost button-small" onClick={() => onAdd(dayKey)}>
@@ -220,12 +235,26 @@ function DayPanel({ dayKey, day, today, narrow, dateItems, markers, noteItems, n
         )}
       </header>
       <div className="day-panel-parts">
-        <section className="task-section day-panel-part" data-testid="day-panel-dates">
-          <h3 className="section-title">
-            Important dates <span className="section-count">{dateItems?.length ?? 0}</span>
-          </h3>
-          {dateItems ? <ul className="plan-list">{markers}</ul> : <p className="day-panel-empty">None on this day.</p>}
-        </section>
+        {!hidden.has('date') && (
+          <section className="task-section day-panel-part" data-testid="day-panel-dates">
+            <h3 className="section-title">
+              Important dates <span className="section-count">{dateItems?.length ?? 0}</span>
+            </h3>
+            {dateItems ? <ul className="plan-list">{markers}</ul> : <p className="day-panel-empty">None on this day.</p>}
+          </section>
+        )}
+        {extras.length > 0 && (
+          <section className="task-section day-panel-part" data-testid="day-panel-also">
+            <h3 className="section-title">
+              Also on this day <span className="section-count">{extras.length}</span>
+            </h3>
+            <ul className="pa-extra-rows">
+              {extras.map((item) => (
+                <ExtraRow key={item.id} item={item} onOpen={onOpenItem} />
+              ))}
+            </ul>
+          </section>
+        )}
         {noteItems && (
           <section className="task-section day-panel-part" data-testid="day-panel-notes">
             <h3 className="section-title">
@@ -234,7 +263,7 @@ function DayPanel({ dayKey, day, today, narrow, dateItems, markers, noteItems, n
             <ul className="plan-list">{noteMarkers}</ul>
           </section>
         )}
-        {day.tasks.length === 0 ? (
+        {noTasks ? null : day.tasks.length === 0 ? (
           <div className="day-panel-part day-panel-tasks">
             <TaskSection title="Tasks" tasks={[]} today={today} emptyText="Nothing planned for this day." {...itemProps} />
           </div>
@@ -329,7 +358,7 @@ function PhoneWeek({ week, days, today, selected, onSelect, dateMap, noteMap, ma
   )
 }
 
-export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpenNote, projects, now, initialDate, onAdd, onMove, onReschedule, toolbar, ...itemProps }) {
+export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, travel = null, onOpenItem, onOpenDates, notes = [], onOpenNote, projects, now, initialDate, onAdd, onMove, onReschedule, toolbar, ...itemProps }) {
   const today = todayKey(now)
   // A computer opens on the week's time grid, a phone on its week of chips; a day opened from
   // another page (Home, Agenda, a note) opens as that day on a computer, as its week on a phone.
@@ -353,15 +382,24 @@ export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpen
   const grid = monthGrid(anchor)
   const month = startOfMonth(anchor).slice(0, 7)
   const [from, to] = isMonth ? [grid[0][0], grid.at(-1)[6]] : [week[0], week[6]]
-  const days = getPlannerDays(tasks, from, to, today, shownFilter)
-  const dateMap = datesByDay(dates, from, to)
+  // The "Show" chips are on a computer only; a phone shows tasks, dates and notes, as before.
+  const [chosen, toggleKind] = usePlanHidden()
+  const hidden = narrow ? NONE_HIDDEN : chosen
+  const taskDays = getPlannerDays(tasks, from, to, today, shownFilter)
+  const days = hidden.has('task') ? getPlannerDays([], from, to, today) : taskDays
+  const dateMap = hidden.has('date') ? {} : datesByDay(dates, from, to)
+  const tripMap = narrow || hidden.has('trip') ? {} : datesByDay(tripDates(travel), from, to)
+  const moneyMap = narrow ? {} : moneyByDay({ bills: hidden.has('bill') ? [] : bills, paychecks: hidden.has('payday') ? null : paychecks }, from, to, today)
+  const extrasOn = (key) => [...(tripMap[key] ?? []), ...(moneyMap[key] ?? [])]
+  const chips = (items) => items.map((item) => <ExtraChip key={item.id} item={item} onOpen={onOpenItem} />)
   const noteMap = notesByDay(notes)
   const noteMarkers = (key) => (noteMap[key] ?? []).map((n) => <NoteMarker key={n.id} note={n} onOpen={onOpenNote} />)
   const markers = (key, chip) => (dateMap[key] ?? []).map((d) => <DateMarker key={d.id} item={d} onOpen={onOpenDates} chip={chip} />)
   const categories = useCategories()
   const catColor = (task) => categories.get(task.category)?.color
-  // Month view: dates that last several days run as bars across their days (Step 76).
-  const weekBars = isMonth ? dateBars(grid, dateMap) : []
+  // Month view: dates and trips that last several days run as bars across their days (Step 76).
+  const barMap = Object.fromEntries([...new Set([...Object.keys(dateMap), ...Object.keys(tripMap)])].map((key) => [key, [...(dateMap[key] ?? []), ...(tripMap[key] ?? [])]]))
+  const weekBars = isMonth ? dateBars(grid, barMap) : []
   const oneDayMarkers = (key) =>
     (dateMap[key] ?? []).filter((d) => !isDateBar(d)).map((d) => <DateMarker key={d.id} item={d} onOpen={onOpenDates} chip />)
 
@@ -400,7 +438,7 @@ export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpen
   const cardProps = { today, projectsById, onToggle: itemProps.onToggle, onEdit: itemProps.onEdit, drag }
   const shownKeys = isMonth ? grid.flat().filter((k) => k.startsWith(month)) : oneDay ? [anchor] : week
 
-  const summary = periodSummary(days, shownKeys, today)
+  const summary = periodSummary(taskDays, shownKeys, today)
   const monthLabel = fmt(`${month}-01`, month.slice(0, 4) === today.slice(0, 4) ? { month: 'long' } : { month: 'long', year: 'numeric' })
   const periodLabel = isMonth ? monthLabel : oneDay ? fmt(anchor, { weekday: 'long' }) : `Week of ${fmt(week[0], { month: 'short', day: 'numeric' })}`
 
@@ -519,12 +557,8 @@ export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpen
                 </>
               )}
             </p>
+            <ShowKinds hidden={hidden} onToggle={toggleKind} />
             <div className="pa-cal-filters">
-              <span className="pa-legend" aria-label="What the colours mean">
-                <span className="pa-key is-task">Tasks</span>
-                <span className="pa-key is-date">Dates</span>
-                <span className="pa-key is-repeat">Repeats coming up</span>
-              </span>
               {toolbar}
               <select className="planner-filter" value={shownFilter} onChange={(e) => setFilter(e.target.value)} aria-label="Show project">
                 <option value="all">All projects</option>
@@ -561,6 +595,7 @@ export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpen
             {week.map((key) => {
               const open = days[key].tasks.filter((t) => isOpen(t)).length
               const marked = dateMap[key]?.length ?? 0
+              const extras = extrasOn(key)
               return (
                 <button
                   key={key}
@@ -569,7 +604,7 @@ export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpen
                   aria-pressed={key === anchor}
                   onClick={() => setAnchor(key)}
                   data-day={key}
-                  aria-label={`${longDay(key)}${open ? `, ${plural(open, 'open task')}` : ''}${marked ? `, ${plural(marked, 'important date')}` : ''}`}
+                  aria-label={`${longDay(key)}${open ? `, ${plural(open, 'open task')}` : ''}${marked ? `, ${plural(marked, 'important date')}` : ''}${extrasText(extras)}`}
                 >
                   <span className="pa-daychip-wd">{fmt(key, { weekday: 'short' })}</span>
                   <b>{Number(key.slice(8))}</b>
@@ -578,6 +613,7 @@ export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpen
                       <i key={i} />
                     ))}
                     {marked > 0 && <i className="is-date" />}
+                    {['bill', 'payday', 'trip'].map((kind) => extras.some((x) => x.kind === kind) && <i key={kind} className={`is-${kind}`} />)}
                   </span>
                 </button>
               )
@@ -587,6 +623,7 @@ export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpen
             <HoursGrid
               dayKeys={[anchor]}
               days={days}
+              markers={(key) => [...markers(key, true), ...chips(extrasOn(key))]}
               today={today}
               now={now}
               onToggle={itemProps.onToggle}
@@ -605,6 +642,9 @@ export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpen
               noteMarkers={noteMarkers(anchor)}
               onAdd={onAdd}
               itemProps={itemProps}
+              extras={extrasOn(anchor)}
+              onOpenItem={onOpenItem}
+              hidden={hidden}
               timedInGrid
             />
           </div>
@@ -613,7 +653,7 @@ export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpen
         <HoursGrid
           dayKeys={week}
           days={days}
-          markers={(key) => markers(key, true)}
+          markers={(key) => [...markers(key, true), ...chips(extrasOn(key))]}
           today={today}
           now={now}
           onToggle={itemProps.onToggle}
@@ -625,7 +665,7 @@ export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpen
         <div className="week-grid">
           {week.map((key) => {
             const day = days[key]
-            const empty = day.tasks.length === 0 && day.previews.length === 0 && !dateMap[key]
+            const empty = day.tasks.length === 0 && day.previews.length === 0 && !dateMap[key] && extrasOn(key).length === 0
             return (
               <section
                 key={key}
@@ -656,6 +696,7 @@ export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpen
                 )}
                 <ul className="plan-list">
                   {markers(key)}
+                  {chips(extrasOn(key))}
                   {noteMarkers(key)}
                   {day.tasks.map((t) => (
                     <PlanCard key={t.id} task={t} {...cardProps} />
@@ -685,8 +726,10 @@ export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpen
                   ...day.tasks.map((t) => ({ id: t.id, task: t })),
                   ...day.previews.map((p) => ({ id: p.id, preview: p })),
                 ]
-                const shown = items.slice(0, MONTH_CELL_LIMIT)
-                const extra = items.length - shown.length
+                const extras = extrasOn(key).filter((x) => !(x.kind === 'trip' && isDateBar(x))) // a longer trip is a bar
+                const shownExtras = extras.slice(0, Math.max(Math.min(MONTH_EXTRAS, extras.length), MONTH_CELL_LIMIT - items.length))
+                const shown = items.slice(0, MONTH_CELL_LIMIT - shownExtras.length)
+                const extra = items.length - shown.length + extras.length - shownExtras.length
                 const { lanes, bars } = weekBars[w]
                 return (
                   <div
@@ -716,7 +759,7 @@ export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpen
                       }}
                       aria-label={`Show ${longDay(key)}${items.length ? `, ${items.length} ${items.length === 1 ? 'item' : 'items'}` : ''}${
                         dateMap[key] ? `, ${dateMap[key].length} important ${dateMap[key].length === 1 ? 'date' : 'dates'}` : ''
-                      }${noteMap[key] ? `, ${noteMap[key].length} ${noteMap[key].length === 1 ? 'note' : 'notes'}` : ''}`}
+                      }${noteMap[key] ? `, ${noteMap[key].length} ${noteMap[key].length === 1 ? 'note' : 'notes'}` : ''}${extrasText(extrasOn(key))}`}
                       aria-pressed={key === selectedDay}
                     >
                       {Number(key.slice(8))}
@@ -733,26 +776,28 @@ export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpen
                         <button
                           key={b.item.id}
                           type="button"
-                          className={`month-bar ${b.cutStart ? 'is-cut-start' : ''} ${b.cutEnd ? 'is-cut-end' : ''}`}
+                          className={`month-bar ${b.item.kind === 'trip' ? 'is-trip' : ''} ${b.cutStart ? 'is-cut-start' : ''} ${b.cutEnd ? 'is-cut-end' : ''}`}
                           style={{ '--span': b.span, '--lane': b.lane }}
-                          data-testid="date-bar"
+                          data-testid={b.item.kind === 'trip' ? 'trip-bar' : 'date-bar'}
                           data-from={key}
                           data-span={b.span}
                           onClick={(e) => {
                             e.stopPropagation()
-                            onOpenDates?.()
+                            if (b.item.kind === 'trip') onOpenItem?.('trip')
+                            else onOpenDates?.()
                           }}
                           title={`${b.item.title}${b.item.category ? ` · ${b.item.category}` : ''}`}
                         >
-                          <span aria-hidden="true">★</span>
+                          {b.item.kind !== 'trip' && <span aria-hidden="true">★</span>}
                           <span className="month-bar-text">
-                            <span className="visually-hidden">Important date: </span>
+                            <span className="visually-hidden">{b.item.kind === 'trip' ? 'Trip: ' : 'Important date: '}</span>
                             {b.item.title}
                           </span>
                         </button>
                       ))}
                     <ul className="month-items">
                       {oneDayMarkers(key)}
+                      {chips(shownExtras)}
                       {shown.map((item) =>
                         item.task ? (
                           <PlanCard key={item.id} task={item.task} {...cardProps} chip chipColor={catColor(item.task)} />
@@ -780,6 +825,9 @@ export function PlannerView({ tasks, dates = [], onOpenDates, notes = [], onOpen
             noteMarkers={noteMarkers(selectedDay)}
             onAdd={onAdd}
             itemProps={itemProps}
+            extras={extrasOn(selectedDay)}
+            onOpenItem={onOpenItem}
+            hidden={hidden}
           />
         </div>
       )}

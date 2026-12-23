@@ -562,3 +562,12 @@ th.is-num {
     min-height: calc(100dvh - 30px);
   }
 }
+
+/* On very wide screens the page stays a readable width, centred in the space beside the sidebar. */
+@media (min-width: 1700px) {
+  .main {
+    width: 100%;
+    max-width: 1480px;
+    margin-inline: auto;
+  }
+}

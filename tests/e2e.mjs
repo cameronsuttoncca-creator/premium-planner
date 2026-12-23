@@ -2150,9 +2150,40 @@ await step('Dashboard: the Habits row with quick +1; routines count in the greet
   await panel.getByRole('button', { name: 'Open Habits' }).click()
   await page.getByTestId('habits-headline').waitFor()
   await nav('Today')
-  // Meridian: Today names today's routine and how far it is; its steps stay on Habits.
-  assert.match(await page.getByTestId('today-routine').textContent(), /^Morning2 of 3 steps$/)
+  // Meridian: Today names today's routine and how far it is; its steps open when asked for.
+  const routine = page.getByTestId('today-routine')
+  const count = routine.getByTestId('today-routine-count')
+  assert.equal(await routine.count(), 1, 'Gym is not today')
+  assert.equal(await count.textContent(), '2 of 3 steps · next: Vitamins')
   assert.equal(await page.getByText('Make bed').count(), 0)
+  // Habits tick right here, with the same rules as the Habits page: +1, or 1 back off once it's done today.
+  const habit = (name) => page.getByTestId('today-habit').filter({ hasText: name })
+  const logged = async (name) => (await stored()).habits.find((h) => h.name === name).log[plus(0)]
+  assert.match(await page.getByTestId('stat-habits').textContent(), /Habits and routines1 of 2 on track/)
+  assert.equal(await habit('Water').getAttribute('aria-pressed'), 'true')
+  await page.getByRole('button', { name: 'Take 1 off "Water" for today' }).click()
+  assert.match(await habit('Water').textContent(), /\+1Water7\/8/)
+  assert.equal(await habit('Water').getAttribute('aria-pressed'), 'false')
+  assert.equal(await logged('Water'), 7)
+  assert.match(await page.getByTestId('stat-habits').textContent(), /0 of 2 on track/)
+  await page.getByRole('button', { name: 'Add 1 to "Water" for today' }).click()
+  assert.match(await habit('Water').textContent(), /Water8\/8/)
+  assert.equal(await logged('Water'), 8)
+  assert.equal(await logged('Morning run'), 2, 'only the pressed habit changed')
+  // Routine steps tick here too, one by one or all that is left.
+  await routine.getByRole('button', { name: 'Show the steps of "Morning"' }).click()
+  assert.equal(await routine.getByRole('button', { name: 'Untick "Make bed" (Morning)' }).getAttribute('aria-pressed'), 'true')
+  await routine.getByRole('button', { name: 'Tick "Vitamins" (Morning)' }).click()
+  assert.equal(await count.textContent(), '3 of 3 steps · all done')
+  await routine.getByRole('button', { name: 'Untick "Vitamins" (Morning)' }).click()
+  await routine.getByRole('button', { name: 'Finish "Morning"' }).click()
+  assert.equal(await count.textContent(), '3 of 3 steps · all done')
+  assert.equal((await stored()).routines.find((r) => r.name === 'Morning').checks[plus(0)].length, 3)
+  await routine.getByRole('button', { name: 'Untick "Vitamins" (Morning)' }).click()
+  assert.equal(await count.textContent(), '2 of 3 steps · next: Vitamins')
+  await page.screenshot({ path: `${OUT}/197-today-habits.png` })
+  await page.getByTestId('stat-habits').getByRole('button', { name: 'Open Habits' }).click()
+  await page.getByTestId('habits-headline').waitFor()
   await nav('Planner')
   assert.equal(await page.getByText('Make bed').count(), 0)
 })
@@ -2487,7 +2518,106 @@ await step('Bills: they no longer show up as tasks (Today, Planner)', async () =
   await nav('Planner')
   await page.getByRole('button', { name: 'Month', exact: true }).click()
   await page.locator('.month-cell').first().waitFor()
-  assert.equal(await page.locator('main').getByText(/Phone|Pay rent/).count(), 0)
+  // On the Calendar they are bills (amber, read-only), not tasks.
+  assert.equal(await page.getByTestId('plan-card').filter({ hasText: /Phone|Pay rent/ }).count(), 0)
+  await nav('Upcoming')
+  assert.equal(await page.getByTestId('upcoming-headline').textContent(), 'No open tasks ahead')
+  const ahead = page.getByTestId('countdown-list')
+  assert.equal(await ahead.getByTestId('task').count(), 0)
+  assert.match(await ahead.locator(`[data-day="${plus(5)}"]`).getByTestId('plan-extra').textContent(), /^PhoneBill · autopay\$40\.00$/)
+
+  // Bills, paydays, dates and trips beside tasks, each kind in its colour, with the money kept either way.
+  const before = await page.evaluate(() => window.premiumPlannerStore.getItem('premium-planner:data'))
+  const load = async (text) => {
+    await page.evaluate((d) => localStorage.setItem('premium-planner:data', d), text)
+    await page.reload()
+    await page.waitForFunction(() => window.premiumPlannerStore)
+  }
+  const withAll = (moneySource) => {
+    const d = JSON.parse(before)
+    d.settings.moneySource = moneySource
+    d.bills.push({ id: 'cal-bill', name: 'Test insurance', dueDate: plus(0), amount: 148.2, payments: [] })
+    const pay = (id, key, actual) => {
+      const m = ((d.paychecks ??= { months: {} }).months[key.slice(0, 7)] ??= { checks: [], other: null, distribution: [] })
+      m.checks.push({ id, name: 'Test paycheck', date: key, projected: 1842, actual, lines: [] })
+    }
+    pay('cal-pay', plus(0), 0)
+    pay('cal-pay2', plus(7), 0)
+    d.dates.push({ id: 'cal-date', title: 'Test holiday', date: plus(0) })
+    d.travel.trips.push({ id: 'cal-trip', name: 'Test cruise', destination: 'Bahamas', startDate: plus(0), endDate: null, status: 'booked' }, { id: 'cal-trip2', name: 'Test cabin', destination: '', startDate: plus(3), endDate: plus(5), status: 'booked' })
+    return JSON.stringify(d)
+  }
+  const show = (name) => page.getByTestId('plan-show').getByRole('button', { name, exact: true })
+  const kindsIn = (box) => box.getByTestId('plan-extra').evaluateAll((els) => els.map((e) => e.dataset.kind).sort())
+  const view = (name) => page.getByRole('group', { name: 'Planner view' }).getByRole('button', { name, exact: true }).click()
+  const strip = page.locator(`[data-anytime="${plus(0)}"]`)
+  try {
+    for (const source of ['app', 'sheet']) {
+      await load(withAll(source))
+      await nav('Planner')
+      await strip.waitFor()
+      assert.deepEqual(await kindsIn(strip), ['bill', 'payday', 'trip'], source)
+      assert.match(await strip.getByTestId('date-marker').textContent(), /Test holiday/)
+      assert.equal(await page.getByTestId('summary-tasks').textContent(), '2 tasks', 'only tasks are counted')
+    }
+    const extra = (box, kind) => box.locator(`[data-testid="plan-extra"][data-kind="${kind}"]`)
+    for (const [kind, soft] of [['bill', '--warning-soft'], ['payday', '--success-soft'], ['trip', '--violet-soft']])
+      assert.equal(await extra(strip, kind).evaluate((el) => getComputedStyle(el).backgroundColor), await token(soft), kind)
+    assert.match(await extra(strip, 'bill').textContent(), /Bill: \$148 Test insurance/)
+    // Not draggable: pulling a bill onto the hours moves nothing, and its day stays the same.
+    assert.equal(await strip.locator('[data-testid="plan-extra"][draggable]').count(), 0)
+    await dragLikeAPerson(extra(strip, 'bill'), page.locator(`[data-hour-col="${plus(0)}"]`).getByTestId('now-line'))
+    assert.equal(await page.getByTestId('hour-ghost').count(), 0)
+    assert.equal((await stored()).bills.find((b) => b.id === 'cal-bill').dueDate, plus(0))
+    await nav('Planner')
+    // The project filter is for tasks only.
+    await page.getByLabel('Show project').selectOption('none')
+    assert.equal(await extra(strip, 'bill').count(), 1)
+    // Each kind hides on its own, and stays hidden after a reload and on the Agenda.
+    await show('Bills').click()
+    assert.deepEqual(await kindsIn(strip), ['payday', 'trip'])
+    await show('Dates').click()
+    assert.equal(await strip.getByTestId('date-marker').count(), 0)
+    await show('Tasks').click()
+    assert.equal(await strip.getByTestId('anytime-item').count(), 0)
+    assert.equal(await page.getByTestId('summary-tasks').textContent(), '2 tasks')
+    await page.reload()
+    await nav('Upcoming')
+    await ahead.getByTestId('plan-extra').first().waitFor()
+    assert.equal(await show('Bills').getAttribute('aria-pressed'), 'false')
+    assert.equal(await show('Paydays').getAttribute('aria-pressed'), 'true')
+    assert.deepEqual([...new Set(await kindsIn(ahead))], ['payday', 'trip'])
+    await page.getByTestId('plan-show').screenshot({ path: `${OUT}/197-show-chips.png` })
+    for (const k of ['Bills', 'Dates', 'Tasks']) await show(k).click()
+    assert.match(await extra(ahead.locator(`[data-day="${plus(7)}"]`), 'payday').textContent(), /^Test paycheckPayday\+\$1,842\.00$/)
+    assert.equal(await extra(ahead, 'trip').count(), 1, 'a trip of several days is listed once')
+    assert.match(await extra(ahead.locator(`[data-day="${plus(3)}"]`), 'trip').textContent(), /Test cabin/)
+    await page.screenshot({ path: `${OUT}/197-agenda-kinds.png` })
+    // Month: chips in the day, a longer trip as a bar, and everything in the day panel.
+    await nav('Planner')
+    await view('Month')
+    await page.getByTestId('day-panel-also').waitFor()
+    const cell = page.locator(`.month-cell[data-day="${plus(0)}"]`)
+    assert.deepEqual(await kindsIn(cell), ['bill', 'payday', 'trip'])
+    assert.deepEqual(await kindsIn(page.getByTestId('day-panel-also')), ['bill', 'payday', 'trip'])
+    if ((await page.locator(`.month-cell[data-day="${plus(3)}"]`).count()) === 1) assert.ok((await page.getByTestId('trip-bar').filter({ hasText: 'Test cabin' }).count()) >= 1)
+    await page.screenshot({ path: `${OUT}/197-month-kinds.png` })
+    await view('Day')
+    await strip.waitFor()
+    assert.deepEqual(await kindsIn(page.getByTestId('day-panel-also')), ['bill', 'payday', 'trip'])
+    assert.deepEqual(await kindsIn(strip), ['bill', 'payday', 'trip'])
+    // Each opens the page it comes from.
+    for (const [kind, side, tab] of [['bill', 'Bills & income', 'Bills'], ['payday', 'Bills & income', 'Paychecks'], ['trip', 'Travel', null]]) {
+      await nav('Planner')
+      await extra(strip, kind).getByRole('button').click()
+      await page.waitForFunction((s) => document.querySelector('.sidenav .nav-item.is-active:not(.nav-project) .nav-label')?.textContent === s, side)
+      if (tab) assert.equal(await pageTabOn().textContent(), tab)
+    }
+  } finally {
+    await load(before)
+  }
+  await nav('Planner')
+  assert.equal(await page.getByTestId('plan-extra').filter({ hasText: 'Test' }).count(), 0)
 })
 
 await step('Bills: the bill form adds a bill; bad amounts are caught', async () => {

@@ -204,6 +204,15 @@ export default function App() {
     dates: remindersFor(datesShown, today).length,
   }
 
+  // The Calendar and the Agenda also show bills, paydays, dates and trips; each opens the page it comes from.
+  const planExtras = {
+    bills: data.bills,
+    paychecks: data.paychecks,
+    travel: data.travel,
+    dates: datesShown,
+    onOpenItem: (kind) => selectView({ bill: 'bills', payday: 'paychecks', date: 'dates', trip: 'travel' }[kind]),
+  }
+
   const itemProps = {
     onToggle: planner.toggleComplete,
     onToggleSubtask: planner.toggleSubtask,
@@ -591,6 +600,8 @@ export default function App() {
               habits={habitsShown}
               routines={data.routines}
               onOpenHabits={() => selectView('habits')}
+              onLogHabit={planner.logHabit}
+              onToggleStep={planner.toggleRoutineStep}
               toolbar={toolbar}
               name={data.settings.name}
               now={now}
@@ -600,14 +611,14 @@ export default function App() {
             />
           )}
           {shownView === 'upcoming' && (
-            <UpcomingView tasks={visibleTasks} now={now} onAdd={onAdd} onOpenDay={openDay} onSetDate={planner.moveTask} toolbar={toolbar} {...itemProps} />
+            <UpcomingView tasks={visibleTasks} now={now} onAdd={onAdd} onOpenDay={openDay} onSetDate={planner.moveTask} toolbar={toolbar} {...planExtras} {...itemProps} />
           )}
           {shownView === 'planner' && (
             <PlannerView
               key={plannerDate ?? 'this-week'}
               initialDate={plannerDate}
               tasks={visibleTasks}
-              dates={datesShown}
+              {...planExtras}
               onOpenDates={() => selectView('dates')}
               notes={data.notes}
               onOpenNote={openNote}

@@ -23,7 +23,10 @@ import {
   habitStreak,
   habitSquare,
   habitsSummary,
+  isOneTick,
   targetOn,
+  tickAmount,
+  tickedToday,
   weekSoFar,
 } from '../lib/habits'
 import {
@@ -241,20 +244,15 @@ function RoutineRow({ routine, monday, today, selected, onSelect, onEdit, onTogg
 
 // ---------------------------------------------------------------- The computer's Today view (Meridian)
 
-/** Is this habit ticked for today? A daily habit: today's target reached. A weekly or monthly one: something logged today. */
-const doneToday = (habit, today) => habitSquare(habit, today, today).state === 'met'
-/** A habit you tick once a day; every other habit counts up (+1). */
-const isOneTick = (habit) => habit.period === 'day' && habit.target === 1
-
 /** One habit as a big tile: a round button to tick it (or add 1), this week's seven dots and the streak. */
 function HabitTile({ habit, days, today, selected, onOpen, onLog }) {
-  const done = doneToday(habit, today)
+  const done = tickedToday(habit, today)
   const p = habitProgress(habit, today)
   const streakN = habitStreak(habit, today)
-  const mine = (habit.manualLog ?? habit.log)[today] ?? 0
+  const add = tickAmount(habit, today)
   // Ticked: the button takes 1 back off (what you added by hand); what ticked itself opens the day instead.
-  const press = () => (done ? (mine > 0 ? onLog(habit.id, today, -1) : onOpen()) : onLog(habit.id, today, 1))
-  const label = done ? (mine > 0 ? `Take 1 off "${habit.name}" for today` : `Open "${habit.name}" for today`) : `Add 1 to "${habit.name}" for today`
+  const press = () => (add ? onLog(habit.id, today, add) : onOpen())
+  const label = done ? (add ? `Take 1 off "${habit.name}" for today` : `Open "${habit.name}" for today`) : `Add 1 to "${habit.name}" for today`
   const sub = isOneTick(habit) ? 'Every day' : `${num(p.done)} of ${num(p.target)}${habit.unit ? ` ${habit.unit}` : ''} ${thisPeriod(habit)}`
   return (
     <li className={`pb-tile ${done ? 'is-done' : ''} ${selected ? 'is-selected' : ''}`} data-testid="habit-tile" aria-label={habit.name}>
@@ -855,7 +853,7 @@ export function HabitsView({ habits, routines, now, actions, startAdding = false
 
   // ---------------------------------------------------------------- Computer (Meridian)
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(thisMonday, i))
-  const tickedToday = active.filter((h) => doneToday(h, today)).length
+  const doneCount = active.filter((h) => tickedToday(h, today)).length
   const todayRoutines = sortedRoutines.filter((r) => isScheduled(r, today))
   const otherRoutines = sortedRoutines.filter((r) => !isScheduled(r, today))
   const range = HISTORY_RANGES.find((r) => r.weeks === histWeeks)
@@ -890,7 +888,7 @@ export function HabitsView({ habits, routines, now, actions, startAdding = false
         <div className="pb-head-title">
           <p className="pb-crumb">{tab === 'today' ? formatLongDate(now) : 'Plan'}</p>
           <h1 data-testid="habits-headline">
-            {tab !== 'today' || active.length === 0 ? 'Habits' : `${tickedToday} of ${active.length} ${active.length === 1 ? 'habit' : 'habits'} done today`}
+            {tab !== 'today' || active.length === 0 ? 'Habits' : `${doneCount} of ${active.length} ${active.length === 1 ? 'habit' : 'habits'} done today`}
           </h1>
         </div>
         <div className="pb-head-actions">
@@ -998,7 +996,7 @@ export function HabitsView({ habits, routines, now, actions, startAdding = false
                 <div className="pb-card-head">
                   <h2>{monday === thisMonday ? 'This week' : 'That week'}</h2>
                   <span className="pb-sub" data-testid="sheet-habits-on-target">
-                    {monday === thisMonday && active.length > 0 && `${tickedToday} of ${active.length} done today · `}
+                    {monday === thisMonday && active.length > 0 && `${doneCount} of ${active.length} done today · `}
                     {summary.onTrack} of {summary.total} on target
                   </span>
                   <span className="pb-sub pb-push">Tap a square to log that day</span>

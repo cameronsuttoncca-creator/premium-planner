@@ -34,6 +34,9 @@ import { getPriority } from '../lib/constants'
 import { useCategories } from '../hooks/useCategories'
 import { CALENDAR_SCOPE } from '../lib/googleCalendar'
 import { PHONE_SIZES, applyPhoneSize, readPhoneSize, savePhoneSize } from '../lib/phoneSize'
+import { ExtraRow, ShowKinds } from './PlanExtras'
+import { AGENDA_DAYS, agendaList } from '../lib/planExtras'
+import { usePlanHidden } from '../hooks/usePlanHidden'
 import { PhoneCompleted, PhoneToday, PhoneUpcoming } from './PlannerPhone'
 
 function AddButton({ onClick }) {
@@ -44,7 +47,7 @@ function AddButton({ onClick }) {
   )
 }
 
-export function TodayView({ tasks, dates = [], habits = [], routines = [], onOpenDates, onOpenHabits, name, now, onAdd, onGoToSettings, toolbar, ...itemProps }) {
+export function TodayView({ tasks, dates = [], habits = [], routines = [], onOpenDates, onOpenHabits, onLogHabit, onToggleStep, name, now, onAdd, onGoToSettings, toolbar, ...itemProps }) {
   const today = todayKey(now)
   const narrow = useNarrowScreen()
   const groups = getTodayGroups(tasks, today)
@@ -88,6 +91,8 @@ export function TodayView({ tasks, dates = [], habits = [], routines = [], onOpe
           onAdd={onAdd}
           onOpenDates={onOpenDates}
           onOpenHabits={onOpenHabits}
+          onLogHabit={onLogHabit}
+          onToggleStep={onToggleStep}
           itemProps={itemProps}
         />
         {nameNotice}
@@ -117,7 +122,8 @@ export function TodayView({ tasks, dates = [], habits = [], routines = [], onOpe
   )
 }
 
-export function UpcomingView({ tasks, now, onAdd, onOpenDay, onSetDate, toolbar, ...itemProps }) {
+export function UpcomingView({ tasks, bills = [], paychecks = null, dates = [], travel = null, now, onAdd, onOpenDay, onSetDate, onOpenItem, toolbar, ...itemProps }) {
+  const [hidden, toggleKind] = usePlanHidden()
   const today = todayKey(now)
   const narrow = useNarrowScreen()
   const categories = useCategories()
@@ -197,20 +203,15 @@ export function UpcomingView({ tasks, now, onAdd, onOpenDay, onSetDate, toolbar,
 
   // Meridian (P-Upcoming-A): a day-by-day list of what is ahead, with the undated tasks in a tray beside it.
   const n = nextUp ? daysLeft(nextUp, today) : 0
-  const byDay = (list) => {
-    const days = []
-    for (const t of list) {
-      if (days.at(-1)?.key === t.dueDate) days.at(-1).tasks.push(t)
-      else days.push({ key: t.dueDate, tasks: [t] })
-    }
-    return days
-  }
+  // Bills, paydays, dates and trips sit on their days among the tasks; only tasks are counted.
+  const agenda = agendaList(groups, { bills, paychecks, dates, travel }, today, hidden)
+  const others = agenda.some((g) => g.days.some((d) => d.extras.length))
   return (
     <div className="view upcoming-view is-wide pa-page pa-agenda">
       <header className="pa-head">
         <div className="pa-head-text">
           <p className="pa-crumb">Plan</p>
-          <h1 data-testid="upcoming-headline">{total === 0 ? 'Nothing planned yet' : `${total} open ${total === 1 ? 'task' : 'tasks'} ahead`}</h1>
+          <h1 data-testid="upcoming-headline">{total === 0 ? (others ? 'No open tasks ahead' : 'Nothing planned yet') : `${total} open ${total === 1 ? 'task' : 'tasks'} ahead`}</h1>
           <p className="pa-sentence">
             {[noDate.length > 0 && `${noDate.length} with no due date`, waiting.length > 0 && `${waiting.length} waiting on others`].filter(Boolean).join(' · ') ||
               'Tasks with a future due date, day by day'}
@@ -224,7 +225,9 @@ export function UpcomingView({ tasks, now, onAdd, onOpenDay, onSetDate, toolbar,
         </div>
       </header>
 
-      {nextUp && (
+      <ShowKinds hidden={hidden} onToggle={toggleKind} />
+
+      {nextUp && !hidden.has('task') && (
         <section className="pa-nextup" aria-label="Next up" data-testid="urgent-cards">
           <div className="pa-nextup-inner is-first" data-testid="urgent-card">
             <span className="pa-nextup-kicker">Next up · {getPriority(nextUp.priority).label}</span>
@@ -243,14 +246,14 @@ export function UpcomingView({ tasks, now, onAdd, onOpenDay, onSetDate, toolbar,
 
       <div className="pa-split">
         <section className="pa-card pa-flush pa-ag-list" aria-label="Day by day" data-testid="countdown-list">
-          {groups.length === 0 && <p className="pa-empty">Tasks with a future due date will show up here.</p>}
-          {groups.map((g) => (
+          {agenda.length === 0 && <p className="pa-empty">{hidden.size ? 'Nothing ahead of the kinds you chose to show.' : 'Tasks with a future due date will show up here.'}</p>}
+          {agenda.map((g) => (
             <section key={g.id} className="task-section pa-ag-group" data-testid={`upcoming-${g.id}`}>
               <h3 className="section-title pa-band">
                 {g.label}
-                <span className="section-count">{g.tasks.length}</span>
+                {g.tasks.length > 0 && <span className="section-count">{g.tasks.length}</span>}
               </h3>
-              {byDay(g.tasks).map((d) => (
+              {g.days.map((d) => (
                 <div key={d.key} className="pa-ag-day" data-day={d.key}>
                   <button
                     type="button"
@@ -262,15 +265,27 @@ export function UpcomingView({ tasks, now, onAdd, onOpenDay, onSetDate, toolbar,
                     <b>{Number(d.key.slice(8))}</b>
                     <span>{fromDateKey(d.key).toLocaleDateString(undefined, g.id === 'later' ? { month: 'short' } : { weekday: 'short' })}</span>
                   </button>
-                  <ul className="task-list">
-                    {d.tasks.map((t) => (
-                      <TaskItem key={t.id} task={t} today={today} showDate={false} aside={countdown(t)} {...itemProps} />
-                    ))}
-                  </ul>
+                  <div className="pa-ag-items">
+                    {d.extras.length > 0 && (
+                      <ul className="pa-extra-rows">
+                        {d.extras.map((item) => (
+                          <ExtraRow key={item.id} item={item} onOpen={onOpenItem} />
+                        ))}
+                      </ul>
+                    )}
+                    {d.tasks.length > 0 && (
+                      <ul className="task-list">
+                        {d.tasks.map((t) => (
+                          <TaskItem key={t.id} task={t} today={today} showDate={false} aside={countdown(t)} {...itemProps} />
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                 </div>
               ))}
             </section>
           ))}
+          {others && <p className="pa-ag-note">Bills, paydays, dates and trips are listed {AGENDA_DAYS} days ahead.</p>}
         </section>
         <aside className="pa-side" aria-label="Not on the calendar yet">
           {sideCards}

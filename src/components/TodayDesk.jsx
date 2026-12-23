@@ -1,21 +1,96 @@
 // The computer Today page (Meridian, P-Today-A): one checklist page. A headline that says how
 // many things are left and when the next one is, then one card: what is late, today's tasks
-// (timed first), and lines for today's habits and routines. Waiting on others is a folded group under the
+// (timed first), then today's habits and routines to tick (the same buttons as on Habits). Waiting on others is a folded group under the
 // card, next to the dates that are reminding now. The hour timeline lives in Calendar.
 
 import { useState } from 'react'
 import { greetingFor } from '../lib/dates'
 import { formatDuration, formatTime } from '../lib/time'
-import { habitsSummary } from '../lib/habits'
+import { habitProgress, habitStreak, describeStreak, habitsSummary, isOneTick, tickAmount, tickedToday } from '../lib/habits'
 import { dayProgress, routinesForDay } from '../lib/routines'
 import { dateStatus } from '../lib/importantDates'
 import { TaskItem, TaskSection } from './TaskItem'
 import { Countdown } from './ImportantDates'
-import { ChevronIcon, PlusIcon } from './Icons'
+import { CheckIcon, ChevronIcon, PlusIcon } from './Icons'
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
-export function TodayDesk({ groups, rows, reminders, time, today, now, name, toolbar, habits, routines = [], onAdd, onOpenDates, onOpenHabits, itemProps }) {
+const num = (n) => String(Math.round(n * 100) / 100)
+
+/** One habit as a chip: press it to tick it for today (or add 1); press a ticked one to take it back. */
+function HabitChip({ habit, today, onLog, onOpen }) {
+  const done = tickedToday(habit, today)
+  const add = tickAmount(habit, today)
+  const p = habitProgress(habit, today)
+  const streak = habitStreak(habit, today)
+  const label = add ? `${done ? 'Take 1 off' : 'Add 1 to'} "${habit.name}" for today` : `Open "${habit.name}" in Habits`
+  return (
+    <li>
+      <button type="button" className={`pa-habit ${done ? 'is-on' : ''}`} aria-pressed={done} aria-label={label} title={streak ? `${label} · ${describeStreak(habit, streak)} in a row` : label} onClick={() => (add ? onLog(habit.id, today, add) : onOpen())} data-testid="today-habit">
+        <span className={`pa-habit-check ${isOneTick(habit) ? '' : 'is-count'}`}>{done ? <CheckIcon size={11} /> : isOneTick(habit) ? null : '+1'}</span>
+        <span className="pa-habit-name">{habit.name}</span>
+        {!isOneTick(habit) && (
+          <span className="pa-habit-count">
+            {num(p.done)}/{num(p.target)}
+          </span>
+        )}
+      </button>
+    </li>
+  )
+}
+
+/** One of today's routines: tick what is left in one go, or open its steps and tick them one by one. */
+function RoutineLine({ routine, today, onToggle }) {
+  const [open, setOpen] = useState(false)
+  const { done, total, complete } = dayProgress(routine, today)
+  const ticked = new Set(routine.checks[today] ?? [])
+  const left = routine.steps.filter((s) => !ticked.has(s.id))
+  return (
+    <li className={complete ? 'is-done' : ''} data-testid="today-routine">
+      <div className="pa-routine">
+        <button
+          type="button"
+          className={`pa-check ${complete ? 'is-on' : ''}`}
+          aria-label={complete ? `"${routine.name}" is done: show its steps` : `Finish "${routine.name}"`}
+          title={complete ? 'Done. Open the steps to untick one' : 'Tick every step that is left'}
+          onClick={() => (complete ? setOpen(true) : left.forEach((s) => onToggle(routine.id, today, s.id)))}
+        >
+          {complete && <CheckIcon size={12} />}
+        </button>
+        <span className="pa-routine-text">
+          <span className="pa-routine-name">{routine.name}</span>
+          <span className="pa-routine-count" data-testid="today-routine-count">
+            {done} of {plural(total, 'step')}
+            {left.length > 0 ? ` · next: ${left[0].title}` : ' · all done'}
+          </span>
+        </span>
+        <span className="pa-routine-bar" aria-hidden="true">
+          <i style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
+        </span>
+        <button type="button" className="pa-link" aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} the steps of "${routine.name}"`} onClick={() => setOpen(!open)}>
+          {open ? 'Hide' : 'Steps'}
+        </button>
+      </div>
+      {open && (
+        <ul className="pa-steps">
+          {routine.steps.map((s) => {
+            const on = ticked.has(s.id)
+            return (
+              <li key={s.id} className={on ? 'is-done' : ''}>
+                <button type="button" aria-pressed={on} aria-label={`${on ? 'Untick' : 'Tick'} "${s.title}" (${routine.name})`} onClick={() => onToggle(routine.id, today, s.id)}>
+                  <span className={`pa-check ${on ? 'is-on' : ''}`}>{on && <CheckIcon size={12} />}</span>
+                  <span>{s.title}</span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </li>
+  )
+}
+
+export function TodayDesk({ groups, rows, reminders, time, today, now, name, toolbar, habits, routines = [], onAdd, onOpenDates, onOpenHabits, onLogHabit, onToggleStep, itemProps }) {
   const { overdue, dueToday, waiting, doneToday } = groups
   const [showDone, setShowDone] = useState(true)
   const [showWaiting, setShowWaiting] = useState(false)
@@ -23,10 +98,9 @@ export function TodayDesk({ groups, rows, reminders, time, today, now, name, too
   const total = remaining + doneToday.length
   const timed = [...overdue, ...dueToday, ...doneToday].filter((t) => t.time).length
   const lateDates = reminders.filter((d) => dateStatus(d, today).key === 'overdue')
-  const habitFigures = habits?.length ? habitsSummary(habits, today) : null
-  const routinesToday = routinesForDay(routines, today)
-    .flatMap((g) => g.routines)
-    .map((r) => ({ id: r.id, name: r.name, ...dayProgress(r, today) }))
+  const activeHabits = (habits ?? []).filter((h) => !h.archived)
+  const habitFigures = activeHabits.length ? habitsSummary(habits, today) : null
+  const routinesToday = routinesForDay(routines, today).flatMap((g) => g.routines)
   const weekday = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
 
   // "3 left today, next at 10:00 AM": the next task today whose time has not passed yet.
@@ -126,23 +200,20 @@ export function TodayDesk({ groups, rows, reminders, time, today, now, name, too
             <span className="pa-label">{routinesToday.length ? 'Habits and routines' : 'Habits'}</span>
             <span className="pa-group-note">{habitFigures ? `${habitFigures.onTrack} of ${habitFigures.total} on track` : 'No habits yet'}</span>
             <button type="button" className="pa-link" onClick={onOpenHabits}>
-              {habitFigures ? 'Tick them off in Habits' : 'Add a habit'}
+              {habitFigures ? 'Open Habits' : 'Add a habit'}
             </button>
           </h2>
+          {activeHabits.length > 0 && (
+            <ul className="pa-habit-chips">
+              {activeHabits.map((h) => (
+                <HabitChip key={h.id} habit={h} today={today} onLog={onLogHabit} onOpen={onOpenHabits} />
+              ))}
+            </ul>
+          )}
           {routinesToday.length > 0 && (
             <ul className="pa-routines">
               {routinesToday.map((r) => (
-                <li key={r.id}>
-                  <button type="button" onClick={onOpenHabits} data-testid="today-routine" title="Open its steps in Habits">
-                    <span className="pa-routine-name">{r.name}</span>
-                    <span className="pa-routine-bar" aria-hidden="true">
-                      <i style={{ width: `${r.total ? (r.done / r.total) * 100 : 0}%` }} />
-                    </span>
-                    <span className="pa-routine-count">
-                      {r.done} of {plural(r.total, 'step')}
-                    </span>
-                  </button>
-                </li>
+                <RoutineLine key={r.id} routine={r} today={today} onToggle={onToggleStep} />
               ))}
             </ul>
           )}
