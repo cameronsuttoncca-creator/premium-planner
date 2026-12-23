@@ -92,8 +92,6 @@ export function GapChart({ history, crossing, height: HEIGHT = 320 }) {
   const shown = active == null ? null : rows[active]
   const net = (m) => m.netWorth ?? m.assets - m.liabilities
   const ownTop = end.assets >= end.liabilities
-  // A lower line that ends at the foot of the chart is labelled above its end, clear of the last month's name.
-  const lowDy = !narrow && y(Math.min(end.assets, end.liabilities)) > HEIGHT - PAD.bottom - 16 && Math.abs(y(end.assets) - y(end.liabilities)) > 32 ? '-0.4em' : '1em'
 
   return (
     <div className="of-gap-chart" data-testid="networth-chart">
@@ -121,7 +119,7 @@ export function GapChart({ history, crossing, height: HEIGHT = 320 }) {
             </g>
           ))}
           {rows.map((m, i) =>
-            (i % every === 0 && (narrow || last - i >= every)) || i === last ? (
+            i % every === 0 || i === last ? (
               <text key={m.month} className="chart-axis" x={x(i)} y={HEIGHT - 8} textAnchor="middle">
                 {m.month.replace(/ \d{2}(\d{2})$/, " '$1")}
               </text>
@@ -152,10 +150,10 @@ export function GapChart({ history, crossing, height: HEIGHT = 320 }) {
             </g>
           ))}
           {/* The latest own, owe and the gap between them, labelled at the right. */}
-          <text className="of-gap-end is-own" x={x(last) + 10} y={y(end.assets)} dy={ownTop ? '-0.2em' : lowDy}>
+          <text className="of-gap-end is-own" x={x(last) + 10} y={y(end.assets)} dy={ownTop ? '-0.2em' : '1em'}>
             {narrow ? short(end.assets) : `Own ${whole(end.assets)}`}
           </text>
-          <text className="of-gap-end is-owe" x={x(last) + 10} y={y(end.liabilities)} dy={ownTop ? lowDy : '-0.2em'}>
+          <text className="of-gap-end is-owe" x={x(last) + 10} y={y(end.liabilities)} dy={ownTop ? '1em' : '-0.2em'}>
             {narrow ? short(end.liabilities) : `Owe ${whole(end.liabilities)}`}
           </text>
         </svg>

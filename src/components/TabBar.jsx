@@ -1,5 +1,5 @@
 // Phone only: the bar of tabs along the bottom of the screen, and the slim bar at the top.
-// (On a computer these are hidden and the sidebar is used instead.)
+// (On a computer these are hidden and the navy top bar is used instead.)
 
 import { CloseIcon, DollarIcon, HeartIcon, HomeIcon, PlusIcon, SearchIcon, SunIcon } from './Icons'
 import { hubOf, HUB_TITLES } from '../lib/phoneHubs'

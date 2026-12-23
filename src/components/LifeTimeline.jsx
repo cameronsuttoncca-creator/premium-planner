@@ -1,13 +1,11 @@
-// Step 135: the Timeline view of Year in review. On a computer (Meridian): filter chips, then each
-// year as a spine of moments (or a plain list), with the year's reflection beside it; clicking a
-// moment opens where it lives (or edits your own moment). On a phone: chips and a list by year.
+// Step 135 (E2, design LT2 "Ledger by year", plus LT1's spine as a second look): the Timeline
+// view of Year in review. A "Jump to" year list, filter chips, then each year with a one-line
+// summary and a row per moment; clicking one opens where it lives (or edits your own moment).
+// On a phone: chips and a list by year.
 import { useMemo, useState } from 'react'
 import { MOMENT_KINDS, TIMELINE_GROUPS, lifeTimeline, momentProblem, removeMoment, saveMoment, shortWhen, timelineCounts, timelineYears } from '../lib/lifeTimeline'
 import { Modal } from './Modal'
 import { BookIcon, CheckIcon, DollarIcon, FlagIcon, PlaneIcon, PlusIcon, ChevronIcon } from './Icons'
-
-// Above this many moments, the spine folds its earlier years.
-const LONG_SPINE = 12
 
 const ICONS = { trip: PlaneIcon, book: BookIcon, check: CheckIcon, money: DollarIcon, flag: FlagIcon }
 const StarGlyph = () => (
@@ -82,14 +80,12 @@ function MomentForm({ initial, today, onSave, onDelete, onClose }) {
 
 /**
  * modeSwitch: the Summary / Timeline switch from Year in review, shown in this view's header.
- * year, yearPicker, reflection (computer): the chosen year, its box, and that year's reflection card, drawn beside the moments.
  */
-export function LifeTimelineView({ data, now, today, narrow, modeSwitch, year = null, yearPicker = null, reflection = null, updateMoments, onNavigate }) {
+export function LifeTimelineView({ data, now, today, narrow, modeSwitch, updateMoments, onNavigate }) {
   const events = useMemo(() => lifeTimeline(data, today), [data, today])
   const [group, setGroup] = useState('all')
-  const [look, setLook] = useState('spine') // computer only: 'spine' or 'list'
+  const [look, setLook] = useState('list') // computer only: 'list' or 'spine'
   const [form, setForm] = useState(null) // null | {} (new) | moment (edit)
-  const [opened, setOpened] = useState([]) // computer: earlier years opened on the spine
   const counts = timelineCounts(events)
   const shown = group === 'all' ? events : events.filter((e) => e.group === group)
   const years = timelineYears(shown)
@@ -102,22 +98,15 @@ export function LifeTimelineView({ data, now, today, narrow, modeSwitch, year = 
       if (m) setForm(m)
     } else if (e.view) onNavigate(e.view)
   }
-  const openYear = (y) => setOpened((list) => (list.includes(y) ? list : [...list, y]))
   const save = (f) => {
     updateMoments((list) => saveMoment(list, f, now))
-    openYear(Number(f.date.slice(0, 4))) // so the moment just saved is on screen
     setForm(null)
   }
   const del = (id) => {
     updateMoments((list) => removeMoment(list, id))
     setForm(null)
   }
-  // A long spine starts with the newest year and the chosen one; earlier years open from one line each.
-  const folded = (y) => look === 'spine' && group === 'all' && events.length > LONG_SPINE && y !== years[0]?.year && y !== year && !opened.includes(y)
-  const jump = (y) => {
-    openYear(y)
-    document.getElementById(`lt-year-${y}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }
+  const jump = (y) => document.getElementById(`lt-year-${y}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
   const chips = (
     <div className="lt-chips" role="group" aria-label="Show">
@@ -177,98 +166,81 @@ export function LifeTimelineView({ data, now, today, narrow, modeSwitch, year = 
     )
   }
 
-  const GROUP_TONE = { travel: 'is-teal', books: 'is-acc', money: 'is-pos', goals: 'is-vio', moments: 'is-warn' }
-  const groupLabel = (id) => (id === 'moments' ? 'Moment' : TIMELINE_GROUPS.find((g) => g.id === id)?.label ?? '')
   return (
-    <div className="view lb lb-timeline" data-testid="life-timeline">
-      <header className="lb-head">
-        <div className="lb-head-text">
-          <p className="lb-crumb">Life</p>
-          <h1 className="lb-title">Year in review</h1>
-          <p className="lb-head-sub" data-testid="lt-subtitle">
-            {events.length ? `Your life since ${first}: ${events.length} ${events.length === 1 ? 'moment' : 'moments'} from ${first} to today, newest first` : 'Add a moment to start'}
-          </p>
+    <div className="view yr-view is-wide lt-view" data-testid="life-timeline">
+      <header className="nw-head">
+        <div>
+          <p className="nw-eyebrow">Life · Year in review</p>
+          <h1>{first ? `Your life since ${first}` : 'Your life, year by year'}</h1>
+          <span className="nw-updated" data-testid="lt-subtitle">
+            {events.length ? `${events.length} ${events.length === 1 ? 'moment' : 'moments'} from ${first} to today · newest first` : 'Add a moment to start'}
+          </span>
         </div>
-        <div className="lb-head-actions">
-          {modeSwitch}
-          {yearPicker}
-        </div>
-      </header>
-      <div className="lb-tl-tools">
-        <div className="lb-fchips" role="group" aria-label="Show">
-          {[{ id: 'all', label: 'All' }, ...TIMELINE_GROUPS].map((g) => (
-            <button key={g.id} type="button" className="lb-fchip" aria-pressed={group === g.id} onClick={() => setGroup(g.id)} data-testid={`lt-chip-${g.id}`}>
-              {g.label}
-              <span className="lb-fchip-n">{counts[g.id]}</span>
-            </button>
-          ))}
-        </div>
-        <div className="lb-tl-right">
-          <div className="lb-seg" role="tablist" aria-label="Look">
-            {[
-              ['list', 'List'],
-              ['spine', 'Spine'],
-            ].map(([id, label]) => (
-              <button key={id} type="button" role="tab" aria-selected={look === id} onClick={() => setLook(id)}>
-                {label}
-              </button>
-            ))}
-          </div>
-          <button type="button" className="lb-btn is-pri" onClick={() => setForm({})}>
+        <div className="nw-head-right">
+          <button type="button" className="button button-primary" onClick={() => setForm({})}>
             <PlusIcon size={15} /> Add a moment
           </button>
         </div>
+      </header>
+      <div className="yr-tabs">
+        {modeSwitch}
+        <div className="yr-seg" role="tablist" aria-label="Look">
+          {[['list', 'List'], ['spine', 'Spine']].map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={look === id} className={look === id ? 'is-on' : ''} onClick={() => setLook(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className={reflection ? 'lb-split lb-tl-split' : ''}>
-        <section className="lb-card lb-tl-card" aria-label="Moments">
-          {years.length > 1 && (
-            <nav className="lb-tl-jump" aria-label="Jump to a year">
-              <span className="lb-sub">Jump to</span>
-              {years.map((y) => (
-                <button key={y.year} type="button" className="lb-link" onClick={() => jump(y.year)}>
-                  {y.year}
-                </button>
-              ))}
-            </nav>
-          )}
+      <div className="lt-layout">
+        <nav className="card lt-jump" aria-label="Jump to a year">
+          <p className="lt-jump-k">Jump to</p>
+          {years.map((y) => (
+            <button key={y.year} type="button" onClick={() => jump(y.year)}>
+              {y.year}
+              <span>{y.events.length}</span>
+            </button>
+          ))}
+        </nav>
+        <div className="lt-main">
+          {chips}
           {years.length === 0 && empty}
-          <div className={look === 'spine' ? 'lb-tl is-spine' : 'lb-tl is-list'} data-testid={look === 'spine' ? 'lt-spine' : 'lt-list'}>
-            {years.map((y) => (
-              <section key={y.year} id={`lt-year-${y.year}`} className="lb-tl-year" aria-label={String(y.year)}>
-                <h2 className="lb-tl-year-h">
+          {look === 'list' &&
+            years.map((y) => (
+              <section key={y.year} id={`lt-year-${y.year}`} className="lt-year" aria-label={String(y.year)}>
+                <h2 className="lt-year-head">
                   <b>{y.year}</b>
-                  <span className="lb-sub">{y.summary}</span>
+                  <span>{y.summary}</span>
                 </h2>
-                {folded(y.year) ? (
-                  <button type="button" className="lb-link lb-tl-fold" onClick={() => openYear(y.year)} data-testid="lt-fold">
-                    Show {y.events.length} {y.events.length === 1 ? 'moment' : 'moments'} from {y.year}
-                  </button>
-                ) : (
+                <ul className="lt-list">{y.events.map(row)}</ul>
+              </section>
+            ))}
+          {look === 'spine' && years.length > 0 && (
+            <div className="lt-spine" data-testid="lt-spine">
+              {years.map((y) => (
+                <section key={y.year} id={`lt-year-${y.year}`} aria-label={String(y.year)}>
+                  <h2 className="lt-pill">{y.year}</h2>
                   <ol>
-                    {y.events.map((e) => (
-                      <li key={e.id}>
-                        <button type="button" className="lb-tl-row" onClick={() => open(e)} data-testid="lt-row">
-                          <span className="lb-tl-when">{shortWhen(e.date)}</span>
-                          <i className={`lb-tl-dot ${GROUP_TONE[e.group] ?? ''}`} aria-hidden="true" />
-                          <span className="lb-tl-what">
-                            <span className="lb-tl-title">
-                              <b>{e.title}</b>
-                              <span className={`lb-chip ${GROUP_TONE[e.group] ?? ''}`}>{groupLabel(e.group)}</span>
-                            </span>
-                            {e.detail && <span className="lb-sub">{e.detail}</span>}
+                    {y.events.map((e, i) => (
+                      <li key={e.id} className={i % 2 ? 'is-r' : 'is-l'}>
+                        <button type="button" className="card lt-card" onClick={() => open(e)}>
+                          <Mark e={e} />
+                          <span className="lt-what">
+                            <b>{e.title}</b>
+                            <small>
+                              {shortWhen(e.date)} · {e.detail}
+                            </small>
                           </span>
-                          <span className="lb-tl-go">{e.momentId ? 'Edit' : 'Open'}</span>
                         </button>
                       </li>
                     ))}
                   </ol>
-                )}
-              </section>
-            ))}
-          </div>
-        </section>
-        {reflection && <aside className="lb-col">{reflection}</aside>}
+                </section>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
       {formEl}
     </div>

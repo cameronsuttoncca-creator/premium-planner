@@ -234,21 +234,6 @@ export function dayMet(habit, key) {
   return (habit.log[key] ?? 0) >= targetOn(habit, key)
 }
 
-/** Is this habit ticked for today? A daily habit: today's target reached. A weekly or monthly one: something logged today. */
-export const tickedToday = (habit, today) => habitSquare(habit, today, today).state === 'met'
-
-/** A habit you tick once a day; every other habit counts up (+1). */
-export const isOneTick = (habit) => habit.period === 'day' && habit.target === 1
-
-/**
- * What pressing a habit's round button adds for today: 1, or -1 once it's ticked. 0 when it ticked
- * itself (see lib/habitLinks.js), so there is nothing added by hand to take back.
- */
-export function tickAmount(habit, today) {
-  if (!tickedToday(habit, today)) return 1
-  return ((habit.manualLog ?? habit.log)[today] ?? 0) > 0 ? -1 : 0
-}
-
 /** Active habits on track this period, e.g. { onTrack: 3, total: 5 }. */
 export function habitsSummary(habits, today) {
   const active = habits.filter((h) => !h.archived)

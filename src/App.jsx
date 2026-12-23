@@ -12,9 +12,8 @@ import { todayKey } from './lib/dates'
 import { addRecentSearch, readRecentSearches } from './lib/search'
 import { countTodayRemaining, getUpcomingGroups } from './lib/tasks'
 import { countOpenInProject, splitProjects } from './lib/projects'
-import { SearchBox } from './components/Sidebar'
-import { PageTabs, SideNav } from './components/SideNav'
-import { pageTabs } from './components/nav'
+import { SearchBox, SectionTabs, TopNav } from './components/Sidebar'
+import { sectionOf } from './components/topNav'
 import { wideScreen } from './hooks/useNarrowScreen'
 import { NewMenu } from './components/NewMenu'
 import { CompletedView, TodayView, UpcomingView, SettingsView } from './components/Views'
@@ -26,7 +25,7 @@ import { LifeDashboard } from './components/LifeDashboard'
 import { YearReviewView } from './components/YearReview'
 import { formatMoney } from './lib/money'
 import { reviewReadyYear, reviewYear } from './lib/yearReview'
-import { CommandPalette, SearchView } from './components/Search'
+import { SearchView } from './components/Search'
 import { TransactionForm, TransactionsView } from './components/MoneyEntry'
 import { PayBillPanel } from './components/PayBill'
 import { amountDue } from './lib/bills'
@@ -149,11 +148,10 @@ export default function App() {
   const look = data.settings.look
   useEffect(() => {
     document.documentElement.dataset.look = look
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', look === 'navy' ? '#0f141b' : '#1f2a37')
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', look === 'navy' ? '#08101e' : '#14213d')
   }, [look])
 
-  // Press "/" (or Ctrl K / ⌘ K) anywhere, except while typing, to open "Search or jump to" (Meridian);
-  // "N" opens the + New menu, where one more letter picks what to add. Computer only.
+  // Press "/" (or Ctrl K / ⌘ K) anywhere, except while typing, to jump to the search box.
   useEffect(() => {
     const onKey = (e) => {
       const ctrlK = (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k'
@@ -163,16 +161,12 @@ export default function App() {
         openDeskSearchRef.current()
         return
       }
-      const slash = e.key === '/'
-      const n = e.key === 'n' || e.key === 'N'
-      if ((!slash && !n) || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return
       const el = e.target
       const typing = el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)
-      if (typing || document.querySelector('[role="dialog"], [role="menu"]')) return
-      if (n && !wideScreen()) return
+      if (typing || document.querySelector('[role="dialog"]')) return
       e.preventDefault()
-      if (slash) openDeskSearchRef.current()
-      else setNewOpen(true)
+      openDeskSearchRef.current()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -202,15 +196,6 @@ export default function App() {
     today: countTodayRemaining(data.tasks, today),
     upcoming: getUpcomingGroups(data.tasks, today).reduce((n, g) => n + g.tasks.length, 0),
     dates: remindersFor(datesShown, today).length,
-  }
-
-  // The Calendar and the Agenda also show bills, paydays, dates and trips; each opens the page it comes from.
-  const planExtras = {
-    bills: data.bills,
-    paychecks: data.paychecks,
-    travel: data.travel,
-    dates: datesShown,
-    onOpenItem: (kind) => selectView({ bill: 'bills', payday: 'paychecks', date: 'dates', trip: 'travel' }[kind]),
   }
 
   const itemProps = {
@@ -243,13 +228,13 @@ export default function App() {
     setView(phoneSearch?.from ?? 'home')
     setPhoneSearch(null)
   }
-  // Computer (Meridian): the sidebar's search button, "/" and Ctrl/⌘ K open "Search or jump to" over the page.
-  const [paletteOpen, setPaletteOpen] = useState(false)
-  const closePalette = useCallback(() => setPaletteOpen(false), [])
+  // Computer: the Dashboard has no search bar of its own (Step 51), so its search icon and "/"
+  // open the search page and put the cursor in its box.
   const openDeskSearch = () => {
-    if (!wideScreen()) return
-    setNewOpen(false)
-    setPaletteOpen(true)
+    if (shownView === 'dashboard') {
+      selectView('search')
+      requestAnimationFrame(() => searchRef.current?.focus())
+    } else searchRef.current?.focus()
   }
   const openDeskSearchRef = useRef(openDeskSearch)
   useEffect(() => {
@@ -346,11 +331,10 @@ export default function App() {
     const part = amountDue(bill) != null && pay.amount < amountDue(bill) - 0.004
     setToast({ text: `${part ? 'Part paid' : 'Paid'} ${bill.name} · added to Transactions`, undo: () => planner.undoBillPayment(bill.id) })
   }
-  const pickNew = (kind, title) => {
+  const pickNew = (kind) => {
     setNewOpen(false)
     if (kind === 'transaction') return setQuickAdd(true)
-    if (kind === 'task') return setForm({ defaultDueDate: today, defaultTitle: typeof title === 'string' ? title : '' })
-    if (kind === 'project') return setProjectForm({})
+    if (kind === 'task') return onAdd(today)
     if (kind === 'note') {
       const note = planner.addNote({})
       selectView('notes')
@@ -387,24 +371,6 @@ export default function App() {
       <div className="app">
         <TopBar view={shownView} searching={Boolean(phoneSearch)} query={query} onQueryChange={setQuery} onCancel={closeSearch} onNew={() => setNewOpen(true)} onBack={selectView} onSearch={openSearch} alert={<SyncPhoneButton sync={sync} />} />
         {newOpen && <NewMenu onPick={pickNew} onClose={closeNew} />}
-        {paletteOpen && (
-          <CommandPalette
-            tasks={data.tasks}
-            notes={data.notes}
-            data={{ ...data, dates: datesShown, budget: moneyBudget }}
-            recent={recentSearches}
-            now={now}
-            onClose={closePalette}
-            onGo={selectView}
-            onOpenNote={openNote}
-            onEditTask={(task) => setForm({ task })}
-            onNew={pickNew}
-            onSeeAll={(q) => {
-              setQuery(q)
-              selectView('search')
-            }}
-          />
-        )}
         {payingBill && <PayBillPanel bill={payingBill} accounts={accountChoices(data.budget)} today={today} onPay={confirmPay} onClose={() => setPaying(null)} />}
         {quickAdd && (
           <TransactionForm
@@ -449,7 +415,7 @@ export default function App() {
             )}
           </div>
         )}
-        <SideNav
+        <TopNav
           view={shownView}
           onSelect={selectView}
           counts={counts}
@@ -459,14 +425,14 @@ export default function App() {
           newOpen={newOpen}
           onNewProject={() => setProjectForm({})}
           syncStatus={<SyncStatus sync={sync} now={now} onOpenSettings={() => selectView('settings:devices')} />}
-          search={<SearchBox ref={searchRef} open={paletteOpen} onOpen={openDeskSearch} />}
+          search={<SearchBox ref={searchRef} query={query} onChange={setQuery} onSubmit={() => selectView('search')} />}
         />
         <TabBar view={shownView} counts={counts} searching={Boolean(phoneSearch)} onSelect={selectView} />
 
         <main className={`main ${shownView === 'dashboard' ? 'is-dashboard' : ''}`}>
-          {/* Computer only: the views that share this page's sidebar entry, as tabs at the top of the page (Step 196). */}
-          <header className={`desk-bar ${pageTabs(shownView).length > 1 ? '' : 'is-empty'}`}>
-            <PageTabs view={shownView} onSelect={selectView} counts={counts} />
+          {/* Computer only: the current section's pages as tabs, under the top bar (Step 153). */}
+          <header className={`desk-bar ${['wealth', 'planner', 'life'].includes(sectionOf(shownView)) ? '' : 'is-empty'}`}>
+            <SectionTabs view={shownView} onSelect={selectView} />
           </header>
           {planner.loadProblem && (
             <div className="notice tone-danger" role="alert">
@@ -583,7 +549,6 @@ export default function App() {
               onOpenNote={openNote}
               onOpenPage={selectView}
               query={query}
-              onQueryChange={setQuery}
               recent={recentSearches}
               onPickRecent={setQuery}
               categoryFilter={activeFilter}
@@ -598,10 +563,7 @@ export default function App() {
               dates={datesShown}
               onOpenDates={() => selectView('dates')}
               habits={habitsShown}
-              routines={data.routines}
               onOpenHabits={() => selectView('habits')}
-              onLogHabit={planner.logHabit}
-              onToggleStep={planner.toggleRoutineStep}
               toolbar={toolbar}
               name={data.settings.name}
               now={now}
@@ -611,14 +573,14 @@ export default function App() {
             />
           )}
           {shownView === 'upcoming' && (
-            <UpcomingView tasks={visibleTasks} now={now} onAdd={onAdd} onOpenDay={openDay} onSetDate={planner.moveTask} toolbar={toolbar} {...planExtras} {...itemProps} />
+            <UpcomingView tasks={visibleTasks} now={now} onAdd={onAdd} onOpenDay={openDay} onSetDate={planner.moveTask} toolbar={toolbar} {...itemProps} />
           )}
           {shownView === 'planner' && (
             <PlannerView
               key={plannerDate ?? 'this-week'}
               initialDate={plannerDate}
               tasks={visibleTasks}
-              {...planExtras}
+              dates={datesShown}
               onOpenDates={() => selectView('dates')}
               notes={data.notes}
               onOpenNote={openNote}
@@ -781,7 +743,7 @@ export default function App() {
               startAdding={addReq?.view === 'health'}
               health={data.health}
               now={now}
-              actions={{ save: planner.saveHealthDay, remove: planner.deleteHealthDay, setWorkoutDone: planner.setWorkoutDone, setWorkoutDay: planner.setWorkoutDay }}
+              actions={{ save: planner.saveHealthDay, remove: planner.deleteHealthDay, setWorkoutDone: planner.setWorkoutDone }}
             />
           )}
           {shownView === 'travel' && (
@@ -818,7 +780,6 @@ export default function App() {
             <BucketListView
               items={data.travel.bucket}
               now={now}
-              onOpenTravel={() => selectView('travel')}
               actions={{
                 addItem: planner.addBucketItem,
                 editItem: planner.editBucketItem,
@@ -908,7 +869,7 @@ export default function App() {
               planActions={appMoney ? planner.moneyPlans : null}
             />
           )}
-          {shownView === 'fincal' && <FinancialCalendarView budget={data.budget} bills={data.bills} dates={datesShown} paychecks={data.paychecks} google={google} now={now} onPayBill={payBill} />}
+          {shownView === 'fincal' && <FinancialCalendarView budget={data.budget} bills={data.bills} dates={datesShown} paychecks={data.paychecks} google={google} now={now} />}
           {shownView === 'report' && (
             <ReportView
               key={sheets.appMode ? 'app' : 'sheet'}
@@ -933,7 +894,7 @@ export default function App() {
             <CompletedView tasks={visibleTasks} now={now} toolbar={toolbar} {...itemProps} />
           )}
           {shownView === 'projects' && (
-            <ProjectsView projects={data.projects} tasks={data.tasks} now={now} onOpen={(id) => setView(`project:${id}`)} onNew={() => setProjectForm({})} onEditTask={itemProps.onEdit} onToggleTask={itemProps.onToggle} onReopen={planner.toggleProjectComplete} />
+            <ProjectsView projects={data.projects} tasks={data.tasks} now={now} onOpen={(id) => setView(`project:${id}`)} onNew={() => setProjectForm({})} onEditTask={itemProps.onEdit} />
           )}
           {currentProject && (
             <ProjectView
@@ -977,8 +938,7 @@ export default function App() {
                   onClearOld={planner.clearSheetCopies}
                 />
               }
-              driveBackupRows={(onRestore, part) => <DriveBackupRows settings={data.settings} backup={driveBackup} onUpdateSettings={planner.updateSettings} onRestore={onRestore} part={part} />}
-              google={{ scopes: google.auth.scopes, openCalendar: () => selectView('fincal') }}
+              driveBackupRows={(onRestore) => <DriveBackupRows settings={data.settings} backup={driveBackup} onUpdateSettings={planner.updateSettings} onRestore={onRestore} />}
               syncCard={<SyncCard sync={sync} now={now} />}
               syncOn={Boolean(sync.enabled)}
               openSection={settingsSection}
@@ -1005,7 +965,6 @@ export default function App() {
           <TaskForm
             key={form.task?.id ?? 'new'}
             task={form.task}
-            defaultTitle={form.defaultTitle}
             defaultDueDate={form.defaultDueDate}
             defaultTime={form.defaultTime}
             defaultCategory={form.defaultCategory}

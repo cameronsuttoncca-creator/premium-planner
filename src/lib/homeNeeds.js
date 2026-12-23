@@ -19,25 +19,6 @@ const TO_DO = new Set(['Renewal', 'Subscription', 'Deadline', 'Tax', 'Appointmen
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 const whenDue = (days) => (days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`)
 
-/** A bill you pay yourself that is due within the next few days (and so is on the Needs you list). */
-const billIsSoon = (b, today) => !b.preview && b.date >= today && !b.bill.autopay
-
-/** An open date close enough to be on the Needs you list. */
-const dateIsComing = (d, today) => {
-  const days = daysBetween(today, d.date)
-  return days >= 0 && days <= (TO_DO.has(d.category) ? d.remindDays : Math.min(d.remindDays, SOON_DAYS))
-}
-
-/**
- * Which coming bills and dates the Needs you list already speaks for (one by one or as a group), so
- * Home's "Coming up" doesn't list them a second time: { bills: Set of "billId@date", dates: Set of ids }.
- */
-export function needsCover({ bills = [], dates = [] }, today) {
-  const soon = billsBetween(bills, today, addDays(today, SOON_DAYS), today).filter((b) => billIsSoon(b, today))
-  const coming = dates.filter((d) => !d.done && d.date && dateIsComing(d, today))
-  return { bills: new Set(soon.map((b) => `${b.id}@${b.date}`)), dates: new Set(coming.map((d) => d.id)) }
-}
-
 /** The items themselves when there are few, or one line for all of them. */
 const few = (items, group) => (items.length > MOST ? [{ ...items[0], ...group(items.length) }] : items)
 
@@ -62,7 +43,7 @@ export function homeNeeds({ tasks = [], bills = [], dates = [], budget = null, p
     unsure.map((b) => ({ ...billRow(b), id: `bill-${b.id}@${b.date}`, tone: 'warn', label: `Check that ${b.bill.name} was paid`, note: 'autopay', action: 'Mark paid' })),
     billGroup('bills-autopay', unsure, 'on autopay to check'),
   )
-  const soon = due.filter((b) => billIsSoon(b, today))
+  const soon = due.filter((b) => b.date >= today && !b.bill.autopay)
   const soonRows = few(
     soon.map((b) => ({ ...billRow(b), id: `bill-${b.id}@${b.date}`, tone: 'warn', label: `${b.bill.name} is due ${whenDue(daysBetween(today, b.date))}`, action: 'Pay' })),
     billGroup('bills-soon', soon, `are due in the next ${SOON_DAYS} days`),
@@ -86,7 +67,10 @@ export function homeNeeds({ tasks = [], bills = [], dates = [], budget = null, p
   const passedRows = few(open.filter((d) => lastDay(d) < today).map((d) => dateRow(d, 'warn', 'Mark done')), dateGroup('dates-passed', 'have passed and aren’t marked done'))
   const comingRows = few(
     open
-      .filter((d) => dateIsComing(d, today))
+      .filter((d) => {
+        const days = daysBetween(today, d.date)
+        return days >= 0 && days <= (TO_DO.has(d.category) ? d.remindDays : Math.min(d.remindDays, SOON_DAYS))
+      })
       .map((d) => ({ ...dateRow(d, daysBetween(today, d.date) <= SOON_DAYS ? 'warn' : 'info', 'See date'), later: daysBetween(today, d.date) > 7 ? 7 : 1 })),
     dateGroup('dates-soon', 'are coming up'),
   )

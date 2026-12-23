@@ -29,7 +29,7 @@ const usd = (n) => formatMoney(n, { whole: true });
 const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 const answerLabel = (a) => (a ? a[0].toUpperCase() + a.slice(1) : "");
 
-export function Score({ value }) {
+function Score({ value }) {
   if (value === null || value === undefined) return null;
   const tone = value >= 8 ? "is-high" : value >= 6 ? "is-mid" : "is-low";
   return (

@@ -6,7 +6,7 @@
 import { useState } from 'react'
 import { CATEGORIES, bestByCategory, cardInfo, currentQuarter, limitFor, nextQuarter, quarterMonths, quarterStart, rateText, rewardTypeFor, rewardsEarned, rotatingReminders } from '../lib/cardRewards'
 import { formatMoney } from '../lib/money'
-import { todayKey } from '../lib/dates'
+import { formatLongDate, todayKey } from '../lib/dates'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { Modal } from './Modal'
 import { RotationGrid } from './MoneyPlans'
@@ -86,8 +86,6 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
   const [rotatingFor, setRotatingFor] = useState(null) // card name in the 5% picker
   const [tab, setTab] = useState('guide') // phone: guide | cards | balances
   const [rewardsOpen, setRewardsOpen] = useState(false)
-  const [buying, setBuying] = useState(null) // computer: the kind of purchase picked (the first one to start)
-  const [guideOpen, setGuideOpen] = useState(false) // computer: every category, limits and the rotation
 
   const sheet = bestByCategory(names, cardRewards, today)
   const infos = names.map((n) => cardInfo(n, cardRewards, today))
@@ -107,44 +105,54 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
   const money0 = (n) => formatMoney(n).replace(/\.00$/, '')
   const limitText = (l) => `${money0(l.used)} of ${money0(l.amount)} used this ${l.per}`
 
-  const header = !narrow ? (
-    <header className="mc-head">
-      <div className="mc-head-text">
-        <p className="mc-crumb">Money</p>
-        <h1>Cards</h1>
+  const header = !narrow && names.length > 0 ? (
+    <header className="nw-head">
+      <div>
+        <p className="nw-eyebrow">Wealth · Card Guide</p>
+        <h1 data-testid="cg-headline">{cardOfMonth ? `Use the ${cardOfMonth} this month` : 'Card Guide'}</h1>
       </div>
-      {names.length > 0 && (
-        <div className="mc-head-actions">
-          {actions.setCardRewards && (
-            <button type="button" className="mc-btn" onClick={() => setRewardsOpen(true)}>
-              Rewards balances
-            </button>
-          )}
-          <button type="button" className="mc-btn" onClick={() => setEditing(names[0])}>
-            Edit rates
+      <div className="nw-head-right">
+        <button type="button" className="button" onClick={() => setEditing(names[0])}>
+          Edit rates
+        </button>
+        {actions.setCardRewards && (
+          <button type="button" className="button button-primary" onClick={() => setRewardsOpen(true)}>
+            Rewards balances
           </button>
-        </div>
-      )}
+        )}
+      </div>
     </header>
   ) : (
     <header className="view-header">
       <div>
+        {!narrow && <p className="eyebrow">{formatLongDate(now)}</p>}
         <h1>Card Guide</h1>
+        {!narrow && <p className="subtitle">Everything about your cards on one page</p>}
       </div>
+      {!narrow && names.length > 0 && (
+        <div className="header-actions">
+          {actions.setCardRewards && (
+            <button type="button" className="button" onClick={() => setRewardsOpen(true)}>
+              Edit rewards
+            </button>
+          )}
+          <button type="button" className="button button-primary" onClick={() => setEditing(names[0])}>
+            Check rates
+          </button>
+        </div>
+      )}
     </header>
   )
 
   if (!names.length) {
     return (
-      <div className={`view which-view ${narrow ? '' : 'is-wide mc-page is-mid'}`}>
+      <div className="view which-view">
         {header}
-        <section className={narrow ? 'dash-card pay-empty' : 'mc-card mc-empty'} data-testid="which-empty">
-          {narrow ? <p>No credit cards yet.</p> : <h2>No credit cards yet</h2>}
+        <section className="dash-card pay-empty" data-testid="which-empty">
+          <p>No credit cards yet.</p>
           <p className="pay-empty-sub">
             {actions.setRotation
-              ? narrow
-                ? 'Add your credit cards as accounts on Other Financials → Accounts, and they show up here.'
-                : 'Add your credit cards as accounts on Net worth, and they show up here.'
+              ? 'Add your credit cards as accounts on Other Financials → Accounts, and they show up here.'
               : 'Link your spreadsheet on the Budget page; your cards are read from the credit card table on its Financial Overview tab.'}
           </p>
         </section>
@@ -245,7 +253,43 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
         )
       })}
     </section>
-  ) : null
+  ) : (
+    <section className="bl-card cg2-card" aria-labelledby="cg-guide-title">
+      <h2 className="nw-card-title" id="cg-guide-title">
+        Which card for what
+      </h2>
+      <table className="sg-table cg2-table" data-testid="which-sheet">
+        <thead>
+          <tr>
+            <th>Buying</th>
+            <th>Best card</th>
+            <th>Earns</th>
+            <th>Next best · limits</th>
+          </tr>
+        </thead>
+        <tbody>
+          {sheet.map((c) => {
+            const { next, extra } = nextText(c)
+            return (
+              <tr key={c.id} data-testid="which-row">
+                <th scope="row">{c.label}</th>
+                <td>
+                  <Dot i={idx(c.best.card)} />
+                  {c.best.card}
+                </td>
+                <td className="cg-rate">{rateText(c.best.rate, c.best.unit)}</td>
+                <td className="cg-muted" data-testid="which-next-best">
+                  {next && `Next best: ${next.card} ${rateText(next.rate, next.unit)}`}
+                  {next && extra && ' · '}
+                  {extra}
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </section>
+  )
 
   const month = cardOfMonth && (
     <section className="cg-month" data-testid="which-month">
@@ -295,7 +339,44 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
         </div>
       ))}
     </section>
-  ) : null
+  ) : (
+    <section className="bl-card cg2-card" aria-labelledby="cg-cards-title" data-testid="which-cards">
+      <h2 className="nw-card-title" id="cg-cards-title">
+        Your cards
+      </h2>
+      <table className="sg-table cg2-table">
+        <thead>
+          <tr>
+            <th>Card</th>
+            <th className="num">Rewards</th>
+            <th className="num">Base</th>
+          </tr>
+        </thead>
+        <tbody>
+          {cardRows.map(({ i, base, status }) => {
+            const oc = (budget?.overview?.cards ?? []).find((c) => c.card === i.name)
+            return (
+              <tr key={i.name} data-testid="which-balance">
+                <th scope="row">
+                  <span className="in-acc-name">
+                    <Dot i={idx(i.name)} />
+                    {i.name}
+                  </span>
+                  <span className={`sg-detail ${i.known || i.changed ? '' : 'tone-danger'}`}>{status}</span>
+                  <button type="button" className="text-button cg2-edit" onClick={() => setEditing(i.name)} aria-label={`Edit rates for ${i.name}`}>
+                    Edit rates ›
+                  </button>
+                </th>
+                <td className="num">{oc?.balance ? balanceText(oc) : '—'}</td>
+                <td className="num">{rateText(base, i.unit)}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+      {checked}
+    </section>
+  )
 
   // Rewards balances: what you typed (App) or what the spreadsheet shows.
   const overviewCards = budget?.overview?.cards ?? []
@@ -351,283 +432,6 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
     </section>
   )
 
-  const modals = (
-    <>
-      {rewardsOpen && (
-        <RewardsEditor
-          cards={overviewCards.length ? overviewCards : names.map((n) => ({ card: n }))}
-          onClose={() => setRewardsOpen(false)}
-          onSave={(changes) => {
-            for (const c of changes) actions.setCardRewards(c.card, c.fields)
-            setRewardsOpen(false)
-          }}
-        />
-      )}
-      {editing && (
-        <RatesEditor
-          names={names}
-          budgetCategories={[...new Set([...(budget?.categories ?? []).map((c) => c.name ?? c.label ?? c), ...(budget?.transactions ?? []).filter((t) => t.amount < 0).map((t) => t.category)].filter((c) => typeof c === 'string' && c))].sort()}
-          onMatch={actions.setMatching}
-          start={editing}
-          saved={cardRewards}
-          today={today}
-          onSave={(name, rates) => actions.setRates(name, rates, today)}
-          onChecked={() => actions.markChecked(today)}
-          showRotating={!!cardRewards.showRotating}
-          onShowRotating={(on) => actions.setShowRotating?.(on)}
-          onClose={() => setEditing(null)}
-        />
-      )}
-      {rotatingFor && (
-        <RotatingPicker
-          name={rotatingFor}
-          quarter={quarter}
-          byQuarter={cardInfo(rotatingFor, cardRewards, today).byQuarter}
-          onSave={(q, cats) => {
-            actions.setRotating(rotatingFor, q, cats)
-            setRotatingFor(null)
-          }}
-          onClose={() => setRotatingFor(null)}
-        />
-      )}
-    </>
-  )
-
-  // Meridian (Step 196): on a computer the page asks "What are you buying?" and gives one answer;
-  // every category, the limits and the monthly rotation sit behind a link.
-  if (!narrow) {
-    const Sw = ({ card }) => <span className={`mc-dot mc-c${idx(card) % 6}`} aria-hidden="true" />
-    const pick = sheet.find((c) => c.id === buying) ?? sheet[0]
-    const { next, extra } = nextText(pick)
-    const cap = limitFor(earned.limits, pick.best.card, pick.id, infos.find((x) => x.name === pick.best.card))
-    const total = balancesTotal(overviewCards)
-    const showQuarter = cardRewards.showRotating && rotating.length > 0
-    return (
-      <div className="view which-view is-wide mc-page is-mid">
-        {header}
-        <h2 className="mc-ask" id="cg-ask">
-          What are you buying?
-        </h2>
-        <div className="mc-cats" role="group" aria-labelledby="cg-ask">
-          {sheet.map((c) => (
-            <button key={c.id} type="button" aria-pressed={c.id === pick.id} onClick={() => setBuying(c.id)}>
-              {c.label}
-            </button>
-          ))}
-        </div>
-        <section className="mc-card mc-answer" aria-live="polite" data-testid="which-answer">
-          <div className="mc-answer-top">
-            <div className="mc-plastic" aria-hidden="true">
-              <span>{pick.best.card}</span>
-              <i />
-            </div>
-            <div className="mc-answer-text">
-              <p className="mc-label">For {pick.label.toLowerCase()}, use</p>
-              <p className="mc-answer-name">{pick.best.card}</p>
-              <p className="mc-sub">
-                {[pick.best.card === cardOfMonth && 'Also your card of the month', pick.waiting.length > 0 && cardRewards.showRotating && `${pick.waiting[0]} pays 5% once activated`].filter(Boolean).join(' · ') ||
-                  (next ? 'The best rate you have for this' : 'Your only card for this')}
-              </p>
-            </div>
-            <p className="mc-answer-rate">
-              <b>{rateText(pick.best.rate, pick.best.unit)}</b>
-              <span className="mc-sub">{pick.best.unit === 'x' ? 'points' : 'back'}</span>
-            </p>
-          </div>
-          {(cap || next || extra) && (
-            <div className="mc-answer-foot">
-              {cap ? (
-                <div className="mc-answer-cap">
-                  <p>
-                    <span>
-                      {cap.label} limit this {cap.per}
-                    </span>
-                    <span className="mc-num">
-                      {money0(cap.used)} of {money0(cap.amount)}
-                    </span>
-                  </p>
-                  <span className="mc-bar is-thick" aria-hidden="true">
-                    <i style={{ width: `${Math.min(100, (cap.used / cap.amount) * 100)}%` }} />
-                  </span>
-                  <p className="mc-sub">{limitText(cap)}</p>
-                </div>
-              ) : (
-                pick.best.note && (
-                  <div className="mc-answer-cap">
-                    <p className="mc-sub">{pick.best.note}</p>
-                  </div>
-                )
-              )}
-              {next && (
-                <div className="mc-answer-next">
-                  <span className="mc-label">Next best</span>
-                  <span>
-                    {next.card} · {rateText(next.rate, next.unit)}
-                  </span>
-                </div>
-              )}
-            </div>
-          )}
-        </section>
-        {cardOfMonth && (
-          <p className="mc-note" data-testid="which-month">
-            <span>
-              Card of the month: <b>{cardOfMonth}</b>. Use it at least once in {monthName(today)} to keep it active.
-            </span>
-          </p>
-        )}
-        <div className="mc-g2">
-          <section className="mc-card" aria-labelledby="cg-cards-title" data-testid="which-cards">
-            <div className="mc-card-head">
-              <h2 id="cg-cards-title">Your cards</h2>
-              <span className="mc-sub">Rewards waiting on each</span>
-              {total != null && (
-                <b className="mc-num mc-more" data-testid="cg-balances">
-                  {formatMoney(total)}
-                </b>
-              )}
-            </div>
-            <ul className="mc-list">
-              {cardRows.map(({ i, base, bonus, status }) => {
-                const oc = overviewCards.find((c) => c.card === i.name)
-                return (
-                  <li key={i.name} className="mc-li" data-testid="which-balance">
-                    <Sw card={i.name} />
-                    <div className="mc-li-text">
-                      <span className="mc-t">{i.name}</span>
-                      <span className="mc-s">{bonus.length ? `${bonus.slice(0, 2).join(' · ')} · ${rateText(base, i.unit)} on the rest` : `${rateText(base, i.unit)} on everything`}</span>
-                      <span className={`mc-s ${i.known || i.changed ? '' : 'mc-neg'}`}>
-                        {status} ·{' '}
-                        <button type="button" className="mc-link" onClick={() => setEditing(i.name)} aria-label={`Edit rates for ${i.name}`}>
-                          Edit rates
-                        </button>
-                      </span>
-                    </div>
-                    <span className="mc-num mc-r">{oc?.balance ? balanceText(oc) : '—'}</span>
-                  </li>
-                )
-              })}
-            </ul>
-            <p className="mc-sub" data-testid="which-checked">
-              {cardRewards.checkedAt ? `Rates last checked ${shortDay(cardRewards.checkedAt)}` : 'Rates are pre-filled with each card’s usual rates. Check them once.'}
-              {typedDates.length ? ` · Rewards typed by you ${shortDay(typedDates.at(-1))}` : overviewCards.some((c) => c.balance) ? ' · Rewards from your spreadsheet' : ''}
-            </p>
-          </section>
-          {showQuarter ? (
-            <section className="mc-card" aria-labelledby="cg-quarter-title" data-testid="which-quarter">
-              <div className="mc-card-head">
-                <h2 id="cg-quarter-title">This quarter&rsquo;s 5%</h2>
-                <span className="mc-sub">{quarterMonths(quarter)}</span>
-              </div>
-              <div>
-                {rotating.map((i) => {
-                  const nextCats = i.byQuarter[coming]
-                  const l = earned.limits.find((x) => x.card === i.name && x.key === 'rotating')
-                  return (
-                    <div key={i.name} className="mc-q-row">
-                      <div>
-                        <span className="mc-t">
-                          {i.name} · {i.rotatingSet ? catText(i.rotatingNow) : 'Categories not set for this quarter'}
-                        </span>
-                        {l && i.rotatingNow.length > 0 && (
-                          <div className="mc-q-use" data-testid="which-quarter-use">
-                            <p>
-                              <span>{limitText(l)}</span>
-                              <span>{daysLeft} days left</span>
-                            </p>
-                            <span className="mc-bar" aria-hidden="true">
-                              <i style={{ width: `${Math.min(100, (l.used / l.amount) * 100)}%` }} />
-                            </span>
-                          </div>
-                        )}
-                        {i.rotatingSet && i.rotatingNow.length > 0 && (
-                          <label>
-                            <input type="checkbox" checked={i.activated} onChange={(e) => actions.setActivated?.(i.name, quarter, e.target.checked)} />
-                            {i.activated ? 'Activated' : 'Activated on the card’s app or website?'}
-                          </label>
-                        )}
-                        <span className="mc-s" data-testid="which-next">
-                          Next ({quarterMonths(coming)}): {nextCats ? catText(nextCats) : 'not entered yet'}
-                        </span>
-                      </div>
-                      <button type="button" className="mc-btn is-small" onClick={() => setRotatingFor(i.name)}>
-                        {i.rotatingSet ? 'Change' : 'Set'}
-                      </button>
-                    </div>
-                  )
-                })}
-              </div>
-              {reminders.map((r) => (
-                <p key={r.card} className="mc-note is-warn" data-testid="which-reminder">
-                  <span>
-                    {r.kind === 'enter' ? `${r.card}: enter the ${quarterMonths(r.quarter)} 5% categories` : `${r.card}: activate the ${quarterMonths(r.quarter)} 5% categories`} (starts {shortDay(quarterStart(r.quarter))})
-                  </span>
-                  {r.kind === 'activate' && actions.setActivated && (
-                    <button type="button" className="mc-btn is-small" onClick={() => actions.setActivated(r.card, r.quarter, true)}>
-                      Mark activated
-                    </button>
-                  )}
-                </p>
-              ))}
-            </section>
-          ) : (
-            limits.length > 0 && <LimitsCard limits={limits} money0={money0} />
-          )}
-        </div>
-        <div className="mc-more-links">
-          <button type="button" className="mc-link" onClick={() => setGuideOpen(!guideOpen)} aria-expanded={guideOpen}>
-            {guideOpen ? 'Hide the full guide' : `See every category${limits.length ? ', limits' : ''}${rotation ? ' and the monthly rotation' : ''}`}
-          </button>
-        </div>
-        {guideOpen && (
-          <>
-            <section className="mc-card is-flush" aria-labelledby="cg-guide-title">
-              <div className="mc-card-head mc-pad">
-                <h2 id="cg-guide-title">Which card for what</h2>
-              </div>
-              <div className="mc-scroll-x">
-                <table className="mc-table" data-testid="which-sheet">
-                  <thead>
-                    <tr>
-                      <th scope="col">Buying</th>
-                      <th scope="col">Best card</th>
-                      <th scope="col" className="mc-n">
-                        Earns
-                      </th>
-                      <th scope="col">Next best · limits</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {sheet.map((c) => {
-                      const t = nextText(c)
-                      return (
-                        <tr key={c.id} data-testid="which-row">
-                          <th scope="row">{c.label}</th>
-                          <td>
-                            <Sw card={c.best.card} /> {c.best.card}
-                          </td>
-                          <td className="mc-n">{rateText(c.best.rate, c.best.unit)}</td>
-                          <td className="mc-muted" data-testid="which-next-best">
-                            {t.next && `Next best: ${t.next.card} ${rateText(t.next.rate, t.next.unit)}`}
-                            {t.next && t.extra && ' · '}
-                            {t.extra}
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-            {showQuarter && limits.length > 0 && <LimitsCard limits={limits} money0={money0} />}
-            {rotation}
-          </>
-        )}
-        {modals}
-      </div>
-    )
-  }
-
   return (
     <div className={`view which-view cg-view ${narrow ? '' : 'is-wide'}`}>
       {header}
@@ -667,37 +471,81 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
             </>
           )}
         </>
-      ) : null}
-      {modals}
-    </div>
-  )
-}
-
-function LimitsCard({ limits, money0 }) {
-  return (
-    <section className="mc-card" data-testid="which-limits" aria-labelledby="cg-limits-title">
-      <h2 className="mc-h2" id="cg-limits-title">
-        Limits
-      </h2>
-      <div>
-        {limits.map((l) => (
-          <div key={`${l.card}|${l.key}`} className="mc-limit">
-            <p>
-              <b>{l.card}</b>{' '}
-              <span className="mc-sub">
-                {l.label} up to {money0(l.amount)} a {l.per}
-              </span>
-            </p>
-            <span className="mc-bar" aria-hidden="true">
-              <i style={{ width: `${Math.min(100, (l.used / l.amount) * 100)}%` }} />
-            </span>
-            <p className="mc-sub">
-              {money0(l.used)} of {money0(l.amount)}
-            </p>
+      ) : (
+        <>
+          <section className="nw-strip" data-testid="cg-strip" aria-label="Your cards at a glance">
+            <div>
+              <span className="nw-label">Card of the month</span>
+              <b>{cardOfMonth ?? '—'}</b>
+              <small>{cardOfMonth ? `use once in ${monthName(today)}` : 'none set'}</small>
+            </div>
+            <div>
+              <span className="nw-label">Rewards balances</span>
+              <b data-testid="cg-balances">{balancesTotal(overviewCards) != null ? formatMoney(balancesTotal(overviewCards)) : `${overviewCards.filter((c) => c.balance).length} of ${names.length}`}</b>
+              <small>{typedDates.length ? `typed by you · ${shortDay(typedDates.at(-1))}` : overviewCards.some((c) => c.balance) ? 'from your spreadsheet' : 'none yet'}</small>
+            </div>
+            <div>
+              <span className="nw-label">Cards</span>
+              <b>{names.length}</b>
+              <small>in your wallet</small>
+            </div>
+            <div>
+              <span className="nw-label">Rates</span>
+              <b>{cardRewards.checkedAt ? shortDay(cardRewards.checkedAt) : 'Not checked'}</b>
+              <small>{cardRewards.checkedAt ? 'last checked' : 'pre-filled usual rates'}</small>
+            </div>
+          </section>
+          <div className="nw-grid">
+            <div className="nw-main">{cheat}</div>
+            <div className="nw-side">
+              {month}
+              {quarterCard}
+              {cards}
+              {limitsCard}
+              {rotation}
+            </div>
           </div>
-        ))}
-      </div>
-    </section>
+        </>
+      )}
+
+      {rewardsOpen && (
+        <RewardsEditor
+          cards={overviewCards.length ? overviewCards : names.map((n) => ({ card: n }))}
+          onClose={() => setRewardsOpen(false)}
+          onSave={(changes) => {
+            for (const c of changes) actions.setCardRewards(c.card, c.fields)
+            setRewardsOpen(false)
+          }}
+        />
+      )}
+      {editing && (
+        <RatesEditor
+          names={names}
+          budgetCategories={[...new Set([...(budget?.categories ?? []).map((c) => c.name ?? c.label ?? c), ...(budget?.transactions ?? []).filter((t) => t.amount < 0).map((t) => t.category)].filter((c) => typeof c === 'string' && c))].sort()}
+          onMatch={actions.setMatching}
+          start={editing}
+          saved={cardRewards}
+          today={today}
+          onSave={(name, rates) => actions.setRates(name, rates, today)}
+          onChecked={() => actions.markChecked(today)}
+          showRotating={!!cardRewards.showRotating}
+          onShowRotating={(on) => actions.setShowRotating?.(on)}
+          onClose={() => setEditing(null)}
+        />
+      )}
+      {rotatingFor && (
+        <RotatingPicker
+          name={rotatingFor}
+          quarter={quarter}
+          byQuarter={cardInfo(rotatingFor, cardRewards, today).byQuarter}
+          onSave={(q, cats) => {
+            actions.setRotating(rotatingFor, q, cats)
+            setRotatingFor(null)
+          }}
+          onClose={() => setRotatingFor(null)}
+        />
+      )}
+    </div>
   )
 }
 

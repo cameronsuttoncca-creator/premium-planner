@@ -1,6 +1,5 @@
-// Paychecks (Step 85; Meridian, Step 196): one paycheck on screen (the next one, or the one you pick), where each of its
-// dollars goes line by line, and what to do with the leftover. The month's other paychecks are a small switch above it
-// and stacked bars below. Read from the Paycheck Log on your spreadsheet's Income Tracker tab (read-only); edits are kept in the app.
+// Paychecks (Step 85; computer redesigned in Step 159, design PC1 "table + one open"): the month's paychecks and where every
+// dollar goes. Read from the Paycheck Log on your spreadsheet's Income Tracker tab (read-only); edits are kept in the app.
 
 import { useState } from 'react'
 import { LEFTOVER_MODES, LINE_KINDS, appDistribution, distributionFor, leftoverLines, leftoverNames, leftoverRuleProblem, monthStrip, nextPayday, paycheckMonth, plannedPaydays } from '../lib/paychecks'
@@ -97,158 +96,61 @@ function CheckCard({ check, planned = false, onEditCheck, onAddLine, onEditLine,
   )
 }
 
-// ---------- Computer (Meridian): one paycheck open; the month's others are a switch above and bars below ----------
+// ---------- Computer (Step 159, PC1): one row per paycheck; click one to open its lines below ----------
 
 const statusText = (c, planned) =>
   (planned && c.status !== 'received' && c.status !== 'next' ? 'Planned' : STATUS[c.status]) + (c.status === 'next' && c.days !== null ? ` · ${dayWord(c.days)}` : '')
-const longDate = (key) => fromDateKey(key).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
-const KIND_LABEL = Object.fromEntries(LINE_KINDS.map((k) => [k.id, k.label]))
 
-/** The switch between the month's paychecks. */
-function DeskSwitch({ view, planned, open, onOpen }) {
+function DeskChecks({ view, mon, planned, open, onOpen, cardProps }) {
   return (
-    <ul className="mb-pay-switch" aria-label="This month's paychecks">
-      {view.checks.map((c) => (
-        <li key={c.id} className={`is-${c.status}${c.id === open?.id ? ' is-open' : ''}`} data-testid="pay-desk-row">
-          <button type="button" onClick={() => onOpen(c.id)} aria-pressed={c.id === open?.id}>
-            <span className="mb-pay-switch-name">{c.name}</span>
-            <span className="mb-pay-switch-date">{c.date ? shortDate(c.date) : 'No date'}</span>
-            <span className={`mb-pay-status is-${c.status}`}>{statusText(c, planned)}</span>
-            <span className="mb-pay-switch-amt">{money(c.amount)}</span>
-            {c.unassigned > 0 && <span className="mb-pay-switch-flag" title={`${money(c.unassigned)} still needs a job`} aria-label="has money that still needs a job" />}
-          </button>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-/** One paycheck: its amount, where each dollar goes, and its leftover. */
-function DeskCheck({ check, planned, onEditCheck, onAddLine, onEditLine, onLeftover }) {
-  const received = check.status === 'received'
-  const diff = received ? Math.round((check.actual - check.projected) * 100) / 100 : 0
-  return (
-    <div className="mb-pay-open" data-testid="pay-card">
-      <article className="mb-card mb-pay-card" aria-label={check.name}>
-        <div className="mb-pay-card-top">
-          <div>
-            <div className="mb-pay-card-eyebrow">
-              <h3 className="mb-label">{check.name}</h3>
-              <span className={`mb-pay-status is-${check.status}`}>{statusText(check, planned)}</span>
-            </div>
-            <p className="mb-pay-card-date">{check.date ? longDate(check.date) : 'No date'}</p>
-          </div>
-          <button type="button" className="button button-small" onClick={onEditCheck} aria-label={`Edit ${check.name} amount and date`}>
-            {received ? 'Edit' : 'Mark as arrived'}
-          </button>
+    <section className="dash-card pay-table-card" data-testid="pay-table" aria-labelledby="pay-table-title">
+      <div className="pay-table-head">
+        <h2 id="pay-table-title">{mon}’s paychecks</h2>
+        <span className="muted">click one to see or change its lines</span>
+      </div>
+      <table className="pay-table">
+        <thead>
+          <tr>
+            <th scope="col">Paycheck</th>
+            <th scope="col">Date</th>
+            <th scope="col">Status</th>
+            <th scope="col">Where it goes</th>
+            <th scope="col" className="num">
+              Amount
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {view.checks.map((c) => {
+            const diff = c.status === 'received' ? Math.round((c.actual - c.projected) * 100) / 100 : 0
+            return (
+              <tr key={c.id} className={c.id === open?.id ? 'is-open' : ''} data-testid="pay-desk-row">
+                <th scope="row">
+                  <button type="button" className="pay-row-open" onClick={() => onOpen(c.id)} aria-expanded={c.id === open?.id}>
+                    {c.name}
+                  </button>
+                </th>
+                <td>{c.date ? shortDate(c.date) : 'No date'}</td>
+                <td>
+                  <span className={`pay-status is-${c.status}`}>{statusText(c, planned)}</span>
+                </td>
+                <td className="pay-table-bar">
+                  <SplitBar check={c} />
+                </td>
+                <td className="num">
+                  {money(c.amount)}
+                  {diff !== 0 && <small className={diff > 0 ? 'pay-up' : 'pay-down'}>{signed(diff)}</small>}
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+      {open && (
+        <div className="pay-open" aria-label={`${open.name} lines`}>
+          <CheckCard check={open} planned={planned} {...cardProps(open)} />
         </div>
-        <p className="mb-pay-figure">
-          <span className="mb-big">{money(check.amount)}</span>
-          <span className="mb-pay-planned">
-            {received ? (
-              <>
-                planned {money(check.projected)}
-                {diff !== 0 && <span className={diff > 0 ? 'mb-up' : 'mb-down'}> · {signed(diff)}</span>}
-              </>
-            ) : (
-              'planned'
-            )}
-          </span>
-          <span className="mb-pay-jobs">
-            <b>{money(check.assigned)}</b> has a job
-            {check.unassigned > 0 && (
-              <>
-                {' · '}
-                <b className="mb-warn">{money(check.unassigned)}</b> does not
-              </>
-            )}
-          </span>
-        </p>
-        <SplitBar check={check} />
-        {check.lines.length > 0 ? (
-          <ul className="mb-pay-lines">
-            {check.lines.map((l) => (
-              <li key={l.id}>
-                <button type="button" className="mb-pay-line" onClick={() => onEditLine(l)} data-testid="pay-line">
-                  <span className="mb-pay-line-name">
-                    {l.name}
-                    {l.note && <small>{l.note}</small>}
-                  </span>
-                  <span className={`mb-chip kind-${l.kind}`} aria-hidden="true">
-                    {KIND_LABEL[l.kind] ?? 'Other'}
-                  </span>
-                  <span className="mb-pay-line-amt">{money(l.amount)}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="mb-quiet">No lines yet. Add where this paycheck goes.</p>
-        )}
-        <button type="button" className="mb-link mb-pay-add" onClick={onAddLine}>
-          + Add a line
-        </button>
-      </article>
-      <section className={`mb-card mb-pay-left ${check.unassigned === 0 ? 'is-done' : check.unassigned < 0 ? 'is-over' : 'is-open'}`} aria-label="Leftover">
-        <div>
-          <p className="mb-pay-left-text" data-testid="pay-left">
-            {check.unassigned === 0 ? 'Every dollar has a job' : check.unassigned > 0 ? `${money(check.unassigned)} still needs a job` : `${money(-check.unassigned)} more than this paycheck`}
-          </p>
-          {check.unassigned > 0 && <p className="mb-sub">Send it to savings, a bill or spending money, by your leftover rule. Nothing moves until you say so.</p>}
-          {check.unassigned < 0 && <p className="mb-sub">The lines add up to more than came in. Change a line, or the paycheck&rsquo;s amount.</p>}
-        </div>
-        {check.unassigned > 0 && onLeftover && (
-          <button type="button" className="button button-primary" onClick={onLeftover} data-testid="pay-leftover">
-            Give {money(check.unassigned)} a job
-          </button>
-        )}
-      </section>
-    </div>
-  )
-}
-
-/** The month's other paychecks, each as a bar of where it went. */
-function DeskOthers({ checks, planned, mon, onOpen }) {
-  if (!checks.length) return null
-  return (
-    <section className="mb-card mb-pay-others" aria-labelledby="pay-others-title" data-testid="pay-others">
-      <h2 id="pay-others-title" className="mb-card-title">
-        {mon}&rsquo;s other paychecks
-      </h2>
-      <ul>
-        {checks.map((c) => (
-          <li key={c.id}>
-            <div className="mb-pay-other-top">
-              <span className="mb-pay-other-name">
-                {c.date ? shortDate(c.date) : 'No date'} · {c.name}
-              </span>
-              <span className={`mb-pay-status is-${c.status}`}>{statusText(c, planned)}</span>
-              <button type="button" className="mb-link" onClick={() => onOpen(c.id)} aria-label={`Open ${c.name}`}>
-                Open
-              </button>
-              <span className="mb-pay-other-amt">{money(c.amount)}</span>
-            </div>
-            <SplitBar check={c} />
-            <p className="mb-legend">
-              {LINE_KINDS.map((k) => {
-                const total = c.lines.filter((l) => l.kind === k.id).reduce((t, l) => t + Math.round(l.amount * 100), 0) / 100
-                return total ? (
-                  <span key={k.id}>
-                    <i className={`pay-dot kind-${k.id}`} aria-hidden="true" />
-                    {k.label} <b>{money(total)}</b>
-                  </span>
-                ) : null
-              })}
-              {c.unassigned > 0 && (
-                <span>
-                  <i className="pay-dot is-open" aria-hidden="true" />
-                  Needs a job <b>{money(c.unassigned)}</b>
-                </span>
-              )}
-            </p>
-          </li>
-        ))}
-      </ul>
+      )}
     </section>
   )
 }
@@ -408,23 +310,11 @@ export function PaychecksView({ paychecks, savings = null, transactions = [], ap
         ? `${mon}: ${formatMoney(view.planned, { whole: true })} planned across ${view.checks.length} ${view.checks.length === 1 ? 'paycheck' : 'paychecks'}`
         : `${mon}: ${formatMoney(view.cameIn, { whole: true })} across ${view.checks.length} ${view.checks.length === 1 ? 'paycheck' : 'paychecks'}`
 
-  const monthsNav = !narrow && (
-    <nav className="mb-card mb-pay-months" aria-label="Months ahead" data-testid="pay-months">
-      <h2 className="mb-card-title">Plan ahead</h2>
-      {strip.map((x) => (
-        <button key={x.key} type="button" className={`${x.key === month ? 'is-on' : ''}${x.planned ? ' is-planned' : ''}${x.has ? '' : ' is-empty'}`} aria-pressed={x.key === month} onClick={() => setMonth(x.key)}>
-          <b>{monthLabel(x.key).split(' ')[0].slice(0, 3)}</b>
-          <span>{x.has ? `${money(x.total)} · ${x.count}` : 'plan'}</span>
-        </button>
-      ))}
-    </nav>
-  )
-
   const distBlock = (
     <>
         {dist && !narrow && (
-          <section className="mb-card pay-dist mb-pay-dist" data-testid="pay-dist" aria-labelledby="pay-dist-title">
-            <h2 id="pay-dist-title" className="mb-card-title">
+          <section className="dash-card pay-dist" data-testid="pay-dist" aria-labelledby="pay-dist-title">
+            <h2 id="pay-dist-title" className="card-title">
               Distribution accounts · {monthLabel(month).split(' ')[0]}
             </h2>
             <table className="pay-dist-table">
@@ -433,9 +323,11 @@ export function PaychecksView({ paychecks, savings = null, transactions = [], ap
                   <th scope="col">Account</th>
                   <th scope="col">Planned</th>
                   <th scope="col">Actual</th>
-                  <th scope="col" className="pay-dist-barcol">
-                    <span className="visually-hidden">Actual as a share of planned</span>
-                  </th>
+                  {!narrow && (
+                    <th scope="col" className="pay-dist-barcol">
+                      <span className="visually-hidden">Actual as a share of planned</span>
+                    </th>
+                  )}
                   <th scope="col">Difference</th>
                 </tr>
               </thead>
@@ -445,11 +337,13 @@ export function PaychecksView({ paychecks, savings = null, transactions = [], ap
                     <th scope="row">{d.name}</th>
                     <td>{d.planned === null ? '—' : money(d.planned)}</td>
                     <td>{d.actual === null ? '—' : money(d.actual)}</td>
-                    <td className="pay-dist-barcol">
-                      <span className="pay-dist-bar" aria-hidden="true">
-                        <span style={{ width: `${d.planned > 0 ? Math.max(0, Math.min(100, ((d.actual ?? 0) / d.planned) * 100)) : (d.actual ?? 0) > 0 ? 100 : 0}%` }} />
-                      </span>
-                    </td>
+                    {!narrow && (
+                      <td className="pay-dist-barcol">
+                        <span className="pay-dist-bar" aria-hidden="true">
+                          <span style={{ width: `${d.planned > 0 ? Math.max(0, Math.min(100, ((d.actual ?? 0) / d.planned) * 100)) : (d.actual ?? 0) > 0 ? 100 : 0}%` }} />
+                        </span>
+                      </td>
+                    )}
                     <td className={d.diff < 0 ? 'pay-down' : d.diff > 0 ? 'pay-up' : ''}>{signed(d.diff)}</td>
                   </tr>
                 ))}
@@ -459,7 +353,7 @@ export function PaychecksView({ paychecks, savings = null, transactions = [], ap
                   <th scope="row">Total</th>
                   <td>{money(dist.planned)}</td>
                   <td>{money(dist.actual)}</td>
-                  <td className="pay-dist-barcol" />
+                  {!narrow && <td className="pay-dist-barcol" />}
                   <td className={dist.actual - dist.planned < 0 ? 'pay-down' : 'pay-up'}>{signed(Math.round((dist.actual - dist.planned) * 100) / 100)}</td>
                 </tr>
               </tfoot>
@@ -486,7 +380,7 @@ export function PaychecksView({ paychecks, savings = null, transactions = [], ap
   )
 
   return (
-    <div className={`view paychecks-view ${narrow ? '' : 'is-wide pay-page mb-page mb-pay'}`}>
+    <div className={`view paychecks-view ${narrow ? '' : 'is-wide pay-page'}`}>
       {narrow ? (
         <header className="view-header">
           <div>
@@ -512,28 +406,47 @@ export function PaychecksView({ paychecks, savings = null, transactions = [], ap
           </div>
         </header>
       ) : (
-        <header className="mb-head">
-          <div className="mb-head-text">
-            <p className="mb-crumb">Money</p>
+        <header className="pay-head2">
+          <div>
+            <p className="pay-head-eyebrow">Wealth · Paychecks</p>
             <h1 data-testid="pay-headline">{headline}</h1>
           </div>
-          <div className="mb-head-right pay-head-right">
+          <div className="pay-head-right">
+            <div className="bd-month" role="group" aria-label="Month">
+              <button type="button" className="bd-month-step" onClick={() => setMonth(addMonths(month, -1))} aria-label="Previous month">
+                ‹
+              </button>
+              <span className="pay-month-name" data-testid="pay-month">
+                {monthLabel(month)}
+              </span>
+              <button type="button" className="bd-month-step" onClick={() => setMonth(addMonths(month, 1))} aria-label="Next month">
+                ›
+              </button>
+            </div>
             {linked && (
               <button type="button" className="button button-ghost pay-refresh" onClick={refresh} disabled={loading}>
                 {loading ? 'Reading…' : 'Refresh from spreadsheet'}
               </button>
             )}
-            <div className="mb-monthnav" role="group" aria-label="Month">
-              <button type="button" onClick={() => setMonth(addMonths(month, -1))} aria-label="Previous month">
-                ‹
-              </button>
-              <span data-testid="pay-month">{monthLabel(month)}</span>
-              <button type="button" onClick={() => setMonth(addMonths(month, 1))} aria-label="Next month">
-                ›
-              </button>
-            </div>
           </div>
         </header>
+      )}
+
+      {!narrow && (
+        <nav className="pay-strip-months" aria-label="Months ahead" data-testid="pay-months">
+          {strip.map((x) => (
+            <button
+              key={x.key}
+              type="button"
+              className={`${x.key === month ? 'is-on' : ''}${x.planned ? ' is-planned' : ''}${x.has ? '' : ' is-empty'}`}
+              aria-pressed={x.key === month}
+              onClick={() => setMonth(x.key)}
+            >
+              <b>{monthLabel(x.key).split(' ')[0].slice(0, 3)}</b>
+              <span>{x.has ? `${money(x.total)} · ${x.count}` : 'plan'}</span>
+            </button>
+          ))}
+        </nav>
       )}
 
       {sheets?.paycheckError && (
@@ -543,7 +456,7 @@ export function PaychecksView({ paychecks, savings = null, transactions = [], ap
       )}
 
       {!view ? (
-        <section className={`${narrow ? 'dash-card' : 'mb-card mb-pay-empty'} pay-empty${paydays.length ? ' is-plan' : ''}`} data-testid="pay-empty">
+        <section className={`dash-card pay-empty${paydays.length ? ' is-plan' : ''}`} data-testid="pay-empty">
           <p>{paydays.length ? `No paychecks planned for ${monthLabel(month)} yet.` : `No paychecks for ${monthLabel(month)} yet.`}</p>
           {paydays.length > 0 && (
             <>
@@ -575,25 +488,77 @@ export function PaychecksView({ paychecks, savings = null, transactions = [], ap
       ) : narrow ? (
         <PhoneChecks view={view} dist={dist} planned={Boolean(m?.planned)} onOpen={setOpenId} onOpenDist={() => setDistOpen(true)} />
       ) : (
-        <div className="mb-pay-cols">
-          <div className="mb-pay-main" data-testid="pay-table">
-            <DeskSwitch view={view} planned={Boolean(m?.planned)} open={openCheck} onOpen={setDeskOpen} />
-            {openCheck && <DeskCheck check={openCheck} planned={Boolean(m?.planned)} {...cardProps(openCheck)} />}
-            <DeskOthers checks={view.checks.filter((c) => c.id !== openCheck?.id)} planned={Boolean(m?.planned)} mon={mon} onOpen={setDeskOpen} />
-            {distBlock}
-            <div className="mb-pay-foot">
-              <ul className="mb-legend" aria-label="Colour key">
+        <>
+          <section className="pay-strip" data-testid="pay-strip" aria-label="This month in numbers">
+            <div>
+              <p className="pay-strip-label">Came in so far</p>
+              <p className="pay-strip-big">{money(view.cameIn)}</p>
+              <p className="pay-strip-sub">
+                {view.receivedCount} of {view.checks.length} paychecks
+                {view.overProjected !== 0 && ` · ${money(Math.abs(view.overProjected))} ${view.overProjected > 0 ? 'more' : 'less'} than planned`}
+                {view.otherIn > 0 && ` · ${money(view.otherIn)} other`}
+              </p>
+            </div>
+            <div>
+              <p className="pay-strip-label">Still to come</p>
+              <p className="pay-strip-big">{money(view.stillToCome)}</p>
+              <p className="pay-strip-sub">
+                {view.toComeCount} {view.toComeCount === 1 ? 'paycheck' : 'paychecks'}
+                {view.toComeDates.length > 0 && ` · ${view.toComeDates.map((d) => shortDate(d)).join(', ')}`}
+              </p>
+            </div>
+            <div>
+              <p className="pay-strip-label">For the month</p>
+              <p className="pay-strip-big">{money(view.planned)}</p>
+              <p className="pay-strip-sub">what came in plus what’s still planned</p>
+            </div>
+            <div>
+              <p className="pay-strip-label">To savings</p>
+              <p className="pay-strip-big">{money(view.byKind.savings)}</p>
+              <p className="pay-strip-sub">
+                bills {money(view.byKind.bills)} · loans {money(view.byKind.loans)}
+              </p>
+            </div>
+          </section>
+
+          <div className="pay-desk">
+            <DeskChecks view={view} mon={mon} planned={Boolean(m?.planned)} open={openCheck} onOpen={setDeskOpen} cardProps={cardProps} />
+            <div className="pay-desk-side">
+              <section className="dash-card pay-needs" data-testid="pay-needs" aria-labelledby="pay-needs-title">
+                <h2 id="pay-needs-title">{needJob.length ? 'Needs a job' : 'Every dollar has a job'}</h2>
+                {needJob.length ? (
+                  <ul>
+                    {needJob.map((c) => (
+                      <li key={c.id}>
+                        <p>
+                          {c.name} has <b>{money(c.unassigned)}</b> not assigned yet.
+                        </p>
+                        {actions.addPayLines && (
+                          <button type="button" className="button button-small" onClick={() => setLeftover(c)} aria-label={`Give ${c.name}’s leftover a job`}>
+                            Give the leftover a job
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="muted">Every paycheck in {mon} is fully planned.</p>
+                )}
+              </section>
+              {distBlock}
+            <div className="pay-foot">
+              <ul className="pay-legend" aria-label="Colour key">
                 {LINE_KINDS.map((k) => (
                   <li key={k.id}>
-                    <i className={`pay-dot kind-${k.id}`} aria-hidden="true" /> {k.label}
+                    <span className={`pay-dot kind-${k.id}`} aria-hidden="true" /> {k.label}
                   </li>
                 ))}
               </ul>
-              <p className="mb-pay-source" data-testid="pay-source">
+              <p className="pay-source" data-testid="pay-source">
                 {m.planned ? (
                   <>
                     Planned ahead in the app · type what came in on each paycheck when it arrives ·{' '}
-                    <button type="button" className="mb-link" onClick={() => setConfirmRemove(true)}>
+                    <button type="button" className="text-button" onClick={() => setConfirmRemove(true)}>
                       Remove this plan
                     </button>
                   </>
@@ -604,68 +569,11 @@ export function PaychecksView({ paychecks, savings = null, transactions = [], ap
                 )}
               </p>
             </div>
+            </div>
           </div>
-          <div className="mb-pay-rail">
-            <section className="mb-card mb-pay-numbers" data-testid="pay-strip" aria-label="This month in numbers">
-              <div>
-                <p className="mb-label">Came in so far</p>
-                <p className="mb-mid">{money(view.cameIn)}</p>
-                <p className="mb-sub">
-                  {view.receivedCount} of {view.checks.length} paychecks
-                  {view.overProjected !== 0 && ` · ${money(Math.abs(view.overProjected))} ${view.overProjected > 0 ? 'more' : 'less'} than planned`}
-                  {view.otherIn > 0 && ` · ${money(view.otherIn)} other`}
-                </p>
-              </div>
-              <div>
-                <p className="mb-label">Still to come</p>
-                <p className="mb-mid">{money(view.stillToCome)}</p>
-                <p className="mb-sub">
-                  {view.toComeCount} {view.toComeCount === 1 ? 'paycheck' : 'paychecks'}
-                  {view.toComeDates.length > 0 && ` · ${view.toComeDates.map((d) => shortDate(d)).join(', ')}`}
-                </p>
-              </div>
-              <div>
-                <p className="mb-label">For the month</p>
-                <p className="mb-mid">{money(view.planned)}</p>
-                <p className="mb-sub">what came in plus what’s still planned</p>
-              </div>
-              <div>
-                <p className="mb-label">To savings</p>
-                <p className="mb-mid">{money(view.byKind.savings)}</p>
-                <p className="mb-sub">
-                  bills {money(view.byKind.bills)} · loans {money(view.byKind.loans)}
-                </p>
-              </div>
-            </section>
-            <section className="mb-card mb-pay-needs" data-testid="pay-needs" aria-labelledby="pay-needs-title">
-              <h2 id="pay-needs-title" className="mb-card-title">
-                {needJob.length ? 'Needs a job' : 'Every dollar has a job'}
-              </h2>
-              {needJob.length ? (
-                <ul>
-                  {needJob.map((c) => (
-                    <li key={c.id}>
-                      <span>
-                        {c.name} <b>{money(c.unassigned)}</b>
-                      </span>
-                      {actions.addPayLines && (
-                        <button type="button" className="mb-link" onClick={() => setLeftover(c)} aria-label={`Give ${c.name}’s leftover a job`}>
-                          Give it a job
-                        </button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mb-sub">Every paycheck in {mon} is fully planned.</p>
-              )}
-            </section>
-            {monthsNav}
-          </div>
-        </div>
+        </>
       )}
 
-      {!view && !narrow && <div className="mb-pay-rail is-alone">{monthsNav}</div>}
       {(!view || narrow) && distBlock}
 
       {narrow && openId && view?.checks.find((c) => c.id === openId) && (

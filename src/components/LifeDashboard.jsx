@@ -1,6 +1,6 @@
 // Step 67: the Dashboard for Planner & Life ("Life areas"). The page the app opens on.
-// On a computer this is "the brief" (HomeBrief.jsx): one sentence, one prioritised list. On a phone
-// it is short labelled lists (PhoneHome below), where "Edit Dashboard" can hide any section.
+// Step 154: on a computer this is the "rooms" page (HomeRooms.jsx); on a phone it is
+// short labelled lists (PhoneHome below), where "Edit Dashboard" can hide any section.
 
 import { useState } from 'react'
 import { formatLongDate, greetingFor, todayKey } from '../lib/dates'
@@ -10,7 +10,7 @@ import { datesPanel, healthPanel, heroFacts, phoneBandLine, phoneComingUp, proje
 import { ArrowIcon, CheckIcon, PencilIcon, PlusIcon } from './Icons'
 import { Modal } from './Modal'
 import { useFolds } from '../hooks/useFolds'
-import { HomeBrief } from './HomeBrief'
+import { HomeRooms } from './HomeRooms'
 import { NeedsDialog, NeedsPhoneList } from './NeedsYou'
 import { useNeeds } from '../hooks/useNeeds'
 import { homeNeeds } from '../lib/homeNeeds'
@@ -103,11 +103,10 @@ export function LifeDashboard({
     )
   }
 
-  // The computer Home is tiles: three figures, then Needs you, Today and Coming up (HomeBrief.jsx). What the old
-  // "rooms" Home showed besides (projects, health, reading, savings goals) is on its own page.
+  // Step 154: the computer Home is the "rooms" page (HomeRooms.jsx).
   return (
-    <HomeBrief
-      {...{ f, budget, paychecks, tasks, projects, habits, bills, dates, travel, needsList, name, now }}
+    <HomeRooms
+      {...{ f, hp, dp, pp, tp, reading, budget, paychecks, tasks, bills, dates, travel, needsList, name, now }}
       {...{ onNavigate, onToggle, onEdit, onLogHabit, onAdd, onOpenDay, onGoToSettings }}
     />
   )

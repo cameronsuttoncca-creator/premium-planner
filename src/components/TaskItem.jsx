@@ -70,7 +70,7 @@ export function TaskItem({
             <span className="chip" style={{ '--chip': category.color }}>
               {category.label}
             </span>
-            <span className={`meta-item meta-priority prio-${priority.id}`}>
+            <span className="meta-item meta-priority">
               <span className="dot" style={{ background: priority.color }} />
               {priority.label}
             </span>

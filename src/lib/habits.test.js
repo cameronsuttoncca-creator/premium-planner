@@ -10,13 +10,10 @@ import {
   habitProgress,
   habitStreak,
   habitsSummary,
-  isOneTick,
   logHabit,
   moveHabit,
   normalizeHabit,
   periodRange,
-  tickAmount,
-  tickedToday,
 } from './habits'
 import {
   createRoutine,
@@ -217,26 +214,5 @@ describe('the week sheet (Step 73)', () => {
     // Made on Wednesday: only Wednesday and Thursday count.
     const fresh = routineWeek({ ...r, createdAt: '2026-12-09T12:00:00Z' }, monday, today)
     expect([fresh.fullDays, fresh.scheduledSoFar]).toEqual([1, 2])
-  })
-})
-
-describe('ticking a habit for today', () => {
-  const TODAY = '2026-12-03'
-  const make = (f) => createHabit({ name: 'Water', target: 1, unit: '', period: 'day', ...f }, new Date('2026-11-01T12:00:00'))
-
-  it('a daily habit is ticked at its target, a weekly one once anything is logged today', () => {
-    const daily = make({ target: 2 })
-    expect(tickedToday(daily, TODAY)).toBe(false)
-    expect(tickedToday(logHabit(daily, TODAY, 1, TODAY), TODAY)).toBe(false)
-    expect(tickedToday(logHabit(daily, TODAY, 2, TODAY), TODAY)).toBe(true)
-    expect(tickedToday(logHabit(make({ target: 3, period: 'week' }), TODAY, 1, TODAY), TODAY)).toBe(true)
-    expect([isOneTick(make({})), isOneTick(daily), isOneTick(make({ period: 'week' }))]).toEqual([true, false, false])
-  })
-
-  it('a press adds 1, takes 1 back once ticked, and does nothing to one that ticked itself', () => {
-    const h = make({})
-    expect(tickAmount(h, TODAY)).toBe(1)
-    expect(tickAmount(logHabit(h, TODAY, 1, TODAY), TODAY)).toBe(-1)
-    expect(tickAmount({ ...h, log: { [TODAY]: 1 }, manualLog: {} }, TODAY)).toBe(0)
   })
 })

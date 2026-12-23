@@ -1,5 +1,5 @@
-// The app's pages, grouped Money, Planner and Life: used by the phone's section hubs (Step 92).
-// The computer's sidebar has its own list, in nav.js (Step 196).
+// The app's pages, grouped Money, Planner and Life: used by the sidebar on a computer and by the
+// phone's section hubs (Step 92).
 
 import { BookIcon, CardIcon, ChecklistIcon, RecipeIcon, FlagIcon, ArchiveIcon, CalendarIcon, MoneyCalendarIcon, GaugeIcon, GearIcon, GridIcon, HeartPulseIcon, PlaneIcon, NoteIcon, PaycheckIcon, PencilIcon, ReceiptIcon, StarDateIcon, SunIcon, TargetIcon, TrendIcon, WalletIcon } from './Icons'
 

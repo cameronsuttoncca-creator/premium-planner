@@ -13,10 +13,7 @@ import { useBack } from '../hooks/useBack'
 // the focus goes back to whatever opened it.
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]'
 
-// Meridian: `presentation="drawer"` shows the pop-up as a panel down the right-hand side of a computer's
-// screen (a phone keeps the bottom panel). `eyebrow` is a small label above the title; `className` adds to the box.
-export function Modal({ title, onClose, children, width = 520, labelledBy = 'modal-title', sheet = true, presentation = 'modal', eyebrow = null, className = '' }) {
-  const drawer = presentation === 'drawer'
+export function Modal({ title, onClose, children, width = 520, labelledBy = 'modal-title', sheet = true }) {
   useBack(true, onClose)
   const swipeFrom = useRef(null)
   const box = useRef(null)
@@ -70,12 +67,12 @@ export function Modal({ title, onClose, children, width = 520, labelledBy = 'mod
 
   return (
     <div
-      className={`modal-backdrop ${drawer ? 'gl-drawer-backdrop' : ''}`}
+      className="modal-backdrop"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <div ref={box} tabIndex={-1} className={`modal ${sheet ? 'is-sheet' : ''} ${drawer ? 'gl-drawer' : ''} ${className}`} role="dialog" aria-modal="true" aria-labelledby={labelledBy} style={{ maxWidth: width }}>
+      <div ref={box} tabIndex={-1} className={`modal ${sheet ? 'is-sheet' : ''}`} role="dialog" aria-modal="true" aria-labelledby={labelledBy} style={{ maxWidth: width }}>
         <div
           className="modal-header"
           onTouchStart={(e) => (swipeFrom.current = e.touches[0].clientY)}
@@ -84,10 +81,7 @@ export function Modal({ title, onClose, children, width = 520, labelledBy = 'mod
             swipeFrom.current = null
           }}
         >
-          <h2 id={labelledBy}>
-            {eyebrow && <span className="gl-modal-eyebrow">{eyebrow}</span>}
-            {title}
-          </h2>
+          <h2 id={labelledBy}>{title}</h2>
           <button type="button" className="icon-button" onClick={onClose} aria-label="Close">
             <CloseIcon />
           </button>
