@@ -1,7 +1,8 @@
 // The main screens: Today, Upcoming, Completed and Settings.
 
+import { LockSetting } from './AppLock'
 import { useRef, useState } from 'react'
-import { addDays, formatDueLabel, formatLongDate, fromDateKey, greetingFor, todayKey } from '../lib/dates'
+import { addDays, formatDueLabel, fromDateKey, todayKey } from '../lib/dates'
 import { countCompletedThisWeek, getTodayGroups, getUpcomingGroups } from '../lib/tasks'
 import { finishNote, journalDays, journalStats } from '../lib/journal'
 import { formatSize, parseBackupText, storageUsage, toBackupText } from '../lib/storage'
@@ -37,14 +38,6 @@ import { usePlanHidden } from '../hooks/usePlanHidden'
 import { useCategories } from '../hooks/useCategories'
 import { PHONE_SIZES, applyPhoneSize, readPhoneSize, savePhoneSize } from '../lib/phoneSize'
 import { PhoneCompleted, PhoneToday, PhoneUpcoming } from './PlannerPhone'
-
-function AddButton({ onClick }) {
-  return (
-    <button type="button" className="button button-primary fab" onClick={onClick}>
-      <PlusIcon size={16} /> <span className="fab-label">Add task</span>
-    </button>
-  )
-}
 
 export function TodayView({ tasks, dates = [], habits = [], routines = [], onOpenDates, onOpenHabits, onLogHabit, onToggleStep, name, now, onAdd, onGoToSettings, toolbar, ...itemProps }) {
   const today = todayKey(now)
@@ -104,21 +97,24 @@ export function TodayView({ tasks, dates = [], habits = [], routines = [], onOpe
   return (
     <div className="view today-view">
       <header className="view-header">
-        <div>
-          <p className="eyebrow">{formatLongDate(now)}</p>
-          <h1>
-            {greetingFor(now)}
-            {name ? `, ${name}` : ''}
-          </h1>
-          <p className="subtitle" data-testid="today-subtitle">
-            {subtitle}
-          </p>
-        </div>
-        <AddButton onClick={() => onAdd(today)} />
+        <h1>Today</h1>
       </header>
-      {toolbar}
       {nameNotice}
-      <PhoneToday groups={groups} rows={rows} reminders={reminders} time={time} today={today} now={now} onOpenDates={onOpenDates} itemProps={itemProps} />
+      <PhoneToday
+        groups={groups}
+        rows={rows}
+        reminders={reminders}
+        time={time}
+        today={today}
+        toolbar={toolbar}
+        habits={habits}
+        routines={routines}
+        onOpenDates={onOpenDates}
+        onOpenHabits={onOpenHabits}
+        onLogHabit={onLogHabit}
+        onToggleStep={onToggleStep}
+        itemProps={itemProps}
+      />
     </div>
   )
 }
@@ -198,14 +194,12 @@ export function UpcomingView({ tasks, bills = [], paychecks = null, dates = [], 
     return (
       <div className="view upcoming-view">
         <header className="view-header">
-          <div>
-            <p className="eyebrow">Planning ahead</p>
-            <h1>Upcoming</h1>
-            <p className="subtitle">{total === 0 ? 'Nothing planned yet.' : `${total} open ${total === 1 ? 'task' : 'tasks'} after today.`}</p>
-          </div>
-          <AddButton onClick={() => onAdd(tomorrowKey)} />
+          <h1>Upcoming</h1>
         </header>
-        {toolbar}
+        <div className="phone-line">
+          <p>{total === 0 ? 'Nothing planned yet' : `${total} open ${total === 1 ? 'task' : 'tasks'} after today`}</p>
+          {toolbar}
+        </div>
         <PhoneUpcoming groups={groups} urgent={urgent} noDate={noDate} waiting={waiting} today={today} itemProps={itemProps} />
       </div>
     )
@@ -701,6 +695,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
           </div>
         }
       />
+      <LockSetting row={SettingsRow} onMessage={setMessage} />
     </SettingsGroup>
   )
   const backupRows = (
@@ -818,7 +813,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
   )
 
   const sections = [
-    { id: 'you', title: 'You', icon: '👤', color: '#14213d', state: `${data.settings.name || 'No name yet'} · ${data.settings.look === 'navy' ? 'Midnight Gold' : 'Navy & gold'}`, blurb: 'Your name, the app’s colours and its size on a phone.', settings: ['Your name', 'Look', 'Colours', 'Size on a phone', 'Zoom'], content: youRows },
+    { id: 'you', title: 'You', icon: '👤', color: '#14213d', state: `${data.settings.name || 'No name yet'} · ${data.settings.look === 'navy' ? 'Midnight Gold' : 'Navy & gold'}`, blurb: 'Your name, the app’s colours, its size on a phone and the lock.', settings: ['Your name', 'Look', 'Colours', 'Size on a phone', 'Zoom', 'Fingerprint lock', 'PIN'], content: youRows },
     {
       id: 'categories', title: 'Categories', icon: '🏷', color: '#6b4fa0', state: `${data.categories.length} · new tasks: ${defaultCat?.label ?? defaultCat?.name ?? '—'}`, blurb: 'Colours and order used in every list.', settings: ['Default for new tasks', 'Add category', 'Rename', 'Colour', 'Reorder', 'Delete category'],
       content: (

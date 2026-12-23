@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { describeStreak, habitProgress, habitStreak, isOneTick, tickAmount, tickedToday } from '../lib/habits'
 import { dayProgress, routinesForDay } from '../lib/routines'
 import { CheckIcon } from './Icons'
+import { PhoneCard } from './MoneyPhone'
 
 const num = (n) => String(Math.round(n * 100) / 100)
 
@@ -120,5 +121,53 @@ export function TodayHabits({ habits, routines, today, onLogHabit, onToggleStep,
         </ul>
       )}
     </section>
+  )
+}
+
+/** The phone's Today (Step 206): today's habits as a row of circles; tap one to tick it, or to add 1. */
+export function PhoneHabits({ habits, today, onLogHabit, onOpenHabits }) {
+  const active = (habits ?? []).filter((h) => !h.archived)
+  if (!active.length) return null
+  const done = active.filter((h) => habitProgress(h, today).met || tickedToday(h, today)).length
+  return (
+    <PhoneCard title="Habits" link={`${done} of ${active.length} done`} linkLabel="Open Habits" onLink={onOpenHabits} testId="today-habits">
+      <ul className="phone-habits">
+        {active.map((h) => {
+          const on = tickedToday(h, today)
+          const add = tickAmount(h, today)
+          const p = habitProgress(h, today)
+          return (
+            <li key={h.id}>
+              <button
+                type="button"
+                className={`phone-habit ${on || p.met ? 'is-on' : ''}`}
+                aria-pressed={on}
+                aria-label={add ? `${on ? 'Take 1 off' : 'Add 1 to'} "${h.name}" for today` : `Open "${h.name}" in Habits`}
+                onClick={() => (add ? onLogHabit(h.id, today, add) : onOpenHabits())}
+                data-testid="today-habit"
+              >
+                <span className="phone-habit-ring">{on || p.met ? <CheckIcon size={18} /> : isOneTick(h) ? null : `${num(p.done)}/${num(p.target)}`}</span>
+                <span className="phone-habit-name">{h.name}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    </PhoneCard>
+  )
+}
+
+/** Today's routines on the phone, with the same rows as the computer. */
+export function PhoneRoutines({ routines, today, onToggleStep, onOpenHabits }) {
+  const todays = routinesForDay(routines ?? [], today).flatMap((g) => g.routines)
+  if (!todays.length) return null
+  return (
+    <PhoneCard title="Routines" link="Habits" linkLabel="Open Habits & Routines" onLink={onOpenHabits} testId="today-routines">
+      <ul className="plx-habits plx-routines">
+        {todays.map((r) => (
+          <RoutineLine key={r.id} routine={r} today={today} onToggle={onToggleStep} />
+        ))}
+      </ul>
+    </PhoneCard>
   )
 }

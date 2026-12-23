@@ -106,7 +106,7 @@ function normalizeTransaction(t) {
     ...(typeof t.bankText === 'string' && t.bankText ? { bankText: t.bankText.slice(0, 120) } : {}),
     ...(t.bankText && isValidDateKey(t.bankDate) && t.bankDate !== t.date ? { bankDate: t.bankDate } : {}),
     ...(typeof t.billPayment === 'string' && t.billPayment ? { billPayment: t.billPayment } : {}),
-    // Step 206: a spreadsheet row you changed in the app: reading the spreadsheet again leaves it alone.
+    // Step 207: a spreadsheet row you changed in the app: reading the spreadsheet again leaves it alone.
     ...(t.edited === true && (t.origin ?? 'sheet') === 'sheet' ? { edited: true } : {}),
   }
 }
@@ -158,7 +158,7 @@ export function normalizeBudget(raw) {
     categories: Array.isArray(raw.categories) ? categories : defaultBudgetCategories(),
     plans,
     transactions: (Array.isArray(raw.transactions) ? raw.transactions : []).map(normalizeTransaction).filter(Boolean),
-    // Step 206: spreadsheet rows you deleted in the app, so the next read doesn't bring them back.
+    // Step 207: spreadsheet rows you deleted in the app, so the next read doesn't bring them back.
     ...(sheetDeleted.length ? { sheetDeleted } : {}),
     importedAt: typeof raw.importedAt === 'string' ? raw.importedAt : null,
     bankMaps: normalizeBankMaps(raw.bankMaps),
@@ -469,7 +469,7 @@ export function parseCsv(text) {
 
 /** "12/02/2026" or "2026-12-02" → "2026-12-02"; null if not a date. */
 export function parseDate(text) {
-  // Step 206: a time after the date is ignored.
+  // Step 207: a time after the date is ignored.
   const s = String(text ?? '').trim().replace(/[T ]\d{1,2}:\d{2}.*$/i, '')
   const monthNo = (name) => 1 + ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'].indexOf(name.slice(0, 3).toLowerCase())
   let y, m, d
@@ -496,7 +496,7 @@ export function parseTransactionsCsv(text) {
   return parseTransactionRows(parseCsv(String(text ?? '')), 'csv')
 }
 
-/** How many of the rows that couldn't be read are shown, and one of them as a line of text (Step 206). */
+/** How many of the rows that couldn't be read are shown, and one of them as a line of text (Step 207). */
 export const SKIPPED_SHOWN = 20
 export const rowText = (r) => r.map((c) => String(c ?? '').trim()).filter(Boolean).join(' · ').slice(0, 160)
 
@@ -573,7 +573,7 @@ export function replaceTransactions(budget, transactions, now = new Date()) {
 const inApp = (t) => Boolean(t.origin) && t.origin !== 'sheet'
 
 /**
- * The rows just read from the spreadsheet, as the app keeps them. Step 206: one you changed in the app
+ * The rows just read from the spreadsheet, as the app keeps them. Step 207: one you changed in the app
  * stays changed and one you deleted stays out, and what you added in the app isn't added a second time.
  * If the row itself changes in the spreadsheet, it counts as a new row.
  */
@@ -651,7 +651,7 @@ export function replaceFinance(budget, found, { keepApp = false } = {}) {
   for (const field of FINANCE_FIELDS) if (found[field]) next[field] = found[field]
   if (found.accounts?.list && budget.accounts?.list) next.accounts = { ...found.accounts, list: keepAccountIds(budget.accounts.list, found.accounts.list) }
   if (!keepApp) return next
-  // Step 206: money is kept in the app, so copying again leaves the accounts and check-ins you added there.
+  // Step 207: money is kept in the app, so copying again leaves the accounts and check-ins you added there.
   if (found.accounts?.list && budget.accounts?.list) {
     const ids = new Set(next.accounts.list.map((a) => a.id))
     next.accounts = { ...next.accounts, list: [...next.accounts.list, ...budget.accounts.list.filter((a) => a.updatedOn && !ids.has(a.id))] }

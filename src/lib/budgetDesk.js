@@ -153,7 +153,7 @@ export function fixedCosts(m, bills, transactions, today) {
         spent: r.spent,
         amount,
         paid,
-        // Step 206: spent more than its plan.
+        // Step 207: spent more than its plan.
         over: r.planned > 0 ? Math.max(0, cents(r.spent) - cents(r.planned)) / 100 : 0,
         progress: paid ? 1 : r.planned > 0 ? Math.max(0, Math.min(1, r.spent / r.planned)) : 0,
         paidOn: paid ? (mine[0]?.date ?? payments.at(-1)?.paidOn ?? null) : null,

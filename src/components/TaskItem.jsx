@@ -7,6 +7,7 @@ import { formatDueLabel } from '../lib/dates'
 import { isOpen, subtaskProgress } from '../lib/tasks'
 import { describeRepeat } from '../lib/repeat'
 import { describeTime } from '../lib/time'
+import { useSwipeDone } from '../hooks/useSwipeDone'
 import { CheckIcon, ChecklistIcon, ClockIcon, CloseIcon, RepeatIcon, ChevronIcon, NoteIcon, PencilIcon, RestoreIcon, TrashIcon } from './Icons'
 import { StatusMenu } from './StatusMenu'
 import { SubtaskList } from './Subtasks'
@@ -36,6 +37,7 @@ export function TaskItem({
   const project = task.projectId && task.projectId !== currentProjectId ? projectsById?.[task.projectId] : null
   const [open, setOpen] = useState(false)
   const timeText = describeTime(task)
+  const swipe = useSwipeDone(active ? () => onToggle(task.id) : null)
 
   return (
     <li
@@ -46,7 +48,12 @@ export function TaskItem({
       data-group={group}
       style={group ? { '--prio': priority.color } : undefined}
     >
-      <div className="task-row">
+      {swipe.dx > 0 && (
+        <span className="task-swipe" style={{ width: swipe.dx }} aria-hidden="true">
+          <CheckIcon size={15} /> Done
+        </span>
+      )}
+      <div className="task-row" {...swipe.handlers} style={swipe.dx ? { transform: `translateX(${swipe.dx}px)` } : undefined}>
         {cancelled ? (
           <span className="check is-cancelled-mark" title="Cancelled" aria-hidden="true">
             <CloseIcon size={12} />
@@ -74,6 +81,7 @@ export function TaskItem({
               <span className="dot" style={{ background: priority.color }} />
               {priority.label}
             </span>
+            {showStatusLabel && <span className="meta-item meta-status">{status.label}</span>}
             {showDate && task.dueDate && (
               <span className={`meta-item ${overdue ? 'is-overdue' : ''}`}>{formatDueLabel(task.dueDate, today, { finished: !active })}</span>
             )}

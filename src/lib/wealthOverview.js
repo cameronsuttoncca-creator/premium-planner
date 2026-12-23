@@ -51,7 +51,7 @@ export function overviewBand(budget, today) {
   const head = m ? budgetHeadline(m, today) : null
   const left =
     m && m.planned > 0
-      ? { remaining: m.remaining, daysLeft: head.daysLeft, billsLeft: head.billsLeft, perDay: head.perDay ?? 0 }
+      ? { planned: m.planned, spent: m.spent, remaining: m.remaining, daysLeft: head.daysLeft, billsLeft: head.billsLeft, perDay: head.perDay ?? 0 }
       : null
   return {
     netWorth: nw?.netWorth ?? null,

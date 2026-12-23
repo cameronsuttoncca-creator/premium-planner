@@ -47,8 +47,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 35 = Life timeline: moments you add yourself (moments, Step 135).
 //      (Still 35: the Learning section was removed; data.learning is no longer made for new plans,
 //      and is carried along untouched where it exists.)
-// 36 = nothing new to upgrade: raised so an app from before Step 206 stops and asks to be updated
-//      instead of dropping fields it doesn't know. Raise it whenever a saved field is added (Step 206).
+// 36 = nothing new to upgrade: raised so an app from before Step 207 stops and asks to be updated
+//      instead of dropping fields it doesn't know. Raise it whenever a saved field is added (Step 207).
 export const SCHEMA_VERSION = 36
 
 /** The colour looks you can pick in Settings. Older data gets the default. */
@@ -361,7 +361,7 @@ export function clearImportCopy(storage = bigStore) {
 
 // ---------- Step 178: copies kept aside ----------
 
-/** Step 206: how this device was before sync combined changes and had to drop something. */
+/** Step 207: how this device was before sync combined changes and had to drop something. */
 export const MERGE_COPY_KEY = 'premium-planner:copy-before-merge'
 export function keepMergeCopy(data, storage = bigStore) {
   try {

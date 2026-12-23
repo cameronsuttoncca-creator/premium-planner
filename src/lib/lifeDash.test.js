@@ -1,7 +1,8 @@
 // Automatic checks for the Planner & Life Dashboard (Step 67). Run with: npm test
 
 import { describe, expect, it } from 'vitest'
-import { datesPanel, habitsPanel, healthPanel, heroFacts, heroLine, phoneBandLine, phoneComingUp, projectsPanel, readingLine, tasksPanel, travelPanel } from './lifeDash'
+import { datesPanel, habitsPanel, healthPanel, heroFacts, heroLine, phoneHomeRows, projectsPanel, readingLine, tasksPanel, travelPanel } from './lifeDash'
+import { addDays } from './dates'
 import { createTask } from './tasks'
 import { createHabit } from './habits'
 import { normalizeRoutine } from './routines'
@@ -169,27 +170,30 @@ describe('the Reading line (Step 84)', () => {
   })
 })
 
-describe('phone Home (Step 97)', () => {
-  const f = (o) => ({ tasks: { overdue: 0, ...o.tasks }, habits: { met: 0, total: 0, ...o.habits }, routinesLeft: o.routinesLeft ?? 0 })
-  it('the band line covers overdue tasks, habits and routines, or says there is nothing else', () => {
-    expect(phoneBandLine(f({ tasks: { overdue: 1 }, habits: { met: 1, total: 4 }, routinesLeft: 2 }))).toBe('1 overdue · 1 of 4 habits on target · 2 routines to finish')
-    expect(phoneBandLine(f({ routinesLeft: 1 }))).toBe('1 routine to finish')
-    expect(phoneBandLine(f({}))).toBe('Nothing else for today')
-  })
-  it('Coming up lists dates, then bills due this week as one line, then the next trip', () => {
-    const dp = { next: { item: { id: 'a', title: 'Birthday' }, status: { label: 'Today' } }, more: [{ item: { id: 'b', title: 'Renewal' }, status: { label: 'In 5 days' } }], passed: 1 }
-    const pp = { bills: { count: 2, total: 50.5 } }
-    const tp = { trip: { name: 'Cruise' }, status: { label: 'In 48 days' } }
-    const c = phoneComingUp(dp, pp, tp)
+describe('phone Home, Coming up (Step 206)', () => {
+  const none = { next: null, more: [], passed: 0 }
+  it('lists late bills, bills and the payday this week, then the next date and trip', () => {
+    const bills = [
+      { id: 'e', name: 'Electric', amount: 96.4, dueDate: addDays(TODAY, -3), repeat: null, payments: [] },
+      { id: 'p', name: 'Phone', amount: 65, dueDate: addDays(TODAY, 1), repeat: null, payments: [] },
+      { id: 'r', name: 'Rent', amount: 900, dueDate: addDays(TODAY, 9), repeat: null, payments: [] },
+    ]
+    const dp = { next: { item: { id: 'a', title: 'Birthday', date: TODAY }, days: 0 }, more: [], passed: 1 }
+    const tp = { trip: { name: 'Cruise', startDate: addDays(TODAY, 48) }, status: { label: 'In 48 days' } }
+    const c = phoneHomeRows({ bills, dp, tp }, TODAY)
     expect(c.passed).toBe(1)
-    expect(c.rows.map((r) => [r.label, r.value, r.view])).toEqual([
-      ['Birthday', 'Today', 'dates'],
-      ['Renewal', 'In 5 days', 'dates'],
-      ['2 bills due · $50.50', 'Next 7 days', 'bills'],
-      ['Cruise', 'In 48 days', 'travel'],
+    expect(c.rows.map((r) => [r.label, r.value ?? r.sub, r.tone ?? null, r.view])).toEqual([
+      ['Electric', '$96.40', 'danger', 'bills'],
+      ['Phone', '$65.00', null, 'bills'],
+      ['Birthday', 'Today', null, 'dates'],
+      ['Cruise', 'In 48 days', null, 'travel'],
     ])
-    expect(phoneComingUp({ next: null, more: [], passed: 0 }, { bills: { count: 1, total: 0 } }, null).rows).toEqual([{ id: 'bills', label: '1 bill due', value: 'Next 7 days', view: 'bills' }])
-    // Step 103: a reminder when balances kept in the app are over 30 days old.
-    expect(phoneComingUp({ next: null, more: [], passed: 0 }, { bills: { count: 0 } }, null, { age: 34 }).rows).toEqual([{ id: 'balances', label: 'Check in your balances', value: '34 days old', view: 'finance:accounts', tone: 'gold' }])
+    expect(c.rows[1].sub).toBe('Tomorrow')
+  })
+  it('puts reminders first, and a trip that is also a date is said once', () => {
+    expect(phoneHomeRows({ dp: none, tp: null, balancesDue: { age: 34 } }, TODAY).rows).toEqual([{ id: 'balances', label: 'Check in your balances', sub: '34 days old', view: 'networth' }])
+    const date = addDays(TODAY, 7)
+    const dp = { ...none, next: { item: { id: 'c', title: 'Cabin weekend', date }, days: 7 } }
+    expect(phoneHomeRows({ dp, tp: { trip: { name: 'Cabin', startDate: date }, status: { label: 'In 7 days' } } }, TODAY).rows.map((r) => r.label)).toEqual(['Cabin weekend'])
   })
 })

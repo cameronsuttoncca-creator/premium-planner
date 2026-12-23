@@ -504,7 +504,7 @@ export function rewardsShown(typed, copied, card) {
 export function goalsFrom(budget, plans, today) {
   const accts = openAccounts(budget)
   const now = today.slice(0, 7)
-  // Step 206: goals sharing one account share its money. Each fills up in turn, in the list's order, and
+  // Step 207: goals sharing one account share its money. Each fills up in turn, in the list's order, and
   // the last one holds whatever is left, so together they never show more than the account has.
   const left = new Map(accts.map((a) => [a.id, Math.max(0, a.balance ?? 0)]))
   const sharing = (id) => plans.goals.filter((x) => x.accountId === id)

@@ -70,7 +70,7 @@ export function useDriveBackup(data, google, onUpdateSettings) {
   /** One backup's data, checked and cleaned like a backup file. */
   const read = useCallback(async (id) => parseBackupText(await readBackup(await token(true), id)), [token])
 
-  // Once a month, by itself (Step 206: wherever money comes from; the rest of the planner matters too).
+  // Once a month, by itself (Step 207: wherever money comes from; the rest of the planner matters too).
   const auth = google?.auth
   useEffect(() => {
     const s = data.settings

@@ -5,14 +5,14 @@
 import { useState } from 'react'
 import { formatMoney, parseAmount } from '../lib/money'
 import { addDays, fromDateKey } from '../lib/dates'
-import { finSnapshot, billsDue, agendaDays } from '../lib/moneyPhone'
-import { cashOnHand, goalCounts } from '../lib/financeOverview'
+import { billsDue, agendaDays } from '../lib/moneyPhone'
+import { byAttention } from '../lib/moneyViews'
+import { comingUp, leftNote, overviewBand } from '../lib/wealthOverview'
 import { Modal } from './Modal'
 
 const money = (n, opts) => (n == null ? '—' : formatMoney(n, opts).replace('-', '−'))
 const whole = (n) => money(n, { whole: true })
-const signed = (n) => `${n < 0 ? '−' : '+'}${formatMoney(Math.abs(n), { whole: true })}`
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
+const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`
 const monthLabel = (month, options) => fromDateKey(`${month}-01`).toLocaleDateString('en-US', options)
 const shortDay = (key) => fromDateKey(key).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 
@@ -50,180 +50,225 @@ export const Rows = ({ label, testId, children }) => (
 
 export const GroupTitle = ({ children }) => <h2 className="phone-group-title">{children}</h2>
 
-// ---------- FD1: the Financial Dashboard ----------
+/** A white card with a small gold heading and an optional link on the right (Step 206). */
+export function PhoneCard({ title, note = null, link, linkLabel, onLink, testId, className = '', children }) {
+  return (
+    <section className={`phone-card2 ${className}`} aria-label={title.split(' · ')[0]} data-testid={testId}>
+      <div className="phone-card2-head">
+        <h2>{title}</h2>
+        {note && <span className="phone-card2-note">{note}</span>}
+        {link && (
+          <button type="button" className="phone-card2-link" onClick={onLink} aria-label={linkLabel}>
+            {link}
+          </button>
+        )}
+      </div>
+      {children}
+    </section>
+  )
+}
 
-export function PhoneFinDash({ budget, bills, paychecks, today, onNavigate }) {
-  const s = finSnapshot({ budget, bills, paychecks }, today)
-  const name = monthLabel(s.month, { month: 'long' })
+/** One task as a line in a card: tick it, or tap it to open it. */
+export function TaskLine({ task, sub, tag, onToggle, onEdit }) {
+  return (
+    <li className="phone-task" data-testid="life-task">
+      <button type="button" className="ld-check" onClick={() => onToggle(task.id)} aria-label={`Mark "${task.title}" as done`} />
+      <button type="button" className="phone-task-body ld-title" onClick={() => onEdit(task)}>
+        <span className="phone-row-title">{task.title}</span>
+        {sub && <span className="phone-row-sub">{sub}</span>}
+      </button>
+      {tag && <span className="ld-pill is-late">{tag}</span>}
+    </li>
+  )
+}
+
+// ---------- The Wealth overview (Step 206, design A) ----------
+
+/** Net worth over the last months, as a small gold line. */
+function NetWorthLine({ points }) {
+  if (points.length < 2) return null
+  const min = Math.min(...points)
+  const span = Math.max(...points) - min || 1
+  const at = points.map((n, i) => `${((i / (points.length - 1)) * 300).toFixed(1)},${(54 - ((n - min) / span) * 48).toFixed(1)}`)
+  return (
+    <svg className="phone-spark" viewBox="0 0 300 58" preserveAspectRatio="none" aria-hidden="true">
+      <polygon points={`0,58 ${at.join(' ')} 300,58`} />
+      <polyline points={at.join(' ')} />
+    </svg>
+  )
+}
+
+export function PhoneOverview({ budget, bills, paychecks, today, onNavigate, onPayBill }) {
+  const band = overviewBand(budget, today)
+  const coming = comingUp({ bills, paychecks, today })
+  const { left, month, change } = band
   return (
     <>
-      <section className="phone-summary" data-testid="findash-phone-summary" aria-label={`${name} so far`}>
-        <span className="phone-eyebrow">{name} · kept so far</span>
-        {s.hasData ? (
-          <>
-            <p className="phone-big">
-              {signed(s.kept)} <span className="phone-big-unit">this month</span>
-            </p>
-            <dl className="phone-facts">
-              <div>
-                <dt>Came in</dt>
-                <dd>{whole(s.cameIn)}</dd>
-              </div>
-              <div>
-                <dt>Went out</dt>
-                <dd>{whole(s.wentOut)}</dd>
-              </div>
-              {s.vsLast != null && (
-                <div>
-                  <dt>vs last month</dt>
-                  <dd className={s.vsLast < 0 ? 'is-down' : 'is-up'}>{signed(s.vsLast)}</dd>
-                </div>
-              )}
-            </dl>
-          </>
-        ) : (
-          <p className="phone-summary-line">No transactions for {name} yet. Connect your spreadsheet on the Budget page.</p>
+      <button type="button" className="phone-summary is-link" onClick={() => onNavigate('networth')} data-testid="overview-phone-networth">
+        <span className="phone-eyebrow">Net worth</span>
+        <span className="phone-big">{band.netWorth == null ? '—' : whole(band.netWorth)}</span>
+        {band.netWorth == null && <span className="phone-summary-line">Add your accounts to see it</span>}
+        {change?.change != null && change.change !== 0 && (
+          <span className={`phone-summary-line phone-change ${change.change < 0 ? 'is-down' : 'is-up'}`}>
+            <b>
+              {change.change < 0 ? '▼' : '▲'} {whole(Math.abs(change.change))}
+            </b>{' '}
+            since the last month-end
+          </span>
         )}
-      </section>
-      <Rows label="Money at a glance" testId="findash-phone-rows">
+        <NetWorthLine points={band.spark} />
+      </button>
+
+      <Rows label="This month" testId="overview-phone-month">
         <PhoneRow
-          title="Bills"
-          sub={s.bills.count ? `${money(s.bills.total)} due in the next 14 days` : 'Nothing due in the next 14 days'}
-          num={s.bills.count ? plural(s.bills.count, 'bill') : null}
-          numSub={s.bills.overdue ? `${s.bills.overdue} overdue` : null}
-          numTone={s.bills.overdue ? 'danger' : null}
-          onClick={() => onNavigate('bills')}
-          testId="findash-bills"
-        />
-        <PhoneRow
-          title="Budget"
-          sub={s.budget ? 'Everyday spending' : 'No plan for this month yet'}
-          num={s.budget ? `${whole(Math.abs(s.budget.everydayLeft))} ${s.budget.everydayLeft < 0 ? 'over' : 'left'}` : null}
-          numTone={s.budget?.everydayLeft < 0 ? 'danger' : null}
+          title={left?.remaining < 0 ? 'Over plan' : 'Left to spend'}
+          sub={left ? leftNote(left) : 'No plan for this month yet'}
+          num={left ? whole(Math.abs(left.remaining)) : null}
+          numTone={left?.remaining < 0 ? 'danger' : null}
           onClick={() => onNavigate('budget')}
-          testId="findash-budget"
+          testId="overview-phone-left"
         />
         <PhoneRow
-          title="Net worth"
-          sub={s.netWorth ? `Own ${whole(s.netWorth.own)} · owe ${whole(s.netWorth.owe)}` : 'Accounts, savings, debt'}
-          num={s.netWorth ? whole(s.netWorth.value) : null}
-          numSub={s.netWorth?.change ? `${s.netWorth.change < 0 ? '▼' : '▲'} ${whole(Math.abs(s.netWorth.change))}` : null}
-          numTone={s.netWorth?.change < 0 ? 'danger' : s.netWorth?.change > 0 ? 'success' : null}
-          onClick={() => onNavigate('finance')}
-          testId="findash-networth"
-        />
-        <PhoneRow
-          title="Next payday"
-          sub={s.payday ? `${shortDay(s.payday.date)} · ${s.payday.days === 0 ? 'today' : `in ${plural(s.payday.days, 'day')}`}` : 'No paycheck coming up'}
-          num={s.payday ? whole(s.payday.amount) : null}
-          onClick={() => onNavigate('paychecks')}
-          testId="findash-payday"
+          title={`${month?.kept < 0 ? 'Overspent' : 'Kept'} in ${monthLabel(today.slice(0, 7), { month: 'long' })}`}
+          sub={month ? `${whole(month.income)} in · ${whole(month.spent)} out` : 'No transactions yet'}
+          num={month ? whole(Math.abs(month.kept)) : null}
+          numTone={month ? (month.kept < 0 ? 'danger' : 'success') : null}
+          onClick={() => onNavigate('report')}
+          testId="overview-phone-kept"
         />
       </Rows>
-      {s.insights.length > 0 && (
-        <section className="phone-card is-static" aria-label="Worth knowing" data-testid="findash-insights">
-          <span className="phone-eyebrow">Worth knowing</span>
-          {s.insights.map((line) => (
-            <p key={line} className="phone-card-line">
-              {line}
-            </p>
-          ))}
-          <button type="button" className="phone-text-link" onClick={() => onNavigate('report')}>
-            Monthly Report ›
-          </button>
-        </section>
-      )}
+
+      <PhoneCard title="Coming up" link="Bills" onLink={() => onNavigate('bills')} testId="overview-phone-coming">
+        {coming.length === 0 ? (
+          <p className="phone-empty">Nothing due in the next two weeks.</p>
+        ) : (
+          <ul className="phone-rows">
+            {coming.map((c) => (
+              <li key={c.id} className={c.late ? 'has-pay' : ''}>
+                <PhoneRow
+                  title={c.name}
+                  sub={`${c.late ? 'Late · was due ' : ''}${shortDay(c.date)}`}
+                  subTone={c.late ? 'danger' : null}
+                  num={c.amount ? `${c.kind === 'payday' ? '+' : ''}${money(Math.abs(c.amount))}` : null}
+                  numTone={c.kind === 'payday' ? 'success' : null}
+                  chevron={false}
+                  onClick={() => onNavigate(c.kind === 'payday' ? 'paychecks' : 'bills')}
+                />
+                {c.late && onPayBill && (
+                  <button type="button" className="phone-pay" onClick={() => onPayBill(c.id)} aria-label={`Mark ${c.name} paid`}>
+                    Pay
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </PhoneCard>
     </>
   )
 }
 
-// ---------- BU1: the Budget month ----------
+// ---------- The Budget month (Step 206, design A) ----------
 
-/** Everyday categories with a small bar each; tap one to change its plan or see its spending. */
-export function PhoneBudgetMonth({ m, head, today, month, onSetPlanned, onShowCategory }) {
-  const [open, setOpen] = useState(null) // { row } for a category's plan, or { fixed: true } for bills & fixed costs
-  const [showAll, setShowAll] = useState(false)
+/** One everyday category: its name, what's left, a bar, and what was spent. Tap to change its plan. */
+function BudgetRow({ e, onOpen }) {
+  const none = e.status === 'unbudgeted'
+  const over = !none && e.left < 0
+  const width = e.planned > 0 ? Math.max(0, Math.min(100, (e.spent / e.planned) * 100)) : 100
+  return (
+    <li>
+      <button type="button" className="phone-budget-row" onClick={() => onOpen({ row: { ...e, unplanned: !e.id } })} data-testid="budget-phone-row" data-status={e.status}>
+        <span className="phone-budget-top">
+          <span className="phone-row-title">{e.name}</span>
+          <span className={`phone-row-num ${over ? 'is-danger' : ''}`}>{none ? whole(e.spent) : over ? `${whole(-e.left)} over` : `${whole(e.left)} left`}</span>
+        </span>
+        <span className={`phone-minibar is-wide is-${e.status} ${over ? 'is-over' : ''}`} aria-hidden="true">
+          <i style={{ width: `${width}%` }} />
+        </span>
+        <span className="phone-row-sub">{none ? 'Not in your plan' : `${whole(e.spent)} of ${whole(e.planned)}`}</span>
+      </button>
+    </li>
+  )
+}
+
+/** What's left this month, then the categories that need a look, then the rest. */
+export function PhoneBudgetMonth({ m, head, envs, today, month, months, onMonth, onSetPlanned, onShowCategory }) {
+  const [open, setOpen] = useState(null) // { row } for a category's plan, { fixed: true } for bills, { plan: true } for every category
   const variable = m.groups.find((g) => g.id === 'variable')?.rows ?? []
   const fixed = m.groups.find((g) => g.id === 'fixed')?.rows ?? []
-  const everyday = [...variable, ...m.unbudgeted.map((r) => ({ ...r, unplanned: true }))]
-  const active = everyday.filter((r) => r.planned > 0 || r.spent > 0)
-  const quiet = everyday.filter((r) => !(r.planned > 0 || r.spent > 0))
-  const shown = showAll ? everyday : active
+  const { attention, rest } = byAttention(envs)
   const now = month === today.slice(0, 7)
-  const pct = head.everydayPlanned > 0 ? Math.min(100, Math.round((head.everydaySpent / head.everydayPlanned) * 100)) : 0
+  const planned = head.planned > 0
+  const over = planned && head.left < 0
+  const pct = planned ? Math.max(0, Math.min(100, Math.round((head.spent / head.planned) * 100))) : 0
   const billsPlanned = fixed.reduce((c, r) => c + (r.planned ?? 0), 0)
-  const billsPaid = Math.max(0, billsPlanned - head.billsLeft)
+  const i = months.indexOf(month)
+  const perDay = now && head.perDay && head.left >= 0 ? ` · ${whole(head.perDay)} a day` : ''
+  const planRow = (r) => (
+    <li key={r.id ?? r.name}>
+      <PhoneRow title={r.name} sub={`${whole(r.spent)} spent`} num={r.planned > 0 ? whole(r.planned) : 'No plan'} onClick={() => setOpen({ row: r })} />
+    </li>
+  )
 
   return (
     <>
-      <section className={`phone-summary ${head.everydayLeft < 0 ? 'is-over' : ''}`} data-testid="budget-phone-summary" aria-label="Everyday spending">
-        <span className="phone-eyebrow">
-          {monthLabel(month, { month: 'long' })}
-          {now ? ` · ${plural(head.daysLeft, 'day')} left` : ''}
-        </span>
-        <p className="phone-big">
-          {whole(Math.abs(head.everydayLeft))} <span className="phone-big-unit">{head.everydayLeft < 0 ? 'over plan, everyday' : 'left to spend, everyday'}</span>
-        </p>
-        <div className="phone-meter" role="img" aria-label={`${pct}% of everyday spending used`}>
-          <i style={{ width: `${pct}%` }} />
+      <section className={`phone-summary ${over ? 'is-over' : ''}`} data-testid="budget-phone-summary" aria-label="This month's budget">
+        <div className="phone-month">
+          <button type="button" onClick={() => onMonth(months[i + 1])} disabled={i < 0 || i >= months.length - 1} aria-label="Previous month">
+            ‹
+          </button>
+          <span className="phone-eyebrow" data-testid="budget-month">
+            {monthLabel(month, month.slice(0, 4) === today.slice(0, 4) ? { month: 'long' } : { month: 'long', year: 'numeric' })}
+          </span>
+          <button type="button" onClick={() => onMonth(months[i - 1])} disabled={i <= 0} aria-label="Next month">
+            ›
+          </button>
+          {now && <span className="phone-month-note">{plural(head.daysLeft, 'day')} left</span>}
         </div>
-        <p className="phone-summary-line">
-          {whole(head.everydaySpent)} of {whole(head.everydayPlanned)} everyday
-          {billsPlanned > 0 ? ` · bills ${whole(billsPaid)} of ${whole(billsPlanned)} paid` : ''}
-          {now && head.perDay ? ` · about ${whole(head.perDay)} a day` : ''}
+        <p className="phone-big">
+          {planned ? whole(Math.abs(head.left)) : whole(head.spent)} <span className="phone-big-unit">{!planned ? 'spent, no plan yet' : over ? 'over plan' : 'left'}</span>
         </p>
+        {planned && (
+          <>
+            <p className="phone-summary-line">
+              {whole(head.spent)} of {whole(head.planned)} spent{perDay}
+            </p>
+            <div className="phone-meter" role="img" aria-label={`${pct}% of the plan spent`}>
+              <i style={{ width: `${pct}%` }} />
+            </div>
+          </>
+        )}
       </section>
 
-      <GroupTitle>Everyday · tap to change the plan</GroupTitle>
-      {shown.length === 0 ? (
-        <p className="phone-note">Nothing planned or spent yet this month.</p>
-      ) : (
-        <ul className="phone-list" aria-label="Everyday categories" data-testid="budget-phone-list">
-          {shown.map((r) => {
-            const over = r.planned > 0 && r.spent > r.planned
-            const width = r.planned > 0 ? Math.min(100, (r.spent / r.planned) * 100) : 0
-            return (
-              <li key={r.id ?? r.name}>
-                <button type="button" className="phone-row" onClick={() => setOpen({ row: r })} data-testid="budget-phone-row">
-                  <span className="phone-row-text">
-                    <span className="phone-row-title">{r.name}</span>
-                    {r.planned > 0 ? (
-                      <span className={`phone-minibar ${over ? 'is-over' : ''}`} aria-hidden="true">
-                        <i style={{ width: `${width}%` }} />
-                      </span>
-                    ) : (
-                      <span className="phone-row-sub is-warn">{r.unplanned ? 'Not in your plan' : 'Nothing planned'}</span>
-                    )}
-                  </span>
-                  <span className="phone-row-end">
-                    <span className={`phone-row-num ${over ? 'is-danger' : ''}`}>
-                      {r.planned > 0 ? (over ? `${whole(r.spent - r.planned)} over` : `${whole(r.planned - r.spent)} left`) : whole(r.spent)}
-                    </span>
-                    <span className="phone-row-numsub">
-                      {whole(r.spent)} of {whole(r.planned ?? 0)}
-                    </span>
-                  </span>
-                </button>
-              </li>
-            )
-          })}
-        </ul>
+      {attention.length > 0 && (
+        <PhoneCard title="Needs attention" testId="budget-phone-attention">
+          <ul className="phone-rows">
+            {attention.map((e) => (
+              <BudgetRow key={e.id ?? e.name} e={e} onOpen={setOpen} />
+            ))}
+          </ul>
+        </PhoneCard>
       )}
-      {!showAll && quiet.length > 0 && (
-        <button type="button" className="phone-more" onClick={() => setShowAll(true)}>
-          + {quiet.length} more with nothing planned or spent
-        </button>
-      )}
+      <PhoneCard title="On track" link="Edit plan" onLink={() => setOpen({ plan: true })} testId="budget-phone-list">
+        {rest.length === 0 ? (
+          <p className="phone-empty">{attention.length ? 'Everything else is quiet this month.' : 'Nothing planned or spent yet this month.'}</p>
+        ) : (
+          <ul className="phone-rows">
+            {rest.map((e) => (
+              <BudgetRow key={e.id ?? e.name} e={e} onOpen={setOpen} />
+            ))}
+          </ul>
+        )}
+      </PhoneCard>
       <Rows label="Bills and fixed costs">
         <PhoneRow
           title="Bills & fixed costs"
-          sub={`${whole(billsPaid)} of ${whole(billsPlanned)} · ${plural(fixed.length, 'category')}`}
+          sub={`${whole(Math.max(0, billsPlanned - head.billsLeft))} of ${whole(billsPlanned)} · ${plural(fixed.length, 'category', 'categories')}`}
           num={`${whole(head.billsLeft)} to come`}
           onClick={() => setOpen({ fixed: true })}
           testId="budget-phone-fixed"
         />
       </Rows>
-      <p className="phone-note">Editing categories and the full plan table stay on the computer.</p>
 
       {open?.fixed && (
         <Modal title="Bills & fixed costs" onClose={() => setOpen(null)}>
@@ -233,6 +278,15 @@ export function PhoneBudgetMonth({ m, head, today, month, onSetPlanned, onShowCa
                 <PhoneRow title={r.name} sub={`${whole(r.spent)} of ${whole(r.planned ?? 0)}`} num={whole(Math.max(0, (r.planned ?? 0) - r.spent))} numSub="to come" onClick={() => setOpen({ row: r })} />
               </li>
             ))}
+          </ul>
+        </Modal>
+      )}
+      {open?.plan && (
+        <Modal title={`Plan for ${monthLabel(month, { month: 'long' })}`} onClose={() => setOpen(null)}>
+          <p className="modal-message">Tap a category to change its plan. Adding and renaming categories stays on the computer.</p>
+          <ul className="phone-list is-flat" data-testid="budget-phone-plan">
+            {variable.map(planRow)}
+            {fixed.map(planRow)}
           </ul>
         </Modal>
       )}
@@ -435,66 +489,3 @@ export function PhoneAgenda({ bills, paychecks, datesMap, eventsMap, today }) {
   )
 }
 
-// ---------- OF1: Other Financials ----------
-
-export function PhoneFinanceHome({ budget, accounts, onOpen }) {
-  const { netWorth, debt, savings, goals, investments } = budget
-  const cash = cashOnHand(accounts)
-  const card = accounts?.list.find((a) => a.name === accounts.cardOfMonth)
-  const counts = goals?.items.length ? goalCounts(goals) : null
-  const last = netWorth?.history.at(-1)
-  const goalSub = counts
-    ? [counts.behind && `${counts.behind} behind`, counts.notFunded && `${counts.notFunded} not funded`, counts.reached && `${counts.reached} reached`].filter(Boolean).join(' · ') || `${plural(goals.items.length, 'goal')} on track`
-    : null
-  return (
-    <>
-      {netWorth && (
-        <section className="phone-summary" data-testid="finance-phone-summary" aria-label="Net worth">
-          <span className="phone-eyebrow">Net worth</span>
-          <p className="phone-big">{money(netWorth.netWorth)}</p>
-          {last?.change != null && <p className="phone-summary-line">{signed(last.change)} at the last month-end</p>}
-          <dl className="phone-facts">
-            <div>
-              <dt>Own</dt>
-              <dd>{whole(netWorth.assets)}</dd>
-            </div>
-            <div>
-              <dt>Owe</dt>
-              <dd>{whole(netWorth.liabilities)}</dd>
-            </div>
-          </dl>
-        </section>
-      )}
-      <Rows label="Other Financials" testId="finance-phone-rows">
-        {netWorth?.history.length > 1 && <PhoneRow title="Net worth over time" sub={`${plural(netWorth.history.length, 'month-end')} recorded`} onClick={() => onOpen('netWorth')} testId="finance-row-netWorth" />}
-        {accounts && (
-          <PhoneRow title="Accounts" sub={`Cash on hand · ${plural(cash.list.length, 'account')}`} num={whole(cash.total)} onClick={() => onOpen('accounts')} testId="finance-row-accounts" />
-        )}
-        {accounts?.cardOfMonth && (
-          <PhoneRow
-            title="Card of the month"
-            sub={`${card?.name ?? accounts.cardOfMonth}${card?.limit != null ? ` · ${card.used ?? 0}% used` : ''}`}
-            num={card?.rewards?.value != null ? money(card.rewards.value) : null}
-            numSub={card?.rewards?.value != null ? 'rewards' : null}
-            onClick={() => onOpen('accounts')}
-            testId="finance-row-card"
-          />
-        )}
-        {debt && (
-          <PhoneRow
-            title="Debt-free"
-            sub={[`${whole(debt.summary.totalDebt)} left`, debt.summary.monthlyPayment != null && `${whole(debt.summary.monthlyPayment)} a month`].filter(Boolean).join(' · ')}
-            num={debt.summary.debtFreeDate ?? '—'}
-            onClick={() => onOpen('debt')}
-            testId="finance-row-debt"
-          />
-        )}
-        {savings && <PhoneRow title="Savings" sub={plural(savings.accounts.length, 'account')} num={whole(savings.total)} onClick={() => onOpen('savings')} testId="finance-row-savings" />}
-        {counts && <PhoneRow title="Goals" sub={goalSub} num={goals.percent != null ? `${goals.percent}%` : null} onClick={() => onOpen('goals')} testId="finance-row-goals" />}
-        {investments && (
-          <PhoneRow title="Investments" sub={plural(investments.accounts.length, 'account')} num={whole(investments.total)} onClick={() => onOpen('investments')} testId="finance-row-investments" />
-        )}
-      </Rows>
-    </>
-  )
-}

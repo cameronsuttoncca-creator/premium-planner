@@ -1,42 +1,13 @@
-// Step 93: numbers for the phone's Money pages (designs FD1, BL1 and FC2). Each phone page shows a
+// Step 93: numbers for the phone's Money pages (designs BL1 and FC2). Each phone page shows a
 // short summary first and the details one tap away; the computer pages are unchanged.
 // Everything here is worked out from what's already in the app; nothing new is stored.
 
 import { addDays } from './dates'
-import { addMonths, budgetMonth } from './budget'
-import { budgetHeadline } from './budgetDesk'
-import { billsBetween, billsComingUp, monthSummary, totalOf } from './bills'
-import { netWorthChange } from './dashMoney'
-import { nextPayday } from './paychecks'
+import { addMonths } from './budget'
+import { billsBetween, monthSummary } from './bills'
 
 const round = (n) => Math.round(n * 100) / 100
 const monthEndOf = (today) => addDays(`${addMonths(today.slice(0, 7), 1)}-01`, -1)
-
-/**
- * FD1 "Snapshot": this month's money in one card, then one line each for bills, budget,
- * net worth and the next payday, plus up to two lines from the spreadsheet's insights.
- */
-export function finSnapshot({ budget, bills = [], paychecks = null }, today) {
-  const month = today.slice(0, 7)
-  const m = budgetMonth(budget, month)
-  const before = budgetMonth(budget, addMonths(month, -1))
-  const head = budgetHeadline(m, today)
-  const soon = billsComingUp(bills, today)
-  const nw = budget.netWorth
-  return {
-    month,
-    hasData: m.hasData,
-    cameIn: m.income,
-    wentOut: m.spent,
-    kept: m.net,
-    vsLast: m.hasData && before.hasData ? round(m.net - before.net) : null,
-    bills: { count: soon.length, total: totalOf(soon), overdue: soon.filter((b) => b.date < today).length },
-    budget: m.planned ? { everydayLeft: head.everydayLeft } : null,
-    netWorth: nw?.netWorth != null ? { value: nw.netWorth, own: nw.assets, owe: nw.liabilities, change: netWorthChange(nw)?.change ?? null } : null,
-    payday: nextPayday(paychecks, today),
-    insights: (budget.insights?.bullets ?? []).slice(0, 2),
-  }
-}
 
 /**
  * BL1 "Next up + due list": the next bill on its own (overdue ones first), then the rest split into

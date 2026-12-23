@@ -235,7 +235,7 @@ export function billsBetween(bills, from, to, today, { includeOverdue = true } =
     let guard = 0
     while (next <= to && guard++ < 1000) {
       if (ended && next >= ended) break
-      // Step 206: more than one cycle late: the ones in between are owed too. (Autopay has most likely paid them.)
+      // Step 207: more than one cycle late: the ones in between are owed too. (Autopay has most likely paid them.)
       if (next >= from || (includeOverdue && next < today && !b.autopay)) items.push({ id: `${b.id}@${next}`, bill: b, date: next, preview: true, amount: b.amount })
       next = stepDate(next, b.repeat)
     }

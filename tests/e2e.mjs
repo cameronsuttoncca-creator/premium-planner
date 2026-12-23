@@ -161,7 +161,7 @@ async function moreOptions(pg = page) {
   if ((await more.count()) && (await more.getAttribute('aria-expanded')) !== 'true') await more.click()
 }
 
-/** Close a form with something typed in it: it asks first (Step 206). */
+/** Close a form with something typed in it: it asks first (Step 207). */
 async function discardForm(pg = page) {
   await pg.keyboard.press('Escape')
   await pg.getByTestId('modal-ask').getByRole('button', { name: 'Discard' }).click()
@@ -477,18 +477,30 @@ await step('Delete from inside the edit form', async () => {
 })
 
 
-// Step 92: on a phone, pages are reached through a section hub: tap Planner, Money or Life in the
-// bottom bar, then the page's row in the hub.
-const HUB_FOR = {
-  'Wealth overview': 'Wealth', Budget: 'Wealth', Bills: 'Wealth', Paychecks: 'Wealth', 'Card Guide': 'Wealth', Transactions: 'Wealth', 'Financial Calendar': 'Wealth', 'Other Financials': 'Wealth', 'Monthly Report': 'Wealth',
-  Today: 'Planner', Upcoming: 'Planner', Planner: 'Planner', 'Habits & Routines': 'Planner', 'Important Dates': 'Planner', Completed: 'Planner', Notes: 'Planner',
-  Health: 'Life', Travel: 'Life', 'Bucket List': 'Life', Books: 'Life', Recipes: 'Life', 'Year in review': 'Life', Settings: 'Life',
+// Step 206: on a phone, tap the section in the bottom bar, then the page in the row of buttons under the
+// title, then (for pages kept together) its tab. Settings is the gear on Home.
+const PHONE_PAGE = {
+  'Wealth overview': ['Wealth', 'Overview'], Budget: ['Wealth', 'Budget'], Transactions: ['Wealth', 'Transactions'], Bills: ['Wealth', 'Bills'], 'Financial Calendar': ['Wealth', 'Bills', 'Calendar'], Paychecks: ['Wealth', 'Bills', 'Paychecks'],
+  'Net worth': ['Wealth', 'Net worth'], Goals: ['Wealth', 'Net worth', 'Goals'], Debt: ['Wealth', 'Net worth', 'Debt'], Investments: ['Wealth', 'Net worth', 'Investments'], 'Card Guide': ['Wealth', 'Cards'], 'Monthly Report': ['Wealth', 'Reports'],
+  Today: ['Planner', 'Today'], Completed: ['Planner', 'Today', 'Done'], Planner: ['Planner', 'Calendar'], Upcoming: ['Planner', 'Calendar', 'Agenda'], 'Important Dates': ['Planner', 'Calendar', 'Dates'],
+  Projects: ['Planner', 'Projects'], 'Habits & Routines': ['Planner', 'Habits'], Notes: ['Planner', 'Notes'],
+  Travel: ['Life', 'Travel'], 'Bucket List': ['Life', 'Travel', 'Someday'], Books: ['Life', 'Books'], Recipes: ['Life', 'Recipes'], Health: ['Life', 'Health'], 'Year in review': ['Life', 'Year'],
 }
 async function phoneGo(pg, label) {
-  const hub = HUB_FOR[label]
-  await pg.locator('.tab-bar .tab', { hasText: hub }).click()
-  await pg.getByTestId(`hub-${hub === 'Wealth' ? 'money' : hub.toLowerCase()}`).waitFor()
-  await pg.locator('.hub-row', { has: pg.locator('.hub-label', { hasText: new RegExp(`^${label.replace(/[&?]/g, '.')}$`) }) }).click()
+  if (label === 'Settings') {
+    await pg.locator('.tab-bar .tab', { hasText: 'Home' }).click()
+    await pg.locator('.top-bar').getByRole('button', { name: 'Settings' }).click()
+    return
+  }
+  const [tab, chip, part] = PHONE_PAGE[label]
+  await pg.locator('.tab-bar .tab', { hasText: tab }).click()
+  await pg.locator('.page-chips').getByRole('button', { name: chip, exact: true }).click()
+  if (part) await pg.locator('.section-tabs .section-tab', { hasText: new RegExp(`^${part}`) }).click()
+}
+/** The center + button, then what to add. */
+async function phoneAdd(pg, kind) {
+  await pg.locator('.tab-add').click()
+  await pg.getByTestId('new-menu').getByRole('menuitem', { name: kind, exact: true }).click()
 }
 
 async function reloadToToday() {
@@ -504,11 +516,9 @@ const openSettings = async (section, on = page) => {
   await nav('Settings', on)
   await on.getByTestId('settings-section').filter({ hasText: section }).first().click()
 }
-// Step 67: the phone's Financial Dashboard (under More) keeps the money cards: Bills & payments,
-// Budget, Other Financials and Money insights. phoneMoney() switches to phone size and opens it;
+// Step 67: the phone's Financial Dashboard is the Wealth overview. phoneMoney() switches to phone size and opens it;
 // deskAgain() goes back to computer size. homeRoom() is one of Home's three rooms.
 async function phoneMoney() {
-  // Step 98: the phone's Money hub has no Financial Dashboard row, so open it on the computer first.
   await deskAgain()
   await goTo('Wealth overview')
   await page.setViewportSize({ width: 390, height: 844 })
@@ -913,7 +923,7 @@ await step('Settings: save name and it appears in the greeting', async () => {
   assert.match(await secs.filter({ hasText: 'Backups' }).innerText(), /No backup yet/)
   await secs.filter({ hasText: 'You' }).first().click()
   const you = page.getByTestId('settings-pane-you')
-  assert.deepEqual(await you.locator('.setting-title').allTextContents(), ['Your name', 'Look', 'Size on a phone'])
+  assert.deepEqual(await you.locator('.setting-title').allTextContents(), ['Your name', 'Look', 'Size on a phone', 'Fingerprint lock'])
   assert.equal(await page.getByTestId('settings-pane-backups').isVisible(), false, 'only one section shows at a time')
   const nameRow = await you.locator('.setting-row').first().boundingBox()
   const nameBox = await page.getByLabel('Your name').boundingBox()
@@ -2652,16 +2662,23 @@ await step('Bills: click a bill to edit it; delete asks first', async () => {
   assert.equal(await storedBill('Laundry card'), undefined)
 })
 
-await step('Financial Dashboard (phone, Step 93 FD1): this month first, then Bills with its 14-day total; tapping it opens Bills', async () => {
+await step('Wealth overview (phone, Step 206): net worth, this month in two rows, then what is coming up; the Bills link opens Bills', async () => {
   await phoneMoney()
-  await page.getByTestId('findash-phone-summary').waitFor()
-  const row = page.getByTestId('findash-bills')
-  assert.match(await row.textContent(), /^Bills\$\d[\d,]*\.\d\d due in the next 14 days\d+ bills?/)
-  assert.deepEqual(await page.getByTestId('findash-phone-rows').locator('.phone-row-title').allTextContents(), ['Bills', 'Budget', 'Net worth', 'Next payday'])
-  const fits = await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight * 1.5)
-  assert.ok(fits, 'the phone Financial Dashboard is at most 1½ screens')
+  await page.getByTestId('overview-phone-networth').waitFor()
+  assert.equal(await page.getByTestId('overview-phone-month').locator('.phone-row').count(), 2)
+  const coming = page.getByTestId('overview-phone-coming')
+  assert.ok((await coming.locator('.phone-row').count()) > 0)
+  assert.ok(await page.evaluate(() => document.querySelector('.main').scrollHeight <= window.innerHeight * 1.5), 'the phone overview is at most 1½ screens')
   await page.screenshot({ path: `${OUT}/38-dashboard-bills.png` })
-  await row.click()
+  // A late bill has Pay beside it, which opens the same panel as on the Bills page.
+  const pay = coming.getByRole('button', { name: /^Mark .* paid$/ })
+  if (await pay.count()) {
+    await pay.first().click()
+    await page.getByRole('dialog').waitFor()
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'detached' })
+  }
+  await coming.getByRole('button', { name: 'Bills', exact: true }).click()
   await page.getByRole('heading', { name: 'Bills', level: 1 }).waitFor()
   await deskAgain()
 })
@@ -3977,12 +3994,9 @@ await step('Import travel: a preview, then trips, bucket list goals and places a
 const goBudget = () => nav('Budget')
 const goFinance = () => nav('Net worth & accounts') // Step 164: Other Financials is phone-only now
 const financeTab = async (name, testId) => {
-  // Step 93: a phone has no tabs; go back to the list and tap the area's row.
+  // Step 206: the phone has the same Net worth tabs as the computer.
   if ((page.viewportSize()?.width ?? 1280) <= 760) {
-    await page.locator('[data-testid="finance-back"], [data-testid="finance-phone-rows"]').first().waitFor()
-    if (await page.getByTestId('finance-back').count()) await page.getByTestId('finance-back').click()
-    const row = { Accounts: 'accounts', 'Net worth': 'netWorth', Debt: 'debt', Savings: 'savings', Goals: 'goals', Investments: 'investments' }[name]
-    if (row) await page.getByTestId(`finance-row-${row}`).click()
+    await phoneGo(page, name === 'Accounts' || name === 'Net worth' ? 'Net worth' : name === 'Savings' ? 'Goals' : name)
   } else if (name === 'Accounts' || name === 'Net worth') await nav('Net worth & accounts') // Step 160: their own page on a computer
   else if (name === 'Savings' || name === 'Goals') await nav('Savings & goals') // Step 161
   else if (name === 'Debt') await nav('Debt') // Step 162
@@ -4939,11 +4953,11 @@ await step('Sync: when the Google sign-in runs out, the sidebar asks to sign in 
   await page.screenshot({ path: `${OUT}/49-sync-sign-in.png` })
   assert.equal(await page.getByTestId('sync-phone-button').isVisible(), false) // desktop uses the sidebar
   await page.setViewportSize({ width: 390, height: 844 })
-  // Step 108.2: on a phone, a sync icon in the top bar (next to ＋) instead of a notice on the page.
+  // Step 108.2: on a phone, a sync icon in the top bar (next to the search) instead of a notice on the page.
   const syncButton = page.locator('.top-bar').getByRole('button', { name: 'Sync is paused: sign in with Google' })
   await syncButton.waitFor()
-  const [syncBox, newBox] = [await syncButton.boundingBox(), await page.locator('.top-bar .top-new').boundingBox()]
-  assert.ok(Math.abs(syncBox.y - newBox.y) < 2 && syncBox.x < newBox.x, 'the sync icon sits just left of ＋')
+  const [syncBox, newBox] = [await syncButton.boundingBox(), await page.locator('.top-bar .top-search').boundingBox()]
+  assert.ok(Math.abs(syncBox.y - newBox.y) < 2 && syncBox.x < newBox.x, 'the sync icon sits just left of the search')
   await page.screenshot({ path: `${OUT}/50-sync-phone.png` })
   await page.setViewportSize({ width: 1280, height: 820 })
   await status.getByRole('button', { name: 'Sign in', exact: true }).click()
@@ -5653,18 +5667,24 @@ await step('Transactions (Step 102): add with the keypad panel, change, sort, im
     await openSettings('Money')
     await page.getByTestId('money-source').getByText('Spreadsheet', { exact: true }).click()
   }
-  // Phone: the keypad panel, and Transactions on the Money hub.
+  // Phone: the quick expense panel from the center + button (Step 206).
   await page.setViewportSize({ width: 390, height: 844 })
   try {
     await phoneGo(page, 'Transactions')
-    await page.getByRole('button', { name: '＋ Transaction' }).click()
+    await phoneAdd(page, 'Expense')
     form = page.getByTestId('tx-form')
     const pad = form.getByRole('group', { name: 'Number pad' })
     for (const k of ['1', '2', '.', '5']) await pad.getByRole('button', { name: k, exact: true }).click()
     assert.equal(await form.getByTestId('tx-amount').textContent(), '$12.50')
     await pad.getByRole('button', { name: 'Delete last digit' }).click()
     assert.equal(await form.getByTestId('tx-amount').textContent(), '$12.00')
+    assert.equal(await form.getByRole('radiogroup', { name: 'Kind' }).count(), 0, 'just an expense at first')
+    assert.equal(await form.getByLabel('Date', { exact: true }).count(), 0)
     await page.screenshot({ path: `${OUT}/101c-keypad-phone.png` })
+    await form.getByRole('button', { name: 'More options' }).click()
+    await form.getByRole('radiogroup', { name: 'Kind' }).waitFor()
+    await form.getByLabel('Date', { exact: true }).waitFor()
+    assert.equal(await form.getByTestId('tx-amount').textContent(), '$12.00', 'the amount is kept')
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'no sideways scroll on a phone')
     await discardForm()
     await form.waitFor({ state: 'detached' })
@@ -5920,7 +5940,6 @@ await step('Accounts (Step 103): on App, add and change an account, check in eve
     // Phone: the check-in fits the screen.
     await page.setViewportSize({ width: 390, height: 844 })
     try {
-      await phoneGo(page, 'Other Financials')
       await financeTab('Accounts', 'accounts-tab')
       await page.getByTestId('balances-bar').getByRole('button', { name: 'Check in' }).click()
       await page.getByTestId('checkin').waitFor()
@@ -6167,7 +6186,7 @@ await step('Monthly Report on App (Step 105): worked out from transactions, a ch
     await page.getByTestId('money-copy').getByRole('button', { name: /^Copy/ }).click()
     await page.getByTestId('money-copy-result').getByRole('button', { name: 'Done' }).click()
     await page.getByTestId('money-source').getByText('App', { exact: true }).click()
-    // Step 206: with money kept in the app, copying again asks first.
+    // Step 207: with money kept in the app, copying again asks first.
     await page.getByTestId('money-copy').getByRole('button', { name: 'Copy again' }).click()
     await page.getByRole('dialog', { name: 'Copy from your spreadsheet again?' }).getByRole('button', { name: 'Cancel' }).click()
     assert.equal(await page.getByTestId('money-copy-result').count(), 0)
@@ -6550,36 +6569,21 @@ await step('Other Financials: Refresh now picks up changes; a missing tab keeps 
 await step('Other Financials: phone layout fits the screen', async () => {
   await page.setViewportSize({ width: 390, height: 844 })
   try {
-    await phoneGo(page, 'Other Financials') // Step 164: Other Financials is phone-only
-    await page.locator('[data-testid="finance-back"], [data-testid="finance-phone-summary"]').first().waitFor()
-    if (await page.getByTestId('finance-back').count()) await page.getByTestId('finance-back').click()
-    // Step 93 (OF1): net worth on top, then one row per area; no strip of tabs to scroll sideways.
-    await page.getByTestId('finance-phone-summary').waitFor()
-    assert.equal(await page.getByRole('group', { name: 'Show' }).count(), 0)
-    assert.deepEqual(await page.getByTestId('finance-phone-rows').locator('.phone-row-title').allTextContents(), [
-      'Net worth over time',
-      'Accounts',
-      'Card of the month',
-      'Debt-free',
-      'Savings',
-      'Goals',
-      'Investments',
-    ])
-    assert.match(await page.getByTestId('finance-row-debt').textContent(), /Debt-free\$6,000 left · \$300 a monthMar 2029/)
-    await page.screenshot({ path: `${OUT}/61b-finance-phone.png`, fullPage: true })
     await financeTab('Debt', 'debt-tab')
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
-    // Step 108 (OP1): a plain card with the debt-free date, then one row per debt in payoff order.
+    // Step 108 (OP1): a card with the debt-free date, then one row per debt in payoff order.
     assert.equal(await page.getByTestId('stat-debt-free').textContent(), 'Mar 2029')
     assert.ok((await page.getByTestId('debt-card').count()) > 0)
-    assert.equal(await page.locator('.of-view .of-hero, .of-view table').count(), 0, 'no navy box or table on a phone')
+    assert.equal(await page.locator('.of-view table').count(), 0, 'no table on a phone')
     await page.screenshot({ path: `${OUT}/62-debt-phone.png` })
     await financeTab('Net worth', 'networth-tab')
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     assert.ok(wide <= 0, `net worth page is ${wide}px too wide`)
     // Step 108 (OP1): net worth in a card, then month rows (no chart or table on a phone).
     assert.equal(await page.getByTestId('networth-chart').count(), 0)
+    assert.equal(await page.getByTestId('networth-months').isVisible(), false, 'the months are folded away')
+    await page.locator('.phone-fold > summary').click()
     assert.ok((await page.getByTestId('networth-months').locator('li').count()) > 0)
     await page.screenshot({ path: `${OUT}/66-networth-phone.png` })
     await financeTab('Investments', 'investments-tab')
@@ -6599,7 +6603,7 @@ await step('Other Financials: phone layout fits the screen', async () => {
     await page.screenshot({ path: `${OUT}/84-accounts-cards-phone.png` })
     // The Budget Year view: the month tables become short lists.
     await phoneGo(page, 'Budget')
-    // Step 93 (BU1): everyday money left on top, then each everyday category with a bar; a row opens its plan.
+    // Step 206: what's left on top, then each everyday category with a bar; a row opens its plan.
     await page.getByTestId('budget-phone-summary').waitFor()
     assert.equal(await page.locator('.budget-view table').count(), 0, 'no tables on the phone Budget')
     const firstCat = page.getByTestId('budget-phone-row').first()
@@ -6610,7 +6614,7 @@ await step('Other Financials: phone layout fits the screen', async () => {
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'detached' })
     await page.screenshot({ path: `${OUT}/84c-budget-phone.png`, fullPage: true })
-    await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Year' }).click()
+    await page.getByRole('button', { name: 'Year in numbers' }).click()
     await page.getByTestId('budget-year').waitFor()
     const year = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     assert.ok(year <= 0, `the Budget Year view is ${year}px too wide`)
@@ -6652,7 +6656,6 @@ await step('Other Financials: phone layout fits the screen', async () => {
     assert.ok(yearReport <= 0, `the year summary is ${yearReport}px too wide`)
     await page.screenshot({ path: `${OUT}/87-report-year-phone.png` })
     await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Month' }).click()
-    await phoneGo(page, 'Other Financials')
     await financeTab('Debt', 'debt-tab')
   } finally {
     await page.setViewportSize({ width: 1280, height: 820 })
@@ -6667,18 +6670,16 @@ await step('Other Financials: the Dashboard card shows net worth, total debt, de
   const have = await page.getByTestId('overview-have-item').allTextContents()
   assert.ok(have.some((t) => t.startsWith('Cash')), have.join(' | '))
   assert.ok(have.some((t) => /^Loans[−-]\$/.test(t)), have.join(' | '))
-  // The phone's Wealth overview (Step 93, FD1): net worth with own/owe, and two insight lines.
+  // The phone's Wealth overview (Step 206): net worth with its change; tapping it opens Net worth.
   await phoneMoney()
-  const nw = page.getByTestId('findash-networth')
-  assert.match(await nw.textContent(), /^Net worthOwn \$4,000 · owe \$5,000−\$1,000▲ \$500/)
-  const insights = page.getByTestId('findash-insights')
-  assert.match(await insights.textContent(), /^Worth knowingCash flow: March net -\$300\.Budget: Snacks is over budget\./)
-  await insights.screenshot({ path: `${OUT}/88-money-insights.png` })
-  await insights.getByRole('button', { name: 'Monthly Report ›' }).click()
-  await page.getByRole('heading', { name: /Monthly Report: March 2027/, level: 1 }).waitFor() // the phone keeps its title
+  const nw = page.getByTestId('overview-phone-networth')
+  assert.match(await nw.textContent(), /^Net worth[−-]\$1,000▲ \$500 since the last month-end/)
+  await nw.screenshot({ path: `${OUT}/88-money-insights.png` })
+  await page.getByTestId('overview-phone-kept').click()
+  await page.getByRole('heading', { name: /Monthly Report: March 2027/, level: 1 }).waitFor()
   await phoneMoney()
   await nw.click()
-  await page.getByTestId('finance-phone-summary').waitFor()
+  await page.getByTestId('networth-tab').waitFor()
   await deskAgain()
   await goBudget()
 })
@@ -7215,7 +7216,7 @@ await step('Install: after the first visit, the app opens with no internet and i
   await appPage.screenshot({ path: `${OUT}/56-offline-phone.png` })
   // Pages still work offline.
   await phoneGo(appPage, 'Today')
-  await appPage.locator('.top-back', { hasText: 'Planner' }).waitFor()
+  await appPage.getByTestId('today-phone-summary').waitFor()
   await appContext.setOffline(false)
 })
 
@@ -7517,27 +7518,29 @@ await step('Phone: the Back button goes back one thing at a time and only leaves
     })
     await p.reload()
     await p.getByRole('heading', { name: /Good / }).waitFor()
-    // Tab → page → pop-up: Back undoes them one by one.
+    // Section → page → panel: Back undoes them one by one.
+    const chip = (name) => p.locator('.page-chips').getByRole('button', { name, exact: true })
     await p.locator('.tab', { hasText: 'Wealth' }).click()
-    await p.getByTestId('hub-row-bills').click()
+    await title('Wealth overview')
+    await chip('Bills').click()
     await title('Bills')
     await settled(2)
-    await p.locator('.top-bar').getByRole('button', { name: /new|add/i }).first().click()
+    await p.locator('.tab-add').click()
     await p.getByTestId('new-menu').waitFor()
     await settled(3)
     await back()
     await p.getByTestId('new-menu').waitFor({ state: 'detached' })
     await title('Bills')
     await back()
-    await p.getByTestId('hub-money').waitFor()
-    // Closing something yourself leaves no extra press behind.
-    await p.getByTestId('hub-row-bills').click()
+    await title('Wealth overview')
+    // Going there yourself leaves no extra press behind.
+    await chip('Bills').click()
     await title('Bills')
     await settled(2)
-    await p.locator('.top-back').click()
-    await p.getByTestId('hub-money').waitFor()
+    await chip('Overview').click()
+    await title('Wealth overview')
     await settled(1)
-    // A level inside a page: an open note goes back to the list, then the hub, then Home.
+    // A level inside a page: an open note goes back to the list, then the section's first page, then Home.
     await phoneGo(p, 'Notes')
     await p.locator('.note-item').first().click()
     await p.getByTestId('note-page').waitFor()
@@ -7546,7 +7549,7 @@ await step('Phone: the Back button goes back one thing at a time and only leaves
     await p.getByTestId('note-page').waitFor({ state: 'detached' })
     await p.locator('.note-item').first().waitFor()
     await back()
-    await p.getByTestId('hub-planner').waitFor()
+    await title('Today')
     // A search comes back with its words and results.
     await p.locator('.top-bar').getByRole('button', { name: /search/i }).click()
     const box = p.locator('.top-bar input')
@@ -7558,13 +7561,13 @@ await step('Phone: the Back button goes back one thing at a time and only leaves
     await p.locator('.main').getByText('Garden ideas').first().waitFor()
     assert.equal(await box.inputValue(), 'Garden')
     await back()
-    await p.getByTestId('hub-planner').waitFor()
+    await title('Today')
     await back()
     await p.getByRole('heading', { name: /Good / }).waitFor()
     await settled(0)
     // Two quick presses, and a reload in the middle, leave nothing behind.
     await p.locator('.tab', { hasText: 'Wealth' }).click()
-    await p.getByTestId('hub-row-bills').click()
+    await chip('Bills').click()
     await title('Bills')
     await settled(2)
     await p.evaluate(() => (window.history.back(), window.history.back()))
@@ -7583,7 +7586,7 @@ await step('Phone: the Back button goes back one thing at a time and only leaves
   }
 })
 
-await step('Phone: bottom tabs Home · Planner · Money · Life · Search; a section tab opens its hub', async () => {
+await step('Phone (Step 206): Home · Wealth · + · Planner · Life; a section opens on its first page, with its other pages in a row', async () => {
   await mobile.goto(URL)
   const t = (id, title, o = {}) => ({ id, title, dueDate: plus(0), createdAt: '2026-12-01T12:00:00', ...o })
   await mobile.evaluate(
@@ -7606,20 +7609,20 @@ await step('Phone: bottom tabs Home · Planner · Money · Life · Search; a sec
   assert.deepEqual(await mobile.locator('.tab .tab-label').allTextContents(), ['Home', 'Wealth', 'Planner', 'Life'])
   assert.match(await tab('Home').getAttribute('class'), /is-active/)
   assert.equal(await tab('Planner').locator('.tab-badge').textContent(), '3', 'tasks left today')
-  // A section tab opens its hub; a row opens the page; the top bar's back button returns to the hub.
+  // The + sits in the middle of the bar, round, and lifted above it.
+  const plusBox = await mobile.locator('.tab-add').boundingBox()
+  assert.ok(Math.abs(plusBox.width - plusBox.height) < 1 && plusBox.width >= 56, 'a big round button')
+  assert.ok(Math.abs(plusBox.x + plusBox.width / 2 - (await mobile.evaluate(() => innerWidth)) / 2) < 2, 'in the middle')
   await tab('Wealth').click()
-  await mobile.getByTestId('hub-money').waitFor()
   assert.equal(await mobile.locator('.top-bar .top-title').textContent(), 'Wealth')
-  assert.match(await mobile.getByTestId('hub-row-bills').textContent(), /1 bill due this week/)
-  await mobile.getByTestId('hub-row-bills').click()
+  await mobile.getByTestId('overview-phone-networth').waitFor()
+  await mobile.locator('.page-chip', { hasText: 'Bills' }).click()
   await mobile.getByRole('heading', { name: 'Bills', level: 1 }).waitFor()
   assert.match(await tab('Wealth').getAttribute('class'), /is-active/, 'Wealth stays lit on its pages')
-  await mobile.getByRole('button', { name: 'Back to Wealth' }).click()
-  await mobile.getByTestId('hub-money').waitFor()
+  assert.equal(await mobile.locator('.page-chip[aria-current="page"]').textContent(), 'Bills')
   await tab('Planner').click()
-  await mobile.getByTestId('hub-planner').waitFor()
-  assert.match(await mobile.getByTestId('hub-summary').textContent(), /3\s*tasks left/)
-  await mobile.getByTestId('hub-row-planner').click()
+  assert.match(await mobile.getByTestId('today-phone-summary').textContent(), /^3 left/)
+  await mobile.locator('.page-chip', { hasText: 'Calendar' }).click()
   // On a phone the Planner opens on Week (a computer opens on Month): a strip of 7 days (Step 94).
   await mobile.getByTestId('planner-strip').waitFor()
   assert.equal(await mobile.getByRole('button', { name: 'Week', exact: true }).getAttribute('aria-pressed'), 'true')
@@ -7630,30 +7633,36 @@ await step('Phone: bottom tabs Home · Planner · Money · Life · Search; a sec
   assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
 })
 
-await step('Phone: the Planner, Money and Life hubs list every page; projects are in the Planner hub and Settings in Life', async () => {
-  await tab('Planner').click()
-  const rows = async () => (await mobile.locator('.hub-row .hub-label').allTextContents())
-  assert.deepEqual(await rows(), ['Today', 'Upcoming', 'Planner', 'Habits & Routines', 'Important Dates', 'Completed', 'Notes', 'Garden project', 'New project'])
-  await mobile.screenshot({ path: `${OUT}/70-phone-hub-planner.png` })
+await step('Phone (Step 206): the page buttons and tabs reach every page, the open one is always in sight, and Settings is on Home', async () => {
+  const chips = () => mobile.locator('.page-chip').allTextContents()
   await tab('Wealth').click()
-  assert.deepEqual(await rows(), ['Budget', 'Transactions', 'Bills', 'Paychecks', 'Card Guide', 'Financial Calendar', 'Other Financials', 'Monthly Report'], 'no Financial Dashboard on a phone (Step 98)')
+  assert.deepEqual(await chips(), ['Overview', 'Budget', 'Transactions', 'Bills', 'Net worth', 'Cards', 'Reports'])
   await tab('Life').click()
-  assert.deepEqual(await rows(), ['Health', 'Travel', 'Bucket List', 'Books', 'Recipes', 'Year in review', 'Settings'])
-  await mobile.screenshot({ path: `${OUT}/70-phone-hub-life.png` })
-  const h = await mobile.locator('.hub').evaluate((el) => el.getBoundingClientRect().bottom)
-  assert.ok(h < 844 - 60, `the Life hub fits on one screen (ends at ${h})`)
+  assert.deepEqual(await chips(), ['Travel', 'Books', 'Recipes', 'Health', 'Year'])
   await tab('Planner').click()
-  // Step 177: "All projects" opens the page with every project; tapping one opens it.
-  await mobile.getByRole('button', { name: /All projects/ }).click()
+  assert.deepEqual(await chips(), ['Today', 'Calendar', 'Projects', 'Habits', 'Notes'])
+  const wide = []
+  for (const name of Object.keys(PHONE_PAGE)) {
+    await phoneGo(mobile, name)
+    await mobile.locator('.page-loading').waitFor({ state: 'detached' })
+    const m = await mobile.evaluate(() => {
+      const on = document.querySelector('.page-chip.is-active').getBoundingClientRect()
+      return { over: document.documentElement.scrollWidth - document.documentElement.clientWidth, seen: on.left >= 0 && on.right <= innerWidth, h1: document.querySelectorAll('.main h1').length }
+    })
+    if (m.over > 0 || !m.seen || m.h1 < 1) wide.push(`${name}: ${JSON.stringify(m)}`)
+  }
+  assert.deepEqual(wide, [], 'every page fits, says what it is, and its button is in sight')
+  await phoneGo(mobile, 'Settings')
+  await mobile.getByTestId('settings-section').first().waitFor()
+  assert.equal(await mobile.locator('.page-chips').count(), 0)
+  // Step 177: Projects lists every project; tapping one opens it.
+  await phoneGo(mobile, 'Projects')
   assert.match(await mobile.getByTestId('project-row').textContent(), /Garden project.*no target.*0 of 1 done.*Buy seeds/)
   await mobile.screenshot({ path: `${OUT}/177-projects-phone.png` })
   await mobile.getByTestId('project-row').getByRole('button').click()
   await mobile.getByRole('button', { name: '‹ All projects' }).waitFor()
-  await tab('Planner').click()
-  await mobile.locator('.hub-row', { hasText: 'Garden project' }).click()
   await mobile.getByRole('heading', { name: 'Garden project', level: 1 }).waitFor()
   assert.match(await tab('Planner').getAttribute('class'), /is-active/, 'Planner is lit while on a project')
-  assert.equal(await mobile.locator('.sidebar').isVisible(), false, 'no slide-up menu any more')
 })
 
 await step('Phone: Search in the top bar opens a search box in the top bar; results show as you type; Cancel goes back', async () => {
@@ -7696,7 +7705,7 @@ await step('Phone: compact task rows; tap a task to edit, delete is inside the f
 await step('Phone: Notes are a list, then the note as its own screen with a way back', async () => {
   await phoneGo(mobile, 'Notes')
   await mobile.getByRole('heading', { level: 1, name: 'Notes' }).waitFor()
-  await mobile.locator('.notes-view .view-header').getByRole('button', { name: 'New note' }).click()
+  await phoneAdd(mobile, 'Note')
   const pageCard = mobile.getByTestId('note-page')
   await pageCard.getByLabel('Note title').fill('Phone note')
   await pageCard.getByLabel('Note text').fill('Written on a phone')
@@ -7720,7 +7729,7 @@ await step('Phone: Today, Upcoming, Completed, Important Dates and Notes are sho
     assert.ok(r.over <= 0, `${name} is ${r.over}px too wide`)
     assert.ok(r.h <= 844 * 1.6, `${name} is ${(r.h / 844).toFixed(1)} screens long`)
   }
-  // Today: a navy summary, then one list; no day ribbon.
+  // Today: one line of facts, then habits and the lists; no day ribbon.
   await phoneGo(mobile, 'Today')
   const sum = mobile.getByTestId('today-phone-summary')
   await sum.waitFor()
@@ -7757,13 +7766,15 @@ await step('Phone: Today, Upcoming, Completed, Important Dates and Notes are sho
   await mobile.getByTestId('task').first().waitFor()
 })
 
-await step('Phone: the round + button opens a short form in a panel that slides up from the bottom', async () => {
-  const fab = mobile.getByRole('button', { name: 'Add task' })
-  const b = await fab.boundingBox()
-  const [screenW, screenH] = await mobile.evaluate(() => [innerWidth, innerHeight])
-  assert.ok(Math.abs(b.width - 56) < 1 && Math.abs(b.height - 56) < 1, `a round button (${b.width}x${b.height})`)
-  assert.ok(b.x + b.width > screenW - 60 && b.y + b.height < screenH - 62, 'bottom right, above the tabs')
-  await fab.click()
+await step('Phone (Step 206): the center + slides up Expense, Task and ten more; Task opens a short form in a panel', async () => {
+  await mobile.locator('.tab-add').click()
+  const menu = mobile.getByTestId('new-menu')
+  assert.deepEqual(await menu.getByRole('menuitem').allTextContents(), ['Expense', 'Task', 'Bill', 'Note', 'Date', 'Habit', 'Project', 'Trip', 'Health log', 'Book', 'Recipe', 'Routine'])
+  await mobile.waitForTimeout(250)
+  await mobile.screenshot({ path: `${OUT}/72a-phone-add.png` })
+  await mobile.locator('.new-menu-backdrop').click({ position: { x: 100, y: 60 } })
+  await menu.waitFor({ state: 'detached' })
+  await phoneAdd(mobile, 'Task')
   const dialog = mobile.getByRole('dialog')
   await mobile.waitForTimeout(250) // let it finish sliding up
   // Step 123: the panel itself has the focus (so the keyboard stays inside it), but no box is typed into yet.
@@ -7797,7 +7808,7 @@ await step('Phone: the round + button opens a short form in a panel that slides 
   assert.ok(confirm.height < 400, 'confirm is a small panel')
   await mobile.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
   // Swiping down on the title closes a panel.
-  await fab.click()
+  await phoneAdd(mobile, 'Task')
   await mobile.getByRole('dialog').locator('.modal-header').evaluate((el) => {
     const touch = (y) => new Touch({ identifier: 1, target: el, clientX: 100, clientY: y })
     el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [touch(300)], changedTouches: [touch(300)] }))
@@ -7806,9 +7817,9 @@ await step('Phone: the round + button opens a short form in a panel that slides 
   assert.equal(await mobile.getByRole('dialog').count(), 0, 'closed by swiping down')
 })
 
-await step('Phone: the + button on Bills adds a bill; Home and Planner screenshots', async () => {
+await step('Phone: + then Bill adds a bill; Home and Planner screenshots', async () => {
   await phoneGo(mobile, 'Bills')
-  await mobile.getByRole('button', { name: 'Add bill' }).click()
+  await phoneAdd(mobile, 'Bill')
   await mobile.getByTestId('bill-form').waitFor()
   assert.notEqual(await mobile.evaluate(() => document.activeElement?.tagName), 'INPUT', 'the bill form does not open the keyboard either')
   await mobile.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
@@ -7820,62 +7831,150 @@ await step('Phone: the + button on Bills adds a bill; Home and Planner screensho
   await mobile.screenshot({ path: `${OUT}/74-phone-planner.png` })
 })
 
-await step('Phone: Home is a curved navy band, then plain lists (Today, Habits, Coming up, You) with no cards; "Edit Dashboard" hides sections and is remembered (Step 97)', async () => {
+await step('Phone (Step 206): Home is the greeting, then left to spend (once there is money), Today and Coming up; ticking works there', async () => {
   await tab('Home').click()
-  const section = (name) => mobile.getByTestId('phone-home-section').filter({ has: mobile.getByRole('heading', { name, exact: true, level: 2 }) })
-  await mobile.getByTestId('life-hero').waitFor()
-  // Habits and You only show once there's something in them (this test phone has neither yet).
-  assert.deepEqual(await mobile.getByTestId('phone-home-section').locator('h2').allTextContents(), ['Today', 'Coming up'])
-  assert.equal(await mobile.getByTestId('life-panel').count(), 0, 'no cards on a phone')
-  // The band joins the top bar and has rounded bottom corners only.
-  const [bar, band] = [await mobile.locator('.top-bar').boundingBox(), await mobile.getByTestId('life-hero').boundingBox()]
-  assert.ok(Math.abs(band.y - (bar.y + bar.height)) <= 1, 'the band starts right under the top bar')
-  assert.equal(await mobile.getByTestId('life-hero').evaluate((el) => getComputedStyle(el).borderTopLeftRadius), '0px')
-  assert.notEqual(await mobile.getByTestId('life-hero').evaluate((el) => getComputedStyle(el).borderBottomLeftRadius), '0px')
-  assert.equal(await mobile.getByTestId('life-stat-left').locator('dd').textContent(), '3')
+  await mobile.locator('.top-bar').getByRole('heading', { name: /Good (morning|afternoon|evening), Sam/, level: 1 }).waitFor()
+  assert.equal(await mobile.getByTestId('phone-left').count(), 0, 'no money card without money')
+  assert.deepEqual(await mobile.locator('.phone-home h2').allTextContents(), ['Today · 3 left', 'Coming up'])
+  const today = mobile.getByTestId('phone-home-today')
+  assert.equal(await today.getByTestId('life-task').count(), 3, 'the next three tasks')
+  assert.equal(await today.getByTestId('life-task').locator('.phone-row-title').first().textContent(), 'Water the plants')
+  assert.ok((await mobile.getByTestId('life-coming').count()) > 0)
   const overflow = await mobile.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   assert.ok(overflow <= 0, `page is ${overflow}px too wide`)
-  assert.equal(await section('Today').getByTestId('life-task').count(), 3, 'the next three tasks')
-  assert.equal(await section('Today').getByTestId('life-task').locator('.ld-title').first().textContent(), 'Water the plants')
-  assert.ok((await section('Coming up').getByTestId('life-coming').count()) > 0)
   const h = await mobile.evaluate(() => document.querySelector('.main').scrollHeight / window.innerHeight)
   assert.ok(h < 1.4, `Home is short (${h.toFixed(2)} screens)`)
-  await mobile.screenshot({ path: `${OUT}/73a-phone-dashboard.png`, fullPage: true })
-  await mobile.getByRole('button', { name: 'Edit Dashboard' }).click()
-  const dialog = mobile.getByRole('dialog', { name: 'Edit Dashboard' })
-  assert.equal(await dialog.getByRole('switch').count(), 4)
-  await dialog.getByRole('switch', { name: 'Coming up' }).click()
-  await dialog.getByRole('button', { name: 'Done' }).click()
-  assert.equal(await section('Coming up').count(), 0, 'Coming up is hidden')
-  await mobile.reload()
-  await mobile.getByRole('heading', { name: /Good (morning|afternoon|evening), Sam/ }).waitFor()
-  assert.equal(await section('Coming up').count(), 0, 'remembered')
-  await mobile.getByRole('button', { name: 'Edit Dashboard' }).click()
-  await dialog.getByRole('switch', { name: 'Coming up' }).click()
-  await dialog.getByRole('button', { name: 'Done' }).click()
-  assert.equal(await section('Coming up').count(), 1)
-  // Tapping a habit chip adds 1 for today.
-  const chip = section('Habits').locator('button.ph-chip:not(.is-more)').first()
-  if (await chip.count()) {
-    const before = await chip.textContent()
-    await chip.click()
-    await mobile.waitForFunction((b) => document.querySelector('.ph-chips')?.textContent !== b, await section('Habits').locator('.ph-chips').textContent())
-    assert.notEqual(await section('Habits').locator('.ph-chips').textContent(), before)
+  await mobile.screenshot({ path: `${OUT}/73a-phone-dashboard.png` })
+  await today.getByRole('button', { name: 'Mark "Water the plants" as done' }).click()
+  await mobile.getByRole('heading', { name: 'Today · 2 left' }).waitFor()
+  await phoneGo(mobile, 'Today')
+  await mobile.getByRole('button', { name: 'Mark "Water the plants" as not done' }).click()
+})
+
+await step('Phone (Step 206): swiping a task to the right finishes it; a short swipe or a scroll does not', async () => {
+  await phoneGo(mobile, 'Today')
+  const row = mobile.getByTestId('task').filter({ hasText: 'Water the plants' })
+  await row.scrollIntoViewIfNeeded()
+  const cdp = await mobile.context().newCDPSession(mobile)
+  const swipe = async (dx, dy = 0) => {
+    const b = await row.boundingBox()
+    const [x, y] = [b.x + 120, b.y + b.height / 2]
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+    for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + (dx * i) / 8, y: y + (dy * i) / 8 }] })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await mobile.waitForTimeout(150)
+  }
+  const done = async () => /is-done/.test(await row.getAttribute('class'))
+  await swipe(50)
+  assert.equal(await done(), false, 'too short')
+  await swipe(20, -120)
+  assert.equal(await done(), false, 'scrolling')
+  assert.equal(await mobile.getByRole('dialog').count(), 0, 'and it does not open the task')
+  await swipe(170)
+  assert.equal(await done(), true)
+  await mobile.waitForTimeout(400)
+  await row.getByRole('button', { name: /as not done/ }).click()
+  assert.equal(await done(), false)
+})
+
+await step('Fingerprint lock (Step 206): off at first; turning it on needs a PIN and a fingerprint; it locks when opened, hides the app, and opens by either', async () => {
+  const own = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block', hasTouch: true, isMobile: true })
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  p.on('pageerror', (e) => errors.push(`lock: ${e.message}`))
+  try {
+    const cdp = await own.newCDPSession(p)
+    await cdp.send('WebAuthn.enable')
+    const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
+      options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
+    })
+    const person = (isUserVerified) => cdp.send('WebAuthn.setUserVerified', { authenticatorId, isUserVerified })
+    const lock = p.getByTestId('lock-screen')
+    const reopen = async () => {
+      // Like closing the app and opening it again: this tab no longer remembers it was just in use.
+      await p.evaluate(() => sessionStorage.setItem('test-reopen', '1'))
+      await p.reload()
+    }
+    await p.addInitScript(() => {
+      if (!sessionStorage.getItem('test-reopen')) return
+      sessionStorage.removeItem('test-reopen')
+      sessionStorage.removeItem('premium-planner:lock-seen')
+    })
+    await p.goto(URL)
+    await p.locator('.tab-add').waitFor()
+    await phoneGo(p, 'Settings')
+    await p.getByTestId('settings-section').filter({ hasText: 'You' }).first().click()
+    await p.getByTestId('lock-row').getByRole('button', { name: 'Turn on…' }).click()
+    const form = p.getByRole('dialog', { name: 'Turn on fingerprint lock' })
+    const pin = async (a, b) => {
+      await form.getByLabel('New PIN', { exact: true }).fill(a)
+      await form.getByLabel('New PIN again').fill(b)
+      await form.getByRole('button', { name: 'Add fingerprint' }).click()
+    }
+    await pin('12', '12')
+    await form.getByText('Choose a PIN of 4 to 8 numbers.').waitFor()
+    await pin('2580', '2581')
+    await form.getByText('The two PINs aren’t the same.').waitFor()
+    await pin('2580', '2580')
+    await p.getByText('Fingerprint lock is on for this device.').waitFor()
+    assert.equal(await p.evaluate(() => JSON.stringify(localStorage).includes('2580')), false, 'the PIN is not kept as typed')
+    assert.equal(await p.evaluate(() => (window.premiumPlannerStore.getItem('premium-planner:data') ?? '').includes('credentialId')), false, 'not part of your data')
+    // A reload straight away does not ask; opening the app again does, and the fingerprint opens it.
+    await p.reload()
+    await p.locator('.tab-add').waitFor()
+    assert.equal(await lock.count(), 0)
+    await reopen()
+    await p.locator('.tab-add').waitFor()
+    // The wrong finger: it stays locked, with nothing of the app drawn.
+    await person(false)
+    await reopen()
+    await lock.waitFor()
+    assert.equal(await p.locator('.app').count(), 0, 'the app is not on the page')
+    await p.screenshot({ path: `${OUT}/206-lock-phone.png` })
+    await lock.getByRole('button', { name: 'Use PIN instead' }).click()
+    await lock.getByLabel('PIN', { exact: true }).fill('0000')
+    await lock.getByRole('button', { name: 'Unlock' }).click()
+    await lock.getByText('That’s not the PIN.').waitFor()
+    await lock.getByLabel('PIN', { exact: true }).fill('2580')
+    await lock.getByRole('button', { name: 'Unlock' }).click()
+    await p.locator('.tab-add').waitFor()
+    // Away for more than 5 minutes: it locks over the open app, which keeps what you were typing.
+    await phoneAdd(p, 'Task')
+    await p.getByPlaceholder('What needs to get done?').fill('Half typed')
+    const show = (state) =>
+      p.evaluate((s) => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => s })
+        document.dispatchEvent(new Event('visibilitychange'))
+      }, state)
+    await show('hidden')
+    await show('visible')
+    assert.equal(await lock.count(), 0, 'a quick look elsewhere does not lock it')
+    await show('hidden')
+    await p.evaluate(() => sessionStorage.setItem('premium-planner:lock-seen', String(Date.now() - 6 * 60_000)))
+    await show('visible')
+    await lock.waitFor()
+    assert.equal(await p.locator('.lock-app').evaluate((el) => el.inert), true, 'nothing underneath can be reached')
+    await person(true)
+    await lock.getByRole('button', { name: 'Unlock with fingerprint' }).click()
+    await lock.waitFor({ state: 'detached' })
+    assert.equal(await p.getByPlaceholder('What needs to get done?').inputValue(), 'Half typed')
+    await p.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+    // Turning it off takes the PIN or the fingerprint.
+    await phoneGo(p, 'Settings')
+    await p.getByTestId('settings-section').filter({ hasText: 'You' }).first().click()
+    await p.getByTestId('lock-row').getByRole('button', { name: 'Turn off…' }).click()
+    await p.getByRole('dialog').getByLabel('Your PIN').fill('2580')
+    await p.getByRole('dialog').getByRole('button', { name: 'Turn off' }).click()
+    await p.getByText('Fingerprint lock is off.').waitFor()
+    await reopen()
+    await p.locator('.tab-add').waitFor()
+    assert.equal(await lock.count(), 0)
+  } finally {
+    await own.close()
   }
 })
 
-await step('Phone: the Financial Dashboard still works at phone size when opened (Step 93, FD1), though the Money hub no longer lists it (Step 98)', async () => {
-  await phoneMoney()
-  await page.getByTestId('findash-phone-summary').waitFor()
-  assert.deepEqual(await page.getByTestId('findash-phone-rows').locator('.phone-row-title').allTextContents(), ['Bills', 'Budget', 'Net worth', 'Next payday'])
-  assert.equal(await page.locator('section.dash-card').count(), 0, 'the old cards are gone')
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'nothing scrolls sideways')
-  await page.screenshot({ path: `${OUT}/73b-phone-financial-dashboard.png`, fullPage: true })
-  await deskAgain()
-  await goDashboard()
-})
-
-await step('Phone: Budget is everyday money left, then a row per category; tapping one changes its plan (Step 93, BU1)', async () => {
+await step('Phone: Budget is what is left, then a row per category; tapping one changes its plan (Step 206)', async () => {
   const month = plus(0).slice(0, 7)
   await mobile.evaluate((m) => {
     const d = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
@@ -7896,16 +7995,15 @@ await step('Phone: Budget is everyday money left, then a row per category; tappi
   }, month)
   await mobile.reload()
   await phoneGo(mobile, 'Budget')
-  // Step 93 (BU1): everyday money left on top, then a row per everyday category with a bar.
-  assert.match(await mobile.getByTestId('budget-phone-summary').textContent(), /\$925 over plan, everyday.*\$1,325 of \$400 everyday/)
+  assert.match(await mobile.getByTestId('budget-phone-summary').textContent(), /\$925 over plan.*\$1,325 of \$400 spent/)
   const rows = mobile.getByTestId('budget-phone-row')
   assert.deepEqual(await rows.locator('.phone-row-title').allTextContents(), ['Groceries', 'Gas'])
   assert.match(await rows.nth(0).textContent(), /Groceries\$935 over\$1,235 of \$300/)
-  const more = mobile.locator('.phone-more', { hasText: 'with nothing planned or spent' })
-  if (await more.count()) {
-    await more.click()
-    assert.equal(await rows.count(), 3)
-  }
+  // "Edit plan" lists every category, also the ones with nothing planned or spent.
+  await mobile.getByRole('button', { name: 'Edit plan' }).click()
+  assert.equal(await mobile.getByTestId('budget-phone-plan').locator('li').count(), 3)
+  await mobile.keyboard.press('Escape')
+  await mobile.getByRole('dialog').waitFor({ state: 'detached' })
   // Tap Gas to change its plan.
   await rows.nth(1).click()
   const sheet = mobile.getByRole('dialog', { name: 'Gas' })
@@ -7989,14 +8087,15 @@ await step('Phone: the app opens at 85% size; Settings → You → "Size on a ph
       const out = [...document.querySelectorAll('body *')]
         .filter((el) => shown(el) && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(el).fontSize) * zoom < 11.9)
         .map((el) => `text ${el.className}: ${el.textContent.slice(0, 20)}`)
-      for (const el of document.querySelectorAll('.button, .tab, .hub-row, .sc-nav-item, .view-switch button, select')) {
+      for (const el of document.querySelectorAll('.button, .tab, .page-chip, .section-tab, .phone-row, .sc-nav-item, .view-switch button, select')) {
         if (shown(el) && el.getBoundingClientRect().height * zoom < 39.5) out.push(`button ${el.className}: ${el.textContent.slice(0, 20)}`)
       }
       return out
     })
   for (const page of ['Budget', 'Bills', 'Today', 'Important Dates', 'Books']) {
     await phoneGo(mobile, page)
-    assert.deepEqual(await tooSmall(), [], `${page} at 85%`)
+    const small = await tooSmall()
+    assert.deepEqual(small, [], `${page} at 85%: ${small.slice(0, 6).join('; ')}`)
   }
   await phoneGo(mobile, 'Settings')
   await mobile.getByTestId('settings-section').filter({ hasText: 'You' }).first().click()
@@ -8057,6 +8156,9 @@ await step('Phone: category rows fit the screen; tapping one opens a full-screen
 await step('Desktop: no tabs or phone top bar; the light page and navy sidebar, with search, + New, sync and Settings in the sidebar', async () => {
   assert.equal(await page.locator('.tab-bar').isVisible(), false)
   assert.equal(await page.locator('.top-bar').isVisible(), false)
+  await goTo('Today')
+  assert.equal(await page.locator('.page-chips').isVisible(), false, 'the phone page buttons are not on a computer (Step 206)')
+  assert.equal(await page.locator('.meta-status').filter({ visible: true }).count(), 0, 'a status shows once, as its pill')
   const side = page.locator('.sidenav')
   assert.equal(await side.isVisible(), true)
   assert.equal(await page.locator('.topnav').count(), 0, 'the old top bar is gone')
@@ -8823,7 +8925,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await nav('Wealth overview')
 })
 
-await step('Forms ask first (Step 206): a form with typing in it asks before Escape, a tap outside or Back closes it, and covers the top bar', async () => {
+await step('Forms ask first (Step 207): a form with typing in it asks before Escape, a tap outside or Back closes it, and covers the top bar', async () => {
   await nav('Today')
   const title = page.getByPlaceholder('What needs to get done?')
   const ask = page.getByTestId('modal-ask')
@@ -8843,7 +8945,7 @@ await step('Forms ask first (Step 206): a form with typing in it asks before Esc
   await page.goBack()
   await ask.waitFor()
   assert.equal(await title.inputValue(), 'Half a tho')
-  await page.screenshot({ path: `${OUT}/206-form-asks.png` })
+  await page.screenshot({ path: `${OUT}/207-form-asks.png` })
   await ask.getByRole('button', { name: 'Discard' }).click()
   await title.waitFor({ state: 'detached' })
   // Nothing typed, or typed and taken out again: it closes at once.

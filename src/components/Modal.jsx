@@ -29,7 +29,7 @@ export function Modal({ title, onClose, children, width = 520, labelledBy = 'mod
   const drawer = presentation === 'drawer'
   const swipeFrom = useRef(null)
   const box = useRef(null)
-  // Step 206: a form with something typed in it asks before Escape, Back, a swipe or a tap outside throws it away.
+  // Step 207: a form with something typed in it asks before Escape, Back, a swipe or a tap outside throws it away.
   const start = useRef(null)
   const touched = useRef(false)
   const typed = useRef(false)

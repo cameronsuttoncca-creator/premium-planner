@@ -5,7 +5,7 @@
 import SheetReconnect from './SheetReconnect'
 import { SkippedRows } from './SkippedRows'
 import { useRef, useState } from 'react'
-import { formatLongDate, fromDateKey, timeAgo, todayKey } from '../lib/dates'
+import { fromDateKey, timeAgo, todayKey } from '../lib/dates'
 import {
   GROUPS,
   NO_FILTERS,
@@ -24,7 +24,7 @@ import { TransactionsList } from './Transactions'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { BudgetYear } from './BudgetYear'
 import { BudgetDesk, FixedCosts, PlanStrip } from './BudgetDesk'
-import { budgetHeadline, fixedCosts, monthPosition } from '../lib/budgetDesk'
+import { budgetHeadline, envelopes, fixedCosts, monthPosition } from '../lib/budgetDesk'
 import { PhoneBudgetMonth } from './MoneyPhone'
 
 /** The months in the computer's month picker: up to 3 ahead, back to the first month with transactions (at most 3 years). */
@@ -580,20 +580,14 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCal
           />
       {!narrow && deskHeader}
       {narrow && (
-      <header className="view-header">
-        <div>
-          <p className="eyebrow">{formatLongDate(now)}</p>
+        <header className="view-header">
           <h1>Budget</h1>
-          <p className="subtitle" data-testid="budget-imported">
-            {imported}
-          </p>
-        </div>
-        <div className="button-row">
-          <button type="button" className="button button-ghost button-small" onClick={() => setMenuOpen(true)}>
-            Import &amp; sync
-          </button>
-        </div>
-      </header>
+          {span !== 'month' && (
+            <button type="button" className="phone-back-link" onClick={() => setSpan('month')}>
+              ‹ Budget
+            </button>
+          )}
+        </header>
       )}
 
       {message && (
@@ -648,40 +642,6 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCal
         </div>
       )}
 
-      {narrow && (
-      <div className="budget-controls">
-      <div className="view-switch budget-span" role="group" aria-label="Show">
-        <button type="button" aria-pressed={span === 'month'} onClick={() => setSpan('month')}>
-          Month
-        </button>
-        <button type="button" aria-pressed={span === 'year'} onClick={() => setSpan('year')}>
-          Year
-        </button>
-        <button type="button" aria-pressed={span === 'transactions'} onClick={() => setSpan('transactions')}>
-          Transactions
-        </button>
-      </div>
-
-      {span !== 'year' && (
-      <div className="planner-toolbar budget-toolbar">
-        <div className="planner-nav">
-          <button type="button" className="icon-button" onClick={() => setMonth(addMonths(month, -1))} aria-label="Previous month">
-            <ArrowIcon dir="left" size={18} />
-          </button>
-          <h2 className="budget-month" data-testid="budget-month">
-            {monthLabel(month)}
-          </h2>
-          <button type="button" className="icon-button" onClick={() => setMonth(addMonths(month, 1))} aria-label="Next month">
-            <ArrowIcon size={18} />
-          </button>
-          <button type="button" className="button button-ghost button-small" onClick={() => setMonth(thisMonth)} disabled={month === thisMonth}>
-            This month
-          </button>
-        </div>
-      </div>
-      )}
-      </div>
-      )}
       {!narrow && editingPlan && (
         <div className="bd is-ledger">
           <PlanStrip budget={budget} bills={bills} month={month} today={today} />
@@ -714,12 +674,15 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCal
           }}
         />
       ) : narrow ? (
-        // Step 93 (design BU1): everyday money left on top, then each everyday category with a bar.
+        // Step 206 (design A): what's left on top, then the categories that need a look, then the rest.
         <PhoneBudgetMonth
           m={m}
-          head={budgetHeadline(m, today)}
+          head={head}
+          envs={envelopes(m, budget.transactions)}
           today={today}
           month={month}
+          months={monthOptions}
+          onMonth={setMonth}
           onSetPlanned={(id, value) => actions.setPlanned(month, id, value)}
           onShowCategory={showCategory}
         />
@@ -788,6 +751,18 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCal
             <FixedCosts fc={planFixed} brief onPick={(r) => showCategory(r.name)} />
           </aside>
         </div>
+      )}
+
+      {narrow && span === 'month' && (
+        <p className="phone-foot">
+          <button type="button" className="text-button" onClick={() => setSpan('year')}>
+            Year in numbers
+          </button>
+          <button type="button" className="text-button" onClick={() => setMenuOpen(true)}>
+            Import &amp; sync
+          </button>
+          <span data-testid="budget-imported">{imported}</span>
+        </p>
       )}
 
       {txImport && (

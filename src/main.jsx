@@ -10,9 +10,11 @@ import './styles/money.css'
 import './styles/plan.css'
 import './styles/home.css'
 import './styles/global.css'
+import './styles/phone.css'
 import App from './App.jsx'
 import { startAppInstall } from './lib/appInstall'
 import { openBigStore } from './lib/bigStore'
+import { AppLock } from './components/AppLock'
 import { StorageBlocked } from './components/StorageBlocked'
 
 // Offline use, new versions and the Install button (see src/lib/appInstall.js).
@@ -24,7 +26,13 @@ startAppInstall()
 openBigStore().then((mode) =>
   createRoot(document.getElementById('root')).render(
     <StrictMode>
-      {mode === 'blocked' ? <StorageBlocked /> : <App />}
+      {mode === 'blocked' ? (
+        <StorageBlocked />
+      ) : (
+        <AppLock>
+          <App />
+        </AppLock>
+      )}
     </StrictMode>,
   ),
 )

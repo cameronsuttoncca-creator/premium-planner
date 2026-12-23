@@ -66,7 +66,7 @@ export function withLinkedLogs(habits, data, today = todayKey()) {
     if (!h.link) return h;
     const autoLog = linkedAmounts(h.link, h.unit, data);
     const log = { ...h.log };
-    // Step 206: something dated ahead doesn't count until its day comes.
+    // Step 207: something dated ahead doesn't count until its day comes.
     for (const day of Object.keys(autoLog)) if (day > today) delete autoLog[day];
     for (const [day, n] of Object.entries(autoLog))
       log[day] = round((log[day] ?? 0) + n);

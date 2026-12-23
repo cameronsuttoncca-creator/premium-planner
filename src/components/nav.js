@@ -1,4 +1,5 @@
-// Step 201: the computer's navigation. One sidebar that is always in view:
+// Step 201: the app's navigation, on the computer and (Step 206) the phone.
+// The computer: One sidebar that is always in view:
 // Home, then Wealth, Planner and Life with every page one click away, and Settings at the foot.
 // Pages that used to be separate menu entries now sit together: a sidebar entry can hold a few
 // views, shown as a row of tabs at the top of the page (Bills & income, Net worth, Today, Calendar, Travel).
@@ -15,8 +16,8 @@ export const NAV = [
       { id: 'dashboard', label: 'Overview', Icon: GaugeIcon },
       { id: 'budget', label: 'Budget', Icon: WalletIcon },
       { id: 'transactions', label: 'Transactions', Icon: ChecklistIcon },
-      { id: 'bills', label: 'Bills & income', Icon: ReceiptIcon, tabs: tabs(['bills', 'Bills'], ['fincal', 'Calendar'], ['paychecks', 'Paychecks']) },
-      { id: 'networth', label: 'Net worth', Icon: TrendIcon, tabs: tabs(['networth', 'Accounts'], ['savings', 'Goals'], ['debt', 'Debt'], ['investments', 'Investments']), also: ['finance'] },
+      { id: 'bills', label: 'Bills & income', short: 'Bills', Icon: ReceiptIcon, tabs: tabs(['bills', 'Bills'], ['fincal', 'Calendar'], ['paychecks', 'Paychecks']) },
+      { id: 'networth', label: 'Net worth', Icon: TrendIcon, tabs: tabs(['networth', 'Accounts'], ['savings', 'Goals'], ['debt', 'Debt'], ['investments', 'Investments']) },
       { id: 'whichcard', label: 'Cards', Icon: CardIcon },
       { id: 'report', label: 'Reports', Icon: NoteIcon },
     ],
@@ -40,20 +41,20 @@ export const NAV = [
       { id: 'books', label: 'Books', Icon: BookIcon },
       { id: 'recipes', label: 'Recipes', Icon: RecipeIcon },
       { id: 'health', label: 'Health', Icon: HeartPulseIcon },
-      { id: 'review', label: 'Year in review', Icon: StarDateIcon },
+      { id: 'review', label: 'Year in review', short: 'Year', Icon: StarDateIcon },
     ],
   },
 ]
 
 const ITEMS = NAV.flatMap((g) => g.items.map((item) => ({ ...item, group: g })))
 
-/** The plain page id of a view: 'project:abc' is 'projects', 'finance:debt' is 'finance', 'settings:data' is 'settings'. */
+/** The plain page id of a view: 'project:abc' is 'projects', 'settings:data' is 'settings'. */
 const pageOf = (view) => (!view ? 'home' : view.startsWith('project:') ? 'projects' : view.split(':')[0])
 
 /** The sidebar entry a view sits under (null for Home, Search and Settings). */
 export function navItemOf(view) {
   const id = pageOf(view)
-  return ITEMS.find((item) => item.id === id || item.tabs?.some((t) => t.id === id) || item.also?.includes(id)) ?? null
+  return ITEMS.find((item) => item.id === id || item.tabs?.some((t) => t.id === id)) ?? null
 }
 
 /** The tabs to show at the top of a page: the views that share its sidebar entry (none for a page on its own). */

@@ -61,7 +61,7 @@ export function previewDates(task, from, to, today) {
   let guard = 0
   while (next <= to && guard++ < 1000) {
     if (next >= from) dates.push(next)
-    // Step 206: "from when it's done" steps on from the day it lands on, not from the first due date.
+    // Step 207: "from when it's done" steps on from the day it lands on, not from the first due date.
     next = stepDate(next, task.repeat.fromDone ? withAnchor(task.repeat, next) : task.repeat)
   }
   return dates
@@ -79,7 +79,7 @@ export function getPlannerDays(tasks, from, to, today, projectFilter = 'all') {
   for (const t of tasks) {
     if (t.status === 'cancelled' || !matchesProject(t, projectFilter)) continue
     if (t.dueDate && days[t.dueDate]) days[t.dueDate].tasks.push(t)
-    // Step 206: opened again after its next copy was made: that copy already carries the series on.
+    // Step 207: opened again after its next copy was made: that copy already carries the series on.
     if (t.nextTaskId && ids.has(t.nextTaskId)) continue
     for (const date of previewDates(t, from, to, today)) {
       days[date].previews.push({ id: `${t.id}@${date}`, task: t, date })

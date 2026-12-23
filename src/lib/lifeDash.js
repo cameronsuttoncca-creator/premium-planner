@@ -3,7 +3,7 @@
 // Important dates, Travel and Projects. Everything here is worked out from what you've
 // already entered in the app; nothing new is stored.
 
-import { addDays, daysBetween } from './dates'
+import { addDays, daysBetween, fromDateKey } from './dates'
 import { countCompletedThisWeek, getTodayGroups } from './tasks'
 import { streak, waitingTasks } from './dashboard'
 import { habitProgress, habitStreak, describeStreak } from './habits'
@@ -14,6 +14,7 @@ import { projectProgress, splitProjects } from './projects'
 import { billsComingUp, totalOf } from './bills'
 import { dayProgress, routinesForDay } from './routines'
 import { formatMoney } from './money'
+import { comingUp } from './wealthOverview'
 
 const pct = (done, total) => (total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0)
 
@@ -176,37 +177,39 @@ export function readingLine(books, today) {
   return `${now} · ${goal ? `${done} of ${goal}` : done} this year`
 }
 
-/**
- * Phone Home (Step 97, HM1 "plain list"): the line under the greeting in the navy band.
- * Tasks left are a number in the band, so this line covers habits, routines and anything overdue.
- */
-export function phoneBandLine(f) {
-  const parts = []
-  if (f.tasks.overdue) parts.push(`${f.tasks.overdue} overdue`)
-  if (f.habits.total) parts.push(`${f.habits.met} of ${f.habits.total} habits on target`)
-  if (f.routinesLeft) parts.push(`${f.routinesLeft} ${f.routinesLeft === 1 ? 'routine' : 'routines'} to finish`)
-  return parts.length ? parts.join(' · ') : 'Nothing else for today'
+const inDays = (n) => (n <= 0 ? 'Today' : n === 1 ? 'Tomorrow' : `In ${n} days`)
+const dayText = (key, today) => {
+  const n = daysBetween(today, key)
+  const day = (o) => fromDateKey(key).toLocaleDateString('en-US', o)
+  return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n > 0 && n < 7 ? day({ weekday: 'long' }) : day({ month: 'short', day: 'numeric' })
 }
 
 /**
- * Phone Home's "Coming up" list: important dates (next three), bills due in the next 7 days
- * as one line, and the next trip. Each row says which page it opens. Past dates that are
- * still open come back separately as `passed`, shown as a red line at the top.
+ * Coming up on the phone's Home (Step 206): anything that needs doing about money or the year first,
+ * then late bills, bills and the payday in the next week, the next important date and the next trip.
+ * Each row says which page it opens. Past dates still open come back as `passed`.
  */
-export function phoneComingUp(dp, pp, tp, balancesDue = null, cardDue = null, reviewReady = null) {
+export function phoneHomeRows({ bills = [], paychecks = null, dp, tp, balancesDue = null, cardDue = null, reviewReady = null }, today) {
   const rows = []
   // Step 134: from Dec 15 to Jan 15, the year in review is ready.
-  if (reviewReady) rows.push({ id: 'year-review', label: `Your ${reviewReady.year} in review is ready`, value: reviewReady.line, view: 'review', tone: 'gold' })
+  if (reviewReady) rows.push({ id: 'year-review', label: `Your ${reviewReady.year} in review is ready`, sub: reviewReady.line, view: 'review' })
   // Step 103: when money is kept in the app and balances are over 30 days old.
-  if (balancesDue) rows.push({ id: 'balances', label: 'Check in your balances', value: balancesDue.age == null ? 'Not done yet' : `${balancesDue.age} days old`, view: 'finance:accounts', tone: 'gold' })
-  if (cardDue) rows.push({ id: 'card-5', label: cardDue.label, value: cardDue.value, view: 'whichcard', tone: 'gold' })
-  if (dp.next) rows.push({ id: `date-${dp.next.item.id}`, label: dp.next.item.title, value: dp.next.status.label, view: 'dates' })
-  for (const m of dp.more) rows.push({ id: `date-${m.item.id}`, label: m.item.title, value: m.status.label, view: 'dates' })
-  if (pp.bills.count > 0) {
-    const n = pp.bills.count
-    rows.push({ id: 'bills', label: `${n} ${n === 1 ? 'bill' : 'bills'} due${pp.bills.total > 0 ? ` · ${formatMoney(pp.bills.total)}` : ''}`, value: 'Next 7 days', view: 'bills' })
+  if (balancesDue) rows.push({ id: 'balances', label: 'Check in your balances', sub: balancesDue.age == null ? 'Not done yet' : `${balancesDue.age} days old`, view: 'networth' })
+  if (cardDue) rows.push({ id: 'card-5', label: cardDue.label, sub: cardDue.value, view: 'whichcard' })
+  for (const m of comingUp({ bills, paychecks, today }, 7, 3)) {
+    const amount = m.amount ? formatMoney(Math.abs(m.amount)) : null
+    rows.push({
+      id: m.id,
+      label: m.name,
+      sub: m.late ? `Late · was due ${dayText(m.date, today)}` : dayText(m.date, today),
+      value: m.kind === 'payday' && amount ? `+${amount}` : amount,
+      tone: m.late ? 'danger' : m.kind === 'payday' ? 'success' : null,
+      view: m.kind === 'payday' ? 'paychecks' : 'bills',
+    })
   }
-  if (tp?.trip) rows.push({ id: 'trip', label: tp.trip.name, value: tp.status.label, view: 'travel' })
-  return { passed: dp.passed, rows }
+  if (dp?.next) rows.push({ id: `date-${dp.next.item.id}`, label: dp.next.item.title, sub: inDays(dp.next.days), view: 'dates' })
+  // A trip that is also written down as a date (same first day) isn't said twice.
+  if (tp?.trip && tp.trip.startDate !== dp?.next?.item.date) rows.push({ id: 'trip', label: tp.trip.name, sub: tp.status.label, view: 'travel' })
+  return { passed: dp?.passed ?? 0, rows }
 }
 

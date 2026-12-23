@@ -386,7 +386,7 @@ export const addStop = (travel, fields) => {
   return s ? { ...travel, stops: [...(travel.stops ?? []), s] } : travel;
 };
 /**
- * Change a stop. Step 206: a trip is its name, so typing a new name renames the whole trip (its other
+ * Change a stop. Step 207: a trip is its name, so typing a new name renames the whole trip (its other
  * stops and its experiences). Typing the name of another trip moves just this stop there.
  */
 export function editStop(travel, id, fields) {

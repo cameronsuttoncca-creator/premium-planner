@@ -14,8 +14,8 @@ import { countTodayRemaining, getUpcomingGroups } from './lib/tasks'
 import { countOpenInProject, splitProjects } from './lib/projects'
 import { SearchBox } from './components/Sidebar'
 import { PageTabs, SideNav } from './components/SideNav'
-import { pageTabs } from './components/nav'
-import { wideScreen } from './hooks/useNarrowScreen'
+import { navItemOf, pageTabs } from './components/nav'
+import { useNarrowScreen, wideScreen } from './hooks/useNarrowScreen'
 import { NewMenu } from './components/NewMenu'
 import { CompletedView, TodayView, UpcomingView, SettingsView } from './components/Views'
 import { TaskForm } from './components/TaskForm'
@@ -48,8 +48,7 @@ import { useGoogleAuth } from './hooks/useGoogleAuth'
 import { useSheets } from './hooks/useSheets'
 import { SyncCard, SyncChoiceDialog, SyncPhoneButton, SyncStatus } from './components/Sync'
 import { InstallCard, UpdateNotice } from './components/Install'
-import { TabBar, TopBar } from './components/TabBar'
-import { Hub } from './components/Hub'
+import { PageChips, TabBar, TopBar } from './components/TabBar'
 import { useAppInstall } from './hooks/useAppInstall'
 import { warmUpCalendar } from './hooks/useGoogleCalendar'
 
@@ -146,10 +145,11 @@ export default function App() {
 
   // The chosen colour look (Settings → Look) is set on the page so the stylesheet can follow it.
   const look = data.settings.look
+  const wide = !useNarrowScreen()
   useEffect(() => {
     document.documentElement.dataset.look = look
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', look === 'navy' ? '#08101e' : '#14213d')
-  }, [look])
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', wide ? (look === 'navy' ? '#08101e' : '#14213d') : look === 'navy' ? '#0c1424' : '#f7f3ea') // a phone's header is the page's own colour
+  }, [look, wide])
 
   // Press "/" (or Ctrl K / ⌘ K) anywhere, except while typing, to open "Search or jump to";
   // "N" opens the + New menu, where one more letter picks what to add. Computer only.
@@ -253,21 +253,17 @@ export default function App() {
   useEffect(() => {
     openDeskSearchRef.current = openDeskSearch
   })
-  const [financeTab, setFinanceTab] = useState(null) // the Other Financials tab a Dashboard link asked for
   const [settingsSection, setSettingsSection] = useState(null) // Step 120: "settings:devices" opens that section
   // Step 168: the Report remembers Month or Year (Budget's Year link opens Year); a Report month tile opens that Budget month.
   const [reportSpan, setReportSpan] = useState('month')
   const [budgetJump, setBudgetJump] = useState(null)
   const selectView = (target) => {
-    // "finance:goals" opens Other Financials on its Goals tab; plain "finance" opens it on Accounts.
     const [id, tab] = target.split(':')
-    // Step 160: on a computer, Accounts and Net worth live on the "Net worth & accounts" page.
-    // Step 161: and Savings and Goals on "Savings & goals"; Step 162: Debt and Step 163: Investments on their own pages.
-    const deskPage = id === 'finance' && wideScreen() ? { accounts: 'networth', netWorth: 'networth', savings: 'savings', goals: 'savings', debt: 'debt', investments: 'investments' }[tab] : null
-    // Step 164: every Other Financials tab has its own page on a computer, so plain "finance" opens the Wealth overview there.
-    const nextView = deskPage ?? (id === 'finance' && wideScreen() ? 'dashboard' : id === 'finance' || id === 'settings' ? id : RETIRED_VIEWS.includes(id) ? 'home' : target)
+    // "finance:goals" names a part of your money; each has its own page. Plain "finance" is the overview
+    // on a computer and your accounts on a phone.
+    const moneyPage = { accounts: 'networth', netWorth: 'networth', savings: 'savings', goals: 'savings', debt: 'debt', investments: 'investments' }
+    const nextView = id === 'finance' ? (moneyPage[tab] ?? (wideScreen() ? 'dashboard' : 'networth')) : id === 'settings' ? id : RETIRED_VIEWS.includes(id) ? 'home' : target
     if (id === 'settings') setSettingsSection(tab ? { id: tab, n: Date.now() } : null)
-    if (id === 'finance') setFinanceTab(tab ?? null)
     if (id === 'planner') setPlannerDate(null) // the sidebar always opens the Planner on this month
     if (id === 'notes') setNoteToOpen(null)
     setBudgetJump(null)
@@ -289,15 +285,15 @@ export default function App() {
   useBackTrail(
     {
       key: shownView,
-      level: shownView === 'home' ? 'root' : shownView.startsWith('hub:') ? 'tab' : null,
-      view: shownView, query, phoneSearch, plannerDate, financeTab, settingsSection, reportSpan, budgetJump,
+      // On a phone the first page of a section sits right above Home, like the tab that opens it.
+      level: shownView === 'home' ? 'root' : !wideScreen() && ['dashboard', 'today', 'travel'].includes(shownView) ? 'tab' : null,
+      view: shownView, query, phoneSearch, plannerDate, settingsSection, reportSpan, budgetJump,
     },
     (was) => {
       if (query) rememberSearch(query)
       setQuery(was.view === 'search' ? was.query : '')
       setPhoneSearch(was.view === 'search' ? was.phoneSearch : null)
       setPlannerDate(was.plannerDate)
-      setFinanceTab(was.financeTab)
       setSettingsSection(was.settingsSection)
       setReportSpan(was.reportSpan)
       setBudgetJump(was.budgetJump)
@@ -383,7 +379,7 @@ export default function App() {
   return (
     <CategoriesContext.Provider value={categoriesValue}>
       <div className="app">
-        <TopBar view={shownView} searching={Boolean(phoneSearch)} query={query} onQueryChange={setQuery} onCancel={closeSearch} onNew={() => setNewOpen(true)} onBack={selectView} onSearch={openSearch} alert={<SyncPhoneButton sync={sync} />} />
+        <TopBar view={shownView} name={data.settings.name} now={now} searching={Boolean(phoneSearch)} query={query} onQueryChange={setQuery} onCancel={closeSearch} onSearch={openSearch} onSettings={() => selectView('settings')} alert={<SyncPhoneButton sync={sync} />} />
         {newOpen && <NewMenu onPick={pickNew} onClose={closeNew} />}
         {paletteOpen && (
           <CommandPalette
@@ -459,10 +455,11 @@ export default function App() {
           syncStatus={<SyncStatus sync={sync} now={now} onOpenSettings={() => selectView('settings:devices')} />}
           search={<SearchBox open={paletteOpen} onOpen={openDeskSearch} />}
         />
-        <TabBar view={shownView} counts={counts} searching={Boolean(phoneSearch)} onSelect={selectView} />
+        <TabBar view={shownView} counts={counts} searching={Boolean(phoneSearch)} onSelect={selectView} onNew={() => setNewOpen(true)} newOpen={newOpen} />
 
-        <main className={`main ${shownView === 'dashboard' ? 'is-dashboard' : ''}`}>
-          {/* Computer only: the views that share this page's sidebar entry, as tabs at the top of the page (Step 196). */}
+        <main className={`main ${shownView === 'dashboard' ? 'is-dashboard' : ''} ${navItemOf(shownView) && !currentProject ? 'is-section' : ''}`}>
+          {!phoneSearch && <PageChips view={shownView} onSelect={selectView} />}
+          {/* The views that share this page's entry, as tabs at the top of the page (Step 196). */}
           <header className={`desk-bar ${pageTabs(shownView).length > 1 ? '' : 'is-empty'}`}>
             <PageTabs view={shownView} onSelect={selectView} counts={counts} />
           </header>
@@ -500,30 +497,14 @@ export default function App() {
 
           <PageSafety key={shownView} onHome={shownView === 'home' ? null : () => selectView('home')}>
           <Suspense fallback={<p className="page-loading" role="status">Loading…</p>}>
-          {shownView.startsWith('hub:') && (
-            <Hub
-              hub={shownView.slice(4)}
-              data={dataShown}
-              today={today}
-              upcoming={counts.upcoming}
-              syncOn={sync.status !== 'off'}
-              projects={projects}
-              projectCounts={projectCounts}
-              onSelect={selectView}
-              onNewProject={() => setProjectForm({})}
-            />
-          )}
           {shownView === 'home' && (
             <LifeDashboard
               tasks={data.tasks}
-              projects={data.projects}
               habits={habitsShown}
               routines={data.routines}
               bills={data.bills}
               dates={datesShown}
-              health={data.health}
               travel={data.travel}
-              books={data.books}
               balancesDue={appMoney && needsCheckIn(data.budget, today) ? { age: balancesAge(data.budget, today) } : null}
               cardDue={(() => {
                 // Step 122: a rotating 5% card to activate (or set up two weeks before a new quarter).
@@ -548,7 +529,6 @@ export default function App() {
               onNavigate={selectView}
               onToggle={planner.toggleComplete}
               onEdit={itemProps.onEdit}
-              onLogHabit={planner.logHabit}
               onAdd={onAdd}
               onGoToSettings={() => setView('settings')}
             />
@@ -561,6 +541,7 @@ export default function App() {
               now={now}
               onNavigate={selectView}
               onAddTransaction={() => setQuickAdd(true)}
+              onPayBill={payBill}
             />
           )}
           {shownView === 'search' && (
@@ -836,19 +817,6 @@ export default function App() {
                 importTransactions: planner.importTransactions,
                 importPlan: planner.importBudgetPlan,
               }}
-            />
-          )}
-          {shownView === 'finance' && (
-            <FinanceView
-              key={financeTab ?? 'start'}
-              budget={moneyBudget}
-              sheets={sheets}
-              now={now}
-              startTab={financeTab}
-              onOpenBudget={() => setView('budget')}
-              accountActions={appMoney ? { add: planner.addAccount, edit: planner.editAccount, close: planner.closeAccount, checkIn: planner.checkInBalances } : null}
-              planActions={appMoney ? planner.moneyPlans : null}
-              onOpenPage={(v) => selectView(v)}
             />
           )}
           {shownView === 'networth' && (

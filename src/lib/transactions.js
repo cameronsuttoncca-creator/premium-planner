@@ -74,7 +74,7 @@ export function makeTransaction(fields, origin = 'manual') {
   }
 }
 
-/** Step 206: a spreadsheet row changed here is marked, so the next read of the spreadsheet leaves it alone. */
+/** Step 207: a spreadsheet row changed here is marked, so the next read of the spreadsheet leaves it alone. */
 function markEdited(before, after) {
   const old = new Map(before.transactions.map((t) => [t.id, t]))
   return {
@@ -191,7 +191,7 @@ export function deleteTransaction(budget, id) {
   const t = budget.transactions.find((x) => x.id === id)
   const goes = (x) => x.id === id || Boolean(t?.pairId && x.pairId === t.pairId)
   const next = { ...budget, transactions: budget.transactions.filter((x) => !goes(x)) }
-  // Step 206: a spreadsheet row stays deleted when the spreadsheet is read again.
+  // Step 207: a spreadsheet row stays deleted when the spreadsheet is read again.
   const rows = budget.transactions.filter((x) => goes(x) && x.id.startsWith('sheet-')).map((x) => x.id)
   return rows.length ? { ...next, sheetDeleted: [...(budget.sheetDeleted ?? []), ...rows] } : next
 }

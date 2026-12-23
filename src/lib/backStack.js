@@ -7,6 +7,10 @@
 //
 // Pop-ups and inner levels always go before pages, whatever order they were added in.
 
+// Browsers keep only the newest 50 steps. Adding more would lose the first ones, and going back past
+// what's kept does nothing at all, so Back would stop working after a long visit (Step 207).
+const MAX_STEPS = 40
+
 export function createBackStack(win) {
   const pages = []
   const layers = []
@@ -25,7 +29,7 @@ export function createBackStack(win) {
   /** Make the browser's history as long as what's open. Waits a moment, so closing one thing and opening another costs nothing. */
   function match() {
     if (moving) return
-    const want = pages.length + layers.length
+    const want = Math.min(MAX_STEPS, pages.length + layers.length)
     while (pos < want) win.history.pushState({ ppBack: ++pos }, '')
     if (pos > want) {
       moving = true
@@ -40,6 +44,7 @@ export function createBackStack(win) {
   }
 
   function onPop() {
+    const was = pos
     pos = at()
     if (moving) {
       moving = false
@@ -48,7 +53,9 @@ export function createBackStack(win) {
     }
     const open = [...pages, ...layers].filter((x) => !x.closing)
     // More than one when Back was pressed quickly or held.
-    for (const x of open.slice(Math.min(pos, open.length)).reverse()) {
+    // With more open than there are steps for, undo as many as were pressed.
+    const keep = open.length > MAX_STEPS ? open.length - Math.max(0, was - pos) : Math.min(pos, open.length)
+    for (const x of open.slice(keep).reverse()) {
       x.closing = true
       x.run()
     }

@@ -1,4 +1,4 @@
-// Step 206: the rows of a file that couldn't be read, so you can see what was left out and type it in.
+// Step 207: the rows of a file that couldn't be read, so you can see what was left out and type it in.
 export function SkippedRows({ rows = [] }) {
   if (!rows.length) return null
   return (
