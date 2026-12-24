@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agendaList, moneyByDay, tripDates, googleItems, isMoneyEvent } from './planExtras'
+import { agendaList, moneyByDay, tripDates, googleItems, isMoneyEvent, isMoneyCalendar } from './planExtras'
 import { countdownGroups } from './upcoming'
 
 const TODAY = '2026-12-23' // a Wednesday
@@ -101,5 +101,12 @@ describe('isMoneyEvent (Step 223)', () => {
   it('knows money events by their names', () => {
     for (const t of ['Test Card Statement Closes', 'Test Power statement posts', 'Test Card autopay', 'Payment due', 'Payday', 'Rent due']) expect(isMoneyEvent(t), t).toBe(true)
     for (const t of ['Test dentist', 'Project due', 'Library card pickup', 'Write personal statement', '', null]) expect(isMoneyEvent(t), String(t)).toBe(false)
+  })
+  it('and by the calendar they are on, whatever their title (Step 224)', () => {
+    for (const n of ['Credit Card Due Dates', 'Bills/Subscriptions Due Dates', 'Paycheck', 'Finances']) expect(isMoneyCalendar(n), n).toBe(true)
+    for (const n of ['Other', 'Work', 'Bill’s shifts', 'Project due dates', 'Birthdays', '', null]) expect(isMoneyCalendar(n), String(n)).toBe(false)
+    const byDay = { '2026-12-09': [{ id: 'a', calendarId: 'c', title: 'Test Card', allDay: true }, { id: 'b', calendarId: 'w', title: 'Test Card', allDay: true }] }
+    const items = googleItems(byDay, [{ id: 'c', name: 'Credit Card Due Dates' }, { id: 'w', name: 'Work' }])['2026-12-09']
+    expect(items.map((x) => x.money)).toEqual([true, false])
   })
 })

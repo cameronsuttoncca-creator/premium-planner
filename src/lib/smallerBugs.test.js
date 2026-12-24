@@ -5,13 +5,14 @@ import { appAnnual } from './appReport'
 import { applyCheckIn } from './accountsApp'
 import { appMoneyView, loansFollowAccounts, saveLoan, seedMoneyPlans, setDebtPlan } from './moneyPlans'
 import { debtPayoff } from './financeOverview'
-import { emptyBudget, planFor, setPlanned, transactionTotals } from './budget'
+import { emptyBudget, planFor, setPlanned } from './budget'
 import { normalizeCardRewards, rewardsEarned, setCardRates } from './cardRewards'
 import { phoneYear, yearMonths } from './reportView'
 import { lifeTimeline } from './lifeTimeline'
 import { emptyData } from './storage'
 import { reviewYear } from './yearReview'
 import { searchEverything } from './search'
+import { flowTotals } from './transactions'
 
 const tx = (date, type, amount, more = {}) => ({ id: `${date}${type}${amount}`, date, type, amount, category: 'Shopping', description: 'Test', account: 'Test Card', notes: '', origin: 'sheet', ...more })
 
@@ -35,7 +36,7 @@ describe('reports', () => {
     expect(months[10].copied).toBeUndefined()
   })
   it('leaves moves out of money in and out, and takes refunds off spending', () => {
-    expect(transactionTotals([tx('2026-12-01', 'income', 100), tx('2026-12-01', 'expense', -50), tx('2026-12-02', 'expense', 20), tx('2026-12-03', 'transfer', -500), tx('2026-12-03', 'transfer', 500)])).toEqual({ count: 5, moneyIn: 100, moneyOut: 30 })
+    expect(flowTotals([tx('2026-12-01', 'income', 100), tx('2026-12-01', 'expense', -50), tx('2026-12-02', 'expense', 20), tx('2026-12-03', 'transfer', -500), tx('2026-12-03', 'transfer', 500)])).toMatchObject({ moneyIn: 100, moneyOut: 30 })
   })
   it('changing an old month’s plan leaves later months alone', () => {
     const b = setPlanned(emptyBudget(), '2026-01', 'gas', 100, '2026-01')

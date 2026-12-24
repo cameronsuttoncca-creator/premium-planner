@@ -4165,41 +4165,40 @@ await step('Budget: the month picker; a new month starts as a copy of the month 
   assert.equal(await planned('Groceries').inputValue(), '300') // changing next month left this month alone
 })
 
-await step('Budget: Transactions tab lists the month with account and notes, and filters', async () => {
-  const rows = page.getByTestId('tx-row')
-  const summary = () => page.getByTestId('tx-summary').textContent()
+await step('Budget (Step 224): its links open the one Transactions list, on that month and category, and it goes back to Budget', async () => {
+  const names = () => page.getByTestId('tx-item').locator('.txl-name').allTextContents()
+  const back = page.getByTestId('tx-from').getByRole('button', { name: 'Back to Budget' })
   await backToMonth()
   assert.equal(await headLink('All transactions').count(), 0, 'no "All transactions" in the header (Step 54.3): the All link by This month\'s spending opens it')
   await page.getByRole('button', { name: 'All transactions', exact: true }).click()
-  await page.getByRole('button', { name: 'Back to month' }).waitFor()
-  assert.equal(await page.getByRole('button', { name: 'Edit categories' }).count(), 0)
-  assert.equal(await rows.count(), 7) // this month only; last month's row isn't here
+  await back.waitFor()
+  assert.equal(await sideOn().textContent(), 'Transactions')
+  assert.equal(await page.getByLabel('Show month').inputValue(), thisMonthKey)
+  assert.equal((await names()).length, 7) // this month only; last month's row isn't here
   // Money in: 1,200 paycheck. Money out: 130 + 280 + 110 + 60, less the 10 refund; the 500 moved isn't either (Step 194).
-  assert.match(await summary(), /7 transactions.*Money in \$1,200\.00.*Money out \$570\.00/)
-  assert.match(await rows.first().textContent(), /Vet/) // newest first
-  assert.match(await rows.nth(1).textContent(), /Supermarket\s*Weekly shop.*Groceries.*Card.*Expense.*-\$280\.00/)
-  const wrap = page.locator('.tx-card')
-  assert.ok(await wrap.evaluate((el) => el.scrollWidth <= el.clientWidth), 'table fits at 1280')
+  assert.match(await page.getByTestId('tx-headline').textContent(), /\$570 out, \$1,200 in/)
   // Search looks in notes too; filters combine.
   await page.getByLabel('Search transactions').fill('weekly')
-  assert.equal(await rows.count(), 1)
-  assert.match(await summary(), /1 of 7 transactions/)
+  assert.deepEqual(await names(), ['Supermarket'])
   await page.getByLabel('Search transactions').fill('')
   await page.getByLabel('Account', { exact: true }).selectOption('Debit')
-  assert.deepEqual(await rows.locator('.tx-desc').allTextContents(), ['Gas station'])
+  assert.deepEqual(await names(), ['Gas station'])
   await page.getByLabel('Account', { exact: true }).selectOption('')
   await page.getByLabel('Type', { exact: true }).selectOption('income')
-  assert.deepEqual(await rows.locator('.tx-desc').allTextContents(), ['Paycheck'])
-  await page.getByLabel('Search transactions').fill('nothing like this')
-  await page.getByTestId('tx-empty').getByRole('button', { name: 'Clear filters' }).click()
-  assert.equal(await rows.count(), 7)
-  // Previous month: the month picker works here too.
-  await monthPicker().selectOption(monthKey(-1))
-  assert.deepEqual(await rows.locator('.tx-desc').allTextContents(), ['Supermarket'])
-  await monthPicker().selectOption(thisMonthKey)
+  assert.deepEqual(await names(), ['Paycheck'])
+  await page.getByRole('button', { name: 'Clear filters' }).click()
+  assert.equal((await names()).length, 7)
   await page.screenshot({ path: `${OUT}/41b-budget-transactions.png`, fullPage: true })
+  // Another month on Budget opens that month, and Back returns to it.
+  await back.click()
+  await monthPicker().selectOption(monthKey(-1))
+  await page.getByRole('button', { name: 'All transactions', exact: true }).click()
+  await back.waitFor()
+  assert.deepEqual(await names(), ['Supermarket'])
+  await back.click()
+  assert.equal(await monthPicker().inputValue(), monthKey(-1))
+  await monthPicker().selectOption(thisMonthKey)
   // Clicking an everyday row shows it on the right: the plan, last month and this month's transactions; a link opens them all.
-  await backToMonth()
   await envelope('Groceries').getByRole('button', { name: 'Groceries' }).click()
   const panel = page.getByTestId('budget-panel')
   assert.equal(await panel.getByLabel('Planned for Groceries').inputValue(), '300')
@@ -4211,20 +4210,21 @@ await step('Budget: Transactions tab lists the month with account and notes, and
   await envelope('Groceries').getByRole('button', { name: 'Groceries' }).click()
   await panel.getByRole('button', { name: 'Open in transactions' }).click()
   assert.equal(await page.getByLabel('Category', { exact: true }).inputValue(), 'Groceries')
-  assert.deepEqual(await rows.locator('.tx-desc').allTextContents(), ['Supermarket', 'Returned item'])
-  assert.match(await summary(), /2 of 7 transactions.*Money in \$0\.00.*Money out \$270\.00/)
-  // Phone: a compact list that fits the screen.
+  assert.deepEqual((await names()).sort(), ['Returned item', 'Supermarket'])
+  // Phone: the category shows as a button that clears it.
   await page.setViewportSize({ width: 390, height: 844 })
   try {
-    await page.locator('ul.tx-list').waitFor()
-    assert.match(await rows.first().textContent(), /Supermarket.*Weekly shop.*Groceries · Card.*-\$280\.00/)
+    const pick = page.getByRole('button', { name: 'Show every category' })
+    assert.match(await pick.textContent(), /^Groceries/)
+    assert.equal(await page.getByTestId('tx-item').count(), 2)
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'no sideways scrolling on a phone')
-    await page.screenshot({ path: `${OUT}/41c-budget-transactions-phone.png`, fullPage: true })
+    await page.screenshot({ path: `${OUT}/41c-budget-transactions-phone.png` })
+    await pick.click()
+    assert.equal(await page.getByTestId('tx-item').count(), 7)
   } finally {
     await page.setViewportSize({ width: 1280, height: 820 })
   }
-  await page.getByRole('button', { name: 'Clear filters' }).first().click()
-  await backToMonth()
+  await back.click()
   await editPlan()
 })
 
@@ -4681,8 +4681,10 @@ const fakeCal = {
   calendars: [
     { id: 'me@test', summary: 'a.very.long.made.up.address.for.testing@example.com', primary: true, backgroundColor: '#4986e7' },
     { id: 'work', summary: 'Test Work', backgroundColor: '#9a9cff' },
+    { id: 'cards', summary: 'Test Card Bills', backgroundColor: '#d06b64' },
   ],
   events: [
+    { cal: 'cards', id: 'c1', summary: 'Test Plain Visa', start: { date: `${thisMonthKey}-09` }, end: { date: `${thisMonthKey}-10` } },
     { cal: 'me@test', id: 'e2', summary: 'Test Card Statement Posts', start: { date: `${thisMonthKey}-09` }, end: { date: `${thisMonthKey}-10` } },
     { cal: 'me@test', id: 'e1', summary: 'Test dentist', start: { date: `${thisMonthKey}-09` }, end: { date: `${thisMonthKey}-10` } },
     ...['08', '09', '10', '11', '12', '13', '14', '15'].map((h, i) => ({ cal: 'work', id: `w${i}`, summary: `Test meeting ${i + 1}`, start: { dateTime: new Date(`${thisMonthKey}-16T${h}:00:00`).toISOString() }, end: { dateTime: new Date(`${thisMonthKey}-16T${h}:30:00`).toISOString() } })),
@@ -5127,7 +5129,7 @@ await step('One calendar (Steps 54, 219): Everything has your Google events (rea
   await panel.getByRole('button', { name: 'Connect Google Calendar' }).click()
   const longName = 'a.very.long.made.up.address.for.testing@example.com'
   await panel.getByText(longName).waitFor()
-  assert.deepEqual(await panel.locator('.fc-check').allTextContents(), [longName, 'Test Work'])
+  assert.deepEqual(await panel.locator('.fc-check').allTextContents(), [longName, 'Test Card Bills', 'Test Work'])
   // A long calendar name (an email address) stays inside the panel, cut with "…", and shows in full on hover.
   assert.equal(await panel.locator('.fc-check', { hasText: longName }).getAttribute('title'), longName)
   assert.ok(await panel.evaluate((el) => [...el.querySelectorAll('.fc-check')].every((r) => r.getBoundingClientRect().right <= el.getBoundingClientRect().right + 0.5)), 'every calendar name stays inside')
@@ -5138,9 +5140,11 @@ await step('One calendar (Steps 54, 219): Everything has your Google events (rea
   // Step 223: a statement in Google is money: it sits under Money, and No money leaves it out.
   await dayOf('09').locator('.month-date').click()
   assert.match(await page.getByTestId('day-panel-money').textContent(), /Test Card Statement Posts/)
+  assert.match(await page.getByTestId('day-panel-money').textContent(), /Test Plain Visa/, 'its calendar is about money (Step 224)')
   assert.doesNotMatch(await page.getByTestId('day-panel-also').textContent(), /Statement/)
   await page.getByRole('group', { name: 'Calendar shows' }).getByRole('button', { name: 'No money' }).click()
   await dayOf('09').getByText('Test Card Statement Posts').waitFor({ state: 'detached' })
+  assert.doesNotMatch(await dayOf('09').textContent(), /Visa/)
   await dayOf('09').getByText('Test dentist').waitFor()
   await page.getByRole('group', { name: 'Calendar shows' }).getByRole('button', { name: 'Everything' }).click()
   // Five meetings on one day: the first few show with "+N more"; the day's panel lists them all with their times.
@@ -5168,7 +5172,7 @@ await step('One calendar (Steps 54, 219): Everything has your Google events (rea
   assert.match(await dayOf('16').textContent(), /Test meeting 1/)
   await settled()
   assert.equal(new Set(fakeCal.asked).size, fakeCal.asked.length, 'no month is read twice')
-  assert.ok(fakeCal.asked.length <= 2, 'only the month after next was read (both calendars)')
+  assert.ok(fakeCal.asked.length <= 3, 'only the month after next was read (once per calendar)')
   // The Google chip hides them all; Week and Hours show them too.
   const chip = page.getByTestId('plan-show').getByRole('button', { name: 'Google' })
   await chip.click()

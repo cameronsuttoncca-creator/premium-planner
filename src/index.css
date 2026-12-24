@@ -7025,136 +7025,7 @@ input.habit-amount {
   background: var(--bg);
 }
 
-.tx-summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 8px;
-  align-items: baseline;
-  margin: 0 0 12px;
-  color: var(--text-muted);
-  font-size: max(14px, var(--min-text));
-}
-
-.tx-summary > span {
-  white-space: nowrap;
-}
-
-.tx-summary strong {
-  color: var(--text);
-}
-
-.tx-summary .tx-in,
-.tx-amount.is-in {
-  color: var(--success);
-}
-
-.tx-table td {
-  vertical-align: top;
-}
-
-.bill-table.tx-table td:first-child {
-  display: table-cell;
-}
-
-/* Description and notes wrap so the table fits; the other columns stay on one line. */
-.bill-table.tx-table .tx-desc-cell {
-  white-space: normal;
-  min-width: 160px;
-}
-
-.tx-date {
-  white-space: nowrap;
-}
-
-.tx-desc {
-  display: block;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.tx-notes {
-  display: block;
-  font-size: max(12.5px, var(--min-text));
-  color: var(--text-muted);
-  overflow-wrap: anywhere;
-}
-
-.tx-amount {
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.tx-type {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: max(12px, var(--min-text));
-  background: var(--surface-2);
-  color: var(--text-muted);
-}
-
-.tx-type-income {
-  background: var(--success-soft);
-  color: var(--success);
-}
-
-.tx-type-bill {
-  background: var(--accent-soft);
-  color: var(--info);
-}
-
-.tx-list {
-  list-style: none;
-  margin: 0 0 12px;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
-.tx-row {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  justify-content: space-between;
-  padding: 10px 12px;
-  border-top: 1px solid var(--border);
-}
-
-.tx-row:first-child {
-  border-top: 0;
-}
-
-.tx-row-main {
-  min-width: 0;
-  flex: 1;
-}
-
-.tx-meta {
-  display: block;
-  font-size: max(12.5px, var(--min-text));
-  color: var(--text-faint);
-  margin-top: 2px;
-  overflow-wrap: anywhere;
-}
-
-.tx-view .field-hint {
-  margin-top: 12px;
-}
-
-.bill-table.tx-table th,
-.bill-table.tx-table td {
-  padding: 10px 12px;
-}
-
 @media (max-width: 1200px) {
-  /* Category and account may wrap too, so the table fits a medium screen. */
-  .bill-table.tx-table .tx-wrap {
-    white-space: normal;
-    min-width: 90px;
-  }
-
   .tx-filters {
     grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
   }
@@ -23380,6 +23251,24 @@ summary:active {
   font-weight: 600;
   color: var(--success);
 }
+.tx-from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin: 0 0 12px;
+}
+.tx-from-pick {
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: max(13px, var(--min-text));
+  font-weight: 600;
+}
 .tx-sort {
   display: flex;
   flex-direction: column;
@@ -24616,10 +24505,6 @@ button.rp-check-foot {
   width: auto;
   flex: 0 1 200px;
   min-width: 0;
-}
-.tx-page .tx-card {
-  width: 100%;
-  margin-bottom: 12px;
 }
 .tx-page .tx-page-table {
   width: 100%;

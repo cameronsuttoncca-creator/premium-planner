@@ -773,6 +773,11 @@ export default function App() {
               openId={txToOpen?.id ?? null}
               onlyShow={txToOpen?.only ?? null}
               onShowAll={() => setTxToOpen(null)}
+              fromBudget={txToOpen?.budget ?? null}
+              onBackToBudget={(month) => {
+                selectView('budget')
+                setBudgetJump(month)
+              }}
               alerts={charges.alerts}
               alertActions={alertActions}
               budget={data.budget}
@@ -890,6 +895,10 @@ export default function App() {
               now={now}
               sheets={sheets}
               onOpenCalendar={() => selectView('fincal')}
+              onOpenTransactions={(month, category) => {
+                selectView('transactions')
+                setTxToOpen({ budget: { month, category }, n: Date.now() })
+              }}
               onAddTransaction={() => setQuickAdd(true)}
               actions={{
                 setPlanned: planner.setPlanned,
