@@ -101,18 +101,19 @@ self.addEventListener('push', (event) => {
   const show = async () => {
     const note = await unlockNote(event.data.text()).catch(() => PLAIN)
     // The same tag replaces the earlier one, so a reminder sent twice shows (and buzzes) once.
-    await self.registration.showNotification(note.title, { body: note.body, tag: note.tag, icon: 'icons/icon-192.png', badge: 'icons/badge.png' })
+    await self.registration.showNotification(note.title, { body: note.body, tag: note.tag, data: note.open, icon: 'icons/icon-192.png', badge: 'icons/badge.png' })
   }
   event.waitUntil(show())
 })
 
-// Tapping one opens Today, in the window that's already open if there is one.
+// Tapping one opens Today (or your balances, when that's all it was about), in the window that's already open if there is one.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
+  const page = event.notification.data === 'balances' ? 'balances' : 'today'
   const open = async () => {
     const [win] = await self.clients.matchAll({ type: 'window' })
-    if (!win) return self.clients.openWindow(new URL('./?open=today', self.registration.scope).href)
-    win.postMessage('open-today')
+    if (!win) return self.clients.openWindow(new URL(`./?open=${page}`, self.registration.scope).href)
+    win.postMessage(`open-${page}`)
     return win.focus()
   }
   event.waitUntil(open())

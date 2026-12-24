@@ -104,5 +104,5 @@ export function useReminders(data, now, google, { syncOn, synced }, onUpdateSett
     return timer
   }
 
-  return { able, canStay: Boolean(pass), on: Boolean(device && prefs), prefs, problem, turnOn, turnOff, stopOthers, test, change: (changes) => onUpdateSettings({ reminders: { ...prefs, ...changes } }) }
+  return { able, canStay: Boolean(pass), on: Boolean(device && prefs), prefs, problem, appMoney: data.settings.moneySource === 'app', turnOn, turnOff, stopOthers, test, change: (changes) => onUpdateSettings({ reminders: { ...prefs, ...changes } }) }
 }

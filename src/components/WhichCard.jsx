@@ -4,7 +4,7 @@
 // comes from the Financial Overview tab (or your accounts on App); rates are pre-filled and you can correct them.
 
 import { useState } from 'react'
-import { CATEGORIES, bestByCategory, cardInfo, currentQuarter, limitFor, nextQuarter, quarterMonths, quarterStart, rateText, rewardTypeFor, rewardsEarned, rotatingReminders } from '../lib/cardRewards'
+import { CATEGORIES, bestByCategory, cardInfo, limitFor, rateText, rewardTypeFor, rewardsEarned } from '../lib/cardRewards'
 import { formatMoney } from '../lib/money'
 import { formatLongDate, todayKey } from '../lib/dates'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
@@ -83,16 +83,11 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
   const names = (budget?.overview?.cards ?? []).map((c) => c.card)
   const cardOfMonth = budget?.overview?.cardOfMonth ?? null
   const [editing, setEditing] = useState(null) // card name in the rates editor
-  const [rotatingFor, setRotatingFor] = useState(null) // card name in the 5% picker
   const [tab, setTab] = useState('guide') // phone: guide | cards | balances
   const [rewardsOpen, setRewardsOpen] = useState(false)
 
-  const sheet = bestByCategory(names, cardRewards, today)
-  const infos = names.map((n) => cardInfo(n, cardRewards, today))
-  const rotating = infos.filter((i) => i.rotating)
-  const quarter = currentQuarter(today)
-  const coming = nextQuarter(quarter)
-  const reminders = rotatingReminders(names, cardRewards, today).filter((r) => r.soon)
+  const sheet = bestByCategory(names, cardRewards)
+  const infos = names.map((n) => cardInfo(n, cardRewards))
   // Step 128 (WC1): what each card earned this year from your transactions, and limits used.
   const earned = rewardsEarned(
     budget?.transactions ?? [],
@@ -101,7 +96,6 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
     today,
     (budget?.accounts?.list ?? []).filter((a) => a.group !== 'cards').map((a) => a.name),
   )
-  const daysLeft = Math.round((new Date(`${quarterStart(coming)}T12:00:00`) - new Date(`${today}T12:00:00`)) / 86400000)
   const money0 = (n) => formatMoney(n).replace(/\.00$/, '')
   const limitText = (l) => `${money0(l.used)} of ${money0(l.amount)} used this ${l.per}`
 
@@ -160,72 +154,11 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
     )
   }
 
-  const catText = (list) => (list.length ? list.map((id) => CATEGORIES.find((c) => c.id === id).label).join(' · ') : 'No 5% categories')
-  const quarterCard = cardRewards.showRotating && rotating.length > 0 && (
-    <section className="which-quarter" data-testid="which-quarter">
-      <p className="which-quarter-eyebrow">
-        This quarter&rsquo;s 5% · {quarterMonths(quarter)}
-      </p>
-      {rotating.map((i) => {
-        const next = i.byQuarter[coming]
-        return (
-          <div key={i.name} className="which-quarter-row">
-            <div>
-              <p className="which-quarter-card">{i.name}</p>
-              <p className="which-quarter-cats">{i.rotatingSet ? catText(i.rotatingNow) : 'Categories not set for this quarter'}</p>
-              {(() => {
-                const l = earned.limits.find((x) => x.card === i.name && x.key === 'rotating')
-                return l && i.rotatingNow.length > 0 ? (
-                  <div className="which-quarter-use" data-testid="which-quarter-use">
-                    <p>
-                      <span>{limitText(l)}</span>
-                      <span>{daysLeft} days left</span>
-                    </p>
-                    <span className="which-meter">
-                      <i style={{ width: `${Math.min(100, (l.used / l.amount) * 100)}%` }} />
-                    </span>
-                  </div>
-                ) : null
-              })()}
-              <p className="which-quarter-next" data-testid="which-next">
-                Next ({quarterMonths(coming)}): {next ? catText(next) : 'not entered yet'}
-              </p>
-              {i.rotatingSet && i.rotatingNow.length > 0 && (
-                <label className="which-activated">
-                  <input type="checkbox" checked={i.activated} onChange={(e) => actions.setActivated?.(i.name, quarter, e.target.checked)} />
-                  {i.activated ? 'Activated' : 'Activated on the card\u2019s app or website?'}
-                </label>
-              )}
-            </div>
-            <button type="button" className={i.rotatingSet ? 'which-link-light' : 'which-gold'} onClick={() => setRotatingFor(i.name)}>
-              {i.rotatingSet ? 'Change' : 'Set'}
-            </button>
-          </div>
-        )
-      })}
-      {reminders.map((r) => (
-        <p key={r.card} className="which-reminder" data-testid="which-reminder">
-          {r.kind === 'enter'
-            ? `${r.card}: enter the ${quarterMonths(r.quarter)} 5% categories`
-            : `${r.card}: activate the ${quarterMonths(r.quarter)} 5% categories`}{' '}
-          (starts {shortDay(quarterStart(r.quarter))})
-          {r.kind === 'activate' && actions.setActivated && (
-            <button type="button" className="which-link-light" onClick={() => actions.setActivated(r.card, r.quarter, true)}>
-              Mark activated
-            </button>
-          )}
-        </p>
-      ))}
-    </section>
-  )
-
   const idx = (card) => Math.max(0, names.indexOf(card))
   const nextText = (c) => {
     const next = c.ranked.find((r) => r.card !== c.best.card && r.rate > 0)
-    const l = limitFor(earned.limits, c.best.card, c.id, infos.find((x) => x.name === c.best.card))
-    const usual = l ? limitText(l) : c.best.note
-    // Step 194: a 5% category you haven't activated isn't the best card yet, so say what to do.
-    const extra = c.waiting.length && cardRewards.showRotating ? [`${c.waiting[0]} pays 5% once activated`, usual].filter(Boolean).join(' · ') : usual
+    const l = limitFor(earned.limits, c.best.card, c.id)
+    const extra = l ? limitText(l) : c.best.note
     return { next, extra }
   }
 
@@ -430,7 +363,6 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
           </div>
           {tab === 'guide' && (
             <>
-              {quarterCard}
               {cheat}
             </>
           )}
@@ -474,7 +406,6 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
             <div className="nw-main">{cheat}</div>
             <div className="nw-side">
               {month}
-              {quarterCard}
               {cards}
               {rotation}
             </div>
@@ -499,33 +430,18 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
           onMatch={actions.setMatching}
           start={editing}
           saved={cardRewards}
-          today={today}
           onSave={(name, rates) => actions.setRates(name, rates, today)}
           onChecked={() => actions.markChecked(today)}
-          showRotating={!!cardRewards.showRotating}
-          onShowRotating={(on) => actions.setShowRotating?.(on)}
           onClose={() => setEditing(null)}
-        />
-      )}
-      {rotatingFor && (
-        <RotatingPicker
-          name={rotatingFor}
-          quarter={quarter}
-          byQuarter={cardInfo(rotatingFor, cardRewards, today).byQuarter}
-          onSave={(q, cats) => {
-            actions.setRotating(rotatingFor, q, cats)
-            setRotatingFor(null)
-          }}
-          onClose={() => setRotatingFor(null)}
         />
       )}
     </div>
   )
 }
 
-function RatesEditor({ names, budgetCategories = [], onMatch, start, saved, today, onSave, onChecked, onClose, showRotating = false, onShowRotating }) {
+function RatesEditor({ names, budgetCategories = [], onMatch, start, saved, onSave, onChecked, onClose }) {
   const [name, setName] = useState(start)
-  const info = cardInfo(name, { ...saved, cards: { ...saved.cards, [name.toLowerCase()]: undefined } }, today)
+  const info = cardInfo(name, { ...saved, cards: { ...saved.cards, [name.toLowerCase()]: undefined } })
   const own = saved.cards[name.trim().toLowerCase()]?.rates ?? {}
   const [draft, setDraft] = useState(() => ({ ...own }))
   const [savedName, setSavedName] = useState(null)
@@ -601,12 +517,6 @@ function RatesEditor({ names, budgetCategories = [], onMatch, start, saved, toda
             </div>
           </details>
         )}
-        {onShowRotating && (
-          <label className="which-show-rotating" data-testid="which-show-rotating">
-            <input type="checkbox" data-saves-now checked={showRotating} onChange={(e) => onShowRotating(e.target.checked)} />
-            Show 5% rotating categories (cards like Discover it that change categories each quarter)
-          </label>
-        )}
         {savedName === name && (
           <p className="which-saved" role="status">
             ✓ Saved {name}. Pick another card above, or close.
@@ -631,49 +541,6 @@ function RatesEditor({ names, budgetCategories = [], onMatch, start, saved, toda
           </button>
         </div>
       </form>
-    </Modal>
-  )
-}
-
-function RotatingPicker({ name, quarter, byQuarter, onSave, onClose }) {
-  // Step 122: pick any of the next four quarters, so the year's calendar can be typed in once.
-  const quarters = [quarter]
-  while (quarters.length < 4) quarters.push(nextQuarter(quarters[quarters.length - 1]))
-  const [shown, setShown] = useState(quarter)
-  const [cats, setCats] = useState(byQuarter[quarter] ?? [])
-  const pick = (q) => {
-    setShown(q)
-    setCats(byQuarter[q] ?? [])
-  }
-  const toggle = (id) => setCats((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]))
-  return (
-    <Modal title={`${name}: 5% categories`} onClose={onClose} labelledBy="which-rot-title">
-      <div data-testid="which-rotating">
-        <div className="which-quarter-tabs" role="tablist" aria-label="Quarter">
-          {quarters.map((q) => (
-            <button key={q} type="button" role="tab" aria-selected={q === shown} className={`which-qtab ${q === shown ? 'is-on' : ''}`} onClick={() => pick(q)}>
-              {quarterMonths(q)}
-              {byQuarter[q] && <span aria-label="entered"> ✓</span>}
-            </button>
-          ))}
-        </div>
-        <p className="which-rates-help">Tick the 5% categories for {quarterMonths(shown)} (from the card&rsquo;s app or website). The app switches to them when the quarter starts.</p>
-        <div className="which-chips">
-          {CATEGORIES.filter((c) => c.id !== 'other').map((c) => (
-            <button key={c.id} type="button" className={`which-chip ${cats.includes(c.id) ? 'is-on' : ''}`} aria-pressed={cats.includes(c.id)} onClick={() => toggle(c.id)}>
-              {c.icon} {c.label}
-            </button>
-          ))}
-        </div>
-        <div className="modal-actions">
-          <button type="button" className="button" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="button" className="button button-primary" onClick={() => onSave(shown, cats)}>
-            Save {quarterMonths(shown)}
-          </button>
-        </div>
-      </div>
     </Modal>
   )
 }

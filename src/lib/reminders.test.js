@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { createTask } from './tasks'
 import { lockNote, newReminders, normalizeReminders, planReminders } from './reminders'
 import { SCHEMA_VERSION, emptyData, normalizeData } from './storage'
-import { takeOpenToday } from './launch'
+import { takeOpen } from './launch'
 
 const now = new Date(2026, 11, 24, 7, 0) // Thu, Dec 24, 7:00 AM
 const prefs = { ...newReminders(), morningAt: '07:30' }
@@ -40,6 +40,31 @@ describe('the morning summary', () => {
     expect(mornings(plan({ tasks }, prefs, new Date(2026, 11, 24, 7, 33)))[0].at).toBe(at(24, 7, 30)) // moments ago: kept
     expect(mornings(plan({ tasks }, prefs, new Date(2026, 11, 24, 8, 0)))[0].at).toBe(at(25, 7, 30))
     expect(plan({ tasks }, { ...prefs, morning: false })).toEqual([])
+  })
+})
+
+describe('balances in the morning summary (Step 222)', () => {
+  const money = (updatedOn, more = {}) => ({ settings: { moneySource: 'app' }, budget: { accounts: { list: [{ id: 'a', name: 'Checking', updatedOn, ...more }] } } })
+  it('come the first morning past 30 days, then weekly', () => {
+    const list = plan(money('2026-12-01'))
+    expect(list.map((i) => i.note)).toEqual([
+      { title: 'Balances need updating', body: 'Last done 31 days ago', tag: 'day-2027-01-01', open: 'balances' },
+      { title: 'Balances need updating', body: 'Last done 38 days ago', tag: 'day-2027-01-08', open: 'balances' },
+    ])
+  })
+  it('go last when there is more to say, and then it opens Today', () => {
+    const [first] = plan({ ...money('2026-11-23'), tasks: [task('A', '2026-12-24')] })
+    expect(first.note).toEqual({ title: '1 task today', body: 'Balances need updating', tag: 'day-2026-12-24' })
+  })
+  it('come on Mondays when there is no date to count from', () => {
+    const tags = ['day-2026-12-28', 'day-2027-01-04', 'day-2027-01-11']
+    for (const more of [{}, { daysSince: 40 }]) expect(plan(money(null, more)).map((i) => i.note.tag)).toEqual(tags)
+  })
+  it('stay out when switched off, closed, hidden from the words, or kept in the spreadsheet', () => {
+    expect(plan(money('2026-11-01'), { ...prefs, balances: false })).toEqual([])
+    expect(plan(money('2026-11-01', { closed: true }))).toEqual([])
+    expect(plan({ ...money('2026-11-01'), settings: { moneySource: 'sheet' } })).toEqual([])
+    expect(JSON.stringify(plan(money('2026-11-01'), { ...prefs, hide: true }).map((i) => [i.note.title, i.note.body]))).not.toMatch(/alance/)
   })
 })
 
@@ -82,8 +107,12 @@ describe('hiding, locking and saving', () => {
     for (const bad of [undefined, 'x', {}, { key: 'short' }]) expect(normalizeReminders(bad)).toBe(null)
     expect(normalizeReminders({ key: prefs.key, morningAt: '99:99' })).toEqual({ ...prefs, morningAt: '07:30' })
   })
-  it('a tapped reminder opens Today once', () => {
+  it('a tapped reminder opens its page once', () => {
     const win = { location: { href: 'https://a.test/?open=today' }, history: { state: null, replaceState: (_s, _t, to) => (win.location.href = to) } }
-    expect([takeOpenToday(win), win.location.href, takeOpenToday(win)]).toEqual([true, 'https://a.test/', false])
+    expect([takeOpen(win), win.location.href, takeOpen(win)]).toEqual(['today', 'https://a.test/', null])
+    win.location.href = 'https://a.test/?open=balances'
+    expect(takeOpen(win)).toBe('networth')
+    win.location.href = 'https://a.test/?open=constructor'
+    expect(takeOpen(win)).toBe(null)
   })
 })

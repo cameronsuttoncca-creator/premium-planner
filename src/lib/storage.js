@@ -59,7 +59,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 41 = the trash: what you deleted in the last 30 days (trash, Step 214).
 // 42 = the day a task or project was finished (tasks[].closedOn, projects[].completedOn, Step 216).
 // 43 = a project's ASVAB study section (projects[].study, Step 217).
-export const SCHEMA_VERSION = 43
+// 44 = balances in the morning summary (settings.reminders.balances); the 5% categories are gone from Which card? (Step 222).
+export const SCHEMA_VERSION = 44
 
 export function emptyData() {
   return {
