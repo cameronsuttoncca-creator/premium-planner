@@ -9405,6 +9405,46 @@ await step('Charge alerts (Step 212): worth a look on Transactions and Home, and
   }
 })
 
+await step('Home (Step 213): a small line for reading and one for health, on a phone and a computer; each opens its page, and neither shows with nothing to say', async () => {
+  for (const phone of [true, false]) {
+    const own = await browser.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', deviceScaleFactor: 2, ...(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 820 } }) })
+    const p = await own.newPage()
+    p.setDefaultTimeout(8000)
+    p.on('pageerror', (e) => errors.push(`step 213: ${e.message}`))
+    const seed = async (more) => {
+      await p.evaluate((d) => localStorage.setItem('premium-planner:data', JSON.stringify(d)), { version: 39, settings: { name: 'Test' }, tasks: [], ...more })
+      await p.reload()
+      await p.getByTestId(phone ? 'phone-home-coming' : 'home-room-life').waitFor()
+    }
+    try {
+      await p.goto(URL)
+      await seed({})
+      assert.equal(await p.getByTestId('home-reading').count() + (await p.getByTestId('home-health').count()), 0, 'nothing to say')
+      await seed({
+        books: { items: [{ id: 'b1', title: 'Test Book With A Rather Long Title That Goes On And On', status: 'reading', progress: 62 }, { id: 'b2', title: 'Other', status: 'reading', progress: 5 }], goals: {} },
+        health: { entries: [{ date: plus(0), bedtime: '23:00', wake: '06:15', energy: 7, weight: 170 }] },
+      })
+      assert.match(await p.getByTestId('home-reading').textContent(), /^Reading.*Test Book.*62%$/)
+      const line = await p.getByTestId('home-health').textContent()
+      assert.match(line, /^Health.*7h 15m sleep · Energy 7/)
+      assert.doesNotMatch(line, /170/)
+      assert.equal(await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false)
+      await p.screenshot({ path: `${OUT}/213-home-${phone ? 'phone' : 'desk'}.png` })
+      for (const [id, heading] of [['home-reading', /Test Book/], ['home-health', /Energy/]]) {
+        const row = p.getByTestId(id)
+        await ((await row.evaluate((el) => el.tagName)) === 'BUTTON' ? row : row.getByRole('button')).click()
+        await row.waitFor({ state: 'detached' })
+        await p.locator('.main').getByText(heading).first().waitFor()
+        await p.reload()
+        if (!(await row.count())) await (phone ? p.locator('.tab-bar').getByText('Home', { exact: true }) : p.locator('.nav-item').first()).click()
+        await row.waitFor()
+      }
+    } finally {
+      await own.close()
+    }
+  }
+})
+
 await step('No errors in the browser console', async () => {
   assert.deepEqual(errors, [])
 })
