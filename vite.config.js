@@ -28,10 +28,40 @@ function offlineHelper() {
   }
 }
 
+// Which sites the built app may load from or talk to (Step 220). The browser blocks everything else, so
+// even code that shouldn't be there couldn't send your data anywhere new. Add a site here when a feature needs one.
+function onlyKnownSites() {
+  return {
+    name: 'premium-planner-known-sites',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html) {
+        const service = html.match(/name="sign-in-service" content="(https:\/\/[^"/]+)/)?.[1] ?? ''
+        const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(([, code]) => `'sha256-${createHash('sha256').update(code).digest('base64')}'`)
+        const policy = [
+          "default-src 'self'",
+          `script-src 'self' ${inline.join(' ')} https://accounts.google.com`,
+          "style-src 'self' 'unsafe-inline' https://accounts.google.com",
+          "img-src 'self' data: blob: https://covers.openlibrary.org https://archive.org https://*.archive.org", // covers are kept at archive.org
+          `connect-src 'self' ${service} https://accounts.google.com https://oauth2.googleapis.com https://www.googleapis.com https://sheets.googleapis.com https://*.googleusercontent.com https://openlibrary.org`,
+          'frame-src https://accounts.google.com',
+          "object-src 'none'",
+          "base-uri 'none'",
+          "form-action 'self'",
+        ].join('; ')
+        const charset = '<meta charset="UTF-8" />'
+        if (!html.includes(charset)) throw new Error('index.html has no charset line to put the content policy after')
+        return html.replace(charset, `${charset}\n    <meta http-equiv="Content-Security-Policy" content="${policy}" />`)
+      },
+    },
+  }
+}
+
 // base: './' lets the built app work from any web address
 // (for example GitHub Pages at username.github.io/premium-planner/).
 export default defineConfig({
-  plugins: [react(), offlineHelper()],
+  plugins: [react(), onlyKnownSites(), offlineHelper()],
   base: './',
   test: {
     include: ['src/**/*.test.js', 'service/**/*.test.js'],

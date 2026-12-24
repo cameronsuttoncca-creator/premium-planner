@@ -51,8 +51,9 @@ async function pretendPhone(id, endpoint = `https://fcm.googleapis.com/fcm/send/
   }
 }
 
-let env, pass, sent, answers
+let env, pass, sent, answers, removed
 const push = async (url, { headers, body }) => {
+  if (url === 'https://oauth2.googleapis.com/token') return removed ? new Response('{"error":"invalid_grant"}', { status: 400 }) : new Response('{"access_token":"a"}')
   sent.push({ url, headers, body })
   return new Response(null, { status: answers[url]?.shift() ?? 201 })
 }
@@ -65,6 +66,7 @@ const item = (at, text = 'locked') => ({ at, keep: 1800, text })
 beforeEach(async () => {
   sent = []
   answers = {}
+  removed = false
   env = { GOOGLE_CLIENT_SECRET: 'fake-secret', ALLOWED_EMAIL: 'test@gmail.com', APP_URL: `${APP}/planner/`, REMINDERS: pretendStorage() }
   const id = `x.${btoa(JSON.stringify({ aud: CLIENT, email: 'test@gmail.com', email_verified: true }))}.x`
   const google = async () => new Response(JSON.stringify({ access_token: 'a', expires_in: 3600, refresh_token: 'r', id_token: id }))
@@ -184,5 +186,21 @@ describe('reminders in the service', () => {
     expect(await status()).toBe('ready')
     delete env.REMINDERS
     expect(await status()).toBe('no-storage')
+  })
+})
+
+describe('a lost phone (Step 220)', () => {
+  it('is stopped with the others, and can’t come back once its access at Google is removed', async () => {
+    const lost = await pretendPhone('lost-phone-1')
+    expect((await call('/reminders', { pass, items: [item(NOW)], phone: lost.info }))[0]).toBe(200)
+    expect(await call('/reminders/off', { pass, all: true })).toEqual([200, { phones: 0 }])
+    expect(env.REMINDERS.kept.has('phones') || env.REMINDERS.kept.has('list')).toBe(false)
+    removed = true
+    for (const [path, body] of [['/reminders', { items: [item(NOW)], phone: lost.info }], ['/reminders/key', {}], ['/reminders/test', { text: 'locked', phone: lost.info }], ['/reminders/off', { all: true }]]) {
+      expect(await call(path, { pass, ...body })).toEqual([401, { error: 'signed-out' }])
+    }
+    expect(env.REMINDERS.kept.has('phones')).toBe(false)
+    await runTimer(env, NOW, push)
+    expect(sent).toEqual([])
   })
 })

@@ -75,4 +75,5 @@ Then, on your phone: Home → the gear → **You** → **Reminders** → **Turn 
 If a device is lost, open https://myaccount.google.com/connections, find the planner, and remove its access.
 That ends the sign-in on every device; sign in again on the ones you still have.
 
-Reminders are separate. To stop them reaching a lost phone, delete the key `phones` in the `planner-reminders` namespace in Cloudflare, then turn reminders on again on the phone you have.
+Reminders are separate. After removing the access above, sign in again on a device you still have, open **Settings → You → Reminders**, and press **Stop on other devices**.
+The lost phone can't sign up again, because the service asks Google first. This needs the service's code from Step 220 or later: its address shows `"version":3`.

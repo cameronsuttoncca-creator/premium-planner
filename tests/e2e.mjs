@@ -20,7 +20,10 @@ if (COPY) cpSync('dist', COPY, { recursive: true })
 const DIST = COPY ?? process.env.E2E_DIST
 const builtPage = readFileSync(join(DIST, 'index.html'), 'utf8')
 if (!/name="sign-in-service" content="(https:[^"]+)?"/.test(builtPage)) throw new Error('index.html has no sign-in-service line')
-writeFileSync(join(DIST, 'index.html'), builtPage.replace(/(name="sign-in-service" content=")[^"]*"/, '$1"'))
+// The pretend service stands in for the real one in the content policy too; the rest of the policy is the real one.
+const realService = builtPage.match(/name="sign-in-service" content="(https:\/\/[^"/]+)/)?.[1]
+const testPage = builtPage.replace(/(name="sign-in-service" content=")[^"]*"/, '$1"')
+writeFileSync(join(DIST, 'index.html'), realService ? testPage.replaceAll(realService, 'https://sign-in.test') : testPage)
 // E2E_PART="1-80,233-248" runs only those steps (tests/e2e-parts.mjs runs all the parts side by side).
 const PART = (process.env.E2E_PART || '1-9999').split(',').map((r) => r.split('-').map(Number))
 let stepNumber = 0
@@ -7609,7 +7612,7 @@ await step('Reminders (Step 208): turned on in Settings, the locked list goes to
   const mine = new Uint8Array(await subtle.exportKey('raw', pair.publicKey))
   const secret = globalThis.crypto.getRandomValues(new Uint8Array(16))
   const pushes = []
-  const push = async (url, { body }) => (pushes.push({ url, body }), new Response(null, { status: 201 }))
+  const push = async (url, { body }) => url.startsWith('https://oauth2.') ? new Response('{"access_token":"a"}') : (pushes.push({ url, body }), new Response(null, { status: 201 }))
   const hkdf = async (from, salt, info, n) => new Uint8Array(await subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info: Buffer.from(info) }, await subtle.importKey('raw', from, 'HKDF', false, ['deriveBits']), n * 8))
   const opened = async (body) => {
     const theirs = body.slice(21, 86)
@@ -7693,9 +7696,18 @@ await step('Reminders (Step 208): turned on in Settings, the locked list goes to
     await p.goto(`${URL}?open=today`)
     await p.getByTestId('today-phone-summary').waitFor()
     assert.equal(p.url(), URL)
-    // Off: the service forgets the phone and the list.
+    // A lost phone (Step 220): the others are forgotten, this one signs up again at once.
     await phoneGo(p, 'Settings')
     await p.getByTestId('settings-section').filter({ hasText: 'You' }).first().click()
+    const mineOnly = Object.keys(JSON.parse(kept.get('phones')))
+    kept.set('phones', JSON.stringify({ ...JSON.parse(kept.get('phones')), 'lost-phone-1': { endpoint: 'https://fcm.googleapis.com/fcm/send/lost', p256dh: 'x', auth: 'x' } }))
+    await row.getByRole('button', { name: 'Stop on other devices' }).click()
+    await p.getByText(/Reminders are stopped on your other devices/).waitFor()
+    assert.deepEqual(Object.keys(JSON.parse(kept.get('phones'))), mineOnly)
+    assert.ok(list().length)
+    await row.scrollIntoViewIfNeeded()
+    await p.screenshot({ path: `${OUT}/220-lost.png` })
+    // Off: the service forgets the phone and the list.
     await row.getByRole('button', { name: 'Turn off' }).click()
     await p.getByText('Reminders are off for this device.').waitFor()
     await until(() => !kept.has('phones') && !kept.has('list'), 'nothing is left there')
@@ -9960,6 +9972,33 @@ await step('Closing right after a change (Step 219): the last thing you added is
   } finally {
     await own.close()
   }
+})
+
+await step('Only known sites (Step 220): the app can’t send anything to, or load code from, a site that isn’t on its list', async () => {
+  const own = await browser.newContext({ serviceWorkers: 'block' })
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  const reached = []
+  await own.route(/elsewhere\.test/, (route) => (reached.push(route.request().url()), route.fulfill({ body: 'window.bad = 1', headers: { 'access-control-allow-origin': '*' } })))
+  await own.route(/www\.googleapis\.com/, (route) => route.fulfill({ body: '{}', headers: { 'access-control-allow-origin': '*' } }))
+  await p.goto(URL)
+  await p.locator('.sidenav').waitFor()
+  const got = await p.evaluate(async () => {
+    const tryIt = (url) => fetch(url).then(() => 'reached', () => 'blocked')
+    const load = (make) => new Promise((done) => {
+      const el = make()
+      el.onload = () => done('loaded')
+      el.onerror = () => done('blocked')
+      document.head.append(el)
+    })
+    const script = await load(() => Object.assign(document.createElement('script'), { src: 'https://elsewhere.test/a.js' }))
+    const picture = await load(() => Object.assign(new Image(), { src: 'https://elsewhere.test/a.png?data=secret' }))
+    document.head.append(Object.assign(document.createElement('script'), { textContent: 'window.bad = 2' }))
+    return { other: await tryIt('https://elsewhere.test/'), google: await tryIt('https://www.googleapis.com/drive/v3/files'), script, picture, bad: window.bad ?? null }
+  })
+  assert.deepEqual(got, { other: 'blocked', google: 'reached', script: 'blocked', picture: 'blocked', bad: null })
+  assert.deepEqual(reached, [])
+  await own.close()
 })
 
 await step('No errors in the browser console', async () => {

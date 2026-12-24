@@ -12,6 +12,8 @@
 //      POST /reminders       the list of what to send and when, and (from a phone) where to send it
 //      POST /reminders/test  sends one notification now
 //      POST /reminders/off   forgets one phone, or all of them and the list
+//    Each of these first asks Google whether the pass still counts (Step 220), so a lost phone whose access
+//    you removed can't put itself back on the list.
 //    A timer runs every minute and sends what's due. It stores times, each phone's notification address,
 //    and the wording locked with a key only your devices have, so it can't read what a reminder says.
 //
@@ -23,6 +25,7 @@
 const CLIENT_ID = '285990648395-ht62n7lcaonpmjhsh44c9k5tcfglt8iq.apps.googleusercontent.com'
 const APP_URL = 'https://cameronsuttoncca-creator.github.io/premium-planner/'
 const GOOGLE = 'https://oauth2.googleapis.com/token'
+const VERSION = 3 // shown on the status page, to see which code is in place
 const MAX_BODY = 8000
 const MAX_LIST_BODY = 400_000 // the list of reminders
 
@@ -199,11 +202,9 @@ async function send(phone, item, keys, env, fetcher, now) {
   return 'failed'
 }
 
-async function owner(pass, env) {
-  if (typeof pass !== 'string') throw new Refused(400, 'bad-request')
-  const { email } = await unseal(pass, env.GOOGLE_CLIENT_SECRET)
-  if (!allowed(email, env)) throw new Refused(401, 'signed-out')
+async function owner(pass, env, fetcher) {
   if (!env.REMINDERS) throw new Refused(503, 'no-storage')
+  await renew({ pass }, env, fetcher) // refused once you've removed the planner's access at Google
   return env.REMINDERS
 }
 
@@ -224,12 +225,12 @@ function readPhone(phone) {
   return { endpoint: phone.endpoint, p256dh: phone.p256dh, auth: phone.auth }
 }
 
-async function remindersKey({ pass }, env) {
-  return { key: (await ownKeys(await owner(pass, env), true)).public }
+async function remindersKey({ pass }, env, fetcher) {
+  return { key: (await ownKeys(await owner(pass, env, fetcher), true)).public }
 }
 
-async function saveReminders({ pass, items, phone }, env) {
-  const kv = await owner(pass, env)
+async function saveReminders({ pass, items, phone }, env, fetcher) {
+  const kv = await owner(pass, env, fetcher)
   if (!Array.isArray(items) || items.length > MAX_ITEMS) throw new Refused(400, 'bad-request')
   const list = items.map((i) => {
     const fine = Number.isSafeInteger(i?.at) && Number.isSafeInteger(i.keep) && i.keep >= 0 && i.keep <= 86400 && typeof i.text === 'string' && /^[\w-]{1,3500}$/.test(i.text)
@@ -253,15 +254,15 @@ async function saveReminders({ pass, items, phone }, env) {
 }
 
 async function testReminder({ pass, phone, text: said }, env, fetcher) {
-  const kv = await owner(pass, env)
+  const kv = await owner(pass, env, fetcher)
   if (typeof said !== 'string' || !/^[\w-]{1,3500}$/.test(said)) throw new Refused(400, 'bad-request')
   const result = await send(readPhone(phone), { text: said, keep: 600 }, await ownKeys(kv, true), env, fetcher, Date.now())
   if (result !== 'sent') throw new Refused(502, result === 'gone' ? 'phone-gone' : 'not-sent')
   return { sent: true, timer: await timerRuns(kv) }
 }
 
-async function remindersOff({ pass, id, all }, env) {
-  const kv = await owner(pass, env)
+async function remindersOff({ pass, id, all }, env, fetcher) {
+  const kv = await owner(pass, env, fetcher)
   const phones = await phonesIn(kv)
   if (!all) {
     if (!isId(id)) throw new Refused(400, 'bad-request')
@@ -320,7 +321,7 @@ export async function handle(request, env, fetcher = fetch) {
     const { pathname } = new URL(request.url)
     const ready = Boolean(env.GOOGLE_CLIENT_SECRET && env.ALLOWED_EMAIL)
     // Open this address in a browser to see whether the set-up is finished.
-    if (request.method === 'GET' && pathname === '/') return reply(200, { service: 'Premium Planner sign-in', ready, reminders: await remindersStatus(env) })
+    if (request.method === 'GET' && pathname === '/') return reply(200, { service: 'Premium Planner sign-in', version: VERSION, ready, reminders: await remindersStatus(env) })
     // Everything else only answers the planner's own page.
     if (request.headers.get('origin') !== appOrigin) throw new Refused(403, 'not-the-planner')
     if (request.method === 'OPTIONS') return reply(204, null)
