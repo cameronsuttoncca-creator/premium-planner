@@ -4,8 +4,8 @@
 // { id, name, color, description, targetDate, completed, completedAt, createdAt, updatedAt }
 // A task joins a project through its `projectId` (or null for "No project").
 
-import { addDays, daysBetween, isValidDateKey, todayKey } from './dates'
-import { closedAt, compareTasks, isOpen } from './tasks'
+import { addDays, daysBetween, isValidDateKey, toDateKey } from './dates'
+import { closedAt, closedDay, compareTasks, isOpen } from './tasks'
 import { countdownGroups } from './upcoming'
 
 export const PROJECT_COLORS = ['#7db8ff', '#5fd47f', '#a78bfa', '#ffa25e', '#f07fa6', '#4fc4b8', '#e6c14a', '#aab4c0']
@@ -55,7 +55,7 @@ export function normalizeProject(raw) {
   if (typeof raw.id !== 'string' || !raw.id) return null
   if (typeof raw.name !== 'string' || !raw.name.trim()) return null
   const now = new Date().toISOString()
-  return {
+  const project = {
     id: raw.id,
     name: raw.name.trim(),
     color: PROJECT_COLORS.includes(raw.color) ? raw.color : PROJECT_COLORS[0],
@@ -66,6 +66,22 @@ export function normalizeProject(raw) {
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : now,
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : now,
   }
+  const day = finishedDay(isValidDateKey(raw.completedOn) ? { ...project, completedOn: raw.completedOn } : project)
+  return isValidDateKey(day) ? { ...project, completedOn: day } : project
+}
+
+/** The day a project was finished, or null. Kept with it (Step 216), so it doesn't move in another time zone. */
+export function finishedDay(project) {
+  if (!project.completed || !project.completedAt) return null
+  return project.completedOn ?? toDateKey(new Date(project.completedAt))
+}
+
+/** Mark a project complete, or reopen it. */
+export function toggleProject(project, now = new Date()) {
+  const next = { ...project, completed: !project.completed, completedAt: project.completed ? null : now.toISOString(), updatedAt: now.toISOString() }
+  if (next.completed) next.completedOn = toDateKey(now)
+  else delete next.completedOn
+  return next
 }
 
 /** Projects sorted by name; active ones and completed ones separately. */
@@ -148,7 +164,7 @@ export function projectsOverview(projects, tasks, today) {
   const rows = active
     .map((p) => projectRow(p, tasks, today))
     .sort((a, b) => (a.project.targetDate ?? '9999').localeCompare(b.project.targetDate ?? '9999') || a.project.name.localeCompare(b.project.name))
-  const finishedOn = (p) => (p.completedAt ? todayKey(new Date(p.completedAt)) : '')
+  const finishedOn = (p) => (finishedDay(p) ?? '')
   const finished = done.map((p) => ({ ...projectRow(p, tasks, today), on: finishedOn(p) })).sort((a, b) => b.on.localeCompare(a.on))
   return {
     rows,
@@ -169,7 +185,7 @@ export function projectsOverview(projects, tasks, today) {
 export function projectPace(project, tasks, today) {
   const { total, open } = projectProgress(tasks, project.id)
   const since = addDays(today, -13)
-  const recent = tasks.filter((t) => t.projectId === project.id && t.completed && t.completedAt && todayKey(new Date(t.completedAt)) >= since).length
+  const recent = tasks.filter((t) => t.projectId === project.id && t.completed && t.completedAt && closedDay(t) >= since).length
   const daysLeft = project.targetDate ? daysBetween(today, project.targetDate) : null
   const perWeek = daysLeft > 0 ? open / (daysLeft / 7) : open
   const state = project.completed

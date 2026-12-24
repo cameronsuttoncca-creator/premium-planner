@@ -1,7 +1,7 @@
 // Rules for the Dashboard: the numbers and lists behind each card.
 
-import { addDays, toDateKey } from './dates'
-import { compareTasks, isOpen } from './tasks'
+import { addDays } from './dates'
+import { closedDay, compareTasks, isOpen } from './tasks'
 import { dayProgress, isScheduled } from './routines'
 import { billsBetween } from './bills'
 import { datesByDay } from './importantDates'
@@ -64,7 +64,7 @@ function completionDays(tasks) {
   const counts = {}
   for (const t of tasks) {
     if (!t.completed || !t.completedAt) continue
-    const key = toDateKey(new Date(t.completedAt))
+    const key = closedDay(t)
     counts[key] = (counts[key] ?? 0) + 1
   }
   return counts

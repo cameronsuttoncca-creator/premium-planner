@@ -39,7 +39,7 @@ import { balancesAge, needsCheckIn } from './lib/accountsApp'
 import { quarterMonths, rotatingReminders } from './lib/cardRewards'
 import { appMoneyView } from './lib/moneyPlans'
 import { DriveBackupRows, MoneySourceGroup } from './components/MoneySource'
-import { PageSafety } from './components/PageSafety'
+import { PageSafety, PopupSafety } from './components/PageSafety'
 import { downloadFile } from './lib/download'
 import { toBackupText } from './lib/storage'
 import { useDriveBackup } from './hooks/useDriveBackup'
@@ -431,6 +431,14 @@ export default function App() {
     <CategoriesContext.Provider value={categoriesValue}>
       <div className="app">
         <TopBar view={shownView} name={data.settings.name} now={now} searching={Boolean(phoneSearch)} query={query} onQueryChange={setQuery} onCancel={closeSearch} onSearch={openSearch} onSettings={() => selectView('settings')} alert={<SyncPhoneButton sync={sync} />} />
+        <PopupSafety
+          onClose={() => {
+            closeNew()
+            closePalette()
+            setPaying(null)
+            setQuickAdd(false)
+          }}
+        >
         {newOpen && <NewMenu onPick={pickNew} onClose={closeNew} />}
         {paletteOpen && (
           <CommandPalette
@@ -466,6 +474,7 @@ export default function App() {
             }}
           />
         )}
+        </PopupSafety>
         {toast && (
           <div className="app-toast" role="status" data-testid="app-toast">
             <span>{toast.text}</span>
@@ -527,7 +536,8 @@ export default function App() {
           {planner.saveFailed && (
             <div className="save-failed" role="alert" data-testid="save-failed">
               <div>
-                <b>Your last change wasn’t saved.</b> This browser’s storage is full. Download a backup now, then free up space.
+                <b>Your last change wasn’t saved.</b>{' '}
+                {planner.saveFailed === 'full' ? 'This browser’s storage is full. Download a backup now, then free up space.' : 'The browser couldn’t write it. Download a backup now, then try again.'}
               </div>
               <div className="save-failed-actions">
                 <button
@@ -541,7 +551,7 @@ export default function App() {
                   Download a backup
                 </button>
                 <button type="button" className="button button-small save-failed-retry" onClick={planner.retrySave}>
-                  Free up space and save
+                  {planner.saveFailed === 'full' ? 'Free up space and save' : 'Try again'}
                 </button>
               </div>
             </div>
@@ -730,6 +740,7 @@ export default function App() {
                 add: planner.addNote,
                 edit: planner.editNote,
                 remove: planner.deleteNote,
+                discard: planner.discardNote,
                 makeTask: planner.makeTaskFromNote,
                 openTask: (id) => {
                   const task = data.tasks.find((t) => t.id === id)
@@ -1037,6 +1048,15 @@ export default function App() {
           </PageSafety>
         </main>
 
+        <PopupSafety
+          onClose={() => {
+            setForm(null)
+            setToDelete(null)
+            setProjectForm(null)
+            setProjectToDelete(null)
+            if (sync.choice) sync.decideLater()
+          }}
+        >
         {form && (
           <TaskForm
             key={form.task?.id ?? 'new'}
@@ -1118,6 +1138,7 @@ export default function App() {
             }}
           />
         )}
+        </PopupSafety>
       </div>
     </CategoriesContext.Provider>
   )

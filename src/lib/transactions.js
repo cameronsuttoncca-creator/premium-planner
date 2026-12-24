@@ -215,16 +215,30 @@ export function placeKey(description) {
 export function guessCategory(transactions, description) {
   const key = placeKey(description)
   if (!key) return null
+  const places = lastUses(transactions)
+  const said = (t) => ({ category: t.category, account: t.account })
+  if (places.has(key)) return said(places.get(key))
   const first = key.split(' ').slice(0, 2).join(' ')
-  let loose = null
+  if (first.length < 4) return null
+  for (const [k, t] of places) if (k.startsWith(first)) return said(t)
+  return null
+}
+
+// Step 216: each place's latest transaction, latest first, worked out once for a list. A bank file asks
+// about hundreds of rows, and going through years of transactions for each one took seconds.
+const usesOf = new WeakMap()
+function lastUses(transactions) {
+  let places = usesOf.get(transactions)
+  if (places) return places
+  places = new Map()
   for (let i = transactions.length - 1; i >= 0; i--) {
     const t = transactions[i]
     if (!t.category || t.type === 'transfer') continue
     const k = placeKey(t.description)
-    if (k === key) return { category: t.category, account: t.account }
-    if (!loose && first.length >= 4 && k.startsWith(first)) loose = { category: t.category, account: t.account }
+    if (!places.has(k)) places.set(k, t)
   }
-  return loose
+  usesOf.set(transactions, places)
+  return places
 }
 
 /** Categories for the quick-add chips: most used in the last 90 days first, then the rest of the plan's. */

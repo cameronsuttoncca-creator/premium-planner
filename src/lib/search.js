@@ -1,7 +1,7 @@
 // Rules for Search and the category filter.
 
 import { closedAt, compareTasks, isOpen } from "./tasks";
-import { toDateKey } from "./dates";
+import { finishedDay } from "./projects";
 
 /** Lowercase and remove accents, so "Café" matches "cafe". */
 export function simplify(text) {
@@ -140,7 +140,7 @@ export function searchEverything(data, query) {
         title: p.name,
         sub: p.completed
           ? p.completedAt
-            ? `Finished ${toDateKey(new Date(p.completedAt))}`
+            ? `Finished ${finishedDay(p)}`
             : "Finished"
           : p.targetDate
             ? `Due ${p.targetDate}`

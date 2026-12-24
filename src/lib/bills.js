@@ -20,7 +20,7 @@ import { BILLS_CATEGORY_ID } from './categories'
 import { addDays, daysBetween, isValidDateKey, todayKey } from './dates'
 import { addMonthsToKey, startOfMonth } from './planner'
 import { describeRepeat, normalizeRepeat, stepDate, withAnchor } from './repeat'
-import { isOpen, makeId } from './tasks'
+import { closedDay, isOpen, makeId } from './tasks'
 import { formatMoney, normalizeAmount } from './money'
 
 const MAX_NAME = 200
@@ -461,7 +461,7 @@ export function tidyBillName(title) {
 }
 
 const sameTitle = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
-const paidDay = (task) => todayKey(new Date(task.completedAt))
+const paidDay = (task) => closedDay(task)
 
 /**
  * The Finance tasks that could become bills: [{ task, name, selected, paidCount }].

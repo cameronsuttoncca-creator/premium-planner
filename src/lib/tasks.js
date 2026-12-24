@@ -39,6 +39,21 @@ export function closedAt(task) {
   return null
 }
 
+/**
+ * The day a task was finished or cancelled, as "YYYY-MM-DD", or null. Step 216: the day is kept with the
+ * task (closedOn), so it doesn't move when you're in another time zone.
+ */
+export function closedDay(task) {
+  const at = closedAt(task)
+  return at ? (task.closedOn ?? toDateKey(new Date(at))) : null
+}
+
+const withoutDay = (task) => {
+  const next = { ...task }
+  delete next.closedOn
+  return next
+}
+
 export function makeId() {
   if (globalThis.crypto?.randomUUID) return crypto.randomUUID()
   return `t-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
@@ -82,7 +97,7 @@ export function createNextOccurrence(task, today, now = new Date()) {
   if (!task.repeat || !task.dueDate) return null
   const stamp = now.toISOString()
   return {
-    ...task,
+    ...withoutDay(task),
     id: makeId(),
     dueDate: nextDueDate(task.dueDate, task.repeat, today),
     // Counting from when it's done: the next copy's month day follows its new date.
@@ -129,13 +144,13 @@ export function toggleTaskCompletion(tasks, id, today, now = new Date()) {
   if (!task) return tasks
   const stamp = now.toISOString()
   if (!task.completed) {
-    return closeTask(tasks, id, (t) => ({ ...t, completed: true, completedAt: stamp, updatedAt: stamp }), today, now)
+    return closeTask(tasks, id, (t) => ({ ...t, completed: true, completedAt: stamp, closedOn: toDateKey(now), updatedAt: stamp }), today, now)
   }
   // Un-ticking a task that is also cancelled keeps the copy (it still counts as closed).
   if (task.status === 'cancelled') {
-    return tasks.map((t) => (t.id === id ? { ...t, completed: false, completedAt: null, updatedAt: stamp } : t))
+    return tasks.map((t) => (t.id === id ? { ...withoutDay(t), completed: false, completedAt: null, updatedAt: stamp } : t))
   }
-  return reopenTask(tasks, id, (t) => ({ ...t, completed: false, completedAt: null, updatedAt: stamp }))
+  return reopenTask(tasks, id, (t) => ({ ...withoutDay(t), completed: false, completedAt: null, updatedAt: stamp }))
 }
 
 /**
@@ -187,7 +202,7 @@ export function normalizeTask(raw) {
   // The category is checked against your category list when the whole planner is loaded.
   const validCategory = typeof raw.category === 'string' && raw.category !== ''
   const validPriority = PRIORITIES.some((p) => p.id === raw.priority)
-  return {
+  const task = {
     id: raw.id,
     title: raw.title,
     notes: typeof raw.notes === 'string' ? raw.notes : '',
@@ -209,6 +224,8 @@ export function normalizeTask(raw) {
     repeat: normalizeRepeat(raw.repeat),
     nextTaskId: typeof raw.nextTaskId === 'string' ? raw.nextTaskId : null,
   }
+  const day = closedDay(isValidDateKey(raw.closedOn) ? { ...task, closedOn: raw.closedOn } : task)
+  return isValidDateKey(day) ? { ...task, closedOn: day } : task
 }
 
 /**
@@ -231,7 +248,7 @@ export function compareTasks(a, b) {
 }
 
 function completedOn(task, today) {
-  return task.completed && task.completedAt && toDateKey(new Date(task.completedAt)) === today
+  return task.completed && task.completedAt && closedDay(task) === today
 }
 
 /**
@@ -277,7 +294,8 @@ export function applyStatus(task, status, now = new Date()) {
   if (task.status === status) return task
   const stamp = now.toISOString()
   return {
-    ...task,
+    ...(task.completed ? task : withoutDay(task)),
+    ...(status === 'cancelled' && !task.completed ? { closedOn: toDateKey(now) } : {}),
     status,
     cancelledAt: status === 'cancelled' ? stamp : null,
     updatedAt: stamp,
@@ -298,9 +316,9 @@ export function getHistoryGroups(tasks, today) {
   ]
   const [gToday, gYesterday, gWeek, gMonth, gEarlier] = groups
   for (const t of tasks) {
-    const at = closedAt(t)
-    if (!at) continue
-    const ago = daysBetween(toDateKey(new Date(at)), today)
+    const day = closedDay(t)
+    if (!day) continue
+    const ago = daysBetween(day, today)
     if (ago <= 0) gToday.tasks.push(t)
     else if (ago === 1) gYesterday.tasks.push(t)
     else if (ago < 7) gWeek.tasks.push(t)
@@ -313,7 +331,7 @@ export function getHistoryGroups(tasks, today) {
 
 /** How many tasks were completed (not cancelled) in the last 7 days, including today. */
 export function countCompletedThisWeek(tasks, today) {
-  return tasks.filter((t) => t.completed && t.completedAt && daysBetween(toDateKey(new Date(t.completedAt)), today) < 7).length
+  return tasks.filter((t) => t.completed && t.completedAt && daysBetween(closedDay(t), today) < 7).length
 }
 
 /**
