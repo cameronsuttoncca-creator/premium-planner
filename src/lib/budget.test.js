@@ -4,10 +4,6 @@
 import { SCHEMA_VERSION } from './storage'
 import { describe, expect, it } from 'vitest'
 import {
-  filterTransactions,
-  monthTransactions,
-  transactionChoices,
-  transactionTotals,
   addBudgetCategory,
   addMonths,
   applyPlanFile,
@@ -83,28 +79,7 @@ describe('reading the Transactions CSV', () => {
   })
 })
 
-describe('the Transactions list', () => {
-  const b = () => ({ ...emptyBudget(), transactions: parseTransactionsCsv(CSV).transactions })
-
-  it('lists a month newest first, with its categories, accounts and totals', () => {
-    const list = monthTransactions(b(), '2026-12')
-    expect(list.map((t) => t.description)).toEqual(['Card payment', 'Paycheck', 'Storage unit', 'Snacks, "big" bag', 'Refund'])
-    expect(monthTransactions(b(), '2026-11').map((t) => t.date)).toEqual(['2026-11-21', '2026-11-20'])
-    expect(transactionChoices(list)).toEqual({ categories: ['Credit Card Payment', 'Miscellaneous', 'Paycheck', 'Storage'], accounts: ['Card', 'Checking'] })
-    expect(transactionTotals(list)).toEqual({ count: 5, moneyIn: 1500, moneyOut: 143.1 })
-  })
-
-  it('narrows by search, category, account and type', () => {
-    const list = monthTransactions(b(), '2026-12')
-    const names = (f) => filterTransactions(list, f).map((t) => t.description)
-    expect(names({ query: 'MONTHLY' })).toEqual(['Storage unit']) // notes are searched
-    expect(names({ query: 'checking' })).toEqual(['Card payment', 'Paycheck']) // accounts too
-    expect(names({ category: 'miscellaneous' })).toEqual(['Snacks, "big" bag', 'Refund'])
-    expect(names({ account: 'Card', type: 'bill' })).toEqual(['Storage unit'])
-    expect(names({ query: '  ' })).toHaveLength(5)
-    expect(names({ query: 'zzz' })).toEqual([])
-  })
-
+describe('saved transactions', () => {
   it('older saved transactions get a blank account and notes', () => {
     const old = normalizeBudget({ transactions: [{ date: '2026-12-01', description: 'x', category: 'Gas', type: 'expense', amount: -5 }] })
     expect(old.transactions[0]).toMatchObject({ account: '', notes: '' })

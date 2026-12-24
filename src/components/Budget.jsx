@@ -8,7 +8,6 @@ import { useRef, useState } from 'react'
 import { fromDateKey, timeAgo, todayKey } from '../lib/dates'
 import {
   GROUPS,
-  NO_FILTERS,
   STATUS_LABELS,
   addMonths,
   budgetAlerts,
@@ -20,7 +19,6 @@ import {
 import { formatMoney, parseAmount } from '../lib/money'
 import { ArrowIcon, PencilIcon, PlusIcon, TrashIcon } from './Icons'
 import { ConfirmDialog, Modal } from './Modal'
-import { TransactionsList } from './Transactions'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { BudgetYear } from './BudgetYear'
 import { BudgetDesk, FixedCosts, PlanStrip } from './BudgetDesk'
@@ -382,16 +380,11 @@ function PlanImportDialog({ file, onCancel, onConfirm }) {
   )
 }
 
-export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCalendar, onAddTransaction, onOpenYear, initialMonth }) {
+export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCalendar, onAddTransaction, onOpenYear, onOpenTransactions, initialMonth }) {
   const thisMonth = todayKey(now).slice(0, 7)
   const [month, setMonth] = useState(initialMonth ?? thisMonth)
-  const [span, setSpan] = useState('month') // 'month', 'year' or 'transactions'
-  const [txFilters, setTxFilters] = useState(NO_FILTERS)
-  const showCategory = (name) => {
-    setTxFilters({ ...NO_FILTERS, category: name })
-    setSpan('transactions')
-    window.scrollTo?.(0, 0)
-  }
+  const [span, setSpan] = useState('month') // 'month' or 'year'
+  const showCategory = (name) => onOpenTransactions(month, name) // Step 224: one list, on the Transactions page
   const [editing, setEditing] = useState(false)
   const [planMode, setPlanMode] = useState(false) // computer: "Edit plan" shows the category tables with planned amounts
   const [message, setMessage] = useState(null)
@@ -658,8 +651,6 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCal
             window.scrollTo?.(0, 0)
           }}
         />
-      ) : span === 'transactions' ? (
-        <TransactionsList budget={budget} month={month} filters={txFilters} onFilters={setTxFilters} narrow={narrow} />
       ) : !narrow && !planMode ? (
         <BudgetDesk
           budget={budget}
@@ -668,10 +659,7 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCal
           today={today}
           onSetPlanned={(id, value) => actions.setPlanned(month, id, value)}
           onShowCategory={showCategory}
-          onShowTransactions={() => {
-            setTxFilters(NO_FILTERS)
-            setSpan('transactions')
-          }}
+          onShowTransactions={() => showCategory('')}
         />
       ) : narrow ? (
         // Step 206 (design A): what's left on top, then the categories that need a look, then the rest.

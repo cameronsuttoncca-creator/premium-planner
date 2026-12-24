@@ -1422,6 +1422,8 @@ export function TransactionsView({
   alertActions = null,
   onlyShow = null, // { id, ids, title }: just these charges, from an alert
   onShowAll = null,
+  fromBudget = null, // Step 224: { month, category }: opened from Budget, which goes back there
+  onBackToBudget = null,
   openId = null, // Step 209: a transaction picked in Search: its month shows, with its details open
   moreAccounts = [],
   trips = [],
@@ -1429,7 +1431,7 @@ export function TransactionsView({
   const narrow = useNarrowScreen();
   const [found] = useState(() => (openId ? (budget.transactions.find((t) => t.id === openId) ?? null) : null));
   const [span, setSpan] = useState(onlyShow ? "all" : "month");
-  const [month, setMonth] = useState(monthOf(found?.date ?? today));
+  const [month, setMonth] = useState(fromBudget?.month ?? monthOf(found?.date ?? today));
   const only = onlyShow ? new Set(onlyShow.ids) : null;
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState(startAdding ? "new" : found); // null, 'new' or a transaction
@@ -1446,8 +1448,9 @@ export function TransactionsView({
     showFound.current = false;
     document.querySelector("[data-found]")?.scrollIntoView({ block: "center" });
   }, [formOpen]);
-  // Step 108.4: Category, Account and Type filters, as on the Budget page's Transactions tab (computer).
-  const [pick, setPick] = useState({ category: "", account: "", type: "" });
+  // Step 108.4: Category, Account and Type filters. A phone has no menus for them, only the category Budget opened.
+  const [pick, setPick] = useState({ category: fromBudget?.category ?? "", account: "", type: "" });
+  const same = (a, b) => (a ?? "").toLowerCase() === b.toLowerCase();
 
   const closeForm = () => (setEditing(null), setDraft(null));
   const sortDesk = sorting && !narrow;
@@ -1461,20 +1464,23 @@ export function TransactionsView({
   const sorted = (values) =>
     [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const choices = {
-    category: sorted(inSpan.map((t) => t.category)),
+    // One picked on Budget may not be used in the month shown: still listed, so it can be cleared.
+    category: sorted([
+      ...inSpan.map((t) => t.category).filter((c) => !same(c, pick.category)),
+      pick.category,
+    ]),
     account: sorted(inSpan.map((t) => t.account)),
   };
-  const picked = !narrow && (pick.category || pick.account || pick.type);
+  const picked = pick.category || pick.account || pick.type;
   const list = inSpan.filter(
     (t) =>
       (!q ||
         [t.description, t.category, t.account, t.notes].some((v) =>
           (v ?? "").toLowerCase().includes(q),
         )) &&
-      (narrow ||
-        ((!pick.category || t.category === pick.category) &&
-          (!pick.account || t.account === pick.account) &&
-          (!pick.type || t.type === pick.type))),
+      (!pick.category || same(t.category, pick.category)) &&
+      (!pick.account || t.account === pick.account) &&
+      (!pick.type || t.type === pick.type),
   );
   const days = byDay(list);
   let shown = 0;
@@ -1619,6 +1625,29 @@ export function TransactionsView({
         </p>
       )}
 
+      {!sortDesk && (fromBudget || (narrow && picked)) && (
+        <div className="tx-from" data-testid="tx-from">
+          {fromBudget && (
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => onBackToBudget(span === "month" ? month : fromBudget.month)}
+            >
+              ‹ Back to Budget
+            </button>
+          )}
+          {narrow && picked && (
+            <button
+              type="button"
+              className="tx-from-pick"
+              aria-label="Show every category"
+              onClick={() => setPick({ category: "", account: "", type: "" })}
+            >
+              {[pick.category, pick.account, TYPE_LABELS[pick.type]].filter(Boolean).join(" · ")} ×
+            </button>
+          )}
+        </div>
+      )}
       {onlyShow && !sortDesk && (
         <p className="tx-added tx-only" role="status" data-testid="tx-only">
           <span>

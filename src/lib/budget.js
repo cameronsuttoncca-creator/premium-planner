@@ -380,63 +380,8 @@ export function budgetAlerts(summary) {
   return rows.filter((r) => r.status in rank).sort((a, b) => rank[a.status] - rank[b.status] || b.spent - a.spent)
 }
 
-// ---------- The Transactions list (Step 45) ----------
-
-/** The Transactions tab's filters with nothing chosen. */
-export const NO_FILTERS = { query: '', category: '', account: '', type: '' }
-
+/** What each kind of transaction is called. */
 export const TYPE_LABELS = { income: 'Income', expense: 'Expense', bill: 'Bill', transfer: 'Transfer' }
-
-/** A month's transactions, newest first (same-day ones keep the spreadsheet's order). */
-export function monthTransactions(budget, month) {
-  return budget.transactions
-    .map((t, i) => ({ ...t, key: `${t.date}:${i}` }))
-    .filter((t) => monthOf(t.date) === month)
-    .sort((a, b) => (a.date === b.date ? 0 : a.date < b.date ? 1 : -1))
-}
-
-/** The categories and accounts used in a list, A to Z, for the filter menus. */
-export function transactionChoices(list) {
-  const uniq = (key) => {
-    const seen = new Map()
-    for (const t of list) if (t[key] && !seen.has(t[key].toLowerCase())) seen.set(t[key].toLowerCase(), t[key])
-    return [...seen.values()].sort((a, b) => a.localeCompare(b))
-  }
-  return { categories: uniq('category'), accounts: uniq('account') }
-}
-
-/**
- * Narrow a list. filters: { query, category, account, type }; empty ones are ignored.
- * Category and account match whole names (capitals ignored); the search looks in the
- * description, category, account and notes.
- */
-export function filterTransactions(list, { query = '', category = '', account = '', type = '' } = {}) {
-  const q = query.trim().toLowerCase()
-  const same = (a, b) => a.toLowerCase() === b.toLowerCase()
-  return list.filter(
-    (t) =>
-      (!category || same(t.category, category)) &&
-      (!account || same(t.account ?? '', account)) &&
-      (!type || t.type === type) &&
-      (!q || [t.description, t.category, t.account, t.notes].some((v) => (v ?? '').toLowerCase().includes(q))),
-  )
-}
-
-/**
- * { count, moneyIn, moneyOut } (money out as a positive number). Step 194: moves between your own
- * accounts are neither, and a refund takes money out down, as everywhere else.
- */
-export function transactionTotals(list) {
-  let inCents = 0
-  let outCents = 0
-  for (const t of list) {
-    const c = Math.round(t.amount * 100)
-    if (t.type === 'transfer') continue
-    if (t.type === 'income' || (c > 0 && !isSpending(t))) inCents += c
-    else outCents -= c
-  }
-  return { count: list.length, moneyIn: inCents / 100, moneyOut: outCents / 100 }
-}
 
 // ---------- Importing the Transactions tab (CSV) ----------
 
