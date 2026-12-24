@@ -7,7 +7,7 @@ const T = '2026-12-24' // a Thursday
 const books = (...items) => normalizeBooks({ items: items.map((b, i) => ({ id: `b${i}`, ...b })) })
 const health = (...entries) => ({ entries: entries.map(normalizeEntry) })
 
-describe('Home: the reading line (Step 212)', () => {
+describe('Home: the reading line (Step 213)', () => {
   it('shows the book you are furthest into', () => {
     expect(readingLine(books({ title: 'A', status: 'reading', progress: 10 }, { title: 'B', status: 'reading', progress: 62 }, { title: 'C', status: 'want' }))).toEqual({ title: 'B', value: '62%' })
     expect(readingLine(books({ title: 'A', status: 'reading' }))).toEqual({ title: 'A', value: null })
@@ -19,7 +19,7 @@ describe('Home: the reading line (Step 212)', () => {
   })
 })
 
-describe('Home: the health line (Step 212)', () => {
+describe('Home: the health line (Step 213)', () => {
   it('shows two things from the latest entry, and never your weight', () => {
     const h = health({ date: '2026-12-23', energy: 4 }, { date: T, bedtime: '23:00', wake: '06:15', energy: 7, weight: 170, pushups: 30 })
     expect(healthLine(h, T)).toEqual({ day: 'today', value: '7h 15m sleep · Energy 7' })

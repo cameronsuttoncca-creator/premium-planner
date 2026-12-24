@@ -153,6 +153,7 @@ export function normalizeBudget(raw) {
       if (ids.has(id) && clean != null) plans[month][id] = clean
     }
   }
+  const chargesOk = normalizeChargesOk(raw.chargesOk)
   const sheetDeleted = [...new Set((Array.isArray(raw.sheetDeleted) ? raw.sheetDeleted : []).filter((x) => typeof x === 'string' && x))].slice(-2000)
   return {
     categories: Array.isArray(raw.categories) ? categories : defaultBudgetCategories(),
@@ -160,6 +161,8 @@ export function normalizeBudget(raw) {
     transactions: (Array.isArray(raw.transactions) ? raw.transactions : []).map(normalizeTransaction).filter(Boolean),
     // Step 207: spreadsheet rows you deleted in the app, so the next read doesn't bring them back.
     ...(sheetDeleted.length ? { sheetDeleted } : {}),
+    // Step 212: charge alerts you've dealt with (lib/chargeAlerts.js).
+    ...(chargesOk.length ? { chargesOk } : {}),
     importedAt: typeof raw.importedAt === 'string' ? raw.importedAt : null,
     bankMaps: normalizeBankMaps(raw.bankMaps),
     // Step 127: store rules ("Kroger → Groceries, Card A"), see lib/storeRules.js.
@@ -192,6 +195,11 @@ export function normalizeBudget(raw) {
 }
 
 // ---------- Plans ----------
+
+/** The charge alerts you've dealt with (Step 212): the last 500 ids. */
+export function normalizeChargesOk(raw) {
+  return [...new Set((Array.isArray(raw) ? raw : []).filter((x) => typeof x === 'string' && x && x.length < 300))].slice(-500)
+}
 
 /** The plan used for a month: its own, or a copy of the closest earlier month's. */
 export function planFor(budget, month) {

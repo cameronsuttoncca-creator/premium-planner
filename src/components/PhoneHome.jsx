@@ -1,5 +1,5 @@
 // Step 206: the phone's Home (design A): what's left to spend, today's tasks and what's coming up, then
-// (Step 212) a small line each for reading and health. The greeting is in the header (TabBar.jsx); everything else is one tap away.
+// (Step 213) a small line each for reading and health. The greeting is in the header (TabBar.jsx); everything else is one tap away.
 
 import { daysBetween } from '../lib/dates'
 import { formatTime } from '../lib/time'
@@ -8,6 +8,7 @@ import { phoneHomeRows } from '../lib/lifeDash'
 import { leftNote, overviewBand } from '../lib/wealthOverview'
 import { formatMoney } from '../lib/money'
 import { useCategories } from '../hooks/useCategories'
+import { ChargeAlerts } from './ChargeAlerts'
 import { PhoneCard, PhoneRow, TaskLine } from './MoneyPhone'
 
 const whole = (n) => formatMoney(Math.abs(n), { whole: true })
@@ -36,7 +37,7 @@ export function LeftCard({ band, onOpen }) {
   )
 }
 
-export function PhoneHome({ tasks: t, dp, tp, reading, healthy, budget, bills, paychecks, balancesDue, cardDue, reviewReady, name, today, onNavigate, onToggle, onEdit, onGoToSettings }) {
+export function PhoneHome({ tasks: t, dp, tp, reading, healthy, budget, bills, paychecks, balancesDue, cardDue, reviewReady, name, today, onNavigate, onToggle, onEdit, onGoToSettings, alerts = [], alertActions }) {
   const categories = useCategories()
   const coming = phoneHomeRows({ bills, paychecks, dp, tp, balancesDue, cardDue, reviewReady }, today)
   const line = (task) => {
@@ -55,6 +56,7 @@ export function PhoneHome({ tasks: t, dp, tp, reading, healthy, budget, bills, p
       )}
 
       <LeftCard band={overviewBand(budget, today)} onOpen={() => onNavigate('budget')} />
+      <ChargeAlerts alerts={alerts} actions={alertActions} onSeeAll={() => onNavigate('transactions')} />
 
       <PhoneCard title={t.left ? `Today · ${t.left} left` : 'Today'} link="See all" linkLabel="All tasks" onLink={() => onNavigate('today')} testId="phone-home-today">
         {t.next.length === 0 ? (

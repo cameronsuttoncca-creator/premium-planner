@@ -35,6 +35,7 @@ import {
   placesUsed,
 } from "../lib/usualPlaces";
 import { useNarrowScreen } from "../hooks/useNarrowScreen";
+import { ChargeAlerts } from "./ChargeAlerts";
 import { Modal } from "./Modal";
 import { SkippedRows } from "./SkippedRows";
 import { tripOf } from "../lib/tripSpending";
@@ -1417,14 +1418,19 @@ export function TransactionsView({
   today,
   actions,
   startAdding = false,
+  alerts = [], // Step 212: charges worth a look, and what their buttons do
+  alertActions = null,
+  onlyShow = null, // { id, ids, title }: just these charges, from an alert
+  onShowAll = null,
   openId = null, // Step 209: a transaction picked in Search: its month shows, with its details open
   moreAccounts = [],
   trips = [],
 }) {
   const narrow = useNarrowScreen();
   const [found] = useState(() => (openId ? (budget.transactions.find((t) => t.id === openId) ?? null) : null));
-  const [span, setSpan] = useState("month");
+  const [span, setSpan] = useState(onlyShow ? "all" : "month");
   const [month, setMonth] = useState(monthOf(found?.date ?? today));
+  const only = onlyShow ? new Set(onlyShow.ids) : null;
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState(startAdding ? "new" : found); // null, 'new' or a transaction
   const [draft, setDraft] = useState(null); // what the quick-add row hands to the full form
@@ -1448,7 +1454,9 @@ export function TransactionsView({
 
   const q = query.trim().toLowerCase();
   const inSpan = budget.transactions.filter(
-    (t) => span === "all" || monthOf(t.date) === month,
+    (t) =>
+      (!only || only.has(t.id)) &&
+      (span === "all" || monthOf(t.date) === month),
   );
   const sorted = (values) =>
     [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b));
@@ -1609,6 +1617,26 @@ export function TransactionsView({
         <p className="tx-added" role="status">
           {added}
         </p>
+      )}
+
+      {onlyShow && !sortDesk && (
+        <p className="tx-added tx-only" role="status" data-testid="tx-only">
+          <span>
+            Showing the charges for <b>{onlyShow.title}</b>
+          </span>
+          <button type="button" className="text-button" onClick={onShowAll}>
+            Show everything
+          </button>
+        </p>
+      )}
+      {narrow && (
+        <ChargeAlerts
+          alerts={
+            onlyShow ? alerts.filter((a) => a.id === onlyShow.id) : alerts
+          }
+          actions={alertActions}
+          openId={onlyShow?.id}
+        />
       )}
 
       {sortDesk ? (
@@ -1854,6 +1882,11 @@ export function TransactionsView({
                 ))}
               </section>
               <aside className="txl-side">
+                <ChargeAlerts
+                  alerts={alerts}
+                  actions={alertActions}
+                  openId={onlyShow?.id}
+                />
                 <section className="txl-panel" data-testid="tx-figures">
                   <h2>{span === "month" ? "This month" : "All time"}</h2>
                   <dl>

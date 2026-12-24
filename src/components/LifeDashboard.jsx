@@ -30,6 +30,8 @@ export function LifeDashboard({
   onAdd,
   onOpenDay,
   onGoToSettings,
+  alerts = [],
+  alertActions,
 }) {
   const today = todayKey(now)
   const narrow = useNarrowScreen()
@@ -41,7 +43,7 @@ export function LifeDashboard({
   if (narrow) {
     return (
       <PhoneHome
-        {...{ dp, tp, reading, healthy, budget, bills, paychecks, name, today, onNavigate, onToggle, onEdit, onGoToSettings, balancesDue, cardDue, reviewReady }}
+        {...{ dp, tp, reading, healthy, budget, bills, paychecks, name, today, onNavigate, onToggle, onEdit, onGoToSettings, balancesDue, cardDue, reviewReady, alerts, alertActions }}
         tasks={f.tasks}
       />
     )
@@ -51,7 +53,7 @@ export function LifeDashboard({
   return (
     <HomeRooms
       {...{ f, dp, tp, reading, healthy, budget, paychecks, tasks, bills, dates, travel, name, now }}
-      {...{ onNavigate, onToggle, onEdit, onAdd, onOpenDay, onGoToSettings }}
+      {...{ onNavigate, onToggle, onEdit, onAdd, onOpenDay, onGoToSettings, alerts }}
     />
   )
 }
