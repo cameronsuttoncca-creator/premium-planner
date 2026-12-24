@@ -21,16 +21,21 @@ export function todayKey(now = new Date()) {
   return toDateKey(now)
 }
 
+// Counting days is done in UTC (Step 221): the answer is the same, and it skips the time zone look-up a
+// browser makes for every local date. Lists with years of history do this many thousands of times.
+function dayTime(key, plus = 0) {
+  const [y, m, d] = key.split('-').map(Number)
+  return Date.UTC(y, m - 1, d + plus)
+}
+
 export function addDays(key, days) {
-  const d = fromDateKey(key)
-  d.setDate(d.getDate() + days)
-  return toDateKey(d)
+  const d = new Date(dayTime(key, days))
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`
 }
 
 /** Whole days from `fromKey` to `toKey` (negative if toKey is earlier). */
 export function daysBetween(fromKey, toKey) {
-  const ms = fromDateKey(toKey) - fromDateKey(fromKey)
-  return Math.round(ms / 86400000)
+  return Math.round((dayTime(toKey) - dayTime(fromKey)) / 86400000)
 }
 
 export function isValidDateKey(key) {
@@ -80,11 +85,14 @@ function shortDate(key, today) {
   })
 }
 
+const monthDay = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }) // made once: making one is slow
+
 /** How long ago a time was: "just now", "5 min ago", "3 h ago", or a date like "Dec 2". */
 export function timeAgo(iso, now) {
   const mins = Math.floor((now - new Date(iso)) / 60000)
   if (mins < 1) return 'just now'
   if (mins < 60) return `${mins} min ago`
   if (mins < 24 * 60) return `${Math.floor(mins / 60)} h ago`
-  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? 'Invalid Date' : monthDay.format(d)
 }

@@ -42,11 +42,11 @@ import { tripOf } from "../lib/tripSpending";
 import { budgetEffect } from "../lib/moneyViews";
 import { ArrowIcon } from "./Icons";
 
-const monthLabel = (month) =>
-  fromDateKey(`${month}-01`).toLocaleDateString(undefined, {
+const monthNames = new Intl.DateTimeFormat(undefined, {
     month: "long",
     year: "numeric",
-  });
+  }); // made once (Step 221): the month list asks for years of them
+const monthLabel = (month) => monthNames.format(fromDateKey(`${month}-01`));
 const dayLabel = (key) =>
   fromDateKey(key).toLocaleDateString(undefined, {
     weekday: "short",
