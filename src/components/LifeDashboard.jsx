@@ -18,7 +18,6 @@ export function LifeDashboard({
   books = null,
   health = null,
   balancesDue = null,
-  cardDue = null,
   reviewReady = null,
   budget = null,
   paychecks = null,
@@ -43,7 +42,7 @@ export function LifeDashboard({
   if (narrow) {
     return (
       <PhoneHome
-        {...{ dp, tp, reading, healthy, budget, bills, paychecks, name, today, onNavigate, onToggle, onEdit, onGoToSettings, balancesDue, cardDue, reviewReady, alerts, alertActions }}
+        {...{ dp, tp, reading, healthy, budget, bills, paychecks, name, today, onNavigate, onToggle, onEdit, onGoToSettings, balancesDue, reviewReady, alerts, alertActions }}
         tasks={f.tasks}
       />
     )

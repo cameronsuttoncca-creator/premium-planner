@@ -385,23 +385,14 @@ export function usePlannerData() {
   )
 
   // ---------- Recipes (Step 91) ----------
-  // Step 100: "Which card?" rates and this quarter's 5% categories (saved in the app only).
+  // Step 100: "Which card?" rates (saved in the app only).
   const updateCardRewards = useCallback((fn) => setData((d) => ({ ...d, cardRewards: fn(d.cardRewards ?? cardRules.normalizeCardRewards(null)) })), [])
   const setCardRates = useCallback(
     (name, rates, checkedAt) => updateCardRewards((c) => ({ ...cardRules.setCardRates(c, name, rates), checkedAt: checkedAt ?? c.checkedAt })),
     [updateCardRewards],
   )
-  const setRotatingCategories = useCallback(
-    (name, quarter, categories) => updateCardRewards((c) => cardRules.setRotating(c, name, quarter, categories)),
-    [updateCardRewards],
-  )
-  const setCardActivated = useCallback(
-    (name, quarter, on) => updateCardRewards((c) => cardRules.setActivated(c, name, quarter, on)),
-    [updateCardRewards],
-  )
   const setCardMatching = useCallback((category, id) => updateCardRewards((c) => cardRules.setMatching(c, category, id)), [updateCardRewards])
   const markRatesChecked = useCallback((day) => updateCardRewards((c) => ({ ...c, checkedAt: day })), [updateCardRewards])
-  const setShowRotating = useCallback((on) => updateCardRewards((c) => ({ ...c, showRotating: !!on })), [updateCardRewards])
   const updateRecipes = useCallback((fn) => setData((d) => ({ ...d, recipes: fn(d.recipes ?? recipeRules.normalizeRecipes(null)) })), [])
   const addRecipe = useCallback(
     (fields) => {
@@ -897,10 +888,7 @@ export function usePlannerData() {
     updateMoments,
     addRecipe,
     setCardRates,
-    setRotatingCategories,
-    setCardActivated,
     markRatesChecked,
-    setShowRotating,
     setCardMatching,
     editRecipe,
     deleteRecipe,

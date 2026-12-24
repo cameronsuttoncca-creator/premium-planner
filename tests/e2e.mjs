@@ -1851,7 +1851,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByTestId('habits-headline').waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 43)
+  assert.equal((await stored()).version, 44)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -5410,7 +5410,7 @@ await step('Card Guide (Steps 100, 165): a cheat sheet of the best card per purc
   assert.equal(await page.getByTestId('cg-headline').textContent(), 'Use the Rewards Card this month')
   assert.match(await page.getByTestId('which-month').textContent(), /Rewards Card.*Use it at least once in .+ to keep it active/)
   assert.match(await page.getByTestId('cg-strip').textContent(), /Card of the monthRewards Carduse once in .*Rewards balances.*Cards2in your wallet/)
-  assert.equal(await page.getByTestId('which-quarter').count(), 0, 'no rotating 5% card, so no quarter card')
+  assert.equal(await page.getByTestId('which-quarter').count(), 0, 'the 5% categories are gone (Step 222)')
   assert.match(await page.getByTestId('which-cards').textContent(), /Plain Card.*Not a card the app knows/)
   assert.match(await page.getByTestId('which-checked').textContent(), /pre-filled/)
   // Change one rate: Plain Card earns 4% on groceries, so it becomes the best grocery card.
@@ -6002,68 +6002,6 @@ await step('Accounts (Step 103): on App, add and change an account, check in eve
     await page.keyboard.press('Escape')
     await openSettings('Money')
     await page.getByTestId('money-source').getByText('Spreadsheet', { exact: true }).click()
-  }
-})
-
-await step('Which card? (Step 122): a 5% card keeps a calendar of quarters, switches by itself and reminds you to activate', async () => {
-  const original = await page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).budget.overview.cards)
-  await page.evaluate(() => {
-    const d = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
-    d.budget.overview.cards = [...d.budget.overview.cards, { card: 'Discover it' }]
-    localStorage.setItem('premium-planner:data', JSON.stringify(d))
-  })
-  await page.reload()
-  try {
-    await nav('Card Guide')
-    const q = page.getByTestId('which-quarter')
-    // Step 137: the 5% parts stay hidden until you turn them on in Check your rates.
-    await page.getByTestId('which-sheet').waitFor()
-    assert.equal(await q.count(), 0)
-    await page.getByRole('button', { name: 'Edit rates for Discover it' }).click()
-    await page.getByTestId('which-show-rotating').getByRole('checkbox').check()
-    await page.keyboard.press('Escape')
-    assert.equal((await page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')))).cardRewards.showRotating, true)
-    await q.getByText('Categories not set for this quarter').waitFor()
-    await q.getByRole('button', { name: 'Set' }).click()
-    let picker = page.getByTestId('which-rotating')
-    assert.equal(await picker.getByRole('tab').count(), 4, 'this quarter and the next three')
-    await picker.getByRole('button', { name: /Gas/ }).click()
-    await picker.getByRole('button', { name: /^Save / }).click()
-    await picker.waitFor({ state: 'detached' })
-    await q.getByRole('button', { name: 'Change' }).click()
-    picker = page.getByTestId('which-rotating')
-    await picker.getByRole('tab').nth(1).click()
-    await picker.getByRole('button', { name: /Groceries/ }).click()
-    await picker.getByRole('button', { name: /^Save / }).click()
-    await picker.waitFor({ state: 'detached' })
-    // Step 194: it isn't the best card for gas until you've activated the 5%.
-    assert.match(await page.getByTestId('which-row').filter({ hasText: 'Gas' }).textContent(), /Discover it pays 5% once activated/)
-    await q.getByRole('checkbox').check()
-    await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="which-row"]')].some((r) => /Gas.*Discover it.*5%/.test(r.textContent) && !/once activated/.test(r.textContent)))
-    // Step 128 (WC1): next best and the 5% limit on the row, the limit on the quarter card, and what was earned.
-    assert.match(await page.getByTestId('which-row').filter({ hasText: 'Gas' }).textContent(), /Next best: .*of \$1,500 used this quarter/)
-    assert.match(await q.getByTestId('which-quarter-use').textContent(), /\$[\d,]+ of \$1,500 used this quarter.*days left/)
-    assert.equal(await page.getByTestId('which-earned').count(), 0, 'Rewards earned this year is gone (item 2)')
-    assert.match(await page.getByTestId('which-next').textContent(), /Groceries/)
-    const saved = async () => (await page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')))).cardRewards.cards['discover it']
-    assert.equal(Object.keys((await saved()).byQuarter).length, 2)
-    // The phone's Home reminds you to activate it, until you tick Activated.
-    await q.getByRole('checkbox').uncheck()
-    await page.setViewportSize({ width: 390, height: 844 })
-    await page.locator('.tab-bar').getByRole('button', { name: 'Home' }).click()
-    await page.getByTestId('life-coming').filter({ hasText: 'Activate Discover it 5%' }).click()
-    await deskAgain()
-    await q.getByRole('checkbox').check()
-    assert.equal((await saved()).activated.length, 1)
-    await page.screenshot({ path: `${OUT}/122-which-quarter.png`, fullPage: true })
-  } finally {
-    await page.evaluate((cards) => {
-      const d = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
-      d.budget.overview.cards = cards
-      if (d.cardRewards) d.cardRewards.showRotating = false
-      localStorage.setItem('premium-planner:data', JSON.stringify(d))
-    }, original)
-    await page.reload()
   }
 })
 
@@ -7643,7 +7581,7 @@ await step('Reminders (Step 208): turned on in Settings, the locked list goes to
     PushManager.prototype.subscribe = async ({ applicationServerKey }) => (sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/test', options: { applicationServerKey }, getKey: (k) => keys[k], unsubscribe: async () => ((sub = null), true) })
     if (localStorage.getItem('premium-planner:google')) return
     localStorage.setItem('premium-planner:google', JSON.stringify({ token: 'a', expiresAt: Date.now() + 3_600_000, scopes: ['x'], pass }))
-    localStorage.setItem('premium-planner:data', JSON.stringify({ version: 35, settings: { name: 'Test' }, tasks: [{ id: 'a', title: 'Dentist visit', dueDate: day, time: '10:00', duration: 45, createdAt: '2026-12-01T12:00:00' }] }))
+    localStorage.setItem('premium-planner:data', JSON.stringify({ version: 35, settings: { name: 'Test', moneySource: 'app' }, tasks: [{ id: 'a', title: 'Dentist visit', dueDate: day, time: '10:00', duration: 45, createdAt: '2026-12-01T12:00:00' }] }))
   }, { mine: [...mine], secret: [...secret], pass, day: plus(1) })
   const list = () => JSON.parse(kept.get('list') ?? 'null')
   const until = async (what, why) => {
@@ -7693,6 +7631,13 @@ await step('Reminders (Step 208): turned on in Settings, the locked list goes to
     await until(() => kept.get('list') !== before, 'the new choices go out')
     assert.equal(list().some((i) => i.at === at), false)
     // A tapped reminder opens Today.
+    // Step 222: balances are part of the morning summary; one that is only about them opens Accounts.
+    assert.equal(await row.getByRole('switch', { name: 'Balances' }).isChecked(), true)
+    await row.scrollIntoViewIfNeeded()
+    await p.screenshot({ path: `${OUT}/222-balances.png` })
+    await p.goto(`${URL}?open=balances`)
+    await p.locator('.page-chips').getByRole('button', { name: 'Net worth', exact: true, pressed: true }).or(p.locator('.page-chips [aria-current]').filter({ hasText: 'Net worth' })).first().waitFor()
+    assert.equal(p.url(), URL)
     await p.goto(`${URL}?open=today`)
     await p.getByTestId('today-phone-summary').waitFor()
     assert.equal(p.url(), URL)
@@ -8713,7 +8658,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 43)
+  assert.equal((await stored()).version, 44)
 
   await goTo('Recipes')
   assert.equal(await page.getByTestId('recipes-headline').textContent(), '2 recipes · 2 meals planned this week')
@@ -9000,7 +8945,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   await rf.waitFor({ state: 'detached' })
   await page.getByTestId('yr-refl-read').getByText('Test goal: read more').waitFor()
   const saved = await stored()
-  assert.equal(saved.version, 43)
+  assert.equal(saved.version, 44)
   assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
   // Reopening shows what was saved.
   await page.getByTestId('yr-edit-reflection').click()
@@ -9077,7 +9022,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await dlg.getByRole('button', { name: 'Add moment' }).click()
   await dlg.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 43)
+  assert.equal(saved.version, 44)
   const m = saved.moments.find((x) => x.title === 'Test moment: started a new job')
   assert.ok(m)
   assert.equal(m.date, '2024-03-08')

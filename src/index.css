@@ -22886,57 +22886,6 @@ summary:active {
   color: var(--success);
   font-variant-numeric: tabular-nums;
 }
-.which-quarter {
-  background: var(--band);
-  color: #fff;
-  border-radius: 16px;
-  padding: 14px 16px;
-}
-.which-quarter-eyebrow {
-  margin: 0 0 6px;
-  font-size: max(0.72rem, var(--min-text));
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--gold);
-  font-weight: 700;
-}
-.which-quarter-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
-}
-.which-quarter-row:first-of-type {
-  border-top: 0;
-}
-.which-quarter-card {
-  margin: 0;
-  font-weight: 600;
-}
-.which-quarter-cats {
-  margin: 2px 0 0;
-  font-size: max(0.82rem, var(--min-text));
-  color: rgba(255, 255, 255, 0.75);
-}
-.which-gold {
-  background: var(--gold);
-  color: #14213d;
-  border: 0;
-  border-radius: 999px;
-  padding: 6px 14px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.which-link-light {
-  background: none;
-  border: 0;
-  color: var(--gold);
-  font-weight: 600;
-  cursor: pointer;
-  padding: 6px 4px;
-}
 .which-month {
   background: color-mix(in srgb, var(--gold) 14%, var(--surface));
   border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--border));
@@ -25189,54 +25138,6 @@ button.rp-check-foot {
   font-size: max(12px, var(--min-text));
 }
 
-/* Step 122: the 5% calendar, Activated switch and reminders. */
-.which-quarter-next {
-  margin: 2px 0 0;
-  font-size: max(0.76rem, var(--min-text));
-  color: rgba(255, 255, 255, 0.6);
-}
-.which-activated {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 6px;
-  font-size: max(0.8rem, var(--min-text));
-  color: rgba(255, 255, 255, 0.85);
-  cursor: pointer;
-}
-.which-activated input {
-  accent-color: var(--gold);
-}
-.which-reminder {
-  margin: 8px 0 0;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: rgba(212, 175, 55, 0.16);
-  color: var(--gold);
-  font-size: max(0.8rem, var(--min-text));
-  font-weight: 600;
-}
-.which-quarter-tabs {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
-  margin-bottom: 12px;
-}
-.which-qtab {
-  border: 1px solid var(--border);
-  background: var(--surface, #fff);
-  color: var(--text);
-  border-radius: 10px;
-  padding: 8px 4px;
-  font-size: max(0.8rem, var(--min-text));
-  cursor: pointer;
-}
-.which-qtab.is-on {
-  background: var(--band);
-  color: #fff;
-  border-color: var(--band);
-}
-
 /* Step 123: the pop-up itself takes focus when it opens; no outline box around the whole window. */
 .modal:focus {
   outline: none;
@@ -25279,10 +25180,6 @@ button.rp-check-foot {
 .which-next-best .which-note { color: var(--gold-text, #8a6a24); }
 .which-meter { display: block; flex: 1; height: 6px; border-radius: 3px; background: rgba(176, 141, 87, .18); overflow: hidden; }
 .which-meter i { display: block; height: 100%; background: #c9a45c; border-radius: 3px; }
-.which-quarter-use { margin: 10px 0 6px; }
-.which-quarter-use p { display: flex; justify-content: space-between; gap: 10px; margin: 0 0 5px; font-size: max(12.5px, var(--min-text)); }
-.which-quarter-use p span:last-child { opacity: .75; }
-.which-quarter .which-meter { background: rgba(255, 255, 255, .16); }
 .which-earned { padding: 16px 18px; }
 .which-earned-head { display: flex; justify-content: space-between; align-items: baseline; }
 .which-earned-head b { font-size: 20px; }
@@ -26251,21 +26148,6 @@ button.rp-check-foot {
   flex: 1;
 }
 
-/* Step 137: the switch that shows or hides the 5% rotating categories. */
-.which-show-rotating {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 12px 0 4px;
-  font-size: max(13px, var(--min-text));
-  color: var(--text-muted);
-  line-height: 1.4;
-}
-.which-show-rotating input {
-  margin-top: 2px;
-  accent-color: var(--navy, #14213d);
-}
-
 /* Batch 1 (items 13, 16, 17): Year in review formula note, read-only reflection and its window, frozen years. */
 .yr-note {
   margin: 8px 0 0;
@@ -26491,7 +26373,6 @@ button.rp-check-foot {
 .cg-prow-rate { font-weight: 700; }
 .cg-rw-row { display: grid; grid-template-columns: 1fr 120px 110px; gap: 8px; align-items: center; margin-bottom: 8px; }
 .cg-rw-name { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cg-view .which-quarter { margin: 0; }
 
 /* Step 153: on a phone, search is a magnifying glass in the top bar (it used to be a tab). */
 @media (max-width: 760px) {
@@ -30229,7 +30110,7 @@ label.check:hover {
 }
 
 /* Gold and amber words dark enough to read on cream, and lighter gold on navy. */
-:root[data-look='wealth'] :is(.bd-eyebrow, .which-reminder) {
+:root[data-look='wealth'] :is(.bd-eyebrow) {
   color: var(--gold-text);
 }
 :root[data-look='wealth'] .of-hero .bl-eyebrow {

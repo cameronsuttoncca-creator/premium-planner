@@ -37,9 +37,9 @@ export function LeftCard({ band, onOpen }) {
   )
 }
 
-export function PhoneHome({ tasks: t, dp, tp, reading, healthy, budget, bills, paychecks, balancesDue, cardDue, reviewReady, name, today, onNavigate, onToggle, onEdit, onGoToSettings, alerts = [], alertActions }) {
+export function PhoneHome({ tasks: t, dp, tp, reading, healthy, budget, bills, paychecks, balancesDue, reviewReady, name, today, onNavigate, onToggle, onEdit, onGoToSettings, alerts = [], alertActions }) {
   const categories = useCategories()
-  const coming = phoneHomeRows({ bills, paychecks, dp, tp, balancesDue, cardDue, reviewReady }, today)
+  const coming = phoneHomeRows({ bills, paychecks, dp, tp, balancesDue, reviewReady }, today)
   const line = (task) => {
     const steps = subtaskProgress(task)
     return [categories.get(task.category)?.label, task.time && formatTime(task.time), steps && `${steps.done} of ${steps.total} steps`].filter(Boolean).join(' · ')

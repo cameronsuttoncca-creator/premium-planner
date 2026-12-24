@@ -189,13 +189,12 @@ const dayText = (key, today) => {
  * then late bills, bills and the payday in the next week, the next important date and the next trip.
  * Each row says which page it opens. Past dates still open come back as `passed`.
  */
-export function phoneHomeRows({ bills = [], paychecks = null, dp, tp, balancesDue = null, cardDue = null, reviewReady = null }, today) {
+export function phoneHomeRows({ bills = [], paychecks = null, dp, tp, balancesDue = null, reviewReady = null }, today) {
   const rows = []
   // Step 134: from Dec 15 to Jan 15, the year in review is ready.
   if (reviewReady) rows.push({ id: 'year-review', label: `Your ${reviewReady.year} in review is ready`, sub: reviewReady.line, view: 'review' })
   // Step 103: when money is kept in the app and balances are over 30 days old.
   if (balancesDue) rows.push({ id: 'balances', label: 'Check in your balances', sub: balancesDue.age == null ? 'Not done yet' : `${balancesDue.age} days old`, view: 'networth' })
-  if (cardDue) rows.push({ id: 'card-5', label: cardDue.label, sub: cardDue.value, view: 'whichcard' })
   for (const m of comingUp({ bills, paychecks, today }, 7, 3)) {
     const amount = m.amount ? formatMoney(Math.abs(m.amount)) : null
     rows.push({

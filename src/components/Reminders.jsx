@@ -11,7 +11,7 @@ function Switch({ on, label, onChange }) {
 }
 
 export function ReminderSetting({ reminders, onMessage }) {
-  const { able, canStay, on, prefs, problem, turnOn, turnOff, stopOthers, test, change } = reminders
+  const { able, canStay, on, prefs, problem, appMoney, turnOn, turnOff, stopOthers, test, change } = reminders
   const [busy, setBusy] = useState(false)
   const run = (work) => async () => {
     if (busy) return
@@ -77,6 +77,15 @@ export function ReminderSetting({ reminders, onMessage }) {
             {prefs.morning && <input type="time" value={prefs.morningAt} onChange={(e) => e.target.value && change({ morningAt: e.target.value })} aria-label="Morning summary time" />}
             <Switch on={prefs.morning} label="Morning summary" onChange={(morning) => change({ morning })} />
           </li>
+          {appMoney && prefs.morning && (
+            <li>
+              <span>
+                <b>Balances</b>
+                <small>In the morning summary when they’re over 30 days old, then weekly until you update them.</small>
+              </span>
+              <Switch on={prefs.balances} label="Balances" onChange={(balances) => change({ balances })} />
+            </li>
+          )}
           <li>
             <span>
               <b>Timed tasks</b>

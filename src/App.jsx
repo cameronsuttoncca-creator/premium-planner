@@ -7,7 +7,7 @@ import { billFromFound, chargeAlerts } from './lib/chargeAlerts'
 import { trashName } from './lib/trash'
 import { TrashRows } from './components/Trash'
 import { DoubledNotice } from './components/DoubledNotice'
-import { takeLaunch, takeOpenToday } from './lib/launch'
+import { REMINDER_PAGES, takeLaunch, takeOpen } from './lib/launch'
 import { useReminders } from './hooks/useReminders'
 import { useBackTrail } from './hooks/useBack'
 import { usePlannerData } from './hooks/usePlannerData'
@@ -37,7 +37,6 @@ import { PayBillPanel } from './components/PayBill'
 import { amountDue } from './lib/bills'
 import { accountChoices } from './lib/transactions'
 import { balancesAge, needsCheckIn } from './lib/accountsApp'
-import { quarterMonths, rotatingReminders } from './lib/cardRewards'
 import { appMoneyView } from './lib/moneyPlans'
 import { DriveBackupRows, MoneySourceGroup } from './components/MoneySource'
 import { PageSafety, PopupSafety } from './components/PageSafety'
@@ -406,13 +405,13 @@ export default function App() {
     if (kind) launch.current(kind)
   }, [])
   // Step 208: a tapped reminder opens Today, unless you're in the middle of a form.
-  const goToday = useRef(null)
+  const goTo = useRef(null)
   useEffect(() => {
-    goToday.current = () => !document.querySelector('[role="dialog"]') && selectView('today')
+    goTo.current = (page) => page && !document.querySelector('[role="dialog"]') && selectView(page)
   })
   useEffect(() => {
-    if (takeOpenToday()) goToday.current()
-    const onMessage = (e) => e.data === 'open-today' && goToday.current()
+    goTo.current(takeOpen())
+    const onMessage = (e) => goTo.current(REMINDER_PAGES[String(e.data).replace('open-', '')])
     navigator.serviceWorker?.addEventListener('message', onMessage)
     return () => navigator.serviceWorker?.removeEventListener('message', onMessage)
   }, [])
@@ -580,12 +579,6 @@ export default function App() {
               books={data.books}
               health={data.health}
               balancesDue={appMoney && needsCheckIn(data.budget, today) ? { age: balancesAge(data.budget, today) } : null}
-              cardDue={(() => {
-                // Step 122: a rotating 5% card to activate (or set up two weeks before a new quarter).
-                if (!data.cardRewards?.showRotating) return null
-                const r = rotatingReminders((moneyBudget?.overview?.cards ?? []).map((c) => c.card), data.cardRewards ?? { cards: {} }, today).find((x) => x.kind === 'activate' || x.soon)
-                return r ? { label: `${r.kind === 'enter' ? 'Set up' : 'Activate'} ${r.card} 5%`, value: quarterMonths(r.quarter) } : null
-              })()}
               reviewReady={(() => {
                 // Step 134: from Dec 15 to Jan 15, Home says the year in review is ready.
                 const y = reviewReadyYear(today)
@@ -797,10 +790,7 @@ export default function App() {
               now={now}
               actions={{
                 setRates: planner.setCardRates,
-                setRotating: planner.setRotatingCategories,
-                setActivated: planner.setCardActivated,
                 markChecked: planner.markRatesChecked,
-                setShowRotating: planner.setShowRotating,
                 setMatching: planner.setCardMatching,
                 setRotation: appMoney ? planner.moneyPlans.setRotation : null,
                 setCardRewards: appMoney ? planner.moneyPlans.setCardRewards : null,

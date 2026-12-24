@@ -6,6 +6,7 @@
 // This file works out the list; useReminders.js sends it.
 
 import { addDays, daysBetween, fromDateKey, todayKey } from './dates'
+import { CHECK_IN_DAYS, balancesAge, needsCheckIn } from './accountsApp'
 import { billsBetween } from './bills'
 import { datesNow } from './importantDates'
 import { getPlannerDays } from './planner'
@@ -25,12 +26,12 @@ const toBytes = (s) => Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_
 const newKey = () => toText(crypto.getRandomValues(new Uint8Array(32)))
 
 /** What reminders start out as when they're first turned on. */
-export const newReminders = (hide = false) => ({ key: newKey(), morning: true, morningAt: '07:30', tasks: true, hide })
+export const newReminders = (hide = false) => ({ key: newKey(), morning: true, morningAt: '07:30', tasks: true, balances: true, hide })
 
 /** Saved choices, cleaned; null when reminders were never turned on. */
 export function normalizeReminders(raw) {
   if (!raw || typeof raw !== 'object' || typeof raw.key !== 'string' || !/^[\w-]{43}$/.test(raw.key)) return null
-  return { key: raw.key, morning: raw.morning !== false, morningAt: isValidTime(raw.morningAt) ? raw.morningAt : '07:30', tasks: raw.tasks !== false, hide: raw.hide === true }
+  return { key: raw.key, morning: raw.morning !== false, morningAt: isValidTime(raw.morningAt) ? raw.morningAt : '07:30', tasks: raw.tasks !== false, balances: raw.balances !== false, hide: raw.hide === true }
 }
 
 // ---------- What to say, and when ----------
@@ -68,6 +69,18 @@ export function morningParts({ tasks = [], bills = [], dates = [] }, day, days, 
 }
 
 /**
+ * Balances that need updating (Step 222): the first morning they're over 30 days old, then weekly until
+ * they're updated. { age } on those mornings, else null. Only when accounts are kept in the app.
+ */
+export function balancesOn(data, day) {
+  if (data.settings?.moneySource !== 'app' || !needsCheckIn(data.budget, day)) return null
+  // No date to count from (never updated, or only the spreadsheet's own count of days): Mondays.
+  if (!data.budget.accounts.list.some((a) => !a.closed && a.updatedOn)) return fromDateKey(day).getDay() === 1 ? { age: null } : null
+  const age = balancesAge(data.budget, day)
+  return (age - CHECK_IN_DAYS - 1) % 7 === 0 ? { age } : null
+}
+
+/**
  * Everything to send from now on, soonest first: [{ at, keep, note: { title, body, tag } }].
  * `keep` is how many seconds it's still worth delivering (a phone that was off gets it later).
  */
@@ -79,10 +92,15 @@ export function planReminders(data, prefs, now = new Date()) {
   const list = []
   for (let day = today; day <= last; day = addDays(day, 1)) {
     if (prefs.morning) {
-      const [first, ...rest] = morningParts(data, day, days, today)
+      const parts = morningParts(data, day, days, today)
+      const old = prefs.balances ? balancesOn(data, day) : null
+      const alone = old && !parts.length // nothing else to say: tapping it opens your balances
+      if (old) parts.push('Balances need updating')
+      if (alone && old.age != null) parts.push(`Last done ${old.age} days ago`)
+      const [first, ...rest] = parts
       if (first) {
         const note = prefs.hide ? { title: 'Good morning', body: 'Your day is ready to look at.' } : { title: first, body: rest.join(' · ') }
-        list.push({ at: moment(day, prefs.morningAt), keep: 6 * 3600, note: { ...note, tag: `day-${day}` } })
+        list.push({ at: moment(day, prefs.morningAt), keep: 6 * 3600, note: { ...note, tag: `day-${day}`, ...(alone ? { open: 'balances' } : {}) } })
       }
     }
     if (!prefs.tasks) continue
@@ -104,10 +122,10 @@ export function planReminders(data, prefs, now = new Date()) {
 // ---------- Locking the words ----------
 
 /** Locks one notification with the planner's key. The phone's helper (service-worker.js) unlocks it. */
-export async function lockNote({ title, body, tag }, key) {
+export async function lockNote({ title, body, tag, open }, key) {
   const iv = crypto.getRandomValues(new Uint8Array(12))
   const k = await crypto.subtle.importKey('raw', toBytes(key), 'AES-GCM', false, ['encrypt'])
-  const said = new TextEncoder().encode(JSON.stringify({ title: title.slice(0, 200), body: body.slice(0, 500), tag }))
+  const said = new TextEncoder().encode(JSON.stringify({ title: title.slice(0, 200), body: body.slice(0, 500), tag, open }))
   const locked = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, said))
   return toText(new Uint8Array([...iv, ...locked]))
 }
