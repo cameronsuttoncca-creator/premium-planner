@@ -1077,6 +1077,7 @@ All features requested from the TASK & TO-DO spreadsheet (order in D14) are now 
 
 - Phone: a simpler Month tab on Reports.
 - An optional study section in a project, for the ASVAB (subjects, practice scores, study log), with a simple layout.
+- Home: a small line for reading and one for health, back on the page.
 - One calendar with an Everything / Money switch instead of two (suggested; not decided yet).
 
 *Long term:* a **self-sufficient app** that doesn't need the spreadsheets: everything entered and kept in the app, after a one-time import. (Bank auto-import services usually cost money and need an account, so they would need approval.)
