@@ -53,7 +53,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 //      instead of dropping fields it doesn't know. Raise it whenever a saved field is added (Step 207).
 // 37 = reminders while the app is closed: your choices and the key their words are locked with (settings.reminders, Step 208).
 // 38 = the look can follow the device or a schedule (settings.look, darkFrom, darkUntil, Step 209).
-export const SCHEMA_VERSION = 38
+// 39 = account balances follow transactions: each account keeps what its balance starts from (accounts.list[].start, was, Step 210).
+export const SCHEMA_VERSION = 39
 
 export function emptyData() {
   return {

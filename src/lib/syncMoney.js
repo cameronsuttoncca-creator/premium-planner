@@ -2,6 +2,7 @@
 // and habits aren't counted twice or lost when each device recorded its own half.
 
 import { liveNetWorth } from "./accountsApp";
+import { followTransactions } from "./accountBalances";
 import { addBillPayment, planBankImport } from "./bankImport";
 import { billTxId } from "./transactions";
 
@@ -153,7 +154,7 @@ function netWorth(local, remote, budget) {
   if (!nw?.history?.length || !budget.accounts?.list) return nw;
   if (same(local?.budget?.netWorth, remote?.budget?.netWorth)) return nw;
   const last = nw.history.at(-1);
-  const live = last.checkIn ? liveNetWorth(budget, last.checkIn) : nw;
+  const live = last.checkIn ? liveNetWorth(followTransactions(budget, last.checkIn), last.checkIn) : nw;
   return {
     ...live,
     history: live.history.map((h, i) => {

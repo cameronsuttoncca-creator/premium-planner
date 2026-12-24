@@ -46,7 +46,7 @@ const LIST_KEYS = {
 };
 /** Values taken whole from one side: half of each would be wrong. */
 const WHOLE =
-  /^(yearReviews\.\*\.frozen|learning|recipes\.plan\.\w+\.\w+|paychecks\.leftoverRule|(tasks|bills)\[\]\.repeat)$/;
+  /^(yearReviews\.\*\.frozen|learning|recipes\.plan\.\w+\.\w+|paychecks\.leftoverRule|budget\.accounts\.list\[\]\.start|(tasks|bills)\[\]\.repeat)$/;
 /** What was read from the spreadsheet: whole, from the device that read it last. */
 const SHEET =
   /^budget\.(debt|savings|goals|investments|report|overview|income|expenses|annual|insights)$/;

@@ -39,6 +39,9 @@ const whole = (n) => money(n, { whole: true })
 const signed = (n) => (n == null ? '—' : `${n < 0 ? '−' : '+'}${formatMoney(Math.abs(n))}`)
 const clamp = (n) => Math.max(0, Math.min(100, n))
 
+/** "3 transactions since check-in": what has changed a balance after you typed it (Step 210). */
+const sinceText = (a) => (a.since?.count ? `${a.since.count} ${a.since.count === 1 ? 'transaction' : 'transactions'} since check-in` : null)
+
 /** One part of your money: `page` is 'networth', 'savings', 'debt' or 'investments'. */
 export function FinanceView({ budget, sheets, now, onOpenBudget, accountActions = null, planActions = null, page }) {
   const narrow = useNarrowScreen()
@@ -391,7 +394,7 @@ function AccountsTab({ accounts, onEdit = null, bare = false }) {
                   {g.rows.map((a) => {
                     const owed = isOwed(a)
                     const stale = a.daysSince != null && a.daysSince > STALE_DAYS
-                    const sub = [a.institution, a.type, a.limit != null && `${a.used ?? 0}% of ${whole(a.limit)} used`, rewardsText(a.rewards)]
+                    const sub = [a.institution, a.type, a.limit != null && `${a.used ?? 0}% of ${whole(a.limit)} used`, rewardsText(a.rewards), sinceText(a)]
                       .filter(Boolean)
                       .join(' · ')
                     return (
@@ -1870,7 +1873,7 @@ function PhoneAccounts({ accounts, onEdit, total = true }) {
             {g.rows.map((a) => {
               const owed = isOwed(a)
               const stale = a.daysSince != null && a.daysSince > STALE_DAYS
-              const sub = [a.limit != null ? `${a.used ?? 0}% of ${whole(a.limit)} used` : a.institution, daysAgo(a.daysSince) !== '—' && `updated ${daysAgo(a.daysSince).toLowerCase()}`]
+              const sub = [a.limit != null ? `${a.used ?? 0}% of ${whole(a.limit)} used` : a.institution, a.since?.count ? `${a.since.count} since check-in` : daysAgo(a.daysSince) !== '—' && `${a.since ? 'checked' : 'updated'} ${daysAgo(a.daysSince).toLowerCase()}`]
                 .filter(Boolean)
                 .join(' · ')
               return (
