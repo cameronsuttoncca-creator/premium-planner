@@ -843,12 +843,16 @@
 
   /* The filter beside a line of facts. */
   .phone-line .filter-bar {
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
     margin: 0;
   }
 
   .phone-line .filter-select {
-    max-width: 150px;
+    min-width: 0;
+    max-width: 170px;
+    overflow: hidden;
+    text-overflow: ellipsis;
     min-height: var(--tap-box, 40px);
     border: 0;
     background-color: transparent;
@@ -1126,4 +1130,81 @@
   margin: 0;
   color: var(--text-muted);
   font-size: 14px;
+}
+
+/* ---- Step 209: the category filter and the month grid ---- */
+@media (max-width: 760px) {
+  /* The dropdown already names the chosen category; the label beside it pushed it off the screen. */
+  .filter-bar .filter-chip {
+    display: none;
+  }
+
+  .month-grid .month-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 58px;
+    padding: 4px 2px;
+  }
+
+  .month-grid .month-date {
+    flex: none;
+    margin-bottom: 3px;
+  }
+
+  .month-dots {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    margin-top: calc(var(--lanes, 0) * (var(--bar-h) + 2px));
+  }
+
+  .month-dots i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--dot, var(--text-muted));
+  }
+
+  /* The same colours these have on the computer's calendar. */
+  .month-dots .is-bill {
+    background: var(--info);
+  }
+
+  .month-dots .is-payday {
+    background: var(--success);
+  }
+
+  .month-dots .is-trip {
+    background: var(--waiting);
+  }
+
+  .month-dots .is-overdue {
+    background: var(--danger);
+  }
+
+  /* An important date is a small gold diamond. */
+  .month-dots .is-date {
+    border-radius: 1px;
+    background: var(--gold, var(--warning));
+    transform: rotate(45deg);
+  }
+
+  .month-dots .is-done {
+    opacity: 0.35;
+  }
+
+  .month-dots .is-preview {
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px var(--dot, var(--text-muted));
+  }
+
+  .month-dots small {
+    color: var(--text-muted);
+    font-size: max(10px, var(--min-text));
+    font-weight: 700;
+    line-height: 1;
+  }
 }

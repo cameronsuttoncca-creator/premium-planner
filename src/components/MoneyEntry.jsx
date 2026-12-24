@@ -1417,19 +1417,29 @@ export function TransactionsView({
   today,
   actions,
   startAdding = false,
+  openId = null, // Step 209: a transaction picked in Search: its month shows, with its details open
   moreAccounts = [],
   trips = [],
 }) {
   const narrow = useNarrowScreen();
+  const [found] = useState(() => (openId ? (budget.transactions.find((t) => t.id === openId) ?? null) : null));
   const [span, setSpan] = useState("month");
-  const [month, setMonth] = useState(monthOf(today));
+  const [month, setMonth] = useState(monthOf(found?.date ?? today));
   const [query, setQuery] = useState("");
-  const [editing, setEditing] = useState(startAdding ? "new" : null); // null, 'new' or a transaction
+  const [editing, setEditing] = useState(startAdding ? "new" : found); // null, 'new' or a transaction
   const [draft, setDraft] = useState(null); // what the quick-add row hands to the full form
   const [sorting, setSorting] = useState(false);
   const [importing, setImporting] = useState(false);
   const [added, setAdded] = useState("");
-  const [limit, setLimit] = useState(60);
+  const [limit, setLimit] = useState(found ? Infinity : 60); // the whole month, so the row picked is on the page
+  const formOpen = Boolean(editing);
+  const showFound = useRef(Boolean(found));
+  useEffect(() => {
+    // Once its details are closed, the row picked in Search is in the middle of the page.
+    if (formOpen || !showFound.current) return;
+    showFound.current = false;
+    document.querySelector("[data-found]")?.scrollIntoView({ block: "center" });
+  }, [formOpen]);
   // Step 108.4: Category, Account and Type filters, as on the Budget page's Transactions tab (computer).
   const [pick, setPick] = useState({ category: "", account: "", type: "" });
 
@@ -1802,7 +1812,8 @@ export function TransactionsView({
                           <li key={t.id}>
                             <button
                               type="button"
-                              className={`txl-row ${t.type === "transfer" ? "is-transfer" : ""}`}
+                              className={`txl-row ${t.type === "transfer" ? "is-transfer" : ""} ${t.id === found?.id ? "is-found" : ""}`}
+                              data-found={t.id === found?.id ? "" : undefined}
                               data-testid="tx-item"
                               aria-label={`Change ${t.description || t.category || "transaction"}`}
                               onClick={() => setEditing(t)}
@@ -1902,7 +1913,8 @@ export function TransactionsView({
                     <li key={t.id}>
                       <button
                         type="button"
-                        className="tx-item"
+                        className={`tx-item ${t.id === found?.id ? "is-found" : ""}`}
+                        data-found={t.id === found?.id ? "" : undefined}
                         onClick={() => setEditing(t)}
                         data-testid="tx-item"
                       >

@@ -651,26 +651,37 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
         title="Look"
         testId="look-card"
         note="Colours for the whole app, on every signed-in device."
-        control={
-          <div className="look-pills" role="radiogroup" aria-label="Look">
-            {[
-              ['wealth', 'Navy & gold'],
-              ['navy', 'Midnight Gold (dark)'],
-            ].map(([id, label]) => (
-              <label key={id} className={`look-pill ${data.settings.look === id ? 'is-selected' : ''}`}>
-                <input
-                  type="radio"
-                  name="look"
-                  value={id}
-                  checked={data.settings.look === id}
-                  onChange={() => onUpdateSettings({ look: id })}
-                />
-                {label}
-              </label>
-            ))}
+      >
+        <div className="look-pills" role="radiogroup" aria-label="Look">
+          {[
+            ['wealth', 'Navy & gold'],
+            ['navy', 'Midnight Gold (dark)'],
+            ['device', 'Match my device'],
+            ['schedule', 'On a schedule'],
+          ].map(([id, label]) => (
+            <label key={id} className={`look-pill ${data.settings.look === id ? 'is-selected' : ''}`}>
+              <input
+                type="radio"
+                name="look"
+                value={id}
+                checked={data.settings.look === id}
+                onChange={() => onUpdateSettings({ look: id })}
+              />
+              {label}
+            </label>
+          ))}
+        </div>
+        {data.settings.look === 'schedule' && (
+          <div className="look-times" data-testid="look-times">
+            <label>
+              Dark from <input type="time" value={data.settings.darkFrom} onChange={(e) => e.target.value && onUpdateSettings({ darkFrom: e.target.value })} />
+            </label>
+            <label>
+              until <input type="time" value={data.settings.darkUntil} onChange={(e) => e.target.value && onUpdateSettings({ darkUntil: e.target.value })} />
+            </label>
           </div>
-        }
-      />
+        )}
+      </SettingsRow>
       <SettingsRow
         title="Size on a phone"
         testId="phone-size"
@@ -815,7 +826,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
   )
 
   const sections = [
-    { id: 'you', title: 'You', icon: '👤', color: '#14213d', state: `${data.settings.name || 'No name yet'} · ${data.settings.look === 'navy' ? 'Midnight Gold' : 'Navy & gold'}`, blurb: 'Your name, the app’s colours, its size on a phone, the lock and reminders.', settings: ['Your name', 'Look', 'Colours', 'Size on a phone', 'Zoom', 'Fingerprint lock', 'PIN', 'Reminders', 'Notifications'], content: youRows },
+    { id: 'you', title: 'You', icon: '👤', color: '#14213d', state: `${data.settings.name || 'No name yet'} · ${{ navy: 'Midnight Gold', device: 'Matches device', schedule: 'Dark on a schedule' }[data.settings.look] ?? 'Navy & gold'}`, blurb: 'Your name, the app’s colours, its size on a phone, the lock and reminders.', settings: ['Your name', 'Look', 'Colours', 'Dark mode', 'Schedule', 'Size on a phone', 'Zoom', 'Fingerprint lock', 'PIN', 'Reminders', 'Notifications'], content: youRows },
     {
       id: 'categories', title: 'Categories', icon: '🏷', color: '#6b4fa0', state: `${data.categories.length} · new tasks: ${defaultCat?.label ?? defaultCat?.name ?? '—'}`, blurb: 'Colours and order used in every list.', settings: ['Default for new tasks', 'Add category', 'Rename', 'Colour', 'Reorder', 'Delete category'],
       content: (

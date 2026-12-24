@@ -43,6 +43,7 @@ import { useDriveBackup } from './hooks/useDriveBackup'
 import { datesNow, remindersFor } from './lib/importantDates'
 import { CategoryFilter } from './components/Filters'
 import { matchesCategory } from './lib/search'
+import { lookNow } from './lib/look'
 import { CategoriesContext } from './hooks/useCategories'
 import { useSync } from './hooks/useSync'
 import { useGoogleAuth } from './hooks/useGoogleAuth'
@@ -146,7 +147,8 @@ export default function App() {
   }, [google, thisMonth])
 
   // The chosen colour look (Settings → Look) is set on the page so the stylesheet can follow it.
-  const look = data.settings.look
+  const deviceIsDark = useNarrowScreen('(prefers-color-scheme: dark)')
+  const look = lookNow(data.settings, now, deviceIsDark)
   const wide = !useNarrowScreen()
   useEffect(() => {
     document.documentElement.dataset.look = look
@@ -259,6 +261,7 @@ export default function App() {
   // Step 168: the Report remembers Month or Year (Budget's Year link opens Year); a Report month tile opens that Budget month.
   const [reportSpan, setReportSpan] = useState('month')
   const [budgetJump, setBudgetJump] = useState(null)
+  const [txToOpen, setTxToOpen] = useState(null) // Step 209: { id, n }: the transaction picked in Search
   const selectView = (target) => {
     const [id, tab] = target.split(':')
     // "finance:goals" names a part of your money; each has its own page. Plain "finance" is the overview
@@ -277,6 +280,7 @@ export default function App() {
     }
     setView(nextView)
     setAddReq(null)
+    setTxToOpen(null)
     if (phoneSearch) {
       setPhoneSearch(null)
       setQuery('')
@@ -301,6 +305,7 @@ export default function App() {
       setBudgetJump(was.budgetJump)
       setNoteToOpen(null)
       setAddReq(null)
+      setTxToOpen(null)
       setView(RETIRED_VIEWS.includes(was.view) ? 'home' : was.view)
     },
     { pages: true },
@@ -376,6 +381,11 @@ export default function App() {
     return () => navigator.serviceWorker?.removeEventListener('message', onMessage)
   }, [])
   const addKey = (v) => (addReq?.view === v ? `${v}-add-${addReq.n}` : v)
+  // A transaction found in Search opens on the Transactions page, in its own month.
+  const openTransaction = (id) => {
+    selectView('transactions')
+    setTxToOpen({ id, n: Date.now() })
+  }
   const openNote = (id) => {
     if (shownView === 'search' && query) {
       rememberSearch(query)
@@ -404,6 +414,7 @@ export default function App() {
             onClose={closePalette}
             onGo={selectView}
             onOpenNote={openNote}
+            onOpenTransaction={openTransaction}
             onEditTask={(task) => setForm({ task })}
             onNew={pickNew}
             onSeeAll={(q) => {
@@ -563,6 +574,7 @@ export default function App() {
               notes={data.notes}
               data={{ ...data, dates: datesShown, budget: moneyBudget }}
               onOpenNote={openNote}
+              onOpenTransaction={openTransaction}
               onOpenPage={selectView}
               query={query}
               onQueryChange={setQuery}
@@ -703,6 +715,8 @@ export default function App() {
           {shownView === 'transactions' && <DoubledNotice transactions={data.budget.transactions} onRemove={planner.removeDoubledTransactions} />}
           {shownView === 'transactions' && (
             <TransactionsView
+              key={txToOpen?.n ?? 'page'}
+              openId={txToOpen?.id ?? null}
               budget={data.budget}
               settings={data.settings}
               today={today}

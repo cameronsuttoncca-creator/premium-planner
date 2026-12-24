@@ -2,6 +2,7 @@
 // plus turning data into a backup file and back.
 
 import { normalizeReminders } from './reminders'
+import { DARK_FROM, DARK_UNTIL, DEFAULT_LOOK, LOOKS, clockTime } from './look'
 import { normalizeYearReviews } from './yearReview'
 import { normalizeMoments } from './lifeTimeline'
 import { REPLACED_COPY_KEY, bigStore } from './bigStore'
@@ -51,16 +52,13 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 36 = nothing new to upgrade: raised so an app from before Step 207 stops and asks to be updated
 //      instead of dropping fields it doesn't know. Raise it whenever a saved field is added (Step 207).
 // 37 = reminders while the app is closed: your choices and the key their words are locked with (settings.reminders, Step 208).
-export const SCHEMA_VERSION = 37
-
-/** The colour looks you can pick in Settings. Older data gets the default. */
-export const LOOKS = ['wealth', 'navy']
-export const DEFAULT_LOOK = 'wealth'
+// 38 = the look can follow the device or a schedule (settings.look, darkFrom, darkUntil, Step 209).
+export const SCHEMA_VERSION = 38
 
 export function emptyData() {
   return {
     version: SCHEMA_VERSION,
-    settings: { name: '', lastBackupAt: null, defaultCategory: 'personal', billsMoved: false, look: DEFAULT_LOOK, moneySource: 'sheet', sheetOffAt: null, backupAuto: true, driveBackupAt: null, driveBackupSize: null, driveBackupFolder: null, reminders: null },
+    settings: { name: '', lastBackupAt: null, defaultCategory: 'personal', billsMoved: false, look: DEFAULT_LOOK, darkFrom: DARK_FROM, darkUntil: DARK_UNTIL, moneySource: 'sheet', sheetOffAt: null, backupAuto: true, driveBackupAt: null, driveBackupSize: null, driveBackupFolder: null, reminders: null },
     categories: normalizeCategories(null),
     projects: starterProjects(),
     tasks: [],
@@ -154,8 +152,10 @@ export function normalizeData(raw) {
       defaultCategory,
       // True once bills have been moved out of the Finance tasks (or there was nothing to move).
       billsMoved: s.billsMoved === true,
-      // The app's colours: 'wealth' (navy, cream and gold) or 'navy' (the original dark navy).
+      // The app's colours: 'wealth' (navy, cream and gold), 'navy' (dark), 'device' or 'schedule' (see lib/look.js).
       look: LOOKS.includes(s.look) ? s.look : DEFAULT_LOOK,
+      darkFrom: clockTime(s.darkFrom, DARK_FROM),
+      darkUntil: clockTime(s.darkUntil, DARK_UNTIL),
       // Step 101: where money numbers come from: 'sheet' (read from the spreadsheet) or 'app' (kept in the app).
       moneySource: s.moneySource === 'app' ? 'app' : 'sheet',
       // Step 106: when the spreadsheet was switched off (money then stays in the app until "Link again").

@@ -1,5 +1,5 @@
 // Card Guide (Step 100 "Which card?", redesigned in Batch 3 as CW6 "reference dashboard"): a quick
-// guide of the best card for each purchase, every card's rates, rewards balances, limits and the card
+// guide of the best card for each purchase, every card's rates, rewards balances and the card
 // of the month on one page. On a phone it is three tabs: Guide, Cards and Balances. The card list
 // comes from the Financial Overview tab (or your accounts on App); rates are pre-filled and you can correct them.
 
@@ -412,26 +412,6 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
     </section>
   )
 
-  const limits = earned.limits.filter((l) => l.key !== 'rotating' || infos.find((x) => x.name === l.card)?.rotatingNow.length)
-  const limitsCard = limits.length > 0 && (
-    <section className="cg-card cg-side" data-testid="which-limits" aria-label="Limits">
-      <h2>Limits</h2>
-      {limits.map((l) => (
-        <div key={`${l.card}|${l.key}`} className="cg-limit">
-          <p>
-            <b>{l.card}</b> <span className="cg-muted">{l.label} up to {money0(l.amount)} a {l.per}</span>
-          </p>
-          <span className="which-meter">
-            <i style={{ width: `${Math.min(100, (l.used / l.amount) * 100)}%` }} />
-          </span>
-          <p className="cg-muted cg-small">
-            {money0(l.used)} of {money0(l.amount)}
-          </p>
-        </div>
-      ))}
-    </section>
-  )
-
   return (
     <div className={`view which-view cg-view ${narrow ? '' : 'is-wide'}`}>
       {header}
@@ -464,12 +444,7 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
               {rotation}
             </>
           )}
-          {tab === 'balances' && (
-            <>
-              {balances}
-              {limitsCard}
-            </>
-          )}
+          {tab === 'balances' && balances}
         </>
       ) : (
         <>
@@ -501,7 +476,6 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
               {month}
               {quarterCard}
               {cards}
-              {limitsCard}
               {rotation}
             </div>
           </div>

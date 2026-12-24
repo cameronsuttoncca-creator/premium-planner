@@ -28,6 +28,7 @@ export function SearchView({
   notes = [],
   data = null,
   onOpenNote,
+  onOpenTransaction,
   onOpenPage,
   query,
   onQueryChange,
@@ -183,7 +184,7 @@ export function SearchView({
                 <button
                   type="button"
                   className="search-note"
-                  onClick={() => onOpenPage?.(it.view ?? g.view)}
+                  onClick={() => (g.id === "transactions" ? onOpenTransaction?.(it.id) : onOpenPage?.(it.view ?? g.view))}
                   data-testid="search-hit"
                 >
                   <strong>{it.title}</strong>
@@ -248,6 +249,7 @@ export function CommandPalette({
   onClose,
   onGo,
   onOpenNote,
+  onOpenTransaction,
   onEditTask,
   onNew,
   onSeeAll,
@@ -332,7 +334,7 @@ export function CommandPalette({
             title: it.title,
             mark: true,
             sub: [g.title, readableSub(it.sub, today)].filter(Boolean).join(" · "),
-            go: run(() => onGo(it.view ?? g.view)),
+            go: run(() => (g.id === "transactions" ? onOpenTransaction(it.id) : onGo(it.view ?? g.view))),
           })),
         ),
       ];
