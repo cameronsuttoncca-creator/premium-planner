@@ -171,7 +171,7 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, startAd
   const deleteEl = toDelete && (
     <ConfirmDialog
       title="Delete this trip?"
-      message={`"${toDelete.name}" will be deleted, with its trip plan, costs and activities. This can't be undone.`}
+      message={`"${toDelete.name}" will be deleted, with its trip plan, costs and activities. You can get it back from Settings → Trash for 30 days.`}
       onCancel={() => setToDelete(null)}
       onConfirm={() => {
         actions.deleteTrip(toDelete.id);
@@ -415,7 +415,7 @@ export function BucketListView({ items, now, actions }) {
       {toDelete && (
         <ConfirmDialog
           title="Delete this goal?"
-          message={`"${toDelete.name}" will be deleted. This can't be undone.`}
+          message={`"${toDelete.name}" will be deleted. You can get it back from Settings → Trash for 30 days.`}
           onCancel={() => setToDelete(null)}
           onConfirm={() => {
             actions.deleteItem(toDelete.id);

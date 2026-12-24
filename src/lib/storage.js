@@ -2,6 +2,7 @@
 // plus turning data into a backup file and back.
 
 import { normalizeReminders } from './reminders'
+import { normalizeTrash } from './trash'
 import { DARK_FROM, DARK_UNTIL, DEFAULT_LOOK, LOOKS, clockTime } from './look'
 import { normalizeYearReviews } from './yearReview'
 import { normalizeMoments } from './lifeTimeline'
@@ -55,7 +56,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 38 = the look can follow the device or a schedule (settings.look, darkFrom, darkUntil, Step 209).
 // 39 = account balances follow transactions: each account keeps what its balance starts from (accounts.list[].start, was, Step 210).
 // 40 = charge alerts: the ones you've dealt with (budget.chargesOk, Step 212).
-export const SCHEMA_VERSION = 40
+// 41 = the trash: what you deleted in the last 30 days (trash, Step 214).
+export const SCHEMA_VERSION = 41
 
 export function emptyData() {
   return {
@@ -145,6 +147,7 @@ export function normalizeData(raw) {
     h.category && !categoryIds.has(h.category) ? { ...h, category: null } : h,
   )
   const routines = cleanList(raw.routines, normalizeRoutine)
+  const trash = normalizeTrash(raw.trash)
 
   return {
     version: SCHEMA_VERSION,
@@ -202,6 +205,8 @@ export function normalizeData(raw) {
     dashboard: normalizeDashLayout(raw.dashboard),
     yearReviews: normalizeYearReviews(raw.yearReviews),
     moments: normalizeMoments(raw.moments),
+    // Step 214: only there when something is in it.
+    ...(trash.length ? { trash } : {}),
   }
 }
 

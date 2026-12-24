@@ -18,6 +18,7 @@
 // that only make sense together (WHOLE) are never mixed from two devices.
 
 import { settle } from "./syncMoney";
+import { keepNewerInTrash } from "./trash";
 import { findTwins, renameIds, step } from "./syncTwins";
 
 const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
@@ -69,6 +70,12 @@ function mergeValue(base, local, remote, prefer, stats, path) {
     return isObj(local) ? local : remote;
   if (same(base, local)) return remote;
   if (same(base, remote)) return local;
+
+  // A list that's only saved while something is in it (the trash, dismissed charges): one side emptied it.
+  if (Array.isArray(base) && Array.isArray(local ?? remote)) {
+    local = local ?? [];
+    remote = remote ?? [];
+  }
 
   // Both sides changed it.
   if (SHEET.test(path) || (path === "budget.netWorth" && !stats.app))
@@ -187,7 +194,11 @@ function mergeById(base, local, remote, prefer, stats, path, field = "id") {
     } else if (b) {
       stats.deleted += 1; // deleted on one side: stays deleted
       const kept = l ?? r;
-      if (kept && !same(kept, b)) stats.dropped.push(nameOf(kept)); // though it was changed on the other
+      // though it was changed on the other: the trash gets that version (Step 214)
+      if (kept && !same(kept, b) && path !== "trash") {
+        stats.dropped.push(nameOf(kept));
+        stats.kept.set(id, kept);
+      }
     } else {
       out.push(l ?? r); // new on one side
     }
@@ -220,7 +231,7 @@ function mergeText(base, local, remote) {
  * Returns { data, clashes, deleted }: clashes = values changed on both sides (the newer kept).
  */
 export function mergeData(base, local, remote) {
-  const stats = { clashes: 0, deleted: 0, dropped: [] };
+  const stats = { clashes: 0, deleted: 0, dropped: [], kept: new Map() };
   const done = (data) => ({
     data,
     clashes: stats.clashes,
@@ -240,5 +251,7 @@ export function mergeData(base, local, remote) {
       ? { ...renamed, learning: remote.learning }
       : renamed;
   const merged = mergeValue(base, local, theirs, "local", stats, "");
-  return done(settle(base, local, theirs, merged, twins));
+  return done(
+    keepNewerInTrash(settle(base, local, theirs, merged, twins), stats.kept),
+  );
 }

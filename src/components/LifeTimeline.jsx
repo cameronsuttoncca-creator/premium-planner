@@ -3,7 +3,7 @@
 // summary and a row per moment; clicking one opens where it lives (or edits your own moment).
 // On a phone: chips and a list by year.
 import { useMemo, useState } from 'react'
-import { MOMENT_KINDS, TIMELINE_GROUPS, lifeTimeline, momentProblem, removeMoment, saveMoment, shortWhen, timelineCounts, timelineYears } from '../lib/lifeTimeline'
+import { MOMENT_KINDS, TIMELINE_GROUPS, lifeTimeline, momentProblem, saveMoment, shortWhen, timelineCounts, timelineYears } from '../lib/lifeTimeline'
 import { Modal } from './Modal'
 import { BookIcon, CheckIcon, DollarIcon, FlagIcon, PlaneIcon, PlusIcon, ChevronIcon } from './Icons'
 
@@ -81,7 +81,7 @@ function MomentForm({ initial, today, onSave, onDelete, onClose }) {
 /**
  * modeSwitch: the Summary / Timeline switch from Year in review, shown in this view's header.
  */
-export function LifeTimelineView({ data, now, today, narrow, modeSwitch, updateMoments, onNavigate }) {
+export function LifeTimelineView({ data, now, today, narrow, modeSwitch, updateMoments, deleteMoment, onNavigate }) {
   const events = useMemo(() => lifeTimeline(data, today), [data, today])
   const [group, setGroup] = useState('all')
   const [look, setLook] = useState('list') // computer only: 'list' or 'spine'
@@ -103,7 +103,7 @@ export function LifeTimelineView({ data, now, today, narrow, modeSwitch, updateM
     setForm(null)
   }
   const del = (id) => {
-    updateMoments((list) => removeMoment(list, id))
+    deleteMoment(id)
     setForm(null)
   }
   const jump = (y) => document.getElementById(`lt-year-${y}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })

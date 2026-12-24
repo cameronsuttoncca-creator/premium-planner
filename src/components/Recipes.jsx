@@ -405,7 +405,7 @@ export function RecipesView({ recipes, startAdding = false, actions }) {
       {toDelete && (
         <ConfirmDialog
           title="Delete this recipe?"
-          message={`“${toDelete.name}” will be deleted. This can't be undone.`}
+          message={`“${toDelete.name}” will be deleted. You can get it back from Settings → Trash for 30 days.`}
           onConfirm={() => {
             actions.remove(toDelete.id)
             setToDelete(null)

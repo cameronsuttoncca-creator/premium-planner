@@ -284,7 +284,7 @@ export function NotesView({ notes, now, taskIds, initialId, actions, focusTitle:
       {toDelete && (
         <ConfirmDialog
           title="Delete this note?"
-          message={`“${noteTitle(toDelete)}” will be deleted. This can't be undone.`}
+          message={`“${noteTitle(toDelete)}” will be deleted. You can get it back from Settings → Trash for 30 days.`}
           onConfirm={() => {
             actions.remove(toDelete.id)
             setSelectedId(null)

@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { STORAGE_KEY, clearImportCopy, freeUpSpace, keepImportCopy, loadData, parseBackupText, readImportCopy, saveData } from '../lib/storage'
+import { STORAGE_KEY, clearImportCopy, freeUpSpace, keepImportCopy, loadData, normalizeData, parseBackupText, readImportCopy, saveData } from '../lib/storage'
 import { bigStore, checkOtherTabs, onOutsideChange, onWriteResult } from '../lib/bigStore'
 import { mergeData } from '../lib/syncMerge'
 import { todayKey } from '../lib/dates'
@@ -20,6 +20,7 @@ import {
 } from '../lib/categories'
 import { normalizeDuration, normalizeTime } from '../lib/time'
 import { setChargeOk as chargeOk } from '../lib/chargeAlerts'
+import { TRASH_KINDS, dropExpired, emptyTrash as emptyTrashOf, putInTrash, restoreFromTrash } from '../lib/trash'
 import * as billRules from '../lib/bills'
 import * as dateRules from '../lib/importantDates'
 import * as healthRules from '../lib/health'
@@ -120,6 +121,33 @@ export function usePlannerData() {
     freeUpSpace()
     setImportCopy(null)
     setData((d) => ({ ...d }))
+  }, [])
+
+  // Step 214: every delete goes through here, so what it takes out lands in the trash. `justDeleted` lets the
+  // app offer Undo.
+  const [justDeleted, setJustDeleted] = useState(null)
+  const trashing = useCallback((kind, remove) => {
+    const at = new Date().toISOString()
+    setData((d) => putInTrash(d, remove(d), kind, at))
+    setJustDeleted({ kind, at })
+  }, [])
+  /** Lists that a plain filter deletes from. */
+  const trashFrom = useCallback(
+    (kind, id) =>
+      trashing(kind, (d) => {
+        const { get, set, key = 'id' } = TRASH_KINDS[kind]
+        return set(d, get(d).filter((x) => x[key] !== id))
+      }),
+    [trashing],
+  )
+  const restoreTrash = useCallback((id) => setData((d) => restoreFromTrash(d, id, normalizeData)), [])
+  const emptyTrash = useCallback((id = null) => setData((d) => emptyTrashOf(d, id)), [])
+  // What has been in the trash for 30 days goes when the app opens, and at midnight if it stays open.
+  useEffect(() => {
+    const tidy = () => setData((d) => dropExpired(d))
+    tidy()
+    const t = setInterval(tidy, 3600000)
+    return () => clearInterval(t)
   }, [])
 
   const updateTasks = useCallback((fn) => {
@@ -224,7 +252,7 @@ export function usePlannerData() {
   )
   const addBill = useCallback((fields) => updateBills((bs) => [...bs, billRules.createBill(fields)]), [updateBills])
   const editBill = useCallback((id, fields) => changeBill(id, (b) => billRules.updateBill(b, fields)), [changeBill])
-  const deleteBill = useCallback((id) => updateBills((bs) => bs.filter((b) => b.id !== id)), [updateBills])
+  const deleteBill = useCallback((id) => trashFrom('bill', id), [trashFrom])
   // Step 102: when money is kept in the app (Settings → Money → App), paying a bill also adds its
   // payment to Transactions (in the bill's budget category), and Undo takes that back out.
   // Batch 1 (item 15): `pay` = { amount, date, account } from the payment panel (all optional).
@@ -281,7 +309,7 @@ export function usePlannerData() {
   )
   const addDate = useCallback((fields) => updateDates((ds) => [...ds, dateRules.createDate(fields)]), [updateDates])
   const editDate = useCallback((id, fields) => changeDate(id, (x) => dateRules.updateDate(x, fields)), [changeDate])
-  const deleteDate = useCallback((id) => updateDates((ds) => ds.filter((x) => x.id !== id)), [updateDates])
+  const deleteDate = useCallback((id) => trashFrom('date', id), [trashFrom])
   const markDateDone = useCallback((id) => changeDate(id, (x) => dateRules.markDone(dateRules.rollDate(x, todayKey()), todayKey())), [changeDate])
   const undoDateDone = useCallback((id) => changeDate(id, (x) => dateRules.undoDone(x)), [changeDate])
   const importDates = useCallback(
@@ -310,6 +338,7 @@ export function usePlannerData() {
   // ---------- Books (Step 84) ----------
   // Step 135: moments you add to the Life timeline.
   const updateMoments = useCallback((fn) => setData((d) => ({ ...d, moments: fn(d.moments ?? []) })), [])
+  const deleteMoment = useCallback((id) => trashFrom('moment', id), [trashFrom])
   // Step 134: your Year in review reflections.
   const updateYearReviews = useCallback((fn) => setData((d) => ({ ...d, yearReviews: fn(d.yearReviews ?? {}) })), [])
   const updateBooks = useCallback((fn) => setData((d) => ({ ...d, books: fn(d.books ?? { items: [], goals: {} }) })), [])
@@ -332,7 +361,7 @@ export function usePlannerData() {
       }),
     [updateBooks],
   )
-  const deleteBook = useCallback((id) => updateBooks((b) => ({ ...b, items: b.items.filter((x) => x.id !== id) })), [updateBooks])
+  const deleteBook = useCallback((id) => trashFrom('book', id), [trashFrom])
   /** Import books (Step 89), worked out against the latest data. */
   const importBooks = useCallback(
     (file) =>
@@ -386,15 +415,16 @@ export function usePlannerData() {
   )
   const deleteRecipe = useCallback(
     (id) =>
-      updateRecipes((r) => {
+      trashing('recipe', (d) => {
+        const r = d.recipes
         // Meal plan cells that used it keep its name as plain text.
         const name = r.items.find((x) => x.id === id)?.name ?? ''
         let plan = r.plan
         for (const d of recipeRules.DAYS)
           for (const m of recipeRules.MEALS) if (plan[d.id][m.id].recipeId === id) plan = recipeRules.setPlanCell(plan, d.id, m.id, { text: name })
-        return { ...r, items: r.items.filter((x) => x.id !== id), plan }
+        return { ...d, recipes: { ...r, items: r.items.filter((x) => x.id !== id), plan } }
       }),
-    [updateRecipes],
+    [trashing],
   )
   const setMealPlanCell = useCallback((day, meal, cell) => updateRecipes((r) => ({ ...r, plan: recipeRules.setPlanCell(r.plan, day, meal, cell) })), [updateRecipes])
   const clearMealPlan = useCallback(() => updateRecipes((r) => ({ ...r, plan: recipeRules.clearPlan() })), [updateRecipes])
@@ -436,7 +466,7 @@ export function usePlannerData() {
     (id, fields) => updateNotes((ns) => ns.map((n) => (n.id === id ? noteRules.updateNote(n, fields) : n))),
     [updateNotes],
   )
-  const deleteNote = useCallback((id) => updateNotes((ns) => ns.filter((n) => n.id !== id)), [updateNotes])
+  const deleteNote = useCallback((id) => trashFrom('note', id), [trashFrom])
   /** Make a task from a note (its title, text, day and category); the note remembers the task. */
   const makeTaskFromNote = useCallback(
     (note) => {
@@ -457,7 +487,7 @@ export function usePlannerData() {
     (date, values) => updateHealth((h) => ({ ...h, entries: healthRules.saveEntry(h.entries, date, values) })),
     [updateHealth],
   )
-  const deleteHealthDay = useCallback((date) => updateHealth((h) => ({ ...h, entries: healthRules.deleteEntry(h.entries, date) })), [updateHealth])
+  const deleteHealthDay = useCallback((id) => trashFrom('health', id), [trashFrom])
   /** Tick or untick the planned workout for a day, keeping the rest of that day's log. */
   const setWorkoutDone = useCallback(
     (date, done) =>
@@ -486,7 +516,7 @@ export function usePlannerData() {
     (id, fields) => updateTravel((t) => ({ ...t, trips: t.trips.map((x) => (x.id === id ? travelRules.updateTrip(x, fields) : x)) })),
     [updateTravel],
   )
-  const deleteTrip = useCallback((id) => updateTravel((t) => ({ ...t, trips: t.trips.filter((x) => x.id !== id) })), [updateTravel])
+  const deleteTrip = useCallback((id) => trashFrom('trip', id), [trashFrom])
   const addBucketItem = useCallback(
     (fields) => updateTravel((t) => ({ ...t, bucket: [...t.bucket, travelRules.createBucketItem(fields)] })),
     [updateTravel],
@@ -499,7 +529,7 @@ export function usePlannerData() {
     (id) => updateTravel((t) => ({ ...t, bucket: t.bucket.map((x) => (x.id === id ? travelRules.toggleBucketDone(x, todayKey()) : x)) })),
     [updateTravel],
   )
-  const deleteBucketItem = useCallback((id) => updateTravel((t) => ({ ...t, bucket: t.bucket.filter((x) => x.id !== id) })), [updateTravel])
+  const deleteBucketItem = useCallback((id) => trashFrom('bucket', id), [trashFrom])
   const toggleVisitedState = useCallback((state) => updateTravel((t) => ({ ...t, places: travelRules.toggleState(t.places, state) })), [updateTravel])
   const addVisitedCountry = useCallback((country) => updateTravel((t) => ({ ...t, places: travelRules.addCountry(t.places, country) })), [updateTravel])
   const removeVisitedCountry = useCallback((name) => updateTravel((t) => ({ ...t, places: travelRules.removeCountry(t.places, name) })), [updateTravel])
@@ -507,10 +537,10 @@ export function usePlannerData() {
   const addStop = useCallback((fields) => updateTravel((t) => logRules.addStop(t, fields)), [updateTravel])
   const addTripToLog = useCallback((stop, exps) => updateTravel((t) => logRules.addTripToLog(t, stop, exps)), [updateTravel])
   const editStop = useCallback((id, fields) => updateTravel((t) => logRules.editStop(t, id, fields)), [updateTravel])
-  const deleteStop = useCallback((id) => updateTravel((t) => logRules.deleteStop(t, id)), [updateTravel])
+  const deleteStop = useCallback((id) => trashFrom('stop', id), [trashFrom])
   const addExperience = useCallback((fields) => updateTravel((t) => logRules.addExperience(t, fields)), [updateTravel])
   const editExperience = useCallback((id, fields) => updateTravel((t) => logRules.editExperience(t, id, fields)), [updateTravel])
-  const deleteExperience = useCallback((id) => updateTravel((t) => logRules.deleteExperience(t, id)), [updateTravel])
+  const deleteExperience = useCallback((id) => trashFrom('experience', id), [trashFrom])
   /** Import travel, worked out against the latest data. */
   const importTravel = useCallback(
     (file) => withImportCopy('Travel', (d) => ({ ...d, travel: travelRules.applyTravelImport(d.travel, travelRules.planTravelImport(d.travel, file)) })),
@@ -523,10 +553,7 @@ export function usePlannerData() {
     [withImportCopy],
   )
 
-  const deleteTask = useCallback(
-    (id) => updateTasks((tasks) => tasks.filter((t) => t.id !== id)),
-    [updateTasks],
-  )
+  const deleteTask = useCallback((id) => trashFrom('task', id), [trashFrom])
 
   // ---------- Projects ----------
   const addProject = useCallback((fields) => {
@@ -566,12 +593,12 @@ export function usePlannerData() {
 
   /** Delete a project. Its tasks are kept and become "No project". */
   const deleteProject = useCallback((id) => {
-    setData((d) => ({
+    trashing('project', (d) => ({
       ...d,
       projects: d.projects.filter((p) => p.id !== id),
       tasks: d.tasks.map((t) => (t.projectId === id ? { ...t, projectId: null } : t)),
     }))
-  }, [])
+  }, [trashing])
 
   // ---------- Categories ----------
   const addCategory = useCallback((fields) => {
@@ -624,7 +651,7 @@ export function usePlannerData() {
 
   const moveHabit = useCallback((id, direction) => updateHabits((hs) => moveHabitIn(hs, id, direction)), [updateHabits])
 
-  const deleteHabit = useCallback((id) => updateHabits((hs) => hs.filter((h) => h.id !== id)), [updateHabits])
+  const deleteHabit = useCallback((id) => trashFrom('habit', id), [trashFrom])
 
   // ---------- Routines ----------
   const updateRoutines = useCallback((fn) => setData((d) => ({ ...d, routines: fn(d.routines) })), [])
@@ -641,7 +668,7 @@ export function usePlannerData() {
     [updateRoutines],
   )
 
-  const deleteRoutine = useCallback((id) => updateRoutines((rs) => rs.filter((r) => r.id !== id)), [updateRoutines])
+  const deleteRoutine = useCallback((id) => trashFrom('routine', id), [trashFrom])
 
   // ---------- Budget ----------
   const updateBudget = useCallback((fn) => setData((d) => ({ ...d, budget: fn(d.budget) })), [])
@@ -665,7 +692,7 @@ export function usePlannerData() {
     return applyCategoryChange(result)
   }
 
-  const deleteBudgetCategory = useCallback((id) => updateBudget((b) => budgetRules.deleteBudgetCategory(b, id)), [updateBudget])
+  const deleteBudgetCategory = useCallback((id) => trashing('budgetCategory', (d) => ({ ...d, budget: budgetRules.deleteBudgetCategory(d.budget, id) })), [trashing])
 
   /** Replace all transactions with a new import (the CSV is the whole ledger). */
   const importTransactions = useCallback(
@@ -717,18 +744,23 @@ export function usePlannerData() {
   const checkInBalances = useCallback((values) => updateBudget((b) => planRules.loansFollowAccounts(accountRules.applyCheckIn(b, values, todayKey()), Object.keys(values), todayKey())), [updateBudget])
 
   // Step 104: goals, debt, investments and the card rotation kept in the app.
+  /** Goals, debts and investments may still be the spreadsheet's until one is changed, so they're taken over first. */
+  const trashPlan = (kind, remove) => {
+    updateBudget((b) => (b.moneyPlans ? b : { ...b, moneyPlans: planRules.seedMoneyPlans(b, todayKey()) }))
+    trashing(kind, (d) => ({ ...d, budget: remove(d.budget) }))
+  }
   const moneyPlans = {
     saveGoal: (id, fields) => applyCategoryChange(planRules.saveGoal(data.budget, id, fields, todayKey())),
-    deleteGoal: (id) => updateBudget((b) => planRules.deleteGoal(b, id, todayKey())),
+    deleteGoal: (id) => trashPlan('goal', (b) => planRules.deleteGoal(b, id, todayKey())),
     addToGoal: (id, amount) => updateBudget((b) => planRules.addToGoal(b, id, amount, todayKey())),
     takeSheetDebts: () => updateBudget((b) => planRules.takeSheetDebts(b, todayKey())),
     setDebtPlan: (fields) => updateBudget((b) => planRules.setDebtPlan(b, fields, todayKey())),
     setDebtDetails: (accountId, fields) => updateBudget((b) => planRules.setDebtDetails(b, accountId, fields, todayKey())),
     saveLoan: (id, fields) => applyCategoryChange(planRules.saveLoan(data.budget, id, fields, todayKey())),
-    deleteLoan: (id) => updateBudget((b) => planRules.deleteLoan(b, id, todayKey())),
+    deleteLoan: (id) => trashPlan('loan', (b) => planRules.deleteLoan(b, id, todayKey())),
     setInvestDetails: (accountId, fields) => updateBudget((b) => planRules.setInvestDetails(b, accountId, fields, todayKey())),
     saveHolding: (id, fields) => applyCategoryChange(planRules.saveHolding(data.budget, id, fields, todayKey())),
-    deleteHolding: (id) => updateBudget((b) => planRules.deleteHolding(b, id, todayKey())),
+    deleteHolding: (id) => trashPlan('holding', (b) => planRules.deleteHolding(b, id, todayKey())),
     setRotation: (month, card) => updateBudget((b) => planRules.setRotation(b, month, card, todayKey())),
     setCardRewards: (card, fields) => updateBudget((b) => planRules.setCardRewards(b, card, fields, todayKey())),
   }
@@ -763,12 +795,12 @@ export function usePlannerData() {
   )
   const deleteTransaction = useCallback(
     (id) =>
-      setData((d) => {
+      trashing('transaction', (d) => {
         const budget = txRules.deleteTransaction(d.budget, id)
         const trips = spendRules.followKeys(d.travel.trips, d.budget.transactions, budget.transactions)
         return { ...d, budget, ...(trips === d.travel.trips ? {} : { travel: { ...d.travel, trips } }) }
       }),
-    [],
+    [trashing],
   )
   const addBankTransactions = useCallback(
     (plan, layoutKey, layout) => updateBudget((b) => bankRules.addBankTransactions(b, plan, layoutKey, layout)),
@@ -810,6 +842,10 @@ export function usePlannerData() {
     addBill,
     editBill,
     deleteBill,
+    justDeleted,
+    restoreTrash,
+    emptyTrash,
+    deleteMoment,
     payBill,
     undoBillPayment,
     moveBills,
