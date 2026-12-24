@@ -54,7 +54,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 37 = reminders while the app is closed: your choices and the key their words are locked with (settings.reminders, Step 208).
 // 38 = the look can follow the device or a schedule (settings.look, darkFrom, darkUntil, Step 209).
 // 39 = account balances follow transactions: each account keeps what its balance starts from (accounts.list[].start, was, Step 210).
-export const SCHEMA_VERSION = 39
+// 40 = charge alerts: the ones you've dealt with (budget.chargesOk, Step 212).
+export const SCHEMA_VERSION = 40
 
 export function emptyData() {
   return {

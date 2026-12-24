@@ -548,3 +548,114 @@
 .mt-queue .is-done {
   color: var(--text-muted);
 }
+
+/* ---------- Step 212: charge alerts ("Worth a look", "Found in your charges") ---------- */
+.wl {
+  padding: 14px 18px 6px;
+  border: 1px solid var(--gold);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.wl-found {
+  margin-top: 26px;
+}
+.wl-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+}
+.wl-head h2 {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-serif, var(--d-serif));
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.wl-count,
+.wl-link {
+  color: var(--gold-text, #8a6a2f);
+  font-size: max(13px, var(--min-text));
+  font-weight: 650;
+}
+.wl-link {
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.wl-link:hover {
+  text-decoration: underline;
+}
+.wl-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wl-list > li {
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.wl p {
+  margin: 0;
+}
+.wl .wl-kind {
+  margin-bottom: 4px;
+  color: var(--gold-text, #8a6a2f);
+  font-size: max(11.5px, var(--min-text));
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.wl .wl-title {
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  font-weight: 650;
+}
+.wl .wl-note {
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: max(13px, var(--min-text));
+}
+.wl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.wl-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+}
+.wl-row-text {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.wl-row .wl-actions {
+  margin-top: 0;
+}
+.wl-price {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.tx-only {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+@media (max-width: 760px) {
+  .wl {
+    margin: 12px 0;
+    border-radius: 16px;
+  }
+  .wl-row .wl-actions {
+    flex-basis: 100%;
+  }
+}
