@@ -1851,7 +1851,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByTestId('habits-headline').waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 44)
+  assert.equal((await stored()).version, 45)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -3623,6 +3623,7 @@ await step('Travel (Step 88): adding a trip asks only its name and status, then 
   await page.getByLabel('Destination').fill('Test Coast')
   await page.getByLabel("Who's going").fill('Test Friend')
   // Costs & budget.
+  await page.getByRole('tab', { name: 'Costs' }).click()
   await page.getByLabel('Trip budget').fill('1,000')
   await page.getByLabel('Trip budget').blur()
   await page.getByRole('button', { name: 'Add a cost' }).click()
@@ -3636,6 +3637,7 @@ await step('Travel (Step 88): adding a trip asks only its name and status, then 
   await cost(1).getByLabel('Amount').fill('80')
   await cost(1).getByLabel('Amount').blur()
   // Activities & excursions, with a price and a discount.
+  await page.getByRole('tab', { name: 'Activities' }).click()
   await page.getByRole('button', { name: 'Add an activity' }).click()
   const act = page.getByTestId('itin-activity').first()
   await act.getByRole('textbox', { name: 'Activity' }).fill('Test kayak tour')
@@ -3645,6 +3647,7 @@ await step('Travel (Step 88): adding a trip asks only its name and status, then 
   await act.getByLabel('Price').blur()
   await act.getByLabel('Discount').fill('20')
   await act.getByLabel('Discount').blur()
+  await page.getByRole('tab', { name: 'Costs' }).click()
   assert.equal(await page.getByTestId('itin-total').textContent(), 'Planned $630.50 · $369.50 left')
   assert.match(await page.getByTestId('plan-subtitle').textContent(), /^Booked · .* · budget \$1,000\.00 · Edit trip$/)
   const [trip] = (await storedTravel()).trips
@@ -3675,25 +3678,32 @@ await step('Travel (Step 86/88): the trip plan updates the page as you type, pri
   await page.getByRole('heading', { level: 1, name: 'Test Beach Trip' }).waitFor()
   const paper = page.getByTestId('itin-page')
   // Every day of the trip is in the schedule; the page starts from the trip basics.
-  assert.equal(await page.getByTestId('itin-day').count(), 4)
+  await page.getByRole('tab', { name: 'Schedule' }).click()
+  assert.equal(await page.getByTestId('itin-days').getByRole('button').count(), 4)
+  assert.equal(await page.getByTestId('itin-day').count(), 1, 'a day at a time (Step 223)')
   assert.match(await paper.textContent(), /Test Beach Trip Itinerary.*General information.*Location: Test Coast.*Who's going: Test Friend/)
+  await page.getByRole('tab', { name: 'Hotel' }).click()
+  await page.getByLabel('Hotel name').fill('Test Inn')
+  await page.getByRole('tab', { name: 'Getting there' }).click()
   await page.getByLabel('Flight airline').fill('Test Air')
-  await page.getByLabel('Hotel', { exact: true }).fill('Test Inn')
   await page.getByRole('button', { name: 'Add a flight' }).click()
   await page.getByLabel('Route & flight').fill('AAA to BBB – Flight 12')
   await page.getByLabel('Depart').fill('9:00 AM')
   await page.getByLabel('Reservation').fill('XYZ789')
   // Booked costs print in bold; a new cost line adds to the total.
+  await page.getByRole('tab', { name: 'Costs' }).click()
   await page.getByTestId('itin-price').first().getByLabel('Booked').check()
   await page.getByTestId('itin-price').nth(1).getByLabel('What').fill('Food')
   await page.getByTestId('itin-price').nth(1).getByLabel('Amount').fill('100')
   await page.getByTestId('itin-price').nth(1).getByLabel('Amount').blur()
   assert.equal(await page.getByTestId('itin-total').textContent(), 'Planned $650.50 · $349.50 left')
+  await page.getByRole('tab', { name: 'Schedule' }).click()
   await page.getByTestId('itin-day').first().getByRole('button', { name: 'Add a time' }).click()
   const item = page.getByTestId('itin-item').first()
   await item.getByLabel('Time').fill('10:00 AM')
   await item.getByLabel('What').fill('Kayak tour')
   await item.getByLabel('Booked').check()
+  await page.getByRole('tab', { name: 'Trip' }).click()
   await page.getByLabel('Next step').fill('Pack the snorkel gear')
   // The live page, in the Google Docs' order, with booked items in bold.
   const text = await paper.textContent()
@@ -3702,6 +3712,18 @@ await step('Travel (Step 86/88): the trip plan updates the page as you type, pri
   assert.match(text, /Prices.*Hotel: \$450\.50.*Food: \$100\.00.*Activities: \$100\.00.*Total = \$650\.50 \(budget \$1,000\.00\).*Activities.*Test kayak tour \(Test Bay, 2 hrs\): \$100\.00.*Daily schedule.*10:00 AM – Kayak tour/)
   assert.ok(!/Transportation|Hotel information/.test(text), 'empty sections are left out')
   assert.deepEqual(await paper.locator('li.is-booked').allTextContents(), ['Hotel: $450.50', 'Total = $650.50 (budget $1,000.00)', '10:00 AM – Kayak tour'])
+  // Step 223: the hotel can have its own dates; the page follows, and one press goes back to the trip's.
+  await page.getByRole('tab', { name: 'Hotel' }).click()
+  assert.equal(await page.getByLabel('Check in date').inputValue(), plus(30))
+  assert.match(await page.getByTestId('itin-stay').textContent(), /^3 nights · Same as the trip/)
+  await page.getByLabel('Check in date').fill(plus(31))
+  assert.match(await page.getByTestId('itin-stay').textContent(), /^2 nights · different/)
+  assert.match(await paper.textContent(), /Hotel information.*Reservation dates/)
+  assert.equal((await storedTravel()).trips[0].itinerary.hotelFrom, plus(31))
+  await page.screenshot({ path: `${OUT}/223-trip-hotel.png` })
+  await page.getByRole('button', { name: 'Use the trip’s dates' }).click()
+  assert.equal(await page.getByLabel('Check in date').inputValue(), plus(30))
+  await page.getByRole('tab', { name: 'Trip' }).click()
   // Saved on the trip itself.
   const [saved] = (await storedTravel()).trips
   assert.deepEqual([saved.itinerary.airline, saved.stay, saved.costs.length, saved.costs[0].booked, saved.nextStep], ['Test Air', 'Test Inn', 2, true, 'Pack the snorkel gear'])
@@ -3913,7 +3935,7 @@ await step('Phone Life pages (Step 99): Travel shows the next trip first, the tr
     else await page.getByTestId('trip-phone-row').first().click()
     const rows = page.getByTestId('plan-phone-row')
     await rows.first().waitFor()
-    assert.deepEqual(await rows.locator('.phone-row-title').allTextContents(), ['Trip basics', 'General information', 'Transportation', 'Flight information', 'Hotel information', 'Costs & budget', 'Activities & excursions', 'Daily schedule', 'Notes'])
+    assert.deepEqual(await rows.locator('.phone-row-title').allTextContents(), ['Trip basics', 'Transportation', 'Flight information', 'Hotel information', 'Costs & budget', 'Activities & excursions', 'Daily schedule', 'Notes'])
     assert.equal(await page.getByTestId('itin-page').count(), 0, 'the live page preview stays on the computer')
     await rows.filter({ hasText: 'Costs & budget' }).click()
     const sheet = page.getByRole('dialog', { name: 'Costs & budget' })
@@ -4318,14 +4340,21 @@ await step('Budget (computer): envelopes, bills & fixed costs with a linked bill
   assert.match(await day2.textContent(), /\$380\.00 spent/) // 280 − 10 refund + 110
   // Step 219: one calendar. The switch shows everything on the same month, without leaving Bills & income.
   const calSide = page.getByRole('group', { name: 'Calendar shows' })
-  assert.equal(await calSide.getByRole('button', { name: 'Money' }).getAttribute('aria-pressed'), 'true')
+  assert.equal(await calSide.getByRole('button', { name: 'Money', exact: true }).getAttribute('aria-pressed'), 'true')
   await page.getByRole('button', { name: 'Previous month' }).click()
   const shownMonth = await page.getByLabel('Month', { exact: true }).inputValue()
   await calSide.getByRole('button', { name: 'Everything' }).click()
   await page.locator(`.month-cell[data-day="${shownMonth}-15"]:not(.is-outside)`).waitFor()
   assert.equal(await sideOn().textContent(), 'Bills & income')
   await page.getByTestId('gcal-button').getByText('Connect Google Calendar').waitFor() // not signed in to Google yet
-  await calSide.getByRole('button', { name: 'Money' }).click()
+  // Step 223: No money keeps everything else, and is remembered.
+  await page.getByTestId('plan-show').getByRole('button', { name: 'Bills' }).waitFor()
+  await calSide.getByRole('button', { name: 'No money' }).click()
+  await page.getByTestId('plan-show').getByRole('button', { name: 'Bills' }).waitFor({ state: 'detached' })
+  assert.equal(await page.locator('[data-testid="plan-extra"]:is([data-kind="bill"], [data-kind="payday"])').count(), 0)
+  assert.equal(await page.evaluate(() => localStorage.getItem('premium-planner:calendar-side')), 'plans')
+  await calSide.getByRole('button', { name: 'Everything' }).click()
+  await calSide.getByRole('button', { name: 'Money', exact: true }).click()
   assert.equal(await page.getByLabel('Month', { exact: true }).inputValue(), shownMonth)
   await page.locator('.fc-head').getByRole('button', { name: 'Today', exact: true }).click()
   await page.screenshot({ path: `${OUT}/43b-financial-calendar.png` })
@@ -4654,6 +4683,7 @@ const fakeCal = {
     { id: 'work', summary: 'Test Work', backgroundColor: '#9a9cff' },
   ],
   events: [
+    { cal: 'me@test', id: 'e2', summary: 'Test Card Statement Posts', start: { date: `${thisMonthKey}-09` }, end: { date: `${thisMonthKey}-10` } },
     { cal: 'me@test', id: 'e1', summary: 'Test dentist', start: { date: `${thisMonthKey}-09` }, end: { date: `${thisMonthKey}-10` } },
     ...['08', '09', '10', '11', '12', '13', '14', '15'].map((h, i) => ({ cal: 'work', id: `w${i}`, summary: `Test meeting ${i + 1}`, start: { dateTime: new Date(`${thisMonthKey}-16T${h}:00:00`).toISOString() }, end: { dateTime: new Date(`${thisMonthKey}-16T${h}:30:00`).toISOString() } })),
   ],
@@ -5105,6 +5135,14 @@ await step('One calendar (Steps 54, 219): Everything has your Google events (rea
   await closePanel()
   const dayOf = (d) => page.locator(`.month-cell[data-day="${thisMonthKey}-${d}"]:not(.is-outside)`)
   await dayOf('09').getByText('Test dentist').waitFor()
+  // Step 223: a statement in Google is money: it sits under Money, and No money leaves it out.
+  await dayOf('09').locator('.month-date').click()
+  assert.match(await page.getByTestId('day-panel-money').textContent(), /Test Card Statement Posts/)
+  assert.doesNotMatch(await page.getByTestId('day-panel-also').textContent(), /Statement/)
+  await page.getByRole('group', { name: 'Calendar shows' }).getByRole('button', { name: 'No money' }).click()
+  await dayOf('09').getByText('Test Card Statement Posts').waitFor({ state: 'detached' })
+  await dayOf('09').getByText('Test dentist').waitFor()
+  await page.getByRole('group', { name: 'Calendar shows' }).getByRole('button', { name: 'Everything' }).click()
   // Five meetings on one day: the first few show with "+N more"; the day's panel lists them all with their times.
   assert.match(await dayOf('16').textContent(), /8am Test meeting 1.*\+\d+ more/)
   await dayOf('16').locator('.month-date').click()
@@ -5164,7 +5202,7 @@ await step('One calendar (Steps 54, 219): Everything has your Google events (rea
   await panel.getByLabel('Test Work').waitFor()
   await closePanel()
   // Money: the same calendar with bills, paydays and spending only.
-  await side.getByRole('button', { name: 'Money' }).click()
+  await side.getByRole('button', { name: 'Money', exact: true }).click()
   assert.equal(await sideOn().textContent(), 'Calendar')
   assert.doesNotMatch(await page.getByTestId('fincal-grid').textContent(), /Test meeting|Test dentist/)
   assert.match(await page.getByTestId('fincal-sums').textContent(), /^Coming in\$[\d,]+Going out\$[\d,]+(Left|Short)\$[\d,]+$/)
@@ -5844,6 +5882,7 @@ await step('Trip spending (Step 129): spending during a trip is suggested, added
   await tf.waitFor({ state: 'detached' })
   await page.getByLabel('End date').fill(plus(2))
   await page.getByLabel('Start date').fill(plus(-2))
+  await page.getByRole('tab', { name: 'Costs' }).click()
   await page.getByLabel('Trip budget').fill('500')
   await page.getByLabel('Trip budget').blur()
   await page.getByRole('button', { name: '‹ Back to Travel' }).click()
@@ -6709,7 +6748,8 @@ await step('Paychecks (Step 85): read from the Paycheck Log, distribution accoun
   {
     const [a, z] = [await rows.nth(0).boundingBox(), await rows.nth(1).boundingBox()]
     assert.ok(z.x > a.x + a.width && Math.abs(z.y - a.y) < 2, 'cards sit side by side')
-    assert.equal(await page.getByTestId('pay-cards').getByTestId('pay-dist').count(), 1)
+    assert.equal(await page.getByTestId('pay-cards').getByTestId('pay-dist').count(), 0, 'savings are apart from the paychecks (Step 223)')
+    assert.ok((await page.getByTestId('pay-dist').boundingBox()).y > z.y + z.height)
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false)
   }
   assert.match(await (await card(2)).getByTestId('pay-line').nth(1).textContent(), /Test Fundextra\$250\.00/)
@@ -7070,6 +7110,7 @@ await step('Travel (Step 87): Save to Drive makes a Google Doc in the app folder
   assert.equal(await status.getByRole('link', { name: 'Open in Drive ↗' }).getAttribute('href'), 'https://docs.google.com/document/d/itin-doc-1/edit')
   assert.equal((await stored()).travel.trips.find((t) => t.name === 'Test Beach Trip').itinerary.drive.fileId, 'itin-doc-1')
   // A change shows "changed since"; saving again updates the same doc, without asking to sign in again.
+  await page.getByRole('tab', { name: 'Getting there' }).click()
   await page.getByLabel('Flight airline').fill('Test Air Two')
   await status.getByText('Changed since').waitFor()
   await page.evaluate(() => { window.__askedScopes = null })
@@ -8658,7 +8699,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 44)
+  assert.equal((await stored()).version, 45)
 
   await goTo('Recipes')
   assert.equal(await page.getByTestId('recipes-headline').textContent(), '2 recipes · 2 meals planned this week')
@@ -8945,7 +8986,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   await rf.waitFor({ state: 'detached' })
   await page.getByTestId('yr-refl-read').getByText('Test goal: read more').waitFor()
   const saved = await stored()
-  assert.equal(saved.version, 44)
+  assert.equal(saved.version, 45)
   assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
   // Reopening shows what was saved.
   await page.getByTestId('yr-edit-reflection').click()
@@ -9022,7 +9063,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await dlg.getByRole('button', { name: 'Add moment' }).click()
   await dlg.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 44)
+  assert.equal(saved.version, 45)
   const m = saved.moments.find((x) => x.title === 'Test moment: started a new job')
   assert.ok(m)
   assert.equal(m.date, '2024-03-08')

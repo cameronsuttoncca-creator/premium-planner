@@ -92,28 +92,41 @@ function CheckCard({ check, planned = false, onEditCheck, onAddLine, onEditLine,
   )
 }
 
-/** Savings planned and put in, beside the cards on a computer. Long lists take a full row. */
+/** Savings planned and put in: a navy band of its own under the paychecks on a computer (Step 223). */
 function SavingsCard({ dist, mon, note }) {
-  const row = (d, props) => (
-    <li key={d.name} {...props}>
+  const row = (d) => (
+    <>
       <span className="pay-save-name">{d.name}</span>
       <span className="pay-save-of">
-        {d.actual === null ? '—' : money(d.actual)} of {d.planned === null ? '—' : money(d.planned)}
+        <b>{d.actual === null ? '—' : money(d.actual)}</b> of {d.planned === null ? '—' : money(d.planned)}
       </span>
-      <span className={`pay-save-diff ${d.diff < 0 ? 'pay-down' : d.diff > 0 ? 'pay-up' : ''}`}>{signed(d.diff)}</span>
-    </li>
+      <span className="pay-save-bar" aria-hidden="true">
+        <i style={{ width: `${d.planned > 0 ? Math.min(100, Math.max(0, ((d.actual ?? 0) / d.planned) * 100)) : d.actual > 0 ? 100 : 0}%` }} />
+      </span>
+      <span className={`pay-save-diff ${d.diff < 0 ? 'is-short' : ''}`}>{d.diff === 0 ? 'as planned' : signed(d.diff)}</span>
+    </>
   )
   return (
-    <section className={`dash-card pay-save${dist.rows.length > 5 ? ' is-long' : ''}`} data-testid="pay-dist" aria-labelledby="pay-dist-title">
-      <h2 id="pay-dist-title">Savings in {mon}</h2>
-      <p className="pay-dist-note">put in, of what was planned</p>
-      <ul>{dist.rows.map((d) => row(d, { 'data-testid': 'pay-dist-row' }))}</ul>
-      <ul className="pay-save-total">
-        {row({ name: 'Total', actual: dist.actual, planned: dist.planned, diff: Math.round((dist.actual - dist.planned) * 100) / 100 }, { 'data-testid': 'pay-dist-total' })}
+    <section className="pay-save" data-testid="pay-dist" aria-labelledby="pay-dist-title">
+      <div className="pay-save-head">
+        <div>
+          <h2 id="pay-dist-title">Savings in {mon}</h2>
+          <p>Put in, of what was planned</p>
+        </div>
+        <div className="pay-save-item is-total" data-testid="pay-dist-total">
+          {row({ name: 'Total', actual: dist.actual, planned: dist.planned, diff: Math.round((dist.actual - dist.planned) * 100) / 100 })}
+        </div>
+      </div>
+      <ul>
+        {dist.rows.map((d) => (
+          <li key={d.name} className="pay-save-item" data-testid="pay-dist-row">
+            {row(d)}
+          </li>
+        ))}
       </ul>
       <details>
         <summary>How this is worked out</summary>
-        <p className="pay-dist-note">{note}</p>
+        <p>{note}</p>
       </details>
     </section>
   )
@@ -443,7 +456,6 @@ export function PaychecksView({ paychecks, savings = null, transactions = [], ap
             {view.checks.map((c) => (
               <CheckCard key={c.id} check={c} planned={Boolean(m?.planned)} {...cardProps(c)} />
             ))}
-            {distBlock}
           </div>
           <div className="pay-foot">
             <ul className="pay-legend" aria-label="Colour key">
@@ -471,7 +483,7 @@ export function PaychecksView({ paychecks, savings = null, transactions = [], ap
         </>
       )}
 
-      {(!view || narrow) && distBlock}
+      {distBlock}
 
       {narrow && openCheck && (
         <Modal title={openCheck.name} onClose={() => setOpenId(null)}>

@@ -60,7 +60,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 42 = the day a task or project was finished (tasks[].closedOn, projects[].completedOn, Step 216).
 // 43 = a project's ASVAB study section (projects[].study, Step 217).
 // 44 = balances in the morning summary (settings.reminders.balances); the 5% categories are gone from Which card? (Step 222).
-export const SCHEMA_VERSION = 44
+// 45 = a trip's hotel can have its own dates (itinerary.hotelFrom, hotelTo, Step 223).
+export const SCHEMA_VERSION = 45
 
 export function emptyData() {
   return {

@@ -21,6 +21,13 @@ export const PLAN_KINDS = [
 /** The Calendar's own chips: Google events too (Step 219). */
 export const CALENDAR_KINDS = [PLAN_KINDS[0], { id: 'event', label: 'Google' }, ...PLAN_KINDS.slice(1)]
 
+/**
+ * True for a Google event that's about money by its name, like "Test Card Statement Posts" (Step 223).
+ * Google has no kinds, so the title is all there is to go by.
+ */
+export const isMoneyEvent = (title) =>
+  /\b(statements?|autopay|auto-pay|pay ?days?|paychecks?|payments?|(bill|rent|mortgage|loan|card|balance) (is )?due)\b/i.test(title ?? '') && !/\b(personal|mission|purpose|opening|closing|witness|artist'?s?) statement/i.test(title)
+
 /** Google events by day (from eventsByDay) as calendar items, each in its own calendar's colour. */
 export function googleItems(byDay, calendars) {
   return Object.fromEntries(
@@ -28,7 +35,7 @@ export function googleItems(byDay, calendars) {
       key,
       list.map((e) => {
         const cal = calendars.find((c) => c.id === e.calendarId)
-        return { kind: 'event', id: `g${e.calendarId}${e.id}@${key}`, title: e.title, time: e.allDay ? null : e.time, category: cal?.name ?? null, color: cal?.color ?? null }
+        return { kind: 'event', id: `g${e.calendarId}${e.id}@${key}`, title: e.title, money: isMoneyEvent(e.title), time: e.allDay ? null : e.time, category: cal?.name ?? null, color: cal?.color ?? null }
       }),
     ]),
   )

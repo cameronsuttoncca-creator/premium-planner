@@ -41,6 +41,8 @@ export function normalizeItinerary(raw) {
     airline: text(r.airline),
     transport: rows(r.transport, cleanGroup),
     flights: rows(r.flights, cleanFlight),
+    hotelFrom: isValidDateKey(r.hotelFrom) ? r.hotelFrom : null, // Step 223: only when the stay isn't the whole trip
+    hotelTo: isValidDateKey(r.hotelTo) ? r.hotelTo : null,
     checkIn: text(r.checkIn, 40),
     checkOut: text(r.checkOut, 40),
     amenities: text(r.amenities, MAX_LONG),
@@ -146,13 +148,27 @@ export function travelDates(trip) {
   return trip.endDate && trip.endDate !== trip.startDate ? `${f(trip.startDate)} – ${f(trip.endDate)}` : f(trip.startDate)
 }
 
+/** The hotel's nights: the trip's dates unless the stay has its own. `own` says it does; `bad` that they're the wrong way round. */
+export function hotelDates(it, trip) {
+  const startDate = it.hotelFrom ?? trip.startDate
+  const endDate = it.hotelTo ?? trip.endDate
+  const bad = Boolean(startDate && endDate && endDate < startDate)
+  return { startDate, endDate, own: Boolean(it.hotelFrom || it.hotelTo), bad, nights: startDate && endDate && !bad ? daysBetween(startDate, endDate) : null }
+}
+
+/** The stay's dates for the page and the Doc: "March 12, 2027 – March 15, 2027", or '' when there's nothing sensible to say. */
+export function hotelDatesText(it, trip) {
+  const d = hotelDates(it, trip)
+  return d.bad ? '' : travelDates(d)
+}
+
 /** Which sections have something in them (for the page and the PDF, empty sections are left out). */
 export function filledSections(it, trip) {
   const has = {
     'General information': Boolean(trip.destination.trim() || it.airline || trip.stay.trim() || trip.transport.trim() || trip.companions.trim() || trip.startDate || planActivities(trip).length),
     Transportation: it.transport.some((g) => linesOf(g.lines).length),
     'Flight information': it.flights.some((f) => f.route || f.depart || f.arrive),
-    'Hotel information': Boolean(trip.stay.trim() && (it.checkIn || it.checkOut || linesOf(it.amenities).length)),
+    'Hotel information': Boolean(trip.stay.trim() && (hotelDates(it, trip).own || it.checkIn || it.checkOut || linesOf(it.amenities).length)),
     Prices: planCosts(trip).length > 0 || planActivities(trip).some((x) => x.listPrice),
     Activities: planActivities(trip).length > 0,
     'Daily schedule': scheduleDays(it, trip).some((d) => d.items.some((x) => x.text)),
