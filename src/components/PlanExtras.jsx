@@ -5,7 +5,7 @@
 import { formatMoney } from '../lib/money'
 import { PLAN_KINDS } from '../lib/planExtras'
 
-const KIND = { bill: 'Bill', payday: 'Payday', date: 'Important date', trip: 'Trip' }
+const KIND = { event: 'Google event', bill: 'Bill', payday: 'Payday', date: 'Important date', trip: 'Trip' }
 const amountText = (item) => (item.amount == null ? null : formatMoney(item.amount, { whole: item.amount >= 100 }))
 
 /** "Bill · late · pay by hand", "Payday · came in", "Trip · Bahamas" */
@@ -14,16 +14,17 @@ function detail(item) {
   if (item.kind === 'payday') return ['Payday', item.planned ? null : 'came in']
   return [KIND[item.kind], item.category]
 }
+const colorOf = (item) => (item.color ? { '--kind': item.color } : undefined)
 const detailText = (item) => detail(item).filter(Boolean).join(' · ')
 
 /** Tasks · Bills · Paydays · Dates · Trips: press one to hide or show that kind. */
-export function ShowKinds({ hidden, onToggle }) {
+export function ShowKinds({ hidden, onToggle, kinds = PLAN_KINDS }) {
   return (
     <div className="plx-show" role="group" aria-label="Show" data-testid="plan-show">
       <span className="plx-show-label" aria-hidden="true">
         Show
       </span>
-      {PLAN_KINDS.map((k) => (
+      {kinds.map((k) => (
         <button
           key={k.id}
           type="button"
@@ -42,6 +43,18 @@ export function ShowKinds({ hidden, onToggle }) {
 /** A chip on a calendar day: what it is, and how much for a bill or a payday. */
 export function ExtraChip({ item, onOpen }) {
   const amount = amountText(item)
+  if (item.kind === 'event')
+    return (
+      <li className="plx-extra is-event" style={colorOf(item)} data-testid="plan-extra" data-kind="event">
+        <span className="plx-still" title={[item.time, item.title, item.category].filter(Boolean).join(' · ')}>
+          <span className="visually-hidden">Google event: </span>
+          <span className="plx-extra-name">
+            {item.time && `${item.time} `}
+            {item.title}
+          </span>
+        </span>
+      </li>
+    )
   return (
     <li className={`plx-extra is-${item.kind} ${item.paid ? 'is-paid' : ''}`} data-testid="plan-extra" data-kind={item.kind}>
       <button
@@ -65,6 +78,19 @@ export function ExtraChip({ item, onOpen }) {
 
 /** A row in the day panel or the Agenda: what it is, what it's for and how much. */
 export function ExtraRow({ item, day, onOpen, right = null }) {
+  if (item.kind === 'event')
+    return (
+      <li className="plx-row is-event" style={colorOf(item)} data-testid="plan-extra" data-kind="event" data-day={day}>
+        <span className="plx-still">
+          <span className="plx-row-dot" aria-hidden="true" />
+          <span className="plx-row-text">
+            <span className="plx-row-title">{item.title}</span>
+            <span className="plx-row-sub">{detailText(item)}</span>
+          </span>
+          {item.time && <span className="plx-row-amount">{item.time}</span>}
+        </span>
+      </li>
+    )
   const amount = item.amount == null ? null : formatMoney(item.amount)
   return (
     <li className={`plx-row is-${item.kind}`} data-testid="plan-extra" data-kind={item.kind} data-day={day}>

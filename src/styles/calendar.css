@@ -1,0 +1,171 @@
+/* One calendar with an Everything / Money switch (Step 219). A colour means the same kind on both sides. */
+:root {
+  --cal-bill: #b08a4e;
+  --cal-date: #a33a4c;
+}
+:root:not([data-look='wealth']) {
+  --cal-bill: #d6aa5c;
+  --cal-date: #e07f93;
+}
+
+.cal-switch button[aria-pressed='true'] {
+  background: var(--band);
+  color: #fff;
+}
+.plx-calbar {
+  justify-content: flex-start;
+}
+.plx-calbar .planner-hint {
+  flex-basis: 100%;
+}
+.plx-key.is-event {
+  --kind: #6d55b5;
+}
+.gcal-button {
+  font-size: max(13px, var(--min-text));
+}
+.gcal-panel .fc-fine {
+  margin: 0 0 10px;
+}
+.gcal-panel .fc-connect .fc-fine {
+  margin: 8px 0 0;
+}
+.gcal-panel .fc-check {
+  min-height: 36px;
+}
+
+/* Important dates in their own colour, now that bills are gold here too */
+.date-marker button {
+  border-color: color-mix(in srgb, var(--cal-date) 50%, transparent);
+  background: color-mix(in srgb, var(--cal-date) 9%, transparent);
+}
+.date-marker button:hover {
+  background: color-mix(in srgb, var(--cal-date) 18%, transparent);
+}
+.date-marker-star,
+.month-bar:not(.is-trip) > span[aria-hidden] {
+  color: var(--cal-date);
+}
+.month-bar:not(.is-trip) {
+  border-left-color: var(--cal-date);
+  background: color-mix(in srgb, var(--cal-date) 15%, var(--surface));
+}
+.month-bar:not(.is-trip):hover {
+  background: color-mix(in srgb, var(--cal-date) 25%, var(--surface));
+}
+
+/* The Money side: a name, with its amount under it */
+.fincal-view .fc-ev {
+  padding: 2px 6px;
+  border-left: 3px solid var(--cal-bill);
+  line-height: 1.35;
+  white-space: normal;
+}
+.fincal-view .fc-ev.is-pay {
+  border-left-color: var(--success);
+}
+.fc-ev-name {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.fc-ev b {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.fincal-view .fc-dot.is-bill,
+.phone-agenda .fc-dot.is-bill {
+  background: var(--cal-bill);
+}
+.fincal-view .fc-dot.is-pay,
+.phone-agenda .fc-dot.is-pay {
+  background: var(--success);
+}
+.fc-list li > span {
+  flex: 1;
+}
+.fc-list b {
+  font-variant-numeric: tabular-nums;
+}
+.fc-sums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin: 0 0 10px;
+}
+.fc-sums dt {
+  color: var(--text-muted);
+  font-size: max(12.5px, var(--min-text));
+}
+.fc-sums dd {
+  margin: 0;
+  font-family: var(--font-serif, var(--font));
+  font-size: 26px;
+  font-variant-numeric: lining-nums;
+  line-height: 1.15;
+}
+.fc-sums .is-up {
+  color: var(--success);
+}
+
+@media (max-width: 760px) {
+  .cal-switch {
+    display: flex;
+    margin: 0 0 12px;
+  }
+  .cal-switch button {
+    flex: 1;
+  }
+  .gcal-button {
+    display: block;
+    min-height: var(--tap-box, 44px);
+    margin: 10px auto 0;
+  }
+  .fc-phone-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .month-dots .is-event {
+    background: var(--dot, #6d55b5);
+  }
+}
+
+/* Money on a computer: the month gets the room, and nothing in a day is cut off */
+@media (min-width: 761px) {
+  .fc-page .fc-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(250px, 290px);
+    margin-top: 0;
+  }
+  .fc-page .fc-day {
+    padding: 5px 4px;
+  }
+  .fc-page .fc-day-top {
+    flex-wrap: wrap;
+    gap: 0 6px;
+    padding: 0 2px;
+  }
+  .fincal-view.is-desk .fc-ev {
+    display: block;
+    overflow: visible;
+    -webkit-line-clamp: none;
+    line-clamp: none;
+    padding: 2px 4px 2px 5px;
+  }
+  .fc-page .fc-ev.is-pay {
+    font-weight: 500;
+  }
+  .fc-page > .plx-calbar {
+    margin: 0 0 4px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1080px) {
+  .fc-page .fc-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .fincal-view .fc-daylist {
+    margin-top: 14px;
+  }
+}

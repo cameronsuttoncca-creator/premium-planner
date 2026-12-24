@@ -80,7 +80,7 @@ function lazyPage(load, name) {
 }
 const BooksView = lazyPage(() => import('./components/Books'), 'BooksView')
 const RecipesView = lazyPage(() => import('./components/Recipes'), 'RecipesView')
-const PlannerView = lazyPage(() => import('./components/Planner'), 'PlannerView')
+const CalendarView = lazyPage(() => import('./components/Calendar'), 'CalendarView')
 const HabitsView = lazyPage(() => import('./components/Habits'), 'HabitsView')
 const BillsView = lazyPage(() => import('./components/Bills'), 'BillsView')
 const PaychecksView = lazyPage(() => import('./components/Paychecks'), 'PaychecksView')
@@ -93,7 +93,6 @@ const BucketListView = lazyPage(() => import('./components/Travel'), 'BucketList
 const TravelView = lazyPage(() => import('./components/Travel'), 'TravelView')
 const BudgetView = lazyPage(() => import('./components/Budget'), 'BudgetView')
 const FinanceView = lazyPage(() => import('./components/Finance'), 'FinanceView')
-const FinancialCalendarView = lazyPage(() => import('./components/FinancialCalendar'), 'FinancialCalendarView')
 const ReportView = lazyPage(() => import('./components/Report'), 'ReportView')
 // A second after the app opens, the other pages are fetched quietly so opening one later is instant.
 if (typeof window !== 'undefined') window.setTimeout(() => LAZY_PAGES.forEach((load) => load()), 1000)
@@ -146,7 +145,7 @@ export default function App() {
   const rememberSearch = (q) => setRecentSearches(addRecentSearch(q))
   const [categoryFilter, setCategoryFilter] = useState('all') // shared by all task pages; resets when the app reopens
 
-  // Read this month's Google Calendar events in the background (memory only), so Financial Calendar opens at once.
+  // Read this month's Google Calendar events in the background (memory only), so the Calendar opens at once.
   const thisMonth = today.slice(0, 7)
   useEffect(() => {
     warmUpCalendar(google, thisMonth)
@@ -336,6 +335,7 @@ export default function App() {
   useEffect(() => {
     if (!returned) return
     setToast({ text: returned.ok ? 'Signed in to Google' : returned.error })
+    if (returned.after === 'calendar') setView('planner')
     // Step 218: asked from a project's notes, so back to them.
     if (returned.after?.startsWith('study:')) {
       const id = returned.after.slice(6)
@@ -657,10 +657,14 @@ export default function App() {
           {shownView === 'upcoming' && (
             <UpcomingView tasks={visibleTasks} now={now} onAdd={onAdd} onOpenDay={openDay} onSetDate={planner.moveTask} toolbar={toolbar} {...planExtras} {...itemProps} />
           )}
-          {shownView === 'planner' && (
-            <PlannerView
-              key={plannerDate ?? 'this-week'}
-              initialDate={plannerDate}
+          {(shownView === 'planner' || shownView === 'fincal') && (
+            // One calendar (Step 219): the Planner opens it on Everything, Bills & income on Money.
+            <CalendarView
+              key={shownView === 'fincal' ? 'money' : (plannerDate ?? 'this-week')}
+              start={shownView === 'fincal' ? 'money' : 'all'}
+              initialDate={shownView === 'fincal' ? null : plannerDate}
+              money={{ budget: data.budget, bills: data.bills, paychecks: data.paychecks }}
+              google={google}
               tasks={visibleTasks}
               {...planExtras}
               onOpenDates={() => selectView('dates')}
@@ -951,7 +955,6 @@ export default function App() {
               planActions={appMoney ? planner.moneyPlans : null}
             />
           )}
-          {shownView === 'fincal' && <FinancialCalendarView budget={data.budget} bills={data.bills} dates={datesShown} paychecks={data.paychecks} google={google} now={now} />}
           {shownView === 'report' && (
             <ReportView
               key={sheets.appMode ? 'app' : 'sheet'}

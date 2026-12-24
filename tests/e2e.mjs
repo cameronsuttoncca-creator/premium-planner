@@ -2488,7 +2488,8 @@ await step('Bills: they no longer show up as tasks (Today, Planner)', async () =
     await page.getByTestId('day-panel-also').waitFor()
     const cell = page.locator(`.month-cell[data-day="${plus(0)}"]`)
     assert.deepEqual(await kindsIn(cell), ['bill', 'payday', 'trip'])
-    assert.deepEqual(await kindsIn(page.getByTestId('day-panel-also')), ['bill', 'payday', 'trip'])
+    assert.deepEqual(await kindsIn(page.getByTestId('day-panel-also')), ['trip'])
+    assert.deepEqual(await kindsIn(page.getByTestId('day-panel-money')), ['bill', 'payday'])
     if ((await page.locator(`.month-cell[data-day="${plus(3)}"]`).count()) === 1) assert.ok((await page.getByTestId('trip-bar').filter({ hasText: 'Test cabin' }).count()) >= 1)
     await page.screenshot({ path: `${OUT}/197-month-kinds.png` })
     assert.equal(await cell.getByTestId('date-marker').filter({ hasText: 'Test holiday' }).count(), 1, 'an important date shows once')
@@ -4302,7 +4303,7 @@ await step('Budget (computer): envelopes, bills & fixed costs with a linked bill
   await page.getByTestId('budget-note').waitFor()
   await page.screenshot({ path: `${OUT}/43a-budget-desk.png`, fullPage: true })
   // The calendar moved to its own page (Step 54): a small link opens it; it shows each day's spending and the bills.
-  await page.getByRole('main').getByRole('button', { name: 'Financial Calendar', exact: true }).click()
+  await page.getByRole('main').getByRole('button', { name: 'Money calendar', exact: true }).click()
   // Step 166 (FC1): the headline counts the month's bills and paydays; the next 7 days list sits on the right.
   assert.match(await page.getByTestId('fincal-headline').textContent(), /^[A-Z][a-z]+: \d+ bills?, \d+ paydays?$/)
   assert.equal(await sideOn().textContent(), 'Bills & income') // Step 196: the Financial Calendar is the Calendar tab of Bills & income
@@ -4312,7 +4313,18 @@ await step('Budget (computer): envelopes, bills & fixed costs with a linked bill
   assert.match(await page.locator(`[data-testid="fincal-day"][data-day="${key(new Date())}"]`).textContent(), /Test Insurer/)
   const day2 = page.locator(`[data-testid="fincal-day"][data-day="${thisMonthKey}-02"]`)
   assert.match(await day2.textContent(), /\$380\.00 spent/) // 280 − 10 refund + 110
-  await page.getByTestId('fincal-connect').getByRole('button', { name: 'Connect Google Calendar' }).waitFor() // not signed in to Google yet
+  // Step 219: one calendar. The switch shows everything on the same month, without leaving Bills & income.
+  const calSide = page.getByRole('group', { name: 'Calendar shows' })
+  assert.equal(await calSide.getByRole('button', { name: 'Money' }).getAttribute('aria-pressed'), 'true')
+  await page.getByRole('button', { name: 'Previous month' }).click()
+  const shownMonth = await page.getByLabel('Month', { exact: true }).inputValue()
+  await calSide.getByRole('button', { name: 'Everything' }).click()
+  await page.locator(`.month-cell[data-day="${shownMonth}-15"]:not(.is-outside)`).waitFor()
+  assert.equal(await sideOn().textContent(), 'Bills & income')
+  await page.getByTestId('gcal-button').getByText('Connect Google Calendar').waitFor() // not signed in to Google yet
+  await calSide.getByRole('button', { name: 'Money' }).click()
+  assert.equal(await page.getByLabel('Month', { exact: true }).inputValue(), shownMonth)
+  await page.locator('.fc-head').getByRole('button', { name: 'Today', exact: true }).click()
   await page.screenshot({ path: `${OUT}/43b-financial-calendar.png` })
   await goBudget()
   // Header links: Year, then back to the month.
@@ -5057,34 +5069,45 @@ await step('Budget: a sign-in without the Sheets permission (or one that ran out
   assert.ok(fakeSheet.reads > reads)
 })
 
-await step('Financial Calendar: shows your Google calendars (read-only) next to bills; tick boxes hide one; +N more opens the day', async () => {
-  const goFinCal = () => nav('Financial Calendar')
+await step('One calendar (Steps 54, 219): Everything has your Google events (read-only), and you choose which calendars show; Money has bills, paydays and spending only', async () => {
   // An older sign-in without the calendar permission asks to connect.
   await page.evaluate(() => {
     const a = JSON.parse(localStorage.getItem('premium-planner:google'))
     localStorage.setItem('premium-planner:google', JSON.stringify({ ...a, scopes: a.scopes.filter((s) => !s.includes('calendar')) }))
   })
   await page.reload()
-  await goFinCal()
-  const connect = page.getByTestId('fincal-connect')
-  await connect.waitFor()
-  await connect.getByRole('button', { name: 'Connect Google Calendar' }).click()
-  await page.getByTestId('fincal-status').getByText('Google Calendar · 2 calendars').waitFor()
-  const side = page.getByRole('complementary', { name: 'Calendars' })
+  const side = page.getByRole('group', { name: 'Calendar shows' })
+  const goAll = async () => {
+    await nav('Planner')
+    await side.waitFor()
+    if ((await page.viewportSize()).width > 760) await page.getByRole('group', { name: 'Planner view' }).getByRole('button', { name: 'Month' }).click()
+  }
+  const gcal = page.getByTestId('gcal-button')
+  const panel = page.getByTestId('gcal-panel')
+  const closePanel = async () => {
+    await page.keyboard.press('Escape')
+    await panel.waitFor({ state: 'detached' })
+  }
+  await goAll()
+  assert.equal(await page.getByTestId('plan-show').getByRole('button', { name: 'Google' }).count(), 0, 'no Google chip before connecting')
+  await gcal.getByText('Connect Google Calendar').click()
+  await panel.getByRole('button', { name: 'Connect Google Calendar' }).click()
   const longName = 'a.very.long.made.up.address.for.testing@example.com'
-  assert.deepEqual(await side.locator('.fc-check').allTextContents(), ['Bills', 'Paydays', 'Important dates', 'Daily spending', longName, 'Test Work'])
-  // A long calendar name (an email address) stays inside the box, cut with "…", and shows in full on hover.
-  const longRow = side.locator('.fc-check', { hasText: longName })
-  assert.equal(await longRow.getAttribute('title'), longName)
-  const fits = await side.evaluate((el) => [...el.querySelectorAll('.fc-check')].every((r) => r.getBoundingClientRect().right <= el.getBoundingClientRect().right + 0.5))
-  assert.ok(fits, 'every calendar name stays inside the Calendars box')
-  const dayOf = (d) => page.locator(`[data-testid="fincal-day"][data-day="${thisMonthKey}-${d}"]`)
-  assert.match(await dayOf('09').textContent(), /Test dentist/)
-  // Five meetings on one day: the first few show, then "+N more" opens them all. (N depends on what
-  // else falls on the 16th this month, such as a test date set a few days from today.)
+  await panel.getByText(longName).waitFor()
+  assert.deepEqual(await panel.locator('.fc-check').allTextContents(), [longName, 'Test Work'])
+  // A long calendar name (an email address) stays inside the panel, cut with "…", and shows in full on hover.
+  assert.equal(await panel.locator('.fc-check', { hasText: longName }).getAttribute('title'), longName)
+  assert.ok(await panel.evaluate((el) => [...el.querySelectorAll('.fc-check')].every((r) => r.getBoundingClientRect().right <= el.getBoundingClientRect().right + 0.5)), 'every calendar name stays inside')
+  await page.screenshot({ path: `${OUT}/219-google-panel.png` })
+  await closePanel()
+  const dayOf = (d) => page.locator(`.month-cell[data-day="${thisMonthKey}-${d}"]:not(.is-outside)`)
+  await dayOf('09').getByText('Test dentist').waitFor()
+  // Five meetings on one day: the first few show with "+N more"; the day's panel lists them all with their times.
   assert.match(await dayOf('16').textContent(), /8am Test meeting 1.*\+\d+ more/)
-  const moreLabel = (await dayOf('16').textContent()).match(/\+\d+ more/)[0]
-  await page.screenshot({ path: `${OUT}/55b-financial-calendar-google.png` })
+  await dayOf('16').locator('.month-date').click()
+  assert.match(await page.getByTestId('day-panel-also').textContent(), /Test meeting 1.*8am.*Test meeting 5/)
+  assert.equal(await page.getByTestId('day-panel-also').getByRole('button').filter({ hasText: 'Test meeting' }).count(), 0, 'events are read-only')
+  await page.screenshot({ path: `${OUT}/219-everything.png` })
   // Kept in memory (Step 54.2): leaving and coming back shows the events at once without asking Google again,
   // and the months either side were read in the background, so the arrows don't wait either.
   const settled = async () => {
@@ -5097,7 +5120,7 @@ await step('Financial Calendar: shows your Google calendars (read-only) next to 
   await settled()
   fakeCal.asked = []
   await goBudget()
-  await goFinCal()
+  await goAll()
   assert.match(await dayOf('09').textContent(), /Test dentist/)
   await page.getByRole('button', { name: 'Next month' }).click()
   await page.getByRole('button', { name: 'Previous month' }).click()
@@ -5105,55 +5128,77 @@ await step('Financial Calendar: shows your Google calendars (read-only) next to 
   await settled()
   assert.equal(new Set(fakeCal.asked).size, fakeCal.asked.length, 'no month is read twice')
   assert.ok(fakeCal.asked.length <= 2, 'only the month after next was read (both calendars)')
-  await dayOf('16').getByRole('button', { name: moreLabel }).click()
-  const dialog = page.getByRole('dialog')
-  assert.match(await dialog.textContent(), /Test meeting 5/)
-  await page.keyboard.press('Escape')
-  await dialog.waitFor({ state: 'detached' })
+  // The Google chip hides them all; Week and Hours show them too.
+  const chip = page.getByTestId('plan-show').getByRole('button', { name: 'Google' })
+  await chip.click()
+  assert.equal(await page.locator('.month-cell [data-kind="event"]').count(), 0)
+  await chip.click()
   // Untick Test Work: its events go; the choice is remembered.
-  await side.getByLabel('Test Work').uncheck()
+  await gcal.click()
+  await panel.getByLabel('Test Work').uncheck()
+  await closePanel()
   assert.doesNotMatch(await dayOf('16').textContent(), /Test meeting/)
   const readsBeforeReload = await settled()
   await page.reload() // the app opens on the Dashboard…
   await page.getByRole('heading', { level: 1 }).first().waitFor()
   await settled()
   assert.ok(fakeCal.reads > readsBeforeReload, '…and reads this month from Google in the background')
-  await goFinCal()
-  await page.getByTestId('fincal-status').getByText('Google Calendar · 2 calendars').waitFor()
-  assert.match(await dayOf('09').textContent(), /Test dentist/)
-  assert.equal(await side.getByLabel('Test Work').isChecked(), false)
-  await side.getByLabel('Test Work').check()
+  await goAll()
+  await dayOf('09').getByText('Test dentist').waitFor()
+  await gcal.getByText('Google calendars').click()
+  assert.equal(await panel.getByLabel('Test Work').isChecked(), false)
+  await panel.getByLabel('Test Work').check()
   // Events are never saved with your data.
   assert.doesNotMatch(JSON.stringify(await stored()), /Test meeting|Test dentist/)
   // The Calendar API switched off in Google Cloud: explained, and Refresh tries again.
   fakeCal.apiOff = true
-  await page.locator('.fc-head').getByRole('button', { name: 'Refresh', exact: true }).click()
-  const off = page.getByTestId('fincal-api-off')
+  await panel.getByRole('button', { name: 'Refresh', exact: true }).click()
+  const off = page.getByTestId('gcal-api-off')
   await off.waitFor()
   assert.match(await off.textContent(), /Google Calendar API → Enable/)
   fakeCal.apiOff = false
   await off.getByRole('button', { name: 'Refresh' }).click()
-  await page.getByTestId('fincal-status').getByText('Google Calendar · 2 calendars').waitFor()
+  await panel.getByLabel('Test Work').waitFor()
+  await closePanel()
+  // Money: the same calendar with bills, paydays and spending only.
+  await side.getByRole('button', { name: 'Money' }).click()
+  assert.equal(await sideOn().textContent(), 'Calendar')
+  assert.doesNotMatch(await page.getByTestId('fincal-grid').textContent(), /Test meeting|Test dentist/)
+  assert.match(await page.getByTestId('fincal-sums').textContent(), /^Coming in\$[\d,]+Going out\$[\d,]+(Left|Short)\$[\d,]+$/)
+  // Nothing in a day is cut off.
+  const cut = await page.evaluate(() => [...document.querySelectorAll('.fc-day .fc-ev, .fc-day .fc-ev-name, .fc-day .fc-spent')].filter((el) => {
+    const day = el.closest('.fc-day').getBoundingClientRect()
+    const r = el.getBoundingClientRect()
+    return el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display === 'block' || r.right > day.right + 0.5 || r.bottom > day.bottom + 0.5
+  }).map((el) => el.textContent))
+  assert.deepEqual(cut, [])
+  await page.screenshot({ path: `${OUT}/219-money.png` })
   // Next month and back.
   await page.getByRole('button', { name: 'Next month' }).click()
   assert.notEqual(await page.getByLabel('Month', { exact: true }).inputValue(), thisMonthKey)
   await page.locator('.fc-head').getByRole('button', { name: 'Today', exact: true }).click()
   assert.equal(await page.getByLabel('Month', { exact: true }).inputValue(), thisMonthKey)
-  // Phone (Step 93, FC2): the next 14 days as a list first, starting today, with money out / in.
+  // Phone (Step 93, FC2): Money opens on the next 14 days, starting today, with money in / out.
   await page.setViewportSize({ width: 390, height: 844 })
+  const noSideways = async () => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'no sideways scroll on a phone')
   await page.getByTestId('fincal-agenda').waitFor()
   assert.equal(await page.getByTestId('fincal-agenda-day').first().getAttribute('data-day'), key(new Date()))
-  assert.match(await page.getByTestId('fincal-phone-totals').textContent(), /^Going out\$[\d,]+Coming in\$[\d,]+Events\d+$/)
-  assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight * 1.6), 'the 14-day list starts with one week')
-  await page.screenshot({ path: `${OUT}/55b-financial-calendar-phone-days.png`, fullPage: true })
-  // The month grid is one tap away: dots in the grid; tapping a day lists it below; nothing scrolls sideways.
-  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Month', exact: true }).click()
+  assert.match(await page.getByTestId('fincal-phone-totals').textContent(), /^Coming in\$[\d,]+Going out\$[\d,]+(Left|Short)\$[\d,]+$/)
+  await page.screenshot({ path: `${OUT}/219-phone-money.png` })
+  // The month grid is one tap away; tapping a day lists its money below.
+  await page.getByRole('group', { name: 'Show', exact: true }).getByRole('button', { name: 'Month', exact: true }).click()
+  await page.locator(`[data-testid="fincal-day"][data-day="${thisMonthKey}-02"]`).click()
+  assert.match(await page.getByTestId('fincal-daylist').textContent(), /Spent\$[\d,.]+/)
+  await noSideways()
+  await page.screenshot({ path: `${OUT}/219-phone-money-month.png` })
+  // Everything on a phone: a dot per thing, and the day's events under the month.
+  await side.getByRole('button', { name: 'Everything' }).click()
+  await page.getByRole('group', { name: 'Planner view' }).getByRole('button', { name: 'Month' }).click()
   await dayOf('16').click()
-  const list = page.getByTestId('fincal-daylist')
-  assert.match(await list.textContent(), /Test meeting 1.*Test meeting 5/)
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'no sideways scroll on a phone')
-  await page.screenshot({ path: `${OUT}/55c-financial-calendar-phone.png`, fullPage: true })
-  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Next 14 days', exact: true }).click()
+  assert.ok((await dayOf('16').locator('.month-dots .is-event').count()) >= 1)
+  assert.match(await page.getByTestId('day-panel-also').textContent(), /Test meeting 1.*Test meeting 5/)
+  await noSideways()
+  await page.screenshot({ path: `${OUT}/219-phone-everything.png`, fullPage: true })
   await page.setViewportSize({ width: 1280, height: 820 })
 })
 
@@ -7174,6 +7219,8 @@ await step('Install: the app describes itself for home screens (name "Planner", 
 await step('Home-screen shortcuts (Step 185): each one opens its form, Back closes it, and a reload does not open it again', async () => {
   const own = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', deviceScaleFactor: 2, serviceWorkers: 'block' })
   const p = await own.newPage()
+  // Closing a form steps Back once; opening the app again before that has happened would be undone by it.
+  await p.addInitScript(() => window.addEventListener('popstate', () => (window.wentBack = true)))
   p.setDefaultTimeout(8000)
   p.on('pageerror', (e) => errors.push(`shortcuts: ${e.message}`))
   const saved = () => p.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data') ?? '{}'))
@@ -7204,6 +7251,7 @@ await step('Home-screen shortcuts (Step 185): each one opens its form, Back clos
     await form.locator('input[type="text"]').first().fill('Call the dentist')
     await p.keyboard.press('Enter')
     await form.waitFor({ state: 'detached' })
+    await p.waitForFunction(() => window.wentBack)
     assert.deepEqual((await saved()).tasks.filter((t) => t.title === 'Call the dentist').map((t) => t.dueDate), [plus(0)])
     // Note: a new one, open and ready. What was just saved is still there after the app restarts.
     await open('Add note')
@@ -9872,6 +9920,45 @@ await step('ASVAB study (Step 217): a Study side on a project with subjects, pra
     await p.locator('.pj-phone-progress').waitFor()
   } finally {
     await f.own.close()
+  }
+})
+
+await step('Closing right after a change (Step 219): the last thing you added is there at the next start, every time', async () => {
+  const own = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block' })
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  p.on('pageerror', (e) => errors.push(`closing: ${e.message}`))
+  const ready = () => p.getByRole('heading', { name: /Good (morning|afternoon|evening)/ }).waitFor()
+  const titles = () => p.evaluate(() => (JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data') ?? '{}').tasks ?? []).map((t) => t.title))
+  try {
+    await p.goto(URL)
+    await ready()
+    const added = []
+    for (let i = 1; i <= 12; i++) {
+      added.push(`Task ${i}`)
+      // Saved and restarted in the same instant, before the save can finish.
+      await Promise.all([
+        p.waitForEvent('load'),
+        p.evaluate((title) => {
+          const store = window.premiumPlannerStore
+          const d = JSON.parse(store.getItem('premium-planner:data') ?? '{"version":43,"projects":[],"tasks":[]}')
+          d.tasks.push({ id: title, title, status: 'todo' })
+          store.setItem('premium-planner:data', JSON.stringify(d))
+          // The guarantee: by the time the app has heard it is closing, the change is already stored. A write
+          // that only gets in line (IndexedDB) can be dropped with the page.
+          window.dispatchEvent(new Event('pagehide'))
+          const aside = Object.keys(localStorage).filter((k) => k.startsWith('premium-planner:left:')).map((k) => localStorage.getItem(k))
+          window.sessionStorage.setItem('aside', String(aside.some((t) => t.includes(title))))
+          window.location.reload()
+        }, `Task ${i}`),
+      ])
+      await ready()
+      assert.equal(await p.evaluate(() => window.sessionStorage.getItem('aside')), 'true', 'stored before the page goes')
+      assert.deepEqual((await titles()).sort(), [...added].sort(), `after restart ${i}`)
+    }
+    assert.equal(await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('premium-planner:left:')).length), 0, 'nothing stays put aside once it is saved')
+  } finally {
+    await own.close()
   }
 })
 

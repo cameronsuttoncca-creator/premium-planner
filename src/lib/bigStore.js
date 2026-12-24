@@ -22,6 +22,8 @@
 //     The other tabs are told, and show the change straight away.
 //   - Step 216: while one save is being written, newer ones join into a single next save. If the app is
 //     closed before they're done, the last words are put aside at once and picked up at the next start.
+//     Step 219: they're put aside in localStorage, which is written on the spot. A write to IndexedDB waits
+//     behind the save under way, and the browser drops both when the page goes.
 //     A window that blocks storage altogether is "off": the app says so instead of showing nothing.
 
 import { mergeData } from "./syncMerge";
@@ -163,6 +165,7 @@ function persistData(text) {
       if (unsaved === text) unsaved = null;
       if (leftBehind && unsaved === null) {
         leftBehind = false; // it was only put away, and this save has it all
+        dropLeft([leftKey]);
         await tx("readwrite", (s) => s.delete(leftKey));
       }
       known = text;
@@ -182,11 +185,37 @@ export function saveBeforeLeaving() {
   if (mode !== "idb" || unsaved === null || bigStore.failWrites) return;
   leftBehind = true;
   try {
+    globalThis.localStorage.setItem(leftKey, JSON.stringify({ text: unsaved, from: known }));
+    return;
+  } catch {
+    /* no room there: try IndexedDB */
+  }
+  try {
     const t = db.transaction(STORE, "readwrite");
     t.objectStore(STORE).put({ text: unsaved, from: known }, leftKey);
     t.commit?.();
   } catch {
     /* the ordinary save may still finish */
+  }
+}
+
+/** What was put aside in localStorage (Step 219), as [key, { text, from }]. */
+function leftInLocal(local) {
+  const keys = local ? Object.keys(local).filter((k) => k.startsWith(LEFT_KEY)) : [];
+  return keys.map((k) => {
+    try {
+      return [k, JSON.parse(local.getItem(k))];
+    } catch {
+      return [k, null];
+    }
+  });
+}
+
+function dropLeft(keys) {
+  try {
+    keys.forEach((k) => globalThis.localStorage?.removeItem(k));
+  } catch {
+    /* it is skipped at the next start, because the saved data already has it */
   }
 }
 
@@ -208,6 +237,7 @@ async function pickUpLeft(left) {
     if (current !== undefined) s.put(current, DATA_KEY);
     left.forEach(([k]) => s.delete(k));
   });
+  dropLeft(left.map(([k]) => k)); // only once it is safely saved
   if (current !== undefined) memory.set(DATA_KEY, current);
 }
 
@@ -287,6 +317,7 @@ export const bigStore = {
     }
     memory.clear();
     unsaved = null;
+    dropLeft([leftKey]);
     setMarker(false);
     if (mode === "idb")
       queue = queue
@@ -413,7 +444,7 @@ async function tryOpen(local) {
       s.getAll(),
     ]).then((rs) => rs.map((r) => r.result));
     memory.clear();
-    const left = [];
+    const left = leftInLocal(local);
     keys.forEach((k, i) => {
       if (String(k).startsWith(LEFT_KEY)) left.push([k, values[i]]);
       else memory.set(String(k), values[i]);

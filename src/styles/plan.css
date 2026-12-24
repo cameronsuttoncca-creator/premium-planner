@@ -9,7 +9,7 @@
 .plx-key.is-bill,
 .plx-extra.is-bill,
 .plx-row.is-bill {
-  --kind: var(--info);
+  --kind: var(--cal-bill);
 }
 .plx-key.is-payday,
 .plx-extra.is-payday,
@@ -19,7 +19,7 @@
 .plx-key.is-date,
 .plx-extra.is-date,
 .plx-row.is-date {
-  --kind: var(--gold);
+  --kind: var(--cal-date);
 }
 .plx-key.is-trip,
 .plx-extra.is-trip,
@@ -88,7 +88,7 @@
   min-width: 0;
   list-style: none;
 }
-.plx-extra button {
+.plx-extra :is(button, .plx-still) {
   display: flex;
   align-items: baseline;
   gap: 6px;
@@ -128,9 +128,9 @@
   color: var(--text-muted);
 }
 /* Narrow day columns: the name can take two lines, with the amount first */
-.month-cell .plx-extra button,
-.week-grid .plx-extra button,
-.hours-anytime .plx-extra button {
+.month-cell .plx-extra :is(button, .plx-still),
+.week-grid .plx-extra :is(button, .plx-still),
+.hours-anytime .plx-extra :is(button, .plx-still) {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
@@ -163,7 +163,7 @@
 .plx-row:last-child {
   border-bottom: 0;
 }
-.plx-row button {
+.plx-row :is(button, .plx-still) {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -219,7 +219,7 @@
     border-bottom: 1px solid var(--border);
   }
   /* One calm line each, so the tasks stand out */
-  .up-list .plx-row button {
+  .up-list .plx-row :is(button, .plx-still) {
     min-height: 38px;
     padding: 4px 12px 4px 14px;
   }

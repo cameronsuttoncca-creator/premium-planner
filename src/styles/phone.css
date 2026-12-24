@@ -1239,7 +1239,7 @@
 
   /* The same colours these have on the computer's calendar. */
   .month-dots .is-bill {
-    background: var(--info);
+    background: var(--cal-bill);
   }
 
   .month-dots .is-payday {
@@ -1254,10 +1254,10 @@
     background: var(--danger);
   }
 
-  /* An important date is a small gold diamond. */
+  /* An important date is a small diamond. */
   .month-dots .is-date {
     border-radius: 1px;
-    background: var(--gold, var(--warning));
+    background: var(--cal-date);
     transform: rotate(45deg);
   }
 

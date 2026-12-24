@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { PLAN_KINDS } from '../lib/planExtras'
+import { CALENDAR_KINDS } from '../lib/planExtras'
 
 const KEY = 'premium-planner:plan-hidden'
 
 function load() {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? '[]')
-    return new Set(Array.isArray(v) ? v.filter((id) => PLAN_KINDS.some((k) => k.id === id)) : [])
+    return new Set(Array.isArray(v) ? v.filter((id) => CALENDAR_KINDS.some((k) => k.id === id)) : [])
   } catch {
     return new Set()
   }
