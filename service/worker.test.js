@@ -68,7 +68,7 @@ describe('the sign-in service', () => {
   })
   it('says whether it is set up, without giving anything away', async () => {
     const look = async (e) => (await handle(new Request('https://service.test/'), e)).json()
-    expect(await look(env)).toEqual({ service: 'Premium Planner sign-in', ready: true })
+    expect(await look(env)).toEqual({ service: 'Premium Planner sign-in', ready: true, reminders: 'no-storage' })
     expect((await look({})).ready).toBe(false)
     expect((await post('/sign-in', code, {}, { APP_URL: env.APP_URL })).status).toBe(503)
   })

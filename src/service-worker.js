@@ -71,6 +71,53 @@ self.addEventListener('activate', (event) => {
   )
 })
 
+// Reminders while the app is closed (Step 208). The words arrive locked; the key is kept on this device
+// by reminderPhone.js. A browser insists that something is shown for every message.
+const PLAIN = { title: 'Premium Planner', body: 'You have a reminder.', tag: 'reminder' }
+
+function reminderKey() {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('premium-planner-reminders', 1)
+    open.onupgradeneeded = () => open.result.createObjectStore('kept')
+    open.onerror = () => reject(open.error)
+    open.onsuccess = () => {
+      const db = open.result
+      const asked = db.transaction('kept').objectStore('kept').get('key')
+      asked.onsuccess = () => (db.close(), resolve(asked.result))
+      asked.onerror = () => (db.close(), reject(asked.error))
+    }
+  })
+}
+
+async function unlockNote(text) {
+  const bytes = (s) => Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0))
+  const key = await crypto.subtle.importKey('raw', bytes(await reminderKey()), 'AES-GCM', false, ['decrypt'])
+  const said = bytes(text)
+  const open = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: said.slice(0, 12) }, key, said.slice(12))
+  return JSON.parse(new TextDecoder().decode(open))
+}
+
+self.addEventListener('push', (event) => {
+  const show = async () => {
+    const note = await unlockNote(event.data.text()).catch(() => PLAIN)
+    // The same tag replaces the earlier one, so a reminder sent twice shows (and buzzes) once.
+    await self.registration.showNotification(note.title, { body: note.body, tag: note.tag, icon: 'icons/icon-192.png', badge: 'icons/badge.png' })
+  }
+  event.waitUntil(show())
+})
+
+// Tapping one opens Today, in the window that's already open if there is one.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const open = async () => {
+    const [win] = await self.clients.matchAll({ type: 'window' })
+    if (!win) return self.clients.openWindow(new URL('./?open=today', self.registration.scope).href)
+    win.postMessage('open-today')
+    return win.focus()
+  }
+  event.waitUntil(open())
+})
+
 self.addEventListener('fetch', (event) => {
   const request = event.request
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return

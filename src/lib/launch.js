@@ -15,3 +15,13 @@ export function takeLaunch(win = window) {
   win.history.replaceState(win.history.state, '', url.href)
   return Object.hasOwn(KINDS, asked) ? KINDS[asked] : null
 }
+
+/** True when a tapped reminder opened the app (?open=today, Step 208). Only answers once. */
+export function takeOpenToday(win = window) {
+  const url = new URL(win.location.href)
+  const asked = url.searchParams.get('open')
+  if (asked === null) return false
+  url.searchParams.delete('open')
+  win.history.replaceState(win.history.state, '', url.href)
+  return asked === 'today'
+}

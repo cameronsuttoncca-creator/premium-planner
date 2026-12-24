@@ -923,7 +923,7 @@ await step('Settings: save name and it appears in the greeting', async () => {
   assert.match(await secs.filter({ hasText: 'Backups' }).innerText(), /No backup yet/)
   await secs.filter({ hasText: 'You' }).first().click()
   const you = page.getByTestId('settings-pane-you')
-  assert.deepEqual(await you.locator('.setting-title').allTextContents(), ['Your name', 'Look', 'Size on a phone', 'Fingerprint lock'])
+  assert.deepEqual(await you.locator('.setting-title').allTextContents(), ['Your name', 'Look', 'Size on a phone', 'Fingerprint lock', 'Reminders'])
   assert.equal(await page.getByTestId('settings-pane-backups').isVisible(), false, 'only one section shows at a time')
   const nameRow = await you.locator('.setting-row').first().boundingBox()
   const nameBox = await page.getByLabel('Your name').boundingBox()
@@ -1848,7 +1848,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByTestId('habits-headline').waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 36)
+  assert.equal((await stored()).version, 37)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -7497,6 +7497,120 @@ await step('Staying signed in (Step 191): one Google sign-in, then new access by
   }
 })
 
+await step('Reminders (Step 208): turned on in Settings, the locked list goes to the service, its timer sends one, and the phone shows it', async () => {
+  const full = await chromium.launch({ channel: 'chromium' }) // the light test browser never allows notifications
+  const own = await full.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', hasTouch: true, isMobile: true })
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  p.on('pageerror', (e) => errors.push(`reminders: ${e.message}`))
+  // The real service, with pretend storage and a pretend phone address.
+  const { handle, runTimer } = await import('../service/worker.js')
+  const kept = new Map()
+  const env = {
+    GOOGLE_CLIENT_SECRET: 'fake-secret', ALLOWED_EMAIL: 'test@example.com', APP_URL: URL,
+    REMINDERS: { get: async (k, type) => (type === 'json' ? JSON.parse(kept.get(k) ?? 'null') : (kept.get(k) ?? null)), put: async (k, v) => void kept.set(k, v), delete: async (k) => void kept.delete(k) },
+  }
+  const { subtle } = globalThis.crypto
+  const EC = { name: 'ECDH', namedCurve: 'P-256' }
+  const pair = await subtle.generateKey(EC, true, ['deriveBits'])
+  const mine = new Uint8Array(await subtle.exportKey('raw', pair.publicKey))
+  const secret = globalThis.crypto.getRandomValues(new Uint8Array(16))
+  const pushes = []
+  const push = async (url, { body }) => (pushes.push({ url, body }), new Response(null, { status: 201 }))
+  const hkdf = async (from, salt, info, n) => new Uint8Array(await subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info: Buffer.from(info) }, await subtle.importKey('raw', from, 'HKDF', false, ['deriveBits']), n * 8))
+  const opened = async (body) => {
+    const theirs = body.slice(21, 86)
+    const shared = new Uint8Array(await subtle.deriveBits({ name: 'ECDH', public: await subtle.importKey('raw', theirs, EC, false, []) }, pair.privateKey, 256))
+    const ikm = await hkdf(shared, secret, Buffer.concat([Buffer.from('WebPush: info\0'), mine, theirs]), 32)
+    const key = await subtle.importKey('raw', await hkdf(ikm, body.slice(0, 16), 'Content-Encoding: aes128gcm\0', 16), 'AES-GCM', false, ['decrypt'])
+    const out = await subtle.decrypt({ name: 'AES-GCM', iv: await hkdf(ikm, body.slice(0, 16), 'Content-Encoding: nonce\0', 12) }, key, body.slice(86))
+    return Buffer.from(out).subarray(0, -1).toString()
+  }
+  const who = Buffer.from(JSON.stringify({ aud: '285990648395-ht62n7lcaonpmjhsh44c9k5tcfglt8iq.apps.googleusercontent.com', email: 'test@example.com', email_verified: true })).toString('base64url')
+  const signedIn = await handle(
+    new Request('https://sign-in.test/sign-in', { method: 'POST', headers: { origin: new globalThis.URL(URL).origin }, body: '{"code":"c","verifier":"v"}' }), env,
+    async () => new Response(JSON.stringify({ access_token: 'a', expires_in: 3600, refresh_token: 'r', id_token: `x.${who}.x` })),
+  )
+  const { pass } = await signedIn.json()
+  await own.route('https://sign-in.test/**', async (route) => {
+    const q = route.request()
+    const res = await handle(new Request(q.url(), { method: q.method(), headers: q.headers(), body: q.postData() ?? undefined }), env, push)
+    await route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body: await res.text() })
+  })
+  await own.grantPermissions(['notifications'], { origin: new globalThis.URL(URL).origin })
+  await p.addInitScript(({ mine, secret, pass, day }) => {
+    document.addEventListener('readystatechange', () => document.querySelector('meta[name="sign-in-service"]')?.setAttribute('content', 'https://sign-in.test/'), { once: true })
+    // No real notification service in a test: hand out an address that goes nowhere.
+    let sub = null
+    const keys = { p256dh: new Uint8Array(mine).buffer, auth: new Uint8Array(secret).buffer }
+    PushManager.prototype.getSubscription = async () => sub
+    PushManager.prototype.subscribe = async ({ applicationServerKey }) => (sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/test', options: { applicationServerKey }, getKey: (k) => keys[k], unsubscribe: async () => ((sub = null), true) })
+    if (localStorage.getItem('premium-planner:google')) return
+    localStorage.setItem('premium-planner:google', JSON.stringify({ token: 'a', expiresAt: Date.now() + 3_600_000, scopes: ['x'], pass }))
+    localStorage.setItem('premium-planner:data', JSON.stringify({ version: 35, settings: { name: 'Test' }, tasks: [{ id: 'a', title: 'Dentist visit', dueDate: day, time: '10:00', duration: 45, createdAt: '2026-12-01T12:00:00' }] }))
+  }, { mine: [...mine], secret: [...secret], pass, day: plus(1) })
+  const list = () => JSON.parse(kept.get('list') ?? 'null')
+  const until = async (what, why) => {
+    for (let i = 0; i < 120; i++) if (await what()) return
+    else await p.waitForTimeout(100)
+    assert.fail(why)
+  }
+  try {
+    await p.goto(URL)
+    await phoneGo(p, 'Settings')
+    await p.getByTestId('settings-section').filter({ hasText: 'You' }).first().click()
+    const row = p.getByTestId('reminders-row')
+    await row.getByRole('button', { name: 'Turn on…' }).click()
+    await p.getByText('Reminders are on for this device. Send a test to see one.').waitFor()
+    assert.equal(Object.keys(JSON.parse(kept.get('phones'))).length, 1)
+    const at = new Date(`${plus(1)}T09:50:00`).getTime()
+    const nudge = list().find((i) => i.at === at)
+    assert.ok(nudge, 'ten minutes before the task')
+    assert.ok(list().some((i) => i.at === new Date(`${plus(1)}T07:30:00`).getTime()), 'and that morning’s summary')
+    assert.doesNotMatch(JSON.stringify(list().map((i) => Buffer.from(i.text, 'base64url').toString('latin1'))), /Dentist/, 'the service can’t read it')
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'fits the screen')
+    await row.scrollIntoViewIfNeeded()
+    await p.screenshot({ path: `${OUT}/208-reminders.png` })
+    await row.getByRole('button', { name: 'Send a test' }).click()
+    await p.getByText(/the timer in Cloudflare isn’t running yet/).waitFor()
+    assert.equal(pushes.length, 1)
+    // The timer sends it, and this phone's helper unlocks and shows it with the app's page not involved.
+    await runTimer(env, at, push)
+    assert.equal(pushes.length, 2)
+    const cdp = await own.newCDPSession(p)
+    let registrationId = null
+    cdp.on('ServiceWorker.workerRegistrationUpdated', ({ registrations }) => (registrationId ??= registrations.find((r) => !r.isDeleted)?.registrationId))
+    await cdp.send('ServiceWorker.enable')
+    await until(() => registrationId, 'the helper is there')
+    const shown = () => p.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => [n.title, n.body]))
+    const deliver = async (data) => cdp.send('ServiceWorker.deliverPushMessage', { origin: new globalThis.URL(URL).origin, registrationId, data })
+    await deliver(await opened(pushes[1].body))
+    await until(async () => (await shown()).length, 'a notification shows')
+    assert.deepEqual(await shown(), [['Dentist visit', 'At 10:00 AM · 45m']])
+    await deliver('damaged')
+    await until(async () => (await shown()).length === 2, 'something always shows')
+    assert.ok((await shown()).some(([, body]) => body === 'You have a reminder.'))
+    // Hiding the details and switching timed tasks off reach the service by themselves.
+    const before = kept.get('list')
+    await row.getByRole('switch', { name: 'Hide the details' }).click()
+    await row.getByRole('switch', { name: 'Timed tasks' }).click()
+    await until(() => kept.get('list') !== before, 'the new choices go out')
+    assert.equal(list().some((i) => i.at === at), false)
+    // A tapped reminder opens Today.
+    await p.goto(`${URL}?open=today`)
+    await p.getByTestId('today-phone-summary').waitFor()
+    assert.equal(p.url(), URL)
+    // Off: the service forgets the phone and the list.
+    await phoneGo(p, 'Settings')
+    await p.getByTestId('settings-section').filter({ hasText: 'You' }).first().click()
+    await row.getByRole('button', { name: 'Turn off' }).click()
+    await p.getByText('Reminders are off for this device.').waitFor()
+    await until(() => !kept.has('phones') && !kept.has('list'), 'nothing is left there')
+  } finally {
+    await full.close()
+  }
+})
+
 await step('Phone: the Back button goes back one thing at a time and only leaves from Home (Step 181)', async () => {
   const own = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block', hasTouch: true, isMobile: true })
   const p = await own.newPage()
@@ -8494,7 +8608,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 36)
+  assert.equal((await stored()).version, 37)
 
   await goTo('Recipes')
   assert.equal(await page.getByTestId('recipes-headline').textContent(), '2 recipes · 2 meals planned this week')
@@ -8781,7 +8895,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   await rf.waitFor({ state: 'detached' })
   await page.getByTestId('yr-refl-read').getByText('Test goal: read more').waitFor()
   const saved = await stored()
-  assert.equal(saved.version, 36)
+  assert.equal(saved.version, 37)
   assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
   // Reopening shows what was saved.
   await page.getByTestId('yr-edit-reflection').click()
@@ -8858,7 +8972,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await dlg.getByRole('button', { name: 'Add moment' }).click()
   await dlg.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 36)
+  assert.equal(saved.version, 37)
   const m = saved.moments.find((x) => x.title === 'Test moment: started a new job')
   assert.ok(m)
   assert.equal(m.date, '2024-03-08')

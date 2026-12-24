@@ -1,22 +1,30 @@
-// The sign-in service (Step 191). Runs on Cloudflare Workers, not in the app. Set-up steps: SETUP.md.
+// The planner's own small service. Runs on Cloudflare Workers, not in the app. Set-up steps: SETUP.md.
 //
-// Google only gives a long-lasting sign-in to an app with a service that can keep a secret. This is
-// that service, and it does two things:
-//   POST /sign-in  after you sign in with Google: hands back an hour's access and a sealed "pass"
-//   POST /renew    hands back another hour's access in exchange for the pass
+// 1. Staying signed in (Step 191). Google only gives a long-lasting sign-in to an app with a service
+//    that can keep a secret.
+//      POST /sign-in  after you sign in with Google: hands back an hour's access and a sealed "pass"
+//      POST /renew    hands back another hour's access in exchange for the pass
+//    Nothing about this is stored or logged. The pass is Google's long-lasting sign-in, locked (AES-GCM)
+//    with a key made from the Google secret, so the device holding it can't read it.
 //
-// It stores and logs nothing. The pass is Google's long-lasting sign-in, locked (AES-GCM) with a key
-// made from the Google secret, so the device holding it can't read it. Your planner's data never comes
-// here: the app still talks to Google directly.
+// 2. Reminders while the app is closed (Step 208). All of these need the pass too.
+//      POST /reminders/key   the public key a phone needs before it can get notifications
+//      POST /reminders       the list of what to send and when, and (from a phone) where to send it
+//      POST /reminders/test  sends one notification now
+//      POST /reminders/off   forgets one phone, or all of them and the list
+//    A timer runs every minute and sends what's due. It stores times, each phone's notification address,
+//    and the wording locked with a key only your devices have, so it can't read what a reminder says.
 //
 // Settings in Cloudflare (Secrets, never in this file):
 //   GOOGLE_CLIENT_SECRET  from Google Cloud. Replacing it makes every pass stop working.
 //   ALLOWED_EMAIL         the only Google account that may sign in
+// For reminders: a KV namespace bound as REMINDERS, and a Cron Trigger of "* * * * *".
 
 const CLIENT_ID = '285990648395-ht62n7lcaonpmjhsh44c9k5tcfglt8iq.apps.googleusercontent.com'
 const APP_URL = 'https://cameronsuttoncca-creator.github.io/premium-planner/'
 const GOOGLE = 'https://oauth2.googleapis.com/token'
 const MAX_BODY = 8000
+const MAX_LIST_BODY = 400_000 // the list of reminders
 
 const text = new TextEncoder()
 const toBase64 = (bytes) => btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
@@ -107,6 +115,194 @@ async function renew({ pass }, env, fetcher) {
   return access(await askGoogle({ grant_type: 'refresh_token', refresh_token: refresh }, env, fetcher))
 }
 
+// ---------- Reminders (Step 208) ----------
+
+const MAX_ITEMS = 300
+const MAX_DEVICES = 10
+const CATCH_UP_MS = 60 * 60_000 // a run that was missed is made up for, but nothing older than this is sent
+const PULSE_MS = 12 * 60 * 60_000 // how often the timer notes it is alive when there's nothing to send
+// The only places a notification is ever sent: the browser makers' own services.
+const PUSH_HOSTS = /^(fcm\.googleapis\.com|([a-z0-9-]+\.)*push\.services\.mozilla\.com|([a-z0-9-]+\.)*push\.apple\.com|([a-z0-9-]+\.)*notify\.windows\.com)$/
+
+const joined = (...parts) => {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0))
+  let at = 0
+  for (const p of parts) {
+    out.set(p, at)
+    at += p.length
+  }
+  return out
+}
+const EC = { name: 'ECDH', namedCurve: 'P-256' }
+const SIGN = { name: 'ECDSA', namedCurve: 'P-256' }
+
+async function hkdf(secret, salt, info, length) {
+  const key = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveBits'])
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info }, key, length * 8))
+}
+
+/** Locks a notification for one phone, the way browsers expect it (RFC 8291). `fixed` is for the tests. */
+export async function sealForPhone(message, { p256dh, auth }, fixed = {}) {
+  const theirs = fromBase64(p256dh)
+  const salt = fixed.salt ?? crypto.getRandomValues(new Uint8Array(16))
+  const pair = fixed.pair ?? (await crypto.subtle.generateKey(EC, true, ['deriveBits']))
+  const ours = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey))
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: await crypto.subtle.importKey('raw', theirs, EC, false, []) }, pair.privateKey, 256))
+  const secret = await hkdf(shared, fromBase64(auth), joined(text.encode('WebPush: info\0'), theirs, ours), 32)
+  const key = await crypto.subtle.importKey('raw', await hkdf(secret, salt, text.encode('Content-Encoding: aes128gcm\0'), 16), 'AES-GCM', false, ['encrypt'])
+  const iv = await hkdf(secret, salt, text.encode('Content-Encoding: nonce\0'), 12)
+  const locked = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, joined(text.encode(message), [2])))
+  return joined(salt, [0, 0, 16, 0], [ours.length], ours, locked)
+}
+
+/** This service's own key pair, made the first time it's needed. Phones only accept notifications signed with it. */
+async function ownKeys(kv, make = false) {
+  const saved = await kv.get('keys', 'json')
+  if (saved || !make) return saved
+  const pair = await crypto.subtle.generateKey(SIGN, true, ['sign', 'verify'])
+  const keys = { public: toBase64(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey))), private: await crypto.subtle.exportKey('jwk', pair.privateKey) }
+  await kv.put('keys', JSON.stringify(keys))
+  return keys
+}
+
+async function signature(endpoint, keys, env, now) {
+  const part = (value) => toBase64(text.encode(JSON.stringify(value)))
+  const said = `${part({ typ: 'JWT', alg: 'ES256' })}.${part({ aud: new URL(endpoint).origin, exp: Math.floor(now / 1000) + 12 * 3600, sub: env.APP_URL ?? APP_URL })}`
+  const key = await crypto.subtle.importKey('jwk', keys.private, SIGN, false, ['sign'])
+  const signed = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, text.encode(said))
+  return `vapid t=${said}.${toBase64(new Uint8Array(signed))}, k=${keys.public}`
+}
+
+/** Sends one notification. 'sent', 'gone' (this phone no longer takes them) or 'failed'. */
+async function send(phone, item, keys, env, fetcher, now) {
+  try {
+    const request = {
+      method: 'POST',
+      headers: {
+        authorization: await signature(phone.endpoint, keys, env, now),
+        'content-encoding': 'aes128gcm',
+        'content-type': 'application/octet-stream',
+        ttl: String(item.keep),
+        urgency: 'high', // otherwise a resting phone may hold it back for hours
+      },
+      body: await sealForPhone(item.text, phone),
+    }
+    for (let go = 0; go < 2; go++) {
+      const res = await fetcher(phone.endpoint, request).catch(() => null)
+      if (res?.ok) return 'sent'
+      if (res && [404, 410].includes(res.status)) return 'gone'
+      if (res && res.status < 500 && res.status !== 429) return 'failed'
+    }
+  } catch {
+    // a damaged address or key
+  }
+  return 'failed'
+}
+
+async function owner(pass, env) {
+  if (typeof pass !== 'string') throw new Refused(400, 'bad-request')
+  const { email } = await unseal(pass, env.GOOGLE_CLIENT_SECRET)
+  if (!allowed(email, env)) throw new Refused(401, 'signed-out')
+  if (!env.REMINDERS) throw new Refused(503, 'no-storage')
+  return env.REMINDERS
+}
+
+const phonesIn = async (kv) => (await kv.get('phones', 'json')) ?? {}
+const isId = (id) => typeof id === 'string' && /^[\w-]{8,64}$/.test(id)
+
+function readPhone(phone) {
+  if (!isId(phone?.id)) throw new Refused(400, 'bad-request')
+  let host = ''
+  try {
+    const url = new URL(phone.endpoint)
+    host = url.protocol === 'https:' && !url.port ? url.hostname : ''
+  } catch {
+    /* refused below */
+  }
+  if (!PUSH_HOSTS.test(host) || phone.endpoint.length > 1000) throw new Refused(400, 'unknown-phone')
+  if (![phone.p256dh, phone.auth].every((k) => typeof k === 'string' && /^[\w-]{16,120}$/.test(k))) throw new Refused(400, 'bad-request')
+  return { endpoint: phone.endpoint, p256dh: phone.p256dh, auth: phone.auth }
+}
+
+async function remindersKey({ pass }, env) {
+  return { key: (await ownKeys(await owner(pass, env), true)).public }
+}
+
+async function saveReminders({ pass, items, phone }, env) {
+  const kv = await owner(pass, env)
+  if (!Array.isArray(items) || items.length > MAX_ITEMS) throw new Refused(400, 'bad-request')
+  const list = items.map((i) => {
+    const fine = Number.isSafeInteger(i?.at) && Number.isSafeInteger(i.keep) && i.keep >= 0 && i.keep <= 86400 && typeof i.text === 'string' && /^[\w-]{1,3500}$/.test(i.text)
+    if (!fine) throw new Refused(400, 'bad-request')
+    return { at: i.at, keep: i.keep, text: i.text }
+  })
+  const phones = await phonesIn(kv)
+  if (phone) {
+    const mine = readPhone(phone)
+    if (JSON.stringify(phones[phone.id]) !== JSON.stringify(mine)) {
+      // The same browser under a new name (its settings were cleared) must not get everything twice.
+      for (const [id, p] of Object.entries(phones)) if (p.endpoint === mine.endpoint) delete phones[id]
+      phones[phone.id] = mine
+      if (Object.keys(phones).length > MAX_DEVICES) throw new Refused(400, 'too-many')
+      await kv.put('phones', JSON.stringify(phones))
+    }
+  }
+  const count = Object.keys(phones).length
+  if (count) await kv.put('list', JSON.stringify(list)) // with nowhere to send them, nothing is kept
+  return { phones: count, key: (await ownKeys(kv))?.public ?? null }
+}
+
+async function testReminder({ pass, phone, text: said }, env, fetcher) {
+  const kv = await owner(pass, env)
+  if (typeof said !== 'string' || !/^[\w-]{1,3500}$/.test(said)) throw new Refused(400, 'bad-request')
+  const result = await send(readPhone(phone), { text: said, keep: 600 }, await ownKeys(kv, true), env, fetcher, Date.now())
+  if (result !== 'sent') throw new Refused(502, result === 'gone' ? 'phone-gone' : 'not-sent')
+  return { sent: true, timer: await timerRuns(kv) }
+}
+
+async function remindersOff({ pass, id, all }, env) {
+  const kv = await owner(pass, env)
+  const phones = await phonesIn(kv)
+  if (!all) {
+    if (!isId(id)) throw new Refused(400, 'bad-request')
+    delete phones[id]
+  }
+  const left = all ? 0 : Object.keys(phones).length
+  if (left) await kv.put('phones', JSON.stringify(phones))
+  else await Promise.all([kv.delete('phones'), kv.delete('list')])
+  return { phones: left }
+}
+
+const timerRuns = async (kv, now = Date.now()) => now - (Number(await kv.get('last')) || 0) < 2 * PULSE_MS
+
+/** The timer: sends everything that came due since the last send. */
+export async function runTimer(env, now = Date.now(), fetcher = fetch) {
+  const kv = env.REMINDERS
+  if (!kv) return
+  const last = Number(await kv.get('last')) || 0
+  const list = (await kv.get('list', 'json')) ?? []
+  const due = list.filter((i) => i.at <= now && i.at > Math.max(last, now - CATCH_UP_MS))
+  // Noted before sending: a run that breaks off halfway must not send everything again a minute later.
+  if (due.length || now - last > PULSE_MS) await kv.put('last', String(now))
+  if (!due.length) return
+  const [phones, keys] = await Promise.all([phonesIn(kv), ownKeys(kv)])
+  if (!keys) return
+  const gone = new Set()
+  await Promise.all(Object.entries(phones).flatMap(([id, phone]) => due.map(async (item) => (await send(phone, item, keys, env, fetcher, now)) === 'gone' && gone.add(id))))
+  if (!gone.size) return
+  const left = Object.fromEntries(Object.entries(await phonesIn(kv)).filter(([id]) => !gone.has(id)))
+  if (Object.keys(left).length) await kv.put('phones', JSON.stringify(left))
+  else await Promise.all([kv.delete('phones'), kv.delete('list')])
+}
+
+/** For the status page: 'ready', 'no-storage' or 'no-timer'. */
+async function remindersStatus(env) {
+  if (!env.REMINDERS) return 'no-storage'
+  return (await timerRuns(env.REMINDERS)) ? 'ready' : 'no-timer'
+}
+
+const ACTIONS = { '/sign-in': signIn, '/renew': renew, '/reminders/key': remindersKey, '/reminders': saveReminders, '/reminders/test': testReminder, '/reminders/off': remindersOff }
+
 export async function handle(request, env, fetcher = fetch) {
   const appOrigin = new URL(env.APP_URL ?? APP_URL).origin
   const headers = {
@@ -124,16 +320,17 @@ export async function handle(request, env, fetcher = fetch) {
     const { pathname } = new URL(request.url)
     const ready = Boolean(env.GOOGLE_CLIENT_SECRET && env.ALLOWED_EMAIL)
     // Open this address in a browser to see whether the set-up is finished.
-    if (request.method === 'GET' && pathname === '/') return reply(200, { service: 'Premium Planner sign-in', ready })
+    if (request.method === 'GET' && pathname === '/') return reply(200, { service: 'Premium Planner sign-in', ready, reminders: await remindersStatus(env) })
     // Everything else only answers the planner's own page.
     if (request.headers.get('origin') !== appOrigin) throw new Refused(403, 'not-the-planner')
     if (request.method === 'OPTIONS') return reply(204, null)
-    const action = { '/sign-in': signIn, '/renew': renew }[pathname]
+    const action = Object.hasOwn(ACTIONS, pathname) ? ACTIONS[pathname] : null
     if (request.method !== 'POST' || !action) throw new Refused(404, 'not-found')
     if (!ready) throw new Refused(503, 'not-set-up')
-    if (Number(request.headers.get('content-length')) > MAX_BODY) throw new Refused(413, 'too-big')
+    const most = pathname === '/reminders' ? MAX_LIST_BODY : MAX_BODY
+    if (Number(request.headers.get('content-length')) > most) throw new Refused(413, 'too-big')
     const body = await request.text()
-    if (body.length > MAX_BODY) throw new Refused(413, 'too-big')
+    if (body.length > most) throw new Refused(413, 'too-big')
     let asked
     try {
       asked = JSON.parse(body)
@@ -147,4 +344,7 @@ export async function handle(request, env, fetcher = fetch) {
   }
 }
 
-export default { fetch: (request, env) => handle(request, env) }
+export default {
+  fetch: (request, env) => handle(request, env),
+  scheduled: (event, env, ctx) => ctx.waitUntil(runTimer(env, event.scheduledTime)),
+}

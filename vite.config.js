@@ -4,7 +4,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
 // Files in /public that the app needs offline (the rest of the list comes from the build).
-const PUBLIC_FILES = ['favicon.svg', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/add-expense.png', 'icons/add-task.png', 'icons/add-note.png']
+const PUBLIC_FILES = ['favicon.svg', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/add-expense.png', 'icons/add-task.png', 'icons/add-note.png', 'icons/badge.png']
 
 // Builds sw.js (the offline helper) from src/service-worker.js, filling in the list of
 // files and a version that changes whenever any file changes. A changed sw.js is how

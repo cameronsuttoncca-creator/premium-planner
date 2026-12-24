@@ -650,3 +650,49 @@
     animation: none;
   }
 }
+
+/* Reminders in Settings (Step 208) */
+.remind-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.remind-list li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 11px 0;
+  border-top: 1px solid var(--border);
+}
+
+.remind-list li > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.remind-list b {
+  display: block;
+  font-size: max(14px, var(--min-text));
+  font-weight: 500;
+}
+
+.remind-list small {
+  font-size: max(12.5px, var(--min-text));
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.remind-list small.is-warn {
+  color: var(--danger);
+}
+
+.remind-list input[type='time'] {
+  flex: none;
+  width: auto;
+}
+
+.remind-list .switch {
+  flex: none;
+}
