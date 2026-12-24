@@ -19,6 +19,7 @@ import {
   moveCategory as moveCategoryIn,
 } from '../lib/categories'
 import { normalizeDuration, normalizeTime } from '../lib/time'
+import { setChargeOk as chargeOk } from '../lib/chargeAlerts'
 import * as billRules from '../lib/bills'
 import * as dateRules from '../lib/importantDates'
 import * as healthRules from '../lib/health'
@@ -687,6 +688,8 @@ export function usePlannerData() {
   const reconnectSheet = useCallback(() => updateBudget((b) => budgetRules.reconnectSheet(b)), [updateBudget])
   const markMoneyCopied = useCallback((when) => updateBudget((b) => budgetRules.markCopied(b, when)), [updateBudget])
   // Step 106: remove the numbers copied from the spreadsheet that only cover past months (reports and year summary).
+  /** Step 212: a charge alert (or found subscription) you've dealt with. */
+  const setChargeOk = useCallback((id, on) => updateBudget((b) => chargeOk(b, id, on)), [updateBudget])
   /** Step 207: remember how everything is now, for "Undo last import". */
   const keepCopyBefore = useCallback((label) => withImportCopy(label, (d) => d), [withImportCopy])
   const clearSheetCopies = useCallback(() => updateBudget((b) => budgetRules.clearSheetCopies(b)), [updateBudget])
@@ -905,6 +908,7 @@ export function usePlannerData() {
     deleteBudgetCategory,
     importTransactions,
     removeDoubledTransactions,
+    setChargeOk,
     importBudgetPlan,
     addTransaction,
     editTransaction,

@@ -71,7 +71,7 @@ function Spark({ points }) {
 
 const KIND_WORD = { task: 'Task', bill: 'Bill', payday: 'Payday', date: 'Date', trip: 'Trip' }
 
-export function HomeRooms({ f, dp, tp, budget, paychecks, tasks, bills, dates, travel, name, now, onNavigate, onToggle, onEdit, onAdd, onOpenDay, onGoToSettings }) {
+export function HomeRooms({ f, dp, tp, budget, paychecks, tasks, bills, dates, travel, name, now, onNavigate, onToggle, onEdit, onAdd, onOpenDay, onGoToSettings, alerts = [] }) {
   const today = todayKey(now)
   const t = f.tasks
   const w = wealthRoom({ budget, bills, paychecks }, today, { billCount: 1 })
@@ -138,6 +138,19 @@ export function HomeRooms({ f, dp, tp, budget, paychecks, tasks, bills, dates, t
             </p>
           )}
           <ul className="hr-list hr-last">
+            {alerts.length > 0 && (
+              <Row
+                label={
+                  <>
+                    Worth a look <span className="hr-dim">· {alerts[0].title}</span>
+                  </>
+                }
+                value={alerts.length > 1 ? `${alerts.length} ›` : '›'}
+                tone="gold"
+                testId="home-charge-alerts"
+                onClick={() => onNavigate('transactions')}
+              />
+            )}
             {left && <Row label="Left to spend" value={whole(left.remaining)} tone={left.remaining < 0 ? 'neg' : undefined} testId="home-left" onClick={() => onNavigate('budget')} />}
             {bill ? (
               <Row

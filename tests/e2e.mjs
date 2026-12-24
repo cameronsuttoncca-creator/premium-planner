@@ -1848,7 +1848,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByTestId('habits-headline').waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 39)
+  assert.equal((await stored()).version, 40)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -8607,7 +8607,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 39)
+  assert.equal((await stored()).version, 40)
 
   await goTo('Recipes')
   assert.equal(await page.getByTestId('recipes-headline').textContent(), '2 recipes · 2 meals planned this week')
@@ -8894,7 +8894,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   await rf.waitFor({ state: 'detached' })
   await page.getByTestId('yr-refl-read').getByText('Test goal: read more').waitFor()
   const saved = await stored()
-  assert.equal(saved.version, 39)
+  assert.equal(saved.version, 40)
   assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
   // Reopening shows what was saved.
   await page.getByTestId('yr-edit-reflection').click()
@@ -8971,7 +8971,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await dlg.getByRole('button', { name: 'Add moment' }).click()
   await dlg.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 39)
+  assert.equal(saved.version, 40)
   const m = saved.moments.find((x) => x.title === 'Test moment: started a new job')
   assert.ok(m)
   assert.equal(m.date, '2024-03-08')
@@ -9288,6 +9288,120 @@ await step('Reload (Step 210): the new version opens even when the phone never s
   } finally {
     writeFileSync(swFile, original)
     await own.close()
+  }
+})
+
+await step('Charge alerts (Step 212): worth a look on Transactions and Home, and subscriptions found in your charges', async () => {
+  const back = (n) => {
+    const d = new Date()
+    d.setDate(d.getDate() - n)
+    return d.toLocaleDateString('en-CA')
+  }
+  let k = 0
+  const tx = (n, description, amount, account = 'Travel Card') => ({ id: `ca${k++}`, date: back(n), description, amount: -amount, category: 'Dining', account, type: 'expense', origin: 'bank' })
+  const monthly = (name, amounts, last, account) => amounts.map((a, i) => tx(last + 30 * (amounts.length - 1 - i), name, a, account))
+  const seed = {
+    version: 40,
+    settings: { name: 'Sam', moneySource: 'app', billsMoved: true },
+    tasks: [],
+    bills: [{ id: 'cab', name: 'StreamBox', amount: 15.49, dueDate: back(-20), repeat: { unit: 'month', interval: 1 }, subscription: { category: 'Video', account: 'Travel Card', started: 'Jan 2025' } }],
+    budget: {
+      transactions: [
+        tx(1, 'Corner Bistro', 48.2),
+        tx(1, 'Corner Bistro', 48.2),
+        ...monthly('STREAMBOX.COM', [15.49, 15.49, 17.99], 2),
+        ...monthly('City Power', [95, 130, 110, 214.6], 3),
+        ...monthly('PhotoVault Pro', [9.99, 9.99, 9.99, 9.99], 5, 'Cash Back Card'),
+        ...monthly('Old Gym', [30, 30, 30], 100),
+        tx(4, 'Fresh Market', 86.4),
+      ],
+    },
+  }
+  const open = async (options) => {
+    const own = await browser.newContext({ reducedMotion: 'reduce', ...options })
+    const p = await own.newPage()
+    p.setDefaultTimeout(8000)
+    p.on('pageerror', (e) => errors.push(`charge alerts: ${e.message}`))
+    await p.addInitScript((d) => {
+      if (!sessionStorage.getItem('seeded')) localStorage.setItem('premium-planner:data', d)
+      sessionStorage.setItem('seeded', '1')
+    }, JSON.stringify(seed))
+    await p.goto(URL)
+    return { own, p }
+  }
+  const shot = (p, name) => p.screenshot({ path: `${OUT}/charge-${name}.png` })
+  const alerts = (p) => p.getByTestId('charge-alert')
+
+  // A computer.
+  const c = await open({ viewport: { width: 1440, height: 900 } })
+  try {
+    const { p } = c
+    const line = p.getByTestId('home-charge-alerts')
+    assert.match(await line.textContent(), /Worth a look · Corner Bistro · \$48\.20 twice3/)
+    assert.ok(await p.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), 'Home still fits one screen')
+    await shot(p, 'home')
+    await line.getByRole('button').click()
+    await p.getByTestId('tx-page').waitFor()
+    assert.deepEqual(await alerts(p).evaluateAll((l) => l.map((e) => e.dataset.kind)), ['double', 'price', 'odd'])
+    await shot(p, 'transactions')
+    // See both: only those two, then everything again.
+    await alerts(p).nth(0).getByRole('button', { name: 'See both' }).click()
+    await p.getByTestId('tx-only').waitFor()
+    assert.equal(await p.getByTestId('tx-item').count(), 2)
+    await p.getByRole('button', { name: 'Show everything' }).click()
+    await p.getByTestId('tx-only').waitFor({ state: 'detached' })
+    // Dismissing can be undone; without that it stays away, also after opening the app again.
+    await alerts(p).nth(0).getByRole('button', { name: 'Both are right' }).click()
+    assert.equal(await alerts(p).count(), 2)
+    await p.getByTestId('app-toast').getByRole('button', { name: 'Undo' }).click()
+    assert.equal(await alerts(p).count(), 3)
+    await alerts(p).nth(0).getByRole('button', { name: 'Both are right' }).click()
+    // The new price goes to the bill.
+    await alerts(p).filter({ hasText: 'StreamBox' }).getByRole('button', { name: 'Update the bill' }).click()
+    assert.equal(await alerts(p).count(), 1)
+    await alerts(p).getByRole('button', { name: 'That’s right' }).click()
+    assert.equal(await p.getByTestId('charge-alerts').count(), 0)
+    await p.waitForTimeout(700)
+    await p.reload()
+    await p.getByTestId('home-room-wealth').waitFor()
+    assert.equal(await line.count(), 0)
+    // Subscriptions: what isn't on the list yet.
+    await p.locator('.sidenav-nav .nav-item', { hasText: 'Bills' }).first().click()
+    await p.getByRole('button', { name: 'Subscriptions', exact: true }).click()
+    assert.match(await p.getByTestId('subscriptions').textContent(), /StreamBox.*\$17\.99/)
+    const found = p.getByTestId('found-subscription')
+    assert.equal(await found.count(), 1, 'not the gym that stopped, nor the power bill that varies')
+    assert.match(await found.textContent(), /PhotoVault Pro.*Cash Back Card · about every month since .*\$9\.99 a month/)
+    await shot(p, 'subscriptions')
+    await found.getByRole('button', { name: 'PhotoVault Pro is not a subscription' }).click()
+    assert.equal(await found.count(), 0)
+    await p.getByTestId('app-toast').getByRole('button', { name: 'Undo' }).click()
+    await found.getByRole('button', { name: 'Add PhotoVault Pro as subscription' }).click()
+    assert.equal(await found.count(), 0)
+    assert.match(await p.getByTestId('subscriptions').textContent(), /PhotoVault Pro.*\$9\.99/)
+  } finally {
+    await c.own.close()
+  }
+
+  // A phone: only the most important one on Home, the rest on Transactions.
+  const f = await open({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'dark' })
+  try {
+    const { p } = f
+    await alerts(p).first().waitFor()
+    assert.equal(await alerts(p).count(), 1)
+    await shot(p, 'phone')
+    await alerts(p).getByRole('button', { name: 'See both' }).click()
+    await p.getByTestId('tx-only').waitFor()
+    assert.equal(await p.getByTestId('tx-item').count(), 2)
+    assert.equal(await alerts(p).count(), 1, 'the one you came from, to answer it here')
+    await shot(p, 'phone-both')
+    await p.goBack()
+    await p.getByRole('button', { name: 'See all 3' }).click()
+    await p.getByTestId('tx-page').waitFor()
+    assert.equal(await alerts(p).count(), 3)
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out sideways')
+  } finally {
+    await f.own.close()
   }
 })
 

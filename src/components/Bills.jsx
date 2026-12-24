@@ -8,6 +8,7 @@
 // "Import bills" preview are here too.
 
 import { useState } from 'react'
+import { FoundSubscriptions } from './ChargeAlerts'
 import { daysBetween, formatLongDate, fromDateKey, todayKey } from '../lib/dates'
 import {
   billsThisMonth,
@@ -64,8 +65,8 @@ function StatusChip({ status }) {
 /** "2 days late", "1 day late". */
 const lateText = (date, today) => `${plural(daysBetween(date, today), 'day')} late`
 
-/** `actions`: { add, edit, remove, pay, undo, move } */
-export function BillsView({ bills, tasks, billsMoved, now, actions, budgetCategories = [], startAdding = false }) {
+/** `actions`: { add, edit, remove, pay, undo, move, addFound, dismissFound }; `found`: see lib/chargeAlerts.js */
+export function BillsView({ bills, tasks, billsMoved, now, actions, budgetCategories = [], startAdding = false, found = [] }) {
   const today = todayKey(now)
   const [picked, setView] = useState('overview')
   const [form, setForm] = useState(startAdding ? {} : null) // null | {} (new) | { bill }
@@ -156,6 +157,7 @@ export function BillsView({ bills, tasks, billsMoved, now, actions, budgetCatego
       {view === 'subs' && (
         <>
           <SubscriptionsSection subs={subs} narrow={narrow} onOpen={edit} />
+          <FoundSubscriptions found={found} onAdd={actions.addFound} onDismiss={actions.dismissFound} />
           {subs.past.length > 0 && <PastSubscriptions past={subs.past} onOpen={edit} />}
         </>
       )}

@@ -975,7 +975,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
       {pendingImport && (
         <ConfirmDialog
           title="Restore this backup?"
-          message={`This will replace your current ${data.tasks.length} task(s) with the ${pendingImport.tasks.length} task(s) in the backup file. This cannot be undone, so consider downloading a backup of your current tasks first.`}
+          message={`This will replace your current ${data.tasks.length} task(s) with the ${pendingImport.tasks.length} task(s) in the backup file. To go back to how things are now, use “Undo last import” in Settings → Backups afterwards.`}
           confirmLabel="Replace my tasks"
           onCancel={() => setPendingImport(null)}
           onConfirm={() => {

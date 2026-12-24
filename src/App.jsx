@@ -3,6 +3,7 @@
 import { trackerNames } from './lib/paychecks'
 import { withLinkedLogs } from './lib/habitLinks'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { billFromFound, chargeAlerts } from './lib/chargeAlerts'
 import { DoubledNotice } from './components/DoubledNotice'
 import { takeLaunch, takeOpenToday } from './lib/launch'
 import { useReminders } from './hooks/useReminders'
@@ -120,6 +121,8 @@ export default function App() {
   const sheets = useSheets(data.budget, sheetActions, google, { appMode: data.settings.moneySource === 'app' })
   const driveBackup = useDriveBackup(data, google, planner.updateSettings)
   const today = todayKey(now)
+  // Step 212: charges worth a look, and subscriptions that aren't on your list.
+  const charges = useMemo(() => chargeAlerts(data.budget, data.bills, today), [data.budget, data.bills, today])
   // Step 104: on App (Settings → Money) the money pages show goals, debt, investments and the card
   // of the month worked out from your accounts and plans instead of the spreadsheet's copy.
   const moneyBudget = useMemo(
@@ -347,6 +350,21 @@ export default function App() {
     const part = amountDue(bill) != null && pay.amount < amountDue(bill) - 0.004
     setToast({ text: `${part ? 'Part paid' : 'Paid'} ${bill.name} · added to Transactions`, undo: () => planner.undoBillPayment(bill.id) })
   }
+  const dismissCharge = (id, text) => {
+    planner.setChargeOk(id, true)
+    setToast({ text, undo: () => planner.setChargeOk(id, false) })
+  }
+  const alertActions = {
+    see: (a) => {
+      selectView('transactions')
+      setTxToOpen({ only: { id: a.id, ids: a.ids, title: a.title }, n: Date.now() })
+    },
+    ok: (a) => dismissCharge(a.id, 'OK, you won’t see that one again'),
+    updateBill: (a) => {
+      planner.editBill(a.billId, { amount: a.amount })
+      setToast({ text: `${data.bills.find((b) => b.id === a.billId)?.name ?? 'The bill'} is now ${formatMoney(a.amount)}` })
+    },
+  }
   const pickNew = (kind, title) => {
     setNewOpen(false)
     if (kind === 'transaction') return setQuickAdd(true)
@@ -523,6 +541,8 @@ export default function App() {
           <Suspense fallback={<p className="page-loading" role="status">Loading…</p>}>
           {shownView === 'home' && (
             <LifeDashboard
+              alerts={charges.alerts}
+              alertActions={alertActions}
               tasks={data.tasks}
               habits={habitsShown}
               routines={data.routines}
@@ -653,6 +673,7 @@ export default function App() {
               bills={data.bills}
               tasks={data.tasks}
               billsMoved={data.settings.billsMoved}
+              found={charges.found}
               budgetCategories={data.budget.categories}
               now={now}
               actions={{
@@ -662,6 +683,11 @@ export default function App() {
                 pay: payBill,
                 undo: planner.undoBillPayment,
                 move: planner.moveBills,
+                addFound: (f) => {
+                  planner.addBill(billFromFound(f, data.budget.categories, today))
+                  setToast({ text: `Added ${f.name} to your subscriptions` })
+                },
+                dismissFound: (f) => dismissCharge(f.id, `OK, ${f.name} isn’t a subscription`),
               }}
             />
           )}
@@ -717,6 +743,10 @@ export default function App() {
             <TransactionsView
               key={txToOpen?.n ?? 'page'}
               openId={txToOpen?.id ?? null}
+              onlyShow={txToOpen?.only ?? null}
+              onShowAll={() => setTxToOpen(null)}
+              alerts={charges.alerts}
+              alertActions={alertActions}
               budget={data.budget}
               settings={data.settings}
               today={today}
