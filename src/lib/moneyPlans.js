@@ -12,6 +12,7 @@
 import { makeId } from './tasks'
 import { daysBetween } from './dates'
 import { liveNetWorth } from './accountsApp'
+import { followTransactions } from './accountBalances'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const cents = (n) => Math.round(n * 100) / 100
@@ -748,8 +749,9 @@ export function overviewFrom(budget, plans, today) {
  * The budget as the money pages see it on App: goals, debt, investments and the card list worked
  * out from your accounts and plans. On Spreadsheet the budget is shown as it is.
  */
-export function appMoneyView(budget, today) {
-  if (!budget?.accounts) return budget
+export function appMoneyView(saved, today) {
+  if (!saved?.accounts) return saved
+  const budget = followTransactions(saved, today) // Step 210: every page sees balances with your transactions in
   const plans = seedMoneyPlans(budget, today)
   const accounts = budget.accounts.list.map((a) => {
     const typed = a.group === 'cards' ? plans.rewards?.[lower(a.name)] : null

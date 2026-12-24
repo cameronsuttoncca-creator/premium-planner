@@ -10,6 +10,7 @@
 
 let state = {
   updateReady: false, // a new version is downloaded and waiting for Reload
+  switching: false, // Reload was pressed and the new version is taking over
   canInstall: false, // the browser lets us show its install pop-up
   installed: false, // running as an installed app (from its home-screen icon)
 }
@@ -17,6 +18,7 @@ const listeners = new Set()
 let registration = null
 let installPrompt = null
 let reloading = false
+const GIVE_UP_AFTER = 4000 // ms
 
 const set = (changes) => {
   state = { ...state, ...changes }
@@ -72,17 +74,28 @@ export function startAppInstall() {
       /* Offline use isn't available in this browser; the app works as before. */
     })
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!reloading) return
-    reloading = false
-    window.location.reload()
+    if (reloading) reloadOnce()
   })
 }
 
-/** Switch to the new version (after you press Reload). */
+function reloadOnce() {
+  if (!reloading) return
+  reloading = false
+  window.location.reload()
+}
+
+/**
+ * Switch to the new version (after you press Reload). Step 210: some phones never say that the new
+ * version has taken over, so its own state is watched too, and after a few seconds the page reloads anyway.
+ */
 export function switchToNewVersion() {
+  if (reloading) return
   const waiting = registration?.waiting
   if (!waiting) return window.location.reload()
   reloading = true
+  set({ switching: true })
+  waiting.addEventListener('statechange', () => waiting.state === 'activated' && reloadOnce())
+  setTimeout(reloadOnce, GIVE_UP_AFTER)
   waiting.postMessage('use-new-version')
 }
 

@@ -7,6 +7,7 @@
 import { money, percent } from './finance'
 import { makeId } from './tasks'
 import { isValidDateKey } from './dates'
+import { normalizeStart } from './accountBalances'
 
 export const ACCOUNTS_TAB = 'Account Balances'
 export const OVERVIEW_TAB = 'Financial Overview'
@@ -273,6 +274,12 @@ export function normalizeGrid(raw) {
   }
 }
 
+const keptIf = (key, value) => (value ? { [key]: value } : {})
+const namesBefore = (raw) => {
+  const names = words(raw).filter(Boolean).slice(-10)
+  return names.length ? names : null
+}
+
 export function normalizeAccounts(raw) {
   if (!raw || typeof raw !== 'object') return null
   return {
@@ -294,6 +301,9 @@ export function normalizeAccounts(raw) {
         id: str(a.id, 80) ?? makeId(),
         updatedOn: isValidDateKey(a.updatedOn) ? a.updatedOn : null,
         closed: a.closed === true,
+        // Step 210: what the balance starts from, and names it had before (see lib/accountBalances.js).
+        ...keptIf('start', normalizeStart(a.start)),
+        ...keptIf('was', namesBefore(a.was)),
         rewards:
           a.rewards && typeof a.rewards === 'object'
             ? { type: str(a.rewards.type), balance: str(a.rewards.balance), value: num(a.rewards.value), month: str(a.rewards.month), card: str(a.rewards.card) ?? '' }

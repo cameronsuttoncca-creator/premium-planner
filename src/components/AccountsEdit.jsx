@@ -1,4 +1,4 @@
-// Keeping accounts in the app (Step 103): the "Balances are N days old · Check in" line with
+// Keeping accounts in the app (Step 103): the "Last check-in was N days ago · Check in" line with
 // "+ Add account", the monthly check-in panel (design CK1: every account on one list, type the new
 // balance or tap Same, net worth updates as you go) and the add / change / close account panel.
 import { useState } from 'react'
@@ -9,6 +9,22 @@ import { REWARD_TYPES } from '../lib/moneyPlans'
 
 const whole = (n) => formatMoney(n ?? 0, { whole: true })
 const owedGroup = (g) => g === 'cards' || g === 'loans'
+const shortDay = (key) => new Date(`${key}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+
+/** How a balance was worked out: what you typed, then what your transactions did to it (Step 210). */
+function SinceNote({ account }) {
+  const s = account.since
+  if (!s) return null
+  const change = account.group === 'cards' ? -s.change : s.change
+  return (
+    <p className="field-hint" data-testid="account-since">
+      {s.count > 0
+        ? `${formatMoney(s.from)} on ${shortDay(s.on)}, then ${change < 0 ? '−' : '+'}${formatMoney(Math.abs(change))} from ${s.count} ${s.count === 1 ? 'transaction' : 'transactions'} since.`
+        : `As of ${shortDay(s.on)}. New transactions in this account change it.`}{' '}
+      Earlier ones were already part of it. If your bank shows something else, type that.
+    </p>
+  )
+}
 
 export function BalancesBar({ budget, today, actions, variant = null }) {
   const [checking, setChecking] = useState(false)
@@ -21,7 +37,7 @@ export function BalancesBar({ budget, today, actions, variant = null }) {
       {stale && (
         <button type="button" className={`ac-stale${variant === 'head' ? ' is-head' : ''}`} onClick={() => setChecking(true)} data-testid="balances-stale">
           <span>
-            Balances are <b>{age == null ? 'not checked in yet' : `${age} days old`}</b>
+            {age == null ? <b>Balances not checked in yet</b> : <>Last check-in was <b>{age} days ago</b></>}
           </span>
           <span className="ac-stale-go">Check in ›</span>
         </button>
@@ -90,7 +106,7 @@ export function CheckInPanel({ budget, today, onSave, onClose }) {
           )}
         </div>
         <p className="ac-progress" data-testid="checkin-progress">
-          {done} of {all.length} updated · accounts you leave stay as they are
+          {done} of {all.length} updated · the rest keep following your transactions
         </p>
         {groups.map((g) => (
           <section key={g.group} className="ac-group">
@@ -102,7 +118,7 @@ export function CheckInPanel({ budget, today, onSave, onClose }) {
                   <div className="ac-row-text">
                     <b>{a.name}</b>
                     <span>
-                      {[a.institution, owedGroup(a.group) ? 'owed' : null, `last ${whole(a.balance)}`].filter(Boolean).join(' · ')}
+                      {[a.institution, owedGroup(a.group) ? 'owed' : null, `${a.since?.count ? 'now' : 'last'} ${whole(a.balance)}`].filter(Boolean).join(' · ')}
                     </span>
                   </div>
                   <button type="button" className="text-button ac-same" onClick={() => setValues((v) => ({ ...v, [a.id]: String(a.balance ?? 0) }))}>
@@ -207,6 +223,7 @@ export function AccountForm({ account = null, onSave, onClose, onCloseAccount, r
             </label>
           )}
         </div>
+        {account && <SinceNote account={account} />}
         {showRewards && f.group === 'cards' && (
           <fieldset className="ac-rewards" data-testid="account-rewards">
             <legend>Rewards</legend>

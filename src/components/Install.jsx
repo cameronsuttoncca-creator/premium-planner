@@ -9,8 +9,8 @@ export function UpdateNotice({ app }) {
   return (
     <div className="notice update-notice" role="status" data-testid="update-notice">
       A new version of Premium Planner is ready.{' '}
-      <button type="button" className="text-button" onClick={app.reload}>
-        Reload
+      <button type="button" className="text-button" onClick={app.reload} disabled={app.switching}>
+        {app.switching ? 'Reloading…' : 'Reload'}
       </button>
     </div>
   )

@@ -1848,7 +1848,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByTestId('habits-headline').waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 38)
+  assert.equal((await stored()).version, 39)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -8608,7 +8608,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 38)
+  assert.equal((await stored()).version, 39)
 
   await goTo('Recipes')
   assert.equal(await page.getByTestId('recipes-headline').textContent(), '2 recipes · 2 meals planned this week')
@@ -8895,7 +8895,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   await rf.waitFor({ state: 'detached' })
   await page.getByTestId('yr-refl-read').getByText('Test goal: read more').waitFor()
   const saved = await stored()
-  assert.equal(saved.version, 38)
+  assert.equal(saved.version, 39)
   assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
   // Reopening shows what was saved.
   await page.getByTestId('yr-edit-reflection').click()
@@ -8972,7 +8972,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await dlg.getByRole('button', { name: 'Add moment' }).click()
   await dlg.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 38)
+  assert.equal(saved.version, 39)
   const m = saved.moments.find((x) => x.title === 'Test moment: started a new job')
   assert.ok(m)
   assert.equal(m.date, '2024-03-08')
@@ -9206,6 +9206,88 @@ await step('Look (Step 209): dark on a schedule or with the device, and remember
     await p.emulateMedia({ colorScheme: 'dark' })
     await p.waitForFunction(() => document.documentElement.dataset.look === 'navy')
   } finally {
+    await own.close()
+  }
+})
+
+await step('Balances (Step 210): accounts follow transactions, on a phone and a computer, and a check-in starts them again', async () => {
+  for (const phone of [true, false]) {
+    const own = await browser.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', deviceScaleFactor: 2, ...(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 820 } }) })
+    const p = await own.newPage()
+    p.setDefaultTimeout(8000)
+    p.on('pageerror', (e) => errors.push(`step 210: ${e.message}`))
+    try {
+      await p.goto(URL)
+      await p.evaluate((d) => localStorage.setItem('premium-planner:data', JSON.stringify(d)), {
+        version: 38,
+        settings: { name: 'Test', moneySource: 'app' },
+        tasks: [],
+        budget: {
+          accounts: { totals: [], cardOfMonth: null, list: [{ id: 'a', name: 'Test Checking', group: 'cash', balance: 1000, updatedOn: plus(-3) }, { id: 'b', name: 'Test Card', group: 'cards', balance: 200, limit: 1000, updatedOn: plus(-3) }] },
+          transactions: [
+            { id: 't1', origin: 'manual', type: 'expense', amount: -40, date: plus(-1), description: 'Test Shop', category: 'Food', account: 'Test Checking' },
+            { id: 't2', origin: 'manual', type: 'transfer', amount: -150, date: plus(-1), description: 'Pay card', category: 'Credit Card Payment', account: 'Test Checking', toAccount: 'Test Card' },
+          ],
+        },
+      })
+      await p.reload()
+      const go = (name) => (phone ? phoneGo(p, name) : nav(name, p))
+      const row = (name) => p.getByTestId('account-row').filter({ hasText: name })
+      const open = async (name) => (await go('Net worth'), (phone ? row(name).getByRole('button').first() : p.getByRole('button', { name: `Change ${name}`, exact: true })).click())
+      const form = p.getByTestId('account-form')
+      await go('Net worth')
+      assert.match(await row('Test Checking').textContent(), /2 (transactions )?since check-in.*\$810\.00/)
+      assert.match(await row('Test Card').textContent(), /5% of \$1,000 used.*1 (transaction )?since check-in.*\$50\.00/)
+      await p.screenshot({ path: `${OUT}/210-accounts-${phone ? 'phone' : 'desk'}.png` })
+      await open('Test Checking')
+      assert.match(await p.getByTestId('account-since').textContent(), /^\$1,000\.00 on .+, then −\$190\.00 from 2 transactions since\./)
+      await p.screenshot({ path: `${OUT}/210-account-${phone ? 'phone' : 'desk'}.png` })
+      await p.keyboard.press('Escape')
+      await form.waitFor({ state: 'detached' })
+      // Deleting a transaction puts its money back.
+      await go('Transactions')
+      await p.getByTestId('tx-item').filter({ hasText: 'Test Shop' }).click()
+      const tx = p.getByRole('dialog')
+      await tx.getByRole('button', { name: 'Delete', exact: true }).click()
+      await tx.getByRole('button', { name: /^(Delete|Yes)/ }).last().click({ timeout: 1500 }).catch(() => {}) // it asks once more
+      await tx.waitFor({ state: 'detached' })
+      await go('Net worth')
+      assert.match(await row('Test Checking').textContent(), /1 (transaction )?since check-in.*\$850\.00/)
+      // A check-in offers the balance as it is now, and starts from what you type.
+      await p.getByTestId('balances-bar').getByRole('button', { name: /^Check in/ }).click()
+      const panel = p.getByTestId('checkin')
+      assert.equal(await panel.getByLabel('Test Checking balance').getAttribute('placeholder'), '850')
+      await panel.getByLabel('Test Checking balance').fill('845.50')
+      await panel.getByRole('button', { name: /^Save \w+ check-in$/ }).click()
+      await panel.waitFor({ state: 'detached' })
+      assert.match(await row('Test Checking').textContent(), /\$845\.50/)
+      assert.doesNotMatch(await row('Test Checking').textContent(), /since/)
+      assert.match(await row('Test Card').textContent(), /\$50\.00/, 'left out, so it goes on as it was')
+    } finally {
+      await own.close()
+    }
+  }
+})
+
+await step('Reload (Step 210): the new version opens even when the phone never says it has taken over', async () => {
+  const swFile = `${DIST}/sw.js`
+  const original = readFileSync(swFile, 'utf8')
+  const own = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', hasTouch: true, isMobile: true })
+  const p = await own.newPage()
+  p.setDefaultTimeout(12000)
+  try {
+    await p.goto(URL)
+    await p.evaluate(() => navigator.serviceWorker.ready)
+    await p.reload()
+    writeFileSync(swFile, original.replace(/const VERSION = '(\w+)'/, (_, v) => `const VERSION = '${'e'.repeat(v.length)}'`))
+    await p.evaluate(() => {
+      ServiceWorker.prototype.postMessage = () => {} // the message never arrives
+      return navigator.serviceWorker.getRegistration().then((r) => r.update())
+    })
+    const notice = p.getByTestId('update-notice')
+    await Promise.all([p.waitForEvent('load'), notice.getByRole('button', { name: 'Reload' }).click().then(() => notice.getByRole('button', { name: 'Reloading…' }).waitFor({ timeout: 2000 }))])
+  } finally {
+    writeFileSync(swFile, original)
     await own.close()
   }
 })

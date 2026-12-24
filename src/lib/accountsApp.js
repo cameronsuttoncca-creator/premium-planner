@@ -4,6 +4,7 @@
 
 import { makeId } from './tasks'
 import { daysBetween } from './dates'
+import { followTransactions, startNow, startOf } from './accountBalances'
 
 export const KINDS = [
   { group: 'cash', label: 'Cash or savings' },
@@ -44,7 +45,8 @@ export function addAccount(budget, fields, today) {
   if (!a.name) return { error: 'Give the account a name.' }
   const accounts = budget.accounts ?? emptyAccounts()
   if (accounts.list.some((x) => !x.closed && x.name.toLowerCase() === a.name.toLowerCase())) return { error: `You already have an account called "${a.name}".` }
-  return { budget: { ...budget, accounts: { ...accounts, list: [...accounts.list, withUsed({ ...a, id: makeId(), closed: false, rewards: null })] } } }
+  const start = startNow(budget, a, a.balance, today)
+  return { budget: { ...budget, accounts: { ...accounts, list: [...accounts.list, withUsed({ ...a, id: makeId(), closed: false, rewards: null, start })] } } }
 }
 
 /** Change an account. Returns { budget } or { error }. */
@@ -55,8 +57,15 @@ export function editAccount(budget, id, fields, today) {
   const a = clean({ ...old, ...fields }, today)
   if (!a.name) return { error: 'Give the account a name.' }
   if (accounts.list.some((x) => x.id !== id && !x.closed && x.name.toLowerCase() === a.name.toLowerCase())) return { error: `You already have an account called "${a.name}".` }
-  const changedBalance = a.balance !== old.balance
-  const next = withUsed({ ...old, ...a, updatedOn: changedBalance ? today : old.updatedOn })
+  // Step 210: the form shows the balance with your transactions counted in; leaving that alone isn't a change.
+  const shown = followTransactions(budget, today).accounts.list.find((x) => x.id === id).balance
+  const changedBalance = a.balance !== (shown ?? 0) || a.group !== old.group
+  // Transactions keep the name they were entered with, so a renamed account remembers its old one.
+  const was = a.name.toLowerCase() === old.name.toLowerCase() ? old.was : [...new Set([...(old.was ?? []), old.name])].slice(-10)
+  const named = { ...old, ...a, ...(was?.length ? { was } : {}) }
+  const next = changedBalance
+    ? withUsed({ ...named, updatedOn: today, start: startNow(budget, named, a.balance, today) })
+    : withUsed({ ...named, balance: old.balance, updatedOn: old.updatedOn, start: old.start })
   return { budget: { ...budget, accounts: { ...accounts, list: accounts.list.map((x) => (x.id === id ? next : x)) } } }
 }
 
@@ -127,7 +136,8 @@ export function liveNetWorth(budget, today) {
 }
 
 /**
- * The check-in: `values` is { [account id]: new balance } (accounts left out keep theirs). Every
+ * The check-in: `values` is { [account id]: new balance } (accounts left out keep theirs, and go on
+ * from where they last started). Every
  * open account counts as checked today, and the month's net worth is recorded (replacing an
  * earlier check-in in the same month).
  */
@@ -137,10 +147,15 @@ export function applyCheckIn(budget, values, today) {
   const list = accounts.list.map((a) => {
     if (a.closed) return a
     const v = Number(values[a.id])
-    const balance = a.id in values && Number.isFinite(v) ? signed(a.group, v) : a.balance
-    return withUsed({ ...a, balance, updatedOn: today })
+    if (a.id in values && Number.isFinite(v)) {
+      const balance = signed(a.group, v)
+      return withUsed({ ...a, balance, updatedOn: today, start: startNow(budget, a, balance, today) })
+    }
+    return withUsed({ ...a, updatedOn: today, start: startOf(budget, a) ?? startNow(budget, a, a.balance ?? 0, today) })
   })
-  const t = totalsOf(list)
+  // Step 210: the month's record is what the accounts hold now, transactions counted in.
+  const live = followTransactions({ ...budget, accounts: { ...accounts, list } }, today).accounts.list
+  const t = totalsOf(live)
   const month = monthLabelOf(today)
   const nw = budget.netWorth ?? noNetWorth()
   const earlier = nw.history.filter((h) => h.month !== month)
@@ -151,7 +166,7 @@ export function applyCheckIn(budget, values, today) {
     accounts: { ...accounts, list },
     netWorth: {
       ...nw,
-      ...netWorthOf(list),
+      ...netWorthOf(live),
       history: [...earlier, entry],
     },
   }
