@@ -7,6 +7,7 @@ import { TaskItem } from './TaskItem'
 import { CheckIcon, PencilIcon, PlusIcon, RestoreIcon } from './Icons'
 import { Modal } from './Modal'
 import { StudyView } from './Study'
+import { lastSide } from '../lib/study'
 import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
 
 export function ProjectForm({ project, existingNames, onSave, onDelete, onClose }) {
@@ -362,8 +363,6 @@ function PaceText({ pace, onEditProject }) {
   )
 }
 
-const lastSide = new Map() // project id → 'tasks' | 'study'
-
 export function ProjectView({ project, tasks, allTasks = tasks, projects = [], now, onAdd, onAll, onOpenProject, onSetDate, onEditProject, onToggleProjectComplete, toolbar, onStudy, google, ...itemProps }) {
   const today = todayKey(now)
   const narrow = useNarrowScreen()
@@ -385,7 +384,7 @@ export function ProjectView({ project, tasks, allTasks = tasks, projects = [], n
       </button>
     </div>
   )
-  const studyView = studying && <StudyView study={project.study} today={today} narrow={narrow} google={google} onChange={onStudy} open={studyOpen} onOpen={setStudyOpen} />
+  const studyView = studying && <StudyView projectId={project.id} study={project.study} today={today} narrow={narrow} google={google} onChange={onStudy} open={studyOpen} onOpen={setStudyOpen} />
   const [showDone, setShowDone] = useState(false)
   const [dating, setDating] = useState(null) // the undated task whose quick date box is open
   const groups = projectOpenGroups(tasks, project.id, today)
