@@ -152,12 +152,14 @@ function priceAlert(key, list, every, bill, today) {
 }
 
 function oddCharge(key, list, today) {
-  const at = list.findLastIndex((x) => daysBetween(x.date, today) <= RECENT)
-  if (at < 0) return null
-  // The dearest of the recent ones, compared with what came before it.
-  for (let i = at; i >= 3 && daysBetween(list[i].date, today) <= RECENT; i--) {
+  // The latest recent one that stands out from what came before it. The list is in date order, so days are
+  // compared as they're written; counting the days between every two charges was slow (Step 221).
+  const recent = addDays(today, -RECENT)
+  for (let i = list.length - 1; i >= 3 && list[i].date >= recent; i--) {
     const x = list[i]
-    const before = list.slice(0, i).filter((y) => daysBetween(y.date, x.date) <= 400).map((y) => y.c)
+    const from = addDays(x.date, -400)
+    const before = []
+    for (let k = i - 1; k >= 0 && list[k].date >= from; k--) before.push(list[k].c)
     if (before.length < 3) continue
     const most = Math.max(...before)
     const least = Math.min(...before)

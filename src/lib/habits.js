@@ -5,7 +5,7 @@
 //   archived: false, createdAt, log: { '2026-12-03': 1, '2026-12-05': 2 } }
 // The log holds how much was done on each day; periods add the days up.
 
-import { addDays, isValidDateKey, todayKey } from './dates'
+import { addDays, daysBetween, isValidDateKey, todayKey } from './dates'
 import { addMonthsToKey, startOfMonth, startOfWeek } from './planner'
 
 export const HABIT_PERIODS = [
@@ -167,11 +167,16 @@ function previousPeriod(period, key) {
   return periodRange(period, addDays(start, -1))
 }
 
-/** Amount logged between two days (inclusive). */
+/**
+ * Amount logged between two days (inclusive). A streak asks this for every period back to its start, so
+ * short ranges look up their own days instead of going through the whole log (Step 221).
+ */
 export function totalBetween(habit, start, end) {
+  if (start === end) return habit.log[start] ?? 0
   let sum = 0
-  for (const [k, v] of Object.entries(habit.log)) if (k >= start && k <= end) sum += v
-  return sum
+  if (daysBetween(start, end) <= 31) for (let day = start; day <= end; day = addDays(day, 1)) sum += habit.log[day] ?? 0
+  else for (const [k, v] of Object.entries(habit.log)) if (k >= start && k <= end) sum += v
+  return Math.round(sum * 1e6) / 1e6 // 0.1 + 0.2 is 0.3, whichever was logged first
 }
 
 /** This period's progress: { done, target, met, pct, start, end }. */
