@@ -2,7 +2,8 @@
 // moments in your life the app knows about — trips, books, finished projects, bucket list
 // goals, milestone dates and net worth milestones — plus moments you add yourself:
 // data.moments = [{ id, date, title, kind, note, createdAt, updatedAt }].
-import { isValidDateKey, toDateKey } from './dates'
+import { isValidDateKey } from './dates'
+import { finishedDay } from './projects'
 import { makeId } from './tasks'
 import { formatMoney } from './money'
 
@@ -110,7 +111,7 @@ export function lifeTimeline(data, today) {
   }
   for (const p of data.projects ?? []) {
     if (!p.completed || !p.completedAt) continue
-    add({ id: `project:${p.id}`, date: toDateKey(new Date(p.completedAt)), group: 'goals', icon: 'check', title: `Finished ${p.name}`, detail: 'Project', view: `project:${p.id}` })
+    add({ id: `project:${p.id}`, date: finishedDay(p), group: 'goals', icon: 'check', title: `Finished ${p.name}`, detail: 'Project', view: `project:${p.id}` })
   }
   for (const d of data.dates ?? []) {
     if (d.category !== 'Milestone' || !isValidDateKey(d.date)) continue

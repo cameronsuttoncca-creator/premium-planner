@@ -20,6 +20,9 @@
 //   - Step 178: two open tabs share this store. Each save first checks, in the same transaction,
 //     whether another tab saved in the meantime; if so the two are merged instead of overwritten.
 //     The other tabs are told, and show the change straight away.
+//   - Step 216: while one save is being written, newer ones join into a single next save. If the app is
+//     closed before they're done, the last words are put aside at once and picked up at the next start.
+//     A window that blocks storage altogether is "off": the app says so instead of showing nothing.
 
 import { mergeData } from "./syncMerge";
 
@@ -45,19 +48,25 @@ export function isBigKey(key) {
 const memory = new Map();
 const listeners = new Set();
 let db = null;
-let mode = "memory"; // 'idb' | 'local' | 'memory' (tests and node) | 'blocked' (Step 178)
+let mode = "memory"; // 'idb' | 'local' | 'memory' (tests and node) | 'blocked' (Step 178) | 'off' (Step 216)
 let startProblem = null; // 'missing' | 'replaced' | null, set by openBigStore
 // Step 178, for tabs sharing the store: the saved text this tab's data came from, how many of its
 // saves are still waiting, who to tell when another tab changed the data, and how tabs reach each other.
 let known = null;
 let waiting = 0;
+let next = null; // the newest data not being written yet (Step 216)
+let unsaved = null; // the newest data not known to be saved (Step 216)
+const LEFT_KEY = "premium-planner:left:"; // + this tab's own name
+let leftBehind = false;
+const leftKey = LEFT_KEY + Math.random().toString(36).slice(2);
 const outsideListeners = new Set();
 let channel = null;
 let queue = Promise.resolve();
 let limit = 5 * 1024 * 1024;
 
-function notify(ok, key) {
-  for (const fn of listeners) fn(ok, key);
+function notify(ok, key, error) {
+  const why = ok ? null : error?.name === "QuotaExceededError" ? "full" : "other";
+  for (const fn of listeners) fn(ok, key, why);
 }
 
 function tx(kind, run) {
@@ -108,6 +117,7 @@ function writeData(text) {
         if (current !== undefined && current !== known && current !== text)
           saved = combine(known, text, current);
         s.put(saved, DATA_KEY);
+        s.delete(leftKey);
       } catch (e) {
         failure = e;
         t.abort();
@@ -132,9 +142,15 @@ function takeIn(text) {
 
 function persistData(text) {
   if (mode !== "idb") return;
+  unsaved = text;
+  const joined = next !== null;
+  next = text;
+  if (joined) return;
   waiting += 1;
   queue = queue
     .then(async () => {
+      const text = next;
+      next = null;
       let saved;
       try {
         if (bigStore.failWrites)
@@ -144,13 +160,55 @@ function persistData(text) {
         waiting -= 1;
       }
       setMarker(true);
+      if (unsaved === text) unsaved = null;
+      if (leftBehind && unsaved === null) {
+        leftBehind = false; // it was only put away, and this save has it all
+        await tx("readwrite", (s) => s.delete(leftKey));
+      }
       known = text;
       // With another save waiting, that one does the merging (it is compared with `known` again).
       if (saved !== text && waiting === 0) takeIn(saved);
       channel?.postMessage("saved");
       notify(true, DATA_KEY);
     })
-    .catch(() => notify(false, DATA_KEY));
+    .catch((e) => notify(false, DATA_KEY, e));
+}
+
+/**
+ * Step 216: the app is being closed or put away with a save still waiting. Put the newest data aside in
+ * one step that doesn't need this page any more; the next start adds it (pickUpLeft).
+ */
+export function saveBeforeLeaving() {
+  if (mode !== "idb" || unsaved === null || bigStore.failWrites) return;
+  leftBehind = true;
+  try {
+    const t = db.transaction(STORE, "readwrite");
+    t.objectStore(STORE).put({ text: unsaved, from: known }, leftKey);
+    t.commit?.();
+  } catch {
+    /* the ordinary save may still finish */
+  }
+}
+
+/** Add what closing the app left behind to the saved data. */
+async function pickUpLeft(left) {
+  let current = memory.get(DATA_KEY);
+  for (const [, item] of left) {
+    if (typeof item?.text !== "string" || item.text === current) continue;
+    try {
+      current =
+        current === undefined || current === item.from
+          ? item.text
+          : combine(item.from, item.text, current);
+    } catch {
+      /* can't be read: the saved data stays as it is */
+    }
+  }
+  await tx("readwrite", (s) => {
+    if (current !== undefined) s.put(current, DATA_KEY);
+    left.forEach(([k]) => s.delete(k));
+  });
+  if (current !== undefined) memory.set(DATA_KEY, current);
 }
 
 /** Look for data saved by another tab, and show it here (Step 178). */
@@ -185,7 +243,7 @@ function persist(key, value) {
       );
       notify(true, key);
     })
-    .catch(() => notify(false, key));
+    .catch((e) => notify(false, key, e));
 }
 
 /** The same calls as localStorage, for the big keys. */
@@ -228,6 +286,7 @@ export const bigStore = {
       return Promise.resolve();
     }
     memory.clear();
+    unsaved = null;
     setMarker(false);
     if (mode === "idb")
       queue = queue
@@ -287,7 +346,13 @@ function livesInBigStore(local) {
  * to be in IndexedDB. Then it tries again, and if that fails too the result is "blocked".
  */
 export async function openBigStore({ tries = 3, wait = 400 } = {}) {
-  const local = globalThis.localStorage;
+  let local;
+  try {
+    local = globalThis.localStorage;
+  } catch {
+    // Step 216: cookies and site data are blocked here, so nothing at all could be kept.
+    return (mode = "off");
+  }
   const expected = Boolean(local) && livesInBigStore(local);
   let ok = false;
   for (let i = 0; !ok && i < (expected ? tries : 1); i++) {
@@ -298,6 +363,7 @@ export async function openBigStore({ tries = 3, wait = 400 } = {}) {
     db = null;
     memory.clear();
     mode = expected ? "blocked" : local ? "local" : "memory";
+    if (mode === "local" && !canKeep(local)) mode = "off";
   } else {
     known = memory.get(DATA_KEY) ?? null;
     if (known !== null) setMarker(true);
@@ -306,9 +372,29 @@ export async function openBigStore({ tries = 3, wait = 400 } = {}) {
       channel = new BroadcastChannel("premium-planner");
       channel.onmessage = () => checkOtherTabs();
     }
+    if (typeof window !== "undefined") {
+      window.addEventListener("pagehide", saveBeforeLeaving);
+      document.addEventListener(
+        "visibilitychange",
+        () => document.visibilityState === "hidden" && saveBeforeLeaving(),
+      );
+    }
   }
   if (typeof window !== "undefined") window.premiumPlannerStore = bigStore; // lets the browser checks read saved data
   return mode;
+}
+
+/** Is there data here already, or at least room to keep some? */
+function canKeep(local) {
+  const probe = "premium-planner:probe";
+  try {
+    if (local.getItem(DATA_KEY) !== null) return true;
+    local.setItem(probe, "1");
+    local.removeItem(probe);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function tryOpen(local) {
@@ -327,7 +413,12 @@ async function tryOpen(local) {
       s.getAll(),
     ]).then((rs) => rs.map((r) => r.result));
     memory.clear();
-    keys.forEach((k, i) => memory.set(String(k), values[i]));
+    const left = [];
+    keys.forEach((k, i) => {
+      if (String(k).startsWith(LEFT_KEY)) left.push([k, values[i]]);
+      else memory.set(String(k), values[i]);
+    });
+    if (left.length) await pickUpLeft(left);
 
     // Move the data and safety copies still in localStorage (localStorage wins: it is newer).
     const moving = local ? Object.keys(local).filter(isBigKey) : [];
@@ -372,4 +463,17 @@ export function resetBigStoreForTests() {
   mode = "memory";
   db = null;
   startProblem = null;
+  unsaved = next = null;
+}
+
+/**
+ * Step 216: has the browser promised to keep this data? Without that it may clear it when space runs low.
+ * True, false, or null when it can't be asked.
+ */
+export async function isKeptForGood() {
+  try {
+    return (await globalThis.navigator.storage.persisted()) === true;
+  } catch {
+    return null;
+  }
 }

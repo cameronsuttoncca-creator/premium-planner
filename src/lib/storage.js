@@ -57,7 +57,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 39 = account balances follow transactions: each account keeps what its balance starts from (accounts.list[].start, was, Step 210).
 // 40 = charge alerts: the ones you've dealt with (budget.chargesOk, Step 212).
 // 41 = the trash: what you deleted in the last 30 days (trash, Step 214).
-export const SCHEMA_VERSION = 41
+// 42 = the day a task or project was finished (tasks[].closedOn, projects[].completedOn, Step 216).
+export const SCHEMA_VERSION = 42
 
 export function emptyData() {
   return {

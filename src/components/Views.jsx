@@ -2,7 +2,8 @@
 
 import { LockSetting } from './AppLock'
 import { ReminderSetting } from './Reminders'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { isKeptForGood } from '../lib/bigStore'
 import { addDays, formatDueLabel, fromDateKey, todayKey } from '../lib/dates'
 import { countCompletedThisWeek, getTodayGroups, getUpcomingGroups } from '../lib/tasks'
 import { finishNote, journalDays, journalStats } from '../lib/journal'
@@ -608,6 +609,11 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
   // Step 121: how full this browser's storage is, and the copy from before the last import.
   const usage = storageUsage()
   const usedShare = usage.used / usage.limit
+  // Step 216: whether the browser promised to keep the data here.
+  const [keptForGood, setKeptForGood] = useState(null)
+  useEffect(() => {
+    isKeptForGood().then(setKeptForGood)
+  }, [])
   const [confirmUndo, setConfirmUndo] = useState(false)
   const importWhen = importCopy ? new Date(importCopy.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : null
 
@@ -726,6 +732,11 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
               Your data {formatSize(usage.data)}
               {usage.copies > 0 && ` · safety copies ${formatSize(usage.copies)}`}. Old copies are cleared automatically.
             </span>
+            {keptForGood === false && !syncOn && (
+              <span className="is-warn" data-testid="may-be-cleared">
+                This browser may clear your data if the device runs low on space. Turn on Devices &amp; sync, or install the app, to protect it.
+              </span>
+            )}
             <span className={`storage-meter ${usedShare > 0.8 ? 'is-warn' : ''}`} aria-hidden="true">
               <span style={{ width: `${Math.min(100, Math.max(1, usedShare * 100))}%` }} />
             </span>

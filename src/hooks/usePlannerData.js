@@ -9,7 +9,7 @@ import { mergeData } from '../lib/syncMerge'
 import { todayKey } from '../lib/dates'
 import { normalizeRepeat, withAnchor } from '../lib/repeat'
 import { createTask, normalizeSubtasks, setTaskStatus, toggleTaskCompletion, withCompletedOn } from '../lib/tasks'
-import { createProject, PROJECT_COLORS } from '../lib/projects'
+import { createProject, PROJECT_COLORS, toggleProject } from '../lib/projects'
 import { moveTaskTo } from '../lib/planner'
 import { rescheduleTask as rescheduleTaskIn } from '../lib/timegrid'
 import {
@@ -53,7 +53,7 @@ export function usePlannerData() {
   })
   const [data, setData] = useState(initial.data)
   const [loadProblem, setLoadProblem] = useState(initial.problem)
-  const [saveFailed, setSaveFailed] = useState(false)
+  const [saveFailed, setSaveFailed] = useState(false) // false, 'full' (no room) or 'other'
   // Step 121: the copy kept from just before the last import ({ label, at } only; the data is read when undoing).
   const [importCopy, setImportCopy] = useState(() => {
     const c = readImportCopy()
@@ -64,7 +64,7 @@ export function usePlannerData() {
   const savedData = useRef(initial.data)
   const fromOtherTab = useRef(null)
   // Step 124: saving to the big store finishes in the background; a failure there shows the red bar too.
-  useEffect(() => onWriteResult((ok, key) => key === STORAGE_KEY && setSaveFailed(!ok)), [])
+  useEffect(() => onWriteResult((ok, key, why) => key === STORAGE_KEY && setSaveFailed(ok ? false : why)), [])
 
   // Save after every change (skip the very first render — nothing changed yet).
   useEffect(() => {
@@ -74,7 +74,7 @@ export function usePlannerData() {
     }
     savedData.current = data
     if (data === fromOtherTab.current) return // already saved, by the other tab
-    setSaveFailed(!saveData(data))
+    setSaveFailed(saveData(data) ? false : 'full')
   }, [data])
 
   // Step 178: another tab saved a change: show it here at once, keeping anything not saved yet.
@@ -192,6 +192,7 @@ export function usePlannerData() {
             repeat: sameSchedule ? t.repeat : withAnchor(repeat, dueDate),
             // A completed task's "Completed on" day can be corrected.
             completedAt: t.completed && fields.completedOn ? withCompletedOn(t.completedAt, fields.completedOn) : t.completedAt,
+            ...(t.completed && fields.completedOn ? { closedOn: fields.completedOn } : {}),
             updatedAt: new Date().toISOString(),
           }
           return updated
@@ -467,6 +468,8 @@ export function usePlannerData() {
     [updateNotes],
   )
   const deleteNote = useCallback((id) => trashFrom('note', id), [trashFrom])
+  /** A new note you left empty: gone without a trace (Step 216). */
+  const discardNote = useCallback((id) => updateNotes((ns) => ns.filter((n) => n.id !== id)), [updateNotes])
   /** Make a task from a note (its title, text, day and category); the note remembers the task. */
   const makeTaskFromNote = useCallback(
     (note) => {
@@ -582,11 +585,11 @@ export function usePlannerData() {
 
   /** Mark a project complete, or reopen it. */
   const toggleProjectComplete = useCallback((id) => {
-    const stamp = new Date().toISOString()
+    const now = new Date()
     setData((d) => ({
       ...d,
       projects: d.projects.map((p) =>
-        p.id === id ? { ...p, completed: !p.completed, completedAt: p.completed ? null : stamp, updatedAt: stamp } : p,
+        p.id === id ? toggleProject(p, now) : p,
       ),
     }))
   }, [])
@@ -679,17 +682,21 @@ export function usePlannerData() {
   )
 
   /** Category changes return an error message (e.g. a duplicate name), or null when saved. */
-  const applyCategoryChange = (result) => {
-    if (result.budget) updateBudget(() => result.budget)
+  // Step 216: `change` runs again on the newest money when something else (a spreadsheet read, a sync, another
+  // change) came in since this screen was drawn. Saving the older result would undo that.
+  const applyBudgetChange = (change) => {
+    const seen = data.budget
+    const result = change(seen)
+    if (result.budget) updateBudget((b) => (b === seen ? result.budget : change(b).budget ?? b))
     return result.error ?? null
   }
-  const addBudgetCategory = (fields) => applyCategoryChange(budgetRules.addBudgetCategory(data.budget, fields))
+  const addBudgetCategory = (fields) => applyBudgetChange((b) => budgetRules.addBudgetCategory(b, fields))
   const editBudgetCategory = (id, fields) => {
-    const result = budgetRules.editBudgetCategory(data.budget, id, fields)
+    const change = (b) => budgetRules.editBudgetCategory(b, id, fields)
     const old = data.budget.categories.find((c) => c.id === id)?.name
     // What the Card Guide counts the category as goes by its name too.
-    if (result.budget && old) setData((d) => ({ ...d, cardRewards: cardRules.renameMatching(d.cardRewards, old, fields.name) }))
-    return applyCategoryChange(result)
+    if (old && change(data.budget).budget) setData((d) => ({ ...d, cardRewards: cardRules.renameMatching(d.cardRewards, old, fields.name) }))
+    return applyBudgetChange(change)
   }
 
   const deleteBudgetCategory = useCallback((id) => trashing('budgetCategory', (d) => ({ ...d, budget: budgetRules.deleteBudgetCategory(d.budget, id) })), [trashing])
@@ -734,12 +741,13 @@ export function usePlannerData() {
   )
 
   // Step 103: accounts and the monthly check-in. Add and change return an error message or null.
-  const addAccount = (fields) => applyCategoryChange(accountRules.addAccount(data.budget, fields, todayKey()))
-  const editAccount = (id, fields) => {
-    const r = accountRules.editAccount(data.budget, id, fields, todayKey())
-    // Step 194: a loan's new balance goes into the payoff plan too.
-    return applyCategoryChange(r.budget && 'balance' in fields ? { ...r, budget: planRules.loansFollowAccounts(r.budget, [id], todayKey()) } : r)
-  }
+  const addAccount = (fields) => applyBudgetChange((b) => accountRules.addAccount(b, fields, todayKey()))
+  const editAccount = (id, fields) =>
+    applyBudgetChange((b) => {
+      const r = accountRules.editAccount(b, id, fields, todayKey())
+      // Step 194: a loan's new balance goes into the payoff plan too.
+      return r.budget && 'balance' in fields ? { ...r, budget: planRules.loansFollowAccounts(r.budget, [id], todayKey()) } : r
+    })
   const closeAccount = useCallback((id, closed = true) => updateBudget((b) => accountRules.setClosed(b, id, closed)), [updateBudget])
   const checkInBalances = useCallback((values) => updateBudget((b) => planRules.loansFollowAccounts(accountRules.applyCheckIn(b, values, todayKey()), Object.keys(values), todayKey())), [updateBudget])
 
@@ -750,16 +758,16 @@ export function usePlannerData() {
     trashing(kind, (d) => ({ ...d, budget: remove(d.budget) }))
   }
   const moneyPlans = {
-    saveGoal: (id, fields) => applyCategoryChange(planRules.saveGoal(data.budget, id, fields, todayKey())),
+    saveGoal: (id, fields) => applyBudgetChange((b) => planRules.saveGoal(b, id, fields, todayKey())),
     deleteGoal: (id) => trashPlan('goal', (b) => planRules.deleteGoal(b, id, todayKey())),
     addToGoal: (id, amount) => updateBudget((b) => planRules.addToGoal(b, id, amount, todayKey())),
     takeSheetDebts: () => updateBudget((b) => planRules.takeSheetDebts(b, todayKey())),
     setDebtPlan: (fields) => updateBudget((b) => planRules.setDebtPlan(b, fields, todayKey())),
     setDebtDetails: (accountId, fields) => updateBudget((b) => planRules.setDebtDetails(b, accountId, fields, todayKey())),
-    saveLoan: (id, fields) => applyCategoryChange(planRules.saveLoan(data.budget, id, fields, todayKey())),
+    saveLoan: (id, fields) => applyBudgetChange((b) => planRules.saveLoan(b, id, fields, todayKey())),
     deleteLoan: (id) => trashPlan('loan', (b) => planRules.deleteLoan(b, id, todayKey())),
     setInvestDetails: (accountId, fields) => updateBudget((b) => planRules.setInvestDetails(b, accountId, fields, todayKey())),
-    saveHolding: (id, fields) => applyCategoryChange(planRules.saveHolding(data.budget, id, fields, todayKey())),
+    saveHolding: (id, fields) => applyBudgetChange((b) => planRules.saveHolding(b, id, fields, todayKey())),
     deleteHolding: (id) => trashPlan('holding', (b) => planRules.deleteHolding(b, id, todayKey())),
     setRotation: (month, card) => updateBudget((b) => planRules.setRotation(b, month, card, todayKey())),
     setCardRewards: (card, fields) => updateBudget((b) => planRules.setCardRewards(b, card, fields, todayKey())),
@@ -927,6 +935,7 @@ export function usePlannerData() {
     addNote,
     editNote,
     deleteNote,
+    discardNote,
     makeTaskFromNote,
     addHabit,
     editHabit,

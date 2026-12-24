@@ -1848,7 +1848,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByTestId('habits-headline').waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 41)
+  assert.equal((await stored()).version, 42)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -2724,7 +2724,7 @@ await step('Protecting your data (Step 121): old copies are cleared on start; St
   assert.equal(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes('copy-before')).length), 0, 'nothing big left in the small store')
   assert.deepEqual(copies, ['premium-planner:copy-before-upgrade-v12'], 'only the newest copy is kept')
   await openSettings('Backups')
-  assert.match(await page.getByTestId('storage-used').textContent(), /^Storage used\d+ (KB|MB) of about [\d.]+ (MB|GB) in this browserYour data \d+ (KB|MB) · safety copies \d+ (KB|MB)\. Old copies are cleared automatically\.$/)
+  assert.match(await page.getByTestId('storage-used').textContent(), /^Storage used\d+ (KB|MB) of about [\d.]+ (MB|GB) in this browserYour data \d+ (KB|MB) · safety copies \d+ (KB|MB)\. Old copies are cleared automatically\.(This browser may clear your data .* to protect it\.)?$/)
 
   // An import keeps a copy first; Undo puts everything back.
   const before = (await stored()).bills.map((b) => b.name).sort()
@@ -8607,7 +8607,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 41)
+  assert.equal((await stored()).version, 42)
 
   await goTo('Recipes')
   assert.equal(await page.getByTestId('recipes-headline').textContent(), '2 recipes · 2 meals planned this week')
@@ -8894,7 +8894,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   await rf.waitFor({ state: 'detached' })
   await page.getByTestId('yr-refl-read').getByText('Test goal: read more').waitFor()
   const saved = await stored()
-  assert.equal(saved.version, 41)
+  assert.equal(saved.version, 42)
   assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
   // Reopening shows what was saved.
   await page.getByTestId('yr-edit-reflection').click()
@@ -8971,7 +8971,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await dlg.getByRole('button', { name: 'Add moment' }).click()
   await dlg.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 41)
+  assert.equal(saved.version, 42)
   const m = saved.moments.find((x) => x.title === 'Test moment: started a new job')
   assert.ok(m)
   assert.equal(m.date, '2024-03-08')
@@ -9548,6 +9548,132 @@ await step('Trash (Step 214): Undo right after deleting, restore from Settings, 
   } finally {
     await f.own.close()
   }
+})
+
+await step('Kept safe (Step 216): last words before closing, crashes, blocked storage, and days that stay put', async () => {
+  const seed = (more = {}) => ({
+    version: 41,
+    settings: { name: 'Sam', moneySource: 'app', billsMoved: true },
+    tasks: [{ id: 't1', title: 'Call the bank', dueDate: plus(0), priority: 'medium', category: 'personal', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' }],
+    notes: [{ id: 'n1', title: 'Seed list', body: 'Basil', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' }],
+    bills: [],
+    budget: { transactions: [] },
+    ...more,
+  })
+  const open = async (data, { setup, ...options } = {}) => {
+    const own = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce', serviceWorkers: 'block', ...options })
+    const p = await own.newPage()
+    p.setDefaultTimeout(8000)
+    await setup?.(p)
+    await p.addInitScript((d) => {
+      try {
+        if (!localStorage.seeded) localStorage.setItem('premium-planner:data', d)
+        localStorage.seeded = 1
+      } catch {
+        // blocked: nothing to seed
+      }
+    }, JSON.stringify(data))
+    await p.goto(URL)
+    return p
+  }
+  const nav = (p, name) => p.locator('.sidenav .nav-item', { hasText: name }).first().click()
+  const saved = (p) => p.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')))
+  // Makes the app fail where it draws these words.
+  const breaks = (words) => async (p) =>
+    p.route('**/assets/*.js', async (route) => {
+      const answer = await route.fetch()
+      let text = await answer.text()
+      for (const q of ['"', "'", '`']) text = text.split(q + words + q).join('(()=>{throw Error("test problem")})()')
+      await route.fulfill({ response: answer, body: text })
+    })
+
+  const typing = async () => {
+    // With years of money saved, each save takes longer than a keystroke.
+    const transactions = Array.from({ length: 12000 }, (_, i) => ({ id: `x${i}`, date: plus(-(i % 900) - 1), type: 'expense', description: `Shop ${i % 300}`, category: 'Food', account: 'Card', amount: -(5 + (i % 700) / 10), notes: '', origin: 'manual' }))
+    const p = await open(seed({ budget: { transactions } }))
+    await nav(p, 'Notes')
+    const body = p.locator('.main textarea').first()
+    await body.click()
+    await p.keyboard.press('End')
+    await p.keyboard.type(' and twenty letters more')
+    await p.waitForTimeout(80) // closed right after the last letter; before Step 216 most of the words were still waiting
+    await p.reload()
+    await p.waitForFunction(() => window.premiumPlannerStore)
+    assert.equal((await saved(p)).notes[0].body, 'Basil and twenty letters more')
+    assert.equal(await p.evaluate(() => window.premiumPlannerStore.keys().filter((k) => k.includes('left')).length), 0)
+    // A new note left empty goes without a trace.
+    await nav(p, 'Notes')
+    await p.locator('.main').getByRole('button', { name: /New note/ }).first().click()
+    await nav(p, 'Today')
+    await p.waitForTimeout(300)
+    const after = await saved(p)
+    assert.equal(after.notes.length, 1)
+    assert.equal(after.trash, undefined)
+    assert.equal(await p.getByTestId('app-toast').count(), 0)
+    // This browser hasn't promised to keep the data, and nothing syncs: Settings says so.
+    await nav(p, 'Settings')
+    await p.getByTestId('settings-section').filter({ hasText: 'Backups' }).click()
+    await p.getByTestId('may-be-cleared').waitFor()
+    await p.screenshot({ path: `${OUT}/safe-storage.png` })
+    // A save that fails for another reason than a full disk doesn't blame the disk.
+    await p.evaluate(() => {
+      IDBObjectStore.prototype.put = () => {
+        throw new DOMException('no', 'UnknownError')
+      }
+    })
+    await nav(p, 'Notes')
+    await p.locator('.main textarea').first().fill('Mint')
+    await p.getByTestId('save-failed').getByText(/couldn’t write it/).waitFor()
+    await p.context().close()
+  }
+  const crashes = async () => {
+    const p = await open(seed(), { setup: breaks('Edit task') })
+    await nav(p, 'Today')
+    await p.getByText('Call the bank').first().click()
+    const box = p.getByTestId('popup-safety')
+    await box.waitFor()
+    await p.screenshot({ path: `${OUT}/safe-form.png` })
+    await box.getByRole('button', { name: 'Close' }).click()
+    await box.waitFor({ state: 'detached' })
+    await p.getByText('Call the bank').first().waitFor()
+    await p.context().close()
+    const q = await open(seed(), { setup: breaks('Search or jump to') })
+    await q.getByTestId('app-safety').waitFor()
+    await q.screenshot({ path: `${OUT}/safe-app.png` })
+    const [file] = await Promise.all([q.waitForEvent('download'), q.getByRole('button', { name: 'Download a backup' }).click()])
+    assert.equal(JSON.parse(readFileSync(await file.path(), 'utf8')).tasks[0].title, 'Call the bank')
+    await q.context().close()
+  }
+  const blocked = async () => {
+    const p = await open(seed(), {
+      setup: (page) =>
+        page.addInitScript(() => {
+          const no = () => {
+            throw new DOMException('denied', 'SecurityError')
+          }
+          for (const name of ['localStorage', 'sessionStorage', 'indexedDB']) Object.defineProperty(window, name, { get: no })
+        }),
+    })
+    await p.getByTestId('storage-off').getByText('This browser window can’t save anything').waitFor()
+    await p.screenshot({ path: `${OUT}/safe-off.png` })
+    await p.context().close()
+  }
+  const zones = async () => {
+    // Finished late on Monday in New York, already Tuesday in Paris.
+    const done = { ...seed().tasks[0], completed: true, completedAt: '2026-12-22T04:30:00.000Z' }
+    const p = await open(seed({ tasks: [done] }), { timezoneId: 'America/New_York' })
+    await nav(p, 'Today')
+    await p.waitForFunction(() => window.premiumPlannerStore)
+    const home = { ...seed(), version: 42, tasks: [{ ...done, closedOn: '2026-12-21' }] }
+    await p.context().close()
+    const q = await open(home, { timezoneId: 'Europe/Paris' })
+    await nav(q, 'Notes')
+    await q.locator('.main textarea').first().fill('Saved in Paris')
+    await q.waitForTimeout(300)
+    assert.equal((await saved(q)).tasks[0].closedOn, '2026-12-21')
+    await q.context().close()
+  }
+  await Promise.all([typing(), crashes(), blocked(), zones()])
 })
 
 await step('No errors in the browser console', async () => {

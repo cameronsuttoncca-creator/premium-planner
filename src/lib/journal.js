@@ -2,13 +2,7 @@
 // (and cancelled) tasks, a finish time on each, and a few numbers for the navy strip.
 
 import { addDays, daysBetween, fromDateKey, toDateKey } from './dates'
-import { closedAt } from './tasks'
-
-/** The day a task was finished or cancelled, as a date key. */
-export const closedDay = (task) => {
-  const at = closedAt(task)
-  return at ? toDateKey(new Date(at)) : null
-}
+import { closedAt, closedDay } from './tasks'
 
 /** A heading for a day card: Today, Yesterday, a weekday this week, then the full date. */
 export function journalLabel(key, today) {

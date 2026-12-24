@@ -56,7 +56,7 @@ export function NotesView({ notes, now, taskIds, initialId, actions, focusTitle:
   latest.current = { notes, selectedId }
   const dropIfEmpty = (id) => {
     const n = latest.current.notes.find((x) => x.id === id)
-    if (n && isEmpty(n)) actions.remove(id)
+    if (n && isEmpty(n)) actions.discard(id)
   }
   useEffect(
     () => () => {

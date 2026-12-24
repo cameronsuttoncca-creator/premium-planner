@@ -2,6 +2,7 @@
 // Everything is worked out from what the app already holds; the only thing saved is your own
 // reflection for each year: data.yearReviews = { "2026": { highlights, lessons, goals, updatedAt } }.
 import { addDays, isValidDateKey, toDateKey } from './dates'
+import { closedDay } from './tasks'
 import { targetOn } from './habits'
 import { sleepHours } from './health'
 import { dayProgress, isScheduled } from './routines'
@@ -87,7 +88,7 @@ function plannerYear(data, year, today) {
   let done = 0
   for (const t of data.tasks ?? []) {
     if (!t.completed || !t.completedAt) continue
-    const key = toDateKey(new Date(t.completedAt))
+    const key = closedDay(t)
     if (!inYear(key, year) || key > today) continue
     done++
     months[monthIndex(key)]++
@@ -191,7 +192,7 @@ export function reviewYears(data, today) {
     if (typeof k === 'string' && /^\d{4}/.test(k) && k.slice(0, 10) <= today) ys.add(k.slice(0, 4))
   }
   for (const t of data.budget?.transactions ?? []) add(t.date)
-  for (const t of data.tasks ?? []) if (t.completed && t.completedAt) add(toDateKey(new Date(t.completedAt)))
+  for (const t of data.tasks ?? []) if (t.completed && t.completedAt) add(closedDay(t))
   for (const b of data.books?.items ?? []) add(b.finishedOn)
   for (const s of data.travel?.stops ?? []) add(s.start)
   for (const e of data.health?.entries ?? []) add(e.date)

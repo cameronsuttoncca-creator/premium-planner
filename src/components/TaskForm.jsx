@@ -10,6 +10,7 @@ import { MAX_INTERVAL, REPEAT_PRESETS, REPEAT_UNITS, presetFor } from '../lib/re
 import { DURATION_PRESETS, MAX_DURATION, formatDuration, formatTimeRange } from '../lib/time'
 import { Modal } from './Modal'
 import { ChevronIcon } from './Icons'
+import { closedDay } from '../lib/tasks'
 import { SubtaskEditor } from './Subtasks'
 import { useSubtaskDraft } from '../hooks/useSubtaskDraft'
 import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
@@ -41,7 +42,7 @@ export function TaskForm({ task, defaultTitle, defaultDueDate, defaultTime, defa
   const [error, setError] = useState('')
   // Completed tasks can have the day they were completed corrected.
   const canFixCompletedOn = Boolean(task?.completed && task.completedAt)
-  const [completedOn, setCompletedOn] = useState(canFixCompletedOn ? todayKey(new Date(task.completedAt)) : '')
+  const [completedOn, setCompletedOn] = useState(canFixCompletedOn ? closedDay(task) : '')
 
   // On a phone the form starts short (Title, Due date, Category); "More options" shows the rest.
   // A task that already uses any of the other fields opens with everything shown.
