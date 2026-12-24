@@ -106,3 +106,6 @@ export const addFile = (study, { fileId, name, size, folderId }, now = new Date(
   files: [...study.files, { id: `file-${makeId()}`, fileId, name, size, subject: subjectFromName(name), addedAt: now.toISOString() }],
 })
 export const hasFile = (study, file) => study.files.some((f) => f.name === file.name && f.size === file.size)
+
+/** Which side each project was last on, until the app closes: project id → 'tasks' | 'study'. */
+export const lastSide = new Map()

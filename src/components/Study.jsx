@@ -1,7 +1,7 @@
 // A project's Study side (Step 217, mockup A "subject checklist"): the ASVAB's subjects, practice AFQT
 // score, study log and chapter notes. What's open in a pop-up is held by the project's page.
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { isValidDateKey } from '../lib/dates'
 import { FILE_SCOPE, SignInNeeded } from '../lib/googleApi'
 import { sizeText } from '../lib/driveBackup'
@@ -256,14 +256,40 @@ function FilePanel({ file, onChange, onClose }) {
 }
 
 const FEW = 8
+const CONNECTED = 'Connected to Google Drive. Now tap Add PDFs and pick your files.'
+const NO_PERMISSION = 'Google didn’t give permission to save files. Try again and tick the Drive box.'
 
 /** The chapter notes: pick PDFs, they go to your Drive one at a time, and each opens from here on any device. */
-function NotesCard({ study, google, onChange, onEdit }) {
+function NotesCard({ projectId, study, google, onChange, onEdit }) {
   const pick = useRef(null)
   const [state, setState] = useState({ busy: '', error: '', said: '' })
   const [all, setAll] = useState(false)
   const files = sortFiles(study.files)
   const shown = all ? files : files.slice(0, FEW)
+
+  // Google's permission comes before picking files (Step 218): its page opens in place of the app, which
+  // would lose the picked files, and phones often block the pop-up window that keeps the app open.
+  const connected = Boolean(google?.getToken(FILE_SCOPE))
+  const back = google?.returned?.after === `study:${projectId}` ? google.returned : null
+  const quiet = !state.busy && !state.error && !state.said
+  const said = state.said || (quiet && back?.ok && connected && !files.length ? CONNECTED : '')
+  const error = state.error || (quiet && back && !connected ? (back.ok ? NO_PERMISSION : back.error) : '')
+  const start = async () => {
+    if (connected) return pick.current.click()
+    setState({ busy: 'Connecting to Google…', error: '', said: '' })
+    try {
+      const next = await google.signIn([FILE_SCOPE], `study:${projectId}`)
+      setState(next.scopes.includes(FILE_SCOPE) ? { busy: '', error: '', said: CONNECTED } : { busy: '', error: NO_PERMISSION, said: '' })
+    } catch (e) {
+      setState({ busy: '', error: e.message, said: '' })
+    }
+  }
+  // Pressing Back on Google's page can bring this page back exactly as it was left.
+  useEffect(() => {
+    const shown = (e) => e.persisted && setState({ busy: '', error: '', said: '' })
+    window.addEventListener('pageshow', shown)
+    return () => window.removeEventListener('pageshow', shown)
+  }, [])
 
   const add = async (chosen) => {
     const pdfs = chosen.filter(isPdf)
@@ -279,7 +305,7 @@ function NotesCard({ study, google, onChange, onEdit }) {
       let token = google.getToken(FILE_SCOPE)
       if (!token) {
         const next = await google.signIn([FILE_SCOPE])
-        if (!next.scopes.includes(FILE_SCOPE)) throw new Error('Google didn’t give permission to save files. Try again and tick the Drive box.')
+        if (!next.scopes.includes(FILE_SCOPE)) throw new Error(NO_PERMISSION)
         token = next.token
       }
       const folderId = await notesFolder(token, study.folderId)
@@ -302,8 +328,8 @@ function NotesCard({ study, google, onChange, onEdit }) {
     <section className="bl-card st-notes" aria-label="Chapter notes" data-testid="study-notes">
       <div className="st-head">
         <h2 className="nw-card-title">Chapter notes</h2>
-        <button type="button" className="button button-ghost" onClick={() => pick.current.click()} disabled={Boolean(state.busy) || !google}>
-          {state.busy || 'Add PDFs'}
+        <button type="button" className="button button-ghost" onClick={start} disabled={Boolean(state.busy) || !google}>
+          {state.busy || (connected || !google ? 'Add PDFs' : 'Connect Google Drive')}
         </button>
         <input
           ref={pick}
@@ -319,8 +345,8 @@ function NotesCard({ study, google, onChange, onEdit }) {
           }}
         />
       </div>
-      {state.error && <p className="field-error" role="alert">{state.error}</p>}
-      {state.said && <p className="bl-muted" role="status">{state.said}</p>}
+      {error && <p className="field-error" role="alert">{error}</p>}
+      {said && <p className="bl-muted" role="status">{said}</p>}
       {files.length ? (
         <>
           <Files files={shown} onEdit={onEdit} />
@@ -338,7 +364,7 @@ function NotesCard({ study, google, onChange, onEdit }) {
 }
 
 /** `open` is the pop-up showing: null or { kind: 'log' | 'score' | 'afqt' | 'subject' | 'file' | 'history', … }. */
-export function StudyView({ study, today, narrow, google, onChange, open, onOpen }) {
+export function StudyView({ projectId, study, today, narrow, google, onChange, open, onOpen }) {
   const close = () => onOpen(null)
   const rows = subjectRows(study)
   const [score, before] = scoresOf(study, 'afqt')
@@ -435,7 +461,7 @@ export function StudyView({ study, today, narrow, google, onChange, open, onOpen
       )}
     </section>
   )
-  const notes = <NotesCard study={study} google={google} onChange={onChange} onEdit={(id) => onOpen({ kind: 'file', id })} />
+  const notes = <NotesCard projectId={projectId} study={study} google={google} onChange={onChange} onEdit={(id) => onOpen({ kind: 'file', id })} />
 
   return (
     <div className="st-view" data-testid="study-view">

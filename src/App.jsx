@@ -25,6 +25,7 @@ import { CompletedView, TodayView, UpcomingView, SettingsView } from './componen
 import { TaskForm } from './components/TaskForm'
 import { ConfirmDialog } from './components/Modal'
 import { ProjectForm, ProjectView, ProjectsView } from './components/Projects'
+import { lastSide } from './lib/study'
 import { DashboardView } from './components/Dashboard'
 import { LifeDashboard } from './components/LifeDashboard'
 import { YearReviewView } from './components/YearReview'
@@ -333,7 +334,14 @@ export default function App() {
   // Step 191: back from Google's sign-in page.
   const { returned } = google
   useEffect(() => {
-    if (returned) setToast({ text: returned.ok ? 'Signed in to Google' : returned.error })
+    if (!returned) return
+    setToast({ text: returned.ok ? 'Signed in to Google' : returned.error })
+    // Step 218: asked from a project's notes, so back to them.
+    if (returned.after?.startsWith('study:')) {
+      const id = returned.after.slice(6)
+      lastSide.set(id, 'study')
+      setView(`project:${id}`)
+    }
   }, [returned])
   // Batch 1 (item 15): with money kept in the app, Mark paid opens a panel to check the amount,
   // date and account first; the spreadsheet way stays one tap.

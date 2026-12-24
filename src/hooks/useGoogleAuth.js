@@ -120,8 +120,8 @@ export function useGoogleAuth() {
     const extra = Array.isArray(extraScopes) ? extraScopes : []
     const wanted = [...googleApi.SCOPES, ...extra]
     if (canRenew(authRef.current) && (await renew()) && wanted.every((s) => authRef.current.scopes.includes(s))) return authRef.current
-    if (after && !extra.length && (await serviceReady())) {
-      await leaveForGoogle(googleApi.SCOPES, after)
+    if (after && (await serviceReady())) {
+      await leaveForGoogle(wanted, after)
       return new Promise(() => {}) // the page is closing
     }
     const next = await googleApi.signIn(extra)

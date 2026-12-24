@@ -7489,6 +7489,36 @@ await step('Staying signed in (Step 191): one Google sign-in, then new access by
     assert.equal(google.asked.at(-1), 'refresh_token')
     assert.equal((await auth()).pass, pass)
     assert.equal(await p.getByRole('button', { name: 'Sign in', exact: true }).count(), 0, 'no sign-in asked for')
+    // PDF notes (Step 218): the Drive permission is asked for on Google's page too, never in the pop-up
+    // window, and the app comes back to the project's notes.
+    await p.getByRole('button', { name: "Keep this device's copy" }).click() // an empty planner is asked which copy to keep
+    await p.locator('.sidenav .nav-item', { hasText: 'Projects' }).first().click()
+    await p.locator('.sidenav').getByRole('button', { name: 'New project' }).click()
+    const form = p.getByRole('dialog')
+    await form.getByRole('textbox').first().fill('Enlistment')
+    await form.getByRole('checkbox', { name: /ASVAB study section/ }).check()
+    await form.locator('button[type=submit]').click()
+    await form.waitFor({ state: 'detached' })
+    await p.locator('.sidenav').getByText('Enlistment').first().click()
+    await p.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Study', exact: true }).click()
+    const notes = p.getByTestId('study-notes')
+    const popups = own.pages().length
+    google.cancel = true
+    await notes.getByRole('button', { name: 'Connect Google Drive' }).click()
+    await notes.getByRole('alert').getByText('Google sign-in was cancelled.').waitFor()
+    google.cancel = false
+    await notes.getByRole('button', { name: 'Connect Google Drive' }).click()
+    await notes.getByText('Connected to Google Drive. Now tap Add PDFs').waitFor()
+    assert.match(google.page.scope, /drive\.file/)
+    assert.equal(own.pages().length, popups)
+    const chooser = p.waitForEvent('filechooser')
+    await notes.getByRole('button', { name: 'Add PDFs' }).click()
+    assert.equal((await chooser).isMultiple(), true)
+    // The permission outlives the hour.
+    await age()
+    await p.reload()
+    await p.waitForFunction(() => { const a = JSON.parse(localStorage.getItem('premium-planner:google')); return a.expiresAt > Date.now() && a.scopes.some((s) => s.endsWith('drive.file')) })
+    const pass2 = (await auth()).pass
     // The service is down: the pass is kept, and Sign in opens Google's older window.
     google.down = true
     await age()
@@ -7496,7 +7526,7 @@ await step('Staying signed in (Step 191): one Google sign-in, then new access by
     await openSettings('Devices & sync', p)
     await p.getByRole('button', { name: 'Sign in with Google' }).click()
     await p.waitForFunction(() => JSON.parse(localStorage.getItem('premium-planner:google')).token === 'fake-token')
-    assert.equal((await auth()).pass, pass)
+    assert.equal((await auth()).pass, pass2)
     google.down = false
     // Google ends the sign-in: the pass goes, and the app asks again.
     google.ended = true
