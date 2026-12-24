@@ -19693,26 +19693,23 @@ span.of-card-title {
 }
 .pay-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 12px;
-  align-items: start;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 16px;
 }
 .pay-card {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 14px 14px 12px;
-  border-top: 3px solid var(--border-strong);
-}
-.pay-card.is-received {
-  border-top-color: var(--success);
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 18px;
 }
 .pay-card.is-next {
-  border-top-color: var(--gold, var(--warning));
-  box-shadow: 0 0 0 1px var(--gold, var(--warning));
+  border: 2px solid var(--gold, var(--warning));
+  padding: 17px;
 }
 .pay-card.is-late {
-  border-top-color: var(--danger);
+  border-color: var(--danger);
 }
 .pay-card-top {
   display: flex;
@@ -19722,7 +19719,101 @@ span.of-card-title {
 }
 .pay-card-top h3 {
   margin: 0;
-  font-size: max(14px, var(--min-text));
+  font-size: max(15px, var(--min-text));
+  font-weight: 600;
+}
+.pay-card-name {
+  margin-left: 4px;
+  color: var(--text-muted);
+  font-size: max(12.5px, var(--min-text));
+  font-weight: 400;
+}
+.pay-card-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+.pay-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+/* Savings, in the same grid as the paychecks. */
+.pay-save {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  padding: 18px;
+}
+.paychecks-view > .pay-save {
+  max-width: 420px;
+  margin-top: 16px;
+}
+.pay-cards > .pay-dist-missing {
+  grid-column: 1 / -1;
+}
+.pay-save h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 500;
+}
+.pay-save .pay-dist-note {
+  margin: 2px 0 8px;
+}
+.pay-save ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pay-save li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 10px;
+  padding: 7px 0;
+  border-top: 1px solid var(--border);
+  font-size: max(13.5px, var(--min-text));
+}
+.pay-save-name {
+  overflow-wrap: anywhere;
+}
+.pay-save-of,
+.pay-save-diff {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.pay-save-diff {
+  grid-column: 2;
+  font-size: max(12.5px, var(--min-text));
+}
+.pay-save-total {
+  font-weight: 600;
+}
+.pay-save details {
+  margin-top: auto;
+  padding-top: 6px;
+  color: var(--text-muted);
+  font-size: max(12.5px, var(--min-text));
+}
+.pay-save summary {
+  cursor: pointer;
+}
+.pay-save.is-long {
+  grid-column: 1 / -1;
+}
+.pay-save.is-long ul:first-of-type {
+  columns: 280px;
+  column-gap: 32px;
+}
+.pay-save.is-long li {
+  break-inside: avoid;
 }
 .pay-status {
   padding: 2px 8px;
@@ -19745,34 +19836,30 @@ span.of-card-title {
   background: color-mix(in srgb, var(--danger) 14%, transparent);
   color: var(--danger);
 }
-.pay-card-date {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: max(12px, var(--min-text));
-}
 .pay-amount {
-  align-self: flex-start;
-  margin-top: 6px;
   padding: 0;
   border: 0;
   background: none;
   color: var(--text);
   font-family: var(--font-serif);
-  font-size: 24px;
+  font-size: 32px;
+  font-variant-numeric: lining-nums;
+  line-height: 1.1;
   cursor: pointer;
 }
 .pay-amount:hover {
   text-decoration: underline dotted;
 }
 .pay-planned {
-  margin: 0 0 6px;
   color: var(--text-muted);
-  font-size: max(12px, var(--min-text));
+  font-size: max(13px, var(--min-text));
 }
-.pay-up {
+.pay-up,
+.pay-planned.pay-up {
   color: var(--success);
 }
-.pay-down {
+.pay-down,
+.pay-planned.pay-down {
   color: var(--danger);
 }
 .pay-bar {
@@ -19802,7 +19889,7 @@ span.of-card-title {
   background: var(--kind-other);
 }
 .pay-lines {
-  margin: 8px 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -19812,7 +19899,7 @@ span.of-card-title {
   gap: 8px;
   align-items: baseline;
   width: 100%;
-  padding: 4px 2px;
+  padding: 7px 2px;
   border: 0;
   border-radius: 3px;
   background: none;
@@ -19843,15 +19930,11 @@ span.of-card-title {
   font-variant-numeric: tabular-nums;
 }
 .pay-add {
-  align-self: flex-start;
-  margin-top: 4px;
-  font-size: max(12px, var(--min-text));
+  font-size: max(13px, var(--min-text));
 }
 .pay-left {
-  margin: 6px 0 0;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
-  font-size: max(12px, var(--min-text));
+  margin: 0;
+  font-size: max(13px, var(--min-text));
 }
 .pay-left.is-done {
   color: var(--success);
@@ -19880,55 +19963,6 @@ span.of-card-title {
 }
 .pay-source {
   margin: 0;
-}
-.pay-dist {
-  max-width: 760px;
-}
-.pay-dist-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: max(13px, var(--min-text));
-}
-.pay-dist-table th,
-.pay-dist-table td {
-  padding: 7px 8px;
-  border-bottom: 1px solid var(--border);
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-.pay-dist-table th:first-child {
-  text-align: left;
-  font-weight: 500;
-}
-.pay-dist-table thead th {
-  color: var(--text-muted);
-  font-size: max(11px, var(--min-text));
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-.pay-dist-barcol {
-  width: 28%;
-}
-.pay-dist-bar {
-  display: block;
-  height: 6px;
-  overflow: hidden;
-  border-radius: 3px;
-  background: var(--surface-2);
-}
-.pay-dist-bar span {
-  display: block;
-  height: 100%;
-  background: var(--success);
-}
-.pay-dist-table tfoot th,
-.pay-dist-table tfoot td {
-  border-bottom: 0;
-  font-weight: 600;
-}
-.pay-dist {
-  margin-top: 4px;
 }
 .pay-dist-note {
   margin: 8px 0 0;
@@ -19978,9 +20012,6 @@ span.of-card-title {
   }
   .pay-strip-big {
     font-size: 21px;
-  }
-  .pay-cards {
-    grid-template-columns: 1fr;
   }
   .pay-head-right {
     width: 100%;
@@ -21493,8 +21524,62 @@ span.of-card-title {
     background: none;
   }
 
-  .pay-phone-card .pay-card-top h3 {
+  .pay-phone-card .pay-card-name {
     display: none;
+  }
+
+  .paychecks-view > .pay-card,
+  .pay-minis {
+    margin: 12px 0 0;
+  }
+
+  .pay-minis {
+    display: grid;
+    gap: 10px;
+    padding: 0;
+    list-style: none;
+  }
+
+  .pay-mini {
+    display: grid;
+    gap: 9px;
+    width: 100%;
+    margin: 0;
+    padding: 14px 16px;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .pay-mini.is-planned-ahead {
+    border-style: dashed;
+  }
+
+  .pay-mini-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .pay-mini-date {
+    font-weight: 600;
+  }
+
+  .pay-mini-amount {
+    font-family: var(--font-serif);
+    font-size: 26px;
+    font-variant-numeric: lining-nums;
+    line-height: 1.1;
+  }
+
+  .pay-card .pay-line {
+    padding-block: 10px;
+  }
+
+  .pay-card-foot button {
+    min-height: 44px;
   }
 
   /* Books */
@@ -26317,7 +26402,6 @@ button.rp-check-foot {
 }
 
 /* Batch 2: paycheck leftover rule */
-.pay-leftover { margin-top: 8px; }
 .pay-leftover-panel { display: grid; gap: 12px; }
 .pay-leftover-left { margin: 0; font-size: 1.05rem; }
 .pay-leftover-help { margin: 0; color: var(--text-muted); font-size: max(0.86rem, var(--min-text)); }
@@ -27318,7 +27402,7 @@ button.bl-tick:hover {
   height: 110px;
 }
 
-/* ---------- Step 159: Paychecks PC1 (computer): table + one open, side column ---------- */
+/* ---------- Step 159: Paychecks (computer): header, months and figures ---------- */
 .pay-page .pay-head2 {
   display: flex;
   align-items: flex-end;
@@ -27371,123 +27455,6 @@ button.bl-tick:hover {
 .pay-page .pay-strip-big {
   font-family: var(--font-serif, var(--d-serif));
 }
-.pay-desk {
-  display: grid;
-  grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr);
-  gap: 18px;
-  align-items: start;
-}
-.pay-desk-side {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  min-width: 0;
-}
-.pay-desk h2 {
-  margin: 0;
-  font-family: var(--font-serif, var(--d-serif));
-  font-size: 20px;
-  font-weight: 500;
-}
-.pay-table-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 8px;
-}
-.pay-table-head .muted {
-  font-size: max(12.5px, var(--min-text));
-}
-.pay-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-.pay-table th,
-.pay-table td {
-  padding: 9px 8px;
-  text-align: left;
-  border-bottom: 1px solid var(--line, #e5ded0);
-  vertical-align: middle;
-}
-.pay-table thead th {
-  font-size: max(11px, var(--min-text));
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted, #6b6b6b);
-}
-.pay-table .num {
-  text-align: right;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.pay-table td.num small {
-  display: block;
-  font-size: max(11.5px, var(--min-text));
-}
-.pay-table tr.is-open {
-  background: var(--surface-2);
-}
-.pay-row-open {
-  background: none;
-  border: 0;
-  padding: 0;
-  font: inherit;
-  font-weight: 600;
-  color: inherit;
-  cursor: pointer;
-  text-align: left;
-}
-.pay-row-open:hover,
-.pay-row-open:focus-visible {
-  text-decoration: underline;
-}
-.pay-table-bar {
-  width: 32%;
-}
-.pay-table-bar .pay-bar {
-  margin: 0;
-}
-.pay-open {
-  margin-top: 14px;
-}
-.pay-open .pay-card {
-  box-shadow: none;
-  border: 0;
-  background: transparent;
-  padding: 0;
-}
-.pay-needs ul {
-  list-style: none;
-  margin: 10px 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.pay-needs p {
-  margin: 0 0 6px;
-}
-.pay-needs > p.muted {
-  margin-top: 8px;
-}
-.pay-desk-side .pay-dist {
-  margin: 0;
-}
-.pay-desk-side .pay-dist-barcol {
-  display: none;
-}
-.pay-desk-side .pay-foot {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-}
-@media (max-width: 1100px) {
-  .pay-desk {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 .pay-page .pay-strip-label {
   color: var(--gold-text, #8a6a2f);
 }
@@ -27515,22 +27482,8 @@ button.bl-tick:hover {
   display: inline;
   font-size: max(13px, var(--min-text));
 }
-.pay-desk {
-  grid-template-columns: minmax(0, 1.5fr) minmax(340px, 1fr);
-}
-.pay-desk-side .pay-dist-table td,
-.pay-desk-side .pay-dist-table tfoot td {
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.pay-desk-side .pay-dist-table {
-  width: 100%;
-  table-layout: auto;
-}
-.pay-desk-side .pay-dist-table th,
-.pay-desk-side .pay-dist-table td {
-  padding-left: 6px;
-  padding-right: 6px;
+.pay-page .pay-foot {
+  margin-top: 16px;
 }
 
 /* ---------- Step 160: Net worth & accounts NW1 (computer) ---------- */
