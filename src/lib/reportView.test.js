@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { budgetLines, monthFigures, monthScoreboard, phoneYear, yearFigures, yearMonths } from './reportView'
+import { budgetLines, monthFigures, monthScoreboard, phoneYear, yearFigures, yearMonths, topSpending } from './reportView'
 
 const report = {
   month: 'November 2026',
@@ -164,5 +164,15 @@ describe('the phone Year view (Step 108, RY1)', () => {
     expect(y.incomeChange).toBe(50)
     expect(phoneYear({ ...annual, compare: null }).inShort).toBe('March was the only month you spent more than came in.')
     expect(phoneYear(null)).toBeNull()
+  })
+})
+
+describe('the biggest costs of a month (Step 215)', () => {
+  const line = (label, actual) => ({ label, actual })
+  it('are the most spent first, without refunds or empty lines', () => {
+    const budget = { lines: [line('Gym', 20), line('Rent', 900), line('Gifts', 0), line('Refunded', -5), line('Food', 310), line('Fuel', 80), line('Phone', 45), line('Odd', null)] }
+    expect(topSpending(budget).map((l) => l.label)).toEqual(['Rent', 'Food', 'Fuel', 'Phone'])
+    expect(budget.lines[0].label).toBe('Gym') // the report's own order stays
+    expect(topSpending(null)).toEqual([])
   })
 })

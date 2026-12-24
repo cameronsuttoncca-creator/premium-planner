@@ -963,6 +963,75 @@
     font-variant-numeric: lining-nums;
   }
 
+  /* The report's Month tab (Step 215). */
+  .report-sheet .rp-check {
+    margin-top: 14px;
+  }
+
+  .rp-phone-flow {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin: 14px 0 0;
+    padding-top: 12px;
+    border-top: 1px solid rgba(243, 236, 220, 0.18);
+  }
+
+  .rp-phone-flow dt {
+    font-size: max(13px, var(--min-text));
+    opacity: 0.8;
+  }
+
+  .rp-phone-flow dd {
+    margin: 0;
+    font-family: var(--font-serif, inherit);
+    font-size: 26px;
+    font-variant-numeric: lining-nums;
+    line-height: 1.15;
+  }
+
+  .rp-phone-top {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .rp-phone-top li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    padding: 9px 0;
+  }
+
+  .rp-phone-top-name {
+    overflow-wrap: anywhere;
+  }
+
+  .rp-phone-top b {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .rp-phone-top-bar {
+    grid-column: 1 / -1;
+    height: 6px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: var(--surface-2);
+  }
+
+  .rp-phone-top-bar i {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+    background: var(--fill);
+  }
+
+  .rp-phone-top-over {
+    grid-column: 1 / -1;
+    color: var(--danger);
+    font-size: max(13px, var(--min-text));
+  }
+
   .phone-summary .button-primary {
     background: #c9a66b;
     color: #14213d;

@@ -96,6 +96,14 @@ export function budgetLines(section) {
   return { lines, total: totalRow ? read(totalRow) : null, counts }
 }
 
+/** The `n` budget lines you spent the most on, biggest first (Step 215, the phone's Month tab). */
+export function topSpending(budget, n = 4) {
+  return (budget?.lines ?? [])
+    .filter((l) => l.actual > 0)
+    .sort((a, b) => b.actual - a.actual)
+    .slice(0, n)
+}
+
 /**
  * The Month view, all in one: the figures, the income table, the budget lines, the insight bullets and
  * every other section of the report (shown as tables underneath, so nothing is lost).

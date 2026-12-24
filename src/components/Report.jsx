@@ -8,12 +8,13 @@ import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { timeAgo } from '../lib/dates'
 import { formatMoney } from '../lib/money'
 import { keep } from '../lib/moneyTabs'
-import { monthScoreboard, phoneYear, yearFigures, yearMonths } from '../lib/reportView'
+import { monthScoreboard, phoneYear, topSpending, yearFigures, yearMonths } from '../lib/reportView'
 import { addMonths } from '../lib/budget'
 import { appAnnual, appReport, compareWithSheet, copiedReportMonth, longMonth, startMonth } from '../lib/appReport'
 import { YearBars } from './YearBars'
 import { YearMonthsCard, YearSourcesCard } from './BudgetYear'
 import { Modal } from './Modal'
+import { PhoneCard, PhoneRow, Rows } from './MoneyPhone'
 
 const whole = (n) => formatMoney(n, { whole: true }).replace('-', '−')
 const cents = (n) => formatMoney(n).replace('-', '−')
@@ -219,59 +220,81 @@ export function ReportView({ report: sheetReport, annual: sheetAnnual, sheets, n
           )}
         </section>
       ) : (
-        <>
-          <Scoreboard figures={board.figures} />
-          {app && <CheckCard check={app.check} month={month} copyMonth={app.copyMonth} onGo={setMonth} />}
-          {narrow ? (
-            <PhoneReport board={board} report={report} app={Boolean(app)} />
-          ) : (
-          <>
-          <p className="field-hint">
-            {app
-              ? 'Worked out from your transactions. Use the arrows at the top to see another month.'
-              : `${report.prepared ? `${report.prepared}. ` : ''}To see a different month, change the month on your spreadsheet's Main Dashboard, then press Refresh now.`}
-          </p>
-          <div className="rp-cards">
-            {board.budget && <BudgetCard title={board.budgetTitle} budget={board.budget} />}
-            {board.income && (
-              <section className="bl-card report-section" aria-label="Where the money came from" data-testid="report-section">
-                <h2 className="rp-card-title">Where the money came from</h2>
-                <div className="table-scroll">
-                  <ReportTable section={keep(board.income, ['this month', 'prior month', 'change'])} />
-                </div>
-              </section>
-            )}
-            {board.bullets.length > 0 && (
-              <section className="bl-card report-section" aria-label="Worth knowing" data-testid="report-section">
-                <h2 className="rp-card-title">Worth knowing</h2>
-                <ul className="rp-insights">
-                  {board.bullets.map((b, i) => (
-                    <li key={i}>{b}</li>
-                  ))}
-                </ul>
-                {report.prepared && <p className="bl-muted rp-prepared">{report.prepared}</p>}
-              </section>
-            )}
-            {board.others.map((s) => (
-              <section key={s.title} className="bl-card report-section" aria-label={s.title} data-testid="report-section">
-                <h2 className="rp-card-title">{s.title}</h2>
-                <div className="table-scroll">
-                  <ReportTable section={s} />
-                </div>
-              </section>
-            ))}
-          </div>
-          </>
-          )}
-        </>
+        <PhoneMonth board={board} report={report} app={app} month={month} period={period} onMonth={setMonth} />
       )}
     </div>
   )
 }
 
 /**
- * Step 93 (design MR1): on a phone the four figures come first, then the insights, then each of the
- * report's tables as one row that opens it in a bottom panel.
+ * Step 215: the phone's Month tab says what you kept, what came in and went out, and where most of it
+ * went. Everything else in the report is one tap away, in a panel.
+ */
+function PhoneMonth({ board, report, app, month, period, onMonth }) {
+  const [full, setFull] = useState(false)
+  const fig = Object.fromEntries(board.figures.map((f) => [f.key, f]))
+  const net = fig.net?.value ?? null
+  const top = topSpending(board.budget)
+  const most = top[0]?.actual ?? 1
+  const change = fig.net?.diff
+  return (
+    <>
+      {(fig.net || fig.income || fig.spending) && (
+        <section className="phone-summary" aria-label="This month at a glance" data-testid="report-phone-sum">
+          {net != null && (
+            <>
+              <span className="phone-eyebrow">{net < 0 ? 'You were short' : 'You kept'}</span>
+              <span className="phone-big">{whole(Math.abs(net))}</span>
+              {change != null && (
+                <span className="phone-summary-line">{change === 0 ? 'Same as last month' : `${whole(Math.abs(change))} ${change > 0 ? 'better' : 'worse'} than last month`}</span>
+              )}
+            </>
+          )}
+          <dl className="rp-phone-flow">
+            {[fig.income, fig.spending].filter(Boolean).map((f) => (
+              <div key={f.key}>
+                <dt>{f.label}</dt>
+                <dd>{f.value == null ? f.text : whole(f.value)}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+      {top.length > 0 && (
+        <PhoneCard title="Where most of it went" testId="report-phone-top">
+          <ul className="rp-phone-top">
+            {top.map((l) => (
+              <li key={l.label} data-testid="report-phone-cost">
+                <span className="rp-phone-top-name">{l.label}</span>
+                <b>{whole(l.actual)}</b>
+                <span className="rp-phone-top-bar" aria-hidden="true">
+                  <i style={{ width: `${Math.max(2, Math.round((l.actual / most) * 100))}%` }} />
+                </span>
+                {l.state === 'over' && l.budget > 0 && l.diff > 0 && <span className="rp-phone-top-over">{whole(l.diff)} over plan</span>}
+              </li>
+            ))}
+          </ul>
+        </PhoneCard>
+      )}
+      <Rows label="More">
+        <PhoneRow title="See full report" sub="Every category, income and notes" onClick={() => setFull(true)} testId="report-phone-full" />
+      </Rows>
+      {full && (
+        <Modal title={`${period || 'Monthly'} report`} onClose={() => setFull(false)}>
+          <div className="report-sheet" data-testid="report-full">
+            <Scoreboard figures={board.figures} />
+            <PhoneReport board={board} report={report} app={Boolean(app)} />
+            {app && <CheckCard check={app.check} month={month} copyMonth={app.copyMonth} onGo={onMonth} />}
+          </div>
+        </Modal>
+      )}
+    </>
+  )
+}
+
+/**
+ * Step 93 (design MR1): the full report on a phone: the insights, then each of the report's tables as
+ * one row that opens it in a bottom panel.
  */
 function PhoneReport({ board, report, app }) {
   const [open, setOpen] = useState(null) // a row's id
@@ -315,7 +338,7 @@ function PhoneReport({ board, report, app }) {
         </ul>
       )}
       <p className="phone-note">
-        {app ? 'Worked out from your transactions. Use the arrows at the top for another month.' : `${report.prepared ? `${report.prepared}. ` : ''}To see a different month, change it on your spreadsheet's Main Dashboard.`}
+        {app ? 'Worked out from your transactions.' : `${report.prepared ? `${report.prepared}. ` : ''}To see a different month, change it on your spreadsheet's Main Dashboard.`}
       </p>
       {shown && (
         <Modal title={shown.title} onClose={() => setOpen(null)}>

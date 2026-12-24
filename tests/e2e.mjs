@@ -6240,9 +6240,13 @@ await step('Monthly Report on App (Step 105): worked out from transactions, a ch
     // Phone: the check card fits with no sideways scroll.
     await page.setViewportSize({ width: 390, height: 844 })
     try {
-      await page.getByTestId('report-check').scrollIntoViewIfNeeded()
+      assert.equal(await page.getByTestId('report-check').count(), 0, 'Step 215: the comparison is in the full report')
+      await page.getByTestId('report-phone-full').click()
+      await page.getByTestId('report-full').getByTestId('report-check').scrollIntoViewIfNeeded()
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'no sideways scroll on a phone')
       await page.screenshot({ path: `${OUT}/105c-report-phone.png` })
+      await page.keyboard.press('Escape')
+      await page.getByRole('dialog').waitFor({ state: 'detached' })
     } finally {
       await page.setViewportSize({ width: 1280, height: 820 })
     }
@@ -6629,21 +6633,33 @@ await step('Other Financials: phone layout fits the screen', async () => {
     await page.getByTestId('budget-phone-summary').waitFor() // a month row opens that month
     // The Monthly Report's tables become stacked rows on a phone.
     await phoneGo(page, 'Monthly Report')
-    // Step 93 (MR1): the figures, the insights, then each table as a row that opens it in a panel.
+    // Step 215: what you kept, in and out, the biggest costs, and one row for everything else.
+    const sum = page.getByTestId('report-phone-sum')
+    await sum.waitFor()
+    assert.match(await sum.textContent(), /^You kept\$[\d,]+\$[\d,]+ better than last monthCame in\$[\d,]+Went out\$[\d,]+$/)
+    assert.match(await page.getByTestId('report-phone-cost').first().textContent(), /^Snacks\$50\$10 over plan$/)
+    assert.equal(await page.getByTestId('report-phone-row').count() + (await page.getByTestId('stat-report-income').count()), 0, 'the rest is out of the way')
+    assert.ok(await page.locator('.main').evaluate((el) => el.scrollHeight <= el.clientHeight + 1), 'the Month tab fits one screen')
+    await page.screenshot({ path: `${OUT}/215-report-phone.png` })
+    await page.getByTestId('report-phone-full').click()
+    // Step 93 (MR1): the full report: the figures, the insights, then each table as a row that opens it in a panel.
     await page.getByTestId('report-phone-row').first().waitFor()
     assert.equal(await page.getByTestId('report-section').count(), 0)
     await page.getByTestId('report-phone-row').filter({ hasText: 'Where the money came from' }).click()
-    await page.getByRole('dialog').getByTestId('report-section').waitFor()
-    assert.ok((await page.getByRole('dialog').getByTestId('report-row').count()) > 0)
+    await page.getByRole('dialog').last().getByTestId('report-section').waitFor()
+    assert.ok((await page.getByRole('dialog').last().getByTestId('report-row').count()) > 0)
     await page.screenshot({ path: `${OUT}/69b-report-phone-table.png` })
     await page.keyboard.press('Escape')
-    await page.getByRole('dialog').waitFor({ state: 'detached' })
+    await page.getByTestId('report-section').waitFor({ state: 'detached' })
+    assert.equal(await page.getByTestId('report-full').count(), 1, 'closing a table goes back to the full report')
     // The four figures go two across.
     const scoreTops = await Promise.all(['stat-report-income', 'stat-report-spending', 'stat-report-net'].map(async (id) => (await page.getByTestId(id).boundingBox()).y))
     assert.ok(Math.abs(scoreTops[0] - scoreTops[1]) < 2 && scoreTops[2] > scoreTops[0] + 20, 'figures sit two across')
     const report = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     assert.ok(report <= 0, `the report is ${report}px too wide`)
     await page.screenshot({ path: `${OUT}/69-report-phone.png` })
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'detached' })
     await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Year' }).click()
     await page.getByTestId('year-summary').waitFor()
     // Step 108 (RY1): four figures two across, an "In short" sentence and the three biggest costs; no chart.
