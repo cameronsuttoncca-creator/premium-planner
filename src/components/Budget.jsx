@@ -824,7 +824,7 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCal
       {toDelete && (
         <ConfirmDialog
           title="Delete budget category?"
-          message={`"${toDelete.name}" and its planned amounts will be deleted. Any spending in it will show as Unbudgeted.`}
+          message={`"${toDelete.name}" and its planned amounts will be deleted. Any spending in it will show as Unbudgeted. You can get it back from Settings → Trash for 30 days.`}
           confirmLabel="Delete category"
           onCancel={() => setToDelete(null)}
           onConfirm={() => {

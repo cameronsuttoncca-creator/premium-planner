@@ -494,7 +494,7 @@ export function BooksView({ books, now, actions, startAdding = false }) {
       {toDelete && (
         <ConfirmDialog
           title="Delete this book?"
-          message={`"${toDelete.title}" will be deleted. This can't be undone.`}
+          message={`"${toDelete.title}" will be deleted. You can get it back from Settings → Trash for 30 days.`}
           onCancel={() => setToDelete(null)}
           onConfirm={() => {
             actions.remove(toDelete.id)

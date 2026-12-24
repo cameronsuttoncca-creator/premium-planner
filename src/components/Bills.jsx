@@ -183,7 +183,7 @@ export function BillsView({ bills, tasks, billsMoved, now, actions, budgetCatego
       {toDelete && (
         <ConfirmDialog
           title="Delete this bill?"
-          message={`"${toDelete.name}" and its ${toDelete.payments.length} recorded ${toDelete.payments.length === 1 ? 'payment' : 'payments'} will be deleted. This can't be undone.`}
+          message={`"${toDelete.name}" and its ${toDelete.payments.length} recorded ${toDelete.payments.length === 1 ? 'payment' : 'payments'} will be deleted. You can get it back from Settings → Trash for 30 days.`}
           onCancel={() => setToDelete(null)}
           onConfirm={() => {
             actions.remove(toDelete.id)

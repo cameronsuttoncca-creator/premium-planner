@@ -19,6 +19,7 @@ const BLOCKS = [
   ['Desktop: no tabs or phone top bar', 2], // carries on from the money steps
   ['Books (Step 84)', 3], // books and recipes only build on each other
   ['+ New menu (Step 83)', 2], // carries on from the money steps
+  ['Forms ask first (Step 207)', 3], // from here on, each step opens its own window
 ]
 
 const steps = [...readFileSync('tests/e2e.mjs', 'utf8').matchAll(/^await step\((['"`])(.*)$/gm)].map((m) => m[2])

@@ -414,7 +414,7 @@ await step('Delete asks for confirmation; Cancel keeps the task', async () => {
   // Batch 3 (UP1): an undated task is a two-line row; opening it gives the full form with Delete.
   await noDateRow('Someday idea').locator('.nodate-body').click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
-  await page.getByText('"Someday idea" will be permanently deleted.').waitFor()
+  await page.getByText('"Someday idea" will be deleted. You can get it back from Settings → Trash for 30 days.').waitFor()
   await page.screenshot({ path: `${OUT}/05-delete-confirm.png` })
   await page.getByRole('button', { name: 'Cancel' }).click()
   await page.keyboard.press('Escape')
@@ -919,7 +919,7 @@ await step('Settings: save name and it appears in the greeting', async () => {
   // Step 120: a list of sections on the left, each with its state; the chosen one opens on the right.
   await page.getByRole('heading', { level: 1, name: 'Settings' }).waitFor()
   const secs = page.getByTestId('settings-section')
-  assert.deepEqual(await secs.locator('b').allTextContents(), ['You', 'Categories', 'Money', 'Devices & sync', 'Health', 'Backups', 'Import'])
+  assert.deepEqual(await secs.locator('b').allTextContents(), ['You', 'Categories', 'Money', 'Devices & sync', 'Health', 'Backups', 'Trash', 'Import'])
   assert.match(await secs.filter({ hasText: 'Backups' }).innerText(), /No backup yet/)
   await secs.filter({ hasText: 'You' }).first().click()
   const you = page.getByTestId('settings-pane-you')
@@ -1848,7 +1848,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByTestId('habits-headline').waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 40)
+  assert.equal((await stored()).version, 41)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -2100,7 +2100,7 @@ await step('Habits: deleting a category moves habits that use it', async () => {
 await step('Habits: deleting asks first; everything is saved after reload', async () => {
   await routineCard('Gym').getByRole('button', { name: 'Gym', exact: true }).click() // opens its latest day
   await page.getByRole('button', { name: 'Delete "Gym"' }).click()
-  await page.getByText('"Gym" and its history will be permanently deleted.').waitFor()
+  await page.getByText('"Gym" and its history will be deleted. You can get it back from Settings → Trash for 30 days.').waitFor()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   await routineCard('Gym').waitFor({ state: 'detached' })
   await page.waitForTimeout(300) // let the save finish before reloading
@@ -8167,7 +8167,7 @@ await step('Phone (Step 107): Habits & Routines has an Add routine button on the
 await step('Phone (Step 120): Settings is a list of sections that fits one screen; tapping opens one, ‹ All settings goes back', async () => {
   await phoneGo(mobile, 'Settings')
   const secs = mobile.getByTestId('settings-section')
-  assert.equal(await secs.count(), 7)
+  assert.equal(await secs.count(), 8)
   const last = await secs.last().boundingBox()
   assert.ok(last.y + last.height < (await mobile.evaluate(() => innerHeight)) - 60, 'every section is on the first screen')
   assert.equal(await mobile.getByLabel('Your name').isVisible(), false, 'no section is open at first')
@@ -8607,7 +8607,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 40)
+  assert.equal((await stored()).version, 41)
 
   await goTo('Recipes')
   assert.equal(await page.getByTestId('recipes-headline').textContent(), '2 recipes · 2 meals planned this week')
@@ -8894,7 +8894,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   await rf.waitFor({ state: 'detached' })
   await page.getByTestId('yr-refl-read').getByText('Test goal: read more').waitFor()
   const saved = await stored()
-  assert.equal(saved.version, 40)
+  assert.equal(saved.version, 41)
   assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
   // Reopening shows what was saved.
   await page.getByTestId('yr-edit-reflection').click()
@@ -8971,7 +8971,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await dlg.getByRole('button', { name: 'Add moment' }).click()
   await dlg.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 40)
+  assert.equal(saved.version, 41)
   const m = saved.moments.find((x) => x.title === 'Test moment: started a new job')
   assert.ok(m)
   assert.equal(m.date, '2024-03-08')
@@ -9442,6 +9442,111 @@ await step('Home (Step 213): a small line for reading and one for health, on a p
     } finally {
       await own.close()
     }
+  }
+})
+
+await step('Trash (Step 214): Undo right after deleting, restore from Settings, and delete for good', async () => {
+  const today = new Date().toLocaleDateString('en-CA')
+  const old = (n) => new Date(Date.now() - n * 86400000).toISOString()
+  const task = (id, title, more = {}) => ({ id, title, dueDate: today, priority: 'medium', category: 'personal', projectId: null, createdAt: old(40), updatedAt: old(40), ...more })
+  const seed = {
+    version: 41,
+    settings: { name: 'Sam', moneySource: 'app', billsMoved: true },
+    projects: [{ id: 'garden', name: 'Garden', color: '#2f7a4f' }],
+    tasks: [task('t1', 'Water the plants'), task('t2', 'Dig a bed', { projectId: 'garden' })],
+    notes: [{ id: 'n1', title: 'Seed list', body: 'Tomatoes, basil', createdAt: old(2), updatedAt: old(2) }],
+    bills: [],
+    budget: { transactions: [{ id: 'x1', date: today, description: 'Fresh Market', amount: -86.4, category: 'Groceries', account: 'Travel Card', type: 'expense', origin: 'manual' }] },
+    trash: [
+      { id: 'task:gone', kind: 'task', at: old(31), index: 0, items: [task('gone', 'Too old')] },
+      { id: 'task:last', kind: 'task', at: old(28), index: 0, items: [task('last', 'Nearly gone')] },
+    ],
+  }
+  const open = async (options) => {
+    const own = await browser.newContext({ reducedMotion: 'reduce', ...options })
+    const p = await own.newPage()
+    p.setDefaultTimeout(8000)
+    p.on('pageerror', (e) => errors.push(`trash: ${e.message}`))
+    await p.addInitScript((d) => {
+      if (!sessionStorage.getItem('seeded')) localStorage.setItem('premium-planner:data', d)
+      sessionStorage.setItem('seeded', '1')
+    }, JSON.stringify(seed))
+    await p.goto(URL)
+    await p.waitForTimeout(300)
+    return { own, p }
+  }
+  const row = (p, name) => p.getByTestId('trash-row').filter({ hasText: name })
+  const undo = (p) => p.getByTestId('app-toast').getByRole('button', { name: 'Undo' })
+
+  const c = await open({ viewport: { width: 1440, height: 900 } })
+  try {
+    const { p } = c
+    const nav = (name) => p.locator('.sidenav .nav-item', { hasText: name }).first().click()
+    // A transaction: deleted, taken back with Undo, deleted again.
+    const deleteTx = async () => {
+      await p.getByTestId('tx-item').filter({ hasText: 'Fresh Market' }).click()
+      const form = p.getByRole('dialog')
+      await form.getByRole('button', { name: 'Delete', exact: true }).click()
+      await form.getByRole('button', { name: /^(Delete|Yes)/ }).last().click({ timeout: 1500 }).catch(() => {})
+      await form.waitFor({ state: 'detached' })
+    }
+    await nav('Transactions')
+    await deleteTx()
+    assert.match(await p.getByTestId('app-toast').textContent(), /Deleted “Fresh Market · \$86\.40”/)
+    assert.equal(await p.getByTestId('tx-item').count(), 0)
+    await undo(p).click()
+    await p.getByTestId('tx-item').filter({ hasText: 'Fresh Market' }).waitFor()
+    await deleteTx()
+    // A project takes its tasks' link along.
+    await nav('Projects')
+    await p.locator('.main').getByText('Garden', { exact: true }).first().click()
+    await p.getByRole('button', { name: /^Edit/ }).first().click()
+    await p.getByRole('dialog').getByRole('button', { name: /Delete/ }).click()
+    await p.getByRole('dialog').getByRole('button', { name: 'Delete project' }).click()
+    await p.waitForTimeout(700)
+    // Still there after the app is opened again.
+    await p.reload()
+    await nav('Settings')
+    const sec = p.getByTestId('settings-section').filter({ hasText: 'Trash' })
+    assert.match(await sec.innerText(), /3 deleted things/)
+    await sec.click()
+    const rows = p.getByTestId('trash-row')
+    assert.deepEqual(await rows.locator('.trash-name').allTextContents(), ['Garden', 'Fresh Market · $86.40', 'Nearly gone'], 'newest first; what is over 30 days old is gone')
+    assert.match(await row(p, 'Nearly gone').textContent(), /Task · deleted .* · 2 days left/)
+    await p.screenshot({ path: `${OUT}/trash-computer.png` })
+    await row(p, 'Garden').getByRole('button', { name: 'Restore Garden' }).click()
+    assert.match(await p.getByTestId('app-toast').textContent(), /“Garden” is back/)
+    await row(p, 'Nearly gone').getByRole('button', { name: 'Delete Nearly gone for good' }).click()
+    await row(p, 'Nearly gone').getByRole('button', { name: 'Delete for good' }).click()
+    assert.equal(await rows.count(), 1)
+    await p.getByRole('button', { name: 'Empty trash…' }).click()
+    await p.getByRole('button', { name: 'Yes, delete all for good' }).click()
+    await p.getByTestId('trash-empty').waitFor()
+    await nav('Projects')
+    await p.locator('.main').getByText('Garden', { exact: true }).first().click()
+    await p.locator('.main').getByText('Dig a bed').first().waitFor()
+  } finally {
+    await c.own.close()
+  }
+
+  const f = await open({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
+  try {
+    const { p } = f
+    await p.getByTestId('life-task').filter({ hasText: 'Water the plants' }).locator('.ld-title').click()
+    await p.getByRole('dialog').getByRole('button', { name: /Delete/ }).click()
+    await p.getByText('You can get it back from Settings → Trash for 30 days.').waitFor()
+    await p.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).last().click()
+    await undo(p).waitFor()
+    await p.screenshot({ path: `${OUT}/trash-undo.png` })
+    await undo(p).click()
+    await p.getByTestId('life-task').filter({ hasText: 'Water the plants' }).waitFor()
+    await p.getByRole('button', { name: 'Settings' }).first().click()
+    await p.getByTestId('settings-section').filter({ hasText: 'Trash' }).click()
+    assert.equal(await p.getByTestId('trash-row').count(), 1)
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out sideways')
+    await p.screenshot({ path: `${OUT}/trash-phone.png` })
+  } finally {
+    await f.own.close()
   }
 })
 

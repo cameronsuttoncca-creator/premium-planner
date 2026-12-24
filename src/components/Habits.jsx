@@ -765,8 +765,8 @@ export function HabitsView({ habits, routines, now, actions, startAdding = false
           title={toDelete.kind === 'habit' ? 'Delete habit?' : 'Delete routine?'}
           message={
             toDelete.kind === 'habit'
-              ? `"${toDelete.item.name}" and all of its history will be permanently deleted. (To keep the history, archive it instead.)`
-              : `"${toDelete.item.name}" and its history will be permanently deleted.`
+              ? `"${toDelete.item.name}" and all of its history will be deleted. You can get it back from Settings → Trash for 30 days. (To keep it for longer, archive it instead.)`
+              : `"${toDelete.item.name}" and its history will be deleted. You can get it back from Settings → Trash for 30 days.`
           }
           onCancel={() => setToDelete(null)}
           onConfirm={() => {

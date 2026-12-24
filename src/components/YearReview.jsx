@@ -234,7 +234,7 @@ function ReflectionEditor({ year, value, onSave, onClose, sheet }) {
   )
 }
 
-export function YearReviewView({ data, now, today, update, updateMoments, onNavigate }) {
+export function YearReviewView({ data, now, today, update, updateMoments, deleteMoment, onNavigate }) {
   const narrow = useNarrowScreen()
   const years = useMemo(() => reviewYears(data, today), [data, today])
   const [year, setYear] = useState(() => {
@@ -309,7 +309,7 @@ export function YearReviewView({ data, now, today, update, updateMoments, onNavi
       ))}
     </div>
   )
-  if (mode === 'timeline') return <LifeTimelineView data={data} now={now} today={today} narrow={narrow} modeSwitch={modeSwitch} updateMoments={updateMoments} onNavigate={onNavigate} />
+  if (mode === 'timeline') return <LifeTimelineView data={data} now={now} today={today} narrow={narrow} modeSwitch={modeSwitch} updateMoments={updateMoments} deleteMoment={deleteMoment} onNavigate={onNavigate} />
 
   if (narrow) {
     const four = six.filter((s) => ['kept', 'tasks', 'books', 'workouts'].includes(s.key))

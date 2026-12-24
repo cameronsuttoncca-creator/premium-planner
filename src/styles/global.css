@@ -738,3 +738,52 @@
     text-align: center;
   }
 }
+
+/* ---------- Step 214: Settings → Trash ---------- */
+.trash-head,
+.trash-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 0;
+}
+.trash-empty {
+  margin: 0;
+  padding: 16px 0;
+}
+.trash-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.trash-row {
+  border-top: 1px solid var(--border);
+}
+.trash-text {
+  display: grid;
+  flex: 1 1 200px;
+  gap: 2px;
+  min-width: 0;
+}
+.trash-name {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.trash-actions {
+  display: flex;
+  gap: 8px;
+}
+.trash-more {
+  margin: 4px 0 14px;
+}
+.app-toast {
+  width: max-content;
+}
+.app-toast > span {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}

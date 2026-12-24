@@ -222,7 +222,7 @@ export function HealthView({ health, now, actions, startAdding = false }) {
       {toDelete && (
         <ConfirmDialog
           title="Delete this day's log?"
-          message={`Everything logged for ${dayLabel(toDelete, today)} will be deleted. This can't be undone.`}
+          message={`Everything logged for ${dayLabel(toDelete, today)} will be deleted. You can get it back from Settings → Trash for 30 days.`}
           onCancel={() => setToDelete(null)}
           onConfirm={() => {
             actions.remove(toDelete)

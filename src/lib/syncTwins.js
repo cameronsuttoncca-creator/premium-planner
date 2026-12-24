@@ -43,6 +43,8 @@ const KEYS = {
   "bills[].subscription.prices": never,
   dates: (x) => low(x.title, x.date),
   moments: (x) => low(x.title, x.date),
+  trash: never,
+  "trash[].items": never,
   "books.items": (x) => low(x.title, x.author),
   "recipes.items": byName,
   "recipes.grocery": (x) => low(x.text),

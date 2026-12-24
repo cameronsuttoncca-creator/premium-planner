@@ -4,6 +4,8 @@ import { trackerNames } from './lib/paychecks'
 import { withLinkedLogs } from './lib/habitLinks'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { billFromFound, chargeAlerts } from './lib/chargeAlerts'
+import { trashName } from './lib/trash'
+import { TrashRows } from './components/Trash'
 import { DoubledNotice } from './components/DoubledNotice'
 import { takeLaunch, takeOpenToday } from './lib/launch'
 import { useReminders } from './hooks/useReminders'
@@ -350,6 +352,14 @@ export default function App() {
     const part = amountDue(bill) != null && pay.amount < amountDue(bill) - 0.004
     setToast({ text: `${part ? 'Part paid' : 'Paid'} ${bill.name} · added to Transactions`, undo: () => planner.undoBillPayment(bill.id) })
   }
+  // Step 214: after any delete, a few seconds to take it back (later: Settings → Trash).
+  const lastDeleted = planner.justDeleted
+  useEffect(() => {
+    const entry = lastDeleted && data.trash?.find((e) => e.kind === lastDeleted.kind && e.at === lastDeleted.at)
+    if (entry) setToast({ text: `Deleted “${trashName(entry)}”`, undo: () => planner.restoreTrash(entry.id) })
+    // Only when something was just deleted, not when the trash changes in another way.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastDeleted])
   const dismissCharge = (id, text) => {
     planner.setChargeOk(id, true)
     setToast({ text, undo: () => planner.setChargeOk(id, false) })
@@ -783,7 +793,7 @@ export default function App() {
               actions={{ add: planner.addBook, edit: planner.editBook, remove: planner.deleteBook, setGoal: planner.setBookGoal }}
             />
           )}
-          {shownView === 'review' && <YearReviewView data={dataShown} now={now} today={today} update={planner.updateYearReviews} updateMoments={planner.updateMoments} onNavigate={selectView} />}
+          {shownView === 'review' && <YearReviewView data={dataShown} now={now} today={today} update={planner.updateYearReviews} updateMoments={planner.updateMoments} deleteMoment={planner.deleteMoment} onNavigate={selectView} />}
           {shownView === 'recipes' && (
             <RecipesView
               key={addKey('recipes')}
@@ -996,6 +1006,17 @@ export default function App() {
               syncCard={<SyncCard sync={sync} now={now} />}
               syncOn={Boolean(sync.enabled)}
               openSection={settingsSection}
+              trashRows={
+                <TrashRows
+                  data={data}
+                  now={now}
+                  onRestore={(e) => {
+                    planner.restoreTrash(e.id)
+                    setToast({ text: `“${trashName(e)}” is back` })
+                  }}
+                  onEmpty={planner.emptyTrash}
+                />
+              }
               installCard={<InstallCard app={app} />}
               reminders={reminders}
               workoutCard={
@@ -1049,7 +1070,7 @@ export default function App() {
             message={
               toDelete.repeat && !toDelete.completed
                 ? `"${toDelete.title}" repeats. Deleting it also stops all the times after this one. To skip only this one, change its date instead.`
-                : `"${toDelete.title}" will be permanently deleted.`
+                : `"${toDelete.title}" will be deleted. You can get it back from Settings → Trash for 30 days.`
             }
             onCancel={() => setToDelete(null)}
             onConfirm={() => {
