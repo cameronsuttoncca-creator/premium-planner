@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agendaList, moneyByDay, tripDates } from './planExtras'
+import { agendaList, moneyByDay, tripDates, googleItems } from './planExtras'
 import { countdownGroups } from './upcoming'
 
 const TODAY = '2026-12-23' // a Wednesday
@@ -80,5 +80,19 @@ describe('the Agenda list', () => {
   it('leaves out hidden kinds, and the groups they leave empty', () => {
     expect(shape(agendaList(countdownGroups(tasks, TODAY), input, TODAY, new Set(['task', 'bill', 'trip', 'date'])))).toEqual([['week', 0, ['2026-12-25: Paycheck 3']]])
     expect(agendaList([], {}, TODAY)).toEqual([])
+  })
+})
+
+describe('Google events on the Calendar (Step 219)', () => {
+  it("take their calendar's name and colour, and all-day ones have no time", () => {
+    const byDay = {
+      '2026-12-09': [
+        { id: 'a', calendarId: 'work', title: 'Meeting', allDay: false, time: '8am' },
+        { id: 'b', calendarId: 'gone', title: 'Holiday', allDay: true, time: null },
+      ],
+    }
+    const items = googleItems(byDay, [{ id: 'work', name: 'Work', color: '#123456' }])['2026-12-09']
+    expect(items[0]).toMatchObject({ kind: 'event', title: 'Meeting', time: '8am', category: 'Work', color: '#123456' })
+    expect(items[1]).toMatchObject({ time: null, category: null, color: null })
   })
 })

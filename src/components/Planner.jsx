@@ -14,12 +14,16 @@ import { describeRepeat } from '../lib/repeat'
 import { formatDuration, formatTimeShort, plannedTime } from '../lib/time'
 import { isOpen } from '../lib/tasks'
 import { splitProjects } from '../lib/projects'
-import { moneyByDay, tripDates } from '../lib/planExtras'
+import { CALENDAR_KINDS, googleItems, moneyByDay, PLAN_KINDS, tripDates } from '../lib/planExtras'
+import { eventsByDay } from '../lib/googleCalendar'
 import { TaskSection } from './TaskItem'
 import { ArrowIcon, CheckIcon, NoteIcon, PlusIcon, RepeatIcon } from './Icons'
 import { NoteMarker } from './Notes'
 import { HoursGrid } from './HoursGrid'
 import { ExtraChip, ExtraRow, ShowKinds } from './PlanExtras'
+import { GoogleCalendars } from './GoogleCalendars'
+import { useGoogleCalendar } from '../hooks/useGoogleCalendar'
+import { useHiddenCalendars } from '../hooks/useHiddenCalendars'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { useCategories } from '../hooks/useCategories'
 import { usePlanHidden } from '../hooks/usePlanHidden'
@@ -28,6 +32,7 @@ const DRAG_TYPE = 'application/x-premium-planner-task'
 const MONTH_CELL_LIMIT = 5
 const MONTH_EXTRAS = 2 // bills, paydays and trips a month day shows when it also has tasks
 const NONE_HIDDEN = new Set()
+const MONEY_KINDS = ['bill', 'payday']
 const PHONE_DOTS = 3 // a phone's month day: this many dots, then "+2"
 
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
@@ -161,9 +166,9 @@ const SUBTITLES = {
 
 const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`
 
-/** ", 2 bills, 1 payday": what else is on a day, for its button's spoken name. */
+/** ", 1 event, 2 bills, 1 payday": what else is on a day, for its button's spoken name. */
 const extrasText = (extras) =>
-  ['bill', 'payday', 'trip']
+  ['event', 'bill', 'payday', 'trip']
     .map((kind) => [kind, extras.filter((x) => x.kind === kind).length])
     .filter(([, n]) => n > 0)
     .map(([kind, n]) => `, ${plural(n, kind)}`)
@@ -254,17 +259,23 @@ function DayPanel({ dayKey, day, today, narrow, dateItems, markers, noteItems, n
             {dateItems ? <ul className="plan-list">{markers}</ul> : <p className="day-panel-empty">None on this day.</p>}
           </section>
         )}
-        {extras.length > 0 && (
-          <section className="task-section day-panel-part" data-testid="day-panel-also">
-            <h3 className="section-title">
-              Also on this day <span className="section-count">{extras.length}</span>
-            </h3>
-            <ul className="plx-rows">
-              {extras.map((item) => (
-                <ExtraRow key={item.id} item={item} onOpen={onOpenItem} />
-              ))}
-            </ul>
-          </section>
+        {[
+          ['Events and trips', 'day-panel-also', extras.filter((x) => !MONEY_KINDS.includes(x.kind))],
+          ['Money', 'day-panel-money', extras.filter((x) => MONEY_KINDS.includes(x.kind))],
+        ].map(
+          ([title, testId, items]) =>
+            items.length > 0 && (
+              <section key={testId} className="task-section day-panel-part" data-testid={testId}>
+                <h3 className="section-title">
+                  {title} <span className="section-count">{items.length}</span>
+                </h3>
+                <ul className="plx-rows">
+                  {items.map((item) => (
+                    <ExtraRow key={item.id} item={item} onOpen={onOpenItem} />
+                  ))}
+                </ul>
+              </section>
+            ),
         )}
         {noteItems && (
           <section className="task-section day-panel-part" data-testid="day-panel-notes">
@@ -378,14 +389,9 @@ function PhoneWeek({ week, days, today, selected, onSelect, dateMap, noteMap, on
   )
 }
 
-export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, travel = null, onOpenItem, onOpenDates, notes = [], onOpenNote, projects, now, initialDate, onAdd, onMove, onReschedule, toolbar, ...itemProps }) {
+/** The Calendar's Everything side. The view, the day it is on and the project filter are held by CalendarView. */
+export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, travel = null, onOpenItem, onOpenDates, notes = [], onOpenNote, projects, now, google, mode, onMode: setMode, anchor, onAnchor: setAnchor, filter, onFilter: setFilter, switcher, onAdd, onMove, onReschedule, toolbar, ...itemProps }) {
   const today = todayKey(now)
-  // A computer opens on Month, a phone on Week; a day from the Dashboard always opens its week.
-  const [mode, setMode] = useState(() =>
-    initialDate || window.matchMedia?.('(max-width: 760px)').matches ? 'week' : 'month',
-  )
-  const [anchor, setAnchor] = useState(initialDate ?? today)
-  const [filter, setFilter] = useState('all')
   const [selected, setSelected] = useState(null)
   const [dragId, setDragId] = useState(null)
   const [dropKey, setDropKey] = useState(null)
@@ -411,7 +417,12 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
   const dateMap = hidden.has('date') ? {} : datesByDay(dates, from, to)
   const tripMap = hidden.has('trip') ? {} : datesByDay(tripDates(travel), from, to)
   const moneyMap = moneyByDay({ bills: hidden.has('bill') ? [] : bills, paychecks: hidden.has('payday') ? null : paychecks }, from, to, today)
-  const extrasOn = (key) => [...(tripMap[key] ?? []), ...(moneyMap[key] ?? [])]
+  // Step 219: your Google events too (read-only, never saved).
+  const cal = useGoogleCalendar(google, month)
+  const [hiddenCals, toggleCal] = useHiddenCalendars()
+  const eventMap = hidden.has('event') ? {} : googleItems(eventsByDay(cal.events.filter((e) => !hiddenCals.has(e.calendarId)), from, to), cal.calendars ?? [])
+  const googleButton = <GoogleCalendars cal={cal} hidden={hiddenCals} onToggle={toggleCal} />
+  const extrasOn = (key) => [...(tripMap[key] ?? []), ...(eventMap[key] ?? []), ...(moneyMap[key] ?? [])]
   const chips = (items) => items.map((item) => <ExtraChip key={item.id} item={item} onOpen={onOpenItem} />)
   const noteMap = notesByDay(notes)
   const noteMarkers = (key) => (noteMap[key] ?? []).map((n) => <NoteMarker key={n.id} note={n} onOpen={onOpenNote} />)
@@ -467,6 +478,7 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
     <div className={`view is-wide ${narrow ? '' : 'pn-desk'}`}>
       {narrow ? (
         <>
+          {switcher}
           <header className="view-header keeps-title pn-phone-head">
             <button type="button" className="icon-button" onClick={() => step(-1)} aria-label={`Previous ${unit}`}>
               <ArrowIcon dir="left" size={18} />
@@ -569,7 +581,9 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
       )}
       {!narrow && (
         <div className="plx-calbar">
-          <ShowKinds hidden={hidden} onToggle={toggleKind} />
+          {switcher}
+          <ShowKinds hidden={hidden} onToggle={toggleKind} kinds={cal.calendars ? CALENDAR_KINDS : PLAN_KINDS} />
+          {googleButton}
           <span className="planner-hint">{SUBTITLES[mode]}</span>
         </div>
       )}
@@ -675,7 +689,7 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
                 const dots = narrow
                   ? [
                       ...(dateMap[key] ?? []).filter((d) => !isDateBar(d)).map((d) => ({ id: d.id, cls: 'is-date' })),
-                      ...extras.map((x) => ({ id: x.id, cls: `is-${x.kind}` })),
+                      ...extras.map((x) => ({ id: x.id, cls: `is-${x.kind}`, color: x.color })),
                       ...day.tasks.map((t) => ({ id: t.id, cls: t.completed ? 'is-done' : isOpen(t) && key < today ? 'is-overdue' : '', color: catColor(t) ?? getPriority(t.priority).color })),
                       ...day.previews.map((p) => ({ id: p.id, cls: 'is-preview', color: catColor(p.task) ?? getPriority(p.task.priority).color })),
                       ...(noteMap[key] ?? []).map((n) => ({ id: n.id, cls: 'is-note' })),
@@ -785,6 +799,7 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
           />
         </div>
       )}
+      {narrow && googleButton}
     </div>
   )
 }

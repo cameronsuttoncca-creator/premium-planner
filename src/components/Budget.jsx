@@ -838,7 +838,7 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCal
           <span data-testid="budget-imported">{imported}</span>
           {onOpenCalendar && (
             <button type="button" className="desk-link" onClick={onOpenCalendar}>
-              Financial Calendar
+              Money calendar
             </button>
           )}
           <button type="button" className="desk-link" onClick={() => setMenuOpen(true)}>

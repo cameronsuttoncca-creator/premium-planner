@@ -425,13 +425,13 @@ export function PhoneBillsDue({ bills, today, actions, onEdit }) {
   )
 }
 
-// ---------- FC2: Financial Calendar, next 14 days ----------
+// ---------- FC2: the Calendar's Money side, next 14 days ----------
 
-const KIND_CLS = { pay: 'is-pay', bill: 'is-bill', date: 'is-date', event: 'is-google' }
+const KIND_CLS = { pay: 'is-pay', bill: 'is-bill' }
 
-export function PhoneAgenda({ bills, paychecks, datesMap, eventsMap, today }) {
+export function PhoneAgenda({ bills, paychecks, today }) {
   const [more, setMore] = useState(false) // the second week shows on request, to keep the page short
-  const a = agendaDays({ bills, paychecks, datesMap, eventsMap }, today)
+  const a = agendaDays({ bills, paychecks }, today)
   const weekEnd = addDays(today, 6)
   const shown = more ? a.days : a.days.filter((d) => d.date <= weekEnd)
   const hiddenCount = a.days.length - shown.length
@@ -439,16 +439,16 @@ export function PhoneAgenda({ bills, paychecks, datesMap, eventsMap, today }) {
     <>
       <section className="phone-card is-static phone-trio" data-testid="fincal-phone-totals" aria-label="Next 14 days in numbers">
         <div>
-          <span>Going out</span>
-          <b>{whole(a.out)}</b>
-        </div>
-        <div>
           <span>Coming in</span>
           <b className="is-up">{whole(a.incoming)}</b>
         </div>
         <div>
-          <span>Events</span>
-          <b>{a.events}</b>
+          <span>Going out</span>
+          <b>{whole(a.out)}</b>
+        </div>
+        <div>
+          <span>{a.incoming >= a.out ? 'Left' : 'Short'}</span>
+          <b>{whole(Math.abs(a.incoming - a.out))}</b>
         </div>
       </section>
       <ol className="phone-agenda" aria-label="Next 14 days" data-testid="fincal-agenda">
@@ -466,7 +466,7 @@ export function PhoneAgenda({ bills, paychecks, datesMap, eventsMap, today }) {
                 ) : (
                   day.items.map((it) => (
                     <li key={it.id}>
-                      <i className={`fc-dot ${KIND_CLS[it.kind]}`} style={it.color ? { background: it.color } : undefined} aria-hidden="true" />
+                      <i className={`fc-dot ${KIND_CLS[it.kind]}`} aria-hidden="true" />
                       <span className="phone-agenda-text">
                         {it.text}
                         {it.autopay ? ' · autopay' : ''}

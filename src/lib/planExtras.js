@@ -18,6 +18,22 @@ export const PLAN_KINDS = [
   { id: 'trip', label: 'Trips' },
 ]
 
+/** The Calendar's own chips: Google events too (Step 219). */
+export const CALENDAR_KINDS = [PLAN_KINDS[0], { id: 'event', label: 'Google' }, ...PLAN_KINDS.slice(1)]
+
+/** Google events by day (from eventsByDay) as calendar items, each in its own calendar's colour. */
+export function googleItems(byDay, calendars) {
+  return Object.fromEntries(
+    Object.entries(byDay).map(([key, list]) => [
+      key,
+      list.map((e) => {
+        const cal = calendars.find((c) => c.id === e.calendarId)
+        return { kind: 'event', id: `g${e.calendarId}${e.id}@${key}`, title: e.title, time: e.allDay ? null : e.time, category: cal?.name ?? null, color: cal?.color ?? null }
+      }),
+    ]),
+  )
+}
+
 /** How far ahead the Agenda lists bills, paydays, dates and trips (tasks have no limit). */
 export const AGENDA_DAYS = 30
 
