@@ -58,7 +58,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 40 = charge alerts: the ones you've dealt with (budget.chargesOk, Step 212).
 // 41 = the trash: what you deleted in the last 30 days (trash, Step 214).
 // 42 = the day a task or project was finished (tasks[].closedOn, projects[].completedOn, Step 216).
-export const SCHEMA_VERSION = 42
+// 43 = a project's ASVAB study section (projects[].study, Step 217).
+export const SCHEMA_VERSION = 43
 
 export function emptyData() {
   return {

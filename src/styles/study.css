@@ -1,0 +1,233 @@
+/* A project's Study side (Step 217, Study.jsx). */
+.pj-span {
+  margin: 0 0 16px;
+}
+
+.st-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.st-head .nw-card-title {
+  margin: 0;
+}
+
+.st-sub {
+  margin: 14px 0 2px;
+  color: var(--text-muted);
+  font-size: max(13px, var(--min-text));
+  font-weight: 600;
+}
+
+.st-subjects,
+.st-lines,
+.st-files {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.st-subjects li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 90px 44px 132px;
+  align-items: center;
+  gap: 14px;
+  min-height: 48px;
+}
+
+.st-subjects li + li,
+.st-files li + li {
+  border-top: 1px solid var(--border);
+}
+
+.st-name {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.st-name:hover {
+  text-decoration: underline;
+}
+
+.st-name small {
+  display: block;
+  color: var(--text-muted);
+  font-size: max(13px, var(--min-text));
+}
+
+.st-score {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.st-bar {
+  position: relative;
+  display: block;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--surface-2);
+}
+
+.st-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--fill);
+}
+
+.st-bar.is-big {
+  height: 10px;
+  margin: 4px 0 8px;
+}
+
+.st-bar em {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  background: var(--gold);
+}
+
+select.st-status {
+  justify-self: end;
+  width: auto;
+  min-height: 34px;
+  padding: 4px 12px;
+  border: 1px solid transparent;
+  border-radius: 99px;
+  background-image: none;
+  background-color: var(--surface-2);
+  color: var(--text-muted);
+  font-size: max(13px, var(--min-text));
+  font-weight: 600;
+  text-align: center;
+  appearance: none;
+  cursor: pointer;
+}
+
+select.st-status.is-learning {
+  background-color: color-mix(in srgb, var(--gold) 20%, transparent);
+  color: var(--gold-text);
+}
+
+select.st-status.is-solid {
+  background-color: var(--success-soft);
+  color: var(--success);
+}
+
+.st-status option {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.st-big {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 4px 0;
+}
+
+.st-big b {
+  font-family: var(--font-serif, var(--d-serif));
+  font-size: 48px;
+  font-variant-numeric: lining-nums;
+  font-weight: 600;
+  line-height: 1.05;
+}
+
+.st-diff {
+  margin: 0 0 10px;
+  color: var(--text-muted);
+  font-size: max(13px, var(--min-text));
+}
+
+.st-diff.is-up {
+  color: var(--success);
+}
+
+.st-afqt > .button {
+  justify-content: center;
+  width: 100%;
+}
+
+.st-lines li,
+.st-files li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 42px;
+}
+
+.st-lines li > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+
+.st-lines b {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.st-when {
+  flex: none;
+  width: 54px;
+  color: var(--text-muted);
+}
+
+.st-delete {
+  margin-left: auto;
+}
+
+.st-files a {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  text-decoration-color: var(--gold);
+  text-underline-offset: 3px;
+}
+
+.st-files .text-button {
+  flex: none;
+  max-width: 45%;
+  text-align: right;
+  font-size: max(13px, var(--min-text));
+}
+
+.st-panel-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+}
+
+.st-panel > .button {
+  margin-top: 8px;
+}
+
+.st-phone {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+@media (max-width: 760px) {
+  .st-subjects li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    min-height: 56px;
+  }
+
+  select.st-status {
+    min-height: 40px;
+  }
+}

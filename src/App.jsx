@@ -985,6 +985,8 @@ export default function App() {
               onAdd={() => setForm({ defaultProjectId: currentProject.id })}
               onEditProject={() => setProjectForm({ project: currentProject })}
               onToggleProjectComplete={() => planner.toggleProjectComplete(currentProject.id)}
+              onStudy={(change) => planner.updateStudy(currentProject.id, change)}
+              google={google}
               {...itemProps}
             />
           )}
