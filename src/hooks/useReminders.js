@@ -89,6 +89,12 @@ export function useReminders(data, now, google, { syncOn, synced }, onUpdateSett
     if (pass) await askService('/reminders/off', { pass, id: device }).catch(() => {})
   }
 
+  /** For a lost phone: the service forgets every device, then this one signs up again. */
+  const stopOthers = async () => {
+    await askService('/reminders/off', { pass, all: true })
+    if (device) await tell(planReminders(data, prefs, new Date()), prefs.key, device)
+  }
+
   /** Sends one now. Says whether the timer that sends the rest is running. */
   const test = async () => {
     const note = prefs.hide ? { title: 'Premium Planner', body: 'You have a reminder.' } : { title: 'Reminders work', body: 'This is what they look like.' }
@@ -98,5 +104,5 @@ export function useReminders(data, now, google, { syncOn, synced }, onUpdateSett
     return timer
   }
 
-  return { able, canStay: Boolean(pass), on: Boolean(device && prefs), prefs, problem, turnOn, turnOff, test, change: (changes) => onUpdateSettings({ reminders: { ...prefs, ...changes } }) }
+  return { able, canStay: Boolean(pass), on: Boolean(device && prefs), prefs, problem, turnOn, turnOff, stopOthers, test, change: (changes) => onUpdateSettings({ reminders: { ...prefs, ...changes } }) }
 }

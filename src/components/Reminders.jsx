@@ -11,7 +11,7 @@ function Switch({ on, label, onChange }) {
 }
 
 export function ReminderSetting({ reminders, onMessage }) {
-  const { able, canStay, on, prefs, problem, turnOn, turnOff, test, change } = reminders
+  const { able, canStay, on, prefs, problem, turnOn, turnOff, stopOthers, test, change } = reminders
   const [busy, setBusy] = useState(false)
   const run = (work) => async () => {
     if (busy) return
@@ -30,6 +30,10 @@ export function ReminderSetting({ reminders, onMessage }) {
   const stop = run(async () => {
     await turnOff()
     return { tone: 'success', text: 'Reminders are off for this device.' }
+  })
+  const others = run(async () => {
+    await stopOthers()
+    return { tone: 'success', text: 'Reminders are stopped on your other devices. Any you still use start again when you open the app there.' }
   })
   const tryOne = run(async () =>
     (await test())
@@ -102,6 +106,16 @@ export function ReminderSetting({ reminders, onMessage }) {
             </button>
           </li>
         </ul>
+      )}
+      {prefs && canStay && (
+        <div className="remind-lost">
+          <small>
+            Lost a device? First <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener noreferrer">remove the planner’s access at Google</a> and sign in again here. Then stop its reminders.
+          </small>
+          <button type="button" className="button button-ghost button-small" onClick={others} disabled={busy}>
+            Stop on other devices
+          </button>
+        </div>
       )}
     </SettingsRow>
   )
