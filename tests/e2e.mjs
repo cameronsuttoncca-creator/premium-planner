@@ -1848,7 +1848,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByTestId('habits-headline').waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 42)
+  assert.equal((await stored()).version, 43)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -8623,7 +8623,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 42)
+  assert.equal((await stored()).version, 43)
 
   await goTo('Recipes')
   assert.equal(await page.getByTestId('recipes-headline').textContent(), '2 recipes · 2 meals planned this week')
@@ -8910,7 +8910,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   await rf.waitFor({ state: 'detached' })
   await page.getByTestId('yr-refl-read').getByText('Test goal: read more').waitFor()
   const saved = await stored()
-  assert.equal(saved.version, 42)
+  assert.equal(saved.version, 43)
   assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
   // Reopening shows what was saved.
   await page.getByTestId('yr-edit-reflection').click()
@@ -8987,7 +8987,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await dlg.getByRole('button', { name: 'Add moment' }).click()
   await dlg.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 42)
+  assert.equal(saved.version, 43)
   const m = saved.moments.find((x) => x.title === 'Test moment: started a new job')
   assert.ok(m)
   assert.equal(m.date, '2024-03-08')
@@ -9690,6 +9690,159 @@ await step('Kept safe (Step 216): last words before closing, crashes, blocked st
     await q.context().close()
   }
   await Promise.all([typing(), crashes(), blocked(), zones()])
+})
+
+await step('ASVAB study (Step 217): a Study side on a project with subjects, practice scores, a study log and PDF notes kept in Google Drive, on a computer and a phone', async () => {
+  const seed = (study) => ({ version: 43, settings: { name: 'Test', backupAuto: false }, tasks: [], projects: [{ id: 'enlist', name: 'Enlistment', color: '#7db8ff', ...(study ? { study } : {}) }] })
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }
+  const start = async (data, options) => {
+    const own = await browser.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', ...options })
+    await useFakeGoogle(own)
+    // The notes folder, and files put in it (the upload whose number is in `drop` loses its connection).
+    const drive = { folders: 0, sent: 0, drop: 0 }
+    const reply = (route, body) => route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    await own.route('https://www.googleapis.com/drive/v3/files**', (route) => {
+      const m = route.request().method()
+      if (m === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+      if (m === 'POST') return reply(route, { id: `notes-folder-${++drive.folders}` })
+      return reply(route, route.request().url().includes('/files/notes-folder') ? { id: 'notes-folder-1', trashed: false } : { files: [] })
+    })
+    await own.route('https://www.googleapis.com/upload/drive/v3/files**', (route) => {
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+      drive.sent += 1
+      return drive.sent === drive.drop ? route.abort() : reply(route, { id: `pdf-${drive.sent}` })
+    })
+    const p = await own.newPage()
+    p.setDefaultTimeout(8000)
+    p.on('pageerror', (e) => errors.push(`study: ${e.message}`))
+    await p.addInitScript((d) => {
+      if (!sessionStorage.getItem('seeded')) localStorage.setItem('premium-planner:data', d)
+      sessionStorage.setItem('seeded', '1')
+    }, JSON.stringify(data))
+    await p.goto(URL)
+    return { own, p, drive }
+  }
+  const side = (p, name) => p.getByRole('group', { name: 'Show' }).getByRole('button', { name, exact: true }).click()
+  const pdf = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(`%PDF-1.4 ${name}`) })
+  const fits = async (p) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out sideways')
+  let study
+
+  // A computer: turn it on, then use every part.
+  const c = await start(seed(), { viewport: { width: 1440, height: 950 } })
+  try {
+    const { p, drive } = c
+    const openProject = () => p.locator('.sidenav').getByText('Enlistment').first().click()
+    await p.locator('.sidenav .nav-item', { hasText: 'Projects' }).first().click()
+    await openProject()
+    assert.equal(await p.getByRole('group', { name: 'Show' }).count(), 0, 'off until asked for')
+    await p.getByRole('button', { name: 'Edit project' }).click()
+    await p.getByRole('checkbox', { name: /ASVAB study section/ }).check()
+    await p.getByRole('dialog').getByRole('button', { name: /^Save/ }).click()
+    await p.getByTestId('project-tasks').waitFor()
+    await side(p, 'Study')
+    assert.equal(await p.getByTestId('study-subject').count(), 9)
+
+    await p.getByLabel('Word Knowledge: how well you know it').selectOption('solid')
+    await p.getByTestId('study-subjects').getByText('1 of 9 solid').waitFor()
+
+    const afqt = p.getByTestId('study-afqt')
+    const score = async (value, date) => {
+      await afqt.getByRole('button', { name: 'Add a score' }).click()
+      const d = p.getByRole('dialog')
+      await d.getByLabel('Score (1 to 99)').fill(String(value))
+      if (date) await d.getByLabel('Date').fill(date)
+      await d.getByRole('button', { name: 'Save' }).click()
+    }
+    await score(120)
+    await p.getByRole('alert').getByText('Enter a whole number from 1 to 99.').waitFor()
+    await p.getByRole('dialog').getByLabel('Score (1 to 99)').fill('57')
+    await p.getByRole('dialog').getByLabel('Date').fill(plus(-10))
+    await p.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+    await score(63)
+    await afqt.getByRole('button', { name: 'Set a target' }).click()
+    await p.getByLabel('Your target score (1 to 99)').fill('70')
+    await p.getByRole('button', { name: 'Save target' }).click()
+    assert.match(await afqt.textContent(), /63of 70 target · TodayUp 6 since/)
+
+    await p.getByRole('button', { name: 'Log study time' }).click()
+    await p.getByRole('dialog').getByLabel('Subject').selectOption({ label: 'Word Knowledge' })
+    await p.getByRole('dialog').getByLabel('Minutes').fill('75')
+    await p.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+    assert.match(await p.getByTestId('study-log').textContent(), /1h 15m in 7 days.*TodayWord Knowledge1h 15m/)
+
+    // The notes: the second upload fails; picking the same files again adds only what's missing.
+    const all = [pdf('Chapter 10 General Science.pdf'), pdf('Chapter 2 Word Knowledge.pdf'), pdf('Chapter 1.pdf')]
+    drive.drop = 2
+    await p.getByTestId('study-pick').setInputFiles(all)
+    await p.getByTestId('study-notes').getByRole('alert').getByText(/1 of 3 were added/).waitFor()
+    await p.getByTestId('study-pick').setInputFiles([...all, { name: 'photo.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('x') }])
+    await p.getByTestId('study-notes').getByText('2 added. 1 skipped: only PDFs can be added. 1 already on the list.').waitFor()
+    assert.equal(drive.sent, 4)
+    assert.equal(drive.folders, 1)
+    const files = p.getByTestId('study-notes').getByTestId('study-file')
+    assert.deepEqual(await files.allTextContents(), ['Chapter 1General', 'Chapter 2 Word KnowledgeWord Knowledge', 'Chapter 10 General ScienceGeneral Science'])
+    assert.equal(await files.first().getByRole('link').getAttribute('href'), 'https://drive.google.com/file/d/pdf-4/view')
+    await files.first().getByRole('button').click()
+    await p.getByRole('dialog').getByLabel('Subject').selectOption('wk')
+    await p.keyboard.press('Escape')
+    await p.screenshot({ path: `${OUT}/217-study.png`, fullPage: true })
+
+    // A subject keeps its status, notes and scores together.
+    await p.getByRole('button', { name: 'Word Knowledge', exact: true }).first().click()
+    const panel = p.getByTestId('study-subject-panel')
+    assert.equal(await panel.getByTestId('study-file').count(), 2)
+    await panel.getByText('1h 15m studied').waitFor()
+    await panel.getByRole('button', { name: 'Add a score' }).click()
+    await p.getByLabel('Percent right').fill('84')
+    await p.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+    assert.match(await p.getByTestId('study-subject').nth(2).textContent(), /^Word Knowledge84%/)
+    await fits(p)
+
+    // Off hides it, on brings everything back; and it's all there after opening the app again.
+    for (const on of [false, true]) {
+      await p.getByRole('button', { name: 'Edit project' }).click()
+      await p.getByRole('checkbox', { name: /ASVAB study section/ }).setChecked(on)
+      await p.getByRole('dialog').getByRole('button', { name: /^Save/ }).click()
+      await p.getByRole('dialog').waitFor({ state: 'detached' })
+      assert.equal(await p.getByRole('group', { name: 'Show' }).count(), on ? 1 : 0)
+    }
+    await p.waitForTimeout(700)
+    study = await p.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).projects[0].study)
+    assert.deepEqual([study.on, study.target, study.scores.length, study.log.length, study.files.length], [true, 70, 3, 1, 3])
+  } finally {
+    await c.own.close()
+  }
+
+  // A phone, in the dark, with the same data and a full list of chapters.
+  study.files = Array.from({ length: 12 }, (_, i) => ({ id: `f${i}`, fileId: `d${i}`, name: `Chapter ${i + 1}.pdf`, size: 9, subject: null }))
+  const dark = seed(study)
+  dark.settings.look = 'device'
+  const f = await start(dark, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'dark' })
+  try {
+    const { p } = f
+    await phoneGo(p, 'Projects')
+    await p.locator('.main').getByText('Enlistment').first().click()
+    await side(p, 'Study')
+    assert.match(await p.getByTestId('study-subject').nth(2).textContent(), /^Word KnowledgeLast practice 84%/)
+    await fits(p)
+    await p.screenshot({ path: `${OUT}/217-study-phone.png` })
+    assert.equal(await p.getByTestId('study-file').count(), 8)
+    await p.getByRole('button', { name: 'Show all 12' }).click()
+    assert.equal(await p.getByTestId('study-file').count(), 12)
+    await p.getByTestId('study-notes').scrollIntoViewIfNeeded()
+    await p.screenshot({ path: `${OUT}/217-study-phone-notes.png` })
+    // Deleting asks once more.
+    await p.getByRole('button', { name: 'See all and change' }).click()
+    await p.getByRole('button', { name: 'Delete 1h 15m of Word Knowledge' }).click()
+    assert.equal(await p.getByRole('dialog').getByTestId('study-log-line').count(), 1)
+    await p.getByRole('button', { name: 'Delete 1h 15m of Word Knowledge for sure' }).click()
+    await p.getByRole('dialog').getByText('Nothing logged yet.').waitFor()
+    await p.keyboard.press('Escape')
+    await side(p, 'Tasks')
+    await p.locator('.pj-phone-progress').waitFor()
+  } finally {
+    await f.own.close()
+  }
 })
 
 await step('No errors in the browser console', async () => {
