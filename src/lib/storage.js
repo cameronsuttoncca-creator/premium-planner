@@ -1,6 +1,7 @@
 // Saving and loading data in the browser's built-in storage ("localStorage"),
 // plus turning data into a backup file and back.
 
+import { normalizeReminders } from './reminders'
 import { normalizeYearReviews } from './yearReview'
 import { normalizeMoments } from './lifeTimeline'
 import { REPLACED_COPY_KEY, bigStore } from './bigStore'
@@ -49,7 +50,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 //      and is carried along untouched where it exists.)
 // 36 = nothing new to upgrade: raised so an app from before Step 207 stops and asks to be updated
 //      instead of dropping fields it doesn't know. Raise it whenever a saved field is added (Step 207).
-export const SCHEMA_VERSION = 36
+// 37 = reminders while the app is closed: your choices and the key their words are locked with (settings.reminders, Step 208).
+export const SCHEMA_VERSION = 37
 
 /** The colour looks you can pick in Settings. Older data gets the default. */
 export const LOOKS = ['wealth', 'navy']
@@ -58,7 +60,7 @@ export const DEFAULT_LOOK = 'wealth'
 export function emptyData() {
   return {
     version: SCHEMA_VERSION,
-    settings: { name: '', lastBackupAt: null, defaultCategory: 'personal', billsMoved: false, look: DEFAULT_LOOK, moneySource: 'sheet', sheetOffAt: null, backupAuto: true, driveBackupAt: null, driveBackupSize: null, driveBackupFolder: null },
+    settings: { name: '', lastBackupAt: null, defaultCategory: 'personal', billsMoved: false, look: DEFAULT_LOOK, moneySource: 'sheet', sheetOffAt: null, backupAuto: true, driveBackupAt: null, driveBackupSize: null, driveBackupFolder: null, reminders: null },
     categories: normalizeCategories(null),
     projects: starterProjects(),
     tasks: [],
@@ -163,6 +165,8 @@ export function normalizeData(raw) {
       driveBackupAt: typeof s.driveBackupAt === 'string' ? s.driveBackupAt : null,
       driveBackupSize: Number.isFinite(s.driveBackupSize) && s.driveBackupSize >= 0 ? s.driveBackupSize : null,
       driveBackupFolder: typeof s.driveBackupFolder === 'string' && s.driveBackupFolder.length < 200 ? s.driveBackupFolder : null,
+      // Step 208: reminders while the app is closed. null until first turned on.
+      reminders: normalizeReminders(s.reminders),
     },
     categories,
     projects,

@@ -1,6 +1,7 @@
 // The main screens: Today, Upcoming, Completed and Settings.
 
 import { LockSetting } from './AppLock'
+import { ReminderSetting } from './Reminders'
 import { useRef, useState } from 'react'
 import { addDays, formatDueLabel, fromDateKey, todayKey } from '../lib/dates'
 import { countCompletedThisWeek, getTodayGroups, getUpcomingGroups } from '../lib/tasks'
@@ -502,7 +503,7 @@ function recipesMessage({ add, update, usePlan }) {
   return `${parts.join(' ')}. Nothing is removed.${usePlan ? ' Your empty meal plan gets the file’s sample week.' : ''}`
 }
 
-export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, onImportTravel, onImportBooks, onImportRecipes, importCopy = null, onUndoImport, categoryActions, syncCard, installCard, workoutCard, moneyGroup, driveBackupRows, syncOn = false, openSection = null }) {
+export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, onImportTravel, onImportBooks, onImportRecipes, importCopy = null, onUndoImport, categoryActions, syncCard, installCard, workoutCard, moneyGroup, driveBackupRows, syncOn = false, openSection = null, reminders }) {
   const [nameDraft, setNameDraft] = useState(data.settings.name)
   const [phoneSize, setPhoneSize] = useState(readPhoneSize)
   const [message, setMessage] = useState(null)
@@ -696,6 +697,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
         }
       />
       <LockSetting row={SettingsRow} onMessage={setMessage} />
+      <ReminderSetting reminders={reminders} onMessage={setMessage} />
     </SettingsGroup>
   )
   const backupRows = (
@@ -813,7 +815,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
   )
 
   const sections = [
-    { id: 'you', title: 'You', icon: '👤', color: '#14213d', state: `${data.settings.name || 'No name yet'} · ${data.settings.look === 'navy' ? 'Midnight Gold' : 'Navy & gold'}`, blurb: 'Your name, the app’s colours, its size on a phone and the lock.', settings: ['Your name', 'Look', 'Colours', 'Size on a phone', 'Zoom', 'Fingerprint lock', 'PIN'], content: youRows },
+    { id: 'you', title: 'You', icon: '👤', color: '#14213d', state: `${data.settings.name || 'No name yet'} · ${data.settings.look === 'navy' ? 'Midnight Gold' : 'Navy & gold'}`, blurb: 'Your name, the app’s colours, its size on a phone, the lock and reminders.', settings: ['Your name', 'Look', 'Colours', 'Size on a phone', 'Zoom', 'Fingerprint lock', 'PIN', 'Reminders', 'Notifications'], content: youRows },
     {
       id: 'categories', title: 'Categories', icon: '🏷', color: '#6b4fa0', state: `${data.categories.length} · new tasks: ${defaultCat?.label ?? defaultCat?.name ?? '—'}`, blurb: 'Colours and order used in every list.', settings: ['Default for new tasks', 'Add category', 'Rename', 'Colour', 'Reorder', 'Delete category'],
       content: (

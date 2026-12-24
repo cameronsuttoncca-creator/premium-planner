@@ -4,7 +4,8 @@ import { trackerNames } from './lib/paychecks'
 import { withLinkedLogs } from './lib/habitLinks'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { DoubledNotice } from './components/DoubledNotice'
-import { takeLaunch } from './lib/launch'
+import { takeLaunch, takeOpenToday } from './lib/launch'
+import { useReminders } from './hooks/useReminders'
 import { useBackTrail } from './hooks/useBack'
 import { usePlannerData } from './hooks/usePlannerData'
 import { useNow } from './hooks/useNow'
@@ -109,6 +110,7 @@ export default function App() {
   const google = useGoogleAuth()
   const app = useAppInstall()
   const sync = useSync(data, planner.replaceAll, google, Boolean(data.budget.sheet), planner.startedUnsure)
+  const reminders = useReminders(data, now, google, { syncOn: Boolean(sync.enabled), synced: sync.status === 'synced' }, planner.updateSettings)
   const { connectSheet, importTransactions, disconnectSheet, reconnectSheet, replaceFinance, mergePaychecks, markMoneyCopied } = planner
   const sheetActions = useMemo(
     () => ({ connect: connectSheet, replace: importTransactions, replaceFinance, mergePaychecks, disconnect: disconnectSheet, reconnect: reconnectSheet, markCopied: markMoneyCopied }),
@@ -361,6 +363,17 @@ export default function App() {
   useEffect(() => {
     const kind = takeLaunch()
     if (kind) launch.current(kind)
+  }, [])
+  // Step 208: a tapped reminder opens Today, unless you're in the middle of a form.
+  const goToday = useRef(null)
+  useEffect(() => {
+    goToday.current = () => !document.querySelector('[role="dialog"]') && selectView('today')
+  })
+  useEffect(() => {
+    if (takeOpenToday()) goToday.current()
+    const onMessage = (e) => e.data === 'open-today' && goToday.current()
+    navigator.serviceWorker?.addEventListener('message', onMessage)
+    return () => navigator.serviceWorker?.removeEventListener('message', onMessage)
   }, [])
   const addKey = (v) => (addReq?.view === v ? `${v}-add-${addReq.n}` : v)
   const openNote = (id) => {
@@ -938,6 +951,7 @@ export default function App() {
               syncOn={Boolean(sync.enabled)}
               openSection={settingsSection}
               installCard={<InstallCard app={app} />}
+              reminders={reminders}
               workoutCard={
                 <WorkoutSettingsCard
                   workout={data.health.workout}
