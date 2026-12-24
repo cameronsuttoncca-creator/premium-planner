@@ -529,6 +529,8 @@ export default function App() {
               bills={data.bills}
               dates={datesShown}
               travel={data.travel}
+              books={data.books}
+              health={data.health}
               balancesDue={appMoney && needsCheckIn(data.budget, today) ? { age: balancesAge(data.budget, today) } : null}
               cardDue={(() => {
                 // Step 122: a rotating 5% card to activate (or set up two weeks before a new quarter).

@@ -1,5 +1,5 @@
-// Step 206: the phone's Home (design A). Three things and no more: what's left to spend, today's tasks,
-// and what's coming up. The greeting is in the header (TabBar.jsx); everything else is one tap away.
+// Step 206: the phone's Home (design A): what's left to spend, today's tasks and what's coming up, then
+// (Step 212) a small line each for reading and health. The greeting is in the header (TabBar.jsx); everything else is one tap away.
 
 import { daysBetween } from '../lib/dates'
 import { formatTime } from '../lib/time'
@@ -36,7 +36,7 @@ export function LeftCard({ band, onOpen }) {
   )
 }
 
-export function PhoneHome({ tasks: t, dp, tp, budget, bills, paychecks, balancesDue, cardDue, reviewReady, name, today, onNavigate, onToggle, onEdit, onGoToSettings }) {
+export function PhoneHome({ tasks: t, dp, tp, reading, healthy, budget, bills, paychecks, balancesDue, cardDue, reviewReady, name, today, onNavigate, onToggle, onEdit, onGoToSettings }) {
   const categories = useCategories()
   const coming = phoneHomeRows({ bills, paychecks, dp, tp, balancesDue, cardDue, reviewReady }, today)
   const line = (task) => {
@@ -86,6 +86,23 @@ export function PhoneHome({ tasks: t, dp, tp, budget, bills, paychecks, balances
           </ul>
         )}
       </PhoneCard>
+
+      {(reading || healthy) && (
+        <section className="phone-card2" aria-label="Reading and health" data-testid="phone-home-life">
+          <ul className="phone-rows">
+            {reading && (
+              <li>
+                <PhoneRow title="Reading" sub={reading.title} num={reading.value} chevron={!reading.value} onClick={() => onNavigate('books')} testId="home-reading" />
+              </li>
+            )}
+            {healthy && (
+              <li>
+                <PhoneRow title="Health" sub={`${healthy.value} · ${healthy.day}`} onClick={() => onNavigate('health')} testId="home-health" />
+              </li>
+            )}
+          </ul>
+        </section>
+      )}
     </div>
   )
 }

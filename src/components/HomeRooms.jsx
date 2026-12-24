@@ -1,6 +1,7 @@
 // Step 201: the computer Home, the original "rooms" page made simple. A greeting, three rooms
 // (Wealth, Planner, Life) with only what matters today in each, and the next 7 days. Everything
-// else (habits, health, projects, savings goals, reading) is one click away in the sidebar.
+// else (habits, projects, savings goals) is one click away in the sidebar. The Life room ends with a small
+// line each for the book you're reading and your latest health entry (Step 212).
 
 import { formatLongDate, fromDateKey, greetingFor, todayKey } from '../lib/dates'
 import { formatTime } from '../lib/time'
@@ -71,7 +72,7 @@ function Spark({ points }) {
 
 const KIND_WORD = { task: 'Task', bill: 'Bill', payday: 'Payday', date: 'Date', trip: 'Trip' }
 
-export function HomeRooms({ f, dp, tp, budget, paychecks, tasks, bills, dates, travel, name, now, onNavigate, onToggle, onEdit, onAdd, onOpenDay, onGoToSettings }) {
+export function HomeRooms({ f, dp, tp, reading, healthy, budget, paychecks, tasks, bills, dates, travel, name, now, onNavigate, onToggle, onEdit, onAdd, onOpenDay, onGoToSettings }) {
   const today = todayKey(now)
   const t = f.tasks
   const w = wealthRoom({ budget, bills, paychecks }, today, { billCount: 1 })
@@ -231,6 +232,34 @@ export function HomeRooms({ f, dp, tp, budget, paychecks, tasks, bills, dates, t
                 Add one
               </button>
             </p>
+          )}
+          {(reading || healthy) && (
+            <ul className="hr-list hr-last">
+              {reading && (
+                <Row
+                  label={
+                    <>
+                      <span className="hr-dim">Reading ·</span> {reading.title}
+                    </>
+                  }
+                  value={reading.value}
+                  testId="home-reading"
+                  onClick={() => onNavigate('books')}
+                />
+              )}
+              {healthy && (
+                <Row
+                  label={
+                    <>
+                      <span className="hr-dim">Health ·</span> {healthy.day}
+                    </>
+                  }
+                  value={healthy.value}
+                  testId="home-health"
+                  onClick={() => onNavigate('health')}
+                />
+              )}
+            </ul>
           )}
         </Room>
       </div>

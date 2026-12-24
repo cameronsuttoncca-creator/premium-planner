@@ -3,6 +3,7 @@
 
 import { todayKey } from '../lib/dates'
 import { datesPanel, heroFacts, travelPanel } from '../lib/lifeDash'
+import { healthLine, readingLine } from '../lib/homeLife'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { HomeRooms } from './HomeRooms'
 import { PhoneHome } from './PhoneHome'
@@ -14,6 +15,8 @@ export function LifeDashboard({
   bills = [],
   dates = [],
   travel = null,
+  books = null,
+  health = null,
   balancesDue = null,
   cardDue = null,
   reviewReady = null,
@@ -33,10 +36,12 @@ export function LifeDashboard({
   const f = heroFacts({ tasks, habits, routines, travel }, today)
   const dp = datesPanel(dates, tasks, today)
   const tp = travelPanel(travel, today)
+  const reading = readingLine(books)
+  const healthy = healthLine(health, today)
   if (narrow) {
     return (
       <PhoneHome
-        {...{ dp, tp, budget, bills, paychecks, name, today, onNavigate, onToggle, onEdit, onGoToSettings, balancesDue, cardDue, reviewReady }}
+        {...{ dp, tp, reading, healthy, budget, bills, paychecks, name, today, onNavigate, onToggle, onEdit, onGoToSettings, balancesDue, cardDue, reviewReady }}
         tasks={f.tasks}
       />
     )
@@ -45,7 +50,7 @@ export function LifeDashboard({
   // Step 154: the computer Home is the "rooms" page (HomeRooms.jsx).
   return (
     <HomeRooms
-      {...{ f, dp, tp, budget, paychecks, tasks, bills, dates, travel, name, now }}
+      {...{ f, dp, tp, reading, healthy, budget, paychecks, tasks, bills, dates, travel, name, now }}
       {...{ onNavigate, onToggle, onEdit, onAdd, onOpenDay, onGoToSettings }}
     />
   )
