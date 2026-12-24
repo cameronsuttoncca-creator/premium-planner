@@ -7,9 +7,10 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { fromDateKey, todayKey } from '../lib/dates'
 import { formatMoney, parseAmount } from '../lib/money'
 import { makeId } from '../lib/tasks'
-import { activityText, changedSinceDrive, filledSections, generalLines, itineraryTitle, linesOf, longDay, newItinerary, planActivities, priceLines, scheduleDays, travelDates } from '../lib/itinerary'
+import { activityText, changedSinceDrive, filledSections, generalLines, hotelDates, hotelDatesText, itineraryTitle, linesOf, longDay, newItinerary, planActivities, priceLines, scheduleDays, travelDates } from '../lib/itinerary'
 import { TRIP_STATUSES, tripMoney } from '../lib/travel'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { FILE_SCOPE, SignInNeeded } from '../lib/googleApi'
@@ -18,6 +19,16 @@ import { CloseIcon, PlusIcon } from './Icons'
 import { Modal } from './Modal'
 
 const money = (n) => formatMoney(n)
+
+/** The computer's tabs: what each holds, and the headings it goes with on the live page. */
+const TABS = [
+  { id: 'trip', label: 'Trip', sections: ['itin-basics', 'itin-notes'], paper: [] },
+  { id: 'travel', label: 'Getting there', sections: ['itin-flights', 'itin-transport'], paper: ['Transportation', 'Flight information'] },
+  { id: 'hotel', label: 'Hotel', sections: ['itin-hotel'], paper: ['Hotel information'] },
+  { id: 'costs', label: 'Costs', sections: ['itin-prices'], paper: ['Prices'] },
+  { id: 'activities', label: 'Activities', sections: ['itin-acts'], paper: ['Activities'] },
+  { id: 'schedule', label: 'Schedule', sections: ['itin-days'], paper: ['Daily schedule'] },
+]
 
 export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now = new Date() }) {
   const narrow = useNarrowScreen()
@@ -45,6 +56,12 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now =
     saveTrip({ [field]: value || null })
   }
   const m = tripMoney(trip)
+  const stay = hotelDates(it, trip)
+  // Step 223: a tab at a time on a computer, and a day at a time in the schedule.
+  const [tab, setTab] = useState(TABS[0].id)
+  const [dayPicked, setDayPicked] = useState(null)
+  const today = todayKey(now)
+  const dayShown = [dayPicked, today].find((k) => days.some((d) => d.key === k)) ?? days[0]?.key
   const statusLabel = TRIP_STATUSES.find((x) => x.id === trip.status)?.label ?? ''
 
   // Save the first version so the trip shows "Itinerary started" even before you type.
@@ -107,24 +124,11 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now =
       ),
     },
     {
-      id: 'itin-general',
-      title: 'General information',
-      body: (
-        <>
-          <div className="field-row">
-            <Text label="Flight airline" value={it.airline} onChange={(v) => save({ airline: v })} />
-            <Text label="Hotel" value={trip.stay} onChange={(v) => saveTrip({ stay: v })} placeholder="Where you're staying" />
-          </div>
-          <Text label="Mode of transportation" value={trip.transport} onChange={(v) => saveTrip({ transport: v })} placeholder="Plane, train, Uber…" />
-          <p className="field-hint itin-hint">Location, dates and who's going come from Trip basics; activities from Activities &amp; excursions.</p>
-        </>
-      ),
-    },
-    {
       id: 'itin-transport',
       title: 'Transportation',
       body: (
         <>
+          <Text label="Mode of transportation" value={trip.transport} onChange={(v) => saveTrip({ transport: v })} placeholder="Plane, train, Uber…" />
           {it.transport.map((g) => (
             <div key={g.id} className="itin-group" data-testid="itin-transport-group">
               <div className="itin-group-top">
@@ -143,6 +147,7 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now =
       title: 'Flight information',
       body: (
         <>
+          <Text label="Flight airline" value={it.airline} onChange={(v) => save({ airline: v })} />
           {it.flights.map((f, i) => (
             <div key={f.id} className="itin-flight" data-testid="itin-flight">
               <Text label="Date" type="date" value={f.date ?? ''} onChange={(v) => setRow('flights', f.id, { date: v || null })} />
@@ -163,6 +168,28 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now =
       title: 'Hotel information',
       body: (
         <>
+          <Text label="Hotel name" value={trip.stay} onChange={(v) => saveTrip({ stay: v })} placeholder="Where you're staying" />
+          <div className="field-row">
+            <Text label="Check in date" type="date" value={stay.startDate ?? ''} onChange={(v) => save({ hotelFrom: v && v !== trip.startDate ? v : null })} />
+            <Text label="Check out date" type="date" value={stay.endDate ?? ''} onChange={(v) => save({ hotelTo: v && v !== trip.endDate ? v : null })} />
+          </div>
+          {stay.bad ? (
+            <p className="field-error" role="alert">The check out date is before the check in date.</p>
+          ) : (
+            <p className="field-hint itin-hint" data-testid="itin-stay">
+              {stay.nights > 0 && `${stay.nights} ${stay.nights === 1 ? 'night' : 'nights'} · `}
+              {stay.own ? (
+                <>
+                  different from the trip’s dates ·{' '}
+                  <button type="button" className="text-button" onClick={() => save({ hotelFrom: null, hotelTo: null })}>
+                    Use the trip’s dates
+                  </button>
+                </>
+              ) : (
+                'Same as the trip. Change them if your stay is shorter or longer.'
+              )}
+            </p>
+          )}
           <div className="field-row">
             <Text label="Check in time" value={it.checkIn} onChange={(v) => save({ checkIn: v })} placeholder="3:00 PM" />
             <Text label="Check out time" value={it.checkOut} onChange={(v) => save({ checkOut: v })} placeholder="11:00 AM" />
@@ -171,7 +198,6 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now =
             <span className="field-label">Amenities (one per line)</span>
             <textarea rows={3} value={it.amenities} onChange={(e) => save({ amenities: e.target.value })} />
           </label>
-          <p className="field-hint itin-hint">The hotel name comes from General information, and the dates from Trip basics.</p>
         </>
       ),
     },
@@ -240,7 +266,18 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now =
       body: (
         <>
           {!days.length && <p className="field-hint itin-hint">Add dates to the trip to plan each day.</p>}
-          {days.map((d) => (
+          {days.length > 1 && (
+            <div className="itin-days" role="group" aria-label="Day" data-testid="itin-days">
+              {days.map((d) => (
+                <button key={d.key} type="button" aria-pressed={d.key === dayShown} aria-label={longDay(d.key)} onClick={() => setDayPicked(d.key)}>
+                  <small>{fromDateKey(d.key).toLocaleDateString('en-US', { weekday: 'short' })}</small>
+                  {fromDateKey(d.key).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                  <i className={d.items.length ? 'is-on' : ''} aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+          )}
+          {days.filter((d) => d.key === dayShown).map((d) => (
             <div key={d.key} className="itin-day" data-testid="itin-day">
               <h3>{longDay(d.key)}</h3>
               {d.items.map((x) => (
@@ -272,6 +309,15 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now =
       ),
     },
   ]
+
+  // The live page follows the tab you're on.
+  const preview = useRef(null)
+  useEffect(() => {
+    const box = preview.current
+    if (!box) return
+    const at = [...box.querySelectorAll('h2')].find((h) => TABS.find((x) => x.id === tab).paper.includes(h.textContent))
+    box.scrollTop = tab === TABS[0].id || !at ? 0 : at.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - 16
+  }, [tab])
 
   // Step 99.1: a short header on a phone; the buttons sit under the section rows.
   if (narrow)
@@ -344,9 +390,16 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now =
       </header>
       <DriveStatus it={it} error={driveState.error} now={now} />
 
+      <div className="itin-tabs" role="tablist" aria-label="Trip plan">
+        {TABS.map((x) => (
+          <button key={x.id} type="button" role="tab" id={`plan-tab-${x.id}`} aria-selected={tab === x.id} aria-controls="plan-tab-panel" onClick={() => setTab(x.id)}>
+            {x.label}
+          </button>
+        ))}
+      </div>
       <div className="itin-layout">
-        <div className="itin-fields">
-          {sections.map((sec) => (
+        <div className="itin-fields" role="tabpanel" id="plan-tab-panel" aria-labelledby={`plan-tab-${tab}`}>
+          {sections.filter((sec) => TABS.find((x) => x.id === tab).sections.includes(sec.id)).map((sec) => (
             <section key={sec.id} className="dash-card itin-card" aria-labelledby={sec.id}>
               <h2 id={sec.id} className="card-title">
                 {sec.title}
@@ -356,7 +409,7 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now =
           ))}
         </div>
 
-        <div className="itin-preview">
+        <div className="itin-preview" ref={preview}>
           <p className="itin-preview-label">Live page · updates as you type</p>
           <ItineraryPage trip={trip} it={it} />
         </div>
@@ -447,7 +500,7 @@ export function ItineraryPage({ trip, it, print = false }) {
           <h2>Hotel information</h2>
           <ul>
             <li>Hotel name: {trip.stay.trim()}</li>
-            {trip.startDate && <li>Reservation dates: {travelDates(trip)}</li>}
+            {hotelDatesText(it, trip) && <li>Reservation dates: {hotelDatesText(it, trip)}</li>}
             {it.checkIn && <li>Check in time: {it.checkIn}</li>}
             {it.checkOut && <li>Check out time: {it.checkOut}</li>}
             {linesOf(it.amenities).length > 0 && (
@@ -648,10 +701,9 @@ function PhonePlan({ trip, it, days, m, sections }) {
   const flight = it.flights.find((f) => f.route.trim())
   const sub = {
     'itin-basics': filled([trip.startDate && travelDates(trip), trip.destination, trip.companions]),
-    'itin-general': filled([it.airline, trip.stay, trip.transport]),
-    'itin-transport': it.transport.length ? n(it.transport.length, 'group') : '',
-    'itin-flights': flight ? filled([flight.route, it.flights.length > 1 && n(it.flights.length, 'flight')]) : '',
-    'itin-hotel': filled([trip.stay, it.checkIn && `check in ${it.checkIn}`]),
+    'itin-transport': filled([trip.transport, it.transport.length && n(it.transport.length, 'group')]),
+    'itin-flights': flight ? filled([flight.route, it.flights.length > 1 && n(it.flights.length, 'flight')])  : it.airline,
+    'itin-hotel': filled([trip.stay, hotelDates(it, trip).own && hotelDatesText(it, trip), it.checkIn && `check in ${it.checkIn}`]),
     'itin-prices':
       m.estimated > 0 || trip.budget !== null
         ? `${money(m.estimated)}${trip.budget !== null ? ` of ${money(trip.budget)}` : ' planned'}${m.left !== null && m.left < 0 ? ` · ${money(-m.left)} over` : ''}`

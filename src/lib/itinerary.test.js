@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activityText, filledSections, firstFlight, generalLines, itineraryTitle, linesOf, newItinerary, normalizeItinerary, priceLines, scheduleDays, travelDates } from './itinerary'
+import { activityText, filledSections, firstFlight, generalLines, hotelDates, hotelDatesText, itineraryTitle, linesOf, newItinerary, normalizeItinerary, priceLines, scheduleDays, travelDates } from './itinerary'
 import { normalizeTrip } from './travel'
 import { SCHEMA_VERSION, emptyData, normalizeData } from './storage'
 
@@ -113,5 +113,24 @@ describe('the trip plan is the source (Step 88)', () => {
     expect(activityText(t.excursions[1])).toBe('Walk')
     expect(firstFlight(it1)).toBe('AAA to BBB · Mar 12, 9:00 AM')
     expect(firstFlight(null)).toBe('')
+  })
+})
+
+describe('the hotel’s own dates (Step 223)', () => {
+  const plan = (more) => normalizeItinerary({ ...more })
+  it('are the trip’s until the stay has its own, and follow the trip when it moves', () => {
+    expect(hotelDates(plan(), trip)).toEqual({ startDate: '2027-03-12', endDate: '2027-03-15', own: false, bad: false, nights: 3 })
+    expect(hotelDates(plan(), { ...trip, endDate: '2027-03-16' }).nights).toBe(4)
+    const it1 = plan({ hotelFrom: '2027-03-13' })
+    expect(hotelDates(it1, trip)).toMatchObject({ startDate: '2027-03-13', endDate: '2027-03-15', own: true, nights: 2 })
+    expect(hotelDatesText(it1, trip)).toBe('March 13, 2027 – March 15, 2027')
+    expect(filledSections(it1, trip)).toContain('Hotel information')
+    expect(filledSections(plan(), trip)).not.toContain('Hotel information')
+  })
+  it('say nothing when they are the wrong way round or not dates', () => {
+    const it1 = plan({ hotelFrom: '2027-03-20' })
+    expect(hotelDates(it1, trip)).toMatchObject({ bad: true, nights: null })
+    expect(hotelDatesText(it1, trip)).toBe('')
+    expect(plan({ hotelFrom: 'soon' }).hotelFrom).toBe(null)
   })
 })

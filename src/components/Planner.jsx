@@ -33,6 +33,7 @@ const MONTH_CELL_LIMIT = 5
 const MONTH_EXTRAS = 2 // bills, paydays and trips a month day shows when it also has tasks
 const NONE_HIDDEN = new Set()
 const MONEY_KINDS = ['bill', 'payday']
+const isMoney = (x) => MONEY_KINDS.includes(x.kind) || x.money
 const PHONE_DOTS = 3 // a phone's month day: this many dots, then "+2"
 
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
@@ -260,8 +261,8 @@ function DayPanel({ dayKey, day, today, narrow, dateItems, markers, noteItems, n
           </section>
         )}
         {[
-          ['Events and trips', 'day-panel-also', extras.filter((x) => !MONEY_KINDS.includes(x.kind))],
-          ['Money', 'day-panel-money', extras.filter((x) => MONEY_KINDS.includes(x.kind))],
+          ['Events and trips', 'day-panel-also', extras.filter((x) => !isMoney(x))],
+          ['Money', 'day-panel-money', extras.filter(isMoney)],
         ].map(
           ([title, testId, items]) =>
             items.length > 0 && (
@@ -390,7 +391,7 @@ function PhoneWeek({ week, days, today, selected, onSelect, dateMap, noteMap, on
 }
 
 /** The Calendar's Everything side. The view, the day it is on and the project filter are held by CalendarView. */
-export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, travel = null, onOpenItem, onOpenDates, notes = [], onOpenNote, projects, now, google, mode, onMode: setMode, anchor, onAnchor: setAnchor, filter, onFilter: setFilter, switcher, onAdd, onMove, onReschedule, toolbar, ...itemProps }) {
+export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, travel = null, onOpenItem, onOpenDates, notes = [], onOpenNote, projects, now, google, mode, onMode: setMode, anchor, onAnchor: setAnchor, filter, onFilter: setFilter, switcher, noMoney = false, onAdd, onMove, onReschedule, toolbar, ...itemProps }) {
   const today = todayKey(now)
   const [selected, setSelected] = useState(null)
   const [dragId, setDragId] = useState(null)
@@ -422,7 +423,7 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
   const [hiddenCals, toggleCal] = useHiddenCalendars()
   const eventMap = hidden.has('event') ? {} : googleItems(eventsByDay(cal.events.filter((e) => !hiddenCals.has(e.calendarId)), from, to), cal.calendars ?? [])
   const googleButton = <GoogleCalendars cal={cal} hidden={hiddenCals} onToggle={toggleCal} />
-  const extrasOn = (key) => [...(tripMap[key] ?? []), ...(eventMap[key] ?? []), ...(moneyMap[key] ?? [])]
+  const extrasOn = (key) => [...(tripMap[key] ?? []), ...(eventMap[key] ?? []), ...(moneyMap[key] ?? [])].filter((x) => !(noMoney && isMoney(x)))
   const chips = (items) => items.map((item) => <ExtraChip key={item.id} item={item} onOpen={onOpenItem} />)
   const noteMap = notesByDay(notes)
   const noteMarkers = (key) => (noteMap[key] ?? []).map((n) => <NoteMarker key={n.id} note={n} onOpen={onOpenNote} />)
@@ -582,7 +583,7 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
       {!narrow && (
         <div className="plx-calbar">
           {switcher}
-          <ShowKinds hidden={hidden} onToggle={toggleKind} kinds={cal.calendars ? CALENDAR_KINDS : PLAN_KINDS} />
+          <ShowKinds hidden={hidden} onToggle={toggleKind} kinds={(cal.calendars ? CALENDAR_KINDS : PLAN_KINDS).filter((k) => !(noMoney && MONEY_KINDS.includes(k.id)))} />
           {googleButton}
           <span className="planner-hint">{SUBTITLES[mode]}</span>
         </div>

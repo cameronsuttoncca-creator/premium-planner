@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agendaList, moneyByDay, tripDates, googleItems } from './planExtras'
+import { agendaList, moneyByDay, tripDates, googleItems, isMoneyEvent } from './planExtras'
 import { countdownGroups } from './upcoming'
 
 const TODAY = '2026-12-23' // a Wednesday
@@ -94,5 +94,12 @@ describe('Google events on the Calendar (Step 219)', () => {
     const items = googleItems(byDay, [{ id: 'work', name: 'Work', color: '#123456' }])['2026-12-09']
     expect(items[0]).toMatchObject({ kind: 'event', title: 'Meeting', time: '8am', category: 'Work', color: '#123456' })
     expect(items[1]).toMatchObject({ time: null, category: null, color: null })
+  })
+})
+
+describe('isMoneyEvent (Step 223)', () => {
+  it('knows money events by their names', () => {
+    for (const t of ['Test Card Statement Closes', 'Test Power statement posts', 'Test Card autopay', 'Payment due', 'Payday', 'Rent due']) expect(isMoneyEvent(t), t).toBe(true)
+    for (const t of ['Test dentist', 'Project due', 'Library card pickup', 'Write personal statement', '', null]) expect(isMoneyEvent(t), String(t)).toBe(false)
   })
 })

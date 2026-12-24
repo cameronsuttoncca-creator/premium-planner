@@ -19744,76 +19744,92 @@ span.of-card-title {
   padding-top: 10px;
   border-top: 1px solid var(--border);
 }
-/* Savings, in the same grid as the paychecks. */
+/* Savings: a navy band of its own under the paychecks (Step 223). */
 .pay-save {
+  display: grid;
+  gap: 16px;
+  margin-top: 20px;
+  padding: 20px 24px;
+  border-radius: 12px;
+  background: var(--band);
+  color: #fff;
+}
+.pay-save-head {
   display: flex;
-  flex-direction: column;
-  min-width: 0;
-  margin: 0;
-  padding: 18px;
-}
-.paychecks-view > .pay-save {
-  max-width: 420px;
-  margin-top: 16px;
-}
-.pay-cards > .pay-dist-missing {
-  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px 32px;
 }
 .pay-save h2 {
   margin: 0;
   font-family: var(--font-serif);
   font-size: 22px;
   font-weight: 500;
+  color: inherit;
 }
-.pay-save .pay-dist-note {
-  margin: 2px 0 8px;
+.pay-save p {
+  margin: 2px 0 0;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: max(12.5px, var(--min-text));
 }
 .pay-save ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 18px 40px;
   margin: 0;
-  padding: 0;
+  padding: 16px 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
   list-style: none;
 }
-.pay-save li {
+.pay-save-item {
   display: grid;
+  align-content: start;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0 10px;
-  padding: 7px 0;
-  border-top: 1px solid var(--border);
+  gap: 5px 12px;
   font-size: max(13.5px, var(--min-text));
+  font-variant-numeric: tabular-nums;
+}
+.pay-save-item.is-total {
+  flex: 0 1 340px;
 }
 .pay-save-name {
   overflow-wrap: anywhere;
-}
-.pay-save-of,
-.pay-save-diff {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-.pay-save-diff {
-  grid-column: 2;
-  font-size: max(12.5px, var(--min-text));
-}
-.pay-save-total {
   font-weight: 600;
 }
+.pay-save-of {
+  color: rgba(255, 255, 255, 0.78);
+}
+.pay-save-of b {
+  color: #fff;
+}
+.pay-save-bar {
+  align-self: center;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+.pay-save-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: #c9a45c;
+}
+.pay-save-diff {
+  color: rgba(255, 255, 255, 0.78);
+  font-size: max(12.5px, var(--min-text));
+  text-align: right;
+}
+.pay-save-diff.is-short {
+  color: #f3b4ad;
+}
 .pay-save details {
-  margin-top: auto;
-  padding-top: 6px;
-  color: var(--text-muted);
+  color: rgba(255, 255, 255, 0.72);
   font-size: max(12.5px, var(--min-text));
 }
 .pay-save summary {
   cursor: pointer;
-}
-.pay-save.is-long {
-  grid-column: 1 / -1;
-}
-.pay-save.is-long ul:first-of-type {
-  columns: 280px;
-  column-gap: 32px;
-}
-.pay-save.is-long li {
-  break-inside: avoid;
 }
 .pay-status {
   padding: 2px 8px;
@@ -20240,6 +20256,69 @@ span.of-card-title {
   .itin-line.is-act input[type='text'] {
     flex-basis: 60%;
   }
+}
+/* Step 223: the trip plan's tabs, and a day at a time in its schedule. */
+.itin-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  margin: 0 0 18px;
+  border-bottom: 1px solid var(--border);
+}
+.itin-tabs button {
+  margin-bottom: -1px;
+  padding: 9px 1px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--text-muted);
+  font-size: max(14.5px, var(--min-text));
+  font-weight: 500;
+  cursor: pointer;
+}
+.itin-tabs button:hover {
+  color: var(--text);
+}
+.itin-tabs button[aria-selected='true'] {
+  border-bottom-color: var(--gold);
+  color: var(--text);
+  font-weight: 600;
+}
+.itin-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.itin-days button {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  min-width: 58px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-size: max(13px, var(--min-text));
+  font-weight: 600;
+  cursor: pointer;
+}
+.itin-days small {
+  color: var(--text-muted);
+  font-size: max(11px, var(--min-text));
+  font-weight: 500;
+}
+.itin-days i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+.itin-days i.is-on {
+  background: var(--gold);
+}
+.itin-days button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 /* Save as PDF: print only the copy of the page that sits outside the app. */
 .itin-print {

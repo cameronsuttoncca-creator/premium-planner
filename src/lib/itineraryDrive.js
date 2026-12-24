@@ -4,7 +4,7 @@
 // doc. You can move or rename the folder or the doc in Drive and saving keeps working.
 
 import { call } from './googleApi'
-import { activityText, filledSections, generalLines, itineraryTitle, linesOf, longDay, planActivities, priceLines, scheduleDays, travelDates } from './itinerary'
+import { activityText, filledSections, generalLines, hotelDatesText, itineraryTitle, linesOf, longDay, planActivities, priceLines, scheduleDays } from './itinerary'
 
 const API = 'https://www.googleapis.com/drive/v3/files'
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files'
@@ -55,7 +55,7 @@ export function itineraryHtml(trip, it) {
     ul(
       [
         li(`Hotel name: ${esc(trip.stay.trim())}`),
-        trip.startDate && li(`Reservation dates: ${esc(travelDates(trip))}`),
+        hotelDatesText(it, trip) && li(`Reservation dates: ${esc(hotelDatesText(it, trip))}`),
         it.checkIn && li(`Check in time: ${esc(it.checkIn)}`),
         it.checkOut && li(`Check out time: ${esc(it.checkOut)}`),
         linesOf(it.amenities).length && li(`Amenities${ul(linesOf(it.amenities).map((l) => li(esc(l))))}`),
