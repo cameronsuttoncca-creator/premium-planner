@@ -28,6 +28,7 @@ const DRAG_TYPE = 'application/x-premium-planner-task'
 const MONTH_CELL_LIMIT = 5
 const MONTH_EXTRAS = 2 // bills, paydays and trips a month day shows when it also has tasks
 const NONE_HIDDEN = new Set()
+const PHONE_DOTS = 3 // a phone's month day: this many dots, then "+2"
 
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
 const longDay = (key) => fmt(key, { weekday: 'long', month: 'long', day: 'numeric' })
@@ -175,6 +176,24 @@ function dayPlanned(day) {
 }
 
 /** An important date on a Planner day (Step 41): a small starred line; clicking opens Important Dates. */
+/**
+ * Step 209: a phone's month day is too narrow for names, so each thing on it is a dot in its colour;
+ * tapping the day lists them below. (The day's button already says how many there are.)
+ */
+function DayDots({ items }) {
+  if (!items.length) return null
+  // "+1" would take the room of the dot it stands for.
+  const shown = items.length === PHONE_DOTS + 1 ? items : items.slice(0, PHONE_DOTS)
+  return (
+    <span className="month-dots" aria-hidden="true" data-testid="month-dots">
+      {shown.map((d) => (
+        <i key={d.id} className={d.cls} style={d.color ? { '--dot': d.color } : undefined} />
+      ))}
+      {items.length > shown.length && <small>+{items.length - shown.length}</small>}
+    </span>
+  )
+}
+
 export function DateMarker({ item, onOpen, chip = false }) {
   return (
     <li className={`date-marker ${chip ? 'is-chip' : ''}`} data-testid="date-marker">
@@ -653,6 +672,15 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
                 const shown = items.slice(0, MONTH_CELL_LIMIT - shownExtras.length)
                 const extra = items.length - shown.length + extras.length - shownExtras.length
                 const { lanes, bars } = weekBars[w]
+                const dots = narrow
+                  ? [
+                      ...(dateMap[key] ?? []).filter((d) => !isDateBar(d)).map((d) => ({ id: d.id, cls: 'is-date' })),
+                      ...extras.map((x) => ({ id: x.id, cls: `is-${x.kind}` })),
+                      ...day.tasks.map((t) => ({ id: t.id, cls: t.completed ? 'is-done' : isOpen(t) && key < today ? 'is-overdue' : '', color: catColor(t) ?? getPriority(t.priority).color })),
+                      ...day.previews.map((p) => ({ id: p.id, cls: 'is-preview', color: catColor(p.task) ?? getPriority(p.task.priority).color })),
+                      ...(noteMap[key] ?? []).map((n) => ({ id: n.id, cls: 'is-note' })),
+                    ]
+                  : []
                 return (
                   <div
                     key={key}
@@ -686,7 +714,7 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
                     >
                       {Number(key.slice(8))}
                     </button>
-                    {noteMap[key] && (
+                    {!narrow && noteMap[key] && (
                       <span className="month-note-mark" title={`${noteMap[key].length} ${noteMap[key].length === 1 ? 'note' : 'notes'}`} data-testid="month-note-mark">
                         <NoteIcon size={13} />
                         {noteMap[key].length > 1 && noteMap[key].length}
@@ -717,6 +745,9 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
                           </span>
                         </button>
                       ))}
+                    {narrow ? (
+                      <DayDots items={dots} />
+                    ) : (
                     <ul className="month-items">
                       {oneDayMarkers(key)}
                       {chips(shownExtras)}
@@ -728,7 +759,8 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
                         ),
                       )}
                     </ul>
-                    {extra > 0 && <span className="month-more">+{extra} more</span>}
+                    )}
+                    {!narrow && extra > 0 && <span className="month-more">+{extra} more</span>}
                   </div>
                 )
               }),

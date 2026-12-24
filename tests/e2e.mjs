@@ -1848,7 +1848,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByTestId('habits-headline').waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 37)
+  assert.equal((await stored()).version, 38)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -8608,7 +8608,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 37)
+  assert.equal((await stored()).version, 38)
 
   await goTo('Recipes')
   assert.equal(await page.getByTestId('recipes-headline').textContent(), '2 recipes · 2 meals planned this week')
@@ -8895,7 +8895,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   await rf.waitFor({ state: 'detached' })
   await page.getByTestId('yr-refl-read').getByText('Test goal: read more').waitFor()
   const saved = await stored()
-  assert.equal(saved.version, 37)
+  assert.equal(saved.version, 38)
   assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
   // Reopening shows what was saved.
   await page.getByTestId('yr-edit-reflection').click()
@@ -8972,7 +8972,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await dlg.getByRole('button', { name: 'Add moment' }).click()
   await dlg.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 37)
+  assert.equal(saved.version, 38)
   const m = saved.moments.find((x) => x.title === 'Test moment: started a new job')
   assert.ok(m)
   assert.equal(m.date, '2024-03-08')
@@ -9069,6 +9069,145 @@ await step('Forms ask first (Step 207): a form with typing in it asks before Esc
   await title.fill('')
   await page.keyboard.press('Escape')
   await title.waitFor({ state: 'detached' })
+})
+
+const quickOnes = async (options) => {
+  const own = await browser.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', deviceScaleFactor: 2, ...options })
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  p.on('pageerror', (e) => errors.push(`step 209: ${e.message}`))
+  const now = new Date()
+  const last = new Date(now.getFullYear(), now.getMonth() - 1, 15)
+  const day = (n) => key(new Date(now.getFullYear(), now.getMonth(), n))
+  const task = (id, title, n, category, more) => ({ id, title, dueDate: day(n), category, createdAt: '2026-01-01T12:00:00', ...more })
+  await p.addInitScript((data) => {
+    if (!sessionStorage.getItem('seeded')) {
+      sessionStorage.setItem('seeded', '1')
+      localStorage.setItem('premium-planner:data', JSON.stringify(data))
+    }
+  }, {
+    version: 35,
+    settings: { name: 'Test', moneySource: 'app' },
+    tasks: [
+      ...[1, 2, 3, 4, 5].map((i) => task(`busy${i}`, `Busy ${i}`, 10, i % 2 ? 'work' : 'personal')),
+      task('one', 'Alone', 20, 'health'),
+    ],
+    dates: [{ id: 'd1', title: 'Renewal', date: day(20) }],
+    notes: [{ id: 'n1', title: 'Note', body: 'x', day: day(20) }],
+    budget: {
+      transactions: [
+        ...Array.from({ length: 80 }, (_, i) => ({ id: `t${i}`, date: key(new Date(last.getFullYear(), last.getMonth(), 28)), description: `Filler ${i}`, amount: -1, type: 'expense', category: 'Groceries', origin: 'manual' })),
+        { id: 'wanted', date: key(last), description: 'Bicycle pump', amount: -23.5, type: 'expense', category: 'Gifts', origin: 'manual' },
+      ],
+    },
+  })
+  return { own, p, last }
+}
+
+await step('Phone calendar (Step 209): a month day shows dots, and a chosen category keeps the page on the screen', async () => {
+  const { own, p } = await quickOnes({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  try {
+    await p.goto(URL)
+    await phoneGo(p, 'Planner')
+    await p.getByRole('button', { name: 'Month', exact: true }).click()
+    const cell = (n) => p.locator(`.month-cell:not(.is-outside)`).nth(n - 1)
+    assert.equal(await cell(10).locator('.month-dots i').count(), 3)
+    assert.equal(await cell(10).locator('.month-dots').textContent(), '+2')
+    assert.equal(await cell(20).locator('.month-dots i').count(), 3, 'a task, a date and a note')
+    assert.equal(await cell(3).locator('.month-dots').count(), 0)
+    const heights = await p.locator('.month-cell').evaluateAll((els) => [...new Set(els.map((e) => Math.round(e.getBoundingClientRect().height)))])
+    assert.equal(heights.length, 1, `every week is the same height, got ${heights}`)
+    await cell(10).click()
+    await p.locator('.task-title', { hasText: 'Busy 5' }).waitFor()
+    await p.screenshot({ path: `${OUT}/209-phone-month.png` })
+    const filter = p.getByLabel('Category filter', { exact: true })
+    await p.evaluate(() => (window.__wide = window.innerWidth)) // too wide a page makes a phone zoom out
+    for (const { value } of await filter.locator('option').evaluateAll((els) => els.map((o) => ({ value: o.value })))) {
+      await filter.selectOption(value)
+      const right = await filter.evaluate((e) => e.getBoundingClientRect().right - window.innerWidth)
+      assert.ok(right <= 0, `${value}: the filter runs ${right} past the edge`)
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && window.innerWidth === window.__wide), `${value}: no sideways scrolling`)
+    }
+    await filter.selectOption('health')
+    assert.equal(await p.locator('.month-dots').count(), 1, 'only the 20th has anything left')
+    await p.screenshot({ path: `${OUT}/209-phone-filter.png` })
+  } finally {
+    await own.close()
+  }
+})
+
+await step('Search (Step 209): a transaction opens in its own month with its details showing, on a phone and a computer', async () => {
+  for (const phone of [true, false]) {
+    const { own, p, last } = await quickOnes(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 820 } })
+    try {
+      await p.goto(URL)
+      if (phone) {
+        await p.getByRole('button', { name: 'Search', exact: true }).first().click()
+        await p.getByRole('searchbox').first().fill('bicycle')
+        await p.getByTestId('search-hit').filter({ hasText: 'Bicycle pump' }).click()
+      } else {
+        await p.locator('.sidenav').getByRole('button', { name: 'Search or jump to' }).click()
+        await p.getByRole('combobox', { name: 'Search or jump to' }).fill('bicycle')
+        await p.getByRole('option', { name: /Bicycle pump/ }).click()
+      }
+      const form = p.getByRole('dialog', { name: /transaction/i })
+      await form.waitFor()
+      assert.ok((await form.locator('input').evaluateAll((els) => els.map((e) => e.value))).includes('Bicycle pump'))
+      await p.screenshot({ path: `${OUT}/209-found-form-${phone ? 'phone' : 'desk'}.png` })
+      await p.keyboard.press('Escape')
+      await form.waitFor({ state: 'detached' })
+      const row = p.locator('[data-found]')
+      assert.match(await row.textContent(), /Bicycle pump/)
+      const box = await row.boundingBox()
+      assert.ok(box.y > 0 && box.y + box.height < (await p.evaluate(() => window.innerHeight)) - 60, `the row is in sight, at ${box.y}`)
+      assert.ok((await p.locator('.tx-month-nav, .desk-month').first().evaluate((e) => (e.tagName === 'SELECT' ? e.selectedOptions[0].textContent : e.textContent))).includes(last.toLocaleDateString('en-US', { month: 'short' })))
+      await p.screenshot({ path: `${OUT}/209-found-${phone ? 'phone' : 'desk'}.png` })
+      // Leaving and coming back opens the page as usual.
+      if (phone) await phoneGo(p, 'Bills'), await phoneGo(p, 'Transactions')
+      else await nav('Budget', p), await nav('Transactions', p)
+      await p.getByTestId('tx-page').waitFor()
+      assert.equal(await p.getByRole('dialog').count() + (await p.locator('[data-found]').count()), 0)
+    } finally {
+      await own.close()
+    }
+  }
+})
+
+await step('Look (Step 209): dark on a schedule or with the device, and remembered', async () => {
+  const { own, p } = await quickOnes({ viewport: { width: 1280, height: 820 }, colorScheme: 'light' })
+  const look = () => p.evaluate(() => document.documentElement.dataset.look)
+  const day = new Date()
+  const at = (h, m = 0) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m)
+  try {
+    await p.clock.install({ time: at(19, 58) })
+    await p.goto(URL)
+    await openSettings('You', p)
+    const card = p.getByTestId('look-card')
+    assert.equal(await p.getByTestId('look-times').count(), 0)
+    await card.getByText('On a schedule').click()
+    assert.equal(await card.getByLabel('Dark from').inputValue(), '20:00')
+    assert.equal(await look(), 'wealth')
+    await p.clock.runFor('03:00')
+    assert.equal(await look(), 'navy', 'goes dark at 8 PM while the app is open')
+    await card.screenshot({ path: `${OUT}/209-look.png` })
+    await p.setViewportSize({ width: 390, height: 844 })
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'the choices fit a phone')
+    assert.ok(await card.locator('.look-pill').evaluateAll((els) => els.every((e) => e.getBoundingClientRect().right <= window.innerWidth)))
+    await card.screenshot({ path: `${OUT}/209-look-phone.png` })
+    await p.setViewportSize({ width: 1280, height: 820 })
+    await card.getByLabel('Dark from').fill('21:30')
+    assert.equal(await look(), 'wealth')
+    await p.clock.runFor(1000)
+    await p.reload()
+    await openSettings('You', p)
+    assert.equal(await card.getByLabel('Dark from').inputValue(), '21:30')
+    await card.getByText('Match my device').click()
+    assert.equal(await look(), 'wealth')
+    await p.emulateMedia({ colorScheme: 'dark' })
+    await p.waitForFunction(() => document.documentElement.dataset.look === 'navy')
+  } finally {
+    await own.close()
+  }
 })
 
 await step('No errors in the browser console', async () => {

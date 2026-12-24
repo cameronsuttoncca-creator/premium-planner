@@ -696,3 +696,45 @@
 .remind-list .switch {
   flex: none;
 }
+
+/* Step 209: the hours the look is dark, under Settings → You → Look. */
+.look-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+
+.look-times label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.look-times input {
+  width: auto;
+}
+
+/* The transaction picked in Search. */
+.txl-row.is-found,
+.tx-item.is-found {
+  background: var(--accent-soft);
+}
+
+.tx-item.is-found {
+  box-shadow: inset 3px 0 0 var(--gold, var(--accent));
+}
+.look-pills + .look-times {
+  margin-top: 12px;
+}
+/* Four looks: two by two on a phone. */
+@media (max-width: 760px) {
+  [data-testid='look-card'] .look-pills {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  [data-testid='look-card'] .look-pill {
+    padding-inline: 8px;
+    text-align: center;
+  }
+}
