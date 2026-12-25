@@ -92,6 +92,13 @@ export class PopupSafety extends PageSafety {
   }
 }
 
+/** Step 230: a small extra on a page. If it hits a problem it's left out, and the rest of the page stays. */
+export class ExtraSafety extends PageSafety {
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
 /** Step 216: the last net, around the whole app, so a problem in the menus never leaves an empty screen. */
 export class AppSafety extends PageSafety {
   render() {

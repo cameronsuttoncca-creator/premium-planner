@@ -2,6 +2,7 @@
 // (Wealth, Planner, Life) with only what matters today in each, and the next 7 days. Everything
 // else (habits, projects, savings goals) is one click away in the sidebar. The Life room ends with a small
 // line each for the book you're reading and your latest health entry (Step 213).
+// The Planner room ends with today's study and workout from the Air Force plan (Step 230).
 
 import { formatLongDate, fromDateKey, greetingFor, todayKey } from '../lib/dates'
 import { formatTime } from '../lib/time'
@@ -72,7 +73,7 @@ function Spark({ points }) {
 
 const KIND_WORD = { task: 'Task', bill: 'Bill', payday: 'Payday', date: 'Date', trip: 'Trip' }
 
-export function HomeRooms({ f, dp, tp, reading, healthy, budget, paychecks, tasks, bills, dates, travel, name, now, onNavigate, onToggle, onEdit, onAdd, onOpenDay, onGoToSettings, alerts = [] }) {
+export function HomeRooms({ f, dp, tp, reading, healthy, budget, paychecks, tasks, bills, dates, travel, name, now, onNavigate, onToggle, onEdit, onAdd, onOpenDay, onGoToSettings, alerts = [], airforce = null }) {
   const today = todayKey(now)
   const t = f.tasks
   const w = wealthRoom({ budget, bills, paychecks }, today, { billCount: 1 })
@@ -215,6 +216,7 @@ export function HomeRooms({ f, dp, tp, reading, healthy, budget, paychecks, task
               {t.left - t.next.length} more today
             </button>
           )}
+          {airforce?.({})}
         </Room>
 
         <Room name="Life" id="life" open="dates" onNavigate={onNavigate}>

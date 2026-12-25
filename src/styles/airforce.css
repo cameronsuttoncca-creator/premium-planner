@@ -867,3 +867,34 @@
 .af-videos .af-pick {
   width: 100%;
 }
+
+/* ---------- Today's study and workout on Home (Step 230) ---------- */
+.af-home-head {
+  margin: 8px 0 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: max(13px, var(--min-text));
+  cursor: pointer;
+}
+.af-home-head:hover {
+  text-decoration: underline;
+}
+.af-home .hr-row .af-tick {
+  width: 16px;
+  height: 16px;
+  border-width: 1.5px;
+}
+.af-home .phone-task .af-tick {
+  width: 24px;
+  height: 24px;
+}
+/* On a phone it carries on the list of tasks above it. */
+.phone-rows + .phone-rows.af-home {
+  border-top: 1px solid var(--border);
+}
+.af-home .phone-row-sub {
+  white-space: normal;
+}

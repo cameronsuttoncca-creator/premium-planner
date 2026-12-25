@@ -1,6 +1,7 @@
 // Step 206: the phone's Home (design A): what's left to spend, today's tasks and what's coming up, then
 // (Step 213) a small line each for reading and health. The greeting is in the header (TabBar.jsx); everything else is one tap away.
 
+import { useState } from 'react'
 import { daysBetween } from '../lib/dates'
 import { formatTime } from '../lib/time'
 import { subtaskProgress } from '../lib/tasks'
@@ -37,8 +38,10 @@ export function LeftCard({ band, onOpen }) {
   )
 }
 
-export function PhoneHome({ tasks: t, dp, tp, reading, healthy, budget, bills, paychecks, balancesDue, reviewReady, name, today, onNavigate, onToggle, onEdit, onGoToSettings, alerts = [], alertActions }) {
+export function PhoneHome({ tasks: t, dp, tp, reading, healthy, budget, bills, paychecks, balancesDue, reviewReady, name, today, onNavigate, onToggle, onEdit, onGoToSettings, alerts = [], alertActions, airforce = null }) {
   const categories = useCategories()
+  const [training, setTraining] = useState(0) // study and workouts still to do today (Step 230)
+  const left = t.left + training
   const coming = phoneHomeRows({ bills, paychecks, dp, tp, balancesDue, reviewReady }, today)
   const line = (task) => {
     const steps = subtaskProgress(task)
@@ -58,9 +61,9 @@ export function PhoneHome({ tasks: t, dp, tp, reading, healthy, budget, bills, p
       <LeftCard band={overviewBand(budget, today)} onOpen={() => onNavigate('budget')} />
       <ChargeAlerts alerts={alerts} actions={alertActions} onSeeAll={() => onNavigate('transactions')} />
 
-      <PhoneCard title={t.left ? `Today · ${t.left} left` : 'Today'} link="See all" linkLabel="All tasks" onLink={() => onNavigate('today')} testId="phone-home-today">
+      <PhoneCard title={left ? `Today · ${left} left` : 'Today'} link="See all" linkLabel="All tasks" onLink={() => onNavigate('today')} testId="phone-home-today">
         {t.next.length === 0 ? (
-          <p className="phone-empty">{t.total ? 'Every task for today is done. Nice work.' : 'No tasks due today.'}</p>
+          training === 0 && <p className="phone-empty">{t.total ? 'Every task for today is done. Nice work.' : 'No tasks due today.'}</p>
         ) : (
           <ul className="phone-rows">
             {t.next.map(({ task, late }) => (
@@ -68,6 +71,7 @@ export function PhoneHome({ tasks: t, dp, tp, reading, healthy, budget, bills, p
             ))}
           </ul>
         )}
+        {airforce?.({ phone: true, onLeft: setTraining })}
       </PhoneCard>
 
       <PhoneCard title="Coming up" link="Calendar" onLink={() => onNavigate('planner')} testId="phone-home-coming">

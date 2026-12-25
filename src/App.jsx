@@ -38,7 +38,7 @@ import { accountChoices } from './lib/transactions'
 import { balancesAge, needsCheckIn } from './lib/accountsApp'
 import { appMoneyView } from './lib/moneyPlans'
 import { DriveBackupRows, MoneySourceGroup } from './components/MoneySource'
-import { PageSafety, PopupSafety } from './components/PageSafety'
+import { ExtraSafety, PageSafety, PopupSafety } from './components/PageSafety'
 import { downloadFile } from './lib/download'
 import { toBackupText } from './lib/storage'
 import { useDriveBackup } from './hooks/useDriveBackup'
@@ -86,6 +86,7 @@ const WhichCardView = lazyPage(() => import('./components/WhichCard'), 'WhichCar
 const ImportantDatesView = lazyPage(() => import('./components/ImportantDates'), 'ImportantDatesView')
 const NotesView = lazyPage(() => import('./components/Notes'), 'NotesView')
 const AirForceView = lazyPage(() => import('./components/AirForce'), 'AirForceView')
+const AirForceToday = lazyPage(() => import('./components/airforce/HomeToday'), 'AirForceToday')
 const HealthView = lazyPage(() => import('./components/Health'), 'HealthView')
 const WorkoutSettingsCard = lazyPage(() => import('./components/Health'), 'WorkoutSettingsCard')
 const BucketListView = lazyPage(() => import('./components/Travel'), 'BucketListView')
@@ -602,6 +603,17 @@ export default function App() {
               onEdit={itemProps.onEdit}
               onAdd={onAdd}
               onGoToSettings={() => setView('settings')}
+              airforce={
+                data.airforce?.start
+                  ? (extra) => (
+                      <ExtraSafety>
+                        <Suspense fallback={null}>
+                          <AirForceToday data={data.airforce} today={today} onChange={planner.updateAirforce} onToast={setToast} onOpenPage={() => selectView('airforce')} {...extra} />
+                        </Suspense>
+                      </ExtraSafety>
+                    )
+                  : null
+              }
             />
           )}
           {shownView === 'dashboard' && (
