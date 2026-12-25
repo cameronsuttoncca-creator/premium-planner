@@ -10215,6 +10215,74 @@ await step('Air Force on a phone (Step 225): the month, a day, the week, finishi
   }
 })
 
+await step('Air Force on Home (Step 230): today’s study and workout with the tasks, on a computer and a phone; tick, open, undo, a break, and nothing before it’s set up', async () => {
+  const tasks = [{ id: 't1', title: 'Water the plants', status: 'todo', dueDate: '2027-02-01', priority: 'medium' }]
+  const cruise = { id: 'b', name: 'Cruise', start: '2027-01-30', end: '2027-02-05', minutes: 0, workout: false }
+  for (const phone of [false, true]) {
+    const options = { data: { tasks }, ...(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : { deviceScaleFactor: 2 }) }
+    const home = async (p) => {
+      await (phone ? p.locator('.tab-bar').getByText('Home', { exact: true }) : p.locator('.sidenav .nav-item', { hasText: 'Home' }).first()).click()
+      await p.getByTestId(phone ? 'phone-home-today' : 'home-room-planner').waitFor()
+    }
+    const { own, p, dialog, press, saved, toast, fits } = await airforce({ ...begun, workoutDays: '1' }, options)
+    try {
+      await home(p)
+      const part = p.getByTestId('home-airforce')
+      const rows = part.getByTestId('home-airforce-row')
+      const names = () => rows.locator(phone ? '.phone-row-title' : '.hr-row-label').allTextContents()
+      const heading = p.getByTestId('phone-home-today').locator('h2')
+      await rows.first().waitFor()
+      assert.deepEqual(await names(), ['Ch 4: read', 'Workout: run + strength'])
+      if (phone) assert.equal(await heading.textContent(), 'Today · 3 left')
+      await fits()
+      await p.screenshot({ path: `${OUT}/230-home-airforce-${phone ? 'phone' : 'desk'}.png` })
+      // Ticked off, taken back, and ticked off again.
+      await rows.first().locator('.af-tick').click()
+      await toast(/^Done for now\. Next: Chapter 4/)
+      assert.deepEqual(await names(), ['Workout: run + strength'])
+      await p.getByTestId('app-toast').getByRole('button', { name: 'Undo' }).click()
+      assert.deepEqual(await names(), ['Ch 4: read', 'Workout: run + strength'])
+      // The name opens the assignment, with its checklist.
+      await rows.first().getByRole('button', { name: /Ch 4: read/ }).click()
+      await p.getByTestId('af-checklist').getByRole('checkbox').first().click()
+      await fits()
+      await p.screenshot({ path: `${OUT}/230-home-airforce-open-${phone ? 'phone' : 'desk'}.png` })
+      await press('Done for today')
+      await toast(/^Done for now/)
+      assert.deepEqual((await saved()).items.ch04.steps, { read1: '2027-02-01', read2: '2027-02-01' })
+      // A workout asks how it went.
+      await rows.first().locator('.af-tick').click()
+      await dialog().getByText('How did it feel?').waitFor()
+      await press('Save')
+      await part.getByText(/Done for today\. Next: Ch 4: notes.*, tomorrow/).waitFor()
+      if (phone) assert.equal(await heading.textContent(), 'Today · 1 left')
+      if (phone) assert.ok(await part.locator('.phone-row-sub').evaluate((el) => el.scrollWidth <= el.clientWidth), 'the whole line shows')
+      assert.equal((await saved()).workouts['2027-02-01'].felt, 'good')
+      await part.getByRole('button', { name: /^Air Force/ }).click()
+      await p.getByTestId('af-calendar').waitFor()
+    } finally {
+      await own.close()
+    }
+    const away = await airforce({ ...begun, breaks: [cruise] }, options)
+    try {
+      await home(away.p)
+      await away.p.getByTestId('home-airforce').getByText(/^Cruise: enjoy the break\. Study starts again Sat, Feb 6/).waitFor()
+      await away.fits()
+      await away.p.screenshot({ path: `${OUT}/230-home-airforce-break-${phone ? 'phone' : 'desk'}.png` })
+    } finally {
+      await away.own.close()
+    }
+    const none = await airforce(null, options)
+    try {
+      await home(none.p)
+      await none.p.waitForTimeout(300)
+      assert.equal(await none.p.getByTestId('home-airforce').count(), 0)
+    } finally {
+      await none.own.close()
+    }
+  }
+})
+
 await step('Closing right after a change (Step 219): the last thing you added is there at the next start, every time', async () => {
   const own = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block' })
   const p = await own.newPage()
