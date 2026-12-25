@@ -1,7 +1,7 @@
 {
   "name": "premium-planner",
   "private": true,
-  "version": "0.220.1",
+  "version": "0.220.2",
   "type": "module",
   "scripts": {
     "dev": "vite",

@@ -9803,6 +9803,8 @@ const airforce = async (af, { data = {}, drive = false, ...options } = {}) => {
   }
 }
 const ready = { start: '2027-02-01', group: 'm0', base: { pushups: 10, situps: 10 } }
+// Chapters 1 to 3, which are only read, already done: Chapter 4 is next.
+const begun = { ...ready, items: { ch01: { done: '2027-01-20' }, ch02: { done: '2027-01-20' }, ch03: { done: '2027-01-20' } } }
 
 await step('Air Force (Step 225): setting it up moves an old project’s study section over, and the month opens first', async () => {
   const study = { on: true, target: 70, subjects: {}, scores: [{ id: 's1', what: 'afqt', value: 63, date: '2027-01-20' }], log: [{ id: 'l1', subject: 'wk', minutes: 75, date: '2027-01-30' }], files: [{ id: 'f1', fileId: 'pdf-1', name: 'Chapter 4 Word Knowledge.pdf', size: 9, subject: 'wk' }], folderId: 'notes-folder-1' }
@@ -9825,9 +9827,13 @@ await step('Air Force (Step 225): setting it up moves an old project’s study s
     assert.equal(await calendar.getByRole('button', { name: 'Month', exact: true }).getAttribute('aria-pressed'), 'true')
     assert.equal(await calendar.getByRole('button', { name: 'Combined' }).getAttribute('aria-pressed'), 'true')
     for (const d of [18, 19, 20, 21]) assert.match(await cell(d).textContent(), new RegExp(`^${d}Cruise$`), 'a full break')
-    assert.match(await cell(1).textContent(), /^1RestCh 1: read, notes$/)
+    assert.match(await cell(1).textContent(), /^1RestCh 1: readCh 2: read$/)
     assert.match(await cell(4).textContent(), /Ch \d+: .*Wk 1: run \+ strength/)
     assert.match(await cell(8).textContent(), /^8Rest/)
+    // The chapters about the test itself are only read.
+    await cell(1).locator('.af-entry').first().click()
+    assert.match(await p.getByTestId('af-checklist').textContent(), /^Checklist 0 of 1 done.*Read the chapterPages 7–17\.$/)
+    await p.keyboard.press('Escape')
     await p.screenshot({ path: `${OUT}/225-airforce-month.png`, fullPage: true })
     // What the project held is here now, and the project is an ordinary one again.
     const af = await saved()
@@ -9845,26 +9851,26 @@ await step('Air Force (Step 225): setting it up moves an old project’s study s
 })
 
 await step('Air Force study (Step 225): finish, undo, do early, delay by one day or several, skip and put back; the rest of the plan follows', async () => {
-  const { own, p, cell, entries, dialog, press, tab, saved, toast, whole } = await airforce(ready)
+  const { own, p, cell, entries, dialog, press, tab, saved, toast, whole } = await airforce(begun)
   try {
     const today = p.getByTestId('af-today')
     const [first] = await entries(1)
-    assert.equal(first, 'Ch 1: read, notes')
+    assert.equal(first, 'Ch 4: read')
     // Do today's part: a check on the calendar, and the rest of the chapter carries on.
     await today.locator('.af-tick').first().click()
-    await toast(/^Done for now. Next: Chapter 1: .* \(videos\)/)
+    await toast(/^Done for now. Next: Chapter 4: .* \(notes, problems\)/)
     assert.equal((await entries(1))[0], `✓ ${first}`)
-    assert.deepEqual((await saved()).items, { ch01: { steps: { read1: '2027-02-01', notes: '2027-02-01' } } })
+    assert.deepEqual((await saved()).items, { ...begun.items, ch04: { steps: { read1: '2027-02-01', read2: '2027-02-01' } } })
     // Undo it from the calendar.
     await cell(1).locator('.af-entry').first().click()
     await press('Not done after all')
     await toast(/is back in the plan/)
     assert.deepEqual(await entries(1), [first])
-    assert.deepEqual((await saved()).items, {})
+    assert.deepEqual((await saved()).items, begun.items)
     // One day later: it moves, everything after it waits, nothing doubles.
     await today.getByRole('button', { name: /^Not today/ }).first().click()
     await toast(/Moved to Tue, Feb 2/)
-    assert.match((await entries(2))[0], /^↷ Ch 1: read, notes/)
+    assert.match((await entries(2))[0], /^↷ Ch 4: read/)
     assert.deepEqual(await entries(1), [])
     await whole()
     await p.getByTestId('app-toast').getByRole('button', { name: 'Undo' }).click()
@@ -9874,7 +9880,7 @@ await step('Air Force study (Step 225): finish, undo, do early, delay by one day
     await dialog().getByRole('button', { name: '1 week' }).click()
     await toast(/Study from Mon, Feb 1 moved/)
     await whole()
-    assert.match((await entries(8))[0], /^↷ Ch 1: read, notes/)
+    assert.match((await entries(8))[0], /^↷ Ch 4: read/)
     assert.deepEqual([...(await entries(1)), ...(await entries(2))], [], 'nothing jumps ahead')
     await p.getByTestId('app-toast').getByRole('button', { name: 'Undo' }).click()
     // A test done early, with a score for every part; then a date of your own for a chapter.
@@ -9946,7 +9952,7 @@ await step('Air Force workouts (Step 225): do one with the timer, move one, a da
     assert.match(await cell(2).textContent(), /Overtime/)
     assert.ok((await entries(2)).length <= 1)
     // The next chapter in line gets started, and carries on the day after.
-    assert.deepEqual([await entries(2), (await entries(3))[0].startsWith('Ch 3: read')], [['Ch 3: start reading'], true])
+    assert.deepEqual([await entries(2), (await entries(3))[0].startsWith('Ch 4: read')], [['Ch 4: start reading'], true])
     await press('Workouts')
     // The timer runs the workout step by step.
     await cell(1).locator('.af-entry').click()
@@ -10026,17 +10032,17 @@ await step('Air Force workouts (Step 225): do one with the timer, move one, a da
 
 await step('Air Force chapters (Steps 226 and 227): four steps a chapter, in order; stop partway, notes and Grammar Hero from their step; older work comes along', async () => {
   const pace = { 0: 90, 1: 90, 2: 90, 3: 90, 4: 150, 5: 150, 6: 150 }
-  const files = [{ id: 'f1', fileId: 'pdf-1', name: 'Ch 01 - The ASVAB.pdf', size: 9, subject: null }, { id: 'f2', fileId: 'pdf-2', name: 'Ch 10 - Science.pdf', size: 9, subject: 'gs' }]
-  const old = { ...ready, files, minutes: pace, items: { 'c17-01': { done: '2027-01-30' }, 'c17-02': { done: '2027-01-30' }, 'c17-03': { done: '2027-01-31' }, 'c06-13_14_15': { done: '2027-01-31', right: 30, total: 40 }, 'r17-1': { done: '2027-01-31' } } }
+  const files = [{ id: 'f1', fileId: 'pdf-1', name: 'Ch 04 - Word Knowledge.pdf', size: 9, subject: 'wk' }, { id: 'f2', fileId: 'pdf-2', name: 'Ch 14 - Shop.pdf', size: 9, subject: 'as' }]
+  const old = { ...ready, files, minutes: pace, items: { ...begun.items, 'c17-01': { done: '2027-01-30' }, 'c17-02': { done: '2027-01-30' }, 'c17-03': { done: '2027-01-31' }, 'c06-13_14_15': { done: '2027-01-31', right: 30, total: 40 }, 'r17-1': { done: '2027-01-31' } } }
   const { own, p, cell, entries, dialog, press, tab, saved, toast, whole, fits } = await airforce(old, { data: { version: 46 } })
   try {
-    assert.deepEqual(await entries(1), ['Ch 1: read, notes'])
+    assert.deepEqual(await entries(1), ['Ch 4: read'])
     // An overtime day has room for the start of the reading.
     await press('Change today')
     await dialog().getByRole('button', { name: 'Overtime' }).click()
     await p.keyboard.press('Escape')
-    assert.deepEqual(await entries(1), ['Ch 1: start reading'])
-    assert.match((await entries(2))[0], /^Ch 1: read, notes/)
+    assert.deepEqual(await entries(1), ['Ch 4: start reading'])
+    assert.match((await entries(2))[0], /^Ch 4: read, notes/)
     await whole()
     await press('Change today')
     await dialog().getByRole('button', { name: 'Normal' }).click()
@@ -10044,10 +10050,10 @@ await step('Air Force chapters (Steps 226 and 227): four steps a chapter, in ord
     await cell(1).locator('.af-entry').first().click()
     const list = p.getByTestId('af-checklist')
     const steps = list.getByRole('checkbox')
-    assert.match(await list.textContent(), /0 of 3 done.*Read the chapterThis dayPages 7–17.*Read your study notesThis day.*Watch Grammar HeroAbout 20 minutes/)
+    assert.match(await list.textContent(), /0 of 5 done.*Read the chapterThis dayPages 41–49.*Read your study notesYour notes.*Do the practice problemsQuestions 1–40, starting on page 58.*Watch Grammar HeroAbout 30 minutes/)
     // Your own notes for this chapter, and no other's, open from their step.
     assert.deepEqual(await list.getByTestId('study-file').getByRole('link').evaluateAll((l) => l.map((a) => a.href)), ['https://drive.google.com/file/d/pdf-1/view'])
-    assert.equal(await list.getByRole('link', { name: 'AFQT score' }).getAttribute('href'), 'https://www.youtube.com/@GrammarHero/search?query=AFQT%20score')
+    assert.equal(await list.getByRole('link', { name: 'Context clues' }).getAttribute('href'), 'https://www.youtube.com/@GrammarHero/search?query=Context%20clues')
     await press('Save a video you like')
     await list.getByLabel('Video address').fill('a video')
     await press('Save video')
@@ -10056,32 +10062,34 @@ await step('Air Force chapters (Steps 226 and 227): four steps a chapter, in ord
     await press('Save video')
     assert.equal(await list.getByRole('link', { name: 'Your saved video' }).getAttribute('href'), 'https://youtu.be/test')
     await steps.nth(0).click()
-    await list.getByText('1 of 3 done').waitFor()
+    await list.getByText('1 of 5 done').waitFor()
     await p.screenshot({ path: `${OUT}/227-airforce-chapter.png` })
     // What the older plans had done counts: questions as a step, and the time and score are kept.
     const af = await saved()
-    assert.deepEqual(af.items, { ch01: { steps: { read1: '2027-02-01' }, video: 'https://youtu.be/test' }, ch06: { steps: { do1: '2027-01-31', do2: '2027-01-31' } }, ch17: { steps: { read1: '2027-01-31' } } })
+    assert.deepEqual(af.items, { ...begun.items, ch04: { steps: { read1: '2027-02-01' }, video: 'https://youtu.be/test' }, ch06: { steps: { do1: '2027-01-31', do2: '2027-01-31' } }, ch17: { steps: { read1: '2027-01-31' } } })
     assert.deepEqual([af.scores.map((s) => s.value), af.log.map((l) => l.minutes), af.minutes[0], af.minutes[4]], [[75], [25], 120, 240])
     // Move the rest to tomorrow: today keeps what was done.
     await dialog().getByRole('button', { name: '1 day later' }).click()
     await toast(/Moved to Tue, Feb 2/)
-    assert.deepEqual(await entries(1), ['✓ Ch 1: read'])
-    assert.match((await entries(2))[0], /^↷ Ch 1: notes, videos/)
+    assert.deepEqual(await entries(1), ['✓ Ch 4: read'])
+    assert.match((await entries(2))[0], /^↷ Ch 4: read, notes/)
     await whole()
-    // Still ticked when it's opened again; the last tick finishes it.
+    // Still ticked when it's opened again; the last tick asks for the score and finishes it.
     await cell(2).locator('.af-entry').first().click()
-    for (const n of [1, 2]) await steps.nth(n).click()
-    await toast(/^Done: Chapter 1/)
+    for (const n of [1, 2, 3, 4]) await steps.nth(n).click()
+    await dialog().getByLabel('Right answers, out of 40').fill('36')
+    await press('Save and finish')
+    await toast(/^Done: Chapter 4/)
     await list.waitFor({ state: 'detached' })
-    assert.equal((await saved()).items.ch01.done, '2027-02-01')
-    // The last tick of a chapter with problems asks for its score, and it stays open if you close that.
+    assert.equal((await saved()).items.ch04.done, '2027-02-01')
+    // Closing the score box leaves the chapter open.
     await tab('Study')
-    await p.getByTestId('af-chapters').getByRole('button', { name: /^Chapter 4/ }).click()
+    await p.getByTestId('af-chapters').getByRole('button', { name: /^Chapter 5/ }).click()
     const count = await steps.count()
     for (let n = 0; n < count; n += 1) await steps.nth(n).click()
-    await dialog().getByLabel('Right answers, out of 40').waitFor()
+    await dialog().getByLabel('Right answers, out of 45').waitFor()
     await press('Cancel')
-    assert.equal((await saved()).items.ch04.done, undefined)
+    assert.equal((await saved()).items.ch05.done, undefined)
     await fits()
   } finally {
     await own.close()
@@ -10165,7 +10173,7 @@ await step('Air Force copy (Step 225): both plans go to one Google Sheet, made o
 })
 
 await step('Air Force on a phone (Step 225): the month, a day, the week, finishing and moving, and nothing too wide', async () => {
-  const { own, p, dialog, press, tab, saved, toast, fits } = await airforce({ ...ready, breaks: [{ id: 'b', name: 'Cruise', start: '2027-02-18', end: '2027-02-21', minutes: 0, workout: false }] }, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  const { own, p, dialog, press, tab, saved, toast, fits } = await airforce({ ...begun, breaks: [{ id: 'b', name: 'Cruise', start: '2027-02-18', end: '2027-02-21', minutes: 0, workout: false }] }, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   try {
     const day = (n) => p.locator(`.af-cell button[data-date="2027-02-${String(n).padStart(2, '0')}"]`)
     await day(4).click()
@@ -10188,9 +10196,9 @@ await step('Air Force on a phone (Step 225): the month, a day, the week, finishi
     await fits()
     await p.screenshot({ path: `${OUT}/227-airforce-chapter-phone.png` })
     await dialog().getByRole('button', { name: 'Close', exact: true }).first().click()
-    await p.getByTestId('af-today').getByRole('button', { name: /^Mark done: Chapter 1/ }).click()
+    await p.getByTestId('af-today').getByRole('button', { name: /^Mark done: Chapter 4/ }).click()
     await toast(/^Done/)
-    assert.equal(Object.keys((await saved()).items).length, 1)
+    assert.equal(Object.keys((await saved()).items).length, 4)
     for (const t of ['Overview', 'Study', 'Fitness', 'Flashcards']) {
       await p.locator('.af-tabs button', { hasText: t }).click()
       await fits()

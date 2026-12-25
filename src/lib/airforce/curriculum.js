@@ -2,24 +2,25 @@
 // ASVAB For Dummies 2026/2027: page numbers and topics in our own words, never the book’s text.
 // pages = what to read; the practice problems start on the next page. sections = the topics in it.
 // problems = the chapter's question sets with our time estimate. videos = topics to look up on Grammar Hero's channel.
+// Chapters 1 to 3 are about the test itself, so they're only read: no problems, no videos.
 // note = a mistake in the book, checked against it.
 
 export const CHAPTERS = [
   { n: 1, title: "Putting the ASVAB under a Microscope", subject: null, pages: [7, 17],
-    videos: ["ASVAB explained", "AFQT score"],
+    videos: [],
     sections: [
       { id: "c01-01", title: "The test and its timings", pages: [7, 10] },
       { id: "c01-02", title: "Scores, minimums and retests", pages: [10, 17], note: "Page 14 lists the Space Force minimum twice with different numbers. For the Air Force it doesn’t matter." },
     ],
     problems: [] },
   { n: 2, title: "Knowing What It Takes to Get Your Dream Job", subject: null, pages: [19, 23],
-    videos: ["ASVAB scores and jobs"],
+    videos: [],
     sections: [
       { id: "c02-01", title: "From scores to jobs", pages: [19, 23], note: "The Mechanical and Administrative formulas on page 23 are out of date. airforce.com uses M = AR + VE + AS + MC and A = MK + VE." },
     ],
     problems: [] },
   { n: 3, title: "Strategizing Your Way to a Good Score", subject: null, pages: [25, 38],
-    videos: ["ASVAB study tips", "CAT-ASVAB"],
+    videos: [],
     sections: [
       { id: "c03-01", title: "Formats, question technique and guessing", pages: [25, 30], note: "The book gives different advice on guessing (pp. 29, 54, 77). On the computer test, unfinished questions are scored as if guessed at random, so keep a steady pace and avoid a rushed string of guesses at the end." },
       { id: "c03-02", title: "Habits, online access and targets", pages: [30, 33] },
