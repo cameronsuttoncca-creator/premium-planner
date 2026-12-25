@@ -30,6 +30,7 @@ export const TRASH_KINDS = {
   routine: { label: 'Routine', ...top('routines'), name: (x) => x.name },
   note: { label: 'Note', ...top('notes'), name: (x) => noteTitle(x) },
   date: { label: 'Date', ...top('dates'), name: (x) => x.title },
+  event: { label: 'Event', get: (d) => d.calendar?.events, set: (d, events) => (d.calendar ? { ...d, calendar: { ...d.calendar, events } } : d), name: (x) => x.title },
   moment: { label: 'Life moment', ...top('moments'), name: (x) => x.title },
   bill: { label: 'Bill', ...top('bills'), name: (x) => x.name },
   transaction: {

@@ -42,12 +42,12 @@ function loadGoogleScript() {
  * Open Google's sign-in window (must be started by a click).
  * Resolves to { token, expiresAt, scopes }.
  */
-export async function signIn(extraScopes = []) {
+export async function signIn(extraScopes = [], scopes = SCOPES) {
   await loadGoogleScript()
   return new Promise((resolve, reject) => {
     const client = globalThis.google.accounts.oauth2.initTokenClient({
       client_id: GOOGLE_CLIENT_ID,
-      scope: [...SCOPES, ...extraScopes].join(' '),
+      scope: [...scopes, ...extraScopes].join(' '),
       include_granted_scopes: true,
       callback: (r) => {
         if (r.error || !r.access_token) return reject(new Error('Google sign-in was cancelled or failed.'))

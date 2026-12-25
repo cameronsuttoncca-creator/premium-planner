@@ -3,6 +3,7 @@
 
 import {
   BookIcon,
+  CalendarIcon,
   CheckIcon,
   ChecklistIcon,
   FlagIcon,
@@ -41,6 +42,13 @@ export const NEW_GROUPS = [
         label: "Important date",
         hint: "A birthday, renewal or deadline",
         Icon: StarDateIcon,
+      },
+      {
+        kind: "event",
+        shortcut: "V",
+        label: "Event",
+        hint: "Something on your calendar",
+        Icon: CalendarIcon,
       },
       {
         kind: "habit",
@@ -133,6 +141,7 @@ export const PHONE_GRID = [
   ["bill", "Bill"],
   ["note", "Note"],
   ["date", "Date"],
+  ["event", "Event"],
   ["habit", "Habit"],
   ["project", "Project"],
   ["trip", "Trip"],

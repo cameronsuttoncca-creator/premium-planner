@@ -28,6 +28,7 @@ export function useGoogleAuth() {
   const [waiting, setWaiting] = useState(() => Boolean(cameBack()?.code) || (canRenew(auth) && !fresh(auth, 60_000) && isOnline()))
   const [returned, setReturned] = useState(null) // { after, ok, error } once back from Google's page
   const running = useRef(null)
+  const noCalendar = useRef(false)
   const lastRenewed = useRef(0)
   const lastFailed = useRef(0)
 
@@ -118,13 +119,15 @@ export function useGoogleAuth() {
    */
   const signIn = useCallback(async (extraScopes = [], after = null) => {
     const extra = Array.isArray(extraScopes) ? extraScopes : []
-    const wanted = [...googleApi.SCOPES, ...extra]
+    // With your events kept in the planner, only connecting the calendar again asks for it (Step 232).
+    const base = noCalendar.current && after !== 'calendar' ? googleApi.SCOPES.filter((s) => s !== googleApi.CALENDAR_SCOPE) : googleApi.SCOPES
+    const wanted = [...base, ...extra]
     if (canRenew(authRef.current) && (await renew()) && wanted.every((s) => authRef.current.scopes.includes(s))) return authRef.current
     if (after && (await serviceReady())) {
       await leaveForGoogle(wanted, after)
       return new Promise(() => {}) // the page is closing
     }
-    const next = await googleApi.signIn(extra)
+    const next = await googleApi.signIn(extra, base)
     const { pass } = authRef.current
     store(pass ? { ...next, pass } : next)
     return authRef.current
@@ -141,6 +144,10 @@ export function useGoogleAuth() {
     if (token && !serviceAddress()) await googleApi.signOut(token)
   }, [store])
 
+  const skipCalendar = useCallback((off) => {
+    noCalendar.current = off
+  }, [])
+
   /** Usable access for this permission right now, or null. */
   const getToken = useCallback((scope) => googleApi.usableToken(authRef.current, scope), [])
 
@@ -152,7 +159,7 @@ export function useGoogleAuth() {
 
   // The same object until the sign-in changes, so screens don't redo work on every redraw.
   return useMemo(
-    () => ({ auth, signIn, expire, signOut, getToken, isWaiting, returned, stays: canRenew(auth) }),
-    [auth, signIn, expire, signOut, getToken, isWaiting, returned],
+    () => ({ auth, signIn, expire, signOut, getToken, isWaiting, returned, skipCalendar, stays: canRenew(auth) }),
+    [auth, signIn, expire, signOut, getToken, isWaiting, returned, skipCalendar],
   )
 }

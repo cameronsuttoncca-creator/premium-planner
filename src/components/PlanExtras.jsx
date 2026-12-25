@@ -12,7 +12,22 @@ const amountText = (item) => (item.amount == null ? null : formatMoney(item.amou
 function detail(item) {
   if (item.kind === 'bill') return ['Bill', item.paid ? 'paid' : item.late ? 'late' : null, item.paid ? null : item.autopay ? 'autopay' : 'pay by hand']
   if (item.kind === 'payday') return ['Payday', item.planned ? null : 'came in']
+  if (item.own) return [item.category ?? 'Event']
   return [KIND[item.kind], item.category]
+}
+/** An event of your own opens its form; one read from Google can only be looked at. */
+function EventBox({ item, onOpen, ...props }) {
+  if (!item.own) return <span className="plx-still" {...props} />
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation()
+        onOpen?.('event', item)
+      }}
+      {...props}
+    />
+  )
 }
 const colorOf = (item) => (item.color ? { '--kind': item.color } : undefined)
 const detailText = (item) => detail(item).filter(Boolean).join(' · ')
@@ -46,13 +61,13 @@ export function ExtraChip({ item, onOpen }) {
   if (item.kind === 'event')
     return (
       <li className="plx-extra is-event" style={colorOf(item)} data-testid="plan-extra" data-kind="event">
-        <span className="plx-still" title={[item.time, item.title, item.category].filter(Boolean).join(' · ')}>
-          <span className="visually-hidden">Google event: </span>
+        <EventBox item={item} onOpen={onOpen} title={[item.time, item.title, item.category].filter(Boolean).join(' · ')}>
+          <span className="visually-hidden">{item.own ? 'Event' : 'Google event'}: </span>
           <span className="plx-extra-name">
             {item.time && `${item.time} `}
             {item.title}
           </span>
-        </span>
+        </EventBox>
       </li>
     )
   return (
@@ -81,14 +96,14 @@ export function ExtraRow({ item, day, onOpen, right = null }) {
   if (item.kind === 'event')
     return (
       <li className="plx-row is-event" style={colorOf(item)} data-testid="plan-extra" data-kind="event" data-day={day}>
-        <span className="plx-still">
+        <EventBox item={item} onOpen={onOpen}>
           <span className="plx-row-dot" aria-hidden="true" />
           <span className="plx-row-text">
             <span className="plx-row-title">{item.title}</span>
             <span className="plx-row-sub">{detailText(item)}</span>
           </span>
           {item.time && <span className="plx-row-amount">{item.time}</span>}
-        </span>
+        </EventBox>
       </li>
     )
   const amount = item.amount == null ? null : formatMoney(item.amount)

@@ -295,6 +295,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D275 | "No money" leaves out money tasks too (Step 231) | A task counts as money when it is in Finance, is named like a money event, starts with "Pay", or names a budget, credit card, taxes or interest charges (`isMoneyTask`). They still show under Everything. |
 | D276 | Book covers looked up by cover id; your own picture (Step 231, data v49) | Open Library gives out only 100 pictures by ISBN every 5 minutes, so a big library ran out. Each book is now looked up once for its cover id (no limit), by ISBN, then that ISBN's picture, then title and author, then without the subtitle. A miss is tried again after 14 days. A book can have your own picture, shrunk to 360 px and saved with the book. Google Books was tried: without a key it refuses every lookup. |
 | D277 | Passport stamps are back (Step 231; replaces D217's plain list) | Countries, territories and continents are ink stamps, on the computer and the phone. Shape, ink and tilt come from the name. A continent still to go is a faint outline. |
+| D278 | Your own events and categories live in the planner (Step 232, Dec 25, 2026; asked for so Google Calendar needn't stay connected) | A one-time copy out of Google, after showing the list: what's over is left out, look-alikes of bills, paydays and dates are pointed out, and a repeat the planner can't follow exactly is refused, not guessed. Each Google calendar becomes a category with its name and color. Afterwards Google isn't read or asked for (it can be turned back on; copied events never show twice). Events are only shown: they aren't tasks or bills, and aren't on the Agenda or the Money side. |
 | D182 | Subtopics in a learning plan (Dec 17, 2026) | A plan file's topics can name a `parent`, which makes them subtopics (one level, like the Learning center). When a later plan splits a topic into subtopics, importing again moves the earlier questions with the same wording, and an exam whose topics were exactly the parent, into the subtopic. A question or exam you changed yourself is left alone. Why: math practice exams for different chapters must draw only their own questions. |
 **Small decisions Claude made (please review; easy to change):**
 - Tasks with **no due date** appear in **Upcoming → "No due date"**.
@@ -594,6 +595,8 @@ premium-planner/
         ├── sync.test.js    ← tests for sync (6 checks)
         ├── googleApi.js    ← Google sign-in (Drive, Sheets and Calendar read-only permissions) and calling Google
         ├── googleCalendar.js ← reading Google Calendar: your calendars, a month's events, which days they fall on
+        ├── calendarEvents.js ← your own events and categories: the days they fall on, Google's repeat rules, copying from Google (Step 232)
+        ├── moneyNames.js ← telling from its name whether an event or calendar is about money
         ├── googleCalendar.test.js ← tests for it (7 checks)
         ├── googleApi.test.js ← tests for the sign-in (2 checks)
         ├── drive.js        ← reading/writing the sync file in Drive
@@ -998,6 +1001,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 229 | ASVAB Chapters 1 to 3 are only read (D272, v0.220.2) | `curriculum.js`, `plan.js`. 998 unit tests, 290 browser steps |
 | Step 230 | Today's Air Force study and workout on Home (D273, v0.221.0) | New: `airforce/home.js`, `airforce/HomeToday.jsx`, `airforce/useAirforce.jsx` (moved out of `AirForce.jsx`). `HomeRooms.jsx`, `PhoneHome.jsx`, `App.jsx`. 1,000 unit tests, 291 browser steps |
 | Step 231 | One-page Calendar, passport stamps, better book covers, hotel nights, money tasks (D274 to D277, v0.222.0, data v49) | New: `fitDay.js`, `picture.js`, `useFitRows.js`, `styles/travel.css`. The trip card counts the hotel's own nights, not the trip's. 1,007 unit tests, 292 browser steps |
+| Step 232 | Your own calendar events, copied from Google Calendar (D278, v0.223.0, data v50) | New: `calendarEvents.js` (repeats, reading Google's rules, matching, copying), `moneyNames.js`, `CalendarEvents.jsx` (event form, categories, copy window). Also in + New, Search, Trash and sync. Repeats checked against python-dateutil on 1,500 random rules. 1,023 unit tests, 293 browser steps |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---

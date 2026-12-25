@@ -47,7 +47,7 @@ const LIST_KEYS = {
 };
 /** Values taken whole from one side: half of each would be wrong. */
 const WHOLE =
-  /^(yearReviews\.\*\.frozen|learning|recipes\.plan\.\w+\.\w+|paychecks\.leftoverRule|budget\.accounts\.list\[\]\.start|airforce\.(week|sheet|(items|cards)\..+|(days|workouts|checks)\.\*)|(tasks|bills)\[\]\.repeat)$/;
+  /^(yearReviews\.\*\.frozen|learning|recipes\.plan\.\w+\.\w+|paychecks\.leftoverRule|budget\.accounts\.list\[\]\.start|airforce\.(week|sheet|(items|cards)\..+|(days|workouts|checks)\.\*)|(tasks|bills|calendar\.events)\[\]\.repeat)$/;
 /** What was read from the spreadsheet: whole, from the device that read it last. */
 const SHEET =
   /^budget\.(debt|savings|goals|investments|report|overview|income|expenses|annual|insights)$/;

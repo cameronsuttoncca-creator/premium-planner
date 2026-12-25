@@ -1914,7 +1914,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByTestId('habits-headline').waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 49)
+  assert.equal((await stored()).version, 50)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -4744,6 +4744,7 @@ const fakeCal = {
   apiOff: false,
   reads: 0,
   asked: [], // each events read: calendar + first day
+  whole: [], // what copying reads: repeats with their rules (Step 232)
   calendars: [
     { id: 'me@test', summary: 'a.very.long.made.up.address.for.testing@example.com', primary: true, backgroundColor: '#4986e7' },
     { id: 'work', summary: 'Test Work', backgroundColor: '#9a9cff' },
@@ -4776,6 +4777,7 @@ async function useFakeGoogle(ctx) {
       fakeCal.reads++
       if (path === '/calendar/v3/users/me/calendarList') return json(route, { items: fakeCal.calendars })
       const id = decodeURIComponent(path.match(/^\/calendar\/v3\/calendars\/([^/]+)\/events$/)?.[1] ?? '')
+      if (new globalThis.URL(req.url()).searchParams.get('singleEvents') === 'false') return json(route, { items: fakeCal.whole.filter((e) => e.cal === id).map(({ cal, ...e }) => e) })
       fakeCal.asked.push(`${id} ${new globalThis.URL(req.url()).searchParams.get('timeMin')}`)
       return json(route, { items: fakeCal.events.filter((e) => e.cal === id).map(({ cal, ...e }) => e) })
     }
@@ -5190,7 +5192,7 @@ await step('One calendar (Steps 54, 219): Everything has your Google events (rea
     await panel.waitFor({ state: 'detached' })
   }
   await goAll()
-  assert.equal(await page.getByTestId('plan-show').getByRole('button', { name: 'Google' }).count(), 0, 'no Google chip before connecting')
+  assert.equal(await page.getByTestId('plan-show').getByRole('button', { name: 'Events' }).count(), 0, 'no Events chip before connecting')
   await gcal.getByText('Connect Google Calendar').click()
   await panel.getByRole('button', { name: 'Connect Google Calendar' }).click()
   const longName = 'a.very.long.made.up.address.for.testing@example.com'
@@ -5239,8 +5241,8 @@ await step('One calendar (Steps 54, 219): Everything has your Google events (rea
   await settled()
   assert.equal(new Set(fakeCal.asked).size, fakeCal.asked.length, 'no month is read twice')
   assert.ok(fakeCal.asked.length <= 3, 'only the month after next was read (once per calendar)')
-  // The Google chip hides them all; Week and Hours show them too.
-  const chip = page.getByTestId('plan-show').getByRole('button', { name: 'Google' })
+  // The Events chip hides them all; Week and Hours show them too.
+  const chip = page.getByTestId('plan-show').getByRole('button', { name: 'Events' })
   await chip.click()
   assert.equal(await page.locator('.month-cell [data-kind="event"]').count(), 0)
   await chip.click()
@@ -5313,6 +5315,157 @@ await step('One calendar (Steps 54, 219): Everything has your Google events (rea
   await page.setViewportSize({ width: 1280, height: 820 })
 })
 
+
+await step('Your own events (Step 232): copying from Google Calendar, then no longer reading it; add, change and delete events and categories; phone', async () => {
+  const c = await browser.newContext({ viewport: { width: 1280, height: 820 }, reducedMotion: 'reduce', serviceWorkers: 'block' })
+  const p = await c.newPage()
+  p.on('pageerror', (e) => errors.push(`events: ${e.message}`))
+  try {
+    await useFakeGoogle(c)
+    const next = (n) => { const d = new Date(new Date().getFullYear(), new Date().getMonth() + 1, n); return key(d) }
+    const all = (id, cal, summary, day, extra = {}) => ({ id, cal, summary, status: 'confirmed', start: { date: day }, end: { date: key(new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8)) + 1)) }, ...extra })
+    fakeCal.whole = [
+      all('s1', 'cards', 'Test Visa due', '2025-01-07', { recurrence: ['RRULE:FREQ=MONTHLY'] }),
+      all('s2', 'cards', 'Test Phone (Mom)', '2025-06-12', { recurrence: ['RRULE:FREQ=MONTHLY;BYDAY=2TH'] }),
+      all('s3', 'cards', 'Test ended', '2024-01-07', { recurrence: ['RRULE:FREQ=MONTHLY;UNTIL=20250101'] }),
+      all('s4', 'work', 'Test odd one', '2025-01-07', { recurrence: ['RRULE:FREQ=MONTHLY;BYMONTHDAY=1,15'] }),
+      all('s5', 'work', 'Test review', next(9)),
+    ]
+    await p.addInitScript((d) => {
+      if (localStorage.getItem('test:set')) return
+      localStorage.setItem('test:set', '1')
+      localStorage.setItem('premium-planner:data', d)
+      localStorage.setItem('premium-planner:google', JSON.stringify({ token: 'fake-token', expiresAt: Date.now() + 3600e3, scopes: ['https://www.googleapis.com/auth/calendar.readonly'] }))
+    }, JSON.stringify({ version: 49, settings: { name: '', backupAuto: false }, projects: [], tasks: [], bills: [{ id: 'b', name: 'Test Phone', amount: 40, dueDate: plus(3), repeat: { unit: 'month', interval: 1 }, payments: [] }] }))
+    await p.goto(URL)
+    await p.locator('.sidenav .nav-item', { hasText: 'Calendar' }).first().click()
+    const button = p.getByTestId('gcal-button')
+    const panel = p.getByTestId('gcal-panel')
+    await button.getByText('Google calendars').click()
+    await panel.getByRole('button', { name: 'Copy into the planner' }).click()
+    // The list before anything is copied: what's over is left out, a repeat it can't follow says so, and look-alikes are pointed out.
+    const copy = p.getByTestId('gcal-copy')
+    await copy.getByTestId('gcal-copy-event').first().waitFor()
+    const row = (t) => copy.getByTestId('gcal-copy-event').filter({ hasText: t })
+    assert.equal(await copy.getByTestId('gcal-copy-event').count(), 4)
+    assert.match(await row('Test Phone (Mom)').textContent(), /Every month on the second Thursday.*Also in Bills: Test Phone/)
+    assert.match(await row('Test odd one').textContent(), /Can’t be copied/)
+    assert.equal(await row('Test odd one').getByRole('checkbox').isDisabled(), true)
+    await copy.getByRole('button', { name: 'Copy 3 events in 2 categories' }).waitFor()
+    await copy.getByRole('button', { name: 'Leave it out' }).click()
+    await copy.getByRole('button', { name: 'Copy 2 events in 2 categories' }).waitFor()
+    await row('Test Phone (Mom)').getByRole('checkbox').check()
+    await p.screenshot({ path: `${OUT}/232-copy.png` })
+    await copy.getByRole('button', { name: 'Copy 3 events in 2 categories' }).click()
+    await copy.waitFor({ state: 'detached' })
+    await p.getByText('3 events copied').waitFor()
+    // Now they're here, and Google isn't read, not after a reload either.
+    await button.getByText('Events & categories').waitFor()
+    await p.waitForTimeout(400)
+    const reads = fakeCal.reads
+    await p.reload()
+    await p.locator('.sidenav .nav-item', { hasText: 'Calendar' }).first().click()
+    const cell = (k) => p.locator(`.month-cell[data-day="${k}"]`)
+    await p.getByRole('button', { name: 'Next month' }).click()
+    await cell(next(7)).getByText('Test Visa due').waitFor()
+    const thursday = [8, 9, 10, 11, 12, 13, 14].map(next).find((k) => new Date(`${k}T12:00`).getDay() === 4)
+    await cell(thursday).getByText('Test Phone (Mom)').waitFor()
+    assert.equal(fakeCal.reads, reads, 'Google is no longer read')
+    assert.equal(await p.locator('.month-cell').getByText('Test dentist').count(), 0)
+    // No money leaves out the money category; Everything has it back.
+    await p.getByRole('button', { name: 'No money' }).click()
+    assert.equal(await cell(next(7)).getByText('Test Visa due').count(), 0)
+    await cell(next(9)).getByText('Test review').waitFor()
+    await p.getByRole('button', { name: 'Everything' }).click()
+    // Delete one day of a repeat, then take the change further: the rest from a day on.
+    const form = p.getByTestId('event-form')
+    await cell(next(7)).getByText('Test Visa due').click()
+    assert.equal(await form.getByLabel('Repeats').inputValue(), 'month')
+    await form.getByRole('button', { name: 'Delete' }).click()
+    await p.getByTestId('event-delete').getByRole('button', { name: /^Only / }).click()
+    await p.waitForFunction((d) => !document.querySelector(`.month-cell[data-day="${d}"]`).textContent.includes('Test Visa due'), next(7))
+    await p.getByRole('button', { name: 'Next month' }).click()
+    await p.locator('.month-cell:not(.is-outside)').getByText('Test Visa due').waitFor()
+    await p.getByRole('button', { name: 'Previous month' }).click()
+    // Rename one: every repeat changes.
+    await cell(thursday).getByText('Test Phone (Mom)').click()
+    assert.equal(await form.getByLabel('Repeats').inputValue(), 'month-nth')
+    await form.getByLabel('Name', { exact: true }).fill('Test Phone plan')
+    await form.getByRole('button', { name: 'Save' }).click()
+    await form.waitFor({ state: 'detached' })
+    await cell(thursday).getByText('Test Phone plan').waitFor()
+    // A new one from the chosen day, in a new category, with a time.
+    await cell(next(20)).locator('.month-date').click()
+    await p.locator('.day-panel').getByRole('button', { name: 'Add event' }).click()
+    await form.getByRole('button', { name: 'Add event' }).click()
+    await form.getByText('Please give the event a name.').waitFor()
+    await form.getByLabel('Name', { exact: true }).fill('Test haircut')
+    await form.getByLabel('Category').selectOption({ label: 'New category…' })
+    await form.getByLabel('Name of the new category').fill('Test errands')
+    await form.getByLabel('Time (optional)').fill('14:30')
+    await p.screenshot({ path: `${OUT}/232-event-form.png` })
+    await form.getByRole('button', { name: 'Add event' }).click()
+    await form.waitFor({ state: 'detached' })
+    await cell(next(20)).getByText('2:30pm Test haircut').waitFor()
+    assert.ok((await p.evaluate(() => { const el = document.querySelector('.main'); return el.scrollHeight - el.clientHeight })) <= 0, 'still one page')
+    await p.screenshot({ path: `${OUT}/232-month.png` })
+    // Deleting a whole event can be taken back.
+    await cell(next(20)).getByText('Test haircut').click()
+    await form.getByRole('button', { name: 'Delete' }).click()
+    await cell(next(20)).getByText('Test haircut').waitFor({ state: 'detached' })
+    await p.getByRole('button', { name: 'Undo' }).click()
+    await cell(next(20)).getByText('Test haircut').waitFor()
+    // Categories: hide one, rename one, delete one (its events stay).
+    await button.click()
+    assert.deepEqual(await panel.locator('.fc-check').allTextContents(), ['Test Card Bills', 'Test Work', 'Test errands'])
+    await panel.getByLabel('Test errands', { exact: true }).uncheck()
+    await p.screenshot({ path: `${OUT}/232-categories.png` })
+    await panel.getByRole('button', { name: 'Edit Test Work' }).click()
+    await p.getByTestId('event-category-form').getByLabel('Name').fill('Test job')
+    await p.getByTestId('event-category-form').getByRole('button', { name: 'Save' }).click()
+    await panel.getByLabel('Test job', { exact: true }).waitFor()
+    await panel.getByRole('button', { name: 'Edit Test job' }).click()
+    await p.getByTestId('event-category-form').getByRole('button', { name: 'Delete' }).click()
+    await p.getByText('Its 1 event will stay').waitFor()
+    await p.getByRole('button', { name: 'Delete category' }).click()
+    await panel.getByLabel('Test job', { exact: true }).waitFor({ state: 'detached' })
+    await p.keyboard.press('Escape')
+    await panel.waitFor({ state: 'detached' })
+    await cell(next(9)).getByText('Test review').waitFor()
+    assert.equal(await cell(next(20)).getByText('Test haircut').count(), 0, 'its category is hidden')
+    // + New has it too, and turning Google back on doesn't show copied events twice.
+    await p.getByRole('button', { name: 'New', exact: true }).first().click()
+    await p.keyboard.press('v')
+    await form.waitFor()
+    await p.keyboard.press('Escape')
+    await form.waitFor({ state: 'detached' })
+    await button.click()
+    await panel.getByRole('button', { name: 'Read Google Calendar again' }).click()
+    await panel.getByRole('button', { name: 'Copy into the planner' }).click()
+    await copy.getByText('Already copied').first().waitFor()
+    assert.equal(await copy.getByText('Already copied').count(), 3)
+    await copy.getByRole('button', { name: 'Cancel' }).click()
+    await button.click()
+    await panel.getByRole('button', { name: 'Stop reading Google Calendar' }).click()
+    await panel.getByTestId('gcal-off').waitFor()
+    await p.keyboard.press('Escape')
+    // Phone: an event opens the same form.
+    await p.setViewportSize({ width: 390, height: 844 })
+    await p.getByRole('group', { name: 'Planner view' }).getByRole('button', { name: 'Month' }).click()
+    await p.getByRole('button', { name: 'Next month' }).click()
+    await cell(next(9)).locator('.month-date').click()
+    await p.locator('.day-panel').getByText('Test review').click()
+    await form.waitFor()
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'no sideways scroll')
+    await p.screenshot({ path: `${OUT}/232-phone-form.png` })
+    await form.getByRole('button', { name: 'Cancel' }).click()
+    await button.click()
+    await p.screenshot({ path: `${OUT}/232-phone-panel.png` })
+  } finally {
+    fakeCal.whole = []
+    await c.close()
+  }
+})
 
 await step('Other Financials (Step 57): linking the spreadsheet also read the other tabs; on a computer each has its own page (Step 164)', async () => {
   // Step 164: on a computer Other Financials is gone from the menu; each of its tabs is its own page (Step 196: a tab of Net worth).
@@ -8037,10 +8190,10 @@ await step('Phone: Today, Upcoming, Completed, Important Dates and Notes are sho
   await mobile.getByTestId('task').first().waitFor()
 })
 
-await step('Phone (Step 206): the center + slides up Expense, Task and ten more; Task opens a short form in a panel', async () => {
+await step('Phone (Step 206): the center + slides up Expense, Task and eleven more; Task opens a short form in a panel', async () => {
   await mobile.locator('.tab-add').click()
   const menu = mobile.getByTestId('new-menu')
-  assert.deepEqual(await menu.getByRole('menuitem').allTextContents(), ['Expense', 'Task', 'Bill', 'Note', 'Date', 'Habit', 'Project', 'Trip', 'Health log', 'Book', 'Recipe', 'Routine'])
+  assert.deepEqual(await menu.getByRole('menuitem').allTextContents(), ['Expense', 'Task', 'Bill', 'Note', 'Date', 'Event', 'Habit', 'Project', 'Trip', 'Health log', 'Book', 'Recipe', 'Routine'])
   await mobile.waitForTimeout(250)
   await mobile.screenshot({ path: `${OUT}/72a-phone-add.png` })
   await mobile.locator('.new-menu-backdrop').click({ position: { x: 100, y: 60 } })
@@ -8782,7 +8935,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 49)
+  assert.equal((await stored()).version, 50)
 
   await goTo('Recipes')
   assert.equal(await page.getByTestId('recipes-headline').textContent(), '2 recipes · 2 meals planned this week')
@@ -8954,10 +9107,10 @@ await step('+ New menu (Step 83): seven choices; each opens its page with the ad
   const [newBox, menuBox, win] = [await newButton.boundingBox(), await menu.boundingBox(), page.viewportSize()]
   assert.deepEqual(
     await menu.getByRole('menuitem').locator('b').allTextContents(),
-    ['Task', 'Note', 'Important date', 'Habit', 'Routine', 'Project', 'Transaction', 'Bill', 'Trip', 'Health log', 'Book', 'Recipe'],
+    ['Task', 'Note', 'Important date', 'Event', 'Habit', 'Routine', 'Project', 'Transaction', 'Bill', 'Trip', 'Health log', 'Book', 'Recipe'],
   )
   // Each kind shows its one-key shortcut.
-  assert.deepEqual(await menu.getByRole('menuitem').locator('kbd').allTextContents(), ['T', 'N', 'D', 'H', 'U', 'J', 'E', 'B', 'P', 'L', 'K', 'R'])
+  assert.deepEqual(await menu.getByRole('menuitem').locator('kbd').allTextContents(), ['T', 'N', 'D', 'V', 'H', 'U', 'J', 'E', 'B', 'P', 'L', 'K', 'R'])
   // Grouped like the sidebar.
   assert.deepEqual(await menu.locator('.new-menu-heading').allTextContents(), ['Planner', 'Wealth', 'Life'])
   // The first choice has the focus; arrow keys move, Esc closes without adding anything.
@@ -9069,7 +9222,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   await rf.waitFor({ state: 'detached' })
   await page.getByTestId('yr-refl-read').getByText('Test goal: read more').waitFor()
   const saved = await stored()
-  assert.equal(saved.version, 49)
+  assert.equal(saved.version, 50)
   assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
   // Reopening shows what was saved.
   await page.getByTestId('yr-edit-reflection').click()
@@ -9146,7 +9299,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await dlg.getByRole('button', { name: 'Add moment' }).click()
   await dlg.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 49)
+  assert.equal(saved.version, 50)
   const m = saved.moments.find((x) => x.title === 'Test moment: started a new job')
   assert.ok(m)
   assert.equal(m.date, '2024-03-08')
