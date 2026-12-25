@@ -5,8 +5,8 @@
 import { addDays, fromDateKey } from '../dates'
 import { call } from '../googleApi'
 import { SUBJECTS, minutesText, subjectName } from '../study'
-import { LEVEL_NAMES, STUDY_LOOKS, WORKOUT_LOOKS, dayText, doneWhen, goalOf, kindName, lookOf, minutesOf, monthText, pagesText, shortOf, titleOf } from './looks'
-import { LEVELS, PHASES, percentOf, studyMinutes, subjectProgress, weakest } from './plan'
+import { STUDY_LOOKS, WORKOUT_LOOKS, dayText, kindName, lookOf, minutesOf, monthText, pagesText, shortOf, titleOf } from './looks'
+import { LEVELS, percentOf, studyMinutes, subjectProgress, weakest } from './plan'
 import { dayInfo, readyBy } from './schedule'
 import { PASSING, limitsFor, runTime, scoreCheck } from './standards'
 import { ADDED, records } from './workouts'
@@ -58,8 +58,8 @@ export function sheetTabs(af, plan) {
   const settled = study.filter((e) => e.done).length
   const best = records(af)
   const need = limitsFor(af.group)
-  const weak = weakest(af, items)
-  const subjects = subjectProgress(af, items)
+  const weak = weakest(af)
+  const subjects = subjectProgress(af)
 
   const overview = {
     title: 'Overview', widths: [230, 200, 200, 330],
@@ -68,8 +68,8 @@ export function sheetTabs(af, plan) {
       [c(`Copied from Premium Planner on ${dayText(today)}, ${today.slice(0, 4)}. Changes here don’t go back to the app. Save again in the app to update this copy.`, { color: '#5f5a50' })],
       [], [section('Where you are')],
       ...[
-        ['Study assignments done', `${settled} of ${study.length}`],
-        ['Time studied', minutesText(studyMinutes(af, items))],
+        ['Chapters and tests done', `${settled} of ${study.length}`],
+        ['Time studied', minutesText(studyMinutes(af))],
         ['Study plan ends', plan.finish ? dayText(plan.finish, today) : ''],
         ['Ready by', readyBy(af) ? dayText(readyBy(af), today) : 'No date set'],
         ['ASVAB', af.test ? dayText(af.test, today) : 'No date yet'],
@@ -96,18 +96,18 @@ export function sheetTabs(af, plan) {
     for (const e of plan.days.get(date)) weekly.rows.push([c(dayText(date)), c(e.type === 'study' ? 'Study' : 'Workout'), c(e.type === 'study' ? lookOf(e).name : kindName(e), pale(e)), c(mark(e) + titleOf(e)), c(minutesOf(e)), c(status(e))])
   }
 
-  const curriculum = { title: 'Study plan', widths: [150, 70, 180, 260, 90, 380, 300, 260, 70, 70, 300, 110, 100, 110], freeze: 1, rows: [head(['Part', 'Chapter', 'Subject', 'Assignment', 'Pages', 'What to do', 'Key points', 'Goal', 'Minutes', 'Level', 'Done when', 'Date', 'Status', 'Score'])] }
+  const curriculum = { title: 'Study plan', widths: [330, 180, 90, 480, 70, 110, 100, 110, 360], freeze: 1, rows: [head(['Chapter or test', 'Subject', 'Pages', 'What to do', 'Minutes', 'Finish', 'Status', 'Score', 'Mistakes in the book'])] }
   for (const x of items) {
     const e = at.get(x.id)
     const r = af.items[x.id]
     curriculum.rows.push([
-      c(PHASES.find((p) => p.id === x.phase)?.title ?? ''), c(x.chapter ?? ''), c(x.subject ? subjectName(x.subject) : '', { bg: lookOf({ type: 'study', item: x }).color, tint: 0.24 }),
-      c(x.title, { bold: true }), c(pagesText(x.pages)), c([x.do, x.note && `Note: ${x.note}`].filter(Boolean).join('\n')), c([...(x.know ?? []), ...(x.rules ?? [])].join('\n')), c(goalOf(x)),
-      c(x.minutes), c(LEVEL_NAMES[x.level] ?? ''), c(doneWhen(x)), c(e ? dayText(e.date, today) : ''), c(e ? status(e) : r?.skip ? 'Skipped' : 'No date'), c(scoreText(r)),
+      c(x.title, { bold: true }), c(x.subject ? subjectName(x.subject) : '', { bg: lookOf({ type: 'study', item: x }).color, tint: 0.24 }), c(pagesText(x.pages)),
+      c([...x.steps.map((s, i) => `${i + 1}. ${s.name}: ${s.text}`), x.videos?.length && `Videos: ${x.videos.join(', ')}`].filter(Boolean).join('\n')),
+      c(x.minutes), c(e ? dayText(e.date, today) : ''), c(e ? status(e) : r?.skip ? 'Skipped' : 'No date'), c(scoreText(r)), c(x.notes.join('\n')),
     ])
   }
 
-  const exams = { title: 'Exams and scores', widths: [260, 130, 100, ...Array(9).fill(95)], rows: [[title('Practice exams')], [c('Percent right in each part. The book’s exams can’t be turned into a real AFQT score.', { color: '#5f5a50' })], head(['Exam', 'Date', 'Status', ...SUBJECTS.map((s) => s.name)])] }
+  const exams = { title: 'Tests and scores', widths: [260, 130, 100, ...Array(9).fill(95)], rows: [[title('Practice tests')], [c('Percent right in each part. The book’s tests can’t be turned into a real AFQT score.', { color: '#5f5a50' })], head(['Test', 'Date', 'Status', ...SUBJECTS.map((s) => s.name)])] }
   for (const x of items.filter((i) => i.kind === 'exam')) {
     const [e, r] = [at.get(x.id), af.items[x.id]]
     exams.rows.push([c(x.title, { bold: true }), c(e ? dayText(e.date, today) : ''), c(e ? status(e) : 'Skipped'), ...SUBJECTS.map((s) => c(r?.parts?.[s.id] ? `${percentOf(r.parts[s.id])}%` : ''))])

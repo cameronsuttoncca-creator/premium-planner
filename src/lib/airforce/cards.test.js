@@ -14,7 +14,7 @@ describe('flashcards', () => {
   it('decks open with their chapter', () => {
     const open = (af) => decks(af).filter((d) => d.open).map((d) => d.id)
     expect(open(newAirforce())).toEqual(['vocab', 'mine'])
-    expect(open({ ...newAirforce(), items: { 'c06-01_02': { steps: { read: D } } } })).toEqual(['vocab', 'math', 'mine'])
+    expect(open({ ...newAirforce(), items: { ch06: { steps: { read1: D } } } })).toEqual(['vocab', 'math', 'mine'])
   })
   it('known cards come back later and later; missed ones tomorrow', () => {
     let af = newAirforce()

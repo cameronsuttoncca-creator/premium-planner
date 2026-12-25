@@ -64,7 +64,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 45 = a trip's hotel can have its own dates (itinerary.hotelFrom, hotelTo, Step 223).
 // 46 = the Air Force page (airforce, Step 225); a project's study section moves into it.
 // 47 = checklists on study assignments, and a faster study pace (Step 226).
-export const SCHEMA_VERSION = 47
+// 48 = the study plan goes chapter by chapter (Step 227); older work is carried over when the page is used.
+export const SCHEMA_VERSION = 48
 
 export function emptyData() {
   return {

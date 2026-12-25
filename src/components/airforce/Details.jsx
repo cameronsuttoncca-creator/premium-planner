@@ -3,11 +3,10 @@
 
 import { useState } from 'react'
 import { Modal } from '../Modal'
-import { Files } from '../Study'
 import { minutesText, sortFiles, subjectName } from '../../lib/study'
 import { addDays } from '../../lib/dates'
-import { LEVEL_NAMES, dayText, doneWhen, goalOf, kindName, longDayText, lookOf, minutesOf, pagesText, statusOf, titleOf, typed } from '../../lib/airforce/looks'
-import { EXAMS, linksFor, percentOf, planItem, weakest } from '../../lib/airforce/plan'
+import { dayText, longDayText, lookOf, minutesOf, pagesText, statusOf, titleOf, typed } from '../../lib/airforce/looks'
+import { EXAMS, percentOf } from '../../lib/airforce/plan'
 import { parseRun, runTime, scoreCheck, PASSING } from '../../lib/airforce/standards'
 import { workoutAdvice } from '../../lib/airforce/schedule'
 import { Checklist } from './Checklist'
@@ -57,39 +56,14 @@ function MoveBox({ e, today, onMove, onSkip, onDayOut, check }) {
   )
 }
 
-function StudyBody({ e, af, plan, onStep, onVideo }) {
+function StudyBody({ e, af, onStep, onVideo }) {
   const x = e.item
   const r = af.items[x.id]
-  const notes = sortFiles(af.files.filter((f) => (x.chapter && new RegExp(`\\b(ch|chapter)[ ._-]*0*${x.chapter}\\b`, 'i').test(f.name.replace(/_/g, ' '))) || (x.subject && f.subject === x.subject && x.kind !== 'lesson')))
-  const links = linksFor(x)
-  const waits = !e.done && x.after.filter((id) => !af.items[id]?.done && !af.items[id]?.skip).map((id) => planItem(id)?.title).filter(Boolean)
-  const missed = x.again ? af.items[x.again] : null
+  const notes = sortFiles(af.files.filter((f) => x.chapter && new RegExp(`\\b(ch|chapter)[ ._-]*0*${x.chapter}\\b`, 'i').test(f.name.replace(/_/g, ' '))))
   return (
     <>
-      {e.part && !e.done && <p className="af-note">This day is too short for all of it. Do what fits in {minutesText(e.minutes)}, tick it off, and the rest waits for you.</p>}
-      <Checklist item={x} record={r} onStep={onStep} onVideo={onVideo} />
-      {x.pages && (
-        <p>
-          <b>In the book:</b> {pagesText(x.pages)}
-          {x.chapter ? `, Chapter ${x.chapter}` : ''}
-        </p>
-      )}
-      {x.note && (
-        <p className="af-note">
-          <b>Watch out:</b> {x.note}
-        </p>
-      )}
-      {missed && <p className="bl-muted">Last time: {missed.right} of {missed.total}.</p>}
-      {x.kind === 'weak' && !x.again && (
-        <ul className="af-points">
-          {weakest(af, plan.items).map((s) => (
-            <li key={s.id}>
-              {s.name}: {s.pct}%
-            </li>
-          ))}
-          {!weakest(af, plan.items).length && <li>Your weakest subjects show here once you’ve entered some scores.</li>}
-        </ul>
-      )}
+      <Checklist item={x} record={r} keys={e.keys} notes={notes} onStep={onStep} onVideo={onVideo} />
+      {e.more && !e.done && <p className="af-note">Do what fits in {minutesText(e.minutes)}. The last step carries on the next day, so tick it when you’ve finished it.</p>}
       {x.parts && (
         <table className="af-table">
           <thead>
@@ -112,43 +86,27 @@ function StudyBody({ e, af, plan, onStep, onVideo }) {
           </tbody>
         </table>
       )}
-      {x.know?.length > 0 && (
+      {x.notes.length > 0 && (
         <>
-          <h3 className="st-sub">Key points</h3>
+          <h3 className="st-sub">Mistakes in the book</h3>
           <ul className="af-points">
-            {x.know.map((k) => (
-              <li key={k}>{k}</li>
+            {x.notes.map((n) => (
+              <li key={n}>{n}</li>
             ))}
           </ul>
         </>
       )}
-      {x.rules?.length > 0 && (
+      {x.topics?.length > 0 && (
         <>
-          <h3 className="st-sub">Rules to know</h3>
+          <h3 className="st-sub">What it covers</h3>
           <ul className="af-points">
-            {x.rules.map((k) => (
-              <li key={k}>{k}</li>
+            {x.topics.map((t) => (
+              <li key={t.name}>
+                {t.name} <span className="bl-muted">{pagesText(t.pages)}</span>
+              </li>
             ))}
           </ul>
         </>
-      )}
-      <h3 className="st-sub">Goal</h3>
-      <p>{goalOf(x)}</p>
-      <h3 className="st-sub">Done when</h3>
-      <p>{doneWhen(x)}</p>
-      {waits?.length > 0 && <p className="bl-muted">Comes after: {waits.join(', ')}.</p>}
-      {(notes.length > 0 || links.length > 0) && <h3 className="st-sub">Your notes, videos and guides</h3>}
-      {notes.length > 0 && <Files files={notes} />}
-      {links.length > 0 && (
-        <ul className="af-links">
-          {links.map((l) => (
-            <li key={l.url}>
-              <a href={l.url} target="_blank" rel="noopener noreferrer">
-                {l.name}
-              </a>
-            </li>
-          ))}
-        </ul>
       )}
     </>
   )
@@ -208,16 +166,14 @@ export function Details({ e, af, plan, today, onClose, onFinish, onUndo, onTimer
   const study = e.type === 'study'
   const status = statusOf(e)
   const minutes = minutesOf(e)
-  const timer = study ? e.item.kind === 'exam' || e.item.questions : true
   return (
-    <Modal title={titleOf(e)} onClose={onClose} width={560} presentation="drawer" className="af-details">
+    <Modal title={study ? e.item.title : titleOf(e)} onClose={onClose} width={560} presentation="drawer" className="af-details">
       <div data-testid="af-details" style={{ '--af': lookOf(e).color }}>
         <p className="af-meta">
           <span className="af-chip">{study ? lookOf(e).name : e.session.category}</span>
           <span>{longDayText(e.date)}</span>
           <span>{minutesText(minutes)}</span>
-          {study && <span>{kindName(e)}</span>}
-          {study && <span>{LEVEL_NAMES[e.item.level]}</span>}
+          {study && <span>{pagesText(e.item.pages)}</span>}
           {status && <em className="af-tag">{status}</em>}
           {study && percentOf(af.items[e.item.id]) != null && <em className="af-tag">{percentOf(af.items[e.item.id])}%</em>}
         </p>
@@ -238,13 +194,13 @@ export function Details({ e, af, plan, today, onClose, onFinish, onUndo, onTimer
               {e.part ? 'Done for today' : study && (e.item.questions || e.item.parts) ? 'Enter score and finish' : 'Mark done'}
             </button>
           )}
-          {timer && !e.done && (
+          {!e.done && (
             <button type="button" className="button button-ghost" onClick={() => onTimer(e)}>
               Start timer
             </button>
           )}
         </div>
-        {study ? <StudyBody e={e} af={af} plan={plan} onStep={onStep} onVideo={onVideo} /> : <WorkoutBody e={e} af={af} />}
+        {study ? <StudyBody e={e} af={af} onStep={onStep} onVideo={onVideo} /> : <WorkoutBody e={e} af={af} />}
         {!e.done && <MoveBox e={e} today={today} onMove={onMove} onSkip={onSkip} onDayOut={onDayOut} check={study ? null : (d) => (d === e.date ? { ok: false, why: 'It’s already on that day.' } : workoutAdvice(af, plan, d, e.date))} />}
       </div>
     </Modal>
@@ -292,7 +248,7 @@ export function ScoreDialog({ e, af, today, onSave, onClose }) {
             ))}
           </div>
         ) : (
-          x.questions && <NumberField label={`Right answers, out of ${x.questions}`} min="0" max={x.questions} value={right} onChange={setRight} hint={x.note} />
+          x.questions && <NumberField label={`Right answers, out of ${x.questions}`} min="0" max={x.questions} value={right} onChange={setRight} hint={x.steps.filter((s) => s.word === 'problems').length > 1 ? 'All of the chapter’s problems together.' : undefined} />
         )}
         <div className="field-row">
           <NumberField label="Minutes it took (optional)" value={minutes} onChange={setMinutes} placeholder={String(x.minutes)} />

@@ -6,8 +6,8 @@ import { addDays, daysBetween, fromDateKey } from '../dates'
 import { mergeData } from '../syncMerge'
 import { normalizeData } from '../storage'
 import { CHAPTERS } from './curriculum'
-import { LONGEST, joinPages } from './blocks'
-import { EXAMS, PLAN, carryOver, homeOf, leftOf, studyItems, studyMinutes, subjectProgress, tickedMinutes, videosFor, weakest } from './plan'
+import { EXAMS, PLAN, carryOver, leftOf, planItem, studyMinutes, subjectProgress, videosFor, weakest } from './plan'
+import { shortOf, titleOf } from './looks'
 import { dayInfo, finishItem, finishPart, finishWorkout, moveDay, moveItem, moveWorkout, placeStudy, saveVideo, schedule, setDay, skipItem, skipWorkout, studyPace, tickStep, tooLate, undoItem, undoPart, undoWorkout, unskipItem, workoutAdvice } from './schedule'
 import { limitsFor, parseRun, runTime, scoreCheck } from './standards'
 import { LAST_WEEK, WEEKS, buildSession, onDay, progress, records } from './workouts'
@@ -19,211 +19,198 @@ const find = (p, id) => p.entries.find((e) => e.id === id)
 const work = (p) => p.entries.filter((e) => e.type === 'workout')
 const day = (d) => fromDateKey(d).getDay()
 
-/** What must hold for any plan: each thing once, in learning order, and no day over its limit. */
+/** What must hold for any plan: every step once, strictly in the book's order, and no day over its limit. */
 function sound(af, p) {
   const ids = p.entries.map((e) => e.id)
   expect(new Set(ids).size).toBe(ids.length)
-  const at = new Map(p.entries.map((e) => [e.id, e]))
-  for (const x of p.items) {
-    const e = at.get(x.id)
-    expect(Boolean(e) || Boolean(af.items[x.id]?.skip), x.id).toBe(true)
-    if (!e || e.done) continue
-    for (const a of x.after) if (at.has(a) && !at.get(a).done) expect(at.get(a).date <= e.date, `${a} before ${x.id}`).toBe(true)
-    if (x.wait && at.has(x.wait.id)) expect(daysBetween(at.get(x.wait.id).date, e.date)).toBeGreaterThanOrEqual(x.wait.days)
+  const todo = p.entries.filter((e) => e.type === 'study' && !e.done).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+  const order = PLAN.flatMap((x) => x.steps.map((s) => `${x.id} ${s.key}`))
+  const steps = todo.flatMap((e) => e.keys.map((k) => order.indexOf(`${e.item.id} ${k}`)))
+  expect(steps).toEqual([...steps].sort((a, b) => a - b))
+  // A step is only on two days when it carries on.
+  expect(steps.length - new Set(steps).size).toBe(todo.filter((e) => e.more).length)
+  for (const x of PLAN) {
+    if (af.items[x.id]?.skip) continue
+    const mine = p.entries.filter((e) => e.item?.id === x.id)
+    expect(new Set(mine.flatMap((e) => e.keys)).size, x.id).toBe(x.steps.length)
+    expect(mine.filter((e) => !e.part), x.id).toHaveLength(1)
+    expect(mine.reduce((n, e) => n + e.minutes, 0), x.id).toBe(x.minutes)
   }
-  for (const e of p.entries.filter((x) => x.part && !x.done)) expect(at.get(e.item.id).date > e.date, e.id).toBe(true)
   for (const [date, list] of p.days) {
     if (date < p.today) continue
-    const info = dayInfo(af, date)
     const minutes = list.filter((e) => e.type === 'study' && !e.done).reduce((n, e) => n + e.minutes, 0)
-    expect(minutes, date).toBeLessThanOrEqual(info.limit)
+    expect(minutes, date).toBeLessThanOrEqual(dayInfo(af, date).limit)
   }
-  const days = work(p).filter((e) => !e.done || true).map((e) => e.date)
+  const days = work(p).map((e) => e.date)
   for (const d of days) {
     expect([1, 2, 3].every((n) => days.includes(addDays(d, -n)))).toBe(false)
     const [a, b] = [d, addDays(d, 1)].map((k) => p.days.get(k)?.find((e) => e.type === 'workout'))
     if (b && !a.done && !b.done) expect(a.session.kind !== 'light' && b.session.kind !== 'light', `${d} and the next day`).toBe(false)
   }
 }
+const study = (p, d) => (p.days.get(d) ?? []).filter((e) => e.type === 'study')
 
 describe('the study plan', () => {
-  it('covers every chapter and exam of the book, once each', () => {
-    expect(CHAPTERS.map((c) => c.n)).toEqual(Array.from({ length: 17 }, (_, i) => i + 1))
-    for (const c of CHAPTERS) for (const s of c.sessions) expect(PLAN.filter((x) => x.members?.some((m) => m.id === s.id)), s.id).toHaveLength(1)
-    expect(CHAPTERS.flatMap((c) => c.sessions).reduce((n, s) => n + (s.questions ?? 0), 0)).toBe(487)
-    for (const e of EXAMS) expect(PLAN.some((x) => x.id === e.id)).toBe(true)
-    expect(EXAMS.map((e) => e.parts.reduce((n, p) => n + p[1], 0))).toEqual([225, 105, 225, 105, 225])
-    expect(new Set(PLAN.map((x) => x.id)).size).toBe(PLAN.length)
-    // A score belongs to a question set, never to a lesson.
-    for (const c of CHAPTERS) for (const s of c.sessions) if (s.questions) expect(/question|set/i.test(s.title), s.id).toBe(true)
+  it('is every chapter in order, then every practice test, and nothing else', () => {
+    expect(PLAN.map((x) => x.id)).toEqual([...Array.from({ length: 17 }, (_, i) => `ch${String(i + 1).padStart(2, '0')}`), 'tips', 'afqt1', 'afqt2', 'exam1', 'exam2', 'exam3'])
+    expect(CHAPTERS.reduce((n, c) => n + c.problems.reduce((a, q) => a + q.questions, 0), 0)).toBe(487)
+    expect(EXAMS.map((e) => e.parts.reduce((n, q) => n + q[1], 0))).toEqual([105, 105, 225, 225, 225])
     for (const x of PLAN) {
-      expect(x.do && x.title && x.short && x.minutes > 0 && x.phase, x.id).toBeTruthy()
-      expect(x.steps.length, x.id).toBeGreaterThan(1)
       expect(new Set(x.steps.map((s) => s.key)).size).toBe(x.steps.length)
-      if (x.kind !== 'exam') expect(x.minutes, x.id).toBeLessThanOrEqual(LONGEST)
-      for (const a of x.after) expect(PLAN.findIndex((y) => y.id === a), `${a} for ${x.id}`).toBeGreaterThan(-1)
+      expect(x.minutes).toBe(x.steps.reduce((n, s) => n + s.minutes, 0))
+      if (x.kind === 'chapter') for (const s of x.steps) expect(s.minutes, `${x.id} ${s.key}`).toBeLessThanOrEqual(90)
     }
   })
-  it('fits the week: nothing late, doubled, out of order or too long', () => {
-    const af = plan()
-    const p = run(af)
-    sound(af, p)
-    const weeks = daysBetween(TODAY, p.finish) / 7
-    expect(weeks).toBeGreaterThan(9)
-    expect(weeks).toBeLessThan(14)
-    expect(find(p, 'c01-01_02').date).toBe(TODAY)
-    expect(day(find(p, 'exam1').date)).toBe(4) // the first day off
-    expect(['exam1', 'afqt1', 'exam2', 'afqt2', 'exam3'].map((id) => find(p, id).date)).toEqual(['exam1', 'afqt1', 'exam2', 'afqt2', 'exam3'].map((id) => find(p, id).date).sort())
-    expect(p.unplaced).toBe(0)
+  it('a chapter is: read it, your notes, the problems, Grammar Hero', () => {
+    for (const x of PLAN.filter((y) => y.chapter && y.chapter < 18)) {
+      expect([...new Set(x.steps.map((s) => s.word))]).toEqual(['read', 'notes', ...(x.questions ? ['problems'] : []), 'videos'])
+      const read = x.steps.filter((s) => s.word === 'read').map((s) => s.text.match(/\d+/g).map(Number))
+      expect([read[0][0], read.at(-1)[1]]).toEqual(x.pages)
+      for (let i = 1; i < read.length; i += 1) expect(read[i][0]).toBe(read[i - 1][1] + 1)
+      // Every lesson and question set of the older plans has its step here.
+      const c = CHAPTERS.find((y) => y.n === x.chapter)
+      expect(x.steps.flatMap((s) => s.of)).toHaveLength([...c.sections, ...c.problems].filter((l) => l.id).length)
+    }
+    const algebra = planItem('ch07')
+    expect(algebra).toMatchObject({ title: 'Chapter 7: Algebra', questions: 40, pages: [121, 133] })
+    expect(algebra.steps.filter((s) => s.word === 'problems').map((s) => s.text.split('.')[0])).toEqual(['Questions 1–20, starting on page 134', 'Questions 21–40'])
+    expect(videosFor(algebra)[0]).toEqual({ name: 'Solving equations', url: 'https://www.youtube.com/@GrammarHero/search?query=Solving%20equations' })
+    expect(videosFor(planItem('exam1'))).toEqual([])
   })
-  it('keeps a finished assignment on its day, even done early, and undoing puts it back', () => {
-    const before = run(plan())
-    const later = before.entries.filter((e) => e.type === 'study' && e.date > TODAY)[5]
-    const af = finishItem(plan(), later.id, TODAY, { right: 8, total: 10, minutes: 40 })
-    const p = run(af)
-    sound(af, p)
-    expect(find(p, later.id)).toMatchObject({ date: TODAY, done: true })
-    expect(undoItem(af, later.id).items).toEqual({})
-    expect(run(undoItem(af, later.id)).entries).toEqual(before.entries)
-  })
-  it('a delayed assignment moves, what depends on it follows, and other work fills the gap', () => {
-    const af = moveItem(plan(), 'c01-01_02', addDays(TODAY, 1))
-    const p = run(af)
-    sound(af, p)
-    expect(find(p, 'c01-01_02')).toMatchObject({ date: '2027-02-02', moved: true })
-    const far = moveItem(plan(), 'c04-01_02', '2027-04-01')
-    const q = run(far)
-    sound(far, q)
-    expect(find(q, 'c04-01_02').date >= '2027-04-01').toBe(true)
-    expect(find(q, 'c04-03_04').date >= find(q, 'c04-01_02').date).toBe(true)
-    expect(find(q, 'c06-05_06').date < '2027-04-01').toBe(true)
-  })
-  it('moves several at once, and to the next day with room when the day is full', () => {
+  it('fits the week, and full tests wait for a day off', () => {
     const p = run(plan())
-    const busy = '2027-02-05' // going over the exam, and the weak spots
-    const n = p.days.get(busy).filter((e) => e.type === 'study').length
-    expect(n).toBeGreaterThan(1)
-    const af = moveDay(plan(), p, busy, 1)
-    const q = run(af)
-    sound(af, q)
-    expect(Object.keys(af.items)).toHaveLength(n)
-    // An exam only fits a day off.
-    const e = run(moveItem(plan(), 'exam1', '2027-02-08'))
-    expect(find(e, 'exam1').date).toBe('2027-02-11')
+    sound(plan(), p)
+    expect(p.unplaced).toBe(0)
+    const weeks = daysBetween(TODAY, p.finish) / 7
+    expect(weeks).toBeGreaterThan(3)
+    expect(weeks).toBeLessThan(6)
+    expect(study(p, TODAY).map(shortOf)).toEqual(['Ch 1: read, notes'])
+    expect(titleOf(study(p, TODAY)[0])).toBe('Chapter 1: Putting the ASVAB under a Microscope (read, notes)')
+    for (const x of EXAMS) {
+      const e = find(p, x.id)
+      expect(e).toMatchObject({ keys: ['take', 'check'], part: false })
+      if (x.id.startsWith('exam')) expect([4, 5, 6]).toContain(day(e.date))
+    }
+  })
+  it('keeps a finished chapter on its day, even done early, and undoing puts it back', () => {
+    const before = run(plan())
+    const af = finishItem(plan(), 'ch05', TODAY, { right: 40, total: 45, minutes: 40 })
+    const p = run(af)
+    expect(find(p, 'ch05')).toMatchObject({ date: TODAY, done: true })
+    expect(p.finish <= before.finish).toBe(true)
+    expect(undoItem(af, 'ch05').items).toEqual({})
+    expect(run(undoItem(af, 'ch05')).entries).toEqual(before.entries)
+  })
+  it('a delay moves that part, and everything after it waits', () => {
+    const af = moveItem(plan(), 'ch01', addDays(TODAY, 1))
+    const p = run(af)
+    sound(af, p)
+    expect(p.days.get(TODAY)).toBeUndefined()
+    expect(study(p, '2027-02-02')[0]).toMatchObject({ item: { id: 'ch01' }, moved: true })
+    // Only from the step you moved: what comes before it stays.
+    const late = moveItem(plan(), 'ch01', '2027-02-10', 'watch')
+    const q = run(late)
+    sound(late, q)
+    expect(study(q, TODAY).map(shortOf)).toEqual(['Ch 1: read, notes'])
+    expect(study(q, '2027-02-02')).toEqual([])
+    expect(study(q, '2027-02-10')[0]).toMatchObject({ id: 'ch01', keys: ['watch'], moved: true })
+    // A whole day moves the same way, and a full test goes to the next day it fits.
+    expect(moveDay(plan(), run(plan()), TODAY, 7).items).toEqual({ ch01: { on: '2027-02-08', from: 'read1', moves: 1 } })
+    const done = Object.fromEntries(PLAN.filter((x) => !x.id.startsWith('exam')).map((x) => [x.id, { done: '2027-01-20' }]))
+    expect(find(run(moveItem(plan({ items: done }), 'exam1', '2027-02-08')), 'exam1').date).toBe('2027-02-11')
   })
   it('what was missed yesterday comes first today, and is marked', () => {
     const af = plan({ start: '2027-01-31' })
     const p = run(af)
     sound(af, p)
-    expect(find(p, 'c01-01_02')).toMatchObject({ date: TODAY, late: true })
+    expect(study(p, TODAY)[0]).toMatchObject({ item: { id: 'ch01' }, late: true })
     expect(p.days.get('2027-01-31')).toBeUndefined()
-    expect(studyPace(af, p.items, TODAY).minutes).toBeLessThan(0)
+    expect(p.entries.filter((e) => e.late)).toHaveLength(1)
+    expect(studyPace(af, TODAY).minutes).toBeLessThan(0)
   })
   it('skips and brings back', () => {
-    const af = skipItem(plan(), 'c01-01_02')
+    const af = skipItem(plan(), 'ch01')
     const p = run(af)
-    expect(find(p, 'c01-01_02')).toBeUndefined()
-    expect(p.days.get(TODAY).length).toBeGreaterThan(0)
-    expect(unskipItem(af, 'c01-01_02').items).toEqual({})
+    expect(find(p, 'ch01')).toBeUndefined()
+    expect(study(p, TODAY)[0].item.id).toBe('ch02')
+    expect(unskipItem(af, 'ch01').items).toEqual({})
   })
-  it('a low score brings the set back two days later, and the new score settles it', () => {
-    let af = finishItem(plan(), 'c04-07_08', TODAY, { right: 20, total: 40 })
-    const extra = studyItems(af).find((x) => x.id === 'c04-07_08.again1')
-    expect(extra).toMatchObject({ after: ['c04-07_08'], questions: 10, subject: 'wk' })
-    const p = run(af)
-    sound(af, p)
-    expect(find(p, 'c04-07_08.again1').date >= '2027-02-03').toBe(true)
-    expect(find(p, 'c04-07_08.again1').item.title).toBe('Go back over: questions, easy and medium + hard (Chapter 4)')
-    af = finishItem(af, 'c04-07_08.again1', '2027-02-04', { right: 9, total: 10 })
-    expect(studyItems(af).some((x) => x.id === 'c04-07_08.again2')).toBe(false)
-    // Correcting the first score later doesn't lose the work done.
-    expect(studyItems(finishItem(af, 'c04-07_08', TODAY, { right: 40, total: 40 })).some((x) => x.id === 'c04-07_08.again1')).toBe(true)
-  })
-  it('a subject is only solid with good scores, not from reading', () => {
-    let af = plan()
-    for (const x of PLAN.filter((y) => y.chapter === 17 && !y.questions)) af = finishItem(af, x.id, TODAY)
-    const level = (a) => subjectProgress(a).find((s) => s.id === 'ao')
-    expect(level(af).level).toBe('learning')
-    af = finishItem(af, 'c17-04', TODAY, { right: 14, total: 16 })
+  it('a low score adds nothing to the plan, and a subject is only solid with good scores', () => {
+    const low = finishItem(plan(), 'ch17', TODAY, { right: 4, total: 16 })
+    expect(run(low).items).toHaveLength(PLAN.length)
+    const level = (a) => subjectProgress(a).find((s) => s.id === 'ao').level
+    expect(level(low)).toBe('learning')
+    let af = finishItem(plan(), 'ch17', TODAY, { right: 14, total: 16 })
     af = finishItem(af, 'exam1', TODAY, { parts: { ao: { right: 21, total: 25 }, mc: { right: 5, total: 25 }, ei: { right: 8, total: 20 }, gs: { right: 20, total: 25 }, ar: { right: 15, total: 30 } } })
-    expect(level(af)).toMatchObject({ level: 'solid' })
+    expect(level(af)).toBe('solid')
     expect(weakest(af).map((s) => s.id)).toEqual(['mc', 'ei', 'ar'])
-    expect(studyMinutes(af)).toBeGreaterThan(149)
+    expect(studyMinutes(af)).toBe(planItem('ch17').minutes + planItem('exam1').minutes)
   })
 })
 
-describe('bigger assignments with a checklist', () => {
-  const id = 'c06-05_06'
-  const item = PLAN.find((x) => x.id === id)
-  it('join neighboring lessons, question sets and going over an exam', () => {
-    expect(PLAN.length).toBe(141)
-    expect(item).toMatchObject({ title: 'Multiplying and dividing fractions + Mixed numbers and conversions', minutes: 80, pages: [99, 101], after: ['c06-03_04'] })
-    expect(item.steps.map((s) => s.name)).toEqual(['Read', 'Watch', 'Practice', 'Practice', 'Flashcards'])
-    expect(item.steps[0].text).toBe('Pages 99–101.')
-    expect(videosFor(item).map((v) => decodeURIComponent(v.url))).toEqual(['Multiplying and dividing fractions', 'Mixed numbers and conversions'].map((t) => `https://www.youtube.com/results?search_query=ASVAB Mathematics Knowledge ${t}`))
-    expect(PLAN.find((x) => x.id === 'c06-13_14_15')).toMatchObject({ kind: 'questions', questions: 40, title: 'Questions: easy + medium + hard (Chapter 6)' })
-    expect(PLAN.find((x) => x.id === 'exam1-check')).toMatchObject({ minutes: 120, after: ['exam1'] })
-    expect(joinPages([[45, 48], [49, 52], [41, 44]])).toEqual([41, 52])
-    expect(joinPages([[132, 133], [127, 129]])).toEqual([[132, 133], [127, 129]])
-  })
-  it('ticks count as time spent, and stopping partway leaves the rest for later', () => {
-    let af = tickStep(plan(), 'c01-01_02', 'read', TODAY)
-    const first = PLAN[0]
-    expect(first.id).toBe('c01-01_02')
-    expect(leftOf(af, first)).toBe(first.minutes - 30)
-    expect(find(run(af), first.id)).toMatchObject({ date: TODAY, done: false, minutes: 55 })
-    // The next day: yesterday's start stays on its day, and the rest is today.
+describe('the steps of a chapter', () => {
+  it('ticks count as time spent, and the rest carries on', () => {
+    let af = tickStep(plan(), 'ch01', 'read1', TODAY)
+    const first = planItem('ch01')
+    expect(leftOf(af, first)).toBe(first.minutes - 55)
+    sound(af, run(af))
+    // The next day: what was done stays on its day, and the rest is today.
     const p = run(af, '2027-02-02')
     sound(af, p)
-    expect(p.days.get(TODAY)).toMatchObject([{ part: true, done: true, minutes: 30 }])
-    expect(find(p, first.id)).toMatchObject({ date: '2027-02-02', done: false, minutes: 55 })
-    expect(studyMinutes(af)).toBe(30)
+    expect(p.days.get(TODAY)).toMatchObject([{ part: true, done: true, minutes: 55, keys: ['read1'] }])
+    expect(find(p, 'ch01')).toMatchObject({ date: '2027-02-02', done: false, keys: ['notes', 'watch'] })
+    expect(studyMinutes(af)).toBe(55)
     // Finished: both days show, and undoing keeps the ticks.
-    af = finishItem(af, first.id, '2027-02-02')
-    expect(run(af, '2027-02-02').entries.filter((e) => e.item?.id === first.id).map((e) => [e.date, e.done])).toEqual([[TODAY, true], ['2027-02-02', true]])
-    expect(undoItem(af, first.id).items).toEqual({ [first.id]: { steps: { read: TODAY } } })
-    expect(undoPart(undoItem(af, first.id), first.id, TODAY).items).toEqual({})
+    af = finishItem(af, 'ch01', '2027-02-02')
+    const q = run(af, '2027-02-02')
+    sound(af, q)
+    expect(q.entries.filter((e) => e.item?.id === 'ch01').map((e) => [e.date, e.done, e.part])).toEqual([[TODAY, true, true], ['2027-02-02', true, false]])
+    expect(undoItem(af, 'ch01').items).toEqual({ ch01: { steps: { read1: TODAY } } })
+    expect(undoPart(undoItem(af, 'ch01'), 'ch01', TODAY).items).toEqual({})
   })
-  it('a short day’s start can be marked done in one go, and always leaves a step', () => {
-    const over = setDay(plan(), TODAY, { kind: 'overtime' })
-    const part = run(over).days.get(TODAY)[0]
-    const af = finishPart(over, part.item, part.minutes, TODAY)
-    expect(tickedMinutes(af, part.item)).toBeGreaterThan(0)
+  it('a day’s part can be marked done in one go', () => {
+    const [e] = study(run(plan()), TODAY)
+    expect(e.part).toBe(true)
+    const af = finishPart(plan(), e.item.id, e.keys, TODAY)
+    expect(af.items).toEqual({ ch01: { steps: { read1: TODAY, notes: TODAY } } })
     const p = run(af)
     sound(af, p)
-    expect(find(p, 'c01-01_02').date).toBe('2027-02-02')
-    const huge = finishPart(over, part.item, 999, TODAY)
-    expect(Object.keys(huge.items['c01-01_02'].steps)).toHaveLength(part.item.steps.length - 1)
+    expect(find(p, 'ch01').keys).toEqual(['watch'])
   })
-  it('a pace too short for any of them still gets everything done', () => {
+  it('short days still get everything done', () => {
     const af = plan({ minutes: { 0: 45, 1: 45, 2: 45, 3: 45, 4: 45, 5: 45, 6: 150 } })
     const p = run(af)
     sound(af, p)
     expect(p.unplaced).toBe(0)
+    // Too long for any day with its answers: the test on the longest day, the answers after it.
+    expect(p.entries.filter((e) => e.item?.id === 'exam1').map((e) => [day(e.date), e.keys[0]])).toEqual([[6, 'take'], [0, 'check']])
   })
-  it('keeps work done as single lessons', () => {
+  it('keeps work done in the older plans', () => {
     const old = plan({ items: {
-      'c06-05': { done: '2027-01-20' }, 'c06-06': { done: '2027-01-21', minutes: 20 }, // all of it
-      'c06-13': { done: '2027-01-25', right: 9, total: 10 }, 'c06-13.again1': { done: '2027-01-26', right: 8, total: 10 }, // part of it
-      'c04-07': { done: '2027-01-22', right: 24, total: 30 }, 'c04-08': { done: '2027-01-23', right: 8, total: 10 },
-      'c01-01': { skip: true }, 'c01-02': { skip: true }, 'c05-01': { on: '2027-02-10', moves: 2 }, 'exam1-check1': { done: '2027-01-24' }, 'c02-01': { done: '2027-01-02' },
+      'c01-01_02': { done: '2027-01-02' }, // a whole chapter
+      'c17-01': { done: '2027-01-03' }, 'c17-02': { done: '2027-01-03' }, 'c17-03': { done: '2027-01-04' }, 'c17-04': { done: '2027-01-05', right: 14, total: 16 },
+      'c06-13': { done: '2027-01-25', right: 9, total: 10 }, 'c06-13.again1': { done: '2027-01-26', right: 8, total: 10 }, // part of one
+      'c04-07_08': { steps: { do1: '2027-01-22' }, video: 'https://youtu.be/a' }, 'c07-01_02_03_04': { steps: { read: '2027-01-23' } }, 'c07-05_06': { done: '2027-01-24' }, 'c07-10': { done: '2027-01-24' },
+      'c02-01': { skip: true }, 'c05-01_02': { on: '2027-02-10', moves: 2 }, 'exam1': { done: '2027-01-27', parts: { ar: { right: 20, total: 30 } } }, 'exam1-check': { done: '2027-01-28', minutes: 90 }, 'r04-1': { done: '2027-01-29' },
     } })
     const af = carryOver(old)
     expect(af.items).toEqual({
-      'c02-01': { done: '2027-01-02' }, 'c06-05_06': { done: '2027-01-21', minutes: 60 }, 'c06-13_14_15': { steps: { do1: '2027-01-25' } },
-      'c04-07_08': { done: '2027-01-23', right: 32, total: 40 }, 'c01-01_02': { skip: true }, 'c05-01_02': { on: '2027-02-10', moves: 1 }, 'exam1-check': { steps: { do1: '2027-01-24' } },
+      ch01: { done: '2027-01-02' }, ch02: { skip: true }, ch04: { video: 'https://youtu.be/a' }, ch17: { done: '2027-01-05', right: 14, total: 16 },
+      ch07: { steps: { read1: '2027-01-24' } }, exam1: { done: '2027-01-27', parts: { ar: { right: 20, total: 30 } } },
     })
-    expect(af.scores.map((s) => [s.id, s.what, s.value])).toEqual([['was-c06-13', 'mk', 90], ['was-c06-13.again1', 'mk', 80]])
+    expect(af.scores.map((s) => [s.id, s.what, s.value])).toEqual([['was-c06-13.again1', 'mk', 80], ['was-c06-13', 'mk', 90]])
+    expect(af.log).toEqual([{ id: 'was-c06-13.again1', subject: 'mk', minutes: 25, date: '2027-01-26' }, { id: 'was-exam1-check', subject: null, minutes: 90, date: '2027-01-28' }, { id: 'was-r04-1', subject: 'wk', minutes: 25, date: '2027-01-29' }])
     expect(carryOver(af)).toBe(af)
-    expect(normalizeAirforce(af).items).toEqual(af.items)
-    expect(homeOf('c04-01')).toBe('c04-01_02')
+    expect(normalizeAirforce(af)).toEqual(af)
+    // Done twice (on two devices) changes nothing more.
+    expect(carryOver({ ...af, items: { ...af.items, 'r04-1': old.items['r04-1'] } })).toEqual(af)
   })
   it('saves steps and a video, and drops what isn’t one', () => {
-    let af = saveVideo(tickStep(plan(), id, 'watch', TODAY), id, 'https://youtu.be/abc')
-    af = finishItem(af, id, TODAY)
-    expect(normalizeAirforce(af).items[id]).toEqual({ done: TODAY, steps: { watch: TODAY }, video: 'https://youtu.be/abc' })
-    expect(normalizeAirforce({ ...af, items: { [id]: { steps: { '<b>': TODAY, read: 'soon' }, video: 'javascript:alert(1)' } } }).items).toEqual({})
-    expect(saveVideo(undoItem(tickStep(af, id, 'watch'), id), id, null).items).toEqual({})
+    let af = saveVideo(tickStep(plan(), 'ch06', 'watch', TODAY), 'ch06', 'https://youtu.be/abc')
+    af = finishItem(af, 'ch06', TODAY)
+    expect(normalizeAirforce(af).items.ch06).toEqual({ done: TODAY, steps: { watch: TODAY }, video: 'https://youtu.be/abc' })
+    expect(normalizeAirforce({ ...af, items: { ch06: { steps: { '<b>': TODAY, read1: 'soon' }, video: 'javascript:alert(1)', from: 'read1' } } }).items).toEqual({})
+    expect(saveVideo(undoItem(tickStep(af, 'ch06', 'watch'), 'ch06'), 'ch06', null).items).toEqual({})
   })
   it('the faster pace replaces the old limits, never your own', () => {
     const was = { 0: 90, 1: 90, 2: 90, 3: 90, 4: 150, 5: 150, 6: 150 }
@@ -239,9 +226,10 @@ describe('days that change', () => {
     const af = setDay(plan(), TODAY, { kind: 'overtime' })
     const p = run(af)
     sound(af, p)
-    // Everything ready is longer than that, so the next assignment is started, and finished another day.
-    expect(p.days.get(TODAY)).toMatchObject([{ id: `c01-01_02~${TODAY}`, part: true, minutes: 30, done: false }])
-    expect(find(p, 'c01-01_02')).toMatchObject({ date: '2027-02-02', minutes: 55 })
+    // The reading is longer than that, so it's started, and carries on the next day.
+    expect(p.days.get(TODAY)).toMatchObject([{ part: true, more: true, minutes: 30, done: false }])
+    expect(shortOf(p.days.get(TODAY)[0])).toBe('Ch 1: start reading')
+    expect(find(p, 'ch01')).toMatchObject({ date: '2027-02-02', minutes: 65 })
   })
   it('an unexpected day off gives more study time, but a workout only when you say so', () => {
     const off = setDay(plan(), TODAY, { kind: 'off' })
@@ -250,7 +238,7 @@ describe('days that change', () => {
     expect(p.days.get(TODAY).some((e) => e.type === 'workout')).toBe(false)
     expect(dayInfo(off, TODAY).limit).toBe(240)
     expect(dayInfo(setDay(plan(), TODAY, { kind: 'early' }), TODAY).limit).toBe(180)
-    expect(p.days.get(TODAY).reduce((n, e) => n + e.item.minutes, 0)).toBeGreaterThan(120)
+    expect(p.days.get(TODAY).reduce((n, e) => n + e.minutes, 0)).toBeGreaterThan(120)
     const advice = workoutAdvice(off, p, TODAY)
     expect(advice).toMatchObject({ ok: true, changed: [] })
     const q = run(setDay(off, TODAY, { workout: true }))
@@ -267,7 +255,6 @@ describe('days that change', () => {
     const p = run(af)
     sound(af, p)
     for (let d = '2027-02-12'; d <= '2027-02-20'; d = addDays(d, 1)) expect(p.days.get(d)).toBeUndefined()
-    expect(p.entries.filter((e) => e.type === 'study')).toHaveLength(before.entries.filter((e) => e.type === 'study').length)
     const moved = daysBetween(before.finish, p.finish)
     expect(moved).toBeGreaterThanOrEqual(5)
     expect(moved).toBeLessThanOrEqual(16)
@@ -276,13 +263,13 @@ describe('days that change', () => {
     expect(run(some).days.get('2027-02-15').map((e) => e.type)).toContain('workout')
   })
   it('says when the plan ends too late, with ways to fix it', () => {
-    const af = plan({ target: '2027-04-15' })
+    const af = plan({ target: '2027-02-20' })
     const p = run(af)
     const late = tooLate(af, p)
     expect(late.days).toBeGreaterThan(0)
     expect(late.options.map((o) => o.id)).toEqual(['more15', 'more30', 'ao', 'date'])
-    expect(late.options[1].finish < late.options[0].finish).toBe(true)
-    expect(late.options[0].finish < p.finish).toBe(true)
+    expect(late.options[1].finish <= late.options[0].finish).toBe(true)
+    expect(late.options[1].finish < p.finish).toBe(true)
     const fixed = late.options[3].change(af)
     expect(tooLate(fixed, run(fixed))).toBeNull()
     expect(tooLate(plan(), p)).toBeNull()
@@ -393,7 +380,7 @@ describe('the fitness test', () => {
 describe('saving', () => {
   const used = () => {
     let af = finishItem(plan({ afqt: 80, week: { n: 2, from: TODAY }, breaks: [{ id: 'b', name: 'Trip', start: '2027-02-12', end: '2027-02-20', minutes: 0, workout: false }], cards: { a: { box: 2, due: TODAY } }, myCards: [{ id: 'x', front: 'q', back: 'a' }], sheet: { fileId: 'abc', folderId: 'f', link: 'https://docs.google.com/spreadsheets/d/abc/edit', savedAt: '2027-02-01T00:00:00Z' } }), 'exam1', TODAY, { parts: { ar: { right: 10, total: 30 } } })
-    af = moveItem(skipItem(af, 'c03-01'), 'c04-01', '2027-03-01')
+    af = moveItem(skipItem(af, 'ch03'), 'ch04', '2027-03-01', 'notes')
     af = setDay(setDay(af, TODAY, { kind: 'off', workout: true }), '2027-02-04', { workout: false })
     return finishWorkout(af, TODAY, { kind: 'check', week: 2, felt: 'easy', minutes: 30, miles: 2 }, { pushups: 20, situps: 22, run: 1300 })
   }
@@ -416,11 +403,11 @@ describe('saving', () => {
     expect(normalizeData({ version: 45, tasks: [], projects: [{ id: 'p', name: 'Plain' }] })).not.toHaveProperty('airforce')
   })
   it('merges two devices’ work', () => {
-    const base = normalizeData({ version: 47, tasks: [], projects: [], airforce: plan() })
-    const a = { ...base, airforce: finishItem(base.airforce, 'c01-01', TODAY) }
-    const b = { ...base, airforce: finishWorkout(setDay(finishItem(base.airforce, 'c01-02', TODAY), TODAY, { kind: 'overtime' }), TODAY, { kind: 'main', week: 1, felt: 'good' }) }
+    const base = normalizeData({ version: 48, tasks: [], projects: [], airforce: plan() })
+    const a = { ...base, airforce: finishItem(base.airforce, 'ch01', TODAY) }
+    const b = { ...base, airforce: finishWorkout(setDay(finishItem(base.airforce, 'ch02', TODAY), TODAY, { kind: 'overtime' }), TODAY, { kind: 'main', week: 1, felt: 'good' }) }
     const { data } = mergeData(base, a, b)
-    expect(Object.keys(data.airforce.items).sort()).toEqual(['c01-01', 'c01-02'])
+    expect(Object.keys(data.airforce.items).sort()).toEqual(['ch01', 'ch02'])
     expect(data.airforce.days[TODAY]).toEqual({ kind: 'overtime' })
     expect(data.airforce.workouts[TODAY].week).toBe(1)
   })

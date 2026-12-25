@@ -1,9 +1,11 @@
 // An assignment's checklist (Step 226): tick each step as you go. Ticks are saved, so you can stop partway.
-// The Watch step finds videos on each topic, and keeps the one you like.
+// The steps for the day you opened are marked. Your notes open from their step; the Watch step searches
+// Grammar Hero's channel for each topic, and keeps the video you like.
 
 import { useState } from 'react'
 import { videoLink } from '../../lib/airforce'
 import { videosFor } from '../../lib/airforce/plan'
+import { Files } from '../Study'
 import { CheckIcon } from '../Icons'
 
 function Videos({ item, video, onSave }) {
@@ -26,7 +28,7 @@ function Videos({ item, video, onSave }) {
       )}
       {videosFor(item).map((v) => (
         <a key={v.url} href={v.url} target="_blank" rel="noopener noreferrer">
-          Find videos: {v.name}
+          {v.name}
         </a>
       ))}
       {text === null ? (
@@ -49,10 +51,11 @@ function Videos({ item, video, onSave }) {
   )
 }
 
-export function Checklist({ item, record, onStep, onVideo }) {
+export function Checklist({ item, record, keys, notes, onStep, onVideo }) {
   const done = Boolean(record?.done)
   const ticked = (s) => done || Boolean(record?.steps?.[s.key])
   const count = item.steps.filter(ticked).length
+  const some = !done && keys.length < item.steps.length
   return (
     <section aria-label="Checklist" data-testid="af-checklist">
       <h3 className="st-sub">
@@ -61,13 +64,14 @@ export function Checklist({ item, record, onStep, onVideo }) {
       <ol className="af-checklist">
         {item.steps.map((s, i) => (
           <li key={s.key} className={ticked(s) ? 'is-done' : ''}>
-            <button type="button" className={`af-tick is-small ${ticked(s) ? 'is-done' : ''}`} role="checkbox" aria-checked={ticked(s)} aria-label={`Step ${i + 1}: ${[s.name, s.topic ?? s.text].filter(Boolean).join(', ')}`} disabled={done} onClick={() => onStep(item, s.key, !ticked(s))}>
+            <button type="button" className={`af-tick is-small ${ticked(s) ? 'is-done' : ''}`} role="checkbox" aria-checked={ticked(s)} aria-label={`Step ${i + 1}: ${s.name}, ${s.text}`} disabled={done} onClick={() => onStep(item, s.key, !ticked(s))}>
               {ticked(s) && <CheckIcon size={14} />}
             </button>
             <div>
-              {s.name && <b>{s.name}</b>}
-              {s.topic && <small>{s.topic}</small>}
+              <b>{s.name}</b>
+              {some && keys.includes(s.key) && <small>This day</small>}
               <span>{s.text}</span>
+              {s.key === 'notes' && (notes.length ? <Files files={notes} /> : <span className="bl-muted">Add them under Study, Chapter notes, and they open from here.</span>)}
               {s.key === 'watch' && <Videos item={item} video={record?.video} onSave={(url) => onVideo(item, url)} />}
             </div>
           </li>
