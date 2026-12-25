@@ -5282,10 +5282,19 @@ await step('One calendar (Steps 54, 219): Everything has your Google events (rea
   const cut = await page.evaluate(() => [...document.querySelectorAll('.fc-day .fc-ev, .fc-day .fc-ev-name, .fc-day .fc-spent')].filter((el) => {
     const day = el.closest('.fc-day').getBoundingClientRect()
     const r = el.getBoundingClientRect()
-    return el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display === 'block' || r.right > day.right + 0.5 || r.bottom > day.bottom + 0.5
+    // Step 233: in a day too full for whole names, a long one ends in "…" but has the line to itself.
+    const short = el.matches('.is-tight .fc-ev-name') ? el.clientWidth < 60 && el.scrollWidth > el.clientWidth + 1 : el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display === 'block'
+    return short || r.right > day.right + 0.5 || r.bottom > day.bottom + 0.5
   }).map((el) => el.textContent))
   assert.deepEqual(cut, [])
   await page.screenshot({ path: `${OUT}/219-money.png` })
+  // A bill opens its day's list, with whole names and amounts.
+  const aBill = page.locator('.fc-day .fc-ev.is-bill').first()
+  const billName = (await aBill.locator('.fc-ev-name').textContent()).trim()
+  await aBill.click()
+  assert.match(await page.getByRole('dialog').textContent(), new RegExp(billName.replace(/[^\w ]/g, '.')))
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
   // Next month and back.
   await page.getByRole('button', { name: 'Next month' }).click()
   assert.notEqual(await page.getByLabel('Month', { exact: true }).inputValue(), thisMonthKey)
@@ -5463,6 +5472,78 @@ await step('Your own events (Step 232): copying from Google Calendar, then no lo
     await p.screenshot({ path: `${OUT}/232-phone-panel.png` })
   } finally {
     fakeCal.whole = []
+    await c.close()
+  }
+})
+
+await step('Calendar, Money (Step 233): shows every task and event No money leaves out, on a computer and a phone; tick and open them there', async () => {
+  const c = await browser.newContext({ viewport: { width: 1280, height: 820 }, reducedMotion: 'reduce', serviceWorkers: 'block' })
+  const p = await c.newPage()
+  p.on('pageerror', (e) => errors.push(`money side: ${e.message}`))
+  try {
+    const t = (id, title, category, extra = {}) => ({ id, title, category, status: 'todo', completed: false, priority: 'medium', dueDate: plus(0), createdAt: new Date().toISOString(), ...extra })
+    await p.addInitScript((d) => localStorage.getItem('premium-planner:data') ?? localStorage.setItem('premium-planner:data', d), JSON.stringify({
+      version: 50,
+      settings: { name: '', backupAuto: false },
+      projects: [],
+      categories: [{ id: 'finance', label: 'Finance', color: '#5fd47f' }, { id: 'mine', label: 'Test bills', color: '#ffa25e' }, { id: 'personal', label: 'Personal', color: '#6fa0f0' }],
+      tasks: [t('t1', 'Test sheet', 'finance'), t('t2', 'Test office call', 'mine'), t('t3', 'Log test interest payments', 'personal'), t('t4', 'Test plants', 'personal'), t('t5', 'Test savings move', 'finance', { dueDate: plus(2), repeat: { unit: 'week', interval: 1 } })],
+      bills: [{ id: 'b', name: 'Test Power', amount: 40, dueDate: plus(1), repeat: { unit: 'month', interval: 1 }, payments: [] }],
+      calendar: { categories: [{ id: 'k', name: 'Test card due dates credit cards', color: '#d06b64' }, { id: 'f', name: 'Test fun', color: '#9a9cff' }], events: [{ id: 'e1', title: 'Test Visa', category: 'k', date: plus(0) }, { id: 'e2', title: 'Test picnic', category: 'f', date: plus(0) }], googleOff: true },
+    }))
+    await p.goto(URL)
+    await p.locator('.sidenav .nav-item', { hasText: 'Calendar' }).first().click()
+    const side = (n) => p.getByRole('group', { name: 'Calendar shows' }).getByRole('button', { name: n, exact: true }).click()
+    const names = ['Test sheet', 'Test office call', 'Log test interest payments', 'Test plants', 'Test savings move', 'Test Power', 'Test Visa', 'Test picnic']
+    // The chosen days can fall in two months, so the week shows No money and the next 7 days show Money.
+    await p.getByRole('group', { name: /view/i }).getByRole('button', { name: 'Month' }).click()
+    await side('No money')
+    const today = p.locator(`.month-cell[data-day="${plus(0)}"]`)
+    await today.click({ position: { x: 5, y: 5 } })
+    await p.locator('.day-panel').getByText('Test picnic').waitFor()
+    const plain = await p.locator('.day-panel').textContent()
+    assert.deepEqual(names.filter((n) => plain.includes(n)), ['Test plants', 'Test picnic'])
+    await side('Money')
+    const next = p.getByTestId('fincal-next')
+    await next.getByText('Test Visa').waitFor()
+    const money = await next.textContent()
+    assert.deepEqual(names.filter((n) => money.includes(n)), names.filter((n) => !['Test plants', 'Test picnic'].includes(n)), 'Money has all that No money leaves out')
+    const cell = p.locator(`.fc-day[data-day="${plus(0)}"]`)
+    await cell.locator('.fc-ev, .fc-more').first().waitFor()
+    assert.ok((await p.evaluate(() => { const el = document.querySelector('.main'); return el.scrollHeight - el.clientHeight })) <= 0, 'still one page')
+    await p.screenshot({ path: `${OUT}/233-money.png` })
+    // Ticked and opened from here.
+    await next.getByRole('button', { name: 'Mark "Test sheet" as done' }).click()
+    await next.getByRole('button', { name: 'Mark "Test sheet" as not done' }).waitFor()
+    await next.getByRole('button', { name: 'Test office call', exact: true }).click()
+    await p.getByRole('dialog').getByRole('heading', { name: 'Edit task' }).waitFor()
+    await p.keyboard.press('Escape')
+    await p.getByRole('dialog').waitFor({ state: 'detached' })
+    await next.getByRole('button', { name: 'Test Visa', exact: true }).click()
+    await p.getByTestId('event-form').waitFor()
+    await p.keyboard.press('Escape')
+    await p.getByTestId('event-form').waitFor({ state: 'detached' })
+    // Unticking a category hides it here too, from the same button.
+    await p.getByTestId('gcal-button').click()
+    await p.getByTestId('gcal-panel').getByRole('checkbox').first().uncheck()
+    await p.keyboard.press('Escape')
+    await next.getByText('Test Visa').waitFor({ state: 'detached' })
+    await p.getByTestId('gcal-button').click()
+    await p.getByTestId('gcal-panel').getByRole('checkbox').first().check()
+    await p.keyboard.press('Escape')
+    await p.getByTestId('gcal-panel').waitFor({ state: 'detached' })
+    // Phone: the next 14 days, then the month's day list.
+    await p.setViewportSize({ width: 390, height: 844 })
+    const agenda = p.getByTestId('fincal-agenda')
+    await agenda.getByText('Test Visa').waitFor()
+    await agenda.getByText('Test office call').waitFor()
+    assert.equal(await agenda.getByText('Test plants').count(), 0)
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'no sideways scroll')
+    await p.screenshot({ path: `${OUT}/233-phone-money.png` })
+    await p.locator('.fc-phone-switch').getByRole('button', { name: 'Month' }).click()
+    await p.getByTestId('fincal-daylist').getByText('Test Visa').waitFor()
+    await p.screenshot({ path: `${OUT}/233-phone-month.png` })
+  } finally {
     await c.close()
   }
 })

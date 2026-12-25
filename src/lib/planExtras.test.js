@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agendaList, moneyByDay, tripDates, googleItems, isMoneyEvent, isMoneyCalendar, isMoneyTask } from './planExtras'
+import { agendaList, moneyByDay, tripDates, googleItems, isMoneyEvent, isMoneyCalendar, isMoneyTask, moneyTasksByDay } from './planExtras'
 import { countdownGroups } from './upcoming'
 
 const TODAY = '2026-12-23' // a Wednesday
@@ -118,5 +118,29 @@ describe('isMoneyTask (Step 231)', () => {
     expect(isMoneyTask({ title: 'Update the sheet', category: 'finance' })).toBe(true)
     for (const title of ['Pay attention to the mailbox', 'Pay a visit to Grandma', 'Places of interest', 'Buy groceries', 'Write personal statement', 'Repay a favor', ''])
       expect(isMoneyTask({ title, category: 'personal' }), title).toBe(false)
+  })
+})
+
+describe('moneyTasksByDay (Step 233)', () => {
+  const task = (id, title, f) => ({ id, title, category: 'personal', status: 'todo', completed: false, priority: 'medium', dueDate: '2026-12-24', ...f })
+  const categories = new Map([['finance', { label: 'Finance' }], ['mine', { label: 'Test bills' }], ['personal', { label: 'Personal' }]])
+  it('has every money task on its day: Finance, a category named for money, a money name; done, late and repeating ones too', () => {
+    const tasks = [
+      task('a', 'Update the sheet', { category: 'finance', time: '09:00' }),
+      task('b', 'Call the office', { category: 'mine' }),
+      task('c', 'Pay rent', { completed: true, status: 'done' }),
+      task('d', 'Water plants'),
+      task('e', 'Check savings', { category: 'finance', dueDate: '2026-12-20' }),
+      task('f', 'Move savings', { category: 'finance', dueDate: '2026-12-28', repeat: { unit: 'week', interval: 1, anchorDay: null } }),
+    ]
+    const map = moneyTasksByDay(tasks, categories, '2026-12-01', '2027-01-10', TODAY)
+    expect(map['2026-12-24'].map((t) => t.id).sort()).toEqual(['a', 'b', 'c'])
+    expect(map['2026-12-24'].at(-1)).toMatchObject({ id: 'c', done: true })
+    expect(map['2026-12-20'][0]).toMatchObject({ id: 'e', late: true })
+    expect(map['2026-12-28'][0].preview).toBe(false)
+    expect(map['2027-01-04'][0]).toMatchObject({ preview: true, done: false })
+    // Exactly what No money leaves out.
+    const left = tasks.filter((t) => !isMoneyTask(t, categories.get(t.category).label)).map((t) => t.id)
+    expect(left).toEqual(['d'])
   })
 })

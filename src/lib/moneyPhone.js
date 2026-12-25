@@ -38,7 +38,7 @@ export function billsDue(bills, today) {
  * except today (so the list always starts somewhere).
  * `datesMap` and `eventsMap` are { 'YYYY-MM-DD': [...] } (from datesByDay and eventsByDay).
  */
-export function agendaDays({ bills = [], paychecks = null, datesMap = {}, eventsMap = {} }, today, days = 14) {
+export function agendaDays({ bills = [], paychecks = null, datesMap = {}, eventsMap = {}, plansOn = () => [] }, today, days = 14) {
   const end = addDays(today, days - 1)
   const due = billsBetween(bills, today, end, today, { includeOverdue: false })
   const pay = []
@@ -66,6 +66,7 @@ export function agendaDays({ bills = [], paychecks = null, datesMap = {}, events
       items.push({ kind: 'event', id: `g${e.calendarId}${e.id}`, text: e.allDay ? e.title : `${e.title} · ${e.time}`, color: e.color })
       events++
     }
+    items.push(...plansOn(key)) // Step 233: money tasks and events, already as rows
     if (items.length || key === today) list.push({ date: key, items })
   }
   return { days: list, out: round(out), incoming: round(incoming), events }

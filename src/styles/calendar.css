@@ -335,11 +335,15 @@
   }
   .is-onepage .fc-page .fc-day.is-tight .fc-ev {
     display: flex;
+    flex-wrap: wrap; /* an amount that doesn't fit beside the name wraps out of sight; the day's list has it */
     justify-content: space-between;
     gap: 6px;
+    height: calc(1.35em + 4px);
+    overflow: hidden;
     white-space: nowrap;
   }
   .is-onepage .fc-day.is-tight .fc-ev-name {
+    max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
   }
@@ -514,4 +518,80 @@
   justify-self: start;
   margin: 6px 0;
   font-size: max(13px, var(--min-text));
+}
+
+/* Tasks and events about money, on the Money side (Step 233) */
+.fc-ev:is(.is-task, .is-event) {
+  border: 0;
+  border-left: 3px solid var(--c);
+  background: color-mix(in srgb, var(--c) 14%, var(--surface));
+  color: var(--text);
+  font-family: inherit;
+  text-align: left;
+}
+button.fc-ev {
+  width: 100%;
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+button.fc-ev:hover {
+  filter: brightness(0.96);
+}
+.fc-ev.is-task.is-paid {
+  opacity: 0.7;
+}
+.fc-ev.is-task.is-preview {
+  border-left-style: dashed;
+  background: none;
+}
+.fc-plan {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.fc-plan-name {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+button.fc-plan-name {
+  cursor: pointer;
+}
+button.fc-plan-name:hover {
+  text-decoration: underline;
+}
+.fc-plan-name.is-done {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+@media (max-width: 760px) {
+  .fc-plan-name {
+    min-height: 32px;
+  }
+}
+.fc-plan .check[aria-pressed='true'] {
+  border-color: var(--ring);
+  background: var(--ring);
+  color: #fff;
+}
+/* A task's name can be long: two lines of it in a month day, the rest where it's opened. */
+@media (min-width: 900px) and (min-height: 600px) {
+  .is-onepage .fc-page .fc-day:not(.is-tight) .fc-ev:is(.is-task, .is-event) {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
 }

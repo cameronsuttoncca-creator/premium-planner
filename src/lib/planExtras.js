@@ -9,7 +9,7 @@ import { BILLS_CATEGORY_ID } from './categories'
 import { datesByDay } from './importantDates'
 import { isMoneyCalendar, isMoneyEvent } from './moneyNames'
 import { checkAmount } from './paychecks'
-import { startOfWeek } from './planner'
+import { getPlannerDays, startOfWeek } from './planner'
 
 /** The kinds a "Show" chip can hide, in the order the chips run. */
 export const PLAN_KINDS = [
@@ -27,10 +27,27 @@ export { isMoneyCalendar, isMoneyEvent }
 
 /**
  * True for a task that's about money (Step 231): in the Finance category, or named like a money event
- * ("Log monthly interest payments"), or starting with "Pay …". The Calendar's No money side leaves it out.
+ * ("Log monthly interest payments"), or starting with "Pay …". Step 233: or in a category of your own
+ * that's about money by its name (`category`), like "Bills". No money leaves it out; Money shows it.
  */
-export const isMoneyTask = (task) =>
-  task.category === BILLS_CATEGORY_ID || isMoneyEvent(task.title) || /^\s*pay\b(?!\s+(attention|respects|a visit))/i.test(task.title ?? '') || /\b(interest (earned|charges?|rates?)|credit cards?|budget|taxes)\b/i.test(task.title ?? '')
+export const isMoneyTask = (task, category = null) =>
+  task.category === BILLS_CATEGORY_ID ||
+  isMoneyCalendar(category) || isMoneyEvent(task.title) || /^\s*pay\b(?!\s+(attention|respects|a visit))/i.test(task.title ?? '') || /\b(interest (earned|charges?|rates?)|credit cards?|budget|taxes)\b/i.test(task.title ?? '')
+
+/**
+ * The money tasks of each day for the Calendar's Money side (Step 233), placed exactly as Everything places
+ * them, repeats to come included: { 'YYYY-MM-DD': [{ kind, id, title, time, done, late, task, preview }] }.
+ * `categories` is a Map of id → { label }.
+ */
+export function moneyTasksByDay(tasks, categories, from, to, today) {
+  const days = getPlannerDays(tasks.filter((t) => isMoneyTask(t, categories.get(t.category)?.label)), from, to, today)
+  const item = (task, id, preview) => ({ kind: 'task', id, title: task.title, time: task.time || null, done: Boolean(task.completed) && !preview, late: !preview && !task.completed && task.dueDate < today, task, preview })
+  return Object.fromEntries(
+    Object.entries(days)
+      .map(([key, d]) => [key, [...d.tasks.map((t) => item(t, t.id, false)), ...d.previews.map((p) => item(p.task, p.id, true))]])
+      .filter(([, list]) => list.length),
+  )
+}
 
 /** Google events by day (from eventsByDay) as calendar items, each in its own calendar's colour. */
 export function googleItems(byDay, calendars) {
