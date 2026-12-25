@@ -429,9 +429,9 @@ export function PhoneBillsDue({ bills, today, actions, onEdit }) {
 
 const KIND_CLS = { pay: 'is-pay', bill: 'is-bill' }
 
-export function PhoneAgenda({ bills, paychecks, today }) {
+export function PhoneAgenda({ bills, paychecks, today, plansOn, renderPlan }) {
   const [more, setMore] = useState(false) // the second week shows on request, to keep the page short
-  const a = agendaDays({ bills, paychecks }, today)
+  const a = agendaDays({ bills, paychecks, plansOn }, today)
   const weekEnd = addDays(today, 6)
   const shown = more ? a.days : a.days.filter((d) => d.date <= weekEnd)
   const hiddenCount = a.days.length - shown.length
@@ -464,7 +464,7 @@ export function PhoneAgenda({ bills, paychecks, today }) {
                 {day.items.length === 0 ? (
                   <li className="is-empty">Nothing due</li>
                 ) : (
-                  day.items.map((it) => (
+                  day.items.map((it) => it.plan ? <li key={it.id}>{renderPlan(it)}</li> : (
                     <li key={it.id}>
                       <i className={`fc-dot ${KIND_CLS[it.kind]}`} aria-hidden="true" />
                       <span className="phone-agenda-text">

@@ -54,8 +54,8 @@ function readMonth(token, month, force = false) {
 
 /** Quietly reads a month that isn't already in memory (errors are left for the page to show). */
 function readQuietly(token, month) {
-  if (isFresh(memory.months.get(month)) || memory.pending.has(month)) return
-  readMonth(token, month).catch(() => {})
+  if (isFresh(memory.months.get(month)) || memory.pending.has(month)) return Promise.resolve()
+  return readMonth(token, month).catch(() => {})
 }
 
 /** Called when the app opens and whenever the sign-in changes: reads this month in the background. */
@@ -65,8 +65,12 @@ export function warmUpCalendar(google, month) {
   if (t) readQuietly(t, month)
 }
 
-/** status: 'sign-in' (needs a click), 'loading', 'ready', 'api-off' or 'error'. */
-export function useGoogleCalendar(google, month) {
+const NO_MONTHS = []
+/** The events of several months in memory, each once (their grids overlap). */
+const eventsOf = (months) => [...new Map(months.flatMap((m) => memory.months.get(m)?.events ?? []).map((e) => [`${e.calendarId} ${e.id}`, e])).values()]
+
+/** `also`: other months to give events for, as far as they've been read. status: 'sign-in' (needs a click), 'loading', 'ready', 'api-off' or 'error'. */
+export function useGoogleCalendar(google, month, also = NO_MONTHS) {
   const token = google.getToken(CALENDAR_SCOPE)
   const hasScope = google.auth.scopes.includes(CALENDAR_SCOPE)
   const [status, setStatus] = useState(() => (!token ? (google.isWaiting() ? 'loading' : 'sign-in') : memory.months.has(month) ? 'ready' : 'loading'))
@@ -84,8 +88,8 @@ export function useGoogleCalendar(google, month) {
       }
       const hit = memory.months.get(month)
       const neighbours = () => {
-        readQuietly(t, addMonths(month, -1))
-        readQuietly(t, addMonths(month, 1))
+        const reads = [readQuietly(t, addMonths(month, -1)), readQuietly(t, addMonths(month, 1))]
+        if (also.length) Promise.all(reads).then(() => redraw((n) => n + 1))
       }
       if (!force && isFresh(hit)) {
         setStatus('ready')
@@ -111,6 +115,8 @@ export function useGoogleCalendar(google, month) {
         }
       }
     },
+    // `also` only matters as none or some.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [google, month],
   )
 
@@ -130,7 +136,7 @@ export function useGoogleCalendar(google, month) {
   const usable = status === 'ready' || status === 'loading'
   return {
     calendars: usable ? memory.calendars : null,
-    events: usable ? (memory.months.get(month)?.events ?? []) : [],
+    events: usable ? eventsOf([month, ...also]) : [],
     status,
     error,
     hasScope,

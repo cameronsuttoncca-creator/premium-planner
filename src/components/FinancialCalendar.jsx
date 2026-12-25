@@ -1,14 +1,19 @@
 // The Calendar's Money side (Step 219; the Financial Calendar page of Steps 54 and 166 before that): one
-// month of bills, paydays and what you spent each day, with the next 7 days beside it.
+// month of bills, paydays and what you spent each day, with the next 7 days beside it. Step 233: and your
+// tasks and events about money, which open where they are.
 
 import { useMemo, useState } from 'react'
 import { addMonths } from '../lib/budget'
 import { monthCalendar, monthStart } from '../lib/budgetDesk'
 import { money, monthName } from '../lib/dashMoney'
-import { fromDateKey, todayKey } from '../lib/dates'
+import { addDays, fromDateKey, todayKey } from '../lib/dates'
 import { useFitRows } from '../hooks/useFitRows'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
-import { ArrowIcon } from './Icons'
+import { useCategories } from '../hooks/useCategories'
+import { moneyTasksByDay } from '../lib/planExtras'
+import { formatTimeShort } from '../lib/time'
+import { useCalendarEvents } from './useCalendarEvents'
+import { ArrowIcon, CheckIcon } from './Icons'
 import { Modal } from './Modal'
 import { PhoneAgenda } from './MoneyPhone'
 import { agendaDays } from '../lib/moneyPhone'
@@ -36,8 +41,8 @@ function paydaysByDay(transactions, month, paychecks, today) {
   return map
 }
 
-/** One day's money, in the order shown: paydays, then bills. */
-const dayItems = (day, pay) => [
+/** One day's money, in the order shown: paydays, bills, then tasks and events about money. */
+const dayItems = (day, pay, plansOn) => [
   ...(pay[day.date] ?? []).map((p, i) => ({ key: `p${i}`, cls: 'is-pay', name: p.name, amount: `+${money(p.amount, p.amount >= 100)}` })),
   ...day.bills.map((b, i) => ({
     key: `b${i}`,
@@ -45,25 +50,50 @@ const dayItems = (day, pay) => [
     name: `${b.paid ? '✓ ' : b.autopay ? '⟳ ' : ''}${b.name}`,
     amount: b.amount != null ? money(b.amount, b.amount >= 100) : null,
   })),
+  ...plansOn(day.date),
 ]
 const spentOn = (day, today) => (day.date <= today && day.spent > 0 ? day.spent : null)
 
-function Item({ it }) {
+/** One thing in a month day. A task or event opens itself; a bill or payday opens the day's list. */
+function Item({ it, onDay }) {
+  const open = it.open ?? onDay
   return (
-    <span className={`fc-ev ${it.cls}`} title={[it.name, it.amount].filter(Boolean).join(' ')}>
+    <button type="button" onClick={open} className={`fc-ev ${it.cls}`} style={it.plan ? { '--c': it.color } : undefined} title={[it.name, it.amount].filter(Boolean).join(' ')}>
       <span className="fc-ev-name">{it.name}</span> {it.amount && <b>{it.amount}</b>}
+    </button>
+  )
+}
+
+/** A money task or event in a list: a task can be ticked, and its name opens it. */
+function PlanRow({ it }) {
+  return (
+    <span className="fc-plan" data-testid="fincal-plan">
+      {it.toggle ? (
+        <button type="button" className="check check-small" style={{ '--ring': it.color }} onClick={it.toggle} aria-label={it.done ? `Mark "${it.title}" as not done` : `Mark "${it.title}" as done`} aria-pressed={it.done}>
+          <CheckIcon size={11} />
+        </button>
+      ) : (
+        <i className="fc-dot" style={{ background: it.color }} aria-hidden="true" />
+      )}
+      {it.open ? (
+        <button type="button" className={`fc-plan-name ${it.done ? 'is-done' : ''}`} onClick={it.open}>
+          {it.text}
+        </button>
+      ) : (
+        <span className="fc-plan-name">{it.text}</span>
+      )}
     </span>
   )
 }
 
-function DayList({ day, pay, today }) {
+function DayList({ day, pay, today, plansOn }) {
   if (!day) return null
-  const items = dayItems(day, pay)
+  const items = dayItems(day, pay, plansOn)
   const spent = spentOn(day, today)
   if (!items.length && spent == null) return <p className="dash-empty">No money on this day.</p>
   return (
     <ul className="fc-list">
-      {items.map((it) => (
+      {items.map((it) => it.plan ? <li key={it.key}><PlanRow it={it} /></li> : (
         <li key={it.key}>
           <i className={`fc-dot ${it.cls}`} aria-hidden="true" />
           <span>{it.name}</span>
@@ -82,7 +112,7 @@ function DayList({ day, pay, today }) {
 }
 
 /** `month` ("YYYY-MM") is held by the Calendar, so both of its sides stay on the same month. */
-export function MoneyCalendar({ budget, bills, paychecks = null, now, month, onMonth, switcher }) {
+export function MoneyCalendar({ budget, bills, paychecks = null, tasks = [], now, month, onMonth, switcher, planner }) {
   const today = todayKey(now)
   const thisMonth = today.slice(0, 7)
   const [openDay, setOpenDay] = useState(null) // computer: "+N more"
@@ -94,6 +124,37 @@ export function MoneyCalendar({ budget, bills, paychecks = null, now, month, onM
   const weeks = useMemo(() => monthCalendar(month, budget.transactions, bills, today), [month, budget.transactions, bills, today])
   const [gridRef, dayHeight] = useFitRows('.fc-day', weeks.length)
   const pay = useMemo(() => paydaysByDay(budget.transactions, month, paychecks, today), [budget.transactions, month, paychecks, today])
+  // Tasks and events about money, placed as on Everything: for this month, and for the days ahead beside it.
+  const { google, calendar, calendarActions, dates, onToggle, onEdit } = planner
+  const categories = useCategories()
+  const ahead = addDays(today, 13)
+  const gridEnd = weeks.at(-1).at(-1).date
+  const [from, to] = [weeks[0][0].date < today ? weeks[0][0].date : today, gridEnd > ahead ? gridEnd : ahead]
+  const also = [thisMonth, ahead.slice(0, 7)]
+  const events = useCalendarEvents({ google, calendar, actions: calendarActions, have: { bills, paychecks, dates }, today, month, also, from, to, addDay: picked })
+  const taskMap = useMemo(() => moneyTasksByDay(tasks, categories, from, to, today), [tasks, categories, from, to, today])
+  const plansOn = (key) => {
+    const row = (it, more) => {
+      const time = it.kind === 'task' ? it.time && formatTimeShort(it.time) : it.time
+      const text = [time, it.title].filter(Boolean).join(' ')
+      return { plan: true, key: it.id, id: `${it.id}@${key}`, kind: it.kind, title: it.title, text, name: `${it.done ? '✓ ' : ''}${text}`, ...more }
+    }
+    return [
+      ...(taskMap[key] ?? []).map((t) =>
+        row(t, {
+          cls: `is-task ${t.done ? 'is-paid' : ''} ${t.preview ? 'is-preview' : ''}`,
+          color: categories.get(t.task.category)?.color ?? '#5fd47f',
+          done: t.done,
+          open: () => onEdit(t.task),
+          toggle: t.preview ? null : () => onToggle(t.task.id),
+        }),
+      ),
+      ...events
+        .on(key)
+        .filter((e) => e.money)
+        .map((e) => row(e, { cls: 'is-event', color: e.color ?? '#4f6d9a', open: e.own ? () => events.open(e) : null })),
+    ]
+  }
   const dayOf = (key) => weeks.flat().find((d) => d.date === key)
   const options = []
   for (let i = 12; i >= -12; i--) options.push(addMonths(thisMonth, i))
@@ -139,7 +200,7 @@ export function MoneyCalendar({ budget, bills, paychecks = null, now, month, onM
           </button>
         </div>
         {agenda ? (
-          <PhoneAgenda bills={bills} paychecks={paychecks} today={today} />
+          <PhoneAgenda bills={bills} paychecks={paychecks} today={today} plansOn={plansOn} renderPlan={(it) => <PlanRow it={it} />} />
         ) : (
           <>
             <div className="fc-phone-nav">{monthNav}</div>
@@ -150,7 +211,7 @@ export function MoneyCalendar({ budget, bills, paychecks = null, now, month, onM
                 </div>
               ))}
               {weeks.flat().map((day) => {
-                const items = dayItems(day, pay)
+                const items = dayItems(day, pay, plansOn)
                 const spent = spentOn(day, today)
                 return (
                   <button
@@ -166,7 +227,7 @@ export function MoneyCalendar({ budget, bills, paychecks = null, now, month, onM
                     <span className="fc-n">{Number(day.date.slice(8))}</span>
                     <span className="fc-dots" aria-hidden="true">
                       {items.slice(0, 3).map((it) => (
-                        <i key={it.key} className={`fc-dot ${it.cls}`} />
+                        <i key={it.key} className={`fc-dot ${it.cls}`} style={it.plan ? { background: it.color } : undefined} />
                       ))}
                       {spent != null && <i className="fc-dot is-spend" />}
                     </span>
@@ -176,10 +237,12 @@ export function MoneyCalendar({ budget, bills, paychecks = null, now, month, onM
             </div>
             <section className="card fc-daylist" aria-label={longDay(picked)} data-testid="fincal-daylist">
               <h2 className="card-title">{longDay(picked)}</h2>
-              <DayList day={dayOf(picked)} pay={pay} today={today} />
+              <DayList day={dayOf(picked)} pay={pay} today={today} plansOn={plansOn} />
             </section>
           </>
         )}
+        {events.button}
+        {events.form}
       </div>
     )
   }
@@ -187,7 +250,7 @@ export function MoneyCalendar({ budget, bills, paychecks = null, now, month, onM
   // Step 166 (design FC1): the month grid is the page; the next 7 days sit on the right.
   const billCount = weeks.flat().reduce((n, d) => n + (d.inMonth ? d.bills.length : 0), 0)
   const payCount = Object.values(pay).reduce((n, l) => n + l.length, 0)
-  const next7 = agendaDays({ bills, paychecks }, today, 7)
+  const next7 = agendaDays({ bills, paychecks, plansOn }, today, 7)
   const nextRows = next7.days.flatMap((d) => d.items.map((it) => ({ ...it, date: d.date })))
   return (
     <div className="view fincal-view is-desk fc-page">
@@ -200,7 +263,10 @@ export function MoneyCalendar({ budget, bills, paychecks = null, now, month, onM
         </div>
         <div className="nw-head-right fc-head-right">{monthNav}</div>
       </header>
-      <div className="plx-calbar">{switcher}</div>
+      <div className="plx-calbar">
+        {switcher}
+        {events.button}
+      </div>
 
       <div className="nw-grid fc-layout">
         <div className="nw-main">
@@ -212,7 +278,7 @@ export function MoneyCalendar({ budget, bills, paychecks = null, now, month, onM
                 </div>
               ))}
               {weeks.flat().map((day) => {
-                const items = dayItems(day, pay)
+                const items = dayItems(day, pay, plansOn)
                 const spent = spentOn(day, today)
                 const fit = dayHeight
                   ? fitDay(dayHeight - DAY_TOP, items.length, { line: 23, tall: 41, more: 20 })
@@ -228,7 +294,7 @@ export function MoneyCalendar({ budget, bills, paychecks = null, now, month, onM
                       {spent != null && <span className="fc-spent">{money(spent)} spent</span>}
                     </div>
                     {items.slice(0, fit.shown).map((it) => (
-                      <Item key={it.key} it={it} />
+                      <Item key={it.key} it={it} onDay={() => setOpenDay(day.date)} />
                     ))}
                     {hiddenCount > 0 && (
                       <button type="button" className="fc-more" onClick={() => setOpenDay(day.date)}>
@@ -264,25 +330,30 @@ export function MoneyCalendar({ budget, bills, paychecks = null, now, month, onM
                   <li key={it.id}>
                     <span>
                       <small>{fromDateKey(it.date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</small>
+                      {it.plan ? (
+                        <PlanRow it={it} />
+                      ) : (
                       <span className="fc-next-name">
                         <i className={`fc-dot ${KIND_DOT[it.kind]}`} aria-hidden="true" />
                         {it.kind === 'pay' ? it.text.replace(/^Payday · /, '') : it.text}
                       </span>
+                      )}
                     </span>
                     {it.amount != null && <b className={it.kind === 'pay' ? 'is-up' : ''}>{it.kind === 'pay' ? `+${money(it.amount)}` : money(it.amount)}</b>}
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="sg-muted">No bills or paydays in the next 7 days.</p>
+              <p className="sg-muted">Nothing about money in the next 7 days.</p>
             )}
           </section>
         </div>
       </div>
 
+      {events.form}
       {openDay && (
         <Modal title={longDay(openDay)} onClose={() => setOpenDay(null)} labelledBy="fincal-day-title">
-          <DayList day={dayOf(openDay)} pay={pay} today={today} />
+          <DayList day={dayOf(openDay)} pay={pay} today={today} plansOn={plansOn} />
         </Modal>
       )}
     </div>

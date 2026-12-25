@@ -678,7 +678,7 @@ export default function App() {
               calendarActions={{ change: planner.updateCalendar, remove: planner.deleteEvent, copy: planner.copyGoogleCalendar, say: (text) => setToast({ text }) }}
               start={shownView === 'fincal' ? 'money' : 'all'}
               initialDate={shownView === 'fincal' ? null : plannerDate}
-              money={{ budget: data.budget, bills: data.bills, paychecks: data.paychecks }}
+              money={{ budget: data.budget, bills: data.bills, paychecks: data.paychecks, tasks: data.tasks }}
               google={google}
               tasks={visibleTasks}
               {...planExtras}

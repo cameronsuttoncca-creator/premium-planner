@@ -1,6 +1,6 @@
 // The Calendar (Step 219, mockup A "one switch"): one calendar with three sides. Everything shows your
 // tasks, Google events, dates, trips, bills and paydays; No money is the same without the
-// money; Money shows bills, paydays and daily spending.
+// money; Money shows the rest: bills, paydays, daily spending, and tasks and events about money (Step 233).
 // The Planner's Calendar opens it on Everything, and the Calendar tab of Bills & income on Money.
 // All sides share the day you're on, so the switch keeps your month.
 
@@ -53,7 +53,7 @@ export function CalendarView({ start = 'all', initialDate = null, money, now, ..
   if (side === 'money') {
     const month = anchor.slice(0, 7)
     const go = (m) => m !== month && setAnchor(m === today.slice(0, 7) ? today : `${m}-01`)
-    return <MoneyCalendar {...money} now={now} month={month} onMonth={go} switcher={switcher} />
+    return <MoneyCalendar {...money} now={now} month={month} onMonth={go} switcher={switcher} planner={planner} />
   }
   return <PlannerView {...planner} now={now} mode={mode} onMode={setMode} anchor={anchor} onAnchor={setAnchor} filter={filter} onFilter={setFilter} switcher={switcher} noMoney={side === 'plans'} />
 }

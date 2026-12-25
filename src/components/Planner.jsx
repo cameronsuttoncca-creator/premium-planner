@@ -15,18 +15,13 @@ import { formatDuration, formatTimeShort, plannedTime } from '../lib/time'
 import { isOpen } from '../lib/tasks'
 import { splitProjects } from '../lib/projects'
 import { fitDay, shareRows } from '../lib/fitDay'
-import { CALENDAR_KINDS, googleItems, isMoneyTask, moneyByDay, PLAN_KINDS, tripDates } from '../lib/planExtras'
-import { eventsByDay } from '../lib/googleCalendar'
-import { copiedAlready, emptyCalendar, eventItems } from '../lib/calendarEvents'
-import { EventForm } from './CalendarEvents'
+import { CALENDAR_KINDS, isMoneyTask, moneyByDay, PLAN_KINDS, tripDates } from '../lib/planExtras'
+import { useCalendarEvents } from './useCalendarEvents'
 import { TaskSection } from './TaskItem'
 import { ArrowIcon, CheckIcon, NoteIcon, PlusIcon, RepeatIcon } from './Icons'
 import { NoteMarker } from './Notes'
 import { HoursGrid } from './HoursGrid'
 import { ExtraChip, ExtraRow, ShowKinds } from './PlanExtras'
-import { GoogleCalendars } from './GoogleCalendars'
-import { NO_GOOGLE, useGoogleCalendar } from '../hooks/useGoogleCalendar'
-import { useHiddenCalendars } from '../hooks/useHiddenCalendars'
 import { useFitRows } from '../hooks/useFitRows'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { useCategories } from '../hooks/useCategories'
@@ -422,45 +417,26 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
   // The "Show" chips are on a computer only; a phone shows every kind.
   const [chosen, toggleKind] = usePlanHidden()
   const hidden = narrow ? NONE_HIDDEN : chosen
+  const categories = useCategories()
   // Step 231: "No money" leaves out tasks about money too.
-  const shownTasks = noMoney ? tasks.filter((t) => !isMoneyTask(t)) : tasks
+  const shownTasks = noMoney ? tasks.filter((t) => !isMoneyTask(t, categories.get(t.category)?.label)) : tasks
   const taskDays = getPlannerDays(shownTasks, from, to, today, shownFilter)
   const days = hidden.has('task') ? getPlannerDays([], from, to, today) : taskDays
   const dateMap = hidden.has('date') ? {} : datesByDay(dates, from, to)
   const tripMap = hidden.has('trip') ? {} : datesByDay(tripDates(travel), from, to)
   const moneyMap = moneyByDay({ bills: hidden.has('bill') ? [] : bills, paychecks: hidden.has('payday') ? null : paychecks }, from, to, today)
-  // Step 219: your Google events too (read-only, never saved).
-  const cal = useGoogleCalendar(calendar?.googleOff ? NO_GOOGLE : google, month)
-  const [hiddenCals, toggleCal] = useHiddenCalendars()
-  const isCopied = copiedAlready(calendar)
-  const eventMap = hidden.has('event') ? {} : googleItems(eventsByDay(cal.events.filter((e) => !hiddenCals.has(e.calendarId) && !isCopied(e.id)), from, to), cal.calendars ?? [])
-  // Step 232: your own events, kept in the planner.
-  const ownMap = hidden.has('event') ? {} : eventItems(calendar, from, to, hiddenCals)
-  const [eventForm, setEventForm] = useState(startAdding ? { day: today } : null) // null | { day } (new) | { event, start }
-  const onOpenItem = (kind, item) => {
-    if (kind !== 'event') return openPage(kind)
-    const event = calendar.events.find((e) => e.id === item.own)
-    if (event) setEventForm({ event, start: item.start })
-  }
-  const googleButton = (
-    <GoogleCalendars
-      cal={cal}
-      hidden={hiddenCals}
-      onToggle={toggleCal}
-      google={google}
-      calendar={calendar}
-      actions={calendarActions}
-      have={{ bills, paychecks, dates }}
-      today={today}
-      onAdd={() => setEventForm({ day: addDefault })}
-    />
-  )
-  const extrasOn = (key) => [...(tripMap[key] ?? []), ...(ownMap[key] ?? []), ...(eventMap[key] ?? []), ...(moneyMap[key] ?? [])].filter((x) => !(noMoney && isMoney(x)))
+  // Month view: the day shown in the panel beside the calendar.
+  const selectedDay =
+    selected && selected.slice(0, 7) === month ? selected : today.slice(0, 7) === month ? today : `${month}-01`
+  const addDefault = isMonth ? selectedDay : oneDay ? anchor : week.includes(today) ? today : week[0]
+  // Steps 219, 232: your events and Google's.
+  const events = useCalendarEvents({ google, calendar, actions: calendarActions, have: { bills, paychecks, dates }, today, month, from, to, addDay: addDefault, startAdding })
+  const onOpenItem = (kind, item) => (kind === 'event' ? events.open(item) : openPage(kind))
+  const extrasOn = (key) => [...(tripMap[key] ?? []), ...(hidden.has('event') ? [] : events.on(key)), ...(moneyMap[key] ?? [])].filter((x) => !(noMoney && isMoney(x)))
   const chips = (items) => items.map((item) => <ExtraChip key={item.id} item={item} onOpen={onOpenItem} />)
   const noteMap = notesByDay(notes)
   const noteMarkers = (key) => (noteMap[key] ?? []).map((n) => <NoteMarker key={n.id} note={n} onOpen={onOpenNote} />)
   const markers = (key, chip) => (dateMap[key] ?? []).map((d) => <DateMarker key={d.id} item={d} onOpen={onOpenDates} chip={chip} />)
-  const categories = useCategories()
   const catColor = (task) => categories.get(task.category)?.color
   // Month view: dates and trips that last several days run as bars across their days (Step 76).
   const barMap = Object.fromEntries([...new Set([...Object.keys(dateMap), ...Object.keys(tripMap)])].map((key) => [key, [...(dateMap[key] ?? []), ...(tripMap[key] ?? [])]]))
@@ -468,9 +444,6 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
   const oneDayMarkers = (key) =>
     (dateMap[key] ?? []).filter((d) => !isDateBar(d))
 
-  // Month view: the day shown in the panel beside the calendar.
-  const selectedDay =
-    selected && selected.slice(0, 7) === month ? selected : today.slice(0, 7) === month ? today : `${month}-01`
   const [gridRef, dayHeight] = useFitRows('.month-cell', grid.length)
 
   const drag = {
@@ -498,7 +471,6 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
 
   const step = (n) => setAnchor((a) => (isMonth ? addMonthsToKey(a, n) : addDays(a, (oneDay ? 1 : 7) * n)))
   const isThisPeriod = isMonth ? today.slice(0, 7) === month : oneDay ? anchor === today : week.includes(today)
-  const addDefault = isMonth ? selectedDay : oneDay ? anchor : week.includes(today) ? today : week[0]
   const unit = isMonth ? 'month' : oneDay ? 'day' : 'week'
   const thisLabel = isMonth ? 'This month' : oneDay ? 'Today' : 'This week'
   const cardProps = { today, projectsById, onToggle: itemProps.onToggle, onEdit: itemProps.onEdit, drag }
@@ -616,8 +588,8 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
       {!narrow && (
         <div className="plx-calbar">
           {switcher}
-          <ShowKinds hidden={hidden} onToggle={toggleKind} kinds={(cal.calendars || calendar?.events.length ? CALENDAR_KINDS : PLAN_KINDS).filter((k) => !(noMoney && MONEY_KINDS.includes(k.id)))} />
-          {googleButton}
+          <ShowKinds hidden={hidden} onToggle={toggleKind} kinds={(events.any ? CALENDAR_KINDS : PLAN_KINDS).filter((k) => !(noMoney && MONEY_KINDS.includes(k.id)))} />
+          {events.button}
           <span className="planner-hint">{SUBTITLES[mode]}</span>
         </div>
       )}
@@ -834,7 +806,7 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
             noteItems={noteMap[selectedDay]}
             noteMarkers={noteMarkers(selectedDay)}
             onAdd={onAdd}
-            onAddEvent={(day) => setEventForm({ day })}
+            onAddEvent={events.addOn}
             itemProps={itemProps}
             extras={extrasOn(selectedDay)}
             onOpenItem={onOpenItem}
@@ -842,8 +814,8 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
           />
         </div>
       )}
-      {narrow && googleButton}
-      {eventForm && <EventForm key={eventForm.event?.id ?? 'new'} {...eventForm} calendar={calendar ?? emptyCalendar()} actions={calendarActions} onClose={() => setEventForm(null)} />}
+      {narrow && events.button}
+      {events.form}
     </div>
   )
 }
