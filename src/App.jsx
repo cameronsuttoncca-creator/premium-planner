@@ -25,7 +25,6 @@ import { CompletedView, TodayView, UpcomingView, SettingsView } from './componen
 import { TaskForm } from './components/TaskForm'
 import { ConfirmDialog } from './components/Modal'
 import { ProjectForm, ProjectView, ProjectsView } from './components/Projects'
-import { lastSide } from './lib/study'
 import { DashboardView } from './components/Dashboard'
 import { LifeDashboard } from './components/LifeDashboard'
 import { YearReviewView } from './components/YearReview'
@@ -86,6 +85,7 @@ const PaychecksView = lazyPage(() => import('./components/Paychecks'), 'Paycheck
 const WhichCardView = lazyPage(() => import('./components/WhichCard'), 'WhichCardView')
 const ImportantDatesView = lazyPage(() => import('./components/ImportantDates'), 'ImportantDatesView')
 const NotesView = lazyPage(() => import('./components/Notes'), 'NotesView')
+const AirForceView = lazyPage(() => import('./components/AirForce'), 'AirForceView')
 const HealthView = lazyPage(() => import('./components/Health'), 'HealthView')
 const WorkoutSettingsCard = lazyPage(() => import('./components/Health'), 'WorkoutSettingsCard')
 const BucketListView = lazyPage(() => import('./components/Travel'), 'BucketListView')
@@ -335,12 +335,8 @@ export default function App() {
     if (!returned) return
     setToast({ text: returned.ok ? 'Signed in to Google' : returned.error })
     if (returned.after === 'calendar') setView('planner')
-    // Step 218: asked from a project's notes, so back to them.
-    if (returned.after?.startsWith('study:')) {
-      const id = returned.after.slice(6)
-      lastSide.set(id, 'study')
-      setView(`project:${id}`)
-    }
+    // Step 218: asked from the chapter notes, or (Step 225) to save the plan as a Sheet: back to them.
+    if (returned.after?.startsWith('airforce')) setView('airforce')
   }, [returned])
   // Batch 1 (item 15): with money kept in the app, Mark paid opens a panel to check the amount,
   // date and account first; the spreadsheet way stays one tap.
@@ -840,6 +836,7 @@ export default function App() {
               actions={{ save: planner.saveHealthDay, remove: planner.deleteHealthDay, setWorkoutDone: planner.setWorkoutDone }}
             />
           )}
+          {shownView === 'airforce' && <AirForceView data={data.airforce} trips={data.travel.trips} today={today} google={google} onChange={planner.updateAirforce} onToast={setToast} startTab={google.returned?.after === 'airforce:study' ? 'study' : 'calendar'} />}
           {shownView === 'travel' && (
             <TravelView
               key={addKey('travel')}
@@ -995,8 +992,6 @@ export default function App() {
               onAdd={() => setForm({ defaultProjectId: currentProject.id })}
               onEditProject={() => setProjectForm({ project: currentProject })}
               onToggleProjectComplete={() => planner.toggleProjectComplete(currentProject.id)}
-              onStudy={(change) => planner.updateStudy(currentProject.id, change)}
-              google={google}
               {...itemProps}
             />
           )}

@@ -1,20 +1,23 @@
-// The ASVAB study section (Step 217). Run with: npm test
+// Study time, scores and chapter notes (Step 217; on the Air Force page since Step 225). Run with: npm test
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { addFile, addLog, addScore, hasFile, minutesText, newStudy, normalizeStudy, recentMinutes, scoresOf, sortFiles, subjectFromName, subjectRows, without } from './study'
+import { addFile, addLog, addScore, hasFile, minutesText, normalizeStudy, recentMinutes, scoresOf, sortFiles, subjectFromName, without } from './study'
 import { NOTES_FOLDER, notesFolder, uploadPdf } from './studyDrive'
 import { createProject, normalizeProject } from './projects'
 import { mergeData } from './syncMerge'
+import { newAirforce, normalizeAirforce } from './airforce'
 
-describe('a project’s study section', () => {
-  it('is only there when asked for, and survives saving and loading', () => {
-    expect(createProject({ name: 'Plain' })).not.toHaveProperty('study')
-    expect(normalizeProject({ id: 'p', name: 'Plain' })).not.toHaveProperty('study')
-    let study = addScore(newStudy(), { what: 'afqt', value: 63, date: '2026-12-19' })
-    study = addLog({ ...study, target: 70, subjects: { wk: 'solid' } }, { subject: 'mk', minutes: 40, date: '2026-12-24' })
-    study = addFile(study, { fileId: 'abc_1-2', name: 'Ch 2 Word Knowledge.pdf', size: 900, folderId: 'fold' })
-    const p = { ...createProject({ name: 'Enlist' }), study }
-    expect(normalizeProject(JSON.parse(JSON.stringify(p))).study).toEqual(study)
+describe('study time, scores and notes', () => {
+  it('is no longer made for a project, and what an old one holds is still read', () => {
+    expect(createProject({ name: 'Plain', study: true })).not.toHaveProperty('study')
+    const study = { on: true, target: 70, subjects: { wk: 'solid' }, scores: [{ id: 's', what: 'afqt', value: 63, date: '2026-12-19' }], log: [], files: [], folderId: 'fold' }
+    expect(normalizeProject({ ...createProject({ name: 'Enlist' }), study }).study).toEqual(study)
+  })
+  it('survives saving and loading', () => {
+    let af = addScore(newAirforce(), { what: 'afqt', value: 63, date: '2026-12-19' })
+    af = addLog({ ...af, afqt: 70 }, { subject: 'mk', minutes: 40, date: '2026-12-24' })
+    af = addFile(af, { fileId: 'abc_1-2', name: 'Ch 2 Word Knowledge.pdf', size: 900, folderId: 'fold' })
+    expect(normalizeAirforce(JSON.parse(JSON.stringify(af)))).toEqual(af)
   })
   it('drops what makes no sense', () => {
     const s = normalizeStudy({ on: true, target: 170, subjects: { wk: 'solid', zz: 'solid', ar: 'odd' }, scores: [{ id: 'a', what: 'afqt', value: 100, date: '2026-12-01' }, { id: 'b', what: 'wk', value: 100, date: '2026-12-01' }, { id: 'c', what: 'wk', value: 50, date: 'x' }], log: [{ id: 'd', minutes: 0, date: '2026-12-01' }], files: [{ id: 'e', fileId: 'x/../y"', name: 'a.pdf' }] })
@@ -23,14 +26,13 @@ describe('a project’s study section', () => {
     expect(normalizeStudy(undefined)).toBeNull()
   })
   it('shows each subject’s latest score, by its date', () => {
-    let s = newStudy()
+    let s = newAirforce()
     for (const [value, date] of [[70, '2026-12-10'], [55, '2026-12-01'], [80, '2026-12-10']]) s = addScore(s, { what: 'wk', value, date })
     expect(scoresOf(s, 'wk').map((x) => x.value)).toEqual([80, 70, 55])
-    expect(subjectRows(s).find((r) => r.id === 'wk')).toMatchObject({ score: 80, status: 'new' })
-    expect(subjectRows(without(s, 'scores', scoresOf(s, 'wk')[0].id)).find((r) => r.id === 'wk').score).toBe(70)
+    expect(scoresOf(without(s, 'scores', scoresOf(s, 'wk')[0].id), 'wk')[0].value).toBe(70)
   })
   it('counts the last 7 days', () => {
-    let s = newStudy()
+    let s = newAirforce()
     for (const [minutes, date] of [[40, '2026-12-24'], [60, '2026-12-18'], [90, '2026-12-17']]) s = addLog(s, { subject: null, minutes, date })
     expect(recentMinutes(s, '2026-12-24')).toBe(100)
     expect([45, 60, 100].map(minutesText)).toEqual(['45 min', '1h', '1h 40m'])
@@ -40,14 +42,18 @@ describe('a project’s study section', () => {
     expect(sortFiles(['Chapter 10', 'chapter 2', 'Chapter 1'].map((name) => ({ name }))).map((f) => f.name)).toEqual(['Chapter 1', 'chapter 2', 'Chapter 10'])
     expect(hasFile({ files: [{ name: 'a.pdf', size: 5 }] }, { name: 'a.pdf', size: 6 })).toBe(false)
   })
-  it('keeps what two devices added', () => {
-    const base = { projects: [{ ...createProject({ name: 'Enlist', study: true }), id: 'p' }], tasks: [] }
-    const on = (change) => ({ ...base, projects: [{ ...base.projects[0], study: change(base.projects[0].study), updatedAt: '2099-01-01T00:00:00.000Z' }] })
-    const a = on((s) => ({ ...addLog(s, { subject: 'ar', minutes: 30, date: '2026-12-24' }), subjects: { ar: 'learning' } }))
-    const b = on((s) => ({ ...addLog(s, { subject: 'wk', minutes: 20, date: '2026-12-24' }), subjects: { wk: 'solid' } }))
-    const { study } = mergeData(base, a, b).data.projects[0]
-    expect(study.log).toHaveLength(2)
-    expect(study.subjects).toEqual({ ar: 'learning', wk: 'solid' })
+  it('keeps what two devices did', () => {
+    const base = { projects: [], tasks: [], airforce: { ...newAirforce(), start: '2026-12-01' } }
+    const on = (change) => ({ ...base, airforce: change(base.airforce) })
+    const a = on((s) => ({ ...addLog(s, { subject: 'ar', minutes: 30, date: '2026-12-24' }), items: { one: { done: '2026-12-24', right: 5, total: 10 }, 'c04-07.again1': { done: '2026-12-24', right: 1, total: 10 } } }))
+    const b = on((s) => ({ ...addLog(s, { subject: 'wk', minutes: 20, date: '2026-12-24' }), items: { two: { skip: true }, 'c04-07.again1': { done: '2026-12-23', right: 9, total: 30 } } }))
+    const { airforce } = mergeData(base, a, b).data
+    expect(airforce.log).toHaveLength(2)
+    expect(airforce.items).toMatchObject({ one: { right: 5 }, two: { skip: true } })
+    // One device's result or the other's, never a mix of both.
+    expect([a, b].map((x) => x.airforce.items['c04-07.again1'])).toContainEqual(airforce.items['c04-07.again1'])
+    // A page only one device has started comes along whole.
+    expect(mergeData({ projects: [], tasks: [] }, { projects: [], tasks: [] }, a).data.airforce).toEqual(a.airforce)
   })
 })
 

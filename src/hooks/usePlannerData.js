@@ -10,7 +10,7 @@ import { todayKey } from '../lib/dates'
 import { normalizeRepeat, withAnchor } from '../lib/repeat'
 import { createTask, normalizeSubtasks, setTaskStatus, toggleTaskCompletion, withCompletedOn } from '../lib/tasks'
 import { createProject, PROJECT_COLORS, toggleProject } from '../lib/projects'
-import { newStudy } from '../lib/study'
+import { newAirforce } from '../lib/airforce'
 import { moveTaskTo } from '../lib/planner'
 import { rescheduleTask as rescheduleTaskIn } from '../lib/timegrid'
 import {
@@ -568,8 +568,6 @@ export function usePlannerData() {
               color: PROJECT_COLORS.includes(fields.color) ? fields.color : p.color,
               description: (fields.description ?? '').trim(),
               targetDate: isValidDateKey(fields.targetDate) ? fields.targetDate : null,
-              // Step 217: turning Study off only hides it; what's in it stays.
-              ...(fields.study || p.study ? { study: { ...(p.study ?? newStudy()), on: Boolean(fields.study) } } : {}),
               updatedAt: new Date().toISOString(),
             }
           : p,
@@ -577,9 +575,9 @@ export function usePlannerData() {
     }))
   }, [])
 
-  /** Change a project's study section (Step 217): `change` gets it and returns the new one. */
-  const updateStudy = useCallback((id, change) => {
-    setData((d) => ({ ...d, projects: d.projects.map((p) => (p.id === id && p.study ? { ...p, study: change(p.study), updatedAt: new Date().toISOString() } : p)) }))
+  /** Change the Air Force page (Step 225): `change` gets its data and returns the new one. */
+  const updateAirforce = useCallback((change) => {
+    setData((d) => ({ ...d, airforce: change(d.airforce ?? newAirforce()) }))
   }, [])
 
   /** Mark a project complete, or reopen it. */
@@ -911,7 +909,7 @@ export function usePlannerData() {
     editProject,
     toggleProjectComplete,
     deleteProject,
-    updateStudy,
+    updateAirforce,
     addCategory,
     editCategory,
     moveCategory,

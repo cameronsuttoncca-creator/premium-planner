@@ -1,6 +1,7 @@
 // Saving and loading data in the browser's built-in storage ("localStorage"),
 // plus turning data into a backup file and back.
 
+import { withOldStudies } from './airforce'
 import { normalizeReminders } from './reminders'
 import { normalizeTrash } from './trash'
 import { DARK_FROM, DARK_UNTIL, DEFAULT_LOOK, LOOKS, clockTime } from './look'
@@ -61,7 +62,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 43 = a project's ASVAB study section (projects[].study, Step 217).
 // 44 = balances in the morning summary (settings.reminders.balances); the 5% categories are gone from Which card? (Step 222).
 // 45 = a trip's hotel can have its own dates (itinerary.hotelFrom, hotelTo, Step 223).
-export const SCHEMA_VERSION = 45
+// 46 = the Air Force page (airforce, Step 225); a project's study section moves into it.
+export const SCHEMA_VERSION = 46
 
 export function emptyData() {
   return {
@@ -120,6 +122,9 @@ export function normalizeData(raw) {
       }
     }
   }
+  // Step 225: a project's study section (version 43) lives on the Air Force page now. Only there once used.
+  const airforce = withOldStudies(raw.airforce, projects.map((p) => p.study))
+  projects = projects.map(({ study, ...p }) => p) // eslint-disable-line no-unused-vars
   // A task pointing to a project that no longer exists becomes "No project".
   const projectIds = new Set(projects.map((p) => p.id))
   finalTasks = finalTasks.map((t) => (t.projectId && !projectIds.has(t.projectId) ? { ...t, projectId: null } : t))
@@ -209,6 +214,7 @@ export function normalizeData(raw) {
     dashboard: normalizeDashLayout(raw.dashboard),
     yearReviews: normalizeYearReviews(raw.yearReviews),
     moments: normalizeMoments(raw.moments),
+    ...(airforce ? { airforce } : {}),
     // Step 214: only there when something is in it.
     ...(trash.length ? { trash } : {}),
   }
