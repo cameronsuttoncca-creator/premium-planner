@@ -26290,7 +26290,7 @@ button.rp-check-foot {
 .place-chip .place-badge { margin-left: 6px; }
 
 /* Batch 3 (TR1): a place page as two cards, Stops and Experiences */
-.log-place-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 10px; }
+.log-place-cards { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 14px; margin-top: 10px; }
 @media (max-width: 760px) { .log-place-cards { grid-template-columns: 1fr; } }
 .log-place-card { border: 1px solid var(--border); border-radius: 12px; padding: 4px 14px 8px; background: var(--surface, transparent); min-width: 0; }
 .log-place-more { margin-top: 14px; }
