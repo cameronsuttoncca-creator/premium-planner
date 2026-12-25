@@ -1,5 +1,5 @@
 // The events both sides of the Calendar show (Step 233): your own and Google's, less the categories you've
-// unticked, with the panel's button and the event form. One place, so Everything and Money can't disagree.
+// unticked, with the panel's button and the event form. One place, so Schedule and Finances can't disagree.
 
 import { useState } from 'react'
 import { copiedAlready, emptyCalendar, eventItems } from '../lib/calendarEvents'

@@ -40,7 +40,7 @@ const driveId = (v) => (typeof v === 'string' && /^[\w-]+$/.test(v) ? v : null)
 const some = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined && v !== '' && v !== false))
 const byDate = (raw, clean) => Object.fromEntries(Object.entries(isObj(raw) ? raw : {}).filter(([k, v]) => isValidDateKey(k) && isObj(v)).map(([k, v]) => [k, clean(v)]))
 
-const MINUTES = { 0: 120, 1: 120, 2: 120, 3: 120, 4: 240, 5: 240, 6: 240 }
+export const MINUTES = { 0: 120, 1: 120, 2: 120, 3: 120, 4: 240, 5: 240, 6: 240 }
 /** The limits a new plan had before version 47. Anyone still on them gets the new ones; your own stay. */
 const OLD_MINUTES = { 0: 90, 1: 90, 2: 90, 3: 90, 4: 150, 5: 150, 6: 150 }
 export const fasterPace = (af) => (af && Object.entries(OLD_MINUTES).every(([d, m]) => af.minutes[d] === m) ? { ...af, minutes: { ...MINUTES } } : af)

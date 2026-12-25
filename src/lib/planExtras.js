@@ -35,7 +35,7 @@ export const isMoneyTask = (task, category = null) =>
   isMoneyCalendar(category) || isMoneyEvent(task.title) || /^\s*pay\b(?!\s+(attention|respects|a visit))/i.test(task.title ?? '') || /\b(interest (earned|charges?|rates?)|credit cards?|budget|taxes)\b/i.test(task.title ?? '')
 
 /**
- * The money tasks of each day for the Calendar's Money side (Step 233), placed exactly as Everything places
+ * The money tasks of each day for the Calendar's Finances side (Step 233), placed exactly as Schedule places
  * them, repeats to come included: { 'YYYY-MM-DD': [{ kind, id, title, time, done, late, task, preview }] }.
  * `categories` is a Map of id → { label }.
  */

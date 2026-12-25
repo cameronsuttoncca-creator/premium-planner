@@ -7,7 +7,6 @@ const VIEWS = {
   budget: ['budget', 'wealth', false],
   transactions: ['transactions', 'wealth', false],
   bills: ['bills', 'wealth', true],
-  fincal: ['bills', 'wealth', true],
   paychecks: ['bills', 'wealth', true],
   networth: ['networth', 'wealth', true],
   savings: ['networth', 'wealth', true],
@@ -17,9 +16,9 @@ const VIEWS = {
   report: ['report', 'wealth', false],
   today: ['today', 'planner', true],
   completed: ['today', 'planner', true],
-  planner: ['planner', 'planner', true],
-  upcoming: ['planner', 'planner', true],
-  dates: ['planner', 'planner', true],
+  planner: ['planner', 'calendar', true],
+  upcoming: ['planner', 'calendar', true],
+  dates: ['planner', 'calendar', true],
   projects: ['projects', 'planner', false],
   habits: ['habits', 'planner', false],
   notes: ['notes', 'planner', false],
@@ -33,11 +32,13 @@ const VIEWS = {
 }
 
 describe('the sidebar (Step 196, Meridian)', () => {
-  it('has Money, Plan and Life, with these entries in this order', () => {
-    expect(NAV.map((g) => g.title)).toEqual(['Wealth', 'Planner', 'Life'])
+  it('has the Calendar on its own, then Wealth, Planner and Life, with these entries in this order', () => {
+    expect(NAV.map((g) => g.title)).toEqual(['Calendar', 'Wealth', 'Planner', 'Life'])
+    expect(NAV.filter((g) => g.alone).map((g) => g.id)).toEqual(['calendar'])
     expect(NAV.map((g) => g.items.map((i) => i.label))).toEqual([
+      ['Calendar'],
       ['Overview', 'Budget', 'Transactions', 'Bills & income', 'Net worth', 'Cards', 'Reports'],
-      ['Today', 'Calendar', 'Projects', 'Habits', 'Notes'],
+      ['Today', 'Projects', 'Habits', 'Notes'],
       ['Travel', 'Books', 'Recipes', 'Health', 'Air Force', 'Year in review'],
     ])
   })
@@ -62,7 +63,7 @@ describe('the sidebar (Step 196, Meridian)', () => {
 
   it('names the tabs of the grouped pages', () => {
     const labels = (view) => pageTabs(view).map((t) => t.label)
-    expect(labels('paychecks')).toEqual(['Bills', 'Calendar', 'Paychecks'])
+    expect(labels('paychecks')).toEqual(['Bills', 'Paychecks'])
     expect(labels('debt')).toEqual(['Accounts', 'Goals', 'Debt', 'Investments'])
     expect(labels('completed')).toEqual(['To do', 'Done'])
     expect(labels('dates')).toEqual(['Calendar', 'Agenda', 'Dates'])
@@ -91,7 +92,7 @@ describe('the sidebar (Step 196, Meridian)', () => {
   })
 
   it('counts what waits on an entry', () => {
-    const today = NAV[1].items[0]
+    const today = NAV.find((g) => g.id === 'planner').items[0]
     expect(navCount(today, { today: 3 })).toBe(3)
     expect(navCount(today, {})).toBe(0)
     expect(navCount(today, undefined)).toBe(0)

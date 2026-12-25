@@ -113,7 +113,6 @@ const NAV_ROUTES = {
   Overview: ['Overview'],
   Bills: ['Bills & income', 'Bills'],
   Paychecks: ['Bills & income', 'Paychecks'],
-  'Financial Calendar': ['Bills & income', 'Calendar'],
   'Net worth & accounts': ['Net worth', 'Accounts'],
   'Net worth': ['Net worth', 'Accounts'],
   'Savings & goals': ['Net worth', 'Goals'],
@@ -483,9 +482,9 @@ await step('Delete from inside the edit form', async () => {
 // Step 206: on a phone, tap the section in the bottom bar, then the page in the row of buttons under the
 // title, then (for pages kept together) its tab. Settings is the gear on Home.
 const PHONE_PAGE = {
-  'Wealth overview': ['Wealth', 'Overview'], Budget: ['Wealth', 'Budget'], Transactions: ['Wealth', 'Transactions'], Bills: ['Wealth', 'Bills'], 'Financial Calendar': ['Wealth', 'Bills', 'Calendar'], Paychecks: ['Wealth', 'Bills', 'Paychecks'],
+  'Wealth overview': ['Wealth', 'Overview'], Budget: ['Wealth', 'Budget'], Transactions: ['Wealth', 'Transactions'], Bills: ['Wealth', 'Bills'], Paychecks: ['Wealth', 'Bills', 'Paychecks'],
   'Net worth': ['Wealth', 'Net worth'], Goals: ['Wealth', 'Net worth', 'Goals'], Debt: ['Wealth', 'Net worth', 'Debt'], Investments: ['Wealth', 'Net worth', 'Investments'], 'Card Guide': ['Wealth', 'Cards'], 'Monthly Report': ['Wealth', 'Reports'],
-  Today: ['Planner', 'Today'], Completed: ['Planner', 'Today', 'Done'], Planner: ['Planner', 'Calendar'], Upcoming: ['Planner', 'Calendar', 'Agenda'], 'Important Dates': ['Planner', 'Calendar', 'Dates'],
+  Today: ['Planner', 'Today'], Completed: ['Planner', 'Today', 'Done'], Planner: ['Calendar', null, 'Calendar'], Upcoming: ['Calendar', null, 'Agenda'], 'Important Dates': ['Calendar', null, 'Dates'],
   Projects: ['Planner', 'Projects'], 'Habits & Routines': ['Planner', 'Habits'], Notes: ['Planner', 'Notes'],
   Travel: ['Life', 'Travel'], 'Bucket List': ['Life', 'Travel', 'Someday'], Books: ['Life', 'Books'], Recipes: ['Life', 'Recipes'], Health: ['Life', 'Health'], 'Air Force': ['Life', 'Air Force'], 'Year in review': ['Life', 'Year'],
 }
@@ -496,8 +495,12 @@ async function phoneGo(pg, label) {
     return
   }
   const [tab, chip, part] = PHONE_PAGE[label]
-  await pg.locator('.tab-bar .tab', { hasText: tab }).click()
-  await pg.locator('.page-chips').getByRole('button', { name: chip, exact: true }).click()
+  // Step 234: the Calendar is a button at the top of every page.
+  if (tab === 'Calendar') await pg.locator('.top-calendar').click()
+  else {
+    await pg.locator('.tab-bar .tab', { hasText: tab }).click()
+    await pg.locator('.page-chips').getByRole('button', { name: chip, exact: true }).click()
+  }
   if (part) await pg.locator('.section-tabs .section-tab', { hasText: new RegExp(`^${part}`) }).click()
 }
 /** The center + button, then what to add. */
@@ -1013,7 +1016,7 @@ await step('Settings: Look switches between Navy & gold and Midnight Gold, and i
   const saved = await page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).settings.look)
   assert.equal(saved, 'navy', 'saved with your data')
   // Step 176: on every main page, words stand out from what is behind them in the dark look.
-  for (const name of ['Home', 'Today', 'Upcoming', 'Planner', 'Projects', 'Habits', 'Notes', 'Budget', 'Transactions', 'Bills', 'Paychecks', 'Net worth', 'Savings', 'Debt', 'Card Guide', 'Financial Calendar', 'Monthly Report', 'Travel', 'Bucket List', 'Books', 'Recipes', 'Health', 'Air Force', 'Year in review']) {
+  for (const name of ['Home', 'Today', 'Upcoming', 'Planner', 'Projects', 'Habits', 'Notes', 'Budget', 'Transactions', 'Bills', 'Paychecks', 'Net worth', 'Savings', 'Debt', 'Card Guide', 'Monthly Report', 'Travel', 'Bucket List', 'Books', 'Recipes', 'Health', 'Air Force', 'Year in review']) {
     await goTo(name)
     assert.deepEqual(await page.evaluate(faintWords), [], `faint words on ${name}`)
   }
@@ -1176,7 +1179,7 @@ await step('Planner: opens on Month; Week shows this week with tasks on their da
   await page.screenshot({ path: `${OUT}/18-planner-week.png` })
 })
 
-await step('Calendar on one page (Step 231): no page scrolling on a computer in any view; busy days say how many more; No money leaves out money tasks', async () => {
+await step('Calendar on one page (Steps 231, 234): no page scrolling in any view; Schedule and Finances are the same size in every month; busy days say how many more', async () => {
   const c = await browser.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce', serviceWorkers: 'block' })
   const p = await c.newPage()
   try {
@@ -1196,41 +1199,72 @@ await step('Calendar on one page (Step 231): no page scrolling on a computer in 
     const view = (name) => p.getByRole('group', { name: 'Planner view' }).getByRole('button', { name }).click()
     const side = (name) => p.getByRole('group', { name: 'Calendar shows' }).getByRole('button', { name, exact: true }).click()
     const cell = p.locator(`.month-cell[data-day="${day}"]`)
-    for (const [w, h] of [[1280, 720], [1000, 640], [1440, 900], [1920, 1080]]) {
+    // Where the month, its days, the box beside it and the switch are.
+    const frame = () => p.evaluate(() => {
+      const at = (el) => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((n) => Math.round(n)).join(' ') }
+      const cells = [...document.querySelectorAll('.month-cell, .fc-day')]
+      return { grid: at(document.querySelector('.month-grid, .fc-grid')), first: at(cells[0]), last: at(cells.at(-1)), days: cells.length, box: innerWidth > 760 ? at(document.querySelector('.day-panel, .fc-next')) : '', change: at(document.querySelector('.cal-switch')) }
+    })
+    const same = async (what) => {
+      await side('Schedule')
+      await p.locator('.month-cell').first().waitFor()
+      const schedule = await frame()
+      assert.ok((await room()) <= 0, `Schedule, ${what}, scrolls by ${await room()}px`)
+      await side('Finances')
+      await p.getByTestId('fincal-grid').waitFor()
+      assert.deepEqual(await frame(), schedule, what)
+      assert.ok((await room()) <= 0, `Finances, ${what}, scrolls by ${await room()}px`)
+    }
+    assert.deepEqual(await p.getByRole('group', { name: 'Calendar shows' }).getByRole('button').allTextContents(), ['Schedule', 'Finances'])
+    for (const [w, h] of [[1280, 720], [1000, 640], [1440, 900], [1920, 1080], [900, 500]]) {
       await p.setViewportSize({ width: w, height: h })
+      if (h < 600) {
+        await same(`${w}x${h}`)
+        await side('Schedule')
+        continue
+      }
       // Whatever a day shows is whole, and with "+N more" it adds up.
       await p.waitForFunction((d) => {
         const el = document.querySelector(`.month-cell[data-day="${d}"]`)
         const rows = [...el.querySelectorAll('.month-items > li')]
         const more = Number(el.querySelector('.month-more')?.textContent.match(/\d+/)?.[0] ?? 0)
         const bottom = el.getBoundingClientRect().bottom
-        return rows.length + more === 11 && [...rows, el.querySelector('.month-more')].filter(Boolean).every((r) => r.getBoundingClientRect().bottom <= bottom + 1)
+        return rows.length + more === 9 && [...rows, el.querySelector('.month-more')].filter(Boolean).every((r) => r.getBoundingClientRect().bottom <= bottom + 1)
       }, day, { timeout: 4000 })
       for (const v of ['Hours', 'Week', 'Month']) {
         await view(v)
         assert.ok((await room()) <= 0, `${v} at ${w}x${h} scrolls by ${await room()}px`)
       }
-      await side('Money')
-      await p.getByTestId('fincal-grid').waitFor()
-      assert.ok((await room()) <= 0, `Money at ${w}x${h} scrolls by ${await room()}px`)
-      await side('Everything')
+      await same(`${w}x${h}`)
+      await side('Schedule')
     }
     await p.screenshot({ path: `${OUT}/231-one-page.png` })
     // A month with six weeks still fits (found by stepping through a year).
     for (let i = 0; i < 12; i++) {
       await p.getByRole('button', { name: 'Next month' }).click()
-      assert.ok((await room()) <= 0, `month ${i + 1} after ${y}-${m} scrolls`)
+      await same(`month ${i + 1} after ${y}-${m}`)
     }
     await p.getByRole('button', { name: 'This month' }).click()
-    // The chosen day lists everything beside the month; No money leaves out the two money tasks, there and in the count.
+    // The chosen day is beside the month; the two money tasks are on Finances, not here or in the count.
+    await side('Schedule')
     await cell.locator('.month-date').click()
     const panel = p.locator('.day-panel')
-    assert.match(await panel.textContent(), /Log monthly interest payments/)
-    await side('No money')
     assert.match(await panel.getByTestId('day-panel-facts').textContent(), /^9 tasks/)
     assert.doesNotMatch(await panel.textContent(), /interest|finance chore/)
-    await side('Everything')
-    assert.match(await panel.getByTestId('day-panel-facts').textContent(), /^11 tasks/)
+    // A phone: the same size too, and only the list under the month scrolls.
+    await p.setViewportSize({ width: 390, height: 844 })
+    await p.getByRole('group', { name: 'Planner view' }).getByRole('button', { name: 'Month' }).click()
+    for (let i = 0; i < 6; i++) {
+      await same(`phone, month ${i}`)
+      await p.getByRole('button', { name: 'Next month' }).click()
+    }
+    await p.screenshot({ path: `${OUT}/234-phone-finances.png` })
+    await p.getByRole('group', { name: 'Show', exact: true }).getByRole('button', { name: '14 days' }).click()
+    assert.ok((await room()) <= 0, 'the next 14 days scroll in their own box')
+    await side('Schedule')
+    await p.getByTestId('planner-strip').waitFor()
+    assert.ok((await room()) <= 0, 'the week scrolls in its own box')
+    await p.setViewportSize({ width: 1280, height: 820 })
     // The trip's card counts the hotel's own nights, not the trip's.
     await p.locator('.sidenav .nav-item', { hasText: 'Travel' }).first().click()
     assert.match(await p.getByTestId('trip-plan-facts').textContent(), /Test Lodge · 2 nights/)
@@ -2511,34 +2545,32 @@ await step('Bills: they no longer show up as tasks (Today, Planner)', async () =
       await nav('Planner')
       await view('Hours')
       await strip.waitFor()
-      assert.deepEqual(await kindsIn(strip), ['bill', 'payday', 'trip'], source)
+      assert.deepEqual(await kindsIn(strip), ['trip'], `${source}: bills and paydays are on Finances (Step 234)`)
       assert.match(await strip.getByTestId('date-marker').textContent(), /Test holiday/)
-      assert.equal(await page.getByTestId('summary-tasks').textContent(), '2 tasks', 'only tasks are counted')
+      assert.equal(await page.getByTestId('summary-tasks').textContent(), '1 task', 'only tasks are counted')
     }
     const extra = (box, kind) => box.locator(`[data-testid="plan-extra"][data-kind="${kind}"]`)
-    assert.match(await extra(strip, 'bill').textContent(), /Bill: \$148 Test insurance/)
-    // Not draggable: pulling a bill onto the hours moves nothing, and its day stays the same.
+    // Not draggable: pulling a trip onto the hours moves nothing.
     assert.equal(await strip.locator('[data-testid="plan-extra"][draggable]').count(), 0)
-    await extra(strip, 'bill').scrollIntoViewIfNeeded() // the Anytime strip scrolls when a day has a lot
-    await dragLikeAPerson(extra(strip, 'bill'), page.locator(`[data-hour-col="${plus(0)}"]`).getByTestId('now-line'))
-    assert.equal(await page.getByTestId('hour-ghost').count(), 0)
-    assert.equal((await stored()).bills.find((b) => b.id === 'cal-bill').dueDate, plus(0))
     await nav('Planner')
     await view('Hours')
     // The project filter is for tasks only.
     await page.getByLabel('Show project').selectOption('none')
-    assert.equal(await extra(strip, 'bill').count(), 1)
+    assert.equal(await extra(strip, 'trip').count(), 1)
     // Each kind hides on its own, and stays hidden after a reload and on the Agenda.
-    await show('Bills').click()
-    assert.deepEqual(await kindsIn(strip), ['payday', 'trip'])
+    assert.equal(await show('Bills').count(), 0, 'no Bills or Paydays to show on Schedule')
+    await show('Trips').click()
+    assert.deepEqual(await kindsIn(strip), [])
+    await show('Trips').click()
     await show('Dates').click()
     assert.equal(await strip.getByTestId('date-marker').count(), 0)
     await show('Tasks').click()
     assert.equal(await strip.getByTestId('anytime-item').count(), 0)
-    assert.equal(await page.getByTestId('summary-tasks').textContent(), '2 tasks')
+    assert.equal(await page.getByTestId('summary-tasks').textContent(), '1 task')
     await page.reload()
     await nav('Upcoming')
     await ahead.getByTestId('plan-extra').first().waitFor()
+    await show('Bills').click() // the Agenda lists bills and paydays with the rest
     assert.equal(await show('Bills').getAttribute('aria-pressed'), 'false')
     assert.equal(await show('Paydays').getAttribute('aria-pressed'), 'true')
     assert.deepEqual([...new Set(await kindsIn(ahead))], ['payday', 'trip'])
@@ -2554,21 +2586,20 @@ await step('Bills: they no longer show up as tasks (Today, Planner)', async () =
     await page.getByTestId('day-panel-also').waitFor()
     const cell = page.locator(`.month-cell[data-day="${plus(0)}"]`)
     await page.setViewportSize({ width: 1280, height: 1100 }) // tall enough for a day to show all of them (Step 231)
-    await page.waitForFunction((d) => document.querySelectorAll(`.month-cell[data-day="${d}"] .plx-extra`).length === 3, plus(0))
-    assert.deepEqual(await kindsIn(cell), ['bill', 'payday', 'trip'])
+    await page.waitForFunction((d) => document.querySelectorAll(`.month-cell[data-day="${d}"] .plx-extra`).length === 1, plus(0))
+    assert.deepEqual(await kindsIn(cell), ['trip'])
     await page.setViewportSize({ width: 1280, height: 820 })
     assert.deepEqual(await kindsIn(page.getByTestId('day-panel-also')), ['trip'])
-    assert.deepEqual(await kindsIn(page.getByTestId('day-panel-money')), ['bill', 'payday'])
     if ((await page.locator(`.month-cell[data-day="${plus(3)}"]`).count()) === 1) assert.ok((await page.getByTestId('trip-bar').filter({ hasText: 'Test cabin' }).count()) >= 1)
     await page.screenshot({ path: `${OUT}/197-month-kinds.png` })
     assert.equal(await cell.getByTestId('date-marker').filter({ hasText: 'Test holiday' }).count(), 1, 'an important date shows once')
     await view('Week')
-    assert.deepEqual(await kindsIn(page.locator(`.day-col[data-day="${plus(0)}"]`)), ['bill', 'payday', 'trip'])
+    assert.deepEqual(await kindsIn(page.locator(`.day-col[data-day="${plus(0)}"]`)), ['trip'])
     // Each opens the page it comes from.
     for (const [kind, side, tab] of [['bill', 'Bills & income', 'Bills'], ['payday', 'Bills & income', 'Paychecks'], ['trip', 'Travel', null]]) {
-      await nav('Planner')
-      await view('Hours')
-      await extra(strip, kind).getByRole('button').click()
+      await nav(kind === 'trip' ? 'Planner' : 'Upcoming')
+      if (kind === 'trip') await view('Hours')
+      await extra(kind === 'trip' ? strip : ahead, kind).first().getByRole('button').first().click()
       await page.waitForFunction((s) => document.querySelector('.sidenav .nav-item.is-active:not(.nav-project) .nav-label')?.textContent === s, side)
       if (tab) assert.equal(await pageTabOn().textContent(), tab)
     }
@@ -4393,37 +4424,41 @@ await step('Budget (computer): envelopes, bills & fixed costs with a linked bill
   assert.ok((await page.getByTestId('budget-day').count()) >= 3)
   await page.getByTestId('budget-note').waitFor()
   await page.screenshot({ path: `${OUT}/43a-budget-desk.png`, fullPage: true })
-  // The calendar moved to its own page (Step 54): a small link opens it; it shows each day's spending and the bills.
-  await page.getByRole('main').getByRole('button', { name: 'Money calendar', exact: true }).click()
+  // Step 234: the Calendar has one way in, its own place in the sidebar; Budget and Bills & income no longer lead to it.
+  assert.equal(await page.getByRole('main').getByRole('button', { name: /calendar/i }).count(), 0)
+  const calSide = page.getByRole('group', { name: 'Calendar shows' })
+  await nav('Planner')
+  await calSide.getByRole('button', { name: 'Finances' }).click()
   // Step 166 (FC1): the headline counts the month's bills and paydays; the next 7 days list sits on the right.
   assert.match(await page.getByTestId('fincal-headline').textContent(), /^[A-Z][a-z]+: \d+ bills?, \d+ paydays?$/)
-  assert.equal(await sideOn().textContent(), 'Bills & income') // Step 196: the Financial Calendar is the Calendar tab of Bills & income
+  assert.equal(await sideOn().textContent(), 'Calendar')
   assert.equal(await pageTabOn().textContent(), 'Calendar')
   assert.equal(await page.locator('.fc-mini').count(), 0, 'no second, small month calendar')
   await page.getByTestId('fincal-next').waitFor()
   assert.match(await page.locator(`[data-testid="fincal-day"][data-day="${key(new Date())}"]`).textContent(), /Test Insurer/)
   const day2 = page.locator(`[data-testid="fincal-day"][data-day="${thisMonthKey}-02"]`)
   assert.match(await day2.textContent(), /\$380\.00 spent/) // 280 − 10 refund + 110
-  // Step 219: one calendar. The switch shows everything on the same month, without leaving Bills & income.
-  const calSide = page.getByRole('group', { name: 'Calendar shows' })
-  assert.equal(await calSide.getByRole('button', { name: 'Money', exact: true }).getAttribute('aria-pressed'), 'true')
+  // Step 219: the switch keeps the month, and the side is remembered.
   await page.getByRole('button', { name: 'Previous month' }).click()
   const shownMonth = await page.getByLabel('Month', { exact: true }).inputValue()
-  await calSide.getByRole('button', { name: 'Everything' }).click()
+  await calSide.getByRole('button', { name: 'Schedule' }).click()
   await page.locator(`.month-cell[data-day="${shownMonth}-15"]:not(.is-outside)`).waitFor()
-  assert.equal(await sideOn().textContent(), 'Bills & income')
   await page.getByTestId('gcal-button').getByText('Connect Google Calendar').waitFor() // not signed in to Google yet
-  // Step 223: No money keeps everything else, and is remembered.
-  await page.getByTestId('plan-show').getByRole('button', { name: 'Bills' }).waitFor()
-  await calSide.getByRole('button', { name: 'No money' }).click()
-  await page.getByTestId('plan-show').getByRole('button', { name: 'Bills' }).waitFor({ state: 'detached' })
+  assert.equal(await page.getByTestId('plan-show').getByRole('button', { name: 'Bills' }).count(), 0)
   assert.equal(await page.locator('[data-testid="plan-extra"]:is([data-kind="bill"], [data-kind="payday"])').count(), 0)
   assert.equal(await page.evaluate(() => localStorage.getItem('premium-planner:calendar-side')), 'plans')
-  await calSide.getByRole('button', { name: 'Everything' }).click()
-  await calSide.getByRole('button', { name: 'Money', exact: true }).click()
+  await calSide.getByRole('button', { name: 'Finances' }).click()
+  assert.equal(await page.evaluate(() => localStorage.getItem('premium-planner:calendar-side')), 'money')
   assert.equal(await page.getByLabel('Month', { exact: true }).inputValue(), shownMonth)
-  await page.locator('.fc-head').getByRole('button', { name: 'Today', exact: true }).click()
+  await page.getByRole('button', { name: 'This month' }).click()
+  // A task added here is a money task, so it shows here.
+  await page.getByRole('main').getByRole('button', { name: 'Add task' }).click()
+  await moreOptions()
+  assert.equal(await page.getByRole('dialog').getByLabel('Category', { exact: true }).inputValue(), 'finance')
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
   await page.screenshot({ path: `${OUT}/43b-financial-calendar.png` })
+  await calSide.getByRole('button', { name: 'Schedule' }).click()
   await goBudget()
   // Header links: Year, then back to the month.
   // Step 168: on a computer, Budget's Year link opens the Report's Year side.
@@ -5071,8 +5106,8 @@ await step('Sync: when the Google sign-in runs out, the sidebar asks to sign in 
   // Step 108.2: on a phone, a sync icon in the top bar (next to the search) instead of a notice on the page.
   const syncButton = page.locator('.top-bar').getByRole('button', { name: 'Sync is paused: sign in with Google' })
   await syncButton.waitFor()
-  const [syncBox, newBox] = [await syncButton.boundingBox(), await page.locator('.top-bar .top-search').boundingBox()]
-  assert.ok(Math.abs(syncBox.y - newBox.y) < 2 && syncBox.x < newBox.x, 'the sync icon sits just left of the search')
+  const [syncBox, newBox] = [await syncButton.boundingBox(), await page.locator('.top-bar .top-calendar').boundingBox()]
+  assert.ok(Math.abs(syncBox.y - newBox.y) < 2 && syncBox.x < newBox.x, 'the sync icon sits just left of the Calendar and the search')
   await page.screenshot({ path: `${OUT}/50-sync-phone.png` })
   await page.setViewportSize({ width: 1280, height: 820 })
   await status.getByRole('button', { name: 'Sign in', exact: true }).click()
@@ -5172,7 +5207,7 @@ await step('Budget: a sign-in without the Sheets permission (or one that ran out
   assert.ok(fakeSheet.reads > reads)
 })
 
-await step('One calendar (Steps 54, 219): Everything has your Google events (read-only), and you choose which calendars show; Money has bills, paydays and spending only', async () => {
+await step('One calendar (Steps 54, 219): Schedule has your Google events (read-only), and you choose which calendars show; Finances has bills, paydays, spending and events about money', async () => {
   // An older sign-in without the calendar permission asks to connect.
   await page.evaluate(() => {
     const a = JSON.parse(localStorage.getItem('premium-planner:google'))
@@ -5205,22 +5240,17 @@ await step('One calendar (Steps 54, 219): Everything has your Google events (rea
   await closePanel()
   const dayOf = (d) => page.locator(`.month-cell[data-day="${thisMonthKey}-${d}"]:not(.is-outside)`)
   await dayOf('09').getByText('Test dentist').waitFor()
-  // Step 223: a statement in Google is money: it sits under Money, and No money leaves it out.
-  await dayOf('09').locator('.month-date').click()
-  assert.match(await page.getByTestId('day-panel-money').textContent(), /Test Card Statement Posts/)
-  assert.match(await page.getByTestId('day-panel-money').textContent(), /Test Plain Visa/, 'its calendar is about money (Step 224)')
-  assert.doesNotMatch(await page.getByTestId('day-panel-also').textContent(), /Statement/)
-  await page.getByRole('group', { name: 'Calendar shows' }).getByRole('button', { name: 'No money' }).click()
-  await dayOf('09').getByText('Test Card Statement Posts').waitFor({ state: 'detached' })
-  assert.doesNotMatch(await dayOf('09').textContent(), /Visa/)
-  await dayOf('09').getByText('Test dentist').waitFor()
-  await page.getByRole('group', { name: 'Calendar shows' }).getByRole('button', { name: 'Everything' }).click()
+  // Steps 223, 234: a statement in Google is money, and so is a calendar about money: they're on Finances, not here.
+  assert.doesNotMatch(await dayOf('09').textContent(), /Statement|Visa/)
+  await side.getByRole('button', { name: 'Finances' }).click()
+  await page.locator(`.fc-day[data-day="${thisMonthKey}-09"]`).locator('.fc-ev, .fc-more').filter({ hasText: /Test Card Statement|Visa|more/ }).first().waitFor()
+  await side.getByRole('button', { name: 'Schedule' }).click()
   // Five meetings on one day: the first few show with "+N more"; the day's panel lists them all with their times.
   assert.match(await dayOf('16').textContent(), /8am Test meeting 1.*\+\d+ more/)
   await dayOf('16').locator('.month-date').click()
   assert.match(await page.getByTestId('day-panel-also').textContent(), /Test meeting 1.*8am.*Test meeting 5/)
   assert.equal(await page.getByTestId('day-panel-also').getByRole('button').filter({ hasText: 'Test meeting' }).count(), 0, 'events are read-only')
-  await page.screenshot({ path: `${OUT}/219-everything.png` })
+  await page.screenshot({ path: `${OUT}/219-schedule.png` })
   // Kept in memory (Step 54.2): leaving and coming back shows the events at once without asking Google again,
   // and the months either side were read in the background, so the arrows don't wait either.
   const settled = async () => {
@@ -5273,8 +5303,8 @@ await step('One calendar (Steps 54, 219): Everything has your Google events (rea
   await off.getByRole('button', { name: 'Refresh' }).click()
   await panel.getByLabel('Test Work').waitFor()
   await closePanel()
-  // Money: the same calendar with bills, paydays and spending only.
-  await side.getByRole('button', { name: 'Money', exact: true }).click()
+  // Finances: the same calendar with bills, paydays, spending and money events.
+  await side.getByRole('button', { name: 'Finances', exact: true }).click()
   assert.equal(await sideOn().textContent(), 'Calendar')
   assert.doesNotMatch(await page.getByTestId('fincal-grid').textContent(), /Test meeting|Test dentist/)
   assert.match(await page.getByTestId('fincal-sums').textContent(), /^Coming in\$[\d,]+Going out\$[\d,]+(Left|Short)\$[\d,]+$/)
@@ -5298,10 +5328,11 @@ await step('One calendar (Steps 54, 219): Everything has your Google events (rea
   // Next month and back.
   await page.getByRole('button', { name: 'Next month' }).click()
   assert.notEqual(await page.getByLabel('Month', { exact: true }).inputValue(), thisMonthKey)
-  await page.locator('.fc-head').getByRole('button', { name: 'Today', exact: true }).click()
+  await page.getByRole('button', { name: 'This month' }).click()
   assert.equal(await page.getByLabel('Month', { exact: true }).inputValue(), thisMonthKey)
-  // Phone (Step 93, FC2): Money opens on the next 14 days, starting today, with money in / out.
+  // Phone (Step 93, FC2): the next 14 days, starting today, with money in / out.
   await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('group', { name: 'Show', exact: true }).getByRole('button', { name: '14 days' }).click()
   const noSideways = async () => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'no sideways scroll on a phone')
   await page.getByTestId('fincal-agenda').waitFor()
   assert.equal(await page.getByTestId('fincal-agenda-day').first().getAttribute('data-day'), key(new Date()))
@@ -5313,8 +5344,8 @@ await step('One calendar (Steps 54, 219): Everything has your Google events (rea
   assert.match(await page.getByTestId('fincal-daylist').textContent(), /Spent\$[\d,.]+/)
   await noSideways()
   await page.screenshot({ path: `${OUT}/219-phone-money-month.png` })
-  // Everything on a phone: a dot per thing, and the day's events under the month.
-  await side.getByRole('button', { name: 'Everything' }).click()
+  // Schedule on a phone: a dot per thing, and the day's events under the month.
+  await side.getByRole('button', { name: 'Schedule' }).click()
   await page.getByRole('group', { name: 'Planner view' }).getByRole('button', { name: 'Month' }).click()
   await dayOf('16').click()
   assert.ok((await dayOf('16').locator('.month-dots .is-event').count()) >= 1)
@@ -5374,27 +5405,27 @@ await step('Your own events (Step 232): copying from Google Calendar, then no lo
     const reads = fakeCal.reads
     await p.reload()
     await p.locator('.sidenav .nav-item', { hasText: 'Calendar' }).first().click()
-    const cell = (k) => p.locator(`.month-cell[data-day="${k}"]`)
+    const cell = (k) => p.locator(`:is(.month-cell, .fc-day)[data-day="${k}"]`)
+    const side = (n) => p.getByRole('group', { name: 'Calendar shows' }).getByRole('button', { name: n }).click()
     await p.getByRole('button', { name: 'Next month' }).click()
+    // Step 234: a category about money is on Finances, the rest on Schedule.
+    await cell(next(9)).getByText('Test review').waitFor()
+    assert.equal(await p.locator('.month-cell').getByText(/Test Visa due|Test Phone/).count(), 0)
+    assert.equal(await p.locator('.month-cell').getByText('Test dentist').count(), 0)
+    await side('Finances')
     await cell(next(7)).getByText('Test Visa due').waitFor()
     const thursday = [8, 9, 10, 11, 12, 13, 14].map(next).find((k) => new Date(`${k}T12:00`).getDay() === 4)
     await cell(thursday).getByText('Test Phone (Mom)').waitFor()
     assert.equal(fakeCal.reads, reads, 'Google is no longer read')
-    assert.equal(await p.locator('.month-cell').getByText('Test dentist').count(), 0)
-    // No money leaves out the money category; Everything has it back.
-    await p.getByRole('button', { name: 'No money' }).click()
-    assert.equal(await cell(next(7)).getByText('Test Visa due').count(), 0)
-    await cell(next(9)).getByText('Test review').waitFor()
-    await p.getByRole('button', { name: 'Everything' }).click()
     // Delete one day of a repeat, then take the change further: the rest from a day on.
     const form = p.getByTestId('event-form')
     await cell(next(7)).getByText('Test Visa due').click()
     assert.equal(await form.getByLabel('Repeats').inputValue(), 'month')
     await form.getByRole('button', { name: 'Delete' }).click()
     await p.getByTestId('event-delete').getByRole('button', { name: /^Only / }).click()
-    await p.waitForFunction((d) => !document.querySelector(`.month-cell[data-day="${d}"]`).textContent.includes('Test Visa due'), next(7))
+    await p.waitForFunction((d) => !document.querySelector(`.fc-day[data-day="${d}"]`).textContent.includes('Test Visa due'), next(7))
     await p.getByRole('button', { name: 'Next month' }).click()
-    await p.locator('.month-cell:not(.is-outside)').getByText('Test Visa due').waitFor()
+    await p.locator('.fc-day:not(.is-out)').getByText('Test Visa due').waitFor()
     await p.getByRole('button', { name: 'Previous month' }).click()
     // Rename one: every repeat changes.
     await cell(thursday).getByText('Test Phone (Mom)').click()
@@ -5403,6 +5434,7 @@ await step('Your own events (Step 232): copying from Google Calendar, then no lo
     await form.getByRole('button', { name: 'Save' }).click()
     await form.waitFor({ state: 'detached' })
     await cell(thursday).getByText('Test Phone plan').waitFor()
+    await side('Schedule')
     // A new one from the chosen day, in a new category, with a time.
     await cell(next(20)).locator('.month-date').click()
     await p.locator('.day-panel').getByRole('button', { name: 'Add event' }).click()
@@ -5476,7 +5508,7 @@ await step('Your own events (Step 232): copying from Google Calendar, then no lo
   }
 })
 
-await step('Calendar, Money (Step 233): shows every task and event No money leaves out, on a computer and a phone; tick and open them there', async () => {
+await step('Calendar, Finances (Steps 233, 234): shows every task and event Schedule leaves out, on a computer and a phone; tick and open them there', async () => {
   const c = await browser.newContext({ viewport: { width: 1280, height: 820 }, reducedMotion: 'reduce', serviceWorkers: 'block' })
   const p = await c.newPage()
   p.on('pageerror', (e) => errors.push(`money side: ${e.message}`))
@@ -5495,19 +5527,19 @@ await step('Calendar, Money (Step 233): shows every task and event No money leav
     await p.locator('.sidenav .nav-item', { hasText: 'Calendar' }).first().click()
     const side = (n) => p.getByRole('group', { name: 'Calendar shows' }).getByRole('button', { name: n, exact: true }).click()
     const names = ['Test sheet', 'Test office call', 'Log test interest payments', 'Test plants', 'Test savings move', 'Test Power', 'Test Visa', 'Test picnic']
-    // The chosen days can fall in two months, so the week shows No money and the next 7 days show Money.
+    // The chosen days can fall in two months, so a day shows Schedule and the next 7 days show Finances.
     await p.getByRole('group', { name: /view/i }).getByRole('button', { name: 'Month' }).click()
-    await side('No money')
+    await side('Schedule')
     const today = p.locator(`.month-cell[data-day="${plus(0)}"]`)
     await today.click({ position: { x: 5, y: 5 } })
     await p.locator('.day-panel').getByText('Test picnic').waitFor()
     const plain = await p.locator('.day-panel').textContent()
     assert.deepEqual(names.filter((n) => plain.includes(n)), ['Test plants', 'Test picnic'])
-    await side('Money')
+    await side('Finances')
     const next = p.getByTestId('fincal-next')
     await next.getByText('Test Visa').waitFor()
     const money = await next.textContent()
-    assert.deepEqual(names.filter((n) => money.includes(n)), names.filter((n) => !['Test plants', 'Test picnic'].includes(n)), 'Money has all that No money leaves out')
+    assert.deepEqual(names.filter((n) => money.includes(n)), names.filter((n) => !['Test plants', 'Test picnic'].includes(n)), 'Finances has all that Schedule leaves out')
     const cell = p.locator(`.fc-day[data-day="${plus(0)}"]`)
     await cell.locator('.fc-ev, .fc-more').first().waitFor()
     assert.ok((await p.evaluate(() => { const el = document.querySelector('.main'); return el.scrollHeight - el.clientHeight })) <= 0, 'still one page')
@@ -5534,6 +5566,7 @@ await step('Calendar, Money (Step 233): shows every task and event No money leav
     await p.getByTestId('gcal-panel').waitFor({ state: 'detached' })
     // Phone: the next 14 days, then the month's day list.
     await p.setViewportSize({ width: 390, height: 844 })
+    await p.locator('.fc-phone-switch').getByRole('button', { name: '14 days' }).click()
     const agenda = p.getByTestId('fincal-agenda')
     await agenda.getByText('Test Visa').waitFor()
     await agenda.getByText('Test office call').waitFor()
@@ -8127,7 +8160,8 @@ await step('Phone (Step 206): Home · Wealth · + · Planner · Life; a section 
   assert.equal(await mobile.locator('.page-chip[aria-current="page"]').textContent(), 'Bills')
   await tab('Planner').click()
   assert.match(await mobile.getByTestId('today-phone-summary').textContent(), /^3 left/)
-  await mobile.locator('.page-chip', { hasText: 'Calendar' }).click()
+  await mobile.locator('.top-calendar').click()
+  assert.equal(await mobile.locator('.top-bar .top-title').textContent(), 'Calendar')
   // On a phone the Planner opens on Week (a computer opens on Month): a strip of 7 days (Step 94).
   await mobile.getByTestId('planner-strip').waitFor()
   assert.equal(await mobile.getByRole('button', { name: 'Week', exact: true }).getAttribute('aria-pressed'), 'true')
@@ -8145,13 +8179,13 @@ await step('Phone (Step 206): the page buttons and tabs reach every page, the op
   await tab('Life').click()
   assert.deepEqual(await chips(), ['Travel', 'Books', 'Recipes', 'Health', 'Air Force', 'Year'])
   await tab('Planner').click()
-  assert.deepEqual(await chips(), ['Today', 'Calendar', 'Projects', 'Habits', 'Notes'])
+  assert.deepEqual(await chips(), ['Today', 'Projects', 'Habits', 'Notes'])
   const wide = []
   for (const name of Object.keys(PHONE_PAGE)) {
     await phoneGo(mobile, name)
     await mobile.locator('.page-loading').waitFor({ state: 'detached' })
     const m = await mobile.evaluate(() => {
-      const on = document.querySelector('.page-chip.is-active').getBoundingClientRect()
+      const on = document.querySelector('.page-chip.is-active, .top-calendar.is-active').getBoundingClientRect()
       return { over: document.documentElement.scrollWidth - document.documentElement.clientWidth, seen: on.left >= 0 && on.right <= innerWidth, h1: document.querySelectorAll('.main h1').length }
     })
     if (m.over > 0 || !m.seen || m.h1 < 1) wide.push(`${name}: ${JSON.stringify(m)}`)
@@ -8686,14 +8720,14 @@ await step('Desktop: no tabs or phone top bar; the light page and navy sidebar, 
   // Home, then Money, Plan and Life with every page one click away: nothing opens or folds.
   assert.deepEqual(await side.locator('.sidenav-nav .nav-heading').allTextContents(), ['Wealth', 'Planner', 'Life'])
   const labels = (group) => side.locator(`[role=group][aria-label="${group}"] .nav-item:not(.nav-project):not(.nav-add):not(.nav-toggle) .nav-label`).allTextContents()
-  assert.equal(await side.locator('.sidenav-nav > .nav-item .nav-label').textContent(), 'Home')
+  assert.deepEqual(await side.locator('.sidenav-nav > .nav-item .nav-label').allTextContents(), ['Home', 'Calendar'])
   assert.deepEqual(await labels('Wealth'), ['Overview', 'Budget', 'Transactions', 'Bills & income', 'Net worth', 'Cards', 'Reports'])
-  assert.deepEqual(await labels('Planner'), ['Today', 'Calendar', 'Projects', 'Habits', 'Notes'])
+  assert.deepEqual(await labels('Planner'), ['Today', 'Projects', 'Habits', 'Notes'])
   assert.deepEqual(await labels('Life'), ['Travel', 'Books', 'Recipes', 'Health', 'Air Force', 'Year in review'])
   for (const item of await side.locator('.sidenav-nav .nav-item').all()) assert.ok(await item.isVisible(), `${await item.textContent()} is in view`)
   // Pages that share a sidebar entry are tabs at the top of the page.
   for (const [name, on, tabs] of [
-    ['Paychecks', 'Bills & income', ['Bills', 'Calendar', 'Paychecks']],
+    ['Paychecks', 'Bills & income', ['Bills', 'Paychecks']],
     ['Debt', 'Net worth', ['Accounts', 'Goals', 'Debt', 'Investments']],
     ['Completed', 'Today', ['To do', 'Done']],
     ['Important Dates', 'Calendar', ['Calendar', 'Agenda', 'Dates']],
@@ -8730,10 +8764,10 @@ await step('Wealth overview (Step 155 OV1): navy band, then Coming up · Cash fl
   assert.equal(await sideOn().textContent(), 'Net worth')
   assert.equal(await pageTabOn().textContent(), 'Goals')
   await nav('Wealth overview')
-  await page.getByRole('button', { name: 'Open Calendar' }).click()
-  await page.getByTestId('fincal-headline').waitFor() // Step 166: "<Month>: N bills, N paydays"
+  assert.equal(await page.getByRole('button', { name: 'Open Calendar' }).count(), 0, 'the Calendar has one way in (Step 234)')
+  await page.getByRole('button', { name: 'Open Bills' }).first().click()
   assert.equal(await sideOn().textContent(), 'Bills & income')
-  assert.equal(await pageTabOn().textContent(), 'Calendar')
+  assert.equal(await pageTabOn().textContent(), 'Bills')
   await nav('Wealth overview')
   // A narrower window: the band and panels wrap to fewer columns, still no sideways scroll.
   await page.setViewportSize({ width: 1024, height: 768 })
@@ -10245,6 +10279,47 @@ await step('Air Force study (Step 225): finish, undo, do early, delay by one day
     assert.deepEqual(await saved(), was)
   } finally {
     await own.close()
+  }
+})
+
+await step('Air Force, restoring the study plan (Step 234): lists what was moved, skipped or changed, puts it back, keeps finished work; Undo; a phone', async () => {
+  const minutes = { 0: 120, 1: 45, 2: 120, 3: 120, 4: 240, 5: 240, 6: 240 }
+  const changed = { ...begun, minutes, items: { ...begun.items, ch04: { on: '2027-02-10', moves: 1 }, ch06: { skip: true } }, days: { '2027-02-03': { kind: 'out' } } }
+  const { own, p, dialog, saved, toast, fits } = await airforce(changed)
+  const plain = await airforce(begun)
+  try {
+    const all = (q) => q.locator('.af-entry').evaluateAll((els) => els.map((e) => [e.dataset.id, e.closest('[data-date]').dataset.date, e.textContent]))
+    const before = await all(p)
+    assert.notDeepEqual(before, await all(plain.p))
+    const open = async () => {
+      await p.locator('.af-head').getByRole('button', { name: 'Settings' }).click()
+      await dialog().getByRole('button', { name: 'Restore the study plan…' }).click()
+      await p.getByTestId('af-restore').waitFor()
+    }
+    await open()
+    assert.equal(await p.getByTestId('af-restore').getByRole('checkbox').count(), 4)
+    await p.screenshot({ path: `${OUT}/234-restore.png` })
+    // Untick one to keep it.
+    await dialog().getByLabel(/marked: not available/).uncheck()
+    await dialog().getByRole('button', { name: 'Restore', exact: true }).click()
+    await toast(/The study plan is restored\./)
+    assert.deepEqual((await saved()).days, { '2027-02-03': { kind: 'out' } })
+    await p.getByRole('button', { name: 'Undo', exact: true }).click()
+    await p.waitForTimeout(100)
+    assert.deepEqual(await all(p), before, 'Undo brings the changes back')
+    await open()
+    await dialog().getByRole('button', { name: 'Restore', exact: true }).click()
+    await toast(/The study plan is restored\./)
+    assert.deepEqual(await all(p), await all(plain.p), 'the same calendar as a plan nobody touched')
+    assert.equal((await saved()).items.ch01.done, '2027-01-20', 'finished work stays')
+    await open()
+    await dialog().getByText(/Nothing was moved, skipped or marked/).waitFor()
+    await p.setViewportSize({ width: 390, height: 844 })
+    await fits()
+    await p.screenshot({ path: `${OUT}/234-restore-phone.png` })
+  } finally {
+    await own.close()
+    await plain.own.close()
   }
 })
 

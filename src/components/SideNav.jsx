@@ -1,5 +1,5 @@
 // Step 201: the computer's sidebar and the row of tabs at the top of a page.
-// The sidebar never changes: brand, search, + New, Home, then Wealth, Planner and Life, with sync and
+// The sidebar never changes: brand, search, + New, Home and the Calendar, then Wealth, Planner and Life, with sync and
 // Settings at the foot. The page you are on is marked; nothing opens or folds away.
 
 import { useState, Fragment } from 'react'
@@ -66,7 +66,10 @@ export function SideNav({ view, onSelect, counts, projects, projectCounts, onNew
 
       <nav className="sidenav-nav" aria-label="Main">
         <NavButton item={HOME_ITEM} active={view === 'home'} count={0} onSelect={onSelect} />
-        {NAV.map((g) => (
+        {NAV.filter((g) => g.alone).flatMap((g) => g.items).map((item) => (
+          <NavButton key={item.id} item={item} active={current?.id === item.id} count={navCount(item, counts)} onSelect={onSelect} />
+        ))}
+        {NAV.filter((g) => !g.alone).map((g) => (
           <div key={g.id} className="nav-group" role="group" aria-label={g.title}>
             <p className="nav-heading">{g.title}</p>
             {g.items.map((item) => (

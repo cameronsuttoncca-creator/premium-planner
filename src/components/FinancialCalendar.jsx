@@ -1,4 +1,4 @@
-// The Calendar's Money side (Step 219; the Financial Calendar page of Steps 54 and 166 before that): one
+// The Calendar's Finances side (Step 234; Money from Step 219; the Financial Calendar page of Steps 54 and 166 before that): one
 // month of bills, paydays and what you spent each day, with the next 7 days beside it. Step 233: and your
 // tasks and events about money, which open where they are.
 
@@ -10,10 +10,11 @@ import { addDays, fromDateKey, todayKey } from '../lib/dates'
 import { useFitRows } from '../hooks/useFitRows'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { useCategories } from '../hooks/useCategories'
+import { BILLS_CATEGORY_ID } from '../lib/categories'
 import { moneyTasksByDay } from '../lib/planExtras'
 import { formatTimeShort } from '../lib/time'
 import { useCalendarEvents } from './useCalendarEvents'
-import { ArrowIcon, CheckIcon } from './Icons'
+import { ArrowIcon, CheckIcon, PlusIcon } from './Icons'
 import { Modal } from './Modal'
 import { PhoneAgenda } from './MoneyPhone'
 import { agendaDays } from '../lib/moneyPhone'
@@ -21,7 +22,8 @@ import { fitDay } from '../lib/fitDay'
 
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const MAX_IN_CELL = 6 // where the page scrolls; on one page, as many as fit
-const DAY_TOP = 32 // the day's number and the space around it, in px
+const DAY_TOP = 34 // the day's number and the space around it, in px
+const SPENT_LINE = 17 // "$40.00 spent", when it's under the number
 const KIND_DOT = { pay: 'is-pay', bill: 'is-bill' }
 
 const label = (key) => `${monthName(key)} ${key.slice(0, 4)}`
@@ -112,20 +114,20 @@ function DayList({ day, pay, today, plansOn }) {
 }
 
 /** `month` ("YYYY-MM") is held by the Calendar, so both of its sides stay on the same month. */
-export function MoneyCalendar({ budget, bills, paychecks = null, tasks = [], now, month, onMonth, switcher, planner }) {
+export function MoneyCalendar({ budget, bills, paychecks = null, tasks = [], now, month, onMonth, mode, onMode, switcher, planner }) {
   const today = todayKey(now)
   const thisMonth = today.slice(0, 7)
   const [openDay, setOpenDay] = useState(null) // computer: "+N more"
   const [chosen, setChosen] = useState(null) // phone: the day listed under the grid
   const picked = chosen?.slice(0, 7) === month ? chosen : month === thisMonth ? today : monthStart(month)
   const narrow = useNarrowScreen()
-  const [phoneMode, setPhoneMode] = useState('days') // phone (Step 93, design FC2): 'days' (next 14) or 'month'
+  const agenda = mode !== 'month' // phone (Step 93, design FC2): the next 14 days, or the month
 
   const weeks = useMemo(() => monthCalendar(month, budget.transactions, bills, today), [month, budget.transactions, bills, today])
   const [gridRef, dayHeight] = useFitRows('.fc-day', weeks.length)
   const pay = useMemo(() => paydaysByDay(budget.transactions, month, paychecks, today), [budget.transactions, month, paychecks, today])
   // Tasks and events about money, placed as on Everything: for this month, and for the days ahead beside it.
-  const { google, calendar, calendarActions, dates, onToggle, onEdit } = planner
+  const { google, calendar, calendarActions, dates, onToggle, onEdit, onAdd } = planner
   const categories = useCategories()
   const ahead = addDays(today, 13)
   const gridEnd = weeks.at(-1).at(-1).date
@@ -160,54 +162,47 @@ export function MoneyCalendar({ budget, bills, paychecks = null, tasks = [], now
   for (let i = 12; i >= -12; i--) options.push(addMonths(thisMonth, i))
   if (!options.includes(month)) options.push(month)
 
-  const monthNav = (
-    <>
-      <div className="fc-monthnav">
-        <button type="button" className="icon-button" onClick={() => onMonth(addMonths(month, -1))} aria-label="Previous month">
-          <ArrowIcon dir="left" size={14} />
-        </button>
-        <select className="desk-month" value={month} onChange={(e) => onMonth(e.target.value)} aria-label="Month">
-          {options.map((k) => (
-            <option key={k} value={k}>
-              {label(k)}
-            </option>
-          ))}
-        </select>
-        <button type="button" className="icon-button" onClick={() => onMonth(addMonths(month, 1))} aria-label="Next month">
-          <ArrowIcon size={14} />
-        </button>
-      </div>
-      <button type="button" className="button button-ghost button-small" onClick={() => onMonth(thisMonth)} disabled={month === thisMonth}>
-        Today
-      </button>
-    </>
+  const arrow = (by, size) => (
+    <button type="button" className="icon-button" onClick={() => onMonth(addMonths(month, by))} aria-label={by < 0 ? 'Previous month' : 'Next month'}>
+      <ArrowIcon dir={by < 0 ? 'left' : undefined} size={size} />
+    </button>
   )
 
   if (narrow) {
-    const agenda = phoneMode === 'days'
     return (
-      <div className={`view fincal-view ${agenda ? 'is-agenda' : ''}`}>
-        <header className="fc-head">
-          <h1>Money calendar</h1>
-        </header>
+      <div className="view is-wide fincal-view">
         {switcher}
-        <div className="phone-tabs fc-phone-switch" role="group" aria-label="Show">
-          <button type="button" className={agenda ? 'is-active' : ''} aria-pressed={agenda} onClick={() => setPhoneMode('days')}>
-            Next 14 days
-          </button>
-          <button type="button" className={agenda ? '' : 'is-active'} aria-pressed={!agenda} onClick={() => setPhoneMode('month')}>
-            Month
-          </button>
+        <header className={`view-header keeps-title pn-phone-head ${agenda ? 'is-plain' : ''}`}>
+          {!agenda && arrow(-1, 18)}
+          <h1>{agenda ? 'Next 14 days' : label(month)}</h1>
+          {!agenda && arrow(1, 18)}
+          {!agenda && month !== thisMonth && (
+            <button type="button" className="text-button" onClick={() => onMonth(thisMonth)}>
+              This month
+            </button>
+          )}
+        </header>
+        <div className="phone-line">
+          <div className="view-switch fc-phone-switch" role="group" aria-label="Show">
+            <button type="button" aria-pressed={agenda} onClick={() => onMode('week')}>
+              14 days
+            </button>
+            <button type="button" aria-pressed={!agenda} onClick={() => onMode('month')}>
+              Month
+            </button>
+          </div>
         </div>
         {agenda ? (
-          <PhoneAgenda bills={bills} paychecks={paychecks} today={today} plansOn={plansOn} renderPlan={(it) => <PlanRow it={it} />} />
+          <div className="cal-rest">
+            <PhoneAgenda bills={bills} paychecks={paychecks} today={today} plansOn={plansOn} renderPlan={(it) => <PlanRow it={it} />} />
+            {events.button}
+          </div>
         ) : (
           <>
-            <div className="fc-phone-nav">{monthNav}</div>
-            <div className="fc-grid" role="group" aria-label={label(month)} data-testid="fincal-grid" style={{ gridTemplateRows: `auto repeat(${weeks.length}, minmax(0, 1fr))` }}>
+            <div className="fc-grid" role="group" aria-label={label(month)} data-testid="fincal-grid" style={{ '--weeks': weeks.length }}>
               {DOW.map((d) => (
                 <div key={d} className="fc-dow" aria-hidden="true">
-                  {d[0]}
+                  {d}
                 </div>
               ))}
               {weeks.flat().map((day) => {
@@ -235,13 +230,13 @@ export function MoneyCalendar({ budget, bills, paychecks = null, tasks = [], now
                 )
               })}
             </div>
-            <section className="card fc-daylist" aria-label={longDay(picked)} data-testid="fincal-daylist">
+            <section className="cal-rest fc-daylist" aria-label={longDay(picked)} data-testid="fincal-daylist">
               <h2 className="card-title">{longDay(picked)}</h2>
               <DayList day={dayOf(picked)} pay={pay} today={today} plansOn={plansOn} />
+              {events.button}
             </section>
           </>
         )}
-        {events.button}
         {events.form}
       </div>
     )
@@ -253,15 +248,33 @@ export function MoneyCalendar({ budget, bills, paychecks = null, tasks = [], now
   const next7 = agendaDays({ bills, paychecks, plansOn }, today, 7)
   const nextRows = next7.days.flatMap((d) => d.items.map((it) => ({ ...it, date: d.date })))
   return (
-    <div className="view fincal-view is-desk fc-page">
-      <header className="nw-head fc-head">
+    <div className="view is-wide fincal-view is-desk fc-page">
+      <header className="nw-head pn-head">
         <div>
-          <p className="nw-eyebrow">Calendar · Money</p>
+          <p className="nw-eyebrow">Calendar · Finances</p>
           <h1 data-testid="fincal-headline">
             {monthName(month)}: {billCount} {billCount === 1 ? 'bill' : 'bills'}, {payCount} {payCount === 1 ? 'payday' : 'paydays'}
           </h1>
         </div>
-        <div className="nw-head-right fc-head-right">{monthNav}</div>
+        <div className="nw-head-right pn-tools">
+          <div className="planner-nav">
+            {arrow(-1, 18)}
+            <button type="button" className="button button-ghost button-small" onClick={() => onMonth(thisMonth)} disabled={month === thisMonth}>
+              This month
+            </button>
+            {arrow(1, 18)}
+          </div>
+          <select className="planner-filter" value={month} onChange={(e) => onMonth(e.target.value)} aria-label="Month">
+            {options.map((k) => (
+              <option key={k} value={k}>
+                {label(k)}
+              </option>
+            ))}
+          </select>
+          <button type="button" className="button button-primary" onClick={() => onAdd(month === thisMonth ? today : monthStart(month), undefined, categories.list.some((c) => c.id === BILLS_CATEGORY_ID) ? BILLS_CATEGORY_ID : undefined)}>
+            <PlusIcon size={16} /> Add task
+          </button>
+        </div>
       </header>
       <div className="plx-calbar">
         {switcher}
@@ -271,7 +284,7 @@ export function MoneyCalendar({ budget, bills, paychecks = null, tasks = [], now
       <div className="nw-grid fc-layout">
         <div className="nw-main">
           <section className="bl-card fc-card">
-            <div className="fc-grid" role="group" aria-label={label(month)} data-testid="fincal-grid" ref={gridRef} style={dayHeight ? { gridTemplateRows: `auto repeat(${weeks.length}, minmax(0, 1fr))` } : { gridTemplateRows: `auto repeat(${weeks.length}, minmax(118px, auto))` }}>
+            <div className="fc-grid" role="group" aria-label={label(month)} data-testid="fincal-grid" ref={gridRef} style={{ '--weeks': weeks.length }}>
               {DOW.map((d) => (
                 <div key={d} className="fc-dow" aria-hidden="true">
                   {d.toUpperCase()}
@@ -281,7 +294,7 @@ export function MoneyCalendar({ budget, bills, paychecks = null, tasks = [], now
                 const items = dayItems(day, pay, plansOn)
                 const spent = spentOn(day, today)
                 const fit = dayHeight
-                  ? fitDay(dayHeight - DAY_TOP, items.length, { line: 23, tall: 41, more: 20 })
+                  ? fitDay(dayHeight - DAY_TOP - (spent != null ? SPENT_LINE : 0), items.length, { line: 23, tall: 41, more: 16 })
                   : { shown: items.length > MAX_IN_CELL ? MAX_IN_CELL - 1 : items.length, roomy: true }
                 const hiddenCount = items.length - fit.shown
                 return (
