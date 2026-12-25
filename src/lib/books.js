@@ -25,6 +25,10 @@ export function cleanIsbn(v) {
   return /^(\d{9}[\dX]|\d{13})$/.test(s) ? s : ''
 }
 
+/** The most a chosen cover picture may weigh, as text. The app shrinks a photo well below this first. */
+export const MAX_COVER = 80_000
+export const isCoverPicture = (v) => typeof v === 'string' && v.length <= MAX_COVER && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v)
+
 /** Clean the form's fields into a book's fields (title is required, checked by the form). */
 function bookFields(fields, today) {
   const status = STATUS_IDS.includes(fields.status) ? fields.status : 'want'
@@ -39,6 +43,7 @@ function bookFields(fields, today) {
     finishedOn: finished ? (isValidDateKey(fields.finishedOn) ? fields.finishedOn : today) : null,
     notes: text(fields.notes).trim(),
     isbn: cleanIsbn(fields.isbn),
+    cover: isCoverPicture(fields.cover) ? fields.cover : null, // a picture you chose yourself (Step 231)
   }
 }
 
@@ -240,32 +245,58 @@ export function applyBooksImport(current, plan, now = new Date()) {
   return { ...current, items: [...items, ...added], goals: { ...current.goals, ...plan.goals } }
 }
 
-// ---------- Book covers from Open Library (Step 90) ----------
-// The viewer's browser asks Open Library (a free public book catalogue) for covers: by ISBN when a
-// book has one, otherwise by searching its title and author once and remembering the answer.
+// ---------- Book covers from Open Library (Step 90, reworked in Step 231) ----------
+// The viewer's browser asks Open Library (a free public book catalogue) for covers. Open Library only
+// gives out 100 pictures by ISBN every 5 minutes, but any number by its own cover id, so a book is
+// looked up once for that id, which is remembered on this device.
 
 export const COVER_HOST = 'https://covers.openlibrary.org'
 export const SEARCH_URL = 'https://openlibrary.org/search.json'
+/** A book with no cover found is looked up again after this many days: Open Library keeps growing. */
+export const COVER_RETRY_DAYS = 14
 
 /** The cover picture for an ISBN or an Open Library cover id; size 'S' | 'M' | 'L'. */
 export const isbnCoverUrl = (isbn, size = 'M') => `${COVER_HOST}/b/isbn/${isbn}-${size}.jpg?default=false`
 export const idCoverUrl = (id, size = 'M') => `${COVER_HOST}/b/id/${id}-${size}.jpg`
 
 /** The key a looked-up cover is remembered under. */
-export const coverKey = (book) => bookKey(book.title, book.author)
+export const coverKey = (book) => (book.isbn ? `isbn:${book.isbn}` : bookKey(book.title, book.author))
 
-/** The search address for a book with no ISBN: its title (without a "(Series, #1)" part) and author. */
-export function coverSearchUrl(book) {
+const search = (fields) => `${SEARCH_URL}?${new URLSearchParams({ ...fields, limit: '10', fields: 'cover_i,editions,editions.cover_i' })}`
+
+/** Where to look for a book's cover by its ISBN: the edition itself is first in the answer. */
+export const isbnSearchUrl = (isbn) => search({ q: `isbn:${isbn}` })
+
+/**
+ * The searches for a book by name, best first: its title (without a "(Series, #1)" part) and author, then
+ * without the subtitle. The author is only the first one, written "First Last".
+ */
+export function coverSearchUrls(book) {
   const title = book.title.replace(/\s*\([^)]*#\s*\d[^)]*\)\s*$/, '').trim()
-  const q = new URLSearchParams({ title, limit: '1', fields: 'cover_i' })
-  if (book.author) q.set('author', book.author)
-  return `${SEARCH_URL}?${q}`
+  const short = title.split(/\s*(?::|\s[–—-]\s)\s*/)[0].trim()
+  const parts = (book.author ?? '').split(/\s*(?:;|&|\band\b)\s*/i)[0].split(/\s*,\s*/)
+  const author = (parts.length === 2 && !/\s/.test(parts[0]) ? `${parts[1]} ${parts[0]}` : parts[0]).trim() // "Last, First" is one person
+  const by = author ? { author } : {}
+  return [...new Set([search({ title, ...by }), ...(short && short !== title && author ? [search({ title: short, ...by })] : [])])]
 }
 
-/** The cover id in a search answer, or 0 when there isn't one. */
+/** The first cover id in a search answer (the matching edition's own before the book's), or 0 when there isn't one. */
 export function coverIdFrom(json) {
-  const id = json?.docs?.[0]?.cover_i
-  return Number.isInteger(id) && id > 0 ? id : 0
+  const good = (id) => Number.isInteger(id) && id > 0
+  for (const doc of Array.isArray(json?.docs) ? json.docs : []) {
+    const id = [doc?.editions?.docs?.[0]?.cover_i, doc?.cover_i].find(good)
+    if (id) return id
+  }
+  return 0
+}
+
+/**
+ * What the device remembers for a book: a cover id, or a miss as minus the day it was looked up. Returns the id,
+ * 0 for a miss that still counts, or null when it should be looked up (again). An older version's 0 is looked up again.
+ */
+export function rememberedCover(value, day) {
+  if (Number.isInteger(value) && value > 0) return value
+  return Number.isInteger(value) && value < 0 && day + value < COVER_RETRY_DAYS ? 0 : null
 }
 
 /** A steady colour for a book with no cover, picked from its title. */

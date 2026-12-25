@@ -48,7 +48,7 @@ import { useNarrowScreen, wideScreen } from "../hooks/useNarrowScreen";
 import { CloseIcon, PlusIcon } from "./Icons";
 import { ConfirmDialog, Modal } from "./Modal";
 import { ItineraryView } from "./Itinerary";
-import { firstFlight } from "../lib/itinerary";
+import { firstFlight, hotelDates } from "../lib/itinerary";
 import { makeId } from "../lib/tasks";
 import { PhoneRow, Rows, GroupTitle } from "./MoneyPhone";
 import { tripSpent, tripSuggestions, txKey } from "../lib/tripSpending";
@@ -431,6 +431,7 @@ export function BucketListView({ items, now, actions }) {
 
 /** TR1: the next trip in a rounded navy card, then other trips, Places as three numbers, travel goals. */
 function PhoneTravel({ travel, today, next, spend, onPlan, onNew, onPlaces, onToggleGoal, onOpenBucket, onLog }) {
+  const { places } = travel;
   const [spendingFor, setSpendingFor] = useState(null);
   const others = otherTrips(travel.trips, next);
   const p = placesSummary(travel.places);
@@ -559,6 +560,14 @@ function PhoneTravel({ travel, today, next, spend, onPlan, onNew, onPlaces, onTo
         />
         <PhoneRow title="Continents" num={`${p.continents.length} of 7`} onClick={() => onPlaces("continents")} chevron={false} />
       </Rows>
+      {places.countries.length > 0 && (
+        <>
+          <GroupTitle>Stamps</GroupTitle>
+          <CountryStamps places={places} />
+          <GroupTitle>Continents</GroupTitle>
+          <ContinentStamps places={places} />
+        </>
+      )}
 
       <div className="phone-group-head">
         <GroupTitle>Travel goals</GroupTitle>
@@ -839,11 +848,11 @@ function TripRow({ trip, today, spend, onEdit, onItinerary }) {
   const days = tripDays(trip);
   const until = trip.startDate ? daysBetween(today, trip.startDate) : null;
   const facts = [trip.destination.trim(), days && plural(days, "day"), trip.companions.trim() && `with ${trip.companions.trim()}`].filter(Boolean);
-  const nights = days && days > 1 ? ` · ${plural(days - 1, "night")}` : "";
+  const { nights } = hotelDates(trip.itinerary ?? {}, trip); // the hotel's own dates when it has them, else the trip's
   // Step 88 (design TP1): everything here comes from the trip plan.
   const plan = [
     ["Flights", firstFlight(trip.itinerary)],
-    ["Hotel", trip.stay.trim() && `${trip.stay.trim()}${nights}`],
+    ["Hotel", trip.stay.trim() && `${trip.stay.trim()}${nights > 0 ? ` · ${plural(nights, "night")}` : ""}`],
     ["Getting around", trip.transport.trim()],
   ].filter(([, v]) => v);
   return (
@@ -1108,7 +1117,33 @@ function TravelStrip({ places, trips, today }) {
   );
 }
 
-/** The seven continents as small round marks, visited ones filled in. */
+/** One ink stamp (Step 231): the same name always gets the same shape, ink and tilt. Only short names fit an oval. */
+function stampLook(name) {
+  const n = [...name].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 9973, 7);
+  return `is-ink${n % 5} is-shape${n % 3 === 1 && name.length > 7 ? 0 : n % 3} is-tilt${n % 4}${name.length > 13 ? " is-long" : ""}`;
+}
+
+/** The seven continents as stamps: inked once you've been, a faint outline until then. */
+function ContinentStamps({ places, itemTestId }) {
+  return (
+    <ul className="tv-stamps is-continents" aria-label="Continents visited">
+      {continentCounts(places.countries).map((c) => {
+        const been = c.countries + c.territories > 0;
+        return (
+          <li key={c.name} className={`tv-stamp ${been ? `is-on ${stampLook(c.name)}` : "is-blank"}`} data-testid={itemTestId}>
+            <b>{c.name}</b>
+            <span className="place-continent-count">
+              {been
+                ? [c.countries && plural(c.countries, "country", "countries"), c.territories && plural(c.territories, "territory", "territories")].filter(Boolean).join(" + ")
+                : "still to go"}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function ContinentsCard({ places }) {
   const p = placesSummary(places);
   return (
@@ -1117,17 +1152,22 @@ function ContinentsCard({ places }) {
         <h2>Continents</h2>
         <span className="section-count">{p.continents.length} of 7</span>
       </header>
-      <ul className="tv-continents" aria-label="Continents visited">
-        {CONTINENTS.map((c) => {
-          const been = p.continents.includes(c);
-          return (
-            <li key={c} className={been ? "is-on" : undefined} title={c} aria-label={`${c}: ${been ? "visited" : "not yet"}`}>
-              {CONTINENT_CODES[c]}
-            </li>
-          );
-        })}
-      </ul>
+      <ContinentStamps places={places} />
     </section>
+  );
+}
+
+/** Every country and territory you've been to, as stamps. */
+function CountryStamps({ places }) {
+  return (
+    <ul className="tv-stamps" aria-label="Stamps">
+      {places.countries.map((c) => (
+        <li key={c.name} className={`tv-stamp is-on ${stampLook(c.name)}`} data-testid="travel-stamp">
+          <b>{c.name}</b>
+          <span>{c.territory ? "Territory" : c.continent}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -1148,14 +1188,7 @@ function StampsCard({ places, onAdd }) {
         </span>
       </header>
       {places.countries.length === 0 && <p className="dash-empty">No countries yet. Add the ones you’ve been to.</p>}
-      <ul className="tv-stamps">
-        {places.countries.map((c) => (
-          <li key={c.name} data-testid="travel-stamp">
-            <b>{c.name}</b>
-            <span>{c.territory ? "Territory" : c.continent}</span>
-          </li>
-        ))}
-      </ul>
+      <CountryStamps places={places} />
       <button type="button" className="text-button tv-add" onClick={onAdd}>
         + Add a stamp
       </button>
@@ -1599,7 +1632,6 @@ function PlacesTab({ places, stops = [], actions, onPlace }) {
     ) : null;
   };
   const regions = regionProgress(places.states);
-  const continents = continentCounts(places.countries);
   const [name, setName] = useState("");
   const [continent, setContinent] = useState(CONTINENTS[0]);
   const [territory, setTerritory] = useState(false);
@@ -1689,27 +1721,7 @@ function PlacesTab({ places, stops = [], actions, onPlace }) {
             <h2 id="places-continents-title">Continents</h2>
             <span className="section-count">{s.continents.length} of 7</span>
           </header>
-          <ul className="place-continents">
-            {continents.map((c) => {
-              const been = c.countries + c.territories > 0;
-              return (
-                <li key={c.name} className={been ? "is-on" : undefined} data-testid="place-continent">
-                  <span className="place-continent-code" aria-hidden="true">{c.code}</span>
-                  <span className="place-continent-name">{c.name}</span>
-                  <span className="place-continent-count">
-                    {been
-                      ? [
-                          c.countries && plural(c.countries, "country", "countries"),
-                          c.territories && plural(c.territories, "territory", "territories"),
-                        ]
-                          .filter(Boolean)
-                          .join(" + ")
-                      : "still to go"}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
+          <ContinentStamps places={places} itemTestId="place-continent" />
         </section>
 
         <section className="dash-card" aria-labelledby="places-countries-title" data-testid="places-countries">

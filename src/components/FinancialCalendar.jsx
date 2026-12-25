@@ -6,14 +6,17 @@ import { addMonths } from '../lib/budget'
 import { monthCalendar, monthStart } from '../lib/budgetDesk'
 import { money, monthName } from '../lib/dashMoney'
 import { fromDateKey, todayKey } from '../lib/dates'
+import { useFitRows } from '../hooks/useFitRows'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { ArrowIcon } from './Icons'
 import { Modal } from './Modal'
 import { PhoneAgenda } from './MoneyPhone'
 import { agendaDays } from '../lib/moneyPhone'
+import { fitDay } from '../lib/fitDay'
 
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-const MAX_IN_CELL = 6
+const MAX_IN_CELL = 6 // where the page scrolls; on one page, as many as fit
+const DAY_TOP = 32 // the day's number and the space around it, in px
 const KIND_DOT = { pay: 'is-pay', bill: 'is-bill' }
 
 const label = (key) => `${monthName(key)} ${key.slice(0, 4)}`
@@ -89,6 +92,7 @@ export function MoneyCalendar({ budget, bills, paychecks = null, now, month, onM
   const [phoneMode, setPhoneMode] = useState('days') // phone (Step 93, design FC2): 'days' (next 14) or 'month'
 
   const weeks = useMemo(() => monthCalendar(month, budget.transactions, bills, today), [month, budget.transactions, bills, today])
+  const [gridRef, dayHeight] = useFitRows('.fc-day', weeks.length)
   const pay = useMemo(() => paydaysByDay(budget.transactions, month, paychecks, today), [budget.transactions, month, paychecks, today])
   const dayOf = (key) => weeks.flat().find((d) => d.date === key)
   const options = []
@@ -201,7 +205,7 @@ export function MoneyCalendar({ budget, bills, paychecks = null, now, month, onM
       <div className="nw-grid fc-layout">
         <div className="nw-main">
           <section className="bl-card fc-card">
-            <div className="fc-grid" role="group" aria-label={label(month)} data-testid="fincal-grid" style={{ gridTemplateRows: `auto repeat(${weeks.length}, minmax(118px, auto))` }}>
+            <div className="fc-grid" role="group" aria-label={label(month)} data-testid="fincal-grid" ref={gridRef} style={dayHeight ? { gridTemplateRows: `auto repeat(${weeks.length}, minmax(0, 1fr))` } : { gridTemplateRows: `auto repeat(${weeks.length}, minmax(118px, auto))` }}>
               {DOW.map((d) => (
                 <div key={d} className="fc-dow" aria-hidden="true">
                   {d.toUpperCase()}
@@ -210,8 +214,12 @@ export function MoneyCalendar({ budget, bills, paychecks = null, now, month, onM
               {weeks.flat().map((day) => {
                 const items = dayItems(day, pay)
                 const spent = spentOn(day, today)
+                const fit = dayHeight
+                  ? fitDay(dayHeight - DAY_TOP, items.length, { line: 23, tall: 41, more: 20 })
+                  : { shown: items.length > MAX_IN_CELL ? MAX_IN_CELL - 1 : items.length, roomy: true }
+                const hiddenCount = items.length - fit.shown
                 return (
-                  <div key={day.date} className={`fc-day ${day.inMonth ? '' : 'is-out'} ${day.date === today ? 'is-today' : ''}`} data-testid="fincal-day" data-day={day.date}>
+                  <div key={day.date} className={`fc-day ${fit.roomy ? '' : 'is-tight'} ${day.inMonth ? '' : 'is-out'} ${day.date === today ? 'is-today' : ''}`} data-testid="fincal-day" data-day={day.date}>
                     <div className="fc-day-top">
                       <span className="fc-n">
                         {Number(day.date.slice(8))}
@@ -219,12 +227,12 @@ export function MoneyCalendar({ budget, bills, paychecks = null, now, month, onM
                       </span>
                       {spent != null && <span className="fc-spent">{money(spent)} spent</span>}
                     </div>
-                    {items.slice(0, items.length > MAX_IN_CELL ? MAX_IN_CELL - 1 : MAX_IN_CELL).map((it) => (
+                    {items.slice(0, fit.shown).map((it) => (
                       <Item key={it.key} it={it} />
                     ))}
-                    {items.length > MAX_IN_CELL && (
+                    {hiddenCount > 0 && (
                       <button type="button" className="fc-more" onClick={() => setOpenDay(day.date)}>
-                        +{items.length - MAX_IN_CELL + 1} more
+                        +{hiddenCount} more
                       </button>
                     )}
                   </div>

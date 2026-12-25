@@ -14,7 +14,8 @@ import { describeRepeat } from '../lib/repeat'
 import { formatDuration, formatTimeShort, plannedTime } from '../lib/time'
 import { isOpen } from '../lib/tasks'
 import { splitProjects } from '../lib/projects'
-import { CALENDAR_KINDS, googleItems, moneyByDay, PLAN_KINDS, tripDates } from '../lib/planExtras'
+import { fitDay, shareRows } from '../lib/fitDay'
+import { CALENDAR_KINDS, googleItems, isMoneyTask, moneyByDay, PLAN_KINDS, tripDates } from '../lib/planExtras'
 import { eventsByDay } from '../lib/googleCalendar'
 import { TaskSection } from './TaskItem'
 import { ArrowIcon, CheckIcon, NoteIcon, PlusIcon, RepeatIcon } from './Icons'
@@ -24,11 +25,14 @@ import { ExtraChip, ExtraRow, ShowKinds } from './PlanExtras'
 import { GoogleCalendars } from './GoogleCalendars'
 import { useGoogleCalendar } from '../hooks/useGoogleCalendar'
 import { useHiddenCalendars } from '../hooks/useHiddenCalendars'
+import { useFitRows } from '../hooks/useFitRows'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { useCategories } from '../hooks/useCategories'
 import { usePlanHidden } from '../hooks/usePlanHidden'
 
 const DRAG_TYPE = 'application/x-premium-planner-task'
+const MONTH_DAY_TOP = 36 // the day's number and the space around it, in px
+const MONTH_BAR = 22 // a trip or date that runs across days
 const MONTH_CELL_LIMIT = 5
 const MONTH_EXTRAS = 2 // bills, paydays and trips a month day shows when it also has tasks
 const NONE_HIDDEN = new Set()
@@ -413,7 +417,9 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
   // The "Show" chips are on a computer only; a phone shows every kind.
   const [chosen, toggleKind] = usePlanHidden()
   const hidden = narrow ? NONE_HIDDEN : chosen
-  const taskDays = getPlannerDays(tasks, from, to, today, shownFilter)
+  // Step 231: "No money" leaves out tasks about money too.
+  const shownTasks = noMoney ? tasks.filter((t) => !isMoneyTask(t)) : tasks
+  const taskDays = getPlannerDays(shownTasks, from, to, today, shownFilter)
   const days = hidden.has('task') ? getPlannerDays([], from, to, today) : taskDays
   const dateMap = hidden.has('date') ? {} : datesByDay(dates, from, to)
   const tripMap = hidden.has('trip') ? {} : datesByDay(tripDates(travel), from, to)
@@ -434,11 +440,12 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
   const barMap = Object.fromEntries([...new Set([...Object.keys(dateMap), ...Object.keys(tripMap)])].map((key) => [key, [...(dateMap[key] ?? []), ...(tripMap[key] ?? [])]]))
   const weekBars = isMonth ? dateBars(grid, barMap) : []
   const oneDayMarkers = (key) =>
-    (dateMap[key] ?? []).filter((d) => !isDateBar(d)).map((d) => <DateMarker key={d.id} item={d} onOpen={onOpenDates} chip />)
+    (dateMap[key] ?? []).filter((d) => !isDateBar(d))
 
-  // Month view: the day shown in the panel below the calendar.
+  // Month view: the day shown in the panel beside the calendar.
   const selectedDay =
     selected && selected.slice(0, 7) === month ? selected : today.slice(0, 7) === month ? today : `${month}-01`
+  const [gridRef, dayHeight] = useFitRows('.month-cell', grid.length)
 
   const drag = {
     dragId,
@@ -669,7 +676,7 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
       ) : (
         <div className={`planner-month ${narrow ? '' : 'pn-month'}`}>
           <div className={narrow ? 'pn-grid-wrap' : 'bl-card pn-grid-wrap'}>
-          <div className="month-grid" role="group" aria-label="Month calendar">
+          <div className="month-grid" role="group" aria-label="Month calendar" ref={gridRef} style={{ '--weeks': grid.length }}>
             {week.map((key) => (
               <div key={key} className="month-weekday" aria-hidden="true" style={{ gridRow: 1 }}>
                 {fmt(key, { weekday: 'short' })}
@@ -683,10 +690,15 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
                   ...day.previews.map((p) => ({ id: p.id, preview: p })),
                 ]
                 const extras = extrasOn(key).filter((x) => !(x.kind === 'trip' && isDateBar(x))) // a longer trip is a bar
-                const shownExtras = extras.slice(0, Math.max(Math.min(MONTH_EXTRAS, extras.length), MONTH_CELL_LIMIT - items.length))
-                const shown = items.slice(0, MONTH_CELL_LIMIT - shownExtras.length)
-                const extra = items.length - shown.length + extras.length - shownExtras.length
                 const { lanes, bars } = weekBars[w]
+                // On one page (a computer), a day shows as many as its height allows; elsewhere, up to 5.
+                const oneDates = oneDayMarkers(key)
+                const count = oneDates.length + extras.length + items.length
+                const fit = dayHeight && !narrow ? fitDay(dayHeight - MONTH_DAY_TOP - lanes * MONTH_BAR, count) : null
+                const share = fit && shareRows(fit.shown, oneDates.length, extras.length, items.length)
+                const shownExtras = extras.slice(0, share ? share.extras : Math.max(Math.min(MONTH_EXTRAS, extras.length), MONTH_CELL_LIMIT - items.length))
+                const shown = items.slice(0, share ? share.tasks : MONTH_CELL_LIMIT - shownExtras.length)
+                const extra = share ? count - fit.shown : items.length - shown.length + extras.length - shownExtras.length
                 const dots = narrow
                   ? [
                       ...(dateMap[key] ?? []).filter((d) => !isDateBar(d)).map((d) => ({ id: d.id, cls: 'is-date' })),
@@ -705,6 +717,7 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
                       key === today && 'is-today',
                       key === selectedDay && 'is-selected',
                       dropKey === key && 'is-drop',
+                      fit && !fit.roomy && 'is-tight',
                       col === 6 && 'is-last-col',
                       w === grid.length - 1 && 'is-last-row',
                     ]
@@ -764,7 +777,9 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
                       <DayDots items={dots} />
                     ) : (
                     <ul className="month-items">
-                      {oneDayMarkers(key)}
+                      {oneDates.slice(0, share?.dates).map((d) => (
+                        <DateMarker key={d.id} item={d} onOpen={onOpenDates} chip />
+                      ))}
                       {chips(shownExtras)}
                       {shown.map((item) =>
                         item.task ? (
