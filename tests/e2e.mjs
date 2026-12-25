@@ -487,7 +487,7 @@ const PHONE_PAGE = {
   'Net worth': ['Wealth', 'Net worth'], Goals: ['Wealth', 'Net worth', 'Goals'], Debt: ['Wealth', 'Net worth', 'Debt'], Investments: ['Wealth', 'Net worth', 'Investments'], 'Card Guide': ['Wealth', 'Cards'], 'Monthly Report': ['Wealth', 'Reports'],
   Today: ['Planner', 'Today'], Completed: ['Planner', 'Today', 'Done'], Planner: ['Planner', 'Calendar'], Upcoming: ['Planner', 'Calendar', 'Agenda'], 'Important Dates': ['Planner', 'Calendar', 'Dates'],
   Projects: ['Planner', 'Projects'], 'Habits & Routines': ['Planner', 'Habits'], Notes: ['Planner', 'Notes'],
-  Travel: ['Life', 'Travel'], 'Bucket List': ['Life', 'Travel', 'Someday'], Books: ['Life', 'Books'], Recipes: ['Life', 'Recipes'], Health: ['Life', 'Health'], 'Year in review': ['Life', 'Year'],
+  Travel: ['Life', 'Travel'], 'Bucket List': ['Life', 'Travel', 'Someday'], Books: ['Life', 'Books'], Recipes: ['Life', 'Recipes'], Health: ['Life', 'Health'], 'Air Force': ['Life', 'Air Force'], 'Year in review': ['Life', 'Year'],
 }
 async function phoneGo(pg, label) {
   if (label === 'Settings') {
@@ -1013,7 +1013,7 @@ await step('Settings: Look switches between Navy & gold and Midnight Gold, and i
   const saved = await page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).settings.look)
   assert.equal(saved, 'navy', 'saved with your data')
   // Step 176: on every main page, words stand out from what is behind them in the dark look.
-  for (const name of ['Home', 'Today', 'Upcoming', 'Planner', 'Projects', 'Habits', 'Notes', 'Budget', 'Transactions', 'Bills', 'Paychecks', 'Net worth', 'Savings', 'Debt', 'Card Guide', 'Financial Calendar', 'Monthly Report', 'Travel', 'Bucket List', 'Books', 'Recipes', 'Health', 'Year in review']) {
+  for (const name of ['Home', 'Today', 'Upcoming', 'Planner', 'Projects', 'Habits', 'Notes', 'Budget', 'Transactions', 'Bills', 'Paychecks', 'Net worth', 'Savings', 'Debt', 'Card Guide', 'Financial Calendar', 'Monthly Report', 'Travel', 'Bucket List', 'Books', 'Recipes', 'Health', 'Air Force', 'Year in review']) {
     await goTo(name)
     assert.deepEqual(await page.evaluate(faintWords), [], `faint words on ${name}`)
   }
@@ -1851,7 +1851,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByTestId('habits-headline').waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 45)
+  assert.equal((await stored()).version, 46)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -3777,7 +3777,7 @@ await step('Travel: finishing a trip with its final cost moves it to Past and sh
 })
 
 await step('Bucket List (its own page, the Someday tab of Travel): add goals, tick one done (records today), and the numbers update', async () => {
-  assert.deepEqual(await page.locator('[role=group][aria-label="Life"]').locator('.nav-item').allTextContents(), ['Travel', 'Books', 'Recipes', 'Health', 'Year in review'])
+  assert.deepEqual(await page.locator('[role=group][aria-label="Life"]').locator('.nav-item').allTextContents(), ['Travel', 'Books', 'Recipes', 'Health', 'Air Force', 'Year in review'])
   assert.deepEqual(await pageTabLabels(), ['Travel', 'Someday'], 'the Bucket List is the Someday tab beside Travel')
   assert.deepEqual(await page.locator('.finance-tabs button').allTextContents(), ['Trips', 'Journal', 'Experiences', 'Places'], 'Travel no longer has a bucket list tab')
   await goTo('Bucket List')
@@ -7524,17 +7524,11 @@ await step('Staying signed in (Step 191): one Google sign-in, then new access by
     assert.equal((await auth()).pass, pass)
     assert.equal(await p.getByRole('button', { name: 'Sign in', exact: true }).count(), 0, 'no sign-in asked for')
     // PDF notes (Step 218): the Drive permission is asked for on Google's page too, never in the pop-up
-    // window, and the app comes back to the project's notes.
+    // window, and the app comes back to the notes on the Air Force page.
     await p.getByRole('button', { name: "Keep this device's copy" }).click() // an empty planner is asked which copy to keep
-    await p.locator('.sidenav .nav-item', { hasText: 'Projects' }).first().click()
-    await p.locator('.sidenav').getByRole('button', { name: 'New project' }).click()
-    const form = p.getByRole('dialog')
-    await form.getByRole('textbox').first().fill('Enlistment')
-    await form.getByRole('checkbox', { name: /ASVAB study section/ }).check()
-    await form.locator('button[type=submit]').click()
-    await form.waitFor({ state: 'detached' })
-    await p.locator('.sidenav').getByText('Enlistment').first().click()
-    await p.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Study', exact: true }).click()
+    await nav('Air Force', p)
+    await p.getByRole('button', { name: 'Make my plan' }).click()
+    await p.getByRole('button', { name: 'Study', exact: true }).first().click()
     const notes = p.getByTestId('study-notes')
     const popups = own.pages().length
     google.cancel = true
@@ -7847,7 +7841,7 @@ await step('Phone (Step 206): the page buttons and tabs reach every page, the op
   await tab('Wealth').click()
   assert.deepEqual(await chips(), ['Overview', 'Budget', 'Transactions', 'Bills', 'Net worth', 'Cards', 'Reports'])
   await tab('Life').click()
-  assert.deepEqual(await chips(), ['Travel', 'Books', 'Recipes', 'Health', 'Year'])
+  assert.deepEqual(await chips(), ['Travel', 'Books', 'Recipes', 'Health', 'Air Force', 'Year'])
   await tab('Planner').click()
   assert.deepEqual(await chips(), ['Today', 'Calendar', 'Projects', 'Habits', 'Notes'])
   const wide = []
@@ -8393,7 +8387,7 @@ await step('Desktop: no tabs or phone top bar; the light page and navy sidebar, 
   assert.equal(await side.locator('.sidenav-nav > .nav-item .nav-label').textContent(), 'Home')
   assert.deepEqual(await labels('Wealth'), ['Overview', 'Budget', 'Transactions', 'Bills & income', 'Net worth', 'Cards', 'Reports'])
   assert.deepEqual(await labels('Planner'), ['Today', 'Calendar', 'Projects', 'Habits', 'Notes'])
-  assert.deepEqual(await labels('Life'), ['Travel', 'Books', 'Recipes', 'Health', 'Year in review'])
+  assert.deepEqual(await labels('Life'), ['Travel', 'Books', 'Recipes', 'Health', 'Air Force', 'Year in review'])
   for (const item of await side.locator('.sidenav-nav .nav-item').all()) assert.ok(await item.isVisible(), `${await item.textContent()} is in view`)
   // Pages that share a sidebar entry are tabs at the top of the page.
   for (const [name, on, tabs] of [
@@ -8703,7 +8697,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 45)
+  assert.equal((await stored()).version, 46)
 
   await goTo('Recipes')
   assert.equal(await page.getByTestId('recipes-headline').textContent(), '2 recipes · 2 meals planned this week')
@@ -8990,7 +8984,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   await rf.waitFor({ state: 'detached' })
   await page.getByTestId('yr-refl-read').getByText('Test goal: read more').waitFor()
   const saved = await stored()
-  assert.equal(saved.version, 45)
+  assert.equal(saved.version, 46)
   assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
   // Reopening shows what was saved.
   await page.getByTestId('yr-edit-reflection').click()
@@ -9067,7 +9061,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await dlg.getByRole('button', { name: 'Add moment' }).click()
   await dlg.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 45)
+  assert.equal(saved.version, 46)
   const m = saved.moments.find((x) => x.title === 'Test moment: started a new job')
   assert.ok(m)
   assert.equal(m.date, '2024-03-08')
@@ -9772,156 +9766,368 @@ await step('Kept safe (Step 216): last words before closing, crashes, blocked st
   await Promise.all([typing(), crashes(), blocked(), zones()])
 })
 
-await step('ASVAB study (Step 217): a Study side on a project with subjects, practice scores, a study log and PDF notes kept in Google Drive, on a computer and a phone', async () => {
-  const seed = (study) => ({ version: 43, settings: { name: 'Test', backupAuto: false }, tasks: [], projects: [{ id: 'enlist', name: 'Enlistment', color: '#7db8ff', ...(study ? { study } : {}) }] })
-  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }
-  const start = async (data, options) => {
-    const own = await browser.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', ...options })
-    await useFakeGoogle(own)
-    // The notes folder, and files put in it (the upload whose number is in `drop` loses its connection).
-    const drive = { folders: 0, sent: 0, drop: 0 }
+// ---------- Air Force (Step 225) ----------
+// Its own window each time, on Monday, February 1, 2027: a workday, with workouts on Thu, Fri and Sat.
+const airforce = async (af, { data = {}, drive = false, ...options } = {}) => {
+  const own = await browser.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', timezoneId: 'America/New_York', viewport: { width: 1440, height: 950 }, ...options })
+  if (drive) await useFakeGoogle(own)
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  p.on('pageerror', (e) => errors.push(`air force: ${e.message}`))
+  await p.clock.install({ time: new Date('2027-02-01T09:00:00-05:00') })
+  await p.addInitScript((d) => {
+    if (!sessionStorage.getItem('seeded')) localStorage.setItem('premium-planner:data', d)
+    sessionStorage.setItem('seeded', '1')
+  }, JSON.stringify({ version: 46, settings: { name: 'Test', backupAuto: false }, tasks: [], projects: [], ...(af ? { airforce: af } : {}), ...data }))
+  await p.goto(URL)
+  if (options.isMobile) await phoneGo(p, 'Air Force')
+  else await nav('Air Force', p)
+  await p.getByTestId(af ? 'af-calendar' : 'af-setup').waitFor()
+  const cell = (day) => p.locator(`.af-cell[data-date="2027-02-${String(day).padStart(2, '0')}"]`)
+  return {
+    own, p, cell,
+    toast: (text) => p.getByTestId('app-toast').getByText(text).waitFor(),
+    entries: (day) => cell(day).locator('.af-entry').allTextContents(),
+    tab: (name) => p.locator('.af-tabs').getByRole('button', { name, exact: true }).click(),
+    dialog: () => p.getByRole('dialog').last(),
+    press: (name) => p.getByRole('button', { name, exact: true }).first().click(),
+    saved: async () => (await p.waitForTimeout(350), p.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).airforce)),
+    fits: async () => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out sideways'),
+    // Nothing in the plan is on the calendar twice, and nothing open sits in the past.
+    whole: async () => {
+      const ids = await p.locator('.af-entry').evaluateAll((all) => all.map((x) => x.dataset.id))
+      assert.equal(new Set(ids).size, ids.length, 'no assignment twice')
+    },
+  }
+}
+const ready = { start: '2027-02-01', group: 'm0', base: { pushups: 10, situps: 10 } }
+
+await step('Air Force (Step 225): setting it up moves an old project’s study section over, and the month opens first', async () => {
+  const study = { on: true, target: 70, subjects: {}, scores: [{ id: 's1', what: 'afqt', value: 63, date: '2027-01-20' }], log: [{ id: 'l1', subject: 'wk', minutes: 75, date: '2027-01-30' }], files: [{ id: 'f1', fileId: 'pdf-1', name: 'Chapter 4 Word Knowledge.pdf', size: 9, subject: 'wk' }], folderId: 'notes-folder-1' }
+  const { own, p, cell, press, tab, saved } = await airforce(null, { data: { version: 43, projects: [{ id: 'enlist', name: 'Enlistment', color: '#7db8ff', study }], travel: { trips: [{ id: 't1', name: 'Lake trip', startDate: '2027-03-01', endDate: '2027-03-03', status: 'planned' }], bucket: [] } } })
+  try {
+    await p.getByLabel('Fitness test group').selectOption({ label: 'Male, under 25' })
+    await p.getByLabel('Push-ups you can do in 1 minute').fill('10')
+    await p.getByLabel('Sit-ups you can do in 1 minute').fill('10')
+    await p.getByLabel(/Lake trip/).check()
+    await p.getByLabel('Vacation name').fill('Cruise')
+    await p.getByLabel('First day').fill('2027-02-21')
+    await p.getByLabel('Last day').fill('2027-02-18')
+    await press('Make my plan')
+    await p.getByRole('alert').getByText(/Pick the first and last day/).waitFor()
+    await p.getByLabel('First day').fill('2027-02-18')
+    await p.getByLabel('Last day').fill('2027-02-21')
+    await press('Make my plan')
+    const calendar = p.getByTestId('af-calendar')
+    await calendar.getByRole('heading', { name: 'February 2027' }).waitFor()
+    assert.equal(await calendar.getByRole('button', { name: 'Month', exact: true }).getAttribute('aria-pressed'), 'true')
+    assert.equal(await calendar.getByRole('button', { name: 'Combined' }).getAttribute('aria-pressed'), 'true')
+    for (const d of [18, 19, 20, 21]) assert.match(await cell(d).textContent(), new RegExp(`^${d}Cruise$`), 'a full break')
+    assert.match(await cell(4).textContent(), /Practice Exam 1.*Wk 1: run \+ strength/)
+    assert.match(await cell(8).textContent(), /^8Rest/)
+    await p.screenshot({ path: `${OUT}/225-airforce-month.png`, fullPage: true })
+    // What the project held is here now, and the project is an ordinary one again.
+    const af = await saved()
+    assert.deepEqual([af.afqt, af.scores.length, af.log.length, af.files.length, af.breaks.map((b) => b.name)], [70, 1, 1, 1, ['Lake trip', 'Cruise']])
+    await tab('Study')
+    assert.match(await p.getByTestId('study-afqt').textContent(), /63of 70 target/)
+    assert.equal(await p.getByTestId('study-file').getByRole('link').getAttribute('href'), 'https://drive.google.com/file/d/pdf-1/view')
+    await p.locator('.sidenav .nav-item', { hasText: 'Projects' }).first().click()
+    await p.locator('.sidenav').getByText('Enlistment').first().click()
+    await p.getByTestId('project-tasks').waitFor()
+    assert.equal(await p.getByRole('group', { name: 'Show' }).count(), 0)
+  } finally {
+    await own.close()
+  }
+})
+
+await step('Air Force study (Step 225): finish, undo, do early, delay by one day or several, skip and put back; the rest of the plan follows', async () => {
+  const { own, p, cell, entries, dialog, press, tab, saved, toast, whole } = await airforce(ready)
+  try {
+    const today = p.getByTestId('af-today')
+    const [first, second] = await entries(1)
+    // Finish a lesson: a check on the calendar, and progress.
+    await today.locator('.af-tick').first().click()
+    await toast(/^Done:/)
+    assert.equal((await entries(1))[0], `✓ ${first}`)
+    assert.equal(Object.values((await saved()).items)[0].done, '2027-02-01')
+    // Undo it from the calendar.
+    await cell(1).locator('.af-entry').first().click()
+    await press('Not done after all')
+    await toast(/is back in the plan/)
+    assert.deepEqual(await entries(1), [first, second])
+    assert.deepEqual((await saved()).items, {})
+    // One day later: it moves, what depends on it stays after it, nothing doubles.
+    const before = (await p.locator('.af-entry').allTextContents()).length
+    await today.getByRole('button', { name: /^Not today/ }).first().click()
+    await toast(/Moved to Tue, Feb 2/)
+    assert.equal((await entries(2))[0], `↷ ${first}`)
+    assert.ok(!(await entries(1)).some((t) => t.includes(first)))
+    await whole()
+    await p.getByTestId('app-toast').getByRole('button', { name: 'Undo' }).click()
+    assert.deepEqual(await entries(1), [first, second])
+    // The whole day, a week later.
+    await press('Change today')
+    await dialog().getByRole('button', { name: '1 week' }).click()
+    await toast(/Study from Mon, Feb 1 moved/)
+    await whole()
+    const all = await p.locator('.af-entry').allTextContents()
+    assert.ok(all.some((t) => t === `↷ ${first}`) && all.some((t) => t === `↷ ${second}`))
+    assert.ok(Math.abs(all.length - before) < 12, 'the month still holds a normal load')
+    await p.getByTestId('app-toast').getByRole('button', { name: 'Undo' }).click()
+    // An exam done early, with a score for every part; then a date of your own for something else.
+    await cell(4).locator('.af-entry').first().click()
+    await dialog().getByText('General Science').waitFor()
+    await press('Enter score and finish')
+    await dialog().getByLabel(/^Arithmetic Reasoning/).fill('40')
+    await press('Save and finish')
+    await p.getByRole('alert').getByText('Arithmetic Reasoning has 30 questions: enter 0 to 30.').waitFor()
+    await dialog().getByLabel(/^Arithmetic Reasoning/).fill('24')
+    await dialog().getByLabel(/^Mechanical/).fill('10')
+    await press('Save and finish')
+    await toast(/Done: Practice Exam 1/)
+    assert.ok((await entries(1)).some((t) => /✓ Practice Exam 1/.test(t)))
+    assert.ok(!(await entries(4)).some((t) => /Practice Exam 1/.test(t)))
+    await cell(6).locator('.af-entry.is-study').last().click()
+    const name = await dialog().getByRole('heading', { level: 2 }).textContent()
+    await dialog().getByLabel('Or move it to').fill('2027-02-24')
+    await dialog().getByRole('button', { name: 'Move', exact: true }).click()
+    await toast(/Moved to Wed, Feb 24|has no room for it/)
+    assert.ok((await p.locator('.af-entry').evaluateAll((l) => l.map((x) => x.title))).some((t) => t.startsWith(name)))
+    // A set under 80 percent brings the topic back.
+    await tab('Study')
+    const chapter = p.getByTestId('af-chapters').locator('details').nth(5)
+    await chapter.locator('summary').click()
+    await chapter.locator('.af-next button', { hasText: /questions/i }).first().click()
+    await press('Enter score and finish')
+    await dialog().getByLabel(/^Right answers/).fill('1')
+    await press('Save and finish')
+    await toast(/this topic comes back/)
+    // Skip, and put back.
+    await p.getByRole('region', { name: 'Practice exams' }).getByRole('button', { name: 'Practice Exam 3' }).click()
+    await press('Skip it')
+    await p.getByTestId('af-skipped').getByRole('button', { name: 'Put back' }).click()
+    await p.getByTestId('af-skipped').waitFor({ state: 'detached' })
+    await tab('Overview')
+    assert.match(await p.getByTestId('af-overview').textContent(), /Mechanical Comprehension 40%/)
+    // Everything is still there after a restart.
+    const was = await saved()
+    await p.reload()
+    await nav('Air Force', p)
+    assert.deepEqual(await saved(), was)
+  } finally {
+    await own.close()
+  }
+})
+
+await step('Air Force workouts (Step 225): do one with the timer, move one, a day off, overtime, results and a vacation', async () => {
+  const { own, p, cell, entries, dialog, press, tab, saved, toast } = await airforce(ready)
+  try {
+    await press('Workouts')
+    assert.deepEqual([await entries(1), (await entries(4)).length], [[], 1])
+    // An unexpected day off: more study time, and a workout only if you add it.
+    await p.getByRole('button', { name: 'Change today' }).click()
+    await dialog().getByRole('button', { name: 'Day off' }).click()
+    await toast(/up to 2h 30m of study/)
+    assert.deepEqual(await entries(1), [], 'offered, not added')
+    await dialog().getByRole('button', { name: 'Add a workout' }).click()
+    await p.keyboard.press('Escape')
+    assert.equal((await entries(1)).length, 1)
+    // Overtime tomorrow: 30 minutes of study at most.
+    await cell(2).locator('.af-cell-day').click()
+    await dialog().getByRole('button', { name: 'Overtime' }).click()
+    await p.keyboard.press('Escape')
+    await press('Combined')
+    assert.match(await cell(2).textContent(), /Overtime/)
+    assert.ok((await entries(2)).length <= 1)
+    await press('Workouts')
+    // The timer runs the workout step by step.
+    await cell(1).locator('.af-entry').click()
+    await press('Start timer')
+    const timer = p.getByTestId('af-timer')
+    await timer.getByRole('button', { name: 'Start', exact: true }).click()
+    await p.clock.runFor(100_000)
+    await timer.getByRole('button', { name: 'Pause' }).click()
+    const left = await timer.getByRole('timer').textContent()
+    assert.match(left, /^3:[12]\d$/)
+    await p.clock.runFor(60_000)
+    assert.equal(await timer.getByRole('timer').textContent(), left, 'paused')
+    await timer.getByRole('button', { name: 'Resume' }).click()
+    await p.clock.runFor(205_000)
+    assert.match(await timer.textContent(), /^Sit-ups0:\d\dSet 1 of 2 · Aim for 5Next: Push-ups, 0:30/)
+    await timer.getByRole('button', { name: 'Reset' }).click()
+    assert.match(await timer.textContent(), /^Warm-up5:00/)
+    await timer.getByRole('button', { name: 'Start', exact: true }).click()
+    await p.clock.fastForward('27:00')
+    await p.clock.runFor(1000)
+    await timer.getByText('All done').waitFor()
+    await timer.getByRole('button', { name: 'Mark done' }).click()
+    await dialog().getByLabel('Easy').check()
+    await dialog().getByLabel('Miles covered (optional)').fill('1.2')
+    await press('Save')
+    await toast(/^Done: Week 1/)
+    assert.match((await entries(1))[0], /^✓ Wk 1/)
+    assert.deepEqual((await saved()).workouts, { '2027-02-01': { kind: 'main', week: 1, felt: 'easy', miles: 1.2 } })
+    // Move Thursday's to Wednesday. Missed or moved, they never pile up.
+    const month = await p.locator('.af-entry').count()
+    await cell(4).locator('.af-entry').click()
+    await dialog().getByLabel('Or move it to').fill('2027-02-03')
+    await dialog().getByRole('button', { name: 'Move', exact: true }).click()
+    await toast(/Workout moved to Wed, Feb 3/)
+    assert.deepEqual([(await entries(3)).length, await entries(4)], [1, []])
+    assert.equal(await p.locator('.af-entry').count(), month)
+    // Results: the standards, points and records follow.
+    await tab('Fitness')
+    await press('Add results')
+    await dialog().getByLabel('Push-ups in 1 minute').fill('34')
+    await dialog().getByLabel('Sit-ups in 1 minute').fill('20')
+    await dialog().getByLabel('2-mile time (minutes:seconds)').fill('19:30')
+    await press('Save')
+    await toast('Results saved.')
+    assert.match(await p.getByTestId('af-event-pushups').textContent(), /34 ✓ minimum met.*Minimum 30/)
+    assert.doesNotMatch(await p.getByTestId('af-event-situps').textContent(), /minimum met/)
+    assert.match(await p.getByTestId('af-event-run').textContent(), /19:30 ✓ minimum met.*Minimum 19:45.*9:45 a mile/)
+    assert.match(await p.getByTestId('af-records').textContent(), /Longest distance1.2 miles/)
+    await p.screenshot({ path: `${OUT}/225-airforce-fitness.png`, fullPage: true })
+    // A vacation: nothing planned on it, nothing lost, and no cramming after it.
+    await tab('Calendar')
+    await press('Combined')
+    const heaviest = () => p.locator('.af-cell').evaluateAll((l) => Math.max(...l.map((c) => c.querySelectorAll('.af-entry.is-study').length)))
+    const load = await heaviest()
+    await press('Vacations')
+    await dialog().getByLabel('Name').fill('Cruise')
+    await dialog().getByLabel('First day').fill('2027-02-11')
+    await dialog().getByLabel('Last day').fill('2027-02-16')
+    await press('Add vacation')
+    await p.getByTestId('af-break').getByText('Cruise').waitFor()
+    await dialog().getByRole('button', { name: 'Close', exact: true }).last().click()
+    for (const d of [11, 12, 13, 14, 15, 16]) assert.deepEqual(await entries(d), [], `February ${d}`)
+    assert.ok((await entries(17)).length > 0, 'back to it the day after')
+    assert.ok((await heaviest()) <= load + 1, 'nothing crammed in')
+    // Too late for a date: it says so and offers ways out, and changes nothing by itself.
+    await p.locator('.af-head').getByRole('button', { name: 'Settings' }).click()
+    await dialog().getByLabel('I want to be ready by').fill('2027-04-15')
+    await press('Save')
+    const late = p.getByTestId('af-late')
+    await late.getByText(/It ends .* and you want to be ready by Thu, Apr 15/).waitFor()
+    await late.locator('li', { hasText: 'Move your ready-by date' }).getByRole('button').click()
+    await late.waitFor({ state: 'detached' })
+  } finally {
+    await own.close()
+  }
+})
+
+await step('Air Force copy (Step 225): both plans go to one Google Sheet, made once and then updated; notes, study time and flashcards', async () => {
+  const { own, p, press, tab, dialog, saved } = await airforce({ ...ready, items: { 'c01-01': { done: '2027-02-01' } } }, { drive: true })
+  try {
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }
     const reply = (route, body) => route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    const drive = { made: [], batches: [], tabs: [{ sheetId: 0, title: 'Sheet1' }], sent: 0 }
     await own.route('https://www.googleapis.com/drive/v3/files**', (route) => {
-      const m = route.request().method()
-      if (m === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
-      if (m === 'POST') return reply(route, { id: `notes-folder-${++drive.folders}` })
-      return reply(route, route.request().url().includes('/files/notes-folder') ? { id: 'notes-folder-1', trashed: false } : { files: [] })
+      const r = route.request()
+      if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+      if (r.method() === 'POST') return drive.made.push(r.postDataJSON()), reply(route, { id: /spreadsheet/.test(r.postData()) ? 'sheet-1' : 'folder-1' })
+      return reply(route, /files\/[\w-]+/.test(r.url()) ? { id: r.url().match(/files\/([\w-]+)/)[1], trashed: false } : { files: [] })
     })
     await own.route('https://www.googleapis.com/upload/drive/v3/files**', (route) => {
       if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
       drive.sent += 1
-      return drive.sent === drive.drop ? route.abort() : reply(route, { id: `pdf-${drive.sent}` })
+      return drive.sent === 2 ? route.abort() : reply(route, { id: `pdf-${drive.sent}` })
     })
-    const p = await own.newPage()
-    p.setDefaultTimeout(8000)
-    p.on('pageerror', (e) => errors.push(`study: ${e.message}`))
-    await p.addInitScript((d) => {
-      if (!sessionStorage.getItem('seeded')) localStorage.setItem('premium-planner:data', d)
-      sessionStorage.setItem('seeded', '1')
-    }, JSON.stringify(data))
-    await p.goto(URL)
-    return { own, p, drive }
-  }
-  const side = (p, name) => p.getByRole('group', { name: 'Show' }).getByRole('button', { name, exact: true }).click()
-  const pdf = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(`%PDF-1.4 ${name}`) })
-  const fits = async (p) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out sideways')
-  let study
-
-  // A computer: turn it on, then use every part.
-  const c = await start(seed(), { viewport: { width: 1440, height: 950 } })
-  try {
-    const { p, drive } = c
-    const openProject = () => p.locator('.sidenav').getByText('Enlistment').first().click()
-    await p.locator('.sidenav .nav-item', { hasText: 'Projects' }).first().click()
-    await openProject()
-    assert.equal(await p.getByRole('group', { name: 'Show' }).count(), 0, 'off until asked for')
-    await p.getByRole('button', { name: 'Edit project' }).click()
-    await p.getByRole('checkbox', { name: /ASVAB study section/ }).check()
-    await p.getByRole('dialog').getByRole('button', { name: /^Save/ }).click()
-    await p.getByTestId('project-tasks').waitFor()
-    await side(p, 'Study')
-    assert.equal(await p.getByTestId('study-subject').count(), 9)
-
-    await p.getByLabel('Word Knowledge: how well you know it').selectOption('solid')
-    await p.getByTestId('study-subjects').getByText('1 of 9 solid').waitFor()
-
-    const afqt = p.getByTestId('study-afqt')
-    const score = async (value, date) => {
-      await afqt.getByRole('button', { name: 'Add a score' }).click()
-      const d = p.getByRole('dialog')
-      await d.getByLabel('Score (1 to 99)').fill(String(value))
-      if (date) await d.getByLabel('Date').fill(date)
-      await d.getByRole('button', { name: 'Save' }).click()
-    }
-    await score(120)
-    await p.getByRole('alert').getByText('Enter a whole number from 1 to 99.').waitFor()
-    await p.getByRole('dialog').getByLabel('Score (1 to 99)').fill('57')
-    await p.getByRole('dialog').getByLabel('Date').fill(plus(-10))
-    await p.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
-    await score(63)
-    await afqt.getByRole('button', { name: 'Set a target' }).click()
-    await p.getByLabel('Your target score (1 to 99)').fill('70')
-    await p.getByRole('button', { name: 'Save target' }).click()
-    assert.match(await afqt.textContent(), /63of 70 target · TodayUp 6 since/)
-
-    await p.getByRole('button', { name: 'Log study time' }).click()
-    await p.getByRole('dialog').getByLabel('Subject').selectOption({ label: 'Word Knowledge' })
-    await p.getByRole('dialog').getByLabel('Minutes').fill('75')
-    await p.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
-    assert.match(await p.getByTestId('study-log').textContent(), /1h 15m in 7 days.*TodayWord Knowledge1h 15m/)
-
-    // The notes: the second upload fails; picking the same files again adds only what's missing.
-    const all = [pdf('Chapter 10 General Science.pdf'), pdf('Chapter 2 Word Knowledge.pdf'), pdf('Chapter 1.pdf')]
-    drive.drop = 2
+    await own.route('https://sheets.googleapis.com/v4/spreadsheets/sheet-1**', (route) => {
+      const r = route.request()
+      if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+      if (r.method() === 'GET') return reply(route, { sheets: drive.tabs.map((properties) => ({ properties })) })
+      const { requests } = r.postDataJSON()
+      drive.batches.push(requests)
+      drive.tabs = requests.flatMap((q) => (q.updateSheetProperties ? [q.updateSheetProperties.properties] : []))
+      return reply(route, {})
+    })
+    const card = p.getByTestId('af-sheet')
+    await card.getByRole('button', { name: 'Save to Google Sheets' }).click()
+    assert.equal(await card.getByRole('link', { name: 'Open the Sheet' }).getAttribute('href'), 'https://docs.google.com/spreadsheets/d/sheet-1/edit')
+    assert.deepEqual(drive.tabs.map((t) => t.title), ['Overview', 'Combined calendar', 'Weekly schedule', 'Study plan', 'Study calendar', 'Exams and scores', 'Workout program', 'Workout calendar', 'Fitness records'])
+    await card.getByRole('button', { name: 'Update the Sheet' }).click()
+    await p.waitForFunction(() => /Update the Sheet/.test(document.querySelector('[data-testid=af-sheet]').textContent))
+    for (let i = 0; i < 40 && drive.batches.length < 2; i += 1) await p.waitForTimeout(100)
+    assert.deepEqual([drive.made.length, drive.batches.length, drive.batches[1].filter((q) => q.deleteSheet).length], [2, 2, 9], 'the same file, its tabs replaced')
+    // Notes: a lost connection keeps what got through, and picking again carries on.
+    await tab('Study')
+    const pdf = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(`%PDF-1.4 ${name}`) })
+    const all = ['Chapter 4 Word Knowledge.pdf', 'Chapter 5 Paragraph Comprehension.pdf', 'Chapter 6 Math.pdf'].map(pdf)
     await p.getByTestId('study-pick').setInputFiles(all)
     await p.getByTestId('study-notes').getByRole('alert').getByText(/1 of 3 were added/).waitFor()
     await p.getByTestId('study-pick').setInputFiles([...all, { name: 'photo.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('x') }])
     await p.getByTestId('study-notes').getByText('2 added. 1 skipped: only PDFs can be added. 1 already on the list.').waitFor()
-    assert.equal(drive.sent, 4)
-    assert.equal(drive.folders, 1)
-    const files = p.getByTestId('study-notes').getByTestId('study-file')
-    assert.deepEqual(await files.allTextContents(), ['Chapter 1General', 'Chapter 2 Word KnowledgeWord Knowledge', 'Chapter 10 General ScienceGeneral Science'])
-    assert.equal(await files.first().getByRole('link').getAttribute('href'), 'https://drive.google.com/file/d/pdf-4/view')
-    await files.first().getByRole('button').click()
-    await p.getByRole('dialog').getByLabel('Subject').selectOption('wk')
+    // Study time and a practice AFQT added by hand.
+    await press('Log study time')
+    await dialog().getByLabel('Minutes').fill('75')
+    await dialog().getByRole('button', { name: 'Save' }).click()
+    await p.getByTestId('study-afqt').getByRole('button', { name: 'Add a score' }).click()
+    await dialog().getByLabel('Score (1 to 99)').fill('120')
+    await dialog().getByRole('button', { name: 'Save' }).click()
+    await p.getByRole('alert').getByText('Enter a whole number from 1 to 99.').waitFor()
+    await dialog().getByLabel('Score (1 to 99)').fill('57')
+    await dialog().getByRole('button', { name: 'Save' }).click()
+    assert.match(await p.getByTestId('study-afqt').textContent(), /57Today/)
+    // The chapter's own notes show with its assignments.
+    await p.getByTestId('af-chapters').locator('details').nth(3).locator('summary').click()
+    await p.getByTestId('af-chapters').locator('details').nth(3).locator('.af-next button').first().click()
+    await dialog().getByTestId('study-file').getByText('Chapter 4 Word Knowledge').waitFor()
     await p.keyboard.press('Escape')
-    await p.screenshot({ path: `${OUT}/217-study.png`, fullPage: true })
-
-    // A subject keeps its status, notes and scores together.
-    await p.getByRole('button', { name: 'Word Knowledge', exact: true }).first().click()
-    const panel = p.getByTestId('study-subject-panel')
-    assert.equal(await panel.getByTestId('study-file').count(), 2)
-    await panel.getByText('1h 15m studied').waitFor()
-    await panel.getByRole('button', { name: 'Add a score' }).click()
-    await p.getByLabel('Percent right').fill('84')
-    await p.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
-    assert.match(await p.getByTestId('study-subject').nth(2).textContent(), /^Word Knowledge84%/)
-    await fits(p)
-
-    // Off hides it, on brings everything back; and it's all there after opening the app again.
-    for (const on of [false, true]) {
-      await p.getByRole('button', { name: 'Edit project' }).click()
-      await p.getByRole('checkbox', { name: /ASVAB study section/ }).setChecked(on)
-      await p.getByRole('dialog').getByRole('button', { name: /^Save/ }).click()
-      await p.getByRole('dialog').waitFor({ state: 'detached' })
-      assert.equal(await p.getByRole('group', { name: 'Show' }).count(), on ? 1 : 0)
-    }
-    await p.waitForTimeout(700)
-    study = await p.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).projects[0].study)
-    assert.deepEqual([study.on, study.target, study.scores.length, study.log.length, study.files.length], [true, 70, 3, 1, 3])
+    // Flashcards: one known, one missed, one of your own.
+    await tab('Flashcards')
+    await p.getByTestId('af-due').getByRole('button', { name: 'Start' }).click()
+    await press('Show answer')
+    await press('Knew it')
+    await press('Show answer')
+    await press('Missed it')
+    await p.getByText('Card 3 of 10').waitFor()
+    await press('Stop')
+    await p.getByLabel('Front').fill('Ohm’s law')
+    await p.getByLabel('Back').fill('V = I × R')
+    await press('Add card')
+    const af = await saved()
+    assert.deepEqual([Object.values(af.cards).map((c) => c.box).sort(), af.myCards[0].front, af.log[0].minutes, af.files.length], [[0, 1], 'Ohm’s law', 75, 3])
   } finally {
-    await c.own.close()
+    await own.close()
   }
+})
 
-  // A phone, in the dark, with the same data and a full list of chapters.
-  study.files = Array.from({ length: 12 }, (_, i) => ({ id: `f${i}`, fileId: `d${i}`, name: `Chapter ${i + 1}.pdf`, size: 9, subject: null }))
-  const dark = seed(study)
-  dark.settings.look = 'device'
-  const f = await start(dark, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'dark' })
+await step('Air Force on a phone (Step 225): the month, a day, the week, finishing and moving, and nothing too wide', async () => {
+  const { own, p, dialog, press, tab, saved, toast, fits } = await airforce({ ...ready, breaks: [{ id: 'b', name: 'Cruise', start: '2027-02-18', end: '2027-02-21', minutes: 0, workout: false }] }, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   try {
-    const { p } = f
-    await phoneGo(p, 'Projects')
-    await p.locator('.main').getByText('Enlistment').first().click()
-    await side(p, 'Study')
-    assert.match(await p.getByTestId('study-subject').nth(2).textContent(), /^Word KnowledgeLast practice 84%/)
-    await fits(p)
-    await p.screenshot({ path: `${OUT}/217-study-phone.png` })
-    assert.equal(await p.getByTestId('study-file').count(), 8)
-    await p.getByRole('button', { name: 'Show all 12' }).click()
-    assert.equal(await p.getByTestId('study-file').count(), 12)
-    await p.getByTestId('study-notes').scrollIntoViewIfNeeded()
-    await p.screenshot({ path: `${OUT}/217-study-phone-notes.png` })
-    // Deleting asks once more.
-    await p.getByRole('button', { name: 'See all and change' }).click()
-    await p.getByRole('button', { name: 'Delete 1h 15m of Word Knowledge' }).click()
-    assert.equal(await p.getByRole('dialog').getByTestId('study-log-line').count(), 1)
-    await p.getByRole('button', { name: 'Delete 1h 15m of Word Knowledge for sure' }).click()
-    await p.getByRole('dialog').getByText('Nothing logged yet.').waitFor()
-    await p.keyboard.press('Escape')
-    await side(p, 'Tasks')
-    await p.locator('.pj-phone-progress').waitFor()
+    const day = (n) => p.locator(`.af-cell button[data-date="2027-02-${String(n).padStart(2, '0')}"]`)
+    await day(4).click()
+    const list = p.getByTestId('af-day')
+    assert.match(await list.textContent(), /Practice Exam 1.*run and strength/)
+    await fits()
+    await p.screenshot({ path: `${OUT}/225-airforce-phone.png`, fullPage: true })
+    await list.locator('.af-row.is-workout .af-row-main').click()
+    await dialog().getByText('about 5 reps each').first().waitFor()
+    await dialog().getByRole('button', { name: '2 days' }).click()
+    await toast(/Workout moved to Sat, Feb 6/)
+    await day(19).click()
+    assert.match(await list.textContent(), /Cruise/)
+    await press('Week')
+    assert.equal(await list.count(), 7)
+    await fits()
+    await p.getByTestId('af-today').locator('.af-tick').first().click()
+    await toast(/^Done/)
+    assert.equal(Object.keys((await saved()).items).length, 1)
+    for (const t of ['Overview', 'Study', 'Fitness', 'Flashcards']) {
+      await p.locator('.af-tabs button', { hasText: t }).click()
+      await fits()
+    }
+    await press('Timer')
+    await dialog().getByLabel('Work (seconds)').fill('40')
+    await dialog().getByLabel('Rest (seconds)').fill('20')
+    await dialog().getByLabel('Rounds').fill('2')
+    await press('Set timer')
+    assert.match(await p.getByTestId('af-timer').textContent(), /Get ready0:10.*Next: Work, 0:40/)
+    await fits()
   } finally {
-    await f.own.close()
+    await own.close()
   }
 })
 

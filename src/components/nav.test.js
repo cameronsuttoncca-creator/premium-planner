@@ -28,6 +28,7 @@ const VIEWS = {
   books: ['books', 'life', false],
   recipes: ['recipes', 'life', false],
   health: ['health', 'life', false],
+  airforce: ['airforce', 'life', false],
   review: ['review', 'life', false],
 }
 
@@ -37,7 +38,7 @@ describe('the sidebar (Step 196, Meridian)', () => {
     expect(NAV.map((g) => g.items.map((i) => i.label))).toEqual([
       ['Overview', 'Budget', 'Transactions', 'Bills & income', 'Net worth', 'Cards', 'Reports'],
       ['Today', 'Calendar', 'Projects', 'Habits', 'Notes'],
-      ['Travel', 'Books', 'Recipes', 'Health', 'Year in review'],
+      ['Travel', 'Books', 'Recipes', 'Health', 'Air Force', 'Year in review'],
     ])
   })
 

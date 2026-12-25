@@ -4,7 +4,7 @@
 // { id, name, color, description, targetDate, completed, completedAt, createdAt, updatedAt }
 // A task joins a project through its `projectId` (or null for "No project").
 
-import { newStudy, normalizeStudy } from './study'
+import { normalizeStudy } from './study'
 import { addDays, daysBetween, isValidDateKey, toDateKey } from './dates'
 import { closedAt, closedDay, compareTasks, isOpen } from './tasks'
 import { countdownGroups } from './upcoming'
@@ -47,7 +47,6 @@ export function createProject(fields, now = new Date()) {
     completedAt: null,
     createdAt: stamp,
     updatedAt: stamp,
-    ...(fields.study ? { study: newStudy() } : {}),
   }
 }
 
@@ -68,7 +67,7 @@ export function normalizeProject(raw) {
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : now,
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : now,
   }
-  const study = normalizeStudy(raw.study) // Step 217
+  const study = normalizeStudy(raw.study) // Step 217; storage.js moves it to the Air Force page (Step 225)
   if (study) project.study = study
   const day = finishedDay(isValidDateKey(raw.completedOn) ? { ...project, completedOn: raw.completedOn } : project)
   return isValidDateKey(day) ? { ...project, completedOn: day } : project

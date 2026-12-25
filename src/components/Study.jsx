@@ -1,5 +1,5 @@
-// A project's Study side (Step 217, mockup A "subject checklist"): the ASVAB's subjects, practice AFQT
-// score, study log and chapter notes. What's open in a pop-up is held by the project's page.
+// Pieces of the study section a project used to have (Step 217), now part of the Air Force page (Step 225):
+// chapter notes kept in Google Drive, and study time and scores added by hand.
 
 import { useEffect, useRef, useState } from 'react'
 import { isValidDateKey } from '../lib/dates'
@@ -7,7 +7,7 @@ import { FILE_SCOPE, SignInNeeded } from '../lib/googleApi'
 import { sizeText } from '../lib/driveBackup'
 import { isPdf, NOTES_FOLDER, notesFolder, uploadPdf } from '../lib/studyDrive'
 import {
-  addFile, addLog, addScore, fileLink, fileTitle, hasFile, logOf, minutesText, recentMinutes, scoresOf, sortFiles, STATUSES, subjectName, subjectRows, SUBJECTS, without,
+  addFile, addLog, addScore, fileLink, fileTitle, hasFile, logOf, minutesText, recentMinutes, scoresOf, sortFiles, subjectName, SUBJECTS, without,
 } from '../lib/study'
 import { Modal } from './Modal'
 import { wideScreen } from '../hooks/useNarrowScreen'
@@ -18,21 +18,8 @@ const shortDay = (key, today) => {
   return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
 
-/** A subject's status as a coloured menu. */
-function StatusPick({ row, onPick }) {
-  return (
-    <select className={`st-status is-${row.status}`} value={row.status} onChange={(e) => onPick(row.id, e.target.value)} aria-label={`${row.name}: how well you know it`}>
-      {STATUSES.map((s) => (
-        <option key={s.id} value={s.id}>
-          {s.name}
-        </option>
-      ))}
-    </select>
-  )
-}
-
 /** "Delete" that asks once more before it does it. */
-function DeleteTwice({ what, onDelete }) {
+export function DeleteTwice({ what, onDelete }) {
   const [sure, setSure] = useState(false)
   return (
     <button type="button" className="text-button st-delete" onClick={() => (sure ? onDelete() : setSure(true))} onBlur={() => setSure(false)} aria-label={sure ? `Delete ${what} for sure` : `Delete ${what}`}>
@@ -57,7 +44,7 @@ function Scores({ study, what, today, onChange }) {
   )
 }
 
-function Files({ files, onEdit }) {
+export function Files({ files, onEdit }) {
   return (
     <ul className="st-files">
       {files.map((f) => (
@@ -174,13 +161,13 @@ function ScoreForm({ what: first, today, onSave, onClose }) {
 }
 
 function AfqtPanel({ study, today, onChange, onClose }) {
-  const [target, setTarget] = useState(study.target ?? '')
+  const [target, setTarget] = useState(study.afqt ?? '')
   const [error, setError] = useState('')
   const submit = (e) => {
     e.preventDefault()
     const n = target === '' ? null : Number(target)
     if (n !== null && (!Number.isInteger(n) || n < 1 || n > 99)) return setError('Enter a whole number from 1 to 99.')
-    onChange((s) => ({ ...s, target: n }))
+    onChange((s) => ({ ...s, afqt: n }))
     onClose()
   }
   return (
@@ -195,29 +182,6 @@ function AfqtPanel({ study, today, onChange, onClose }) {
         <Scores study={study} what="afqt" today={today} onChange={onChange} />
         <Actions onClose={onClose} save="Save target" />
       </form>
-    </Modal>
-  )
-}
-
-function SubjectPanel({ id, study, today, onChange, onOpen, onClose }) {
-  const row = subjectRows(study).find((r) => r.id === id)
-  const files = sortFiles(study.files.filter((f) => f.subject === id))
-  const spent = study.log.filter((x) => x.subject === id).reduce((n, x) => n + x.minutes, 0)
-  return (
-    <Modal title={row.name} onClose={onClose} width={480}>
-      <div className="st-panel" data-testid="study-subject-panel">
-        <p className="st-panel-top">
-          <StatusPick row={row} onPick={(k, v) => onChange((s) => ({ ...s, subjects: { ...s.subjects, [k]: v } }))} />
-          <span className="bl-muted">{spent ? `${minutesText(spent)} studied` : 'No study time yet'}</span>
-        </p>
-        <h3 className="st-sub">Chapter notes</h3>
-        {files.length ? <Files files={files} onEdit={(f) => onOpen({ kind: 'file', id: f })} /> : <p className="bl-muted">None for this subject yet. Add PDFs under Chapter notes, then pick their subject there.</p>}
-        <h3 className="st-sub">Practice scores</h3>
-        <Scores study={study} what={id} today={today} onChange={onChange} />
-        <button type="button" className="button button-ghost" onClick={() => onOpen({ kind: 'score', what: id })}>
-          Add a score
-        </button>
-      </div>
     </Modal>
   )
 }
@@ -256,11 +220,13 @@ function FilePanel({ file, onChange, onClose }) {
 }
 
 const FEW = 8
+/** Where to come back to after Google's own sign-in page. */
+const AFTER = 'airforce:study'
 const CONNECTED = 'Connected to Google Drive. Now tap Add PDFs and pick your files.'
 const NO_PERMISSION = 'Google didn’t give permission to save files. Try again and tick the Drive box.'
 
 /** The chapter notes: pick PDFs, they go to your Drive one at a time, and each opens from here on any device. */
-function NotesCard({ projectId, study, google, onChange, onEdit }) {
+export function NotesCard({ study, google, onChange, onEdit }) {
   const pick = useRef(null)
   const [state, setState] = useState({ busy: '', error: '', said: '' })
   const [all, setAll] = useState(false)
@@ -270,7 +236,7 @@ function NotesCard({ projectId, study, google, onChange, onEdit }) {
   // Google's permission comes before picking files (Step 218): its page opens in place of the app, which
   // would lose the picked files, and phones often block the pop-up window that keeps the app open.
   const connected = Boolean(google?.getToken(FILE_SCOPE))
-  const back = google?.returned?.after === `study:${projectId}` ? google.returned : null
+  const back = google?.returned?.after === AFTER ? google.returned : null
   const quiet = !state.busy && !state.error && !state.said
   const said = state.said || (quiet && back?.ok && connected && !files.length ? CONNECTED : '')
   const error = state.error || (quiet && back && !connected ? (back.ok ? NO_PERMISSION : back.error) : '')
@@ -278,7 +244,7 @@ function NotesCard({ projectId, study, google, onChange, onEdit }) {
     if (connected) return pick.current.click()
     setState({ busy: 'Connecting to Google…', error: '', said: '' })
     try {
-      const next = await google.signIn([FILE_SCOPE], `study:${projectId}`)
+      const next = await google.signIn([FILE_SCOPE], AFTER)
       setState(next.scopes.includes(FILE_SCOPE) ? { busy: '', error: '', said: CONNECTED } : { busy: '', error: NO_PERMISSION, said: '' })
     } catch (e) {
       setState({ busy: '', error: e.message, said: '' })
@@ -363,78 +329,13 @@ function NotesCard({ projectId, study, google, onChange, onEdit }) {
   )
 }
 
-/** `open` is the pop-up showing: null or { kind: 'log' | 'score' | 'afqt' | 'subject' | 'file' | 'history', … }. */
-export function StudyView({ projectId, study, today, narrow, google, onChange, open, onOpen }) {
+/** Study time and practice AFQT scores added by hand, next to what the plan counts itself. */
+export function LogCards({ study, today, onChange, open, onOpen }) {
   const close = () => onOpen(null)
-  const rows = subjectRows(study)
   const [score, before] = scoresOf(study, 'afqt')
   const diff = score && before ? score.value - before.value : null
   const log = logOf(study)
-  const recent = recentMinutes(study, today)
   const file = open?.kind === 'file' && study.files.find((f) => f.id === open.id)
-  const setStatus = (id, status) => onChange((s) => ({ ...s, subjects: { ...s.subjects, [id]: status } }))
-
-  const group = (title, list) => (
-    <>
-      <h3 className="st-sub">{title}</h3>
-      <ul className="st-subjects">
-        {list.map((r) => (
-          <li key={r.id} data-testid="study-subject">
-            <button type="button" className="st-name" onClick={() => onOpen({ kind: 'subject', id: r.id })}>
-              {r.name}
-              {narrow && <small>{r.score == null ? 'No practice yet' : `Last practice ${r.score}%`}</small>}
-            </button>
-            {!narrow && (
-              <>
-                <span className="st-bar" aria-hidden="true">
-                  {r.score != null && <i style={{ width: `${r.score}%` }} />}
-                </span>
-                <span className="st-score">{r.score == null ? '—' : `${r.score}%`}</span>
-              </>
-            )}
-            <StatusPick row={r} onPick={setStatus} />
-          </li>
-        ))}
-      </ul>
-    </>
-  )
-
-  const subjects = (
-    <section className="bl-card" aria-label="Subjects" data-testid="study-subjects">
-      <div className="st-head">
-        <h2 className="nw-card-title">Subjects</h2>
-        <span className="bl-muted">
-          {rows.filter((r) => r.status === 'solid').length} of {rows.length} solid
-        </span>
-      </div>
-      {group('Count toward your AFQT score', rows.filter((r) => r.afqt))}
-      {group('The rest of the ASVAB', rows.filter((r) => !r.afqt))}
-    </section>
-  )
-  const afqt = (
-    <section className="bl-card st-afqt" aria-label="Practice AFQT" data-testid="study-afqt">
-      <div className="st-head">
-        <h2 className="nw-card-title">Practice AFQT</h2>
-        <button type="button" className="text-button" onClick={() => onOpen({ kind: 'afqt' })}>
-          {study.target ? 'Scores and target' : 'Set a target'}
-        </button>
-      </div>
-      <p className="st-big">
-        <b>{score?.value ?? '—'}</b>
-        <span className="bl-muted">{[study.target && `of ${study.target} target`, score ? shortDay(score.date, today) : 'no scores yet'].filter(Boolean).join(' · ')}</span>
-      </p>
-      {score && study.target && (
-        <span className="st-bar is-big" aria-hidden="true">
-          <i style={{ width: `${score.value}%` }} />
-          <em style={{ left: `${study.target}%` }} />
-        </span>
-      )}
-      {diff != null && <p className={`st-diff ${diff > 0 ? 'is-up' : ''}`}>{diff === 0 ? 'Same as the time before' : `${diff > 0 ? 'Up' : 'Down'} ${Math.abs(diff)} since ${shortDay(before.date, today)}`}</p>}
-      <button type="button" className="button button-ghost" onClick={() => onOpen({ kind: 'score', what: 'afqt' })}>
-        Add a score
-      </button>
-    </section>
-  )
   const lines = (items, del) => (
     <ul className="st-lines">
       {items.map((x) => (
@@ -447,56 +348,55 @@ export function StudyView({ projectId, study, today, narrow, google, onChange, o
       ))}
     </ul>
   )
-  const logCard = (
-    <section className="bl-card" aria-label="Study log" data-testid="study-log">
-      <div className="st-head">
-        <h2 className="nw-card-title">Study log</h2>
-        {log.length > 0 && <span className="bl-muted">{minutesText(recent)} in 7 days</span>}
-      </div>
-      {log.length ? lines(log.slice(0, 4)) : <p className="bl-muted">Nothing logged yet.</p>}
-      {log.length > 0 && (
-        <button type="button" className="text-button" onClick={() => onOpen({ kind: 'history' })}>
-          See all and change
-        </button>
-      )}
-    </section>
-  )
-  const notes = <NotesCard projectId={projectId} study={study} google={google} onChange={onChange} onEdit={(id) => onOpen({ kind: 'file', id })} />
-
   return (
-    <div className="st-view" data-testid="study-view">
-      {narrow ? (
-        <div className="st-phone">
-          {afqt}
-          <button type="button" className="button button-primary" onClick={() => onOpen({ kind: 'log' })}>
-            Log study time
+    <>
+      <section className="bl-card st-afqt" aria-label="Practice AFQT" data-testid="study-afqt">
+        <div className="st-head">
+          <h2 className="nw-card-title">Practice AFQT</h2>
+          <button type="button" className="text-button" onClick={() => onOpen({ kind: 'afqt' })}>
+            {study.afqt ? 'Scores and target' : 'Set a target'}
           </button>
-          {subjects}
-          {notes}
-          {logCard}
         </div>
-      ) : (
-        <div className="nw-grid">
-          <div className="nw-side">
-            {subjects}
-            {notes}
-          </div>
-          <aside className="nw-side" aria-label="Score and study log">
-            {afqt}
-            {logCard}
-          </aside>
+        <p className="st-big">
+          <b>{score?.value ?? '—'}</b>
+          <span className="bl-muted">{[study.afqt && `of ${study.afqt} target`, score ? shortDay(score.date, today) : 'no scores yet'].filter(Boolean).join(' · ')}</span>
+        </p>
+        {score && study.afqt && (
+          <span className="st-bar is-big" aria-hidden="true">
+            <i style={{ width: `${score.value}%` }} />
+            <em style={{ left: `${study.afqt}%` }} />
+          </span>
+        )}
+        {diff != null && <p className={`st-diff ${diff > 0 ? 'is-up' : ''}`}>{diff === 0 ? 'Same as the time before' : `${diff > 0 ? 'Up' : 'Down'} ${Math.abs(diff)} since ${shortDay(before.date, today)}`}</p>}
+        <p className="bl-muted">For online tests that give an AFQT score. The book’s exams only give percent right.</p>
+        <button type="button" className="button button-ghost" onClick={() => onOpen({ kind: 'score', what: 'afqt' })}>
+          Add a score
+        </button>
+      </section>
+      <section className="bl-card" aria-label="Extra study time" data-testid="study-log">
+        <div className="st-head">
+          <h2 className="nw-card-title">Extra study time</h2>
+          {log.length > 0 && <span className="bl-muted">{minutesText(recentMinutes(study, today))} in 7 days</span>}
         </div>
-      )}
+        {log.length ? lines(log.slice(0, 4)) : <p className="bl-muted">Assignments count by themselves. Add anything you study on top.</p>}
+        {log.length > 0 && (
+          <button type="button" className="text-button" onClick={() => onOpen({ kind: 'history' })}>
+            See all and change
+          </button>
+        )}
+        <button type="button" className="button button-ghost" onClick={() => onOpen({ kind: 'log' })}>
+          Log study time
+        </button>
+      </section>
       {open?.kind === 'log' && <LogForm today={today} onClose={close} onSave={(x) => (onChange((s) => addLog(s, x)), close())} />}
       {open?.kind === 'score' && <ScoreForm what={open.what} today={today} onClose={close} onSave={(x) => (onChange((s) => addScore(s, x)), close())} />}
       {open?.kind === 'afqt' && <AfqtPanel study={study} today={today} onChange={onChange} onClose={close} />}
-      {open?.kind === 'subject' && <SubjectPanel id={open.id} study={study} today={today} onChange={onChange} onOpen={onOpen} onClose={close} />}
       {file && <FilePanel file={file} onChange={onChange} onClose={close} />}
       {open?.kind === 'history' && (
-        <Modal title="Study log" onClose={close} width={480}>
+        <Modal title="Extra study time" onClose={close} width={480}>
           {log.length ? lines(log, true) : <p className="bl-muted">Nothing logged yet.</p>}
         </Modal>
       )}
-    </div>
+    </>
   )
 }

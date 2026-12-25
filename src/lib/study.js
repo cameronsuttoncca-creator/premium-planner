@@ -1,5 +1,7 @@
-// The ASVAB study section a project can have (Step 217): nine subjects, practice scores, a study log
-// and chapter notes (PDFs kept in your Google Drive; only their names and Drive ids are saved here).
+// The ASVAB's nine subjects, scores and study time added by hand, and chapter notes (PDFs kept in your
+// Google Drive; only their names and Drive ids are saved here). They began as a section of a project
+// (Step 217) and are part of the Air Force page since Step 225 (airforce.js); this shape is still read
+// from older data:
 //
 // project.study = { on, target, subjects: { ar: 'learning', … }, scores: [{ id, what, value, date }],
 //                   log: [{ id, subject, minutes, date }], files: [{ id, fileId, name, size, subject, addedAt }], folderId }
@@ -23,13 +25,7 @@ export const SUBJECTS = [
 const IDS = new Set(SUBJECTS.map((s) => s.id))
 export const subjectName = (id) => SUBJECTS.find((s) => s.id === id)?.name ?? 'General'
 
-export const STATUSES = [
-  { id: 'new', name: 'Not started' },
-  { id: 'learning', name: 'Learning' },
-  { id: 'solid', name: 'Solid' },
-]
-
-export const newStudy = () => ({ on: true, target: null, subjects: {}, scores: [], log: [], files: [], folderId: null })
+const STATUSES = ['new', 'learning', 'solid']
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const list = (v, clean) => (Array.isArray(v) ? v : []).filter((x) => isObj(x) && typeof x.id === 'string' && x.id).map(clean).filter(Boolean)
@@ -40,7 +36,7 @@ const driveId = (v) => (typeof v === 'string' && /^[\w-]+$/.test(v) ? v : null)
 export function normalizeStudy(raw) {
   if (!isObj(raw)) return null
   const subjects = {}
-  for (const [id, status] of Object.entries(isObj(raw.subjects) ? raw.subjects : {})) if (IDS.has(id) && STATUSES.some((s) => s.id === status)) subjects[id] = status
+  for (const [id, status] of Object.entries(isObj(raw.subjects) ? raw.subjects : {})) if (IDS.has(id) && STATUSES.includes(status)) subjects[id] = status
   return {
     on: raw.on === true,
     target: whole(raw.target, 1, 99),
@@ -67,9 +63,6 @@ export function normalizeStudy(raw) {
 const newest = (items) => items.map((x, i) => [x, i]).sort(([a, i], [b, j]) => (a.date < b.date ? 1 : a.date > b.date ? -1 : j - i)).map(([x]) => x)
 export const scoresOf = (study, what) => newest(study.scores.filter((s) => s.what === what))
 export const logOf = (study) => newest(study.log)
-
-/** Every subject with its status and latest practice score (null when there's none). */
-export const subjectRows = (study) => SUBJECTS.map((s) => ({ ...s, status: study.subjects[s.id] ?? 'new', score: scoresOf(study, s.id)[0]?.value ?? null }))
 
 /** Minutes studied in the last 7 days, today included. */
 export function recentMinutes(study, today) {
@@ -106,6 +99,3 @@ export const addFile = (study, { fileId, name, size, folderId }, now = new Date(
   files: [...study.files, { id: `file-${makeId()}`, fileId, name, size, subject: subjectFromName(name), addedAt: now.toISOString() }],
 })
 export const hasFile = (study, file) => study.files.some((f) => f.name === file.name && f.size === file.size)
-
-/** Which side each project was last on, until the app closes: project id → 'tasks' | 'study'. */
-export const lastSide = new Map()

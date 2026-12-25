@@ -6,8 +6,6 @@ import { PROJECT_COLORS, getProjectGroups, projectOpenGroups, projectPace, proje
 import { TaskItem } from './TaskItem'
 import { CheckIcon, PencilIcon, PlusIcon, RestoreIcon } from './Icons'
 import { Modal } from './Modal'
-import { StudyView } from './Study'
-import { lastSide } from '../lib/study'
 import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
 
 export function ProjectForm({ project, existingNames, onSave, onDelete, onClose }) {
@@ -16,7 +14,6 @@ export function ProjectForm({ project, existingNames, onSave, onDelete, onClose 
   const [color, setColor] = useState(project?.color ?? PROJECT_COLORS[2])
   const [description, setDescription] = useState(project?.description ?? '')
   const [targetDate, setTargetDate] = useState(project?.targetDate ?? '')
-  const [study, setStudy] = useState(project?.study?.on ?? false)
   const [error, setError] = useState('')
 
   const submit = (e) => {
@@ -25,7 +22,7 @@ export function ProjectForm({ project, existingNames, onSave, onDelete, onClose 
     if (!clean) return setError('Please give the project a name.')
     const taken = existingNames.some((n) => n.toLowerCase() === clean.toLowerCase() && n !== project?.name)
     if (taken) return setError('You already have a project with this name.')
-    onSave({ name: clean, color, description, targetDate, study })
+    onSave({ name: clean, color, description, targetDate })
   }
 
   return (
@@ -86,14 +83,6 @@ export function ProjectForm({ project, existingNames, onSave, onDelete, onClose 
             rows={3}
             maxLength={1000}
           />
-        </label>
-
-        <label className="field checkbox-field">
-          <input type="checkbox" checked={study} onChange={(e) => setStudy(e.target.checked)} />
-          <span>
-            ASVAB study section
-            <span className="field-hint">{!study && project?.study ? 'Turning it off only hides it. Your scores, log and notes stay.' : 'Subjects, practice scores, a study log and your chapter notes, next to the tasks.'}</span>
-          </span>
         </label>
 
         <div className="modal-actions">
@@ -363,28 +352,9 @@ function PaceText({ pace, onEditProject }) {
   )
 }
 
-export function ProjectView({ project, tasks, allTasks = tasks, projects = [], now, onAdd, onAll, onOpenProject, onSetDate, onEditProject, onToggleProjectComplete, toolbar, onStudy, google, ...itemProps }) {
+export function ProjectView({ project, tasks, allTasks = tasks, projects = [], now, onAdd, onAll, onOpenProject, onSetDate, onEditProject, onToggleProjectComplete, toolbar, ...itemProps }) {
   const today = todayKey(now)
   const narrow = useNarrowScreen()
-  // Step 217: Tasks or Study, when this project has a study section. The choice lasts until the app closes.
-  const [side, setSide] = useState(() => lastSide.get(project.id) ?? 'tasks')
-  const [studyOpen, setStudyOpen] = useState(null)
-  const studying = Boolean(project.study?.on) && side === 'study'
-  const pickSide = (s) => {
-    lastSide.set(project.id, s)
-    setSide(s)
-  }
-  const sides = project.study?.on && (
-    <div className="view-switch pj-span" role="group" aria-label="Show">
-      <button type="button" aria-pressed={!studying} onClick={() => pickSide('tasks')}>
-        Tasks
-      </button>
-      <button type="button" aria-pressed={studying} onClick={() => pickSide('study')}>
-        Study
-      </button>
-    </div>
-  )
-  const studyView = studying && <StudyView projectId={project.id} study={project.study} today={today} narrow={narrow} google={google} onChange={onStudy} open={studyOpen} onOpen={setStudyOpen} />
   const [showDone, setShowDone] = useState(false)
   const [dating, setDating] = useState(null) // the undated task whose quick date box is open
   const groups = projectOpenGroups(tasks, project.id, today)
@@ -481,16 +451,13 @@ export function ProjectView({ project, tasks, allTasks = tasks, projects = [], n
             >
               {project.completed ? <RestoreIcon /> : <CheckIcon />}
             </button>
-            {!project.completed && !studying && (
+            {!project.completed && (
               <button type="button" className="button button-primary fab" onClick={onAdd}>
                 <PlusIcon size={16} /> <span className="fab-label">Add task</span>
               </button>
             )}
           </div>
         </header>
-        {sides}
-        {studyView || (
-        <>
         {toolbar}
         <div className="pj-phone-progress">
           <p>
@@ -504,8 +471,6 @@ export function ProjectView({ project, tasks, allTasks = tasks, projects = [], n
           <Bar done={done} total={total} />
         </div>
         {list}
-        </>
-        )}
       </div>
     )
 
@@ -524,30 +489,21 @@ export function ProjectView({ project, tasks, allTasks = tasks, projects = [], n
           {project.description && <span className="nw-updated">{project.description}</span>}
         </div>
         <div className="nw-head-right">
-          {!studying && toolbar}
+          {toolbar}
           <button type="button" className="button button-ghost" onClick={onEditProject} aria-label="Edit project">
             Edit
           </button>
           <button type="button" className="button button-ghost" onClick={onToggleProjectComplete}>
             {project.completed ? 'Reopen project' : 'Mark finished'}
           </button>
-          {studying ? (
-            <button type="button" className="button button-primary" onClick={() => setStudyOpen({ kind: 'log' })}>
-              Log study time
+          {!project.completed && (
+            <button type="button" className="button button-primary" onClick={onAdd}>
+              <PlusIcon size={16} /> Add task
             </button>
-          ) : (
-            !project.completed && (
-              <button type="button" className="button button-primary" onClick={onAdd}>
-                <PlusIcon size={16} /> Add task
-              </button>
-            )
           )}
         </div>
       </header>
 
-      {sides}
-      {studyView || (
-      <>
       <section className="nw-strip pj-strip" aria-label="Project at a glance">
         <div data-testid="stat-project-done">
           <span className="nw-label">Done</span>
@@ -610,8 +566,6 @@ export function ProjectView({ project, tasks, allTasks = tasks, projects = [], n
           )}
         </aside>
       </div>
-      </>
-      )}
     </div>
   )
 }

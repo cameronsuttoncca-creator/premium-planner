@@ -4,7 +4,7 @@
 // Pages that used to be separate menu entries now sit together: a sidebar entry can hold a few
 // views, shown as a row of tabs at the top of the page (Bills & income, Net worth, Today, Calendar, Travel).
 
-import { BookIcon, CalendarIcon, CardIcon, ChecklistIcon, FlagIcon, GaugeIcon, HeartPulseIcon, NoteIcon, PencilIcon, PlaneIcon, ReceiptIcon, RecipeIcon, StarDateIcon, SunIcon, TargetIcon, TrendIcon, WalletIcon } from './Icons'
+import { BookIcon, CalendarIcon, CardIcon, ChecklistIcon, FlagIcon, GaugeIcon, HeartPulseIcon, NoteIcon, PencilIcon, PlaneIcon, ReceiptIcon, RecipeIcon, StarDateIcon, SunIcon, TargetIcon, TrendIcon, WalletIcon, WingsIcon } from './Icons'
 
 const tabs = (...pairs) => pairs.map(([id, label]) => ({ id, label }))
 
@@ -14,7 +14,7 @@ export const NAV = [
     title: 'Wealth',
     items: [
       { id: 'dashboard', label: 'Overview', Icon: GaugeIcon },
-      { id: 'budget', label: 'Budget', Icon: WalletIcon },
+      { id: 'budget', label: 'Budget', Icon: WalletIcon, WingsIcon },
       { id: 'transactions', label: 'Transactions', Icon: ChecklistIcon },
       { id: 'bills', label: 'Bills & income', short: 'Bills', Icon: ReceiptIcon, tabs: tabs(['bills', 'Bills'], ['fincal', 'Calendar'], ['paychecks', 'Paychecks']) },
       { id: 'networth', label: 'Net worth', Icon: TrendIcon, tabs: tabs(['networth', 'Accounts'], ['savings', 'Goals'], ['debt', 'Debt'], ['investments', 'Investments']) },
@@ -41,6 +41,7 @@ export const NAV = [
       { id: 'books', label: 'Books', Icon: BookIcon },
       { id: 'recipes', label: 'Recipes', Icon: RecipeIcon },
       { id: 'health', label: 'Health', Icon: HeartPulseIcon },
+      { id: 'airforce', label: 'Air Force', Icon: WingsIcon },
       { id: 'review', label: 'Year in review', short: 'Year', Icon: StarDateIcon },
     ],
   },
