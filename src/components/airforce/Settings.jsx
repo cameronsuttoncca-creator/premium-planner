@@ -109,7 +109,7 @@ export function Setup({ af, today, trips, onSave }) {
       )}
       <fieldset className="field af-felt">
         <legend className="field-label">{trips.length ? 'Another vacation (optional)' : 'A vacation coming up (optional)'}</legend>
-        <input aria-label="Vacation name" placeholder="Name, like Cruise" value={away.name} onChange={(e) => setAway({ ...away, name: e.target.value })} />
+        <input type="text" aria-label="Vacation name" placeholder="Name, like Cruise" value={away.name} onChange={(e) => setAway({ ...away, name: e.target.value })} />
         <div className="field-row">
           <DateBox label="First day" value={away.start} onChange={(d) => setAway({ ...away, start: d })} />
           <DateBox label="Last day" value={away.end} onChange={(d) => setAway({ ...away, end: d })} />
@@ -219,7 +219,7 @@ export function VacationsDialog({ af, today, onChange, onSay, onClose }) {
       <form className="task-form" onSubmit={add} noValidate>
         <label className="field">
           <span className="field-label">Name</span>
-          <input value={b.name} onChange={(e) => setB({ ...b, name: e.target.value })} placeholder="Vacation" maxLength={80} />
+          <input type="text" value={b.name} onChange={(e) => setB({ ...b, name: e.target.value })} placeholder="Vacation" maxLength={80} />
         </label>
         <div className="field-row">
           <DateBox label="First day" value={b.start} onChange={(d) => setB({ ...b, start: d, end: b.end ?? d })} />

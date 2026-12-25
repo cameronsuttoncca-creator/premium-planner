@@ -33,6 +33,8 @@ function lessons(n) {
   const c = chapterOf(n)
   return c.sessions.map((s, i) => ({
     ...s,
+    // "Questions: easy" says too little away from its chapter.
+    title: /^(Questions|Practice set|Fix|Repair)/.test(s.title) ? `${s.title} (Chapter ${n})` : s.title,
     kind: s.questions ? 'questions' : 'lesson',
     chapter: n,
     subject: c.subject,
@@ -68,7 +70,7 @@ function exam(id) {
   })
   const checks = e.parts.length > 4 ? [go(1, 'words and math', 'the word, reading and math parts'), go(2, 'science and technical', 'the science, electronics, auto and shop, mechanical and assembling parts')] : [go(1, 'your misses', 'all four parts')]
   const last = checks.at(-1).id
-  return [day, ...checks, { id: `${id}-weak`, kind: 'weak', title: 'Weakest subjects', short: 'Weak spots', subject: null, minutes: 45, level: 2, do: 'Spend 15 minutes on each of your three weakest subjects, listed below: reread the pages behind your misses, then do five questions on each.', after: [last] }]
+  return [day, ...checks, { id: `${id}-weak`, kind: 'weak', title: `Weakest subjects after ${e.title}`, short: 'Weak spots', subject: null, minutes: 45, level: 2, do: 'Spend 15 minutes on each of your three weakest subjects, listed below: reread the pages behind your misses, then do five questions on each.', after: [last] }]
 }
 
 const mixed = (n, after) => ({
@@ -160,7 +162,7 @@ export const percentOf = (r) => (r?.total && r.right != null ? Math.round((r.rig
 export function studyItems(af) {
   const again = (x, n) => ({
     id: `${x.id}.again${n}`, kind: 'weak', again: x.id, chapter: x.chapter, subject: x.subject, pages: x.pages, phase: x.phase,
-    title: `Go back over: ${x.title.replace(/^Questions: /, `Chapter ${x.chapter} questions, `)}`, short: `${x.chapter ? `Ch ${x.chapter}` : SHORT[x.subject] ?? 'Mixed'}: go back over`, minutes: 30, level: x.level, questions: Math.min(10, x.questions),
+    title: `Go back over: ${x.title.replace(/^Questions: /, 'questions, ')}`, short: `${x.chapter ? `Ch ${x.chapter}` : SHORT[x.subject] ?? 'Mixed'}: go back over`, minutes: 30, level: x.level, questions: Math.min(10, x.questions),
     do: `You scored under ${PASS}%. Reread the pages behind each miss, redo the missed questions from a blank page, then answer ${Math.min(10, x.questions)} from this set again and enter your new score.`,
     after: [n > 1 ? `${x.id}.again${n - 1}` : x.id], wait: { id: n > 1 ? `${x.id}.again${n - 1}` : x.id, days: 2 },
   })

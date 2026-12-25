@@ -112,11 +112,11 @@ export function CardsTab({ af, today, onChange }) {
           <form className="task-form" onSubmit={add}>
             <label className="field">
               <span className="field-label">Front</span>
-              <input value={front} onChange={(e) => setFront(e.target.value)} maxLength={200} autoComplete="off" />
+              <input type="text" value={front} onChange={(e) => setFront(e.target.value)} maxLength={200} autoComplete="off" />
             </label>
             <label className="field">
               <span className="field-label">Back</span>
-              <input value={back} onChange={(e) => setBack(e.target.value)} maxLength={500} autoComplete="off" />
+              <input type="text" value={back} onChange={(e) => setBack(e.target.value)} maxLength={500} autoComplete="off" />
             </label>
             <button type="submit" className="button button-ghost" disabled={!front.trim() || !back.trim()}>
               Add card

@@ -329,6 +329,11 @@ export default function App() {
     const t = setTimeout(() => setToast(null), 6000)
     return () => clearTimeout(t)
   }, [toast])
+  // Which tab the Air Force page opens on: the calendar, unless Google's page was opened from its notes.
+  const [airforceTab, setAirforceTab] = useState('calendar')
+  useEffect(() => {
+    if (shownView !== 'airforce') setAirforceTab('calendar')
+  }, [shownView])
   // Step 191: back from Google's sign-in page.
   const { returned } = google
   useEffect(() => {
@@ -336,7 +341,10 @@ export default function App() {
     setToast({ text: returned.ok ? 'Signed in to Google' : returned.error })
     if (returned.after === 'calendar') setView('planner')
     // Step 218: asked from the chapter notes, or (Step 225) to save the plan as a Sheet: back to them.
-    if (returned.after?.startsWith('airforce')) setView('airforce')
+    if (returned.after?.startsWith('airforce')) {
+      setAirforceTab(returned.after === 'airforce:study' ? 'study' : 'calendar')
+      setView('airforce')
+    }
   }, [returned])
   // Batch 1 (item 15): with money kept in the app, Mark paid opens a panel to check the amount,
   // date and account first; the spreadsheet way stays one tap.
@@ -836,7 +844,7 @@ export default function App() {
               actions={{ save: planner.saveHealthDay, remove: planner.deleteHealthDay, setWorkoutDone: planner.setWorkoutDone }}
             />
           )}
-          {shownView === 'airforce' && <AirForceView data={data.airforce} trips={data.travel.trips} today={today} google={google} onChange={planner.updateAirforce} onToast={setToast} startTab={google.returned?.after === 'airforce:study' ? 'study' : 'calendar'} />}
+          {shownView === 'airforce' && <AirForceView data={data.airforce} trips={data.travel.trips} today={today} google={google} onChange={planner.updateAirforce} onToast={setToast} startTab={airforceTab} />}
           {shownView === 'travel' && (
             <TravelView
               key={addKey('travel')}

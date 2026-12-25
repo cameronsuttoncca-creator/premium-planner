@@ -324,7 +324,7 @@ export function WorkoutDialog({ e = null, af, today, times = {}, onSave, onClose
     const v = { pushups: typed(push, 0, 2000), situps: typed(sit, 0, 2000), miles: decimal(miles, 100), minutes: typed(minutes, 1, 600) }
     if (Object.values(v).some(Number.isNaN)) return setError('Check the numbers: whole numbers for reps and minutes, miles like 1.5.')
     if (!date || date > today) return setError('Pick today or an earlier day.')
-    if (af.workouts[date] && !(e?.done && date === e.date)) return setError('There’s already a workout on that day.')
+    if (e && af.workouts[date] && !(e.done && date === e.date)) return setError('There’s already a workout on that day.')
     const log = e && { kind: e.session.kind, week: e.session.week, felt, ...Object.fromEntries(Object.entries(isCheck ? { minutes: v.minutes, miles: null } : v).filter(([, x]) => x != null)), ...(note.trim() ? { note: note.trim() } : {}) }
     if (!isCheck) return onSave(e, date, log)
     const seconds = run.trim() ? parseRun(run) : null
@@ -357,7 +357,7 @@ export function WorkoutDialog({ e = null, af, today, times = {}, onSave, onClose
           <>
             <label className="field">
               <span className="field-label">2-mile time (minutes:seconds)</span>
-              <input value={run} onChange={(ev) => setRun(ev.target.value)} placeholder="24:30" autoComplete="off" />
+              <input type="text" value={run} onChange={(ev) => setRun(ev.target.value)} placeholder="24:30" autoComplete="off" />
             </label>
             <details className="af-more">
               <summary>Waist and height, for the full score (optional)</summary>
@@ -376,7 +376,7 @@ export function WorkoutDialog({ e = null, af, today, times = {}, onSave, onClose
         {e && (
           <label className="field">
             <span className="field-label">Notes (optional)</span>
-            <input value={note} onChange={(ev) => setNote(ev.target.value)} maxLength={500} />
+            <input type="text" value={note} onChange={(ev) => setNote(ev.target.value)} maxLength={500} />
           </label>
         )}
         <DateBox label="Done on" value={date} max={today} onChange={setDate} />

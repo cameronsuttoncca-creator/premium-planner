@@ -430,7 +430,7 @@ export function FitnessTab({ af, plan, today, on, onCheck, onDeleteCheck }) {
                       {[c.pushups != null && `${c.pushups} push-ups`, c.situps != null && `${c.situps} sit-ups`, c.run && runTime(c.run)].filter(Boolean).join(' · ')}
                       {s.total != null && ` · ${s.total} points`}
                     </span>
-                    {!af.workouts[date] && (
+                    {af.workouts[date]?.kind !== 'check' && (
                       <button type="button" className="text-button" onClick={() => onDeleteCheck(date)} aria-label={`Delete the check on ${dayText(date, today)}`}>
                         Delete
                       </button>

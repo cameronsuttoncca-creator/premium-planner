@@ -125,7 +125,7 @@ describe('the study plan', () => {
     const p = run(af)
     sound(af, p)
     expect(find(p, 'c04-07.again1').date >= '2027-02-03').toBe(true)
-    expect(find(p, 'c04-07.again1').item.title).toBe('Go back over: Chapter 4 questions, easy and medium')
+    expect(find(p, 'c04-07.again1').item.title).toBe('Go back over: questions, easy and medium (Chapter 4)')
     af = finishItem(af, 'c04-07.again1', '2027-02-04', { right: 9, total: 10 })
     expect(studyItems(af).some((x) => x.id === 'c04-07.again2')).toBe(false)
     // Correcting the first score later doesn't lose the work done.

@@ -82,7 +82,7 @@ export function CalendarTab({ af, plan, today, narrow, view, setView, ...on }) {
   const shownDays = mode === 'month' ? weeks.flat().filter((d) => d.slice(0, 7) === month) : weekDays
   const inView = shownDays.flatMap(list)
   const done = inView.filter((e) => e.done).length
-  const selected = picked && picked.slice(0, 7) === month ? picked : month === today.slice(0, 7) ? today : null
+  const selected = picked && picked.slice(0, 7) === month ? picked : null
   const legend = [...(show === 'workout' ? [] : Object.values(STUDY_LOOKS)), ...(show === 'study' ? [] : Object.values(WORKOUT_LOOKS))]
 
   return (
@@ -152,6 +152,7 @@ export function CalendarTab({ af, plan, today, narrow, view, setView, ...on }) {
                           type="button"
                           className={`af-entry is-${e.type} ${e.done ? 'is-done' : ''}`}
                           style={{ '--af': lookOf(e).color }}
+                          data-id={e.id}
                           onClick={() => on.onOpen(e)}
                           title={`${titleOf(e)} (${minutesText(minutesOf(e))})`}
                           aria-label={`${titleOf(e)}${e.done ? ', done' : e.late ? ', carried over' : e.moved ? ', moved' : ''}`}

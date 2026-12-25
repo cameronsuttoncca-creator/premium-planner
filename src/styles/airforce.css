@@ -1,4 +1,7 @@
 /* The Air Force page (Step 225, AirForce.jsx). --af is the assignment's own colour. */
+.af-page.view {
+  max-width: 1180px;
+}
 .af-tabs {
   display: flex;
   width: fit-content;
@@ -749,6 +752,13 @@
   margin: 6px 0 0;
 }
 
+@media (min-width: 761px) {
+  .af-details > [data-testid] {
+    flex: 1;
+    padding: 0 24px 28px;
+    overflow-y: auto;
+  }
+}
 @media (max-width: 1100px) {
   .af-even {
     grid-template-columns: minmax(0, 1fr);
