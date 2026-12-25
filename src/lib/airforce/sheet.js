@@ -53,7 +53,7 @@ function calendar(name, af, plan, keep) {
 export function sheetTabs(af, plan) {
   const { today, items } = plan
   const at = new Map(plan.entries.map((e) => [e.id, e]))
-  const study = plan.entries.filter((e) => e.type === 'study')
+  const study = plan.entries.filter((e) => e.type === 'study' && !e.part)
   const workouts = plan.entries.filter((e) => e.type === 'workout').sort((a, b) => (a.date < b.date ? -1 : 1))
   const settled = study.filter((e) => e.done).length
   const best = records(af)

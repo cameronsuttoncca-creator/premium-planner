@@ -10,6 +10,7 @@ import { LEVEL_NAMES, dayText, doneWhen, goalOf, kindName, longDayText, lookOf, 
 import { EXAMS, linksFor, percentOf, planItem, weakest } from '../../lib/airforce/plan'
 import { parseRun, runTime, scoreCheck, PASSING } from '../../lib/airforce/standards'
 import { workoutAdvice } from '../../lib/airforce/schedule'
+import { Checklist } from './Checklist'
 import { DateBox, FormButtons, NumberField } from './Parts'
 
 const FELT = [
@@ -56,7 +57,7 @@ function MoveBox({ e, today, onMove, onSkip, onDayOut, check }) {
   )
 }
 
-function StudyBody({ e, af, plan }) {
+function StudyBody({ e, af, plan, onStep, onVideo }) {
   const x = e.item
   const r = af.items[x.id]
   const notes = sortFiles(af.files.filter((f) => (x.chapter && new RegExp(`\\b(ch|chapter)[ ._-]*0*${x.chapter}\\b`, 'i').test(f.name.replace(/_/g, ' '))) || (x.subject && f.subject === x.subject && x.kind !== 'lesson')))
@@ -65,7 +66,8 @@ function StudyBody({ e, af, plan }) {
   const missed = x.again ? af.items[x.again] : null
   return (
     <>
-      <p className="af-do">{x.do}</p>
+      {e.part && !e.done && <p className="af-note">This day is too short for all of it. Do what fits in {minutesText(e.minutes)}, tick it off, and the rest waits for you.</p>}
+      <Checklist item={x} record={r} onStep={onStep} onVideo={onVideo} />
       {x.pages && (
         <p>
           <b>In the book:</b> {pagesText(x.pages)}
@@ -202,7 +204,7 @@ export function CheckResult({ check, group }) {
 }
 
 /** The panel for one assignment. */
-export function Details({ e, af, plan, today, onClose, onFinish, onUndo, onTimer, onMove, onSkip, onDayOut }) {
+export function Details({ e, af, plan, today, onClose, onFinish, onUndo, onTimer, onMove, onSkip, onDayOut, onStep, onVideo }) {
   const study = e.type === 'study'
   const status = statusOf(e)
   const minutes = minutesOf(e)
@@ -225,13 +227,15 @@ export function Details({ e, af, plan, today, onClose, onFinish, onUndo, onTimer
               <button type="button" className="button button-ghost" onClick={() => onUndo(e)}>
                 Not done after all
               </button>
-              <button type="button" className="button button-ghost" onClick={() => onFinish(e)}>
-                Change what I entered
-              </button>
+              {!e.part && (
+                <button type="button" className="button button-ghost" onClick={() => onFinish(e)}>
+                  Change what I entered
+                </button>
+              )}
             </>
           ) : (
             <button type="button" className="button button-primary" onClick={() => onFinish(e)}>
-              {study && (e.item.questions || e.item.parts) ? 'Enter score and finish' : 'Mark done'}
+              {e.part ? 'Done for today' : study && (e.item.questions || e.item.parts) ? 'Enter score and finish' : 'Mark done'}
             </button>
           )}
           {timer && !e.done && (
@@ -240,7 +244,7 @@ export function Details({ e, af, plan, today, onClose, onFinish, onUndo, onTimer
             </button>
           )}
         </div>
-        {study ? <StudyBody e={e} af={af} plan={plan} /> : <WorkoutBody e={e} af={af} />}
+        {study ? <StudyBody e={e} af={af} plan={plan} onStep={onStep} onVideo={onVideo} /> : <WorkoutBody e={e} af={af} />}
         {!e.done && <MoveBox e={e} today={today} onMove={onMove} onSkip={onSkip} onDayOut={onDayOut} check={study ? null : (d) => (d === e.date ? { ok: false, why: 'It’s already on that day.' } : workoutAdvice(af, plan, d, e.date))} />}
       </div>
     </Modal>

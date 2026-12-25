@@ -8,8 +8,9 @@ import { addDays } from '../lib/dates'
 import { FILE_SCOPE, SignInNeeded } from '../lib/googleApi'
 import { minutesText, subjectName } from '../lib/study'
 import { dueCards } from '../lib/airforce/cards'
+import { carryOver, leftOf } from '../lib/airforce/plan'
 import { dayText, minutesOf, titleOf } from '../lib/airforce/looks'
-import { dayInfo, finishItem, finishWorkout, moveDay, moveItem, moveWorkout, schedule, setDay, skipItem, skipWorkout, tooLate, undoItem, undoWorkout, unskipItem, workoutAdvice } from '../lib/airforce/schedule'
+import { dayInfo, finishItem, finishPart, finishWorkout, moveDay, moveItem, moveWorkout, saveVideo, schedule, setDay, skipItem, skipWorkout, tickStep, tooLate, undoItem, undoPart, undoWorkout, unskipItem, workoutAdvice } from '../lib/airforce/schedule'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { CalendarTab } from './airforce/Calendar'
 import { CardsTab } from './airforce/Cards'
@@ -84,8 +85,10 @@ function SheetButton({ af, plan, google, onChange }) {
   )
 }
 
-export function AirForceView({ data, trips = [], today, google, onChange: change, onToast, startTab = 'calendar' }) {
-  const af = data ?? BLANK
+export function AirForceView({ data, trips = [], today, google, onChange, onToast, startTab = 'calendar' }) {
+  // Work done before lessons were joined into bigger assignments (Step 226) counts toward those.
+  const af = useMemo(() => carryOver(data ?? BLANK), [data])
+  const change = (make) => onChange((x) => make(carryOver(x)))
   const narrow = useNarrowScreen()
   const [tab, setTab] = useState(startTab)
   const [view, setView] = useState({ mode: 'month', show: 'all', anchor: today })
@@ -93,7 +96,8 @@ export function AirForceView({ data, trips = [], today, google, onChange: change
   const plan = useMemo(() => schedule(af, today), [af, today])
   const late = useMemo(() => (af.start ? tooLate(af, plan) : null), [af, plan])
   const close = () => setOpen(null)
-  const find = (id) => plan.entries.find((e) => e.id === id)
+  // The start of an assignment can be gone after a tick; then it's the assignment itself.
+  const find = (id) => plan.entries.find((e) => e.id === id) ?? plan.entries.find((e) => e.id === id.split('~')[0])
 
   /** Make a change and say what it did, with a way back. `text` can look at the new plan. */
   const act = (make, text) => {
@@ -107,13 +111,20 @@ export function AirForceView({ data, trips = [], today, google, onChange: change
   const onOpen = (e) => setOpen({ kind: 'entry', id: e.id })
   const finish = (e, extra = {}) => {
     if (e.type === 'workout') return setOpen({ kind: 'workout', id: e.id, ...extra })
+    if (e.part) {
+      act((x) => finishPart(x, e.item, e.minutes, today), (after) => {
+        const at = after.entries.find((n) => n.id === e.item.id)?.date
+        return `Good start. The rest is on ${at ? dayText(at, today) : 'a later day'}.`
+      })
+      return close()
+    }
     if (e.item.questions || e.item.parts) return setOpen({ kind: 'score', id: e.id })
     if (e.done) return setOpen({ kind: 'score', id: e.id })
     act((x) => finishItem(x, e.id, today, { minutes: extra.minutes }), `Done: ${titleOf(e)}.`)
     close()
   }
   const undo = (e) => {
-    act((x) => (e.type === 'study' ? undoItem(x, e.id) : undoWorkout(x, e.date)), `${titleOf(e)} is back in the plan.`)
+    act((x) => (e.type !== 'study' ? undoWorkout(x, e.date) : e.part ? undoPart(x, e.item.id, e.date) : undoItem(x, e.id)), `${titleOf(e)} is back in the plan.`)
     close()
   }
   const onTick = (e) => (e.done ? undo(e) : finish(e))
@@ -145,8 +156,8 @@ export function AirForceView({ data, trips = [], today, google, onChange: change
       if (!dayInfo(af, date).workout && advice.away) return onToast({ text: `That day is in ${advice.away.name}. To train anyway, tap the day and add a workout.` })
       act((x) => moveWorkout(x, e.date, date), `Workout moved to ${dayText(date, today)}.${advice.changed.map((c) => ` ${dayText(c.date)} ${c.what}.`).join('')}`)
     } else
-      act((x) => moveItem(x, e.id, date), (after) => {
-        const at = after.entries.find((n) => n.id === e.id)?.date
+      act((x) => moveItem(x, e.item.id, date), (after) => {
+        const at = after.entries.find((n) => n.item?.id === e.item.id && !n.done)?.date
         return at === date ? `Moved to ${dayText(at, today)}. What comes after it moved too.` : at ? `${dayText(date, today)} has no room for it, so it’s on ${dayText(at, today)}.` : 'Moved.'
       })
     close()
@@ -157,8 +168,14 @@ export function AirForceView({ data, trips = [], today, google, onChange: change
     move(e, next)
   }
   const skip = (e) => {
-    act((x) => (e.type === 'study' ? skipItem(x, e.id) : skipWorkout(x, e.date)), e.type === 'study' ? 'Skipped. You can put it back on the Study tab.' : 'Skipped. The program carries on with the next workout, so nothing piles up.')
+    act((x) => (e.type === 'study' ? skipItem(x, e.item.id) : skipWorkout(x, e.date)), e.type === 'study' ? 'Skipped. You can put it back on the Study tab.' : 'Skipped. The program carries on with the next workout, so nothing piles up.')
     close()
+  }
+  /** Ticking a step. The last one finishes the assignment (and asks for the score, if it has one). */
+  const step = (e, item, key, on) => {
+    const left = item.steps.filter((s) => s.key !== key && !af.items[item.id]?.steps?.[s.key])
+    if (on && !left.length) return finish({ ...e, id: item.id, done: false, part: false })
+    change((x) => tickStep(x, item.id, key, on ? today : null))
   }
   const changeDay = (date, fields, text) => act((x) => setDay(x, date, fields), text)
   const dayOut = (date) => {
@@ -216,10 +233,10 @@ export function AirForceView({ data, trips = [], today, google, onChange: change
     if (open.kind === 'score') return <ScoreDialog e={e} af={af} today={today} onSave={saveScore} onClose={close} />
     if (open.kind === 'workout') return <WorkoutDialog e={e} af={af} today={today} times={open.times} onSave={saveWorkout} onClose={close} />
     if (open.kind === 'timer') {
-      const steps = e.type === 'workout' ? e.session.steps : e.item.parts ? examSteps(e.item) : [{ type: 'run', name: titleOf(e), seconds: e.item.minutes * 60 }]
+      const steps = e.type === 'workout' ? e.session.steps : e.item.parts ? examSteps(e.item) : [{ type: 'run', name: titleOf(e), seconds: (e.part ? e.minutes : leftOf(af, e.item)) * 60 }]
       return <TimerDialog title={titleOf(e)} steps={steps} finishText="Mark done" onFinish={(times) => finish(e, { times })} onClose={() => setOpen({ kind: 'entry', id: e.id })} />
     }
-    return <Details key={e.id} e={e} af={af} plan={plan} today={today} onClose={close} onFinish={finish} onUndo={undo} onTimer={startTimer} onMove={move} onSkip={skip} onDayOut={dayOut} />
+    return <Details key={e.id} e={e} af={af} plan={plan} today={today} onClose={close} onFinish={finish} onUndo={undo} onTimer={startTimer} onMove={move} onSkip={skip} onDayOut={dayOut} onStep={(item, key, on) => step(e, item, key, on)} onVideo={(item, url) => change((x) => saveVideo(x, item.id, url))} />
   }
 
   if (!af.start)

@@ -5,8 +5,8 @@
 // a vacation or an evening of overtime needs no repair, a day is never overfilled, and nothing doubles up.
 
 import { addDays, daysBetween, fromDateKey } from '../dates'
-import { dayKind } from '../airforce'
-import { PLAN, studyItems } from './plan'
+import { kindMinutes } from '../airforce'
+import { PLAN, leftOf, studyItems, tickedMinutes } from './plan'
 import { FIRST, LAST_WEEK, afterSession, buildSession, currentReps, kindFor, onDay, progress, tooMuch } from './workouts'
 
 const weekday = (date) => fromDateKey(date).getDay()
@@ -23,7 +23,7 @@ export function dayInfo(af, date) {
   let limit = away ? away.minutes : af.minutes[wd]
   let workout = away ? away.workout : af.workoutDays.includes(String(wd))
   if (own.kind) {
-    limit = own.minutes ?? dayKind(own.kind).minutes
+    limit = own.minutes ?? kindMinutes(af, own.kind, wd)
     if (own.kind === 'out') workout = false
   } else if (own.minutes != null) limit = own.minutes
   if (typeof own.workout === 'boolean') workout = own.workout
@@ -34,13 +34,20 @@ const HORIZON = 900
 /** How far down the list to look for something that fits the time left in a day. */
 const LOOK = 10
 
-/** Give every open assignment a date, from `from` on. Returns Map(id → date). */
-export function placeStudy(af, items, from, days = HORIZON) {
+/** Long lessons and question sets can be started on a short day and finished later; an exam can't. */
+const canSplit = (x) => ['lesson', 'questions', 'check'].includes(x.kind)
+
+/**
+ * Give every open assignment a date, from `from` on. Returns Map(id → date it gets finished).
+ * A day too short for any of them starts the next one instead: those go into `parts` as { id, date, minutes }.
+ */
+export function placeStudy(af, items, from, days = HORIZON, parts = []) {
   const settled = (id) => af.items[id]?.done || af.items[id]?.skip
   const known = new Set(items.map((x) => x.id))
   const placed = new Map()
   let open = items.filter((x) => !settled(x.id))
   const biggest = Math.max(...Object.values(af.minutes))
+  const need = new Map(open.map((x) => [x.id, leftOf(af, x)]))
   // When something was finished: a done day, a planned day, or long ago (skipped, or not in this plan).
   const when = (id) => af.items[id]?.done ?? placed.get(id) ?? (af.items[id]?.skip || !known.has(id) ? '0000' : null)
   const ready = (x, date) => x.after.every((id) => (when(id) ?? '9999') <= date)
@@ -51,11 +58,14 @@ export function placeStudy(af, items, from, days = HORIZON) {
   for (let i = 0, date = from; i < days && open.length; i += 1, date = addDays(date, 1)) {
     const day = dayInfo(af, date)
     if (day.limit <= 0) continue
-    let used = items.reduce((n, x) => n + (af.items[x.id]?.done === date ? x.minutes : 0), 0)
-    const fits = (x) => used + x.minutes <= day.plan || (used === 0 && (x.minutes <= day.limit || (x.minutes > biggest && day.limit >= biggest)))
+    const finished = items.filter((x) => af.items[x.id]?.done === date)
+    let busy = finished.length > 0
+    let used = finished.reduce((n, x) => n + x.minutes, 0) + open.reduce((n, x) => n + tickedMinutes(af, x, date), 0)
+    const fits = (x) => used + need.get(x.id) <= day.plan || (!busy && (used + need.get(x.id) <= day.limit || (!canSplit(x) && need.get(x.id) > biggest && day.limit >= biggest)))
     const put = (x) => {
       placed.set(x.id, date)
-      used += x.minutes
+      used += need.get(x.id)
+      busy = true
       open = open.filter((y) => y !== x)
     }
     // What you moved to a day of your own comes first.
@@ -74,6 +84,12 @@ export function placeStudy(af, items, from, days = HORIZON) {
         looked += 1
       }
     }
+    const room = day.limit - used
+    if (busy || room < 10) continue
+    const next = open.slice(0, LOOK).find((x) => canSplit(x) && !(af.items[x.id]?.on > date) && ready(x, date) && !waiting(x, date))
+    if (!next) continue
+    parts.push({ id: next.id, date, minutes: room })
+    need.set(next.id, Math.max(5, need.get(next.id) - room))
   }
   return placed
 }
@@ -100,7 +116,8 @@ function placeWorkouts(af, from, until) {
 const programEnd = (sessions) => sessions.filter((s) => s.week === LAST_WEEK)[2]?.date ?? null
 
 /**
- * The whole calendar. Entries: { id, type: 'study' | 'workout', date, done, late, moved, item | session }.
+ * The whole calendar. Entries: { id, type: 'study' | 'workout', date, done, late, moved, minutes, item | session }.
+ *   part: true = only the start of an assignment (id "c06-05_06~2027-02-02"); it's finished on another day
  *   days: Map(date → entries), study ones first; finish: when the study plan ends (null = no time set aside);
  *   end: when the workout program ends; stop: the last day anything is planned for
  */
@@ -108,7 +125,8 @@ export function schedule(af, today) {
   const items = studyItems(af)
   const start = af.start ?? today
   const from = start > today ? start : today
-  const placed = placeStudy(af, items, from)
+  const parts = []
+  const placed = placeStudy(af, items, from, HORIZON, parts)
   // What yesterday's time was meant for and wasn't done.
   const yesterday = addDays(today, -1)
   const late = start < today ? placeStudy(af, items, yesterday, 1) : new Map()
@@ -116,7 +134,16 @@ export function schedule(af, today) {
   for (const item of items) {
     const r = af.items[item.id]
     const date = r?.done ?? placed.get(item.id)
-    if (date && !(r?.skip && !r.done)) entries.push({ id: item.id, type: 'study', date, item, done: Boolean(r?.done), late: !r?.done && late.has(item.id) && !(r?.on > yesterday), moved: !r?.done && Boolean(r?.moves) })
+    if (r?.skip && !r.done) continue
+    const flags = { late: !r?.done && late.has(item.id) && !(r?.on > yesterday), moved: !r?.done && Boolean(r?.moves) }
+    const starts = r?.done ? [] : parts.filter((p) => p.id === item.id)
+    const part = (d, done, minutes) => entries.push({ id: `${item.id}~${d}`, type: 'study', date: d, item, done, part: true, minutes, late: false, moved: false, ...(done ? {} : flags) })
+    // Steps ticked on another day than the one it's finished on.
+    const ticked = [...new Set(Object.values(r?.steps ?? {}))].filter((d) => d !== date && d <= today && !starts.some((p) => p.date === d))
+    for (const d of ticked) part(d, true, Math.max(5, tickedMinutes(af, item, d)))
+    for (const p of starts) part(p.date, false, p.minutes)
+    const before = r?.done ? ticked.reduce((n, d) => n + tickedMinutes(af, item, d), 0) : item.minutes - leftOf(af, item) + starts.reduce((n, p) => n + p.minutes, 0)
+    if (date) entries.push({ id: item.id, type: 'study', date, item, done: Boolean(r?.done), minutes: Math.max(5, item.minutes - before), ...flags })
   }
   const dates = [...placed.values()]
   const finish = dates.length ? dates.reduce((a, b) => (a > b ? a : b)) : null
@@ -130,6 +157,7 @@ export function schedule(af, today) {
   for (const [date, w] of Object.entries(af.workouts)) entries.push({ id: `w:${date}`, type: 'workout', date, done: true, log: w, session: buildSession(w, reps) })
   for (const s of sessions) entries.push({ id: `w:${s.date}`, type: 'workout', date: s.date, done: false, session: buildSession(s, reps) })
   const days = new Map()
+  entries.sort((a, b) => (a.type === b.type ? 0 : a.type === 'study' ? -1 : 1))
   for (const e of entries) days.set(e.date, [...(days.get(e.date) ?? []), e])
   return { today, items, entries, days, finish, end, stop, unplaced: items.filter((x) => !af.items[x.id]?.done && !af.items[x.id]?.skip && !placed.has(x.id)).length }
 }
@@ -141,7 +169,7 @@ export function studyPace(af, items, today) {
   const ideal = placeStudy(clean, PLAN, af.start)
   let due = 0
   for (const x of PLAN) if (ideal.has(x.id) && ideal.get(x.id) < today) due += x.minutes
-  const done = PLAN.reduce((n, x) => n + (af.items[x.id]?.done ? x.minutes : 0), 0)
+  const done = PLAN.reduce((n, x) => n + (af.items[x.id]?.done ? x.minutes : x.minutes - leftOf(af, x)), 0)
   return { minutes: done - due, finish: [...ideal.values()].reduce((a, b) => (a > b ? a : b), '') || null }
 }
 
@@ -178,6 +206,25 @@ const without = (o, ...keys) => Object.fromEntries(Object.entries(o ?? {}).filte
 
 /** Done, with what was entered: { right, total, minutes, parts }. */
 export const finishItem = (af, id, date, details = {}) => setItem(af, id, { ...without(af.items[id], 'skip', 'on', 'right', 'total', 'parts', 'minutes'), ...Object.fromEntries(Object.entries(details).filter(([, v]) => v != null)), done: date })
+/** Tick a step of an assignment, or take the tick off (no date). */
+export function tickStep(af, id, key, date = null) {
+  const steps = { ...without(af.items[id]?.steps, key), ...(date ? { [key]: date } : {}) }
+  return setItem(af, id, { ...without(af.items[id], 'steps'), ...(Object.keys(steps).length ? { steps } : {}) })
+}
+/** Done with the start of an assignment: ticks the next steps, about as many as the time was for, and always leaves one. */
+export function finishPart(af, item, minutes, date) {
+  let next = af
+  for (const s of item.steps.filter((x) => !af.items[item.id]?.steps?.[x.key]).slice(0, -1)) {
+    const more = tickStep(next, item.id, s.key, date)
+    if (next !== af && tickedMinutes(more, item) - tickedMinutes(af, item) > minutes) break
+    next = more
+  }
+  return next
+}
+/** Take back what was ticked on a day. */
+export const undoPart = (af, id, date) => Object.entries(af.items[id]?.steps ?? {}).filter(([, d]) => d === date).reduce((x, [key]) => tickStep(x, id, key), af)
+/** Keep a video with an assignment, or remove it. */
+export const saveVideo = (af, id, url) => setItem(af, id, { ...without(af.items[id], 'video'), ...(url ? { video: url } : {}) })
 /** Not done after all: back into the plan. */
 export const undoItem = (af, id) => setItem(af, id, without(af.items[id], 'done', 'right', 'total', 'minutes', 'parts'))
 export const skipItem = (af, id) => setItem(af, id, { ...without(af.items[id], 'on'), skip: true })
@@ -185,7 +232,7 @@ export const unskipItem = (af, id) => setItem(af, id, without(af.items[id], 'ski
 /** To a day of your own, or the first day after it with room. */
 export const moveItem = (af, id, date) => setItem(af, id, { ...af.items[id], on: date, moves: (af.items[id]?.moves ?? 0) + 1 })
 /** Everything still open on a day, moved on by a number of days. */
-export const moveDay = (af, plan, date, days) => (plan.days.get(date) ?? []).filter((e) => e.type === 'study' && !e.done).reduce((x, e) => moveItem(x, e.id, addDays(date, days)), af)
+export const moveDay = (af, plan, date, days) => (plan.days.get(date) ?? []).filter((e) => e.type === 'study' && !e.done).reduce((x, e) => moveItem(x, e.item.id, addDays(date, days)), af)
 
 /** Change a day; `null` for a value clears it. */
 export function setDay(af, date, change) {

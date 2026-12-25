@@ -4,15 +4,17 @@
 import { addDays } from '../dates'
 import { makeId } from '../tasks'
 import { DECKS } from './deck'
+import { homeOf } from './plan'
 
 const GAPS = [1, 1, 3, 7, 14, 30]
 export const NEW_A_DAY = 10
 /** At most this many in one go, about ten minutes. */
 export const ROUND = 40
 
-/** Every deck, your own cards included; `open` once its first lesson is done. */
+/** Every deck, your own cards included; `open` once its first lesson is begun. */
 export function decks(af) {
-  const all = DECKS.map((d) => ({ ...d, open: !d.opens || Boolean(af.items[d.opens]?.done || af.items[d.opens]?.skip) || d.cards.some((c) => af.cards[c.id]) }))
+  const begun = (r) => Boolean(r?.done || r?.skip || r?.steps)
+  const all = DECKS.map((d) => ({ ...d, open: !d.opens || begun(af.items[homeOf(d.opens)]) || d.cards.some((c) => af.cards[c.id]) }))
   return [...all, { id: 'mine', name: 'My cards', subject: null, open: true, cards: af.myCards.map((c) => ({ ...c, deck: 'mine' })) }].map((d) => ({
     ...d,
     known: d.cards.filter((c) => (af.cards[c.id]?.box ?? 0) >= 4).length,

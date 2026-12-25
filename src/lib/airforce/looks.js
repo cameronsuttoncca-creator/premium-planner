@@ -28,12 +28,14 @@ export const lookOf = (e) =>
 
 const KIND_NAMES = { lesson: 'Lesson', questions: 'Questions', review: 'Review', exam: 'Practice exam', check: 'Exam review', weak: 'Weak areas', cat: 'Computer-style practice', prep: 'Final preparation' }
 export const kindName = (e) => (e.type === 'workout' ? e.session.category : KIND_NAMES[e.item.kind])
-export const titleOf = (e) => (e.type === 'workout' ? e.session.title : e.item.title)
+export const titleOf = (e) => (e.type === 'workout' ? e.session.title : `${partWord(e)}${e.item.title}`)
+/** An assignment too long for its day is started there and finished later. */
+const partWord = (e) => (!e.part ? '' : e.done ? 'Started: ' : 'Start: ')
 /** A few words for a calendar square. */
-export const shortOf = (e) => (e.type === 'workout' ? (e.session.kind === 'check' ? 'Fitness check' : `Wk ${e.session.week}: ${e.session.short.toLowerCase()}`) : e.item.short)
-export const minutesOf = (e) => (e.type === 'workout' ? (e.log?.minutes ?? e.session.minutes) : e.item.minutes)
+export const shortOf = (e) => (e.type === 'workout' ? (e.session.kind === 'check' ? 'Fitness check' : `Wk ${e.session.week}: ${e.session.short.toLowerCase()}`) : `${partWord(e)}${e.item.short}`)
+export const minutesOf = (e) => (e.type === 'workout' ? (e.log?.minutes ?? e.session.minutes) : (e.minutes ?? e.item.minutes))
 
-export const pagesText = (p) => (!p ? '' : p[0] === p[1] ? `p. ${p[0]}` : `pp. ${p[0]}–${p[1]}`)
+export const pagesText = (p) => (!p ? '' : Array.isArray(p[0]) ? `pp. ${p.map((r) => (r[0] === r[1] ? r[0] : r.join('–'))).join(', ')}` : p[0] === p[1] ? `p. ${p[0]}` : `pp. ${p[0]}–${p[1]}`)
 export const LEVEL_NAMES = { 1: 'Easy', 2: 'Medium', 3: 'Hard' }
 
 const say = (date, options) => fromDateKey(date).toLocaleDateString('en-US', options)
@@ -52,7 +54,7 @@ export function doneWhen(x) {
 }
 /** What an assignment is for. */
 export function goalOf(x) {
-  if (x.kind === 'exam') return 'Find out where you stand under test conditions.'
+  if (x.kind === 'exam') return `${x.what}. Find out where you stand under test conditions.`
   if (x.kind === 'check' || x.fix) return 'Turn every miss into something you know.'
   if (x.kind === 'weak') return 'Lift your lowest scores first.'
   if (x.kind === 'review') return 'Bring it back before you forget it.'

@@ -68,12 +68,12 @@ function Rows({ entries, on, empty, date }) {
 
 export function OverviewTab({ af, plan, today, on, onTab, onVacations }) {
   const { items, entries } = plan
-  const study = entries.filter((e) => e.type === 'study')
+  const study = entries.filter((e) => e.type === 'study' && !e.part)
   const sessions = entries.filter((e) => e.type === 'workout').sort((a, b) => (a.date < b.date ? -1 : 1))
   const done = study.filter((e) => e.done).length
   const workoutsDone = sessions.filter((e) => e.done).length
   const settled = (id) => af.items[id]?.done || af.items[id]?.skip
-  const chapters = CHAPTERS.filter((c) => c.sessions.every((s) => settled(s.id))).length
+  const chapters = CHAPTERS.filter((c) => items.filter((x) => x.chapter === c.n && x.members).every((x) => settled(x.id))).length
   const subjects = subjectProgress(af, items)
   const solid = subjects.filter((s) => s.level === 'solid').length
   const weak = weakest(af, items)

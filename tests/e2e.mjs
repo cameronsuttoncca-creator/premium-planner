@@ -1851,7 +1851,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByTestId('habits-headline').waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 46)
+  assert.equal((await stored()).version, 47)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -8697,7 +8697,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 46)
+  assert.equal((await stored()).version, 47)
 
   await goTo('Recipes')
   assert.equal(await page.getByTestId('recipes-headline').textContent(), '2 recipes · 2 meals planned this week')
@@ -8984,7 +8984,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   await rf.waitFor({ state: 'detached' })
   await page.getByTestId('yr-refl-read').getByText('Test goal: read more').waitFor()
   const saved = await stored()
-  assert.equal(saved.version, 46)
+  assert.equal(saved.version, 47)
   assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
   // Reopening shows what was saved.
   await page.getByTestId('yr-edit-reflection').click()
@@ -9061,7 +9061,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await dlg.getByRole('button', { name: 'Add moment' }).click()
   await dlg.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 46)
+  assert.equal(saved.version, 47)
   const m = saved.moments.find((x) => x.title === 'Test moment: started a new job')
   assert.ok(m)
   assert.equal(m.date, '2024-03-08')
@@ -9778,7 +9778,7 @@ const airforce = async (af, { data = {}, drive = false, ...options } = {}) => {
   await p.addInitScript((d) => {
     if (!sessionStorage.getItem('seeded')) localStorage.setItem('premium-planner:data', d)
     sessionStorage.setItem('seeded', '1')
-  }, JSON.stringify({ version: 46, settings: { name: 'Test', backupAuto: false }, tasks: [], projects: [], ...(af ? { airforce: af } : {}), ...data }))
+  }, JSON.stringify({ version: 47, settings: { name: 'Test', backupAuto: false }, tasks: [], projects: [], ...(af ? { airforce: af } : {}), ...data }))
   await p.goto(URL)
   if (options.isMobile) await phoneGo(p, 'Air Force')
   else await nav('Air Force', p)
@@ -9845,7 +9845,7 @@ await step('Air Force study (Step 225): finish, undo, do early, delay by one day
   const { own, p, cell, entries, dialog, press, tab, saved, toast, whole } = await airforce(ready)
   try {
     const today = p.getByTestId('af-today')
-    const [first, second] = await entries(1)
+    const [first] = await entries(1)
     // Finish a lesson: a check on the calendar, and progress.
     await today.locator('.af-tick').first().click()
     await toast(/^Done:/)
@@ -9855,7 +9855,7 @@ await step('Air Force study (Step 225): finish, undo, do early, delay by one day
     await cell(1).locator('.af-entry').first().click()
     await press('Not done after all')
     await toast(/is back in the plan/)
-    assert.deepEqual(await entries(1), [first, second])
+    assert.deepEqual(await entries(1), [first])
     assert.deepEqual((await saved()).items, {})
     // One day later: it moves, what depends on it stays after it, nothing doubles.
     const before = (await p.locator('.af-entry').allTextContents()).length
@@ -9865,14 +9865,14 @@ await step('Air Force study (Step 225): finish, undo, do early, delay by one day
     assert.ok(!(await entries(1)).some((t) => t.includes(first)))
     await whole()
     await p.getByTestId('app-toast').getByRole('button', { name: 'Undo' }).click()
-    assert.deepEqual(await entries(1), [first, second])
+    assert.deepEqual(await entries(1), [first])
     // The whole day, a week later.
     await press('Change today')
     await dialog().getByRole('button', { name: '1 week' }).click()
     await toast(/Study from Mon, Feb 1 moved/)
     await whole()
     const all = await p.locator('.af-entry').allTextContents()
-    assert.ok(all.some((t) => t === `↷ ${first}`) && all.some((t) => t === `↷ ${second}`))
+    assert.ok(all.some((t) => t === `↷ ${first}`))
     assert.ok(Math.abs(all.length - before) < 12, 'the month still holds a normal load')
     await p.getByTestId('app-toast').getByRole('button', { name: 'Undo' }).click()
     // An exam done early, with a score for every part; then a date of your own for something else.
@@ -9928,7 +9928,7 @@ await step('Air Force workouts (Step 225): do one with the timer, move one, a da
     // An unexpected day off: more study time, and a workout only if you add it.
     await p.getByRole('button', { name: 'Change today' }).click()
     await dialog().getByRole('button', { name: 'Day off' }).click()
-    await toast(/up to 2h 30m of study/)
+    await toast(/up to 4h of study/)
     assert.deepEqual(await entries(1), [], 'offered, not added')
     await dialog().getByRole('button', { name: 'Add a workout' }).click()
     await p.keyboard.press('Escape')
@@ -9940,6 +9940,8 @@ await step('Air Force workouts (Step 225): do one with the timer, move one, a da
     await press('Combined')
     assert.match(await cell(2).textContent(), /Overtime/)
     assert.ok((await entries(2)).length <= 1)
+    // Nothing is short enough for it, so the next assignment gets started there and finished later.
+    assert.match((await entries(2))[0], /^Start: Ch/)
     await press('Workouts')
     // The timer runs the workout step by step.
     await cell(1).locator('.af-entry').click()
@@ -10006,12 +10008,84 @@ await step('Air Force workouts (Step 225): do one with the timer, move one, a da
     assert.ok((await heaviest()) <= load + 1, 'nothing crammed in')
     // Too late for a date: it says so and offers ways out, and changes nothing by itself.
     await p.locator('.af-head').getByRole('button', { name: 'Settings' }).click()
-    await dialog().getByLabel('I want to be ready by').fill('2027-04-15')
+    await dialog().getByLabel('I want to be ready by').fill('2027-04-01')
     await press('Save')
     const late = p.getByTestId('af-late')
-    await late.getByText(/It ends .* and you want to be ready by Thu, Apr 15/).waitFor()
+    await late.getByText(/It ends .* and you want to be ready by Thu, Apr 1/).waitFor()
     await late.locator('li', { hasText: 'Move your ready-by date' }).getByRole('button').click()
     await late.waitFor({ state: 'detached' })
+  } finally {
+    await own.close()
+  }
+})
+
+await step('Air Force checklists (Step 226): tick steps, stop partway, save a video, and the last tick finishes; old work and the old pace come along', async () => {
+  const pace = { 0: 90, 1: 90, 2: 90, 3: 90, 4: 150, 5: 150, 6: 150 }
+  const old = { ...ready, minutes: pace, items: { 'c06-05': { done: '2027-01-30' }, 'c06-06': { done: '2027-01-31' } } }
+  const { own, p, cell, entries, dialog, press, saved, toast, whole, fits } = await airforce(old, { data: { version: 46 } })
+  try {
+    const [first] = await entries(1)
+    assert.match(first, /^Ch 1: The test and its timings \+ 1 more$/)
+    // An overtime day has room for the start of it: marking that done leaves the rest for tomorrow.
+    await press('Change today')
+    await dialog().getByRole('button', { name: 'Overtime' }).click()
+    await p.keyboard.press('Escape')
+    assert.deepEqual(await entries(1), [`Start: ${first}`])
+    assert.equal((await entries(2))[0], first)
+    await p.getByTestId('af-today').locator('.af-tick').first().click()
+    await toast(/Good start. The rest is on Tue, Feb 2/)
+    assert.deepEqual(await entries(1), [`✓ Started: ${first}`])
+    await whole()
+    await p.getByTestId('af-today').locator('.af-tick').first().click()
+    await toast(/back in the plan/)
+    await press('Change today')
+    await dialog().getByRole('button', { name: 'Normal' }).click()
+    await p.keyboard.press('Escape')
+    assert.deepEqual(await entries(1), [first])
+    await cell(1).locator('.af-entry').first().click()
+    const list = p.getByTestId('af-checklist')
+    const steps = list.getByRole('checkbox')
+    assert.equal(await steps.count(), 5)
+    assert.match(await list.textContent(), /0 of 5 done.*ReadPages 7–17.*WatchAbout 10 minutes.*PracticeThe test and its timings.*PracticeScores, minimums and retests.*Flashcards/)
+    // Each topic has its own search, and a video of your own can be kept.
+    assert.equal(await list.getByRole('link', { name: 'Find videos: The test and its timings' }).getAttribute('href'), 'https://www.youtube.com/results?search_query=ASVAB%20The%20test%20and%20its%20timings')
+    await press('Save a video you like')
+    await list.getByLabel('Video address').fill('a video')
+    await press('Save video')
+    await list.getByRole('alert').getByText(/starting with https/).waitFor()
+    await list.getByLabel('Video address').fill('https://youtu.be/test')
+    await press('Save video')
+    assert.equal(await list.getByRole('link', { name: 'Your saved video' }).getAttribute('href'), 'https://youtu.be/test')
+    await steps.nth(0).click()
+    await steps.nth(1).click()
+    await list.getByText('2 of 5 done').waitFor()
+    await p.screenshot({ path: `${OUT}/226-airforce-checklist.png` })
+    await steps.nth(1).click()
+    await list.getByText('1 of 5 done').waitFor()
+    assert.deepEqual((await saved()).items, { 'c06-05_06': { done: '2027-01-31' }, 'c01-01_02': { steps: { read: '2027-02-01' }, video: 'https://youtu.be/test' } })
+    assert.deepEqual((await saved()).minutes, { 0: 120, 1: 120, 2: 120, 3: 120, 4: 240, 5: 240, 6: 240 })
+    // Move the rest to tomorrow: today keeps what was done.
+    await dialog().getByRole('button', { name: '1 day later' }).click()
+    await toast(/Moved to Tue, Feb 2/)
+    assert.equal((await entries(1))[0], `✓ Started: ${first}`)
+    assert.equal((await entries(2))[0], `↷ ${first}`)
+    await whole()
+    // Still ticked when it's opened again; the last tick finishes it.
+    await cell(2).locator('.af-entry').first().click()
+    for (const n of [1, 2, 3, 4]) await steps.nth(n).click()
+    await toast(/^Done: The test and its timings/)
+    await list.waitFor({ state: 'detached' })
+    assert.equal((await entries(1))[0], `✓ ${first}`)
+    assert.equal((await saved()).items['c01-01_02'].done, '2027-02-01')
+    // A question set asks for its score at the last tick, and stays open if you close that.
+    await p.locator('.af-tabs').getByRole('button', { name: 'Study', exact: true }).click()
+    await p.getByTestId('af-chapters').locator('details').nth(3).locator('summary').click()
+    await p.getByTestId('af-chapters').getByRole('button', { name: /^Questions: easy and medium \+ hard/ }).click()
+    for (const n of [0, 1, 2]) await steps.nth(n).click()
+    await dialog().getByLabel('Right answers, out of 40').waitFor()
+    await press('Cancel')
+    assert.equal((await saved()).items['c04-07_08'].done, undefined)
+    await fits()
   } finally {
     await own.close()
   }
@@ -10112,6 +10186,12 @@ await step('Air Force on a phone (Step 225): the month, a day, the week, finishi
     await press('Week')
     assert.equal(await list.count(), 7)
     await fits()
+    await p.getByTestId('af-today').locator('.af-row-main').first().click()
+    await p.getByTestId('af-checklist').getByRole('checkbox').first().click()
+    await press('Save a video you like')
+    await fits()
+    await p.screenshot({ path: `${OUT}/226-airforce-checklist-phone.png` })
+    await dialog().getByRole('button', { name: 'Close', exact: true }).first().click()
     await p.getByTestId('af-today').locator('.af-tick').first().click()
     await toast(/^Done/)
     assert.equal(Object.keys((await saved()).items).length, 1)

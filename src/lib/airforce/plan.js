@@ -3,10 +3,12 @@
 //
 // An assignment: { id, kind, title, short, subject, chapter, pages, minutes, … , after: [ids], wait }
 //   kind: lesson · questions · review · exam · check (going over an exam) · weak · cat (computer-style set) · prep
+//   steps = its checklist, members = the lessons it's made of (blocks.js, Step 226)
 //   after = what has to be done first; wait = { id, days }: at least that many days after it was done
 
 import { SUBJECTS, subjectName } from '../study'
 import { CHAPTERS } from './curriculum'
+import { intoBlocks, withSteps } from './blocks'
 
 /** A set scored under this is worth another go. */
 export const PASS = 80
@@ -35,6 +37,7 @@ function lessons(n) {
     ...s,
     // "Questions: easy" says too little away from its chapter.
     title: /^(Questions|Practice set|Fix|Repair)/.test(s.title) ? `${s.title} (Chapter ${n})` : s.title,
+    name: s.title,
     kind: s.questions ? 'questions' : 'lesson',
     chapter: n,
     subject: c.subject,
@@ -49,9 +52,9 @@ function reviews(n) {
   const last = c.sessions.at(-1).id
   const afqt = SUBJECTS.find((s) => s.id === c.subject)?.afqt
   const text = [
-    'Write down everything you remember about each point below, then check it against the book. Redo one question from each type you missed.',
-    'Do ten mixed questions from the chapter without notes: the ones you missed first. Reread only the pages behind a miss.',
-    'Ten questions from the chapter at test speed. If you miss more than two, reread those pages this week.',
+    ['Write down everything you remember about each point below.', 'Check it against the book.', 'Redo one question from each type you missed.'],
+    ['Do ten mixed questions from the chapter without notes, the ones you missed first.', 'Reread only the pages behind a miss, then enter your score.'],
+    ['Do ten questions from the chapter at test speed.', 'Mark them and enter your score. If you missed more than two, reread those pages this week.'],
   ]
   return [3, 14, 35].slice(0, afqt ? 3 : 2).map((days, i) => ({
     id: `r${String(n).padStart(2, '0')}-${i + 1}`,
@@ -63,19 +66,22 @@ function reviews(n) {
 
 function exam(id) {
   const e = EXAMS.find((x) => x.id === id)
-  const day = { id, kind: 'exam', title: e.title, short: e.title, subject: null, pages: e.pages, minutes: examMinutes(e), level: 3, parts: e.parts, do: `${e.what}. Take it in one sitting with the timer, no calculator, no notes, scratch paper only. Then mark it and enter how many you got right in each part.`, after: [] }
-  const go = (n, title, subjects) => ({
-    id: `${id}-check${n}`, kind: 'check', title: `${e.title}: ${title}`, short: `${e.title.replace('Practice ', '')}: go over`, subject: null, pages: e.pages, minutes: 60, level: 2,
-    do: `Go through every miss in ${subjects}. Write next to each one why you missed it (didn’t know it, misread it, ran out of time), redo it from scratch, and make a flashcard for each fact you didn’t know.`, after: [n > 1 ? `${id}-check${n - 1}` : id],
-  })
-  const checks = e.parts.length > 4 ? [go(1, 'words and math', 'the word, reading and math parts'), go(2, 'science and technical', 'the science, electronics, auto and shop, mechanical and assembling parts')] : [go(1, 'your misses', 'all four parts')]
-  const last = checks.at(-1).id
-  return [day, ...checks, { id: `${id}-weak`, kind: 'weak', title: `Weakest subjects after ${e.title}`, short: 'Weak spots', subject: null, minutes: 45, level: 2, do: 'Spend 15 minutes on each of your three weakest subjects, listed below: reread the pages behind your misses, then do five questions on each.', after: [last] }]
+  const about = { subject: null, pages: e.pages }
+  const over = (parts) => `Go through every miss in ${parts}. Write why you missed it (didn’t know it, misread it, ran out of time) and redo it from scratch.`
+  const long = e.parts.length > 4
+  return [
+    { ...about, id, kind: 'exam', title: e.title, short: e.title, what: e.what, minutes: examMinutes(e), level: 3, parts: e.parts, do: ['Set aside one sitting: no calculator, no notes, scratch paper only.', 'Take every part with the timer.', 'Mark it and enter how many you got right in each part.'], after: [] },
+    {
+      ...about, id: `${id}-check`, kind: 'check', title: `Go over ${e.title}`, short: `${e.title.replace('Practice ', '')}: go over`, minutes: long ? 120 : 60, level: 2,
+      do: [...(long ? [over('the word, reading and math parts'), over('the science, electronics, auto and shop, mechanical and assembling parts')] : [over('all four parts')]), 'Make a flashcard for each fact you didn’t know.'], after: [id],
+    },
+    { id: `${id}-weak`, kind: 'weak', title: `Weakest subjects after ${e.title}`, short: 'Weak spots', subject: null, minutes: 45, level: 2, do: ['Pick your three weakest subjects, listed below.', 'For each one, spend about 10 minutes rereading the pages behind your misses.', 'Then do five questions on each.'], after: [`${id}-check`] },
+  ]
 }
 
 const mixed = (n, after) => ({
   id: `mix${n}`, kind: 'review', title: `Mixed review ${n}`, short: `Mixed review ${n}`, subject: null, minutes: 30, level: 2, questions: 15,
-  do: 'Pick 15 questions from chapters you’ve finished, no more than three from any one set, and start with ones you missed before. Do them at about 45 seconds each (2 to 3 minutes for math word problems), then mark them.', after: [after],
+  do: ['Pick 15 questions from chapters you’ve finished: ones you missed before first, and no more than three from any one set.', 'Do them at about 45 seconds each (2 to 3 minutes for math word problems).', 'Mark them and enter your score.'], after: [after],
 })
 
 const CAT = [
@@ -83,7 +89,7 @@ const CAT = [
   { id: 'cat-mk', subject: 'mk', title: 'Computer-style set: Mathematics Knowledge', minutes: 31, questions: 15 },
   { id: 'cat-words', subject: 'wk', title: 'Computer-style set: Word Knowledge', minutes: 9, questions: 15 },
   { id: 'cat-pc', subject: 'pc', title: 'Computer-style set: Paragraph Comprehension', minutes: 27, questions: 10 },
-].map((x) => ({ ...x, kind: 'cat', short: `Computer-style: ${SHORT[x.subject]}`, level: 3, after: [], do: 'Practice the way the real computer test works: answer each question once, in order, and never go back. Use the book’s online question bank (page 32), or questions you haven’t done yet.' }))
+].map((x) => ({ ...x, kind: 'cat', short: `Computer-style: ${SHORT[x.subject]}`, level: 3, after: [], do: ['Open the book’s online question bank (page 32), or pick questions you haven’t done yet.', 'Work the way the real computer test does: answer each question once, in order, and never go back.', 'Mark them and enter your score.'] }))
 
 const prep = (id, title, pages, minutes, what, after) => ({ id, kind: 'prep', title, short: title, subject: null, pages, minutes, level: 1, do: what, after: [after] })
 
@@ -131,9 +137,9 @@ function build() {
     final: [
       ...CAT,
       ...exam('exam3'),
-      prep('tips-1', 'Last tips from the book', [591, 597], 30, 'Read Chapters 28 and 29. Pick the three tips that would have helped you most on your last practice exam and write them on your rule card.', 'exam3-weak'),
-      prep('tips-2', 'Raising your math score', [599, 602], 20, 'Read Chapter 30, then write the geometry and rate formulas from memory.', 'tips-1'),
-      prep('ready', 'Test-day check', [37, 38], 20, 'Reread the test-day pages. Lay out your ID and glasses if you wear them, check the time and place, go through your flashcards once, and stop early.', 'tips-2'),
+      prep('tips-1', 'Last tips from the book', [591, 597], 30, ['Read Chapters 28 and 29.', 'Pick the three tips that would have helped you most on your last practice exam and write them on your rule card.'], 'exam3-weak'),
+      prep('tips-2', 'Raising your math score', [599, 602], 20, ['Read Chapter 30.', 'Write the geometry and rate formulas from memory.'], 'tips-1'),
+      prep('ready', 'Test-day check', [37, 38], 20, ['Reread the test-day pages.', 'Lay out your ID, and glasses if you wear them. Check the time and place.', 'Go through your flashcards once, and stop early.'], 'tips-2'),
     ],
   }
   const list = withMixed(PHASES.flatMap((p) => phases[p.id].map((x) => ({ ...x, phase: p.id }))))
@@ -150,8 +156,51 @@ function build() {
   return list.map((x) => (waits[x.id] ? { ...x, after: waits[x.id] } : x))
 }
 
-export const PLAN = build()
+export const PLAN = intoBlocks(build())
 const BY_ID = new Map(PLAN.map((x) => [x.id, x]))
+/** Which assignment a single lesson belongs to. */
+const HOME = new Map(PLAN.flatMap((x) => (x.members ?? []).map((m) => [m.id, x])))
+for (const e of EXAMS) for (const n of [1, 2]) HOME.set(`${e.id}-check${n}`, { ...BY_ID.get(`${e.id}-check`), members: (e.parts.length > 4 ? [1, 2] : [1]).map((i) => ({ id: `${e.id}-check${i}`, minutes: 60 })) })
+export const homeOf = (id) => HOME.get(id)?.id ?? id
+
+/**
+ * What was done when each lesson was its own assignment (Step 225), carried over to the assignments they're
+ * part of now: done when all of it was, otherwise ticked on its checklist. Scores are always kept.
+ */
+export function carryOver(af) {
+  const old = Object.keys(af.items).filter((id) => HOME.has(id.split('.')[0]) && homeOf(id.split('.')[0]) !== id.split('.')[0])
+  if (!old.length) return af
+  const items = Object.fromEntries(Object.entries(af.items).filter(([id]) => !old.includes(id)))
+  const scores = [...af.scores]
+  const keep = (id, x, r) => {
+    if (percentOf(r) != null && x.subject && !scores.some((s) => s.id === `was-${id}`)) scores.push({ id: `was-${id}`, what: x.subject, value: percentOf(r), date: r.done })
+  }
+  const total = (list, key) => list.reduce((n, r) => n + r[key], 0)
+  for (const x of new Set(old.map((id) => HOME.get(id.split('.')[0])))) {
+    const now = items[x.id] ?? {}
+    const was = x.members.map((m, i) => ({ m, key: `do${i + 1}`, r: af.items[m.id] ?? {} }))
+    const done = was.filter(({ r }) => r.done).map(({ m, r }) => ({ ...r, minutes: r.minutes ?? m.minutes, timed: r.minutes != null }))
+    const all = was.every(({ r }) => r.done || r.skip)
+    if (now.done) for (const { m, r } of was) keep(m.id, x, r)
+    else if (all && done.length) {
+      const scored = done.filter((r) => percentOf(r) != null)
+      items[x.id] = {
+        ...now, done: done.map((r) => r.done).sort().at(-1),
+        ...(scored.length ? { right: total(scored, 'right'), total: total(scored, 'total') } : {}),
+        ...(done.some((r) => r.timed) ? { minutes: total(done, 'minutes') } : {}),
+      }
+    } else if (all) items[x.id] = { ...now, skip: true }
+    else {
+      for (const { m, r } of was) keep(m.id, x, r)
+      const on = was.map(({ r }) => r.on).filter(Boolean).sort().at(-1)
+      const next = { ...(on ? { on, moves: 1 } : {}), ...now, ...(done.length ? { steps: { ...Object.fromEntries(was.filter(({ r }) => r.done).map(({ key, r }) => [key, r.done])), ...now.steps } } : {}) }
+      if (Object.keys(next).length) items[x.id] = next
+    }
+    // Sets gone over again.
+    for (const id of old.filter((o) => o.includes('.again') && HOME.get(o.split('.')[0]) === x)) keep(id, x, af.items[id])
+  }
+  return { ...af, items, scores }
+}
 
 export const percentOf = (r) => (r?.total && r.right != null ? Math.round((r.right / r.total) * 100) : null)
 
@@ -160,10 +209,10 @@ export const percentOf = (r) => (r?.total && r.right != null ? Math.round((r.rig
  * It comes up to twice per set, so a hard topic can't take over the plan.
  */
 export function studyItems(af) {
-  const again = (x, n) => ({
+  const again = (x, n) => withSteps({
     id: `${x.id}.again${n}`, kind: 'weak', again: x.id, chapter: x.chapter, subject: x.subject, pages: x.pages, phase: x.phase,
     title: `Go back over: ${x.title.replace(/^Questions: /, 'questions, ')}`, short: `${x.chapter ? `Ch ${x.chapter}` : SHORT[x.subject] ?? 'Mixed'}: go back over`, minutes: 30, level: x.level, questions: Math.min(10, x.questions),
-    do: `You scored under ${PASS}%. Reread the pages behind each miss, redo the missed questions from a blank page, then answer ${Math.min(10, x.questions)} from this set again and enter your new score.`,
+    do: ['Reread the pages behind each miss.', 'Redo the missed questions from a blank page.', `Answer ${Math.min(10, x.questions)} from this set again and enter your new score. (Last time was under ${PASS}%.)`],
     after: [n > 1 ? `${x.id}.again${n - 1}` : x.id], wait: { id: n > 1 ? `${x.id}.again${n - 1}` : x.id, days: 2 },
   })
   const low = (id) => af.items[id]?.done && percentOf(af.items[id]) != null && percentOf(af.items[id]) < PASS
@@ -178,6 +227,26 @@ export function studyItems(af) {
   })
 }
 export const planItem = (id) => BY_ID.get(id) ?? null
+
+// ---------- Checklists ----------
+
+const five = (n) => Math.round(n / 5) * 5
+/** Minutes that the steps ticked on a day (or on any day) stand for. */
+export function tickedMinutes(af, x, date = null) {
+  const at = af.items[x.id]?.steps
+  if (!at || !x.steps) return 0
+  const all = x.steps.reduce((n, s) => n + s.weight, 0)
+  return five((x.minutes * x.steps.reduce((n, s) => n + (at[s.key] && (!date || at[s.key] === date) ? s.weight : 0), 0)) / all)
+}
+/** What's left of an assignment, in minutes. */
+export const leftOf = (af, x) => Math.max(Math.min(5, x.minutes), x.minutes - tickedMinutes(af, x))
+
+/** A YouTube search for each topic of an assignment. */
+export function videosFor(x) {
+  if (!x.steps?.some((s) => s.key === 'watch')) return []
+  const search = (name) => ({ name, url: `https://www.youtube.com/results?search_query=${encodeURIComponent(`ASVAB ${x.subject ? `${subjectName(x.subject)} ` : ''}${name}`)}` })
+  return x.fix ? [] : x.members.map((m) => search(m.name))
+}
 
 // ---------- How each subject is going ----------
 
@@ -223,7 +292,7 @@ export const weakest = (af, items) =>
 
 /** Time spent: what you entered, or the assignment's own estimate; plus time logged by hand. */
 export function studyMinutes(af, items = studyItems(af)) {
-  return items.reduce((n, x) => n + (af.items[x.id]?.done ? (af.items[x.id].minutes ?? x.minutes) : 0), 0) + af.log.reduce((n, l) => n + l.minutes, 0)
+  return items.reduce((n, x) => n + (af.items[x.id]?.done ? (af.items[x.id].minutes ?? x.minutes) : x.minutes - leftOf(af, x)), 0) + af.log.reduce((n, l) => n + l.minutes, 0)
 }
 
 /** Where to watch or read more. */

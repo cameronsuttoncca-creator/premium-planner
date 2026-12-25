@@ -3,7 +3,7 @@
 
 import { useState } from 'react'
 import { Modal } from '../Modal'
-import { DAY_KINDS } from '../../lib/airforce'
+import { DAY_KINDS, kindMinutes } from '../../lib/airforce'
 import { addDays, fromDateKey } from '../../lib/dates'
 import { dayText, longDayText, typed } from '../../lib/airforce/looks'
 import { dayInfo, workoutAdvice } from '../../lib/airforce/schedule'
@@ -22,8 +22,10 @@ export function DayDialog({ date, af, plan, today, onDay, onMoveAll, onOpen, onT
   const kind = own.kind ?? (own.minutes != null ? 'own' : null)
   const pick = (id) => {
     const k = DAY_KINDS.find((x) => x.id === id)
-    onDay(date, k ? { kind: k.id, minutes: null, ...(k.id === 'out' ? { workout: null } : {}) } : { kind: null, minutes: null, workout: null }, k ? `${dayText(date)}: ${k.name.toLowerCase()}, up to ${minutesText(k.minutes)} of study.` : `${dayText(date)} is back to normal.`)
-    setMinutes(String(k ? k.minutes : af.minutes[fromDateKey(date).getDay()]))
+    const weekday = fromDateKey(date).getDay()
+    const most = k ? kindMinutes(af, id, weekday) : af.minutes[weekday]
+    onDay(date, k ? { kind: k.id, minutes: null, ...(k.id === 'out' ? { workout: null } : {}) } : { kind: null, minutes: null, workout: null }, k ? `${dayText(date)}: ${k.name.toLowerCase()}, up to ${minutesText(most)} of study.` : `${dayText(date)} is back to normal.`)
+    setMinutes(String(most))
   }
   const n = typed(minutes, 0, 600)
   return (
