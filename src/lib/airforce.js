@@ -8,7 +8,7 @@
 //   group, base: { pushups, situps }    fitness-test age group ("m0"), and what you could do at the start
 //   days: { date: { kind, minutes, workout } }   a day that's different: off, early, overtime, out
 //   breaks: [{ id, name, start, end, minutes, workout }]   vacations
-//   items: { id: { done, right, total, minutes, parts, skip, on, moves } }   study assignments
+//   items: { id: { done, right, total, minutes, parts, skip, on, moves, steps: { key: date }, video } }   study assignments
 //   workouts: { date: … }, checks: { date: … }, week   workouts done, fitness checks, a week you picked
 //   cards: { id: { box, due } }, myCards: [{ id, front, back }]   flashcards
 //   afqt, scores, log, files, folderId  scores and time added by hand, chapter notes
@@ -18,12 +18,17 @@ import { isValidDateKey } from './dates'
 import { SUBJECTS, normalizeStudy } from './study'
 
 export const DAY_KINDS = [
-  { id: 'off', name: 'Day off', minutes: 150, ask: true },
-  { id: 'early', name: 'Off early', minutes: 120, ask: true },
+  { id: 'off', name: 'Day off', ask: true },
+  { id: 'early', name: 'Off early', ask: true },
   { id: 'overtime', name: 'Overtime', minutes: 30 },
   { id: 'out', name: 'Not available', minutes: 0 },
 ]
 export const dayKind = (id) => DAY_KINDS.find((k) => k.id === id)
+/** The study time a kind of day has room for: a day off is as long as your longest day, off early is halfway there. */
+export function kindMinutes(af, id, weekday) {
+  const longest = Math.max(...Object.values(af.minutes))
+  return dayKind(id).minutes ?? (id === 'off' ? longest : Math.round((longest + af.minutes[weekday]) / 30) * 15)
+}
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const date = (v) => (isValidDateKey(v) ? v : null)
@@ -35,7 +40,10 @@ const driveId = (v) => (typeof v === 'string' && /^[\w-]+$/.test(v) ? v : null)
 const some = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined && v !== '' && v !== false))
 const byDate = (raw, clean) => Object.fromEntries(Object.entries(isObj(raw) ? raw : {}).filter(([k, v]) => isValidDateKey(k) && isObj(v)).map(([k, v]) => [k, clean(v)]))
 
-const MINUTES = { 0: 90, 1: 90, 2: 90, 3: 90, 4: 150, 5: 150, 6: 150 }
+const MINUTES = { 0: 120, 1: 120, 2: 120, 3: 120, 4: 240, 5: 240, 6: 240 }
+/** The limits a new plan had before version 47. Anyone still on them gets the new ones; your own stay. */
+const OLD_MINUTES = { 0: 90, 1: 90, 2: 90, 3: 90, 4: 150, 5: 150, 6: 150 }
+export const fasterPace = (af) => (af && Object.entries(OLD_MINUTES).every(([d, m]) => af.minutes[d] === m) ? { ...af, minutes: { ...MINUTES } } : af)
 const SUBJECT_IDS = new Set(SUBJECTS.map((s) => s.id))
 
 export const newAirforce = () => ({
@@ -48,6 +56,9 @@ export const newAirforce = () => ({
   sheet: null,
 })
 
+/** A video's web address, or null. */
+export const videoLink = (v) => (typeof v === 'string' && v.length <= 500 && /^https:\/\/[^\s/]+\.[^\s]+$/.test(v.trim()) ? v.trim() : null)
+
 function cleanItem(raw) {
   const total = whole(raw.total, 1, 500)
   const parts = {}
@@ -56,6 +67,7 @@ function cleanItem(raw) {
     const right = of ? whole(p.right, 0, of) : null
     if (SUBJECT_IDS.has(id) && right != null) parts[id] = { right, total: of }
   }
+  const steps = Object.fromEntries(Object.entries(isObj(raw.steps) ? raw.steps : {}).filter(([k, v]) => /^[a-z]{1,10}\d{0,2}$/.test(k) && isValidDateKey(v)))
   return some({
     done: date(raw.done),
     skip: raw.skip === true,
@@ -65,6 +77,8 @@ function cleanItem(raw) {
     parts: Object.keys(parts).length ? parts : null,
     on: date(raw.on),
     moves: whole(raw.moves, 1, 999),
+    steps: Object.keys(steps).length ? steps : null,
+    video: videoLink(raw.video),
   })
 }
 

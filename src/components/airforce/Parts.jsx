@@ -22,7 +22,7 @@ export function Tick({ e, onTick, small = false }) {
 /** One assignment as a row: tick, name, details, and a quick way to move it. */
 export function EntryRow({ e, onOpen, onTick, onLater }) {
   const status = statusOf(e)
-  const about = [e.type === 'workout' ? 'Workout' : kindName(e), minutesText(minutesOf(e)), e.type === 'study' && [e.item.chapter && `Ch ${e.item.chapter}`, pagesText(e.item.pages)].filter(Boolean).join(', ')].filter(Boolean).join(' · ')
+  const about = [e.type === 'workout' ? 'Workout' : kindName(e), minutesText(minutesOf(e)), !e.done && !e.part && e.item?.steps && e.minutes < e.item.minutes ? 'the rest of it' : '', e.type === 'study' && [e.item.chapter && `Ch ${e.item.chapter}`, pagesText(e.item.pages)].filter(Boolean).join(', ')].filter(Boolean).join(' · ')
   return (
     <li className={`af-row is-${e.type} ${e.done ? 'is-done' : ''}`} style={{ '--af': lookOf(e).color }} data-testid="af-row">
       <Tick e={e} onTick={onTick} />

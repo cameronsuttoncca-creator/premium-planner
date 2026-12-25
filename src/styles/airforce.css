@@ -829,3 +829,41 @@
     gap: 2px;
   }
 }
+
+/* An assignment's checklist (Step 226) */
+.af-checklist {
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.af-checklist li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.af-checklist li > div {
+  display: grid;
+  gap: 2px;
+}
+.af-checklist small {
+  color: var(--text-muted);
+  font-size: max(13px, var(--min-text));
+}
+.af-checklist li.is-done > div > span {
+  color: var(--text-muted);
+}
+.af-videos {
+  display: grid;
+  justify-items: start;
+}
+.af-videos a {
+  padding: 8px 0;
+  color: var(--text);
+  text-decoration-color: var(--gold);
+  text-underline-offset: 3px;
+}
+.af-videos .af-pick {
+  width: 100%;
+}
