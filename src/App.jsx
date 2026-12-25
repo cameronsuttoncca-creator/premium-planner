@@ -54,7 +54,7 @@ import { SyncCard, SyncChoiceDialog, SyncPhoneButton, SyncStatus } from './compo
 import { InstallCard, UpdateNotice } from './components/Install'
 import { PageChips, TabBar, TopBar } from './components/TabBar'
 import { useAppInstall } from './hooks/useAppInstall'
-import { warmUpCalendar } from './hooks/useGoogleCalendar'
+import { NO_GOOGLE, warmUpCalendar } from './hooks/useGoogleCalendar'
 
 // Step 123 (audit T1): bigger pages load the first time you open them, so the app starts faster.
 // Once a page's file has arrived it draws straight away (no "Loading…"); each page on screen keeps
@@ -146,10 +146,13 @@ export default function App() {
   const [categoryFilter, setCategoryFilter] = useState('all') // shared by all task pages; resets when the app reopens
 
   // Read this month's Google Calendar events in the background (memory only), so the Calendar opens at once.
+  // Not once your events are kept in the planner (Step 232).
   const thisMonth = today.slice(0, 7)
+  const googleOff = data.calendar?.googleOff === true
   useEffect(() => {
-    warmUpCalendar(google, thisMonth)
-  }, [google, thisMonth])
+    google.skipCalendar(googleOff)
+    warmUpCalendar(googleOff ? NO_GOOGLE : google, thisMonth)
+  }, [google, thisMonth, googleOff])
 
   // The chosen colour look (Settings → Look) is set on the page so the stylesheet can follow it.
   const deviceIsDark = useNarrowScreen('(prefers-color-scheme: dark)')
@@ -235,7 +238,7 @@ export default function App() {
   const [newOpen, setNewOpen] = useState(false)
   const [addReq, setAddReq] = useState(null)
   const closeNew = useCallback(() => setNewOpen(false), [])
-  const ADD_VIEWS = { date: 'dates', habit: 'habits', routine: 'habits', bill: 'bills', trip: 'travel', health: 'health', book: 'books', recipe: 'recipes' }
+  const ADD_VIEWS = { date: 'dates', event: 'planner', habit: 'habits', routine: 'habits', bill: 'bills', trip: 'travel', health: 'health', book: 'books', recipe: 'recipes' }
   // Phone: the magnifying glass turns the top bar into a search box and shows the results page;
   // Cancel (or picking another page) closes it and clears the search.
   const [phoneSearch, setPhoneSearch] = useState(null) // null, or { from: the page to go back to }
@@ -669,7 +672,10 @@ export default function App() {
           {(shownView === 'planner' || shownView === 'fincal') && (
             // One calendar (Step 219): the Planner opens it on Everything, Bills & income on Money.
             <CalendarView
-              key={shownView === 'fincal' ? 'money' : (plannerDate ?? 'this-week')}
+              key={shownView === 'fincal' ? 'money' : addReq?.view === 'planner' ? addKey('planner') : (plannerDate ?? 'this-week')}
+              startAdding={addReq?.view === 'planner'}
+              calendar={data.calendar ?? null}
+              calendarActions={{ change: planner.updateCalendar, remove: planner.deleteEvent, copy: planner.copyGoogleCalendar, say: (text) => setToast({ text }) }}
               start={shownView === 'fincal' ? 'money' : 'all'}
               initialDate={shownView === 'fincal' ? null : plannerDate}
               money={{ budget: data.budget, bills: data.bills, paychecks: data.paychecks }}

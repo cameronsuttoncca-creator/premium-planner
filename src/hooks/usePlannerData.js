@@ -11,6 +11,7 @@ import { normalizeRepeat, withAnchor } from '../lib/repeat'
 import { createTask, normalizeSubtasks, setTaskStatus, toggleTaskCompletion, withCompletedOn } from '../lib/tasks'
 import { createProject, PROJECT_COLORS, toggleProject } from '../lib/projects'
 import { newAirforce } from '../lib/airforce'
+import { copyFromGoogle, emptyCalendar } from '../lib/calendarEvents'
 import { moveTaskTo } from '../lib/planner'
 import { rescheduleTask as rescheduleTaskIn } from '../lib/timegrid'
 import {
@@ -580,6 +581,14 @@ export function usePlannerData() {
     setData((d) => ({ ...d, airforce: change(d.airforce ?? newAirforce()) }))
   }, [])
 
+  // Your own calendar events and categories (Step 232).
+  const updateCalendar = useCallback((change) => setData((d) => ({ ...d, calendar: change(d.calendar ?? emptyCalendar()) })), [])
+  const deleteEvent = useCallback((id) => trashFrom('event', id), [trashFrom])
+  const copyGoogleCalendar = useCallback(
+    (calendars, entries) => withImportCopy('Google Calendar', (d) => ({ ...d, calendar: copyFromGoogle(d.calendar ?? emptyCalendar(), calendars, entries) })),
+    [withImportCopy],
+  )
+
   /** Mark a project complete, or reopen it. */
   const toggleProjectComplete = useCallback((id) => {
     const now = new Date()
@@ -857,6 +866,9 @@ export function usePlannerData() {
     addDate,
     editDate,
     deleteDate,
+    updateCalendar,
+    deleteEvent,
+    copyGoogleCalendar,
     markDateDone,
     undoDateDone,
     importDates,

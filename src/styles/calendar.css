@@ -406,3 +406,112 @@
     display: none;
   }
 }
+
+/* Your own events (Step 232): categories in the panel, the event form, copying from Google */
+.ce-cat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ce-cat .fc-check {
+  flex: 1;
+  min-width: 0;
+}
+.ce-cat small {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ce-own > .button {
+  margin-top: 12px;
+}
+.ce-google {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.ce-title {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+.ce-copy-offer {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.ce-copy-offer .fc-fine {
+  margin: 0;
+}
+.ce-cat-fields {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 10px;
+}
+.ce-cat-fields input[type='color'] {
+  width: 100%;
+  height: 100%;
+  min-height: 44px;
+  padding: 4px;
+  cursor: pointer;
+}
+.ce-delete {
+  display: grid;
+  gap: 10px;
+}
+.ce-group {
+  min-width: 0;
+  margin: 14px 0 0;
+  padding: 0;
+  border: 0;
+}
+.ce-group legend {
+  width: 100%;
+  padding: 0;
+  font-weight: 600;
+}
+.ce-event {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding: 8px 0 8px 26px;
+  border-top: 1px solid var(--border);
+  cursor: pointer;
+}
+.ce-event input {
+  accent-color: var(--accent);
+  width: 17px;
+  height: 17px;
+  margin: 2px 0 0;
+}
+.ce-event b {
+  display: block;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.ce-event small {
+  display: block;
+  color: var(--text-muted);
+  font-size: max(12.5px, var(--min-text));
+}
+.ce-event .ce-have {
+  color: var(--gold-text, var(--text-muted));
+  font-weight: 600;
+}
+.ce-twins {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  font-size: max(13px, var(--min-text));
+}
+.day-panel-event {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  justify-self: start;
+  margin: 6px 0;
+  font-size: max(13px, var(--min-text));
+}

@@ -17,13 +17,15 @@ import { splitProjects } from '../lib/projects'
 import { fitDay, shareRows } from '../lib/fitDay'
 import { CALENDAR_KINDS, googleItems, isMoneyTask, moneyByDay, PLAN_KINDS, tripDates } from '../lib/planExtras'
 import { eventsByDay } from '../lib/googleCalendar'
+import { copiedAlready, emptyCalendar, eventItems } from '../lib/calendarEvents'
+import { EventForm } from './CalendarEvents'
 import { TaskSection } from './TaskItem'
 import { ArrowIcon, CheckIcon, NoteIcon, PlusIcon, RepeatIcon } from './Icons'
 import { NoteMarker } from './Notes'
 import { HoursGrid } from './HoursGrid'
 import { ExtraChip, ExtraRow, ShowKinds } from './PlanExtras'
 import { GoogleCalendars } from './GoogleCalendars'
-import { useGoogleCalendar } from '../hooks/useGoogleCalendar'
+import { NO_GOOGLE, useGoogleCalendar } from '../hooks/useGoogleCalendar'
 import { useHiddenCalendars } from '../hooks/useHiddenCalendars'
 import { useFitRows } from '../hooks/useFitRows'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
@@ -228,7 +230,7 @@ export function DateMarker({ item, onOpen, chip = false }) {
 }
 
 /** Month view: the chosen day, in a wide panel under the calendar (Step 76). */
-function DayPanel({ dayKey, day, today, narrow, dateItems, markers, noteItems, noteMarkers, onAdd, itemProps, extras = [], onOpenItem, hidden = NONE_HIDDEN }) {
+function DayPanel({ dayKey, day, today, narrow, dateItems, markers, noteItems, noteMarkers, onAdd, onAddEvent, itemProps, extras = [], onOpenItem, hidden = NONE_HIDDEN }) {
   const noTasks = hidden.has('task')
   const planned = dayPlanned(day)
   const done = day.tasks.filter((t) => t.completed).length
@@ -254,6 +256,9 @@ function DayPanel({ dayKey, day, today, narrow, dateItems, markers, noteItems, n
             <PlusIcon size={14} /> Add task on this day
           </button>
         )}
+        <button type="button" className="text-button day-panel-event" onClick={() => onAddEvent(dayKey)}>
+          <PlusIcon size={13} /> Add event
+        </button>
       </header>
       <div className="day-panel-parts">
         {!hidden.has('date') && (
@@ -395,7 +400,7 @@ function PhoneWeek({ week, days, today, selected, onSelect, dateMap, noteMap, on
 }
 
 /** The Calendar's Everything side. The view, the day it is on and the project filter are held by CalendarView. */
-export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, travel = null, onOpenItem, onOpenDates, notes = [], onOpenNote, projects, now, google, mode, onMode: setMode, anchor, onAnchor: setAnchor, filter, onFilter: setFilter, switcher, noMoney = false, onAdd, onMove, onReschedule, toolbar, ...itemProps }) {
+export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, travel = null, onOpenItem: openPage, calendar = null, calendarActions, startAdding = false, onOpenDates, notes = [], onOpenNote, projects, now, google, mode, onMode: setMode, anchor, onAnchor: setAnchor, filter, onFilter: setFilter, switcher, noMoney = false, onAdd, onMove, onReschedule, toolbar, ...itemProps }) {
   const today = todayKey(now)
   const [selected, setSelected] = useState(null)
   const [dragId, setDragId] = useState(null)
@@ -425,11 +430,32 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
   const tripMap = hidden.has('trip') ? {} : datesByDay(tripDates(travel), from, to)
   const moneyMap = moneyByDay({ bills: hidden.has('bill') ? [] : bills, paychecks: hidden.has('payday') ? null : paychecks }, from, to, today)
   // Step 219: your Google events too (read-only, never saved).
-  const cal = useGoogleCalendar(google, month)
+  const cal = useGoogleCalendar(calendar?.googleOff ? NO_GOOGLE : google, month)
   const [hiddenCals, toggleCal] = useHiddenCalendars()
-  const eventMap = hidden.has('event') ? {} : googleItems(eventsByDay(cal.events.filter((e) => !hiddenCals.has(e.calendarId)), from, to), cal.calendars ?? [])
-  const googleButton = <GoogleCalendars cal={cal} hidden={hiddenCals} onToggle={toggleCal} />
-  const extrasOn = (key) => [...(tripMap[key] ?? []), ...(eventMap[key] ?? []), ...(moneyMap[key] ?? [])].filter((x) => !(noMoney && isMoney(x)))
+  const isCopied = copiedAlready(calendar)
+  const eventMap = hidden.has('event') ? {} : googleItems(eventsByDay(cal.events.filter((e) => !hiddenCals.has(e.calendarId) && !isCopied(e.id)), from, to), cal.calendars ?? [])
+  // Step 232: your own events, kept in the planner.
+  const ownMap = hidden.has('event') ? {} : eventItems(calendar, from, to, hiddenCals)
+  const [eventForm, setEventForm] = useState(startAdding ? { day: today } : null) // null | { day } (new) | { event, start }
+  const onOpenItem = (kind, item) => {
+    if (kind !== 'event') return openPage(kind)
+    const event = calendar.events.find((e) => e.id === item.own)
+    if (event) setEventForm({ event, start: item.start })
+  }
+  const googleButton = (
+    <GoogleCalendars
+      cal={cal}
+      hidden={hiddenCals}
+      onToggle={toggleCal}
+      google={google}
+      calendar={calendar}
+      actions={calendarActions}
+      have={{ bills, paychecks, dates }}
+      today={today}
+      onAdd={() => setEventForm({ day: addDefault })}
+    />
+  )
+  const extrasOn = (key) => [...(tripMap[key] ?? []), ...(ownMap[key] ?? []), ...(eventMap[key] ?? []), ...(moneyMap[key] ?? [])].filter((x) => !(noMoney && isMoney(x)))
   const chips = (items) => items.map((item) => <ExtraChip key={item.id} item={item} onOpen={onOpenItem} />)
   const noteMap = notesByDay(notes)
   const noteMarkers = (key) => (noteMap[key] ?? []).map((n) => <NoteMarker key={n.id} note={n} onOpen={onOpenNote} />)
@@ -590,7 +616,7 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
       {!narrow && (
         <div className="plx-calbar">
           {switcher}
-          <ShowKinds hidden={hidden} onToggle={toggleKind} kinds={(cal.calendars ? CALENDAR_KINDS : PLAN_KINDS).filter((k) => !(noMoney && MONEY_KINDS.includes(k.id)))} />
+          <ShowKinds hidden={hidden} onToggle={toggleKind} kinds={(cal.calendars || calendar?.events.length ? CALENDAR_KINDS : PLAN_KINDS).filter((k) => !(noMoney && MONEY_KINDS.includes(k.id)))} />
           {googleButton}
           <span className="planner-hint">{SUBTITLES[mode]}</span>
         </div>
@@ -808,6 +834,7 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
             noteItems={noteMap[selectedDay]}
             noteMarkers={noteMarkers(selectedDay)}
             onAdd={onAdd}
+            onAddEvent={(day) => setEventForm({ day })}
             itemProps={itemProps}
             extras={extrasOn(selectedDay)}
             onOpenItem={onOpenItem}
@@ -816,6 +843,7 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
         </div>
       )}
       {narrow && googleButton}
+      {eventForm && <EventForm key={eventForm.event?.id ?? 'new'} {...eventForm} calendar={calendar ?? emptyCalendar()} actions={calendarActions} onClose={() => setEventForm(null)} />}
     </div>
   )
 }

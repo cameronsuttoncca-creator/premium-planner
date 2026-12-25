@@ -7,6 +7,7 @@ import { monthCalendar } from './budgetDesk'
 import { addMonths } from './budget'
 import { BILLS_CATEGORY_ID } from './categories'
 import { datesByDay } from './importantDates'
+import { isMoneyCalendar, isMoneyEvent } from './moneyNames'
 import { checkAmount } from './paychecks'
 import { startOfWeek } from './planner'
 
@@ -19,18 +20,10 @@ export const PLAN_KINDS = [
   { id: 'trip', label: 'Trips' },
 ]
 
-/** The Calendar's own chips: Google events too (Step 219). */
-export const CALENDAR_KINDS = [PLAN_KINDS[0], { id: 'event', label: 'Google' }, ...PLAN_KINDS.slice(1)]
+/** The Calendar's own chips: events too, yours and Google's (Steps 219, 232). */
+export const CALENDAR_KINDS = [PLAN_KINDS[0], { id: 'event', label: 'Events' }, ...PLAN_KINDS.slice(1)]
 
-/**
- * True for a Google event that's about money by its name, like "Test Card Statement Posts" (Step 223).
- * Google has no kinds, so this and the calendar's name (isMoneyCalendar) are all there is to go by.
- */
-export const isMoneyEvent = (title) =>
-  /\b(statements?|autopay|auto-pay|pay ?days?|paychecks?|payments?|(bill|rent|mortgage|loan|card|balance) (is )?due)\b/i.test(title ?? '') && !/\b(personal|mission|purpose|opening|closing|witness|artist'?s?) statement/i.test(title)
-
-/** True for a Google calendar that only holds money, by its name: "Credit Card Due Dates", "Bills", "Paychecks" (Step 224). */
-export const isMoneyCalendar = (name) => /\b(statements?|credit cards?|bills|bill (due|pay|payments?)|subscriptions?|paychecks?|pay ?days?|payments?|loans?|mortgage|budget|money|financ(e|es|ial))\b(?!['’])/i.test(name ?? '')
+export { isMoneyCalendar, isMoneyEvent }
 
 /**
  * True for a task that's about money (Step 231): in the Finance category, or named like a money event

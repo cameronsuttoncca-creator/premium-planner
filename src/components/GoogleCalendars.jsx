@@ -1,26 +1,81 @@
-// Your Google calendars on the Calendar (Step 54; on its Everything side since Step 219): a button that
-// says how the connection is, and a panel to connect, choose which calendars show, and refresh.
+// The Calendar's events panel (Step 54; Step 232 for your own events): your categories, adding an event, and
+// your Google calendars, which can be read live or copied into the planner once.
 
 import { useState } from 'react'
+import { emptyCalendar } from '../lib/calendarEvents'
+import { CopyFromGoogle, OwnCategories } from './CalendarEvents'
 import { Modal } from './Modal'
 
 const BUTTON = { loading: 'Reading Google…', ready: 'Google calendars', 'api-off': 'Google Calendar problem', error: 'Google Calendar problem' }
 
-export function GoogleCalendars({ cal, hidden, onToggle }) {
+export function GoogleCalendars({ cal, hidden, onToggle, google, calendar, actions, have, today, onAdd }) {
   const [open, setOpen] = useState(false)
-  const problem = cal.status === 'api-off' || cal.status === 'error'
+  const [copying, setCopying] = useState(false)
+  const off = calendar?.googleOff === true
+  const own = Boolean(calendar && (calendar.events.length || calendar.categories.length))
+  const problem = !off && (cal.status === 'api-off' || cal.status === 'error')
+  const ready = !off && cal.calendars
   return (
     <>
       <button type="button" className={`text-button gcal-button ${problem ? 'tone-danger' : ''}`} onClick={() => setOpen(true)} data-testid="gcal-button">
-        {BUTTON[cal.status] ?? (cal.hasScope ? 'Sign in to Google Calendar' : 'Connect Google Calendar')}
+        {off || (own && !problem) ? 'Events & categories' : (BUTTON[cal.status] ?? (cal.hasScope ? 'Sign in to Google Calendar' : 'Connect Google Calendar'))}
       </button>
       {open && (
-        <Modal title="Google calendars" onClose={() => setOpen(false)} width={440}>
+        <Modal title={own || off ? 'Events and categories' : 'Google calendars'} onClose={() => setOpen(false)} width={440}>
           <div className="gcal-panel" data-testid="gcal-panel">
-            <Panel cal={cal} hidden={hidden} onToggle={onToggle} />
+            {(own || off) && (
+              <OwnCategories
+                calendar={calendar ?? emptyCalendar()}
+                hidden={hidden}
+                onToggle={onToggle}
+                actions={actions}
+                onAdd={() => {
+                  setOpen(false)
+                  onAdd()
+                }}
+              />
+            )}
+            {off ? (
+              <div className="ce-google" data-testid="gcal-off">
+                <p className="fc-fine">Google Calendar isn’t being read. Your events are kept here, in your backups and on your other devices.</p>
+                <button type="button" className="text-button" onClick={() => actions.change((c) => ({ ...c, googleOff: false }))}>
+                  Read Google Calendar again
+                </button>
+              </div>
+            ) : (
+              <div className={own ? 'ce-google' : ''}>
+                {own && <h3 className="ce-title">Google calendars</h3>}
+                <Panel cal={cal} hidden={hidden} onToggle={onToggle} />
+                {(ready || own) && (
+                  <div className="ce-copy-offer">
+                    {ready && (
+                      <>
+                        <p className="fc-fine">Keep these events in the planner instead, so Google doesn’t need to stay connected.</p>
+                        <button
+                          type="button"
+                          className="button button-primary button-small"
+                          onClick={() => {
+                            setOpen(false)
+                            setCopying(true)
+                          }}
+                        >
+                          Copy into the planner
+                        </button>
+                      </>
+                    )}
+                    {own && (
+                      <button type="button" className="text-button" onClick={() => actions.change((c) => ({ ...c, googleOff: true }))}>
+                        Stop reading Google Calendar
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </Modal>
       )}
+      {copying && <CopyFromGoogle google={google} calendar={calendar} have={have} today={today} actions={actions} onClose={() => setCopying(false)} />}
     </>
   )
 }

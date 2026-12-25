@@ -46,6 +46,8 @@ const KEYS = {
   "airforce.files": (x) => low(x.fileId),
   "airforce.myCards": (x) => low(x.front, x.back),
   moments: (x) => low(x.title, x.date),
+  "calendar.categories": byName,
+  "calendar.events": (x, id) => low(x.title, x.date, x.time, id(x.category)),
   trash: never,
   "trash[].items": never,
   "books.items": (x) => low(x.title, x.author),

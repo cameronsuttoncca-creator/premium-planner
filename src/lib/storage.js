@@ -21,6 +21,7 @@ import { normalizeHealth } from './health'
 import { normalizeTravel } from './travel'
 import { normalizeNote } from './notes'
 import { normalizeBooks } from './books'
+import { normalizeCalendar } from './calendarEvents'
 import { normalizeRecipes } from './recipes'
 import { normalizeCardRewards } from './cardRewards'
 import { normalizePaychecks } from './paychecks'
@@ -66,7 +67,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 47 = checklists on study assignments, and a faster study pace (Step 226).
 // 48 = the study plan goes chapter by chapter (Step 227); older work is carried over when the page is used.
 // 49 = a book can have a cover picture you chose (books.items[].cover, Step 231).
-export const SCHEMA_VERSION = 49
+// 50 = your own calendar events and their categories (calendar, Step 232).
+export const SCHEMA_VERSION = 50
 
 export function emptyData() {
   return {
@@ -161,6 +163,7 @@ export function normalizeData(raw) {
   )
   const routines = cleanList(raw.routines, normalizeRoutine)
   const trash = normalizeTrash(raw.trash)
+  const calendar = normalizeCalendar(raw.calendar)
 
   return {
     version: SCHEMA_VERSION,
@@ -219,6 +222,8 @@ export function normalizeData(raw) {
     yearReviews: normalizeYearReviews(raw.yearReviews),
     moments: normalizeMoments(raw.moments),
     ...(airforce ? { airforce } : {}),
+    // Step 232: only there once used.
+    ...(calendar ? { calendar } : {}),
     // Step 214: only there when something is in it.
     ...(trash.length ? { trash } : {}),
   }

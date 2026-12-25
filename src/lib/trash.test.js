@@ -38,7 +38,7 @@ describe('deleting and restoring', () => {
   })
   it('reaches every list, and names what is in it', () => {
     const item = { id: 'x', name: 'Thing', title: 'Thing', city: 'Thing', description: 'Thing', amount: -5, date: '2026-12-01', ticker: 'THG', body: 'Thing', text: 'Thing' }
-    const start = { ...base(), budget: { ...base().budget, moneyPlans: seedMoneyPlans(base().budget, '2026-12-24') } }
+    const start = { ...base(), budget: { ...base().budget, moneyPlans: seedMoneyPlans(base().budget, '2026-12-24') }, calendar: { categories: [], events: [] } }
     for (const kind of Object.keys(TRASH_KINDS)) {
       const { get, set, key = 'id' } = TRASH_KINDS[kind]
       expect(Array.isArray(get(start)), kind).toBe(true)

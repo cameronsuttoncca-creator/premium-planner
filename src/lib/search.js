@@ -1,5 +1,6 @@
 // Rules for Search and the category filter.
 
+import { repeatText } from './calendarEvents'
 import { closedAt, compareTasks, isOpen } from "./tasks";
 import { finishedDay } from "./projects";
 
@@ -167,6 +168,14 @@ export function searchEverything(data, query) {
     (data.dates ?? [])
       .filter((d) => hit(words, d.title, d.notes, d.category))
       .map((d) => ({ id: d.id, title: d.title, sub: d.date ?? null })),
+  );
+  add(
+    "events",
+    "Events",
+    "planner",
+    (data.calendar?.events ?? [])
+      .filter((e) => hit(words, e.title, e.notes))
+      .map((e) => ({ id: e.id, title: e.title, sub: repeatText(e.repeat, e.date) || e.date })),
   );
   const tx = (data.budget?.transactions ?? []).filter((t) =>
     hit(words, t.description, t.category, t.account, t.notes),

@@ -11,6 +11,9 @@ import { SignInNeeded } from '../lib/googleApi'
 
 const FRESH_MS = 10 * 60 * 1000
 
+/** Stands in for the Google sign-in once your events are kept in the planner: nothing is read or asked for (Step 232). */
+export const NO_GOOGLE = { auth: { scopes: [] }, getToken: () => null, isWaiting: () => false, signIn: async () => {} }
+
 // Memory only: gone when the app is closed or reloaded.
 const memory = { calendars: null, months: new Map(), pending: new Map() } // month "YYYY-MM" → { at, events }
 

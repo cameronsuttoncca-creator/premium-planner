@@ -1,6 +1,7 @@
 // Reading your Google Calendar (read-only) for the Financial Calendar page (Step 54).
 // The app can only look: it can't add, change or delete anything in your calendars.
-// Events are kept in memory while the app is open; they are never saved or synced.
+// Events are kept in memory while the app is open. They are only saved when you copy them into the planner
+// (Step 232, calendarEvents.js).
 
 import { CALENDAR_SCOPE, call } from './googleApi'
 import { addDays, fromDateKey, toDateKey } from './dates'
@@ -41,6 +42,7 @@ export function normalizeCalendars(items) {
       name: String(c.summaryOverride || c.summary || 'Calendar'),
       color: /^#[0-9a-f]{6}$/i.test(c.backgroundColor ?? '') ? c.backgroundColor : '#4f6d9a',
       primary: Boolean(c.primary),
+      mine: !c.accessRole || c.accessRole === 'owner' || c.accessRole === 'writer', // not one you only follow, like holidays
     }))
     .sort((a, b) => Number(b.primary) - Number(a.primary) || a.name.localeCompare(b.name))
 }
@@ -59,6 +61,20 @@ export async function listEvents(token, calendarId, from, to) {
     page = r.nextPageToken
   }
   return out.map((e) => normalizeEvent(e, calendarId)).filter(Boolean)
+}
+
+/** Everything in one calendar as Google keeps it: a repeating event once, with its rule (for copying, Step 232). */
+export async function listWholeCalendar(token, calendarId) {
+  const fields = 'nextPageToken,items(id,status,eventType,summary,description,location,start,end,recurrence,recurringEventId,originalStartTime)'
+  const out = []
+  let page = ''
+  for (let i = 0; i < 40; i++) {
+    const r = await getJson(token, `${API}/calendars/${encodeURIComponent(calendarId)}/events?singleEvents=false&maxResults=2500&fields=${encodeURIComponent(fields)}${page ? `&pageToken=${encodeURIComponent(page)}` : ''}`)
+    out.push(...(r.items ?? []))
+    if (!r.nextPageToken) return out
+    page = r.nextPageToken
+  }
+  throw new Error('This calendar has too many events to copy.')
 }
 
 /** "10am", "10:30am", "2pm". */
