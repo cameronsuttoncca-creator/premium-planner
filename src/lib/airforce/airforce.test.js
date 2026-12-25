@@ -14,6 +14,9 @@ import { LAST_WEEK, WEEKS, buildSession, onDay, progress, records } from './work
 
 const TODAY = '2027-02-01' // a Monday
 const plan = (change = {}) => ({ ...newAirforce(), start: TODAY, base: { pushups: 20, situps: 20 }, ...change })
+/** Chapters 1 to 3 (only reading) already behind you, so Chapter 4 is next. */
+const begun = (change = {}) => plan({ items: { ch01: { done: '2027-01-20' }, ch02: { done: '2027-01-20' }, ch03: { done: '2027-01-20' } }, ...change })
+const own = (af) => Object.fromEntries(Object.entries(af.items).filter(([id]) => !['ch01', 'ch02', 'ch03'].includes(id)))
 const run = (af, today = TODAY) => schedule(af, today)
 const find = (p, id) => p.entries.find((e) => e.id === id)
 const work = (p) => p.entries.filter((e) => e.type === 'workout')
@@ -63,7 +66,7 @@ describe('the study plan', () => {
   })
   it('a chapter is: read it, your notes, the problems, Grammar Hero', () => {
     for (const x of PLAN.filter((y) => y.chapter && y.chapter < 18)) {
-      expect([...new Set(x.steps.map((s) => s.word))]).toEqual(['read', 'notes', ...(x.questions ? ['problems'] : []), 'videos'])
+      expect([...new Set(x.steps.map((s) => s.word))]).toEqual(x.chapter < 4 ? ['read'] : ['read', 'notes', 'problems', 'videos'])
       const read = x.steps.filter((s) => s.word === 'read').map((s) => s.text.match(/\d+/g).map(Number))
       expect([read[0][0], read.at(-1)[1]]).toEqual(x.pages)
       for (let i = 1; i < read.length; i += 1) expect(read[i][0]).toBe(read[i - 1][1] + 1)
@@ -84,8 +87,8 @@ describe('the study plan', () => {
     const weeks = daysBetween(TODAY, p.finish) / 7
     expect(weeks).toBeGreaterThan(3)
     expect(weeks).toBeLessThan(6)
-    expect(study(p, TODAY).map(shortOf)).toEqual(['Ch 1: read, notes'])
-    expect(titleOf(study(p, TODAY)[0])).toBe('Chapter 1: Putting the ASVAB under a Microscope (read, notes)')
+    expect(study(p, TODAY).map(shortOf)).toEqual(['Ch 1: read', 'Ch 2: read'])
+    expect(titleOf(study(run(begun()), TODAY)[0])).toBe('Chapter 4: Word Knowledge (read)')
     for (const x of EXAMS) {
       const e = find(p, x.id)
       expect(e).toMatchObject({ keys: ['take', 'check'], part: false })
@@ -108,12 +111,12 @@ describe('the study plan', () => {
     expect(p.days.get(TODAY)).toBeUndefined()
     expect(study(p, '2027-02-02')[0]).toMatchObject({ item: { id: 'ch01' }, moved: true })
     // Only from the step you moved: what comes before it stays.
-    const late = moveItem(plan(), 'ch01', '2027-02-10', 'watch')
+    const late = moveItem(begun(), 'ch04', '2027-02-10', 'notes')
     const q = run(late)
     sound(late, q)
-    expect(study(q, TODAY).map(shortOf)).toEqual(['Ch 1: read, notes'])
+    expect(study(q, TODAY).map(shortOf)).toEqual(['Ch 4: read'])
     expect(study(q, '2027-02-02')).toEqual([])
-    expect(study(q, '2027-02-10')[0]).toMatchObject({ id: 'ch01', keys: ['watch'], moved: true })
+    expect(study(q, '2027-02-10')[0]).toMatchObject({ item: { id: 'ch04' }, keys: ['notes', 'do1'], moved: true })
     // A whole day moves the same way, and a full test goes to the next day it fits.
     expect(moveDay(plan(), run(plan()), TODAY, 7).items).toEqual({ ch01: { on: '2027-02-08', from: 'read1', moves: 1 } })
     const done = Object.fromEntries(PLAN.filter((x) => !x.id.startsWith('exam')).map((x) => [x.id, { done: '2027-01-20' }]))
@@ -125,7 +128,7 @@ describe('the study plan', () => {
     sound(af, p)
     expect(study(p, TODAY)[0]).toMatchObject({ item: { id: 'ch01' }, late: true })
     expect(p.days.get('2027-01-31')).toBeUndefined()
-    expect(p.entries.filter((e) => e.late)).toHaveLength(1)
+    expect(p.entries.filter((e) => e.late).map((e) => e.item.id)).toEqual(['ch01', 'ch02'])
     expect(studyPace(af, TODAY).minutes).toBeLessThan(0)
   })
   it('skips and brings back', () => {
@@ -150,32 +153,40 @@ describe('the study plan', () => {
 
 describe('the steps of a chapter', () => {
   it('ticks count as time spent, and the rest carries on', () => {
-    let af = tickStep(plan(), 'ch01', 'read1', TODAY)
-    const first = planItem('ch01')
-    expect(leftOf(af, first)).toBe(first.minutes - 55)
+    let af = tickStep(begun(), 'ch04', 'read1', TODAY)
+    const x = planItem('ch04')
+    expect(leftOf(af, x)).toBe(x.minutes - 45)
     sound(af, run(af))
     // The next day: what was done stays on its day, and the rest is today.
     const p = run(af, '2027-02-02')
     sound(af, p)
-    expect(p.days.get(TODAY)).toMatchObject([{ part: true, done: true, minutes: 55, keys: ['read1'] }])
-    expect(find(p, 'ch01')).toMatchObject({ date: '2027-02-02', done: false, keys: ['notes', 'watch'] })
-    expect(studyMinutes(af)).toBe(55)
+    expect(p.days.get(TODAY)).toMatchObject([{ part: true, done: true, minutes: 45, keys: ['read1'] }])
+    expect(study(p, '2027-02-02')[0]).toMatchObject({ done: false, keys: ['read2', 'notes'] })
+    expect(studyMinutes(af) - studyMinutes(begun())).toBe(45)
     // Finished: both days show, and undoing keeps the ticks.
-    af = finishItem(af, 'ch01', '2027-02-02')
+    af = finishItem(af, 'ch04', '2027-02-02')
     const q = run(af, '2027-02-02')
     sound(af, q)
-    expect(q.entries.filter((e) => e.item?.id === 'ch01').map((e) => [e.date, e.done, e.part])).toEqual([[TODAY, true, true], ['2027-02-02', true, false]])
-    expect(undoItem(af, 'ch01').items).toEqual({ ch01: { steps: { read1: TODAY } } })
-    expect(undoPart(undoItem(af, 'ch01'), 'ch01', TODAY).items).toEqual({})
+    expect(q.entries.filter((e) => e.item?.id === 'ch04').map((e) => [e.date, e.done, e.part])).toEqual([[TODAY, true, true], ['2027-02-02', true, false]])
+    expect(own(undoItem(af, 'ch04'))).toEqual({ ch04: { steps: { read1: TODAY } } })
+    expect(own(undoPart(undoItem(af, 'ch04'), 'ch04', TODAY))).toEqual({})
   })
   it('a day’s part can be marked done in one go', () => {
-    const [e] = study(run(plan()), TODAY)
+    const [e] = study(run(begun()), TODAY)
     expect(e.part).toBe(true)
-    const af = finishPart(plan(), e.item.id, e.keys, TODAY)
-    expect(af.items).toEqual({ ch01: { steps: { read1: TODAY, notes: TODAY } } })
-    const p = run(af)
+    const af = finishPart(begun(), e.item.id, e.keys, TODAY)
+    expect(own(af)).toEqual({ ch04: { steps: { read1: TODAY, read2: TODAY } } })
+    const p = run(af, '2027-02-02')
     sound(af, p)
-    expect(find(p, 'ch01').keys).toEqual(['watch'])
+    expect(study(p, '2027-02-02')[0].keys).toEqual(['notes', 'do1'])
+  })
+  it('Chapters 1 to 3 are only read, and count as done if the reading was ticked before that', () => {
+    expect(['ch01', 'ch02', 'ch03'].map((id) => planItem(id).minutes)).toEqual([55, 25, 70])
+    const af = plan({ items: { ch01: { steps: { read1: TODAY, notes: '2027-02-02' } }, ch02: { steps: { notes: TODAY } }, ch03: { steps: { read1: TODAY } } } })
+    const next = carryOver(af)
+    expect(next.items).toEqual({ ...af.items, ch01: { ...af.items.ch01, done: TODAY } })
+    expect(carryOver(next)).toBe(next)
+    sound(next, run(next))
   })
   it('short days still get everything done', () => {
     const af = plan({ minutes: { 0: 45, 1: 45, 2: 45, 3: 45, 4: 45, 5: 45, 6: 150 } })
@@ -229,7 +240,7 @@ describe('days that change', () => {
     // The reading is longer than that, so it's started, and carries on the next day.
     expect(p.days.get(TODAY)).toMatchObject([{ part: true, more: true, minutes: 30, done: false }])
     expect(shortOf(p.days.get(TODAY)[0])).toBe('Ch 1: start reading')
-    expect(find(p, 'ch01')).toMatchObject({ date: '2027-02-02', minutes: 65 })
+    expect(find(p, 'ch01')).toMatchObject({ date: '2027-02-02', minutes: 25 })
   })
   it('an unexpected day off gives more study time, but a workout only when you say so', () => {
     const off = setDay(plan(), TODAY, { kind: 'off' })

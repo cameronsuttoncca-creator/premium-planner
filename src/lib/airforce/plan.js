@@ -1,5 +1,5 @@
 // The study plan (Step 227): the book's chapters in order, then its practice tests. Every chapter is one assignment with the same four steps: read it, read your study notes, do the practice
-// problems, watch Grammar Hero on its topics. Nothing comes back for review, and nothing jumps ahead.
+// problems, watch Grammar Hero on its topics. Chapters 1 to 3 are only read. Nothing comes back for review, and nothing jumps ahead.
 //
 // An assignment: { id, kind: 'chapter' | 'exam', title, short, subject, chapter, pages, minutes, steps, … }
 //   steps: [{ key, name, word, text, minutes, of }]   word = for the calendar ("read"); of = the lessons of
@@ -70,7 +70,8 @@ const notesStep = { key: 'notes', name: 'Read your study notes', word: 'notes', 
 const sum = (list, key) => list.reduce((n, x) => n + x[key], 0)
 
 function chapter(c) {
-  const steps = [
+  // The chapters about the test itself have nothing to study: reading them is all.
+  const steps = !c.problems.length ? readSteps(c.pages, c.sections) : [
     ...readSteps(c.pages, c.sections),
     notesStep,
     ...problemSteps(c),
@@ -135,11 +136,18 @@ const OTHER = /^(r\d\d-\d|mix\d+|cat-\w+|(exam|afqt)\d-(check\d?|weak)|tips-[12]
 const CAT = { 'cat-ar': 'ar', 'cat-mk': 'mk', 'cat-words': 'wk', 'cat-pc': 'pc' }
 const subjectOfOld = (id) => CAT[id.split('.')[0]] ?? CHAPTERS.find((c) => c.n === Number(/^[cr](\d\d)-/.exec(id)?.[1]))?.subject ?? null
 
+/** Chapters 1 to 3 had notes and videos at first. If the reading is ticked, nothing is left: they're done. */
+function readOnlyDone(af) {
+  const items = PLAN.filter((x) => x.steps.every((s) => s.word === 'read') && !af.items[x.id]?.done && leftOf(af, x) === 0).map((x) => [x.id, { ...af.items[x.id], done: x.steps.map((s) => af.items[x.id].steps[s.key]).sort().at(-1) }])
+  return items.length ? { ...af, items: { ...af.items, ...Object.fromEntries(items) } } : af
+}
+
 /**
  * Work done in the plans before Step 227, carried over: a chapter is done when all its lessons and questions
  * were; otherwise the steps they cover are ticked. Scores and time spent are always kept.
  */
-export function carryOver(af) {
+export function carryOver(raw) {
+  const af = readOnlyDone(raw)
   const old = Object.keys(af.items).filter((id) => LESSONS.test(id) || OTHER.test(id))
   if (!old.length) return af
   const items = Object.fromEntries(Object.entries(af.items).filter(([id]) => !old.includes(id)))
