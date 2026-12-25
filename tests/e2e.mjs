@@ -1176,6 +1176,69 @@ await step('Planner: opens on Month; Week shows this week with tasks on their da
   await page.screenshot({ path: `${OUT}/18-planner-week.png` })
 })
 
+await step('Calendar on one page (Step 231): no page scrolling on a computer in any view; busy days say how many more; No money leaves out money tasks', async () => {
+  const c = await browser.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce', serviceWorkers: 'block' })
+  const p = await c.newPage()
+  try {
+    const day = plus(0)
+    const [y, m] = day.split('-')
+    const tasks = [
+      ...Array.from({ length: 9 }, (_, i) => ({ id: `b${i}`, title: `Test busy thing number ${i} with a long name`, dueDate: day })),
+      { id: 'i', title: 'Log monthly interest payments', dueDate: day, category: 'personal' },
+      { id: 'f', title: 'Test finance chore', dueDate: day, category: 'finance' },
+    ]
+    const trip = { id: 't', name: 'Test lodge trip', destination: '', stay: 'Test Lodge', startDate: plus(20), endDate: plus(27), status: 'booked', itinerary: { hotelFrom: plus(21), hotelTo: plus(23) } }
+    await p.addInitScript((d) => localStorage.setItem('premium-planner:data', d), JSON.stringify({ version: 48, settings: { name: '', backupAuto: false }, projects: [], tasks, travel: { trips: [trip] } }))
+    await p.goto(URL)
+    await p.locator('.sidenav .nav-item', { hasText: 'Calendar' }).first().click()
+    await p.locator('.month-cell').first().waitFor()
+    const room = () => p.evaluate(() => { const el = document.querySelector('.main'); return el.scrollHeight - el.clientHeight })
+    const view = (name) => p.getByRole('group', { name: 'Planner view' }).getByRole('button', { name }).click()
+    const side = (name) => p.getByRole('group', { name: 'Calendar shows' }).getByRole('button', { name, exact: true }).click()
+    const cell = p.locator(`.month-cell[data-day="${day}"]`)
+    for (const [w, h] of [[1280, 720], [1000, 640], [1440, 900], [1920, 1080]]) {
+      await p.setViewportSize({ width: w, height: h })
+      // Whatever a day shows is whole, and with "+N more" it adds up.
+      await p.waitForFunction((d) => {
+        const el = document.querySelector(`.month-cell[data-day="${d}"]`)
+        const rows = [...el.querySelectorAll('.month-items > li')]
+        const more = Number(el.querySelector('.month-more')?.textContent.match(/\d+/)?.[0] ?? 0)
+        const bottom = el.getBoundingClientRect().bottom
+        return rows.length + more === 11 && [...rows, el.querySelector('.month-more')].filter(Boolean).every((r) => r.getBoundingClientRect().bottom <= bottom + 1)
+      }, day, { timeout: 4000 })
+      for (const v of ['Hours', 'Week', 'Month']) {
+        await view(v)
+        assert.ok((await room()) <= 0, `${v} at ${w}x${h} scrolls by ${await room()}px`)
+      }
+      await side('Money')
+      await p.getByTestId('fincal-grid').waitFor()
+      assert.ok((await room()) <= 0, `Money at ${w}x${h} scrolls by ${await room()}px`)
+      await side('Everything')
+    }
+    await p.screenshot({ path: `${OUT}/231-one-page.png` })
+    // A month with six weeks still fits (found by stepping through a year).
+    for (let i = 0; i < 12; i++) {
+      await p.getByRole('button', { name: 'Next month' }).click()
+      assert.ok((await room()) <= 0, `month ${i + 1} after ${y}-${m} scrolls`)
+    }
+    await p.getByRole('button', { name: 'This month' }).click()
+    // The chosen day lists everything beside the month; No money leaves out the two money tasks, there and in the count.
+    await cell.locator('.month-date').click()
+    const panel = p.locator('.day-panel')
+    assert.match(await panel.textContent(), /Log monthly interest payments/)
+    await side('No money')
+    assert.match(await panel.getByTestId('day-panel-facts').textContent(), /^9 tasks/)
+    assert.doesNotMatch(await panel.textContent(), /interest|finance chore/)
+    await side('Everything')
+    assert.match(await panel.getByTestId('day-panel-facts').textContent(), /^11 tasks/)
+    // The trip's card counts the hotel's own nights, not the trip's.
+    await p.locator('.sidenav .nav-item', { hasText: 'Travel' }).first().click()
+    assert.match(await p.getByTestId('trip-plan-facts').textContent(), /Test Lodge · 2 nights/)
+  } finally {
+    await c.close()
+  }
+})
+
 await step('Planner: overdue tasks stay on their date, marked red', async () => {
   if (todayIdx === 0) await page.getByRole('button', { name: 'Previous week' }).click()
   assert.match(await col(plus(-1)).getByTestId('plan-card').filter({ hasText: 'Late task' }).getAttribute('class'), /is-overdue/)
@@ -1317,8 +1380,8 @@ await step('Planner (Step 76): tabs Hours · Week · Month; category chips and c
   assert.match(await panel.getByTestId('day-panel-dates').textContent(), /Important dates/)
   assert.match(await panel.getByTestId('day-panel-anytime').textContent(), /Any time/)
   assert.match(await panel.getByTestId('day-panel-timed').textContent(), /With a time/)
-  // Long names wrap instead of being cut off with "…".
-  assert.equal(await cell(TODAY).locator('.month-chip .plan-text').first().evaluate((el) => getComputedStyle(el).whiteSpace), 'normal')
+  // Long names wrap instead of being cut off with "…", unless the day is too full for that (Step 231).
+  assert.equal(await page.locator('.month-cell:not(.is-tight) .month-chip .plan-text').first().evaluate((el) => getComputedStyle(el).whiteSpace), 'normal')
 })
 
 // ---------- Times & duration ----------
@@ -1851,7 +1914,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByTestId('habits-headline').waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 48)
+  assert.equal((await stored()).version, 49)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -2490,7 +2553,10 @@ await step('Bills: they no longer show up as tasks (Today, Planner)', async () =
     await view('Month')
     await page.getByTestId('day-panel-also').waitFor()
     const cell = page.locator(`.month-cell[data-day="${plus(0)}"]`)
+    await page.setViewportSize({ width: 1280, height: 1100 }) // tall enough for a day to show all of them (Step 231)
+    await page.waitForFunction((d) => document.querySelectorAll(`.month-cell[data-day="${d}"] .plx-extra`).length === 3, plus(0))
     assert.deepEqual(await kindsIn(cell), ['bill', 'payday', 'trip'])
+    await page.setViewportSize({ width: 1280, height: 820 })
     assert.deepEqual(await kindsIn(page.getByTestId('day-panel-also')), ['trip'])
     assert.deepEqual(await kindsIn(page.getByTestId('day-panel-money')), ['bill', 'payday'])
     if ((await page.locator(`.month-cell[data-day="${plus(3)}"]`).count()) === 1) assert.ok((await page.getByTestId('trip-bar').filter({ hasText: 'Test cabin' }).count()) >= 1)
@@ -3871,7 +3937,7 @@ await step('Places: tick states and add countries; territories and continents ar
   assert.match(await page.getByTestId('stat-states').textContent(), /1\s*of 50/)
   assert.match(await page.getByTestId('stat-countries').textContent(), /1\s*of 195/)
   assert.match(await page.getByTestId('stat-continents').textContent(), /2\s*of 7/)
-  assert.deepEqual(await page.getByTestId('place-continent').filter({ has: page.locator('.place-continent-count', { hasNotText: 'still to go' }) }).allTextContents(), ['NANorth America1 territory', 'EUEurope1 country'])
+  assert.deepEqual(await page.getByTestId('place-continent').filter({ has: page.locator('.place-continent-count', { hasNotText: 'still to go' }) }).allTextContents(), ['North America1 territory', 'Europe1 country'])
   assert.deepEqual((await storedTravel()).places.states, ['Texas'])
   await page.getByRole('button', { name: 'Remove Test Isle' }).click()
   assert.match(await page.getByTestId('stat-continents').textContent(), /1\s*of 7/)
@@ -3880,7 +3946,7 @@ await step('Places: tick states and add countries; territories and continents ar
   await travelTab('Trips')
   assert.match(await page.getByTestId('passport-states').textContent(), /1 \/ 50/)
   assert.match(await page.getByTestId('passport-countries').textContent(), /Countries1 \/ 195\+ 1 territory/)
-  assert.deepEqual(await page.getByTestId('travel-continents').locator('li.is-on').allTextContents(), ['NA', 'EU'])
+  assert.deepEqual(await page.getByTestId('travel-continents').locator('li.is-on b').allTextContents(), ['North America', 'Europe'])
   assert.deepEqual(await page.getByTestId('travel-stamp').allTextContents(), ['Test IsleTerritory', 'TestlandEurope'])
   assert.equal(await page.getByTestId('travel-stamps').locator('.section-count').textContent(), '1 country · 1 territory')
   await page.getByTestId('travel-stamps').getByRole('button', { name: '+ Add a stamp' }).click()
@@ -8588,8 +8654,8 @@ await step('Book covers (Step 90): ISBN field, list thumbnails, Covers grid with
   })
   await page.route('https://openlibrary.org/search.json**', (route) => {
     const q = new globalThis.URL(route.request().url()).searchParams
-    searched.push(q.get('title'))
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ docs: q.get('title') === 'Test Import Wish' ? [{ cover_i: 777 }] : [] }) }).catch(() => {})
+    searched.push(q.get('title') ?? q.get('q'))
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ docs: q.get('title') === 'Test Import Wish' ? [{}, { cover_i: 777 }] : [] }) }).catch(() => {})
   })
   await page.evaluate(() => {
     localStorage.removeItem('premium-planner:covers')
@@ -8624,7 +8690,8 @@ await step('Book covers (Step 90): ISBN field, list thumbnails, Covers grid with
   assert.equal(await tiles.filter({ hasText: 'Test Book One' }).getByRole('img', { name: '5 out of 5 stars' }).count(), 1)
   await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="book-tile"]')].find((t) => t.textContent.includes('Test Import Wish'))?.querySelector('img')?.naturalWidth > 0)
   assert.match(await tiles.filter({ hasText: 'Test Import Wish' }).locator('img').getAttribute('src'), /\/b\/id\/777-M\.jpg/, 'a book with no ISBN gets the cover its title search found')
-  assert.ok(!searched.includes('Test Import Reading'), 'a book whose ISBN has a cover is not searched')
+  assert.ok(!searched.includes('Test Import Reading'), 'a book whose ISBN has a cover is not searched by title')
+  assert.ok(searched.includes('isbn:9780000000002'), 'an ISBN is looked up for its cover id first (Step 231)')
   await page.screenshot({ path: `${OUT}/90-book-covers.png` })
   await page.reload()
   await goTo('Books')
@@ -8638,6 +8705,22 @@ await step('Book covers (Step 90): ISBN field, list thumbnails, Covers grid with
   await form.waitFor()
   assert.equal(await form.getByLabel('Title').inputValue(), 'Test Import Wish')
   await form.getByRole('button', { name: 'Cancel' }).click()
+  // Step 231: your own picture for a book with no cover, saved small, and taken off again.
+  const own = tiles.filter({ hasText: 'Test Book One' })
+  await own.getByRole('button').click()
+  await form.getByLabel('Cover picture').setInputFiles({ name: 'cover.png', mimeType: 'image/png', buffer: png })
+  await form.getByRole('button', { name: 'Remove picture' }).waitFor()
+  await form.getByRole('button', { name: 'Save' }).click()
+  await form.waitFor({ state: 'detached' })
+  assert.match(await own.locator('img').getAttribute('src'), /^data:image\/jpeg/)
+  assert.match((await stored()).books.items.find((b) => b.title === 'Test Book One').cover, /^data:image\/jpeg;base64,/)
+  await own.getByRole('button').click()
+  await form.getByLabel('Cover picture').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('not a picture') })
+  await form.getByText('couldn’t be read as a picture').waitFor()
+  await form.getByRole('button', { name: 'Remove picture' }).click()
+  await form.getByRole('button', { name: 'Save' }).click()
+  await form.waitFor({ state: 'detached' })
+  assert.equal(await own.getByTestId('book-cover').getAttribute('data-cover'), 'letter')
   // Show more after 60 covers.
   await page.evaluate(() => {
     const d = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
@@ -8699,7 +8782,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 48)
+  assert.equal((await stored()).version, 49)
 
   await goTo('Recipes')
   assert.equal(await page.getByTestId('recipes-headline').textContent(), '2 recipes · 2 meals planned this week')
@@ -8986,7 +9069,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   await rf.waitFor({ state: 'detached' })
   await page.getByTestId('yr-refl-read').getByText('Test goal: read more').waitFor()
   const saved = await stored()
-  assert.equal(saved.version, 48)
+  assert.equal(saved.version, 49)
   assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
   // Reopening shows what was saved.
   await page.getByTestId('yr-edit-reflection').click()
@@ -9063,7 +9146,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await dlg.getByRole('button', { name: 'Add moment' }).click()
   await dlg.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 48)
+  assert.equal(saved.version, 49)
   const m = saved.moments.find((x) => x.title === 'Test moment: started a new job')
   assert.ok(m)
   assert.equal(m.date, '2024-03-08')

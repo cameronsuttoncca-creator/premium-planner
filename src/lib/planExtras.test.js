@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agendaList, moneyByDay, tripDates, googleItems, isMoneyEvent, isMoneyCalendar } from './planExtras'
+import { agendaList, moneyByDay, tripDates, googleItems, isMoneyEvent, isMoneyCalendar, isMoneyTask } from './planExtras'
 import { countdownGroups } from './upcoming'
 
 const TODAY = '2026-12-23' // a Wednesday
@@ -108,5 +108,15 @@ describe('isMoneyEvent (Step 223)', () => {
     const byDay = { '2026-12-09': [{ id: 'a', calendarId: 'c', title: 'Test Card', allDay: true }, { id: 'b', calendarId: 'w', title: 'Test Card', allDay: true }] }
     const items = googleItems(byDay, [{ id: 'c', name: 'Credit Card Due Dates' }, { id: 'w', name: 'Work' }])['2026-12-09']
     expect(items.map((x) => x.money)).toEqual([true, false])
+  })
+})
+
+describe('isMoneyTask (Step 231)', () => {
+  it('knows a task about money by its name or the Finance category', () => {
+    for (const title of ['Log monthly interest payments on planner', 'Pay rent', 'Test Card payment', 'Review the budget', 'File taxes', 'Call about the credit card'])
+      expect(isMoneyTask({ title, category: 'personal' }), title).toBe(true)
+    expect(isMoneyTask({ title: 'Update the sheet', category: 'finance' })).toBe(true)
+    for (const title of ['Pay attention to the mailbox', 'Pay a visit to Grandma', 'Places of interest', 'Buy groceries', 'Write personal statement', 'Repay a favor', ''])
+      expect(isMoneyTask({ title, category: 'personal' }), title).toBe(false)
   })
 })

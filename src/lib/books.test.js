@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyBooksImport, bookCounts, bookYear, cleanIsbn, coverIdFrom, coverKey, coverSearchUrl, createBook, filterBooks, idCoverUrl, isbnCoverUrl, normalizeBooks, parseBooksFile, planBooksImport, sortBooks, updateBook } from './books'
+import { applyBooksImport, bookCounts, bookYear, cleanIsbn, coverIdFrom, coverKey, coverSearchUrls, isbnSearchUrl, rememberedCover, createBook, filterBooks, idCoverUrl, isbnCoverUrl, normalizeBooks, parseBooksFile, planBooksImport, sortBooks, updateBook } from './books'
 import { SCHEMA_VERSION, emptyData, normalizeData } from './storage'
 
 const TODAY = '2026-12-11'
@@ -128,14 +128,39 @@ describe('book covers (Step 90)', () => {
   it('builds cover and search addresses, and reads a search answer', () => {
     expect(isbnCoverUrl('9780123456786')).toBe('https://covers.openlibrary.org/b/isbn/9780123456786-M.jpg?default=false')
     expect(idCoverUrl(42, 'S')).toBe('https://covers.openlibrary.org/b/id/42-S.jpg')
-    const url = new URL(coverSearchUrl({ title: 'Test Tale (Test Series, #2)', author: 'A. Writer' }))
-    expect(url.origin + url.pathname).toBe('https://openlibrary.org/search.json')
-    expect(Object.fromEntries(url.searchParams)).toEqual({ title: 'Test Tale', author: 'A. Writer', limit: '1', fields: 'cover_i' })
-    expect(new URL(coverSearchUrl({ title: 'No Author', author: '' })).searchParams.has('author')).toBe(false)
+    const asks = (book) => coverSearchUrls(book).map((u) => Object.fromEntries(new URL(u).searchParams))
+    const rest = { limit: '10', fields: 'cover_i,editions,editions.cover_i' }
+    expect(coverSearchUrls({ title: 'T', author: '' })[0].split('?')[0]).toBe('https://openlibrary.org/search.json')
+    expect(asks({ title: 'Test Tale (Test Series, #2)', author: 'A. Writer' })).toEqual([{ title: 'Test Tale', author: 'A. Writer', ...rest }])
+    expect(asks({ title: 'No Author: A Tale', author: '' })).toEqual([{ title: 'No Author: A Tale', ...rest }])
+    // A long title is tried again without its subtitle, and by the first author only.
+    expect(asks({ title: 'Test Tale: How It Went', author: 'Writer, Ann & Bo Other' }).map((q) => [q.title, q.author])).toEqual([['Test Tale: How It Went', 'Ann Writer'], ['Test Tale', 'Ann Writer']])
+    expect(asks({ title: 'T', author: 'Ann B. Writer, Bo Other' })[0].author).toBe('Ann B. Writer')
+    expect(new URL(isbnSearchUrl('9780123456786')).searchParams.get('q')).toBe('isbn:9780123456786')
+    // The first result often has no cover while a later one does; the edition's own picture comes first.
+    expect(coverIdFrom({ docs: [{}, { cover_i: -1 }, { cover_i: 7 }] })).toBe(7)
+    expect(coverIdFrom({ docs: [{ cover_i: 7, editions: { docs: [{ cover_i: 8 }] } }] })).toBe(8)
     expect(coverIdFrom({ docs: [{ cover_i: 99 }] })).toBe(99)
     expect(coverIdFrom({ docs: [] })).toBe(0)
     expect(coverIdFrom(null)).toBe(0)
     expect(coverKey({ title: 'Test  Tale', author: 'A. WRITER' })).toBe(coverKey({ title: 'test tale', author: 'a. writer' }))
+  })
+
+  it('remembers a cover for good and a miss for two weeks; an older version\'s miss is looked up again', () => {
+    expect(rememberedCover(42, 20000)).toBe(42)
+    expect(rememberedCover(-20000, 20013)).toBe(0)
+    expect(rememberedCover(-20000, 20014)).toBe(null)
+    expect(rememberedCover(0, 20000)).toBe(null)
+    expect(rememberedCover(undefined, 20000)).toBe(null)
+  })
+
+  it('keeps a picture you chose, and drops anything that is not a small picture', () => {
+    const cover = 'data:image/jpeg;base64,AAAA'
+    const book = createBook({ title: 'Test', cover }, '2026-12-12')
+    expect(normalizeBooks({ items: [book] }).items[0].cover).toBe(cover)
+    expect(updateBook(book, { title: 'New' }, '2026-12-12').cover).toBe(cover)
+    expect(updateBook(book, { cover: null }, '2026-12-12').cover).toBe(null)
+    for (const bad of ['https://example.com/a.jpg', 'data:text/html;base64,AAAA', `data:image/png;base64,${'A'.repeat(90_000)}`, 5]) expect(createBook({ title: 'Test', cover: bad }, '2026-12-12').cover).toBe(null)
   })
 
   it('an import adds ISBNs to books already in the app', () => {

@@ -1,13 +1,14 @@
-// A book's cover (Step 90). The viewer's browser loads it from Open Library: by ISBN when the
-// book has one; otherwise (or when that ISBN has no cover) by searching its title and author once,
-// only when the cover comes into view. Answers are remembered on this device. A book with no cover
-// found shows its first letter on a steady colour.
+// A book's cover (Step 90, reworked in Step 231). A picture you chose yourself comes first. Otherwise the
+// viewer's browser looks the book up at Open Library, once, when the cover comes into view: by ISBN, then by
+// that ISBN's picture, then by title and author. Answers are remembered on this device. A book with no
+// cover found shows its first letter on a steady colour, and is looked up again two weeks later.
 
 import { useEffect, useRef, useState } from 'react'
-import { coverIdFrom, coverKey, coverSearchUrl, coverTone, idCoverUrl, isbnCoverUrl } from '../lib/books'
+import { coverIdFrom, coverKey, coverSearchUrls, coverTone, idCoverUrl, isbnCoverUrl, isbnSearchUrl, rememberedCover } from '../lib/books'
 
 const CACHE_KEY = 'premium-planner:covers'
 const TONES = ['#14213d', '#3b4d75', '#86672f', '#2f6b4f', '#8a4b3c', '#55678f', '#a07a3f', '#4f6b5f']
+const dayNumber = () => Math.floor(Date.now() / 86_400_000)
 let cache = null
 
 function readCache() {
@@ -41,23 +42,25 @@ function next() {
   }
 }
 
-function lookup(book) {
-  const key = coverKey(book)
-  const known = readCache()[key]
-  if (known !== undefined) return Promise.resolve(known)
+/** Try each address in turn. The first cover id found is remembered, and so is "none", if every answer came through. */
+function lookup(key, urls, last) {
   if (pending.has(key)) return pending.get(key)
   const p = new Promise((resolve) => {
     queue.push(async () => {
+      let id = 0
       try {
-        const res = await fetch(coverSearchUrl(book))
-        if (!res.ok) return resolve(0)
-        const id = coverIdFrom(await res.json())
-        remember(key, id)
-        resolve(id)
+        for (const url of urls) {
+          const res = await fetch(url)
+          if (!res.ok) throw new Error(`cover search ${res.status}`)
+          id = coverIdFrom(await res.json())
+          if (id) break
+        }
+        if (id || last) remember(key.slice(2), id || -dayNumber())
       } catch {
-        resolve(0) // offline or blocked: not remembered, so it's tried again later
+        // Offline, blocked or busy: not remembered, so it's tried again next time.
       } finally {
         active -= 1
+        resolve(id)
         next()
       }
     })
@@ -71,8 +74,10 @@ function lookup(book) {
 /** size: 'small' (a row thumbnail) or 'big' (the covers grid). */
 export function BookCover({ book, size = 'big' }) {
   const ref = useRef(null)
-  const [stage, setStage] = useState(book.isbn ? 'isbn' : 'find') // isbn | find | id | none
-  const [id, setId] = useState(0)
+  const key = coverKey(book)
+  const known = rememberedCover(readCache()[key], dayNumber())
+  const [stage, setStage] = useState(book.cover ? 'own' : known ? 'id' : known === 0 ? 'none' : book.isbn ? 'ask' : 'find') // own | ask (by ISBN) | isbn (its picture) | find (by title) | id | none
+  const [id, setId] = useState(known || 0)
   const [visible, setVisible] = useState(false)
 
   useEffect(() => {
@@ -96,21 +101,20 @@ export function BookCover({ book, size = 'big' }) {
   }, [visible])
 
   useEffect(() => {
-    if (stage !== 'find' || !visible) return undefined
+    if ((stage !== 'ask' && stage !== 'find') || !visible) return undefined
     let live = true
-    lookup(book).then((n) => {
+    const byIsbn = stage === 'ask'
+    lookup(`${byIsbn ? 'a' : 'f'}:${key}`, byIsbn ? [isbnSearchUrl(book.isbn)] : coverSearchUrls(book), !byIsbn).then((n) => {
       if (!live) return
-      if (n) {
-        setId(n)
-        setStage('id')
-      } else setStage('none')
+      if (n) setId(n)
+      setStage(n ? 'id' : byIsbn ? 'isbn' : 'none')
     })
     return () => {
       live = false
     }
-  }, [stage, visible, book])
+  }, [stage, visible, book, key])
 
-  const src = !visible ? null : stage === 'isbn' ? isbnCoverUrl(book.isbn) : stage === 'id' ? `${idCoverUrl(id)}?default=false` : null
+  const src = stage === 'own' ? book.cover : !visible ? null : stage === 'isbn' ? isbnCoverUrl(book.isbn) : stage === 'id' ? `${idCoverUrl(id)}?default=false` : null
   return (
     <span ref={ref} className={`book-cover is-${size}`} data-testid="book-cover" data-cover={src ? 'picture' : 'letter'}>
       {src ? (

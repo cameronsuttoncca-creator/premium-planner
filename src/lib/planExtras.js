@@ -5,6 +5,7 @@
 import { addDays, daysBetween } from './dates'
 import { monthCalendar } from './budgetDesk'
 import { addMonths } from './budget'
+import { BILLS_CATEGORY_ID } from './categories'
 import { datesByDay } from './importantDates'
 import { checkAmount } from './paychecks'
 import { startOfWeek } from './planner'
@@ -30,6 +31,13 @@ export const isMoneyEvent = (title) =>
 
 /** True for a Google calendar that only holds money, by its name: "Credit Card Due Dates", "Bills", "Paychecks" (Step 224). */
 export const isMoneyCalendar = (name) => /\b(statements?|credit cards?|bills|bill (due|pay|payments?)|subscriptions?|paychecks?|pay ?days?|payments?|loans?|mortgage|budget|money|financ(e|es|ial))\b(?!['’])/i.test(name ?? '')
+
+/**
+ * True for a task that's about money (Step 231): in the Finance category, or named like a money event
+ * ("Log monthly interest payments"), or starting with "Pay …". The Calendar's No money side leaves it out.
+ */
+export const isMoneyTask = (task) =>
+  task.category === BILLS_CATEGORY_ID || isMoneyEvent(task.title) || /^\s*pay\b(?!\s+(attention|respects|a visit))/i.test(task.title ?? '') || /\b(interest (earned|charges?|rates?)|credit cards?|budget|taxes)\b/i.test(task.title ?? '')
 
 /** Google events by day (from eventsByDay) as calendar items, each in its own calendar's colour. */
 export function googleItems(byDay, calendars) {

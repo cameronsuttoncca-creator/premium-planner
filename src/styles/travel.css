@@ -1,0 +1,109 @@
+/* Passport stamps (Step 231): every country, territory and continent as an ink stamp. The shape, ink and
+   tilt come from the name (stampLook in Travel.jsx), so a stamp always looks the same. */
+.tv-stamps {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 14px 12px;
+  margin: 8px 0 6px;
+  padding: 2px 4px;
+  list-style: none;
+}
+.tv-stamp {
+  --ink: #2b4a86;
+  display: grid;
+  place-content: center;
+  gap: 1px;
+  min-width: 0;
+  min-height: 74px;
+  padding: 10px 9px;
+  border: 2px solid var(--ink);
+  outline: 1px solid var(--ink);
+  outline-offset: -6px;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: var(--ink);
+  text-align: center;
+}
+.tv-stamp b {
+  font-family: var(--font-serif, Georgia, serif);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+.tv-stamp.is-long b {
+  font-size: 13px;
+  letter-spacing: 0;
+}
+.tv-stamp span {
+  color: inherit;
+  font-size: max(10.5px, var(--min-text));
+  font-weight: 600;
+  line-height: 1.2;
+}
+.tv-stamp.is-shape0 {
+  border-radius: 5px;
+}
+.tv-stamp.is-shape1 {
+  min-height: 80px;
+  padding-inline: 14px;
+  border-radius: 50%;
+}
+.tv-stamp.is-shape2 {
+  border-style: dashed;
+  border-radius: 10px;
+}
+.tv-stamp.is-tilt0 {
+  transform: rotate(-4deg);
+}
+.tv-stamp.is-tilt1 {
+  transform: rotate(3deg);
+}
+.tv-stamp.is-tilt2 {
+  transform: rotate(-2deg);
+}
+.tv-stamp.is-tilt3 {
+  transform: rotate(4deg);
+}
+.tv-stamp.is-ink1 {
+  --ink: #86602a;
+}
+.tv-stamp.is-ink2 {
+  --ink: #24694a;
+}
+.tv-stamp.is-ink3 {
+  --ink: #a1303f;
+}
+.tv-stamp.is-ink4 {
+  --ink: #5b4a97;
+}
+/* A continent still to go: an empty place in the passport */
+.tv-stamp.is-blank {
+  --ink: var(--border-strong);
+  border-style: dashed;
+  border-radius: 6px;
+  outline: 0;
+  background: transparent;
+  color: var(--text-muted);
+}
+.tv-stamp.is-blank b,
+.tv-stamp.is-blank span {
+  font-weight: 500;
+}
+:root:not([data-look='wealth']) .tv-stamp.is-on {
+  --ink: #9db9f0;
+}
+:root:not([data-look='wealth']) .tv-stamp.is-ink1 {
+  --ink: #dcb673;
+}
+:root:not([data-look='wealth']) .tv-stamp.is-ink2 {
+  --ink: #7fcfa6;
+}
+:root:not([data-look='wealth']) .tv-stamp.is-ink3 {
+  --ink: #f09aa6;
+}
+:root:not([data-look='wealth']) .tv-stamp.is-ink4 {
+  --ink: #c0b0f2;
+}

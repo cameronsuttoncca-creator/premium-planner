@@ -4,15 +4,16 @@
 
 import { useState } from 'react'
 import { BookCover } from './BookCover'
-import { BOOK_STATUSES, bookCounts, cleanIsbn, bookYear, filterBooks, sortBooks } from '../lib/books'
+import { BOOK_STATUSES, bookCounts, cleanIsbn, bookYear, filterBooks, isCoverPicture, sortBooks } from '../lib/books'
 import { formatLongDate, fromDateKey, todayKey } from '../lib/dates'
+import { shrinkPicture } from '../lib/picture'
 import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
 import { PlusIcon, SearchIcon } from './Icons'
 import { ConfirmDialog, Modal } from './Modal'
 
 const VIEW_KEY = 'premium-planner:books-view'
 const PAGE = 60
-const coverId = (b) => `${b.id}|${b.isbn}|${b.title}|${b.author}`
+const coverId = (b) => `${b.id}|${b.isbn}|${b.title}|${b.author}|${b.cover?.length ?? 0}|${b.cover?.slice(-24) ?? ''}`
 const readView = () => {
   try {
     return localStorage.getItem(VIEW_KEY) === 'covers' ? 'covers' : 'list'
@@ -516,6 +517,7 @@ function BookForm({ book, today, onSave, onDelete, onClose }) {
   const [finishedOn, setFinishedOn] = useState(book?.finishedOn ?? today)
   const [notes, setNotes] = useState(book?.notes ?? '')
   const [isbn, setIsbn] = useState(book?.isbn ?? '')
+  const [cover, setCover] = useState(book?.cover ?? null) // a picture you chose; null = the one Open Library has
   const [error, setError] = useState('')
 
   const submit = (e) => {
@@ -527,8 +529,22 @@ function BookForm({ book, today, onSave, onDelete, onClose }) {
     }
     const digits = isbn.replace(/[^0-9Xx]/g, '')
     if (digits && !cleanIsbn(isbn)) return setError('An ISBN has 10 or 13 digits.')
-    onSave({ title, author, status, progress: progress === '' ? null : progress, rating: rating || null, finishedOn, notes, isbn })
+    onSave({ title, author, status, progress: progress === '' ? null : progress, rating: rating || null, finishedOn, notes, isbn, cover })
   }
+  const pickCover = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = '' // so the same photo can be picked again
+    if (!file) return
+    try {
+      const picture = await shrinkPicture(file)
+      if (!isCoverPicture(picture)) throw new Error('too big')
+      setCover(picture)
+      setError('')
+    } catch {
+      setError('That file couldn’t be read as a picture. Try a JPG or PNG.')
+    }
+  }
+  const shown = { ...book, title: title.trim() || '?', author, isbn: cleanIsbn(isbn), cover }
 
   return (
     <Modal title={editing ? 'Edit book' : 'New book'} onClose={onClose} labelledBy="book-form-title">
@@ -621,6 +637,23 @@ function BookForm({ book, today, onSave, onDelete, onClose }) {
             placeholder="10 or 13 digits"
           />
         </label>
+        <div className="field">
+          <span className="field-label">Cover</span>
+          <div className="book-cover-pick" data-testid="book-cover-pick">
+            {/* While you type, only a chosen picture shows, so a half-typed title isn't looked up. */}
+            {cover || editing ? <BookCover key={cover ? coverId(shown) : 'found'} book={cover ? shown : { ...book, cover: null }} size="small" /> : null}
+            <label className="button button-ghost button-small">
+              {cover ? 'Change picture' : 'Choose a picture'}
+              <input type="file" accept="image/*" className="visually-hidden" onChange={pickCover} aria-label="Cover picture" />
+            </label>
+            {cover && (
+              <button type="button" className="text-button" onClick={() => setCover(null)}>
+                Remove picture
+              </button>
+            )}
+          </div>
+          <small className="field-hint">Covers come from Open Library. If it doesn’t have this one, use a photo of the book.</small>
+        </div>
         <label className="field">
           <span className="field-label">Notes (optional)</span>
           <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} maxLength={2000} placeholder="Thoughts, who recommended it, a favourite line" />
