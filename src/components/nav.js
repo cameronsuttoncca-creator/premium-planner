@@ -1,6 +1,6 @@
 // Step 201: the app's navigation, on the computer and (Step 206) the phone.
 // The computer: One sidebar that is always in view:
-// Home, then Wealth, Planner and Life with every page one click away, and Settings at the foot.
+// Home and the Calendar, then Wealth, Planner and Life with every page one click away, and Settings at the foot.
 // Pages that used to be separate menu entries now sit together: a sidebar entry can hold a few
 // views, shown as a row of tabs at the top of the page (Bills & income, Net worth, Today, Calendar, Travel).
 
@@ -9,6 +9,13 @@ import { BookIcon, CalendarIcon, CardIcon, ChecklistIcon, FlagIcon, GaugeIcon, H
 const tabs = (...pairs) => pairs.map(([id, label]) => ({ id, label }))
 
 export const NAV = [
+  // Step 234: the Calendar holds plans and money alike, so it sits on its own under Home, in no section.
+  {
+    id: 'calendar',
+    title: 'Calendar',
+    alone: true,
+    items: [{ id: 'planner', label: 'Calendar', Icon: CalendarIcon, tabs: tabs(['planner', 'Calendar'], ['upcoming', 'Agenda'], ['dates', 'Dates']) }],
+  },
   {
     id: 'wealth',
     title: 'Wealth',
@@ -16,7 +23,7 @@ export const NAV = [
       { id: 'dashboard', label: 'Overview', Icon: GaugeIcon },
       { id: 'budget', label: 'Budget', Icon: WalletIcon, WingsIcon },
       { id: 'transactions', label: 'Transactions', Icon: ChecklistIcon },
-      { id: 'bills', label: 'Bills & income', short: 'Bills', Icon: ReceiptIcon, tabs: tabs(['bills', 'Bills'], ['fincal', 'Calendar'], ['paychecks', 'Paychecks']) },
+      { id: 'bills', label: 'Bills & income', short: 'Bills', Icon: ReceiptIcon, tabs: tabs(['bills', 'Bills'], ['paychecks', 'Paychecks']) },
       { id: 'networth', label: 'Net worth', Icon: TrendIcon, tabs: tabs(['networth', 'Accounts'], ['savings', 'Goals'], ['debt', 'Debt'], ['investments', 'Investments']) },
       { id: 'whichcard', label: 'Cards', Icon: CardIcon },
       { id: 'report', label: 'Reports', Icon: NoteIcon },
@@ -27,7 +34,6 @@ export const NAV = [
     title: 'Planner',
     items: [
       { id: 'today', label: 'Today', Icon: SunIcon, tabs: tabs(['today', 'To do'], ['completed', 'Done']) },
-      { id: 'planner', label: 'Calendar', Icon: CalendarIcon, tabs: tabs(['planner', 'Calendar'], ['upcoming', 'Agenda'], ['dates', 'Dates']) },
       { id: 'projects', label: 'Projects', Icon: FlagIcon },
       { id: 'habits', label: 'Habits', Icon: TargetIcon },
       { id: 'notes', label: 'Notes', Icon: PencilIcon },
@@ -63,7 +69,7 @@ export function pageTabs(view) {
   return navItemOf(view)?.tabs ?? []
 }
 
-/** 'home' | 'wealth' | 'planner' | 'life' | 'settings' | null (Search). */
+/** 'home' | 'calendar' | 'wealth' | 'planner' | 'life' | 'settings' | null (Search). */
 export function sectionOf(view) {
   const id = pageOf(view)
   if (id === 'home') return 'home'

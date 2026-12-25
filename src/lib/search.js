@@ -357,13 +357,13 @@ export function pageDestinations(nav, { extra = [], alias = {} } = {}) {
     for (const item of group.items) {
       // (the name of the page's own first tab finds the page too: "To do" finds Today)
       const own = (item.tabs ?? []).find((t) => t.id === item.id)?.label ?? "";
-      out.push({ view: item.id, label: item.label, crumb: group.title, words: `${item.label} ${group.title} ${own}` });
+      out.push({ view: item.id, label: item.label, crumb: group.alone ? "" : group.title, words: `${item.label} ${group.title} ${own}` });
       for (const tab of item.tabs ?? []) {
         if (tab.id === item.id) continue; // the page's first view is the page itself
         out.push({
           view: tab.id,
           label: tab.label,
-          crumb: `${group.title} › ${item.label}`,
+          crumb: group.alone ? item.label : `${group.title} › ${item.label}`,
           words: `${tab.label} ${item.label} ${group.title}`,
         });
       }

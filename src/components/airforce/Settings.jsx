@@ -132,7 +132,7 @@ export function Setup({ af, today, trips, onSave }) {
   )
 }
 
-export function SettingsDialog({ af, today, onSave, onClose }) {
+export function SettingsDialog({ af, today, onSave, onRestore, onClose }) {
   const [v, setV] = useState({ start: af.start, test: af.test, ship: af.ship, target: af.target, group: af.group, workoutDays: af.workoutDays })
   const set = (k) => (x) => setV({ ...v, [k]: x })
   const [push, setPush] = useState(af.base.pushups ?? '')
@@ -178,6 +178,12 @@ export function SettingsDialog({ af, today, onSave, onClose }) {
           </select>
           <span className="af-hint">You move up by yourself after three sessions. Change it only if a week is far too easy or too hard.</span>
         </label>
+        <div className="af-restore-line">
+          <button type="button" className="button button-ghost" onClick={onRestore}>
+            Restore the study plan…
+          </button>
+          <span className="af-hint">See what was moved, skipped or changed, and put it back.</span>
+        </div>
         {error && <p className="field-error" role="alert">{error}</p>}
         <FormButtons onClose={onClose} />
       </form>

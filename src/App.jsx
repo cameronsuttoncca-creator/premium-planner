@@ -100,6 +100,8 @@ if (typeof window !== 'undefined') window.setTimeout(() => LAZY_PAGES.forEach((l
 
 // Pages that no longer exist: an old link or Back entry pointing at one opens Home instead.
 const RETIRED_VIEWS = ['learning']
+// The money calendar is a side of the one Calendar (Step 234); an old link to it opens that.
+const movedView = (id) => (id === 'fincal' ? 'planner' : RETIRED_VIEWS.includes(id) ? 'home' : null)
 
 export default function App() {
   const planner = usePlannerData()
@@ -232,7 +234,7 @@ export default function App() {
     dates: datesShown,
     onOpenItem: (kind) => selectView({ bill: 'bills', payday: 'paychecks', date: 'dates', trip: 'travel' }[kind]),
   }
-  const onAdd = (defaultDueDate, defaultTime) => setForm({ defaultDueDate, defaultTime })
+  const onAdd = (defaultDueDate, defaultTime, defaultCategory) => setForm({ defaultDueDate, defaultTime, defaultCategory })
   // The + New menu: which page should open with its add form showing ({ view, n }), so a page
   // already on screen opens its form again on a second pick.
   const [newOpen, setNewOpen] = useState(false)
@@ -275,7 +277,7 @@ export default function App() {
     // "finance:goals" names a part of your money; each has its own page. Plain "finance" is the overview
     // on a computer and your accounts on a phone.
     const moneyPage = { accounts: 'networth', netWorth: 'networth', savings: 'savings', goals: 'savings', debt: 'debt', investments: 'investments' }
-    const nextView = id === 'finance' ? (moneyPage[tab] ?? (wideScreen() ? 'dashboard' : 'networth')) : id === 'settings' ? id : RETIRED_VIEWS.includes(id) ? 'home' : target
+    const nextView = id === 'finance' ? (moneyPage[tab] ?? (wideScreen() ? 'dashboard' : 'networth')) : id === 'settings' ? id : (movedView(id) ?? target)
     if (id === 'settings') setSettingsSection(tab ? { id: tab, n: Date.now() } : null)
     if (id === 'planner') setPlannerDate(null) // the sidebar always opens the Planner on this month
     if (id === 'notes') setNoteToOpen(null)
@@ -300,7 +302,7 @@ export default function App() {
     {
       key: shownView,
       // On a phone the first page of a section sits right above Home, like the tab that opens it.
-      level: shownView === 'home' ? 'root' : !wideScreen() && ['dashboard', 'today', 'travel'].includes(shownView) ? 'tab' : null,
+      level: shownView === 'home' ? 'root' : !wideScreen() && ['dashboard', 'planner', 'today', 'travel'].includes(shownView) ? 'tab' : null,
       view: shownView, query, phoneSearch, plannerDate, settingsSection, reportSpan, budgetJump,
     },
     (was) => {
@@ -314,7 +316,7 @@ export default function App() {
       setNoteToOpen(null)
       setAddReq(null)
       setTxToOpen(null)
-      setView(RETIRED_VIEWS.includes(was.view) ? 'home' : was.view)
+      setView(movedView(was.view) ?? was.view)
     },
     { pages: true },
   )
@@ -445,7 +447,7 @@ export default function App() {
   return (
     <CategoriesContext.Provider value={categoriesValue}>
       <div className="app">
-        <TopBar view={shownView} name={data.settings.name} now={now} searching={Boolean(phoneSearch)} query={query} onQueryChange={setQuery} onCancel={closeSearch} onSearch={openSearch} onSettings={() => selectView('settings')} alert={<SyncPhoneButton sync={sync} />} />
+        <TopBar view={shownView} name={data.settings.name} now={now} searching={Boolean(phoneSearch)} query={query} onQueryChange={setQuery} onCancel={closeSearch} onCalendar={() => selectView('planner')} onSearch={openSearch} onSettings={() => selectView('settings')} alert={<SyncPhoneButton sync={sync} />} />
         <PopupSafety
           onClose={() => {
             closeNew()
@@ -533,7 +535,7 @@ export default function App() {
         />
         <TabBar view={shownView} counts={counts} searching={Boolean(phoneSearch)} onSelect={selectView} onNew={() => setNewOpen(true)} newOpen={newOpen} />
 
-        <main className={`main ${shownView === 'dashboard' ? 'is-dashboard' : ''} ${navItemOf(shownView) && !currentProject ? 'is-section' : ''} ${shownView === 'planner' || shownView === 'fincal' ? 'is-onepage' : ''}`}>
+        <main className={`main ${shownView === 'dashboard' ? 'is-dashboard' : ''} ${navItemOf(shownView) && !currentProject ? 'is-section' : ''} ${shownView === 'planner' ? 'is-onepage' : ''}`}>
           {!phoneSearch && <PageChips view={shownView} onSelect={selectView} />}
           {/* The views that share this page's entry, as tabs at the top of the page (Step 196). */}
           <header className={`desk-bar ${pageTabs(shownView).length > 1 ? '' : 'is-empty'}`}>
@@ -669,15 +671,14 @@ export default function App() {
           {shownView === 'upcoming' && (
             <UpcomingView tasks={visibleTasks} now={now} onAdd={onAdd} onOpenDay={openDay} onSetDate={planner.moveTask} toolbar={toolbar} {...planExtras} {...itemProps} />
           )}
-          {(shownView === 'planner' || shownView === 'fincal') && (
-            // One calendar (Step 219): the Planner opens it on Everything, Bills & income on Money.
+          {shownView === 'planner' && (
+            // One calendar with two sides, Schedule and Finances (Steps 219, 234).
             <CalendarView
-              key={shownView === 'fincal' ? 'money' : addReq?.view === 'planner' ? addKey('planner') : (plannerDate ?? 'this-week')}
+              key={addReq?.view === 'planner' ? addKey('planner') : (plannerDate ?? 'this-week')}
               startAdding={addReq?.view === 'planner'}
               calendar={data.calendar ?? null}
               calendarActions={{ change: planner.updateCalendar, remove: planner.deleteEvent, copy: planner.copyGoogleCalendar, say: (text) => setToast({ text }) }}
-              start={shownView === 'fincal' ? 'money' : 'all'}
-              initialDate={shownView === 'fincal' ? null : plannerDate}
+              initialDate={plannerDate}
               money={{ budget: data.budget, bills: data.bills, paychecks: data.paychecks, tasks: data.tasks }}
               google={google}
               tasks={visibleTasks}
@@ -685,6 +686,7 @@ export default function App() {
               onOpenDates={() => selectView('dates')}
               notes={data.notes}
               onOpenNote={openNote}
+              categoryFilter={activeFilter}
               toolbar={toolbar}
               projects={data.projects}
               now={now}
@@ -917,7 +919,6 @@ export default function App() {
               bills={data.bills}
               now={now}
               sheets={sheets}
-              onOpenCalendar={() => selectView('fincal')}
               onOpenTransactions={(month, category) => {
                 selectView('transactions')
                 setTxToOpen({ budget: { month, category }, n: Date.now() })

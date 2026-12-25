@@ -205,12 +205,11 @@ export function SearchView({
 const PAGES = pageDestinations(NAV, {
   alias: {
     dashboard: "wealth",
-    fincal: "financial",
     savings: "savings",
     whichcard: "guide which",
     report: "monthly",
     completed: "completed finished",
-    planner: "planner week month",
+    planner: "planner week month schedule finances financial money",
     dates: "important birthdays",
     upcoming: "upcoming",
     habits: "routines",

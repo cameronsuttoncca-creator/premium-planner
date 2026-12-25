@@ -173,7 +173,7 @@
 /* The Calendar on one page (Step 231): on a computer it fills the window, its weeks share the height, and
    only a long list (the chosen day, a busy day of the week, the hours) scrolls, inside its own box.
    useFitRows has the same rule for the window's size. */
-@media (min-width: 900px) and (min-height: 600px) {
+@media (min-width: 900px) and (min-height: 500px) {
   .main.is-onepage {
     display: flex;
     flex-direction: column;
@@ -191,7 +191,8 @@
     flex: 1 1 0;
     flex-direction: column;
     width: 100%;
-    min-height: 460px; /* a tall notice above it scrolls the page rather than squashing the month */
+    max-width: 1416px;
+    min-height: 350px; /* a tall notice above it scrolls the page rather than squashing the month */
     margin-block: 0;
   }
   .is-onepage .view > * {
@@ -231,7 +232,53 @@
     display: none;
   }
 
-  /* Everything and No money: the month and the chosen day */
+  /* Both sides (Step 234): the same two rows of buttons, the same month, the same panel beside it */
+  .is-onepage .pn-tools {
+    min-height: 44px;
+  }
+  .is-onepage .plx-calbar {
+    min-height: 58px;
+  }
+  .is-onepage :is(.pn-month, .fc-page .fc-layout) {
+    grid-template-columns: minmax(0, 1fr) clamp(220px, 22vw, 300px);
+    gap: 18px;
+  }
+  .is-onepage :is(.pn-grid-wrap, .fc-page .fc-card) {
+    box-sizing: border-box;
+    height: 100%;
+    min-height: 0;
+    padding: 10px;
+  }
+  .is-onepage :is(.month-grid, .fc-page .fc-grid) {
+    box-sizing: border-box;
+    grid-template-rows: 34px repeat(var(--weeks), minmax(0, 1fr));
+    height: 100%;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .is-onepage :is(.month-weekday, .fc-page .fc-dow) {
+    box-sizing: border-box;
+    height: 34px;
+    padding: 10px 10px 0;
+    font-size: max(11px, var(--min-text));
+    line-height: 1.2;
+    letter-spacing: 0.06em;
+  }
+  .is-onepage .pn-month .day-panel,
+  .is-onepage .fc-page .fc-next {
+    box-sizing: border-box;
+    align-self: stretch;
+    height: 100%;
+    margin: 0;
+    padding: 14px 16px;
+  }
+  .is-onepage .fc-page .fc-side,
+  .is-onepage .fc-page .nw-side {
+    min-width: 0;
+  }
+
+  /* Schedule: the month and the chosen day */
   .is-onepage .pn-month,
   .is-onepage .fc-layout {
     flex: 1 1 0;
@@ -239,13 +286,6 @@
     align-items: stretch;
     min-height: 0;
     margin: 4px 0 0;
-  }
-  .is-onepage .pn-grid-wrap {
-    min-height: 0;
-  }
-  .is-onepage .month-grid {
-    grid-template-rows: auto repeat(var(--weeks), minmax(0, 1fr));
-    height: 100%;
   }
   .is-onepage .pn-month .month-cell {
     min-height: 0;
@@ -282,15 +322,8 @@
   .is-onepage .pn-month .day-panel,
   .is-onepage .fc-next {
     position: static;
-    align-self: start;
     max-height: 100%;
     overflow-y: auto;
-  }
-  .is-onepage .fc-next {
-    align-self: stretch;
-  }
-  .is-onepage .pn-month .day-panel {
-    padding: 14px 16px;
   }
   .is-onepage .day-panel-part:has(> .task-section > .day-panel-empty, > .day-panel-empty),
   .is-onepage .day-panel-part:has(.section-empty) {
@@ -318,15 +351,8 @@
   }
 
   /* Money */
-  .is-onepage .fc-page .fc-layout {
-    grid-template-columns: minmax(0, 1fr) 270px;
-  }
-  .is-onepage .fc-layout > *,
-  .is-onepage .fc-card {
+  .is-onepage .fc-layout > * {
     min-height: 0;
-    height: 100%;
-  }
-  .is-onepage .fc-page .fc-grid {
     height: 100%;
   }
   .is-onepage .fc-page .fc-day {
@@ -350,7 +376,7 @@
 }
 
 /* The headline sits on the same line as the page's tabs, when nothing (like a warning) is between them. */
-@media (min-width: 900px) and (min-height: 600px) {
+@media (min-width: 900px) and (min-height: 500px) {
   .is-onepage > .desk-bar:not(.is-empty) + .view {
     position: relative;
   }
@@ -373,17 +399,8 @@
     flex-wrap: nowrap;
     overflow: hidden;
   }
-  .is-onepage > .desk-bar:not(.is-empty) + .fc-page .fc-head-right {
-    position: absolute;
-    z-index: 1;
-    top: 8px;
-    right: 0;
-  }
-  .is-onepage .pn-month {
-    grid-template-columns: minmax(0, 1fr) clamp(220px, 22vw, 300px);
-  }
 }
-@media (min-width: 900px) and (max-width: 1199px) and (min-height: 600px) {
+@media (min-width: 900px) and (max-width: 1199px) and (min-height: 500px) {
   .is-onepage .nw-head h1 {
     font-size: 21px;
   }
@@ -586,12 +603,224 @@ button.fc-plan-name:hover {
   color: #fff;
 }
 /* A task's name can be long: two lines of it in a month day, the rest where it's opened. */
-@media (min-width: 900px) and (min-height: 600px) {
+@media (min-width: 900px) and (min-height: 500px) {
   .is-onepage .fc-page .fc-day:not(.is-tight) .fc-ev:is(.is-task, .is-event) {
     display: -webkit-box;
     overflow: hidden;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     line-clamp: 2;
+  }
+}
+
+/* Finances where the page scrolls (a small window) */
+.fc-page .fc-grid {
+  grid-template-rows: auto repeat(var(--weeks), minmax(118px, auto));
+}
+
+/* The Calendar's button at the top of a phone (Step 234) */
+.top-calendar.is-active {
+  color: var(--gold-text, var(--accent));
+}
+
+/* Phone (Step 234): both sides fill the screen; the month is the same size on each, and only the list under it scrolls. */
+@media (max-width: 760px) {
+  .is-onepage :is(.month-grid, .fc-grid) {
+    box-sizing: border-box;
+    flex: none;
+    grid-template-rows: 28px repeat(var(--weeks), minmax(0, 1fr));
+    height: clamp(228px, 34vh, 300px); /* the same for a month of four weeks or six */
+  }
+  .is-onepage :is(.month-weekday, .fc-dow) {
+    box-sizing: border-box;
+    height: 28px;
+    padding: 7px 0 0;
+    line-height: 1.2;
+    text-align: center;
+  }
+  .is-onepage :is(.month-cell, .fc-day) {
+    min-height: 0;
+  }
+  .is-onepage .cal-rest .gcal-button {
+    display: block;
+    margin: 12px 0 0;
+  }
+  .is-onepage .fc-daylist {
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+}
+@media (max-width: 760px) and (min-height: 640px) {
+  .main.is-onepage {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: calc(var(--tab-space) + 4px);
+  }
+  .main.is-onepage > * {
+    flex: none;
+  }
+  .main.is-onepage > .view {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    width: 100%;
+    min-height: 0;
+    margin-bottom: 0;
+  }
+  .is-onepage .view > * {
+    flex: none;
+  }
+  .is-onepage .view > :is(.planner-month, .pn-week) {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 0;
+    min-height: 0;
+  }
+  .is-onepage .cal-rest {
+    flex: 1 1 0;
+    min-height: 0;
+    margin: 0;
+    padding: 12px 0 28px; /* the + button's top half sits over the end */
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+/* A day looks the same on both sides (Step 234): its number, today, and the days of the months around it */
+.is-onepage .fc-dow {
+  border-right: 0;
+  background: none;
+  color: var(--text-faint);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.is-onepage .fc-n {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 4px;
+  border-radius: 999px;
+  color: var(--text);
+  font-size: max(13px, var(--min-text));
+  font-weight: 600;
+}
+.is-onepage .fc-day.is-out {
+  background: var(--bg);
+}
+.is-onepage .fc-day.is-out .fc-n {
+  color: var(--text-faint);
+  opacity: 1;
+}
+.is-onepage .fc-day.is-today {
+  outline: 0;
+  box-shadow: none;
+}
+.is-onepage .fc-day.is-today .fc-n {
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+}
+@media (min-width: 900px) and (min-height: 500px) {
+  .is-onepage .fc-page .fc-day-top {
+    align-items: center;
+    min-height: 26px;
+    padding: 0;
+  }
+  .is-onepage .fc-page .fc-more {
+    padding-block: 0;
+    line-height: 15px;
+  }
+}
+.is-onepage .fc-day:nth-child(7n) {
+  border-right: 0;
+}
+.is-onepage .fc-day:nth-last-child(-n + 7) {
+  border-bottom: 0;
+}
+/* The Calendar's sidebar entry keeps its height when the sidebar has to scroll */
+.sidenav-nav > .nav-item {
+  flex: none;
+}
+@media (max-width: 760px) {
+  .is-onepage :is(.month-grid, .fc-grid) {
+    gap: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    overflow: hidden;
+    --month-gap: 0px;
+    --bar-top: 28px;
+    --bar-h: 5px;
+  }
+  .is-onepage :is(.month-weekday, .fc-dow) {
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+  }
+  .is-onepage :is(.month-cell, .fc-day) {
+    box-sizing: border-box;
+    align-items: center;
+    padding: 2px 0;
+    border: 0;
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    text-align: center;
+  }
+  .is-onepage :is(.month-cell, .fc-day):nth-child(7n) {
+    border-right: 0;
+  }
+  .is-onepage :is(.month-cell, .fc-day):nth-last-child(-n + 7) {
+    border-bottom: 0;
+  }
+  .is-onepage .month-cell:has(.month-bar) {
+    overflow: visible;
+  }
+  .is-onepage .month-date,
+  .is-onepage .fc-n {
+    min-width: 24px;
+    height: 24px;
+    margin: 0;
+    line-height: 1;
+  }
+  .is-onepage .month-cell.is-outside {
+    background: var(--bg);
+  }
+  .is-onepage :is(.month-cell.is-selected, .fc-day.is-picked) {
+    outline: 0;
+    background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+  /* A trip is a thin line across its days; its name is in the list under the month. */
+  .is-onepage .month-bar {
+    min-height: 0;
+    padding: 0;
+    font-size: 0;
+  }
+  .is-onepage .month-bar > * {
+    display: none;
+  }
+  .is-onepage .month-dots,
+  .is-onepage .fc-dots {
+    flex-wrap: nowrap;
+    gap: 2px;
+    height: 10px;
+  }
+  .is-onepage .month-dots small {
+    font-size: 10px;
+    line-height: 10px;
+  }
+  .is-onepage .day-panel-part:has(> .day-panel-empty),
+  .is-onepage .day-panel-part:has(.section-empty) {
+    display: none;
+  }
+  .is-onepage .pn-phone-head {
+    min-height: 44px;
+  }
+  .is-onepage .pn-phone-head.is-plain {
+    padding-left: 14px;
   }
 }

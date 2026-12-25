@@ -4,7 +4,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { useNarrowScreen } from './useNarrowScreen'
 
 /** The same rule as the "one page" part of src/styles/calendar.css. Smaller windows scroll as before. */
-const ROOM = '(min-width: 900px) and (min-height: 600px)'
+const ROOM = '(min-width: 900px) and (min-height: 500px)'
 
 /** [ref for the month grid, the height of one of its days (`cell`) in px]; the height is null where the page scrolls. */
 export function useFitRows(cell, weeks) {

@@ -380,7 +380,7 @@ function PlanImportDialog({ file, onCancel, onConfirm }) {
   )
 }
 
-export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCalendar, onAddTransaction, onOpenYear, onOpenTransactions, initialMonth }) {
+export function BudgetView({ budget, bills = [], now, actions, sheets, onAddTransaction, onOpenYear, onOpenTransactions, initialMonth }) {
   const thisMonth = todayKey(now).slice(0, 7)
   const [month, setMonth] = useState(initialMonth ?? thisMonth)
   const [span, setSpan] = useState('month') // 'month' or 'year'
@@ -824,11 +824,6 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onOpenCal
       {!narrow && (
         <footer className="bd-foot">
           <span data-testid="budget-imported">{imported}</span>
-          {onOpenCalendar && (
-            <button type="button" className="desk-link" onClick={onOpenCalendar}>
-              Money calendar
-            </button>
-          )}
           <button type="button" className="desk-link" onClick={() => setMenuOpen(true)}>
             Import &amp; sync
           </button>

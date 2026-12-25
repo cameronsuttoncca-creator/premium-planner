@@ -15,7 +15,7 @@ import { formatDuration, formatTimeShort, plannedTime } from '../lib/time'
 import { isOpen } from '../lib/tasks'
 import { splitProjects } from '../lib/projects'
 import { fitDay, shareRows } from '../lib/fitDay'
-import { CALENDAR_KINDS, isMoneyTask, moneyByDay, PLAN_KINDS, tripDates } from '../lib/planExtras'
+import { CALENDAR_KINDS, isMoneyTask, tripDates } from '../lib/planExtras'
 import { useCalendarEvents } from './useCalendarEvents'
 import { TaskSection } from './TaskItem'
 import { ArrowIcon, CheckIcon, NoteIcon, PlusIcon, RepeatIcon } from './Icons'
@@ -33,8 +33,6 @@ const MONTH_BAR = 22 // a trip or date that runs across days
 const MONTH_CELL_LIMIT = 5
 const MONTH_EXTRAS = 2 // bills, paydays and trips a month day shows when it also has tasks
 const NONE_HIDDEN = new Set()
-const MONEY_KINDS = ['bill', 'payday']
-const isMoney = (x) => MONEY_KINDS.includes(x.kind) || x.money
 const PHONE_DOTS = 3 // a phone's month day: this many dots, then "+2"
 
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
@@ -225,7 +223,7 @@ export function DateMarker({ item, onOpen, chip = false }) {
 }
 
 /** Month view: the chosen day, in a wide panel under the calendar (Step 76). */
-function DayPanel({ dayKey, day, today, narrow, dateItems, markers, noteItems, noteMarkers, onAdd, onAddEvent, itemProps, extras = [], onOpenItem, hidden = NONE_HIDDEN }) {
+function DayPanel({ foot, dayKey, day, today, narrow, dateItems, markers, noteItems, noteMarkers, onAdd, onAddEvent, itemProps, extras = [], onOpenItem, hidden = NONE_HIDDEN }) {
   const noTasks = hidden.has('task')
   const planned = dayPlanned(day)
   const done = day.tasks.filter((t) => t.completed).length
@@ -237,7 +235,7 @@ function DayPanel({ dayKey, day, today, narrow, dateItems, markers, noteItems, n
     day.tasks.length > 0 && `${done} done`,
   ].filter(Boolean)
   return (
-    <section className={`day-panel ${narrow ? '' : 'dash-card'}`} aria-label={`Tasks on ${longDay(dayKey)}`}>
+    <section className={`day-panel ${narrow ? 'cal-rest' : 'dash-card'}`} aria-label={`Tasks on ${longDay(dayKey)}`}>
       <header className="day-panel-head">
         <h2>
           {longDay(dayKey)}
@@ -265,8 +263,7 @@ function DayPanel({ dayKey, day, today, narrow, dateItems, markers, noteItems, n
           </section>
         )}
         {[
-          ['Events and trips', 'day-panel-also', extras.filter((x) => !isMoney(x))],
-          ['Money', 'day-panel-money', extras.filter(isMoney)],
+          ['Events and trips', 'day-panel-also', extras],
         ].map(
           ([title, testId, items]) =>
             items.length > 0 && (
@@ -318,6 +315,7 @@ function DayPanel({ dayKey, day, today, narrow, dateItems, markers, noteItems, n
           </ul>
         </section>
       )}
+      {foot}
     </section>
   )
 }
@@ -356,7 +354,7 @@ function PhoneDay({ dayKey, day, markers, noteMarkers, extras, cardProps, onOpen
 }
 
 /** Phones: seven days with a dot per item; the chosen day is listed under them, then the rest of that week (Step 206). */
-function PhoneWeek({ week, days, today, selected, onSelect, dateMap, noteMap, onAdd, ...dayProps }) {
+function PhoneWeek({ week, days, today, selected, onSelect, dateMap, noteMap, onAdd, foot, ...dayProps }) {
   const pick = selected && week.includes(selected) ? selected : week.includes(today) ? today : week[0]
   const count = (key) => days[key].tasks.length + days[key].previews.length + (dateMap[key]?.length ?? 0) + (noteMap[key]?.length ?? 0) + dayProps.extras(key).length
   const later = week.filter((key) => key > pick && count(key) > 0)
@@ -386,16 +384,19 @@ function PhoneWeek({ week, days, today, selected, onSelect, dateMap, noteMap, on
           )
         })}
       </div>
-      <PhoneDay dayKey={pick} day={days[pick]} onAdd={onAdd} {...dayProps} />
-      {later.map((key) => (
-        <PhoneDay key={key} dayKey={key} day={days[key]} {...dayProps} />
-      ))}
+      <div className="cal-rest">
+        <PhoneDay dayKey={pick} day={days[pick]} onAdd={onAdd} {...dayProps} />
+        {later.map((key) => (
+          <PhoneDay key={key} dayKey={key} day={days[key]} {...dayProps} />
+        ))}
+        {foot}
+      </div>
     </div>
   )
 }
 
-/** The Calendar's Everything side. The view, the day it is on and the project filter are held by CalendarView. */
-export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, travel = null, onOpenItem: openPage, calendar = null, calendarActions, startAdding = false, onOpenDates, notes = [], onOpenNote, projects, now, google, mode, onMode: setMode, anchor, onAnchor: setAnchor, filter, onFilter: setFilter, switcher, noMoney = false, onAdd, onMove, onReschedule, toolbar, ...itemProps }) {
+/** The Calendar's Schedule side. The view, the day it is on and the project filter are held by CalendarView. */
+export function PlannerView({ tasks, categoryFilter = 'all', dates = [], bills = [], paychecks = null, travel = null, onOpenItem: openPage, calendar = null, calendarActions, startAdding = false, onOpenDates, notes = [], onOpenNote, projects, now, google, mode, onMode: setMode, anchor, onAnchor: setAnchor, filter, onFilter: setFilter, switcher, onAdd, onMove, onReschedule, toolbar, ...itemProps }) {
   const today = todayKey(now)
   const [selected, setSelected] = useState(null)
   const [dragId, setDragId] = useState(null)
@@ -418,13 +419,13 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
   const [chosen, toggleKind] = usePlanHidden()
   const hidden = narrow ? NONE_HIDDEN : chosen
   const categories = useCategories()
-  // Step 231: "No money" leaves out tasks about money too.
-  const shownTasks = noMoney ? tasks.filter((t) => !isMoneyTask(t, categories.get(t.category)?.label)) : tasks
+  // Whatever is about money is on the Finances side (Step 234), unless you filter by a money category: then you asked for it.
+  const asked = categoryFilter !== 'all' && isMoneyTask({ title: '', category: categoryFilter }, categories.get(categoryFilter)?.label)
+  const shownTasks = asked ? tasks : tasks.filter((t) => !isMoneyTask(t, categories.get(t.category)?.label))
   const taskDays = getPlannerDays(shownTasks, from, to, today, shownFilter)
   const days = hidden.has('task') ? getPlannerDays([], from, to, today) : taskDays
   const dateMap = hidden.has('date') ? {} : datesByDay(dates, from, to)
   const tripMap = hidden.has('trip') ? {} : datesByDay(tripDates(travel), from, to)
-  const moneyMap = moneyByDay({ bills: hidden.has('bill') ? [] : bills, paychecks: hidden.has('payday') ? null : paychecks }, from, to, today)
   // Month view: the day shown in the panel beside the calendar.
   const selectedDay =
     selected && selected.slice(0, 7) === month ? selected : today.slice(0, 7) === month ? today : `${month}-01`
@@ -432,7 +433,7 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
   // Steps 219, 232: your events and Google's.
   const events = useCalendarEvents({ google, calendar, actions: calendarActions, have: { bills, paychecks, dates }, today, month, from, to, addDay: addDefault, startAdding })
   const onOpenItem = (kind, item) => (kind === 'event' ? events.open(item) : openPage(kind))
-  const extrasOn = (key) => [...(tripMap[key] ?? []), ...(hidden.has('event') ? [] : events.on(key)), ...(moneyMap[key] ?? [])].filter((x) => !(noMoney && isMoney(x)))
+  const extrasOn = (key) => [...(tripMap[key] ?? []), ...(hidden.has('event') ? [] : events.on(key))].filter((x) => !x.money)
   const chips = (items) => items.map((item) => <ExtraChip key={item.id} item={item} onOpen={onOpenItem} />)
   const noteMap = notesByDay(notes)
   const noteMarkers = (key) => (noteMap[key] ?? []).map((n) => <NoteMarker key={n.id} note={n} onOpen={onOpenNote} />)
@@ -588,7 +589,7 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
       {!narrow && (
         <div className="plx-calbar">
           {switcher}
-          <ShowKinds hidden={hidden} onToggle={toggleKind} kinds={(events.any ? CALENDAR_KINDS : PLAN_KINDS).filter((k) => !(noMoney && MONEY_KINDS.includes(k.id)))} />
+          <ShowKinds hidden={hidden} onToggle={toggleKind} kinds={CALENDAR_KINDS.filter((k) => !['bill', 'payday'].includes(k.id) && (events.any || k.id !== 'event'))} />
           {events.button}
           <span className="planner-hint">{SUBTITLES[mode]}</span>
         </div>
@@ -609,6 +610,7 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
           onOpenItem={onOpenItem}
           cardProps={cardProps}
           onAdd={onAdd}
+          foot={events.button}
         />
       ) : mode === 'hours' ? (
         <HoursGrid
@@ -811,10 +813,10 @@ export function PlannerView({ tasks, dates = [], bills = [], paychecks = null, t
             extras={extrasOn(selectedDay)}
             onOpenItem={onOpenItem}
             hidden={hidden}
+            foot={narrow && events.button}
           />
         </div>
       )}
-      {narrow && events.button}
       {events.form}
     </div>
   )

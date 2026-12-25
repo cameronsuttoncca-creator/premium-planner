@@ -74,7 +74,7 @@ export function PhoneHome({ tasks: t, dp, tp, reading, healthy, budget, bills, p
         {airforce?.({ phone: true, onLeft: setTraining })}
       </PhoneCard>
 
-      <PhoneCard title="Coming up" link="Calendar" onLink={() => onNavigate('planner')} testId="phone-home-coming">
+      <PhoneCard title="Coming up" link="Agenda" onLink={() => onNavigate('upcoming')} testId="phone-home-coming">
         {coming.passed > 0 && (
           <button type="button" className="ph-alert" onClick={() => onNavigate('dates')} data-testid="life-dates-passed">
             {coming.passed === 1 ? '1 past date' : `${coming.passed} past dates`} not marked done ›

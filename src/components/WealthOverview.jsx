@@ -189,7 +189,7 @@ export function WealthOverview({ budget, bills = [], paychecks = null, now, onNa
       </section>
 
       <div className="wo-grid">
-        <Panel title="Coming up" link="Calendar" view="fincal" onNavigate={onNavigate} testId="overview-coming">
+        <Panel title="Coming up" link="Bills" view="bills" onNavigate={onNavigate} testId="overview-coming">
           {coming.length === 0 ? (
             <p className="wo-empty">No bills or paydays in the next 14 days.</p>
           ) : (

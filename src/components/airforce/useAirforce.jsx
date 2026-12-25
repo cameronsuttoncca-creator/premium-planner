@@ -10,6 +10,7 @@ import { dayText, titleOf } from '../../lib/airforce/looks'
 import { dayInfo, finishItem, finishPart, finishWorkout, moveDay, moveItem, moveWorkout, saveVideo, schedule, setDay, skipItem, skipWorkout, tickStep, undoItem, undoPart, undoWorkout, workoutAdvice } from '../../lib/airforce/schedule'
 import { DayDialog } from './DayDialog'
 import { Details, ScoreDialog, WorkoutDialog } from './Details'
+import { RestoreDialog } from './Restore'
 import { SettingsDialog, VacationsDialog } from './Settings'
 import { TimerDialog } from './Timer'
 
@@ -134,8 +135,21 @@ export function useAirforce({ data, today, onChange, onToast }) {
           af={af}
           today={today}
           onClose={close}
+          onRestore={() => setOpen({ kind: 'restore' })}
           onSave={(make) => {
             act(make, 'Settings saved.')
+            close()
+          }}
+        />
+      )
+    if (open.kind === 'restore')
+      return (
+        <RestoreDialog
+          af={af}
+          today={today}
+          onClose={close}
+          onRestore={(make) => {
+            act(make, 'The study plan is restored.')
             close()
           }}
         />

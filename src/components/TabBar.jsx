@@ -6,7 +6,7 @@
 // pages, their order and their names come from nav.js, so the phone and the computer always match.
 
 import { useEffect, useRef } from 'react'
-import { CloseIcon, DollarIcon, GearIcon, HeartIcon, HomeIcon, PlusIcon, SearchIcon, SunIcon } from './Icons'
+import { CalendarIcon, CloseIcon, DollarIcon, GearIcon, HeartIcon, HomeIcon, PlusIcon, SearchIcon, SunIcon } from './Icons'
 import { NAV, navItemOf, sectionOf } from './nav'
 import { greetingFor } from '../lib/dates'
 
@@ -59,7 +59,7 @@ export function PageChips({ view, onSelect }) {
     const on = el?.querySelector('.is-active')
     if (on) el.scrollLeft = on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2
   }, [current])
-  if (!items) return null
+  if (!items || items.length < 2) return null
   return (
     <nav className="page-chips" aria-label={`${group(sectionOf(view)).title} pages`} ref={row}>
       {items.map((i) => (
@@ -73,7 +73,7 @@ export function PageChips({ view, onSelect }) {
 
 // The magnifying glass turns the header into a search box; results show on the page as you type.
 // Cancel closes it and goes back to the page you were on.
-export function TopBar({ view, name, now, searching, query, onQueryChange, onCancel, onSearch, onSettings, alert = null }) {
+export function TopBar({ view, name, now, searching, query, onQueryChange, onCancel, onSearch, onCalendar, onSettings, alert = null }) {
   if (searching)
     return (
       <header className="top-bar is-searching">
@@ -120,6 +120,10 @@ export function TopBar({ view, name, now, searching, query, onQueryChange, onCan
         <p className="top-title">{section === 'settings' ? 'Settings' : (group(section)?.title ?? 'Search')}</p>
       )}
       {alert}
+      {/* Step 234: the Calendar is in no section, so it's one tap away from every page. */}
+      <button type="button" className={`icon-button top-search top-calendar ${section === 'calendar' ? 'is-active' : ''}`} onClick={onCalendar} aria-label="Calendar" aria-current={section === 'calendar' ? 'page' : undefined}>
+        <CalendarIcon size={21} />
+      </button>
       <button type="button" className="icon-button top-search" onClick={onSearch} aria-label="Search">
         <SearchIcon size={21} />
       </button>
