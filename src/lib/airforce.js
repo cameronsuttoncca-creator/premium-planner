@@ -8,7 +8,7 @@
 //   group, base: { pushups, situps }    fitness-test age group ("m0"), and what you could do at the start
 //   days: { date: { kind, minutes, workout } }   a day that's different: off, early, overtime, out
 //   breaks: [{ id, name, start, end, minutes, workout }]   vacations
-//   items: { id: { done, right, total, minutes, parts, skip, on, moves, steps: { key: date }, video } }   study assignments
+//   items: { id: { done, right, total, minutes, parts, skip, on, from, moves, steps: { key: date }, video } }   study assignments
 //   workouts: { date: … }, checks: { date: … }, week   workouts done, fitness checks, a week you picked
 //   cards: { id: { box, due } }, myCards: [{ id, front, back }]   flashcards
 //   afqt, scores, log, files, folderId  scores and time added by hand, chapter notes
@@ -59,6 +59,9 @@ export const newAirforce = () => ({
 /** A video's web address, or null. */
 export const videoLink = (v) => (typeof v === 'string' && v.length <= 500 && /^https:\/\/[^\s/]+\.[^\s]+$/.test(v.trim()) ? v.trim() : null)
 
+/** A step of an assignment: "read1", "notes". */
+const STEP = /^[a-z]{1,10}\d{0,2}$/
+
 function cleanItem(raw) {
   const total = whole(raw.total, 1, 500)
   const parts = {}
@@ -67,7 +70,7 @@ function cleanItem(raw) {
     const right = of ? whole(p.right, 0, of) : null
     if (SUBJECT_IDS.has(id) && right != null) parts[id] = { right, total: of }
   }
-  const steps = Object.fromEntries(Object.entries(isObj(raw.steps) ? raw.steps : {}).filter(([k, v]) => /^[a-z]{1,10}\d{0,2}$/.test(k) && isValidDateKey(v)))
+  const steps = Object.fromEntries(Object.entries(isObj(raw.steps) ? raw.steps : {}).filter(([k, v]) => STEP.test(k) && isValidDateKey(v)))
   return some({
     done: date(raw.done),
     skip: raw.skip === true,
@@ -76,6 +79,7 @@ function cleanItem(raw) {
     minutes: whole(raw.minutes, 1, 1440),
     parts: Object.keys(parts).length ? parts : null,
     on: date(raw.on),
+    from: date(raw.on) && typeof raw.from === 'string' && STEP.test(raw.from) ? raw.from : null,
     moves: whole(raw.moves, 1, 999),
     steps: Object.keys(steps).length ? steps : null,
     video: videoLink(raw.video),

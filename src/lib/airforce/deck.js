@@ -376,10 +376,10 @@ const lines = (deck, text) =>
 /** Each deck opens with its first chapter; vocabulary is there from the start. */
 export const DECKS = [
   { id: 'vocab', name: 'Vocabulary', subject: 'wk', opens: null, cards: lines('vocab', VOCAB) },
-  { id: 'parts', name: 'Word parts', subject: 'wk', opens: 'c04-01', cards: lines('parts', WORDS) },
-  { id: 'math', name: 'Math rules', subject: 'mk', opens: 'c06-01', cards: lines('math', MATH) },
-  { id: 'mech', name: 'Mechanical', subject: 'mc', opens: 'c15-01', cards: lines('mech', MECH) },
-  { id: 'auto', name: 'Auto and shop', subject: 'as', opens: 'c13-01', cards: lines('auto', AUTO) },
-  { id: 'elec', name: 'Electronics', subject: 'ei', opens: 'c16-01', cards: lines('elec', ELEC) },
-  { id: 'science', name: 'Science', subject: 'gs', opens: 'c10-01', cards: lines('science', SCIENCE) },
+  { id: 'parts', name: 'Word parts', subject: 'wk', opens: 'ch04', cards: lines('parts', WORDS) },
+  { id: 'math', name: 'Math rules', subject: 'mk', opens: 'ch06', cards: lines('math', MATH) },
+  { id: 'mech', name: 'Mechanical', subject: 'mc', opens: 'ch15', cards: lines('mech', MECH) },
+  { id: 'auto', name: 'Auto and shop', subject: 'as', opens: 'ch13', cards: lines('auto', AUTO) },
+  { id: 'elec', name: 'Electronics', subject: 'ei', opens: 'ch16', cards: lines('elec', ELEC) },
+  { id: 'science', name: 'Science', subject: 'gs', opens: 'ch10', cards: lines('science', SCIENCE) },
 ]

@@ -8,7 +8,7 @@ import { clock, customSteps, finished, fresh, goTo, leftInAll, pause, start, tic
 const TODAY = '2027-02-01'
 const made = () => {
   let af = { ...newAirforce(), start: TODAY, breaks: [{ id: 'b', name: 'Trip', start: '2027-02-12', end: '2027-02-14', minutes: 0, workout: false }] }
-  af = finishItem(af, 'c04-07_08', TODAY, { right: 36, total: 40 })
+  af = finishItem(af, 'ch04', TODAY, { right: 36, total: 40 })
   return finishWorkout(af, TODAY, { kind: 'check', week: 1, felt: 'good', note: '=1+1' }, { pushups: 20, situps: 20, run: 1300 })
 }
 afterEach(() => vi.unstubAllGlobals())
@@ -18,12 +18,12 @@ describe('the Google Sheet', () => {
     const af = made()
     const plan = schedule(af, TODAY)
     const tabs = sheetTabs(af, plan)
-    expect(tabs.map((t) => t.title)).toEqual(['Overview', 'Combined calendar', 'Weekly schedule', 'Study plan', 'Study calendar', 'Exams and scores', 'Workout program', 'Workout calendar', 'Fitness records'])
+    expect(tabs.map((t) => t.title)).toEqual(['Overview', 'Combined calendar', 'Weekly schedule', 'Study plan', 'Study calendar', 'Tests and scores', 'Workout program', 'Workout calendar', 'Fitness records'])
     const text = (t) => tabs.find((x) => x.title === t).rows.flat().map((c) => String(c.v)).join('|')
     expect(tabs[3].rows).toHaveLength(plan.items.length + 1)
     expect(text('Study plan')).toContain('36 of 40 (90%)')
     expect(text('Combined calendar')).toMatch(/12 · Trip/)
-    expect(text('Combined calendar')).toMatch(/✓ Ch 4: questions, easy and medium \+ 1 more.*✓ Fitness check/)
+    expect(text('Combined calendar')).toMatch(/✓ Ch 4: read, notes, problems, videos.*✓ Fitness check/)
     expect(text('Study calendar')).not.toMatch(/Fitness check/)
     expect(text('Workout calendar')).not.toMatch(/Ch 4/)
     expect(text('Fitness records')).toContain('19:45')

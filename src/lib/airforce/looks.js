@@ -14,8 +14,8 @@ export const STUDY_LOOKS = {
   ei: { name: 'Electronics Information', color: '#0e8fb5' },
   as: { name: 'Auto and Shop', color: '#6b7280' },
   ao: { name: 'Assembling Objects', color: '#7c7a1c' },
-  exam: { name: 'Practice exams', color: '#14306b' },
-  other: { name: 'Strategy and mixed review', color: '#7a5546' },
+  exam: { name: 'Practice tests', color: '#14306b' },
+  other: { name: 'Test strategy and tips', color: '#7a5546' },
 }
 export const WORKOUT_LOOKS = {
   main: { name: 'Run and strength', color: '#c62f3b' },
@@ -24,43 +24,29 @@ export const WORKOUT_LOOKS = {
   check: { name: 'Fitness check', color: '#b8860b' },
 }
 export const lookOf = (e) =>
-  e.type === 'workout' ? WORKOUT_LOOKS[e.session.kind] : e.item.kind === 'exam' || e.item.kind === 'check' ? STUDY_LOOKS.exam : (STUDY_LOOKS[e.item.subject] ?? STUDY_LOOKS.other)
+  e.type === 'workout' ? WORKOUT_LOOKS[e.session.kind] : e.item.kind === 'exam' ? STUDY_LOOKS.exam : (STUDY_LOOKS[e.item.subject] ?? STUDY_LOOKS.other)
 
-const KIND_NAMES = { lesson: 'Lesson', questions: 'Questions', review: 'Review', exam: 'Practice exam', check: 'Exam review', weak: 'Weak areas', cat: 'Computer-style practice', prep: 'Final preparation' }
+const KIND_NAMES = { chapter: 'Chapter', exam: 'Practice test' }
 export const kindName = (e) => (e.type === 'workout' ? e.session.category : KIND_NAMES[e.item.kind])
-export const titleOf = (e) => (e.type === 'workout' ? e.session.title : `${partWord(e)}${e.item.title}`)
-/** An assignment too long for its day is started there and finished later. */
-const partWord = (e) => (!e.part ? '' : e.done ? 'Started: ' : 'Start: ')
+/** The steps a day has for an assignment, in a word each: "read, notes", or "start reading" when a step carries on. */
+export function stepWords(e) {
+  const of = (key) => e.item.steps.find((s) => s.key === key).word
+  const carriesOn = e.more ? e.keys.at(-1) : null
+  return [...new Set(e.keys.map((k) => (k === carriesOn ? `start ${of(k).replace('read', 'reading')}` : of(k))))].join(', ')
+}
+const allOf = (e) => !e.more && e.keys.length === e.item.steps.length
+export const titleOf = (e) => (e.type === 'workout' ? e.session.title : allOf(e) ? e.item.title : `${e.item.title} (${stepWords(e)})`)
 /** A few words for a calendar square. */
-export const shortOf = (e) => (e.type === 'workout' ? (e.session.kind === 'check' ? 'Fitness check' : `Wk ${e.session.week}: ${e.session.short.toLowerCase()}`) : `${partWord(e)}${e.item.short}`)
+export const shortOf = (e) => (e.type === 'workout' ? (e.session.kind === 'check' ? 'Fitness check' : `Wk ${e.session.week}: ${e.session.short.toLowerCase()}`) : e.item.kind === 'exam' ? e.item.short : `${e.item.short}: ${stepWords(e)}`)
 export const minutesOf = (e) => (e.type === 'workout' ? (e.log?.minutes ?? e.session.minutes) : (e.minutes ?? e.item.minutes))
 
-export const pagesText = (p) => (!p ? '' : Array.isArray(p[0]) ? `pp. ${p.map((r) => (r[0] === r[1] ? r[0] : r.join('–'))).join(', ')}` : p[0] === p[1] ? `p. ${p[0]}` : `pp. ${p[0]}–${p[1]}`)
-export const LEVEL_NAMES = { 1: 'Easy', 2: 'Medium', 3: 'Hard' }
+export const pagesText = (p) => (!p ? '' : p[0] === p[1] ? `p. ${p[0]}` : `pp. ${p[0]}–${p[1]}`)
 
 const say = (date, options) => fromDateKey(date).toLocaleDateString('en-US', options)
 /** "Thu, Feb 4", with the year when it isn't this one. */
 export const dayText = (date, today) => say(date, { weekday: 'short', month: 'short', day: 'numeric', ...(today && date.slice(0, 4) !== today.slice(0, 4) ? { year: 'numeric' } : {}) })
 export const longDayText = (date) => say(date, { weekday: 'long', month: 'long', day: 'numeric' })
 export const monthText = (date) => say(date, { month: 'long', year: 'numeric' })
-
-/** What counts as finishing an assignment. */
-export function doneWhen(x) {
-  if (x.kind === 'exam') return 'You took every part with the timer and entered your scores.'
-  if (x.questions) return `You answered all ${x.questions}, marked them, and entered your score. 80% or more means you’re ready to move on; less brings the topic back in two days.`
-  if (x.kind === 'lesson') return x.fix ? 'You can redo every missed question correctly from a blank page.' : 'You did the reading and the exercises, and can explain each key point with the book closed.'
-  if (x.kind === 'check') return 'Every miss has a reason next to it and has been redone correctly.'
-  return 'You did every part of the task.'
-}
-/** What an assignment is for. */
-export function goalOf(x) {
-  if (x.kind === 'exam') return `${x.what}. Find out where you stand under test conditions.`
-  if (x.kind === 'check' || x.fix) return 'Turn every miss into something you know.'
-  if (x.kind === 'weak') return 'Lift your lowest scores first.'
-  if (x.kind === 'review') return 'Bring it back before you forget it.'
-  if (x.questions) return 'Check that you can use what you learned.'
-  return x.know?.length ? `Understand and use: ${x.know.slice(0, 3).join(', ')}.` : 'Learn it well enough to use without the book.'
-}
 
 export const statusOf = (e) => (e.done ? 'Done' : e.late ? 'Carried over' : e.moved ? 'Moved' : null)
 

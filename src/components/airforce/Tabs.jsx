@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { LogCards, NotesCard } from '../Study'
-import { minutesText, subjectName } from '../../lib/study'
+import { minutesText } from '../../lib/study'
 import { CHAPTERS } from '../../lib/airforce/curriculum'
 import { EXAMS, LEVELS, percentOf, studyMinutes, subjectProgress, weakest } from '../../lib/airforce/plan'
 import { STUDY_LOOKS, dayText, titleOf } from '../../lib/airforce/looks'
@@ -73,10 +73,10 @@ export function OverviewTab({ af, plan, today, on, onTab, onVacations }) {
   const done = study.filter((e) => e.done).length
   const workoutsDone = sessions.filter((e) => e.done).length
   const settled = (id) => af.items[id]?.done || af.items[id]?.skip
-  const chapters = CHAPTERS.filter((c) => items.filter((x) => x.chapter === c.n && x.members).every((x) => settled(x.id))).length
-  const subjects = subjectProgress(af, items)
+  const chapters = CHAPTERS.filter((c) => items.filter((x) => x.chapter === c.n).every((x) => settled(x.id))).length
+  const subjects = subjectProgress(af)
   const solid = subjects.filter((s) => s.level === 'solid').length
-  const weak = weakest(af, items)
+  const weak = weakest(af)
   const exams = EXAMS.filter((x) => af.items[x.id]?.done)
   const open = (list) => list.filter((e) => !e.done && e.date >= today).sort((a, b) => (a.date < b.date ? -1 : 1))
   const say = (d) => (d === today ? 'Today' : dayText(d, today))
@@ -84,7 +84,7 @@ export function OverviewTab({ af, plan, today, on, onTab, onVacations }) {
   const monthDone = month.filter((e) => e.done).length
   const delayed = entries.filter((e) => !e.done && (e.moved || e.late))
   const state = onDay(progress(af), today, af)
-  const pace = studyPace(af, items, today)
+  const pace = studyPace(af, today)
   const check = Object.keys(af.checks).sort().at(-1)
   const nextCheck = sessions.find((e) => !e.done && e.session.kind === 'check')
   const total = done + workoutsDone
@@ -119,7 +119,7 @@ export function OverviewTab({ af, plan, today, on, onTab, onVacations }) {
         <div>
           <span className="nw-label">Study</span>
           <b>{study.length ? Math.round((done / study.length) * 100) : 0}%</b>
-          <small>{minutesText(studyMinutes(af, items)) || '0 min'} so far</small>
+          <small>{minutesText(studyMinutes(af)) || '0 min'} so far</small>
         </div>
         <div>
           <span className="nw-label">Workouts</span>
@@ -231,7 +231,7 @@ export function StudyTab({ af, plan, today, google, onChange, on, onPutBack }) {
   const [open, setOpen] = useState(null)
   const { items } = plan
   const at = new Map(plan.entries.map((e) => [e.id, e]))
-  const subjects = subjectProgress(af, items)
+  const subjects = subjectProgress(af)
   const skipped = items.filter((x) => af.items[x.id]?.skip && !af.items[x.id]?.done)
   const answered = items.reduce((n, x) => n + (af.items[x.id]?.done ? (af.items[x.id].total ?? Object.values(af.items[x.id].parts ?? {}).reduce((a, p) => a + p.total, 0)) : 0), 0)
   const line = (x) => {
@@ -267,7 +267,7 @@ export function StudyTab({ af, plan, today, google, onChange, on, onPutBack }) {
                 <span className="af-list-name">
                   {s.name}
                   <small>
-                    {s.done} of {s.total} done{s.pct != null ? ` · ${s.pct}% on recent questions` : ''}
+                    {s.done} of {s.total} {s.total === 1 ? 'chapter' : 'chapters'}{s.pct != null ? ` · ${s.pct}% on recent questions` : ''}
                   </small>
                 </span>
                 <Bar value={s.done} total={s.total} color={STUDY_LOOKS[s.id].color} label={`${s.name}: ${s.done} of ${s.total} done`} />
@@ -275,40 +275,19 @@ export function StudyTab({ af, plan, today, google, onChange, on, onPutBack }) {
               </li>
             ))}
           </ul>
-          <p className="bl-muted">Solid means every lesson is done and your last 20 or more questions average 80%.</p>
+          <p className="bl-muted">Solid means every chapter is done and your last 20 or more questions average 80%.</p>
         </section>
         <section className="bl-card" aria-label="Chapters" data-testid="af-chapters">
           <h2 className="nw-card-title">Chapters</h2>
-          {CHAPTERS.map((c) => {
-            const mine = items.filter((x) => x.chapter === c.n)
-            const done = mine.filter((x) => af.items[x.id]?.done || af.items[x.id]?.skip).length
-            return (
-              <details key={c.n} className="af-chapter">
-                <summary>
-                  <span>
-                    {done === mine.length ? '✓ ' : ''}
-                    {c.n}. {c.title}
-                  </span>
-                  <span className="bl-muted">
-                    {done} of {mine.length}
-                  </span>
-                </summary>
-                <p className="bl-muted">
-                  {c.subject ? `${subjectName(c.subject)}. ` : ''}
-                  {c.mastery}
-                </p>
-                <ul className="af-rows">{mine.map(line)}</ul>
-              </details>
-            )
-          })}
+          <ul className="af-rows">{items.filter((x) => x.kind === 'chapter').map(line)}</ul>
         </section>
         <NotesCard study={af} google={google} onChange={onChange} onEdit={(id) => setOpen({ kind: 'file', id })} />
       </div>
       <aside className="nw-side" aria-label="Exams, scores and study time">
-        <section className="bl-card" aria-label="Practice exams">
-          <h2 className="nw-card-title">Practice exams</h2>
+        <section className="bl-card" aria-label="Practice tests">
+          <h2 className="nw-card-title">Practice tests</h2>
           <ul className="af-rows">{items.filter((x) => x.kind === 'exam').map(line)}</ul>
-          <p className="bl-muted">The book’s exams give percent right, not an AFQT score.</p>
+          <p className="bl-muted">The book’s tests give percent right, not an AFQT score.</p>
         </section>
         {skipped.length > 0 && (
           <section className="bl-card" aria-label="Skipped" data-testid="af-skipped">
