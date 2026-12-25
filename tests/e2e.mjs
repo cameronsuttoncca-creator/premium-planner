@@ -6962,7 +6962,7 @@ await step('Travel Log (Step 131): a file brings in past trips and experiences, 
     app: 'premium-planner',
     kind: 'travel',
     stops: [
-      { trip: 'Test Log Weekend', city: 'Testville', state: 'Colorado', country: 'United States', start: '2026-03-06', rating: 8, cost: 300, type: 'Road trip', transport: 'Car' },
+      { trip: 'Test Log Weekend', city: 'Testville', state: 'Colorado', country: 'United States', start: '2026-03-06', rating: 8, cost: 300, type: 'Road trip', transport: 'Car', highlights: 'Test hike · Test museum' },
       { trip: 'Test Log Weekend', city: 'Test Peak', state: 'Colorado', country: 'United States', start: '2026-03-07', end: '2026-03-08', rating: 9, visitAgain: 'yes' },
       { trip: 'Test Island Trip', city: 'Test Cay', country: 'Testonia', start: '2025-08', rating: 10 },
     ],
@@ -7041,6 +7041,8 @@ await step('Travel Log (Step 131): a file brings in past trips and experiences, 
   // Batch 3 (TR1): Stops and Experiences in two cards, each stop with its date once.
   assert.equal(await place.getByRole('region', { name: 'Stops' }).count(), 1)
   assert.match(await place.getByTestId('place-log-stops').textContent(), /TestvilleTest Log WeekendMar 6, 2026/)
+  assert.doesNotMatch(await place.getByTestId('place-log-stops').textContent(), /Test hike|Test museum/, 'only the trip under a stop (Step 228)')
+  assert.equal((await storedTravel()).stops.find((s) => s.city === 'Testville').highlights, 'Test hike · Test museum')
   assert.match(await place.getByTestId('place-log-experiences').textContent(), /Test hike ★.*Test food tour.*Test Log Weekend · Test Island Trip/)
   await page.screenshot({ path: `${OUT}/140-place-page.png` })
   await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click()

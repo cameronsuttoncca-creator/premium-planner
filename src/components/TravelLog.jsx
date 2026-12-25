@@ -285,10 +285,7 @@ export function PlaceLog({ travel, place, onPlan, compact = false }) {
                   <li key={s.id}>
                     <span>
                       <b>{s.city || s.destination || place.name}</b>
-                      <small>
-                        {s.trip}
-                        {s.highlights ? ` · ${s.highlights}` : ""}
-                      </small>
+                      <small>{s.trip}</small>
                     </span>
                     <span className="log-place-when">{whenLabel(s.start)}</span>
                     <Score value={s.rating} />
