@@ -135,7 +135,7 @@ async function nav(name, pg = page) {
   await pg.locator('.sidenav-nav').waitFor() // after a reload the sidebar may not be drawn yet
   if (side === 'Settings') return pg.locator('.sidenav .nav-settings').click()
   await pg.locator('.sidenav-nav .nav-item:not(.nav-project)').filter({ has: pg.locator('.nav-label', { hasText: new RegExp(`^${side.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) }).first().click()
-  if (tab) await pg.locator('.section-tabs .section-tab').filter({ has: pg.locator('.tab-label', { hasText: new RegExp(`^${tab}$`) }) }).click()
+  if (tab) await pg.locator('.section-tabs .section-tab').filter({ has: pg.locator('.tab-label', { hasText: new RegExp(`^(${tab}${side === 'Calendar' && tab === 'Calendar' ? '|Month' : ''})$`) }) }).click() // the Journal look says Month (Step 240)
 }
 
 // The colour a design token (a CSS variable in src/index.css or src/styles/nav.css) stands for right now, the way the browser reports colours.
@@ -981,8 +981,9 @@ const faintWords = () => {
       const gradient = s.backgroundImage.includes('gradient') && s.backgroundImage.match(/(?:rgba?|color|oklab)\([^)]*\)/)
       if (gradient) layers.push(rgba(gradient[0]))
       layers.push(rgba(s.backgroundColor))
-      // The Journal look's folder is drawn behind the page's papers; the title above it isn't on it (Step 237).
-      if (x.matches('.main > .view') && !el.closest('.page-head, .section-tabs')) {
+      // The Journal look's folder is drawn behind the page's papers; the title above it isn't on it (Step 237),
+      // but on the Calendar's and Today's sheets it is (Step 240).
+      if (x.matches('.main > .view') && !el.closest(x.matches('.is-book > .view') ? '.section-tabs' : '.page-head, .section-tabs')) {
         const folder = getComputedStyle(x, '::before')
         if (folder.content !== 'none') layers.push(rgba(folder.backgroundColor))
       }
@@ -1080,7 +1081,7 @@ await step('Settings: the Journal look (Step 235) is a trial on this device only
   await nav('Today')
 })
 
-await step('The Journal look on the Calendar and the Planner pages (Step 236): a folder a page, and it all still works', async () => {
+await step('The Journal look on Today, the Calendar and Projects (Steps 236 and 240): the open book, the ring binder and the week, and it all still works', async () => {
   const before = await page.evaluate(() => window.premiumPlannerStore.getItem('premium-planner:data'))
   const today = await page.evaluate(() => new Date().toLocaleDateString('en-CA'))
   await page.evaluate((day) => {
@@ -1088,7 +1089,7 @@ await step('The Journal look on the Calendar and the Planner pages (Step 236): a
     const t = (id, title, dueDate, more) => ({ ...d.tasks[0], id, title, dueDate, repeat: null, subtasks: [], completed: false, completedAt: null, status: 'not-started', time: null, duration: null, projectId: null, ...more })
     const plus = (n) => new Date(new Date(`${day}T12:00:00`).getTime() + n * 86400000).toLocaleDateString('en-CA')
     d.projects = [...d.projects, { id: 'jp', name: 'Paint the porch', color: '#4fc4b8', createdAt: `${day}T08:00:00`, targetDate: plus(20) }]
-    d.tasks = [...d.tasks, t('j1', 'Buy the paint', plus(4), { projectId: 'jp' }), t('j2', 'Sand the rail', plus(9), { projectId: 'jp' }), t('j3', 'Early walk', day, { time: '08:00', duration: 60 }), t('j4', 'Walk with Sam', day, { time: '08:30', duration: 60 })]
+    d.tasks = [...d.tasks, t('j1', 'Buy the paint', plus(4), { projectId: 'jp' }), t('j2', 'Sand the rail', plus(9), { projectId: 'jp' }), t('j3', 'Early walk', day, { time: '08:00', duration: 60 }), t('j4', 'Walk with Sam', day, { time: '08:30', duration: 60 }), t('j5', 'Fix the gate', null, { category: 'household', priority: 'critical' })]
     window.premiumPlannerStore.setItem('premium-planner:data', JSON.stringify(d))
     localStorage.setItem('premium-planner:journal-look', 'on')
   }, today)
@@ -1098,23 +1099,48 @@ await step('The Journal look on the Calendar and the Planner pages (Step 236): a
     const b = await page.locator(sel).first().boundingBox()
     return { ...b, bottom: b.y + b.height, right: b.x + b.width }
   }
-  // Title, then tabs, then the papers; the day runs down the page, and two tasks at one time stand side by side.
-  const inOrder = async (paper) => {
-    const [title, tabs, sheet] = [await box('.main h1'), await box('.main .section-tabs'), await box(paper)]
-    assert.ok(title.bottom <= tabs.y + 1 && tabs.bottom <= sheet.y + 1, `title ${title.bottom}, tabs ${tabs.y} to ${tabs.bottom}, paper ${sheet.y}`)
+  const saved = (id, key) => page.evaluate(([id, key]) => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).tasks.find((t) => t.id === id)?.[key], [id, key])
+  const fitsWindow = async (name) => {
+    const over = await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight])
+    assert.ok(over[0] <= 1 && over[1] <= 1, `${name}: only the page itself scrolls (${over} over)`)
   }
-  await inOrder('.td-strip')
-  const day = await box('.today-ribbon-area')
-  assert.ok(day.height > 400, `the day is drawn by the hour (${day.height} high)`)
+  // Today is an open book: the tabs on top, the day by the hour on the left page and the list on the right, on ruled lines.
+  const [tabs, left, right] = [await box('.main .section-tabs'), await box('.jb-book > .is-left'), await box('.jb-book > .is-right')]
+  assert.ok(tabs.bottom <= left.y + 1 && Math.abs(left.right - right.x) <= 1 && Math.abs(left.bottom - right.bottom) <= 1, 'two pages under the tabs')
+  assert.ok((await box('.jb-hours-area')).height > 400, 'the day is drawn by the hour')
   const [a, b] = [await box('[data-testid="ribbon-block"][aria-label^="Early walk"]'), await box('[data-testid="ribbon-block"][aria-label^="Walk with Sam"]')]
-  assert.ok(a.right <= b.x + 1 && b.y > a.y && b.y < a.bottom, 'side by side')
+  assert.ok(a.right <= b.x + 1 && b.y > a.y && b.y < a.bottom, 'two tasks at one time stand side by side')
+  const heights = await page.locator('.jb-page.is-ruled .task-row').evaluateAll((rows) => rows.map((r) => r.getBoundingClientRect().height % 34))
+  assert.ok(heights.length > 0 && heights.every((h) => h < 0.5 || h > 33.5), `every task stands on the ruled lines (${heights})`)
+  await page.getByRole('button', { name: 'Mark "Early walk" as done' }).first().click()
+  await page.waitForFunction(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).tasks.find((t) => t.id === 'j3').completed)
+  await fitsWindow('Today')
 
-  await goTo('Planner')
-  await inOrder('.month-grid')
-  const fits = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)
-  assert.ok(fits <= 1, `the Calendar is still on one page (${fits} over)`)
-  const [grid, panel] = [await box('.month-grid'), await box('.pn-month .day-panel')]
-  assert.ok(Math.abs(grid.bottom - panel.bottom) <= 2, 'the month and the day end on one line')
+  // The month is a ring binder that fills the window: the rings stand between Thursday and Friday, the months down the side.
+  await goTo('Calendar')
+  await page.locator('.jb-binder .month-grid').waitFor()
+  await fitsWindow('Calendar')
+  const [thu, seam, fri, panel, binder] = [await box('.month-weekday >> nth=3'), await box('.jb-seam'), await box('.month-weekday >> nth=4'), await box('.jb-binder .day-panel'), await box('.jb-binder')]
+  assert.ok(thu.right <= seam.x && seam.right <= fri.x, `the rings cover no day (${thu.right}, ${seam.x} to ${seam.right}, ${fri.x})`)
+  assert.ok(panel.right <= binder.right && binder.bottom <= (await page.evaluate(() => innerHeight)), 'the day is on the same page')
+  await page.getByRole('navigation', { name: `Months of ${today.slice(0, 4)}` }).getByRole('button', { name: `January ${today.slice(0, 4)}` }).click()
+  await page.getByTestId('planner-summary').filter({ hasText: 'January' }).waitFor()
+  await page.locator('.jb-binder').getByRole('button', { name: 'Finances' }).click()
+  await page.locator('.jb-binder .fc-grid').waitFor()
+
+  // The week: a sticky note dragged onto today gets today's date, and its tab opens the next week.
+  await goTo('Today')
+  await goTo('Calendar')
+  await page.locator('.section-tab', { hasText: 'Week' }).click()
+  await page.getByTestId('sticky-notes').getByRole('listitem').filter({ hasText: 'Fix the gate' }).dragTo(page.locator(`.day-col[data-day="${today}"]`))
+  await page.locator(`.day-col[data-day="${today}"]`).getByText('Fix the gate').waitFor()
+  await page.waitForFunction((day) => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).tasks.find((t) => t.id === 'j5').dueDate === day, today)
+  assert.equal(await saved('j5', 'dueDate'), today)
+  await page.locator('.jb-weeks [aria-current] + button').click()
+  await page.getByRole('heading', { level: 1, name: 'Next week' }).waitFor()
+  await page.locator('.section-tab', { hasText: 'Hours' }).click()
+  await page.locator('.jb-sheet .hours-grid, .jb-sheet .hours').first().waitFor()
+  await fitsWindow('Hours')
 
   // Projects: tick a task in its folder, start one there, and open the project.
   await goTo('Projects')
@@ -1215,7 +1241,7 @@ await step('The Journal look on the Wealth pages (Step 237): one leather folder 
   await nav('Today')
 })
 
-await step('The Journal look on the Life pages (Step 238): one olive folder a page, and starting a book and ticking a goal still work', async () => {
+await step('The Journal look on the Life pages (Step 238): one olive folder a page, the trip as a scrapbook (Step 240), and starting a book and ticking a goal still work', async () => {
   const before = await page.evaluate(() => window.premiumPlannerStore.getItem('premium-planner:data'))
   await page.evaluate(() => {
     const d = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
@@ -1239,7 +1265,7 @@ await step('The Journal look on the Life pages (Step 238): one olive folder a pa
 
   // Every page: its title first, then its papers inside the folder; nothing runs off the side or past the end.
   const papers = {
-    Travel: '.trip-card-foot',
+    Travel: '.js-receipt',
     'Bucket List': '[data-testid="bucket-row"]',
     Books: '[data-testid="jl-slip"]',
     Recipes: '.recipes-layout',
@@ -1255,15 +1281,22 @@ await step('The Journal look on the Life pages (Step 238): one olive folder a pa
       const main = document.querySelector('.main')
       const folder = getComputedStyle(main.querySelector(':scope > .view'), '::before')
       const root = document.documentElement
-      return { title: rect(main.querySelector('h1')).bottom, paper: rect(main.querySelector(sel)).top, folder: folder.content !== 'none' && folder.backgroundImage.includes('url('), wide: root.scrollWidth - innerWidth, long: root.scrollHeight - innerHeight }
+      return { title: rect(main.querySelector('h1')).bottom, paper: rect(main.querySelector(sel)).top, folder: main.matches('.is-scrap') ? getComputedStyle(main).backgroundImage.includes('kraft') : folder.content !== 'none' && folder.backgroundImage.includes('url('), wide: root.scrollWidth - innerWidth, long: root.scrollHeight - innerHeight }
     }, paper)
-    assert.ok(at.title < at.paper, `${name}: the title is above its papers (${at.title}, ${at.paper})`)
-    assert.ok(at.folder, `${name}: the papers lie in the olive folder`)
+    if (name !== 'Travel') assert.ok(at.title < at.paper, `${name}: the title is above its papers (${at.title}, ${at.paper})`)
+    assert.ok(at.folder, `${name}: the papers lie in the olive folder, or on Travel's kraft pages`)
     assert.ok(at.wide <= 0, `${name}: fits the window (${at.wide} over)`)
     assert.ok(at.long <= 0, `${name}: only the page scrolls, not the window (${at.long} over)`)
   }
 
   // The parts only this look has, and the pages still doing their work.
+  await goTo('Travel')
+  const hotel = page.getByRole('checkbox', { name: 'Hotel is booked' })
+  await hotel.check()
+  await page.waitForFunction(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).travel.trips[0].costs[0].booked)
+  await page.getByTestId('js-ruler').waitFor()
+  await page.getByRole('button', { name: 'Trip costs: open costs and budget' }).click()
+  await page.getByRole('tab', { name: 'Costs', selected: true }).waitFor()
   await goTo('Books')
   await page.getByTestId('jl-slip').getByText('Atomic Habits').waitFor()
   await page.getByRole('button', { name: 'Start reading Deep Work' }).click()
@@ -1305,6 +1338,17 @@ await step('The Journal look on a phone (Step 239): picked in its Settings, ever
   await page.locator('html[data-journal]').waitFor()
   assert.match(await page.evaluate(() => getComputedStyle(document.querySelector('.tab-bar')).backgroundImage), /leather/)
   assert.equal(await page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).settings.look), JSON.parse(before).settings.look, 'the synced look is left alone')
+
+  // A longer greeting ("Good afternoon", a long name) is cut short, and the page stays as wide as the screen (Step 240).
+  await bar('Home')
+  const over = await page.evaluate(() => {
+    const h1 = document.querySelector('h1.top-title')
+    h1.style.letterSpacing = '6px'
+    const n = document.documentElement.scrollWidth - innerWidth
+    h1.style.letterSpacing = ''
+    return n
+  })
+  assert.ok(over <= 0, `a long greeting fits the screen (${over} over)`)
 
   // What must hold on every page: nothing off the side, nothing too faint, and the bottom bar can be tapped.
   const check = async (name, folder) => {

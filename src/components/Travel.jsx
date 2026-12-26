@@ -53,6 +53,8 @@ import { makeId } from "../lib/tasks";
 import { PhoneRow, Rows, GroupTitle } from "./MoneyPhone";
 import { tripSpent, tripSuggestions, txKey } from "../lib/tripSpending";
 import { ExperiencesTab, JournalTab, LogDialogs, LoggedPlaces, PhoneExperiences, PhoneJournal, PlaceLog, PlaceLogModal, TripToLogPanel } from "./TravelLog";
+import { TripScrapbook } from "./JournalTrip";
+import { useJournalLook } from "../lib/journalLook";
 import { journalDraft, loggedCounts } from "../lib/travelLog";
 
 const fmt = (key, options) =>
@@ -109,6 +111,12 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, startAd
   const [tripForm, setTripForm] = useState(startAdding ? {} : null); // null | {} | { trip }
   const [toDelete, setToDelete] = useState(null); // { kind, id, name }
   const [itineraryId, setItineraryId] = useState(null); // Step 86: the trip whose itinerary is open
+  const [planTab, setPlanTab] = useState(undefined); // Step 240: the part of it to open at
+  const journal = useJournalLook().shown;
+  const openPlan = (id, part) => {
+    setPlanTab(part);
+    setItineraryId(id);
+  };
   const [logEdit, setLogEdit] = useState(null); // Step 131: { kind: 'stop' | 'experience', item }
   const [logPlace, setLogPlace] = useState(null); // Step 131: a place page { kind, name }
   const [logOffer, setLogOffer] = useState(null); // Batch 2: a trip just completed, offered to the Journal
@@ -140,6 +148,7 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, startAd
   const editStop = (item) => setLogEdit({ kind: "stop", item });
   const editExperience = (item) => setLogEdit({ kind: "experience", item });
   const next = nextTrip(travel.trips, today);
+  const spread = journal && tab === "trips" ? next : null; // Step 240: the next trip fills the page
   const itineraryTrip = itineraryId && travel.trips.find((t) => t.id === itineraryId);
   // Step 181: the phone's Back button does the same as the ‹ links.
   useBack(narrow && tab !== "trips", () => setTab("trips"));
@@ -183,7 +192,7 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, startAd
   if (itineraryTrip)
     return (
       <>
-        <ItineraryView trip={itineraryTrip} actions={actions} google={google} now={now} onBack={() => setItineraryId(null)} onEditTrip={() => setTripForm({ trip: itineraryTrip })} />
+        <ItineraryView startTab={planTab} trip={itineraryTrip} actions={actions} google={google} now={now} onBack={() => setItineraryId(null)} onEditTrip={() => setTripForm({ trip: itineraryTrip })} />
         {tripFormEl}
         {deleteEl}
         {logEls}
@@ -210,7 +219,14 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, startAd
           )}
         </header>
       )}
-      {!narrow && (
+      {spread && (
+        <div className="page-head js-head">
+          <button type="button" className="button button-primary" onClick={() => setTripForm({})}>
+            <PlusIcon size={16} /> Add trip
+          </button>
+        </div>
+      )}
+      {!narrow && !spread && (
         <header className="nw-head page-head">
           <div>
             <p className="nw-eyebrow">Life · Travel</p>
@@ -296,15 +312,27 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, startAd
         />
       ) : tab === "trips" ? (
         <>
+          {spread && (
+            <TripScrapbook
+              trip={spread}
+              today={today}
+              onPlan={(part) => openPlan(spread.id, part)}
+              onEdit={() => setTripForm({ trip: spread })}
+              onChange={(changes) => actions.editTrip(spread.id, changes)}
+            >
+              {hasSpending(spread, spend) && <TripSpending trip={spread} spend={spend} />}
+            </TripScrapbook>
+          )}
           <TravelStrip places={travel.places} trips={travel.trips} today={today} />
           <div className="nw-grid tv-grid">
             <div className="nw-main">
               <TripsTab
                 trips={travel.trips}
+                shown={spread}
                 today={today}
                 spend={spend}
                 onEdit={(trip) => setTripForm({ trip })}
-                onItinerary={(trip) => setItineraryId(trip.id)}
+                onItinerary={(trip) => openPlan(trip.id)}
               />
             </div>
             <aside className="nw-side">
@@ -700,17 +728,19 @@ function PhoneBucket({ items, onEdit, onToggle, onAdd }) {
 
 // ---------- Trips ----------
 
-function TripsTab({ trips, today, spend, onEdit, onItinerary }) {
-  const { upcoming, past } = groupTrips(trips);
+/** `shown`: the trip that already fills the page above (Step 240), left out of the list. */
+function TripsTab({ trips, shown = null, today, spend, onEdit, onItinerary }) {
+  const { upcoming: all, past } = groupTrips(trips);
+  const upcoming = all.filter((t) => t.id !== shown?.id);
   return (
     <>
-      <section
+      {(!shown || upcoming.length > 0) && <section
         className="bl-card itinerary"
         aria-labelledby="trips-upcoming-title"
         data-testid="trips-upcoming"
       >
         <header className="dash-card-head">
-          <h2 id="trips-upcoming-title">Upcoming trips</h2>
+          <h2 id="trips-upcoming-title">{shown ? "Other trips" : "Upcoming trips"}</h2>
           <span className="section-count">
             {upcoming.length ? `${plural(upcoming.length, "trip")} · soonest first` : ""}
           </span>
@@ -730,7 +760,7 @@ function TripsTab({ trips, today, spend, onEdit, onItinerary }) {
             )}
           </div>
         )}
-      </section>
+      </section>}
       {past.length > 0 && (
         <section
           className="bl-card been-there"
@@ -999,6 +1029,9 @@ function TripSpending({ trip, spend, all = false }) {
     </div>
   );
 }
+
+/** Whether TripSpending has anything to show. */
+const hasSpending = (trip, spend) => tripSpent(trip, spend.transactions).items.length > 0 || tripSuggestions(trip, spend.transactions, spend.trips).length > 0;
 
 /** Step 129: a trip's spending in a window (finished trips and the phone). */
 function SpendingModal({ trip, spend, onClose }) {

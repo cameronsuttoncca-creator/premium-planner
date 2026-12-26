@@ -2,7 +2,7 @@
 // events, dates and trips; Finances has everything about money: bills, paydays, daily spending, and tasks and
 // events about money. Nothing is on both. They share the day you're on, so the switch keeps your month.
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { todayKey } from '../lib/dates'
 import { MoneyCalendar } from './FinancialCalendar'
 import { PlannerView } from './Planner'
@@ -20,14 +20,26 @@ const lastSide = () => {
   }
 }
 
-export function CalendarView({ initialDate = null, money, now, ...planner }) {
+/** `request` ({ mode }) and `onShowing` are for the Journal look's tabs, which pick Month, Week and Hours from the page's own row. */
+export function CalendarView({ initialDate = null, money, now, request = null, onShowing, ...planner }) {
   const today = todayKey(now)
-  const [side, setSide] = useState(() => (initialDate || planner.startAdding ? 'plans' : lastSide())) // a day opened from elsewhere is about plans
+  const [side, setSide] = useState(() => (initialDate || planner.startAdding || (request && request.mode !== 'month') ? 'plans' : lastSide())) // a day opened from elsewhere is about plans
   // A computer opens on Month, a phone on Week; a day from the Dashboard always opens its week.
   // Finances has no Week or Hours: on a phone those are its next 14 days.
-  const [mode, setMode] = useState(() => (initialDate || window.matchMedia?.('(max-width: 760px)').matches ? 'week' : 'month'))
+  const [mode, setMode] = useState(() => request?.mode ?? (initialDate || window.matchMedia?.('(max-width: 760px)').matches ? 'week' : 'month'))
   const [anchor, setAnchor] = useState(initialDate ?? today)
   const [filter, setFilter] = useState('all')
+
+  const [answered, setAnswered] = useState(request)
+  if (request !== answered) {
+    setAnswered(request)
+    if (request) {
+      setMode(request.mode)
+      if (request.mode !== 'month') setSide('plans') // Finances has only a month
+    }
+  }
+  const showing = side === 'money' ? 'month' : mode
+  useEffect(() => onShowing?.(showing), [onShowing, showing])
 
   const pick = (id) => {
     setSide(id)

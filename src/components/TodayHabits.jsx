@@ -41,7 +41,7 @@ function HabitLine({ habit, today, onLog, onOpen }) {
 }
 
 /** One of today's routines: tick what is left in one go, or open its steps and tick them one by one. */
-function RoutineLine({ routine, today, onToggle }) {
+export function RoutineLine({ routine, today, onToggle }) {
   const [open, setOpen] = useState(false)
   const { done, total, complete } = dayProgress(routine, today)
   const ticked = new Set(routine.checks[today] ?? [])

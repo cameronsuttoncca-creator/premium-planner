@@ -30,6 +30,7 @@ import { SettingsGroup, SettingsRow } from './SettingsCard'
 import { SettingsConsole } from './SettingsConsole'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { TodayDesk } from './TodayDesk'
+import { JournalToday } from './JournalBook'
 import { todayList } from '../lib/timegrid'
 import { streak } from '../lib/dashboard'
 import { countdownGroups, daysLeft, noDateTasks, urgentTasks, waitingTasks } from '../lib/upcoming'
@@ -42,9 +43,10 @@ import { setJournal, useJournalLook } from '../lib/journalLook'
 import { PHONE_SIZES, applyPhoneSize, readPhoneSize, savePhoneSize } from '../lib/phoneSize'
 import { PhoneCompleted, PhoneToday, PhoneUpcoming } from './PlannerPhone'
 
-export function TodayView({ tasks, dates = [], habits = [], routines = [], onOpenDates, onOpenHabits, onLogHabit, onToggleStep, name, now, onAdd, onGoToSettings, toolbar, ...itemProps }) {
+export function TodayView({ tasks, dates = [], habits = [], routines = [], notes = [], onOpenNote, onOpenDates, onOpenHabits, onLogHabit, onToggleStep, name, now, onAdd, onGoToSettings, toolbar, ...itemProps }) {
   const today = todayKey(now)
   const narrow = useNarrowScreen()
+  const journal = useJournalLook().shown // Step 240: an open book
   const groups = getTodayGroups(tasks, today)
   const { overdue, dueToday, waiting, doneToday } = groups
   const remaining = overdue.length + dueToday.length
@@ -69,6 +71,31 @@ export function TodayView({ tasks, dates = [], habits = [], routines = [], onOpe
       </button>
     </div>
   )
+
+  if (journal)
+    return (
+      <div className="view today-view is-wide compact-tasks td-desk jb-today">
+        <JournalToday
+          groups={groups}
+          rows={rows}
+          reminders={reminders}
+          time={time}
+          today={today}
+          now={now}
+          toolbar={toolbar}
+          habits={habits}
+          routines={routines}
+          notes={notes}
+          onOpenNote={onOpenNote}
+          onAdd={onAdd}
+          onOpenDates={onOpenDates}
+          onOpenHabits={onOpenHabits}
+          onLogHabit={onLogHabit}
+          onToggleStep={onToggleStep}
+          itemProps={itemProps}
+        />
+      </div>
+    )
 
   if (!narrow) {
     return (

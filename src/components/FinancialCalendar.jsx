@@ -9,6 +9,8 @@ import { money, monthName } from '../lib/dashMoney'
 import { addDays, fromDateKey, todayKey } from '../lib/dates'
 import { useFitRows } from '../hooks/useFitRows'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
+import { useJournalLook } from '../lib/journalLook'
+import { BinderRings, MonthHead, MonthTabs } from './JournalBook'
 import { useCategories } from '../hooks/useCategories'
 import { BILLS_CATEGORY_ID } from '../lib/categories'
 import { moneyTasksByDay } from '../lib/planExtras'
@@ -121,6 +123,7 @@ export function MoneyCalendar({ budget, bills, paychecks = null, tasks = [], now
   const [chosen, setChosen] = useState(null) // phone: the day listed under the grid
   const picked = chosen?.slice(0, 7) === month ? chosen : month === thisMonth ? today : monthStart(month)
   const narrow = useNarrowScreen()
+  const journal = useJournalLook().shown // Step 240: the month as a ring binder
   const agenda = mode !== 'month' // phone (Step 93, design FC2): the next 14 days, or the month
 
   const weeks = useMemo(() => monthCalendar(month, budget.transactions, bills, today), [month, budget.transactions, bills, today])
@@ -247,13 +250,143 @@ export function MoneyCalendar({ budget, bills, paychecks = null, tasks = [], now
   const payCount = Object.values(pay).reduce((n, l) => n + l.length, 0)
   const next7 = agendaDays({ bills, paychecks, plansOn }, today, 7)
   const nextRows = next7.days.flatMap((d) => d.items.map((it) => ({ ...it, date: d.date })))
+  const addTask = (
+    <button type="button" className="button button-primary" onClick={() => onAdd(month === thisMonth ? today : monthStart(month), undefined, categories.list.some((c) => c.id === BILLS_CATEGORY_ID) ? BILLS_CATEGORY_ID : undefined)}>
+      <PlusIcon size={16} /> Add task
+    </button>
+  )
+  const counts = `${billCount} ${billCount === 1 ? 'bill' : 'bills'}, ${payCount} ${payCount === 1 ? 'payday' : 'paydays'}`
+  const monthPages = () => (
+    <div className="nw-grid fc-layout">
+      <div className="nw-main">
+        <section className="bl-card fc-card">
+          <div className="fc-grid" role="group" aria-label={label(month)} data-testid="fincal-grid" ref={gridRef} style={{ '--weeks': weeks.length }}>
+            {DOW.map((d) => (
+              <div key={d} className="fc-dow" aria-hidden="true">
+                {d.toUpperCase()}
+              </div>
+            ))}
+            {weeks.flat().map((day) => {
+              const items = dayItems(day, pay, plansOn)
+              const spent = spentOn(day, today)
+              const fit = dayHeight
+                ? fitDay(dayHeight - DAY_TOP - (spent != null ? SPENT_LINE : 0), items.length, { line: 23, tall: 41, more: 16 })
+                : { shown: items.length > MAX_IN_CELL ? MAX_IN_CELL - 1 : items.length, roomy: true }
+              const hiddenCount = items.length - fit.shown
+              return (
+                <div key={day.date} className={`fc-day ${fit.roomy ? '' : 'is-tight'} ${day.inMonth ? '' : 'is-out'} ${day.date === today ? 'is-today' : ''}`} data-testid="fincal-day" data-day={day.date}>
+                  <div className="fc-day-top">
+                    <span className="fc-n">
+                      {Number(day.date.slice(8))}
+                      {day.date === today && <span className="visually-hidden"> · today</span>}
+                    </span>
+                    {spent != null && <span className="fc-spent">{money(spent)} spent</span>}
+                  </div>
+                  {items.slice(0, fit.shown).map((it) => (
+                    <Item key={it.key} it={it} onDay={() => setOpenDay(day.date)} />
+                  ))}
+                  {hiddenCount > 0 && (
+                    <button type="button" className="fc-more" onClick={() => setOpenDay(day.date)}>
+                      +{hiddenCount} more
+                    </button>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      </div>
+      <div className="nw-side">
+        <section className="bl-card fc-next" aria-label="Next 7 days" data-testid="fincal-next">
+          <h2 className="nw-card-title">Next 7 days</h2>
+          <dl className="fc-sums" data-testid="fincal-sums">
+            <div>
+              <dt>Coming in</dt>
+              <dd className="is-up">{money(next7.incoming, true)}</dd>
+            </div>
+            <div>
+              <dt>Going out</dt>
+              <dd>{money(next7.out, true)}</dd>
+            </div>
+            <div>
+              <dt>{next7.incoming >= next7.out ? 'Left' : 'Short'}</dt>
+              <dd>{money(Math.abs(next7.incoming - next7.out), true)}</dd>
+            </div>
+          </dl>
+          {nextRows.length ? (
+            <ul className="fc-next-list">
+              {nextRows.map((it) => (
+                <li key={it.id}>
+                  <span>
+                    <small>{fromDateKey(it.date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</small>
+                    {it.plan ? (
+                      <PlanRow it={it} />
+                    ) : (
+                    <span className="fc-next-name">
+                      <i className={`fc-dot ${KIND_DOT[it.kind]}`} aria-hidden="true" />
+                      {it.kind === 'pay' ? it.text.replace(/^Payday · /, '') : it.text}
+                    </span>
+                    )}
+                  </span>
+                  {it.amount != null && <b className={it.kind === 'pay' ? 'is-up' : ''}>{it.kind === 'pay' ? `+${money(it.amount)}` : money(it.amount)}</b>}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="sg-muted">Nothing about money in the next 7 days.</p>
+          )}
+        </section>
+      </div>
+    </div>
+  )
+  const dialogs = (
+    <>
+      {events.form}
+      {openDay && (
+        <Modal title={longDay(openDay)} onClose={() => setOpenDay(null)} labelledBy="fincal-day-title">
+          <DayList day={dayOf(openDay)} pay={pay} today={today} plansOn={plansOn} />
+        </Modal>
+      )}
+    </>
+  )
+
+  if (journal)
+    return (
+      <div className="view is-wide fincal-view is-desk fc-page">
+        <div className="jb-tools">
+          {events.button}
+          {addTask}
+        </div>
+        <div className="jb-binder">
+          <BinderRings />
+          <MonthHead
+            month={month}
+            onStep={(n) => onMonth(addMonths(month, n))}
+            back={
+              month !== thisMonth && (
+                <button type="button" className="text-button" onClick={() => onMonth(thisMonth)}>
+                  This month
+                </button>
+              )
+            }
+            sub={<span data-testid="fincal-headline">{counts}</span>}
+          >
+            {switcher}
+          </MonthHead>
+          {monthPages()}
+          <MonthTabs month={month} onMonth={onMonth} />
+        </div>
+        {dialogs}
+      </div>
+    )
+
   return (
     <div className="view is-wide fincal-view is-desk fc-page">
       <header className="page-head nw-head pn-head">
         <div>
           <p className="nw-eyebrow">Calendar · Finances</p>
           <h1 data-testid="fincal-headline">
-            {monthName(month)}: {billCount} {billCount === 1 ? 'bill' : 'bills'}, {payCount} {payCount === 1 ? 'payday' : 'paydays'}
+            {monthName(month)}: {counts}
           </h1>
         </div>
         <div className="page-tools nw-head-right pn-tools">
@@ -271,9 +404,7 @@ export function MoneyCalendar({ budget, bills, paychecks = null, tasks = [], now
               </option>
             ))}
           </select>
-          <button type="button" className="button button-primary" onClick={() => onAdd(month === thisMonth ? today : monthStart(month), undefined, categories.list.some((c) => c.id === BILLS_CATEGORY_ID) ? BILLS_CATEGORY_ID : undefined)}>
-            <PlusIcon size={16} /> Add task
-          </button>
+          {addTask}
         </div>
       </header>
       <div className="plx-calbar">
@@ -281,94 +412,9 @@ export function MoneyCalendar({ budget, bills, paychecks = null, tasks = [], now
         {events.button}
       </div>
 
-      <div className="nw-grid fc-layout">
-        <div className="nw-main">
-          <section className="bl-card fc-card">
-            <div className="fc-grid" role="group" aria-label={label(month)} data-testid="fincal-grid" ref={gridRef} style={{ '--weeks': weeks.length }}>
-              {DOW.map((d) => (
-                <div key={d} className="fc-dow" aria-hidden="true">
-                  {d.toUpperCase()}
-                </div>
-              ))}
-              {weeks.flat().map((day) => {
-                const items = dayItems(day, pay, plansOn)
-                const spent = spentOn(day, today)
-                const fit = dayHeight
-                  ? fitDay(dayHeight - DAY_TOP - (spent != null ? SPENT_LINE : 0), items.length, { line: 23, tall: 41, more: 16 })
-                  : { shown: items.length > MAX_IN_CELL ? MAX_IN_CELL - 1 : items.length, roomy: true }
-                const hiddenCount = items.length - fit.shown
-                return (
-                  <div key={day.date} className={`fc-day ${fit.roomy ? '' : 'is-tight'} ${day.inMonth ? '' : 'is-out'} ${day.date === today ? 'is-today' : ''}`} data-testid="fincal-day" data-day={day.date}>
-                    <div className="fc-day-top">
-                      <span className="fc-n">
-                        {Number(day.date.slice(8))}
-                        {day.date === today && <span className="visually-hidden"> · today</span>}
-                      </span>
-                      {spent != null && <span className="fc-spent">{money(spent)} spent</span>}
-                    </div>
-                    {items.slice(0, fit.shown).map((it) => (
-                      <Item key={it.key} it={it} onDay={() => setOpenDay(day.date)} />
-                    ))}
-                    {hiddenCount > 0 && (
-                      <button type="button" className="fc-more" onClick={() => setOpenDay(day.date)}>
-                        +{hiddenCount} more
-                      </button>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </section>
-        </div>
-        <div className="nw-side">
-          <section className="bl-card fc-next" aria-label="Next 7 days" data-testid="fincal-next">
-            <h2 className="nw-card-title">Next 7 days</h2>
-            <dl className="fc-sums" data-testid="fincal-sums">
-              <div>
-                <dt>Coming in</dt>
-                <dd className="is-up">{money(next7.incoming, true)}</dd>
-              </div>
-              <div>
-                <dt>Going out</dt>
-                <dd>{money(next7.out, true)}</dd>
-              </div>
-              <div>
-                <dt>{next7.incoming >= next7.out ? 'Left' : 'Short'}</dt>
-                <dd>{money(Math.abs(next7.incoming - next7.out), true)}</dd>
-              </div>
-            </dl>
-            {nextRows.length ? (
-              <ul className="fc-next-list">
-                {nextRows.map((it) => (
-                  <li key={it.id}>
-                    <span>
-                      <small>{fromDateKey(it.date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</small>
-                      {it.plan ? (
-                        <PlanRow it={it} />
-                      ) : (
-                      <span className="fc-next-name">
-                        <i className={`fc-dot ${KIND_DOT[it.kind]}`} aria-hidden="true" />
-                        {it.kind === 'pay' ? it.text.replace(/^Payday · /, '') : it.text}
-                      </span>
-                      )}
-                    </span>
-                    {it.amount != null && <b className={it.kind === 'pay' ? 'is-up' : ''}>{it.kind === 'pay' ? `+${money(it.amount)}` : money(it.amount)}</b>}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="sg-muted">Nothing about money in the next 7 days.</p>
-            )}
-          </section>
-        </div>
-      </div>
+      {monthPages()}
 
-      {events.form}
-      {openDay && (
-        <Modal title={longDay(openDay)} onClose={() => setOpenDay(null)} labelledBy="fincal-day-title">
-          <DayList day={dayOf(openDay)} pay={pay} today={today} plansOn={plansOn} />
-        </Modal>
-      )}
+      {dialogs}
     </div>
   )
 }

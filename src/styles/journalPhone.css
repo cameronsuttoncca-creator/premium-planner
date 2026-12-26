@@ -13,6 +13,7 @@
 
     /* ---------- The header: the section's name in handwriting ---------- */
     & .top-bar {
+      min-width: 0; /* or a long greeting makes the whole page wider than the screen */
       position: relative;
       z-index: 6;
       min-height: 64px;
@@ -30,7 +31,7 @@
     & h1.top-title {
       min-width: 0;
       overflow: hidden;
-      font-size: min(6.2vw, 34px); /* the greeting has a name in it */
+      font-size: min(5.9vw, 34px); /* the greeting has a name in it */
       text-overflow: ellipsis;
       white-space: nowrap;
     }

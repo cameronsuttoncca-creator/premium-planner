@@ -1,7 +1,7 @@
 // Rules for the Planner (Week and Month views).
 // Weeks start on Monday (approved by Cameron).
 
-import { addDays, fromDateKey, toDateKey } from './dates'
+import { addDays, daysBetween, fromDateKey, toDateKey } from './dates'
 import { compareTasks, isOpen } from './tasks'
 import { stepDate, nextDueDate, withAnchor } from './repeat'
 import { plannedTime } from './time'
@@ -16,6 +16,12 @@ export function startOfWeek(key) {
 export function weekDays(key) {
   const monday = startOfWeek(key)
   return Array.from({ length: 7 }, (_, i) => addDays(monday, i))
+}
+
+/** "This week", "Next week", "Last week" or "Week of Jan 11" for the week starting `monday`. */
+export function weekName(monday, today) {
+  const away = Math.round(daysBetween(startOfWeek(today), monday) / 7)
+  return { 0: 'This week', 1: 'Next week', '-1': 'Last week' }[away] ?? `Week of ${fromDateKey(monday).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
 }
 
 /** The first day of the month containing `key`. */

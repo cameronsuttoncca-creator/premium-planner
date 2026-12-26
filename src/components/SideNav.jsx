@@ -5,6 +5,15 @@
 import { useState, Fragment } from 'react'
 import { GearIcon, HomeIcon, PlusIcon } from './Icons'
 import { NAV, navCount, navItemOf, pageTabs } from './nav'
+import { useJournalLook } from '../lib/journalLook'
+
+// Step 240: in the Journal look the Calendar's Month, Week and Hours are tabs of their own, and Today has two of them.
+const MODE_TABS = [
+  { id: 'month', label: 'Month', mode: 'month' },
+  { id: 'week', label: 'Week', mode: 'week' },
+  { id: 'hours', label: 'Hours', mode: 'hours' },
+]
+const bookTabs = (item, tabs) => (item.id === 'planner' ? [...MODE_TABS, ...tabs.slice(1)] : item.id === 'today' ? [...tabs, MODE_TABS[1], MODE_TABS[0]] : tabs)
 
 function NavButton({ item, active, count, onSelect }) {
   const { Icon } = item
@@ -121,17 +130,18 @@ export function SideNav({ view, onSelect, counts, projects, projectCounts, onNew
  * A tab shows what is waiting on its view (tasks ahead on Agenda, dates to note on Dates); the entry's
  * first view has its number in the sidebar already.
  */
-export function PageTabs({ view, onSelect, counts }) {
+export function PageTabs({ view, onSelect, counts, calendarMode, onCalendarMode }) {
+  const journal = useJournalLook().shown
   const tabs = pageTabs(view)
   if (tabs.length < 2) return null
   const item = navItemOf(view)
   const id = view.split(':')[0]
   return (
     <nav className="section-tabs" aria-label={`${item.label} views`}>
-      {tabs.map((t) => {
-        const on = id === t.id
+      {(journal ? bookTabs(item, tabs) : tabs).map((t) => {
+        const on = t.mode ? id === 'planner' && calendarMode === t.mode : id === t.id
         return (
-          <button key={t.id} type="button" className={`section-tab ${on ? 'is-active' : ''}`} onClick={() => onSelect(t.id)} aria-current={on ? 'page' : undefined}>
+          <button key={t.id} type="button" className={`section-tab ${on ? 'is-active' : ''}`} onClick={() => (t.mode ? onCalendarMode(t.mode) : onSelect(t.id))} aria-current={on ? 'page' : undefined}>
             <span className="tab-label">{t.label}</span>
             {t.id !== item.id && counts?.[t.id] > 0 && (
               <span className="nav-count">

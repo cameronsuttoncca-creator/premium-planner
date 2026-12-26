@@ -30,7 +30,7 @@ const TABS = [
   { id: 'schedule', label: 'Schedule', sections: ['itin-days'], paper: ['Daily schedule'] },
 ]
 
-export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now = new Date() }) {
+export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now = new Date(), startTab = TABS[0].id }) {
   const narrow = useNarrowScreen()
   const it = trip.itinerary ?? newItinerary(trip, now)
   const latest = useRef(it)
@@ -58,7 +58,7 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now =
   const m = tripMoney(trip)
   const stay = hotelDates(it, trip)
   // Step 223: a tab at a time on a computer, and a day at a time in the schedule.
-  const [tab, setTab] = useState(TABS[0].id)
+  const [tab, setTab] = useState(startTab)
   const [dayPicked, setDayPicked] = useState(null)
   const today = todayKey(now)
   const dayShown = [dayPicked, today].find((k) => days.some((d) => d.key === k)) ?? days[0]?.key
