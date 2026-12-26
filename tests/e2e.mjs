@@ -1208,6 +1208,78 @@ await step('The Journal look on the Wealth pages (Step 237): one leather folder 
   await nav('Today')
 })
 
+await step('The Journal look on the Life pages (Step 238): one olive folder a page, and starting a book and ticking a goal still work', async () => {
+  const before = await page.evaluate(() => window.premiumPlannerStore.getItem('premium-planner:data'))
+  await page.evaluate(() => {
+    const d = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
+    const plus = (n) => new Date(Date.now() + n * 86400000).toLocaleDateString('en-CA')
+    const today = plus(0)
+    const book = (id, title, status, more) => ({ id, title, author: 'A. Writer', status, createdAt: `${today}T00:00:00`, ...more })
+    d.travel = {
+      ...d.travel,
+      trips: [{ id: 'jt', name: 'Savannah', destination: 'Savannah, Georgia', startDate: plus(20), endDate: plus(24), status: 'booked', budget: 1200, costs: [{ id: 'jc', category: 'Hotel', amount: 620 }] }],
+      bucket: [{ id: 'jb', title: 'Ride a zip line', category: 'Adventure', priority: 'medium', status: 'not-started' }],
+    }
+    d.books = { items: [book('jk1', 'Atomic Habits', 'finished', { rating: 5, finishedOn: today }), book('jk2', 'Deep Work', 'want')], goals: { [today.slice(0, 4)]: 12 } }
+    d.recipes = { ...d.recipes, items: [{ id: 'jr', title: 'Lemon chicken and rice', section: 'dinner', summary: '', ingredients: ['1 lb chicken breasts', '1 lemon'], steps: ['Bake until done.'] }] }
+    d.health = { ...d.health, entries: [{ date: today, bedtime: '22:45', wake: '06:15', energy: 6, pushups: 28 }] }
+    d.airforce = { start: plus(-2), test: plus(60), workoutDays: '456', items: {}, base: { pushups: 28, situps: 35 }, group: 'm0' }
+    window.premiumPlannerStore.setItem('premium-planner:data', JSON.stringify(d))
+    localStorage.setItem('premium-planner:journal-look', 'on')
+  })
+  await reloadToToday()
+  await page.locator('html[data-journal]').waitFor()
+
+  // Every page: its title first, then its papers inside the folder; nothing runs off the side or past the end.
+  const papers = {
+    Travel: '.trip-card-foot',
+    'Bucket List': '[data-testid="bucket-row"]',
+    Books: '[data-testid="jl-slip"]',
+    Recipes: '.recipes-layout',
+    Health: '[data-testid="jl-energy"]',
+    'Air Force': '[data-testid="af-today"]',
+    'Year in review': '.yr-six',
+  }
+  for (const [name, paper] of Object.entries(papers)) {
+    await goTo(name)
+    await page.locator(`.main ${paper}`).first().waitFor()
+    const at = await page.evaluate((sel) => {
+      const rect = (el) => el.getBoundingClientRect()
+      const main = document.querySelector('.main')
+      const folder = getComputedStyle(main.querySelector(':scope > .view'), '::before')
+      const root = document.documentElement
+      return { title: rect(main.querySelector('h1')).bottom, paper: rect(main.querySelector(sel)).top, folder: folder.content !== 'none' && folder.backgroundImage.includes('url('), wide: root.scrollWidth - innerWidth, long: root.scrollHeight - innerHeight }
+    }, paper)
+    assert.ok(at.title < at.paper, `${name}: the title is above its papers (${at.title}, ${at.paper})`)
+    assert.ok(at.folder, `${name}: the papers lie in the olive folder`)
+    assert.ok(at.wide <= 0, `${name}: fits the window (${at.wide} over)`)
+    assert.ok(at.long <= 0, `${name}: only the page scrolls, not the window (${at.long} over)`)
+  }
+
+  // The parts only this look has, and the pages still doing their work.
+  await goTo('Books')
+  await page.getByTestId('jl-slip').getByText('Atomic Habits').waitFor()
+  await page.getByRole('button', { name: 'Start reading Deep Work' }).click()
+  await page.locator('.bo-reading').getByText('Deep Work').waitFor()
+  await goTo('Bucket List')
+  await page.getByTestId('bucket-row').getByRole('checkbox').click()
+  await page.waitForFunction(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).travel.bucket[0].status === 'done')
+  await goTo('Health')
+  assert.equal(await page.locator('.jl-tally').count(), 1, 'the push-ups are tallied')
+  await goTo('Air Force')
+  await page.locator('.af-tabs').getByText('Overview', { exact: true }).click()
+  assert.match(await page.getByTestId('jl-trail').getAttribute('aria-label'), /^0 of 17 chapters done; you are at chapter 1$/)
+
+  // Back in Navy & gold none of it is there, and the lists are as they were.
+  await page.evaluate((d) => (localStorage.removeItem('premium-planner:journal-look'), window.premiumPlannerStore.setItem('premium-planner:data', d)), before)
+  await reloadToToday()
+  await goTo('Books')
+  await page.getByRole('heading', { level: 1 }).waitFor()
+  assert.equal(await page.locator('[class*="jl-"]').count(), 0)
+  assert.equal(await page.evaluate(() => JSON.stringify(JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).books)), JSON.stringify(JSON.parse(before).books))
+  await nav('Today')
+})
+
 let backupPath
 await step('Data is still there after closing and reopening (page reload)', async () => {
   await reloadToToday()

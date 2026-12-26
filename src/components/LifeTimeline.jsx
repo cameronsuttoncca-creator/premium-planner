@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react'
 import { MOMENT_KINDS, TIMELINE_GROUPS, lifeTimeline, momentProblem, saveMoment, shortWhen, timelineCounts, timelineYears } from '../lib/lifeTimeline'
 import { Modal } from './Modal'
 import { BookIcon, CheckIcon, DollarIcon, FlagIcon, PlaneIcon, PlusIcon, ChevronIcon } from './Icons'
+import { PageEyebrow } from './PageEyebrow'
 
 const ICONS = { trip: PlaneIcon, book: BookIcon, check: CheckIcon, money: DollarIcon, flag: FlagIcon }
 const StarGlyph = () => (
@@ -168,15 +169,15 @@ export function LifeTimelineView({ data, now, today, narrow, modeSwitch, updateM
 
   return (
     <div className="view yr-view is-wide lt-view" data-testid="life-timeline">
-      <header className="nw-head">
+      <header className="nw-head page-head">
         <div>
-          <p className="nw-eyebrow">Life · Year in review</p>
+          <PageEyebrow className="nw-eyebrow" section="Life" page="Year in review" />
           <h1>{first ? `Your life since ${first}` : 'Your life, year by year'}</h1>
           <span className="nw-updated" data-testid="lt-subtitle">
             {events.length ? `${events.length} ${events.length === 1 ? 'moment' : 'moments'} from ${first} to today · newest first` : 'Add a moment to start'}
           </span>
         </div>
-        <div className="nw-head-right">
+        <div className="nw-head-right page-tools">
           <button type="button" className="button button-primary" onClick={() => setForm({})}>
             <PlusIcon size={15} /> Add a moment
           </button>

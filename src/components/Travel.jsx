@@ -211,7 +211,7 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, startAd
         </header>
       )}
       {!narrow && (
-        <header className="nw-head">
+        <header className="nw-head page-head">
           <div>
             <p className="nw-eyebrow">Life · Travel</p>
             <h1 data-testid="travel-subtitle">
@@ -219,7 +219,7 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, startAd
             </h1>
             <span className="nw-updated">Trips with their budgets, and the places you’ve been</span>
           </div>
-          <div className="nw-head-right">
+          <div className="nw-head-right page-tools">
             {tab === "trips" && (
               <button
                 type="button"
@@ -364,13 +364,13 @@ export function BucketListView({ items, now, actions }) {
           </button>
         </header>
       ) : (
-        <header className="nw-head">
+        <header className="nw-head page-head">
           <div>
             <p className="nw-eyebrow">Life · Bucket List</p>
             <h1 data-testid="bucket-hero-title">{bucketTitle(items)}</h1>
             <span className="nw-updated">Experiences, places and milestones you want to reach</span>
           </div>
-          <div className="nw-head-right">
+          <div className="nw-head-right page-tools">
             <button type="button" className="button button-ghost" onClick={() => setItemForm({ category: "" })} title="Type any category when you add a goal">
               <PlusIcon size={16} /> New category
             </button>
