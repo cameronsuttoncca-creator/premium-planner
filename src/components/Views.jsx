@@ -224,7 +224,7 @@ export function UpcomingView({ tasks, bills = [], paychecks = null, dates = [], 
   )
   return (
     <div className="view upcoming-view is-wide compact-tasks up-desk">
-      <header className="nw-head">
+      <header className="page-head nw-head">
         <div>
           <p className="nw-eyebrow">Planner · Planning ahead</p>
           <h1 data-testid="upcoming-headline">{total === 0 ? (others ? 'No open tasks ahead' : 'Nothing planned yet') : `${total} open ${total === 1 ? 'task' : 'tasks'} ahead`}</h1>
@@ -233,7 +233,7 @@ export function UpcomingView({ tasks, bills = [], paychecks = null, dates = [], 
               'Tasks with a future due date, by how soon they are'}
           </span>
         </div>
-        <div className="nw-head-right">
+        <div className="page-tools nw-head-right">
           {toolbar}
           <button type="button" className="button button-primary" onClick={() => onAdd(tomorrowKey)}>
             <PlusIcon size={16} /> Add task
@@ -328,7 +328,7 @@ export function CompletedView({ tasks, now, toolbar, ...itemProps }) {
 
   return (
     <div className="view completed-view is-wide compact-tasks co-desk">
-      <header className="nw-head">
+      <header className="page-head nw-head">
         <div>
           <p className="nw-eyebrow">Planner · Completed</p>
           <h1 data-testid="completed-headline">
@@ -336,7 +336,7 @@ export function CompletedView({ tasks, now, toolbar, ...itemProps }) {
           </h1>
           <span className="nw-updated">Everything you finished or cancelled, newest first</span>
         </div>
-        <div className="nw-head-right">
+        <div className="page-tools nw-head-right">
           {toolbar}
           <select className="planner-filter" value={period} onChange={(e) => setPeriod(e.target.value)} aria-label="Show days">
             <option value="all">All days</option>

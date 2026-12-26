@@ -6,8 +6,10 @@
 
 import { formatLongDate, fromDateKey, todayKey } from '../lib/dates'
 import { formatMoney } from '../lib/money'
-import { cashFlow, comingUp, haveAndOwe, leftNote, overviewBand, overviewGoals } from '../lib/wealthOverview'
+import { cashFlow, comingUp, haveAndOwe, leftNote, lineScale, overviewBand, overviewGoals } from '../lib/wealthOverview'
+import { useJournalLook } from '../lib/journalLook'
 import { ArrowIcon, PlusIcon } from './Icons'
+import { PageEyebrow } from './PageEyebrow'
 
 const whole = (n) => formatMoney(n, { whole: true })
 const signedMoney = (n) => `${n < 0 ? '−' : '+'}${formatMoney(Math.abs(n))}`
@@ -43,6 +45,33 @@ function Line({ points }) {
       <path d={`${d} L${w},${h} L0,${h} Z`} className="wo-line-fill" />
       <path d={d} className="wo-line-stroke" />
     </svg>
+  )
+}
+
+/** The same line in the Journal look: large enough to read, so with its amounts and months (Step 237). */
+function DrawnLine({ points, months }) {
+  const { lo, hi, ticks } = lineScale(points)
+  const x = (i) => (i / (points.length - 1)) * 100
+  const y = (v) => 100 - ((v - lo) / (hi - lo)) * 100
+  const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(2)},${y(p).toFixed(2)}`).join(' ')
+  return (
+    <div className="jw-line" role="img" aria-label={`Net worth over the last ${points.length} months, from ${whole(points[0])} to ${whole(points.at(-1))}`}>
+      {ticks.map((t) => (
+        <span key={t} className="jw-tick" style={{ top: `${y(t)}%` }}>
+          <span>{whole(t)}</span>
+        </span>
+      ))}
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <path d={`${d} L100,100 L0,100 Z`} className="wo-line-fill" />
+        <path d={d} className="wo-line-stroke" />
+      </svg>
+      <i className="jw-end" style={{ top: `${y(points.at(-1))}%` }} />
+      {months.map((m, i) => (
+        <span key={i} className="jw-month" style={{ left: `${x(i)}%` }}>
+          {m}
+        </span>
+      ))}
+    </div>
   )
 }
 
@@ -91,16 +120,17 @@ export function WealthOverview({ budget, bills = [], paychecks = null, now, onNa
   const have = haveAndOwe(budget?.accounts, budget?.goals)
   const goals = overviewGoals(budget?.goals)
   const day = (key) => fromDateKey(key).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })
+  const { shown: journal } = useJournalLook()
   const hasAccounts = (budget?.accounts?.list ?? []).some((a) => !a.closed)
 
   return (
     <div className="view is-wide wealth-overview">
-      <header className="wo-head">
+      <header className="page-head wo-head">
         <div>
-          <p className="wo-eyebrow">Wealth · Overview · {formatLongDate(now)}</p>
+          <PageEyebrow className="wo-eyebrow" section="Wealth" page="Overview" note={formatLongDate(now)} />
           <h1>Where you stand</h1>
         </div>
-        <div className="wo-head-actions">
+        <div className="page-tools wo-head-actions">
           {hasAccounts && (
             <button type="button" className="button button-ghost" onClick={() => onNavigate('finance:accounts')}>
               Check in balances
@@ -182,7 +212,7 @@ export function WealthOverview({ budget, bills = [], paychecks = null, now, onNa
         </div>
         {band.spark.length >= 2 && (
           <div className="wo-band-chart">
-            <Line points={band.spark} />
+            {journal ? <DrawnLine points={band.spark} months={band.sparkMonths} /> : <Line points={band.spark} />}
             <p className="wo-band-note">Net worth · {band.spark.length} months</p>
           </div>
         )}

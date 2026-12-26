@@ -979,6 +979,11 @@ const faintWords = () => {
       const gradient = s.backgroundImage.includes('gradient') && s.backgroundImage.match(/(?:rgba?|color|oklab)\([^)]*\)/)
       if (gradient) layers.push(rgba(gradient[0]))
       layers.push(rgba(s.backgroundColor))
+      // The Journal look's folder is drawn behind the page's papers; the title above it isn't on it (Step 237).
+      if (x.matches('.main > .view') && !el.closest('.page-head, .section-tabs')) {
+        const folder = getComputedStyle(x, '::before')
+        if (folder.content !== 'none') layers.push(rgba(folder.backgroundColor))
+      }
     }
     const back = layers.reverse().reduce((b, c) => over(c, b), [12, 20, 36, 1])
     const [a, b] = [light(over(rgba(style.color), back)), light(back)]
@@ -1126,6 +1131,80 @@ await step('The Journal look on the Calendar and the Planner pages (Step 236): a
   await goTo('Projects')
   await page.locator('.pj-table').waitFor()
   assert.equal(await page.locator('.jp-folders').count(), 0)
+  await nav('Today')
+})
+
+await step('The Journal look on the Wealth pages (Step 237): one leather folder a page, and paying a bill still works', async () => {
+  const before = await page.evaluate(() => window.premiumPlannerStore.getItem('premium-planner:data'))
+  await page.evaluate(() => {
+    const d = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
+    const plus = (n) => new Date(Date.now() + n * 86400000).toLocaleDateString('en-CA')
+    const today = plus(0)
+    const month = today.slice(0, 7)
+    const account = (id, name, group, balance) => ({ id, name, group, balance, updatedOn: today })
+    const tx = (id, description, amount, category, type) => ({ id, date: today, description, amount, category, type, origin: 'manual', account: 'Checking' })
+    d.settings = { ...d.settings, moneySource: 'app', billsMoved: true }
+    d.bills = [{ id: 'jw1', name: 'Water', amount: 38, dueDate: today, repeat: { unit: 'month', interval: 1 }, payments: [] }]
+    d.budget = {
+      ...d.budget,
+      categories: [{ id: 'jwg', name: 'Groceries', group: 'variable' }],
+      plans: { [month]: { jwg: 320 } },
+      transactions: [tx('jt1', 'Kroger', -64.2, 'Groceries', 'expense'), tx('jt2', 'Aldi', -20, 'Groceries', 'expense'), tx('jt3', 'Paycheck', 1640, '', 'income')],
+      accounts: { list: [account('ja1', 'Checking', 'cash', 2840), account('ja2', 'Everyday card', 'cards', 86.4), account('ja3', 'Car loan', 'loans', 3150), account('ja4', 'Roth IRA', 'investments', 2210)] },
+      moneyPlans: {
+        goals: [{ id: 'jg', name: 'New laptop', target: 900, saved: 300 }],
+        debt: { extra: 0, loans: [{ id: 'jl', name: 'Car loan', balance: 3150, apr: 6.4, minimum: 145, accountId: 'ja3' }] },
+      },
+    }
+    window.premiumPlannerStore.setItem('premium-planner:data', JSON.stringify(d))
+    localStorage.setItem('premium-planner:journal-look', 'on')
+  })
+  await reloadToToday()
+  await page.locator('html[data-journal]').waitFor()
+
+  // Every page: its title first, then the folder's tabs, then its papers inside the folder; nothing runs off the side.
+  const papers = {
+    'Wealth overview': '.wo-band',
+    Budget: '.bd-strip',
+    Transactions: '[data-testid="tx-table"]',
+    Bills: '.bl-nextbar',
+    'Net worth': '.nw-strip',
+    Savings: '.sg-table',
+    Debt: '.nw-strip',
+    Investments: '.nw-strip',
+    'Card Guide': '.jw-wallet',
+    'Monthly Report': '.nw-strip',
+  }
+  for (const [name, paper] of Object.entries(papers)) {
+    await goTo(name)
+    await page.locator(`.main ${paper}`).first().waitFor()
+    const at = await page.evaluate((sel) => {
+      const rect = (el) => el.getBoundingClientRect()
+      const main = document.querySelector('.main')
+      const folder = getComputedStyle(main.querySelector(':scope > .view'), '::before')
+      return { title: rect(main.querySelector('h1')).bottom, paper: rect(main.querySelector(sel)).top, folder: folder.content !== 'none' && folder.backgroundImage.includes('url('), wide: document.documentElement.scrollWidth - innerWidth }
+    }, paper)
+    assert.ok(at.title < at.paper, `${name}: the title is above its papers (${at.title}, ${at.paper})`)
+    assert.ok(at.folder, `${name}: the papers lie in the leather folder`)
+    assert.ok(at.wide <= 0, `${name}: fits the window (${at.wide} over)`)
+  }
+
+  // The parts only this look has: the drawn line, the wallet, and the stamp on the next bill.
+  assert.match(await page.locator('.rp-budget-row .jw-bar').first().locator('i').getAttribute('style'), /width/)
+  await goTo('Card Guide')
+  await page.locator('.jw-wallet').getByText('Everyday card').waitFor()
+  await goTo('Bills')
+  await page.locator('.bl-nextbar .jw-stamp').waitFor()
+  await page.locator('.bl-nextbar').getByRole('button', { name: 'Mark "Water" paid' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Record $38.00' }).click()
+  await page.locator('.bl-due-table tr.is-paid').filter({ hasText: 'Water' }).waitFor()
+
+  // Back in Navy & gold none of it is there, and the money is as it was.
+  await page.evaluate((d) => (localStorage.removeItem('premium-planner:journal-look'), window.premiumPlannerStore.setItem('premium-planner:data', d)), before)
+  await reloadToToday()
+  await goTo('Wealth overview')
+  assert.equal(await page.locator('[class*="jw-"]').count(), 0)
+  assert.equal(await page.evaluate(() => JSON.stringify(JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).budget)), JSON.stringify(JSON.parse(before).budget))
   await nav('Today')
 })
 

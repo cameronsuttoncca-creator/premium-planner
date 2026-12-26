@@ -138,7 +138,7 @@ export function ImportantDatesView({ dates, now, actions, startAdding = false })
           </button>
         </header>
       ) : (
-        <header className="nw-head">
+        <header className="page-head nw-head">
           <div>
             <p className="nw-eyebrow">Planner · Important Dates</p>
             <h1 data-testid="dates-subtitle">
@@ -146,7 +146,7 @@ export function ImportantDatesView({ dates, now, actions, startAdding = false })
             </h1>
             <span className="nw-updated">Renewals, deadlines, birthdays and events, with a reminder before each one</span>
           </div>
-          <div className="nw-head-right">
+          <div className="page-tools nw-head-right">
             {kinds.length > 1 && (
               <select className="planner-filter" value={kindPick} onChange={(e) => setKind(e.target.value)} aria-label="Kind of date">
                 <option value="">All kinds</option>

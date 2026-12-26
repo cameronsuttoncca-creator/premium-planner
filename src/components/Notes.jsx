@@ -259,7 +259,7 @@ export function NotesView({ notes, now, taskIds, initialId, actions, focusTitle:
 
   return (
     <div className="view notes-view is-wide">
-      <header className={narrow ? 'view-header' : 'nw-head'}>
+      <header className={narrow ? 'view-header' : 'page-head nw-head'}>
         <div>
           <p className={narrow ? 'eyebrow' : 'nw-eyebrow'}>Planner</p>
           <h1>Notes</h1>

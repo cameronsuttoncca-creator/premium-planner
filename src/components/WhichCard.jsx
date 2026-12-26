@@ -10,12 +10,44 @@ import { formatLongDate, todayKey } from '../lib/dates'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { Modal } from './Modal'
 import { RotationGrid } from './MoneyPlans'
+import { useJournalLook } from '../lib/journalLook'
+import { PageEyebrow } from './PageEyebrow'
 
 const shortDay = (key) => new Date(`${key}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 const monthName = (key) => new Date(`${key}T12:00:00`).toLocaleDateString('en-US', { month: 'long' })
 const DOTS = ['#2f7d4f', '#a3263b', '#14213d', '#a07d3c', '#6b7280', '#3b6ea8', '#7a4fa0', '#c2662d']
 const Dot = ({ i }) => <span className="cg-dot" style={{ background: DOTS[i % DOTS.length] }} aria-hidden="true" />
 const REWARD_KINDS = ['Cash back', 'Points', 'Miles']
+
+/**
+ * Step 237: in the Journal look your cards stand in a leather wallet, each in the colour of its dot. The same
+ * words and the same Edit rates button as the table the other looks show.
+ */
+function Wallet({ rows, dot, rewards, onEdit, footer }) {
+  return (
+    <section className="jw-wallet" aria-labelledby="cg-cards-title" data-testid="which-cards">
+      <h2 id="cg-cards-title">Your cards</h2>
+      <ul>
+        {rows.map(({ i, base, status }) => (
+          <li key={i.name} style={{ '--card': DOTS[dot(i.name) % DOTS.length] }} data-testid="which-balance">
+            <b>{i.name}</b>
+            <span className="jw-wallet-balance">
+              <span className="visually-hidden">Rewards: </span>
+              {rewards(i.name)}
+            </span>
+            <span className="jw-wallet-note">
+              {rateText(base, i.unit)} base · {status}
+            </span>
+            <button type="button" className="text-button" onClick={() => onEdit(i.name)} aria-label={`Edit rates for ${i.name}`}>
+              Edit rates
+            </button>
+          </li>
+        ))}
+      </ul>
+      {footer}
+    </section>
+  )
+}
 
 /** Type each card's rewards balance in one place (App only). */
 function RewardsEditor({ cards, onSave, onClose }) {
@@ -79,6 +111,7 @@ function balancesTotal(cards) {
 
 export function WhichCardView({ budget, cardRewards, now, actions }) {
   const narrow = useNarrowScreen()
+  const { shown: journal } = useJournalLook()
   const today = todayKey(now)
   const names = (budget?.overview?.cards ?? []).map((c) => c.card)
   const cardOfMonth = budget?.overview?.cardOfMonth ?? null
@@ -100,12 +133,12 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
   const limitText = (l) => `${money0(l.used)} of ${money0(l.amount)} used this ${l.per}`
 
   const header = !narrow && names.length > 0 ? (
-    <header className="nw-head">
+    <header className="page-head nw-head">
       <div>
-        <p className="nw-eyebrow">Wealth · Card Guide</p>
+        <PageEyebrow className="nw-eyebrow" section="Wealth" page="Card Guide" />
         <h1 data-testid="cg-headline">{cardOfMonth ? `Use the ${cardOfMonth} this month` : 'Card Guide'}</h1>
       </div>
-      <div className="nw-head-right">
+      <div className="page-tools nw-head-right">
         <button type="button" className="button" onClick={() => setEditing(names[0])}>
           Edit rates
         </button>
@@ -272,6 +305,17 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
         </div>
       ))}
     </section>
+  ) : journal ? (
+    <Wallet
+      rows={cardRows}
+      dot={idx}
+      rewards={(name) => {
+        const oc = (budget?.overview?.cards ?? []).find((c) => c.card === name)
+        return oc?.balance ? balanceText(oc) : '—'
+      }}
+      onEdit={setEditing}
+      footer={checked}
+    />
   ) : (
     <section className="bl-card cg2-card" aria-labelledby="cg-cards-title" data-testid="which-cards">
       <h2 className="nw-card-title" id="cg-cards-title">

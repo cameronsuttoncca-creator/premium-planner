@@ -515,7 +515,7 @@ export function HabitsView({ habits, routines, now, actions, startAdding = false
           </div>
         </header>
       ) : (
-        <header className="nw-head">
+        <header className="page-head nw-head">
           <div>
             <p className="nw-eyebrow">Planner · Habits &amp; Routines</p>
             <h1 data-testid="habits-headline">
@@ -527,7 +527,7 @@ export function HabitsView({ habits, routines, now, actions, startAdding = false
                 : 'Track habits against a target, and tick off your routines'}
             </span>
           </div>
-          <div className="nw-head-right">
+          <div className="page-tools nw-head-right">
             <div className="view-switch" role="group" aria-label="Habits view">
               {[
                 ['week', 'Week'],

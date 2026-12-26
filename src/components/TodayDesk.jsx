@@ -32,7 +32,7 @@ export function TodayDesk({ groups, rows, reminders, time, today, now, name, sub
 
   return (
     <>
-      <header className="nw-head td-head">
+      <header className="page-head nw-head td-head">
         <div>
           <p className="nw-eyebrow">Planner · {weekday}</p>
           <h1 data-testid="today-headline">{headline}</h1>
@@ -40,7 +40,7 @@ export function TodayDesk({ groups, rows, reminders, time, today, now, name, sub
             {subtitle}
           </span>
         </div>
-        <div className="nw-head-right">
+        <div className="page-tools nw-head-right">
           {toolbar}
           <button type="button" className="button button-primary" onClick={() => onAdd(today)}>
             <PlusIcon size={16} /> Add task

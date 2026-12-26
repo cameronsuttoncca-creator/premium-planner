@@ -249,14 +249,14 @@ export function MoneyCalendar({ budget, bills, paychecks = null, tasks = [], now
   const nextRows = next7.days.flatMap((d) => d.items.map((it) => ({ ...it, date: d.date })))
   return (
     <div className="view is-wide fincal-view is-desk fc-page">
-      <header className="nw-head pn-head">
+      <header className="page-head nw-head pn-head">
         <div>
           <p className="nw-eyebrow">Calendar · Finances</p>
           <h1 data-testid="fincal-headline">
             {monthName(month)}: {billCount} {billCount === 1 ? 'bill' : 'bills'}, {payCount} {payCount === 1 ? 'payday' : 'paydays'}
           </h1>
         </div>
-        <div className="nw-head-right pn-tools">
+        <div className="page-tools nw-head-right pn-tools">
           <div className="planner-nav">
             {arrow(-1, 18)}
             <button type="button" className="button button-ghost button-small" onClick={() => onMonth(thisMonth)} disabled={month === thisMonth}>

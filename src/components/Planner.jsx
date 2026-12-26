@@ -520,7 +520,7 @@ export function PlannerView({ tasks, categoryFilter = 'all', dates = [], bills =
         </>
       ) : (
         // Step 171 (PN1): the shared page header; the counts are the headline.
-        <header className="nw-head pn-head">
+        <header className="page-head nw-head pn-head">
           <div>
             <p className="nw-eyebrow">Planner · {MODES.find((m) => m.id === mode)?.label}</p>
             <h1 data-testid="planner-summary">
@@ -542,7 +542,7 @@ export function PlannerView({ tasks, categoryFilter = 'all', dates = [], bills =
               {summary.repeats > 0 && <span data-testid="summary-repeats">{plural(summary.repeats, 'repeat')} coming up</span>}
             </span>
           </div>
-          <div className="nw-head-right pn-tools">
+          <div className="page-tools nw-head-right pn-tools">
         <div className="view-switch" role="group" aria-label="Planner view">
           {MODES.filter((m) => !narrow || m.id !== 'hours').map((m) => (
             <button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => setMode(m.id)}>

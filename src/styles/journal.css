@@ -19,6 +19,17 @@
   src: url('@fontsource/sorts-mill-goudy/files/sorts-mill-goudy-latin-400-italic.woff2') format('woff2');
 }
 @font-face {
+  font-family: 'Courier Prime';
+  font-weight: 700;
+  font-display: swap;
+  src: url('@fontsource/courier-prime/files/courier-prime-latin-700-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Courier Prime';
+  font-display: swap;
+  src: url('@fontsource/courier-prime/files/courier-prime-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
   font-family: 'Instrument Sans';
   font-weight: 400 700;
   font-display: swap;
@@ -78,12 +89,18 @@
 
     --font: 'Instrument Sans', 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
     --font-serif: 'Sorts Mill Goudy', 'Cormorant Garamond Variable', Georgia, serif; /* big numbers, dates, second titles */
+    --font-type: 'Courier Prime', 'Courier New', monospace; /* receipts and rubber stamps */
     --font-hand: 'La Belle Aurore', 'Sorts Mill Goudy', Georgia, serif; /* titles only */
 
     --leather: url('../assets/journal/leather.webp');
     --paper: url('../assets/journal/paper.webp');
     --kraft: url('../assets/journal/kraft.webp');
     --linen: url('../assets/journal/linen.webp');
+    /* drawn by hand: a paper clip, a red pencil circle, ink hatching and squared paper */
+    --clip: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 15 40' fill='none' stroke='%238b8378' stroke-width='1.7' stroke-linecap='round'%3E%3Cpath d='M11 10V31a3.6 3.6 0 0 1-7.2 0V7a5 5 0 0 1 9.9 0V33'/%3E%3C/svg%3E");
+    --circled: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 40' preserveAspectRatio='none' fill='none' stroke='%23a63d2a' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M58 4C32 0 5 7 4 20s22 17 44 16 38-7 38-18S66 3 40 5' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+    --hatch: repeating-linear-gradient(115deg, rgba(50, 20, 5, 0.42) 0 1px, transparent 1px 4px);
+    --squares: linear-gradient(rgba(120, 90, 60, 0.13) 1px, transparent 1px) 0 0 / 22px 22px, linear-gradient(90deg, rgba(120, 90, 60, 0.13) 1px, transparent 1px) 0 0 / 22px 22px;
 
     --side-bg: #50321f;
     --side-raised: rgba(255, 225, 185, 0.12);

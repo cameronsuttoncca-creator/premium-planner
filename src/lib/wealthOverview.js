@@ -45,7 +45,11 @@ export function overviewBand(budget, today) {
     if (lastYear) yearChange = (cents(nw.netWorth) - cents(lastYear.netWorth)) / 100
   }
   const spark = history.slice(-11).map((h) => h.netWorth)
-  if (nw?.netWorth != null && spark.at(-1) !== nw.netWorth) spark.push(nw.netWorth)
+  const sparkMonths = history.slice(-11).map((h) => String(h.month).slice(0, 3))
+  if (nw?.netWorth != null && spark.at(-1) !== nw.netWorth) {
+    spark.push(nw.netWorth)
+    sparkMonths.push('Now')
+  }
 
   const m = budget ? budgetMonth(budget, month) : null
   const head = m ? budgetHeadline(m, today) : null
@@ -58,9 +62,22 @@ export function overviewBand(budget, today) {
     change: netWorthChange(nw),
     yearChange,
     spark: spark.length >= 2 ? spark : [],
+    sparkMonths: spark.length >= 2 ? sparkMonths : [],
     month: m && m.hasData ? { income: m.income, spent: m.spent, kept: m.net } : null,
     left,
   }
+}
+
+/** Round amounts to rule across a line of figures: { lo, hi, ticks }, with every point between lo and hi. */
+export function lineScale(points) {
+  const min = Math.min(...points)
+  const max = Math.max(...points)
+  const rough = (max - min || Math.abs(max) || 1) / 3
+  const size = 10 ** Math.floor(Math.log10(rough))
+  const step = [1, 2, 5, 10].map((n) => n * size).find((n) => n >= rough)
+  const lo = Math.floor(min / step)
+  const hi = Math.max(Math.ceil(max / step), lo + 1)
+  return { lo: lo * step, hi: hi * step, ticks: Array.from({ length: hi - lo + 1 }, (_, i) => (lo + i) * step) }
 }
 
 /** Bills and paydays in the next `days` days late bills first: [{ id, date, name, amount, kind, late }]. */

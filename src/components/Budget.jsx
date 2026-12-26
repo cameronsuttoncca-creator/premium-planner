@@ -24,6 +24,7 @@ import { BudgetYear } from './BudgetYear'
 import { BudgetDesk, FixedCosts, PlanStrip } from './BudgetDesk'
 import { budgetHeadline, envelopes, fixedCosts, monthPosition } from '../lib/budgetDesk'
 import { PhoneBudgetMonth } from './MoneyPhone'
+import { PageEyebrow } from './PageEyebrow'
 
 /** The months in the computer's month picker: up to 3 ahead, back to the first month with transactions (at most 3 years). */
 function budgetMonthOptions(budget, thisMonth, selected) {
@@ -499,15 +500,17 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onAddTran
     )
   const editingPlan = span === 'month' && planMode
   const deskHeader = (
-    <header className="bd-head">
+    <header className="page-head bd-head">
       <div className="bd-head-text">
-        <p className="bd-head-eyebrow">
-          Wealth · Budget · {now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
-          {editingPlan ? ' · Editing the plan' : pos.when === 'current' ? ` · ${pos.daysLeft} ${pos.daysLeft === 1 ? 'day' : 'days'} left` : ''}
-        </p>
+        <PageEyebrow
+          className="bd-head-eyebrow"
+          section="Wealth"
+          page="Budget"
+          note={`${now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}${editingPlan ? ' · Editing the plan' : pos.when === 'current' ? ` · ${pos.daysLeft} ${pos.daysLeft === 1 ? 'day' : 'days'} left` : ''}`}
+        />
         <h1 data-testid="budget-headline">{headline}</h1>
       </div>
-      <div className="bd-head-right">
+      <div className="page-tools bd-head-right">
         {span !== 'year' && (
           <div className="bd-month">
             <button type="button" className="bd-month-step" onClick={() => step(-1)} disabled={monthIndex >= monthOptions.length - 1} aria-label="Earlier month">
