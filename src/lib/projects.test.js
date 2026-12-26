@@ -1,7 +1,8 @@
 // Automatic checks for projects and the data upgrade. Run with: npm test
 
 import { describe, expect, it } from 'vitest'
-import { countOpenInProject, createProject, getProjectGroups, nextInProject, normalizeProject, projectOpenGroups, projectPace, projectProgress, projectsOverview, splitProjects } from './projects'
+import { countOpenInProject, createProject, finishRuler, getProjectGroups, nextInProject, normalizeProject, projectOpenGroups, projectPace, projectProgress, projectsOverview, splitProjects } from './projects'
+import { addDays } from './dates'
 import { createTask } from './tasks'
 import { SCHEMA_VERSION, STORAGE_KEY, emptyData, loadData, normalizeData, parseBackupText, toBackupText } from './storage'
 
@@ -163,5 +164,17 @@ describe('the Projects page (Step 177)', () => {
     expect(pace({ targetDate: '2026-12-10' }, [tasks[4]]).state).toBe('ready')
     expect(pace({}, []).state).toBe('empty')
     expect(pace({ completed: true }).state).toBe('done')
+  })
+
+  it('lays the days up to the target date out as a ruler', () => {
+    const task = (id, dueDate, o = {}) => ({ id, title: id, projectId: 'p', status: 'not-started', completed: false, dueDate, ...o })
+    const day = (n) => addDays(TODAY, n)
+    const list = [task('Practice', day(5)), task('Close by', day(6)), task('one', day(50)), task('two', day(50)), task('after', day(101)), task('late', day(-1)), task('done', day(20), { completed: true, status: 'completed' }), task('other', day(9), { projectId: 'q' })]
+    const r = finishRuler(proj('p', { targetDate: day(100) }), list, TODAY)
+    expect(r.marks.map((m) => m.at)).toEqual([0, 20, 40, 60, 80, 100])
+    expect(r.pins.map((p) => [p.at, p.label])).toEqual([[5, 'Practice'], [6, null], [50, '2 tasks']])
+    expect(finishRuler(proj('p', { targetDate: day(2) }), [], TODAY).marks.map((m) => m.at)).toEqual([0, 50, 100])
+    expect(finishRuler(proj('p'), list, TODAY)).toBe(null)
+    expect(finishRuler(proj('p', { targetDate: TODAY }), list, TODAY)).toBe(null)
   })
 })

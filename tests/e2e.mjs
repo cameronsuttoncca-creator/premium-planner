@@ -1068,6 +1068,67 @@ await step('Settings: the Journal look (Step 235) is a trial on this computer on
   await nav('Today')
 })
 
+await step('The Journal look on the Calendar and the Planner pages (Step 236): a folder a page, and it all still works', async () => {
+  const before = await page.evaluate(() => window.premiumPlannerStore.getItem('premium-planner:data'))
+  const today = await page.evaluate(() => new Date().toLocaleDateString('en-CA'))
+  await page.evaluate((day) => {
+    const d = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
+    const t = (id, title, dueDate, more) => ({ ...d.tasks[0], id, title, dueDate, repeat: null, subtasks: [], completed: false, completedAt: null, status: 'not-started', time: null, duration: null, projectId: null, ...more })
+    const plus = (n) => new Date(new Date(`${day}T12:00:00`).getTime() + n * 86400000).toLocaleDateString('en-CA')
+    d.projects = [...d.projects, { id: 'jp', name: 'Paint the porch', color: '#4fc4b8', createdAt: `${day}T08:00:00`, targetDate: plus(20) }]
+    d.tasks = [...d.tasks, t('j1', 'Buy the paint', plus(4), { projectId: 'jp' }), t('j2', 'Sand the rail', plus(9), { projectId: 'jp' }), t('j3', 'Early walk', day, { time: '08:00', duration: 60 }), t('j4', 'Walk with Sam', day, { time: '08:30', duration: 60 })]
+    window.premiumPlannerStore.setItem('premium-planner:data', JSON.stringify(d))
+    localStorage.setItem('premium-planner:journal-look', 'on')
+  }, today)
+  await reloadToToday()
+  await page.locator('html[data-journal]').waitFor()
+  const box = async (sel) => {
+    const b = await page.locator(sel).first().boundingBox()
+    return { ...b, bottom: b.y + b.height, right: b.x + b.width }
+  }
+  // Title, then tabs, then the papers; the day runs down the page, and two tasks at one time stand side by side.
+  const inOrder = async (paper) => {
+    const [title, tabs, sheet] = [await box('.main h1'), await box('.main .section-tabs'), await box(paper)]
+    assert.ok(title.bottom <= tabs.y + 1 && tabs.bottom <= sheet.y + 1, `title ${title.bottom}, tabs ${tabs.y} to ${tabs.bottom}, paper ${sheet.y}`)
+  }
+  await inOrder('.td-strip')
+  const day = await box('.today-ribbon-area')
+  assert.ok(day.height > 400, `the day is drawn by the hour (${day.height} high)`)
+  const [a, b] = [await box('[data-testid="ribbon-block"][aria-label^="Early walk"]'), await box('[data-testid="ribbon-block"][aria-label^="Walk with Sam"]')]
+  assert.ok(a.right <= b.x + 1 && b.y > a.y && b.y < a.bottom, 'side by side')
+
+  await goTo('Planner')
+  await inOrder('.month-grid')
+  const fits = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)
+  assert.ok(fits <= 1, `the Calendar is still on one page (${fits} over)`)
+  const [grid, panel] = [await box('.month-grid'), await box('.pn-month .day-panel')]
+  assert.ok(Math.abs(grid.bottom - panel.bottom) <= 2, 'the month and the day end on one line')
+
+  // Projects: tick a task in its folder, start one there, and open the project.
+  await goTo('Projects')
+  const folder = page.getByTestId('project-row').filter({ hasText: 'Paint the porch' })
+  await folder.getByText('0 of 2 done').waitFor()
+  assert.equal(await page.locator('.pj-table').count(), 0)
+  await folder.getByRole('button', { name: 'Mark "Buy the paint" as done' }).click()
+  await folder.getByText('1 of 2 done').waitFor()
+  assert.equal(await folder.getByText('Buy the paint').count(), 0)
+  await folder.getByRole('button', { name: 'Add a task to Paint the porch' }).click()
+  assert.match(await page.getByRole('dialog').textContent(), /Paint the porch/)
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
+  await page.getByTestId('project-road').waitFor()
+  await folder.getByRole('button', { name: 'Open Paint the porch' }).click()
+  await page.getByRole('heading', { level: 1, name: 'Paint the porch' }).waitFor()
+
+  // Back in Navy & gold the table is there again, and the planner is as it was.
+  await page.evaluate((d) => (localStorage.removeItem('premium-planner:journal-look'), window.premiumPlannerStore.setItem('premium-planner:data', d)), before)
+  await reloadToToday()
+  await goTo('Projects')
+  await page.locator('.pj-table').waitFor()
+  assert.equal(await page.locator('.jp-folders').count(), 0)
+  await nav('Today')
+})
+
 let backupPath
 await step('Data is still there after closing and reopening (page reload)', async () => {
   await reloadToToday()

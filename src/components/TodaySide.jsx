@@ -3,7 +3,7 @@
 
 import { getPriority } from '../lib/constants'
 import { formatDuration, formatTime } from '../lib/time'
-import { ribbonSpan, yourDay } from '../lib/timegrid'
+import { SHOWN_DURATION, layoutDay, ribbonSpan, yourDay } from '../lib/timegrid'
 
 const STATE_LABEL = { done: 'Done', now: 'Now', missed: 'Time passed', later: null }
 const clock = (minutes) => formatTime(`${String(Math.floor(minutes / 60) % 24).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`)
@@ -91,6 +91,11 @@ export function DayRibbon({ groups, today, now, time, onEdit, slim = false }) {
   })
   const rows = slim ? 1 : Math.max(1, lanes.length)
 
+  // The Journal look (Step 236) turns the slim one upright, a line for every two hours: `--at` and `--len` are
+  // the same places as `left` and `width`, and tasks at the same time stand side by side.
+  const beside = layoutDay(day.items.map((i) => ({ id: i.task.id, start: i.start, end: Math.max(i.end, i.start + SHOWN_DURATION) })))
+  const upright = (item) => ({ '--at': `${pos(item.start)}%`, '--len': `${pos(item.end) - pos(item.start)}%`, '--col': beside[item.task.id].col, '--cols': beside[item.task.id].cols })
+
   const hours = []
   // Hour labels every 2 hours, leaving room for the "now" label.
   for (let h = from / 60; h <= to / 60; h += 2) if (slim || Math.abs(h * 60 - nowMinutes) > 50) hours.push(h)
@@ -106,7 +111,7 @@ export function DayRibbon({ groups, today, now, time, onEdit, slim = false }) {
         </span>
       </div>
       {items.length === 0 && !slim && <p className="dash-empty">No tasks with a time today. Give a task a time and it shows up here.</p>}
-      <div className="today-ribbon-area" style={{ '--rows': rows }}>
+      <div className="today-ribbon-area" style={{ '--rows': rows, '--hours': (to - from) / 60 }}>
         <div className="today-ribbon-track">
           {nowMinutes > from && <div className="today-ribbon-past" style={{ width: `${Math.min(100, pos(nowMinutes))}%` }} />}
         </div>
@@ -119,7 +124,7 @@ export function DayRibbon({ groups, today, now, time, onEdit, slim = false }) {
               key={task.id}
               type="button"
               className={`today-ribbon-block is-${state}`}
-              style={{ left: `${pos(item.start)}%`, width: `${Math.max(0.8, pos(item.end) - pos(item.start))}%`, '--prio': getPriority(task.priority).color, '--lane': item.lane }}
+              style={{ left: `${pos(item.start)}%`, width: `${Math.max(0.8, pos(item.end) - pos(item.start))}%`, '--prio': getPriority(task.priority).color, '--lane': item.lane, ...upright(item) }}
               onClick={() => onEdit(task)}
               aria-label={`${task.title}, ${formatTime(task.time)}, ${length}${label ? `, ${label.toLowerCase()}` : ''}`}
               data-testid="ribbon-block"
@@ -129,14 +134,14 @@ export function DayRibbon({ groups, today, now, time, onEdit, slim = false }) {
           )
         })}
         {nowMinutes >= from && nowMinutes <= to && (
-          <div className="today-ribbon-now" style={{ left: `${pos(nowMinutes)}%` }} data-testid="ribbon-now">
+          <div className="today-ribbon-now" style={{ left: `${pos(nowMinutes)}%`, '--at': `${pos(nowMinutes)}%` }} data-testid="ribbon-now">
             <span>now · {clock(nowMinutes)}</span>
           </div>
         )}
       </div>
       <div className="today-ribbon-hours" aria-hidden="true">
         {hours.map((h) => (
-          <span key={h} style={{ left: `${pos(h * 60)}%` }}>
+          <span key={h} style={{ left: `${pos(h * 60)}%`, '--at': `${pos(h * 60)}%` }}>
             {hourText(h)}
           </span>
         ))}
