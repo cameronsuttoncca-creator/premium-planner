@@ -3,7 +3,7 @@
 // Settings at the foot. The page you are on is marked; nothing opens or folds away.
 
 import { useState, Fragment } from 'react'
-import { BookIcon, GearIcon, HomeIcon, PlusIcon } from './Icons'
+import { GearIcon, HomeIcon, PlusIcon } from './Icons'
 import { NAV, navCount, navItemOf, pageTabs } from './nav'
 import { useJournalLook } from '../lib/journalLook'
 
@@ -47,11 +47,9 @@ function ProjectButton({ project, view, count, onSelect, done }) {
 }
 
 const HOME_ITEM = { id: 'home', label: 'Home', Icon: HomeIcon }
-const COVERS_ITEM = { id: 'covers', label: 'All journals', Icon: BookIcon } // Step 242: in the Journal look only
 
 export function SideNav({ view, onSelect, counts, projects, projectCounts, onNewProject, onNew, newOpen = false, syncStatus, search }) {
   const [showDone, setShowDone] = useState(false)
-  const journal = useJournalLook().shown
   const current = navItemOf(view)
   const inProjects = current?.id === 'projects'
 
@@ -80,18 +78,9 @@ export function SideNav({ view, onSelect, counts, projects, projectCounts, onNew
         {NAV.filter((g) => g.alone).flatMap((g) => g.items).map((item) => (
           <NavButton key={item.id} item={item} active={current?.id === item.id} count={navCount(item, counts)} onSelect={onSelect} />
         ))}
-        {journal && <NavButton item={COVERS_ITEM} active={view === 'covers'} count={0} onSelect={onSelect} />}
         {NAV.filter((g) => !g.alone).map((g) => (
           <div key={g.id} className="nav-group" role="group" aria-label={g.title}>
-            <p className="nav-heading">
-              {journal ? (
-                <button type="button" onClick={() => onSelect(`index:${g.id}`)} aria-label={`${g.title}, the index`} aria-current={view === `index:${g.id}` ? 'page' : undefined}>
-                  {g.title}
-                </button>
-              ) : (
-                g.title
-              )}
-            </p>
+            <p className="nav-heading">{g.title}</p>
             {g.items.map((item) => (
               <Fragment key={item.id}>
                 <NavButton item={item} active={current?.id === item.id} count={navCount(item, counts)} onSelect={onSelect} />
