@@ -159,12 +159,12 @@ export default function App() {
 
   // The chosen colour look (Settings → Look) is set on the page so the stylesheet can follow it.
   const deviceIsDark = useNarrowScreen('(prefers-color-scheme: dark)')
-  const { shown: journal, wide } = useJournalLook() // Step 235: the Journal look lies on top of Navy & gold
+  const { worn: journal, wide } = useJournalLook() // Step 235: the Journal look lies on top of Navy & gold
   const look = journal ? 'wealth' : lookNow(data.settings, now, deviceIsDark)
   useEffect(() => {
     document.documentElement.dataset.look = look
     document.documentElement.toggleAttribute('data-journal', journal)
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', journal ? '#3f2616' : wide ? (look === 'navy' ? '#08101e' : '#14213d') : look === 'navy' ? '#0c1424' : '#f7f3ea') // a phone's header is the page's own colour
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', journal ? (wide ? '#3f2616' : '#ebe0c8') : wide ? (look === 'navy' ? '#08101e' : '#14213d') : look === 'navy' ? '#0c1424' : '#f7f3ea') // a phone's header is the page's own colour
   }, [look, wide, journal])
 
   // Press "/" (or Ctrl K / ⌘ K) anywhere, except while typing, to open "Search or jump to";

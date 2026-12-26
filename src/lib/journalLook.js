@@ -1,9 +1,9 @@
-// The Journal look (Step 235): a trial on this computer only. It lies on top of Navy & gold, and its own
+// The Journal look (Step 235; on a phone since Step 239): a trial on this device only. It lies on top of Navy & gold, and its own
 // stylesheet, lettering and textures are only read in once it is on, so the other two looks never meet them.
 // Like the phone size it is remembered on this device and isn't in your saved data, so it doesn't sync.
 
 import { useSyncExternalStore } from 'react'
-import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
+import { useNarrowScreen } from '../hooks/useNarrowScreen'
 
 export const JOURNAL_KEY = 'premium-planner:journal-look'
 
@@ -47,9 +47,9 @@ async function load() {
 }
 
 /** Before the first drawing, so the page never starts in one look and changes to the other. */
-export const journalAtStart = () => (on && wideScreen() ? load() : Promise.resolve())
+export const journalAtStart = () => (on ? load() : Promise.resolve())
 
-/** Turn it on or off on this computer. */
+/** Turn it on or off on this device. */
 export async function setJournal(next) {
   on = next
   saveJournal(next)
@@ -59,10 +59,13 @@ export async function setJournal(next) {
   tell()
 }
 
-/** `chosen`: picked in Settings. `shown`: on the page now (a computer-sized window, with its stylesheet in). */
+/**
+ * `chosen`: picked in Settings. `worn`: on the page now (its stylesheet is in), at any size.
+ * `shown`: the same, in a computer-sized window: for the parts drawn only on the computer's pages.
+ */
 export function useJournalLook() {
   const chosen = useSyncExternalStore(subscribe, () => on)
   const loaded = useSyncExternalStore(subscribe, () => ready)
   const wide = !useNarrowScreen()
-  return { chosen, shown: chosen && loaded && wide, wide }
+  return { chosen, worn: chosen && loaded, shown: chosen && loaded && wide, wide }
 }

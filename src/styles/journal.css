@@ -1,4 +1,4 @@
-/* Step 235: the Journal look, a trial for computers (Settings → You → Look, src/lib/journalLook.js).
+/* Step 235: the Journal look, a trial (Settings → You → Look, src/lib/journalLook.js).
    It lies on top of Navy & gold: <html data-look="wealth" data-journal>. Loaded only once it is turned on,
    after every other stylesheet. A leather menu, paper pages, handwritten titles, and on Home three folders. */
 
@@ -36,8 +36,8 @@
   src: url('@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2') format('woff2');
 }
 
-/* Screen only, so anything printed comes out as it does in Navy & gold. */
-@media screen and (min-width: 761px) {
+/* Screen only (every size: the colours, lettering and textures; the phone's own parts are in journalPhone.css), so anything printed comes out as it does in Navy & gold. */
+@media screen {
   :root[data-journal] {
     --bg: #f5ecd8;
     --sidebar: #50321f;
@@ -120,6 +120,9 @@
     background-blend-mode: multiply;
   }
 
+}
+
+@media screen and (min-width: 761px) {
   /* ---------- The menu: leather with a stitched edge ---------- */
   :root[data-journal] .sidenav {
     position: relative;
@@ -209,11 +212,17 @@
     font-size: 30px;
     line-height: 1;
   }
+}
+
+@media screen {
   /* Small labels and table headings: sentence case instead of spaced-out capitals. */
   :root[data-journal] :is(th, dt, .hr-date, .hr-eyebrow, .section-title, .pay-strip-label, [class*='eyebrow'], [class*='kicker'], [class$='-label'], [class*='day-head'], .countdown-num small, .note-pinned-tag, [class*='-weekday'], .tx-day-row td, .bd-day h3, .mb-group, .fc-dow, .settings-group-title, .desk-link, .ld-link, .new-menu-title, .new-menu-heading, .gl-cmd-heading, .gl-tf-heading, .recipe-h, .recipe-group-title, .dates-month-head, .health-plan-dow, .dates-block-wd, .yr-band-k, .bucket-room-add, .journal-head) {
     letter-spacing: 0;
     text-transform: none;
   }
+}
+
+@media screen and (min-width: 761px) {
   :root[data-journal] .main [class*='eyebrow']:not(h2) {
     font-family: var(--font-serif);
     font-size: 17px;
@@ -245,6 +254,9 @@
     color: #fff3df;
   }
 
+}
+
+@media screen {
   /* ---------- Pop-ups: a sheet of paper on the desk ---------- */
   :root[data-journal] :is(.modal-backdrop, .gl-cmd-backdrop, .modal-backdrop.gl-drawer-backdrop) {
     background: rgba(51, 30, 16, 0.5);
@@ -270,6 +282,9 @@
     background-blend-mode: multiply;
   }
 
+}
+
+@media screen and (min-width: 761px) {
   /* ---------- Home: three folders with paper in them, and the week on a strip ---------- */
   :root[data-journal] .hr-head > div {
     display: flex;
@@ -449,6 +464,9 @@
     color: #a63d2a;
   }
 
+}
+
+@media screen {
   /* ---------- Navy and gold written straight into a page's own rules ---------- */
   :root[data-journal] :is(.chip, .filter-chip) {
     color: color-mix(in srgb, var(--chip) 38%, #33261d);

@@ -1,0 +1,707 @@
+/* Step 239: the Journal look on a phone (journal.css has the colours, lettering and textures).
+   The section's name is written across the top, its pages are the folder's tabs, and the page's cards are papers
+   in that folder: leather for Wealth, kraft for the Planner and the Calendar, olive cloth for Life. On Home each
+   card is a folder of its own. A leather bar with a ribbon runs along the bottom. */
+@media screen and (max-width: 760px) {
+  :root[data-journal] {
+    --pencil: #a63d2a;
+    --rule: rgba(120, 90, 60, 0.28);
+    --sheet: #fffaf0;
+    --lift: 0 1px 3px rgba(40, 22, 10, 0.45);
+    --folder-gap: 10px;
+    --hand-size: 25px;
+
+    /* ---------- The header: the section's name in handwriting ---------- */
+    & .top-bar {
+      position: relative;
+      z-index: 6;
+      min-height: 64px;
+      margin-bottom: -2px; /* over the page's edge, or a hair of it would show above the tabs */
+      background: #f5ecd8 var(--paper);
+      background-blend-mode: multiply;
+    }
+    & .top-title {
+      padding: 0.24em 0 0;
+      font-family: var(--font-hand);
+      font-size: 38px;
+      font-weight: 400;
+      line-height: 1.15;
+    }
+    & h1.top-title {
+      min-width: 0;
+      overflow: hidden;
+      font-size: min(6.2vw, 34px); /* the greeting has a name in it */
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    & .top-calendar.is-active {
+      background: var(--circled) center / 40px 36px no-repeat;
+      color: var(--accent);
+    }
+    & .top-search-form {
+      background-color: var(--sheet);
+    }
+
+    /* ---------- The bar along the bottom: stitched leather, and a ribbon at the section you are in ---------- */
+    & .tab-bar {
+      --text-muted: #f0e2c8;
+      --accent: #ffe2b0;
+      background: linear-gradient(rgba(15, 7, 2, 0.32), transparent 14px), var(--leather) 0 0 / 380px #50321f;
+      background-blend-mode: normal, multiply;
+      box-shadow: 0 -3px 9px rgba(20, 10, 4, 0.35);
+    }
+    & .tab-bar::before {
+      content: '';
+      position: absolute;
+      inset: 5px 0 auto;
+      border-top: 1px dashed rgba(255, 225, 185, 0.35);
+    }
+    & .tab {
+      position: relative;
+      font-weight: 500;
+    }
+    & .tab.is-active {
+      font-weight: 600;
+    }
+    & .tab.is-active::before {
+      content: '';
+      position: absolute;
+      top: -5px;
+      left: calc(50% - 8px);
+      width: 16px;
+      height: 14px;
+      background: #b0503f;
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 68%, 0 100%);
+    }
+    & .tab-badge {
+      background: #e8c48c;
+      color: #2b1b12;
+    }
+    & .tab-add {
+      background: #e8b873 var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: 0 3px 7px rgba(10, 5, 2, 0.55), 0 0 0 5px #4a2c1a;
+      color: #2b1b12;
+    }
+
+    /* ---------- The folder ---------- */
+    & .main:is([data-section='wealth'], [data-section='planner'], [data-section='life'], [data-section='calendar']) {
+      --folder: #fff;
+      --cloth: var(--kraft);
+      --folder-ink: #33261d;
+      --folder-soft: #4a3626;
+      --folder-link: #5f2d10;
+      --folder-good: #3f4a1c;
+      --folder-bad: #8a2415;
+      --shine: 0.34;
+      --folder-cut: linear-gradient(rgba(255, 248, 230, var(--shine)), rgba(255, 248, 230, 0.05) 120px), var(--cloth) 0 0 / 380px var(--folder);
+      --row: calc(var(--tap-box, 40px) + 12px);
+      position: relative; /* holds the hidden words (.visually-hidden) */
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(var(--row), auto) repeat(12, auto);
+      align-content: start;
+      padding-top: 0;
+      padding-inline: 10px;
+
+      &[data-section='wealth'] {
+        --folder: #8f4a22;
+        --cloth: var(--leather);
+        --shine: 0.08;
+        --folder-ink: #fff3df;
+        --folder-soft: #f6e4c8;
+        --folder-link: #ffe2b0;
+        --folder-good: #dfe8b0;
+        --folder-bad: #ffd0c2;
+      }
+      &[data-section='life'] {
+        --folder: #6a6f45;
+        --cloth: var(--linen);
+        --shine: 0.08;
+        --folder-ink: #fffbe9;
+        --folder-soft: #f3efd6;
+        --folder-link: #ffeec2;
+        --folder-good: #e3edbb;
+        --folder-bad: #ffd9cd;
+      }
+
+      &::before {
+        content: '';
+        grid-area: 2 / 1 / 14 / 2;
+        border-radius: 8px;
+        background: var(--folder-cut);
+        background-blend-mode: normal, multiply;
+        box-shadow: 0 1px 2px rgba(60, 35, 15, 0.4), 0 7px 12px rgba(60, 35, 15, 0.2);
+      }
+      & > * {
+        grid-column: 1;
+        position: relative;
+        min-width: 0;
+      }
+      & > :nth-child(2) { grid-row: 2; }
+      & > :nth-child(3) { grid-row: 3; }
+      & > :nth-child(4) { grid-row: 4; }
+      & > :nth-child(5) { grid-row: 5; }
+      & > :nth-child(6) { grid-row: 6; }
+      & > :nth-child(7) { grid-row: 7; }
+      & > :nth-child(8) { grid-row: 8; }
+      & > .notice {
+        margin: 10px 10px 0;
+      }
+
+      /* The section's pages: tabs that stay in sight while the papers slide under them. */
+      & > .page-chips {
+        position: sticky;
+        top: 0;
+        grid-row: 1 / 14;
+        align-self: start;
+        gap: 5px;
+        height: var(--row);
+        margin: 0 -10px;
+        padding: 5px 20px 0;
+        background: #f5ecd8 var(--paper);
+        background-blend-mode: multiply;
+      }
+      & .page-chip,
+      &[data-section='calendar'] .section-tab {
+        margin: 5px 0 0;
+        padding: 0 13px;
+        border: 1px solid var(--border-strong);
+        border-bottom: 0;
+        border-radius: 9px 9px 0 0;
+        background: #f0dfbd var(--paper);
+        background-blend-mode: multiply;
+        color: #33261d;
+        font-weight: 500;
+      }
+      & .page-chip.is-active,
+      &[data-section='calendar'] .section-tab.is-active {
+        margin: 0;
+        padding-inline: 17px;
+        border-color: transparent;
+        background: linear-gradient(rgba(255, 248, 230, calc(var(--shine) * 1.3)), rgba(255, 248, 230, var(--shine))), var(--cloth) 0 0 / 380px var(--folder);
+        background-blend-mode: normal, multiply;
+        color: var(--folder-ink);
+        font-weight: 600;
+      }
+
+      /* The Calendar is in no section: its own three pages are the tabs. */
+      &[data-section='calendar'] > .desk-bar {
+        grid-row: 1;
+        margin: 0;
+        padding: 5px 10px 0;
+      }
+      &[data-section='calendar'] .section-tabs {
+        gap: 5px;
+        height: calc(var(--row) - 5px);
+        padding: 0;
+        border: 0;
+      }
+      /* Pages that belong together: a slip at the top of the folder. */
+      &:not([data-section='calendar']) > .desk-bar:not(.is-empty) {
+        margin: 10px 10px 0;
+      }
+      &:not([data-section='calendar']) .section-tabs {
+        gap: 0;
+        width: fit-content;
+        max-width: 100%;
+        padding: 0;
+        border: 0;
+        border-radius: 5px;
+        background: var(--sheet);
+        box-shadow: var(--lift);
+      }
+      &:not([data-section='calendar']) .section-tab {
+        margin: 0;
+        padding: 0 15px;
+        border: 0;
+        border-radius: 5px;
+        color: #33261d;
+        font-size: max(14.5px, var(--min-text));
+      }
+      &:not([data-section='calendar']) .section-tab.is-active {
+        background: #4a2d1c;
+        color: #fff3df;
+      }
+
+      & > .view,
+      & > .page-loading {
+        margin: 0;
+        padding: 10px 10px 14px;
+      }
+
+      /* Words written straight on the folder, not on a paper in it, take the folder's ink. */
+      & > .view :where(:is(.phone-group-title, .phone-group-head, .phone-line > *, .phone-note, .phone-foot, .phone-more, .phone-empty, .day-panel-head, .section-title, .view-header, .page-head, .nw-head, .pn-phone-head, .tx-day-head, .tx-month-nav, .itin-phone-links, .itin-back, .pj-back, .pj-phone-progress, .gcal-button, .pay-dist-note, .log-phone-figures, .card-text, .field-hint, .phone-agenda-date, .bl-section-head, .countdown-group > .text-button, .segment, .lt-empty):not(:is(.phone-card2, .phone-card, .phone-summary, .pay-phone-summary, .phone-list:not(.is-cards), .phone-list.is-cards > li, .bl-card, .dash-card, .cg-card, .pn-day, .pj-phone, .month-grid, .settings-group-card, .phone-task-list, .tx-day-list, .phone-agenda-items, .rp-year-card, .af-strip, .task-section .task-list > .task, .phone-fold > summary, .wl-item, .jp-slip, .yr-ph-rows, .card, .empty-state, .books-empty, .lt-list, .tv-stamps, .pay-month, .button, .view-switch, .yr-band-ph) *, .modal *, .segmented *)),
+      & > .page-loading {
+        --text: var(--folder-ink);
+        --text-muted: var(--folder-soft);
+        --text-faint: var(--folder-soft);
+        --gold-text: var(--folder-link);
+        --accent: var(--folder-link);
+        --success: var(--folder-good);
+        --danger: var(--folder-bad);
+        --d-ink: var(--folder-ink);
+        --d-gold-text: var(--folder-link);
+        --d-pos: var(--folder-good);
+        --d-neg: var(--folder-bad);
+        color: var(--text);
+      }
+      & > .view :is(.text-button, .phone-more, .gcal-button, .pj-back, .itin-back):not(.button) {
+        color: var(--accent);
+      }
+    }
+
+    /* What lies in the folder is paper, with the page's own ink. */
+    & .main .view :where(.phone-card2, .phone-card, .phone-summary, .pay-phone-summary, .phone-list:not(.is-cards), .phone-list.is-cards > li, .bl-card, .dash-card, .cg-card, .pn-day, .pj-phone, .month-grid, .settings-group-card, .phone-task-list, .tx-day-list, .phone-agenda-items, .rp-year-card, .af-strip, .task-section .task-list > .task, .phone-fold > summary, .wl-item, .jp-slip, .yr-ph-rows, .card, .empty-state, .books-empty, .lt-list, .tv-stamps, .pay-month, .phone-list.is-cards, .notice, .modal-backdrop, .button, .phone-tabs, .view-switch, .bl-tabs, .segmented, .look-pills, .yr-seg, .pn-chip, .lt-chip, .lt-row, .lt-year-head, .tx-unsorted, .tx-search, .notes-search, .filter-select, .log-phone-filter, .tv-stamp, .recipe-page, .note-page) {
+      --text: #33261d;
+      --text-muted: #5b4636;
+      --text-faint: #6d5642;
+      --gold-text: #7a4a1a;
+      --accent: #7c3f1d;
+      --success: #55602b;
+      --danger: #a3321f;
+    }
+    & .main .view :where(.phone-card2, .phone-card, .phone-summary, .pay-phone-summary, .phone-list:not(.is-cards), .phone-list.is-cards > li, .bl-card, .dash-card, .cg-card, .pn-day, .pj-phone, .month-grid, .settings-group-card, .phone-task-list, .tx-day-list, .phone-agenda-items, .rp-year-card, .af-strip, .task-section .task-list > .task, .phone-fold > summary, .wl-item, .jp-slip, .yr-ph-rows, .card, .empty-state, .books-empty, .lt-list, .tv-stamps, .pay-month):not(.phone-card2 .phone-task-list, .phone-card2 .phone-list),
+    & .sc-nav {
+      border: 0;
+      border-radius: 3px;
+      background: var(--sheet) var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: var(--lift);
+      color: var(--text);
+    }
+    & .phone-list.is-cards {
+      background: none;
+      box-shadow: none;
+    }
+    & .main .view :is(.phone-list, .phone-rows, .tx-day-list, .phone-agenda-items, .task-list, .plan-list) > li + li {
+      border-color: var(--rule);
+    }
+
+    /* ---------- Lettering ---------- */
+    & .main h1:not(.top-title),
+    & .main :is(.phone-group-title, .phone-card2-head h2, .bl-card > h2, .bl-card-head h2, .nw-card-title, .sc-pane-head h2, .day-panel-head h2, .af-cal-title, .recipe-page h2, .lt-year-head) {
+      color: var(--text);
+      font-family: var(--font-hand);
+      font-weight: 400;
+      letter-spacing: 0;
+      line-height: 1.1;
+      text-transform: none;
+    }
+    & .main h1:not(.top-title) {
+      padding-top: 0.26em;
+      font-size: 32px;
+    }
+    & .main :is(.phone-group-title, .phone-card2-head h2, .bl-card > h2, .bl-card-head h2, .nw-card-title, .sc-pane-head h2, .day-panel-head h2, .af-cal-title, .recipe-page h2, .lt-year-head) {
+      padding-top: 0.28em;
+      font-size: var(--hand-size);
+    }
+    & .main .section-title {
+      color: var(--text);
+      font-family: var(--font-serif);
+      font-size: 19px;
+      font-weight: 400;
+    }
+    & .main :is(.phone-eyebrow, .nw-eyebrow, .eyebrow, .pay-strip-label) {
+      color: var(--text-muted);
+      font-family: var(--font-serif);
+      font-size: 17px;
+      font-weight: 400;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+    & .main :is(.phone-big, .phone-facts dd, .ph-stats dd, .pay-strip-big, .rp-phone-flow dd) {
+      font-family: var(--font-serif);
+      font-weight: 400;
+      font-variant-numeric: lining-nums;
+    }
+
+    /* ---------- The page's main figure: squared paper, ruled off in red ---------- */
+    & .main .view :where(.phone-summary, .pay-phone-summary):is(section, button, div) {
+      padding: 14px 18px 16px;
+      border-bottom: 4px double rgba(166, 61, 42, 0.6);
+      background: var(--squares), var(--paper) var(--sheet);
+      background-blend-mode: normal, normal, multiply;
+    }
+    & .main .view :is(.phone-summary, .pay-phone-summary) :is(.phone-summary-line, .phone-summary-side, .phone-big-unit, .phone-month-note, .phone-facts dt, .rp-phone-flow dt, .pay-phone-savings, .phone-quad dt, .phone-summary-side :is(b, span)) {
+      color: #5b4636;
+      opacity: 1;
+    }
+    & .phone-month > button {
+      color: var(--accent);
+    }
+    & .phone-change.is-up b,
+    & .phone-facts .is-up {
+      color: var(--success);
+    }
+    & .phone-change.is-down b,
+    & .phone-facts .is-down {
+      color: var(--danger);
+    }
+    & .phone-spark polygon {
+      fill: rgba(143, 74, 34, 0.12);
+    }
+    & .phone-spark polyline {
+      stroke: #8f4a22;
+    }
+    & .rp-phone-flow {
+      border-color: var(--rule);
+    }
+    & :is(.phone-meter, .phone-minibar, .rp-phone-top-bar, .pj-bar, .phone-progress) {
+      height: 11px;
+      border: 1.3px solid #7c3f1d;
+      border-radius: 3px;
+      background: #fffcf5;
+    }
+    & :is(.phone-meter, .phone-minibar, .rp-phone-top-bar, .pj-bar, .phone-progress) > :is(i, span) {
+      border-radius: 0;
+      background-image: var(--hatch);
+    }
+    & :is(.phone-meter i, .phone-progress span) {
+      background-color: #c58b45;
+    }
+    & :is(.phone-pay, .phone-gold-button, .phone-gold-pill, .button-gold, .phone-summary .button-primary) {
+      border: 0;
+      border-radius: 5px;
+      background: var(--accent);
+      color: #fff6e4;
+    }
+
+    /* ---------- Home: each card is a folder ---------- */
+    & .phone-home {
+      padding: 0;
+    }
+    & .main > .view.phone-home > :is(.phone-summary, .phone-card2) {
+      --folder: #fff;
+      --cloth: var(--kraft);
+      --folder-ink: #33261d;
+      --shine: 0.34;
+      --tab: linear-gradient(rgba(255, 248, 230, calc(var(--shine) * 1.3)), rgba(255, 248, 230, var(--shine))), var(--cloth) 0 0 / 380px var(--folder);
+      position: relative;
+      margin: 46px 0 0;
+      padding: 10px;
+      border: 0;
+      border-radius: 8px;
+      background: linear-gradient(rgba(255, 248, 230, var(--shine)), rgba(255, 248, 230, 0.05) 120px), var(--cloth) 0 0 / 380px var(--folder);
+      background-blend-mode: normal, multiply;
+      box-shadow: 0 1px 2px rgba(60, 35, 15, 0.4), 0 7px 12px rgba(60, 35, 15, 0.2);
+    }
+    & .main > .view.phone-home > .phone-summary.phone-summary {
+      --folder: #8f4a22;
+      --cloth: var(--leather);
+      --shine: 0.08;
+      --folder-ink: #fff3df;
+      margin-top: 40px;
+      padding: 20px 28px 24px;
+    }
+    & .main > .view.phone-home > .phone-card2[data-testid='phone-home-coming'] {
+      --folder: #dcb98a;
+      --cloth: var(--linen);
+    }
+    & .main > .view.phone-home > .phone-card2[data-testid='phone-home-life'] {
+      --folder: #6a6f45;
+      --cloth: var(--linen);
+      --shine: 0.08;
+      --folder-ink: #fffbe9;
+    }
+    & .phone-home > .phone-summary::before {
+      content: '';
+      position: absolute;
+      inset: 10px;
+      border-radius: 2px;
+      background: var(--squares), var(--paper) var(--sheet);
+      background-blend-mode: normal, normal, multiply;
+      box-shadow: var(--lift);
+    }
+    & .phone-home > .phone-summary > * {
+      position: relative;
+    }
+    & .main .phone-home > .phone-summary > .phone-eyebrow,
+    & .main .phone-home .phone-card2-head h2,
+    & .phone-home > [data-testid='phone-home-life']::before {
+      position: absolute;
+      bottom: 100%;
+      left: 12px;
+      flex: none;
+      box-sizing: border-box;
+      height: 36px;
+      margin: 0;
+      padding: 9px 20px 0;
+      border-radius: 9px 9px 0 0;
+      background: var(--tab);
+      background-blend-mode: normal, multiply;
+      color: var(--folder-ink);
+      font-family: var(--font-hand);
+      font-size: 26px;
+      font-weight: 400;
+      line-height: 1;
+      white-space: nowrap;
+    }
+    & .phone-home > [data-testid='phone-home-life']::before {
+      content: 'Life';
+    }
+    & .phone-home .phone-card2-head {
+      position: absolute;
+      right: 0;
+      bottom: 100%;
+      left: 0;
+      min-height: 0;
+      height: 36px;
+    }
+    & .main .phone-home .phone-card2-head h2 {
+      bottom: 0;
+    }
+    & .phone-home .phone-card2-link {
+      margin: 0 0 0 auto;
+      padding: 0 8px;
+      color: #6b3517;
+    }
+    & .phone-home > .phone-card2 > :not(.phone-card2-head) {
+      margin: 0;
+      padding-inline: 14px;
+      background: var(--sheet) var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: 0 1px 2px rgba(40, 22, 10, 0.4);
+    }
+    & .phone-home .phone-big {
+      width: fit-content;
+      margin-left: -14px;
+      padding: 5px 18px 4px 14px;
+      background: var(--circled) center / 100% 100% no-repeat;
+      font-size: 42px;
+    }
+
+    /* ---------- Ticking things off: a square drawn by hand ---------- */
+    & :is(.check, .ld-check, .phone-task .ld-check, .af-check) {
+      border-width: 1.6px;
+      border-radius: 4px 2px 5px 3px;
+    }
+    & .check:not(.is-cancelled-mark) {
+      border-color: color-mix(in srgb, var(--ring) 45%, #4a2d1c);
+    }
+    & .task.is-done .check {
+      border-color: var(--success);
+    }
+    & :is(.month-cell.is-today .month-date, .fc-day.is-today .fc-n) {
+      border-radius: 0;
+      background: var(--circled) center / 100% 100% no-repeat;
+      color: var(--pencil);
+    }
+    & .phone-habit-ring {
+      border: 1.5px solid #7c3f1d;
+      border-radius: 5px 8px 6px 7px;
+      background: #fffcf5;
+    }
+    & .phone-habit.is-on .phone-habit-ring {
+      border-color: #7c3f1d;
+      background: repeating-linear-gradient(118deg, #7c3f1d 0 3px, #87481f 3px 6px);
+      color: #fff3df;
+    }
+    & .task-swipe {
+      background: #6b7340;
+    }
+
+    /* Today and the Agenda: ruled paper with a red margin. */
+    & .phone-task-list {
+      --margin: 45px;
+      padding-block: 0;
+    }
+    & .phone-task-list .task-row {
+      gap: 20px;
+      background: linear-gradient(90deg, transparent var(--margin), rgba(166, 61, 42, 0.45) var(--margin) calc(var(--margin) + 1px), transparent calc(var(--margin) + 1px)), var(--paper) var(--sheet);
+      background-blend-mode: normal, multiply;
+    }
+
+    /* ---------- Switches: a slip of paper, the chosen side inked ---------- */
+    & .main .view :is(.phone-tabs, .view-switch, .bl-tabs, .segmented, .look-pills, .yr-seg) {
+      border: 0;
+      border-radius: 5px;
+      background: var(--sheet);
+      box-shadow: var(--lift);
+    }
+    & .main .view :is(.phone-tabs button, .view-switch > button, .bl-tabs button, .segment, .look-pill, .yr-seg button) {
+      border: 0;
+      border-radius: 5px;
+      color: #33261d;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+    & .main .view :is(.phone-tabs button.is-active, .view-switch > .is-active, .view-switch > [aria-pressed='true'], .bl-tabs button.is-on, .segment.is-selected, .look-pill.is-selected, .yr-seg button.is-on) {
+      background: #4a2d1c;
+      box-shadow: none;
+      color: #fff3df;
+    }
+
+    & :is(.phone-tabs, .view-switch) :is(.is-active, .is-selected, [aria-pressed='true']) .phone-tab-count {
+      color: inherit;
+    }
+
+    /* ---------- One-offs ---------- */
+    & .jl-tally {
+      display: flex;
+      flex: 0 1 auto;
+      flex-wrap: wrap;
+      gap: 4px 8px;
+      margin-left: auto;
+    }
+    & .jl-tally,
+    & div:has(> .jl-tally) dd {
+      order: 1;
+    }
+    & div:has(> .jl-tally) dd {
+      order: 2;
+      margin-left: 14px;
+    }
+    & .jl-tally svg {
+      fill: none;
+      stroke: #4a3222;
+      stroke-width: 1.6;
+      stroke-linecap: round;
+    }
+    & .main .view :is(.log-phone-filter, .filter-select):not(.phone-line *) {
+      border-radius: 5px;
+      background-color: var(--sheet);
+      color: var(--text);
+    }
+    & .main .view a:not([class]) {
+      color: var(--accent);
+    }
+    & .pn-phone-head.is-plain h1,
+    & .sc-pane-head h2 {
+      padding-bottom: 6px;
+    }
+    & .modal .phone-list {
+      background: none;
+      box-shadow: none;
+    }
+    & .trip-phone-bar {
+      height: 11px;
+      border: 1.3px solid #7c3f1d;
+      border-radius: 3px;
+      background: #fffcf5;
+    }
+    & .trip-phone-bar .cost-piece {
+      border-color: #7c3f1d;
+    }
+    & .tv-stamps {
+      padding: 14px 10px;
+    }
+    & .lt-list {
+      padding: 0 10px;
+    }
+    & .lt-row {
+      background: none;
+      box-shadow: none;
+    }
+    & .trip-phone-name {
+      color: var(--text);
+      font-family: var(--font-hand);
+      font-size: 34px;
+      font-weight: 400;
+      padding-top: 0.2em;
+    }
+    & .trip-phone-left {
+      color: var(--success);
+    }
+    & .trip-phone-over {
+      color: var(--danger);
+    }
+    & .bucket-phone .phone-big-unit {
+      font-size: 19px;
+    }
+    & .main:not([data-section='home']).is-onepage {
+      grid-template-rows: var(--row) minmax(0, 1fr);
+    }
+    & .main.is-onepage::before {
+      grid-area: 2 / 1 / 3 / 2;
+    }
+    & .main.is-onepage > .page-chips {
+      grid-row: 1;
+    }
+    & .section-count {
+      background: var(--sheet);
+      color: #33261d;
+    }
+    & .of-view .card-of-month {
+      background: #f0dfbd;
+      color: #6b3517;
+    }
+    & .ac-bar {
+      margin-top: 10px;
+    }
+    & .yr-band-ph {
+      --text-muted: #ecd9b8;
+      margin: 0;
+      padding: 12px 18px 16px;
+      border-radius: 3px;
+      background: var(--leather) 0 0 / 380px #3a2216;
+      background-blend-mode: multiply;
+      box-shadow: var(--lift), inset 0 0 0 5px #4a2c1a, inset 0 0 0 6px rgba(232, 196, 140, 0.4);
+    }
+    & .yr-band-ph .ph-date {
+      font-family: var(--font-serif);
+      font-size: 17px;
+      font-weight: 400;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+    & .main .yr-band-ph :is(h1, dd, dt, p, select) {
+      color: #fbeed5;
+    }
+    & .yr-ph-rows {
+      margin-top: 10px;
+      padding: 0 14px;
+    }
+    & .yr-ico {
+      background: #7c3f1d;
+    }
+    & .yr-ico:is(.is-green, .is-blue) {
+      background: #5c6334;
+    }
+    & .yr-ico.is-purple {
+      background: #4a2d1c;
+    }
+
+    /* ---------- The lock screen: the closed journal's cover ---------- */
+    & .lock-screen {
+      background: var(--leather) 0 0 / 380px #50321f;
+      background-blend-mode: multiply;
+      box-shadow: inset 0 0 0 10px rgba(30, 14, 5, 0.25), inset 0 0 0 11px rgba(255, 225, 185, 0.3);
+    }
+    & .lock-screen .lock-pin {
+      border-color: #a77f58;
+      background: #3a2216;
+    }
+    & .lock-main {
+      border-radius: 5px;
+      background: #e8b873;
+      color: #2b1b12;
+    }
+    & .lock-other,
+    & .lock-help {
+      color: #f0e2c8;
+    }
+
+    /* ---------- Pop-ups: a sheet of paper drawn up from below ---------- */
+    & .modal {
+      background: var(--sheet) var(--paper);
+      background-blend-mode: multiply;
+    }
+    & .add-big .button,
+    & .add-icon {
+      border-radius: 5px;
+    }
+    & .add-icon {
+      background: #f0dfbd var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: 0 1px 2px rgba(60, 35, 15, 0.35);
+      color: var(--accent);
+    }
+    & .button {
+      border-radius: 5px;
+    }
+    & .main .view .button-ghost {
+      background: var(--sheet);
+    }
+  }
+}

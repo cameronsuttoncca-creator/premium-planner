@@ -976,11 +976,18 @@ const faintWords = () => {
     const layers = []
     for (let x = el; x; x = x.parentElement) {
       const s = getComputedStyle(x)
+      // The paper in Home's first folder on a phone (Step 239).
+      if (x.matches('[data-journal] .phone-home > .phone-summary')) layers.push(rgba(getComputedStyle(x, '::before').backgroundColor))
       const gradient = s.backgroundImage.includes('gradient') && s.backgroundImage.match(/(?:rgba?|color|oklab)\([^)]*\)/)
       if (gradient) layers.push(rgba(gradient[0]))
       layers.push(rgba(s.backgroundColor))
       // The Journal look's folder is drawn behind the page's papers; the title above it isn't on it (Step 237).
       if (x.matches('.main > .view') && !el.closest('.page-head, .section-tabs')) {
+        const folder = getComputedStyle(x, '::before')
+        if (folder.content !== 'none') layers.push(rgba(folder.backgroundColor))
+      }
+      // On a phone the folder belongs to the whole page, under its tabs (Step 239).
+      if (x.matches('.main') && el.closest('.main > .view, .main > .desk-bar')) {
         const folder = getComputedStyle(x, '::before')
         if (folder.content !== 'none') layers.push(rgba(folder.backgroundColor))
       }
@@ -1033,7 +1040,7 @@ await step('Settings: Look switches between Navy & gold and Midnight Gold, and i
   await nav('Today')
 })
 
-await step('Settings: the Journal look (Step 235) is a trial on this computer only, and leaves nothing behind', async () => {
+await step('Settings: the Journal look (Step 235) is a trial on this device only, and leaves nothing behind', async () => {
   const root = () => page.evaluate(() => [document.documentElement.dataset.look, document.documentElement.hasAttribute('data-journal')])
   const saved = () => page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).settings.look)
   const kept = () => page.evaluate(() => localStorage.getItem('premium-planner:journal-look'))
@@ -1046,7 +1053,7 @@ await step('Settings: the Journal look (Step 235) is a trial on this computer on
   await card.getByText('Journal (trial)').click()
   await page.locator('html[data-journal]').waitFor()
   assert.equal(await card.getByRole('radio', { name: 'Journal (trial)' }).isChecked(), true)
-  await page.getByTestId('journal-note').getByText(/this computer only/).waitFor()
+  await page.getByTestId('journal-note').getByText(/this device only/).waitFor()
   assert.equal(await saved(), 'wealth', 'the saved (synced) look is left alone')
   assert.match(await bg(), /paper/)
   await reloadToToday()
@@ -1057,9 +1064,9 @@ await step('Settings: the Journal look (Step 235) is a trial on this computer on
     await goTo(name)
     assert.deepEqual(await page.evaluate(faintWords), [], `faint words on ${name}`)
   }
-  // A phone-sized window keeps its own look; back at computer size the journal is there again.
+  // It stays on when the window becomes phone-sized (Step 239) and back again.
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.locator('html:not([data-journal])').waitFor()
+  await page.locator('html[data-journal] .tab-bar').waitFor()
   await deskAgain()
   await page.locator('html[data-journal]').waitFor()
   await openSettings('You')
@@ -1278,6 +1285,94 @@ await step('The Journal look on the Life pages (Step 238): one olive folder a pa
   assert.equal(await page.locator('[class*="jl-"]').count(), 0)
   assert.equal(await page.evaluate(() => JSON.stringify(JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).books)), JSON.stringify(JSON.parse(before).books))
   await nav('Today')
+})
+
+await step('The Journal look on a phone (Step 239): picked in its Settings, every page in its section’s folder, and ticking a task still works', async () => {
+  const before = await page.evaluate(() => window.premiumPlannerStore.getItem('premium-planner:data'))
+  const bar = (name) => page.locator('.tab-bar .tab').filter({ hasText: name }).click()
+  await page.evaluate(() => {
+    const d = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
+    const today = new Date().toLocaleDateString('en-CA')
+    d.tasks = [{ id: 'jph', title: 'Press the uniform', category: 'personal', priority: 'medium', dueDate: today, completed: false, createdAt: `${today}T00:00:00` }, ...d.tasks]
+    window.premiumPlannerStore.setItem('premium-planner:data', JSON.stringify(d))
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.reload()
+  await bar('Home')
+  await page.locator('.top-settings').click()
+  await page.getByTestId('settings-section').filter({ hasText: 'You' }).first().click()
+  await page.getByTestId('look-card').getByText('Journal (trial)').click()
+  await page.locator('html[data-journal]').waitFor()
+  assert.match(await page.evaluate(() => getComputedStyle(document.querySelector('.tab-bar')).backgroundImage), /leather/)
+  assert.equal(await page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).settings.look), JSON.parse(before).settings.look, 'the synced look is left alone')
+
+  // What must hold on every page: nothing off the side, nothing too faint, and the bottom bar can be tapped.
+  const check = async (name, folder) => {
+    const at = await page.evaluate(() => {
+      const main = document.querySelector('.main')
+      const root = document.documentElement
+      const tab = document.querySelector('.tab-bar .tab').getBoundingClientRect()
+      return { folder: getComputedStyle(main, '::before').backgroundImage, wide: Math.max(root.scrollWidth - innerWidth, main.scrollWidth - main.clientWidth), tap: !!document.elementFromPoint(tab.x + tab.width / 2, tab.y + tab.height / 2)?.closest('.tab') }
+    })
+    if (folder) assert.ok(at.folder.includes(folder), `${name}: its papers lie in the ${folder} folder (${at.folder})`)
+    assert.ok(at.wide <= 0, `${name}: fits the screen (${at.wide} over)`)
+    assert.ok(at.tap, `${name}: the bottom bar is on top`)
+    assert.deepEqual(await page.evaluate(faintWords), [], `faint words on ${name}`)
+  }
+  await bar('Home')
+  await page.locator('.phone-home').waitFor()
+  await check('Home')
+  for (const [section, folder] of [['Wealth', 'leather'], ['Planner', 'kraft'], ['Life', 'linen']]) {
+    await bar(section)
+    const chips = page.locator('.page-chip')
+    await chips.first().waitFor()
+    for (let i = 0; i < (await chips.count()); i++) {
+      const name = await chips.nth(i).textContent()
+      await chips.nth(i).click()
+      await page.locator('.page-chip.is-active').getByText(name, { exact: true }).waitFor()
+      await page.locator('.main > .view').waitFor()
+      await check(name, folder)
+      const within = page.locator('.desk-bar .section-tab')
+      for (let j = 1; j < (await within.count()); j++) {
+        const inner = await within.nth(j).textContent()
+        await within.nth(j).click()
+        await page.locator('.main > .view').waitFor()
+        await check(`${name}, ${inner}`, folder)
+      }
+    }
+  }
+  await page.locator('.top-calendar').click()
+  for (const name of ['Calendar', 'Agenda', 'Dates']) {
+    await page.locator('.section-tab').filter({ hasText: name }).click()
+    await page.locator('.main > .view').waitFor()
+    await check(name, 'kraft')
+  }
+
+  // The section's tabs stay in sight while the page scrolls, and a task can still be ticked.
+  await bar('Planner')
+  await page.locator('.page-chip').getByText('Today', { exact: true }).click()
+  const task = page.locator('.phone-task-list .task').filter({ hasText: 'Press the uniform' })
+  await task.locator('.check').click()
+  await page.waitForFunction(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).tasks.find((t) => t.id === 'jph').completed)
+  await page.locator('.page-chip').getByText('Habits', { exact: true }).click()
+  const tabsAt = () => page.locator('.page-chips').evaluate((el) => Math.round(el.getBoundingClientRect().top))
+  const top = await tabsAt()
+  await page.locator('.main').evaluate((el) => {
+    el.querySelector('.view').style.minHeight = '2000px'
+    el.scrollTop = 600
+  })
+  assert.equal(await tabsAt(), top, 'the tabs stay put')
+
+  // Off again from the same place, and nothing of it is left.
+  await bar('Home')
+  await page.locator('.top-settings').click()
+  await page.getByTestId('settings-section').filter({ hasText: 'You' }).first().click()
+  await page.getByTestId('look-card').getByText('Navy & gold').click()
+  await page.locator('html:not([data-journal])').waitFor()
+  assert.equal(await page.evaluate(() => localStorage.getItem('premium-planner:journal-look')), null)
+  await page.evaluate((d) => window.premiumPlannerStore.setItem('premium-planner:data', d), before)
+  await deskAgain()
+  await reloadToToday()
 })
 
 let backupPath

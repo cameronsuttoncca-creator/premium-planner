@@ -1,6 +1,7 @@
 /* Everything the Journal look wears, in order (src/lib/journalLook.js reads it in): the look itself, then the
-   folder and the Planner's pages, then Wealth's and Life's. */
+   folder and the Planner's pages, then Wealth's and Life's, then the phone. */
 @import './journal.css';
 @import './journalPages.css';
 @import './journalWealth.css';
 @import './journalLife.css';
+@import './journalPhone.css';

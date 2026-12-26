@@ -634,7 +634,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
   const [importKind, setImportKind] = useState('bills')
   const kind = IMPORTS.find((k) => k[0] === importKind) ?? IMPORTS[0]
 
-  const lookOn = journal.wide && journal.chosen ? 'journal' : data.settings.look
+  const lookOn = journal.chosen ? 'journal' : data.settings.look
   const youRows = (
     <SettingsGroup title="You">
       <SettingsRow
@@ -667,7 +667,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
             ['navy', 'Midnight Gold (dark)'],
             ['device', 'Match my device'],
             ['schedule', 'On a schedule'],
-            ...(journal.wide ? [['journal', 'Journal (trial)']] : []),
+            ['journal', 'Journal (trial)'],
           ].map(([id, label]) => (
             <label key={id} className={`look-pill ${lookOn === id ? 'is-selected' : ''}`}>
               <input
@@ -687,7 +687,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
         </div>
         {lookOn === 'journal' && (
           <p className="setting-note" data-testid="journal-note">
-            Journal is a trial on this computer only. Pick another look to switch back.
+            Journal is a trial on this device only. Pick another look to switch back.
           </p>
         )}
         {lookOn === 'schedule' && (
