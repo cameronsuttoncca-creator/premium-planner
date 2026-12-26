@@ -39,7 +39,7 @@ const subscribe = (l) => {
 async function load() {
   if (ready) return
   try {
-    await import('../styles/journal.css')
+    await import('../styles/journalPages.css')
     ready = true
   } catch {
     // Tried again the next time the look is chosen or the app is opened.

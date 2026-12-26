@@ -2,7 +2,8 @@
 
 import { useState } from 'react'
 import { formatDueLabel, fromDateKey, todayKey } from '../lib/dates'
-import { PROJECT_COLORS, getProjectGroups, projectOpenGroups, projectPace, projectRow, projectsOverview } from '../lib/projects'
+import { PROJECT_COLORS, finishRuler, getProjectGroups, projectOpenGroups, projectPace, projectRow, projectsOverview } from '../lib/projects'
+import { useJournalLook } from '../lib/journalLook'
 import { TaskItem } from './TaskItem'
 import { CheckIcon, PencilIcon, PlusIcon, RestoreIcon } from './Icons'
 import { Modal } from './Modal'
@@ -133,10 +134,108 @@ function Bar({ done, total }) {
   )
 }
 
+const IN_FOLDER = 5 // open tasks shown in a folder; the project's own page has them all
+
+/** Step 236: in the Journal look each project is a folder in its own colour, and a ruler shows the road to the next finish. */
+function ProjectFolders({ rows, nextFinish, tasks, today, onOpen, onEditTask, onToggle, onAddTask }) {
+  return (
+    <>
+      <ul className="jp-folders" aria-label="Active projects">
+        {rows.map((r) => {
+          const { id, name, description, color, targetDate } = r.project
+          const open = projectOpenGroups(tasks, id, today).flatMap((g) => g.tasks)
+          return (
+            <li key={id} className="jp-folder" style={{ '--project': color }} data-testid="project-row">
+              <p className="jp-tab">{!targetDate ? 'No target date' : r.daysLeft < 0 ? `${shortDate(targetDate, today)}, ${countdown(r.daysLeft)}` : `Finish by ${shortDate(targetDate, today)}`}</p>
+              <div className="jp-paper">
+                <h2 className="nw-card-title">
+                  <button type="button" onClick={() => onOpen(id)}>
+                    {name}
+                  </button>
+                </h2>
+                {description && <p className="jp-about">{description}</p>}
+                <div className="jp-progress">
+                  <Bar done={r.done} total={r.total} />
+                  <span>
+                    {r.total === 0 ? 'No tasks yet' : `${r.done} of ${r.total} done`}
+                    {r.late > 0 && <em className="pj-late">{r.late} late</em>}
+                  </span>
+                </div>
+                {open.length > 0 && (
+                  <ul className="jp-tasks">
+                    {open.slice(0, IN_FOLDER).map((t) => (
+                      <li key={t.id}>
+                        <button type="button" className="check" onClick={() => onToggle(t.id)} aria-label={`Mark "${t.title}" as done`}>
+                          <CheckIcon size={13} />
+                        </button>
+                        <button type="button" className="jp-task" onClick={() => onEditTask(t)}>
+                          <span>{t.title}</span>
+                          <small className={t.dueDate && t.dueDate < today ? 'tone-danger' : ''}>{t.dueDate ? formatDueLabel(t.dueDate, today) : 'No date'}</small>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {open.length === 0 && r.total > 0 && <p className="jp-about">Every task is done.</p>}
+                <div className="jp-foot">
+                  <button type="button" className="text-button" onClick={() => onAddTask(id)} aria-label={`Add a task to ${name}`}>
+                    <PlusIcon size={14} /> Add task
+                  </button>
+                  <button type="button" className="text-button" onClick={() => onOpen(id)} aria-label={`Open ${name}`}>
+                    {open.length > IN_FOLDER ? `${open.length - IN_FOLDER} more` : 'Open'}
+                  </button>
+                </div>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+      {nextFinish && (
+        <section className="bl-card jp-road" aria-label={`Will ${nextFinish.project.name} be done in time?`} data-testid="project-road">
+          <div className="td-list-head">
+            <h2 className="nw-card-title">Will it be done in time?</h2>
+            <span className="td-list-note">{nextFinish.project.name}</span>
+          </div>
+          <p className="jp-pace">
+            <PaceText pace={projectPace(nextFinish.project, tasks, today)} onEditProject={() => onOpen(nextFinish.project.id)} />
+          </p>
+          <FinishRuler project={nextFinish.project} tasks={tasks} today={today} />
+        </section>
+      )}
+    </>
+  )
+}
+
+/** Today to the target date as a ruler, with a pin for each open task on its day. The sentence above it says it in words. */
+function FinishRuler({ project, tasks, today }) {
+  const ruler = finishRuler(project, tasks, today)
+  if (!ruler) return null
+  return (
+    <div className="jp-ruler" aria-hidden="true" style={{ '--days': ruler.days }}>
+      <div className="jp-pins">
+        {ruler.pins.map((p) => (
+          <span key={p.day} className="jp-pin" style={{ left: `${p.at}%` }} title={p.titles.join(', ')}>
+            {p.label && <b>{p.label}</b>}
+          </span>
+        ))}
+        <span className="jp-flag" />
+      </div>
+      <div className="jp-scale">
+        {ruler.marks.map((m) => (
+          <span key={m.day} style={{ left: `${m.at}%` }}>
+            {m.at === 0 ? 'Today' : shortDate(m.day, today).replace(/,.*/, '')}
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 /** Step 177 (PJ1): every project in one table: progress, the next task and the target date. */
-export function ProjectsView({ projects, tasks, now, onOpen, onNew, onEditTask }) {
+export function ProjectsView({ projects, tasks, now, onOpen, onNew, onEditTask, onToggle, onAddTask }) {
   const today = todayKey(now)
   const narrow = useNarrowScreen()
+  const journal = useJournalLook().shown
   const [showDone, setShowDone] = useState(false)
   const o = projectsOverview(projects, tasks, today)
   const n = o.rows.length
@@ -246,6 +345,8 @@ export function ProjectsView({ projects, tasks, now, onOpen, onNew, onEditTask }
 
       {n === 0 ? (
         <p className="empty-state">No active projects. Press New project to start one, then choose it in any task&apos;s form.</p>
+      ) : journal ? (
+        <ProjectFolders rows={o.rows} nextFinish={next} tasks={tasks} today={today} onOpen={onOpen} onEditTask={onEditTask} onToggle={onToggle} onAddTask={onAddTask} />
       ) : (
         <section className="bl-card pj-card" aria-label="Active projects">
           <table className="pj-table">

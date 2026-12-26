@@ -18,7 +18,7 @@ import { countTodayRemaining, getUpcomingGroups } from './lib/tasks'
 import { countOpenInProject, splitProjects } from './lib/projects'
 import { SearchBox } from './components/Sidebar'
 import { PageTabs, SideNav } from './components/SideNav'
-import { navItemOf, pageTabs } from './components/nav'
+import { navItemOf, pageTabs, sectionOf } from './components/nav'
 import { useNarrowScreen, wideScreen } from './hooks/useNarrowScreen'
 import { NewMenu } from './components/NewMenu'
 import { CompletedView, TodayView, UpcomingView, SettingsView } from './components/Views'
@@ -537,7 +537,7 @@ export default function App() {
         />
         <TabBar view={shownView} counts={counts} searching={Boolean(phoneSearch)} onSelect={selectView} onNew={() => setNewOpen(true)} newOpen={newOpen} />
 
-        <main className={`main ${shownView === 'dashboard' ? 'is-dashboard' : ''} ${navItemOf(shownView) && !currentProject ? 'is-section' : ''} ${shownView === 'planner' ? 'is-onepage' : ''}`}>
+        <main className={`main ${shownView === 'dashboard' ? 'is-dashboard' : ''} ${navItemOf(shownView) && !currentProject ? 'is-section' : ''} ${shownView === 'planner' ? 'is-onepage' : ''}`} data-section={sectionOf(shownView) ?? undefined}>
           {!phoneSearch && <PageChips view={shownView} onSelect={selectView} />}
           {/* The views that share this page's entry, as tabs at the top of the page (Step 196). */}
           <header className={`desk-bar ${pageTabs(shownView).length > 1 ? '' : 'is-empty'}`}>
@@ -1004,7 +1004,7 @@ export default function App() {
             <CompletedView tasks={visibleTasks} now={now} toolbar={toolbar} {...itemProps} />
           )}
           {shownView === 'projects' && (
-            <ProjectsView projects={data.projects} tasks={data.tasks} now={now} onOpen={(id) => setView(`project:${id}`)} onNew={() => setProjectForm({})} onEditTask={itemProps.onEdit} />
+            <ProjectsView projects={data.projects} tasks={data.tasks} now={now} onOpen={(id) => setView(`project:${id}`)} onNew={() => setProjectForm({})} onEditTask={itemProps.onEdit} onToggle={itemProps.onToggle} onAddTask={(id) => setForm({ defaultProjectId: id })} />
           )}
           {currentProject && (
             <ProjectView

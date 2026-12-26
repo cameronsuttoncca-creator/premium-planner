@@ -1009,6 +1009,7 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 233 | Money tasks and events on the Calendar's Money side (D279, v0.223.1) | New: `useCalendarEvents.jsx` (events for both sides), `moneyTasksByDay`. 1,024 unit tests, 294 browser steps |
 | Step 234 | One Calendar: Schedule and Finances, the same size; restoring the study plan (D280, D281, v0.224.0) | `nav.js` (a group that stands alone), `Calendar.jsx`, the shared frame in `calendar.css`; new: `airforce/restore.js`, `airforce/Restore.jsx`. 1,025 unit tests, 295 browser steps |
 | Step 235 | The Journal look, step 1 of 6: a trial for computers (D282, v0.225.0) | New: `styles/journal.css`, `journalLook.js`, `journalLook.test.js`, `assets/journal/` (four textures made for the app, about 100 KB), three fonts (La Belle Aurore, Sorts Mill Goudy, Instrument Sans; about 93 KB, free licence). `App.jsx`, `main.jsx`, `Views.jsx`; Home's day numbers got a name of their own in `HomeRooms.jsx`. 88 pictures of the other two looks, before and after, are the same but for the new button in Settings. The "Air Force on Home" browser step read the phone's count a moment too early now and then; it waits for it now. 1,028 unit tests, 296 browser steps |
+| Step 236 | The Journal look, step 2 of 6: the Calendar and the Planner (D282, v0.226.0) | New: `styles/journalPages.css` (brings `journal.css` in; the pages follow it). Each page is a title on the desk, its tabs, and one kraft folder holding its papers; made with the stylesheet alone, by laying the page's own parts out in rows, so steps 3 and 4 only have to add a section's name and material (`<main>` now says its section in `data-section`). **Calendar:** month, week, hours, Finances, Agenda and Dates; today circled in red pencil; still on one page. **Today:** ruled paper, and the day by the hour, upright, with tasks at the same time side by side (`TodaySide.jsx` hands the stylesheet the places). **Projects:** in this look only, a folder a project in its own colour with its next 5 tasks to tick, and a ruler to the next finish (`ProjectFolders` in `Projects.jsx`, `finishRuler` in `lib/projects.js`). **Habits:** inked squares. **Notes:** parchment, details in the margin. No saved data changed. 116 computer and 12 phone pictures before and after: the other two looks, and every phone screen, are the same. 1,029 unit tests, 297 browser steps |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
@@ -1020,14 +1021,14 @@ Each step is finished, tested and usable on its own; Cameron can stop after any 
 | Step | Contents | Status |
 |---|---|---|
 | 1. Trial | The switch, leather menu, paper, lettering, colours and buttons on every page and pop-up, the folder Home. Computer only | ✅ Step 235 |
-| Pause | Cameron uses it for a few days, then: keep going, adjust or drop it | Waiting for Cameron |
-| 2. Calendar and Planner | Calendar, Today, Projects, Habits, Notes | Not started |
+| Pause | Cameron uses it for a few days, then: keep going, adjust or drop it | Kept going ("Build step 2", Dec 26) |
+| 2. Calendar and Planner | Calendar, Today, Projects, Habits, Notes | ✅ Step 236 |
 | 3. Wealth | All seven pages, plus Paychecks, Goals, Debt and Investments | Not started |
 | 4. Life | Health, Recipes and Air Force first, then Books, Travel and Year in review | Not started |
 | 5. Phone | The phone screens, and the switch there | Not started |
 | 6. Finish | The choice syncs (a new saved value for Look), and how it works with Match my device and On a schedule | Not started |
 
-Left out unless asked for: the dated reading log and the photo places in Travel and Year in review (both need new kinds of saved data). **To drop it:** delete `styles/journal.css`, `journalLook.js` (and its test), `assets/journal/` and the three fonts, and their few lines in `App.jsx`, `main.jsx` and `Views.jsx`; there is no saved data to clean up.
+Left out unless asked for: the dated reading log and the photo places in Travel and Year in review (both need new kinds of saved data). **To drop it:** delete `styles/journal.css` and `styles/journalPages.css`, `journalLook.js` (and its test), `assets/journal/` and the three fonts, and their few lines in `App.jsx`, `main.jsx`, `Views.jsx` and `Projects.jsx` (`ProjectFolders`, with `finishRuler`); there is no saved data to clean up.
 
 ### Learning & Education Center plan (D144)
 
