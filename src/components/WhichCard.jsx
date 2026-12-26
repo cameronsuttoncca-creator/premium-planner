@@ -12,6 +12,7 @@ import { Modal } from './Modal'
 import { RotationGrid } from './MoneyPlans'
 import { useJournalLook } from '../lib/journalLook'
 import { PageEyebrow } from './PageEyebrow'
+import { Spread } from './JournalMoney'
 
 const shortDay = (key) => new Date(`${key}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 const monthName = (key) => new Date(`${key}T12:00:00`).toLocaleDateString('en-US', { month: 'long' })
@@ -20,30 +21,38 @@ const Dot = ({ i }) => <span className="cg-dot" style={{ background: DOTS[i % DO
 const REWARD_KINDS = ['Cash back', 'Points', 'Miles']
 
 /**
- * Step 237: in the Journal look your cards stand in a leather wallet, each in the colour of its dot. The same
- * words and the same Edit rates button as the table the other looks show.
+ * Step 243: in the Heirloom your cards stand in a stitched leather pocket, each drawn in the colour of its dot. The
+ * same words and the same Edit rates button as the table the other looks show, and the bonus rates on the card.
  */
-function Wallet({ rows, dot, rewards, onEdit, footer }) {
+function Wallet({ rows, dot, rewards, onEdit, pocket, footer }) {
   return (
-    <section className="jw-wallet" aria-labelledby="cg-cards-title" data-testid="which-cards">
+    <section className="jm-wallet" aria-labelledby="cg-cards-title" data-testid="which-cards">
       <h2 id="cg-cards-title">Your cards</h2>
       <ul>
-        {rows.map(({ i, base, status }) => (
+        {rows.map(({ i, base, bonus, status }) => (
           <li key={i.name} style={{ '--card': DOTS[dot(i.name) % DOTS.length] }} data-testid="which-balance">
             <b>{i.name}</b>
-            <span className="jw-wallet-balance">
+            <span className="jm-card-balance">
               <span className="visually-hidden">Rewards: </span>
               {rewards(i.name)}
             </span>
-            <span className="jw-wallet-note">
-              {rateText(base, i.unit)} base · {status}
-            </span>
-            <button type="button" className="text-button" onClick={() => onEdit(i.name)} aria-label={`Edit rates for ${i.name}`}>
-              Edit rates
-            </button>
+            <i className="jm-chip" aria-hidden="true" />
+            <p>
+              {bonus.length > 0 && <strong>{bonus.join(', ')}</strong>}
+              <span>
+                {rateText(base, i.unit)} {bonus.length ? 'on the rest' : 'on everything'}
+              </span>
+            </p>
+            <p className="jm-card-foot">
+              <span>{status}</span>
+              <button type="button" className="text-button" onClick={() => onEdit(i.name)} aria-label={`Edit rates for ${i.name}`}>
+                Edit rates
+              </button>
+            </p>
           </li>
         ))}
       </ul>
+      {pocket}
       {footer}
     </section>
   )
@@ -314,6 +323,7 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
         return oc?.balance ? balanceText(oc) : '—'
       }}
       onEdit={setEditing}
+      pocket={month}
       footer={checked}
     />
   ) : (
@@ -422,6 +432,27 @@ export function WhichCardView({ budget, cardRewards, now, actions }) {
           )}
           {tab === 'balances' && balances}
         </>
+      ) : journal ? (
+        <Spread
+          className="jm-cards"
+          left={cards}
+          right={
+            <>
+              {cheat}
+              <div className="jm-pair is-rotation">
+                {rotation}
+                {overviewCards.some((c) => c.balance) && (
+                  <p className="jm-sticky is-yellow" data-testid="cg-balances">
+                    {balancesTotal(overviewCards) != null
+                      ? `${formatMoney(balancesTotal(overviewCards))} in rewards to use`
+                      : `Rewards on ${overviewCards.filter((c) => c.balance).length} of ${names.length} cards`}
+                    {typedDates.length > 0 && `, typed in ${shortDay(typedDates.at(-1)).replace(/, \d{4}$/, '')}`}.
+                  </p>
+                )}
+              </div>
+            </>
+          }
+        />
       ) : (
         <>
           <section className="nw-strip" data-testid="cg-strip" aria-label="Your cards at a glance">

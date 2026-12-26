@@ -11,6 +11,7 @@ const short = (key) => fromDateKey(key).toLocaleDateString('en-US', { month: 'sh
 const day = (key) => fromDateKey(key).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 const minus = (a, b) => Math.round((a - b) * 100) / 100
 const RECEIPTS = 8
+const WITH_BILLS = 6 // beside the bills there is room for fewer
 
 /** The book itself: its spine, one page and whatever lies beside it. */
 export function LedgerBook({ side = null, children }) {
@@ -78,13 +79,54 @@ function Total({ name, planned, spent, testId }) {
   )
 }
 
+const Columns = () => (
+  <thead>
+    <tr>
+      <th scope="col">Account of</th>
+      <th scope="col">Planned</th>
+      <th scope="col">Spent</th>
+      <th scope="col">Left</th>
+      <th scope="col">Used</th>
+    </tr>
+  </thead>
+)
+
+/** The right page: the account of bills (Step 243), then the receipts, or the line you pressed (`panel`). */
+export function LedgerRight({ fc, dueLine, picked, onPick, days, onShowAll, panel }) {
+  return (
+    <div className="jg-right">
+      {fc.rows.length > 0 && (
+        <table className="jg-table">
+          <Columns />
+          <tbody data-testid="budget-fixed">
+            <tr className="jg-group">
+              <th scope="rowgroup" colSpan={1}>
+                Bills and fixed
+              </th>
+              <td />
+              <td />
+              <td />
+              <td />
+            </tr>
+            {fc.rows.map((r) => (
+              <Row key={r.id} row={r} label={r.name} note={dueLine(r)} open={picked === r.id} onPick={onPick} testId="budget-fixed-row" />
+            ))}
+            <Total name="Bills total" planned={fc.planned} spent={fc.spent} />
+          </tbody>
+        </table>
+      )}
+      {panel || <Receipts days={days} onShowAll={onShowAll} room={fc.rows.length ? WITH_BILLS : RECEIPTS} />}
+    </div>
+  )
+}
+
 /** The latest few purchases, a torn receipt each. */
-export function Receipts({ days, onShowAll }) {
+function Receipts({ days, onShowAll, room = RECEIPTS }) {
   const all = days.flatMap((d) => d.items)
   return (
     <aside className="jg-receipts" aria-label="Latest spending">
       {all.length === 0 && <p className="jg-receipt is-blank">No spending yet this month.</p>}
-      {all.slice(0, RECEIPTS).map((t, i) => (
+      {all.slice(0, room).map((t, i) => (
         <article key={t.id ?? i} className="jg-receipt" data-testid="budget-receipt">
           <h3 title={t.description || undefined}>{t.description || 'No description'}</h3>
           <p>{day(t.date)}</p>
@@ -96,14 +138,14 @@ export function Receipts({ days, onShowAll }) {
         </article>
       ))}
       <button type="button" className="jg-all" onClick={onShowAll}>
-        {all.length > RECEIPTS ? `See all ${all.length} this month` : 'Open Transactions'}
+        {all.length > room ? `See all ${all.length} this month` : 'Open Transactions'}
       </button>
     </aside>
   )
 }
 
-/** The page: the month's figures, then the account of everyday spending and of bills, ruled in red. */
-export function LedgerPage({ m, head, pos, envs, fc, tools, note, tags, dueLine, picked, onPick, today, children }) {
+/** The page: the month's figures, then the account of everyday spending, ruled in red. */
+export function LedgerPage({ m, head, pos, envs, fc, tools, note, tags, picked, onPick, today, children }) {
   const name = monthName(m.month)
   const year = m.month.slice(0, 4)
   const pace = spendingPace(head, pos)
@@ -141,15 +183,7 @@ export function LedgerPage({ m, head, pos, envs, fc, tools, note, tags, dueLine,
         )}
       </div>
       <table className="jg-table">
-        <thead>
-          <tr>
-            <th scope="col">Account of</th>
-            <th scope="col">Planned</th>
-            <th scope="col">Spent</th>
-            <th scope="col">Left</th>
-            <th scope="col">Used</th>
-          </tr>
-        </thead>
+        <Columns />
         <tbody data-testid="budget-envelopes">
           <tr className="jg-group">
             <th scope="rowgroup" colSpan={1}>
@@ -184,23 +218,6 @@ export function LedgerPage({ m, head, pos, envs, fc, tools, note, tags, dueLine,
             </tr>
           )}
         </tbody>
-        {fc.rows.length > 0 && (
-          <tbody data-testid="budget-fixed">
-            <tr className="jg-group">
-              <th scope="rowgroup" colSpan={1}>
-                Bills and fixed
-              </th>
-              <td />
-              <td />
-              <td />
-              <td />
-            </tr>
-            {fc.rows.map((r) => (
-              <Row key={r.id} row={r} label={r.name} note={dueLine(r)} open={picked === r.id} onPick={onPick} testId="budget-fixed-row" />
-            ))}
-            <Total name="Bills total" planned={fc.planned} spent={fc.spent} />
-          </tbody>
-        )}
       </table>
       {children}
       <footer className="jg-foot">

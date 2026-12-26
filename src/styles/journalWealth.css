@@ -300,9 +300,6 @@
       line-height: 1;
       transform: translateX(-50%);
     }
-    & .wo-grid {
-      --wo-gap: var(--folder-gap);
-    }
     & .wo-row,
     & .wo-strip > div {
       border-color: var(--rule);
@@ -438,109 +435,7 @@
       background-color: #fbeed0;
     }
 
-    /* ---------- Bills: the next one is an envelope, the paid ones are stamped ---------- */
-    & .bl-overview .bl-nextbar {
-      display: grid;
-      grid-template-columns: minmax(250px, 420px) minmax(120px, 1fr) auto;
-      grid-template-rows: auto auto auto;
-      gap: 0 30px;
-      margin-bottom: var(--folder-gap);
-      padding: 22px 28px 22px 22px;
-      border-radius: 3px;
-      background: linear-gradient(172deg, transparent 49.6%, rgba(90, 55, 25, 0.16) 50%, transparent 51%) 0 0 / 50% 100% no-repeat, linear-gradient(188deg, transparent 49.6%, rgba(90, 55, 25, 0.16) 50%, transparent 51%) 100% 0 / 50% 100% no-repeat, var(--kraft) 0 0 / 380px #f3d3a4;
-      background-blend-mode: normal, normal, multiply;
-      box-shadow: 0 2px 5px rgba(30, 14, 4, 0.5);
-      color: var(--text);
-    }
-    /* the address label */
-    & .bl-nextbar::before {
-      content: '';
-      grid-area: 1 / 1 / 4 / 2;
-      align-self: stretch;
-      border-radius: 5px;
-      background: #fffdf5;
-      box-shadow: 0 1px 2px rgba(60, 35, 15, 0.35);
-    }
-    & .bl-nextbar > :is(.bl-nextbar-tag, .bl-next-name, .bl-nextbar-when) {
-      grid-column: 1;
-      justify-self: start;
-      margin: 0 20px;
-    }
-    & .bl-nextbar .bl-nextbar-tag {
-      grid-row: 1;
-      padding: 12px 0 0;
-      background: none;
-      color: var(--text-muted);
-      font-size: 13px;
-      font-weight: 500;
-    }
-    & .bl-nextbar.is-late .bl-nextbar-tag {
-      color: var(--danger);
-      font-weight: 650;
-    }
-    & .bl-nextbar .bl-next-name {
-      grid-row: 2;
-      max-width: calc(100% - 40px);
-      padding-top: 0.2em;
-      color: var(--text);
-      font-family: var(--font-hand);
-      font-size: 32px;
-      line-height: 1.1;
-      text-align: left;
-      overflow-wrap: anywhere;
-    }
-    & .bl-nextbar-when {
-      grid-row: 3;
-      padding-bottom: 14px;
-      color: var(--text-muted);
-      font-size: 13.5px;
-    }
-    & .bl-nextbar > .bl-nextbar-when:only-child {
-      grid-row: 1 / 4;
-      align-self: center;
-      padding: 14px 0;
-    }
-    & .bl-nextbar-amt {
-      grid-area: 1 / 2 / 3 / 3;
-      align-self: end;
-      margin: 0;
-      font-size: 36px;
-      line-height: 1.2;
-    }
-    & .bl-nextbar .bl-pay {
-      grid-area: 3 / 2;
-      justify-self: start;
-      align-self: start;
-      margin-top: 4px;
-      background: var(--accent);
-      color: var(--on-accent);
-    }
-    & .bl-nextbar .bl-pay:hover {
-      background: var(--accent-hover);
-    }
-    & .jw-stamp {
-      display: grid;
-      grid-area: 1 / 3 / 4 / 4;
-      align-self: center;
-      padding: 14px 20px 12px;
-      background: linear-gradient(#fbf0d3 0 0) center / calc(100% - 20px) calc(100% - 20px) no-repeat, linear-gradient(rgba(166, 61, 42, 0.5) 0 0) center / calc(100% - 18px) calc(100% - 18px) no-repeat, #fbf0d3;
-      color: #6b4a30;
-      font-family: var(--font-serif);
-      font-size: 16px;
-      line-height: 1;
-      text-align: center;
-      /* perforated edges */
-      mask: radial-gradient(circle, transparent 2.6px, #000 3px) round -4px -4px / 8px 8px, linear-gradient(#000 0 0) center / calc(100% - 8px) calc(100% - 8px) no-repeat;
-      transform: rotate(2deg);
-    }
-    & .jw-stamp b {
-      padding: 7px 0 3px;
-      color: #a63d2a;
-      font-family: var(--font-hand);
-      font-size: 36px;
-      font-weight: 400;
-      line-height: 0.95;
-    }
+    /* ---------- Bills: the paid ones are stamped (the envelopes: journalMoney.css) ---------- */
     & :is(.bl-cols, .bl-side, .of-two, .bl-tiles) {
       gap: var(--folder-gap);
     }
@@ -708,7 +603,7 @@
       font-weight: 400;
     }
 
-    /* ---------- Cards: a wallet ---------- */
+    /* ---------- Cards (the wallet: journalMoney.css) ---------- */
     & .cg2-table .cg-rate {
       font-size: 21px;
     }
@@ -716,73 +611,6 @@
       font-family: var(--font-serif);
       font-size: 18px;
       font-weight: 400;
-    }
-    & .jw-wallet {
-      padding: 16px 16px 14px;
-      outline: 1.5px dashed rgba(255, 225, 185, 0.34);
-      outline-offset: -8px;
-      border-radius: 9px;
-      background: #59361f var(--leather) 0 0 / 380px;
-      background-blend-mode: multiply;
-      box-shadow: 0 2px 6px rgba(20, 8, 2, 0.6);
-      color: #fff3df;
-    }
-    & .jw-wallet h2 {
-      margin: 0;
-      padding: 0.25em 8px 0;
-      font-family: var(--font-hand);
-      font-size: 29px;
-      font-weight: 400;
-      line-height: 1.05;
-    }
-    & .jw-wallet ul {
-      margin: 8px 4px 0;
-      padding: 0;
-      list-style: none;
-    }
-    /* A card stands in a pocket: the pocket's stitched edge crosses it at the foot. */
-    & .jw-wallet li {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: 0 12px;
-      align-items: baseline;
-      margin: 0 4px;
-      padding: 9px 15px 14px;
-      border-radius: 8px 8px 0 0;
-      background: linear-gradient(transparent calc(100% - 7px), rgba(20, 8, 2, 0.5)), linear-gradient(160deg, rgba(255, 255, 255, 0.12), transparent 60%), color-mix(in srgb, var(--card) 44%, #3a2212);
-      box-shadow: 0 -1px 3px rgba(10, 4, 0, 0.45);
-    }
-    & .jw-wallet li + li {
-      border-top: 0;
-    }
-    & .jw-wallet li:not(:last-child) {
-      margin-bottom: 7px;
-    }
-    & .jw-wallet li b {
-      font-family: var(--font-serif);
-      font-size: 19px;
-      font-weight: 400;
-      line-height: 1.3;
-    }
-    & .jw-wallet-balance {
-      font-family: var(--font-serif);
-      font-size: 19px;
-      font-variant-numeric: lining-nums;
-    }
-    & .jw-wallet-note {
-      color: #fbeeda;
-      font-size: 13px;
-    }
-    & .jw-wallet .text-button {
-      color: #fff3df;
-      font-size: 13px;
-      text-decoration: underline;
-      text-underline-offset: 3px;
-    }
-    & .jw-wallet .which-checked {
-      margin: 10px 8px 0;
-      color: var(--on-leather);
-      font-size: 13px;
     }
     & .cg-month {
       padding: 12px 20px 14px;
@@ -903,9 +731,6 @@
     }
     & .wo-band {
       gap: 14px 22px;
-    }
-    & .bl-nextbar {
-      gap: 0 20px;
     }
     & .rp-budget-row {
       grid-template-columns: minmax(100px, 1fr) minmax(50px, 80px) 128px 74px;
