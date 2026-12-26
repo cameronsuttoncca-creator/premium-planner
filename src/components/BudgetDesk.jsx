@@ -12,6 +12,7 @@ import { fromDateKey } from '../lib/dates'
 import { parseAmount } from '../lib/money'
 import { byAttention } from '../lib/moneyViews'
 import { ChevronIcon, CloseIcon } from './Icons'
+import { LedgerBook, LedgerPage, Receipts } from './JournalLedger'
 
 const dayLabel = (key) => {
   const d = fromDateKey(key)
@@ -436,7 +437,8 @@ function SpendingRail({ days, onShowAll, note }) {
 
 // ---------- The page ----------
 
-export function BudgetDesk({ budget, bills, month, today, onSetPlanned, onShowCategory, onShowTransactions }) {
+/** `ledger`: the Journal look's page (Step 241), given the month's buttons and where its tabs lead: { tools, onNavigate }. */
+export function BudgetDesk({ budget, bills, month, today, onSetPlanned, onShowCategory, onShowTransactions, ledger = null }) {
   const [picked, setPicked] = useState(null) // the category shown on the right
   const [billsOpen, setBillsOpen] = useState(false)
   const m = budgetMonth(budget, month)
@@ -459,6 +461,18 @@ export function BudgetDesk({ budget, bills, month, today, onSetPlanned, onShowCa
         status: 'ok',
         tag: fixed.paid ? 'Paid' : null,
       }
+  const panel = row && (
+    <CategoryPanel key={row.id} row={row} month={month} transactions={budget.transactions} onSetPlanned={onSetPlanned} onShowCategory={onShowCategory} onClose={() => setPicked(null)} />
+  )
+  if (ledger)
+    return (
+      <LedgerBook side={panel || <Receipts days={days} onShowAll={onShowTransactions} />} onNavigate={ledger.onNavigate}>
+        <LedgerPage m={m} head={head} pos={pos} envs={envs} fc={fc} tools={ledger.tools} note={note} tags={TAGS} dueLine={dueLine} picked={picked} onPick={setPicked} today={today}>
+          <NotPlanned open={open} onSetPlanned={onSetPlanned} startOpen={!envs.length && !fc.rows.length} />
+          {!m.hasData && budget.transactions.length > 0 && <p className="field-hint">No transactions for {monthName(month)} yet.</p>}
+        </LedgerPage>
+      </LedgerBook>
+    )
   return (
     <div className="bd is-ledger">
       <Strip m={m} head={head} pos={pos} fc={fc} testId="budget-hero" />
@@ -492,11 +506,7 @@ export function BudgetDesk({ budget, bills, month, today, onSetPlanned, onShowCa
           <NotPlanned open={open} onSetPlanned={onSetPlanned} startOpen={!envs.length && !fc.rows.length} />
           {!m.hasData && budget.transactions.length > 0 && <p className="field-hint">No transactions for {monthName(month)} yet.</p>}
         </div>
-        {row ? (
-          <CategoryPanel key={row.id} row={row} month={month} transactions={budget.transactions} onSetPlanned={onSetPlanned} onShowCategory={onShowCategory} onClose={() => setPicked(null)} />
-        ) : (
-          <SpendingRail days={days} onShowAll={onShowTransactions} note={note} />
-        )}
+        {panel || <SpendingRail days={days} onShowAll={onShowTransactions} note={note} />}
       </div>
     </div>
   )
