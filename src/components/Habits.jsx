@@ -9,7 +9,7 @@
 import { useState } from 'react'
 import { HABIT_LINKS, linkLabel } from '../lib/habitLinks'
 import { addDays, formatLongDate, fromDateKey, todayKey } from '../lib/dates'
-import { startOfWeek } from '../lib/planner'
+import { addMonthsToKey, startOfWeek } from '../lib/planner'
 import {
   HABIT_PERIODS,
   MAX_HABIT_NAME,
@@ -43,6 +43,8 @@ import { ConfirmDialog, Modal } from './Modal'
 import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
 import { PhoneRow } from './MoneyPhone'
 import { HabitHistory } from './HabitHistory'
+import { useJournalLook } from '../lib/journalLook'
+import { DotPage, HabitMonth } from './JournalHabits'
 
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
 /** 2, 2.5, 0.25 — never long decimals. */
@@ -428,7 +430,7 @@ function PhoneHabit({ habit, days, monday, today, onSelect, onQuickAdd }) {
   )
 }
 
-export function HabitsView({ habits, routines, now, actions, startAdding = false }) {
+export function HabitsView({ habits, routines, health, books, now, actions, onNavigate, startAdding = false }) {
   const today = todayKey(now)
   const thisMonday = startOfWeek(today)
   // startAdding: true opens a new habit, 'routine' a new routine (from + New).
@@ -440,7 +442,11 @@ export function HabitsView({ habits, routines, now, actions, startAdding = false
   const [selected, setSelected] = useState(null) // { kind, id, day }
   const narrow = useNarrowScreen()
   const [phoneTab, setPhoneTab] = useState('habits')
-  const [view, setView] = useState('week') // computer: 'week' | 'history'
+  const { shown: journal } = useJournalLook()
+  const [viewPick, setView] = useState(null) // computer: 'week' | 'history', and in the Journal look 'month' (Step 241)
+  const view = !journal && viewPick === 'month' ? 'week' : (viewPick ?? (journal ? 'month' : 'week'))
+  const thisMonth = today.slice(0, 7)
+  const [month, setMonth] = useState(thisMonth)
   const monday = mondayPick > thisMonday ? thisMonday : mondayPick
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i))
 
@@ -458,6 +464,10 @@ export function HabitsView({ habits, routines, now, actions, startAdding = false
   const showPanel = selected && (selHabit || selRoutine) && selected.day <= today
   // Tapping the same square again closes the panel; tapping a name always opens it.
   const pick = (s, keepOpen = false) => setSelected((cur) => (!keepOpen && cur && cur.kind === s.kind && cur.id === s.id && cur.day === s.day ? null : s))
+  const goMonth = (by) => {
+    setMonth(addMonthsToKey(`${month}-01`, by).slice(0, 7))
+    setSelected(null)
+  }
   const goWeek = (m) => {
     setMonday(m)
     setSelected(null)
@@ -491,6 +501,145 @@ export function HabitsView({ habits, routines, now, actions, startAdding = false
     />
   )
 
+  const weekNav = (
+    <>
+      {view === 'week' && (
+        <div className="fc-monthnav" role="group" aria-label="Choose a week">
+          <button type="button" className="icon-button small" onClick={() => goWeek(addDays(monday, -7))} aria-label="Previous week">
+            <ArrowIcon dir="left" size={15} />
+          </button>
+          <strong id="sheet-week" data-testid="sheet-week">
+            {fmt(days[0], { month: 'short', day: 'numeric' })} –{' '}
+            {fmt(days[6], days[0].slice(5, 7) === days[6].slice(5, 7) ? { day: 'numeric' } : { month: 'short', day: 'numeric' })}
+          </strong>
+          <button type="button" className="icon-button small" onClick={() => goWeek(addDays(monday, 7))} disabled={monday >= thisMonday} aria-label="Next week">
+            <ArrowIcon size={15} />
+          </button>
+        </div>
+      )}
+      {view === 'week' && monday !== thisMonday && (
+        <button type="button" className="button button-ghost" onClick={() => goWeek(thisMonday)}>
+          This week
+        </button>
+      )}
+    </>
+  )
+  const addButtons = (
+    <>
+      <button type="button" className="button button-ghost" onClick={() => setRoutineForm({})}>
+        <PlusIcon size={16} /> Add routine
+      </button>
+      <button type="button" className="button button-primary" onClick={() => setHabitForm({})}>
+        <PlusIcon size={16} /> Add habit
+      </button>
+    </>
+  )
+  // The week and the history: the same in every look.
+  const glance = (
+    <section className="nw-strip" aria-label="Habits at a glance">
+      <div data-testid="sheet-habits-on-target">
+        <span className="nw-label">Habits on target</span>
+        <b>
+          {summary.onTrack}/{summary.total}
+        </b>
+        <small>this day, week or month</small>
+      </div>
+      <div data-testid="sheet-routines-done">
+        <span className="nw-label">Routines done</span>
+        <b>
+          {routinesDone}/{todays.length}
+        </b>
+        <small>{todays.length ? 'today' : 'none scheduled today'}</small>
+      </div>
+      <div data-testid="sheet-longest">
+        <span className="nw-label">Longest streak</span>
+        <b>{longest ? describeStreak(longest.habit, longest.n) : '—'}</b>
+        <small>{longest ? longest.habit.name : 'none running yet'}</small>
+      </div>
+      <div data-testid="sheet-steps-today">
+        <span className="nw-label">Routine steps</span>
+        <b>
+          {stepsDone}/{stepsAll}
+        </b>
+        <small>today</small>
+      </div>
+    </section>
+  )
+  const sheets = view === 'history' ? (
+    <HabitHistory habits={active} routines={sortedRoutines} today={today} />
+  ) : (
+    <div className="nw-grid">
+      <div className="nw-main">
+        <section className="bl-card hr-week" aria-labelledby="sheet-week" data-testid="habit-sheet">
+          <h2 className="nw-card-title">
+            {monday === thisMonday ? 'This week' : 'That week'} <small className="hr-hint">Tap a square to log that day</small>
+          </h2>
+          <div className="sheet-wrap">
+            <table className="sheet-table">
+              <thead>
+                <tr className="sheet-days">
+                  <th scope="col" className="sheet-name">
+                    Habit
+                  </th>
+                  {days.map((k) => (
+                    <th key={k} scope="col" className={`sheet-cell ${k === today ? 'is-today' : ''}`}>
+                      {fmt(k, { weekday: 'short' })}
+                      <span>{fromDateKey(k).getDate()}</span>
+                    </th>
+                  ))}
+                  <th scope="col" className="sheet-sofar">
+                    So far
+                  </th>
+                  <th scope="col" className="sheet-streak">
+                    Streak
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {active.length === 0 ? (
+                  <tr className="sheet-empty">
+                    <td colSpan={10}>No habits yet. Add one with a target, like “Run 3 times per week” or “8 glasses of water per day”.</td>
+                  </tr>
+                ) : (
+                  active.map((h) => (
+                    <HabitRow
+                      key={h.id}
+                      habit={h}
+                      days={days}
+                      monday={monday}
+                      today={today}
+                      selected={selected}
+                      onSelect={pick}
+                      onQuickAdd={() => actions.log(h.id, today, 1)}
+                    />
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+        {showPanel && selHabit && dayPanel}
+      </div>
+      <aside className="nw-side" aria-label="Routines">
+        <section className="bl-card hr-routines">
+          <h2 className="nw-card-title">Routines</h2>
+          {routines.length === 0 ? (
+            <p className="section-empty">No routines yet. Add one as a checklist, like a morning routine. Steps reset each day.</p>
+          ) : (
+            <>
+              <ul className="hr-routine-list">
+                {sortedRoutines.map((r) => (
+                  <RoutineRow key={r.id} routine={r} monday={monday} today={today} selected={selected} onSelect={pick} />
+                ))}
+              </ul>
+              {!(showPanel && selRoutine) && <p className="hr-hint">Open a routine, or tap a day, to tick its steps.</p>}
+            </>
+          )}
+        </section>
+        {showPanel && selRoutine && dayPanel}
+      </aside>
+    </div>
+  )
   return (
     <div className={`view habits-view habits-sheet-view ${narrow ? '' : 'is-wide'}`}>
       {narrow ? (
@@ -515,6 +664,7 @@ export function HabitsView({ habits, routines, now, actions, startAdding = false
           </div>
         </header>
       ) : (
+        !journal && (
         <header className="page-head nw-head">
           <div>
             <p className="nw-eyebrow">Planner · Habits &amp; Routines</p>
@@ -538,33 +688,11 @@ export function HabitsView({ habits, routines, now, actions, startAdding = false
                 </button>
               ))}
             </div>
-            {view === 'week' && (
-              <div className="fc-monthnav" role="group" aria-label="Choose a week">
-                <button type="button" className="icon-button small" onClick={() => goWeek(addDays(monday, -7))} aria-label="Previous week">
-                  <ArrowIcon dir="left" size={15} />
-                </button>
-                <strong id="sheet-week" data-testid="sheet-week">
-                  {fmt(days[0], { month: 'short', day: 'numeric' })} –{' '}
-                  {fmt(days[6], days[0].slice(5, 7) === days[6].slice(5, 7) ? { day: 'numeric' } : { month: 'short', day: 'numeric' })}
-                </strong>
-                <button type="button" className="icon-button small" onClick={() => goWeek(addDays(monday, 7))} disabled={monday >= thisMonday} aria-label="Next week">
-                  <ArrowIcon size={15} />
-                </button>
-              </div>
-            )}
-            {view === 'week' && monday !== thisMonday && (
-              <button type="button" className="button button-ghost" onClick={() => goWeek(thisMonday)}>
-                This week
-              </button>
-            )}
-            <button type="button" className="button button-ghost" onClick={() => setRoutineForm({})}>
-              <PlusIcon size={16} /> Add routine
-            </button>
-            <button type="button" className="button button-primary" onClick={() => setHabitForm({})}>
-              <PlusIcon size={16} /> Add habit
-            </button>
+            {weekNav}
+            {addButtons}
           </div>
         </header>
+        )
       )}
 
       {narrow && (
@@ -595,113 +723,65 @@ export function HabitsView({ habits, routines, now, actions, startAdding = false
         />
       )}
 
-      {!narrow && (
+      {!narrow && !journal && (
         <>
-          <section className="nw-strip" aria-label="Habits at a glance">
-            <div data-testid="sheet-habits-on-target">
-              <span className="nw-label">Habits on target</span>
-              <b>
-                {summary.onTrack}/{summary.total}
-              </b>
-              <small>this day, week or month</small>
-            </div>
-            <div data-testid="sheet-routines-done">
-              <span className="nw-label">Routines done</span>
-              <b>
-                {routinesDone}/{todays.length}
-              </b>
-              <small>{todays.length ? 'today' : 'none scheduled today'}</small>
-            </div>
-            <div data-testid="sheet-longest">
-              <span className="nw-label">Longest streak</span>
-              <b>{longest ? describeStreak(longest.habit, longest.n) : '—'}</b>
-              <small>{longest ? longest.habit.name : 'none running yet'}</small>
-            </div>
-            <div data-testid="sheet-steps-today">
-              <span className="nw-label">Routine steps</span>
-              <b>
-                {stepsDone}/{stepsAll}
-              </b>
-              <small>today</small>
-            </div>
-          </section>
-
-          {view === 'history' ? (
-            <HabitHistory habits={active} routines={sortedRoutines} today={today} />
-          ) : (
-            <div className="nw-grid">
-              <div className="nw-main">
-                <section className="bl-card hr-week" aria-labelledby="sheet-week" data-testid="habit-sheet">
-                  <h2 className="nw-card-title">
-                    {monday === thisMonday ? 'This week' : 'That week'} <small className="hr-hint">Tap a square to log that day</small>
-                  </h2>
-                  <div className="sheet-wrap">
-                    <table className="sheet-table">
-                      <thead>
-                        <tr className="sheet-days">
-                          <th scope="col" className="sheet-name">
-                            Habit
-                          </th>
-                          {days.map((k) => (
-                            <th key={k} scope="col" className={`sheet-cell ${k === today ? 'is-today' : ''}`}>
-                              {fmt(k, { weekday: 'short' })}
-                              <span>{fromDateKey(k).getDate()}</span>
-                            </th>
-                          ))}
-                          <th scope="col" className="sheet-sofar">
-                            So far
-                          </th>
-                          <th scope="col" className="sheet-streak">
-                            Streak
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {active.length === 0 ? (
-                          <tr className="sheet-empty">
-                            <td colSpan={10}>No habits yet. Add one with a target, like “Run 3 times per week” or “8 glasses of water per day”.</td>
-                          </tr>
-                        ) : (
-                          active.map((h) => (
-                            <HabitRow
-                              key={h.id}
-                              habit={h}
-                              days={days}
-                              monday={monday}
-                              today={today}
-                              selected={selected}
-                              onSelect={pick}
-                              onQuickAdd={() => actions.log(h.id, today, 1)}
-                            />
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </section>
-                {showPanel && selHabit && dayPanel}
-              </div>
-              <aside className="nw-side" aria-label="Routines">
-                <section className="bl-card hr-routines">
-                  <h2 className="nw-card-title">Routines</h2>
-                  {routines.length === 0 ? (
-                    <p className="section-empty">No routines yet. Add one as a checklist, like a morning routine. Steps reset each day.</p>
-                  ) : (
-                    <>
-                      <ul className="hr-routine-list">
-                        {sortedRoutines.map((r) => (
-                          <RoutineRow key={r.id} routine={r} monday={monday} today={today} selected={selected} onSelect={pick} />
-                        ))}
-                      </ul>
-                      {!(showPanel && selRoutine) && <p className="hr-hint">Open a routine, or tap a day, to tick its steps.</p>}
-                    </>
-                  )}
-                </section>
-                {showPanel && selRoutine && dayPanel}
-              </aside>
-            </div>
-          )}
+          {glance}
+          {sheets}
         </>
+      )}
+      {journal && (
+        <DotPage onNavigate={onNavigate}>
+          <header className="jh-head">
+            <h1 data-testid="habits-headline">{view === 'month' ? `${fmt(`${month}-01`, { month: 'long' })} habits` : view === 'week' ? (monday === thisMonday ? 'This week' : 'That week') : 'Looking back'}</h1>
+            {view === 'month' && month.slice(0, 4) !== thisMonth.slice(0, 4) && <span className="jh-year">{month.slice(0, 4)}</span>}
+            {view === 'month' && (
+              <div className="fc-monthnav" role="group" aria-label="Choose a month">
+                <button type="button" className="icon-button small" onClick={() => goMonth(-1)} aria-label="Previous month">
+                  <ArrowIcon dir="left" size={18} />
+                </button>
+                <button type="button" className="icon-button small" onClick={() => goMonth(1)} disabled={month >= thisMonth} aria-label="Next month">
+                  <ArrowIcon size={18} />
+                </button>
+              </div>
+            )}
+            <div className="jh-tools">
+              <div className="view-switch" role="group" aria-label="Habits view">
+                {[
+                  ['month', 'Month'],
+                  ['week', 'Week'],
+                  ['history', 'History'],
+                ].map(([id, label]) => (
+                  <button key={id} type="button" aria-pressed={view === id} onClick={() => (setView(id), setSelected(null))}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {weekNav}
+              {addButtons}
+            </div>
+          </header>
+          {view === 'month' ? (
+            <HabitMonth
+              habits={active}
+              routines={sortedRoutines}
+              month={month}
+              target={month === thisMonth ? `${summary.onTrack} of ${summary.total} on target` : ''}
+              today={today}
+              selected={selected}
+              onSelect={pick}
+              onToggleStep={actions.toggleStep}
+              panel={dayPanel}
+              health={health}
+              books={books}
+              onNavigate={onNavigate}
+            />
+          ) : (
+            <>
+              {view === 'week' && glance}
+              {sheets}
+            </>
+          )}
+        </DotPage>
       )}
 
       {narrow && showPanel && (

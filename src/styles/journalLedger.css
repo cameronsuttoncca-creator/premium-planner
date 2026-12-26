@@ -1,0 +1,675 @@
+/* Step 241: Budget in the Journal look, as in the design concept (12; JournalLedger.jsx): a green ledger bound in
+   leather on a wooden desk, ruled in red; the latest spending as receipts beside it, Wealth's pages as tabs under it.
+   The plan is edited on the same page. (`.is-book` is written three times for the reason in journalBooks.css.) */
+
+@media screen and (min-width: 761px) {
+  :root[data-journal] .main.is-book.is-book.is-book.is-budget {
+    --page: #edf0d6;
+    --edge-1: #d6d8b8;
+    --edge-2: #bfc19f;
+    --red-rule: #b5533f;
+    --thin-rule: rgba(181, 83, 63, 0.55);
+    --row-rule: rgba(74, 110, 120, 0.36);
+    --page-muted: #4d4a36;
+    --sheet: #fffdf6;
+    padding: 20px 26px 14px 26px;
+    background: linear-gradient(90deg, rgba(20, 8, 2, 0.45), transparent 26px), radial-gradient(1200px 800px at 45% 30%, transparent, rgba(20, 8, 2, 0.35)), var(--wood) center / cover #4a2e1e;
+    background-blend-mode: normal;
+
+    & > .view {
+      display: block;
+      width: auto;
+      max-width: none;
+      margin: 0;
+      padding: 0;
+      font-variant-numeric: normal;
+      grid-area: 9 / 1 / 10 / -1;
+    }
+    /* What the page has to say about the spreadsheet stands on slips of paper above the book. */
+    & > .view > :is(.notice, .card, .budget-sheet-line) {
+      margin: 0 0 14px;
+      padding: 12px 18px;
+      border: 0;
+      border-radius: 2px;
+      background: #fbf1dc;
+      color: var(--text);
+      box-shadow: 0 2px 5px rgba(15, 6, 2, 0.5);
+    }
+    & > .view > .bd-foot {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 14px;
+      margin: 12px 0 0 56px;
+      padding: 0;
+      border: 0;
+      color: #f3e2c5;
+      font-size: 13px;
+    }
+    & > .view > .bd-foot .desk-link {
+      color: #ffe9bf;
+    }
+
+    /* ---------- The book ---------- */
+    & .jg-desk {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 236px;
+      grid-template-rows: minmax(0, 1fr) auto;
+      align-items: start;
+      column-gap: 34px;
+      min-height: calc(100vh - 68px);
+    }
+    & .jg-desk.is-alone {
+      grid-template-columns: minmax(0, 1fr);
+      padding-right: 8px;
+    }
+    & .jg-book {
+      position: relative;
+      align-self: stretch;
+      padding-left: 34px;
+    }
+    /* the leather cover, with its gold bands */
+    & .jg-book::before {
+      content: '';
+      position: absolute;
+      top: -9px;
+      bottom: -11px;
+      left: 0;
+      width: 60px;
+      border-radius: 8px 0 0 8px;
+      background: linear-gradient(90deg, rgba(20, 5, 0, 0.5), transparent 30% 70%, rgba(20, 5, 0, 0.35)), linear-gradient(transparent 38px, rgba(233, 200, 130, 0.8) 38px 43px, transparent 43px 50px, rgba(233, 200, 130, 0.8) 50px 55px, transparent 55px), linear-gradient(0deg, transparent 38px, rgba(233, 200, 130, 0.8) 38px 43px, transparent 43px 50px, rgba(233, 200, 130, 0.8) 50px 55px, transparent 55px), var(--leather) 0 0 / 300px #8f3f34;
+      background-blend-mode: normal, normal, normal, multiply;
+      box-shadow: 0 6px 14px rgba(10, 4, 1, 0.6);
+    }
+    & .jg-page {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      box-sizing: border-box;
+      padding: 14px 26px 16px 24px;
+      border-radius: 0 6px 6px 0;
+      background: linear-gradient(90deg, rgba(60, 40, 20, 0.36), transparent 46px), var(--page) var(--paper);
+      background-blend-mode: normal, multiply;
+      box-shadow: 0 2px 5px rgba(20, 10, 4, 0.6), 4px 4px 0 var(--edge-1), 8px 8px 0 var(--edge-2), 0 12px 18px rgba(10, 4, 1, 0.45);
+      color: #2c2420;
+    }
+    & .jg-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px 20px;
+      margin: 0 0 6px;
+      padding-left: 14px;
+    }
+    & .jg-head h1 {
+      margin: 0;
+      padding-top: 0.2em;
+      font-family: var(--font-hand);
+      font-size: 50px;
+      font-weight: 400;
+      letter-spacing: 0;
+      line-height: 1.05;
+      white-space: nowrap;
+    }
+    & .jg-head h1 small {
+      font-family: var(--font-serif);
+      font-size: 24px;
+    }
+    & .jg-head .bd-head-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 10px;
+      margin: 0;
+    }
+    & .jg-head .bd-month {
+      border: 0;
+      background: none;
+      box-shadow: none;
+    }
+    & .jg-head .bd-month-step {
+      width: 36px;
+      height: 38px;
+      border: 0;
+      background: none;
+      color: #2c2420;
+    }
+    & .jg-head .bd-month-step:disabled {
+      opacity: 0.35;
+    }
+    /* the title says the month; this is the arrow that lists them all */
+    & .jg-head .desk-month {
+      width: 30px;
+      min-width: 0;
+      padding-inline: 0;
+      border: 0;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%232c2420' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 2l4 4 4-4'/%3E%3C/svg%3E") center / 12px no-repeat;
+      cursor: pointer;
+      color: transparent;
+    }
+    & .jg-head .desk-month option {
+      color: #2c2420;
+    }
+    & .jg-head .desk-link {
+      color: #4d4a2a;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+    & .jg-head .button {
+      min-height: 38px;
+      border: 1.5px solid #4d4a2a;
+      border-radius: 3px;
+      background: transparent;
+      color: #33311b;
+    }
+    & .jg-head .button-primary {
+      background: #4d4a2a;
+      color: #fdf8e4;
+    }
+    & .jg-head .button:hover {
+      background-color: rgba(77, 74, 42, 0.12);
+    }
+    & .jg-head .button-primary:hover {
+      background-color: #3d3b20;
+    }
+
+    /* ---------- The month's figures ---------- */
+    & .jg-figures {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px 26px;
+      margin: 0 0 18px;
+      padding-left: 14px;
+    }
+    & .jg-figures dl {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px clamp(16px, 1.6vw, 40px);
+      margin: 0;
+    }
+    & .jg-figures dt {
+      color: var(--page-muted);
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 18px;
+    }
+    & .jg-figures dd {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: 31px;
+      line-height: 40px;
+    }
+    & .jg-figures .is-main dd {
+      margin: 2px 0 0 -18px;
+      padding: 4px 24px 6px 18px;
+      background: var(--circled) center / 100% 100% no-repeat;
+      font-size: 50px;
+      line-height: 48px;
+    }
+    & .jg-figures dd.jg-figure-note {
+      color: var(--page-muted);
+      font-family: inherit;
+      font-size: 12.5px;
+      line-height: 17px;
+    }
+    & .is-bad {
+      color: #9c2b1c;
+    }
+    & .jg-pen {
+      flex: 1 1 150px;
+      max-width: 330px;
+      margin: 8px 0 0;
+      color: var(--blue-ink);
+      font-family: var(--font-pen);
+      font-size: 24px;
+      line-height: 21px;
+      transform: rotate(-1.5deg);
+    }
+
+    /* ---------- The account, ruled in red ---------- */
+    & .jg-table {
+      width: 100%;
+      border-top: 4px double var(--red-rule);
+      border-bottom: 2px solid var(--red-rule);
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 14.5px;
+      font-variant-numeric: tabular-nums;
+    }
+    & .jg-table :is(th, td) {
+      height: 39px;
+      box-sizing: border-box;
+      padding: 0 16px 0 0;
+      border: 0;
+      border-bottom: 1px solid var(--row-rule);
+      background: none;
+      color: inherit;
+      font-weight: 500;
+      letter-spacing: 0;
+      text-align: right;
+      text-transform: none;
+    }
+    & .jg-table tr:last-child > * {
+      border-bottom: 0;
+    }
+    & .jg-table tbody:not(:last-child) tr:last-child > * {
+      border-bottom: 1px solid var(--row-rule);
+    }
+    & .jg-table thead th {
+      color: var(--page-muted);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    & .jg-table :is(th, td):first-child {
+      padding: 0 12px 0 14px;
+      text-align: left;
+    }
+    & .jg-table :is(th, td):nth-child(2) {
+      width: 14.5%;
+      border-left: 4px double var(--red-rule);
+    }
+    & .jg-table :is(th, td):is(:nth-child(3), :nth-child(4)) {
+      width: 14.5%;
+      border-left: 1px solid var(--thin-rule);
+    }
+    & .jg-table :is(th, td):nth-child(5) {
+      width: 18%;
+      padding: 0 14px;
+      border-left: 4px double var(--red-rule);
+      text-align: left;
+    }
+    & .jg-table .jg-left {
+      font-weight: 700;
+    }
+    & .jg-table .jg-group th {
+      padding-top: 8px;
+      overflow: visible;
+      font-family: var(--font-hand);
+      font-size: 29px;
+      font-weight: 400;
+      line-height: 30px;
+      white-space: nowrap;
+    }
+    & .jg-table .jg-empty th {
+      white-space: nowrap;
+    }
+    & .jg-table tr:is([data-testid='budget-envelope'], [data-testid='budget-fixed-row']) {
+      cursor: pointer;
+    }
+    & .jg-table tr:is([data-testid='budget-envelope'], [data-testid='budget-fixed-row']):hover {
+      background: rgba(120, 125, 60, 0.12);
+    }
+    & .jg-table tr.is-open {
+      background: rgba(120, 125, 60, 0.2);
+    }
+    & .jg-name {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      min-width: 0;
+      overflow: hidden;
+    }
+    & .jg-name button {
+      flex: 0 1 auto;
+      min-width: 0;
+      padding: 3px 0 0;
+      overflow: hidden;
+      border: 0;
+      background: none;
+      color: inherit;
+      font-family: var(--font-serif);
+      font-size: 20px;
+      text-align: left;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    & .jg-name em {
+      flex: none;
+      color: #7a4a10;
+      font-size: 12.5px;
+      font-style: normal;
+      font-weight: 700;
+    }
+    & .jg-name em.is-bad {
+      color: #9c2b1c;
+    }
+    & .jg-name small {
+      flex: 1 1 0; /* what the name and its tag leave over */
+      min-width: 0;
+      overflow: hidden;
+      color: var(--page-muted);
+      font-size: 12.5px;
+      font-weight: 400;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    & .jg-bar {
+      display: block;
+      height: 15px;
+      overflow: hidden;
+      border: 1.5px solid #4a3324;
+      border-radius: 2px 4px 3px 2px;
+    }
+    & .jg-bar i {
+      display: block;
+      height: 100%;
+      background: repeating-linear-gradient(118deg, #7c3f1d 0 2px, #c4905f 2px 5px);
+    }
+    & .jg-bar.is-over i {
+      background: repeating-linear-gradient(118deg, #8f2416 0 2px, #cf6a55 2px 5px);
+    }
+    & .jg-table .jg-total th {
+      font-family: var(--font-serif);
+      font-size: 19px;
+      font-weight: 700;
+    }
+    & .jg-table .jg-total td {
+      font-weight: 700;
+    }
+    & .jg-total td > span {
+      padding: 3px 2px;
+      border-top: 1.5px solid #a63d2a;
+      border-bottom: 4px double #a63d2a;
+    }
+    & .jg-page :is(.bd-np, .field-hint) {
+      margin: 12px 0 0;
+      padding: 0 14px;
+    }
+    & .jg-page :is(.bd-np-line, .field-hint) {
+      color: var(--page-muted);
+    }
+    & .jg-page .bd-chip {
+      border-color: rgba(77, 74, 42, 0.6);
+      border-radius: 3px;
+      background: #f8f8e6;
+      color: #2c2420;
+    }
+    & .jg-foot {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      margin-top: auto;
+      padding: 16px 14px 0;
+      font-size: 13.5px;
+    }
+    & .jg-foot p {
+      margin: 0;
+    }
+    & .jg-foot > span {
+      color: var(--page-muted);
+      font-family: var(--font-serif);
+      font-size: 17px;
+      white-space: nowrap;
+    }
+
+    /* ---------- Receipts ---------- */
+    & .jg-receipts {
+      position: relative;
+      padding-top: 6px;
+    }
+    & .jg-receipts::before {
+      content: '';
+      position: absolute;
+      z-index: 5;
+      top: -10px;
+      left: 106px;
+      width: 19px;
+      height: 50px;
+      background: var(--clip) center / contain no-repeat;
+      filter: brightness(1.1) sepia(0.4) drop-shadow(1px 2px 1px rgba(20, 8, 2, 0.4));
+      transform: rotate(4deg);
+    }
+    & .jg-receipt {
+      margin: 0 12px -8px 0;
+      padding: 18px 20px 30px;
+      background: #fffdf8 var(--paper);
+      background-blend-mode: multiply;
+      color: #33261d;
+      font-family: var(--font-type);
+      font-size: 14px;
+      line-height: 22px;
+      transform: rotate(1.6deg);
+      /* torn off along the bottom */
+      mask: conic-gradient(from -45deg at bottom, transparent, #000 1deg 89deg, transparent 90deg) 50% 0 / 13px 100%;
+    }
+    & .jg-receipt:nth-of-type(even) {
+      margin: 0 0 -8px 12px;
+      transform: rotate(-1.8deg);
+    }
+    & .jg-receipt h3 {
+      margin: 0 0 3px;
+      overflow: hidden;
+      color: inherit;
+      font-family: inherit;
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 23px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    & .jg-receipt p {
+      margin: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    & .jg-receipt .jg-receipt-total {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 9px;
+      padding-top: 8px;
+      border-top: 1.5px dashed #6d5a48;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    & .jg-receipt.is-blank {
+      padding-block: 26px 34px;
+    }
+    & .jg-all {
+      position: relative;
+      width: 100%;
+      min-height: 44px;
+      margin-top: 24px;
+      border: 0;
+      border-radius: 3px;
+      background: #f3dfb4 var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: 0 2px 5px rgba(20, 8, 2, 0.5);
+      color: #33261d;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    & .jg-all:hover {
+      background-color: #fbeccb;
+    }
+
+    /* ---------- A category, on a slip clipped to the desk ---------- */
+    & .mb-panel-side {
+      position: relative;
+      width: auto;
+      margin: 6px 0 0;
+    }
+    & .mb-panel-side::before {
+      content: '';
+      position: absolute;
+      z-index: 2;
+      top: -14px;
+      left: 110px;
+      width: 17px;
+      height: 44px;
+      background: var(--clip) center / contain no-repeat;
+    }
+    & .bd-rail-card.mb-panel {
+      padding: 26px 18px 16px;
+      border: 0;
+      border-radius: 2px;
+      background: #fffaf0 var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: 0 3px 9px rgba(15, 6, 2, 0.55);
+    }
+    & .mb-panel h2 {
+      font-family: var(--font-hand);
+      font-size: 29px;
+      font-weight: 400;
+      line-height: 1.1;
+    }
+    & .mb-panel h2 .bd-tag {
+      font-family: var(--font);
+    }
+
+    /* ---------- The other pages, as tabs under the book ---------- */
+    & .je-tabs {
+      display: flex;
+      grid-area: 2 / 1;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: 4px;
+      padding: 8px 0 0 50px;
+    }
+    & .je-tabs button {
+      height: 36px;
+      padding: 0 15px;
+      border: 0;
+      border-radius: 0 0 8px 8px;
+      background: var(--tab, #e6d3a8) var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: 0 3px 4px rgba(20, 10, 4, 0.4);
+      color: var(--tab-ink, #33261d);
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    & .je-tabs button:nth-child(3) { --tab: #dcbf8a; }
+    & .je-tabs button:nth-child(4) { --tab: #cfa270; }
+    & .je-tabs button:nth-child(5) { --tab: #8f5344; --tab-ink: #fff4e2; }
+    & .je-tabs button:nth-child(6) { --tab: #b3a679; }
+    & .je-tabs button:hover {
+      height: 40px;
+    }
+    & .je-tabs button[aria-current] {
+      --tab: var(--page);
+      position: relative;
+      height: 44px;
+      margin-top: -4px;
+      cursor: default;
+    }
+
+    /* ---------- Editing the plan, on the same page ---------- */
+    & .jg-page .bd {
+      margin: 0;
+      padding: 0;
+    }
+    & .jg-page :is(.bd-strip, .bd-card, .budget-table, .budget-group) {
+      border: 0;
+      border-radius: 0;
+      background: none;
+      box-shadow: none;
+    }
+    & .jg-page .bd-strip {
+      margin: 0 0 14px;
+      border-block: 4px double var(--red-rule);
+    }
+    & .jg-page .bd-strip > div {
+      border-color: var(--thin-rule);
+    }
+    & .jg-page .bd-strip b {
+      font-family: var(--font-serif);
+      font-size: 27px;
+      font-weight: 400;
+    }
+    & .jg-page :is(.bd-strip-label, .bd-strip small, .bd-card-title small, .bd-card small) {
+      color: var(--page-muted);
+    }
+    & .jg-page .bd-card-title {
+      font-family: var(--font-hand);
+      font-size: 29px;
+      font-weight: 400;
+    }
+    & .jg-page :is(.bd-tag, .budget-status) {
+      background: none;
+      color: #6b3a08;
+    }
+    & .jg-page .is-over:is(.bd-tag, .budget-status) {
+      color: #9c2b1c;
+    }
+    & .jg-page aside.bd-card {
+      padding: 0 0 0 20px;
+      border-left: 4px double var(--red-rule);
+    }
+  }
+}
+
+@media screen and (min-width: 761px) and (max-width: 1300px) {
+  :root[data-journal] .main.is-book.is-book.is-book.is-budget {
+    & .jg-desk {
+      grid-template-columns: minmax(0, 1fr) 208px;
+      column-gap: 26px;
+    }
+    & .jg-receipts::before,
+    & .mb-panel-side::before {
+      left: 92px;
+    }
+    & .jg-figures dl {
+      gap: 8px 14px;
+    }
+    & .jg-figures dd {
+      font-size: 26px;
+    }
+    & .jg-figures .is-main dd {
+      font-size: 42px;
+      padding-right: 18px;
+    }
+    & .jg-name {
+      flex-wrap: wrap;
+      gap: 0 10px;
+    }
+    & .jg-name small {
+      flex: 1 1 100%;
+    }
+    & .jg-table :is(th, td) {
+      height: 46px;
+      padding-right: 10px;
+    }
+    & .je-tabs button {
+      padding-inline: 11px;
+    }
+  }
+}
+@media screen and (min-width: 761px) and (max-width: 1140px) {
+  :root[data-journal] .main.is-book.is-book.is-book.is-budget {
+    /* The receipts go under the book, side by side. */
+    & .jg-desk {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto auto auto;
+      row-gap: 0;
+      min-height: 0;
+      padding-right: 8px;
+    }
+    & .jg-desk > aside {
+      grid-area: 3 / 1;
+      margin: 26px 0 0 34px;
+    }
+    & .jg-receipts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px 16px;
+    }
+    & .jg-receipt:nth-of-type(n) {
+      margin: 0;
+    }
+    & .jg-all {
+      grid-column: 1 / -1;
+      margin-top: 6px;
+    }
+    & .jg-head h1 {
+      font-size: 42px;
+    }
+  }
+}

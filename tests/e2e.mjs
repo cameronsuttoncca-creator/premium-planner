@@ -1198,7 +1198,6 @@ await step('The Journal look on the Wealth pages (Step 237): one leather folder 
   // Every page: its title first, then the folder's tabs, then its papers inside the folder; nothing runs off the side.
   const papers = {
     'Wealth overview': '.wo-band',
-    Budget: '.bd-strip',
     Transactions: '[data-testid="tx-table"]',
     Bills: '.bl-nextbar',
     'Net worth': '.nw-strip',
@@ -1238,6 +1237,103 @@ await step('The Journal look on the Wealth pages (Step 237): one leather folder 
   await goTo('Wealth overview')
   assert.equal(await page.locator('[class*="jw-"]').count(), 0)
   assert.equal(await page.evaluate(() => JSON.stringify(JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).budget)), JSON.stringify(JSON.parse(before).budget))
+  await nav('Today')
+})
+
+await step('The Journal look on Budget and Habits (Step 241): the ledger with its columns, the month in squares, and it all still works', async () => {
+  const before = await page.evaluate(() => window.premiumPlannerStore.getItem('premium-planner:data'))
+  const today = await page.evaluate(() => new Date().toLocaleDateString('en-CA'))
+  const saved = () => page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')))
+  await page.evaluate((day) => {
+    const d = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
+    const month = day.slice(0, 7)
+    const tx = (id, description, amount, category, type) => ({ id, date: day, description, amount, category, type, origin: 'manual', account: 'Checking' })
+    d.settings = { ...d.settings, moneySource: 'app', billsMoved: true }
+    d.budget = {
+      ...d.budget,
+      categories: [{ id: 'jbg', name: 'Groceries', group: 'variable' }, { id: 'jbf', name: 'Fun', group: 'variable' }, { id: 'jbr', name: 'Rent', group: 'fixed' }],
+      plans: { [month]: { jbg: 320, jbf: 50, jbr: 950 } },
+      transactions: [tx('jb1', 'Kroger', -64.2, 'Groceries', 'expense'), tx('jb2', 'Movie night', -62, 'Fun', 'expense'), tx('jb3', 'Rent', -950, 'Rent', 'bill'), tx('jb4', 'Paycheck', 1640, '', 'income')],
+    }
+    const made = '2026-01-01T12:00:00'
+    d.habits = [{ id: 'jh1', name: 'Read', target: 20, unit: 'pages', period: 'day', createdAt: made, log: { [day]: 5 } }]
+    d.routines = [{ id: 'jr1', name: 'Morning reset', timeOfDay: 'morning', days: [0, 1, 2, 3, 4, 5, 6], steps: [{ id: 's1', title: 'Make the bed' }, { id: 's2', title: 'Plan the day' }], checks: {}, createdAt: made }]
+    d.health = { ...d.health, entries: [{ date: day, bedtime: '23:00', wake: '06:30', energy: 7 }] }
+    window.premiumPlannerStore.setItem('premium-planner:data', JSON.stringify(d))
+    localStorage.setItem('premium-planner:journal-look', 'on')
+  }, today)
+  await reloadToToday()
+  await page.locator('html[data-journal]').waitFor()
+  const fits = async (name) => {
+    assert.ok((await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, `${name}: fits the window`)
+    assert.deepEqual(await page.evaluate(faintWords), [], `faint words on ${name}`)
+  }
+
+  // The ledger: planned, spent and left stand in columns, with the totals under them; no folder.
+  await goTo('Budget')
+  const cells = (row) => row.locator('td').allTextContents().then((t) => t.slice(0, 3))
+  const line = (name) => page.locator('.jg-table tbody tr').filter({ has: page.locator('th', { hasText: name }) })
+  assert.deepEqual(await cells(line('Groceries')), ['320.00', '64.20', '255.80'])
+  assert.deepEqual(await cells(line('Fun')), ['50.00', '62.00', '−12.00'])
+  assert.deepEqual(await cells(line('Everyday total')), ['370.00', '126.20', '243.80'])
+  assert.deepEqual(await cells(line('Bills total')), ['950.00', '950.00', '0.00'])
+  assert.equal(await page.getByTestId('stat-remaining').textContent(), '$244')
+  assert.match(await page.locator('.jg-foot').textContent(), /Income \$1,640\.00, spending \$1,076\.20, kept \$563\.80/)
+  assert.equal(await page.getByTestId('budget-receipt').count(), 3)
+  await fits('Budget')
+  // A line opens that category beside the book, where its plan can be changed.
+  await line('Fun').getByRole('button', { name: 'Fun' }).click()
+  await page.getByTestId('budget-panel').getByLabel('Planned for Fun').fill('70')
+  await page.getByTestId('budget-panel').getByLabel('Planned for Fun').press('Enter')
+  await page.waitForFunction((m) => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).budget.plans[m].jbf === 70, today.slice(0, 7))
+  assert.deepEqual(await cells(line('Fun')), ['70.00', '62.00', '8.00'])
+  await page.getByRole('button', { name: 'Edit plan' }).click()
+  await page.getByRole('heading', { level: 1, name: /^Plan for / }).waitFor()
+  await page.locator('.jg-page').getByLabel('Planned for Groceries').waitFor()
+  await fits('Budget, the plan')
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Wealth pages' }).getByRole('button', { name: 'Reports' }).click()
+  await page.locator('.jg-book').waitFor({ state: 'detached' })
+
+  // Habits: a square for every day of the month; one opens that day, and a step of a routine ticks right here.
+  await goTo('Habits & Routines')
+  const row = page.getByTestId('habit-month').getByTestId('habit')
+  const [y, m] = today.split('-').map(Number)
+  assert.equal(await row.locator('.jh-sq').count(), new Date(y, m, 0).getDate())
+  assert.equal(await row.locator('.jh-sq:disabled').count(), new Date(y, m, 0).getDate() - Number(today.slice(8)))
+  const square = row.locator(`[data-day="${today}"]`)
+  assert.match(await square.getAttribute('class'), /is-part/)
+  await square.click()
+  await page.getByTestId('sheet-panel').getByLabel('Amount for "Read"').fill('15')
+  await page.getByTestId('sheet-panel').getByRole('button', { name: 'Add', exact: true }).click()
+  await page.locator(`.jh-sq.is-met[data-day="${today}"]`).waitFor()
+  await page.getByTestId('sheet-panel').getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Tick "Plan the day" (Morning reset)' }).click()
+  await page.getByTestId('routine-count').getByText('1 of 2 steps today').waitFor()
+  await page.getByTestId('jh-sleep').getByText('7h 30m').first().waitFor()
+  await page.waitForFunction((day) => {
+    const d = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
+    return d.habits[0].log[day] === 20 && d.routines[0].checks[day]?.join() === 's2'
+  }, today)
+  await fits('Habits')
+  await page.getByRole('button', { name: 'Previous month' }).click()
+  assert.equal(await row.locator('.jh-sq:disabled').count(), 0)
+  await page.getByRole('group', { name: 'Habits view' }).getByRole('button', { name: 'Week' }).click()
+  await page.locator('.jh-page').getByTestId('habit-sheet').waitFor()
+  await fits('Habits, the week')
+  await page.getByRole('group', { name: 'Habits view' }).getByRole('button', { name: 'History' }).click()
+  await page.locator('.jh-page').getByTestId('habit-history').waitFor()
+  await fits('Habits, the history')
+  assert.deepEqual((await saved()).health.entries.map((e) => e.date), [today])
+
+  // Back in Navy & gold: the pages as they were.
+  await page.evaluate((d) => (localStorage.removeItem('premium-planner:journal-look'), window.premiumPlannerStore.setItem('premium-planner:data', d)), before)
+  await reloadToToday()
+  await goTo('Budget')
+  await page.getByTestId('budget-hero').waitFor()
+  assert.equal(await page.locator('[class*="jg-"], [class*="jh-"], [class*="je-"]').count(), 0)
+  await goTo('Habits & Routines')
+  assert.deepEqual(await page.getByRole('group', { name: 'Habits view' }).getByRole('button').allTextContents(), ['Week', 'History'])
   await nav('Today')
 })
 

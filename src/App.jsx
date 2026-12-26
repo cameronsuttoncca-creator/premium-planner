@@ -546,7 +546,7 @@ export default function App() {
         />
         <TabBar view={shownView} counts={counts} searching={Boolean(phoneSearch)} onSelect={selectView} onNew={() => setNewOpen(true)} newOpen={newOpen} />
 
-        <main className={`main ${shownView === 'dashboard' ? 'is-dashboard' : ''} ${navItemOf(shownView) && !currentProject ? 'is-section' : ''} ${shownView === 'planner' ? 'is-onepage' : ''} ${journal && wide && ['today', 'completed', 'planner', 'upcoming', 'dates', 'travel', 'bucket'].includes(shownView) ? 'is-book' : ''} ${journal && wide && ['travel', 'bucket'].includes(shownView) ? 'is-scrap' : ''}`} data-section={sectionOf(shownView) ?? undefined}>
+        <main className={`main ${shownView === 'dashboard' ? 'is-dashboard' : ''} ${navItemOf(shownView) && !currentProject ? 'is-section' : ''} ${shownView === 'planner' ? 'is-onepage' : ''} ${journal && wide && ['today', 'completed', 'planner', 'upcoming', 'dates', 'travel', 'bucket', 'budget', 'habits'].includes(shownView) ? 'is-book' : ''} ${journal && wide && ['travel', 'bucket'].includes(shownView) ? 'is-scrap' : ''} ${journal && wide && ['budget', 'habits'].includes(shownView) ? `is-${shownView}` : ''}`} data-section={sectionOf(shownView) ?? undefined}>
           {!phoneSearch && <PageChips view={shownView} onSelect={selectView} />}
           {/* The views that share this page's entry, as tabs at the top of the page (Step 196). */}
           <header className={`desk-bar ${pageTabs(shownView).length > 1 ? '' : 'is-empty'}`}>
@@ -721,7 +721,10 @@ export default function App() {
               startAdding={addReq?.view === 'habits' && (addReq.kind === 'routine' ? 'routine' : true)}
               habits={habitsShown}
               routines={data.routines}
+              health={data.health}
+              books={data.books}
               now={now}
+              onNavigate={selectView}
               actions={{
                 add: planner.addHabit,
                 edit: planner.editHabit,
@@ -942,6 +945,7 @@ export default function App() {
                 selectView('transactions')
                 setTxToOpen({ budget: { month, category }, n: Date.now() })
               }}
+              onNavigate={selectView}
               onAddTransaction={() => setQuickAdd(true)}
               actions={{
                 setPlanned: planner.setPlanned,

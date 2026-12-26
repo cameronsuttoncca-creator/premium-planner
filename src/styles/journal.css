@@ -102,6 +102,7 @@
     --paper: url('../assets/journal/paper.webp');
     --kraft: url('../assets/journal/kraft.webp');
     --linen: url('../assets/journal/linen.webp');
+    --wood: url('../assets/journal/wood.webp');
     /* drawn by hand: a paper clip, a red pencil circle, ink hatching and squared paper */
     --clip: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 15 40' fill='none' stroke='%238b8378' stroke-width='1.7' stroke-linecap='round'%3E%3Cpath d='M11 10V31a3.6 3.6 0 0 1-7.2 0V7a5 5 0 0 1 9.9 0V33'/%3E%3C/svg%3E");
     --circled: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 40' preserveAspectRatio='none' fill='none' stroke='%23a63d2a' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M58 4C32 0 5 7 4 20s22 17 44 16 38-7 38-18S66 3 40 5' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");

@@ -1,0 +1,744 @@
+/* Step 241: Habits in the Journal look, as in the design concept (13; JournalHabits.jsx): one page of dots, punched
+   for a binder, with the whole month in inked squares; the week and the history are drawn on the same page.
+   (`.is-book` is written three times for the reason in journalBooks.css.) */
+
+@media screen and (min-width: 761px) {
+  :root[data-journal] .main.is-book.is-book.is-book.is-habits {
+    --desk: #947254;
+    --page: #fcf7ea;
+    --muted-ink: #5b4636;
+    padding: 18px 20px 30px 22px;
+    background: linear-gradient(90deg, rgba(25, 12, 4, 0.45), transparent 22px), radial-gradient(1100px 760px at 50% 35%, rgba(255, 225, 180, 0.2), rgba(35, 17, 6, 0.28)), var(--linen) 0 0 / 380px var(--desk);
+    background-blend-mode: normal, normal, multiply;
+
+    & > .view {
+      display: block;
+      width: auto;
+      max-width: none;
+      margin: 0;
+      padding: 0;
+      grid-area: 9 / 1 / 10 / -1;
+    }
+    & > .view > .archived-block {
+      margin: 26px 60px 0 6px;
+    }
+    & > .view > .archived-block > .text-button {
+      color: #fff3df;
+    }
+    & .archived-list {
+      padding: 8px 16px;
+      border-radius: 2px;
+      background: #fbf1dc;
+      box-shadow: 0 2px 5px rgba(40, 20, 8, 0.45);
+    }
+
+    /* ---------- The page and its tabs ---------- */
+    & .jh-desk {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 52px;
+    }
+    & .jh-page {
+      position: relative;
+      min-height: calc(100vh - 68px);
+      box-sizing: border-box;
+      padding: 12px 30px 30px 78px;
+      border-radius: 4px;
+      background: radial-gradient(rgba(110, 80, 50, 0.36) 1px, transparent 1.3px) 10px 10px / 20px 20px, var(--page) var(--paper);
+      background-blend-mode: normal, multiply;
+      box-shadow: 0 2px 4px rgba(30, 15, 5, 0.5), 5px 5px 0 #eadfc4, 10px 10px 0 #d6c7a5, 0 16px 20px rgba(40, 20, 8, 0.35);
+    }
+    & .jh-holes {
+      position: absolute;
+      inset: 76px auto 76px 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    & .jh-holes i {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #6b4a33;
+      box-shadow: inset 2px 3px 4px rgba(20, 8, 0, 0.7), 0 0 0 1px rgba(120, 90, 60, 0.35);
+    }
+    & .je-tabs {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      padding-top: 58px;
+    }
+    & .je-tabs button {
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 98px;
+      margin-left: 6px;
+      padding: 0;
+      border: 0;
+      border-radius: 0 9px 9px 0;
+      background: var(--tab, #a5602f) var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: 2px 2px 4px rgba(30, 15, 5, 0.45);
+      color: var(--tab-ink, #fff6e8);
+      font-family: var(--font-serif);
+      font-size: 17px;
+      cursor: pointer;
+    }
+    & .je-tabs span {
+      writing-mode: vertical-rl;
+    }
+    & .je-tabs button:nth-child(1) { --tab: #94531f; }
+    & .je-tabs button:nth-child(2) { --tab: #586470; }
+    & .je-tabs button:nth-child(4) { --tab: #d8b27a; --tab-ink: #2b1b12; }
+    & .je-tabs button:nth-child(5) { --tab: #6b2f28; }
+    & .je-tabs button:hover {
+      width: 48px;
+    }
+    & .je-tabs button[aria-current] {
+      --tab: var(--page);
+      --tab-ink: #33261d;
+      position: relative;
+      width: 52px;
+      margin-left: 0;
+      cursor: default;
+    }
+
+    /* ---------- The title, on a strip of tape ---------- */
+    & .jh-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 14px;
+      margin: 0 0 18px;
+    }
+    & .jh-head h1 {
+      position: relative;
+      margin: 0;
+      padding: 0.22em 26px 0.08em 0;
+      font-family: var(--font-hand);
+      font-size: 52px;
+      font-weight: 400;
+      letter-spacing: 0;
+      line-height: 1.05;
+      white-space: nowrap;
+    }
+    & .jh-head h1::after {
+      content: '';
+      position: absolute;
+      right: 0;
+      bottom: -5px;
+      left: -2px;
+      height: 13px;
+      background: repeating-linear-gradient(115deg, rgba(255, 250, 235, 0.45) 0 5px, transparent 5px 12px), rgba(196, 150, 90, 0.62);
+      transform: rotate(-0.5deg);
+    }
+    & .jh-year {
+      color: var(--muted-ink);
+      font-family: var(--font-serif);
+      font-size: 24px;
+    }
+    & .jh-tools {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px 10px;
+      margin-left: auto;
+    }
+    & .jh-target {
+      color: #33261d;
+      font-family: var(--font-serif);
+      font-size: 16px;
+      white-space: nowrap;
+    }
+    & .jh-tools .button-ghost svg {
+      display: none;
+    }
+    & .jh-tools .button {
+      min-height: 38px;
+      padding-inline: 13px;
+    }
+    & .jh-head .fc-monthnav {
+      display: flex;
+      align-items: center;
+      border: 0;
+      background: none;
+      box-shadow: none;
+    }
+    & .jh-head .fc-monthnav .icon-button {
+      width: 36px;
+      height: 38px;
+      border: 0;
+      background: none;
+      color: #33261d;
+    }
+    & .jh-head .fc-monthnav .icon-button:disabled {
+      opacity: 0.35;
+    }
+    & .jh-none {
+      margin: 10px 0;
+      color: var(--muted-ink);
+      font-size: 14px;
+    }
+
+    /* ---------- The month in inked squares ---------- */
+    & .jh-scroll {
+      position: relative;
+      margin-bottom: 14px;
+      overflow-x: auto;
+    }
+    & .jh-month {
+      width: 100%;
+      min-width: 860px;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+    & .jh-month :is(th, td) {
+      height: 54px;
+      padding: 0;
+      border: 0;
+      background: none;
+      text-align: center;
+    }
+    & .jh-month :is(th, td):first-child {
+      position: relative;
+      width: 134px;
+      padding-right: 8px;
+      text-align: left;
+    }
+    & .jh-month :is(th, td):last-child {
+      width: 62px;
+      padding-left: 6px;
+      color: #33261d;
+      font-size: 13px;
+      font-weight: 600;
+      text-align: left;
+      white-space: nowrap;
+    }
+    & .jh-month thead th {
+      height: 28px;
+      color: #5b3a24;
+      font-family: var(--font-serif);
+      font-size: 15px;
+      font-weight: 400;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+    & .jh-month thead th:last-child {
+      color: var(--muted-ink);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+    }
+    & .jh-month .is-today {
+      background: rgba(216, 164, 103, 0.3);
+    }
+    & .jh-month thead .is-today {
+      border-radius: 5px 5px 0 0;
+      color: #8f2f1e;
+      font-weight: 700;
+    }
+    & .jh-month tbody tr:last-child .is-today {
+      border-radius: 0 0 5px 5px;
+    }
+    & .jh-name {
+      display: block;
+      max-width: 100%;
+      padding: 0.24em 0 0;
+      overflow: hidden;
+      border: 0;
+      background: none;
+      color: inherit;
+      font-family: var(--font-hand);
+      font-size: 25px;
+      font-weight: 400;
+      line-height: 1.05;
+      text-align: left;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    /* a long name takes two smaller lines */
+    & .jh-name.is-long {
+      display: -webkit-box;
+      padding-top: 0.2em;
+      font-size: 19px;
+      line-height: 18px;
+      white-space: normal;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+    & .jh-routine .jh-name.is-long {
+      font-size: 28px;
+      line-height: 30px;
+      -webkit-line-clamp: 3;
+    }
+    & .jh-name:hover {
+      color: var(--accent);
+    }
+    & .jh-month th small {
+      display: block;
+      overflow: hidden;
+      color: var(--muted-ink);
+      font-size: 12px;
+      font-weight: 400;
+      line-height: 15px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    & .jh-month tbody tr { --ink: #8f4a22; --slant: 35deg; }
+    & .jh-month tbody tr:nth-child(4n + 2) { --ink: #4a5b70; --slant: 57deg; }
+    & .jh-month tbody tr:nth-child(4n + 3) { --ink: #5f6334; --slant: 79deg; }
+    & .jh-month tbody tr:nth-child(4n + 4) { --ink: #a3402f; --slant: 101deg; }
+    & .jh-sq {
+      position: relative;
+      display: block;
+      width: calc(100% - 5px);
+      max-width: 30px;
+      aspect-ratio: 1;
+      margin: 0 auto;
+      padding: 0;
+      border: 1.5px solid var(--ink);
+      border-radius: 1px 3px 2px 3px;
+      background: rgba(255, 253, 246, 0.75);
+      cursor: pointer;
+    }
+    & .jh-sq::after {
+      content: ''; /* the whole height of the row can be pressed */
+      position: absolute;
+      inset: -13px -4px;
+    }
+    /* drawn by hand: no two beside each other alike */
+    & .jh-month td:nth-child(3n) .jh-sq { border-radius: 3px 1px 3px 2px; transform: rotate(1.6deg) skewX(-1.5deg); }
+    & .jh-month td:nth-child(3n + 1) .jh-sq { border-radius: 2px 3px 1px 2px; transform: rotate(-1.4deg) skewY(1.5deg); }
+    & .jh-month td:nth-child(5n) .jh-sq { transform: rotate(-0.6deg) skewX(2deg); }
+    & .jh-sq.is-met {
+      background: repeating-linear-gradient(var(--slant), var(--ink) 0 2.2px, color-mix(in srgb, var(--ink) 42%, #fcf7ea) 2.2px 4.4px);
+    }
+    & .jh-sq.is-part {
+      background: repeating-linear-gradient(var(--slant), color-mix(in srgb, var(--ink) 55%, #fcf7ea) 0 1.2px, transparent 1.2px 6px);
+    }
+    & .jh-sq:not(:disabled):hover {
+      background-color: color-mix(in srgb, var(--ink) 25%, #fcf7ea);
+    }
+    & .jh-sq:disabled {
+      border: 1px dashed #a8957c;
+      background: none;
+      cursor: default;
+      opacity: 1;
+    }
+    & .jh-sq.is-selected {
+      outline: 2px solid #33261d;
+      outline-offset: 2px;
+    }
+
+    /* ---------- Below it ---------- */
+    & .jh-below {
+      display: grid;
+      grid-template-columns: minmax(0, 1.95fr) minmax(170px, 0.85fr) minmax(170px, 0.85fr);
+      gap: 14px 44px;
+      margin-top: 22px;
+    }
+    & .jh-below h2 {
+      margin: 0;
+      padding-top: 0.22em;
+      font-family: var(--font-hand);
+      font-size: 34px;
+      font-weight: 400;
+      letter-spacing: 0;
+      line-height: 1.05;
+    }
+    & .jh-below h2 .jh-name {
+      padding: 0;
+      font-size: inherit;
+    }
+    & .jh-sleep {
+      grid-row: 1 / 3;
+    }
+    & .jh-sleep header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 4px;
+    }
+    & .jh-sleep header p {
+      margin: 0;
+      font-size: 14px;
+    }
+    & .jh-sleep svg {
+      max-width: 760px;
+      display: block;
+      width: 100%;
+      height: auto;
+      overflow: visible;
+    }
+    & .jh-sleep text {
+      fill: #4b3829;
+      font-size: 13.5px;
+    }
+    & .jh-good {
+      fill: rgba(139, 138, 92, 0.2);
+    }
+    & .jh-rule {
+      stroke: #a8957c;
+      stroke-dasharray: 1 5;
+      stroke-linecap: round;
+    }
+    & .jh-line {
+      fill: none;
+      stroke: var(--blue-ink);
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    & .jh-sleep circle {
+      fill: var(--blue-ink);
+      stroke: var(--blue-ink);
+      stroke-width: 1.7;
+    }
+    & .jh-sleep circle.is-short {
+      fill: var(--page);
+    }
+    & .jh-pen {
+      margin: 8px 0 0 24%;
+      color: var(--blue-ink);
+      font-family: var(--font-pen);
+      font-size: 26px;
+      line-height: 25px;
+      transform: rotate(-1.5deg);
+    }
+    & .jh-energy ol {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 5px;
+      max-width: 250px;
+      margin: 12px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+    & .jh-energy li {
+      aspect-ratio: 1;
+      box-sizing: border-box;
+      border: 1px solid rgba(74, 45, 29, 0.4);
+      border-radius: 3px 4px 3px 4px;
+    }
+    & .jh-energy li.is-lead {
+      visibility: hidden;
+    }
+    & .jh-key {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin: 10px 0 0;
+      color: #4b3829;
+      font-size: 13px;
+    }
+    & .jh-key i {
+      width: 19px;
+      height: 13px;
+      border-radius: 2px;
+    }
+    & .jh-energy .is-e1 { background: #ecd9b4; }
+    & .jh-energy .is-e2 { background: #d9ac74; }
+    & .jh-energy .is-e3 { background: #b87b43; }
+    & .jh-energy .is-e4 { background: #8f4a22; }
+    & .jh-energy .is-e5 { background: #54281a; }
+    & .jh-routine {
+      margin-bottom: 16px;
+    }
+    & .jh-routine > p {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 10px;
+      margin: 6px 0 0;
+      color: #4b3829;
+      font-size: 13px;
+    }
+    & .jh-routine ul {
+      margin: 6px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+    & .jh-routine li {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-height: 33px;
+      font-size: 14.5px;
+    }
+    & .jh-routine .mini-check {
+      position: relative;
+      width: 19px;
+      height: 19px;
+      border: 1.5px solid #4a2d1c;
+      border-radius: 3px 2px 4px 2px;
+      background: rgba(255, 253, 246, 0.8);
+      color: transparent;
+    }
+    & .jh-routine .mini-check svg {
+      width: 14px;
+      height: 14px;
+      stroke-width: 3;
+    }
+    & .jh-routine .mini-check::after {
+      content: ''; /* a larger place to press */
+      position: absolute;
+      inset: -7px;
+    }
+    & .jh-routine .is-done .mini-check {
+      background: rgba(255, 253, 246, 0.8);
+      color: #6b2f28;
+    }
+    & .jh-routine .is-done > span {
+      color: var(--muted-ink);
+    }
+    & .jh-books {
+      display: flex;
+      grid-column: 2 / 4;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: 6px 26px;
+      align-self: end;
+    }
+    & .jh-books p {
+      margin: 6px 0 0;
+      color: #4b3829;
+      font-size: 13px;
+    }
+    & .jh-books h2 {
+      white-space: nowrap;
+    }
+    & .jh-books svg {
+      flex: 1 1 190px;
+      max-width: 312px;
+      height: auto;
+    }
+    & .jh-books path {
+      fill: none;
+      stroke: #4a3324;
+      stroke-width: 1.5;
+    }
+    & .jh-books .is-read { fill: #a5663c; }
+    & .jh-books .is-read.is-b1 { fill: #858152; }
+    & .jh-books .is-read.is-b2 { fill: #8c5149; }
+    & .jh-books .jh-plank {
+      stroke-width: 2.5;
+      stroke-linecap: round;
+    }
+
+    /* ---------- The day that is open: a slip taped to the page ---------- */
+    & .sheet-panel {
+      position: relative;
+      max-width: 700px;
+      margin: 22px 0 14px;
+      padding: 16px 20px;
+      border: 0;
+      border-radius: 2px;
+      background: #fff9ea var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: 0 2px 7px rgba(40, 22, 10, 0.42);
+    }
+    & .sheet-panel::before {
+      content: '';
+      position: absolute;
+      top: -10px;
+      left: 40%;
+      width: 92px;
+      height: 20px;
+      background: repeating-linear-gradient(115deg, rgba(255, 250, 235, 0.45) 0 5px, transparent 5px 12px), rgba(196, 150, 90, 0.62);
+      transform: rotate(-2deg);
+    }
+
+    /* ---------- The week and the history, on the same page ---------- */
+    & .jh-page .nw-strip {
+      margin: 0 0 14px;
+      border: 0;
+      border-block: 1px solid var(--rule);
+      border-radius: 0;
+      background: none;
+      box-shadow: none;
+    }
+    & .jh-page .nw-strip b {
+      font-family: var(--font-serif);
+      font-size: 27px;
+      font-weight: 400;
+    }
+    & .jh-page .nw-strip > div {
+      border-color: var(--rule);
+    }
+    & .jh-page .bl-card {
+      padding-inline: 0;
+      border: 0;
+      border-radius: 0;
+      background: none;
+      box-shadow: none;
+    }
+    & .jh-page .nw-card-title {
+      padding-top: 0.24em;
+      font-family: var(--font-hand);
+      font-size: 30px;
+      font-weight: 400;
+    }
+    & .jh-page .nw-card-title small {
+      font-family: var(--font);
+    }
+    & .jh-page .nw-grid {
+      column-gap: 38px;
+    }
+    & .jh-page .nw-card-title small.hr-hint {
+      font-family: var(--font);
+      font-size: 13px;
+    }
+    & .hr-week > .nw-card-title {
+      margin: 0;
+      font-size: 0; /* the page's title says the week */
+    }
+    & .hr-week > .nw-card-title small {
+      font-size: 13px;
+    }
+    & :is(.sheet-name h3, .sheet-name-btn, .plx-hist tbody th b) {
+      font-family: var(--font-hand);
+      font-size: 26px;
+      font-weight: 400;
+      line-height: 1.2;
+    }
+    & .sheet-days th.sheet-cell span {
+      font-family: var(--font-serif);
+      font-size: 17px;
+      font-weight: 400;
+    }
+    & .hr-week .sheet-cell.is-today {
+      background: rgba(216, 164, 103, 0.26);
+    }
+    & .hr-week thead .sheet-cell.is-today {
+      color: #8f2f1e;
+    }
+    & .hr-week .sheet-row {
+      --ink: #8f4a22;
+    }
+    & .hr-week .sheet-row:nth-child(4n + 2) { --ink: #4d6078; }
+    & .hr-week .sheet-row:nth-child(4n + 3) { --ink: #5d6533; }
+    & .hr-week .sheet-row:nth-child(4n + 4) { --ink: #8c3f3c; }
+    & .hr-week .sheet-sq {
+      width: 32px;
+      height: 32px;
+      border: 1.4px solid var(--ink);
+      border-radius: 4px 2px 5px 3px;
+      background: #fffcf5;
+      transform: rotate(-1.2deg);
+    }
+    & .hr-week .sheet-cell:nth-child(odd) .sheet-sq {
+      border-radius: 2px 5px 3px 4px;
+      transform: rotate(1deg);
+    }
+    & .hr-week .sheet-sq.is-met {
+      background: repeating-linear-gradient(-58deg, color-mix(in srgb, var(--ink) 84%, #fff) 0 1.5px, var(--ink) 1.5px 5px);
+      color: #fffaf0;
+    }
+    & .hr-week .sheet-sq.is-part {
+      background: repeating-linear-gradient(-58deg, color-mix(in srgb, var(--ink) 30%, #fffaf0) 0 1.5px, #fffaf0 1.5px 6px);
+      color: var(--text);
+    }
+    & .hr-week .sheet-sq:disabled {
+      border-color: var(--border-strong);
+      opacity: 0.75;
+    }
+    & .nw-grid .sheet-sq.is-today {
+      box-shadow: none;
+    }
+    & .nw-grid .hr-routine-week .sheet-sq {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      font-family: var(--font-serif);
+      font-size: 13.5px;
+      font-weight: 400;
+    }
+    & .nw-grid .hr-routine-week .sheet-sq.is-today {
+      border-color: var(--pencil);
+    }
+    & .hr-routine h3 {
+      font-size: 16px;
+    }
+    & .sheet-panel-head h2 {
+      padding-top: 0.2em;
+      font-family: var(--font-hand);
+      font-size: 27px;
+      line-height: 1.15;
+    }
+    & .plx-heat i {
+      border-radius: 4px 2px 5px 3px;
+    }
+  }
+}
+
+@media screen and (min-width: 1101px) and (max-width: 1500px) {
+  :root[data-journal] .main.is-book.is-book.is-book.is-habits {
+    & .nw-grid {
+      grid-template-columns: minmax(0, 1.9fr) minmax(270px, 1fr);
+    }
+    & .hr-week .sheet-name { min-width: 128px; }
+    & .hr-week .sheet-cell { width: 36px; padding-inline: 2px; }
+    & .hr-week .sheet-sofar { min-width: 96px; }
+    & .hr-week .sheet-streak { min-width: 54px; }
+  }
+}
+@media screen and (min-width: 761px) and (max-width: 1300px) {
+  :root[data-journal] .main.is-book.is-book.is-book.is-habits {
+    & .nw-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    & .jh-page {
+      padding: 10px 20px 26px 54px;
+    }
+    & .jh-month {
+      min-width: 780px;
+    }
+    & .jh-month :is(th, td):first-child {
+      width: 108px;
+    }
+    & .jh-month :is(th, td):last-child {
+      width: 54px;
+    }
+    & .jh-target {
+      font-size: 15px;
+    }
+    & .jh-holes {
+      left: 15px;
+    }
+    & .jh-holes i {
+      width: 20px;
+      height: 20px;
+    }
+    & .jh-below {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    & .jh-sleep,
+    & .jh-books {
+      grid-row: auto;
+      grid-column: 1 / -1;
+    }
+  }
+}
+@media screen and (min-width: 761px) and (max-width: 1140px) {
+  :root[data-journal] .main.is-book.is-book.is-book.is-habits {
+    padding: 14px 20px 26px;
+
+    /* The other pages are a click away in the menu; the month needs the room. */
+    & .jh-desk {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    & .je-tabs {
+      display: none;
+    }
+    /* the names stay in sight while the days scroll */
+    & .jh-month :is(th, td):first-child {
+      position: sticky;
+      z-index: 1;
+      left: 0;
+      background: var(--page);
+    }
+  }
+}
