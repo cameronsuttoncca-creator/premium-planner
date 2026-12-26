@@ -12,7 +12,7 @@ import { fromDateKey } from '../lib/dates'
 import { parseAmount } from '../lib/money'
 import { byAttention } from '../lib/moneyViews'
 import { ChevronIcon, CloseIcon } from './Icons'
-import { LedgerBook, LedgerPage, Receipts } from './JournalLedger'
+import { LedgerBook, LedgerPage, LedgerRight } from './JournalLedger'
 
 const dayLabel = (key) => {
   const d = fromDateKey(key)
@@ -466,8 +466,8 @@ export function BudgetDesk({ budget, bills, month, today, onSetPlanned, onShowCa
   )
   if (ledger)
     return (
-      <LedgerBook side={panel || <Receipts days={days} onShowAll={onShowTransactions} />}>
-        <LedgerPage m={m} head={head} pos={pos} envs={envs} fc={fc} tools={ledger.tools} note={note} tags={TAGS} dueLine={dueLine} picked={picked} onPick={setPicked} today={today}>
+      <LedgerBook side={<LedgerRight fc={fc} dueLine={dueLine} picked={picked} onPick={setPicked} days={days} onShowAll={onShowTransactions} panel={panel} />}>
+        <LedgerPage m={m} head={head} pos={pos} envs={envs} fc={fc} tools={ledger.tools} note={note} tags={TAGS} picked={picked} onPick={setPicked} today={today}>
           <NotPlanned open={open} onSetPlanned={onSetPlanned} startOpen={!envs.length && !fc.rows.length} />
           {!m.hasData && budget.transactions.length > 0 && <p className="field-hint">No transactions for {monthName(month)} yet.</p>}
         </LedgerPage>

@@ -416,18 +416,6 @@
       grid-column: 1 !important;
       box-shadow: 0 2px 5px rgba(40, 20, 6, 0.4);
     }
-    & .wo-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 22px var(--fold);
-      padding: 0;
-    }
-    & .wo-span-all {
-      grid-column: auto;
-    }
-    & .wo-span-all .wo-strip {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 14px 0;
-    }
     & .txl-bar {
       grid-column: 1 !important;
       flex-wrap: wrap;
@@ -438,17 +426,8 @@
     & .bl-cols {
       display: contents;
     }
-    & .bl-nextbar {
-      grid-column: 1;
-      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 80px;
-      margin: 0;
-    }
     & .bl-table-card {
       grid-column: 1;
-    }
-    & .bl-overview > .bl-cols > .bl-side {
-      grid-row: 1 / span 6;
-      grid-column: 2;
     }
 
     & > .view > .pay-strip-months {
@@ -612,10 +591,10 @@
     --fold: 44px;
     --edge: 28px;
 
-    & :is(.nw-grid, .of-two, .txl-grid, .bl-overview, .wo-grid, .jp-folders) {
+    & :is(.nw-grid, .of-two, .txl-grid, .jp-folders) {
       grid-template-columns: minmax(0, 1fr);
     }
-    & :is(.txl-bar, .txl-page .mt-quick, .bl-nextbar, .bl-table-card, .wo-band, .bl-overview > .bl-cols > .bl-side, .projects-view .jp-folders, .projects-view .jp-road, .af-page > *) {
+    & :is(.txl-bar, .txl-page .mt-quick, .projects-view .jp-folders, .projects-view .jp-road, .af-page > *) {
       grid-row: auto !important;
       grid-column: 1 / -1 !important;
     }

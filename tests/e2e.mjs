@@ -990,6 +990,7 @@ const faintWords = () => {
     const layers = []
     for (let x = el; x; x = x.parentElement) {
       const s = getComputedStyle(x)
+      if (s.display === 'contents') continue // it paints nothing
       // The paper in Home's first folder on a phone (Step 239).
       if (x.matches('[data-journal] .phone-home > .phone-summary')) layers.push(rgba(getComputedStyle(x, '::before').backgroundColor))
       const gradient = s.backgroundImage.includes('gradient') && s.backgroundImage.match(/(?:rgba?|color|oklab)\([^)]*\)/)
@@ -1000,7 +1001,11 @@ const faintWords = () => {
       layers.push(s.backgroundImage.includes('/wood') ? [60, 35, 20, 1] : rgba(s.backgroundColor))
       // The Journal look's folder is drawn behind the page's papers; the title above it isn't on it (Step 237),
       // but on the Calendar's and Today's sheets it is (Step 240).
-      if (x.matches('.main > .view') && !el.closest(x.matches('.is-book > .view') ? '.section-tabs' : '.page-head, .section-tabs')) {
+      // The Heirloom's Money pages (Step 243): each half of the view has a paper of its own behind it.
+      if (x.matches('.in-book .main > .view:has(.jm-spread)')) {
+        const half = x.getBoundingClientRect()
+        layers.push(rgba(getComputedStyle(x, box.left < half.left + half.width / 2 ? '::before' : '::after').backgroundColor))
+      } else if (x.matches('.main > .view') && !el.closest(x.matches('.is-book > .view') ? '.section-tabs' : '.page-head, .section-tabs')) {
         const folder = getComputedStyle(x, '::before')
         if (folder.content !== 'none') layers.push(rgba(folder.backgroundColor))
       }
@@ -1267,7 +1272,7 @@ await step('The Journal look on Today, the Calendar and Projects (Steps 236 and 
   await nav('Today')
 })
 
-await step('The Journal look on the Wealth pages (Step 237): every page on Money’s paper, and paying a bill still works', async () => {
+await step('The Heirloom’s Money pages (Steps 237, 243): two drawn pages each, with the same figures, and paying a bill still works', async () => {
   const before = await page.evaluate(() => window.premiumPlannerStore.getItem('premium-planner:data'))
   await page.evaluate(() => {
     const d = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
@@ -1297,15 +1302,15 @@ await step('The Journal look on the Wealth pages (Step 237): every page on Money
 
   // Every page: its title first, then the folder's tabs, then its papers inside the folder; nothing runs off the side.
   const papers = {
-    'Wealth overview': '.wo-band',
+    'Wealth overview': '.jm-roll',
     Transactions: '[data-testid="tx-table"]',
-    Bills: '.bl-nextbar',
-    'Net worth': '.nw-strip',
-    Savings: '.sg-table',
-    Debt: '.nw-strip',
-    Investments: '.nw-strip',
-    'Card Guide': '.jw-wallet',
-    'Monthly Report': '.nw-strip',
+    Bills: '.jm-envelope',
+    'Net worth': '.jm-frame',
+    Savings: '.jm-jar',
+    Debt: '.jm-paying',
+    Investments: '.jm-certificate',
+    'Card Guide': '.jm-wallet',
+    'Monthly Report': '.jm-story',
   }
   for (const [name, paper] of Object.entries(papers)) {
     await goTo(name)
@@ -1319,23 +1324,47 @@ await step('The Journal look on the Wealth pages (Step 237): every page on Money
     assert.equal(at.chapter, 'money', `${name}: on Money's green paper`)
     assert.deepEqual(await page.evaluate(acrossTheFold), [], `${name}: no paper lies across the fold`)
     assert.ok(at.wide <= 0, `${name}: fits the window (${at.wide} over)`)
+    assert.deepEqual(await page.evaluate(faintWords), [], `faint words on ${name}`)
+    if (name === 'Transactions') continue
+    // Its two pages stay beside each other in a small window too, and nothing sticks out of them (a tilted paper may, by a hair).
+    const size = page.viewportSize()
+    await page.setViewportSize({ width: 1000, height: 760 })
+    const pages = await page.locator('.jm-page').evaluateAll((list) => list.map((el) => ({ x: el.getBoundingClientRect().left, right: el.getBoundingClientRect().right, over: el.scrollWidth - el.clientWidth })))
+    assert.equal(pages.length, 2, `${name}: a left and a right page`)
+    assert.ok(pages[0].right < pages[1].x, `${name}: side by side at 1000px`)
+    assert.ok(pages.every((p) => p.over <= 8), `${name}: fits its pages at 1000px (${pages.map((p) => p.over)})`)
+    await page.setViewportSize(size)
   }
 
-  // The parts only this look has: the drawn line, the wallet, and the stamp on the next bill.
-  assert.match(await page.locator('.rp-budget-row .jw-bar').first().locator('i').getAttribute('style'), /width/)
+  // What is drawn holds the real figures: the headline, the till roll, the jar, the certificate, the cards.
+  assert.match(await page.getByTestId('report-headline').textContent(), /You kept \$1,556/)
+  await goTo('Wealth overview')
+  assert.match(await page.locator('.jm-roll-net').textContent(), /1,813\.60/)
+  assert.match(await page.locator('.jm-roll').textContent(), /Checking2,840\.00\+.*Everyday card86\.40−.*Car loan3,150\.00−/)
+  await page.locator('.jm-turnto').getByRole('button', { name: /^Goals/ }).click()
+  await page.getByTestId('goal-jar').filter({ hasText: '33%' }).getByRole('button', { name: 'Change New laptop' }).waitFor()
+  await goTo('Investments')
+  assert.equal(await page.getByTestId('stat-investments').textContent(), '$2,210')
   await goTo('Card Guide')
-  await page.locator('.jw-wallet').getByText('Everyday card').waitFor()
+  await page.locator('.jm-wallet').getByText('Everyday card').waitFor()
+  await page.getByRole('button', { name: 'Edit rates for Everyday card' }).waitFor()
+  // The next bill's envelope: marked paid, it is stamped and its line is ticked.
   await goTo('Bills')
-  await page.locator('.bl-nextbar .jw-stamp').waitFor()
-  await page.locator('.bl-nextbar').getByRole('button', { name: 'Mark "Water" paid' }).click()
+  const water = page.getByTestId('bill-envelope').filter({ hasText: 'Water' })
+  await water.getByText('$38.00').waitFor()
+  await water.getByRole('button', { name: 'Mark "Water" paid' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Record $38.00' }).click()
   await page.locator('.bl-due-table tr.is-paid').filter({ hasText: 'Water' }).waitFor()
+  await page.locator('.jm-envelope.is-paid .jm-paid').waitFor()
+  await page.locator('.page-tools').getByRole('button', { name: 'History' }).click()
+  await page.getByTestId('paid-row').first().waitFor()
+  assert.deepEqual(await page.evaluate(faintWords), [], 'faint words on the bill history')
 
   // Back in Navy & gold none of it is there, and the money is as it was.
   await page.evaluate((d) => (localStorage.removeItem('premium-planner:journal-look'), window.premiumPlannerStore.setItem('premium-planner:data', d)), before)
   await reloadToToday()
   await goTo('Wealth overview')
-  assert.equal(await page.locator('[class*="jw-"]').count(), 0)
+  assert.equal(await page.locator('[class*="jw-"], [class*="jm-"]').count(), 0)
   assert.equal(await page.evaluate(() => JSON.stringify(JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).budget)), JSON.stringify(JSON.parse(before).budget))
   await nav('Today')
 })

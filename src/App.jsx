@@ -780,6 +780,8 @@ export default function App() {
               billsMoved={data.settings.billsMoved}
               found={charges.found}
               budgetCategories={data.budget.categories}
+              paychecks={data.paychecks}
+              onOpenPaychecks={() => selectView('paychecks')}
               now={now}
               actions={{
                 add: planner.addBill,
@@ -1028,6 +1030,7 @@ export default function App() {
               sheets={sheets}
               now={now}
               page="investments"
+              name={data.settings.name}
               onOpenBudget={() => setView('budget')}
               accountActions={appMoney ? { add: planner.addAccount, edit: planner.editAccount, close: planner.closeAccount, checkIn: planner.checkInBalances } : null}
               planActions={appMoney ? planner.moneyPlans : null}

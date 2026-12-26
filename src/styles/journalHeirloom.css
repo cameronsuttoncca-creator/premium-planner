@@ -1375,3 +1375,8 @@
     transition: none !important;
   }
 }
+
+/* The message that slides in after a change: its Undo was too dark on the leather (Step 243). */
+:root[data-journal] .app-toast.app-toast .text-button {
+  color: #ffe3ad;
+}
