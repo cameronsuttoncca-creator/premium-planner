@@ -130,12 +130,26 @@ const NAV_ROUTES = {
   Travel: ['Travel', 'Travel'],
   'Bucket List': ['Travel', 'Someday'],
 }
+// In the Heirloom (Step 242) there is no sidebar: a page is opened by its number.
+const BOOK_NUMBERS = { Home: 1, Dashboard: 1, Today: 101, 'To do': 101, Calendar: 105, Planner: 105, Upcoming: 107, 'Important Dates': 108, Completed: 109, Projects: 201, Habits: 202, 'Habits & Routines': 202, Notes: 204, 'Wealth overview': 301, Overview: 301, Budget: 302, Transactions: 303, Bills: 304, Paychecks: 305, 'Net worth': 306, 'Net worth & accounts': 306, Savings: 307, 'Savings & goals': 307, Debt: 308, Investments: 309, 'Card Guide': 310, 'Monthly Report': 311, Travel: 401, 'Bucket List': 406, Books: 501, Recipes: 601, Health: 701, 'Air Force': 801, 'Year in review': 901, Settings: 990 }
+async function openBook(pg = page) {
+  await pg.locator('.hb-jump').waitFor({ state: 'attached' }) // hidden while the cover is shut
+  if (await pg.getByTestId('heirloom-cover').count()) await pg.getByTestId('heirloom-cover').click()
+  await pg.getByTestId('heirloom-cover').waitFor({ state: 'detached' })
+}
+async function bookPage(n, pg = page) {
+  await openBook(pg)
+  await pg.locator('.hb-jump input').fill(String(n))
+  await pg.locator('.hb-jump button').click()
+  await pg.locator('.hb-turn').waitFor({ state: 'detached' }) // the leaf has turned
+}
 async function nav(name, pg = page) {
   const [side, tab] = NAV_ROUTES[name] ?? [name]
-  await pg.locator('.sidenav-nav').waitFor() // after a reload the sidebar may not be drawn yet
+  await pg.locator('.sidenav-nav, .hb-jump').first().waitFor({ state: 'attached' }) // after a reload it may not be drawn yet
+  if (await pg.locator('.hb-jump').count()) return bookPage(BOOK_NUMBERS[name], pg)
   if (side === 'Settings') return pg.locator('.sidenav .nav-settings').click()
   await pg.locator('.sidenav-nav .nav-item:not(.nav-project)').filter({ has: pg.locator('.nav-label', { hasText: new RegExp(`^${side.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) }).first().click()
-  if (tab) await pg.locator('.section-tabs .section-tab').filter({ has: pg.locator('.tab-label', { hasText: new RegExp(`^(${tab}${side === 'Calendar' && tab === 'Calendar' ? '|Month' : ''})$`) }) }).click() // the Journal look says Month (Step 240)
+  if (tab) await pg.locator('.section-tabs .section-tab').filter({ has: pg.locator('.tab-label', { hasText: new RegExp(`^(${tab})$`) }) }).click()
 }
 
 // The colour a design token (a CSS variable in src/index.css or src/styles/nav.css) stands for right now, the way the browser reports colours.
@@ -980,7 +994,10 @@ const faintWords = () => {
       if (x.matches('[data-journal] .phone-home > .phone-summary')) layers.push(rgba(getComputedStyle(x, '::before').backgroundColor))
       const gradient = s.backgroundImage.includes('gradient') && s.backgroundImage.match(/(?:rgba?|color|oklab)\([^)]*\)/)
       if (gradient) layers.push(rgba(gradient[0]))
-      layers.push(rgba(s.backgroundColor))
+      // The Heirloom (Step 242): its dark wooden desk is a picture, and a torn paper lies behind the words on it.
+      const paper = x.querySelector(':scope > :is(.hb-scrap-paper, .hb-strip-paper)')
+      if (paper) layers.push(rgba(getComputedStyle(paper).backgroundColor))
+      layers.push(s.backgroundImage.includes('/wood') ? [60, 35, 20, 1] : rgba(s.backgroundColor))
       // The Journal look's folder is drawn behind the page's papers; the title above it isn't on it (Step 237),
       // but on the Calendar's and Today's sheets it is (Step 240).
       if (x.matches('.main > .view') && !el.closest(x.matches('.is-book > .view') ? '.section-tabs' : '.page-head, .section-tabs')) {
@@ -1041,7 +1058,17 @@ await step('Settings: Look switches between Navy & gold and Midnight Gold, and i
   await nav('Today')
 })
 
-await step('Settings: the Journal look (Step 235) is a trial on this device only, and leaves nothing behind', async () => {
+// In the Heirloom (Step 242): the cards that lie across the fold in the middle of the book.
+const acrossTheFold = () => {
+  const b = document.querySelector('.hb-gutter').getBoundingClientRect()
+  const fold = b.x + b.width / 2
+  return [...document.querySelectorAll('.main :is(.bl-card, .dash-card, .nw-strip > div)')].filter((el) => {
+    const r = el.getBoundingClientRect()
+    return r.width && r.x < fold - 2 && r.right > fold + 2
+  }).map((el) => el.className)
+}
+
+await step('Settings: the Heirloom (Step 235) is on this device only, and leaves nothing behind', async () => {
   const root = () => page.evaluate(() => [document.documentElement.dataset.look, document.documentElement.hasAttribute('data-journal')])
   const saved = () => page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).settings.look)
   const kept = () => page.evaluate(() => localStorage.getItem('premium-planner:journal-look'))
@@ -1051,12 +1078,13 @@ await step('Settings: the Journal look (Step 235) is a trial on this device only
   await openSettings('You')
   const card = page.getByTestId('look-card')
   assert.equal(await page.getByTestId('journal-note').count(), 0)
-  await card.getByText('Journal (trial)').click()
+  await card.getByText('The Heirloom').click()
   await page.locator('html[data-journal]').waitFor()
-  assert.equal(await card.getByRole('radio', { name: 'Journal (trial)' }).isChecked(), true)
+  await openBook() // the app closes into a book; it opens on the same page
+  assert.equal(await card.getByRole('radio', { name: 'The Heirloom' }).isChecked(), true)
   await page.getByTestId('journal-note').getByText(/this device only/).waitFor()
   assert.equal(await saved(), 'wealth', 'the saved (synced) look is left alone')
-  assert.match(await bg(), /paper/)
+  assert.match(await bg(), /wood/, 'the book lies on a desk')
   await reloadToToday()
   assert.deepEqual(await root(), ['wealth', true], 'remembered after reopening')
   assert.match(await page.evaluate(() => getComputedStyle(document.querySelector('.today-view h1')).fontFamily), /La Belle Aurore/)
@@ -1078,6 +1106,78 @@ await step('Settings: the Journal look (Step 235) is a trial on this device only
   assert.deepEqual(await root(), ['wealth', false])
   assert.equal(await kept(), null)
   assert.equal(await bg(), 'none')
+  await nav('Today')
+})
+
+await step('The Heirloom (Step 242): one book with a cover, a contents page, chapters, turning pages, ribbons and an index, and no side menu', async () => {
+  await page.evaluate(() => {
+    localStorage.setItem('premium-planner:journal-look', 'on')
+    sessionStorage.removeItem('premium-planner:book-open')
+    localStorage.removeItem('premium-planner:ribbons')
+  })
+  await page.reload()
+  // The cover is shut, and nothing under it can be reached; it opens on the contents.
+  const cover = page.getByTestId('heirloom-cover')
+  await cover.waitFor()
+  assert.equal(await page.locator('.main').evaluate((m) => m.inert), true)
+  await cover.click()
+  await cover.waitFor({ state: 'detached' })
+  assert.equal(await page.locator('.main').evaluate((m) => m.inert), false)
+  assert.equal(await page.locator('.sidenav').count(), 0, 'no side menu')
+  const contents = page.getByTestId('book-contents')
+  await contents.waitFor()
+  assert.deepEqual(await page.evaluate(faintWords), [], 'faint words on the contents')
+  assert.equal(await page.getByRole('navigation', { name: 'Chapters' }).getByRole('button').count(), 9)
+  // The contents lead to a chapter's opening page, that to a page, and a folded corner to the next one.
+  const turned = async () => page.locator('.hb-turn').waitFor({ state: 'detached' })
+  await contents.getByRole('button', { name: /^Money/ }).click()
+  await turned()
+  await page.locator('.main').getByRole('heading', { level: 1, name: 'Money' }).waitFor()
+  assert.deepEqual(await page.evaluate(faintWords), [], 'faint words on a chapter’s opening page')
+  await page.locator('.main').getByRole('button', { name: /^302 ?Budget/ }).click()
+  await turned()
+  await page.locator('.jg-book').waitFor()
+  assert.equal(await page.locator('.hb-tabs [aria-current]').textContent(), 'Budget')
+  await page.emulateMedia({ reducedMotion: 'no-preference' }) // with motion on, a leaf turns over the pages
+  await page.getByRole('button', { name: 'Turn the page, to Transactions' }).click()
+  await page.locator('.hb-turn').waitFor()
+  await turned()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.getByTestId('tx-table').or(page.locator('.txl-page')).first().waitFor()
+  await page.locator('body').click({ position: { x: 640, y: 4 } })
+  await page.keyboard.press('ArrowLeft')
+  await turned()
+  await page.locator('.jg-book').waitFor()
+  // A ribbon stays where it is put, also after the app is opened again.
+  await page.getByRole('button', { name: 'Put a ribbon here' }).click()
+  await page.getByRole('navigation', { name: 'Chapters' }).getByRole('button', { name: 'Library' }).click()
+  await turned()
+  await page.reload()
+  await page.getByRole('navigation', { name: 'Ribbons' }).getByRole('button', { name: 'Budget, 302' }).click()
+  await turned()
+  await page.locator('.jg-book').waitFor()
+  await page.getByRole('button', { name: 'Take the ribbon out' }).click()
+  assert.equal(await page.getByRole('navigation', { name: 'Ribbons' }).getByRole('button', { name: 'Budget, 302' }).count(), 0)
+  // A page number; one that isn't there says so. The index at the back finds a page by another name for it.
+  await page.locator('.hb-jump input').fill('abc')
+  await page.locator('.hb-jump button').click()
+  await page.getByText('There’s no page abc').waitFor()
+  await bookPage(970)
+  await page.locator('.hb-index').getByRole('button', { name: /Groceries/ }).click()
+  await turned()
+  await page.locator('.recipes-layout, .recipes-view').first().waitFor()
+  // The New menu, and Search from anywhere.
+  await page.locator('.hb-top .nav-new').click()
+  await page.getByRole('menu').waitFor()
+  await page.keyboard.press('Escape')
+  await page.locator('.hb-foot').getByRole('button', { name: 'Search' }).click()
+  await page.getByRole('dialog').waitFor()
+  await page.keyboard.press('Escape')
+  // Another look brings the side menu back, also from a page only the book has.
+  await bookPage(300)
+  await page.evaluate(() => (localStorage.removeItem('premium-planner:journal-look'), localStorage.removeItem('premium-planner:ribbons')))
+  await page.reload()
+  await page.locator('.sidenav').waitFor()
   await nav('Today')
 })
 
@@ -1105,7 +1205,7 @@ await step('The Journal look on Today, the Calendar and Projects (Steps 236 and 
     assert.ok(over[0] <= 1 && over[1] <= 1, `${name}: only the page itself scrolls (${over} over)`)
   }
   // Today is an open book: the tabs on top, the day by the hour on the left page and the list on the right, on ruled lines.
-  const [tabs, left, right] = [await box('.main .section-tabs'), await box('.jb-book > .is-left'), await box('.jb-book > .is-right')]
+  const [tabs, left, right] = [await box('.hb-tabs'), await box('.jb-book > .is-left'), await box('.jb-book > .is-right')]
   assert.ok(tabs.bottom <= left.y + 1 && Math.abs(left.right - right.x) <= 1 && Math.abs(left.bottom - right.bottom) <= 1, 'two pages under the tabs')
   assert.ok((await box('.jb-hours-area')).height > 400, 'the day is drawn by the hour')
   const [a, b] = [await box('[data-testid="ribbon-block"][aria-label^="Early walk"]'), await box('[data-testid="ribbon-block"][aria-label^="Walk with Sam"]')]
@@ -1167,7 +1267,7 @@ await step('The Journal look on Today, the Calendar and Projects (Steps 236 and 
   await nav('Today')
 })
 
-await step('The Journal look on the Wealth pages (Step 237): one leather folder a page, and paying a bill still works', async () => {
+await step('The Journal look on the Wealth pages (Step 237): every page on Money’s paper, and paying a bill still works', async () => {
   const before = await page.evaluate(() => window.premiumPlannerStore.getItem('premium-planner:data'))
   await page.evaluate(() => {
     const d = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
@@ -1213,11 +1313,11 @@ await step('The Journal look on the Wealth pages (Step 237): one leather folder 
     const at = await page.evaluate((sel) => {
       const rect = (el) => el.getBoundingClientRect()
       const main = document.querySelector('.main')
-      const folder = getComputedStyle(main.querySelector(':scope > .view'), '::before')
-      return { title: rect(main.querySelector('h1')).bottom, paper: rect(main.querySelector(sel)).top, folder: folder.content !== 'none' && folder.backgroundImage.includes('url('), wide: document.documentElement.scrollWidth - innerWidth }
+      return { title: rect(main.querySelector('h1')).bottom, paper: rect(main.querySelector(sel)).top, chapter: main.dataset.chapter, wide: document.documentElement.scrollWidth - innerWidth }
     }, paper)
     assert.ok(at.title < at.paper, `${name}: the title is above its papers (${at.title}, ${at.paper})`)
-    assert.ok(at.folder, `${name}: the papers lie in the leather folder`)
+    assert.equal(at.chapter, 'money', `${name}: on Money's green paper`)
+    assert.deepEqual(await page.evaluate(acrossTheFold), [], `${name}: no paper lies across the fold`)
     assert.ok(at.wide <= 0, `${name}: fits the window (${at.wide} over)`)
   }
 
@@ -1292,7 +1392,7 @@ await step('The Journal look on Budget and Habits (Step 241): the ledger with it
   await page.locator('.jg-page').getByLabel('Planned for Groceries').waitFor()
   await fits('Budget, the plan')
   await page.getByRole('button', { name: 'Done', exact: true }).click()
-  await page.getByRole('navigation', { name: 'Wealth pages' }).getByRole('button', { name: 'Reports' }).click()
+  await page.getByRole('navigation', { name: 'Pages in Money' }).getByRole('button', { name: 'Reports' }).click()
   await page.locator('.jg-book').waitFor({ state: 'detached' })
 
   // Habits: a square for every day of the month; one opens that day, and a step of a routine ticks right here.
@@ -1331,13 +1431,13 @@ await step('The Journal look on Budget and Habits (Step 241): the ledger with it
   await reloadToToday()
   await goTo('Budget')
   await page.getByTestId('budget-hero').waitFor()
-  assert.equal(await page.locator('[class*="jg-"], [class*="jh-"], [class*="je-"]').count(), 0)
+  assert.equal(await page.locator('[class*="jg-"], [class*="jh-"]').count(), 0)
   await goTo('Habits & Routines')
   assert.deepEqual(await page.getByRole('group', { name: 'Habits view' }).getByRole('button').allTextContents(), ['Week', 'History'])
   await nav('Today')
 })
 
-await step('The Journal look on the Life pages (Step 238): one olive folder a page, the trip as a scrapbook (Step 240), and starting a book and ticking a goal still work', async () => {
+await step('The Journal look on the Life pages (Step 238): each chapter on its own paper, the trip as a scrapbook (Step 240), and starting a book and ticking a goal still work', async () => {
   const before = await page.evaluate(() => window.premiumPlannerStore.getItem('premium-planner:data'))
   await page.evaluate(() => {
     const d = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
@@ -1369,18 +1469,18 @@ await step('The Journal look on the Life pages (Step 238): one olive folder a pa
     'Air Force': '[data-testid="af-today"]',
     'Year in review': '.yr-six',
   }
+  const chapters = { Travel: 'travels', 'Bucket List': 'travels', Books: 'library', Recipes: 'kitchen', Health: 'health', 'Air Force': 'airforce', 'Year in review': 'year' }
   for (const [name, paper] of Object.entries(papers)) {
     await goTo(name)
     await page.locator(`.main ${paper}`).first().waitFor()
     const at = await page.evaluate((sel) => {
       const rect = (el) => el.getBoundingClientRect()
       const main = document.querySelector('.main')
-      const folder = getComputedStyle(main.querySelector(':scope > .view'), '::before')
       const root = document.documentElement
-      return { title: rect(main.querySelector('h1')).bottom, paper: rect(main.querySelector(sel)).top, folder: main.matches('.is-scrap') ? getComputedStyle(main).backgroundImage.includes('kraft') : folder.content !== 'none' && folder.backgroundImage.includes('url('), wide: root.scrollWidth - innerWidth, long: root.scrollHeight - innerHeight }
+      return { title: rect(main.querySelector('h1')).bottom, paper: rect(main.querySelector(sel)).top, chapter: main.dataset.chapter, wide: root.scrollWidth - innerWidth, long: root.scrollHeight - innerHeight }
     }, paper)
     if (name !== 'Travel') assert.ok(at.title < at.paper, `${name}: the title is above its papers (${at.title}, ${at.paper})`)
-    assert.ok(at.folder, `${name}: the papers lie in the olive folder, or on Travel's kraft pages`)
+    assert.equal(at.chapter, chapters[name], `${name}: on its own chapter's paper`)
     assert.ok(at.wide <= 0, `${name}: fits the window (${at.wide} over)`)
     assert.ok(at.long <= 0, `${name}: only the page scrolls, not the window (${at.long} over)`)
   }
@@ -1430,7 +1530,7 @@ await step('The Journal look on a phone (Step 239): picked in its Settings, ever
   await bar('Home')
   await page.locator('.top-settings').click()
   await page.getByTestId('settings-section').filter({ hasText: 'You' }).first().click()
-  await page.getByTestId('look-card').getByText('Journal (trial)').click()
+  await page.getByTestId('look-card').getByText('The Heirloom').click()
   await page.locator('html[data-journal]').waitFor()
   assert.match(await page.evaluate(() => getComputedStyle(document.querySelector('.tab-bar')).backgroundImage), /leather/)
   assert.equal(await page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).settings.look), JSON.parse(before).settings.look, 'the synced look is left alone')

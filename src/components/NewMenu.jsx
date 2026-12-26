@@ -31,9 +31,11 @@ export function NewMenu({ onPick, onClose }) {
   // Computer: the menu opens right under the sidebar's New button, wherever that sits.
   const [place, setPlace] = useState(null);
   useLayoutEffect(() => {
-    const button = narrow ? null : document.querySelector(".sidenav .nav-new");
+    const button = narrow ? null : document.querySelector(".sidenav .nav-new, .hb-top .nav-new");
     const box = button?.getBoundingClientRect();
     const side = button?.closest(".sidenav")?.getBoundingClientRect();
+    // In the book (Step 242) the button is at the top right, so the menu hangs from its right edge.
+    if (box && !side) return setPlace({ top: box.bottom + 6, left: "auto", right: window.innerWidth - box.right });
     setPlace(box && box.width ? { top: box.bottom + 6, left: Math.min(box.left, (side?.left ?? 0) + 12), right: "auto" } : null);
   }, [narrow]);
   // Up and down arrows move between the choices.

@@ -5,10 +5,12 @@ import { todayKey } from '../lib/dates'
 import { datesPanel, heroFacts, travelPanel } from '../lib/lifeDash'
 import { healthLine, readingLine } from '../lib/homeLife'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
+import { BookContents } from './BookPages'
 import { HomeRooms } from './HomeRooms'
 import { PhoneHome } from './PhoneHome'
 
 export function LifeDashboard({
+  book = null, // the planner's data, when this page is the book's Contents (Step 242)
   tasks,
   habits = [],
   routines = [],
@@ -48,6 +50,8 @@ export function LifeDashboard({
       />
     )
   }
+
+  if (book) return <BookContents data={book} {...{ now, alerts, airforce, balancesDue, reviewReady, onOpenDay, onAdd, onToggle, onEdit }} onGo={onNavigate} />
 
   // Step 154: the computer Home is the "rooms" page (HomeRooms.jsx).
   return (

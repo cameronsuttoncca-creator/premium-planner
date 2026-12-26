@@ -524,42 +524,10 @@
     }
 
     /* ---------- The other pages, as tabs under the book ---------- */
-    & .je-tabs {
-      display: flex;
-      grid-area: 2 / 1;
-      flex-wrap: wrap;
-      align-items: flex-start;
-      gap: 4px;
-      padding: 8px 0 0 50px;
-    }
-    & .je-tabs button {
-      height: 36px;
-      padding: 0 15px;
-      border: 0;
-      border-radius: 0 0 8px 8px;
-      background: var(--tab, #e6d3a8) var(--paper);
-      background-blend-mode: multiply;
-      box-shadow: 0 3px 4px rgba(20, 10, 4, 0.4);
-      color: var(--tab-ink, #33261d);
-      font-size: 13px;
-      font-weight: 600;
-      white-space: nowrap;
-      cursor: pointer;
-    }
     & .je-tabs button:nth-child(3) { --tab: #dcbf8a; }
     & .je-tabs button:nth-child(4) { --tab: #cfa270; }
     & .je-tabs button:nth-child(5) { --tab: #8f5344; --tab-ink: #fff4e2; }
     & .je-tabs button:nth-child(6) { --tab: #b3a679; }
-    & .je-tabs button:hover {
-      height: 40px;
-    }
-    & .je-tabs button[aria-current] {
-      --tab: var(--page);
-      position: relative;
-      height: 44px;
-      margin-top: -4px;
-      cursor: default;
-    }
 
     /* ---------- Editing the plan, on the same page ---------- */
     & .jg-page .bd {
@@ -636,9 +604,6 @@
     & .jg-table :is(th, td) {
       height: 46px;
       padding-right: 10px;
-    }
-    & .je-tabs button {
-      padding-inline: 11px;
     }
   }
 }

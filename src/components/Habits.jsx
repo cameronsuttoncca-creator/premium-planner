@@ -730,7 +730,7 @@ export function HabitsView({ habits, routines, health, books, now, actions, onNa
         </>
       )}
       {journal && (
-        <DotPage onNavigate={onNavigate}>
+        <DotPage>
           <header className="jh-head">
             <h1 data-testid="habits-headline">{view === 'month' ? `${fmt(`${month}-01`, { month: 'long' })} habits` : view === 'week' ? (monday === thisMonday ? 'This week' : 'That week') : 'Looking back'}</h1>
             {view === 'month' && month.slice(0, 4) !== thisMonth.slice(0, 4) && <span className="jh-year">{month.slice(0, 4)}</span>}

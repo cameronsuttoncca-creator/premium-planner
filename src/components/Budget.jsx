@@ -383,7 +383,7 @@ function PlanImportDialog({ file, onCancel, onConfirm }) {
   )
 }
 
-export function BudgetView({ budget, bills = [], now, actions, sheets, onAddTransaction, onOpenYear, onOpenTransactions, onNavigate, initialMonth }) {
+export function BudgetView({ budget, bills = [], now, actions, sheets, onAddTransaction, onOpenYear, onOpenTransactions, initialMonth }) {
   const thisMonth = todayKey(now).slice(0, 7)
   const [month, setMonth] = useState(initialMonth ?? thisMonth)
   const [span, setSpan] = useState('month') // 'month' or 'year'
@@ -647,7 +647,7 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onAddTran
   // Step 241: in the Journal look the plan is edited on the ledger's own page.
   const inBook = (page) =>
     journal ? (
-      <LedgerBook onNavigate={onNavigate}>
+      <LedgerBook>
         <header className="jg-head">
           <h1 data-testid="budget-headline">{span === 'year' ? 'Budget, the year' : `Plan for ${name}`}</h1>
           {deskTools}
@@ -752,7 +752,7 @@ export function BudgetView({ budget, bills = [], now, actions, sheets, onAddTran
           onSetPlanned={(id, value) => actions.setPlanned(month, id, value)}
           onShowCategory={showCategory}
           onShowTransactions={() => showCategory('')}
-          ledger={journal ? { tools: deskTools, onNavigate } : null}
+          ledger={journal ? { tools: deskTools } : null}
         />
       ) : narrow ? (
         // Step 206 (design A): what's left on top, then the categories that need a look, then the rest.

@@ -5,23 +5,21 @@
 import { money, monthName } from '../lib/dashMoney'
 import { fromDateKey } from '../lib/dates'
 import { spendingPace } from '../lib/budgetDesk'
-import { EdgeTabs } from './JournalEdge'
 
 const plain = (n) => Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const short = (key) => fromDateKey(key).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const day = (key) => fromDateKey(key).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 const minus = (a, b) => Math.round((a - b) * 100) / 100
-const RECEIPTS = 4
+const RECEIPTS = 8
 
-/** The book itself: its spine, one page, whatever lies beside it, and Wealth's pages as tabs underneath. */
-export function LedgerBook({ side = null, onNavigate, children }) {
+/** The book itself: its spine, one page and whatever lies beside it. */
+export function LedgerBook({ side = null, children }) {
   return (
     <div className={`jg-desk ${side ? '' : 'is-alone'}`}>
       <div className="jg-book">
         <div className="jg-page">{children}</div>
       </div>
       {side}
-      <EdgeTabs section="wealth" view="budget" onSelect={onNavigate} />
     </div>
   )
 }

@@ -61,48 +61,10 @@
       background: #6b4a33;
       box-shadow: inset 2px 3px 4px rgba(20, 8, 0, 0.7), 0 0 0 1px rgba(120, 90, 60, 0.35);
     }
-    & .je-tabs {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 6px;
-      padding-top: 58px;
-    }
-    & .je-tabs button {
-      display: grid;
-      place-items: center;
-      width: 44px;
-      height: 98px;
-      margin-left: 6px;
-      padding: 0;
-      border: 0;
-      border-radius: 0 9px 9px 0;
-      background: var(--tab, #a5602f) var(--paper);
-      background-blend-mode: multiply;
-      box-shadow: 2px 2px 4px rgba(30, 15, 5, 0.45);
-      color: var(--tab-ink, #fff6e8);
-      font-family: var(--font-serif);
-      font-size: 17px;
-      cursor: pointer;
-    }
-    & .je-tabs span {
-      writing-mode: vertical-rl;
-    }
     & .je-tabs button:nth-child(1) { --tab: #94531f; }
     & .je-tabs button:nth-child(2) { --tab: #586470; }
     & .je-tabs button:nth-child(4) { --tab: #d8b27a; --tab-ink: #2b1b12; }
     & .je-tabs button:nth-child(5) { --tab: #6b2f28; }
-    & .je-tabs button:hover {
-      width: 48px;
-    }
-    & .je-tabs button[aria-current] {
-      --tab: var(--page);
-      --tab-ink: #33261d;
-      position: relative;
-      width: 52px;
-      margin-left: 0;
-      cursor: default;
-    }
 
     /* ---------- The title, on a strip of tape ---------- */
     & .jh-head {
@@ -729,9 +691,6 @@
     /* The other pages are a click away in the menu; the month needs the room. */
     & .jh-desk {
       grid-template-columns: minmax(0, 1fr);
-    }
-    & .je-tabs {
-      display: none;
     }
     /* the names stay in sight while the days scroll */
     & .jh-month :is(th, td):first-child {
