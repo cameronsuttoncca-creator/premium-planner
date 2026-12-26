@@ -437,7 +437,7 @@ function SpendingRail({ days, onShowAll, note }) {
 
 // ---------- The page ----------
 
-/** `ledger`: the Journal look's page (Step 241), given the month's buttons and where its tabs lead: { tools, onNavigate }. */
+/** `ledger`: the Journal look's page (Step 241), given the month's buttons: { tools }. */
 export function BudgetDesk({ budget, bills, month, today, onSetPlanned, onShowCategory, onShowTransactions, ledger = null }) {
   const [picked, setPicked] = useState(null) // the category shown on the right
   const [billsOpen, setBillsOpen] = useState(false)
@@ -466,7 +466,7 @@ export function BudgetDesk({ budget, bills, month, today, onSetPlanned, onShowCa
   )
   if (ledger)
     return (
-      <LedgerBook side={panel || <Receipts days={days} onShowAll={onShowTransactions} />} onNavigate={ledger.onNavigate}>
+      <LedgerBook side={panel || <Receipts days={days} onShowAll={onShowTransactions} />}>
         <LedgerPage m={m} head={head} pos={pos} envs={envs} fc={fc} tools={ledger.tools} note={note} tags={TAGS} dueLine={dueLine} picked={picked} onPick={setPicked} today={today}>
           <NotPlanned open={open} onSetPlanned={onSetPlanned} startOpen={!envs.length && !fc.rows.length} />
           {!m.hasData && budget.transactions.length > 0 && <p className="field-hint">No transactions for {monthName(month)} yet.</p>}

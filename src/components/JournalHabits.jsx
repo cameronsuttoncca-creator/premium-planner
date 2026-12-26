@@ -10,15 +10,14 @@ import { formatHours } from '../lib/health'
 import { bookYear } from '../lib/books'
 import { bookShelf, monthDays, monthEnergy, monthSleep, sleepScale } from '../lib/journalHabits'
 import { CheckIcon } from './Icons'
-import { EdgeTabs } from './JournalEdge'
 
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
 const longDay = (key) => fmt(key, { weekday: 'long', month: 'long', day: 'numeric' })
 const num = (n) => String(Math.round(n * 100) / 100)
 const unitOf = (h) => h.unit || (h.target === 1 ? 'time' : 'times')
 
-/** The sheet of dots, punched for a binder, with Planner's pages as tabs down its side. */
-export function DotPage({ onNavigate, children }) {
+/** The sheet of dots, punched for a binder. */
+export function DotPage({ children }) {
   return (
     <div className="jh-desk">
       <div className="jh-page">
@@ -31,7 +30,6 @@ export function DotPage({ onNavigate, children }) {
         </span>
         {children}
       </div>
-      <EdgeTabs section="planner" view="habits" onSelect={onNavigate} />
     </div>
   )
 }

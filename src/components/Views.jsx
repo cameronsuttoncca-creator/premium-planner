@@ -694,7 +694,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
             ['navy', 'Midnight Gold (dark)'],
             ['device', 'Match my device'],
             ['schedule', 'On a schedule'],
-            ['journal', 'Journal (trial)'],
+            ['journal', 'The Heirloom'],
           ].map(([id, label]) => (
             <label key={id} className={`look-pill ${lookOn === id ? 'is-selected' : ''}`}>
               <input
@@ -714,7 +714,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
         </div>
         {lookOn === 'journal' && (
           <p className="setting-note" data-testid="journal-note">
-            Journal is a trial on this device only. Pick another look to switch back.
+            {journal.wide ? 'Your app is one book: chapters on its edges, pages at its corners.' : 'On a computer your app is one book. On a phone it is a page at a time.'} It’s set on this device only; pick another look to switch back.
           </p>
         )}
         {lookOn === 'schedule' && (
@@ -877,7 +877,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
   )
 
   const sections = [
-    { id: 'you', title: 'You', icon: '👤', color: '#14213d', state: `${data.settings.name || 'No name yet'} · ${{ navy: 'Midnight Gold', device: 'Matches device', schedule: 'Dark on a schedule', journal: 'Journal' }[lookOn] ?? 'Navy & gold'}`, blurb: 'Your name, the app’s colours, its size on a phone, the lock and reminders.', settings: ['Your name', 'Look', 'Colours', 'Dark mode', 'Schedule', 'Size on a phone', 'Zoom', 'Fingerprint lock', 'PIN', 'Reminders', 'Notifications'], content: youRows },
+    { id: 'you', title: 'You', icon: '👤', color: '#14213d', state: `${data.settings.name || 'No name yet'} · ${{ navy: 'Midnight Gold', device: 'Matches device', schedule: 'Dark on a schedule', journal: 'The Heirloom' }[lookOn] ?? 'Navy & gold'}`, blurb: 'Your name, the app’s colours, its size on a phone, the lock and reminders.', settings: ['Your name', 'Look', 'Colours', 'Dark mode', 'Schedule', 'Size on a phone', 'Zoom', 'Fingerprint lock', 'PIN', 'Reminders', 'Notifications'], content: youRows },
     {
       id: 'categories', title: 'Categories', icon: '🏷', color: '#6b4fa0', state: `${data.categories.length} · new tasks: ${defaultCat?.label ?? defaultCat?.name ?? '—'}`, blurb: 'Colours and order used in every list.', settings: ['Default for new tasks', 'Add category', 'Rename', 'Colour', 'Reorder', 'Delete category'],
       content: (

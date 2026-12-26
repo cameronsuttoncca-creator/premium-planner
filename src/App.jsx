@@ -17,6 +17,8 @@ import { addRecentSearch, readRecentSearches } from './lib/search'
 import { countTodayRemaining, getUpcomingGroups } from './lib/tasks'
 import { countOpenInProject, splitProjects } from './lib/projects'
 import { SearchBox } from './components/Sidebar'
+import { Book } from './components/Book'
+import { BookChapter, BookIndex, BookPlate } from './components/BookPages'
 import { PageTabs, SideNav } from './components/SideNav'
 import { navItemOf, pageTabs, sectionOf } from './components/nav'
 import { useNarrowScreen, wideScreen } from './hooks/useNarrowScreen'
@@ -47,6 +49,7 @@ import { CategoryFilter } from './components/Filters'
 import { matchesCategory } from './lib/search'
 import { lookNow } from './lib/look'
 import { useJournalLook } from './lib/journalLook'
+import { chapterIdOf, placeOf } from './lib/book'
 import { CategoriesContext } from './hooks/useCategories'
 import { useSync } from './hooks/useSync'
 import { useGoogleAuth } from './hooks/useGoogleAuth'
@@ -204,8 +207,11 @@ export default function App() {
   const projectsById = Object.fromEntries(data.projects.map((p) => [p.id, p]))
   const projectCounts = Object.fromEntries(data.projects.map((p) => [p.id, countOpenInProject(data.tasks, p.id)]))
   const currentProject = view.startsWith('project:') ? projectsById[view.slice(8)] : null
+  // Step 242: the book has pages of its own (its endpaper and its chapter openings); without the book they are Home.
+  const inBook = journal && wide
+  const onlyInBook = view === 'plate' || view.startsWith('chapter:')
   // If the open project was deleted, fall back to the Projects page.
-  const shownView = view.startsWith('project:') && !currentProject ? 'projects' : view
+  const shownView = view.startsWith('project:') && !currentProject ? 'projects' : onlyInBook && !inBook ? 'home' : view
 
   // Step 122: every page opens at the top.
   useEffect(() => {
@@ -281,7 +287,10 @@ export default function App() {
     const moneyPage = { accounts: 'networth', netWorth: 'networth', savings: 'savings', goals: 'savings', debt: 'debt', investments: 'investments' }
     const nextView = id === 'finance' ? (moneyPage[tab] ?? (wideScreen() ? 'dashboard' : 'networth')) : id === 'settings' ? id : (movedView(id) ?? target)
     if (id === 'settings') setSettingsSection(tab ? { id: tab, n: Date.now() } : null)
-    if (id === 'planner') setPlannerDate(null) // the sidebar always opens the Planner on this month
+    if (id === 'planner') {
+      setPlannerDate(null) // the sidebar always opens the Planner on this month
+      setCalendarMode('month')
+    }
     if (id === 'notes') setNoteToOpen(null)
     setBudgetJump(null)
     setReportSpan('month') // the menu always opens the Report on Month; only Budget's Year link opens Year
@@ -329,9 +338,13 @@ export default function App() {
   const openCalendarAs = (mode) => {
     if (shownView !== 'planner') selectView('planner')
     setCalendarAsk({ mode })
+    setCalendarMode(mode)
   }
+  // Step 242: the book opens itself at a place: a view, or one of the Calendar's drawings.
+  const openPlace = (place) => (place.startsWith('planner@') ? openCalendarAs(place.slice(8)) : selectView(place))
   const openDay = (key) => {
     setCalendarAsk(null)
+    setCalendarMode('week')
     setPlannerDate(key)
     setView('planner')
   }
@@ -457,7 +470,7 @@ export default function App() {
 
   return (
     <CategoriesContext.Provider value={categoriesValue}>
-      <div className="app">
+      <div className={`app ${inBook ? 'in-book' : ''}`}>
         <TopBar view={shownView} name={data.settings.name} now={now} searching={Boolean(phoneSearch)} query={query} onQueryChange={setQuery} onCancel={closeSearch} onCalendar={() => selectView('planner')} onSearch={openSearch} onSettings={() => selectView('settings')} alert={<SyncPhoneButton sync={sync} />} />
         <PopupSafety
           onClose={() => {
@@ -532,25 +545,40 @@ export default function App() {
             )}
           </div>
         )}
-        <SideNav
-          view={shownView}
-          onSelect={selectView}
-          counts={counts}
-          projects={projects}
-          projectCounts={projectCounts}
-          onNew={() => setNewOpen((o) => !o)}
-          newOpen={newOpen}
-          onNewProject={() => setProjectForm({})}
-          syncStatus={<SyncStatus sync={sync} now={now} onOpenSettings={() => selectView('settings:devices')} />}
-          search={<SearchBox open={paletteOpen} onOpen={openDeskSearch} />}
-        />
+        {inBook ? (
+          <Book
+            place={placeOf(shownView, calendarMode)}
+            projects={currentProject?.completed ? [...projects.active, currentProject] : projects.active}
+            counts={counts}
+            name={data.settings.name}
+            today={today}
+            onGo={openPlace}
+            onNew={() => setNewOpen((o) => !o)}
+            newOpen={newOpen}
+            onSearch={openDeskSearch}
+            syncStatus={<SyncStatus sync={sync} now={now} onOpenSettings={() => selectView('settings:devices')} />}
+          />
+        ) : (
+          <SideNav
+            view={shownView}
+            onSelect={selectView}
+            counts={counts}
+            projects={projects}
+            projectCounts={projectCounts}
+            onNew={() => setNewOpen((o) => !o)}
+            newOpen={newOpen}
+            onNewProject={() => setProjectForm({})}
+            syncStatus={<SyncStatus sync={sync} now={now} onOpenSettings={() => selectView('settings:devices')} />}
+            search={<SearchBox open={paletteOpen} onOpen={openDeskSearch} />}
+          />
+        )}
         <TabBar view={shownView} counts={counts} searching={Boolean(phoneSearch)} onSelect={selectView} onNew={() => setNewOpen(true)} newOpen={newOpen} />
 
-        <main className={`main ${shownView === 'dashboard' ? 'is-dashboard' : ''} ${navItemOf(shownView) && !currentProject ? 'is-section' : ''} ${shownView === 'planner' ? 'is-onepage' : ''} ${journal && wide && ['today', 'completed', 'planner', 'upcoming', 'dates', 'travel', 'bucket', 'budget', 'habits'].includes(shownView) ? 'is-book' : ''} ${journal && wide && ['travel', 'bucket'].includes(shownView) ? 'is-scrap' : ''} ${journal && wide && ['budget', 'habits'].includes(shownView) ? `is-${shownView}` : ''}`} data-section={sectionOf(shownView) ?? undefined}>
+        <main className={`main ${shownView === 'dashboard' ? 'is-dashboard' : ''} ${navItemOf(shownView) && !currentProject ? 'is-section' : ''} ${shownView === 'planner' ? 'is-onepage' : ''} ${inBook && ['today', 'planner', 'travel', 'bucket', 'budget', 'habits'].includes(shownView) ? 'is-book' : ''} ${inBook && ['travel', 'bucket'].includes(shownView) ? 'is-scrap' : ''} ${inBook && ['budget', 'habits'].includes(shownView) ? `is-${shownView}` : ''} ${shownView === 'home' || onlyInBook ? 'is-own-page' : ''}`} data-section={sectionOf(shownView) ?? undefined} data-chapter={(inBook && chapterIdOf(placeOf(shownView, calendarMode))) || undefined}>
           {!phoneSearch && <PageChips view={shownView} onSelect={selectView} />}
           {/* The views that share this page's entry, as tabs at the top of the page (Step 196). */}
-          <header className={`desk-bar ${pageTabs(shownView).length > 1 ? '' : 'is-empty'}`}>
-            <PageTabs view={shownView} onSelect={selectView} counts={counts} calendarMode={calendarMode} onCalendarMode={openCalendarAs} />
+          <header className={`desk-bar ${!inBook && pageTabs(shownView).length > 1 ? '' : 'is-empty'}`}>
+            {!inBook && <PageTabs view={shownView} onSelect={selectView} counts={counts} calendarMode={calendarMode} onCalendarMode={openCalendarAs} />}
           </header>
           {planner.loadProblem && (
             <div className="notice tone-danger" role="alert">
@@ -589,6 +617,7 @@ export default function App() {
           <Suspense fallback={<p className="page-loading" role="status">Loading…</p>}>
           {shownView === 'home' && (
             <LifeDashboard
+              book={inBook ? { ...dataShown, budget: moneyBudget } : null}
               alerts={charges.alerts}
               alertActions={alertActions}
               tasks={data.tasks}
@@ -632,6 +661,8 @@ export default function App() {
               }
             />
           )}
+          {shownView === 'plate' && <BookPlate name={data.settings.name} today={today} onGo={selectView} />}
+          {shownView.startsWith('chapter:') && <BookChapter id={shownView.slice(8)} data={{ ...dataShown, budget: moneyBudget }} today={today} onGo={openPlace} onNewProject={() => setProjectForm({})} />}
           {shownView === 'dashboard' && (
             <DashboardView
               bills={data.bills}
@@ -658,6 +689,7 @@ export default function App() {
               categoryFilter={activeFilter}
               now={now}
               toolbar={toolbar}
+              index={inBook ? <BookIndex projects={projects.active} onGo={openPlace} /> : null}
               {...itemProps}
             />
           )}

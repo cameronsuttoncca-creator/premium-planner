@@ -1,4 +1,4 @@
-// The Journal look (Step 235; on a phone since Step 239): a trial on this device only. It lies on top of Navy & gold, and its own
+// The Heirloom (the Journal look of Step 235; on a phone since Step 239; one book on a computer since Step 242), set on this device only. It lies on top of Navy & gold, and its own
 // stylesheet, lettering and textures are only read in once it is on, so the other two looks never meet them.
 // Like the phone size it is remembered on this device and isn't in your saved data, so it doesn't sync.
 
