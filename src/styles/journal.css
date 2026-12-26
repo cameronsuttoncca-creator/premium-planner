@@ -1,0 +1,506 @@
+/* Step 235: the Journal look, a trial for computers (Settings → You → Look, src/lib/journalLook.js).
+   It lies on top of Navy & gold: <html data-look="wealth" data-journal>. Loaded only once it is turned on,
+   after every other stylesheet. A leather menu, paper pages, handwritten titles, and on Home three folders. */
+
+@font-face {
+  font-family: 'La Belle Aurore';
+  font-display: swap;
+  src: url('@fontsource/la-belle-aurore/files/la-belle-aurore-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Sorts Mill Goudy';
+  font-display: swap;
+  src: url('@fontsource/sorts-mill-goudy/files/sorts-mill-goudy-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Sorts Mill Goudy';
+  font-style: italic;
+  font-display: swap;
+  src: url('@fontsource/sorts-mill-goudy/files/sorts-mill-goudy-latin-400-italic.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Instrument Sans';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2') format('woff2');
+}
+
+/* Screen only, so anything printed comes out as it does in Navy & gold. */
+@media screen and (min-width: 761px) {
+  :root[data-journal] {
+    --bg: #f5ecd8;
+    --sidebar: #50321f;
+    --surface: #fffaf0;
+    --surface-2: #f3e6cb;
+    --surface-hover: #f0dfbd;
+    --border: #e0cfb0;
+    --border-strong: #c3a983;
+
+    --text: #33261d;
+    --text-muted: #5b4636;
+    --text-faint: #6d5642;
+
+    --accent: #7c3f1d;
+    --accent-hover: #97512a;
+    --accent-soft: rgba(124, 63, 29, 0.1);
+    --on-accent: #fff6e4;
+
+    --gold: #a3662a;
+    --gold-text: #7a4a1a;
+
+    --navy: #4a2d1c;
+    --line: #e0cfb0;
+    --muted: #5b4636;
+    --fill: #7c3f1d;
+    --band: #6e3a1e;
+
+    --danger: #a3321f;
+    --critical: #b02a1a;
+    --danger-soft: rgba(163, 50, 31, 0.1);
+    --warning: #8f5a10;
+    --success: #55602b;
+    --success-soft: rgba(85, 96, 43, 0.13);
+    --info: #3f5c78;
+    --waiting: #6d4a6b;
+
+    --cat-1: #7c3f1d;
+    --cat-2: #c58b45;
+    --cat-3: #747a47;
+    --cat-4: #b7a07c;
+    --cat-other: #d3c2a0;
+    --series-income: #6b7340;
+    --series-spending: #c07a3c;
+
+    --radius: 4px;
+    --radius-sm: 4px;
+    --shadow: 0 2px 4px rgba(40, 22, 10, 0.3), 0 24px 50px rgba(40, 22, 10, 0.32);
+    --card-shadow: 0 1px 3px rgba(60, 35, 15, 0.34);
+
+    --font: 'Instrument Sans', 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-serif: 'Sorts Mill Goudy', 'Cormorant Garamond Variable', Georgia, serif; /* big numbers, dates, second titles */
+    --font-hand: 'La Belle Aurore', 'Sorts Mill Goudy', Georgia, serif; /* titles only */
+
+    --leather: url('../assets/journal/leather.webp');
+    --paper: url('../assets/journal/paper.webp');
+    --kraft: url('../assets/journal/kraft.webp');
+    --linen: url('../assets/journal/linen.webp');
+
+    --side-bg: #50321f;
+    --side-raised: rgba(255, 225, 185, 0.12);
+    --side-line: rgba(255, 225, 185, 0.26);
+    --side-text: #f0e2c8;
+    --side-muted: #dcc6a2;
+    --side-on: rgba(255, 225, 185, 0.18);
+    --side-accent: #e2bd86;
+    --side-ink: #fbeed6;
+
+    font-synthesis: none; /* the lettering comes in one weight; never a smeared bold */
+  }
+
+  /* ---------- The page: parchment, with paper lying on it ---------- */
+  :root[data-journal] .app {
+    background: var(--bg) var(--paper);
+    background-blend-mode: multiply;
+  }
+
+  /* ---------- The menu: leather with a stitched edge ---------- */
+  :root[data-journal] .sidenav {
+    position: relative;
+    background: linear-gradient(90deg, transparent calc(100% - 26px), rgba(15, 7, 2, 0.5)), var(--leather) 0 0 / 380px var(--side-bg);
+    background-blend-mode: normal, multiply;
+  }
+  :root[data-journal] .sidenav::before {
+    content: '';
+    position: absolute;
+    inset: 6px 0 6px 6px;
+    border: 1px dashed rgba(255, 225, 185, 0.26);
+    border-right: 0;
+    border-radius: 8px 0 0 8px;
+    pointer-events: none;
+  }
+
+  /* The page you are on is a slip of paper that reaches the page itself. */
+  :root[data-journal] .sidenav {
+    padding-right: 0;
+  }
+  :root[data-journal] .sidenav-brand,
+  :root[data-journal] .sidenav-tools,
+  :root[data-journal] .sidenav-foot {
+    margin-right: 14px;
+  }
+  :root[data-journal] .sidenav-mark {
+    display: none;
+  }
+  :root[data-journal] .sidenav .brand-name {
+    font-size: 23px;
+    font-weight: 400;
+  }
+  :root[data-journal] .sidenav .brand-accent {
+    color: inherit;
+  }
+  :root[data-journal] .sidenav-nav {
+    gap: clamp(3px, 0.7vh, 12px);
+    margin-right: 0;
+    padding-right: 0;
+  }
+  :root[data-journal] .sidenav .nav-heading {
+    padding: 5px 10px 0;
+    color: var(--side-accent);
+    font-family: var(--font-hand);
+    font-size: 23px;
+    font-weight: 400;
+    letter-spacing: 0;
+    line-height: 1;
+    text-transform: none;
+  }
+  :root[data-journal] .sidenav-nav .nav-item {
+    height: clamp(27px, 3.05vh, 32px);
+    width: calc(100% - 14px);
+  }
+  :root[data-journal] .sidenav .nav-new {
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  :root[data-journal] .sidenav .nav-item.is-active {
+    background: #fbf6ea var(--paper);
+    background-blend-mode: multiply;
+    box-shadow: -2px 2px 5px rgba(20, 10, 4, 0.4);
+    color: #33261d;
+    font-weight: 600;
+  }
+  :root[data-journal] .sidenav-nav > .nav-item.is-active,
+  :root[data-journal] .sidenav-nav > .nav-group > .nav-item.is-active {
+    width: 100%;
+    border-radius: 6px 0 0 6px;
+  }
+  :root[data-journal] .sidenav .nav-item.is-active :is(svg, .nav-count) {
+    color: #7c3f1d;
+  }
+
+  /* ---------- Lettering ---------- */
+  :root[data-journal] .main h1 {
+    padding: 0.2em 0 0.16em; /* room for tall capitals and long tails */
+    font-family: var(--font-hand);
+    font-size: 42px;
+    font-weight: 400;
+    letter-spacing: 0;
+    line-height: 1.12;
+  }
+  /* The one-page Calendar keeps its title on the tabs' line. */
+  :root[data-journal] .main.is-onepage h1 {
+    padding: 0.2em 0 0;
+    font-size: 30px;
+    line-height: 1;
+  }
+  /* Small labels and table headings: sentence case instead of spaced-out capitals. */
+  :root[data-journal] :is(th, dt, .hr-date, .hr-eyebrow, .section-title, .pay-strip-label, [class*='eyebrow'], [class*='kicker'], [class$='-label'], [class*='day-head'], .countdown-num small, .note-pinned-tag, [class*='-weekday'], .tx-day-row td, .bd-day h3, .mb-group, .fc-dow, .settings-group-title, .desk-link, .ld-link, .new-menu-title, .new-menu-heading, .gl-cmd-heading, .gl-tf-heading, .recipe-h, .recipe-group-title, .dates-month-head, .health-plan-dow, .dates-block-wd, .yr-band-k, .bucket-room-add, .journal-head) {
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  :root[data-journal] .main [class*='eyebrow']:not(h2) {
+    font-family: var(--font-serif);
+    font-size: 17px;
+    font-weight: 400;
+  }
+
+  /* ---------- Tabs at the top of a page: folder tabs on a line ---------- */
+  :root[data-journal] .section-tabs {
+    gap: 6px;
+    padding: 4px 12px 0;
+    border-bottom-color: var(--border-strong);
+  }
+  :root[data-journal] .section-tab {
+    padding: 9px 20px 8px;
+    border: 1px solid var(--border-strong);
+    border-bottom: 0;
+    border-radius: 9px 9px 0 0;
+    background: #f0dfbd var(--paper);
+    background-blend-mode: multiply;
+  }
+  :root[data-journal] .section-tab:hover {
+    background-color: #f7ead0;
+  }
+  :root[data-journal] .section-tab.is-active {
+    background: var(--accent) var(--leather) 0 0 / 380px;
+    background-blend-mode: multiply;
+    border-color: transparent;
+    box-shadow: none;
+    color: #fff3df;
+  }
+
+  /* ---------- Pop-ups: a sheet of paper on the desk ---------- */
+  :root[data-journal] :is(.modal-backdrop, .gl-cmd-backdrop, .modal-backdrop.gl-drawer-backdrop) {
+    background: rgba(51, 30, 16, 0.5);
+  }
+  :root[data-journal] .new-menu-backdrop {
+    background: rgba(51, 30, 16, 0.18);
+  }
+  :root[data-journal] .modal:not(.gl-drawer) {
+    border-radius: 6px;
+  }
+  :root[data-journal] .modal-header h2 {
+    padding-top: 0.2em;
+    font-family: var(--font-hand);
+    font-size: 32px;
+    font-weight: 400;
+    letter-spacing: 0;
+    line-height: 1.1;
+  }
+
+  /* ---------- Bands: leather ---------- */
+  :root[data-journal] :is(.wo-band, .yr-band, .bl-next, .bl-nextbar, .of-hero, .ld-hero, .bucket-hero, .passport-card, .bd-hero) {
+    background: var(--band) var(--leather) 0 0 / 380px;
+    background-blend-mode: multiply;
+  }
+
+  /* ---------- Home: three folders with paper in them, and the week on a strip ---------- */
+  :root[data-journal] .hr-head > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 20px;
+  }
+  :root[data-journal] .hr-head h1 {
+    margin: 0;
+    font-size: 50px;
+  }
+  :root[data-journal] .hr-date {
+    order: 1;
+    color: var(--text-muted);
+    font-family: var(--font-serif);
+    font-size: 19px;
+    font-weight: 400;
+  }
+  :root[data-journal] .hr-brief {
+    order: 2;
+    flex-basis: 100%;
+  }
+  :root[data-journal] .hr-grid {
+    gap: 54px 26px;
+    padding-top: 38px;
+  }
+  :root[data-journal] .hr-room {
+    --folder: #8f4a22;
+    --folder-cloth: var(--leather);
+    --folder-ink: #fff3df;
+    --tab-x: 16px;
+    position: relative;
+    padding: 0 16px 16px;
+    border: 0;
+    border-radius: 8px;
+    background: linear-gradient(rgba(255, 248, 230, 0.16), transparent 90px), var(--folder-cloth) 0 0 / 380px var(--folder);
+    background-blend-mode: normal, multiply;
+    box-shadow: none;
+    filter: drop-shadow(0 1px 2px rgba(60, 35, 15, 0.4)) drop-shadow(0 10px 14px rgba(60, 35, 15, 0.2));
+  }
+  :root[data-journal] .hr-room[data-testid='home-room-planner'] {
+    --folder: #fff;
+    --folder-cloth: var(--kraft);
+    --folder-ink: #33261d;
+    --tab-x: calc(50% - 94px);
+  }
+  :root[data-journal] .hr-room[data-testid='home-room-life'] {
+    --folder: #7a7c50;
+    --folder-cloth: var(--linen);
+    --folder-ink: #fffbe9;
+    --tab-x: calc(100% - 204px);
+  }
+  /* The tab: one shape, cut out of the folder's own material. */
+  :root[data-journal] .hr-room::before {
+    content: '';
+    position: absolute;
+    top: -38px;
+    left: var(--tab-x);
+    width: 188px;
+    height: 39px;
+    background: linear-gradient(rgba(255, 248, 230, 0.3), rgba(255, 248, 230, 0.16)), var(--folder-cloth) 0 0 / 380px var(--folder);
+    background-blend-mode: normal, multiply;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 188 39'%3E%3Cpath d='M0 39V38C10 38 12 34 18 10Q22 0 34 0H154Q166 0 170 10C176 34 178 38 188 38V39Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+  }
+  :root[data-journal] .hr-room-head {
+    min-height: 44px;
+    margin: 0;
+    justify-content: flex-end;
+  }
+  :root[data-journal] .hr-room[data-testid='home-room-life'] .hr-room-head {
+    justify-content: flex-start;
+  }
+  :root[data-journal] .hr-room .hr-eyebrow {
+    position: absolute;
+    top: -35px;
+    left: var(--tab-x);
+    width: 188px;
+    padding-top: 8px;
+    color: var(--folder-ink);
+    font-family: var(--font-hand);
+    font-size: 31px;
+    font-weight: 400;
+    line-height: 1;
+    text-align: center;
+  }
+  :root[data-journal] .hr-room .hr-open {
+    min-height: 32px;
+    padding: 0 4px;
+    color: var(--folder-ink);
+  }
+  :root[data-journal] .hr-room-body {
+    /* the paper keeps the page's own ink, whatever the folder is made of */
+    --text: #33261d;
+    --text-muted: #5b4636;
+    --text-faint: #6d5642;
+    --border: rgba(120, 90, 60, 0.3);
+    --gold-text: #7a4a1a;
+    --danger: #a3321f;
+    --success: #55602b;
+    padding: 22px 22px 10px;
+    border-radius: 2px;
+    background: #fffaf0 var(--paper);
+    background-blend-mode: multiply;
+    box-shadow: 0 1px 3px rgba(40, 22, 10, 0.45);
+    color: var(--text);
+  }
+  :root[data-journal] .hr-room[data-testid='home-room-planner'] .hr-room-body {
+    background: radial-gradient(rgba(120, 90, 60, 0.3) 1px, transparent 1.4px) 11px 11px / 22px 22px, var(--paper) #fffaf0;
+    background-blend-mode: normal, multiply;
+  }
+  :root[data-journal] .hr-room .text-button {
+    color: var(--accent);
+  }
+  :root[data-journal] .hr-figure {
+    font-size: 50px;
+    font-weight: 400;
+  }
+  :root[data-journal] .hr-room[data-testid='home-room-life'] .hr-headline {
+    padding-top: 0.2em;
+    font-family: var(--font-hand);
+    font-size: 36px;
+  }
+  :root[data-journal] .hr-spark {
+    height: 84px;
+  }
+  :root[data-journal] .hr-spark-line {
+    stroke: #8f4a22;
+  }
+
+  :root[data-journal] .home-rooms .hr-week {
+    margin-top: 34px;
+    padding: 0;
+    border: 0;
+    border-radius: 2px;
+    background: #fffaf0 var(--paper);
+    background-blend-mode: multiply;
+    box-shadow: 0 1px 3px rgba(50, 30, 15, 0.35), 0 5px 10px rgba(50, 30, 15, 0.14);
+  }
+  /* The days say it themselves; the title stays for screen readers. */
+  :root[data-journal] .hr-week > .hr-eyebrow {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  :root[data-journal] .hr-days {
+    row-gap: 0;
+    margin: 0;
+  }
+  :root[data-journal] .hr-day {
+    min-height: 150px;
+    padding: 14px 14px 18px;
+    border-color: rgba(120, 90, 60, 0.3);
+  }
+  :root[data-journal] .hr-day:first-child {
+    border-left: 0;
+    background: rgba(216, 164, 103, 0.26);
+  }
+  :root[data-journal] .hr-day-head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-family: var(--font-serif);
+    font-size: 17px;
+    font-weight: 400;
+  }
+  :root[data-journal] .hr-day-num {
+    order: -1;
+    padding-top: 6px;
+    color: var(--text);
+    font-family: var(--font-hand);
+    font-size: 31px;
+    line-height: 1;
+  }
+  :root[data-journal] .hr-day.is-today .hr-day-num {
+    color: #a63d2a;
+  }
+
+  /* ---------- Navy and gold written straight into a page's own rules ---------- */
+  :root[data-journal] :is(.chip, .filter-chip) {
+    color: color-mix(in srgb, var(--chip) 38%, #33261d);
+  }
+  :root[data-journal] .status-chip {
+    color: color-mix(in srgb, var(--status) 40%, #33261d);
+  }
+  :root[data-journal] :is(.wo-band-label, .wo-band-note, .yr-six dt, .yr-band-k, .places-strip span, .cg-month-sub) {
+    color: #ecd9b8;
+  }
+  :root[data-journal] .button.ac-check-button {
+    color: var(--on-accent);
+  }
+  :root[data-journal] .habits-sheet-view {
+    --s-ink: #6b7340;
+    --s-part: #efe2bf;
+    --s-part-line: #a8874c;
+    --s-part-text: #6f4d16;
+    --s-today: #f9efd9;
+  }
+  :root[data-journal] .health-tiles-view {
+    --h-line: #7c3f1d;
+    --h-good: #6b7340;
+    --h-short: #c58b45;
+    --h-band: rgba(85, 96, 43, 0.12);
+  }
+  :root[data-journal] .sc-ico {
+    background: var(--band) !important; /* each section's own colour is written on the button itself */
+    color: #fff3df;
+  }
+  :root[data-journal] .book-stars-off {
+    color: #a08a66;
+  }
+  :root[data-journal] .travel-view {
+    --s0: #7c3f1d;
+    --s1: #6b7340;
+    --s2: #c58b45;
+    --s3: #a8835a;
+    --s4: #8c5a5a;
+    --s5: #d3b98a;
+    --s6: #cfc2a8;
+  }
+  :root[data-journal] .is-today .af-num {
+    color: var(--on-accent);
+  }
+  :root[data-journal] .place-region.is-r0 {
+    --ring: #7c3f1d;
+  }
+  :root[data-journal] .place-region.is-r3 {
+    --ring: #6b7340;
+  }
+  :root[data-journal] :is(.bucket-view, .life-dash, .desk-dash) {
+    --c1: #7c3f1d;
+    --c4: #6d5642;
+    --d-ring-navy: #7c3f1d;
+    --d-ring-1: #7c3f1d;
+    --d-line-income: #6b7340;
+  }
+}
+
+/* A narrower computer window: the Calendar's title and the tabs share a line, so both give a little. */
+@media screen and (min-width: 761px) and (max-width: 1199px) {
+  :root[data-journal] .main.is-onepage h1 {
+    font-size: 24px;
+  }
+  :root[data-journal] .section-tab {
+    padding-inline: 12px;
+  }
+  :root[data-journal] .sidenav .brand-name {
+    font-size: 21px;
+  }
+}

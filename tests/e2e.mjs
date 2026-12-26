@@ -1028,6 +1028,46 @@ await step('Settings: Look switches between Navy & gold and Midnight Gold, and i
   await nav('Today')
 })
 
+await step('Settings: the Journal look (Step 235) is a trial on this computer only, and leaves nothing behind', async () => {
+  const root = () => page.evaluate(() => [document.documentElement.dataset.look, document.documentElement.hasAttribute('data-journal')])
+  const saved = () => page.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).settings.look)
+  const kept = () => page.evaluate(() => localStorage.getItem('premium-planner:journal-look'))
+  const bg = () => page.evaluate(() => getComputedStyle(document.querySelector('.app')).backgroundImage)
+  assert.deepEqual(await root(), ['wealth', false], 'off until it is turned on')
+  assert.ok(!(await page.evaluate(() => performance.getEntriesByType('resource').map((r) => r.name).join())).includes('/journal'), 'nothing of it is read in before that')
+  await openSettings('You')
+  const card = page.getByTestId('look-card')
+  assert.equal(await page.getByTestId('journal-note').count(), 0)
+  await card.getByText('Journal (trial)').click()
+  await page.locator('html[data-journal]').waitFor()
+  assert.equal(await card.getByRole('radio', { name: 'Journal (trial)' }).isChecked(), true)
+  await page.getByTestId('journal-note').getByText(/this computer only/).waitFor()
+  assert.equal(await saved(), 'wealth', 'the saved (synced) look is left alone')
+  assert.match(await bg(), /paper/)
+  await reloadToToday()
+  assert.deepEqual(await root(), ['wealth', true], 'remembered after reopening')
+  assert.match(await page.evaluate(() => getComputedStyle(document.querySelector('.today-view h1')).fontFamily), /La Belle Aurore/)
+  assert.equal(await page.evaluate(async () => (await document.fonts.load('20px "La Belle Aurore"')).length), 1, 'the handwriting arrives')
+  for (const name of ['Home', 'Today', 'Upcoming', 'Planner', 'Projects', 'Habits', 'Notes', 'Budget', 'Transactions', 'Bills', 'Paychecks', 'Net worth', 'Savings', 'Debt', 'Card Guide', 'Monthly Report', 'Travel', 'Bucket List', 'Books', 'Recipes', 'Health', 'Air Force', 'Year in review']) {
+    await goTo(name)
+    assert.deepEqual(await page.evaluate(faintWords), [], `faint words on ${name}`)
+  }
+  // A phone-sized window keeps its own look; back at computer size the journal is there again.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.locator('html:not([data-journal])').waitFor()
+  await deskAgain()
+  await page.locator('html[data-journal]').waitFor()
+  await openSettings('You')
+  await page.getByTestId('look-card').getByText('Midnight Gold (dark)').click()
+  assert.deepEqual(await root(), ['navy', false])
+  assert.equal(await saved(), 'navy', 'another look is picked as before')
+  await page.getByTestId('look-card').getByText('Navy & gold').click()
+  assert.deepEqual(await root(), ['wealth', false])
+  assert.equal(await kept(), null)
+  assert.equal(await bg(), 'none')
+  await nav('Today')
+})
+
 let backupPath
 await step('Data is still there after closing and reopening (page reload)', async () => {
   await reloadToToday()
@@ -10647,7 +10687,7 @@ await step('Air Force on Home (Step 230): today’s study and workout with the t
       await dialog().getByText('How did it feel?').waitFor()
       await press('Save')
       await part.getByText(/Done for today\. Next: Ch 4: notes.*, tomorrow/).waitFor()
-      if (phone) assert.equal(await heading.textContent(), 'Today · 1 left')
+      if (phone) await heading.filter({ hasText: /^Today · 1 left$/ }).waitFor() // the count follows the row a moment later
       if (phone) assert.ok(await part.locator('.phone-row-sub').evaluate((el) => el.scrollWidth <= el.clientWidth), 'the whole line shows')
       assert.equal((await saved()).workouts['2027-02-01'].felt, 'good')
       await part.getByRole('button', { name: /^Air Force/ }).click()
