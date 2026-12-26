@@ -533,7 +533,7 @@ function NetWorthHead({ accounts, netWorth, budget, today, accountActions, updat
   const f = netWorthFigures(accounts, netWorth, today)
   return (
     <>
-      <header className="nw-head">
+      <header className="page-head nw-head">
         <div>
           <p className="nw-eyebrow">Wealth · Net worth & accounts</p>
           <h1 data-testid="nw-headline">{f.net == null ? 'Net worth & accounts' : `Net worth ${formatMoney(f.net, { whole: true })}`}</h1>
@@ -541,7 +541,7 @@ function NetWorthHead({ accounts, netWorth, budget, today, accountActions, updat
             {updated}
           </span>
         </div>
-        <div className="nw-head-right">
+        <div className="page-tools nw-head-right">
           {accountActions && <BalancesBar budget={budget} today={today} actions={accountActions} variant="head" />}
           {refresh}
         </div>
@@ -832,7 +832,7 @@ function DebtPage({ debt, today, plans, actions, updated, refresh }) {
   ].filter(Boolean)
   return (
     <div data-testid="debt-tab">
-      <header className="nw-head">
+      <header className="page-head nw-head">
         <div>
           <p className="nw-eyebrow">Wealth · Debt</p>
           <h1 data-testid="debt-headline">
@@ -855,7 +855,7 @@ function DebtPage({ debt, today, plans, actions, updated, refresh }) {
             {updated}
           </span>
         </div>
-        <div className="nw-head-right">
+        <div className="page-tools nw-head-right">
           {actions && (
             <button type="button" className="button button-primary" onClick={() => setEditing('new')} data-testid="debt-add">
               ＋ Debt
@@ -1106,7 +1106,7 @@ function SavingsGoalsPage({ savings, goals, actions, today, accounts, updated, r
       : [f.total != null && `${whole(f.total)} saved`, f.pct != null && f.items.length > 0 && `${f.pct}% of your goals`].filter(Boolean).join(' · ')
   return (
     <>
-      <header className="nw-head">
+      <header className="page-head nw-head">
         <div>
           <p className="nw-eyebrow">Wealth · Savings & goals</p>
           <h1 data-testid="sg-headline">{head}</h1>
@@ -1114,7 +1114,7 @@ function SavingsGoalsPage({ savings, goals, actions, today, accounts, updated, r
             {updated}
           </span>
         </div>
-        <div className="nw-head-right">
+        <div className="page-tools nw-head-right">
           {actions && (
             <button type="button" className="button button-primary" onClick={() => setEditing('new')}>
               ＋ Goal
@@ -1582,7 +1582,7 @@ function InvestmentsPage({ investments, actions, today, updated, refresh }) {
   const sign = (n) => `${n < 0 ? '−' : '+'}${whole(Math.abs(n))}`
   return (
     <div data-testid="investments-tab">
-      <header className="nw-head">
+      <header className="page-head nw-head">
         <div>
           <p className="nw-eyebrow">Wealth · Investments</p>
           <h1 data-testid="in-headline">{investments ? `${whole(total)} invested` : 'Investments'}</h1>
@@ -1590,7 +1590,7 @@ function InvestmentsPage({ investments, actions, today, updated, refresh }) {
             {updated}
           </span>
         </div>
-        <div className="nw-head-right">{refresh}</div>
+        <div className="page-tools nw-head-right">{refresh}</div>
       </header>
       {!investments ? (
         <Missing what="investment" />

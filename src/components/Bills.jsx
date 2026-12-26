@@ -28,6 +28,7 @@ import { PlusIcon } from './Icons'
 import { ConfirmDialog, Modal } from './Modal'
 import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
 import { PhoneBillsDue } from './MoneyPhone'
+import { useJournalLook } from '../lib/journalLook'
 
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
 const money = (amount) => (amount == null ? '—' : formatMoney(amount))
@@ -116,7 +117,7 @@ export function BillsView({ bills, tasks, billsMoved, now, actions, budgetCatego
           {nav}
         </>
       ) : (
-        <header className="bl-head2">
+        <header className="page-head bl-head2">
           <div className="bl-head-text">
             <p className="bl-head-eyebrow">Wealth · Bills</p>
             <h1 data-testid="bills-headline">
@@ -133,7 +134,7 @@ export function BillsView({ bills, tasks, billsMoved, now, actions, budgetCatego
               )}
             </h1>
           </div>
-          <div className="bl-head-right">
+          <div className="page-tools bl-head-right">
             {nav}
             {addButton}
           </div>
@@ -208,6 +209,7 @@ function Overview({ bills, today, month, monthName, subs, actions, onEdit, onVie
   const rises = priceRises(subs)
   const first = next?.first
   const late = first && first.date < today
+  const { shown: journal } = useJournalLook()
 
   return (
     <div className="bl-overview" data-testid="bills-overview">
@@ -227,6 +229,13 @@ function Overview({ bills, today, month, monthName, subs, actions, onEdit, onVie
             <button type="button" className="bl-pay" onClick={() => actions.pay(first.bill.id)} aria-label={`Mark "${first.bill.name}" paid`}>
               Mark paid
             </button>
+            {/* Step 237: the bill is an envelope, and its due date the stamp on it. */}
+            {journal && (
+              <span className="jw-stamp" aria-hidden="true">
+                <b>{Number(first.date.slice(8))}</b>
+                {fmt(first.date, { month: 'short' })}
+              </span>
+            )}
           </>
         ) : (
           <span className="bl-nextbar-when">{bills.length ? 'Nothing due in the next 30 days.' : 'Add your bills to see what’s due next.'}</span>

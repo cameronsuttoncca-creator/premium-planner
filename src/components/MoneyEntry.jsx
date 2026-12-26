@@ -41,6 +41,7 @@ import { SkippedRows } from "./SkippedRows";
 import { tripOf } from "../lib/tripSpending";
 import { budgetEffect } from "../lib/moneyViews";
 import { ArrowIcon } from "./Icons";
+import { PageEyebrow } from "./PageEyebrow";
 
 const monthNames = new Intl.DateTimeFormat(undefined, {
     month: "long",
@@ -1539,9 +1540,9 @@ export function TransactionsView({
       )}
         </>
       ) : (
-        <header className="txl-head">
+        <header className="page-head txl-head">
           <div className="txl-head-text">
-            <p className="txl-eyebrow">Wealth · Transactions</p>
+            <PageEyebrow className="txl-eyebrow" section="Wealth" page="Transactions" />
             {sortDesk ? <h1>Sort by category</h1> : <h1 data-testid="tx-headline">
               {span === "month"
                 ? fromDateKey(`${month}-01`).toLocaleDateString(undefined, {
@@ -1561,7 +1562,7 @@ export function TransactionsView({
               <ArrowIcon dir="left" size={14} /> All transactions
             </button>
           ) : (
-          <div className="txl-head-right">
+          <div className="page-tools txl-head-right">
             <div className="bd-month">
               <button
                 type="button"

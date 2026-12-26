@@ -1,27 +1,34 @@
-@import './journal.css';
-
-/* Step 236: the Journal look, page by page. So far: the Calendar and the Planner's pages (Today, Projects,
-   Habits, Notes). A page is a title on the desk, its tabs, and one folder that holds its papers.
+/* Step 236: the Journal look, page by page. A page is a title on the desk, its tabs, and one folder that holds
+   its papers. Here: the folder, for every page whose title is marked `page-head` (its buttons, `page-tools`), and
+   the Calendar and the Planner's pages. Wealth's own pages are in journalWealth.css. A section names its
+   folder's material just below; the Life pages follow when their titles are marked too.
 
    How the folder is made: <main> becomes one column of rows, and the page's own parts (its title, figures and
    cards) stand straight in it, so the title can go above the tabs and one piece of kraft can lie behind the rest.
      rows 1-7  notices      row 8  the way back      row 9  title and buttons      row 10  tabs
-     row 11 to 19  the folder: a strip of kraft, the page's parts in rows 12 to 18, nothing below  */
+     row 11 to 27  the folder: a strip of its material, the page's parts in rows 12 to 26, nothing below  */
 
 @media screen and (min-width: 761px) {
-  :root[data-journal] .main:is([data-section='planner'], [data-section='calendar']):has(> .view > .nw-head) {
+  :root[data-journal] .main[data-section]:has(> .view .page-head) {
     --folder: #fff;
+    --cloth: var(--kraft);
     --folder-ink: #33261d;
     --folder-gap: 14px;
     --pencil: #a63d2a;
     --rule: rgba(120, 90, 60, 0.28);
     --sheet: #fffaf0;
-    --kraft-cut: linear-gradient(rgba(255, 248, 230, 0.34), rgba(255, 248, 230, 0.16)), var(--kraft) 0 0 / 380px var(--folder);
+    --folder-cut: linear-gradient(rgba(255, 248, 230, 0.34), rgba(255, 248, 230, 0.16)), var(--cloth) 0 0 / 380px var(--folder);
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: repeat(10, auto) var(--folder-gap) repeat(8, auto);
+    grid-template-rows: repeat(10, auto) var(--folder-gap) repeat(16, auto);
     align-content: start;
     padding-top: 16px;
+
+    &[data-section='wealth'] {
+      --folder: #8f4a22;
+      --cloth: var(--leather);
+      --folder-ink: #fff3df;
+    }
 
     & > * {
       grid-column: 1;
@@ -48,26 +55,34 @@
     & > .view > :nth-child(5) { grid-row: 15; }
     & > .view > :nth-child(6) { grid-row: 16; }
     & > .view > :nth-child(7) { grid-row: 17; }
-    & > .view > :nth-child(n + 8) { grid-row: 18; }
+    & > .view > :nth-child(8) { grid-row: 18; }
+    & > .view > :nth-child(9) { grid-row: 19; }
+    & > .view > :nth-child(10) { grid-row: 20; }
+    & > .view > :nth-child(11) { grid-row: 21; }
+    & > .view > :nth-child(12) { grid-row: 22; }
+    & > .view > :nth-child(13) { grid-row: 23; }
+    & > .view > :nth-child(14) { grid-row: 24; }
+    & > .view > :nth-child(15) { grid-row: 25; }
+    & > .view > :nth-child(n + 16) { grid-row: 26; }
     & > .view > .pj-back {
       grid-row: 8;
       justify-self: start;
       margin: 0;
     }
-    & > .view > .nw-head {
+    & > .view > .page-head {
       grid-row: 9;
     }
 
     /* The folder, behind everything that comes after the title. */
     & > .view::before {
       content: '';
-      grid-area: 11 / 1 / 20 / 2;
+      grid-area: 11 / 1 / -1 / 2;
       border-radius: 8px;
-      background: linear-gradient(rgba(255, 248, 230, 0.16), transparent 90px), var(--kraft) 0 0 / 380px var(--folder);
+      background: linear-gradient(rgba(255, 248, 230, 0.16), transparent 90px), var(--cloth) 0 0 / 380px var(--folder);
       background-blend-mode: normal, multiply;
       box-shadow: 0 1px 2px rgba(60, 35, 15, 0.4), 0 10px 18px rgba(60, 35, 15, 0.2);
     }
-    & > .view > :not(.nw-head, .pj-back, .modal-backdrop) {
+    & > .view > :not(.page-head, .pj-back, .modal-backdrop) {
       margin: 0 var(--folder-gap) var(--folder-gap);
     }
 
@@ -80,14 +95,14 @@
     }
 
     /* ---------- Title and buttons ---------- */
-    & .nw-head {
+    & .page-head {
       position: relative;
       align-items: center;
       gap: 6px 20px;
       margin: 0 0 8px;
       padding: 0;
     }
-    & .nw-head > div:first-child {
+    & .page-head > div:first-child {
       position: static;
       display: flex;
       flex: 1 1 340px;
@@ -98,42 +113,72 @@
       min-width: 0;
       margin: 0;
     }
-    & .nw-head h1 {
+    & .page-head h1 {
       min-width: 0;
       white-space: normal;
       font-size: 42px;
     }
-    & .nw-head .nw-updated {
+    & .page-head .nw-updated {
       margin: 0;
       color: var(--text-muted);
       font-family: var(--font-serif);
       font-size: 18px;
     }
-    & .nw-head-right {
+    & .page-tools {
       justify-content: flex-end;
     }
 
     /* A page with no tabs of its own has its name on the folder's tab. */
-    &:has(> .desk-bar.is-empty) .nw-head {
+    &:has(> .desk-bar.is-empty) .page-head {
       margin: 0;
       padding-bottom: 47px;
     }
-    & .nw-eyebrow {
+    & .page-head [class*='eyebrow'] {
       position: absolute;
       bottom: -1px;
       left: 16px;
       margin: 0;
       padding: 10px 26px 4px;
       border-radius: 12px 12px 0 0;
-      background: var(--kraft-cut);
+      background: var(--folder-cut);
       background-blend-mode: normal, multiply;
       color: var(--folder-ink);
       font-family: var(--font-hand) !important;
       font-size: 25px !important;
       line-height: 1;
     }
+    /* A title that comes in parts (PageEyebrow): the section on the tab, the note beside the title. */
+    & .page-head [class*='eyebrow']:has(.eb-section) {
+      display: contents;
+    }
+    & .eb-section {
+      position: absolute;
+      bottom: -1px;
+      left: 16px;
+      padding: 10px 26px 4px;
+      border-radius: 12px 12px 0 0;
+      background: var(--folder-cut);
+      background-blend-mode: normal, multiply;
+      color: var(--folder-ink);
+      font-size: 25px;
+      line-height: 1;
+    }
+    & :is(.eb-page, .eb-dot) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    & .eb-note {
+      order: 1;
+      color: var(--text-muted);
+      font-family: var(--font-serif);
+      font-size: 18px;
+    }
     /* A page with tabs says it there; Today keeps the date, beside its title. */
-    &:has(> .desk-bar:not(.is-empty)) .nw-eyebrow {
+    &:has(> .desk-bar:not(.is-empty)) .page-head [class*='eyebrow'] {
       width: 1px;
       height: 1px;
       padding: 0;
@@ -141,7 +186,7 @@
       clip-path: inset(50%);
       white-space: nowrap;
     }
-    &:has(> .desk-bar:not(.is-empty)) .td-head .nw-eyebrow {
+    &:has(> .desk-bar:not(.is-empty)) .td-head [class*='eyebrow'] {
       position: static;
       order: 1;
       width: auto;
@@ -182,7 +227,7 @@
     }
     & .section-tab.is-active {
       padding-block: 10px 9px;
-      background: var(--kraft-cut);
+      background: var(--folder-cut);
       background-blend-mode: normal, multiply;
       color: var(--folder-ink);
     }
@@ -396,7 +441,7 @@
       left: 46%;
       width: 15px;
       height: 40px;
-      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 15 40' fill='none' stroke='%238b8378' stroke-width='1.7' stroke-linecap='round'%3E%3Cpath d='M11 10V31a3.6 3.6 0 0 1-7.2 0V7a5 5 0 0 1 9.9 0V33'/%3E%3C/svg%3E") center / contain no-repeat;
+      background: var(--clip) center / contain no-repeat;
     }
 
     /* ---------- Projects: a folder each, and the road to the next finish ---------- */
@@ -408,12 +453,12 @@
       list-style: none;
     }
     & .jp-folder {
-      --cloth: color-mix(in srgb, var(--project) 34%, #3a281a);
+      --own: color-mix(in srgb, var(--project) 34%, #3a281a);
       position: relative;
       display: flex;
       padding: 9px;
       border-radius: 4px 4px 6px 6px;
-      background: var(--cloth) var(--linen) 0 0 / 380px;
+      background: var(--own) var(--linen) 0 0 / 380px;
       background-blend-mode: multiply;
       box-shadow: 0 1px 3px rgba(40, 22, 10, 0.5);
     }
@@ -424,7 +469,7 @@
       margin: 0;
       padding: 6px 24px 3px;
       border-radius: 9px 9px 0 0;
-      background: var(--cloth) var(--linen) 0 0 / 380px;
+      background: var(--own) var(--linen) 0 0 / 380px;
       background-blend-mode: multiply;
       color: #fff3df;
       font-size: 12.5px;
@@ -730,7 +775,7 @@
       align-self: flex-start;
       margin: 0 0 0 -13px;
       padding: 1px 15px;
-      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 40' preserveAspectRatio='none' fill='none' stroke='%23a63d2a' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M58 4C32 0 5 7 4 20s22 17 44 16 38-7 38-18S66 3 40 5' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+      background: var(--circled) center / 100% 100% no-repeat;
     }
 
     /* ---------- Notes: one sheet of parchment, with the details in its margin ---------- */
@@ -896,8 +941,8 @@
 
 /* The figures and cards stack earlier in a narrower window. */
 @media screen and (min-width: 761px) and (max-width: 1100px) {
-  :root[data-journal] .main:is([data-section='planner'], [data-section='calendar']):has(> .view > .nw-head) {
-    & .nw-head h1 {
+  :root[data-journal] .main[data-section]:has(> .view .page-head) {
+    & .page-head h1 {
       font-size: 34px;
     }
     & .nw-strip > div:nth-child(3) {
@@ -910,7 +955,7 @@
 }
 
 @media screen and (min-width: 1101px) and (max-width: 1400px) {
-  :root[data-journal] .main[data-section='planner']:has(> .view > .nw-head) .habits-sheet-view {
+  :root[data-journal] .main[data-section='planner']:has(> .view .page-head) .habits-sheet-view {
     & .nw-grid {
       grid-template-columns: minmax(0, 1.9fr) minmax(290px, 1fr);
     }
@@ -930,13 +975,13 @@
   }
 }
 @media screen and (min-width: 1101px) and (max-width: 1240px) {
-  :root[data-journal] .main[data-section='planner']:has(> .view > .nw-head) .habits-sheet-view .nw-grid {
+  :root[data-journal] .main[data-section='planner']:has(> .view .page-head) .habits-sheet-view .nw-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 @media screen and (min-width: 761px) and (max-width: 1000px) {
-  :root[data-journal] .main:is([data-section='planner'], [data-section='calendar']):has(> .view > .nw-head) {
-    & .nw-head-right {
+  :root[data-journal] .main[data-section]:has(> .view .page-head) {
+    & .page-tools {
       justify-content: flex-start;
     }
     & .notes-layout.nt-desk {
@@ -960,7 +1005,7 @@
 
 /* A note's details stand in the margin, left of a double red line, when there is room for a margin. */
 @media screen and (min-width: 1180px) {
-  :root[data-journal] .main[data-section='planner']:has(> .view > .nw-head) .nt-desk .note-page:not(.is-empty) {
+  :root[data-journal] .main[data-section='planner']:has(> .view .page-head) .nt-desk .note-page:not(.is-empty) {
     display: grid;
     grid-template-columns: 158px minmax(0, 1fr);
     grid-template-rows: auto auto minmax(160px, 1fr) auto;
@@ -1029,29 +1074,29 @@
 
 /* The Calendar on one page: the folder fills the window, and the month gets what the title and tabs leave. */
 @media screen and (min-width: 900px) and (min-height: 500px) {
-  :root[data-journal] .main.is-onepage:is([data-section='planner'], [data-section='calendar']):has(> .view > .nw-head) {
-    grid-template-rows: repeat(10, auto) 10px auto minmax(340px, 1fr) repeat(6, auto);
+  :root[data-journal] .main.is-onepage[data-section]:has(> .view .page-head) {
+    grid-template-rows: repeat(10, auto) 10px auto minmax(340px, 1fr) repeat(14, auto);
     padding-block: 10px 18px;
 
-    & > .view > :not(.nw-head, .pj-back, .modal-backdrop) {
+    & > .view > :not(.page-head, .pj-back, .modal-backdrop) {
       margin-bottom: 0;
     }
     & > .view > :nth-child(3) {
       min-height: 0;
       margin: 0 10px 10px;
     }
-    & .nw-head {
+    & .page-head {
       margin: 0 0 4px;
     }
-    & .nw-head h1 {
+    & .page-head h1 {
       padding-bottom: 0.1em;
       font-size: 34px;
       line-height: 1.05;
     }
-    & .nw-head .nw-updated {
+    & .page-head .nw-updated {
       font-size: 16px;
     }
-    & .nw-head > div:first-child {
+    & .page-head > div:first-child {
       justify-content: flex-start;
     }
     & .pn-tools {
@@ -1071,7 +1116,7 @@
 }
 /* With room for it, the calendar's own switches share the tabs' line. */
 @media screen and (min-width: 1360px) and (min-height: 500px) {
-  :root[data-journal] .main.is-onepage:is([data-section='planner'], [data-section='calendar']):has(> .view > .nw-head) {
+  :root[data-journal] .main.is-onepage[data-section]:has(> .view .page-head) {
     & > .view > .plx-calbar {
       grid-row: 10;
       justify-self: end;

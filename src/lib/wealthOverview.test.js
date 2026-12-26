@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { comingUp, haveAndOwe, leftNote, overviewBand } from './wealthOverview'
+import { comingUp, haveAndOwe, leftNote, lineScale, overviewBand } from './wealthOverview'
 import { budgetHeadline } from './budgetDesk'
 import { budgetMonth, emptyBudget } from './budget'
 
@@ -30,6 +30,7 @@ describe('Wealth overview band (Step 155)', () => {
     expect(b.change).toEqual({ change: 400, since: 'Nov 2026' })
     expect(b.yearChange).toBe(1500)
     expect(b.spark).toEqual([3000, 3500, 4600, 5000])
+    expect(b.sparkMonths).toEqual(['Nov', 'Dec', 'Nov', 'Now'])
     expect(b.month).toEqual({ income: 2000, spent: 150, kept: 1850 })
     expect(b.left).toEqual({ planned: 400, spent: 150, remaining: 250, daysLeft: 11, billsLeft: 0, perDay: 22.72 })
   })
@@ -98,5 +99,22 @@ describe('What you have and owe (Step 155)', () => {
       { id: 'loans', label: 'Loans', value: -9800, note: '1 loan', owed: true },
     ])
     expect(haveAndOwe(null, null)).toEqual([])
+  })
+})
+
+describe('The drawn net worth line (Step 237)', () => {
+  it('rules round amounts that hold every point', () => {
+    expect(lineScale([5300, 6900, 8140, 7599])).toEqual({ lo: 5000, hi: 9000, ticks: [5000, 6000, 7000, 8000, 9000] })
+    expect(lineScale([-1200, 300])).toEqual({ lo: -1500, hi: 500, ticks: [-1500, -1000, -500, 0, 500] })
+  })
+
+  it('still has a top and a bottom when nothing has changed', () => {
+    for (const same of [[0, 0], [2500, 2500], [-40]]) {
+      const { lo, hi, ticks } = lineScale(same)
+      expect(hi).toBeGreaterThan(lo)
+      expect(Math.min(...same)).toBeGreaterThanOrEqual(lo)
+      expect(Math.max(...same)).toBeLessThanOrEqual(hi)
+      expect(ticks.every(Number.isFinite)).toBe(true)
+    }
   })
 })

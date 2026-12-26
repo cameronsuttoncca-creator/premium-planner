@@ -305,13 +305,13 @@ export function ProjectsView({ projects, tasks, now, onOpen, onNew, onEditTask, 
 
   return (
     <div className="view projects-view is-wide">
-      <header className="nw-head">
+      <header className="page-head nw-head">
         <div>
           <p className="nw-eyebrow">Planner · Projects</p>
           <h1 data-testid="projects-headline">{n === 0 ? 'No projects on the go' : `${plural(n, 'project')} on the go`}</h1>
           <span className="nw-updated">{next ? `Next to finish: ${next.project.name}, ${nextText}` : 'Goals that several tasks work toward'}</span>
         </div>
-        <div className="nw-head-right">
+        <div className="page-tools nw-head-right">
           <button type="button" className="button button-primary" onClick={onNew}>
             <PlusIcon size={16} /> New project
           </button>
@@ -580,7 +580,7 @@ export function ProjectView({ project, tasks, allTasks = tasks, projects = [], n
       <button type="button" className="text-button pj-back" onClick={onAll}>
         ‹ All projects
       </button>
-      <header className="nw-head">
+      <header className="page-head nw-head">
         <div>
           <p className="nw-eyebrow">{project.completed ? 'Finished project' : 'Project'}</p>
           <h1>
@@ -589,7 +589,7 @@ export function ProjectView({ project, tasks, allTasks = tasks, projects = [], n
           </h1>
           {project.description && <span className="nw-updated">{project.description}</span>}
         </div>
-        <div className="nw-head-right">
+        <div className="page-tools nw-head-right">
           {toolbar}
           <button type="button" className="button button-ghost" onClick={onEditProject} aria-label="Edit project">
             Edit

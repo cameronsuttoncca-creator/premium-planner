@@ -5,6 +5,7 @@
 import SheetReconnect from './SheetReconnect'
 import { useMemo, useState } from 'react'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
+import { useJournalLook } from '../lib/journalLook'
 import { timeAgo } from '../lib/dates'
 import { formatMoney } from '../lib/money'
 import { keep } from '../lib/moneyTabs'
@@ -15,6 +16,7 @@ import { YearBars } from './YearBars'
 import { YearMonthsCard, YearSourcesCard } from './BudgetYear'
 import { Modal } from './Modal'
 import { PhoneCard, PhoneRow, Rows } from './MoneyPhone'
+import { PageEyebrow } from './PageEyebrow'
 
 const whole = (n) => formatMoney(n, { whole: true }).replace('-', '−')
 const cents = (n) => formatMoney(n).replace('-', '−')
@@ -486,6 +488,7 @@ const STATE_WORD = { over: 'over', near: 'near limit', on: 'on budget', under: '
 
 /** Every budget line with a coloured dot: red over, amber near its limit, gold on budget, green under. */
 function BudgetCard({ title, budget }) {
+  const { shown: journal } = useJournalLook()
   const { lines, total, counts } = budget
   const tally = ['over', 'near', 'on', 'under'].filter((k) => counts[k]).map((k) => `${counts[k]} ${STATE_WORD[k]}`)
   const result = (l) => {
@@ -507,6 +510,12 @@ function BudgetCard({ title, budget }) {
           <li key={l.label} className={`rp-budget-row is-${l.state}`} data-testid="budget-line">
             <i className="rp-dot" aria-hidden="true" />
             <span className="rp-budget-name">{l.label}</span>
+            {/* Step 237: how much of the plan is used, inked in (the amounts beside it say the same). */}
+            {journal && (
+              <span className="jw-bar" aria-hidden="true">
+                <i style={{ width: `${l.budget > 0 ? Math.min(100, Math.max(0, (l.actual / l.budget) * 100)) : l.actual > 0 ? 100 : 0}%` }} />
+              </span>
+            )}
             <span className="rp-budget-amounts">{amounts(l)}</span>
             <b className="rp-budget-result">{result(l)}</b>
           </li>
@@ -735,15 +744,15 @@ function DeskReport({ span, setSpan, app, month, step, thisMonth, report, annual
   const others = board ? board.others.filter((s) => !/^expense summary/i.test(s.title)) : []
   return (
     <div className="view report-view is-wide rp-desk">
-      <header className="nw-head">
+      <header className="page-head nw-head">
         <div>
-          <p className="nw-eyebrow">Wealth · Report{year ? ' · Year' : ''}</p>
+          <PageEyebrow className="nw-eyebrow" section="Wealth" page={`Report${year ? ' · Year' : ''}`} />
           <h1 data-testid="report-headline">{headline}</h1>
           <span className="nw-updated" data-testid="report-updated">
             {updated}
           </span>
         </div>
-        <div className="nw-head-right">
+        <div className="page-tools nw-head-right">
           <div className="view-switch report-span" role="group" aria-label="Show">
             <button type="button" aria-pressed={!year} onClick={() => setSpan('month')}>
               Month

@@ -337,12 +337,12 @@ export function PaychecksView({ paychecks, savings = null, transactions = [], ap
           </div>
         </header>
       ) : (
-        <header className="pay-head2">
+        <header className="page-head pay-head2">
           <div>
             <p className="pay-head-eyebrow">Wealth · Paychecks</p>
             <h1 data-testid="pay-headline">{headline}</h1>
           </div>
-          <div className="pay-head-right">
+          <div className="page-tools pay-head-right">
             <div className="bd-month" role="group" aria-label="Month">
               <button type="button" className="bd-month-step" onClick={() => setMonth(addMonths(month, -1))} aria-label="Previous month">
                 ‹
