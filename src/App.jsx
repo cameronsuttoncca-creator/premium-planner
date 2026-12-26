@@ -46,6 +46,7 @@ import { datesNow, remindersFor } from './lib/importantDates'
 import { CategoryFilter } from './components/Filters'
 import { matchesCategory } from './lib/search'
 import { lookNow } from './lib/look'
+import { useJournalLook } from './lib/journalLook'
 import { CategoriesContext } from './hooks/useCategories'
 import { useSync } from './hooks/useSync'
 import { useGoogleAuth } from './hooks/useGoogleAuth'
@@ -158,12 +159,13 @@ export default function App() {
 
   // The chosen colour look (Settings → Look) is set on the page so the stylesheet can follow it.
   const deviceIsDark = useNarrowScreen('(prefers-color-scheme: dark)')
-  const look = lookNow(data.settings, now, deviceIsDark)
-  const wide = !useNarrowScreen()
+  const { shown: journal, wide } = useJournalLook() // Step 235: the Journal look lies on top of Navy & gold
+  const look = journal ? 'wealth' : lookNow(data.settings, now, deviceIsDark)
   useEffect(() => {
     document.documentElement.dataset.look = look
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', wide ? (look === 'navy' ? '#08101e' : '#14213d') : look === 'navy' ? '#0c1424' : '#f7f3ea') // a phone's header is the page's own colour
-  }, [look, wide])
+    document.documentElement.toggleAttribute('data-journal', journal)
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', journal ? '#3f2616' : wide ? (look === 'navy' ? '#08101e' : '#14213d') : look === 'navy' ? '#0c1424' : '#f7f3ea') // a phone's header is the page's own colour
+  }, [look, wide, journal])
 
   // Press "/" (or Ctrl K / ⌘ K) anywhere, except while typing, to open "Search or jump to";
   // "N" opens the + New menu, where one more letter picks what to add. Computer only.

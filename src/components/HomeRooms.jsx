@@ -288,7 +288,7 @@ export function HomeRooms({ f, dp, tp, reading, healthy, budget, paychecks, task
             return (
               <li key={d.key} className={`hr-day ${i === 0 ? 'is-today' : ''}`} data-testid="home-day">
                 <button type="button" className="hr-day-head" onClick={() => onOpenDay?.(d.key)} aria-label={`Open ${date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })} in the Planner`}>
-                  {i === 0 ? 'Today' : date.toLocaleDateString(undefined, { weekday: 'short' })} {date.getDate()}
+                  {i === 0 ? 'Today' : date.toLocaleDateString(undefined, { weekday: 'short' })} <span className="hr-day-num">{date.getDate()}</span>
                 </button>
                 {d.items.length === 0 ? (
                   <span className="hr-day-free">Free</span>

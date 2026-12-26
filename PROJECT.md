@@ -299,6 +299,7 @@ A personal productivity and life-management app: **one place to manage the impor
 | D279 | The Calendar's Money side shows everything No money leaves out (Step 233, Dec 25, 2026; "some of the money category tasks on the calendar dont show under money") | It only had bills, paydays and spending. Now also tasks and events about money, which can be ticked and opened there. A task counts by its name, the Finance category, or a category of your own named for money. The sums still count only bills and paydays. |
 | D280 | The Calendar has one way in and two sides, Schedule and Finances (Step 234, Dec 25, 2026; "I only want one way to access the calendar… get rid of the everything view… rename both views… same size with no scrolling") | It sits on its own under Home, because it holds plans and money alike; on a phone it is a button at the top of every page. It is no longer a tab of Bills & income, and Budget and the Wealth overview no longer link to it (replaces that part of D209 and D261). Schedule is the old No money side, Finances the old Money side with all it had; Everything is gone. Filtering Schedule by a money category still shows that category. Both sides have the same frame: header rows, month, side box. On a phone only the list under the month scrolls. |
 | D281 | The study plan can be put back (Step 234, Dec 25, 2026; "I accidentally changed the study plan. can you restore it") | Air Force → Settings → Restore the study plan lists every move, skip, marked day and changed study limit, to take back all or some. Finished work, scores, notes, vacations and workout days are left alone. |
+| D282 | The Journal look, as a trial (Step 235, Dec 26, 2026; chosen from the journal mock-ups, "Working Journal", "Leather menu", then "Build step 1") | A third look in Settings → You → Look, **Journal (trial)**: a leather menu, paper pages, handwritten page titles, folder tabs, and on Home three folders (Wealth in cognac leather, Planner in kraft paper, Life in olive cloth) with the week on a strip. **Off until it's picked, on that computer only:** it's remembered in the browser like the phone size, isn't in the saved data and doesn't sync; the synced Look is left alone. Computer-sized windows only; printing stays as in Navy & gold. It lies **on top of Navy & gold** and its stylesheet, lettering and textures are only read in once it's on, so the other two looks can't change. Handwriting is for titles only; everything read or tapped is in Instrument Sans, big numbers in Sorts Mill Goudy. Cameron tries it with real information before any more is built (Meridian, D238 to D242, was built whole and taken back the same day) | Approved by Cameron ("Build step 1") |
 | D182 | Subtopics in a learning plan (Dec 17, 2026) | A plan file's topics can name a `parent`, which makes them subtopics (one level, like the Learning center). When a later plan splits a topic into subtopics, importing again moves the earlier questions with the same wording, and an exam whose topics were exactly the parent, into the subtopic. A question or exam you changed yourself is left alone. Why: math practice exams for different chapters must draw only their own questions. |
 **Small decisions Claude made (please review; easy to change):**
 - Tasks with **no due date** appear in **Upcoming → "No due date"**.
@@ -1007,9 +1008,26 @@ All data carries a `version` number so future upgrades can convert old data safe
 | Step 232 | Your own calendar events, copied from Google Calendar (D278, v0.223.0, data v50) | New: `calendarEvents.js` (repeats, reading Google's rules, matching, copying), `moneyNames.js`, `CalendarEvents.jsx` (event form, categories, copy window). Also in + New, Search, Trash and sync. Repeats checked against python-dateutil on 1,500 random rules. 1,023 unit tests, 293 browser steps |
 | Step 233 | Money tasks and events on the Calendar's Money side (D279, v0.223.1) | New: `useCalendarEvents.jsx` (events for both sides), `moneyTasksByDay`. 1,024 unit tests, 294 browser steps |
 | Step 234 | One Calendar: Schedule and Finances, the same size; restoring the study plan (D280, D281, v0.224.0) | `nav.js` (a group that stands alone), `Calendar.jsx`, the shared frame in `calendar.css`; new: `airforce/restore.js`, `airforce/Restore.jsx`. 1,025 unit tests, 295 browser steps |
+| Step 235 | The Journal look, step 1 of 6: a trial for computers (D282, v0.225.0) | New: `styles/journal.css`, `journalLook.js`, `journalLook.test.js`, `assets/journal/` (four textures made for the app, about 100 KB), three fonts (La Belle Aurore, Sorts Mill Goudy, Instrument Sans; about 93 KB, free licence). `App.jsx`, `main.jsx`, `Views.jsx`; Home's day numbers got a name of their own in `HomeRooms.jsx`. 88 pictures of the other two looks, before and after, are the same but for the new button in Settings. The "Air Force on Home" browser step read the phone's count a moment too early now and then; it waits for it now. 1,028 unit tests, 296 browser steps |
 | Data import | Dec 2, 2026 | 25 tasks from the TASK & TO-DO spreadsheet converted to an import file and verified in the app |
 
 ---
+
+### Journal look plan (D282)
+
+Each step is finished, tested and usable on its own; Cameron can stop after any of them.
+
+| Step | Contents | Status |
+|---|---|---|
+| 1. Trial | The switch, leather menu, paper, lettering, colours and buttons on every page and pop-up, the folder Home. Computer only | ✅ Step 235 |
+| Pause | Cameron uses it for a few days, then: keep going, adjust or drop it | Waiting for Cameron |
+| 2. Calendar and Planner | Calendar, Today, Projects, Habits, Notes | Not started |
+| 3. Wealth | All seven pages, plus Paychecks, Goals, Debt and Investments | Not started |
+| 4. Life | Health, Recipes and Air Force first, then Books, Travel and Year in review | Not started |
+| 5. Phone | The phone screens, and the switch there | Not started |
+| 6. Finish | The choice syncs (a new saved value for Look), and how it works with Match my device and On a schedule | Not started |
+
+Left out unless asked for: the dated reading log and the photo places in Travel and Year in review (both need new kinds of saved data). **To drop it:** delete `styles/journal.css`, `journalLook.js` (and its test), `assets/journal/` and the three fonts, and their few lines in `App.jsx`, `main.jsx` and `Views.jsx`; there is no saved data to clean up.
 
 ### Learning & Education Center plan (D144)
 

@@ -18,6 +18,7 @@ import './styles/travel.css'
 import App from './App.jsx'
 import { startAppInstall } from './lib/appInstall'
 import { openBigStore } from './lib/bigStore'
+import { journalAtStart } from './lib/journalLook'
 import { AppLock } from './components/AppLock'
 import { AppSafety } from './components/PageSafety'
 import { StorageBlocked, StorageOff } from './components/StorageBlocked'
@@ -28,7 +29,7 @@ startAppInstall()
 // Step 124: your data lives in the browser's larger store (IndexedDB); it's read into memory
 // before the app is drawn, so every page has it straight away. Step 178: if it can't be opened, the
 // app says so instead of starting empty.
-openBigStore().then((mode) =>
+Promise.all([openBigStore(), journalAtStart()]).then(([mode]) =>
   createRoot(document.getElementById('root')).render(
     <StrictMode>
       {mode === 'blocked' ? (

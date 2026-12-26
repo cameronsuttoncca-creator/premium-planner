@@ -38,6 +38,7 @@ import { ExtraRow, ShowKinds } from './PlanExtras'
 import { AGENDA_DAYS, agendaList } from '../lib/planExtras'
 import { usePlanHidden } from '../hooks/usePlanHidden'
 import { useCategories } from '../hooks/useCategories'
+import { setJournal, useJournalLook } from '../lib/journalLook'
 import { PHONE_SIZES, applyPhoneSize, readPhoneSize, savePhoneSize } from '../lib/phoneSize'
 import { PhoneCompleted, PhoneToday, PhoneUpcoming } from './PlannerPhone'
 
@@ -506,6 +507,7 @@ function recipesMessage({ add, update, usePlan }) {
 
 export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, onImportTravel, onImportBooks, onImportRecipes, importCopy = null, onUndoImport, categoryActions, syncCard, installCard, workoutCard, moneyGroup, driveBackupRows, syncOn = false, openSection = null, reminders, trashRows }) {
   const [nameDraft, setNameDraft] = useState(data.settings.name)
+  const journal = useJournalLook()
   const [phoneSize, setPhoneSize] = useState(readPhoneSize)
   const [message, setMessage] = useState(null)
   const [pendingImport, setPendingImport] = useState(null)
@@ -632,6 +634,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
   const [importKind, setImportKind] = useState('bills')
   const kind = IMPORTS.find((k) => k[0] === importKind) ?? IMPORTS[0]
 
+  const lookOn = journal.wide && journal.chosen ? 'journal' : data.settings.look
   const youRows = (
     <SettingsGroup title="You">
       <SettingsRow
@@ -664,20 +667,30 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
             ['navy', 'Midnight Gold (dark)'],
             ['device', 'Match my device'],
             ['schedule', 'On a schedule'],
+            ...(journal.wide ? [['journal', 'Journal (trial)']] : []),
           ].map(([id, label]) => (
-            <label key={id} className={`look-pill ${data.settings.look === id ? 'is-selected' : ''}`}>
+            <label key={id} className={`look-pill ${lookOn === id ? 'is-selected' : ''}`}>
               <input
                 type="radio"
                 name="look"
                 value={id}
-                checked={data.settings.look === id}
-                onChange={() => onUpdateSettings({ look: id })}
+                checked={lookOn === id}
+                onChange={() => {
+                  if (id === 'journal') return setJournal(true)
+                  setJournal(false)
+                  if (data.settings.look !== id) onUpdateSettings({ look: id })
+                }}
               />
               {label}
             </label>
           ))}
         </div>
-        {data.settings.look === 'schedule' && (
+        {lookOn === 'journal' && (
+          <p className="setting-note" data-testid="journal-note">
+            Journal is a trial on this computer only. Pick another look to switch back.
+          </p>
+        )}
+        {lookOn === 'schedule' && (
           <div className="look-times" data-testid="look-times">
             <label>
               Dark from <input type="time" value={data.settings.darkFrom} onChange={(e) => e.target.value && onUpdateSettings({ darkFrom: e.target.value })} />
@@ -837,7 +850,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
   )
 
   const sections = [
-    { id: 'you', title: 'You', icon: '👤', color: '#14213d', state: `${data.settings.name || 'No name yet'} · ${{ navy: 'Midnight Gold', device: 'Matches device', schedule: 'Dark on a schedule' }[data.settings.look] ?? 'Navy & gold'}`, blurb: 'Your name, the app’s colours, its size on a phone, the lock and reminders.', settings: ['Your name', 'Look', 'Colours', 'Dark mode', 'Schedule', 'Size on a phone', 'Zoom', 'Fingerprint lock', 'PIN', 'Reminders', 'Notifications'], content: youRows },
+    { id: 'you', title: 'You', icon: '👤', color: '#14213d', state: `${data.settings.name || 'No name yet'} · ${{ navy: 'Midnight Gold', device: 'Matches device', schedule: 'Dark on a schedule', journal: 'Journal' }[lookOn] ?? 'Navy & gold'}`, blurb: 'Your name, the app’s colours, its size on a phone, the lock and reminders.', settings: ['Your name', 'Look', 'Colours', 'Dark mode', 'Schedule', 'Size on a phone', 'Zoom', 'Fingerprint lock', 'PIN', 'Reminders', 'Notifications'], content: youRows },
     {
       id: 'categories', title: 'Categories', icon: '🏷', color: '#6b4fa0', state: `${data.categories.length} · new tasks: ${defaultCat?.label ?? defaultCat?.name ?? '—'}`, blurb: 'Colours and order used in every list.', settings: ['Default for new tasks', 'Add category', 'Rename', 'Colour', 'Reorder', 'Delete category'],
       content: (
