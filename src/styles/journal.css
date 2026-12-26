@@ -8,6 +8,11 @@
   src: url('@fontsource/la-belle-aurore/files/la-belle-aurore-latin-400-normal.woff2') format('woff2');
 }
 @font-face {
+  font-family: 'Reenie Beanie';
+  font-display: swap;
+  src: url('@fontsource/reenie-beanie/files/reenie-beanie-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
   font-family: 'Sorts Mill Goudy';
   font-display: swap;
   src: url('@fontsource/sorts-mill-goudy/files/sorts-mill-goudy-latin-400-normal.woff2') format('woff2');
@@ -90,6 +95,7 @@
     --font: 'Instrument Sans', 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
     --font-serif: 'Sorts Mill Goudy', 'Cormorant Garamond Variable', Georgia, serif; /* big numbers, dates, second titles */
     --font-type: 'Courier Prime', 'Courier New', monospace; /* receipts and rubber stamps */
+    --font-pen: 'Reenie Beanie', 'La Belle Aurore', cursive; /* a short note in blue ink */
     --font-hand: 'La Belle Aurore', 'Sorts Mill Goudy', Georgia, serif; /* titles only */
 
     --leather: url('../assets/journal/leather.webp');

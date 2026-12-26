@@ -1,0 +1,791 @@
+/* Step 240: Travel in the Journal look, as in the scrapbook concept (15). Travel, Someday and the trip plan lie on
+   kraft pages with washi tape for tabs; the next trip fills the first page with torn paper, a map, a luggage tag, a
+   list, tickets, a receipt and a ruler (JournalTrip.jsx). The page's rows are the ones in journalBooks.css. */
+
+@media screen and (min-width: 761px) {
+  :root[data-journal] .main.is-book.is-book.is-scrap[data-section] {
+    --washi-1: #6b2f28;
+    --washi-2: #e6c68c;
+    --washi-3: #cfd2a6;
+    --washi-4: #d9a57c;
+    --stripes: repeating-linear-gradient(115deg, rgba(255, 250, 235, 0.38) 0 5px, transparent 5px 13px);
+    --dots: radial-gradient(circle, rgba(255, 250, 235, 0.6) 1.6px, transparent 2px) 0 0 / 11px 11px;
+    --on-cloth: #33261d; /* words written straight on the kraft */
+    --folder-gap: 18px;
+    padding: 0 28px 40px 34px;
+    background: linear-gradient(90deg, rgba(60, 30, 10, 0.4), transparent 20px), radial-gradient(1100px 800px at 45% 25%, rgba(255, 240, 210, 0.26), rgba(70, 38, 14, 0.2)), var(--kraft) 0 0 / 420px #fff;
+    background-blend-mode: normal, normal, multiply;
+
+    & > .view::before {
+      content: none;
+    }
+    /* ---------- Washi tape: the page's tabs, then its parts ---------- */
+    & > .desk-bar:not(.is-empty) {
+      align-self: start;
+      margin: 0;
+    }
+    & .section-tabs,
+    & > .view > .view-switch {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+    }
+    & > .view:has(> .page-head) > .view-switch.finance-tabs {
+      grid-area: 8 / 2;
+      align-self: start;
+      justify-self: start;
+      margin: 0 0 0 22px;
+      overflow: visible;
+      border: 0;
+      background: none;
+    }
+    & :is(.section-tab, .view-switch button, .itin-tabs button) {
+      height: 40px;
+      min-height: 0;
+      padding: 4px 17px 0;
+      border: 0;
+      border-radius: 0;
+      background: var(--tape-print, none), var(--tape);
+      box-shadow: 0 2px 3px rgba(40, 20, 8, 0.35);
+      color: #33261d;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+    & :is(.section-tab, .view-switch button, .itin-tabs button) {
+      --tape: var(--washi-2);
+    }
+    & :is(.view-switch button, .itin-tabs button):nth-child(3n + 1) {
+      --tape: var(--washi-3);
+    }
+    & :is(.view-switch button, .itin-tabs button):nth-child(3n) {
+      --tape: #dfb08a;
+    }
+    & :is(.section-tab, .view-switch button, .itin-tabs button):hover {
+      filter: brightness(1.05);
+    }
+    & :is(.section-tab.is-active, .view-switch button[aria-pressed='true'], .itin-tabs button[aria-selected='true']) {
+      --tape: var(--washi-1);
+      height: 48px;
+      padding-top: 10px;
+      background: var(--tape);
+      color: #fdf0dd;
+    }
+    & .section-tabs .section-tab.is-active {
+      --tape: #4a2d1c;
+    }
+    & .section-tab .nav-count {
+      background: rgba(255, 250, 240, 0.75);
+      color: #33261d;
+    }
+    /* The other parts: the title on the kraft, the cards as they were */
+    & > .view > .page-head {
+      margin: 10px 0 0;
+      padding: 0;
+    }
+    & > .view:has(> .page-head) > .page-head.js-head {
+      display: block;
+      grid-area: 8 / 2;
+      align-self: center;
+      justify-self: end;
+      margin: 6px 0 0;
+    }
+    & > .view > .page-head :is(h1, p, span, .nw-updated, .subtitle, .text-button) {
+      color: #2b1b12;
+    }
+    & > .view:has(> .page-head) > :not(.page-head, .view-switch, .modal-backdrop) {
+      margin-inline: 0;
+    }
+    & > .view > .itin-tabs {
+      gap: 7px;
+      overflow: visible;
+      border: 0;
+      border-radius: 0;
+      background: none;
+    }
+    & > .view > .itin-tabs button {
+      margin: 0;
+    }
+    & .log-timeline {
+      border-color: rgba(70, 40, 15, 0.6);
+    }
+    & .log-trip::before {
+      border-color: #fbf3e0;
+    }
+    & .tv-grid .itinerary {
+      padding: 0;
+      background: none;
+      box-shadow: none;
+    }
+
+    /* ---------- The spread ---------- */
+    & .js-spread {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0 64px;
+      padding: 14px 0 26px;
+    }
+    & .js-spread::before {
+      content: ''; /* the fold down the middle */
+      position: absolute;
+      top: -60px;
+      bottom: 0;
+      left: calc(50% - 30px);
+      width: 60px;
+      background: linear-gradient(90deg, transparent, rgba(60, 30, 10, 0.32) 48%, rgba(60, 30, 10, 0.42) 52%, transparent);
+      mask: linear-gradient(transparent, #000 60px calc(100% - 40px), transparent);
+      pointer-events: none;
+    }
+    & :is(.js-left, .js-right) {
+      position: relative;
+      container-type: inline-size;
+      min-width: 0;
+    }
+    & .js-spread :is(h2, dt) {
+      margin: 0;
+    }
+    & .js-spread h2 {
+      padding-top: 0.24em;
+      font-family: var(--font-hand);
+      font-size: 35px;
+      font-weight: 400;
+      line-height: 1;
+    }
+    & .js-spread h2 small {
+      margin-left: 8px;
+      color: #5b3a24;
+      font-family: var(--font-serif);
+      font-size: 16px;
+    }
+
+    /* Torn paper: a white torn edge, then the paper */
+    & .js-scrap {
+      position: relative;
+      isolation: isolate;
+      min-width: 0;
+      filter: drop-shadow(0 1px 1px rgba(40, 20, 8, 0.5)) drop-shadow(1px 6px 8px rgba(40, 20, 8, 0.3));
+    }
+    & .js-scrap::before,
+    & .js-scrap::after {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      background: #fffdf6 var(--paper);
+      background-blend-mode: multiply;
+      clip-path: var(--torn-edge);
+    }
+    & .js-scrap::after {
+      background-color: var(--scrap, #faf0dc);
+      clip-path: var(--torn);
+    }
+
+    & .js-title {
+      z-index: 2;
+      width: 94%;
+      padding: 20px 40px 24px 44px;
+      transform: rotate(-1.4deg);
+    }
+    & .js-title h1 {
+      margin: 0;
+      padding-top: 0.2em;
+      overflow-wrap: anywhere;
+      font-family: var(--font-hand);
+      font-size: clamp(56px, 17cqw, 104px);
+      font-weight: 400;
+      letter-spacing: 0;
+      line-height: 1;
+    }
+    & .js-title h1.is-long {
+      font-size: clamp(42px, 10.5cqw, 66px);
+    }
+    & .js-title h1.is-longer {
+      font-size: clamp(34px, 7.6cqw, 48px);
+    }
+    & .js-title p {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 4px 14px;
+      margin: 6px 0 0;
+      color: #5b3a24;
+      font-family: var(--font-serif);
+      font-size: 19px;
+    }
+    & .js-title .trip-status {
+      padding: 3px 8px 1px;
+      border: 1.5px solid currentColor;
+      background: none;
+      color: #56532c;
+      font-family: var(--font-type);
+      font-size: 13px;
+      font-weight: 700;
+      transform: rotate(-3deg);
+    }
+
+    & .js-map-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 176px;
+      align-items: end;
+      gap: 0 18px;
+      margin: -26px 0 0 4px;
+    }
+    & .js-map {
+      --scrap: #f6ead0;
+      height: clamp(250px, 56cqw, 350px);
+      transform: rotate(1.8deg);
+    }
+    & .js-map-lines {
+      display: block;
+      width: 100%;
+      height: 100%;
+      clip-path: var(--torn);
+    }
+    & .js-pen {
+      position: absolute;
+      max-width: 64%;
+      padding: 2px 8px 0;
+      overflow: hidden;
+      background: rgba(250, 240, 215, 0.88);
+      color: #9a3422;
+      font-family: var(--font-pen);
+      font-size: 27px;
+      line-height: 1;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    & .js-pen.is-here {
+      top: 41%;
+      left: 9%;
+    }
+
+    /* The luggage tag */
+    & .js-tag {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 236px;
+      padding: 62px 16px 18px;
+      box-sizing: border-box;
+      filter: drop-shadow(0 1px 1px rgba(40, 20, 8, 0.5)) drop-shadow(1px 6px 8px rgba(40, 20, 8, 0.32));
+      isolation: isolate;
+      text-align: center;
+      transform: rotate(4deg);
+    }
+    & .js-tag::before {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      background: radial-gradient(circle at 50% 28px, #a97b46 11px, #b5533f 12px 17px, transparent 18px), #f3dfb4 var(--paper);
+      background-blend-mode: normal, multiply;
+      clip-path: polygon(24% 0, 76% 0, 100% 38px, 100% 100%, 0 100%, 0 38px);
+    }
+    & .js-tag svg {
+      position: absolute;
+      top: -32px;
+      left: 50%;
+      width: 80px;
+      height: 60px;
+      fill: none;
+      stroke: #7a5a35;
+      stroke-width: 2.5;
+    }
+    & .js-tag b {
+      padding-top: 0.2em;
+      font-family: var(--font-hand);
+      font-size: 56px;
+      font-weight: 400;
+      line-height: 0.95;
+    }
+    & .js-tag b.is-words {
+      font-size: 32px;
+    }
+    & .js-tag > span {
+      font-family: var(--font-serif);
+      font-size: 19px;
+    }
+    & .js-tag small {
+      margin-top: 10px;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    & .js-tag small span {
+      display: block;
+    }
+
+    /* The plan on a card held with washi tape */
+    & .js-facts-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 128px;
+      gap: 0 34px;
+      align-items: start;
+      margin: 26px 0 0 14px;
+    }
+    & .js-card {
+      position: relative;
+      background: #fffdf6 var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: 0 1px 2px rgba(30, 15, 5, 0.5), 2px 8px 13px rgba(30, 15, 5, 0.28);
+    }
+    & .js-facts {
+      padding: 24px 24px 16px;
+      transform: rotate(-0.8deg);
+    }
+    & .js-card::before {
+      content: '';
+      position: absolute;
+      top: -13px;
+      left: 38%;
+      width: 104px;
+      height: 26px;
+      background: var(--stripes), rgba(214, 178, 120, 0.9);
+      box-shadow: 0 1px 2px rgba(40, 20, 8, 0.3);
+      transform: rotate(-3deg);
+    }
+    & .js-facts dl {
+      margin: 0;
+    }
+    & .js-facts dl div {
+      display: flex;
+      gap: 12px;
+      padding: 6px 0;
+      border-bottom: 1px solid rgba(91, 58, 36, 0.28);
+    }
+    & .js-facts dt {
+      flex: 0 0 104px;
+      color: #5b3a24;
+      font-family: var(--font-serif);
+      font-size: 17px;
+      line-height: 1.25;
+    }
+    & .js-facts dd {
+      flex: 1;
+      min-width: 0;
+      margin: 0;
+      overflow-wrap: anywhere;
+      font-size: 14.5px;
+      font-weight: 500;
+    }
+    & .js-facts p {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 16px;
+      margin: 14px 0 0;
+    }
+
+    & .js-post {
+      position: relative;
+      height: 150px;
+    }
+    & .js-post-stamp {
+      position: absolute;
+      top: 0;
+      right: 6px;
+      width: 88px;
+      filter: drop-shadow(0 1px 2px rgba(40, 20, 8, 0.5));
+      mask: linear-gradient(#000 0 0) center / calc(100% - 10px) calc(100% - 10px) no-repeat, radial-gradient(circle at 5px 5px, transparent 2.6px, #000 3px) -5px -5px / 10px 10px;
+      transform: rotate(5deg);
+    }
+    & .js-post-mark {
+      position: absolute;
+      top: 58px;
+      left: -26px;
+      width: 158px;
+      opacity: 0.66;
+      transform: rotate(-9deg);
+    }
+    & .js-post-mark text {
+      fill: #2c2420;
+      stroke: none;
+      font-family: var(--font-type);
+      font-size: 13px;
+      font-weight: 700;
+    }
+    & .js-leaf {
+      position: absolute;
+      right: -50px;
+      bottom: -6px;
+      width: 86px;
+      height: 176px;
+      overflow: visible;
+      filter: drop-shadow(1px 3px 2px rgba(40, 20, 8, 0.4));
+      pointer-events: none;
+      transform: rotate(14deg);
+    }
+
+    /* The list, on ruled paper: every row is one line */
+    & .js-right {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+      align-content: start;
+      gap: 24px 12px;
+    }
+    & .js-list {
+      --scrap: #fdf8ea;
+      --line: 34px;
+      padding: 26px 34px 34px 36px;
+      transform: rotate(0.8deg);
+    }
+    & .js-list::after {
+      background: repeating-linear-gradient(transparent 0 33px, rgba(94, 120, 150, 0.34) 33px 34px) 0 26px, var(--scrap) var(--paper);
+      background-blend-mode: normal, multiply;
+    }
+    & .js-list h2 {
+      box-sizing: border-box;
+      height: calc(var(--line) * 2);
+      padding-top: 25px;
+      white-space: nowrap;
+    }
+    & .js-list h2:first-child {
+      padding-top: 30px;
+    }
+    & .js-list ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    & .js-list li {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      height: var(--line);
+      font-size: 14.5px;
+    }
+    & .js-list li > span,
+    & .js-list label span {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    & .js-list label {
+      display: flex;
+      flex: 1;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+      height: 100%;
+      cursor: pointer;
+    }
+    & .js-list input {
+      flex: none;
+      width: 18px;
+      height: 18px;
+      margin: 0;
+      accent-color: #56602c;
+    }
+    & .js-list li em {
+      flex: none;
+      color: #4b3829;
+      font-size: 13px;
+      font-style: normal;
+    }
+    & .js-list li.is-booked label span {
+      color: var(--text-muted);
+      text-decoration: line-through;
+      text-decoration-color: rgba(166, 61, 42, 0.65);
+    }
+    & .js-list .js-none {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 14px;
+      line-height: var(--line);
+    }
+    & .js-list > .text-button {
+      display: block;
+      height: var(--line);
+      padding: 0;
+      font-size: 13.5px;
+    }
+
+    /* Tickets and the receipt */
+    & .js-bits {
+      display: grid;
+      align-content: start;
+      gap: 14px;
+      min-width: 0;
+      margin-left: -26px;
+      z-index: 1;
+    }
+    & .js-ticket {
+      position: relative;
+      display: flex;
+      align-items: stretch;
+      min-height: 96px;
+      padding: 11px 12px 11px 17px;
+      border: 0;
+      background: none;
+      color: #4a1d18;
+      filter: drop-shadow(0 1px 1px rgba(40, 20, 8, 0.5)) drop-shadow(1px 5px 7px rgba(40, 20, 8, 0.3));
+      isolation: isolate;
+      text-align: left;
+      transform: rotate(-3deg);
+      cursor: pointer;
+    }
+    & .js-ticket.is-1 {
+      margin-left: 14px;
+      transform: rotate(2deg);
+    }
+    & .js-ticket::before {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      background: #e9b98f var(--paper);
+      background-blend-mode: multiply;
+      clip-path: polygon(0 0, 100% 0, 100% 38%, 97% 44%, 97% 56%, 100% 62%, 100% 100%, 0 100%, 0 62%, 3% 56%, 3% 44%, 0 38%);
+    }
+    & .js-ticket.is-1::before {
+      background-color: #cfd2a6;
+    }
+    & .js-ticket.is-blank::before {
+      background-color: #ecd9b4;
+    }
+    & .js-ticket:hover::before {
+      filter: brightness(1.05);
+    }
+    & .js-ticket-in {
+      flex: 1;
+      min-width: 0;
+      padding: 9px 11px;
+      border: 1.5px solid #6b2f28;
+    }
+    & .js-ticket b {
+      display: -webkit-box;
+      overflow: hidden;
+      font-family: var(--font-serif);
+      font-size: 20px;
+      font-weight: 400;
+      line-height: 1.08;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+    }
+    & .js-ticket small {
+      display: block;
+      margin-top: 5px;
+      font-size: 12.5px;
+      line-height: 1.3;
+    }
+    & .js-ticket i {
+      margin-left: 8px;
+      padding-left: 5px;
+      border-left: 1.5px dashed #6b2f28;
+      font-family: var(--font-serif);
+      font-size: 16px;
+      font-style: normal;
+      text-align: center;
+      writing-mode: vertical-rl;
+    }
+    & .js-more {
+      justify-self: end;
+      color: #4a2412;
+    }
+    & .js-receipt {
+      position: relative;
+      display: grid;
+      gap: 6px;
+      margin: 2px 0 0 26px;
+      padding: 22px 18px 24px;
+      border: 0;
+      background: none;
+      color: #2c2420;
+      font-family: var(--font-type);
+      font-size: 14px;
+      filter: drop-shadow(0 1px 1px rgba(30, 15, 5, 0.5)) drop-shadow(1px 6px 8px rgba(20, 10, 4, 0.28));
+      isolation: isolate;
+      text-align: left;
+      transform: rotate(1.6deg);
+      cursor: pointer;
+    }
+    & .js-receipt::before {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      background: #fffdf8 var(--paper);
+      background-blend-mode: multiply;
+      mask: linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 6px) no-repeat, linear-gradient(135deg, #000 50%, transparent 0) 0 100% / 12px 6px repeat-x, linear-gradient(225deg, #000 50%, transparent 0) 0 100% / 12px 6px repeat-x;
+    }
+    & .js-receipt::after {
+      content: '';
+      position: absolute;
+      top: -16px;
+      right: 22px;
+      width: 17px;
+      height: 46px;
+      background: var(--clip) center / contain no-repeat;
+      transform: rotate(6deg);
+    }
+    & .js-receipt > b {
+      font-size: 17px;
+    }
+    & .js-receipt > span {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      min-width: 0;
+    }
+    & .js-receipt > span > span:first-child {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    & .js-receipt .is-total {
+      margin-top: 4px;
+      padding-top: 9px;
+      border-top: 1.5px dashed #6d5a48;
+      font-weight: 700;
+    }
+    & .js-receipt .is-left {
+      color: #4d5a22;
+      font-weight: 700;
+    }
+    & .js-receipt .is-over {
+      color: var(--danger);
+      font-weight: 700;
+    }
+
+    /* The budget as a ruler: the dark wood is what's planned */
+    & .js-ruler {
+      grid-column: 1 / -1;
+      position: relative;
+      height: 58px;
+      overflow: hidden;
+      border-radius: 3px;
+      background: linear-gradient(rgba(255, 240, 207, 0.5), transparent 4px), #e2b877;
+      box-shadow: 1px 4px 5px rgba(40, 20, 8, 0.4);
+      transform: rotate(-0.8deg);
+    }
+    & .js-ruler > i {
+      position: absolute;
+      inset: 0 auto 0 0;
+      background: #95532a;
+    }
+    & .js-ruler.is-over > i {
+      background: #a3321f;
+    }
+    & .js-ruler::after {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto;
+      height: 13px;
+      background: repeating-linear-gradient(90deg, rgba(60, 32, 14, 0.75) 0 1.4px, transparent 1.4px 2%);
+      mix-blend-mode: multiply;
+    }
+    & .js-ruler span {
+      position: absolute;
+      bottom: 10px;
+      color: #33261d;
+      font-size: 14px;
+      font-weight: 600;
+      transform: translateX(-50%);
+      z-index: 1;
+    }
+    & .js-ruler .is-first {
+      margin-left: 9px;
+      transform: none;
+    }
+    & .js-ruler .is-last {
+      right: 6px;
+      padding: 0 4px;
+      background: #e2b877;
+      transform: none;
+    }
+    & .js-ruler .is-in {
+      background: #95532a;
+      color: #fff3df;
+    }
+    & .js-ruler.is-over .is-in {
+      background: #a3321f;
+    }
+    & .js-ruler > b {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 3px;
+      background: #fff3df;
+    }
+
+    & .js-notes {
+      --scrap: #f6ead0;
+      grid-column: 1 / -1;
+      width: 82%;
+      padding: 22px 34px 26px;
+      transform: rotate(-1deg);
+    }
+    & .js-notes p {
+      display: -webkit-box;
+      margin: 4px 0 6px;
+      overflow: hidden;
+      color: #2f4a66;
+      font-family: var(--font-pen);
+      font-size: 27px;
+      line-height: 31px;
+      white-space: pre-line;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 6;
+      line-clamp: 6;
+    }
+    & .js-spent {
+      grid-column: 1 / -1;
+      padding: 22px 22px 16px;
+    }
+    & .js-spent .trip-spending {
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+  }
+}
+@media screen and (min-width: 761px) and (max-width: 1320px) {
+  :root[data-journal] .main.is-book.is-book.is-scrap[data-section] {
+    & .js-spread {
+      gap: 0 44px;
+    }
+    & .js-right {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    & .js-bits {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+      margin: 0;
+    }
+    & .js-receipt {
+      margin-left: 8px;
+    }
+    & .js-more {
+      order: 1;
+    }
+  }
+}
+@media screen and (min-width: 761px) and (max-width: 1160px) {
+  :root[data-journal] .main.is-book.is-book.is-scrap[data-section] {
+    padding-inline: 24px 20px;
+
+    & > .view:has(> .page-head) > .view-switch.finance-tabs {
+      grid-area: 9 / 1 / 10 / -1;
+      margin: 8px 0 0;
+    }
+    & > .view > .page-head:not(.js-head) {
+      grid-row: 10;
+    }
+    &:has(> .view > .page-head) {
+      grid-template-rows: repeat(27, auto);
+    }
+    & .js-spread {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 30px;
+    }
+    & .js-spread::before,
+    & .js-leaf {
+      display: none;
+    }
+  }
+}

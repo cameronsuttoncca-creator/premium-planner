@@ -291,6 +291,7 @@ export default function App() {
       setQuery('')
     }
     setView(nextView)
+    setCalendarAsk(null)
     setAddReq(null)
     setTxToOpen(null)
     if (phoneSearch) {
@@ -322,7 +323,15 @@ export default function App() {
     },
     { pages: true },
   )
+  // Step 240: the Journal look's Month, Week and Hours tabs, on the Calendar and on Today.
+  const [calendarAsk, setCalendarAsk] = useState(null)
+  const [calendarMode, setCalendarMode] = useState('month')
+  const openCalendarAs = (mode) => {
+    if (shownView !== 'planner') selectView('planner')
+    setCalendarAsk({ mode })
+  }
   const openDay = (key) => {
+    setCalendarAsk(null)
     setPlannerDate(key)
     setView('planner')
   }
@@ -537,11 +546,11 @@ export default function App() {
         />
         <TabBar view={shownView} counts={counts} searching={Boolean(phoneSearch)} onSelect={selectView} onNew={() => setNewOpen(true)} newOpen={newOpen} />
 
-        <main className={`main ${shownView === 'dashboard' ? 'is-dashboard' : ''} ${navItemOf(shownView) && !currentProject ? 'is-section' : ''} ${shownView === 'planner' ? 'is-onepage' : ''}`} data-section={sectionOf(shownView) ?? undefined}>
+        <main className={`main ${shownView === 'dashboard' ? 'is-dashboard' : ''} ${navItemOf(shownView) && !currentProject ? 'is-section' : ''} ${shownView === 'planner' ? 'is-onepage' : ''} ${journal && wide && ['today', 'completed', 'planner', 'upcoming', 'dates', 'travel', 'bucket'].includes(shownView) ? 'is-book' : ''} ${journal && wide && ['travel', 'bucket'].includes(shownView) ? 'is-scrap' : ''}`} data-section={sectionOf(shownView) ?? undefined}>
           {!phoneSearch && <PageChips view={shownView} onSelect={selectView} />}
           {/* The views that share this page's entry, as tabs at the top of the page (Step 196). */}
           <header className={`desk-bar ${pageTabs(shownView).length > 1 ? '' : 'is-empty'}`}>
-            <PageTabs view={shownView} onSelect={selectView} counts={counts} />
+            <PageTabs view={shownView} onSelect={selectView} counts={counts} calendarMode={calendarMode} onCalendarMode={openCalendarAs} />
           </header>
           {planner.loadProblem && (
             <div className="notice tone-danger" role="alert">
@@ -659,6 +668,8 @@ export default function App() {
               onOpenDates={() => selectView('dates')}
               habits={habitsShown}
               routines={data.routines}
+              notes={data.notes}
+              onOpenNote={openNote}
               onOpenHabits={() => selectView('habits')}
               onLogHabit={planner.logHabit}
               onToggleStep={planner.toggleRoutineStep}
@@ -695,6 +706,12 @@ export default function App() {
               onAdd={onAdd}
               onMove={planner.moveTask}
               onReschedule={planner.rescheduleTask}
+              request={calendarAsk}
+              onShowing={setCalendarMode}
+              habits={habitsShown}
+              recipes={data.recipes}
+              onLogHabit={planner.logHabit}
+              onOpenPage={selectView}
               {...itemProps}
             />
           )}

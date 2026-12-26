@@ -2,6 +2,8 @@
    folder and the Planner's pages, then Wealth's and Life's, then the phone. */
 @import './journal.css';
 @import './journalPages.css';
+@import './journalBooks.css';
 @import './journalWealth.css';
 @import './journalLife.css';
+@import './journalScrap.css';
 @import './journalPhone.css';
