@@ -69,11 +69,13 @@ export function pageTabs(view) {
   return navItemOf(view)?.tabs ?? []
 }
 
-/** 'home' | 'calendar' | 'wealth' | 'planner' | 'life' | 'settings' | null (Search). */
+/** 'home' | 'covers' | 'calendar' | 'wealth' | 'planner' | 'life' | 'settings' | null (Search). */
 export function sectionOf(view) {
   const id = pageOf(view)
   if (id === 'home') return 'home'
   if (id === 'settings') return 'settings'
+  if (id === 'covers') return 'covers'
+  if (id === 'index') return view.split(':')[1] // Step 242: a section's index page in the Journal look
   return navItemOf(view)?.group.id ?? null
 }
 

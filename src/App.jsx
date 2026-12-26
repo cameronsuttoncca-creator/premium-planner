@@ -77,6 +77,7 @@ function lazyPage(load, name) {
   Page.displayName = name
   return Page
 }
+const JournalFront = lazyPage(() => import('./components/JournalIndex'), 'JournalFront')
 const BooksView = lazyPage(() => import('./components/Books'), 'BooksView')
 const RecipesView = lazyPage(() => import('./components/Recipes'), 'RecipesView')
 const CalendarView = lazyPage(() => import('./components/Calendar'), 'CalendarView')
@@ -205,7 +206,9 @@ export default function App() {
   const projectCounts = Object.fromEntries(data.projects.map((p) => [p.id, countOpenInProject(data.tasks, p.id)]))
   const currentProject = view.startsWith('project:') ? projectsById[view.slice(8)] : null
   // If the open project was deleted, fall back to the Projects page.
-  const shownView = view.startsWith('project:') && !currentProject ? 'projects' : view
+  // Step 242: the covers and index pages are only there in the Journal look on a computer.
+  const coverPage = view === 'covers' || view.startsWith('index:')
+  const shownView = view.startsWith('project:') && !currentProject ? 'projects' : coverPage && !(journal && wide) ? 'home' : view
 
   // Step 122: every page opens at the top.
   useEffect(() => {
@@ -546,7 +549,7 @@ export default function App() {
         />
         <TabBar view={shownView} counts={counts} searching={Boolean(phoneSearch)} onSelect={selectView} onNew={() => setNewOpen(true)} newOpen={newOpen} />
 
-        <main className={`main ${shownView === 'dashboard' ? 'is-dashboard' : ''} ${navItemOf(shownView) && !currentProject ? 'is-section' : ''} ${shownView === 'planner' ? 'is-onepage' : ''} ${journal && wide && ['today', 'completed', 'planner', 'upcoming', 'dates', 'travel', 'bucket', 'budget', 'habits'].includes(shownView) ? 'is-book' : ''} ${journal && wide && ['travel', 'bucket'].includes(shownView) ? 'is-scrap' : ''} ${journal && wide && ['budget', 'habits'].includes(shownView) ? `is-${shownView}` : ''}`} data-section={sectionOf(shownView) ?? undefined}>
+        <main className={`main ${shownView === 'dashboard' ? 'is-dashboard' : ''} ${navItemOf(shownView) && !currentProject ? 'is-section' : ''} ${shownView === 'planner' ? 'is-onepage' : ''} ${journal && wide && ['today', 'completed', 'planner', 'upcoming', 'dates', 'travel', 'bucket', 'budget', 'habits'].includes(shownView) ? 'is-book' : ''} ${journal && wide && ['travel', 'bucket'].includes(shownView) ? 'is-scrap' : ''} ${journal && wide && ['budget', 'habits'].includes(shownView) ? `is-${shownView}` : ''} ${shownView === 'covers' ? 'is-book is-index is-covers' : shownView.startsWith('index:') ? 'is-book is-index is-open' : ''}`} data-section={sectionOf(shownView) ?? undefined}>
           {!phoneSearch && <PageChips view={shownView} onSelect={selectView} />}
           {/* The views that share this page's entry, as tabs at the top of the page (Step 196). */}
           <header className={`desk-bar ${pageTabs(shownView).length > 1 ? '' : 'is-empty'}`}>
@@ -630,6 +633,17 @@ export default function App() {
                     )
                   : null
               }
+            />
+          )}
+          {(shownView === 'covers' || shownView.startsWith('index:')) && (
+            <JournalFront
+              section={shownView === 'covers' ? null : shownView.slice(6)}
+              d={{ ...data, habits: habitsShown, dates: datesShown, budget: moneyBudget }}
+              today={today}
+              onNavigate={selectView}
+              onAddTransaction={() => setQuickAdd(true)}
+              onAdd={onAdd}
+              onEdit={itemProps.onEdit}
             />
           )}
           {shownView === 'dashboard' && (
