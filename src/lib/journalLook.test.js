@@ -8,7 +8,7 @@ const fakeStorage = () => {
   return { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, v), removeItem: (k) => map.delete(k) }
 }
 
-describe('the Journal look (this computer only)', () => {
+describe('the Journal look (this device only)', () => {
   it('is off until it is turned on, and leaves nothing behind when it is turned off', () => {
     const s = fakeStorage()
     expect(readJournal(s)).toBe(false)

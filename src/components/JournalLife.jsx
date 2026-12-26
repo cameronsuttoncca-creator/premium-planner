@@ -10,7 +10,7 @@ const short = (key) => fromDateKey(key).toLocaleDateString('en-US', { month: 'sh
 const STROKES = ['M5 3 4 21', 'M11 2 10.500 21', 'M17 3 16.500 22', 'M23 2 22.500 21', 'M1 17 27 6']
 /** A count in bundles of five, the way it is kept on paper. The number itself is always written beside it. */
 export function Tally({ n }) {
-  const { shown } = useJournalLook()
+  const { worn: shown } = useJournalLook()
   const bundles = shown ? tallyBundles(n) : []
   if (!bundles.length) return null
   return (
