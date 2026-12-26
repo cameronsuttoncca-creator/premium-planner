@@ -10,6 +10,8 @@ import { dayInfo, readyBy, studyPace } from '../../lib/airforce/schedule'
 import { GROUPS, PASSING, limitsFor, runTime, scoreCheck } from '../../lib/airforce/standards'
 import { ADDED, LAST_WEEK, WEEKS, buildSession, currentReps, onDay, paceText, progress, records } from '../../lib/airforce/workouts'
 import { Bar, EntryRow } from './Parts'
+import { StudyTrail, Tally } from '../JournalLife'
+import { studyTrail } from '../../lib/journalLife'
 
 const EVENTS = [
   { id: 'pushups', name: 'Push-ups in 1 minute' },
@@ -38,6 +40,7 @@ function Events({ af }) {
               </span>
             </span>
             <Bar value={now ? (run ? need.run.min / now.value : now.value / need[id].min) * 100 : 0} total={100} label={`${name}: ${now ? show(now.value) : 'none yet'}, minimum ${show(need[id].min)}`} color="#c62f3b" />
+            {!run && <Tally n={now?.value} />}
             <small className="bl-muted">
               Minimum {show(need[id].min)}, top score {show(need[id].max)}
               {best[id] ? ` · best ${show(best[id].value)}` : ''}
@@ -101,6 +104,7 @@ export function OverviewTab({ af, plan, today, on, onTab, onVacations }) {
   const coming = af.breaks.filter((b) => b.end >= today)
   return (
     <div data-testid="af-overview">
+      <StudyTrail stops={studyTrail(CHAPTERS, EXAMS, items, af.items)} />
       <section className="nw-strip af-strip" aria-label="Overall">
         <div>
           <span className="nw-label">Everything</span>

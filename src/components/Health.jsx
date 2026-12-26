@@ -26,6 +26,8 @@ import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
 import { CheckIcon, PlusIcon } from './Icons'
 import { ConfirmDialog, Modal } from './Modal'
 import { SettingsRow } from './SettingsCard'
+import { EnergyCard, Tally } from './JournalLife'
+import { PageEyebrow } from './PageEyebrow'
 
 const fmt = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
 const dayLabel = (key, today) =>
@@ -125,15 +127,15 @@ export function HealthView({ health, now, actions, startAdding = false }) {
           </div>
         </header>
       ) : (
-        <header className="nw-head">
+        <header className="nw-head page-head">
           <div>
-            <p className="nw-eyebrow">Life · Health</p>
+            <PageEyebrow className="nw-eyebrow" section="Life" page="Health" />
             <h1 data-testid="health-headline">{todayLine(todays)}</h1>
             <span className="nw-updated" data-testid="health-subtitle">
               {todays ? 'Click any day to change it' : 'Every field is optional'}
             </span>
           </div>
-          <div className="nw-head-right">
+          <div className="nw-head-right page-tools">
             <button type="button" className="button button-primary" onClick={() => setForm({ date: today })}>
               <PlusIcon size={16} /> {todays ? 'Edit today' : 'Log today'}
             </button>
@@ -175,6 +177,7 @@ export function HealthView({ health, now, actions, startAdding = false }) {
             </div>
             <aside className="nw-side">
               {plan && <WeekPlan plan={plan} today={today} onDone={(done) => actions.setWorkoutDone(today, done)} />}
+              {entries.length > 0 && <EnergyCard days={dailySeries(entries, today, 7, (e) => e.energy)} />}
               {entries.length > 0 && <StrengthCard strength={tiles.strength} tally={tally} />}
             </aside>
           </div>
@@ -584,8 +587,8 @@ function SleepChart({ entries, today }) {
 
 function StrengthCard({ strength: s, tally }) {
   const rows = [
-    ['Push-ups', s.pushups === null ? '—' : s.pushups],
-    ['Sit-ups', s.situps === null ? '—' : s.situps],
+    ['Push-ups', s.pushups === null ? '—' : s.pushups, s.pushups],
+    ['Sit-ups', s.situps === null ? '—' : s.situps, s.situps],
     ['Longest plank', s.plankSeconds ? formatRunTime(s.plankSeconds) : '—'],
   ]
   return (
@@ -595,10 +598,11 @@ function StrengthCard({ strength: s, tally }) {
         <span className="health-card-sub">Best in the last 4 weeks</span>
       </header>
       <dl className="health-strength-list">
-        {rows.map(([k, v]) => (
+        {rows.map(([k, v, count]) => (
           <div key={k}>
             <dt>{k}</dt>
             <dd>{v}</dd>
+            <Tally n={count} />
           </div>
         ))}
         {tally && (

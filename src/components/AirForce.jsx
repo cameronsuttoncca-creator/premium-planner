@@ -81,12 +81,12 @@ export function AirForceView({ data, trips = [], today, google, onChange, onToas
 
   const upcoming = trips.filter((t) => t.startDate && (t.endDate ?? t.startDate) >= today && !['cancelled', 'completed'].includes(t.status))
   const head = (
-    <header className="nw-head af-head">
+    <header className="nw-head af-head page-head">
       <div>
         <p className="nw-eyebrow">ASVAB and Basic Training</p>
         <h1>Air Force</h1>
       </div>
-      <div className="nw-head-right">
+      <div className="nw-head-right page-tools">
         <button type="button" className="button button-ghost" onClick={() => setOpen({ kind: 'custom' })}>
           Timer
         </button>

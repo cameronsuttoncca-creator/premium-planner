@@ -9,6 +9,7 @@ import { REFLECTION_FIELDS, freezeYear, hasReflection, reviewYears, saveReflecti
 import { Modal } from './Modal'
 import { LifeTimelineView } from './LifeTimeline'
 import { BookIcon, CheckIcon, PlaneIcon, WalletIcon, PencilIcon, ChevronIcon } from './Icons'
+import { PageEyebrow } from './PageEyebrow'
 
 const MONTH_LETTERS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
 const whole = (n) => formatMoney(n, { whole: true })
@@ -375,16 +376,16 @@ export function YearReviewView({ data, now, today, update, updateMoments, delete
 
   return (
     <div className="view yr-view is-wide">
-      <header className="nw-head">
+      <header className="nw-head page-head">
         <div>
-          <p className="nw-eyebrow">Life · Year in review</p>
+          <PageEyebrow className="nw-eyebrow" section="Life" page="Year in review" />
           <h1>Your {year} in review</h1>
           <span className="nw-updated" data-testid="yr-subtitle">
             {range}
             {lastYear ? ` · compared with ${lastYear}` : ''}
           </span>
         </div>
-        <div className="nw-head-right">
+        <div className="nw-head-right page-tools">
           {yearPicker}
           <button type="button" className="button button-ghost" onClick={() => setEditing(true)} data-testid="yr-edit-reflection">
             <PencilIcon size={15} /> Edit reflection

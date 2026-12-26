@@ -1,7 +1,7 @@
 /* Step 236: the Journal look, page by page. A page is a title on the desk, its tabs, and one folder that holds
    its papers. Here: the folder, for every page whose title is marked `page-head` (its buttons, `page-tools`), and
-   the Calendar and the Planner's pages. Wealth's own pages are in journalWealth.css. A section names its
-   folder's material just below; the Life pages follow when their titles are marked too.
+   the Calendar and the Planner's pages. Wealth's own pages are in journalWealth.css and Life's in
+   journalLife.css. A section names its folder's material just below.
 
    How the folder is made: <main> becomes one column of rows, and the page's own parts (its title, figures and
    cards) stand straight in it, so the title can go above the tabs and one piece of kraft can lie behind the rest.
@@ -18,6 +18,7 @@
     --rule: rgba(120, 90, 60, 0.28);
     --sheet: #fffaf0;
     --folder-cut: linear-gradient(rgba(255, 248, 230, 0.34), rgba(255, 248, 230, 0.16)), var(--cloth) 0 0 / 380px var(--folder);
+    position: relative; /* holds the hidden words (.visually-hidden), or they would make the window itself scroll */
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: repeat(10, auto) var(--folder-gap) repeat(16, auto);
@@ -28,6 +29,11 @@
       --folder: #8f4a22;
       --cloth: var(--leather);
       --folder-ink: #fff3df;
+    }
+    &[data-section='life'] {
+      --folder: #6a6f45;
+      --cloth: var(--linen);
+      --folder-ink: #fffbe9;
     }
 
     & > * {

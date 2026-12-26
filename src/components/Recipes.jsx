@@ -30,6 +30,7 @@ import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
 import { PlusIcon, RecipeIcon, SearchIcon } from './Icons'
 import { ConfirmDialog, Modal } from './Modal'
 import { GroupTitle, PhoneRow, Rows } from './MoneyPhone'
+import { PageEyebrow } from './PageEyebrow'
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 const difficultyLabel = (id) => DIFFICULTIES.find((d) => d.id === id)?.label ?? ''
@@ -248,15 +249,15 @@ export function RecipesView({ recipes, startAdding = false, actions }) {
   }
   const head = (title, sub, buttons) => (
     <>
-      <header className="nw-head">
+      <header className="nw-head page-head">
         <div>
-          <p className="nw-eyebrow">Life · Recipes</p>
+          <PageEyebrow className="nw-eyebrow" section="Life" page="Recipes" />
           <h1 data-testid="recipes-headline">{title}</h1>
           <span className="nw-updated" data-testid="recipes-subtitle">
             {sub}
           </span>
         </div>
-        <div className="nw-head-right">{buttons}</div>
+        <div className="nw-head-right page-tools">{buttons}</div>
       </header>
       <div className="view-switch finance-tabs" role="group" aria-label="Recipes view">
         {[

@@ -10,6 +10,8 @@ import { shrinkPicture } from '../lib/picture'
 import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
 import { PlusIcon, SearchIcon } from './Icons'
 import { ConfirmDialog, Modal } from './Modal'
+import { DateSlip } from './JournalLife'
+import { PageEyebrow } from './PageEyebrow'
 
 const VIEW_KEY = 'premium-planner:books-view'
 const PAGE = 60
@@ -190,9 +192,9 @@ export function BooksView({ books, now, actions, startAdding = false }) {
         </header>
       ) : (
         <>
-          <header className="nw-head">
+          <header className="nw-head page-head">
             <div>
-              <p className="nw-eyebrow">Life · Books</p>
+              <PageEyebrow className="nw-eyebrow" section="Life" page="Books" />
               <h1 data-testid="book-goal-big">
                 {y.goal ? `${y.done} of ${y.goal} books read this year` : `${y.done} ${y.done === 1 ? 'book' : 'books'} read this year`}
               </h1>
@@ -202,7 +204,7 @@ export function BooksView({ books, now, actions, startAdding = false }) {
                   : `${counts.reading} reading · ${counts.want} to read · ${counts.finished} finished in all`}
               </span>
             </div>
-            <div className="nw-head-right">
+            <div className="nw-head-right page-tools">
               <button type="button" className="button button-ghost" onClick={() => setGoalForm(true)}>
                 {y.goal ? 'Change goal' : 'Set a goal'}
               </button>
@@ -411,6 +413,7 @@ export function BooksView({ books, now, actions, startAdding = false }) {
         </section>
         </div>
         <aside className="nw-side">
+          {items.length > 0 && <DateSlip books={items} year={y.year} goal={y.goal} />}
           <section className="bl-card" aria-label="Up next" data-testid="books-up-next">
             <h2 className="nw-card-title">
               Up next <small>want to read</small>

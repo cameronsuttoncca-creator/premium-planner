@@ -1,0 +1,1454 @@
+/* Step 238: the Journal look on Life's pages. The folder, its tabs and its plain papers come from
+   journalPages.css; Life's folder is olive cloth. Each page borrows one thing from the shelf it belongs on:
+   Health is a squared logbook, Recipes a card box, Air Force a study folder, Books a library card, Travel a
+   pinboard and Year in review an album. The drawings that need their own markup are in JournalLife.jsx. */
+
+@media screen and (min-width: 761px) {
+  :root[data-journal] .main[data-section='life']:has(> .view .page-head) {
+    --on-cloth: #f7f0d6;
+    --amber: #f9e3b0;
+    --shadow-paper: 0 1px 3px rgba(20, 22, 6, 0.5);
+    --ruled: rgba(166, 61, 42, 0.6);
+
+    /* ---------- Papers ---------- */
+    & :is(.bl-card, .dash-card, .nw-strip, .card) {
+      border: 0;
+      border-radius: 2px;
+      background: var(--sheet) var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: var(--shadow-paper);
+    }
+    & :is(.health-card-head h2, .health-sleep .chart-title, .dash-card-head h2, .bl-card > h2, .af-card-end h2, .place-region-head h2, .log-back h2, .card-title, .yr-card h2, .yr-refl h2) {
+      padding-top: 0.22em;
+      font-family: var(--font-hand);
+      font-size: 29px;
+      font-weight: 400;
+      line-height: 1.05;
+    }
+    & :is(.bl-card > h2 small, .chart-total, .health-card-head .section-count) {
+      font-family: var(--font);
+      font-size: 13px;
+    }
+    & .nw-label {
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 500;
+    }
+    & .nw-strip b small {
+      font-family: var(--font-serif);
+      font-size: 17px;
+    }
+    & .section-count {
+      padding: 0;
+      background: none;
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+    & :is(.view-switch, .books-tabs, .books-view-switch, .yr-seg) {
+      justify-self: start;
+      padding: 0;
+      overflow: clip; /* (hidden would let a full page squash them) */
+      border: 1px solid var(--border-strong);
+      border-radius: 4px;
+      background: var(--sheet);
+    }
+    & > .view > .view-switch {
+      border-color: transparent;
+    }
+    & :is(.books-tab, .books-view-switch button, .yr-seg button) {
+      min-height: 34px;
+      border-radius: 0;
+      color: var(--text);
+    }
+    & :is(.books-tab.is-active, .books-view-switch button.is-on, .yr-seg button.is-on) {
+      background: #4a2d1c;
+      color: #fff3df;
+    }
+    & .books-tab.is-active .books-tab-count {
+      color: inherit;
+    }
+    /* Words with no paper of their own are written on the cloth. */
+    & > .view > :is(.field-hint, .itin-drive-status, .yr-frozen, .yr-empty-all, .recipe-flash),
+    & :is(.log-experiences > .field-hint, .places-hint, .itin-preview-label, .lt-empty) {
+      color: var(--on-cloth);
+    }
+    & .recipe-flash {
+      padding: 0 2px;
+      background: none;
+    }
+    & .itin-drive-status :is(a, .itin-drive-changed) {
+      color: inherit;
+    }
+    /* Ink: bars are hatched, tick boxes are drawn. */
+    & :is(.af-bar, .book-progress-bar, .health-plan-bar, .place-region-bar, .bk-bars i, .st-bar.is-big) {
+      height: 12px;
+      margin-top: 5px;
+      overflow: hidden;
+      border: 1.5px solid #5b3a24;
+      border-radius: 3px;
+      background: rgba(255, 252, 244, 0.7);
+    }
+    & :is(.af-bar i, .book-progress-bar i, .health-plan-bar i, .place-region-bar i, .bk-bars i b) {
+      display: block;
+      height: 100%;
+      border-radius: 0;
+      background: var(--hatch), var(--ink, #a85f2c);
+    }
+    & :is(.chip-tag, .trip-status, .book-status, .af-tag, .log-kind) {
+      border-radius: 3px;
+    }
+
+    /* ---------- Tally marks (JournalLife.jsx) ---------- */
+    & .jl-tally {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 9px;
+    }
+    & .jl-tally svg {
+      fill: none;
+      stroke: #4a3222;
+      stroke-width: 1.6;
+      stroke-linecap: round;
+    }
+
+    /* ---------- Health: a squared logbook ---------- */
+    & .he-main {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--folder-gap);
+    }
+    & .health-sleep {
+      margin: 0;
+      padding: 14px 22px 14px;
+      background: var(--squares), var(--paper) var(--sheet);
+      background-blend-mode: normal, normal, multiply;
+    }
+    & .health-sleep .chart-title {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    & .health-sleep-plot {
+      height: 190px;
+      border-bottom: 1.5px solid #5b3a24;
+    }
+    & .health-sleep-line {
+      border-color: transparent;
+    }
+    & .health-sleep-band {
+      border: 0;
+      background: rgba(116, 124, 71, 0.2);
+    }
+    & .health-night {
+      border: 1.3px solid #4a3222;
+      border-bottom: 0;
+      border-radius: 2px 3px 0 0;
+    }
+    & .health-night.is-good {
+      background: var(--hatch), #6f8296;
+    }
+    & .health-night.is-short {
+      background: var(--hatch), #cf6d57;
+    }
+    & .health-night.is-zero {
+      border: 0;
+      background: rgba(90, 60, 40, 0.4);
+    }
+    & .health-sleep-key span {
+      width: 13px;
+      height: 13px;
+      border: 1.3px solid #4a3222;
+    }
+    & .health-sleep-key .is-good {
+      background: var(--hatch), #6f8296;
+    }
+    & .health-sleep-key .is-short {
+      background: var(--hatch), #cf6d57;
+    }
+    & .health-plan-w1 {
+      display: block;
+      padding: 14px 20px 18px;
+    }
+    & .health-plan-name {
+      margin: 0 0 4px;
+      font-size: 24px;
+    }
+    & .health-plan-week {
+      margin-top: 16px;
+      padding-top: 8px;
+      border-top: 1px solid var(--rule);
+    }
+    & .health-plan-strip {
+      gap: 0;
+      padding: 0;
+      border: 0;
+    }
+    & .health-plan-chip {
+      padding: 6px 2px 8px;
+      border-top: 1px solid var(--rule);
+      border-bottom: 1px solid var(--rule);
+      border-radius: 0;
+    }
+    & .health-plan-chip-title {
+      display: none;
+    }
+    & .health-plan-chip.is-today {
+      background: var(--circled) center / 100% 96% no-repeat;
+      color: var(--text);
+    }
+    & .health-plan-chip.is-today :is(.health-plan-dow, .health-plan-mark) {
+      color: var(--pencil);
+    }
+    & .health-plan-bar {
+      --ink: #747c47;
+      margin-top: 14px;
+    }
+    & .jl-energy {
+      padding: 14px 20px 16px;
+      background: radial-gradient(rgba(120, 90, 60, 0.26) 1px, transparent 1.3px) 9px 9px / 18px 18px, var(--paper) var(--sheet);
+      background-blend-mode: normal, multiply;
+    }
+    & .jl-energy ol {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 9px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    & .jl-energy li {
+      display: grid;
+      justify-items: center;
+      gap: 5px;
+      text-align: center;
+    }
+    & .jl-energy b {
+      font-family: var(--font-serif);
+      font-size: 19px;
+      font-weight: 400;
+      font-variant-numeric: lining-nums;
+      line-height: 1;
+    }
+    & .jl-energy small {
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+    & .jl-energy li:last-child small {
+      color: var(--pencil);
+      font-weight: 600;
+    }
+    & .jl-blocks {
+      display: flex;
+      flex-direction: column-reverse;
+      gap: 3px;
+      width: 100%;
+      max-width: 36px;
+    }
+    & .jl-blocks i {
+      height: 8px;
+      border: 1.2px solid #b39a73;
+      border-radius: 2px;
+      background: rgba(255, 252, 244, 0.7);
+    }
+    & .jl-blocks i.is-on {
+      border-color: #7a4a1a;
+      background: var(--hatch), #cf9448;
+    }
+    & .health-strength-list > div {
+      flex-wrap: wrap;
+      border-color: var(--rule);
+    }
+    & .health-strength .jl-tally {
+      flex-basis: 100%;
+    }
+    & .health-strength-list dd {
+      font-variant-numeric: lining-nums;
+    }
+    & :is(.health-table, .books-table, .log-table) :is(th, td) {
+      border-color: var(--rule);
+    }
+
+    /* ---------- Recipes: a card box ---------- */
+    & .recipes-layout {
+      gap: var(--folder-gap);
+      align-items: stretch;
+    }
+    & .recipes-layout > .recipe-list-card {
+      align-self: stretch;
+      padding: 14px 0 20px;
+      background: var(--amber) var(--paper);
+      background-blend-mode: multiply;
+    }
+    & .recipe-list-card > :is(.notes-search, .recipe-chips) {
+      margin: 0 16px 8px;
+    }
+    & .recipe-list-card .notes-search {
+      background: var(--sheet);
+    }
+    & .recipe-chips .category-chip {
+      border-radius: 3px;
+      background: var(--sheet);
+    }
+    & .recipe-chips .category-chip[aria-pressed='true'] {
+      border-color: transparent;
+      background: #4a2d1c;
+      color: #fff3df;
+    }
+    & .recipe-chips .category-chip[aria-pressed='true'] .category-chip-count {
+      color: inherit;
+    }
+    & .recipe-group-title {
+      margin: 8px 18px 0;
+      padding-top: 0.2em;
+      color: var(--text);
+      font-family: var(--font-hand);
+      font-size: 25px;
+      font-weight: 400;
+      line-height: 1.1;
+    }
+    & .recipe-list-card .notes-empty-list {
+      margin: 0 18px;
+      padding: 0;
+    }
+    & .recipe-list {
+      gap: 0;
+    }
+    & .recipe-item {
+      padding: 7px 18px;
+      border: 0;
+      border-bottom: 1px solid rgba(140, 90, 30, 0.28);
+      border-radius: 0;
+    }
+    & .recipe-item:hover {
+      background: rgba(255, 250, 235, 0.6);
+    }
+    & .recipe-item.is-selected {
+      background: var(--sheet);
+      box-shadow: inset 4px 0 0 var(--accent);
+    }
+    & .recipe-item-name {
+      font-family: var(--font-serif);
+      font-size: 18px;
+      font-weight: 400;
+    }
+    & .recipe-item.is-selected .recipe-item-name {
+      font-weight: 400;
+    }
+    & .recipe-page {
+      align-self: stretch;
+      gap: 12px;
+      padding: 14px 28px 22px;
+    }
+    & .recipe-page-head {
+      flex-direction: column;
+      gap: 12px;
+      margin: 0 -28px;
+      padding: 0 28px 14px;
+      border-bottom: 2px solid var(--ruled);
+    }
+    & .recipe-page-head > div:first-child {
+      flex: none;
+    }
+    & .recipe-section-label {
+      color: var(--text-muted);
+      font-size: 14px;
+      font-weight: 500;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+    & .recipe-title {
+      margin: 0;
+      padding-top: 0.2em;
+      font-family: var(--font-hand);
+      font-size: 38px;
+      font-weight: 400;
+      line-height: 1.25;
+    }
+    & .recipe-summary {
+      font-family: var(--font-serif);
+      font-size: 18px;
+    }
+    & .recipe-freezer-pill {
+      padding: 2px 9px 1px;
+      border: 1.5px solid currentColor;
+      border-radius: 3px;
+      background: none;
+      font-family: var(--font-type);
+      font-weight: 700;
+      transform: rotate(-2deg);
+    }
+    & .recipe-nutrition {
+      gap: 0;
+    }
+    & .recipe-nutrition div {
+      border-radius: 0;
+      background: none;
+    }
+    & .recipe-nutrition div + div {
+      border-left: 1px solid var(--rule);
+    }
+    & .recipe-nutrition dd {
+      font-family: var(--font-serif);
+      font-size: 21px;
+      font-weight: 400;
+      font-variant-numeric: lining-nums;
+    }
+    & .recipe-page .recipe-h {
+      padding-top: 0.2em;
+      color: var(--text);
+      font-family: var(--font-hand);
+      font-size: 26px;
+      font-weight: 400;
+      line-height: 1.1;
+    }
+    & .recipe-columns:not(.is-even) {
+      gap: 0;
+    }
+    & .recipe-columns:not(.is-even) > :last-child {
+      padding-left: 24px;
+      border-left: 1px solid var(--ruled);
+    }
+    & .recipe-columns:not(.is-even) > :first-child {
+      padding-right: 18px;
+    }
+    & .recipe-ingredients li {
+      border-color: var(--rule);
+    }
+    & .recipe-steps {
+      padding: 0;
+      list-style: none;
+      counter-reset: step;
+    }
+    & .recipe-steps li {
+      position: relative;
+      min-height: 30px;
+      margin: 0 0 10px;
+      padding-left: 34px;
+      counter-increment: step;
+    }
+    & .recipe-steps li::before {
+      content: counter(step);
+      position: absolute;
+      top: 2px;
+      left: 0;
+      color: #a8551f;
+      font-family: var(--font-hand);
+      font-size: 27px;
+      line-height: 1;
+    }
+    & .recipe-freezer-box + .recipe-tip {
+      margin-top: 8px;
+    }
+    & :is(.recipe-tip, .recipe-freezer-box) {
+      border-left: 0;
+      border-radius: 2px;
+      background: #f6ead0;
+    }
+    & .recipe-fold {
+      border-color: var(--rule);
+    }
+    & .recipe-pane.is-grocery {
+      gap: 10px;
+    }
+    & .is-grocery .grocery-items li {
+      min-height: 36px;
+      padding: 0;
+      border-top: 0;
+      border-bottom: 1px solid var(--rule);
+    }
+    & .grocery-add input {
+      background: var(--sheet);
+    }
+    & .recipe-pane:not(.recipe-page) .recipe-h {
+      margin: 0;
+      padding-top: 0.2em;
+      color: var(--text);
+      font-family: var(--font-hand);
+      font-size: 25px;
+      font-weight: 400;
+      line-height: 36px;
+    }
+    & .meal-plan-row.is-head span,
+    & .meal-plan-day {
+      color: var(--text);
+      font-family: var(--font-serif);
+      font-size: 17px;
+      font-weight: 400;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+    & .meal-cell.is-set {
+      background: var(--amber);
+    }
+
+    /* ---------- Air Force: its own pages are the folder's tabs ---------- */
+    & > .af-page > .af-tabs {
+      z-index: 1;
+      grid-row: 10;
+      align-items: flex-end;
+      gap: 5px;
+      width: auto;
+      margin: 0 0 -1px 16px;
+      padding: 0;
+      overflow: visible;
+      border: 0;
+      border-radius: 0;
+      background: none;
+    }
+    & .af-tabs button {
+      min-height: 0;
+      padding: 7px 22px;
+      border-radius: 11px 11px 0 0;
+      background: linear-gradient(transparent 60%, rgba(80, 50, 25, 0.14)), #f0dfbd var(--paper);
+      background-blend-mode: normal, multiply;
+      color: var(--text-muted);
+      font-size: 13.5px;
+    }
+    & .af-tabs button:hover {
+      background-color: #f8ecd4;
+      color: var(--text);
+    }
+    & .af-tabs button[aria-pressed='true'] {
+      padding-block: 10px 9px;
+      background: var(--folder-cut);
+      background-blend-mode: normal, multiply;
+      color: var(--folder-ink);
+    }
+    &:has(> .af-page > .af-tabs) .page-head {
+      margin: 0 0 8px;
+      padding: 0;
+    }
+    &:has(> .af-page > .af-tabs) .page-head .nw-eyebrow {
+      position: static;
+      order: 1;
+      padding: 0;
+      background: none;
+      color: var(--text-muted);
+      font-family: var(--font-serif) !important;
+      font-size: 18px !important;
+    }
+    & .af-note {
+      border-left: 0;
+      border-radius: 2px;
+      background: var(--amber) var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: var(--shadow-paper);
+    }
+    & .af-warn {
+      background-color: var(--amber);
+    }
+    /* A ruled page with a red margin. */
+    & .af-today {
+      --margin: 56px;
+      padding: 10px 22px 14px calc(var(--margin) + 16px);
+      background: linear-gradient(90deg, transparent calc(var(--margin) - 1px), rgba(166, 61, 42, 0.5) 0 var(--margin), transparent 0), var(--paper) var(--sheet);
+      background-blend-mode: normal, multiply;
+    }
+    & .af-today .af-rows > li {
+      margin: 0 -22px 0 calc(-16px - var(--margin));
+      padding: 0 22px 0 15px;
+      gap: 31px;
+      border-top: 1px solid var(--rule);
+    }
+    & .af-tick,
+    & .af-row.is-workout .af-tick {
+      width: 24px;
+      height: 24px;
+      border-width: 1.5px;
+      border-color: color-mix(in srgb, var(--af) 40%, #4a2d1c);
+      border-radius: 4px 2px 5px 3px;
+    }
+    & :is(.af-rows, .af-list) > li + li,
+    & .af-facts > div,
+    & .af-weeks li {
+      border-color: var(--rule);
+    }
+    & .af-bar i {
+      background: var(--hatch), color-mix(in srgb, var(--af, #a85f2c) 45%, #b0713c);
+    }
+    & .af-cal-move h2 {
+      font-family: var(--font-hand);
+      font-size: 29px;
+      line-height: 1.05;
+      padding-top: 0.22em;
+      font-weight: 400;
+    }
+    & .af-grid {
+      border-color: var(--border-strong);
+      border-radius: 2px;
+    }
+    & .af-grid-head {
+      background: none;
+      color: var(--text);
+      font-family: var(--font-serif);
+      font-size: 16px;
+      font-weight: 400;
+    }
+    & :is(.af-cell, .af-cell + .af-cell) {
+      border-color: var(--rule);
+    }
+    & .af-num {
+      font-family: var(--font-serif);
+      font-size: 17px;
+      font-weight: 400;
+      font-variant-numeric: lining-nums;
+    }
+    & .is-today > .af-cell-day .af-num {
+      min-width: 38px;
+      height: 28px;
+      margin-left: -5px;
+      border-radius: 0;
+      background: var(--circled) center / 100% 100% no-repeat;
+      color: var(--pencil);
+    }
+    & .af-entry {
+      border-radius: 2px;
+    }
+    & .af-entry.is-workout {
+      border-width: 1.2px;
+      border-radius: 4px 2px 5px 3px;
+    }
+    & .af-day-name {
+      font-size: 19px;
+    }
+    & .af-day.is-today .af-day-name {
+      color: var(--pencil);
+    }
+    & [data-testid='af-overview'] > .nw-strip {
+      margin-bottom: var(--folder-gap);
+    }
+    & .bl-card > .nw-card-title + p {
+      margin-top: 8px;
+    }
+    & :is(.af-due > .button, .task-form > .button) {
+      align-self: flex-start;
+      width: fit-content;
+    }
+    /* The trail through the book */
+    & .jl-trail {
+      position: relative;
+      height: 132px;
+      margin: 0 0 var(--folder-gap);
+      padding: 0;
+      background: var(--squares), var(--paper) var(--sheet);
+      background-blend-mode: normal, normal, multiply;
+    }
+    & .jl-trail svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      fill: none;
+      stroke: #747c47;
+      stroke-width: 2;
+      stroke-dasharray: 5 6;
+      stroke-linecap: round;
+    }
+    & .jl-trail > span {
+      position: absolute;
+      display: grid;
+      place-items: center;
+      width: 28px;
+      height: 28px;
+      margin: -14px 0 0 -14px;
+      border: 1.5px solid #5b3a24;
+      border-radius: 50%;
+      background: var(--sheet);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    & .jl-trail > .is-test {
+      border-radius: 2px 7px 7px 2px;
+      background: #f0cf94;
+    }
+    & .jl-trail > .is-done {
+      background: var(--hatch), #aab07a;
+    }
+    & .jl-trail > .is-here {
+      background: var(--accent);
+      color: #fff6e4;
+    }
+    & .jl-trail em {
+      position: absolute;
+      bottom: 29px;
+      left: -2px;
+      color: var(--accent);
+      font-size: 13px;
+      font-style: normal;
+      white-space: nowrap;
+    }
+    & .jl-trail em.is-under {
+      top: 29px;
+      bottom: auto;
+    }
+    & .jl-trail em.is-last {
+      right: -2px;
+      left: auto;
+    }
+    & .af-event-top + .af-bar + .jl-tally {
+      margin-top: 7px;
+    }
+    & .af-weeks .is-now {
+      background: var(--amber);
+    }
+    /* Flashcards: an index card on top of the pile */
+    & > .view > .af-practice,
+    & .af-practice {
+      width: 100%;
+      margin: 14px auto 26px;
+      padding: 18px 26px 18px;
+      box-shadow: var(--shadow-paper), 6px 6px 0 #efe0bf, 6px 6px 3px 1px rgba(20, 22, 6, 0.5), 12px 12px 0 #e4d0a4, 12px 12px 3px 1px rgba(20, 22, 6, 0.5);
+    }
+    & .af-flash {
+      margin-inline: -26px;
+      border: 0;
+      border-top: 2px solid var(--ruled);
+      border-radius: 0;
+      background: repeating-linear-gradient(transparent 0 35px, rgba(90, 120, 150, 0.22) 35px 36px);
+    }
+    & .af-flash b {
+      font-size: 38px;
+      font-weight: 400;
+    }
+
+    /* ---------- Books: a library card and its date slip ---------- */
+    & .bo-goal-bar {
+      display: none; /* the slip counts the same books */
+    }
+    & .bo-main {
+      gap: var(--folder-gap);
+      align-content: start;
+    }
+    & .bo-main > .bl-card[data-testid='reading-now'] {
+      position: relative;
+      margin-top: 30px;
+      padding: 8px 22px 8px;
+      background: #fbf0d6 var(--paper);
+      background-blend-mode: multiply;
+    }
+    & .bl-card[data-testid='reading-now'] > h2 {
+      position: absolute;
+      top: -30px;
+      left: 22px;
+      height: 31px;
+      margin: 0;
+      padding: 9px 22px 0;
+      border-radius: 9px 9px 0 0;
+      background: #fbf0d6 var(--paper);
+      background-blend-mode: multiply;
+      font-family: var(--font-type);
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1;
+    }
+    & .bo-reading li {
+      border-color: var(--rule);
+    }
+    & .bo-reading li:first-child {
+      border-bottom: 2px solid var(--ruled);
+    }
+    & .bo-reading li:only-child {
+      border-bottom: 0;
+    }
+    & .bo-reading .book-title {
+      font-family: var(--font-hand);
+      padding-top: 0.2em;
+      font-size: 27px;
+      font-weight: 400;
+      line-height: 1.05;
+    }
+    & .bo-reading li > b {
+      font-family: var(--font-serif);
+      font-size: 21px;
+      font-weight: 400;
+      font-variant-numeric: lining-nums;
+    }
+    & .book-title {
+      color: var(--text);
+    }
+    & :is(.books-table .book-title, .bo-next b, .book-tile-title, .bk-next .text-button) {
+      font-family: var(--font-serif);
+      font-size: 18px;
+      font-weight: 400;
+      line-height: 1.2;
+    }
+    & .book-status.is-finished {
+      padding: 3px 8px 1px;
+      border: 1.5px solid currentColor;
+      background: none;
+      color: #4c5224;
+      font-family: var(--font-type);
+      font-size: 13px;
+      font-weight: 700;
+      transform: rotate(-3deg);
+    }
+    & tr:nth-child(even) .book-status.is-finished {
+      transform: rotate(2deg);
+    }
+    & .jl-slip {
+      padding: 12px 18px 20px;
+    }
+    & .bl-card.jl-slip > h2 {
+      margin: 0 0 10px;
+      padding: 0;
+      font-family: var(--font-type);
+      font-size: 18px;
+      font-weight: 700;
+      text-align: center;
+    }
+    & .jl-slip ol {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      margin: 0;
+      padding: 0;
+      border-top: 1.5px solid var(--ruled);
+      border-left: 1px solid var(--ruled);
+      list-style: none;
+    }
+    & .jl-slip li {
+      display: grid;
+      align-content: center;
+      justify-items: center;
+      min-width: 0;
+      height: 45px;
+      padding: 0 6px;
+      border-right: 1px solid var(--ruled);
+      border-bottom: 1px solid var(--ruled);
+      color: #7a2a5c;
+      font-family: var(--font-type);
+      font-size: 12px;
+      line-height: 1.25;
+    }
+    & .jl-slip li b {
+      font-size: 16px;
+      transform: rotate(-2deg);
+    }
+    & .jl-slip li:nth-child(3n) b {
+      transform: rotate(1.5deg);
+    }
+    & .jl-slip li span {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    /* The books that wait stand in a kraft pocket. */
+    & [data-testid='books-up-next'] {
+      background: #fff var(--kraft) 0 0 / 380px;
+      background-blend-mode: multiply;
+    }
+    & [data-testid='books-up-next'] > h2 small {
+      color: var(--text);
+    }
+    & .bo-next li {
+      margin-bottom: 7px;
+      padding: 7px 12px 6px;
+      border: 0;
+      background: var(--sheet);
+      box-shadow: 0 1px 2px rgba(40, 22, 10, 0.35);
+    }
+
+    /* ---------- Travel: a pinboard ---------- */
+    & .tv-grid .itinerary {
+      padding: 18px;
+      background: #fbeeda var(--kraft) 0 0 / 380px;
+      background-blend-mode: multiply;
+    }
+    & .itinerary .section-count {
+      color: var(--text);
+    }
+    & .itinerary .dash-empty,
+    & [data-testid='books-up-next'] .section-empty {
+      margin: 0;
+      padding: 12px 16px;
+      border: 0;
+      background: var(--sheet);
+      box-shadow: 0 1px 2px rgba(40, 22, 10, 0.35);
+      color: var(--text-muted);
+    }
+    & .itin-list {
+      gap: 14px;
+    }
+    & .itinerary .itin-row {
+      position: relative;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 6px 18px;
+      padding: 16px 22px 18px;
+      border: 0;
+      background: var(--sheet) var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: 0 2px 4px rgba(40, 22, 10, 0.4);
+    }
+    & .itinerary .itin-row::after {
+      content: '';
+      position: absolute;
+      top: -9px;
+      right: 132px;
+      width: 15px;
+      height: 40px;
+      background: var(--clip) center / contain no-repeat;
+    }
+    & .itin-row > .itin-date {
+      display: none; /* the line under the name says it in full */
+    }
+    & .itin-row > .trip-card-foot {
+      grid-column: 1 / -1;
+      border-color: var(--rule);
+    }
+    & .itin-title .trip-name {
+      padding-top: 0.2em;
+      font-family: var(--font-hand);
+      font-size: 40px;
+      font-weight: 400;
+      line-height: 1.05;
+    }
+    & .itin-body > .trip-sub {
+      font-family: var(--font-serif);
+      font-size: 18px;
+    }
+    /* The countdown is a postmark. */
+    & .itin-count:has(b) {
+      position: relative;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      width: 102px;
+      height: 102px;
+      margin: 0 16px 0 0;
+      border: 2px solid var(--pencil);
+      border-radius: 50%;
+      outline: 1px solid var(--pencil);
+      outline-offset: -7px;
+      color: var(--pencil);
+      text-align: center;
+      transform: rotate(-8deg);
+    }
+    & .itin-count:has(b)::after {
+      content: '';
+      position: absolute;
+      top: 33px;
+      left: 100%;
+      width: 26px;
+      height: 34px;
+      background: radial-gradient(9px 5px at 50% 0, transparent 60%, var(--pencil) 62% 78%, transparent 80%) 0 0 / 13px 11px;
+      opacity: 0.75;
+    }
+    & .itin-count:has(b) b {
+      font-size: 29px;
+      line-height: 1;
+      font-variant-numeric: lining-nums;
+    }
+    & .itin-count:has(b) span {
+      color: inherit;
+      font-family: var(--font-type);
+      font-size: 12px;
+      line-height: 1;
+    }
+    & .trip-plan-facts dt {
+      font-size: 13px;
+    }
+    & .tv-bar {
+      height: 15px;
+      overflow: hidden;
+      border: 1.5px solid #5b3a24;
+      border-radius: 3px;
+      background: rgba(255, 252, 244, 0.7);
+    }
+    & .tv-piece {
+      background-image: var(--hatch);
+    }
+    & .itinerary .tv-idea {
+      padding: 8px 16px;
+      border: 0;
+      background: var(--amber) var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: 0 1px 3px rgba(40, 22, 10, 0.4);
+    }
+    & :is(.tv-idea, .been-row) .trip-name {
+      font-family: var(--font-serif);
+      font-size: 19px;
+      font-weight: 400;
+    }
+    & .been-row {
+      border-color: var(--rule);
+    }
+    & .tv-stamp {
+      border-width: 2px;
+    }
+    & [data-testid='travel-stamps'] {
+      background: var(--squares), var(--paper) var(--sheet);
+      background-blend-mode: normal, normal, multiply;
+    }
+    /* Its journal, experiences and places */
+    & .log-layout {
+      gap: var(--folder-gap);
+    }
+    & .log-timeline {
+      margin-left: 7px;
+      border-left: 2px dashed rgba(255, 250, 225, 0.55);
+    }
+    & .log-year {
+      margin: 0 0 6px;
+      padding: 0.2em 0 0;
+      background: none;
+      color: var(--on-cloth);
+      font-family: var(--font-hand);
+      font-size: 32px;
+      font-weight: 400;
+      line-height: 1.05;
+    }
+    & .log-trip::before {
+      left: -25px;
+      width: 11px;
+      height: 11px;
+      border: 2px solid var(--on-cloth);
+      background: var(--pencil);
+    }
+    & .log-trip-title h3 {
+      padding-top: 0.2em;
+      font-family: var(--font-hand);
+      font-size: 29px;
+      font-weight: 400;
+      line-height: 1.05;
+    }
+    & :is(.log-trip-head, .log-stops li, .log-back li) {
+      border-color: var(--rule);
+    }
+    & .log-side {
+      gap: var(--folder-gap);
+    }
+    & .log-figures {
+      border-radius: 2px;
+      background: var(--squares), var(--paper) var(--sheet);
+      background-blend-mode: normal, normal, multiply;
+      box-shadow: var(--shadow-paper);
+      color: var(--text);
+    }
+    & .log-figures :is(span, small) {
+      color: var(--text-muted);
+    }
+    & .log-figures span {
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+    & .log-figures b {
+      font-weight: 400;
+      font-variant-numeric: lining-nums;
+    }
+    & .log-star:not(.is-on) {
+      color: #8d7450;
+    }
+    & .log-chip {
+      border-color: transparent;
+      border-radius: 3px;
+      background: var(--sheet);
+      color: var(--text);
+    }
+    & .log-chip[aria-pressed='true'] {
+      background: #4a2d1c;
+      color: #fff3df;
+    }
+    & .places-tab {
+      gap: var(--folder-gap);
+    }
+    & .places-strip {
+      border-radius: 2px;
+      background: var(--sheet) var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: var(--shadow-paper);
+      color: var(--text);
+    }
+    & .places-strip :is(b, span) {
+      color: var(--text);
+    }
+    & .places-hint {
+      margin: 0;
+    }
+    & .place-state {
+      border-radius: 2px;
+    }
+    & .place-state.is-visited {
+      border: 1.5px solid #4c5224;
+      background: #dfe2bd;
+      color: #353a16;
+      font-weight: 600;
+    }
+    & .place-region-bar {
+      --ink: #747c47;
+    }
+    /* The trip plan */
+    & .itinerary-view .page-head > div:first-child {
+      row-gap: 4px;
+    }
+    & .itin-back {
+      flex-basis: 100%;
+      margin: 0;
+      text-align: left;
+    }
+    & .page-head .subtitle {
+      margin: 0;
+      color: var(--text-muted);
+      font-family: var(--font-serif);
+      font-size: 18px;
+    }
+    & .page-head .itin-edit-trip {
+      font-family: var(--font);
+      font-size: 14px;
+    }
+    & > .view > .itin-tabs {
+      justify-self: start;
+      gap: 0;
+      overflow: clip;
+      border: 0;
+      border-radius: 4px;
+      background: var(--sheet);
+    }
+    & .itin-tabs button {
+      margin: 0;
+      padding: 8px 16px;
+      border: 0;
+      font-size: 14px;
+    }
+    & .itin-tabs button[aria-selected='true'] {
+      background: #4a2d1c;
+      color: #fff3df;
+    }
+    & :is(.itin-layout, .itin-fields) {
+      gap: var(--folder-gap);
+    }
+    & .itin-paper {
+      border: 0;
+      border-radius: 2px;
+      background: var(--sheet) var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: var(--shadow-paper);
+      color: var(--text);
+    }
+    & .itin-paper :is(.itin-paper-title, h2) {
+      color: var(--text);
+    }
+    & .itin-paper .itin-paper-title {
+      padding-top: 0.2em;
+      font-family: var(--font-hand);
+      font-size: 36px;
+      line-height: 1.05;
+    }
+    & .itin-paper h2 {
+      border-color: var(--rule);
+      font-size: 20px;
+      font-weight: 400;
+    }
+
+    /* ---------- Someday: the bucket list ---------- */
+    & .bk-list {
+      background: linear-gradient(90deg, transparent 55px, rgba(166, 61, 42, 0.5) 0 56px, transparent 0), var(--paper) var(--sheet);
+      background-blend-mode: normal, multiply;
+      padding-left: 72px;
+    }
+    & .bk-list:has(> .empty-state) {
+      padding: 16px 20px;
+      background: var(--sheet) var(--paper);
+      background-blend-mode: multiply;
+    }
+    & .bk-group h2 {
+      padding-top: 0.2em;
+      font-family: var(--font-hand);
+      font-size: 27px;
+      font-weight: 400;
+      line-height: 1.05;
+    }
+    & .bk-dot {
+      display: none;
+    }
+    & .bk-group .bucket-row {
+      position: relative;
+      margin-left: -72px;
+      padding-left: 72px;
+      border-color: var(--rule);
+    }
+    & .bk-group .bucket-check {
+      position: absolute;
+      left: 20px;
+    }
+    & .bucket-row.is-done .bill-name {
+      text-decoration-color: color-mix(in srgb, var(--pencil) 70%, transparent);
+    }
+
+    /* ---------- Year in review: a dark album page inside the folder ---------- */
+    & > .yr-view:not(.lt-view)::before {
+      order: -2;
+    }
+    & > .yr-view:not(.lt-view)::after {
+      content: '';
+      order: -1;
+      grid-area: 13 / 1 / -1 / 2;
+      margin: 0 var(--folder-gap) var(--folder-gap);
+      border-radius: 3px;
+      background: #3b2417 var(--leather) 0 0 / 380px;
+      background-blend-mode: multiply;
+      box-shadow: inset 0 0 0 1px rgba(255, 230, 190, 0.1), 0 1px 4px rgba(20, 12, 4, 0.6);
+    }
+    & > .view > .yr-tabs {
+      align-items: center;
+    }
+    & > .view > .yr-band {
+      padding: 22px 20px 6px;
+      border-radius: 0;
+      background: none;
+      box-shadow: none;
+    }
+    & .yr-band-k {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    /* The year's six figures are luggage tags. */
+    & .yr-six {
+      gap: 14px;
+      margin: 0;
+    }
+    & .yr-six > div {
+      position: relative;
+      gap: 0;
+      min-width: 0;
+      padding: 11px 10px 10px 31px;
+      background: linear-gradient(#f2d9a4, #ecce93);
+      clip-path: polygon(15px 0, 100% 0, 100% 100%, 15px 100%, 0 calc(100% - 17px), 0 17px);
+    }
+    & .yr-six > div::before {
+      content: '';
+      position: absolute;
+      top: calc(50% - 4.5px);
+      left: 10px;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #3b2417;
+    }
+    & .yr-six > div:nth-child(3n + 2) {
+      background: linear-gradient(#e3b985, #dcae76);
+    }
+    & .yr-six > div:nth-child(3n) {
+      background: linear-gradient(#cdd0a0, #c3c792);
+    }
+    & .yr-six :is(dd, dt, .yr-chg) {
+      color: #33261d;
+    }
+    & .yr-six dd {
+      font-size: 25px;
+      overflow-wrap: anywhere;
+    }
+    & .yr-six dt {
+      font-size: 13px;
+      line-height: 1.25;
+    }
+    & .yr-view:not(.lt-view) > .yr-frozen,
+    & .yr-view:not(.lt-view) > .yr-empty-all {
+      margin: 0 calc(var(--folder-gap) + 20px) 8px;
+      color: #f0e2c8;
+    }
+    & > .view > .yr-grid {
+      gap: 22px;
+      margin: 8px calc(var(--folder-gap) + 20px) 22px;
+    }
+    & > .view > .yr-refl {
+      margin: 0 calc(var(--folder-gap) + 20px) calc(var(--folder-gap) + 24px);
+    }
+    /* Gold corners hold each card on the page. */
+    & .yr-card {
+      position: relative;
+      padding: 14px 24px 18px;
+    }
+    & .yr-card::before,
+    & .yr-card::after {
+      content: '';
+      position: absolute;
+      inset: -6px;
+      pointer-events: none;
+      background: linear-gradient(var(--from), #c9a04e 0 13px, transparent 13.5px), linear-gradient(var(--to), #a87f35 0 13px, transparent 13.5px);
+    }
+    & .yr-card::before {
+      --from: 135deg;
+      --to: 315deg;
+    }
+    & .yr-card::after {
+      --from: 225deg;
+      --to: 45deg;
+    }
+    & .yr-ico {
+      display: none;
+    }
+    & .yr-figs dd {
+      font-family: var(--font-serif);
+      font-size: 22px;
+      font-weight: 400;
+    }
+    & .yr-figs dt {
+      font-size: 13px;
+    }
+    & .yr-bars {
+      height: 74px;
+      border-color: #5b3a24;
+    }
+    & .yr-bars i {
+      border: 1.3px solid #5b3a24;
+      border-bottom: 0;
+      background: var(--hatch), #c98743;
+    }
+    & .yr-bars i.is-neg {
+      background: var(--hatch), #cf6d57;
+    }
+    & .yr-hi li {
+      padding: 5px 0;
+      border-top: 1px solid var(--rule);
+      font-size: 14px;
+    }
+    /* The reflection is a letter: ruled lines, blue-black ink. */
+    & .yr-refl {
+      padding: 16px 28px 22px;
+      background: #fdf4df var(--paper);
+      background-blend-mode: multiply;
+    }
+    & .yr-refl-read dd {
+      font-family: var(--font-serif);
+      font-size: 19px;
+      line-height: 30px;
+      color: #2c3a4c;
+      background: repeating-linear-gradient(transparent 0 29px, var(--rule) 29px 30px);
+    }
+    & .yr-refl-read dd.is-empty {
+      color: var(--text-muted);
+    }
+
+    /* ---------- Timeline ---------- */
+    & .lt-layout {
+      gap: var(--folder-gap);
+    }
+    & .lt-jump-k {
+      color: var(--text-muted);
+      font-size: 14px;
+      font-weight: 500;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+    & .lt-chip {
+      border-color: transparent;
+      border-radius: 3px;
+      background: var(--sheet);
+    }
+    & .lt-chip.is-on {
+      background: #4a2d1c;
+      color: #fff3df;
+    }
+    & .lt-year {
+      margin-top: var(--folder-gap);
+      padding: 4px 12px 8px;
+      background: var(--sheet) var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: var(--shadow-paper);
+    }
+    & .lt-year-head {
+      padding: 6px 12px 8px;
+      border-bottom: 2px solid var(--ruled);
+      border-radius: 0;
+      background: none;
+    }
+    & .lt-year-head b {
+      font-family: var(--font-hand);
+      padding-top: 0.2em;
+      font-size: 31px;
+      font-weight: 400;
+      line-height: 1.05;
+    }
+    & .lt-list li + li {
+      border-color: var(--rule);
+    }
+    & :is(.lt-dot, .lt-ico) {
+      &.is-travel { background: #4f6a7d; }
+      &.is-books { background: #6d4a6b; }
+      &.is-money { background: #a8742a; }
+      &.is-goals { background: #646b36; }
+      &.is-moments { background: #a94a37; }
+    }
+    & .lt-spine::before {
+      width: 0;
+      border-left: 2px dashed rgba(255, 250, 225, 0.6);
+      background: none;
+    }
+    & .lt-pill {
+      border-radius: 3px;
+      background: var(--amber);
+      color: var(--text);
+      box-shadow: var(--shadow-paper);
+      font-size: 18px;
+    }
+    & .lt-spine li::after {
+      border: 2px solid var(--on-cloth);
+      background: var(--pencil);
+    }
+  }
+
+  /* A squeezed window: the side column goes below, and tags and cards make fewer columns. */
+  @media (max-width: 1240px) {
+    :root[data-journal] .main[data-section='life']:has(> .view .page-head) {
+      & .nw-grid:not(.af-even) {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      & .yr-six {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+  }
+  @media (max-width: 1000px) {
+    :root[data-journal] .main[data-section='life']:has(> .view .page-head) {
+      & :is(.nw-strip, .places-strip) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      & .af-tabs button {
+        padding-inline: 12px;
+      }
+      & .recipes-layout,
+      & .lt-layout {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      & .recipes-layout > .recipe-list-card {
+        max-height: 330px;
+        overflow-y: auto;
+      }
+      & .lt-jump {
+        position: static;
+        display: flex;
+        margin: 0;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      & .lt-jump button {
+        width: auto;
+        gap: 8px;
+      }
+      & .bo-reading li {
+        grid-template-columns: auto minmax(0, 1fr) 110px 44px;
+      }
+      & .recipe-pane:has(.meal-plan) {
+        overflow-x: auto;
+      }
+      & .meal-plan.is-week {
+        min-width: 860px;
+      }
+      & .jl-trail > span {
+        width: 24px;
+        height: 24px;
+        margin: -12px 0 0 -12px;
+        font-size: 12px;
+      }
+      & :is(.af-even, .yr-grid) {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+  }
+}

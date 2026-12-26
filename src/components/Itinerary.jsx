@@ -360,7 +360,7 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now =
 
   return (
     <div className={`view itinerary-view ${narrow ? '' : 'is-wide'}`}>
-      <header className="view-header">
+      <header className="view-header page-head">
         <div>
           <button type="button" className="text-button itin-back" onClick={onBack}>
             ‹ Back to Travel
@@ -379,7 +379,7 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now =
             )}
           </p>
         </div>
-        <div className="itin-actions">
+        <div className="itin-actions page-tools">
           <button type="button" className="button button-gold" onClick={saveToDrive} disabled={driveState.busy} data-testid="itin-drive">
             {driveState.busy ? 'Saving…' : 'Save to Drive'}
           </button>
