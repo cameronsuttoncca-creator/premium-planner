@@ -50,6 +50,9 @@ describe('the book’s map', () => {
   it('reads the app’s views', () => {
     expect(placeOf('planner', 'week')).toBe('planner@week')
     expect(placeOf('settings:data')).toBe('settings')
+    expect(placeOf('recipes', 'month', 'plan')).toBe('recipes@plan')
+    expect(chapterIdOf('recipes@plan')).toBe('kitchen')
+    expect(findPage(pages, '604').place).toBe('recipes@plan')
     expect(placeOf('project:a')).toBe('project:a')
     expect(pageNumber(pages[0]) + pageNumber(pages[1]) + pageNumber(pages[3])).toBe('i101')
   })
@@ -61,7 +64,7 @@ describe('the book’s map', () => {
     const names = index.map((e) => e.label)
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)))
     expect(new Set(names).size).toBe(names.length)
-    expect(index.find((e) => e.label === 'Groceries')).toEqual({ label: 'Groceries', place: 'recipes', n: 601 })
+    expect(index.find((e) => e.label === 'Groceries')).toEqual({ label: 'Groceries', place: 'recipes@grocery', n: 605 })
     expect(index.find((e) => e.label === 'Porch').n).toBe(210)
     expect(index.every((e) => e.n > 1)).toBe(true)
   })

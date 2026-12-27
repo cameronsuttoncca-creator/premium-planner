@@ -22,13 +22,18 @@ import {
   planSummary,
   recipeCounts,
   recipeKey,
+  scaleLine,
   sectionLabel,
   sortRecipes,
 } from '../lib/recipes'
 import { useBack } from '../hooks/useBack'
 import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
+import { servingsOf } from '../lib/journalHouse'
+import { useJournalLook } from '../lib/journalLook'
 import { PlusIcon, RecipeIcon, SearchIcon } from './Icons'
+import { Scrap, Tape } from './BookParts'
 import { ConfirmDialog, Modal } from './Modal'
+import { CookbookPages, GroceryPages, OneRecipePages, PlanPages } from './JournalKitchen'
 import { GroupTitle, PhoneRow, Rows } from './MoneyPhone'
 import { PageEyebrow } from './PageEyebrow'
 
@@ -47,21 +52,34 @@ function Star({ on }) {
  * `recipes`: { items, plan, grocery }
  * `actions`: { add, edit, remove, setCell, clearPlan, addToGrocery, addGroceryItem, toggleGrocery, removeGrocery, clearGrocery }
  */
-export function RecipesView({ recipes, startAdding = false, actions }) {
+export function RecipesView({ recipes, today, startAdding = false, actions, page: place = '', pageTurn, onPage }) {
   const narrow = useNarrowScreen()
+  // Step 245: in the Heirloom the cookbook (601), the meal plan (603) and the groceries (605) are pages of the book,
+  // and a recipe that is picked lies open over both of them.
+  const { shown: journal } = useJournalLook()
   const items = recipes.items
   const byId = useMemo(() => new Map(items.map((r) => [r.id, r])), [items])
   const sorted = useMemo(() => sortRecipes(items), [items])
   const [filter, setFilter] = useState('all')
   const [query, setQuery] = useState('')
   // The right side: { kind: 'recipe', id } | { kind: 'grocery' } | { kind: 'plan' } | null (phone list).
-  const [pane, setPane] = useState(() => (narrow || !sorted.length ? null : { kind: 'recipe', id: sorted[0].id }))
+  const [pane, setPane] = useState(() => (journal ? (place ? { kind: place } : null) : narrow || !sorted.length ? null : { kind: 'recipe', id: sorted[0].id }))
   const [form, setForm] = useState(startAdding ? { recipe: null } : null)
   const [toDelete, setToDelete] = useState(null)
   const [cooking, setCooking] = useState(null)
   const [flash, setFlash] = useState('')
   const [planning, setPlanning] = useState(null) // Step 175: the recipe being put on the meal plan
   const [lastId, setLastId] = useState(null) // the recipe to come back to from the other tabs
+
+  const [turned, setTurned] = useState(pageTurn)
+  if (turned !== pageTurn) {
+    setTurned(pageTurn)
+    if (journal) setPane(place ? { kind: place } : null)
+  }
+  const openRecipe = pane?.kind === 'recipe' ? pane.id : null
+  useEffect(() => {
+    if (journal) document.querySelector('.main')?.scrollTo?.(0, 0)
+  }, [journal, openRecipe])
 
   const shown = filterRecipes(sorted, filter, query)
   const counts = recipeCounts(items)
@@ -74,9 +92,9 @@ export function RecipesView({ recipes, startAdding = false, actions }) {
     return () => clearTimeout(t)
   }, [flash])
 
-  const addToList = (list) => {
+  const addToList = (list, times = 1) => {
     const { added } = addToGrocery(recipes.grocery, list)
-    actions.addToGrocery(list.map((r) => r.id))
+    actions.addToGrocery(list.map((r) => r.id), times)
     setFlash(added ? `${plural(added, 'item')} added to your grocery list.` : 'Those items are already on your grocery list.')
   }
 
@@ -114,7 +132,7 @@ export function RecipesView({ recipes, startAdding = false, actions }) {
       </label>}
       {!narrow && chips}
       {shown.length === 0 ? (
-        <p className="notes-empty-list">{items.length === 0 ? 'No recipes yet.' : 'No recipes match.'}</p>
+        <p className="notes-empty-list">{items.length > 0 ? 'No recipes match.' : journal ? 'No recipes yet. Add your own, or load your cookbook in Settings → Your data → Import recipes.' : 'No recipes yet.'}</p>
       ) : (
         groups.map((g) => (
           <div key={g.id} className="recipe-group">
@@ -247,11 +265,17 @@ export function RecipesView({ recipes, startAdding = false, actions }) {
       setPane({ kind: id })
     }
   }
-  const head = (title, sub, buttons) => (
+  const flashLine = flash && (
+    <p className="recipe-flash" role="status">
+      {flash}
+    </p>
+  )
+  const head = (title, sub, buttons, backLink = null) => (
     <>
       <header className="nw-head page-head">
         <div>
           <PageEyebrow className="nw-eyebrow" section="Life" page="Recipes" />
+          {backLink}
           <h1 data-testid="recipes-headline">{title}</h1>
           <span className="nw-updated" data-testid="recipes-subtitle">
             {sub}
@@ -259,7 +283,7 @@ export function RecipesView({ recipes, startAdding = false, actions }) {
         </div>
         <div className="nw-head-right page-tools">{buttons}</div>
       </header>
-      <div className="view-switch finance-tabs" role="group" aria-label="Recipes view">
+      {!journal && <div className="view-switch finance-tabs" role="group" aria-label="Recipes view">
         {[
           ['cookbook', 'Cookbook'],
           ['plan', 'Meal plan'],
@@ -269,20 +293,17 @@ export function RecipesView({ recipes, startAdding = false, actions }) {
             {label}
           </button>
         ))}
-      </div>
-      {flash && (
-        <p className="recipe-flash" role="status">
-          {flash}
-        </p>
-      )}
+      </div>}
+      {flashLine}
     </>
   )
 
+  const openOne = (id) => setPane({ kind: 'recipe', id })
   let page
   if (pane?.kind === 'grocery') {
-    page = <GroceryPane recipes={recipes} byId={byId} back={back} head={narrow ? null : head} actions={actions} onAddPlan={(list) => addToList(list)} />
+    page = <GroceryPane recipes={recipes} byId={byId} today={today} journal={journal} onOpen={openOne} onPlace={onPage} back={back} head={narrow ? null : head} actions={actions} onAddPlan={(list) => addToList(list)} />
   } else if (pane?.kind === 'plan') {
-    page = <PlanPane recipes={recipes} byId={byId} back={back} head={narrow ? null : head} actions={actions} onOpen={(id) => setPane({ kind: 'recipe', id })} onShop={addToList} />
+    page = <PlanPane recipes={recipes} byId={byId} journal={journal} toBuy={groceryLeft} onPlace={onPage} back={back} head={narrow ? null : head} actions={actions} onOpen={openOne} onShop={addToList} />
   } else if (selected) {
     page = (
       <RecipePage
@@ -290,11 +311,24 @@ export function RecipesView({ recipes, startAdding = false, actions }) {
         recipe={selected}
         narrow={narrow}
         back={back}
+        journalHead={
+          journal
+            ? (title, sub, buttons) =>
+                head(
+                  title,
+                  sub,
+                  buttons,
+                  <button type="button" className="text-button jr-back" onClick={() => setPane(place ? { kind: place } : null)}>
+                    <span aria-hidden="true">‹</span> {place === 'plan' ? 'Meal plan' : place === 'grocery' ? 'Groceries' : 'All recipes'}
+                  </button>,
+                )
+            : null
+        }
         onEdit={() => setForm({ recipe: selected })}
         onFavorite={() => actions.edit(selected.id, { favorite: !selected.favorite })}
         onNotes={(notes) => actions.edit(selected.id, { notes })}
-        onCook={() => setCooking(selected)}
-        onShop={() => addToList([selected])}
+        onCook={(scaled) => setCooking(scaled ?? selected)}
+        onShop={(times) => addToList([selected], times)}
         onPlan={() => setPlanning(selected)}
       />
     )
@@ -335,8 +369,20 @@ export function RecipesView({ recipes, startAdding = false, actions }) {
       {narrow && showList && phoneTop}
       {narrow && showList && phoneFilterBack}
       {narrow && (showList ? phoneSections || list : page)}
-      {!narrow && tab !== 'cookbook' && page}
-      {!narrow && tab === 'cookbook' && (
+      {!narrow && (tab !== 'cookbook' || (journal && selected)) && page}
+      {journal && tab === 'cookbook' && !selected && (
+        <>
+          {head(
+            'The cookbook',
+            items.length ? `${plural(items.length, 'recipe')}, ${plural(mealsPlanned, 'meal')} planned this week` : 'Your recipes, this week’s meals and what to buy',
+            <button type="button" className="button button-primary" onClick={() => setForm({ recipe: null })}>
+              <PlusIcon size={15} /> Add recipe
+            </button>,
+          )}
+          <CookbookPages list={list} recipes={recipes} byId={byId} today={today} onOpen={openOne} onCook={setCooking} onToggle={actions.toggleGrocery} onPlace={onPage} />
+        </>
+      )}
+      {!narrow && !journal && tab === 'cookbook' && (
         <>
           {head(
             items.length ? `${plural(items.length, 'recipe')} · ${plural(mealsPlanned, 'meal')} planned this week` : 'Start your cookbook',
@@ -411,7 +457,7 @@ export function RecipesView({ recipes, startAdding = false, actions }) {
             actions.remove(toDelete.id)
             setToDelete(null)
             setForm(null)
-            setPane(narrow ? null : sorted.find((r) => r.id !== toDelete.id) ? { kind: 'recipe', id: sorted.find((r) => r.id !== toDelete.id).id } : null)
+            setPane(narrow || journal ? null : sorted.find((r) => r.id !== toDelete.id) ? { kind: 'recipe', id: sorted.find((r) => r.id !== toDelete.id).id } : null)
           }}
           onCancel={() => setToDelete(null)}
         />
@@ -473,7 +519,17 @@ function AddToPlan({ recipe, plan, byId, onSave, onClose }) {
   )
 }
 
-function RecipePage({ recipe: r, back, narrow = false, onEdit, onFavorite, onNotes, onCook, onShop, onPlan }) {
+function RecipePage({ recipe: whole, back, narrow = false, journalHead = null, onEdit, onFavorite, onNotes, onCook, onShop, onPlan }) {
+  // Step 245: the Heirloom can write the amounts out for more or fewer people. Nothing is saved.
+  const written = journalHead ? servingsOf(whole.serves) : null
+  const [serving, setServing] = useState(written)
+  const [writtenFor, setWrittenFor] = useState(written)
+  if (writtenFor !== written) {
+    setWrittenFor(written)
+    setServing(written) // the recipe itself was changed in its form
+  }
+  const share = written && serving ? serving / written : 1
+  const r = share === 1 ? whole : { ...whole, serves: String(serving), ingredients: whole.ingredients.map((l) => (isHeading(l) ? l : scaleLine(l, share))) }
   const [foldOpen] = useState(Boolean(r.notes)) // the fold starts open when you've written notes
   const [ticked, setTicked] = useState(() => new Set())
   const [tab, setTab] = useState('ingredients') // Step 99: the phone shows one part at a time
@@ -611,6 +667,58 @@ function RecipePage({ recipe: r, back, narrow = false, onEdit, onFavorite, onNot
     </>
   )
 
+  if (journalHead)
+    return (
+      <>
+        {journalHead(
+          r.name,
+          r.summary || sectionLabel(r.section),
+          <>
+            <button type="button" className="button button-primary" onClick={() => onCook(r)} disabled={!r.steps.length}>
+              Start cooking
+            </button>
+            <button type="button" className="button button-ghost" onClick={() => onShop(share)} disabled={!r.ingredients.length}>
+              Add to grocery list
+            </button>
+            <button type="button" className="button button-ghost" onClick={onPlan}>
+              Add to meal plan
+            </button>
+            <button type="button" className="button button-ghost" aria-pressed={r.favorite} onClick={onFavorite}>
+              <Star on={r.favorite} /> {r.favorite ? 'Favourite' : 'Add to favourites'}
+            </button>
+            <button type="button" className="button button-ghost" onClick={onEdit}>
+              Edit
+            </button>
+          </>,
+        )}
+        <OneRecipePages
+          recipe={r}
+          times={times.filter((t) => !t.startsWith('Total') && !(written && t.startsWith('Serves')))}
+          nutrition={nutrition}
+          servings={
+            written && (
+              <p className="jk-serves" role="group" aria-label="Servings">
+                <button type="button" onClick={() => setServing(serving - 1)} disabled={serving <= 1} aria-label="Fewer servings">
+                  −
+                </button>
+                <span aria-live="polite">serves {serving}</span>
+                <button type="button" onClick={() => setServing(serving + 1)} disabled={serving >= 99} aria-label="More servings">
+                  +
+                </button>
+              </p>
+            )
+          }
+          ingredients={
+            <div>
+              {ingredients}
+              {share !== 1 && <p className="jk-scaled">Written for {written}. A line that doesn’t start with an amount stays as it was.</p>}
+            </div>
+          }
+          notes={notesBox}
+        />
+      </>
+    )
+
   if (narrow)
     return (
       <article className="dash-card recipe-page is-phone" aria-label={`Recipe: ${r.name}`} data-testid="recipe-page">
@@ -643,14 +751,14 @@ function RecipePage({ recipe: r, back, narrow = false, onEdit, onFavorite, onNot
           ))}
         </div>
         <div className="recipe-phone-tab">{tab === 'ingredients' ? ingredients : tab === 'steps' ? instructions : more}</div>
-        <button type="button" className="phone-gold-button" onClick={onCook} disabled={!r.steps.length}>
+        <button type="button" className="phone-gold-button" onClick={() => onCook()} disabled={!r.steps.length}>
           <span aria-hidden="true">▶</span> Start cooking
         </button>
         <div className="recipe-phone-links">
           <button type="button" className="text-button" aria-pressed={r.favorite} onClick={onFavorite}>
             <Star on={r.favorite} /> {r.favorite ? 'Favourite' : 'Add to favourites'}
           </button>
-          <button type="button" className="text-button" onClick={onShop} disabled={!r.ingredients.length}>
+          <button type="button" className="text-button" onClick={() => onShop()} disabled={!r.ingredients.length}>
             🛒 Add to grocery list
           </button>
           <button type="button" className="text-button" onClick={onEdit}>
@@ -673,10 +781,10 @@ function RecipePage({ recipe: r, back, narrow = false, onEdit, onFavorite, onNot
           </p>
         </div>
         <div className="recipe-actions-row">
-          <button type="button" className="button button-primary" onClick={onCook} disabled={!r.steps.length}>
+          <button type="button" className="button button-primary" onClick={() => onCook()} disabled={!r.steps.length}>
             Start cooking
           </button>
-          <button type="button" className="button button-ghost" onClick={onShop} disabled={!r.ingredients.length}>
+          <button type="button" className="button button-ghost" onClick={() => onShop()} disabled={!r.ingredients.length}>
             Add to grocery list
           </button>
           <button type="button" className="button button-ghost" onClick={onPlan}>
@@ -722,7 +830,7 @@ function RecipePage({ recipe: r, back, narrow = false, onEdit, onFavorite, onNot
   )
 }
 
-function GroceryPane({ recipes, byId, back, head, actions, onAddPlan }) {
+function GroceryPane({ recipes, byId, today, journal = false, back, head, actions, onAddPlan, onOpen, onPlace }) {
   const [draft, setDraft] = useState('')
   const groups = groceryGroups(recipes.grocery)
   const done = recipes.grocery.filter((g) => g.done).length
@@ -741,6 +849,89 @@ function GroceryPane({ recipes, byId, back, head, actions, onAddPlan }) {
     </>
   )
 
+  const addForm = (
+    <form
+      className="grocery-add"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (!draft.trim()) return
+        actions.addGroceryItem(draft)
+        setDraft('')
+      }}
+    >
+      <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Add an item, e.g. paper towels" aria-label="Add a grocery item" maxLength={200} />
+      <button type="submit" className="button button-ghost button-small">
+        Add
+      </button>
+    </form>
+  )
+  const sections = groups.map((g) => (
+    <div key={g.id} className="grocery-group">
+      <h3 className="recipe-h">{g.label}</h3>
+      <ul className="grocery-items">
+        {g.items.map((item) => (
+          <li key={item.id} className={item.done ? 'is-done' : ''} data-testid="grocery-item">
+            <label>
+              <input type="checkbox" checked={item.done} onChange={() => actions.toggleGrocery(item.id)} />
+              <span className="grocery-text">{item.text}</span>
+            </label>
+            {item.from.length > 0 && <span className="grocery-from">{item.from.join(', ')}</span>}
+            <button type="button" className="icon-button grocery-remove" aria-label={`Remove ${item.text}`} onClick={() => actions.removeGrocery(item.id)}>
+              ✕
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  ))
+  const confirm = confirmClear && (
+    <ConfirmDialog
+      title="Clear the grocery list?"
+      message={`All ${plural(recipes.grocery.length, 'item')} will be removed.`}
+      confirmLabel="Clear all"
+      onConfirm={() => {
+        actions.clearGrocery(false)
+        setConfirmClear(false)
+      }}
+      onCancel={() => setConfirmClear(false)}
+    />
+  )
+  const weekButton = (
+    <button type="button" className="button button-primary button-small" disabled={!planIds.length} onClick={() => onAddPlan(planIds.map((id) => byId.get(id)))}>
+      Add this week&apos;s meals ({plural(planIds.length, 'recipe')})
+    </button>
+  )
+
+  if (journal)
+    return (
+      <>
+        {head(left ? `${plural(left, 'thing')} to buy` : recipes.grocery.length ? 'All in the cart' : 'Nothing to buy', 'By the parts of the store', clearButtons)}
+        <GroceryPages
+          sheet={
+            <Scrap seed={34} tone="paper" className="jk-sheet" aria-label="Grocery list" data-testid="grocery-pane">
+              <Tape />
+              <p className="recipe-fine">
+                {recipes.grocery.length === 0 ? 'Empty. Add a recipe with “Add to grocery list”, or add this week’s meals.' : `${done} of ${recipes.grocery.length} ticked`}
+              </p>
+              {sections}
+            </Scrap>
+          }
+          add={
+            <section className="jk-adding" aria-label="Add to the list">
+              {addForm}
+              {weekButton}
+            </section>
+          }
+          recipes={recipes}
+          byId={byId}
+          today={today}
+          onOpen={onOpen}
+          onPlace={onPlace}
+        />
+        {confirm}
+      </>
+    )
+
   return (
     <>
     {head?.(left ? `Grocery list: ${plural(left, 'item')} to buy` : recipes.grocery.length ? 'Grocery list: all ticked off' : 'Grocery list: nothing to buy', 'Grouped by store section, with the recipe each item is for', clearButtons)}
@@ -753,62 +944,18 @@ function GroceryPane({ recipes, byId, back, head, actions, onAddPlan }) {
             {recipes.grocery.length === 0 ? 'Empty. Add a recipe with “Add to grocery list”, or add this week’s meals.' : `${done} of ${recipes.grocery.length} ticked`}
           </p>
         </div>
-        <button type="button" className="button button-primary button-small" disabled={!planIds.length} onClick={() => onAddPlan(planIds.map((id) => byId.get(id)))}>
-          Add this week&apos;s meals ({plural(planIds.length, 'recipe')})
-        </button>
+        {weekButton}
       </div>
-      <form
-        className="grocery-add"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (!draft.trim()) return
-          actions.addGroceryItem(draft)
-          setDraft('')
-        }}
-      >
-        <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Add an item, e.g. paper towels" aria-label="Add a grocery item" maxLength={200} />
-        <button type="submit" className="button button-ghost button-small">
-          Add
-        </button>
-      </form>
-      {groups.map((g) => (
-        <div key={g.id} className="grocery-group">
-          <h3 className="recipe-h">{g.label}</h3>
-          <ul className="grocery-items">
-            {g.items.map((item) => (
-              <li key={item.id} className={item.done ? 'is-done' : ''} data-testid="grocery-item">
-                <label>
-                  <input type="checkbox" checked={item.done} onChange={() => actions.toggleGrocery(item.id)} />
-                  <span className="grocery-text">{item.text}</span>
-                </label>
-                {item.from.length > 0 && <span className="grocery-from">{item.from.join(', ')}</span>}
-                <button type="button" className="icon-button grocery-remove" aria-label={`Remove ${item.text}`} onClick={() => actions.removeGrocery(item.id)}>
-                  ✕
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+      {addForm}
+      {sections}
       {!head && clearButtons && <div className="grocery-foot">{clearButtons}</div>}
-      {confirmClear && (
-        <ConfirmDialog
-          title="Clear the grocery list?"
-          message={`All ${plural(recipes.grocery.length, 'item')} will be removed.`}
-          confirmLabel="Clear all"
-          onConfirm={() => {
-            actions.clearGrocery(false)
-            setConfirmClear(false)
-          }}
-          onCancel={() => setConfirmClear(false)}
-        />
-      )}
+      {confirm}
     </section>
     </>
   )
 }
 
-function PlanPane({ recipes, byId, back, head, actions, onOpen, onShop }) {
+function PlanPane({ recipes, byId, journal = false, toBuy, back, head, actions, onOpen, onShop, onPlace }) {
   const sorted = useMemo(() => sortRecipes(recipes.items), [recipes.items])
   const byKey = useMemo(() => new Map(recipes.items.map((r) => [recipeKey(r.name), r])), [recipes.items])
   const summary = planSummary(recipes.plan, byId)
@@ -839,7 +986,7 @@ function PlanPane({ recipes, byId, back, head, actions, onOpen, onShop }) {
         <MealInput label={`${d.label} ${m.label}`} value={label} onCommit={(v) => commit(d.id, m.id, v)} />
         {head && label && (
           <span className="meal-text" aria-hidden="true">
-            {label}
+            {journal ? <span>{label}</span> : label}
           </span>
         )}
         {cell.recipeId && (
@@ -850,6 +997,73 @@ function PlanPane({ recipes, byId, back, head, actions, onOpen, onShop }) {
       </span>
     )
   }
+
+  const confirm = confirmClear && (
+    <ConfirmDialog
+      title="Clear this week's plan?"
+      message="Every meal in the plan will be cleared. Your recipes aren't changed."
+      confirmLabel="Clear week"
+      onConfirm={() => {
+        actions.clearPlan()
+        setConfirmClear(false)
+      }}
+      onCancel={() => setConfirmClear(false)}
+    />
+  )
+  const names = (
+    <datalist id="recipe-names">
+      {sorted.map((r) => (
+        <option key={r.id} value={r.name} />
+      ))}
+    </datalist>
+  )
+  const across = head && !journal
+  const week = (
+    <div className={`meal-plan ${across ? 'is-week' : ''}`} role="table" aria-label="This week's meals">
+      <div role="row" className="meal-plan-row is-head">
+        <span role="columnheader" />
+        {(across ? DAYS : MEALS).map((c) => (
+          <span role="columnheader" key={c.id}>
+            {c.label}
+          </span>
+        ))}
+      </div>
+      {(across ? MEALS : DAYS).map((r) => (
+        <div role="row" className="meal-plan-row" key={r.id}>
+          <span role="rowheader" className="meal-plan-day">
+            {r.label}
+          </span>
+          {(across ? DAYS.map((d) => [d, r]) : MEALS.map((m) => [r, m])).map(([d, m]) => cellFor(d, m))}
+        </div>
+      ))}
+    </div>
+  )
+
+  if (journal)
+    return (
+      <>
+        {head('This week’s table', `${plural(summary.filled, 'meal')} planned`, buttons)}
+        <PlanPages
+          board={
+            <section className="jk-board" aria-label="Meal plan" data-testid="plan-pane">
+              {names}
+              {week}
+              <p data-testid="plan-summary">
+                {summary.filled} of {summary.cells} meals planned.
+                {summary.avgCalories !== null && ` About ${summary.avgCalories.toLocaleString()} cal and ${summary.avgProtein} g protein a day from recipes.`}
+              </p>
+              <p>Type a recipe&apos;s name to link it, or anything else (like “Leftovers”).</p>
+            </section>
+          }
+          recipes={recipes}
+          byId={byId}
+          left={toBuy}
+          onOpen={onOpen}
+          onPlace={onPlace}
+        />
+        {confirm}
+      </>
+    )
 
   return (
     <>
@@ -867,41 +1081,9 @@ function PlanPane({ recipes, byId, back, head, actions, onOpen, onShop }) {
         {!head && <div className="recipe-small-actions">{buttons}</div>}
       </div>
       <p className="recipe-fine">Type a recipe&apos;s name to link it, or anything else (like “Leftovers”).</p>
-      <datalist id="recipe-names">
-        {sorted.map((r) => (
-          <option key={r.id} value={r.name} />
-        ))}
-      </datalist>
-      <div className={`meal-plan ${head ? 'is-week' : ''}`} role="table" aria-label="This week's meals">
-        <div role="row" className="meal-plan-row is-head">
-          <span role="columnheader" />
-          {(head ? DAYS : MEALS).map((c) => (
-            <span role="columnheader" key={c.id}>
-              {c.label}
-            </span>
-          ))}
-        </div>
-        {(head ? MEALS : DAYS).map((r) => (
-          <div role="row" className="meal-plan-row" key={r.id}>
-            <span role="rowheader" className="meal-plan-day">
-              {r.label}
-            </span>
-            {(head ? DAYS.map((d) => [d, r]) : MEALS.map((m) => [r, m])).map(([d, m]) => cellFor(d, m))}
-          </div>
-        ))}
-      </div>
-      {confirmClear && (
-        <ConfirmDialog
-          title="Clear this week's plan?"
-          message="Every meal in the plan will be cleared. Your recipes aren't changed."
-          confirmLabel="Clear week"
-          onConfirm={() => {
-            actions.clearPlan()
-            setConfirmClear(false)
-          }}
-          onCancel={() => setConfirmClear(false)}
-        />
-      )}
+      {names}
+      {week}
+      {confirm}
     </section>
     </>
   )

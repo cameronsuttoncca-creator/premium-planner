@@ -423,8 +423,12 @@ export function usePlannerData() {
   const setMealPlanCell = useCallback((day, meal, cell) => updateRecipes((r) => ({ ...r, plan: recipeRules.setPlanCell(r.plan, day, meal, cell) })), [updateRecipes])
   const clearMealPlan = useCallback(() => updateRecipes((r) => ({ ...r, plan: recipeRules.clearPlan() })), [updateRecipes])
   const addRecipesToGrocery = useCallback(
-    (ids) =>
-      updateRecipes((r) => ({ ...r, grocery: recipeRules.addToGrocery(r.grocery, ids.map((id) => r.items.find((x) => x.id === id)).filter(Boolean)).grocery })),
+    (ids, times = 1) => // `times`: the amounts for more or fewer people than the recipe is written for (Step 245)
+      updateRecipes((r) => {
+        const picked = ids.map((id) => r.items.find((x) => x.id === id)).filter(Boolean)
+        const list = times === 1 ? picked : picked.map((x) => ({ ...x, ingredients: x.ingredients.map((l) => recipeRules.scaleLine(l, times)) }))
+        return { ...r, grocery: recipeRules.addToGrocery(r.grocery, list).grocery }
+      }),
     [updateRecipes],
   )
   const addGroceryItem = useCallback((t) => updateRecipes((r) => ({ ...r, grocery: recipeRules.addGroceryItem(r.grocery, t) })), [updateRecipes])

@@ -307,6 +307,7 @@ function amountOf(line) {
   return Number.isFinite(n) && n > 0 ? { n, rest } : null
 }
 const ONE_OF = /^(cup|egg|teaspoon|tablespoon|pound|ounce|can|clove|slice|onion|carrot|lemon|lime|apple|banana|avocado)\b/i
+const MANY_OF = /^(cup|egg|teaspoon|tablespoon|pound|ounce|can|clove|slice|onion|carrot|lemon|lime|apple|banana|avocado)s\b/i
 /** 1.5 → "1 1/2". */
 function amountText(n) {
   const whole = Math.floor(n + 0.01)
@@ -315,6 +316,18 @@ function amountText(n) {
   if (Math.abs(part) < 0.01) return String(whole)
   return f ? `${whole ? `${whole} ` : ''}${f[0]}/${f[1]}` : String(Math.round(n * 100) / 100)
 }
+/** An ingredient for more or fewer people: "2 cups rice" by 1.5 is "3 cups rice". A line with no plain amount first stays as written. */
+export function scaleLine(line, by) {
+  if (by === 1) return line
+  const range = line.match(/^(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)(\s.+)$/)
+  if (range) return `${amountText(range[1] * by)}–${amountText(range[2] * by)}${range[3]}`
+  const a = amountOf(line)
+  if (!a) return line
+  const n = a.n * by
+  const rest = n > 1 && a.n <= 1 ? a.rest.replace(ONE_OF, '$1s') : n <= 1 && a.n > 1 ? a.rest.replace(MANY_OF, '$1') : a.rest
+  return `${amountText(n)} ${rest}`
+}
+
 /** What an item is, without how much ("2 cups flour" and "1 cup flour" are both "cup flour"). */
 const thingKey = (line) => {
   const a = amountOf(line)
