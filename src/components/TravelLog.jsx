@@ -16,6 +16,7 @@ import {
   journal,
   logFigures,
   loggedCounts,
+  placeOf,
   placePage,
   whenLabel,
   whereLabel,
@@ -37,14 +38,6 @@ function Score({ value }) {
       {value}
     </span>
   );
-}
-
-/** Where a stop is, linked to its place page (state for the U.S., country elsewhere). */
-function placeOf(x) {
-  if (x.country && x.country.toLowerCase() !== "united states")
-    return { kind: "country", name: x.country };
-  if (x.state) return { kind: "state", name: x.state };
-  return x.country ? { kind: "country", name: x.country } : null;
 }
 
 // ---------- Journal ----------

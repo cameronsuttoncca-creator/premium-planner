@@ -166,6 +166,14 @@ export function whereLabel(x) {
     .join(", ");
 }
 
+/** Where a stop is, linked to its place page (state for the U.S., country elsewhere). */
+export function placeOf(x) {
+  if (x.country && x.country.toLowerCase() !== "united states")
+    return { kind: "country", name: x.country };
+  if (x.state) return { kind: "state", name: x.state };
+  return x.country ? { kind: "country", name: x.country } : null;
+}
+
 const avg = (xs) =>
   xs.length ? round1(xs.reduce((n, x) => n + x, 0) / xs.length) : null;
 

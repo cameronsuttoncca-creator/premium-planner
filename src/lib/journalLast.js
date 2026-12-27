@@ -90,8 +90,50 @@ const VIEWS = [
   ['beach', /\b(beach|island|coast|florida|hawaii|bahamas|caribbean|miami|cancun|key west|ocean|sea|surf|cruise|savannah|charleston|san diego)\b/i],
   ['desert', /\b(utah|arizona|zion|moab|canyon|desert|nevada|vegas|sedona|bryce|new mexico|texas|arches)\b/i],
   ['lake', /\b(lake|cabin|camp|camping|river|fishing|kentucky|minnesota|michigan|creek|springs)\b/i],
-  ['mountain', /\b(mountains?|colorado|denver|ski|smok(y|ies)|gatlinburg|tennessee|montana|wyoming|yellowstone|alps|hike|hiking|yosemite|national park|asheville|alaska|vermont|switzerland)\b/i],
   ['music', /\b(nashville|music|concert|festival|memphis|new orleans|austin)\b/i],
+  ['mountain', /\b(mountains?|colorado|denver|ski|smok(y|ies)|gatlinburg|tennessee|montana|wyoming|yellowstone|alps|hike|hiking|yosemite|national park|asheville|alaska|vermont|switzerland)\b/i],
 ]
 /** Which little drawing goes with a trip, by the words in its name and place: a city when nothing else fits. */
 export const viewOf = (...words) => VIEWS.find(([, re]) => re.test(words.join(' ')))?.[0] ?? 'city'
+
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+/** "2026-07" or "2026-07-06" → "July 2026"; "" when there's no date. */
+export const monthOf = (when) => (when ? `${MONTH_NAMES[Number(when.slice(5, 7)) - 1]} ${when.slice(0, 4)}` : '')
+
+const SHAPES = ['oval', 'box', 'peak', 'ring']
+/**
+ * The passport's stamps: every state and country you've been to, the last visited first and those without a date after
+ * them: [{ kind, name, when, line, shape, ink }]. `line` is where you stopped there. Long names only go on wide stamps.
+ */
+export function passport(places, stops) {
+  const list = [...places.countries.filter((c) => c.name.toLowerCase() !== 'united states').map((c) => ({ kind: 'country', name: c.name, line: c.territory ? 'Territory' : c.continent })), ...places.states.map((name) => ({ kind: 'state', name, line: '' }))]
+  const been = (p) =>
+    stops
+      .filter((s) => (s[p.kind] ?? '').toLowerCase() === p.name.toLowerCase())
+      .sort((a, b) => b.start.localeCompare(a.start))
+  return list
+    .map((p) => {
+      const last = been(p)[0]
+      return { ...p, date: last?.start ?? '', when: monthOf(last?.start), line: last?.city || last?.destination || p.line }
+    })
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .map((p, i) => ({ ...p, shape: p.name.length > 8 ? SHAPES[i % 2] : SHAPES[i % 4], ink: i % 6 }))
+}
+
+/** A list cut in two so both pages weigh about the same; `weight` says how tall one is, `first` what the left page holds already. */
+export function twoPages(list, weight = () => 1, first = 0) {
+  const total = first + list.reduce((n, x) => n + weight(x), 0)
+  let used = first
+  let at = 0
+  while (at < list.length && used + weight(list[at]) / 2 <= total / 2) used += weight(list[at++])
+  return [list.slice(0, at), list.slice(at)]
+}
+
+/** A trip's days as words: 1 → "Day one", 25 → "Day twenty-five". */
+export const dayWords = (n) => `Day ${n > 0 && n < 100 ? pair(n) : n}`
+
+/** The seams of a flight's route: "CMH → SLC" → ["CMH", "SLC"]; null when it doesn't read as two places. */
+export function fromTo(route) {
+  const parts = route.split(/\s*(?:→|->|–|—|>)\s*|\s+to\s+|\s+-\s+/i).map((x) => x.trim()).filter(Boolean)
+  return parts.length === 2 ? parts : null
+}

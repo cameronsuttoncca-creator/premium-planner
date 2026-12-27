@@ -531,6 +531,19 @@
       background-blend-mode: normal, multiply;
     }
 
+    /* Before there is a plan: the same light title straight on the navy */
+    &[data-chapter='airforce'] > .view:not(:has(.jm-spread)) .page-head {
+      padding: 0 !important;
+      background: none;
+      box-shadow: none;
+    }
+    &[data-chapter='airforce'] > .view:not(:has(.jm-spread)) .page-head h1 {
+      color: #f6e3b8;
+    }
+    &[data-chapter='airforce'] > .view:not(:has(.jm-spread)) .page-tools .button {
+      background: #fbf4e4;
+    }
+
     /* ---------- 901: the year's album ---------- */
     & > .view:has(:is(.jy-album, .jy-string, .jy-lines)) {
       --left: linear-gradient(90deg, transparent 80%, rgba(0, 0, 0, 0.45)), var(--paper) 0 0 / 520px #2b201b;
@@ -544,6 +557,9 @@
     }
     & > .view:has(:is(.jy-album, .jy-string, .jy-lines)) .page-head :is(h1, .nw-updated) {
       color: #f6e3b8;
+    }
+    & > .view:has(:is(.jy-string, .jy-lines)) .page-head .nw-updated {
+      margin-top: 10px;
     }
     & > .view:has(:is(.jy-album, .jy-string, .jy-lines)) .page-tools :is(.button-ghost, select) {
       background-color: #fbf4e4;
@@ -947,6 +963,877 @@
       display: block;
     }
 
+    /* ---------- 401: the suitcase, and where you've been ---------- */
+    & > .view:has(:is(.jt-trips, .jt-days, .jt-notrip)) {
+      --left: var(--brown-page);
+      --right: var(--brown-page);
+      --blend: normal, multiply;
+    }
+    & :is(.jt-trips, .jt-journal, .jt-days, .jt-passport, .jt-notrip) h2 {
+      padding-top: 0.22em;
+      font: 34px/1.05 var(--font-hand);
+    }
+    & .jt-trips .jt-title {
+      margin-top: -90px;
+      font-size: 52px;
+    }
+    & .jt-title small {
+      margin-left: 10px;
+      font: 20px/1.2 var(--font-serif);
+    }
+    & .jt-scene {
+      display: block;
+      flex: none;
+    }
+    & .jt-case {
+      position: relative;
+      margin-top: 44px !important;
+      padding: 34px 11% 30px;
+      border-radius: 22px;
+      background: linear-gradient(rgba(70, 28, 6, 0.1), rgba(30, 8, 0, 0.35)), var(--leather) 0 0 / 420px #8a4a24;
+      background-blend-mode: normal, multiply;
+      box-shadow: 0 10px 20px rgba(30, 12, 2, 0.5), inset 0 0 0 3px rgba(70, 30, 8, 0.6), inset 0 0 0 12px rgba(255, 220, 160, 0.08);
+    }
+    & .jt-case::after {
+      content: '';
+      position: absolute;
+      inset: 12px;
+      border: 1.5px dashed rgba(250, 220, 165, 0.5);
+      border-radius: 14px;
+      pointer-events: none;
+    }
+    & .jt-handle {
+      position: absolute;
+      z-index: -1;
+      top: -46px;
+      left: 50%;
+      width: 158px;
+      height: 62px;
+      border: 15px solid #4a2814;
+      border-bottom: 0;
+      border-radius: 24px 24px 0 0;
+      transform: translateX(-50%);
+    }
+    & .jt-strap {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 12%;
+      width: 36px;
+      background: linear-gradient(90deg, rgba(0, 0, 0, 0.35), rgba(255, 220, 170, 0.12), rgba(0, 0, 0, 0.35)), #53301a;
+    }
+    & .jt-strap.is-right {
+      right: 12%;
+      left: auto;
+    }
+    & .jt-strap::after {
+      content: '';
+      position: absolute;
+      top: 50px;
+      left: -6px;
+      width: 48px;
+      height: 34px;
+      box-sizing: border-box;
+      border: 5px solid #d3aa55;
+      border-radius: 6px;
+    }
+    & .jt-label {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      gap: 18px;
+      align-items: flex-start;
+      justify-content: space-between;
+      box-sizing: border-box;
+      width: 88%;
+      min-height: 190px;
+      margin: 0 auto;
+      padding: 26px 26px 24px;
+      border: 0;
+      border-radius: 8px;
+      background: #f4e3b8 var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: inset 0 0 0 9px #f4e3b8, inset 0 0 0 11px #a8432c, var(--lies);
+      color: var(--text);
+      text-align: left;
+      transform: rotate(-2deg);
+      transition: transform 0.18s;
+    }
+    & .jt-label:hover {
+      transform: rotate(-1deg) translateY(-3px);
+    }
+    & .jt-label b {
+      display: block;
+      padding-top: 0.16em;
+      font: 66px/1.02 var(--font-hand);
+      overflow-wrap: anywhere;
+    }
+    & .jt-label b.is-long {
+      font-size: 44px;
+    }
+    & .jt-label b.is-longer {
+      font-size: 32px;
+    }
+    & .jt-label span > span {
+      display: block;
+      margin-top: 6px;
+      font: 21px/1.3 var(--font-serif);
+    }
+    & .jt-label small {
+      display: block;
+      margin-top: 3px;
+      font-size: 15px;
+    }
+    & .jt-label em {
+      display: block;
+      margin-top: 14px;
+      color: #8a3a1a;
+      font-size: 15px;
+      font-style: normal;
+      font-weight: 600;
+    }
+    & .jt-label .jt-scene {
+      width: 68px;
+      height: 84px;
+      border: 5px solid #fdf8ec;
+      box-shadow: 0 1px 3px rgba(40, 20, 6, 0.5);
+      transform: rotate(7deg);
+    }
+    & .jt-stickers {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px 22px;
+      align-items: center;
+      justify-content: center;
+      margin-top: 20px;
+    }
+    & .jt-sticker {
+      box-sizing: border-box;
+      max-width: 190px;
+      min-width: 136px;
+      padding: 22px 20px;
+      border: 4px solid #f5e8cd;
+      border-radius: 6px;
+      background: #4f5a2c;
+      box-shadow: 0 1px 3px rgba(20, 8, 2, 0.55);
+      color: #fff3da;
+      transform: rotate(-4deg);
+    }
+    & .jt-sticker.is-0 {
+      padding: 28px 26px;
+      border-radius: 50%;
+      background: #3a5174;
+      transform: rotate(4deg);
+    }
+    & .jt-sticker.is-2 {
+      background: #8a3422;
+      transform: rotate(3deg);
+    }
+    & .jt-sticker:hover {
+      filter: brightness(1.12);
+    }
+    & .jt-sticker b {
+      display: block;
+      font: 21px/1.15 var(--font-serif);
+      overflow-wrap: anywhere;
+    }
+    & .jt-sticker small {
+      display: block;
+      margin-top: 4px;
+      color: #f6e8c9;
+      font-size: 14px;
+    }
+    & .jt-under {
+      display: flex;
+      gap: 40px;
+      align-items: flex-start;
+      justify-content: space-between;
+    }
+    & .jt-money {
+      flex: 1;
+      max-width: 410px;
+      transform: rotate(-0.8deg);
+    }
+    & .jt-money .hb-scrap-in {
+      padding: 12px 28px 20px;
+    }
+    & .jt-money dl {
+      margin: 4px 0 0;
+    }
+    & .jt-money dl > div {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 6px 0;
+      border-top: 1px solid var(--ruled);
+      font-size: 15px;
+    }
+    & .jt-money :is(dt, dd) {
+      margin: 0;
+    }
+    & .jt-money dd {
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+    & .jt-tag {
+      position: relative;
+      box-sizing: border-box;
+      flex: none;
+      width: 126px;
+      min-height: 124px;
+      margin: 14px 26px 0 auto;
+      padding: 54px 8px 12px;
+      background: linear-gradient(100deg, rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0.02)), #ecd8a4;
+      clip-path: polygon(26% 0, 74% 0, 100% 18%, 100% 100%, 0 100%, 0 18%);
+      font-size: 14.5px;
+      text-align: center;
+      transform: rotate(6deg);
+    }
+    & .jt-tag::before {
+      content: '';
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      width: 14px;
+      height: 14px;
+      border: 8px solid #b4553c;
+      border-radius: 50%;
+      background: #8d6a45;
+      transform: translateX(-50%);
+    }
+    & .jt-tag :is(b, span) {
+      display: block;
+    }
+    & .jt-tag b {
+      font: 23px/1.15 var(--font-serif);
+    }
+    & .jt-others {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    & .jt-others > :is(.itin-row, .tv-idea) {
+      margin: 0;
+      padding: 14px 20px;
+      border: 0;
+      background: var(--plate);
+      background-blend-mode: multiply;
+      box-shadow: var(--lies);
+    }
+    & .jt-others .itin-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 10px;
+    }
+    & .jt-others :is(.itin-count, .itin-date) {
+      display: none;
+    }
+    & .jt-others .trip-card-foot {
+      grid-column: 1 / -1;
+    }
+    & .jt-been {
+      position: relative;
+      display: grid;
+      grid-template-columns: 190px minmax(0, 1fr);
+      gap: 0 22px;
+      min-height: 184px;
+      padding: 13px 18px 13px 13px;
+      box-sizing: border-box;
+      background: var(--plate);
+      background-blend-mode: multiply;
+      box-shadow: var(--lies);
+      transform: rotate(-0.8deg);
+    }
+    & .jt-been.is-1 {
+      margin-left: 14px;
+      transform: rotate(0.7deg);
+    }
+    & .jt-been > .hb-tape {
+      top: -13px;
+      right: 22%;
+      left: auto;
+    }
+    & .jt-been.is-1 > .hb-tape {
+      right: auto;
+      left: 40px;
+    }
+    & .jt-been > .jt-scene {
+      width: 100%;
+      height: 100%;
+      min-height: 158px;
+      max-height: 220px;
+      box-shadow: 0 1px 3px rgba(40, 20, 6, 0.45);
+    }
+    & .jt-been h3 {
+      margin: 0;
+    }
+    & .jt-been h3 .trip-name {
+      padding: 0.2em 0 0;
+      font: 36px/1.05 var(--font-hand);
+      text-align: left;
+      overflow-wrap: anywhere;
+    }
+    & .jt-been h3.is-long .trip-name {
+      font-size: 29px;
+    }
+    & .jt-been h3.is-longer .trip-name {
+      font-size: 24px;
+    }
+    & .jt-been p {
+      margin: 3px 0 0;
+      color: var(--text-muted);
+      font-size: 14.5px;
+    }
+    & .jt-been .jm-pen {
+      display: -webkit-box;
+      margin-top: 7px;
+      overflow: hidden;
+      color: var(--blue-pen);
+      font-size: 24px;
+      line-height: 1.08;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+    }
+    & .jt-been .jt-sum {
+      margin-top: 7px;
+      color: var(--text);
+      font-weight: 600;
+    }
+    & .jt-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 16px;
+    }
+    & .jt-more {
+      padding: 6px 20px;
+      background: var(--plate);
+      background-blend-mode: multiply;
+      box-shadow: var(--lies);
+    }
+    & .jt-trips .tv-goals {
+      padding: 12px 20px;
+      background: #f3e4c2 var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: var(--lies);
+    }
+    & .jt-none {
+      font: 20px/1.4 var(--font-serif);
+    }
+
+    /* ---------- 402: the trip journal ---------- */
+    & > .view:has(.jt-journal) {
+      --left: repeating-linear-gradient(transparent 0 33px, rgba(74, 92, 130, 0.3) 33px 34px) 0 0, var(--paper) #f9f1de;
+      --right: var(--brown-page);
+      --blend: normal, multiply;
+    }
+    & .jt-entry {
+      font-size: 15px;
+      line-height: 34px;
+    }
+    & .jt-entry p {
+      margin: 0;
+    }
+    & .jt-entry h2 {
+      padding-top: 0.1em;
+      font-size: 58px;
+      line-height: 68px;
+      overflow-wrap: anywhere;
+    }
+    & .jt-entry h2.is-long {
+      font-size: 46px;
+    }
+    & .jt-entry h2.is-longer {
+      font-size: 34px;
+    }
+    & .jt-entry .jt-facts {
+      color: var(--text-muted);
+    }
+    & .jt-photo {
+      position: relative;
+      float: right;
+      width: min(48%, 280px);
+      margin: 12px -4px 18px 26px;
+      padding: 12px 12px 4px;
+      background: #fdf9ee;
+      box-shadow: var(--lies);
+      transform: rotate(2.4deg);
+    }
+    & .jt-photo > .hb-tape {
+      top: -14px;
+      left: 32%;
+    }
+    & .jt-photo .jt-scene {
+      width: 100%;
+      height: 172px;
+    }
+    & .jt-photo p {
+      font: 25px/38px var(--font-pen);
+      text-align: center;
+    }
+    & .jt-stops {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    & .jt-stop {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 14px;
+      align-items: baseline;
+    }
+    & .jt-stop > .text-button:first-child {
+      color: var(--text);
+      font: 21px/34px var(--font-serif);
+      text-align: left;
+    }
+    & .jt-entry .text-button {
+      min-height: 34px;
+    }
+    & .jt-stop .jt-place {
+      font-size: 14.5px;
+    }
+    & .jt-stop > span {
+      font-weight: 600;
+    }
+    & .jt-entry .jm-pen {
+      color: var(--blue-pen);
+      font-size: 28px;
+      line-height: 34px;
+      overflow-wrap: anywhere;
+      white-space: pre-line;
+    }
+    & .jt-entry .jm-pen.is-red {
+      color: #a12d1c;
+    }
+    & .jt-tickets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px 18px;
+      align-items: center;
+      clear: both;
+      padding: 16px 0 8px;
+      line-height: 1.4;
+    }
+    & .jt-tickets .jy-ticket {
+      flex: 1 1 190px;
+    }
+    & .jt-every {
+      padding-top: 12px;
+      border-top: 3px double var(--ruled);
+      font-size: 14.5px;
+    }
+    & .jt-every p {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 8px;
+      align-items: center;
+      margin: 0 0 8px;
+    }
+    & .jt-every b {
+      min-width: 52px;
+      font: 18px/1.2 var(--font-serif);
+    }
+    & :is(.jt-every, .jt-chips) button {
+      min-height: 32px;
+      padding: 3px 12px;
+      border: 1.3px solid #7c5a40;
+      border-radius: 3px;
+      background: #fbf4e4;
+      color: var(--text);
+      font-size: 14.5px;
+      font-weight: 600;
+    }
+    & :is(.jt-every, .jt-chips) button[aria-pressed='true'] {
+      background: #6b3a1d;
+      color: #fff4e0;
+    }
+    & .jt-worth .hb-scrap-in {
+      padding: 14px 28px 28px;
+    }
+    & .jt-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin: 6px 0 12px;
+    }
+    & .jt-worth ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    & .jt-worth li {
+      display: grid;
+      grid-template-columns: 26px minmax(0, 1fr) auto 34px;
+      gap: 0 12px;
+      align-items: center;
+      min-height: 50px;
+      padding: 4px 0;
+      border-top: 1px solid var(--ruled);
+    }
+    & .jt-heart {
+      width: 26px;
+      height: 34px;
+      padding: 0;
+      border: 0;
+      background: none;
+    }
+    & .jt-heart svg {
+      display: block;
+      width: 20px;
+      fill: none;
+      stroke: #a12d1c;
+      stroke-width: 1.7;
+    }
+    & .jt-heart.is-on svg {
+      fill: #b2301f;
+    }
+    & .jt-what .text-button {
+      padding: 0;
+      color: var(--text);
+      font: 19px/1.25 var(--font-serif);
+      text-align: left;
+      overflow-wrap: anywhere;
+    }
+    & .jt-worth small {
+      display: block;
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+    & .jt-kind {
+      max-width: 150px;
+      font-size: 14.5px;
+      text-align: right;
+    }
+    & .jt-worth b.jm-pen {
+      color: #47551f;
+      font-size: 32px;
+      font-weight: 400;
+      line-height: 1;
+      text-align: right;
+    }
+    & .jt-foot {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 24px 30px;
+      align-items: flex-start;
+    }
+    & .jt-back {
+      flex: 1 1 270px;
+      padding: 12px 24px 18px;
+      background: #f3e4c2 var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: var(--lies);
+      transform: rotate(-0.8deg);
+    }
+    & .jt-back ul {
+      margin: 6px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+    & .jt-back li {
+      display: flex;
+      gap: 12px;
+      align-items: baseline;
+      justify-content: space-between;
+    }
+    & .jt-back .jm-pen {
+      color: var(--blue-pen);
+      font-size: 25px;
+      line-height: 1.2;
+    }
+    & .jt-figures {
+      position: relative;
+      flex: 1 1 200px;
+      font-size: 15px;
+    }
+    & .jt-figures .jm-round {
+      margin: 0 0 14px;
+    }
+    & .jt-figures > p:not(.jm-round) {
+      margin: 0 0 3px;
+    }
+
+    /* ---------- 404: the passport ---------- */
+    & > .view:has(.jt-passport) {
+      --waves: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='44' fill='none' stroke='%238fa79a' stroke-opacity='.42' stroke-width='.9'%3E%3Cpath d='M0 8c27-14 53-14 80 0s53 14 80 0M0 13c27-14 53-14 80 0s53 14 80 0M0 18c27-14 53-14 80 0s53 14 80 0M0 23c27-14 53-14 80 0s53 14 80 0'/%3E%3C/svg%3E");
+      --left: var(--waves), var(--paper) #e9ede2;
+      --right: var(--waves), var(--paper) #e9ede2;
+      --blend: normal, multiply;
+    }
+    & .jt-passport .jt-visas {
+      padding: 0;
+      border: 0;
+      background: none;
+      box-shadow: none;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 12px;
+      align-items: center;
+      justify-content: space-around;
+    }
+    & .jt-visa {
+      width: 196px;
+      padding: 0;
+      border: 0;
+      background: none;
+      mix-blend-mode: multiply;
+      transform: rotate(-8deg);
+      transition: transform 0.18s;
+    }
+    & .jt-visa.is-1 { transform: rotate(6deg); }
+    & .jt-visa.is-2 { transform: rotate(4deg); }
+    & .jt-visa.is-3 { transform: rotate(-6deg); }
+    & .jt-visa.is-4 { transform: rotate(8deg); }
+    & .jt-visa.is-oval { width: 218px; }
+    & .jt-visa.is-peak { width: 176px; }
+    & .jt-visa.is-ring { width: 172px; }
+    & .jt-visa:hover {
+      transform: rotate(0deg) scale(1.04);
+    }
+    & .jt-visa svg {
+      display: block;
+      width: 100%;
+    }
+    & .jt-visa text {
+      font-family: var(--font-type);
+      font-weight: 700;
+    }
+    & .jt-slot {
+      margin: 10px;
+      padding: 24px 26px;
+      border: 2px dashed #8d7a62;
+      border-radius: 8px;
+      color: #6b5140;
+      font-size: 25px;
+      transform: rotate(-2deg);
+    }
+    & .jt-states .hb-scrap-in {
+      padding: 14px 30px 26px;
+    }
+    & .jt-states h2 small,
+    & .jt-passport .section-count {
+      font: 17px/1.2 var(--font-serif);
+    }
+    & .jt-states p {
+      margin: 2px 0 10px;
+      color: var(--text-muted);
+      font-size: 14.5px;
+    }
+    & .jt-states .places-regions {
+      display: block;
+      margin: 0;
+    }
+    & .jt-states .place-region {
+      margin: 0;
+      padding: 8px 0 10px;
+      border: 0;
+      border-top: 1px solid var(--ruled);
+      background: none;
+      box-shadow: none;
+    }
+    & .jt-states .place-region-head h2 {
+      padding: 0;
+      font: 19px/1.3 var(--font-serif);
+    }
+    & .jt-states .place-region-bar {
+      display: none;
+    }
+    & .jt-passport .jm-page > .dash-card {
+      padding: 12px 24px 18px;
+      background: var(--plate);
+      background-blend-mode: multiply;
+      box-shadow: var(--lies);
+    }
+
+    /* ---------- 410: the next trip keeps to the book's own margins ---------- */
+    & .js-spread {
+      padding-inline: 0 !important;
+    }
+    & .js-head.page-head {
+      display: flex !important;
+      grid-column: 1 / -1 !important;
+      justify-content: flex-end;
+    }
+
+    /* ---------- 412: day by day ---------- */
+    & .jt-days .jm-page {
+      gap: 16px;
+    }
+    & .jt-pass {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 126px;
+      overflow: hidden;
+      border-radius: 9px;
+      background: #f8f1e0 var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: 0 2px 6px rgba(40, 20, 6, 0.5);
+      transform: rotate(-0.8deg);
+    }
+    & .jt-pass.is-1 {
+      transform: rotate(0.6deg);
+    }
+    & .jt-pass > p {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 16px;
+      grid-column: 1 / -1;
+      justify-content: space-between;
+      margin: 0;
+      padding: 8px 22px;
+      background: #33475e;
+      color: #fbe9c4;
+      font-size: 15px;
+    }
+    & .jt-pass dl {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 26px;
+      justify-content: space-between;
+      margin: 0;
+      padding: 12px 22px 16px;
+      font-family: var(--font-type);
+    }
+    & .jt-pass :is(dt, dd) {
+      margin: 0;
+    }
+    & .jt-pass dt {
+      font-size: 14px;
+    }
+    & .jt-pass dd {
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 1.15;
+      overflow-wrap: anywhere;
+    }
+    & .jt-pass > i {
+      margin: 14px 0;
+      border-left: 2px dashed #b79a6c;
+      background: repeating-linear-gradient(90deg, #2b2320 0 1.5px, #f8f1e0 1.5px 4px, #2b2320 4px 7px, #f8f1e0 7px 8px, #2b2320 8px 10px, #f8f1e0 10px 13px) 18px 0 / 88px 100% no-repeat;
+    }
+    & .jt-day {
+      --strip: #a8432c;
+      display: grid;
+      grid-template-columns: 76px minmax(0, 1fr);
+      min-height: 92px;
+      background: var(--plate);
+      background-blend-mode: multiply;
+      box-shadow: var(--lies);
+      transform: rotate(0.4deg);
+    }
+    & .jt-day:nth-child(even) {
+      transform: rotate(-0.4deg);
+    }
+    & .jt-day.is-1 { --strip: #a9572a; }
+    & .jt-day.is-2 { --strip: #5d6437; }
+    & .jt-day.is-3 { --strip: #6d4668; }
+    & .jt-day.is-4 { --strip: #8c6016; }
+    & .jt-day.is-5 { --strip: #3d5d50; }
+    & .jt-day.is-6 { --strip: #42597a; }
+    & .jt-day > p {
+      margin: 0;
+      padding: 14px 0;
+      background: linear-gradient(90deg, rgba(0, 0, 0, 0.01) 80%, rgba(0, 0, 0, 0.16)), var(--strip);
+      color: #fff3da;
+      font-size: 14.5px;
+      text-align: center;
+    }
+    & .jt-day > p > * {
+      display: block;
+    }
+    & .jt-day > p b {
+      font: 44px/1.05 var(--font-serif);
+    }
+    & .jt-day > div {
+      padding: 6px 18px 12px 20px;
+    }
+    & .jt-day > div > .text-button {
+      margin-top: 6px;
+    }
+    & .jt-days .jt-day h2 {
+      font-size: 29px;
+    }
+    & .jt-day ul {
+      margin: 4px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+    & .jt-day li {
+      display: flex;
+      gap: 12px;
+      align-items: baseline;
+      padding: 5px 0;
+      border-top: 1px solid var(--ruled);
+      font-size: 15px;
+    }
+    & .jt-day li b {
+      flex: none;
+      width: 72px;
+      font-weight: 600;
+    }
+    & .jt-day li span {
+      flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    & .jt-day li small {
+      color: #47551f;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    & .jt-ends {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px 28px;
+      align-items: flex-start;
+      margin-top: 8px !important;
+    }
+    & .jt-room {
+      position: relative;
+      box-sizing: border-box;
+      max-width: 280px;
+      min-height: 96px;
+      padding: 18px 58px 16px 20px;
+      border: 0;
+      border-radius: 12px 50px 50px 12px;
+      background: #8f2c1f;
+      box-shadow: 0 2px 6px rgba(40, 20, 6, 0.5);
+      color: #fbe9c4;
+      text-align: left;
+      transform: rotate(-3deg);
+    }
+    & .jt-room::after {
+      content: '';
+      position: absolute;
+      top: calc(50% - 12px);
+      right: 18px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #c9a27c;
+      box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.5);
+    }
+    & .jt-room b {
+      display: block;
+      font: 20px/1.25 var(--font-serif);
+    }
+    & .jt-room small {
+      font-size: 14.5px;
+    }
+    & .jt-ends .jm-sticky {
+      flex: 0 1 180px;
+      font-size: 24px;
+      line-height: 1.15;
+    }
+    & .jt-go {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      align-items: center;
+      margin: 0;
+    }
+
     /* ---------- 990: a sheet on the marbled paper, and the back pockets ---------- */
     & > .settings-view:has(.jz-settings) {
       --left: linear-gradient(90deg, transparent 84%, rgba(20, 6, 0, 0.4)), url('../assets/journal/marble.webp') 0 0 / 760px #8a5a3a;
@@ -998,6 +1885,20 @@
     & .jz-settings .setting-row {
       border: 0;
       border-top: 1px solid var(--ruled);
+    }
+    & .jz-settings .setting-line {
+      flex-wrap: wrap;
+    }
+    & .jz-settings .setting-text {
+      flex: 1 1 200px;
+    }
+    & .jz-settings .setting-control {
+      flex-wrap: wrap;
+      max-width: 100%;
+    }
+    & .jz-settings :is(.segmented, .look-pills) {
+      flex-wrap: wrap;
+      max-width: 100%;
     }
     & .jz-settings .setting-title {
       font: 20px/1.25 var(--font-serif);
@@ -1114,8 +2015,11 @@
     }
     & .jz-settings .sc-nav-item.is-on::after {
       box-shadow: none;
-      background: linear-gradient(rgba(120, 50, 16, 0.2), rgba(120, 50, 16, 0.2)), var(--kraft) 0 0 / 420px #e9c08c;
-      background-blend-mode: normal, multiply;
+      background: var(--leather) 0 0 / 320px #7a4426;
+      background-blend-mode: multiply;
+    }
+    & .jz-settings .sc-nav-item.is-on .sc-nav-text > span {
+      color: #fbeccb;
     }
     & .jz-basket {
       grid-column: 1 / -1;
@@ -1162,6 +2066,14 @@
     }
 
     @container (max-width: 560px) {
+      & .jt-trips .jt-title {
+        margin-top: -82px;
+        font-size: 42px;
+      }
+      & .jt-been {
+        grid-template-columns: 150px minmax(0, 1fr);
+        gap: 0 16px;
+      }
       & .jf-orders .af-entry {
         padding-left: 23px;
       }
@@ -1179,6 +2091,40 @@
       }
     }
     @container (max-width: 500px) {
+      & .js-ruler > span:nth-last-of-type(2):not(.is-first) {
+        display: none;
+      }
+      & .jt-title small {
+        display: none;
+      }
+      & .jt-been {
+        grid-template-columns: 112px minmax(0, 1fr);
+      }
+      & .jt-been > .jt-scene {
+        min-height: 120px;
+      }
+      & .jt-case {
+        padding-inline: 6%;
+      }
+      & .jt-under {
+        gap: 16px;
+      }
+      & .jt-tag {
+        margin-right: 6px;
+      }
+      & .jt-visa,
+      & .jt-visa:is(.is-oval, .is-peak, .is-ring) {
+        width: 46%;
+      }
+      & .jt-kind {
+        max-width: 112px;
+      }
+      & .jt-worth .hb-scrap-in {
+        padding-inline: 20px;
+      }
+      & .jt-stop > span {
+        flex-basis: 100%;
+      }
       & :is(.jf-study, .jf-fit, .jf-orders) .jm-pair {
         grid-template-columns: minmax(0, 1fr);
       }
@@ -1212,5 +2158,13 @@
         flex: 1 1 100%;
       }
     }
+  }
+}
+
+/* The next trip stays on its two pages in a small window too. */
+@media screen and (min-width: 761px) and (max-width: 1160px) {
+  :root[data-journal] .in-book .main:not(#hb) .js-spread {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0 var(--fold) !important;
   }
 }
