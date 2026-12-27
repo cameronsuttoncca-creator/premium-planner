@@ -137,16 +137,16 @@ describe('pace, days and the calendar', () => {
       ['2026-12-01', 3],
     ])
   })
-  it('lays the month out Monday first, with spending and bills on their days', () => {
+  it('lays the month out Sunday first, with spending and bills on their days', () => {
     const b = sample()
     const bills = [{ id: 'x', name: 'Test Bill', amount: 9, dueDate: '2026-12-15', repeat: null, autopay: false, done: false, payments: [], budgetCategory: null }]
     const weeks = monthCalendar('2026-12', b.transactions, bills, TODAY)
     expect(weeks).toHaveLength(5)
     expect(weeks.every((w) => w.length === 7)).toBe(true)
-    expect(weeks[0][0]).toMatchObject({ date: '2026-11-30', inMonth: false })
-    expect(weeks[0][1]).toMatchObject({ date: '2026-12-01', spent: 3 })
+    expect(weeks[0][0]).toMatchObject({ date: '2026-11-29', inMonth: false })
+    expect(weeks[0][2]).toMatchObject({ date: '2026-12-01', spent: 3 })
     expect(weeks.flat().find((d) => d.date === '2026-12-15').bills).toEqual([{ name: 'Test Bill', amount: 9, autopay: false, paid: false }])
-    expect(weeks.at(-1).at(-1).date).toBe('2027-01-03')
+    expect(weeks.at(-1).at(-1).date).toBe('2027-01-02')
   })
 })
 

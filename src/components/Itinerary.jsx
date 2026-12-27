@@ -13,6 +13,7 @@ import { makeId } from '../lib/tasks'
 import { activityText, changedSinceDrive, filledSections, generalLines, hotelDates, hotelDatesText, itineraryTitle, linesOf, longDay, newItinerary, planActivities, priceLines, scheduleDays, travelDates } from '../lib/itinerary'
 import { TRIP_STATUSES, tripMoney } from '../lib/travel'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
+import { bringIntoView, toPageTop } from '../lib/fitPages'
 import { FILE_SCOPE, SignInNeeded } from '../lib/googleApi'
 import { FOLDER_NAME, saveItineraryDoc } from '../lib/itineraryDrive'
 import { CloseIcon, PlusIcon } from './Icons'
@@ -68,7 +69,7 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now =
   useEffect(() => {
     if (!trip.itinerary) actions.editTrip(trip.id, { itinerary: it })
     window.scrollTo?.(0, 0)
-    document.querySelector('.main')?.scrollTo?.(0, 0) // the page scrolls inside .main
+    toPageTop() // the page scrolls inside .main
   }, [trip.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const printPdf = () => {
@@ -284,11 +285,10 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now =
                 <div key={x.id} className="itin-line is-time" data-testid="itin-item">
                   <input type="text" aria-label="Time" value={x.time} placeholder="9:00 AM" onChange={(e) => setDay(d.key, d.items.map((y) => (y.id === x.id ? { ...y, time: e.target.value } : y)))} />
                   <Grow label="What" value={x.text} placeholder="What's happening" onChange={(v) => setDay(d.key, d.items.map((y) => (y.id === x.id ? { ...y, text: v } : y)))} />
-                  <Booked on={x.booked} onChange={(booked) => setDay(d.key, d.items.map((y) => (y.id === x.id ? { ...y, booked } : y)))} />
                   <Remove label={`Remove ${x.text || 'item'}`} onClick={() => setDay(d.key, d.items.filter((y) => y.id !== x.id))} />
                 </div>
               ))}
-              <Add onClick={() => setDay(d.key, [...d.items, { id: makeId(), time: '', text: '', booked: false }])}>Add a time</Add>
+              <Add onClick={() => setDay(d.key, [...d.items, { id: makeId(), time: '', text: '' }])}>Add a time</Add>
             </div>
           ))}
         </>
@@ -316,7 +316,9 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now =
     const box = preview.current
     if (!box) return
     const at = [...box.querySelectorAll('h2')].find((h) => TABS.find((x) => x.id === tab).paper.includes(h.textContent))
-    box.scrollTop = tab === TABS[0].id || !at ? 0 : at.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - 16
+    const first = tab === TABS[0].id || !at
+    if (box.closest('.in-book')) return first ? toPageTop() : bringIntoView(at) // in the book it turns to it
+    box.scrollTop = first ? 0 : at.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - 16
   }, [tab])
 
   // Step 99.1: a short header on a phone; the buttons sit under the section rows.
@@ -555,7 +557,7 @@ export function ItineraryPage({ trip, it, print = false }) {
                   {d.items
                     .filter((x) => x.text)
                     .map((x) => (
-                      <li key={x.id} className={b(x.booked)}>
+                      <li key={x.id}>
                         {x.time ? `${x.time} – ` : ''}
                         {x.text}
                       </li>

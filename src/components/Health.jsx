@@ -107,7 +107,9 @@ export function HealthView({ health, now, actions, startAdding = false, page = '
                     <td>{e.weight === null ? '—' : `${e.weight} lb`}</td>
                     <td>{runText(e) || '—'}</td>
                     <td>{e.pushups ?? '—'}</td>
-                    <td className="health-notes">{dayNotes(e) || ''}</td>
+                    <td className="health-notes" title={dayNotes(e) || undefined}>
+                      <span>{dayNotes(e) || ''}</span>
+                    </td>
                   </tr>
                 )
               })}

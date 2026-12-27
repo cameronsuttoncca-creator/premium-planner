@@ -43,3 +43,4 @@ export const saveLast = (place) => write(local, LAST_KEY, place)
 /** The cover is only closed when the app has just been opened, not after a reload. */
 export const wasOpened = () => read(session, OPENED_KEY) === 'yes'
 export const markOpened = () => write(session, OPENED_KEY, 'yes')
+export const markClosed = () => write(session, OPENED_KEY, 'no')

@@ -570,8 +570,6 @@ export default function App() {
             place={placeOf(shownView, calendarMode, openPage)}
             projects={currentProject?.completed ? [...projects.active, currentProject] : projects.active}
             counts={counts}
-            name={data.settings.name}
-            today={today}
             onGo={openPlace}
             onNew={() => setNewOpen((o) => !o)}
             newOpen={newOpen}

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { createTask } from './tasks'
 import { countdownGroups, daysLeft, noDateTasks, urgentTasks, waitingTasks } from './upcoming'
 
-// Thursday, Dec 10 2026: this week runs to Sun Dec 13, next week is Dec 14–20.
+// Thursday, Dec 10 2026: this week runs to Sat Dec 12, next week is Dec 13–19 (Step 247).
 const TODAY = '2026-12-10'
 const task = (o) => ({ ...createTask({ title: o.id, ...o }), ...o })
 const tasks = [
@@ -27,16 +27,16 @@ describe('the Upcoming countdown (Step 78)', () => {
   it('groups open tasks due after today into This week / Next week / Later, by date', () => {
     const groups = countdownGroups(tasks, TODAY)
     expect(groups.map((g) => [g.label, ids(g.tasks)])).toEqual([
-      ['This week', ['fri', 'sun']],
-      ['Next week', ['mon', 'sun2']],
-      ['Later', ['far', 'far2']],
+      ['This week', ['fri']],
+      ['Next week', ['sun', 'mon']],
+      ['Later', ['sun2', 'far', 'far2']],
     ])
     expect(daysLeft(groups[0].tasks[0], TODAY)).toBe(1)
-    expect(daysLeft(groups[1].tasks[1], TODAY)).toBe(10)
+    expect(daysLeft(groups[1].tasks[1], TODAY)).toBe(4)
   })
 
-  it('leaves out empty groups; on a Sunday, "This week" is empty', () => {
-    const groups = countdownGroups(tasks, '2026-12-13')
+  it('leaves out empty groups; on a Saturday, "This week" is empty', () => {
+    const groups = countdownGroups(tasks, '2026-12-12')
     expect(groups.map((g) => g.id)).toEqual(['next', 'later'])
   })
 

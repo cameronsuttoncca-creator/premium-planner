@@ -1,7 +1,8 @@
 // Trip itineraries (Step 86): laid out like the Google Docs itineraries, with the same
 // sections in the same order: General information, Transportation, Flight information,
 // Hotel information, Prices, Activities and Daily schedule. Saved on the trip itself.
-// Prices, activities and schedule items can be marked booked; booked ones print in bold.
+// Prices and activities can be marked booked; booked ones print in bold. (A schedule item could too until Step 247;
+// what was ticked then is kept in the data and shown nowhere.)
 // Step 88: the itinerary page is now the "trip plan" and the trip is the one place its details
 // live: destination, dates, who's going, hotel, transport, costs (the Prices) and activities
 // (the trip's excursions) are trip fields. The itinerary keeps only what the trip doesn't have.

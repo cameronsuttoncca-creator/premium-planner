@@ -583,7 +583,7 @@ function Day({ day, at, start, onPlan }) {
   const items = day.items.filter((x) => x.text.trim())
   const n = start ? daysBetween(start, day.key) + 1 : 0
   return (
-    <article className={`jt-day is-${at % 7}`} data-testid="trip-day">
+    <article className={`jt-day is-${at % 7}`} data-testid="trip-day" data-stays>
       <p>
         <span>{d.toLocaleDateString('en-US', { weekday: 'short' })}</span>
         <b>{d.getDate()}</b>
@@ -597,7 +597,6 @@ function Day({ day, at, start, onPlan }) {
               <li key={x.id}>
                 <b>{x.time}</b>
                 <span>{x.text}</span>
-                {x.booked && <small>booked</small>}
               </li>
             ))}
           </ul>

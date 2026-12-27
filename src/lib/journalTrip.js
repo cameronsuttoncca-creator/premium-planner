@@ -40,7 +40,7 @@ export function rulerMarks(whole) {
   const ten = 10 ** Math.floor(Math.log10(rough))
   const step = [1, 2, 2.5, 5, 10].map((n) => n * ten).find((n) => n >= rough)
   const marks = []
-  for (let n = 0; n < whole * 0.93; n += step) marks.push(Math.round(n * 100) / 100)
+  for (let n = 0; n < whole * 0.86; n += step) marks.push(Math.round(n * 100) / 100)
   return marks
 }
 
