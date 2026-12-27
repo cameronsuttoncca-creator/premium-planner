@@ -1079,7 +1079,9 @@ await step('Settings: the Heirloom (Step 235) is on this device only, and leaves
   const kept = () => page.evaluate(() => localStorage.getItem('premium-planner:journal-look'))
   const bg = () => page.evaluate(() => getComputedStyle(document.querySelector('.app')).backgroundImage)
   assert.deepEqual(await root(), ['wealth', false], 'off until it is turned on')
-  assert.ok(!(await page.evaluate(() => performance.getEntriesByType('resource').map((r) => r.name).join())).includes('/journal'), 'nothing of it is read in before that')
+  // Its stylesheet, its textures and its handwriting; the small code files its pages share with the others may be there.
+  const early = await page.evaluate(() => performance.getEntriesByType('resource').map((r) => r.name).filter((n) => /\/(journalAll|(kraft|leather|linen|marble|paper|wood)-[^/]*\.webp|la-belle-aurore|reenie-beanie)/.test(n)))
+  assert.deepEqual(early, [], 'nothing of it is read in before that')
   await openSettings('You')
   const card = page.getByTestId('look-card')
   assert.equal(await page.getByTestId('journal-note').count(), 0)
