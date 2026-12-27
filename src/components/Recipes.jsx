@@ -5,6 +5,7 @@
 // time and keeps the screen on. On a phone the list and the page are two screens.
 
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   DAYS,
   DIFFICULTIES,
@@ -1163,7 +1164,9 @@ function CookingMode({ recipe, onClose }) {
     return () => document.removeEventListener('keydown', onKey)
   }, [onClose, total])
 
-  return (
+  // In the book it lies over all of it, the fold, the corners and the notes too, not only over the open page.
+  const [book] = useState(() => document.querySelector('.app.in-book'))
+  const cook = (
     <div className="cooking-mode" role="dialog" aria-modal="true" aria-label={`Cooking ${recipe.name}`} data-testid="cooking-mode">
       <div className="cooking-inner">
         <div className="cooking-top">
@@ -1211,6 +1214,7 @@ function CookingMode({ recipe, onClose }) {
       </div>
     </div>
   )
+  return book ? createPortal(cook, book) : cook
 }
 
 function RecipeForm({ recipe, section, names, onSave, onDelete, onClose }) {

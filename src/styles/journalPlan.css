@@ -802,6 +802,161 @@
       justify-content: flex-end;
       margin: 0;
     }
+    /* The week of habits: its two papers lie on the two pages, clear of the fold. */
+    & .jh-page:has(.hr-week) {
+      padding: 18px var(--edge) 78px;
+    }
+    & .jh-page:has(.hr-week) > .jh-holes {
+      display: none;
+    }
+    & .jh-page:has(.hr-week) > .jh-head {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) minmax(0, calc(50% - var(--fold) / 2));
+      gap: 0;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    & .jh-page:has(.hr-week) > .jh-head > :nth-child(2) {
+      justify-self: end;
+      margin-right: var(--fold);
+    }
+    & .jh-page:has(.hr-week) > .jh-head > .jh-tools {
+      justify-self: stretch;
+      margin-right: 0;
+      padding-left: 0;
+    }
+    & .jh-page:has(.hr-week) .jh-tools {
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+      margin: 0;
+      & .button {
+        padding-inline: 11px;
+      }
+      & .view-switch button {
+        padding-inline: 12px;
+      }
+    }
+    & .jh-page .nw-grid:has(.hr-week) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--fold);
+    }
+    & .jh-page .nw-grid :is(.hr-week, .hr-routines) {
+      padding: 14px 22px 18px;
+      background: var(--plate);
+      background-blend-mode: multiply;
+      box-shadow: var(--lies);
+    }
+    & .jh-page .nw-side .sheet-panel {
+      margin: 12px 0 0;
+    }
+    & .jh-page .nw-side {
+      gap: 22px;
+    }
+    & .jh-page:has(.hr-week) .fc-monthnav strong {
+      white-space: nowrap;
+    }
+    & .hr-week {
+      container-type: inline-size;
+    }
+    & .hr-routines .section-empty {
+      margin: 4px 0;
+      padding: 6px 0;
+      border: 0;
+      background: none;
+      text-align: left;
+    }
+    & .hr-week .sheet-name.sheet-name {
+      min-width: 0;
+      padding-left: 0 !important;
+    }
+    & .hr-week tbody .sheet-row:last-child :is(th, td) {
+      border-bottom: 0;
+    }
+    @container (max-width: 560px) {
+      & .hr-week :is(th, td) {
+        padding-inline: 3px;
+      }
+      & .hr-week .sheet-streak.sheet-streak {
+        display: none; /* the month and the history have it */
+      }
+      & .hr-week tbody :is(th, td) {
+        padding-block: 6px;
+      }
+      /* The button for one more takes the place of the words, not more room. */
+      & .hr-week .sheet-sofar .sheet-sofar-in > div {
+        padding-right: 0;
+      }
+      & .hr-week .sheet-row:hover .sheet-sofar-in:has(.sheet-plus) :is(.sheet-sub, .sheet-hit) {
+        visibility: hidden;
+      }
+      & .hr-week .sheet-cell {
+        width: 34px;
+        padding-inline: 1px;
+      }
+      & .hr-week .sheet-sq {
+        width: 30px;
+        height: 30px;
+      }
+      & .hr-week .sheet-sofar {
+        min-width: 0;
+      }
+      & .hr-week .sheet-name-btn {
+        font-size: 23px;
+      }
+    }
+    @media (hover: none) {
+      @container (min-width: 391px) and (max-width: 560px) {
+        & .hr-week .sheet-sofar-in:has(.sheet-plus) :is(.sheet-sub, .sheet-hit) {
+          display: none;
+        }
+      }
+    }
+    @media (max-width: 1000px) {
+      & .jh-page:has(.hr-week) > .jh-head {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: var(--fold);
+      }
+      & .jh-page:has(.hr-week) > .jh-head > :nth-child(2) {
+        grid-row: 2;
+        grid-column: 1;
+        justify-self: start;
+        margin: 8px 0 0 -8px;
+      }
+      & .jh-page:has(.hr-week) > .jh-head > .jh-tools {
+        grid-row: 1 / 3;
+        grid-column: 2;
+      }
+    }
+    /* A narrow page (an iPad held upright): each habit on two lines, its name and count over its seven days. */
+    @container (max-width: 390px) {
+      & .hr-week tr {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        border-bottom: 1px solid var(--rule);
+      }
+      & .hr-week tr :is(th, td) {
+        width: auto;
+        border: 0;
+      }
+      & .hr-week tr.sheet-empty td {
+        grid-column: 1 / -1;
+      }
+      & .hr-week thead :is(.sheet-name, .sheet-sofar) {
+        display: none;
+      }
+      & .hr-week tbody .sheet-name.sheet-name {
+        grid-row: 1;
+        grid-column: 1 / 5;
+      }
+      & .hr-week tbody .sheet-sofar {
+        grid-row: 1;
+        grid-column: 5 / -1;
+      }
+      & .hr-week tbody .sheet-cell {
+        grid-row: 2;
+      }
+    }
     & .jq-lead {
       color: #4a3324;
       font-size: 15px;

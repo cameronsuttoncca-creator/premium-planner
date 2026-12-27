@@ -79,6 +79,14 @@ export function newItinerary(trip, now = new Date()) {
   })
 }
 
+/** "12:00 PM - 12:30 PM" as "12:00–12:30 PM", short enough for one line. Anything else stays as it was written. */
+export function shortTimes(time) {
+  const m = /^\s*(\d{1,2}(?::\d\d)?)\s*([ap]m)?\s*(?:[-–—]|to)\s*(\d{1,2}(?::\d\d)?)\s*([ap]m)?\s*$/i.exec(time ?? '')
+  if (!m) return time
+  const [, from, half, to, half2] = m
+  return `${from}${half && half.toLowerCase() !== half2?.toLowerCase() ? ` ${half}` : ''}–${to}${half2 ? ` ${half2}` : ''}`
+}
+
 /** The trip's days (up to 31), plus any other day that has schedule items. Each: { key, items }. */
 export function scheduleDays(it, trip) {
   const keys = new Set()

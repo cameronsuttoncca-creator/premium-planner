@@ -1751,25 +1751,35 @@
     & .jt-day > div > .text-button {
       margin-top: 6px;
     }
+    /* Room for its note is under the writing; the colored strip goes all the way down beside it. */
+    & .jt-day[data-short]:not(:popover-open) {
+      padding-bottom: 0 !important;
+    }
+    & .jt-day[data-short]:not(:popover-open) > div {
+      padding-bottom: 34px;
+    }
     & .jt-days .jt-day h2 {
       font-size: 29px;
     }
+    /* The times share one column, as wide as the longest of them. */
     & .jt-day ul {
+      display: grid;
+      grid-template-columns: fit-content(148px) minmax(0, 1fr);
+      column-gap: 16px;
       margin: 4px 0 0;
       padding: 0;
       list-style: none;
     }
     & .jt-day li {
-      display: flex;
-      gap: 12px;
+      display: grid;
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
       align-items: baseline;
       padding: 5px 0;
       border-top: 1px solid var(--ruled);
       font-size: 15px;
     }
     & .jt-day li b {
-      flex: none;
-      width: 72px;
       font-weight: 600;
     }
     & .jt-day li span {
@@ -1828,8 +1838,9 @@
     }
     & .jt-go {
       display: flex;
-      flex-direction: column;
-      gap: 4px;
+      flex: 1 1 170px; /* a line of its own, or in the room beside the note */
+      flex-wrap: wrap;
+      gap: 4px 20px;
       align-items: center;
       margin: 0;
     }

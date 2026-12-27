@@ -12155,6 +12155,75 @@ await step('The Heirloom (Step 252): every note stays in the window, has a cross
   await own.close()
 })
 
+await step('The Heirloom (Step 253): cooking covers the whole book, a day of a trip shows its times, and the week of habits keeps to its pages', async () => {
+  const own = await browser.newContext({ viewport: { width: 1210, height: 834 }, reducedMotion: 'reduce', serviceWorkers: 'block' })
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  const wrong = []
+  p.on('pageerror', (e) => wrong.push(e.message))
+  const at = `${plus(-30)}T08:00:00`
+  await p.addInitScript((d) => {
+    localStorage.setItem('premium-planner:journal-look', 'on')
+    if (!localStorage.getItem('premium-planner:data')) localStorage.setItem('premium-planner:data', d)
+  }, JSON.stringify({
+    version: 48, settings: { name: 'Test', backupAuto: false }, projects: [], tasks: [],
+    habits: ['Test brush', 'Test read', 'Test walk'].map((name, i) => ({ id: `h${i}`, name, target: 2, unit: 'times', period: 'day', createdAt: at, log: {} })),
+    recipes: { items: [{ id: 'r1', name: 'Test pancakes', section: 'breakfast', ingredients: ['1 egg'], steps: ['Blend it.', 'Bake it.'], createdAt: at }] },
+    travel: { trips: [{ id: 't1', name: 'Test cruise', destination: 'Test port', startDate: plus(10), endDate: plus(11), status: 'booked', createdAt: at,
+      itinerary: { days: { [plus(10)]: [{ id: 'a', time: '11:00 AM', text: 'Test drive to the port' }, { id: 'b', time: '12:00 PM - 12:30 PM', text: 'Test arrival' }] } } }] },
+  }))
+  await p.goto(URL)
+  await p.locator('.hb-cover').click()
+  await p.locator('.hb-cover').waitFor({ state: 'detached' })
+  const main = p.locator('.main:not(.is-picture)')
+
+  // Cooking lies over the fold, the corners and the notes, and the arrows are the steps', not the book's.
+  await bookPage(601, p)
+  await main.getByRole('button', { name: 'Start cooking' }).first().click()
+  const cook = p.getByTestId('cooking-mode')
+  await cook.getByText('Blend it.').waitFor()
+  assert.deepEqual(await p.evaluate(() => {
+    const over = document.querySelector('.cooking-mode')
+    return [['.hb-corner.is-left'], ['.hb-corner.is-right'], ['.hb-number'], ['.hb-gutter'], ['.hb-foot button']].flatMap(([s]) => {
+      const b = document.querySelector(s)?.getBoundingClientRect()
+      return !b || over.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)) ? [] : [s]
+    })
+  }), [], 'nothing of the book shows through')
+  assert.ok(await cook.evaluate((el) => !el.closest('.main')), 'it is on top of the book, not on its page')
+  await p.keyboard.press('ArrowRight')
+  await cook.getByText('Bake it.').waitFor()
+  await p.keyboard.press('Escape')
+  await cook.waitFor({ state: 'detached' })
+  assert.equal(await p.locator('.hb-number').first().textContent(), '601')
+
+  // A day of the trip: both things on it show, each time on one line.
+  await bookPage(412, p)
+  const day = main.getByTestId('trip-day').first()
+  await day.getByText('Test arrival').waitFor()
+  const time = day.getByText('12:00–12:30 PM')
+  assert.ok((await time.boundingBox()).height < 30, 'the time is on one line')
+
+  // The week of habits: inside its paper, on its own page, wide or narrow.
+  await bookPage(202, p)
+  await main.getByRole('button', { name: 'Week', exact: true }).click()
+  for (const [width, height] of [[1210, 834], [1600, 900], [834, 1210]]) {
+    await p.setViewportSize({ width, height })
+    await p.waitForTimeout(400)
+    const [paper, ...parts] = await main.getByTestId('habit-sheet').evaluate((el) => {
+      const b = (x) => (({ left, right }) => ({ left, right }))(x.getBoundingClientRect())
+      return [b(el), ...[...el.querySelectorAll('h3, .sheet-sq, .sheet-sofar')].filter((x) => x.checkVisibility()).map(b)]
+    })
+    assert.ok(paper.right < width / 2 - 10, `the paper ends before the fold at ${width}`)
+    assert.ok(parts.length > 9 && parts.every((x) => x.left >= paper.left + 10 && x.right <= paper.right - 10), `there is a margin on both sides at ${width}`)
+  }
+  await p.setViewportSize({ width: 1210, height: 834 })
+  await main.locator('.sheet-sq').first().click()
+  const panel = await main.getByTestId('sheet-panel').boundingBox()
+  assert.ok(panel.x > 605, 'a day opens on the right page')
+  assert.deepEqual(wrong, [])
+  await own.close()
+})
+
 await step('No errors in the browser console', async () => {
   assert.deepEqual(errors, [])
 })
