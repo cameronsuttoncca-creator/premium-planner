@@ -1,17 +1,17 @@
 // Step 135 (E2, design LT2 "Ledger by year", plus LT1's spine as a second look): the Timeline
 // view of Year in review. A "Jump to" year list, filter chips, then each year with a one-line
 // summary and a row per moment; clicking one opens where it lives (or edits your own moment).
-// On a phone: chips and a list by year. In the book (Step 246) the moments hang on a string, with the other two looks a press away.
+// On a phone: chips and a list by year. In the book (Step 246) the moments hang on a string, with the list a press away.
 import { useMemo, useState } from 'react'
 import { MOMENT_KINDS, TIMELINE_GROUPS, lifeTimeline, momentProblem, saveMoment, shortWhen, timelineCounts, timelineYears } from '../lib/lifeTimeline'
 import { Modal } from './Modal'
-import { BookIcon, CheckIcon, DollarIcon, FlagIcon, PlaneIcon, PlusIcon, ChevronIcon } from './Icons'
+import { CheckIcon, DollarIcon, FlagIcon, PlaneIcon, PlusIcon, ChevronIcon } from './Icons'
 import { PageEyebrow } from './PageEyebrow'
 import { bringIntoView } from '../lib/fitPages'
 import { useJournalLook } from '../lib/journalLook'
 import { MomentString, YearHalves } from './JournalYear'
 
-const ICONS = { trip: PlaneIcon, book: BookIcon, check: CheckIcon, money: DollarIcon, flag: FlagIcon }
+const ICONS = { trip: PlaneIcon, check: CheckIcon, money: DollarIcon, flag: FlagIcon }
 const StarGlyph = () => (
   <span aria-hidden="true" className="lt-star">
     ★
@@ -90,7 +90,7 @@ export function LifeTimelineView({ data, now, today, narrow, modeSwitch, updateM
   const [group, setGroup] = useState('all')
   const { shown: journal } = useJournalLook()
   const [lookPicked, setLook] = useState(null)
-  const look = lookPicked ?? (journal ? 'string' : 'list') // computer only: 'list' or 'spine', and in the book 'string'
+  const look = lookPicked ?? (journal ? 'string' : 'list') // computer only: 'list' or 'spine', and in the book 'string' or 'list'
   const [form, setForm] = useState(null) // null | {} (new) | moment (edit)
   const counts = timelineCounts(events)
   const shown = group === 'all' ? events : events.filter((e) => e.group === group)
@@ -141,7 +141,7 @@ export function LifeTimelineView({ data, now, today, narrow, modeSwitch, updateM
   )
   const empty = (
     <p className="lt-empty" data-testid="lt-empty">
-      {events.length ? 'Nothing of this kind yet.' : 'As trips, books, goals and check-ins add up, they appear here. You can also add your own moments.'}
+      {events.length ? 'Nothing of this kind yet.' : 'As trips, goals and check-ins add up, they appear here. You can also add your own moments.'}
     </p>
   )
   const formEl = form && <MomentForm initial={form.id ? form : null} today={today} onSave={save} onDelete={del} onClose={() => setForm(null)} />
@@ -174,7 +174,7 @@ export function LifeTimelineView({ data, now, today, narrow, modeSwitch, updateM
 
   const lookSwitch = (
     <div className="yr-seg" role="tablist" aria-label="Look">
-      {[...(journal ? [['string', 'String']] : []), ['list', 'List'], ['spine', 'Spine']].map(([id, label]) => (
+      {[...(journal ? [['string', 'String']] : []), ['list', 'List'], ...(journal ? [] : [['spine', 'Spine']])].map(([id, label]) => (
         <button key={id} type="button" role="tab" aria-selected={look === id} className={look === id ? 'is-on' : ''} onClick={() => setLook(id)}>
           {label}
         </button>

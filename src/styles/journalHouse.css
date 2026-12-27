@@ -43,7 +43,7 @@
       text-decoration-thickness: 1px;
       text-underline-offset: 3px;
     }
-    & :is(.jr-shelf, .jr-next ul, .jr-stars ul, .jr-kraft ul, .jr-authors ul, .jr-also ul, .jk-bag ol, .jk-tobuy ul, .jk-cards, .jk-for ul, .jk-swaps ul, .jk-how ol, .jv-miles ol, .jr-reading .bo-reading) {
+    & :is(.jr-shelf, .jr-next ul, .jr-stars ul, .jr-kraft ul, .jr-authors ul, .jr-also ul, .jk-bag ol, .jk-cards, .jk-for ul, .jk-swaps ul, .jk-how ol, .jv-miles ol, .jr-reading .bo-reading) {
       margin: 0;
       padding: 0;
       list-style: none;
@@ -64,17 +64,21 @@
       color: #f8e8c6;
     }
     & .jr-shelf {
-      --row: 188px;
+      --k: 1;
+      --row: calc(166px * var(--k) + 22px);
       display: flex;
       flex-wrap: wrap;
       padding: 0 12px;
-      background: linear-gradient(transparent 166px, #a4683a 166px 169px, #7c4a26 169px 180px, rgba(10, 4, 0, 0.55) 180px, transparent 188px) 0 0 / 100% var(--row);
+      background: linear-gradient(transparent calc(var(--row) - 22px), #a4683a 0 calc(var(--row) - 19px), #7c4a26 0 calc(var(--row) - 8px), rgba(10, 4, 0, 0.55) 180px, transparent 188px) 0 0 / 100% var(--row);
     }
     & .jr-slot {
       display: flex;
       align-items: flex-end;
-      height: 166px;
+      height: calc(var(--row) - 22px);
       margin: 0 1px 22px 0;
+    }
+    & :is(.jr-spine, .jr-gap) {
+      height: calc(var(--tall) * var(--k, 1));
     }
     & .jr-spine {
       position: relative;
@@ -649,7 +653,7 @@
     }
 
     /* ---------- The Kitchen: cards on gingham ---------- */
-    & > .view:has(:is(.jk-book, .jk-plan, .jk-grocery, .jk-one)) {
+    & > .view:has(:is(.jk-book, .jk-plan, .jk-grocery)) {
       --left: none;
       --right: none;
     }
@@ -707,25 +711,13 @@
       grid-column: 1 / -1;
       max-width: 360px;
     }
-    & .jk-tobuy .hb-tape,
     & .jk-sheet .hb-tape {
       z-index: 1;
       top: -12px;
       left: 34%;
       background-color: rgba(178, 74, 58, 0.8);
     }
-    & .jk-tobuy .hb-scrap-in {
-      padding: 24px 28px 30px;
-    }
-    & .jk-tobuy p {
-      margin: 2px 0 8px;
-      font-size: 14.5px;
-      line-height: 1.45;
-    }
-    & .jk-tobuy > .hb-scrap-in > .text-button {
-      margin-top: 10px;
-    }
-    & :is(.jk-tobuy, .jk-how) label {
+    & .jk-how label {
       display: flex;
       gap: 11px;
       align-items: flex-start;
@@ -734,18 +726,18 @@
       line-height: 1.4;
       cursor: pointer;
     }
-    & :is(.jk-tobuy, .jk-how) label span {
+    & .jk-how label span {
       min-width: 0;
       overflow-wrap: anywhere;
     }
-    & :is(.jk-tobuy, .jk-how) li {
+    & .jk-how li {
       border-top: 1px solid var(--ruled);
     }
-    & :is(.jk-tobuy, .jk-how) li.is-done span {
+    & .jk-how li.is-done span {
       color: #6d5b4b;
       text-decoration: line-through;
     }
-    & :is(.jk-tobuy, .jk-how, .jk-sheet, .jk-one) input[type='checkbox'] {
+    & :is(.jk-how, .jk-sheet, .jk-one) input[type='checkbox'] {
       flex: none;
       margin-top: 3px;
     }
@@ -777,20 +769,20 @@
       color: #6b2f16;
     }
 
-    & > .view:has(:is(.jk-book, .jk-plan, .jk-grocery, .jk-one)) .recipe-flash {
+    & > .view:has(:is(.jk-book, .jk-plan, .jk-grocery)) .recipe-flash {
       width: max-content;
       max-width: calc(50% - var(--fold) / 2);
       box-sizing: border-box;
       margin: 0 0 18px;
       padding: 10px 18px;
       border: 0;
-      background: #f3d987;
+      background: var(--smooth), var(--crumple) 0 0 / 420px #efe6d0;
       box-shadow: var(--lies);
       color: #33251c;
       font-size: 15px;
     }
 
-    /* 601: every recipe on one sheet. */
+    /* 601 to 613: the recipes of one kind on a sheet, and the one that is picked beside it. */
     & .jk-book .recipe-list-card {
       display: block;
       height: auto;
@@ -809,22 +801,6 @@
     }
     & .jk-book .recipe-list-card .notes-search {
       margin: 0 0 12px;
-    }
-    & .jk-book .recipe-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 7px;
-      margin: 0 0 14px;
-      padding: 0;
-    }
-    & .jk-book .recipe-chips .category-chip {
-      min-height: 36px;
-      border: 1.3px solid #7c5a40;
-      border-radius: 4px;
-    }
-    & .jk-book .recipe-chips .category-chip[aria-pressed='true'] {
-      background: #8f2416;
-      color: #fff3df;
     }
     & .jk-book .recipe-group-title {
       margin: 14px 0 0;
@@ -845,11 +821,15 @@
       width: 100%;
       min-height: 42px;
       margin: 0;
-      padding: 7px 4px;
+      padding: 7px 4px 7px 12px;
       border: 0;
       border-radius: 0;
       background: none;
       box-shadow: none;
+    }
+    & .jk-book .recipe-item.is-selected {
+      background: rgba(163, 52, 38, 0.12);
+      box-shadow: inset 4px 0 0 #a3372a;
     }
     & .jk-book .recipe-item:hover {
       background: rgba(163, 52, 38, 0.08);
@@ -870,6 +850,18 @@
       min-width: 34px;
       text-align: right;
     }
+    & .jk-book :is(.recipe-protein-mark, .recipe-freezer-mark) {
+      margin-right: 6px;
+      color: #2f5478;
+      font-weight: 700;
+    }
+    & .jk-book .recipe-protein-mark {
+      padding: 0 4px;
+      border: 1.3px solid #a12d1c;
+      border-radius: 3px;
+      color: #a12d1c;
+      font-size: 12px;
+    }
     & .jk-book .recipe-item-marks .recipe-star {
       color: #b5432f;
     }
@@ -879,7 +871,7 @@
       line-height: 1.5;
     }
 
-    /* 603: the week in chalk. */
+    /* 615: the week in chalk. */
     & .jk-board {
       padding: 20px 20px 16px;
       border: 18px solid #9c6a3a;
@@ -996,7 +988,7 @@
       transform: rotate(0.9deg);
     }
 
-    /* 605: the list on torn paper. */
+    /* 617: the list on torn paper. */
     & .jk-sheet .hb-scrap-in {
       display: flex;
       flex-direction: column;
@@ -1062,224 +1054,282 @@
       font-size: 14px;
     }
 
-    /* One recipe. */
-    & > .view:has(.jk-one) > .page-head h1 {
-      overflow-wrap: anywhere;
+    /* The right page: one whole recipe (Step 251). */
+    & .recipe-empty {
+      min-height: 0;
+      display: grid;
+      gap: 12px;
+      align-self: start;
+      justify-items: start;
     }
-    & > .view:has(.jk-one) > .page-head .page-tools {
+    & .jk-one {
+      display: grid;
+      gap: 16px;
+      min-width: 0;
+    }
+    & .jk-top {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 32%;
+      gap: 6px 16px;
+      padding: 13px 18px 14px;
+      transform: none;
+    }
+    & .jk-top h2:not(#hb) {
+      margin: 0;
+      padding: 0.12em 0 0.1em;
+      font: 400 clamp(30px, 2.7vw, 42px) / 1.08 var(--font-hand);
+      overflow-wrap: break-word;
+      &.is-long {
+        font-size: clamp(25px, 2.1vw, 34px);
+      }
+    }
+    & .jk-top .jk-top-words > p {
+      margin: 3px 0 0;
+      font-size: 14.5px;
+      line-height: 1.35;
+    }
+    & .jk-facts {
+      display: flex;
       flex-wrap: wrap;
-      gap: 6px;
+      gap: 2px 14px;
+      align-items: center;
+      margin-top: 3px;
+      font: 17px/1.3 var(--font-serif);
+      & p {
+        margin: 0;
+      }
     }
-    & > .view:has(.jk-one) > .page-head .page-tools .button {
-      padding-inline: 11px;
+    & .jk-top > :is(.jr-buttons, .jk-worth) {
+      grid-column: 1 / -1;
+    }
+    & .jk-top .jr-buttons {
+      gap: 7px;
+      margin: 3px 0 0;
+      & .button {
+        min-height: 36px;
+        padding: 5px 12px;
+        font-size: 14px;
+      }
+    }
+    & .jk-worth {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      align-items: center;
+      padding: 5px 0;
+      border: solid #2b2320;
+      border-width: 1.5px 0;
+      & dl {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 14px;
+        margin: 0;
+        font-size: 14px;
+      }
+      & dl > div {
+        display: flex;
+        flex-direction: row-reverse;
+        gap: 4px;
+      }
+      & dd {
+        margin: 0;
+        font-weight: 700;
+      }
+    }
+    & .jk-stamp {
+      padding: 1px 8px;
+      border: 1.6px solid currentColor;
+      border-radius: 3px;
+      color: #a12d1c;
+      font: 600 12.5px/1.5 var(--font-type);
+      transform: rotate(-1.5deg);
+      white-space: nowrap;
+      &.is-cold {
+        color: #2f5478;
+        transform: rotate(1.2deg);
+      }
     }
     & .jk-picture {
       position: relative;
-      padding: 13px;
+      align-self: center;
+      padding: 6px;
       background: #fffaf0;
       box-shadow: var(--lies);
-      transform: rotate(-0.7deg);
+      transform: rotate(1.4deg);
     }
     & .jk-picture svg {
       display: block;
       width: 100%;
-      height: auto;
+      height: 92px;
     }
     & .jk-picture .hb-tape {
-      top: -12px;
-      left: 42%;
+      top: -10px;
+      left: 30%;
+      width: 60px;
+      height: 18px;
       background-color: rgba(178, 74, 58, 0.8);
     }
+    & .jk-cook {
+      display: grid;
+      grid-template-columns: minmax(0, 0.82fr) minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
     & .jk-card.is-lined {
-      padding: 14px 28px 26px;
-      background: repeating-linear-gradient(transparent 0 33px, rgba(120, 80, 40, 0.24) 33px 34px) 0 12px, #fdf7e8 var(--paper);
-      background-blend-mode: normal, multiply;
-    }
-    & .jk-card-top {
-      display: flex;
-      gap: 10px 20px;
-      align-items: center;
-      justify-content: space-between;
-      min-height: 44px;
-    }
-    & .jk-card-top p {
-      margin: 0;
-      font-size: 15px;
+      padding: 10px 16px 14px;
+      background: #fdf7e8 var(--paper);
+      background-blend-mode: multiply;
     }
     & .jk-serves {
       display: flex;
-      flex: none;
-      gap: 10px;
+      gap: 6px;
       align-items: center;
-      font: 20px var(--font-serif) !important;
+      font: 15.5px var(--font-serif) !important;
       white-space: nowrap;
     }
     & .jk-serves button {
-      width: 38px;
-      height: 38px;
+      width: 28px;
+      height: 28px;
+      padding: 0;
       border: 1.3px solid #7c5a40;
       border-radius: 4px;
       background: #fffaf0;
       color: var(--text);
-      font: 20px/1 var(--font);
+      font: 17px/1 var(--font);
       cursor: pointer;
     }
     & .jk-serves button:disabled {
       opacity: 0.45;
       cursor: default;
     }
-    & .jk-label-row {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 188px;
-      gap: 26px;
-      align-items: start;
-    }
-    & .jk-one .recipe-h {
+    & :is(.jk-one .recipe-h, .jk-how h3, .jk-swaps h3) {
       margin: 0;
       padding: 0;
       border: 0;
       color: var(--text);
-      font: 400 22px/34px var(--font-serif);
+      font: 400 20px/30px var(--font-serif);
       letter-spacing: 0;
       text-transform: none;
     }
+    & .jk-one .recipe-ingredients {
+      clear: both;
+    }
     & .jk-one .recipe-ingredients li {
+      padding: 0;
       border: 0;
-      font: 28px/34px var(--font-pen);
+      border-top: 1px solid var(--ruled);
+      font: 15px/1.35 var(--font);
     }
     & .jk-one .recipe-ingredients label {
-      padding: 0;
-      line-height: 34px;
+      padding: 4px 0;
+      line-height: 1.35;
     }
     & .jk-one .recipe-ingredients label span {
       min-width: 0;
       overflow-wrap: anywhere;
     }
     & .jk-one .recipe-ingredients input {
-      margin-top: 9px;
+      margin-top: 1px;
     }
     & .jk-one .recipe-ingredients label.is-ticked span {
       color: #6d5b4b;
     }
     & .jk-one .recipe-ing-heading {
-      padding: 0 !important;
+      padding: 6px 0 2px !important;
       color: #a12d1c;
-      font-weight: 400;
+      font-family: var(--font-serif) !important;
+      font-size: 17px !important;
     }
     & .jk-scaled {
-      margin: 10px 0 0;
-      font-size: 14px;
-      line-height: 1.45;
-    }
-    & .jk-label {
-      margin-top: 10px;
-      padding: 8px 12px 10px;
-      border: 2px solid #2b2320;
-      background: #fffdf6;
-      font-size: 14.5px;
-    }
-    & .jk-label > b {
-      display: block;
-      border-bottom: 7px solid #2b2320;
-      font-size: 20px;
+      margin: 8px 0 0;
+      font-size: 13.5px;
       line-height: 1.4;
     }
-    & .jk-label dl {
-      margin: 0;
-      border-bottom: 3px solid #2b2320;
-    }
-    & .jk-label dl > div {
-      display: flex;
-      justify-content: space-between;
-      padding: 5px 0;
-    }
-    & .jk-label dl > div + div {
-      border-top: 1px solid #2b2320;
-    }
-    & .jk-label dt::first-letter {
-      text-transform: uppercase;
-    }
-    & .jk-label dd {
-      margin: 0;
-      font-weight: 700;
-    }
-    & .jk-label small {
-      display: block;
-      padding-top: 6px;
-      font-size: 14px;
-      line-height: 1.35;
-    }
     & .jk-how .hb-scrap-in {
-      padding: 22px 36px 36px;
-    }
-    & .jk-how-top {
-      display: flex;
-      gap: 16px;
-      align-items: baseline;
-      justify-content: space-between;
-      margin-bottom: 6px;
-      font: 20px var(--font-serif);
-    }
-    & .jk-how-top h2 {
-      font-size: 42px;
+      padding: 10px 18px 16px;
     }
     & .jk-how label {
-      padding: 12px 0;
-      font-size: 16px;
+      gap: 8px;
+      padding: 6px 0;
+      font-size: 15px;
+      line-height: 1.4;
+    }
+    & .jk-how label > b {
+      flex: none;
+      color: #a12d1c;
+      font: 18px/1.15 var(--font-serif);
+    }
+    & .jk-bits {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px 16px;
+      align-items: start;
     }
     & .jk-masking,
     & .jk-swaps {
-      padding: 18px 22px 20px;
+      padding: 11px 16px 13px;
       background: repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.34) 0 4px, transparent 4px 9px), #e9d9ad;
       box-shadow: 0 2px 4px rgba(60, 20, 8, 0.4);
-      transform: rotate(-1.2deg);
+      transform: rotate(-0.6deg);
     }
     & .jk-masking .jm-pen {
       color: #2b2320;
-      font-size: 31px;
+      font-size: 25px;
       transform: none;
     }
     & .jk-masking > p:not(.jm-pen) {
-      margin: 6px 0 0;
-      font-size: 15px;
-      line-height: 1.45;
+      margin: 4px 0 0;
+      font-size: 14.5px;
+      line-height: 1.4;
     }
     & .jk-swaps {
       background: #f3e4c2 var(--paper);
       background-blend-mode: multiply;
-      transform: rotate(1.1deg);
+      transform: rotate(0.5deg);
+    }
+    & .jk-swaps ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
     }
     & .jk-swaps li {
-      padding: 8px 0;
+      padding: 5px 0;
       border-top: 1px solid var(--ruled);
-      font-size: 15px;
-      line-height: 1.45;
+      font-size: 14.5px;
+      line-height: 1.4;
     }
     & .jk-tip .hb-scrap-in {
-      padding: 24px 28px;
+      padding: 14px 18px;
     }
     & .jk-tip .jm-pen {
       color: #a12d1c;
+      font-size: 24px;
       transform: none;
     }
     & .jk-one .recipe-notes {
       display: block;
-      padding: 14px 24px 20px;
-      background: linear-gradient(rgba(255, 255, 255, 0.24), transparent 40%), #f3d987;
+      margin: 0;
+      padding: 8px 16px 12px;
+      background: #efe6d0 var(--crumple) 0 0 / 420px;
       box-shadow: var(--lies);
     }
     & .jk-one .recipe-notes textarea {
       box-sizing: border-box;
-      min-height: 84px;
-      padding: 2px 0;
+      min-height: 56px;
+      padding: 0;
       border: 0;
       background: none;
       color: #33251c;
-      font: 27px/1.15 var(--font-pen);
+      font: 23px/1.15 var(--font-pen);
       field-sizing: content;
     }
     & .jk-one .recipe-notes textarea::placeholder {
       color: #6b5520;
+    }
+    & .jk-notes:popover-open .recipe-notes {
+      padding: 0;
+      background: none;
+      box-shadow: none;
     }
 
     /* ---------- 701: a night's sleep, and what it is for ---------- */
@@ -1719,14 +1769,10 @@
       & .jr-block .jr-cloth > b {
         font-size: 27px;
       }
-      & .jk-label-row {
-        grid-template-columns: minmax(0, 1fr) 156px;
-        gap: 16px;
-      }
       & .jk-card.is-lined {
         padding-inline: 20px;
       }
-      & :is(.jk-tobuy, .jr-authors, .jr-also) .hb-scrap-in {
+      & :is(.jr-authors, .jr-also) .hb-scrap-in {
         padding-inline: 20px;
       }
       & :is(.jr-kraft, .jk-bag, .jv-slip) {
@@ -1734,6 +1780,8 @@
       }
       & .jk-book .recipe-item {
         grid-template-columns: minmax(0, 1fr) auto;
+        gap: 0 12px;
+        padding-block: 6px;
       }
       & .jk-book .recipe-item-meta {
         grid-area: 2 / 1;
@@ -1768,13 +1816,9 @@
       }
     }
     @container (max-width: 455px) {
-      & :is(.jr-desk, .jr-lying, .jk-two, .jv-two, .jk-label-row, .jk-cards),
+      & :is(.jr-desk, .jr-lying, .jk-two, .jv-two, .jk-cards),
       & :is(.jr-all, .jk-one) .jm-pair {
         grid-template-columns: minmax(0, 1fr);
-      }
-      & .jk-label {
-        max-width: 240px;
-        margin: 0;
       }
       & .jv-health .health-sleep .chart-title {
         font-size: 27px;

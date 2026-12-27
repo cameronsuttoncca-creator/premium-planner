@@ -80,7 +80,7 @@ export function Envelope({ item, today, onEdit, onPay }) {
   const at = fromDateKey(date)
   const month = at.toLocaleDateString('en-US', { month: 'short' })
   return (
-    <article className={`jm-envelope ${paid ? 'is-paid' : date < today ? 'is-late' : ''}`} aria-label={bill.name} data-testid="bill-envelope">
+    <article data-thing className={`jm-envelope ${paid ? 'is-paid' : date < today ? 'is-late' : ''}`} aria-label={bill.name} data-testid="bill-envelope">
       <svg className="jm-flaps" viewBox="0 0 560 206" preserveAspectRatio="none" aria-hidden="true">
         <path d="M0 0 280 104 560 0M0 206 210 78M560 206 350 78" vectorEffect="non-scaling-stroke" />
       </svg>

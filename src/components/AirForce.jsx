@@ -60,7 +60,7 @@ function SheetButton({ af, plan, google, onChange }) {
     }
   }
   return (
-    <section className="bl-card af-sheet" aria-label="Google Sheets" data-testid="af-sheet">
+    <section data-foot className="bl-card af-sheet" aria-label="Google Sheets" data-testid="af-sheet">
       <div className="st-head">
         <h2 className="nw-card-title">Copy in Google Sheets</h2>
         <button type="button" className="button button-ghost" onClick={save} disabled={!google || Boolean(state.busy)}>

@@ -9,7 +9,7 @@
 // off (`unfit`) gives the page back as it was.
 
 import { leafAt, leafEdges, pageBreaks } from './pageBreaks'
-import { listsIn, markRest, openList } from './shortLists'
+import { claimMore, listsIn, markRest, openList, widen } from './shortLists'
 
 const SMALLER = [0.97, 0.94, 0.91] // no smaller than this: the words have to stay easy to read
 const SMALLEST = [0.88, 0.84, 0.8, 0.76, 0.72]
@@ -65,22 +65,26 @@ export const closePaper = () => canFold() && openPaper()?.hidePopover()
 export function unfold(el) {
   if (!el?.isConnected || el.matches(':popover-open')) return
   if (el.hasAttribute('data-list')) openList(el)
-  else if (el.hasAttribute('data-folded')) el.showPopover()
+  else if (el.hasAttribute('data-folded')) {
+    el.showPopover()
+    widen(el)
+  }
 }
 
 function fold(el, label, side) {
   const { width } = el.getBoundingClientRect()
-  const looks = getComputedStyle(el)
   el.setAttribute('data-folded', side)
-  // A part written straight on the page gets a paper of its own when it is opened.
-  el.toggleAttribute('data-bare', looks.backgroundImage === 'none' && /^rgba\(.*, 0\)$|^transparent$/.test(looks.backgroundColor))
+  // Opened, it is written on notebook paper like every note, unless it is a thing itself (an envelope, a boarding pass).
+  el.toggleAttribute('data-bare', !el.matches('[data-thing]'))
   el.style.setProperty('--paper-width', px(width))
+  el.style.setProperty('--paper-margin', getComputedStyle(el).paddingLeft) // tick boxes may be in the margin
   el.popover = 'auto'
   const undo = () => {
     el.removeAttribute('data-folded')
     el.removeAttribute('data-bare')
     el.removeAttribute('popover')
     el.style.removeProperty('--paper-width')
+    el.style.removeProperty('--paper-margin')
   }
   marks.push(undo)
   return { el, label, side, undo }
@@ -193,16 +197,23 @@ export function fitPages(main, at, leaves = false) {
   const help = { box, shows, loose, drawnOn }
   if (alone) return { ...none, cuts: canFold() ? fitInner(main, partsOf, help) : [] }
 
+  // What is on a note whatever the page looks like, so it is always in the same place: `data-foot`.
+  const always = canFold() && !leaves ? [...main.querySelectorAll('[data-foot]')].filter(shows).map((el) => fold(el, labelOf(el), box(el).left < middle - 34 ? 'left' : 'right')) : []
+
   // ---------- 1. A little smaller ----------
   let columns = both()
+  // (`data-one-size`: what is on one page is picked on the other. Only that other one, named here, says how big the
+  // pages are drawn, or everything would change size with every pick.)
+  const oneSize = main.querySelector('[data-one-size]')?.dataset.oneSize
+  const forSize = () => (oneSize ? columns.filter((c) => c.side === oneSize) : columns)
   const shrink = () => {
-    const worst = Math.max(...columns.map((c) => c.over / Math.max(c.room, 1)))
+    const worst = Math.max(...forSize().map((c) => c.over / Math.max(c.room, 1)))
     if (worst <= 0 || worst > 0.36) return
     for (const size of SMALLER) {
       zoom = size
       for (const v of views) v.style.setProperty('zoom', size)
       columns = both()
-      if (columns.every((c) => c.over <= 0)) return void marks.push(() => views.forEach((v) => v.style.removeProperty('zoom')))
+      if (forSize().every((c) => c.over <= 0)) return void marks.push(() => views.forEach((v) => v.style.removeProperty('zoom')))
     }
     zoom = 1
     for (const v of views) v.style.removeProperty('zoom')
@@ -276,12 +287,18 @@ export function fitPages(main, at, leaves = false) {
   const undoable = (undo) => marks.push(undo)
   if (canFold() && !leaves) {
     const all = Object.fromEntries(sides.map((side) => [side, listsIn(pages[side], help)]))
+    for (const l of claimMore(sides.flatMap((side) => all[side]), main)) {
+      undoable(markRest(l))
+      l.show(l.rows.length)
+    }
     const worst = () => Math.max(...sides.map(over))
     const cut = (least) => {
       for (const side of sides) shorten(all[side], () => over(side), least, undoable)
       // Two papers in one row across the fold: the row only gets shorter once both have.
-      if (!across && worst() > 0) shorten([...all.left, ...all.right], worst, least, undoable)
+      if (!across && !oneSize && worst() > 0) shorten([...all.left, ...all.right], worst, least, undoable)
     }
+    const first = main.querySelector('[data-fold-first]') !== null // its small papers before any of its rows
+    if (first) for (const side of sides) foldAll(side, all[side])
     cut(4)
     for (const side of sides) foldLow(side, all[side])
     cut(2)
@@ -296,7 +313,7 @@ export function fitPages(main, at, leaves = false) {
         all[side].push(...more)
       }
     // A small window, and nothing left to put on a note: smaller still, rather than another leaf.
-    const long = worst()
+    const long = oneSize ? over(oneSize) : worst()
     if (long > 0) {
       const was = zoom
       const to = (size) => {
@@ -305,7 +322,7 @@ export function fitPages(main, at, leaves = false) {
         // (The page's own color goes on to its foot.)
         for (const v of views) if (views.length === 1) (v.style.setProperty('min-height', px(frame.height / size)), v.style.setProperty('align-content', 'start'))
       }
-      if (!SMALLEST.some((size) => (to(size), worst() <= 0)) && worst() > long / 2) {
+      if (![...SMALLER, ...SMALLEST].some((size) => (to(size), (oneSize ? over(oneSize) : worst()) <= 0)) && worst() > long / 2) {
         to(was) // it is as tall as the window whatever its size
         for (const v of views) (v.style.removeProperty('min-height'), v.style.removeProperty('align-content'))
         if (was === 1) for (const v of views) v.style.removeProperty('zoom')
@@ -315,14 +332,16 @@ export function fitPages(main, at, leaves = false) {
     // Whatever there turned out to be room for comes back: a few rows, the papers, then more rows.
     const lists = sides.flatMap((side) => all[side])
     lengthen(lists.filter((l) => l.blocks), worst)
-    lengthen(lists.filter((l) => !l.blocks), worst, 4)
+    lengthen(lists.filter((l) => !l.blocks), worst, first ? Infinity : 4)
     for (const n of [...notes].reverse()) {
       n.undo()
       if (worst() <= 0) notes.splice(notes.indexOf(n), 1)
       else Object.assign(n, fold(n.el, n.label, n.side))
     }
     lengthen(lists.filter((l) => !l.blocks), worst)
-    for (const l of lists) if (l.hidden && !l.paper.closest('[data-folded]') && !cuts.some((c) => c.el === l.paper)) cuts.push(noteFor(l, box))
+    // (One note for a paper and what lies on it.)
+    const noted = lists.filter((l) => l.hidden && !l.paper.closest('[data-folded]'))
+    for (const l of noted) if (!cuts.some((c) => c.el === l.paper) && !noted.some((o) => o.paper !== l.paper && o.paper.contains(l.paper))) cuts.push(noteFor(l, box))
   } else if (canFold() && !across) for (const side of sides) foldLow(side)
   if (notes.length || cuts.length || zoom !== 1) {
     columns = both()
@@ -353,7 +372,7 @@ export function fitPages(main, at, leaves = false) {
       const [l, r] = ['left', 'right'].map((side) => gone(slides[side] ?? {}))
       if (l || r) style(el, 'clip-path', l && r ? 'inset(100%)' : `inset(-${AROUND}px ${r ? '50%' : `-${AROUND}px`} -${AROUND}px ${l ? '50%' : `-${AROUND}px`})`)
     }
-  return { counts, notes, more, cuts, across }
+  return { counts, notes: [...notes, ...always], more, cuts, across }
 }
 
 /** Show the part of these papers between the edges `from` and `to` (null: to their end), slid so that `top` is at `start`. */
@@ -403,7 +422,7 @@ function noteFor(list, box) {
   const b = box(list.paper)
   const title = labelOf(list.paper) || list.title
   list.paper.dataset.list = title
-  const label = list.says ?? (list.blocks || list.count < 0 ? 'See the rest' : !list.count ? 'See all' : `All ${list.count}${list.of ? ` ${list.of}` : ''}`)
+  const label = list.says ?? (list.blocks || list.count < 1 || list.rest < 1 ? 'See the rest' : `${list.rest} more${list.of ? ` ${list.rest === 1 ? list.of.replace(/s$/, '') : list.of}` : ''}`)
   return { el: list.paper, title, label, style: { left: Math.round(b.right), top: Math.round(b.bottom) } }
 }
 
@@ -426,10 +445,11 @@ function fitInner(main, partsOf, help) {
     lengthen(lists, over)
     const cut = lists.filter((l) => l.hidden)
     if (!cut.length) return []
-    const count = cut.length === 1 && !cut[0].blocks ? cut[0].count : 0
+    const count = cut.length === 1 && !cut[0].blocks && cut[0].count > 0
     const note = noteFor(cut[0], box)
+    const rest = count && cut[0].rest
     const b = box(el)
-    return [{ ...note, label: count ? `All ${count}` : 'See the whole day', style: { left: Math.round(b.right), top: Math.round(b.bottom) } }]
+    return [{ ...note, label: rest > 0 ? `${rest} more` : 'The rest of the day', style: { left: Math.round(b.right), top: Math.round(b.bottom) } }]
   })
 }
 

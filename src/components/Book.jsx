@@ -7,6 +7,7 @@
 import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { LEAVES, CHAPTERS, around, bookPages, chapterOf, findPage, isForward, pageAt, pageNumber } from '../lib/book'
 import { closePaper, fitPages, openPaper, unfit, unfold, whereIs } from '../lib/fitPages'
+import { half, pictureOf } from '../lib/pagePicture'
 import { turnLeaf } from '../lib/pageBreaks'
 import { markClosed, markOpened, readLast, readRibbons, saveLast, saveRibbons, toggleRibbon, wasOpened } from '../lib/ribbons'
 import { Rosette } from './BookParts'
@@ -17,51 +18,24 @@ const mainOf = () => document.querySelector('.app > .main')
 
 // ---------- The leaf that turns ----------
 
-const IN_A_TABLE = 'table, thead, tbody, tr, td, th, colgroup, col, svg, svg *, option'
-
-/**
- * A picture of one of the open pages: a copy nobody can click, focus or read out twice. What isn't on that page
- * (the page beside it, the leaves before and after) is copied as an empty box of the same size, so even a page
- * with a year of purchases behind it is a small picture, and turning it is quick.
- */
-function pictureOf(main, side) {
-  if (!main) return null
-  const frame = main.getBoundingClientRect()
+/** What the book has put on that page: its folded corner, its number and the notes stuck on it. They turn with it. */
+function stuckOn(main, side) {
+  const on = document.createElement('div')
+  on.className = 'hb-on'
+  if (!main) return on
+  const app = main.parentElement
+  const [frame, all] = [main.getBoundingClientRect(), app.getBoundingClientRect()]
   const middle = frame.left + frame.width / 2
-  const [from, to] = side === 'left' ? [frame.left, middle] : [middle, frame.right]
-  const copy = (node) => {
-    if (node.nodeType !== 1) return node.cloneNode()
-    const r = node.getBoundingClientRect()
-    const away = r.width > 0 && (r.right < from - 60 || r.left > to + 60 || r.bottom < frame.top - 60 || r.top > frame.bottom + 60)
-    if (away && !node.matches(IN_A_TABLE)) {
-      const blank = node.cloneNode()
-      const looks = getComputedStyle(node)
-      if (looks.display !== 'contents') Object.assign(blank.style, { width: looks.width, height: looks.height, visibility: 'hidden', flex: 'none' })
-      return blank
-    }
-    const own = node.cloneNode()
-    if ('checked' in node) own.toggleAttribute('checked', node.checked)
-    if (node.tagName === 'INPUT') own.setAttribute('value', node.value)
-    for (const child of node.childNodes) own.append(copy(child))
-    if (node.tagName === 'SELECT') own.selectedIndex = node.selectedIndex
-    if (node.tagName === 'TEXTAREA') own.value = node.value
-    for (const name of ['id', 'data-testid', 'name', 'popover', 'autofocus']) own.removeAttribute(name)
-    return own
+  Object.assign(on.style, { left: `${all.left - (side === 'left' ? frame.left : middle)}px`, top: `${all.top - frame.top}px`, width: `${all.width}px`, height: `${all.height}px` })
+  for (const el of app.querySelectorAll(':scope > :is(.hb-corner, .hb-feet, .hb-note)')) {
+    const b = el.getBoundingClientRect()
+    if ((b.left + b.right) / 2 < middle !== (side === 'left')) continue
+    const own = el.cloneNode(true)
+    const fold = el.matches('.hb-corner') && el.querySelector('i')
+    if (fold) Object.assign(own.querySelector('i').style, { width: getComputedStyle(fold).width, height: getComputedStyle(fold).height, transition: 'none' }) // it may be lifted by the pointer
+    on.append(own)
   }
-  const picture = copy(main)
-  picture.classList.add('is-picture')
-  return picture
-}
-
-/** Half of a picture: the left or the right page. */
-function half(picture, side) {
-  const page = document.createElement('div')
-  page.className = `hb-half is-${side}`
-  if (picture) page.append(picture)
-  const shade = document.createElement('i')
-  shade.className = 'hb-shade'
-  page.append(shade)
-  return page
+  return on
 }
 
 const TURN = { duration: 760, easing: 'cubic-bezier(0.42, 0.02, 0.24, 1)', fill: 'both' }
@@ -73,7 +47,7 @@ class LeafTurner extends Component {
     const forward = this.props.isForward(prev.at, this.props.at)
     const [lifts, lands] = forward ? ['right', 'left'] : ['left', 'right']
     const main = mainOf()
-    return { forward, lifts, lands, up: pictureOf(main, lifts), under: pictureOf(main, lands) }
+    return { forward, lifts, lands, up: half(pictureOf(main, lifts), lifts, stuckOn(main, lifts)), under: half(pictureOf(main, lands), lands, stuckOn(main, lands)) }
   }
   componentDidUpdate(_props, _state, snap) {
     if (this.props.still) this.stop?.() // the cover is closing over it
@@ -86,8 +60,8 @@ class LeafTurner extends Component {
     turn.inert = true
     const leaf = document.createElement('div')
     leaf.className = 'hb-leaf'
-    leaf.append(half(snap.up, snap.lifts))
-    turn.append(half(snap.under, snap.lands), leaf)
+    leaf.append(snap.up)
+    turn.append(snap.under, leaf)
     app.append(turn) // the old pages lie over the new ones until the leaf moves
     let frame = 0
     const done = () => {
@@ -101,12 +75,13 @@ class LeafTurner extends Component {
     // The new page is photographed a moment later, once it has settled, and the leaf moves a moment after that, once
     // the pictures are drawn. Doing it all at once is what made the turn start with a jerk.
     frame = requestAnimationFrame(() => {
-      leaf.append(half(pictureOf(mainOf(), snap.lands), snap.lands))
+      leaf.append(half(pictureOf(mainOf(), snap.lands), snap.lands, stuckOn(mainOf(), snap.lands)))
       frame = requestAnimationFrame(() => {
         const far = snap.forward ? -180 : 180
         leaf.animate([{ transform: 'rotateY(0deg)' }, { transform: `rotateY(${far}deg)` }], TURN).onfinish = done
         // The light: the lifting page darkens as it stands up, the landing one brightens, and its shadow crosses the page under it.
         const [face, back] = leaf.querySelectorAll('.hb-shade')
+        leaf.animate([{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], { ...TURN, pseudoElement: '::before' })
         face.animate([{ opacity: 0 }, { opacity: 0.9, offset: 0.5 }, { opacity: 0.9 }], TURN)
         back.animate([{ opacity: 0.9 }, { opacity: 0.9, offset: 0.5 }, { opacity: 0 }], TURN)
         turn.querySelector(':scope > .hb-half > .hb-shade').animate([{ opacity: 0 }, { opacity: 0.35, offset: 0.5 }, { opacity: 0.8 }], TURN)
@@ -183,6 +158,7 @@ function PageFitter({ place, at, still, onFit, onShow, onTop }) {
     document.fonts?.ready.then(() => here && fit())
     return () => {
       here = false
+      app.querySelector(':scope > .hb-still')?.remove()
       for (const o of [changed, sized, pops]) o.disconnect()
       main.removeEventListener('toggle', onToggle, true)
       main.removeEventListener('scroll', onHome)
@@ -356,6 +332,8 @@ export function Book({ place, projects, counts, onGo, onNew, newOpen, onSearch, 
     setCover(calm() ? 'open' : 'opening')
     if (to) onGo(to)
   }
+  // From the front the book opens at its beginning (Step 251), from the back at its last page.
+  const openAgain = () => openCover(end === 'back' ? null : pages[0].place)
   // Anything that opens a page (a reminder, a shortcut, the Back button) opens the cover too.
   const [closedAt, setClosedAt] = useState(place)
   if (cover === 'closed' && place !== closedAt) setCover('open')
@@ -395,7 +373,7 @@ export function Book({ place, projects, counts, onGo, onNew, newOpen, onSearch, 
   // One leaf on or back: the next leaf of this page, else the next page, else the cover.
   const turnPage = (way) => {
     if (cover !== 'open') {
-      if (cover === 'closed' && way === (end === 'back' ? -1 : 1)) openCover(null)
+      if (cover === 'closed' && way === (end === 'back' ? -1 : 1)) openAgain()
       return
     }
     closePaper()
@@ -566,7 +544,7 @@ export function Book({ place, projects, counts, onGo, onNew, newOpen, onSearch, 
           state={cover}
           end={end}
           last={lastPage}
-          onOpen={() => openCover(null)}
+          onOpen={openAgain}
           onToday={() => openCover('today')}
           onLast={() => openCover(lastPage.place)}
           onFront={() => setEnd('front')}

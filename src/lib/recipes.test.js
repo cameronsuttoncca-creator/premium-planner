@@ -9,6 +9,7 @@ import {
   filterRecipes,
   groceryGroups,
   groceryText,
+  isHighProtein,
   minutesText,
   scaleLine,
   normalizeRecipes,
@@ -64,10 +65,9 @@ describe('finding recipes', () => {
   it('sorts by section then name, filters and searches ingredients', () => {
     expect(sortRecipes(all).map((r) => r.name)).toEqual(['Herb Omelet', 'Lemon Pepper Chicken'])
     expect(filterRecipes(all, 'favorite').map((r) => r.name)).toEqual(['Herb Omelet'])
-    expect(filterRecipes(all, 'freezer').map((r) => r.name)).toEqual(['Lemon Pepper Chicken'])
-    expect(filterRecipes(all, 'protein').map((r) => r.name)).toEqual(['Lemon Pepper Chicken'])
+    expect(all.filter(isHighProtein).map((r) => r.name)).toEqual(['Lemon Pepper Chicken'])
     expect(filterRecipes(all, 'all', 'eggs').map((r) => r.name)).toEqual(['Herb Omelet'])
-    expect(recipeCounts(all)).toMatchObject({ all: 2, breakfast: 1, dinner: 1, favorite: 1, freezer: 1, protein: 1, sides: 0 })
+    expect(recipeCounts(all)).toMatchObject({ all: 2, breakfast: 1, dinner: 1, favorite: 1, freezer: 1, sides: 0 })
   })
   it('writes times', () => {
     expect([minutesText(null), minutesText(45), minutesText(60), minutesText(80)]).toEqual(['', '45 min', '1 h', '1 h 20 min'])

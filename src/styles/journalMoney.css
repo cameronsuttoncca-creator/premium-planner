@@ -104,8 +104,9 @@
       font: 27px/1.1 var(--font-pen);
       transform: rotate(2deg);
     }
-    & .jm-sticky.is-yellow {
-      background-color: #f3d987;
+    & .jm-sticky.is-yellow { /* the paper of the other notes (Step 251) */
+      padding-left: 24px;
+      background: linear-gradient(90deg, transparent 13px, rgba(176, 72, 56, 0.4) 13px 14px, transparent 14px), repeating-linear-gradient(transparent 0 14px, rgba(70, 98, 140, 0.17) 14px 15px), var(--smooth), var(--crumple) 0 0 / 420px #efe6d0;
       transform: rotate(-2deg);
     }
     & .jm-pen {
@@ -730,8 +731,8 @@
     }
     & .jm-shelf {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
-      gap: 26px 20px;
+      grid-template-columns: repeat(auto-fill, minmax(138px, 1fr));
+      gap: 26px 14px;
       padding: 0;
       list-style: none;
     }
@@ -787,8 +788,8 @@
     & .jm-label {
       position: absolute;
       top: 41%;
-      right: 15%;
-      left: 15%;
+      right: 9%;
+      left: 9%;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -797,10 +798,10 @@
       background: #fffaf0;
     }
     & .jm-label .sg-name {
-      font-size: 16.5px;
+      font-size: 15px;
       line-height: 1.12;
       text-align: center;
-      overflow-wrap: anywhere;
+      overflow-wrap: break-word;
     }
     & .jm-label b {
       font-size: 14.5px;

@@ -146,7 +146,7 @@ export function MomentString({ years, when, onOpen, controls, empty }) {
   )
 }
 
-/** The timeline's other two looks in the book: the newer half of the years on the left page, the older on the right. */
+/** The timeline as a list in the book: the newer half of the years on the left page, the older on the right. */
 export function YearHalves({ years, controls, empty, children }) {
   const total = years.reduce((n, y) => n + y.events.length + 2, 0)
   let used = 0

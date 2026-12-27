@@ -20522,6 +20522,14 @@ span.of-card-title {
 .recipe-freezer-mark {
   color: var(--info);
 }
+.recipe-protein-mark {
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  color: var(--text-muted);
+  font-size: max(11px, var(--min-text));
+  font-weight: 700;
+}
 .recipe-star {
   color: var(--border-strong);
   font-size: 15px;
@@ -20589,6 +20597,11 @@ span.of-card-title {
   color: var(--info);
   font-size: max(11.5px, var(--min-text));
   font-weight: 600;
+}
+.recipe-freezer-pill.is-protein {
+  margin-left: 5px;
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
+  color: var(--text);
 }
 .recipe-page-actions {
   display: flex;
@@ -25763,10 +25776,6 @@ button.rp-check-foot {
   background: #2f5ea8;
 }
 
-.lt-dot.is-books,
-.lt-ico.is-books {
-  background: #6f4a8e;
-}
 
 .lt-dot.is-money,
 .lt-ico.is-money {

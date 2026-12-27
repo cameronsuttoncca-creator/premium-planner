@@ -145,7 +145,7 @@ function Been({ trip, at, spend, entry, onEdit, onPlan, onSpending }) {
   const said = entry?.stops.map((s) => s.highlights || s.notes).find(Boolean) || trip.notes.trim()
   const cost = spent > 0 && `${money(spent)} ${note}`
   return (
-    <article className={`jt-been is-${at % 3}`} data-testid="trip-card">
+    <article data-thing className={`jt-been is-${at % 3}`} data-testid="trip-card">
       <Tape tone={['is-blue', '', 'is-red'][at % 3]} />
       <Scene words={[trip.name, trip.destination]} />
       <div>
@@ -560,7 +560,7 @@ function Pass({ flight, at }) {
     ['Seat', flight.seat],
   ].filter(([, v]) => v)
   return (
-    <section className={`jt-pass is-${at % 2}`} aria-label={`Flight: ${flight.route}`}>
+    <section data-thing className={`jt-pass is-${at % 2}`} aria-label={`Flight: ${flight.route}`}>
       <p>
         <b>Boarding pass</b>
         <span>{[flight.date && fromDateKey(flight.date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }), flight.reservation].filter(Boolean).join(', ')}</span>
@@ -583,7 +583,7 @@ function Day({ day, at, start, onPlan }) {
   const items = day.items.filter((x) => x.text.trim())
   const n = start ? daysBetween(start, day.key) + 1 : 0
   return (
-    <article className={`jt-day is-${at % 7}`} data-testid="trip-day" data-stays data-all="The whole day">
+    <article className={`jt-day is-${at % 7}`} data-testid="trip-day" data-stays data-all="The rest of the day">
       <p>
         <span>{d.toLocaleDateString('en-US', { weekday: 'short' })}</span>
         <b>{d.getDate()}</b>
@@ -621,7 +621,7 @@ export function DaysSpread({ trip, spend, on }) {
   return (
     <Spread
       className="jt-days"
-      data-all="All the days"
+      data-all="More days"
       left={
         <>
           {flights.map((f, i) => (

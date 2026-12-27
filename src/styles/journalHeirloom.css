@@ -5,7 +5,7 @@
    same four measures. Last of the Journal's stylesheets, so it has the last word. */
 
 @media print {
-  :is(.hb-board, .hb-edges, .hb-top, .hb-gutter, .hb-corner, .hb-foot, .hb-feet, .hb-note, .hb-closed, .hb-turn) {
+  :is(.hb-board, .hb-edges, .hb-top, .hb-gutter, .hb-corner, .hb-foot, .hb-feet, .hb-note, .hb-closed, .hb-turn, .hb-still) {
     display: none;
   }
 }
@@ -14,6 +14,10 @@
 :root {
   --endpaper: var(--linen) 0 0 / 300px #61725f;
   --endpaper-blend: multiply;
+  /* The sticky notes (Step 251): a leaf out of an old notebook that has been crumpled up and smoothed out again. */
+  --crumple: url('../assets/journal/crumple.webp');
+  --smooth: linear-gradient(rgba(240, 231, 210, 0.45), rgba(240, 231, 210, 0.45));
+  --notebook: linear-gradient(90deg, transparent 27px, rgba(176, 72, 56, 0.34) 27px 28px, transparent 28px), repeating-linear-gradient(transparent 0 29px, rgba(70, 98, 140, 0.17) 29px 30px), var(--crumple) 0 0 / 560px #efe6d0;
 }
 :root[data-endpaper='kraft'] {
   --endpaper: var(--kraft) 0 0 / 420px #f0d9b4;
@@ -86,7 +90,7 @@
   /* The shade where the pages run into the spine: over the pages, and never in the way. */
   .hb-gutter {
     position: absolute;
-    z-index: 3;
+    z-index: 6; /* over the leaf too (5), so the fold is as dark while it turns */
     top: var(--hb-top);
     bottom: var(--hb-foot);
     left: calc(50% - 60px);
@@ -429,8 +433,13 @@
     bottom: 0;
     width: 50%;
     overflow: hidden;
+    isolation: isolate; /* nothing on the page under it comes through the leaf */
     background: var(--hb-paper) var(--paper);
     background-blend-mode: multiply;
+  }
+  .hb-on {
+    position: absolute;
+    z-index: 3;
   }
   .hb-half.is-left { left: 0; }
   .hb-half.is-right { left: 50%; }
@@ -443,10 +452,11 @@
   :root[data-journal] .in-book .hb-half.is-right .main:not(#hb) {
     left: -100%;
   }
-  .hb-half::after,
+  .hb-cover-inside > .hb-half::after,
   .hb-shade {
     content: '';
     position: absolute;
+    z-index: 4;
     inset: 0;
     background: linear-gradient(90deg, transparent 84%, rgba(60, 34, 14, 0.1) 93%, rgba(45, 24, 8, 0.36));
   }
@@ -456,7 +466,7 @@
     opacity: 0;
     will-change: opacity;
   }
-  .hb-half.is-right::after,
+  .hb-cover-inside > .hb-half.is-right::after,
   .hb-half.is-right > .hb-shade {
     transform: scaleX(-1);
   }
@@ -480,7 +490,14 @@
     left: 0;
     width: 100%;
     backface-visibility: hidden;
+  }
+  /* Its shadow comes as it lifts and goes as it lands. */
+  .hb-leaf::before {
+    content: '';
+    position: absolute;
+    inset: 0;
     box-shadow: 0 0 16px rgba(40, 20, 6, 0.45);
+    opacity: 0;
   }
   .hb-leaf > .hb-half:last-child {
     transform: rotateY(180deg);
@@ -715,11 +732,11 @@
     min-width: 74px;
     max-width: 100%;
     height: 34px;
-    padding: 7px 14px 0;
+    padding: 7px 14px 0 19px;
     overflow: hidden;
     border: 0;
     border-radius: 1px 1px 12px 2px;
-    background: linear-gradient(178deg, rgba(90, 60, 0, 0.14), transparent 34%), #f3d987;
+    background: linear-gradient(90deg, transparent 9px, rgba(176, 72, 56, 0.45) 9px 10px, transparent 10px), repeating-linear-gradient(transparent 0 10px, rgba(70, 98, 140, 0.2) 10px 11px), var(--smooth), var(--crumple) 0 0 / 420px #efe6d0;
     box-shadow: 0 3px 5px rgba(40, 20, 6, 0.34);
     color: var(--hb-ink);
     font: 600 14.5px/1.35 var(--font);
@@ -730,11 +747,22 @@
     transition: translate 0.16s;
   }
   .hb-note:nth-child(even) {
-    background-color: #f1c7a4;
+    background-position: 0 0, 0 0, 0 0, 130px 90px;
     transform: rotate(0.8deg);
   }
   .hb-note:is(:hover, :focus-visible) {
     translate: 0 -3px;
+  }
+  /* Four of them at the foot of a narrow page. */
+  @media (max-width: 1180px) {
+    .hb-feet {
+      gap: 6px;
+    }
+    .hb-feet .hb-note {
+      min-width: 0;
+      padding: 8px 8px 0 14px;
+      font-size: 13px;
+    }
   }
   .hb-note.is-overleaf {
     flex-shrink: 0;
@@ -760,7 +788,6 @@
     height: 32px;
     padding-top: 6px;
     margin-top: var(--hb-top);
-    background-color: #f3d987;
     translate: calc(-100% - 12px) calc(-100% + 8px);
     transform: rotate(-1.2deg);
   }
@@ -769,6 +796,17 @@
   }
   .main [data-cut]:not(:popover-open [data-cut], #hb) {
     display: none !important;
+  }
+  /* On the open note: what the page under it shows already, and the button the note does the work of. */
+  .main [data-lifted]:popover-open [data-seen]:not(#hb),
+  .main [data-more]:not(#hb) {
+    display: none !important;
+  }
+  .hb-still {
+    position: absolute;
+    z-index: 3;
+    inset: var(--hb-top) var(--hb-side) var(--hb-foot);
+    pointer-events: none;
   }
   .main [data-short]:not(:popover-open, #hb) {
     padding-bottom: 34px !important;
@@ -780,24 +818,25 @@
     align-self: start; /* no taller than its rows, whatever is beside it */
   }
 
-  /* The whole list: its paper lifted off the page, a tall sticky note that scrolls. */
+  /* The rest of a list: its paper lifted off the page, a tall sticky note that scrolls. */
   .main [data-lifted]:popover-open:not(#hb) {
     position: fixed !important;
     inset: calc(var(--hb-top) + 24px) auto auto !important;
     z-index: auto;
     box-sizing: border-box;
-    width: min(max(calc(var(--paper-width) + 12px), 420px), calc(50vw - 72px)) !important;
+    width: min(max(calc(var(--paper-width) + 40px), 420px, calc(50vw - 110px)) + var(--wider, 0px), 100vw - 72px) !important;
     max-width: none !important;
     height: fit-content !important;
     min-height: 0 !important;
     max-height: calc(100vh - var(--hb-top) - var(--hb-foot) - 48px) !important;
     margin: 0 !important;
-    padding: 22px 26px 30px max(26px, var(--paper-margin)) !important;
+    padding: 18px 26px 30px max(42px, var(--paper-margin)) !important;
     overflow: hidden auto !important;
     overscroll-behavior: contain;
     border: 0 !important;
     border-radius: 2px 2px 24px 2px !important;
-    background: linear-gradient(178deg, rgba(90, 60, 0, 0.13), transparent 60px), #f5dd8f !important;
+    background: var(--notebook) !important;
+    background-attachment: local !important; /* the rules go with the writing */
     background-blend-mode: normal !important;
     box-shadow: 0 18px 44px rgba(30, 14, 4, 0.55) !important;
     color: var(--hb-ink);
@@ -839,18 +878,24 @@
     clip-path: none !important;
     display: block !important;
     flex: none;
-    float: right !important;
+    float: none !important;
     align-self: flex-end;
     justify-self: end;
     width: 32px !important;
     height: 32px !important;
-    margin: -12px -16px -20px 0 !important;
+    margin: -8px -16px 0 auto !important; /* nothing on the paper lies under it */
     border-radius: 50% !important;
-    background: #f5dd8f !important;
+    background: #efe6d0 !important;
     font: 500 25px/30px var(--font) !important;
     text-align: center;
     cursor: pointer;
     pointer-events: auto;
+  }
+  /* Among things that wrap (the stamps) the cross takes the first line. */
+  .main [data-lifted][data-rows]:popover-open:not(#hb)::before {
+    order: -1;
+    align-self: start;
+    margin: -12px -16px 0 calc(100% - 20px) !important;
   }
   .main [data-lifted]::backdrop {
     background: rgba(40, 20, 6, 0.34);
@@ -870,7 +915,7 @@
     position: fixed;
     inset: calc(var(--hb-top) + 24px) auto auto;
     box-sizing: border-box;
-    width: min(calc(var(--paper-width) + 24px), calc(50vw - 90px));
+    width: min(max(var(--paper-width) + 40px, 340px) + var(--wider, 0px), 50vw - 72px + var(--wider, 0px));
     height: fit-content;
     max-height: calc(100vh - var(--hb-top) - var(--hb-foot) - 56px);
     margin: auto 0;
@@ -890,9 +935,16 @@
     left: calc(50vw + var(--hb-spread) / 4);
   }
   .main [data-bare]:popover-open:not(#hb) {
-    padding: 22px 26px 26px;
-    background: #f4e8cd var(--paper);
-    background-blend-mode: multiply;
+    padding: 22px 26px 26px max(42px, var(--paper-margin)) !important;
+    border-radius: 2px 2px 24px 2px;
+    background: var(--notebook) !important;
+    background-attachment: local !important;
+    background-blend-mode: normal !important;
+  }
+  .main [data-bare]:popover-open:not(#hb)::before,
+  .main [data-bare]:popover-open:not(#hb)::after,
+  .main [data-bare]:popover-open > :is(.hb-scrap-paper, .hb-tape, .hb-clip):not(#hb) {
+    display: none !important;
   }
   .main [data-folded]::backdrop {
     background: rgba(40, 20, 6, 0.26);
@@ -1267,7 +1319,7 @@
     min-height: 104px;
     padding: 10px;
     border: 0;
-    background: linear-gradient(rgba(255, 255, 255, 0.25), transparent 40%), #f3d987;
+    background: linear-gradient(90deg, transparent 11px, rgba(176, 72, 56, 0.4) 11px 12px, transparent 12px), repeating-linear-gradient(transparent 0 14px, rgba(70, 98, 140, 0.17) 14px 15px), var(--smooth), var(--crumple) 0 0 / 420px #efe6d0;
     box-shadow: 0 3px 6px rgba(40, 20, 6, 0.4);
     color: var(--hb-ink);
     font: 23px/0.98 var(--font-pen);
@@ -1275,9 +1327,6 @@
     transform: rotate(-2deg);
     cursor: pointer;
   }
-  .hb-sticky.is-balances { background-color: #c9d3a4; }
-  .hb-sticky.is-review { background-color: #eeb78d; }
-  .hb-sticky.is-date { background-color: #d9c3d4; }
   .hb-sticky:nth-child(even) {
     transform: rotate(2.4deg);
   }
@@ -1544,7 +1593,7 @@
   .hb-chapter-note {
     padding: 14px 26px 12px;
     border: 0;
-    background: #f3d987;
+    background: var(--smooth), var(--crumple) 0 0 / 420px #efe6d0;
     box-shadow: 0 3px 6px rgba(40, 20, 6, 0.4);
     color: var(--hb-ink);
     font: 27px/1 var(--font-pen);

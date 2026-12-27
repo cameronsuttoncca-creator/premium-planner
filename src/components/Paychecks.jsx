@@ -435,13 +435,13 @@ export function PaychecksView({ paychecks, savings = null, transactions = [], ap
               <p className="pay-strip-big">{money(view.stillToCome)}</p>
               <p className="pay-strip-sub">
                 {view.toComeCount} {view.toComeCount === 1 ? 'paycheck' : 'paychecks'}
-                {view.toComeDates.length > 0 && ` · ${view.toComeDates.map((d) => shortDate(d)).join(', ')}`}
+                {view.toComeDates.length > 0 && ` · ${view.toComeDates.length > 3 ? `${shortDate(view.toComeDates[0])} to ${shortDate(view.toComeDates.at(-1))}` : view.toComeDates.map((d) => shortDate(d)).join(', ')}`}
               </p>
             </div>
             <div>
               <p className="pay-strip-label">For the month</p>
               <p className="pay-strip-big">{money(view.planned)}</p>
-              <p className="pay-strip-sub">what came in plus what’s still planned</p>
+              <p className="pay-strip-sub">came in and still planned</p>
             </div>
             <div>
               <p className="pay-strip-label">To savings</p>

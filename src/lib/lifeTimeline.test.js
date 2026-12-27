@@ -42,7 +42,7 @@ describe('lifeTimeline', () => {
   const ev = lifeTimeline(sample(), today)
   const titles = ev.map((e) => e.title)
   it('lists what has happened, newest first', () => {
-    expect(titles[0]).toBe('Finished North')
+    expect(titles[0]).toBe('Debt-free')
     expect(titles).not.toContain('Someday trip')
     expect(titles).not.toContain('Dream trip')
     expect(ev.every((e, i) => i === 0 || ev[i - 1].date.slice(0, 7) >= e.date.slice(0, 7))).toBe(true)
@@ -54,10 +54,11 @@ describe('lifeTimeline', () => {
     expect(titles).toContain('Sunset sail')
     expect(titles).not.toContain('Museum')
   })
-  it('shows nothing from the removed Learning section; books have their own group', () => {
+  it('shows nothing from the removed Learning section, and no books (Step 251)', () => {
     expect(titles.some((t) => t.includes('Anatomy'))).toBe(false)
     expect(ev.some((e) => e.view === 'learning' || e.group === 'learning')).toBe(false)
-    expect(ev.find((e) => e.title === 'Finished North')).toMatchObject({ group: 'books', view: 'books' })
+    expect(titles.some((t) => t.includes('North'))).toBe(false)
+    expect(ev.some((e) => e.group === 'books')).toBe(false)
   })
   it('finds net worth milestones and becoming debt-free from check-ins', () => {
     expect(ev.filter((e) => e.group === 'money').map((e) => [e.title, e.date])).toEqual([

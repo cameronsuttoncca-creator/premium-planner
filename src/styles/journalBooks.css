@@ -1525,7 +1525,7 @@
       list-style: none;
     }
     & .jb-stickies li {
-      background: linear-gradient(175deg, rgba(255, 255, 255, 0.3), transparent 60%), #f0d58c;
+      background: linear-gradient(175deg, rgba(255, 255, 255, 0.3), transparent 60%), var(--crumple) 0 0 / 420px #efe6d0;
       box-shadow: 0 1px 2px rgba(40, 20, 8, 0.4), 3px 8px 12px rgba(40, 20, 8, 0.3);
       transform: rotate(-1.6deg);
       cursor: grab;

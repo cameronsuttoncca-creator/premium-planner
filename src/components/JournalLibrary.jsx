@@ -19,17 +19,17 @@ function Shelf({ books, y, onOpen }) {
   const { spines, gaps } = spinesOf(books, y.year, y.goal)
   if (!spines.length && !gaps) return <p className="jr-shelf-empty">Books you finish in {y.year} stand here.</p>
   return (
-    <div className="jr-shelf" role="group" aria-label={`Finished in ${y.year}`} data-testid="book-shelf">
+    <div className="jr-shelf" data-whole role="group" aria-label={`Finished in ${y.year}`} data-testid="book-shelf">
       {spines.map(({ book, tone, height, wide }) => (
         <span key={book.id} className="jr-slot">
-          <button type="button" className={`jr-spine is-t${tone} is-w${wide}`} style={{ height }} onClick={() => onOpen(book.id)} aria-label={`Open ${book.title}`} title={book.title}>
+          <button type="button" className={`jr-spine is-t${tone} is-w${wide}`} style={{ '--tall': `${height}px` }} onClick={() => onOpen(book.id)} aria-label={`Open ${book.title}`} title={book.title}>
             <span>{book.title}</span>
           </button>
         </span>
       ))}
       {Array.from({ length: gaps }, (_, i) => (
         <span key={i} className="jr-slot" aria-hidden="true">
-          <i className="jr-gap" style={{ height: 128 + ((i * 3) % 4) * 9 }} />
+          <i className="jr-gap" style={{ '--tall': `${128 + ((i * 3) % 4) * 9}px` }} />
         </span>
       ))}
     </div>
@@ -70,13 +70,13 @@ export function ReadingPages({ books, y, readingNow, wanted, empty, onOpen, onEd
       left={
         <>
           <Shelf books={books} y={y} onOpen={onOpen} />
-          <section className="jr-next" aria-label="Up next" data-testid="books-up-next">
+          <section className="jr-next" data-stays data-of="books" aria-label="Up next" data-testid="books-up-next">
             <h2>Up next</h2>
             {wanted.length === 0 ? (
               <p>Books you want to read wait here.</p>
             ) : (
               <ul>
-                {wanted.slice(0, 6).map((b) => (
+                {wanted.map((b) => (
                   <li key={b.id}>
                     <button type="button" className="jr-cover" onClick={() => onOpen(b.id)} aria-label={`Open ${b.title}`}>
                       <Cover book={b} />
