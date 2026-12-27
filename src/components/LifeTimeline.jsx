@@ -9,7 +9,7 @@ import { CheckIcon, DollarIcon, FlagIcon, PlaneIcon, PlusIcon, ChevronIcon } fro
 import { PageEyebrow } from './PageEyebrow'
 import { bringIntoView } from '../lib/fitPages'
 import { useJournalLook } from '../lib/journalLook'
-import { MomentString, YearHalves } from './JournalYear'
+import { MomentLedger, MomentString } from './JournalYear'
 
 const ICONS = { trip: PlaneIcon, check: CheckIcon, money: DollarIcon, flag: FlagIcon }
 const StarGlyph = () => (
@@ -125,20 +125,19 @@ export function LifeTimelineView({ data, now, today, narrow, modeSwitch, updateM
       ))}
     </div>
   )
-  const row = (e) => (
-    <li key={e.id}>
-      <button type="button" className="lt-row" onClick={() => open(e)} data-testid="lt-row">
-        {!narrow && <span className="lt-when">{shortWhen(e.date)}</span>}
-        <Mark e={e} />
-        <span className="lt-what">
-          <b>{e.title}</b>
-          <small>{narrow ? `${shortWhen(e.date)} · ${e.detail}` : e.detail}</small>
-        </span>
-        {!narrow && <span className="lt-detail">{e.detail}</span>}
-        <ChevronIcon size={15} />
-      </button>
-    </li>
+  const line = (e) => (
+    <button type="button" className="lt-row" onClick={() => open(e)} data-testid="lt-row">
+      {!narrow && <span className="lt-when">{shortWhen(e.date)}</span>}
+      <Mark e={e} />
+      <span className="lt-what">
+        <b>{e.title}</b>
+        <small>{narrow ? `${shortWhen(e.date)} · ${e.detail}` : e.detail}</small>
+      </span>
+      {!narrow && <span className="lt-detail">{e.detail}</span>}
+      <ChevronIcon size={15} />
+    </button>
   )
+  const row = (e) => <li key={e.id}>{line(e)}</li>
   const empty = (
     <p className="lt-empty" data-testid="lt-empty">
       {events.length ? 'Nothing of this kind yet.' : 'As trips, goals and check-ins add up, they appear here. You can also add your own moments.'}
@@ -231,7 +230,6 @@ export function LifeTimelineView({ data, now, today, narrow, modeSwitch, updateM
     <div className="jy-controls">
       <div className="yr-tabs">{lookSwitch}</div>
       {chips}
-      {years.length > 1 && jumpNav}
     </div>
   )
   const none = years.length === 0 && empty
@@ -256,9 +254,7 @@ export function LifeTimelineView({ data, now, today, narrow, modeSwitch, updateM
         look === 'string' ? (
           <MomentString years={years} when={shortWhen} onOpen={open} controls={controls} empty={none} />
         ) : (
-          <YearHalves years={years} controls={controls} empty={none}>
-            {drawn}
-          </YearHalves>
+          <MomentLedger years={years} row={line} controls={controls} empty={none} />
         )
       ) : (
         <>

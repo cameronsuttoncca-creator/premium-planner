@@ -93,7 +93,9 @@ function shortList(paper, rows, holders, blocks) {
   let n = rows.length
   const tops = rows.map((r) => r.getBoundingClientRect())
   const least = Math.max(0, ...holders.map((h) => Number(h.closest('[data-least]')?.dataset.least ?? 0)))
-  const count = rows.filter((r, i) => !isHead[i] && !blank[i]).length
+  // (A row that is a list itself, a string of moments, counts for what is on it.)
+  const sizes = rows.map((r, i) => (isHead[i] || blank[i] ? 0 : r.matches('ul, ol') ? r.children.length : 1))
+  const count = sizes.reduce((a, b) => a + b, 0)
   let more = null // the app's own button for a longer list: the note takes its place (`claimMore`)
   const parts = holders.length > 1 ? holders.map((h) => outermost(h, paper, holders)) : []
   return {
@@ -111,7 +113,7 @@ function shortList(paper, rows, holders, blocks) {
     },
     /** How many rows of it aren't on the page. */
     get rest() {
-      return this.count - rows.filter((r, i) => !isHead[i] && !blank[i] && !r.hasAttribute('data-cut')).length
+      return this.count - sizes.reduce((sum, size, i) => sum + (rows[i].hasAttribute('data-cut') ? 0 : size), 0)
     },
     get more() {
       return more

@@ -632,7 +632,7 @@
       --from: 225deg;
       --to: 45deg;
     }
-    & :is(.jy-mount, .jy-letter, .jy-year) h2,
+    & :is(.jy-mount, .jy-letter) h2,
     & .jy-mount.yr-card h2 {
       margin: 0 0 6px;
       padding-top: 0.22em;
@@ -817,7 +817,7 @@
       margin: 0;
     }
     & .jy-controls .lt-chip {
-      padding-inline: 10px;
+      padding-inline: 9px;
       background: #f3e2ba;
       color: var(--text);
     }
@@ -828,39 +828,14 @@
     & .jy-controls .lt-chip.is-on .lt-chip-n {
       color: inherit;
     }
-    & .jy-controls .lt-jump {
-      position: static;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0 4px;
-      align-items: baseline;
-      width: 100%;
-      max-height: none;
-      margin: 0;
-      padding: 0;
-      background: none;
-      box-shadow: none;
+    /* Which look is on: in red, like the kind that is. */
+    & .jy-controls .yr-seg {
+      border-color: #f3e2ba;
+      background: #f3e2ba;
     }
-    & .jy-controls :is(.lt-jump-k, .lt-jump button) {
-      width: auto;
-      margin: 0;
-      color: #f0e2c0;
-    }
-    & .jy-controls .lt-jump button {
-      display: inline-flex;
-      gap: 5px;
-      padding: 5px 8px;
-      border-radius: 3px;
-      font: 19px/1.2 var(--font-serif);
-      text-decoration: underline;
-      text-decoration-color: rgba(240, 226, 192, 0.5);
-      text-underline-offset: 4px;
-    }
-    & .jy-controls .lt-jump button:hover {
-      background: rgba(255, 240, 210, 0.14);
-    }
-    & .jy-controls .lt-jump button span {
-      display: none;
+    & .jy-controls .yr-seg button.is-on {
+      background: #b5432f;
+      color: #fff6e4;
     }
     & :is(.jy-string, .jy-lines) .lt-empty {
       padding: 16px 20px;
@@ -868,20 +843,45 @@
       background-blend-mode: multiply;
       box-shadow: var(--lies);
     }
-    & .jy-year h2 {
+    & .jy-run {
+      min-width: 0;
       margin: 0;
-      color: #f6e3b8;
-      font-size: 40px;
     }
-    & .jy-year ul {
+    & .jy-run ul {
       --string: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 680 40' preserveAspectRatio='none'%3E%3Cpath d='M0 6C180 40 500 40 680 6' fill='none' stroke='%23d9c39a' stroke-width='2.6' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 0 18px;
+      gap: 0 14px;
       margin: 0 -18px;
-      padding: 26px 18px 20px;
+      padding: 23px 18px 10px;
       list-style: none;
       background: var(--string) 0 0 / 100% 40px no-repeat;
+    }
+    & .jy-run.is-wide ul {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    & .jy-run.is-small ul {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    & .jy-run li {
+      position: relative;
+      min-width: 0;
+    }
+    /* Where a year begins: a red tag tied to the string */
+    & .jy-run h2 {
+      position: absolute;
+      z-index: 2;
+      top: -11px;
+      left: -7px;
+      margin: 0;
+      padding: 8px 10px 0;
+      border-radius: 2px;
+      background: #b5432f;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+      color: #fff0d4;
+      font: 23px/1.05 var(--font-hand);
+      pointer-events: none;
+      transform: rotate(-3deg);
     }
     & .jy-card {
       position: relative;
@@ -889,9 +889,9 @@
       flex-direction: column;
       box-sizing: border-box;
       width: 100%;
-      min-height: 138px;
-      margin-top: 10px;
-      padding: 24px 15px 13px;
+      min-height: 104px;
+      margin-top: 8px;
+      padding: 25px 13px 10px;
       border: 0;
       background: var(--plate);
       background-blend-mode: multiply;
@@ -903,12 +903,9 @@
       transition: transform 0.18s;
       cursor: pointer;
     }
-    & .jy-year li:nth-child(even) .jy-card {
-      margin-top: 17px;
+    & .jy-run li:nth-child(even) .jy-card {
+      margin-top: 14px;
       transform: rotate(1.3deg);
-    }
-    & .jy-year li:only-child .jy-card {
-      margin-top: 4px;
     }
     & .jy-card:is(:hover, :focus-visible) {
       transform: rotate(0) !important;
@@ -917,9 +914,9 @@
       content: '';
       position: absolute;
       top: -20px;
-      left: calc(50% - 8px);
-      width: 16px;
-      height: 44px;
+      left: calc(50% - 7px);
+      width: 14px;
+      height: 39px;
       background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 44'%3E%3Cpath d='M2 0h12l-2 44H4Z' fill='%23d9ae70'/%3E%3Cpath d='M8 0v44' stroke='%238a5a28' stroke-width='1.5'/%3E%3Cpath d='M1 15h14' stroke='%23b9b3a6' stroke-width='4'/%3E%3C/svg%3E") no-repeat;
       filter: drop-shadow(1px 2px 1px rgba(0, 0, 0, 0.5));
     }
@@ -941,20 +938,63 @@
     }
     & .jy-card b {
       padding-top: 0.24em;
-      font: 27px/1.06 var(--font-hand);
+      font: 25px/1.04 var(--font-hand);
       overflow-wrap: anywhere;
     }
     & .jy-card span {
       margin-top: 5px;
       color: var(--blue-pen);
-      font: 23px/1.02 var(--font-pen);
+      font: 20px/1 var(--font-pen);
       overflow-wrap: anywhere;
     }
-    & .jy-lines .lt-year {
+    /* As a list: a ledger with the years down its margin */
+    & .jy-ledger {
       margin: 0;
+      padding: 8px 16px;
+      background: var(--sheet) var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: var(--shadow-paper);
+    }
+    & .jy-ledger:not(:has(li)) {
+      display: none;
+    }
+    & .jy-ledger ol {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    & .jy-ledger li {
+      display: grid;
+      grid-template-columns: 62px minmax(0, 1fr);
+      align-items: center;
+    }
+    & .jy-ledger li :is(h2, .lt-row) {
+      border-top: 1px solid transparent; /* on the first too: a row is as tall on either page */
+    }
+    & .jy-ledger li:not(:first-child) .lt-row {
+      border-top-color: var(--rule);
+    }
+    & .jy-ledger li.is-first:not(:first-child) :is(h2, .lt-row) {
+      border-top-color: rgba(120, 76, 40, 0.55);
+    }
+    & .jy-ledger h2 {
+      align-self: stretch;
+      margin: 0;
+      padding-top: 11px;
+      color: #7a2f22;
+      font: 25px/1 var(--font-hand);
+      visibility: hidden;
+    }
+    & .jy-ledger :is(li.is-first, li.is-on) h2,
+    & .jy-ledger:popover-open li[data-seen] + li:not([data-seen]) h2 {
+      visibility: visible;
     }
     & .jy-lines .lt-row {
-      grid-template-columns: 70px auto minmax(0, 1fr) auto;
+      grid-template-columns: 50px auto minmax(0, 1fr) auto;
+      gap: 0 10px;
+      min-height: 0;
+      padding: 5px 2px 6px;
+      border-radius: 0;
     }
     & .jy-lines .lt-detail {
       display: none;
@@ -1861,40 +1901,51 @@
       grid-column: 1;
       margin: 0 0 14px;
     }
-    & .settings-view:has(.jz-settings) > .view-header,
-    & .jz-settings > .sc-panes {
-      box-sizing: border-box;
+    /* The sheet lies under the title and the settings both, so there is no seam between them. */
+    & .sc-grid.jz-settings::before {
+      content: '';
+      z-index: 0;
+      align-self: stretch;
+      grid-row: 2 / 4;
       grid-column: 1;
-      margin: 0;
-      padding: 18px 34px 0;
       background: #fbf4e4 var(--paper);
       background-blend-mode: multiply;
       box-shadow: 0 2px 7px rgba(30, 12, 2, 0.55);
     }
     & .settings-view:has(.jz-settings) > .view-header {
+      z-index: 1;
+      box-sizing: border-box;
       grid-row: 2;
-      padding-bottom: 14px; /* room for the tail of the handwritten g */
-      clip-path: inset(-8px -8px 0 -8px);
+      grid-column: 1;
+      margin: 0;
+      padding: 18px 34px 14px; /* room for the tail of the handwritten g */
     }
     & .jz-settings > .sc-panes {
+      z-index: 1;
+      box-sizing: border-box;
       grid-row: 3;
-      padding: 0 34px 30px;
-      clip-path: inset(0 -8px -10px -8px);
+      grid-column: 1;
+      margin: 0;
+      padding: 8px 34px 26px;
     }
     & .jz-settings .sc-pane-head {
-      margin: 0 0 6px;
-      padding-top: 2px;
+      margin: 0 0 14px;
+      padding: 0;
     }
     & .jz-settings .sc-pane-head h2 {
       font: 25px/1.2 var(--font-serif);
     }
-    & .jz-settings :is(.settings-group, .settings-card) {
+    & .jz-settings :is(.settings-group, .settings-card, .settings-group-card) {
       padding: 0;
       border: 0;
       background: none;
       box-shadow: none;
     }
+    & .jz-settings .setting-extra > p {
+      margin: 6px 0 0;
+    }
     & .jz-settings .setting-row {
+      padding-block: 12px;
       border: 0;
       border-top: 1px solid var(--ruled);
     }
@@ -2088,9 +2139,6 @@
       }
       & .jf-orders .af-entry {
         padding-left: 23px;
-      }
-      & .jy-year ul {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
       }
       & .jf-panel {
         padding: 22px 14px 20px;

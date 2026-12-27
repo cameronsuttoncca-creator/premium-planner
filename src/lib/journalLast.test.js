@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayWords, fromTo, monthOf, needle, passport, scoreChart, strings, studyRoad, twoPages, viewOf, yearWords } from './journalLast'
+import { dayWords, fromTo, monthOf, nameOn, needle, passport, scoreChart, strings, studyRoad, twoPages, viewOf, yearWords } from './journalLast'
 import { newAirforce } from './airforce'
 import { overview } from './airforce/overview'
 import { finishItem, schedule } from './airforce/schedule'
@@ -27,12 +27,17 @@ describe('the last chapters’ drawings', () => {
   it('writes a year in words when it reads that way', () => {
     expect([2026, 2030, 2000, 1999, 'x'].map(yearWords)).toEqual(['Twenty twenty-six', 'Twenty thirty', '2000', 'Nineteen ninety-nine', 'x'])
   })
-  it('hangs three moments to a string and shares the strings over two pages', () => {
+  it('hangs three moments to a string, whatever their year, and marks where each year begins', () => {
     const year = (y, n) => ({ year: y, events: Array.from({ length: n }, (_, i) => ({ id: `${y}-${i}` })) })
-    const { left, right } = strings([year('2026', 7), year('2025', 2)])
-    expect(left).toEqual([expect.objectContaining({ year: '2026', rows: [expect.any(Array), expect.any(Array)] })])
-    expect(right.map((y) => [y.year, y.rows.length, Boolean(y.more)])).toEqual([['2026', 1, true], ['2025', 1, false]])
-    expect(strings([])).toEqual({ left: [], right: [] })
+    const rows = strings([year(2026, 4), year(2025, 1), year(2022, 2)])
+    expect(rows.map((r) => r.length)).toEqual([3, 3, 1])
+    expect(rows.flat().filter((e) => e.first).map((e) => e.id)).toEqual(['2026-0', '2025-0', '2022-0'])
+    expect(strings([])).toEqual([])
+  })
+  it('leaves the month and year out of a name when the card has them', () => {
+    expect(nameOn('March 2022 Miami & Caribbean Cruise', '2022-03')).toBe('Miami & Caribbean Cruise')
+    expect(nameOn('August 2026 Miami', '2026-08-27')).toBe('Miami')
+    for (const same of ['March 2022 Miami', 'March 2021', 'Class of 2021 party']) expect(nameOn(same, '2021-03-02')).toBe(same)
   })
 })
 
