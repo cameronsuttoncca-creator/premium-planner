@@ -1524,6 +1524,16 @@ input[type='number'] {
   border: 1px solid var(--text-faint);
 }
 
+.month-cell.is-full .month-more {
+  position: absolute;
+  top: 8px;
+  right: 6px;
+  margin: 0;
+}
+.month-cell.is-full:has(.month-note-mark) .month-more {
+  right: 30px;
+}
+
 .month-more {
   display: block;
   margin-top: 3px;

@@ -5,10 +5,12 @@ import { useNarrowScreen } from './useNarrowScreen'
 
 /** The same rule as the "one page" part of src/styles/calendar.css. Smaller windows scroll as before. */
 const ROOM = '(min-width: 900px) and (min-height: 500px)'
+/** In the Heirloom the month never scrolls, on a tablet held upright either (Step 248). */
+const IN_BOOK = '(min-width: 761px)'
 
 /** [ref for the month grid, the height of one of its days (`cell`) in px]; the height is null where the page scrolls. */
-export function useFitRows(cell, weeks) {
-  const fits = useNarrowScreen(ROOM)
+export function useFitRows(cell, weeks, inBook = false) {
+  const fits = useNarrowScreen(inBook ? IN_BOOK : ROOM)
   const [height, setHeight] = useState(null)
   const node = useRef(null)
   const watcher = useRef(null)

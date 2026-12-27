@@ -211,7 +211,7 @@
 
     /* The month: Sunday to Wednesday fill the left page, so the rings stand in the spine. */
     & .jb-binder {
-      --panel: clamp(178px, 17cqw, 250px);
+      --panel: clamp(178px, 17vw, 250px); /* `vw`, so it is the same inside the binder and on it */
       --day: calc((50cqw - var(--rings) / 2) / 4);
       margin: 0;
       padding: 4px 48px 54px;
@@ -227,6 +227,7 @@
     }
     & .jb-seam {
       left: calc(50% - (var(--rings) - 30px) / 2);
+      z-index: 4; /* the rings close over the bars too */
       background: none;
       box-shadow: none;
     }

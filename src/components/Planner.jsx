@@ -33,6 +33,7 @@ import { usePlanHidden } from '../hooks/usePlanHidden'
 const DRAG_TYPE = 'application/x-premium-planner-task'
 const MONTH_DAY_TOP = 36 // the day's number and the space around it, in px
 const MONTH_BAR = 22 // a trip or date that runs across days
+const MONTH_MORE = 16 // the "+2 more" line
 const MONTH_CELL_LIMIT = 5
 const MONTH_EXTRAS = 2 // bills, paydays and trips a month day shows when it also has tasks
 const NONE_HIDDEN = new Set()
@@ -462,7 +463,7 @@ export function PlannerView({ tasks, categoryFilter = 'all', dates = [], bills =
   const oneDayMarkers = (key) =>
     (dateMap[key] ?? []).filter((d) => !isDateBar(d))
 
-  const [gridRef, dayHeight] = useFitRows('.month-cell', grid.length)
+  const [gridRef, dayHeight] = useFitRows('.month-cell', grid.length, journal)
 
   const drag = {
     dragId,
@@ -617,11 +618,14 @@ export function PlannerView({ tasks, categoryFilter = 'all', dates = [], bills =
               ...day.previews.map((p) => ({ id: p.id, preview: p })),
             ]
             const extras = extrasOn(key).filter((x) => !(x.kind === 'trip' && isDateBar(x))) // a longer trip is a bar
-            const { lanes, bars } = weekBars[w]
+            const { bars } = weekBars[w]
+            // The room its bars take: on a phone the whole week leaves the same, so its dots stay in line.
+            const lanes = narrow ? weekBars[w].lanes : Math.max(0, ...bars.filter((b) => b.col <= col && col < b.col + b.span).map((b) => b.lane + 1))
             // On one page (a computer), a day shows as many as its height allows; elsewhere, up to 5.
             const oneDates = oneDayMarkers(key)
             const count = oneDates.length + extras.length + items.length
-            const fit = dayHeight && !narrow ? fitDay(dayHeight - MONTH_DAY_TOP - lanes * MONTH_BAR, count) : null
+            const room = dayHeight - MONTH_DAY_TOP - lanes * MONTH_BAR
+            const fit = dayHeight && !narrow ? fitDay(room, count) : null
             const share = fit && shareRows(fit.shown, oneDates.length, extras.length, items.length)
             const shownExtras = extras.slice(0, share ? share.extras : Math.max(Math.min(MONTH_EXTRAS, extras.length), MONTH_CELL_LIMIT - items.length))
             const shown = items.slice(0, share ? share.tasks : MONTH_CELL_LIMIT - shownExtras.length)
@@ -645,6 +649,7 @@ export function PlannerView({ tasks, categoryFilter = 'all', dates = [], bills =
                   key === selectedDay && 'is-selected',
                   dropKey === key && 'is-drop',
                   fit && !fit.roomy && 'is-tight',
+                  fit && !fit.shown && room < MONTH_MORE && 'is-full', // "+2 more" goes beside the day's number
                   col === 6 && 'is-last-col',
                   w === grid.length - 1 && 'is-last-row',
                 ]
@@ -682,7 +687,7 @@ export function PlannerView({ tasks, categoryFilter = 'all', dates = [], bills =
                       key={b.item.id}
                       type="button"
                       className={`month-bar ${b.item.kind === 'trip' ? 'is-trip' : ''} ${b.cutStart ? 'is-cut-start' : ''} ${b.cutEnd ? 'is-cut-end' : ''}`}
-                      style={{ '--span': b.span, '--lane': b.lane, '--over': journal && col < 4 && col + b.span > 4 ? 1 : 0 }}
+                      style={{ '--span': b.span, '--lane': b.lane, '--over': Math.min(Math.max(col + b.span - 4, 0), b.span), '--ring': col < 4 && col + b.span > 4 ? 1 : 0 }}
                       data-testid={b.item.kind === 'trip' ? 'trip-bar' : 'date-bar'}
                       data-from={key}
                       data-span={b.span}
