@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { JOURNAL_KEY, readJournal, saveJournal } from './journalLook'
+import { ENDPAPERS, ENDPAPER_KEY, JOURNAL_KEY, readEndpaper, readJournal, saveJournal, setEndpaper } from './journalLook'
 import { isBigKey } from './bigStore'
 import { LOOKS } from './look'
 
@@ -38,5 +38,18 @@ describe('the Journal look (this device only)', () => {
   it('stays out of the saved data', () => {
     expect(isBigKey(JOURNAL_KEY)).toBe(false)
     expect(LOOKS).not.toContain('journal')
+  })
+})
+
+describe('the endpaper (Step 247)', () => {
+  it('is the quiet green cloth until another is chosen, and anything unknown is the cloth again', () => {
+    const s = fakeStorage()
+    expect(readEndpaper(s)).toBe('cloth')
+    for (const { id } of ENDPAPERS) {
+      setEndpaper(id, s)
+      expect(readEndpaper(s)).toBe(id)
+    }
+    s.setItem(ENDPAPER_KEY, 'wallpaper')
+    expect(readEndpaper(s)).toBe('cloth')
   })
 })

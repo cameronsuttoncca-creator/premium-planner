@@ -4,6 +4,7 @@
 // latest spending; choosing a category shows that category there instead (its plan, last month and
 // this month's transactions). The header row, month picker and Edit plan live in Budget.jsx (BudgetView).
 
+import { bringIntoView } from '../lib/fitPages'
 import { useEffect, useRef, useState } from 'react'
 import { budgetMonth } from '../lib/budget'
 import { budgetHeadline, envelopes, fixedCosts, monthPosition, monthSpending, notPlanned, spendingByDay, spendingPace, worthKnowing } from '../lib/budgetDesk'
@@ -186,7 +187,7 @@ function CategoryPanel({ row, month, transactions, onSetPlanned, onShowCategory,
   const over = row.planned > 0 && row.spent > row.planned
   const box = useRef(null)
   useEffect(() => {
-    box.current?.scrollIntoView?.({ block: 'nearest' })
+    bringIntoView(box.current, { block: 'nearest' })
   }, [])
   useEffect(() => {
     const onKey = (e) => {

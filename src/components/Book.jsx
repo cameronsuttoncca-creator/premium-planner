@@ -4,66 +4,114 @@
 // The pages themselves are the app's own (<main>), which stays where it is in the page, so nothing typed is lost
 // when the look or the window changes. The map of the book is lib/book.js.
 
-import { Component, useEffect, useMemo, useRef, useState } from 'react'
+import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { CHAPTERS, around, bookPages, chapterOf, findPage, isForward, pageAt, pageNumber } from '../lib/book'
-import { markOpened, readLast, readRibbons, saveLast, saveRibbons, toggleRibbon, wasOpened } from '../lib/ribbons'
+import { closePaper, fitPages, openPaper, unfit, unfold, whereIs } from '../lib/fitPages'
+import { turnLeaf } from '../lib/pageBreaks'
+import { markClosed, markOpened, readLast, readRibbons, saveLast, saveRibbons, toggleRibbon, wasOpened } from '../lib/ribbons'
 import { Rosette } from './BookParts'
 import { PlusIcon } from './Icons'
 
 const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-const MOST_PARTS = 7000 // a page with more on it than this (years of transactions) turns as plain paper
+const mainOf = () => document.querySelector('.app > .main')
 
 // ---------- The leaf that turns ----------
 
-/** A picture of the open pages: a copy nobody can click, focus or read out twice. */
-function pictureOf(main) {
-  if (!main || main.getElementsByTagName('*').length > MOST_PARTS) return null
-  const copy = main.cloneNode(true)
-  copy.classList.add('is-picture')
-  for (const el of [copy, ...copy.querySelectorAll('[id], [data-testid], [name]')]) for (const a of ['id', 'data-testid', 'name']) el.removeAttribute(a)
-  return { copy, scroll: main.scrollTop }
+const IN_A_TABLE = 'table, thead, tbody, tr, td, th, colgroup, col, svg, svg *, option'
+
+/**
+ * A picture of one of the open pages: a copy nobody can click, focus or read out twice. What isn't on that page
+ * (the page beside it, the leaves before and after) is copied as an empty box of the same size, so even a page
+ * with a year of purchases behind it is a small picture, and turning it is quick.
+ */
+function pictureOf(main, side) {
+  if (!main) return null
+  const frame = main.getBoundingClientRect()
+  const middle = frame.left + frame.width / 2
+  const [from, to] = side === 'left' ? [frame.left, middle] : [middle, frame.right]
+  const copy = (node) => {
+    if (node.nodeType !== 1) return node.cloneNode()
+    const r = node.getBoundingClientRect()
+    const away = r.width > 0 && (r.right < from - 60 || r.left > to + 60 || r.bottom < frame.top - 60 || r.top > frame.bottom + 60)
+    if (away && !node.matches(IN_A_TABLE)) {
+      const blank = node.cloneNode()
+      const looks = getComputedStyle(node)
+      if (looks.display !== 'contents') Object.assign(blank.style, { width: looks.width, height: looks.height, visibility: 'hidden', flex: 'none' })
+      return blank
+    }
+    const own = node.cloneNode()
+    if ('checked' in node) own.toggleAttribute('checked', node.checked)
+    if (node.tagName === 'INPUT') own.setAttribute('value', node.value)
+    for (const child of node.childNodes) own.append(copy(child))
+    if (node.tagName === 'SELECT') own.selectedIndex = node.selectedIndex
+    if (node.tagName === 'TEXTAREA') own.value = node.value
+    for (const name of ['id', 'data-testid', 'name', 'popover', 'autofocus']) own.removeAttribute(name)
+    return own
+  }
+  const picture = copy(main)
+  picture.classList.add('is-picture')
+  return picture
 }
 
 /** Half of a picture: the left or the right page. */
 function half(picture, side) {
   const page = document.createElement('div')
   page.className = `hb-half is-${side}`
-  if (picture) page.append(picture.copy)
+  if (picture) page.append(picture)
+  const shade = document.createElement('i')
+  shade.className = 'hb-shade'
+  page.append(shade)
   return page
 }
+
+const TURN = { duration: 760, easing: 'cubic-bezier(0.42, 0.02, 0.24, 1)', fill: 'both' }
 
 /** Watches where the book is open. When that changes it keeps a picture of the old pages and turns a leaf over the new ones. */
 class LeafTurner extends Component {
   getSnapshotBeforeUpdate(prev) {
-    if (prev.place === this.props.place || this.props.still || calm()) return null
-    const main = document.querySelector('.app > .main')
-    return { old: pictureOf(main), again: pictureOf(main), forward: this.props.isForward(prev.place, this.props.place) }
+    if (prev.at === this.props.at || this.props.still || calm()) return null
+    const forward = this.props.isForward(prev.at, this.props.at)
+    const [lifts, lands] = forward ? ['right', 'left'] : ['left', 'right']
+    const main = mainOf()
+    return { forward, lifts, lands, up: pictureOf(main, lifts), under: pictureOf(main, lands) }
   }
   componentDidUpdate(_props, _state, snap) {
+    if (this.props.still) this.stop?.() // the cover is closing over it
     if (!snap) return
     this.stop?.()
     const app = document.querySelector('.app')
-    const fresh = pictureOf(app.querySelector(':scope > .main'))
-    const [lifts, lands] = snap.forward ? ['right', 'left'] : ['left', 'right']
     const turn = document.createElement('div')
     turn.className = `hb-turn ${snap.forward ? 'is-forward' : 'is-back'}`
     turn.setAttribute('aria-hidden', 'true')
     turn.inert = true
     const leaf = document.createElement('div')
     leaf.className = 'hb-leaf'
-    leaf.append(half(snap.old, lifts), half(fresh, lands))
-    turn.append(half(snap.again, lands), leaf)
-    app.append(turn)
-    // A copy starts at its top; put each where its page was.
-    for (const p of [snap.old, snap.again]) if (p) p.copy.scrollTop = p.scroll
+    leaf.append(half(snap.up, snap.lifts))
+    turn.append(half(snap.under, snap.lands), leaf)
+    app.append(turn) // the old pages lie over the new ones until the leaf moves
+    let frame = 0
     const done = () => {
       clearTimeout(timer)
+      cancelAnimationFrame(frame)
       turn.remove()
       this.stop = null
     }
-    const timer = setTimeout(done, 1100) // in case the window is hidden and the end is never told
-    leaf.addEventListener('animationend', (e) => e.target === leaf && done())
+    const timer = setTimeout(done, 1600) // in case the window is hidden and the end is never told
     this.stop = done
+    // The new page is photographed a moment later, once it has settled, and the leaf moves a moment after that, once
+    // the pictures are drawn. Doing it all at once is what made the turn start with a jerk.
+    frame = requestAnimationFrame(() => {
+      leaf.append(half(pictureOf(mainOf(), snap.lands), snap.lands))
+      frame = requestAnimationFrame(() => {
+        const far = snap.forward ? -180 : 180
+        leaf.animate([{ transform: 'rotateY(0deg)' }, { transform: `rotateY(${far}deg)` }], TURN).onfinish = done
+        // The light: the lifting page darkens as it stands up, the landing one brightens, and its shadow crosses the page under it.
+        const [face, back] = leaf.querySelectorAll('.hb-shade')
+        face.animate([{ opacity: 0 }, { opacity: 0.9, offset: 0.5 }, { opacity: 0.9 }], TURN)
+        back.animate([{ opacity: 0.9 }, { opacity: 0.9, offset: 0.5 }, { opacity: 0 }], TURN)
+        turn.querySelector(':scope > .hb-half > .hb-shade').animate([{ opacity: 0 }, { opacity: 0.35, offset: 0.5 }, { opacity: 0.8 }], TURN)
+      })
+    })
   }
   componentWillUnmount() {
     this.stop?.()
@@ -72,6 +120,118 @@ class LeafTurner extends Component {
     return null
   }
 }
+
+// ---------- Making every page fit ----------
+
+const ONE_LEAF = { left: 1, right: 1 }
+
+/** Fits the open pages to the paper whenever they change, before they are drawn (lib/fitPages.js). Has to come before the LeafTurner. */
+function PageFitter({ place, at, still, onFit, onShow, onTop }) {
+  const now = useRef({ at, last: '', waiting: false })
+  const fit = useCallback(() => {
+    const main = mainOf()
+    if (!main) return
+    // A paper lying open on the page is being used: wait until it is put back.
+    if (openPaper()) return void (now.current.waiting = true)
+    now.current.waiting = false
+    const found = fitPages(main, now.current.at)
+    const said = JSON.stringify([found.counts, found.more, found.inner, found.notes.map((n) => [n.side, n.label])])
+    const same = said === now.current.last && found.notes.every((n, i) => n.el === now.current.notes[i])
+    Object.assign(now.current, { last: said, notes: found.notes.map((n) => n.el) })
+    if (!same) onFit({ ...found, place: now.current.place })
+  }, [onFit])
+  useLayoutEffect(() => {
+    if (now.current.place !== place) now.current.last = ''
+    Object.assign(now.current, { at, place })
+    if (still) unfit()
+    else fit()
+  }, [place, at, still, fit])
+  useEffect(() => {
+    const main = mainOf()
+    if (!main || still) return undefined
+    const app = main.parentElement
+    const changed = new MutationObserver(fit)
+    changed.observe(main, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'open', 'hidden'] })
+    const sized = new ResizeObserver(fit)
+    sized.observe(main)
+    // A pop-up would come up under the open paper, so the paper is put back first.
+    const pops = new MutationObserver((list) => list.some((m) => [...m.addedNodes].some((n) => n.nodeType === 1 && n.matches('.modal-backdrop, [role="dialog"], [role="menu"]'))) && closePaper())
+    pops.observe(app, { childList: true })
+    const onToggle = (e) => e.newState === 'closed' && now.current.waiting && fit()
+    const onHome = () => (main.scrollTop = main.scrollLeft = 0) // the book is never scrolled, whatever asks for it
+    const show = (e) => {
+      const at = whereIs(e.target)
+      if (openPaper()?.contains(e.target) === false) closePaper() // it is under or behind the open paper
+      if (at?.paper) unfold(at.paper)
+      else if (at) onShow(at)
+    }
+    // Another month or another list starts at its first leaf.
+    const onPick = (e) => e.target.closest?.('.page-head, .jb-tools')?.contains(e.target) && e.target.closest('select, .icon-button, .view-switch button') && onTop()
+    main.addEventListener('toggle', onToggle, true)
+    main.addEventListener('scroll', onHome, { passive: true })
+    main.addEventListener('focusin', show)
+    main.addEventListener('book:show', show)
+    main.addEventListener('book:top', onTop)
+    main.addEventListener('change', onPick)
+    main.addEventListener('click', onPick)
+    main.addEventListener('load', fit, true)
+    window.addEventListener('beforeprint', unfit)
+    window.addEventListener('afterprint', fit)
+    let here = true
+    document.fonts?.ready.then(() => here && fit())
+    return () => {
+      here = false
+      for (const o of [changed, sized, pops]) o.disconnect()
+      main.removeEventListener('toggle', onToggle, true)
+      main.removeEventListener('scroll', onHome)
+      main.removeEventListener('focusin', show)
+      main.removeEventListener('book:show', show)
+      main.removeEventListener('book:top', onTop)
+      main.removeEventListener('change', onPick)
+      main.removeEventListener('click', onPick)
+      main.removeEventListener('load', fit, true)
+      window.removeEventListener('beforeprint', unfit)
+      window.removeEventListener('afterprint', fit)
+    }
+  }, [still, fit, onShow, onTop])
+  useEffect(() => () => unfit(), [])
+  return null
+}
+
+/** The sticky notes at the foot of a page: its folded papers, and what is overleaf. */
+function FootNotes({ side, notes, count, leaf, more, onTurn }) {
+  const mine = notes.filter((n) => n.side === side)
+  if (!mine.length && count < 2) return null
+  const last = leaf >= count - 1
+  return (
+    <div className={`hb-feet is-${side}`}>
+      {mine.map((n, i) => (
+        <button key={`${n.label}${i}`} type="button" className="hb-note" onClick={() => unfold(n.el)} aria-haspopup="dialog" title={`Open “${n.label}”`}>
+          {n.label}
+        </button>
+      ))}
+      {count > 1 && (
+        <button type="button" className="hb-note is-overleaf" onClick={() => onTurn(last ? -1 : 1)} data-testid={`overleaf-${side}`}>
+          <span>{last ? 'Back a leaf' : more ? `Overleaf: ${more}` : 'More overleaf'}</span>
+          <small>
+            {leaf + 1} of {count}
+          </small>
+        </button>
+      )}
+    </div>
+  )
+}
+
+/** Does the thing in use need the arrow keys itself? An empty box to type in doesn't. */
+function usesArrows(el) {
+  if (!el || el === document.body) return false
+  if (el.closest('[role="menu"], [role="listbox"], [role="slider"], [role="radiogroup"], [contenteditable="true"]') || el.tagName === 'SELECT') return true
+  if (el.tagName === 'TEXTAREA') return el.value !== ''
+  if (el.tagName !== 'INPUT') return false
+  if (['checkbox', 'button', 'submit', 'reset', 'file', 'image'].includes(el.type)) return false
+  return !['text', 'search', 'email', 'tel', 'url', 'password'].includes(el.type) || el.value !== ''
+}
+const WAY = { ArrowLeft: -1, ArrowUp: -1, PageUp: -1, ArrowRight: 1, ArrowDown: 1, PageDown: 1 }
 
 // ---------- The cover ----------
 
@@ -84,22 +244,40 @@ const Corner = ({ at }) => (
   </g>
 )
 
-function Cover({ name, year, last, onOpen, onToday, onLast, opening, onOpened }) {
+/** `state`: 'closed', 'opening' or 'closing'. `end`: the front of the book, or its back after the last page. */
+function Cover({ state, end, last, onOpen, onToday, onLast, onFront, onDone }) {
   const cover = useRef(null)
-  useEffect(() => cover.current?.focus({ preventScroll: true }), [])
+  const isBack = end === 'back'
+  const inside = useRef(null)
+  useEffect(() => {
+    if (state === 'closed') cover.current?.focus({ preventScroll: true })
+  }, [state, end])
+  // The page on that side goes over with the cover.
+  useLayoutEffect(() => {
+    if (state === 'closed') return undefined
+    const page = half(pictureOf(mainOf(), isBack ? 'right' : 'left'), isBack ? 'right' : 'left')
+    inside.current.append(page)
+    return () => page.remove()
+  }, [state, isBack])
   return (
-    <div className={`hb-closed ${opening ? 'is-opening' : ''}`} role="group" aria-label="Your book, closed">
+    <div className={`hb-closed is-${state} ${isBack ? 'is-end' : ''}`} role="group" aria-label={isBack ? 'Your book, closed at the back' : 'Your book, closed'}>
       <div className="hb-slips">
-        <button type="button" className="hb-slip" onClick={onToday}>
-          Straight to today
-        </button>
-        {last && (
+        {isBack ? (
+          <button type="button" className="hb-slip" onClick={onFront}>
+            Front cover
+          </button>
+        ) : (
+          <button type="button" className="hb-slip" onClick={onToday}>
+            Straight to today
+          </button>
+        )}
+        {last && !isBack && (
           <button type="button" className="hb-slip is-kraft" onClick={onLast}>
             Where you were, {pageNumber(last)}
           </button>
         )}
       </div>
-      <button type="button" className="hb-cover" ref={cover} onClick={onOpen} onAnimationEnd={(e) => e.target === e.currentTarget && opening && onOpened()} aria-label="Open the book" data-testid="heirloom-cover">
+      <button type="button" className="hb-cover" ref={cover} onClick={onOpen} onAnimationEnd={(e) => e.target === e.currentTarget && onDone()} aria-label={isBack ? 'Open the book at its last page' : 'Open the book'} data-testid={isBack ? 'heirloom-back' : 'heirloom-cover'}>
         <span className="hb-cover-face">
           <svg className="hb-cover-frame" viewBox="0 0 560 760" preserveAspectRatio="none" fill="none" stroke="currentColor" aria-hidden="true">
             <rect x="20" y="20" width="520" height="720" strokeWidth="2.2" />
@@ -110,29 +288,58 @@ function Cover({ name, year, last, onOpen, onToday, onLast, opening, onOpened })
             <Corner at="translate(524 724) scale(-1 -1)" />
           </svg>
           <Rosette className="hb-cover-rosette" />
-          <span className="hb-cover-name">{name || 'My book'}</span>
-          <span className="hb-cover-line">Volume {year}, never finished</span>
+          {!isBack && <span className="hb-cover-name">Premium Planner</span>}
         </span>
-        <span className="hb-cover-inside" />
+        <span className="hb-cover-inside" ref={inside} aria-hidden="true" />
       </button>
-      <p className="hb-cover-help">Press the cover to open the book. Turn pages at the folded corners, or press a colored edge to jump to a chapter.</p>
+      <p className="hb-cover-help">{isBack ? 'That was the last page. Press the cover, or the left arrow, to go back in.' : 'Press the cover to open the book. Turn pages at the folded corners or with the arrow keys, or press a colored edge to jump to a chapter.'}</p>
     </div>
   )
 }
 
 // ---------- The book ----------
 
-export function Book({ place, projects, counts, name, today, onGo, onNew, newOpen, onSearch, syncStatus }) {
+export function Book({ place, projects, counts, onGo, onNew, newOpen, onSearch, syncStatus }) {
   const pages = useMemo(() => bookPages(projects), [projects])
   const page = pageAt(pages, place)
   const chapter = chapterOf(page)
   const { back, next } = around(pages, place)
   const [ribbons, setRibbons] = useState(readRibbons)
-  const [cover, setCover] = useState(() => (wasOpened() ? 'open' : 'closed')) // 'closed' | 'opening' | 'open'
-  const [lastPage] = useState(() => pageAt(pages, readLast()))
+  const [cover, setCover] = useState(() => (wasOpened() ? 'open' : 'closed')) // 'closed' | 'opening' | 'open' | 'closing'
+  const [end, setEnd] = useState('front') // the side of the book that is up when it is closed
+  const [lastPage, setLastPage] = useState(() => pageAt(pages, readLast()))
   const [typed, setTyped] = useState('')
   const [said, setSaid] = useState('')
-  const go = (p) => p && onGo(p.place)
+
+  // ---------- The leaves of the page it lies open at ----------
+  const [sheet, setSheet] = useState({ place, left: 0, right: 0, inner: {} })
+  const [fitted, setFitted] = useState(null)
+  const [arriving, setArriving] = useState(null) // the page being turned back into: it opens at its last leaf
+  const [turned, setTurned] = useState({ n: 0, way: 1 }) // leaves turned without leaving the page
+  if (sheet.place !== place) {
+    const from = arriving === place ? Infinity : 0
+    setSheet({ place, left: from, right: from, inner: {} })
+    setArriving(null)
+  }
+  const fit = fitted?.place === place ? fitted : null
+  const leaves = fit?.counts ?? ONE_LEAF
+  const leafOf = (side) => Math.min(sheet[side], leaves[side] - 1)
+  const lie = (to, way) => {
+    setSheet((s) => ({ ...s, ...to }))
+    setTurned((t) => ({ n: t.n + 1, way }))
+  }
+  const showLeaf = useCallback(({ side, leaf }) => {
+    setSheet((s) => ({ ...s, [side]: leaf }))
+    setTurned((t) => ({ n: t.n + 1, way: 1 }))
+  }, [])
+  const toTop = useCallback(() => setSheet((s) => (s.left || s.right ? { ...s, left: 0, right: 0 } : s)), [])
+
+  const go = (p) => {
+    if (!p) return
+    closePaper()
+    if (p.place === place) toTop()
+    else onGo(p.place)
+  }
 
   const openCover = (to) => {
     markOpened()
@@ -142,22 +349,30 @@ export function Book({ place, projects, counts, name, today, onGo, onNew, newOpe
   // Anything that opens a page (a reminder, a shortcut, the Back button) opens the cover too.
   const [closedAt, setClosedAt] = useState(place)
   if (cover === 'closed' && place !== closedAt) setCover('open')
-  const close = () => {
+  const close = (side = 'front') => {
+    closePaper()
+    markClosed()
     setClosedAt(place)
-    setCover('closed')
+    setLastPage(['plate', 'home', 'settings'].includes(place) ? pageAt(pages, readLast()) : page)
+    setEnd(side)
+    setCover(calm() ? 'closed' : 'closing')
   }
   useEffect(() => {
     const app = document.querySelector('.app')
-    const main = app?.querySelector(':scope > .main')
+    const main = mainOf()
     if (!main) return undefined
     if (cover === 'open') markOpened()
-    else app.dataset.closed = cover
+    else {
+      app.dataset.closed = cover
+      app.dataset.end = end
+    }
     main.inert = cover !== 'open' // nothing under a closed cover can be reached
     return () => {
       delete app.dataset.closed
+      delete app.dataset.end
       main.inert = false
     }
-  }, [cover])
+  }, [cover, end])
   useEffect(() => {
     if (cover === 'open' && !['plate', 'home'].includes(place)) saveLast(place)
   }, [place, cover])
@@ -167,36 +382,54 @@ export function Book({ place, projects, counts, name, today, onGo, onNew, newOpe
     document.querySelector('.hb-tabs [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [place])
 
-  // The page's number is written under what is on it: it waits while there is more to scroll to.
-  useEffect(() => {
-    const app = document.querySelector('.app')
-    const main = app?.querySelector(':scope > .main')
-    if (!main) return undefined
-    const look = () => app.toggleAttribute('data-more', main.scrollHeight - main.scrollTop - main.clientHeight > 40)
-    const sizes = new ResizeObserver(look)
-    for (const el of [main, ...main.children]) sizes.observe(el)
-    main.addEventListener('scroll', look, { passive: true })
-    return () => {
-      sizes.disconnect()
-      main.removeEventListener('scroll', look)
-      app.removeAttribute('data-more')
+  // One leaf on or back: the next leaf of this page, else the next page, else the cover.
+  const turnPage = (way) => {
+    if (cover !== 'open') {
+      if (cover === 'closed' && way === (end === 'back' ? -1 : 1)) openCover(null)
+      return
     }
-  }, [place])
-
-  // The left and right arrows turn the pages, unless something on the page is in use.
+    closePaper()
+    const to = turnLeaf(sheet, leaves, way)
+    if (to) return lie(to, way)
+    const page = way < 0 ? back : next
+    if (!page) return close(way < 0 ? 'front' : 'back')
+    if (way < 0) setArriving(page.place)
+    onGo(page.place)
+  }
+  // The arrow keys turn the pages everywhere (Page Up and Page Down too), unless what is in use needs them itself; so does a swipe.
   const turn = useRef(null)
   useEffect(() => {
-    turn.current = (way) => (cover === 'open' ? go(way < 0 ? back : next) : undefined)
+    turn.current = turnPage
   })
   useEffect(() => {
+    const busy = () => document.querySelector('[role="dialog"], [role="menu"]')
     const onKey = (e) => {
-      if (!['ArrowLeft', 'ArrowRight'].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.defaultPrevented) return
-      const on = document.activeElement
-      if ((on && on !== document.body && !on.closest('.hb-corner')) || document.querySelector('[role="dialog"], [role="menu"]')) return
-      turn.current(e.key === 'ArrowLeft' ? -1 : 1)
+      const way = WAY[e.key]
+      if (!way || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.defaultPrevented || usesArrows(document.activeElement) || busy()) return
+      e.preventDefault()
+      turn.current(way)
     }
+    let from = null
+    const onDown = (e) => {
+      const t = e.touches[0]
+      from = e.touches.length === 1 && !busy() && !openPaper() && !e.target.closest('input, select, textarea, [draggable="true"], .hours, .hb-tabs') ? { x: t.clientX, y: t.clientY, at: e.timeStamp } : null
+    }
+    const onUp = (e) => {
+      if (!from) return
+      const { clientX, clientY } = e.changedTouches[0]
+      const [x, y] = [clientX - from.x, clientY - from.y]
+      if (Math.abs(x) > 60 && Math.abs(y) < Math.abs(x) / 2 && e.timeStamp - from.at < 800) turn.current(x < 0 ? 1 : -1)
+      from = null
+    }
+    const app = document.querySelector('.app')
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    app?.addEventListener('touchstart', onDown, { passive: true })
+    app?.addEventListener('touchend', onUp, { passive: true })
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      app?.removeEventListener('touchstart', onDown)
+      app?.removeEventListener('touchend', onUp)
+    }
   }, [])
 
   const mark = (p) => {
@@ -251,20 +484,31 @@ export function Book({ place, projects, counts, name, today, onGo, onNew, newOpe
       </div>
 
       <div className="hb-gutter" aria-hidden="true" />
-      {(back || place === 'plate') && (
-        <button type="button" className="hb-corner is-left" onClick={() => (back ? go(back) : close())} aria-label={back ? `Turn back a page, to ${back.label}` : 'Close the book'}>
-          <i aria-hidden="true" />
-          {page && page.n > 1 && (
-            <span className="hb-number" aria-hidden="true">
-              {pageNumber(page)}
-            </span>
-          )}
-        </button>
-      )}
-      {next && (
-        <button type="button" className="hb-corner is-right" onClick={() => go(next)} aria-label={`Turn the page, to ${next.label}`}>
-          <i aria-hidden="true" />
-        </button>
+      <button type="button" className="hb-corner is-left" onClick={() => turnPage(-1)} aria-label={leafOf('left') || leafOf('right') ? 'Turn back a leaf' : back ? `Turn back a page, to ${back.label}` : 'Close the book'}>
+        <i aria-hidden="true" />
+        {page && page.n > 1 && (
+          <span className="hb-number" aria-hidden="true">
+            {pageNumber(page)}
+          </span>
+        )}
+      </button>
+      <button type="button" className="hb-corner is-right" onClick={() => turnPage(1)} aria-label={leafOf('left') < leaves.left - 1 || leafOf('right') < leaves.right - 1 ? 'Turn to the next leaf' : next ? `Turn the page, to ${next.label}` : 'Close the book'}>
+        <i aria-hidden="true" />
+      </button>
+      {fit && cover === 'open' && (
+        <>
+          {['left', 'right'].map((side) => (
+            <FootNotes key={side} side={side} notes={fit.notes} count={leaves[side]} leaf={leafOf(side)} more={fit.more[side]} onTurn={turnPage} />
+          ))}
+          {fit.inner.map((c) => (
+            <button key={c.i} type="button" className="hb-note is-overleaf is-inner" style={c.style} onClick={() => setSheet((s) => ({ ...s, inner: { ...s.inner, [c.i]: (c.leaf + 1) % c.count } }))}>
+              <span>{c.leaf === c.count - 1 ? 'Back to the top' : 'More'}</span>
+              <small>
+                {c.leaf + 1} of {c.count}
+              </small>
+            </button>
+          ))}
+        </>
       )}
 
       <div className="hb-foot">
@@ -292,6 +536,12 @@ export function Book({ place, projects, counts, name, today, onGo, onNew, newOpe
           <button type="button" className="hb-tool" onClick={onSearch} title="Look anything up (or press “/”)">
             Search
           </button>
+          <button type="button" className="hb-tool" onClick={() => go(pageAt(pages, 'settings'))} aria-current={place === 'settings' ? 'page' : undefined}>
+            Settings
+          </button>
+          <button type="button" className="hb-tool" onClick={() => close()}>
+            Close book
+          </button>
           <form className="hb-jump" onSubmit={jump}>
             <label>
               Page
@@ -302,19 +552,20 @@ export function Book({ place, projects, counts, name, today, onGo, onNew, newOpe
         </div>
       </div>
 
+      <PageFitter place={place} at={sheet} still={cover === 'closed'} onFit={setFitted} onShow={showLeaf} onTop={toTop} />
+      <LeafTurner at={`${place}#${turned.n}`} still={cover !== 'open'} isForward={(from, to) => (from.split('#')[0] === to.split('#')[0] ? turned.way > 0 : isForward(pages, from.split('#')[0], to.split('#')[0]))} />
       {cover !== 'open' && (
         <Cover
-          name={name}
-          year={today.slice(0, 4)}
+          state={cover}
+          end={end}
           last={lastPage}
-          opening={cover === 'opening'}
           onOpen={() => openCover(null)}
           onToday={() => openCover('today')}
           onLast={() => openCover(lastPage.place)}
-          onOpened={() => setCover('open')}
+          onFront={() => setEnd('front')}
+          onDone={() => setCover((c) => (c === 'opening' ? 'open' : 'closed'))}
         />
       )}
-      <LeafTurner place={place} still={cover !== 'open'} isForward={(from, to) => isForward(pages, from, to)} />
     </>
   )
 }

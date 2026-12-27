@@ -815,8 +815,8 @@
     & .jb-binder :is(.is-outside .month-date, .is-out .fc-n) {
       color: #6d5642;
     }
-    & .jb-binder .month-cell:not(.is-outside):is(:nth-child(7n), :nth-child(7n - 1)) .month-date,
-    & .jb-binder .fc-day:not(.is-out):is(:nth-child(7n), :nth-child(7n - 1)) .fc-n {
+    & .jb-binder .month-cell:not(.is-outside):is(:nth-child(7n), :nth-child(7n + 1)) .month-date,
+    & .jb-binder .fc-day:not(.is-out):is(:nth-child(7n), :nth-child(7n + 1)) .fc-n {
       color: #8a3b2a;
     }
     & .jb-binder :is(.month-cell:hover, .month-cell.is-selected) {
@@ -1247,7 +1247,7 @@
       background: none;
       box-shadow: none;
     }
-    & .jb-cover .day-col:nth-child(n + 6) {
+    & .jb-cover .day-col:is(:first-child, :nth-child(7)) {
       background: rgba(120, 90, 60, 0.08);
     }
     & .jb-cover .day-col.is-today {
@@ -1284,7 +1284,7 @@
       line-height: 1;
       text-transform: none;
     }
-    & .jb-cover .day-col:is(:nth-child(n + 6), .is-today) .day-num {
+    & .jb-cover .day-col:is(:first-child, :nth-child(7), .is-today) .day-num {
       color: #8a3b2a;
     }
     & .jb-cover .day-add {

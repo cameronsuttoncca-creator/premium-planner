@@ -209,7 +209,7 @@
       background-blend-mode: normal;
     }
 
-    /* The month: Monday to Thursday fill the left page, so the rings stand in the spine. */
+    /* The month: Sunday to Wednesday fill the left page, so the rings stand in the spine. */
     & .jb-binder {
       --panel: clamp(178px, 17cqw, 250px);
       --day: calc((50cqw - var(--rings) / 2) / 4);
@@ -217,6 +217,10 @@
       padding: 4px 48px 54px;
       border-radius: 0;
       background: none;
+    }
+    /* Its finances are laid over the same two pages, so none of their columns is a page of its own. */
+    & .jb-binder :is(.fc-layout, .nw-main, .nw-side) {
+      display: contents;
     }
     & .jb-binder :is(.month-grid, .fc-grid) {
       grid-template-columns: repeat(4, var(--day)) var(--rings) repeat(3, minmax(0, 1fr));
@@ -514,8 +518,6 @@
       margin: 0;
     }
     & > .search-view > .view-header {
-      position: sticky;
-      top: 0;
       grid-row: 1 / span 30;
       grid-column: 1;
     }
@@ -585,20 +587,12 @@
   }
 }
 
-/* Smaller windows: a page's papers one under the other, across the whole spread. */
+/* Smaller windows: narrower margins. It stays an open book, a page on each side. */
 @media screen and (min-width: 761px) and (max-width: 1240px) {
   :root[data-journal] .in-book .main:not(#hb) {
     --fold: 44px;
     --edge: 28px;
 
-    & :is(.nw-grid, .of-two, .txl-grid, .jp-folders) {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    & :is(.txl-bar, .txl-page .mt-quick, .projects-view .jp-folders, .projects-view .jp-road, .af-page > *) {
-      grid-row: auto !important;
-      grid-column: 1 / -1 !important;
-    }
-    /* Today and the Budget stay a left and a right page. */
     & .jb-book {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -631,9 +625,3 @@
   }
 }
 
-:root[data-journal] .in-book[data-more] .hb-number {
-  opacity: 0;
-}
-:root[data-journal] .in-book .hb-number {
-  transition: opacity 0.15s;
-}

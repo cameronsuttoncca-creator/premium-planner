@@ -10,8 +10,9 @@ import {
   moveTaskTo,
   periodSummary,
   previewDates,
-  startOfWeek,
+  startOfCalendarWeek, startOfWeek,
   weekDays,
+  weekName,
 } from './planner'
 import { datesByDay } from './importantDates'
 import { createTask } from './tasks'
@@ -20,20 +21,26 @@ const TODAY = '2026-12-03' // a Thursday
 const task = (o) => ({ ...createTask({ title: o.title ?? o.id, ...o }), ...o })
 
 describe('weeks and months', () => {
-  it('weeks start on Monday', () => {
+  it("the calendar's weeks start on Sunday (Step 247)", () => {
+    expect(startOfCalendarWeek(TODAY)).toBe('2026-11-29')
+    expect(startOfCalendarWeek('2026-11-29')).toBe('2026-11-29') // Sunday stays
+    expect(startOfCalendarWeek('2026-12-05')).toBe('2026-11-29') // Saturday is the last day
+    expect([weekName('2026-11-29', TODAY), weekName('2026-12-06', TODAY), weekName('2026-11-22', TODAY)]).toEqual(['This week', 'Next week', 'Last week'])
+  })
+  it('what is counted by the week still starts on Monday', () => {
     expect(startOfWeek(TODAY)).toBe('2026-11-30')
     expect(startOfWeek('2026-11-30')).toBe('2026-11-30') // Monday stays
     expect(startOfWeek('2026-12-06')).toBe('2026-11-30') // Sunday belongs to the week before
     expect(weekDays(TODAY)).toEqual([
-      '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06',
+      '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05',
     ])
   })
   it('the month grid covers the whole month in full weeks', () => {
     const dec = monthGrid(TODAY)
     expect(dec).toHaveLength(5)
-    expect(dec[0][0]).toBe('2026-11-30')
-    expect(dec.at(-1).at(-1)).toBe('2027-01-03')
-    expect(monthGrid('2027-02-10')).toHaveLength(4) // Feb 2027 starts on a Monday
+    expect(dec[0][0]).toBe('2026-11-29')
+    expect(dec.at(-1).at(-1)).toBe('2027-01-02')
+    expect(monthGrid('2026-02-10')).toHaveLength(4) // Feb 2026 starts on a Sunday
     expect(monthGrid('2026-08-01')).toHaveLength(6) // Aug 2026 needs six rows
   })
   it('month arrows land on the 1st and cross years', () => {
@@ -135,7 +142,7 @@ describe('the summary row above the calendar', () => {
 
 describe('month view bars for dates that last several days (Step 76)', () => {
   it('runs a bar across its days, cut at the week and month edges, with lanes for overlaps', () => {
-    // December 2026: Tue 1 … Thu 31; weeks start on Monday (Nov 30).
+    // December 2026: Tue 1 … Thu 31; weeks start on Sunday (Nov 29).
     const grid = monthGrid('2026-12-10')
     const trip = { id: 't', title: 'Beach trip', date: '2026-12-11', endDate: '2026-12-15' } // Fri 11 – Tue 15
     const conf = { id: 'c', title: 'Conference', date: '2026-12-12', endDate: '2026-12-13' } // Sat 12 – Sun 13
@@ -143,14 +150,17 @@ describe('month view bars for dates that last several days (Step 76)', () => {
     const turn = { id: 'n', title: 'New year trip', date: '2026-12-30', endDate: '2027-01-02' }
     const map = datesByDay([trip, conf, one, turn], grid[0][0], grid.at(-1)[6])
     const weeks = dateBars(grid, map)
-    const w2 = weeks[1] // Dec 7 – 13
+    const w2 = weeks[1] // Dec 6 – 12
     expect(w2.lanes).toBe(2)
     expect(w2.bars.map((b) => [b.item.title, b.key, b.col, b.span, b.lane, b.cutStart, b.cutEnd])).toEqual([
-      ['Beach trip', '2026-12-11', 4, 3, 0, false, true],
-      ['Conference', '2026-12-12', 5, 2, 1, false, false],
+      ['Beach trip', '2026-12-11', 5, 2, 0, false, true],
+      ['Conference', '2026-12-12', 6, 1, 1, false, true],
     ])
-    expect(weeks[2].bars.map((b) => [b.key, b.span, b.cutStart, b.cutEnd])).toEqual([['2026-12-14', 2, true, false]])
-    // The last week holds Dec 30–31 and Jan 1–3: the bar is cut where the month changes.
+    expect(weeks[2].bars.map((b) => [b.key, b.span, b.cutStart, b.cutEnd])).toEqual([
+      ['2026-12-13', 3, true, false],
+      ['2026-12-13', 1, true, false],
+    ])
+    // The last week holds Dec 30–31 and Jan 1–2: the bar is cut where the month changes.
     const last = weeks.at(-1).bars.map((b) => [b.key, b.span, b.cutStart, b.cutEnd])
     expect(last).toEqual([
       ['2026-12-30', 2, false, true],

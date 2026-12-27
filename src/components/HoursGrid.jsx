@@ -26,7 +26,10 @@ import {
 import { CheckIcon, PlusIcon, RepeatIcon } from './Icons'
 
 export const HOUR_HEIGHT = 48 // pixels per hour
-const PX = HOUR_HEIGHT / 60 // pixels per minute
+const WHOLE_DAY = { from: 0, to: DAY_MINUTES, px: HOUR_HEIGHT / 60 } // the minutes drawn, and the pixels each one is tall
+const WAKING = { from: 6 * 60, to: 22 * 60 } // in the Heirloom nothing scrolls: these hours share the height of the page
+const FOLD = 44 // pixels: the gap at the book's spine, so no day lies across it
+const MOST_ANYTIME = 4
 const MIN_BLOCK = 20 // pixels: a 15-minute block is drawn a little taller so its name can be read
 const DRAG_THRESHOLD = 4 // pixels the pointer must move before it counts as a drag
 
@@ -36,8 +39,18 @@ const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n))
 const timeText = (task) => (task.duration ? formatTimeRange(task.time, task.duration) : formatTime(task.time))
 
 /** The minute under the pointer inside a day column. */
-function minuteAt(col, clientY) {
-  return (clientY - col.getBoundingClientRect().top) / PX
+function minuteAt(col, clientY, { from, px }) {
+  return from + (clientY - col.getBoundingClientRect().top) / px
+}
+
+/** The hours the book shows: the waking ones, and further out when a task or the present is earlier or later. */
+function bookHours(dayKeys, days, nowMin) {
+  const spans = dayKeys.flatMap((key) => [...days[key].tasks, ...days[key].previews.map((p) => p.task)]).filter((t) => t.time).map(blockSpan)
+  if (nowMin !== null) spans.push({ start: nowMin, end: nowMin })
+  return {
+    from: Math.min(WAKING.from, ...spans.map((s) => Math.floor(s.start / 60) * 60)),
+    to: Math.max(WAKING.to, ...spans.map((s) => Math.min(DAY_MINUTES, Math.ceil((s.end + 1) / 60) * 60))),
+  }
 }
 
 /** What the pointer is over while dragging: a day column, an "Anytime" strip, or nothing. */
@@ -49,7 +62,7 @@ function dropTargetAt(x, y) {
   return null
 }
 
-export function HoursGrid({ dayKeys, days, markers, today, now, onToggle, onEdit, onAdd, onReschedule }) {
+export function HoursGrid({ dayKeys, days, markers, today, now, onToggle, onEdit, onAdd, onReschedule, book = false }) {
   const scrollRef = useRef(null)
   const dragRef = useRef(null)
   const suppressClick = useRef(false)
@@ -62,16 +75,33 @@ export function HoursGrid({ dayKeys, days, markers, today, now, onToggle, onEdit
     nowRef.current = nowMin
   }, [nowMin])
   const showsToday = dayKeys.includes(today)
+  const [allHours, setAllHours] = useState(false)
+  const [allAnytime, setAllAnytime] = useState(false)
+  const [tall, setTall] = useState(520) // pixels there are for the hours, in the book
+  const shown = book ? (allHours ? { from: 0, to: DAY_MINUTES } : bookHours(dayKeys, days, showsToday ? nowMin : null)) : null
+  const scale = book ? { ...shown, px: tall / (shown.to - shown.from) } : WHOLE_DAY
+  // In the book the hours take what is left of the page under the "Anytime" strips.
+  useLayoutEffect(() => {
+    const body = scrollRef.current?.querySelector('.hours-body')
+    const page = book && body?.closest('.main')
+    if (!page) return undefined
+    const measure = () => setTall(Math.max(220, Math.floor(page.getBoundingClientRect().bottom - 58 - body.getBoundingClientRect().top)))
+    measure()
+    const sized = new ResizeObserver(measure)
+    sized.observe(page)
+    sized.observe(scrollRef.current.querySelector('.hours-top'))
+    return () => sized.disconnect()
+  }, [book])
   const rangeKey = dayKeys.join()
 
   // Open scrolled to 6 AM, or near the current time when today is shown.
   useLayoutEffect(() => {
     const el = scrollRef.current
-    if (!el) return
+    if (!el || book) return
     // Start on a whole hour, a little above its line, so that hour's label isn't half hidden.
     const hour = showsToday ? Math.max(0, Math.floor((nowRef.current - 120) / 60)) : DEFAULT_START_HOUR
-    el.scrollTop = Math.max(0, hour * 60 * PX - 10)
-  }, [rangeKey, showsToday])
+    el.scrollTop = Math.max(0, hour * HOUR_HEIGHT - 10)
+  }, [rangeKey, showsToday, book])
 
   const update = (next) => {
     dragRef.current = next
@@ -133,7 +163,7 @@ export function HoursGrid({ dayKeys, days, markers, today, now, onToggle, onEdit
       y0: e.clientY,
       moved: false,
       // where in the block it was grabbed, so the block doesn't jump under the pointer
-      offset: col && span ? minuteAt(col, e.clientY) - span.start : 0,
+      offset: col && span ? minuteAt(col, e.clientY, scale) - span.start : 0,
       length: span ? span.end - span.start : task.duration || SHOWN_DURATION,
       target: null,
     })
@@ -155,13 +185,13 @@ export function HoursGrid({ dayKeys, days, markers, today, now, onToggle, onEdit
     if (d.mode === 'resize') {
       const col = sc.querySelector(`[data-hour-col="${d.task.dueDate}"]`)
       const start = toMinutes(d.task.time)
-      const end = snap(minuteAt(col, e.clientY))
+      const end = snap(minuteAt(col, e.clientY, scale))
       target = { day: d.task.dueDate, start, duration: clamp(end - start, SNAP, DAY_MINUTES - start) }
     } else {
       const hit = dropTargetAt(e.clientX, e.clientY)
       if (hit?.anytime) target = { day: hit.day, anytime: true }
       else if (hit) {
-        const start = clamp(snap(minuteAt(hit.col, e.clientY) - d.offset), 0, DAY_MINUTES - SNAP)
+        const start = clamp(snap(minuteAt(hit.col, e.clientY, scale) - d.offset), 0, DAY_MINUTES - SNAP)
         target = { day: hit.day, start }
       }
     }
@@ -198,14 +228,23 @@ export function HoursGrid({ dayKeys, days, markers, today, now, onToggle, onEdit
       : {}
 
   const dragging = drag?.moved ? drag : null
-  const cols = `${dayKeys.length > 1 ? 64 : 56}px repeat(${dayKeys.length}, minmax(0, 1fr))`
+  // In the book Sunday to Wednesday fill the left page and the rest the right one, with the fold between them.
+  const spread = book && dayKeys.length === 7
+  const cols = spread ? `56px repeat(4, calc((50% - ${56 + FOLD / 2}px) / 4)) ${FOLD}px repeat(3, minmax(0, 1fr))` : `${dayKeys.length > 1 ? 64 : 56}px repeat(${dayKeys.length}, minmax(0, 1fr))`
+  const laid = (draw) => dayKeys.flatMap((key, i) => (spread && i === 4 ? [<div key="fold" className="hours-fold" aria-hidden="true" />, draw(key)] : [draw(key)]))
 
   return (
     <div className={`hours ${dragging ? 'is-dragging' : ''}`} data-testid="hours-grid">
       <div className="hours-scroll" ref={scrollRef}>
         <div className="hours-top" style={{ gridTemplateColumns: cols }}>
-          <div className="hours-corner" />
-          {dayKeys.map((key) => {
+          <div className="hours-corner">
+            {book && (
+              <button type="button" className="text-button" onClick={() => setAllHours(!allHours)} aria-pressed={allHours} title={allHours ? 'Show the waking hours only' : 'Show all 24 hours'}>
+                {allHours ? 'Fewer' : '24 h'}
+              </button>
+            )}
+          </div>
+          {laid((key) => {
             const day = days[key]
             const planned = plannedTime([...day.tasks, ...day.previews.map((p) => p.task)]).planned
             return (
@@ -229,12 +268,13 @@ export function HoursGrid({ dayKeys, days, markers, today, now, onToggle, onEdit
             )
           })}
           <div className="hours-anytime-label">Anytime</div>
-          {dayKeys.map((key) => {
+          {laid((key) => {
             const day = days[key]
             const items = [
               ...day.tasks.filter((t) => !t.time).map((t) => ({ id: t.id, task: t })),
               ...day.previews.filter((p) => !p.task.time).map((p) => ({ id: p.id, preview: p })),
             ]
+            const over = book && !allAnytime && items.length > MOST_ANYTIME ? items.length - MOST_ANYTIME + 1 : 0
             const isDrop = dragging?.target?.anytime && dragging.target.day === key
             return (
               <ul
@@ -244,7 +284,7 @@ export function HoursGrid({ dayKeys, days, markers, today, now, onToggle, onEdit
                 aria-label={`Anytime on ${longDay(key)}`}
               >
                 {markers?.(key)}
-                {items.map(({ id, task, preview }) => {
+                {items.slice(0, items.length - over).map(({ id, task, preview }) => {
                   const t = task ?? preview.task
                   const prio = getPriority(t.priority)
                   if (preview) {
@@ -286,26 +326,34 @@ export function HoursGrid({ dayKeys, days, markers, today, now, onToggle, onEdit
                     </li>
                   )
                 })}
+                {(over > 0 || (book && allAnytime && items.length > MOST_ANYTIME)) && (
+                  <li>
+                    <button type="button" className="text-button hours-more" onClick={() => setAllAnytime(!allAnytime)}>
+                      {over > 0 ? `${over} more` : 'Fewer'}
+                    </button>
+                  </li>
+                )}
               </ul>
             )
           })}
         </div>
 
-        <div className="hours-body" style={{ gridTemplateColumns: cols, height: DAY_MINUTES * PX }}>
+        <div className="hours-body" style={{ gridTemplateColumns: cols, height: (scale.to - scale.from) * scale.px }}>
           <div className="hours-gutter" aria-hidden="true">
-            {Array.from({ length: 23 }, (_, i) => i + 1).map((h) => (
-              <span key={h} className="hour-label" style={{ top: h * HOUR_HEIGHT }}>
+            {Array.from({ length: (scale.to - scale.from) / 60 - 1 }, (_, i) => scale.from / 60 + i + 1).map((h) => (
+              <span key={h} className="hour-label" style={{ top: (h * 60 - scale.from) * scale.px }}>
                 {hourLabel(h)}
               </span>
             ))}
           </div>
-          {dayKeys.map((key) => (
+          {laid((key) => (
             <DayColumn
               key={key}
               dayKey={key}
               day={days[key]}
               today={today}
               nowMin={nowMin}
+              scale={scale}
               drag={dragging}
               hover={!drag && hover?.day === key ? hover : null}
               setHover={setHover}
@@ -323,17 +371,19 @@ export function HoursGrid({ dayKeys, days, markers, today, now, onToggle, onEdit
   )
 }
 
-function DayColumn({ dayKey, day, today, nowMin, drag, hover, setHover, onAdd, onToggle, onEdit, dragHandlers, clickThrough, wasDrag }) {
+function DayColumn({ dayKey, day, today, nowMin, scale, drag, hover, setHover, onAdd, onToggle, onEdit, dragHandlers, clickThrough, wasDrag }) {
   const blocks = [
     ...day.tasks.filter((t) => t.time).map((t) => ({ id: t.id, task: t, ...blockSpan(t) })),
     ...day.previews.filter((p) => p.task.time).map((p) => ({ id: p.id, preview: p, ...blockSpan(p.task) })),
   ]
   const layout = layoutDay(blocks)
+  const { px } = scale
+  const at = (minute) => (minute - scale.from) * px
   const ghost = drag && !drag.target?.anytime && drag.target?.day === dayKey && drag.mode === 'move' ? drag : null
 
   // Only a press AND release on empty space adds a task (not pressing a block and letting go beside it).
   const pressedEmpty = useRef(false)
-  const slotAt = (e) => clamp(Math.floor(minuteAt(e.currentTarget, e.clientY) / 30) * 30, 0, DAY_MINUTES - 30)
+  const slotAt = (e) => clamp(Math.floor(minuteAt(e.currentTarget, e.clientY, scale) / 30) * 30, 0, DAY_MINUTES - 30)
   const onEmpty = (e) => e.target === e.currentTarget
 
   return (
@@ -341,6 +391,7 @@ function DayColumn({ dayKey, day, today, nowMin, drag, hover, setHover, onAdd, o
       className={`hour-col ${dayKey === today ? 'is-today' : ''} ${dayKey < today ? 'is-past' : ''}`}
       data-hour-col={dayKey}
       data-testid="hour-col"
+      style={{ '--hour': `${60 * px}px` }}
       onPointerDown={(e) => (pressedEmpty.current = onEmpty(e))}
       onClick={(e) => {
         if (onEmpty(e) && pressedEmpty.current && !wasDrag()) onAdd(dayKey, toClock(slotAt(e)))
@@ -354,7 +405,7 @@ function DayColumn({ dayKey, day, today, nowMin, drag, hover, setHover, onAdd, o
       onMouseLeave={() => setHover((h) => (h?.day === dayKey ? null : h))}
     >
       {hover && (
-        <div className="hour-slot-hover" style={{ top: hover.start * PX, height: 30 * PX }} aria-hidden="true">
+        <div className="hour-slot-hover" style={{ top: at(hover.start), height: 30 * px }} aria-hidden="true">
           <PlusIcon size={12} /> {formatTime(toClock(hover.start))}
         </div>
       )}
@@ -364,9 +415,9 @@ function DayColumn({ dayKey, day, today, nowMin, drag, hover, setHover, onAdd, o
         const t = b.task ?? b.preview.task
         const resizing = drag?.mode === 'resize' && drag.id === b.id && drag.target
         const end = resizing ? b.start + drag.target.duration : b.end
-        const height = Math.max((end - b.start) * PX, MIN_BLOCK) - 2
+        const height = Math.max((end - b.start) * px, MIN_BLOCK) - 2
         const style = {
-          top: b.start * PX + 1,
+          top: at(b.start) + 1,
           height,
           left: `calc(${(col / cols) * 100}% + 2px)`,
           width: `calc(${100 / cols}% - 4px)`,
@@ -461,7 +512,7 @@ function DayColumn({ dayKey, day, today, nowMin, drag, hover, setHover, onAdd, o
       {ghost && (
         <div
           className="hour-ghost"
-          style={{ top: ghost.target.start * PX + 1, height: Math.max(ghost.length * PX, MIN_BLOCK) - 2 }}
+          style={{ top: at(ghost.target.start) + 1, height: Math.max(ghost.length * px, MIN_BLOCK) - 2 }}
           data-testid="hour-ghost"
           aria-hidden="true"
         >
@@ -470,7 +521,7 @@ function DayColumn({ dayKey, day, today, nowMin, drag, hover, setHover, onAdd, o
       )}
 
       {dayKey === today && (
-        <div className="now-line" style={{ top: nowMin * PX }} aria-hidden="true" data-testid="now-line" />
+        <div className="now-line" style={{ top: at(nowMin) }} aria-hidden="true" data-testid="now-line" />
       )}
     </div>
   )

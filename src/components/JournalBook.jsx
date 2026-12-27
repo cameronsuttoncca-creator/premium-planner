@@ -298,11 +298,11 @@ export function ComingAfter({ dates, travel, day, onOpenDates, onOpenItem }) {
 // ---------- The week ----------
 
 /** The weeks around this one as tabs down the left of the book. */
-export function WeekTabs({ monday, onWeek }) {
+export function WeekTabs({ first, onWeek }) {
   return (
     <nav className="jb-weeks" aria-label="Weeks">
       {[-3, -2, -1, 0, 1, 2, 3].map((n) => {
-        const key = addDays(monday, n * 7)
+        const key = addDays(first, n * 7)
         return (
           <button key={key} type="button" onClick={() => onWeek(key)} aria-current={n === 0 ? 'true' : undefined} aria-label={`Week of ${fmt(key, { month: 'long', day: 'numeric' })}`}>
             <small>{fmt(key, { month: 'short' })}</small>
@@ -326,7 +326,7 @@ export function WeekNotes({ week, today, tasks, bills, recipes, habits, onEdit, 
   const due = Object.values(moneyByDay({ bills }, week[0], week[6], today)).flat().filter((x) => x.kind === 'bill')
   const total = due.reduce((n, b) => n + (b.amount ?? 0), 0)
   const byId = new Map((recipes?.items ?? []).map((r) => [r.id, r]))
-  const meals = DAYS.map((d) => ({ ...d, text: recipes?.plan?.[d.id] ? cellLabel(recipes.plan[d.id].dinner, byId) : '' })).filter((d) => d.text)
+  const meals = [DAYS[6], ...DAYS.slice(0, 6)].map((d) => ({ ...d, text: recipes?.plan?.[d.id] ? cellLabel(recipes.plan[d.id].dinner, byId) : '' })).filter((d) => d.text)
   const active = (habits ?? []).filter((h) => !h.archived)
   return (
     <div className="jb-page is-right is-squared">

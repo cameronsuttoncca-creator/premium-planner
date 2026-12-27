@@ -3612,8 +3612,8 @@ button.bill-name:hover {
   background-image:
     linear-gradient(to bottom, var(--border) 1px, transparent 1px),
     linear-gradient(to bottom, color-mix(in srgb, var(--border) 45%, transparent) 1px, transparent 1px);
-  background-size: 100% 48px, 100% 48px;
-  background-position: 0 0, 0 24px;
+  background-size: 100% var(--hour, 48px), 100% var(--hour, 48px);
+  background-position: 0 0, 0 calc(var(--hour, 48px) / 2);
   cursor: copy;
 }
 

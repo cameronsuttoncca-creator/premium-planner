@@ -7,6 +7,7 @@ import { MOMENT_KINDS, TIMELINE_GROUPS, lifeTimeline, momentProblem, saveMoment,
 import { Modal } from './Modal'
 import { BookIcon, CheckIcon, DollarIcon, FlagIcon, PlaneIcon, PlusIcon, ChevronIcon } from './Icons'
 import { PageEyebrow } from './PageEyebrow'
+import { bringIntoView } from '../lib/fitPages'
 import { useJournalLook } from '../lib/journalLook'
 import { MomentString, YearHalves } from './JournalYear'
 
@@ -111,7 +112,7 @@ export function LifeTimelineView({ data, now, today, narrow, modeSwitch, updateM
     deleteMoment(id)
     setForm(null)
   }
-  const jump = (y) => document.getElementById(`lt-year-${y}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  const jump = (y) => bringIntoView(document.getElementById(`lt-year-${y}`), { behavior: 'smooth', block: 'start' })
 
   const chips = (
     <div className="lt-chips" role="group" aria-label="Show">

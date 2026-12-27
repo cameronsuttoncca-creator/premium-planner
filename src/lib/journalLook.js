@@ -59,6 +59,44 @@ export async function setJournal(next) {
   tell()
 }
 
+// ---------- The endpaper: what lies behind the papers on Contents, Settings and inside the cover (Step 247) ----------
+
+export const ENDPAPER_KEY = 'premium-planner:endpaper'
+/** All of them made of the book's own papers and cloths. The first is what a book comes with. */
+export const ENDPAPERS = [
+  { id: 'cloth', label: 'Green cloth' },
+  { id: 'kraft', label: 'Kraft' },
+  { id: 'faded', label: 'Faded marble' },
+  { id: 'cream', label: 'Cream' },
+  { id: 'marble', label: 'Marble' },
+]
+
+export function readEndpaper(storage) {
+  try {
+    const id = (storage ?? globalThis.localStorage)?.getItem(ENDPAPER_KEY)
+    return ENDPAPERS.some((e) => e.id === id) ? id : ENDPAPERS[0].id
+  } catch {
+    return ENDPAPERS[0].id
+  }
+}
+
+let endpaper = readEndpaper()
+const lay = () => globalThis.document?.documentElement.setAttribute('data-endpaper', endpaper)
+lay()
+
+/** Choose it on this device. */
+export function setEndpaper(id, storage) {
+  endpaper = id
+  try {
+    ;(storage ?? globalThis.localStorage)?.setItem(ENDPAPER_KEY, id)
+  } catch {
+    // Private windows can block storage; it still applies until the app is closed.
+  }
+  lay()
+  tell()
+}
+export const useEndpaper = () => useSyncExternalStore(subscribe, () => endpaper)
+
 /**
  * `chosen`: picked in Settings. `worn`: on the page now (its stylesheet is in), at any size.
  * `shown`: the same, in a computer-sized window: for the parts drawn only on the computer's pages.

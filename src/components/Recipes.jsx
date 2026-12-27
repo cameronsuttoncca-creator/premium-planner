@@ -29,6 +29,7 @@ import {
 import { useBack } from '../hooks/useBack'
 import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
 import { servingsOf } from '../lib/journalHouse'
+import { toPageTop } from '../lib/fitPages'
 import { useJournalLook } from '../lib/journalLook'
 import { PlusIcon, RecipeIcon, SearchIcon } from './Icons'
 import { Scrap, Tape } from './BookParts'
@@ -78,7 +79,7 @@ export function RecipesView({ recipes, today, startAdding = false, actions, page
   }
   const openRecipe = pane?.kind === 'recipe' ? pane.id : null
   useEffect(() => {
-    if (journal) document.querySelector('.main')?.scrollTo?.(0, 0)
+    if (journal) toPageTop()
   }, [journal, openRecipe])
 
   const shown = filterRecipes(sorted, filter, query)

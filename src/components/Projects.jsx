@@ -231,7 +231,7 @@ function ProjectsPlan({ o, tasks, today, onOpen, onNew }) {
 
 /** Today to the target date as a ruler, with a pin for each open task on its day. The sentence above it says it in words. */
 function FinishRuler({ project, tasks, today }) {
-  const ruler = finishRuler(project, tasks, today, 1.55)
+  const ruler = finishRuler(project, tasks, today, 1.8)
   if (!ruler) return null
   return (
     <div className="jp-ruler" aria-hidden="true" style={{ '--days': ruler.days }}>

@@ -1834,11 +1834,11 @@
       margin: 0;
     }
 
-    /* ---------- 990: a sheet on the marbled paper, and the back pockets ---------- */
+    /* ---------- 990: a sheet on the endpaper, and the back pockets ---------- */
     & > .settings-view:has(.jz-settings) {
-      --left: linear-gradient(90deg, transparent 84%, rgba(20, 6, 0, 0.4)), url('../assets/journal/marble.webp') 0 0 / 760px #8a5a3a;
-      --right: linear-gradient(-90deg, transparent 92%, rgba(20, 6, 0, 0.3)), url('../assets/journal/marble.webp') 0 0 / 760px #8a5a3a;
-      --blend: normal;
+      --left: linear-gradient(90deg, transparent 84%, rgba(20, 6, 0, 0.16)), var(--endpaper);
+      --right: var(--endpaper);
+      --blend: var(--endpaper-blend);
       row-gap: 0;
       grid-template-rows: auto auto 1fr;
     }
@@ -1862,6 +1862,7 @@
     }
     & .settings-view:has(.jz-settings) > .view-header {
       grid-row: 2;
+      padding-bottom: 14px; /* room for the tail of the handwritten g */
       clip-path: inset(-8px -8px 0 -8px);
     }
     & .jz-settings > .sc-panes {

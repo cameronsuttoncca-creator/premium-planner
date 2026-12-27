@@ -40,7 +40,7 @@ import { ExtraRow, ShowKinds } from './PlanExtras'
 import { AGENDA_DAYS, agendaList } from '../lib/planExtras'
 import { usePlanHidden } from '../hooks/usePlanHidden'
 import { useCategories } from '../hooks/useCategories'
-import { setJournal, useJournalLook } from '../lib/journalLook'
+import { ENDPAPERS, setEndpaper, setJournal, useEndpaper, useJournalLook } from '../lib/journalLook'
 import { PHONE_SIZES, applyPhoneSize, readPhoneSize, savePhoneSize } from '../lib/phoneSize'
 import { PhoneCompleted, PhoneToday, PhoneUpcoming } from './PlannerPhone'
 
@@ -536,6 +536,7 @@ function recipesMessage({ add, update, usePlan }) {
 export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, onImportTravel, onImportBooks, onImportRecipes, importCopy = null, onUndoImport, categoryActions, syncCard, installCard, workoutCard, moneyGroup, driveBackupRows, syncOn = false, openSection = null, reminders, trashRows, onRestoreTrash }) {
   const [nameDraft, setNameDraft] = useState(data.settings.name)
   const journal = useJournalLook()
+  const endpaper = useEndpaper()
   const [phoneSize, setPhoneSize] = useState(readPhoneSize)
   const [message, setMessage] = useState(null)
   const [pendingImport, setPendingImport] = useState(null)
@@ -729,6 +730,18 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
           </div>
         )}
       </SettingsRow>
+      {lookOn === 'journal' && journal.wide && (
+        <SettingsRow title="Endpaper" testId="endpaper" note="Behind Contents and Settings, and inside the cover.">
+          <div className="look-pills" role="radiogroup" aria-label="Endpaper">
+            {ENDPAPERS.map((e) => (
+              <label key={e.id} className={`look-pill ${endpaper === e.id ? 'is-selected' : ''}`}>
+                <input type="radio" name="endpaper" value={e.id} checked={endpaper === e.id} onChange={() => setEndpaper(e.id)} />
+                {e.label}
+              </label>
+            ))}
+          </div>
+        </SettingsRow>
+      )}
       <SettingsRow
         title="Size on a phone"
         testId="phone-size"
@@ -878,7 +891,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
   )
 
   const sections = [
-    { id: 'you', title: 'You', icon: '👤', color: '#14213d', state: `${data.settings.name || 'No name yet'} · ${{ navy: 'Midnight Gold', device: 'Matches device', schedule: 'Dark on a schedule', journal: 'The Heirloom' }[lookOn] ?? 'Navy & gold'}`, blurb: 'Your name, the app’s colours, its size on a phone, the lock and reminders.', settings: ['Your name', 'Look', 'Colours', 'Dark mode', 'Schedule', 'Size on a phone', 'Zoom', 'Fingerprint lock', 'PIN', 'Reminders', 'Notifications'], content: youRows },
+    { id: 'you', title: 'You', icon: '👤', color: '#14213d', state: `${data.settings.name || 'No name yet'} · ${{ navy: 'Midnight Gold', device: 'Matches device', schedule: 'Dark on a schedule', journal: 'The Heirloom' }[lookOn] ?? 'Navy & gold'}`, blurb: 'Your name, the app’s colours, its size on a phone, the lock and reminders.', settings: ['Your name', 'Look', 'Endpaper', 'Background', 'Colours', 'Dark mode', 'Schedule', 'Size on a phone', 'Zoom', 'Fingerprint lock', 'PIN', 'Reminders', 'Notifications'], content: youRows },
     {
       id: 'categories', title: 'Categories', icon: '🏷', color: '#6b4fa0', state: `${data.categories.length} · new tasks: ${defaultCat?.label ?? defaultCat?.name ?? '—'}`, blurb: 'Colours and order used in every list.', settings: ['Default for new tasks', 'Add category', 'Rename', 'Colour', 'Reorder', 'Delete category'],
       content: (

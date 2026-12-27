@@ -108,7 +108,7 @@ export function BookContents({ data, now, alerts, airforce, balancesDue, reviewR
           <p className="hb-morning-date">{formatLongDate(now)}</p>
         </Scrap>
 
-        <div className="hb-papers">
+        <div className="hb-papers" data-papers data-notes-first>
           <section className="hb-week" aria-labelledby="hb-week-title">
             <Tape />
             <h2 id="hb-week-title">The next seven days</h2>
@@ -187,7 +187,7 @@ export function BookContents({ data, now, alerts, airforce, balancesDue, reviewR
               </button>
             ))}
           </div>
-          {airforce && <div className="hb-orders">{airforce({})}</div>}
+          {airforce && <div className="hb-orders" data-note="Air Force today">{airforce({})}</div>}
         </div>
       </div>
 

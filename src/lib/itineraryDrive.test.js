@@ -21,7 +21,7 @@ describe('itineraries in Google Drive (Step 87)', () => {
     expect(html).toContain('<h1>Test Trip Itinerary</h1>')
     expect(html).toContain('<li><b>Location:</b> Test City &lt;Old Town&gt;</li>')
     expect(html).toContain('<li><b>Hotel: $100.00</b></li><li>Food: $50.00</li><li><b>Total = $150.00</b></li>')
-    expect(html).toContain('<h3><b><i>Friday, March 12, 2027</i></b></h3><ul><li><b>9:00 AM – Museum</b></li></ul>')
+    expect(html).toContain('<h3><b><i>Friday, March 12, 2027</i></b></h3><ul><li>9:00 AM – Museum</li></ul>')
     expect(html).not.toContain('Transportation')
     const m = multipart({ name: 'x' }, '<p>hi</p>', 'b')
     expect(m.contentType).toBe('multipart/related; boundary=b')

@@ -104,7 +104,7 @@ function Ruler({ bar }) {
   const over = bar.total > bar.budget
   const usd = (n) => formatMoney(n, { whole: true })
   return (
-    <div className={`js-ruler ${over ? 'is-over' : ''}`} role="img" aria-label={`${formatMoney(bar.total)} planned of the ${formatMoney(bar.budget)} budget`} data-testid="js-ruler">
+    <div className={`js-ruler ${over ? 'is-over' : ''}`} role="img" aria-label={`${formatMoney(bar.total)} planned of the ${formatMoney(bar.budget)} budget`} data-testid="js-ruler" data-note="Trip budget">
       <i style={{ width: `${filled}%` }} />
       {rulerMarks(whole).map((n) => {
         const at = (n / whole) * 100

@@ -639,8 +639,6 @@
     }
 
     & .jq-notes > .jm-page:last-child {
-      position: sticky;
-      top: 0;
     }
     & .jq-notes .note-page {
       position: relative;

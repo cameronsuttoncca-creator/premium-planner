@@ -40,6 +40,7 @@ import { Modal } from "./Modal";
 import { SkippedRows } from "./SkippedRows";
 import { tripOf } from "../lib/tripSpending";
 import { budgetEffect } from "../lib/moneyViews";
+import { bringIntoView } from "../lib/fitPages";
 import { ArrowIcon } from "./Icons";
 import { PageEyebrow } from "./PageEyebrow";
 
@@ -1447,7 +1448,7 @@ export function TransactionsView({
     // Once its details are closed, the row picked in Search is in the middle of the page.
     if (formOpen || !showFound.current) return;
     showFound.current = false;
-    document.querySelector("[data-found]")?.scrollIntoView({ block: "center" });
+    bringIntoView(document.querySelector("[data-found]"), { block: "center" });
   }, [formOpen]);
   // Step 108.4: Category, Account and Type filters. A phone has no menus for them, only the category Budget opened.
   const [pick, setPick] = useState({ category: fromBudget?.category ?? "", account: "", type: "" });

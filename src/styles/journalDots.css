@@ -692,12 +692,5 @@
     & .jh-desk {
       grid-template-columns: minmax(0, 1fr);
     }
-    /* the names stay in sight while the days scroll */
-    & .jh-month :is(th, td):first-child {
-      position: sticky;
-      z-index: 1;
-      left: 0;
-      background: var(--page);
-    }
   }
 }

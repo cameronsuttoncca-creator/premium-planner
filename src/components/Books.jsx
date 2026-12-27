@@ -9,6 +9,7 @@ import { formatLongDate, fromDateKey, todayKey } from '../lib/dates'
 import { shrinkPicture } from '../lib/picture'
 import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
 import { shelfWords } from '../lib/journalHouse'
+import { toPageTop } from '../lib/fitPages'
 import { useJournalLook } from '../lib/journalLook'
 import { PlusIcon, SearchIcon } from './Icons'
 import { ConfirmDialog, Modal } from './Modal'
@@ -135,7 +136,7 @@ export function BooksView({ books, now, actions, startAdding = false, page = '',
     setOpenId(null) // the book was turned to one of its numbered pages
   }
   useEffect(() => {
-    if (journal) document.querySelector('.main')?.scrollTo?.(0, 0)
+    if (journal) toPageTop()
   }, [journal, openId])
   const [tab, setTab] = useState('all')
   const [query, setQuery] = useState('')

@@ -45,8 +45,7 @@ const longDay = (key) => fmt(key, { weekday: 'long', month: 'long', day: 'numeri
 function weekTitle(days) {
   const [first, last] = [days[0], days[6]]
   const sameMonth = first.slice(0, 7) === last.slice(0, 7)
-  const sameYear = first.slice(0, 4) === last.slice(0, 4)
-  const start = fmt(first, { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) })
+  const start = fmt(first, { month: 'short', day: 'numeric' }) // one year is enough, also over New Year: it has to fit a phone
   // "day + year" alone prints as "2026 (day: 13)" in some browsers, so that case is built by hand.
   const end = sameMonth ? `${Number(last.slice(8))}, ${last.slice(0, 4)}` : fmt(last, { month: 'short', day: 'numeric', year: 'numeric' })
   return `${start} – ${end}`
@@ -548,6 +547,7 @@ export function PlannerView({ tasks, categoryFilter = 'all', dates = [], bills =
       onEdit={itemProps.onEdit}
       onAdd={onAdd}
       onReschedule={onReschedule}
+      book={Boolean(journal)}
     />
   )
   const weekGrid = () => (
@@ -792,7 +792,7 @@ export function PlannerView({ tasks, categoryFilter = 'all', dates = [], bills =
           </div>
         ) : mode === 'week' ? (
           <div className="jb-week">
-            <WeekTabs monday={week[0]} onWeek={(key) => setAnchor(week.includes(today) && key === week[0] ? today : key)} />
+            <WeekTabs first={week[0]} onWeek={(key) => setAnchor(week.includes(today) && key === week[0] ? today : key)} />
             <div className="jb-cover">
               <div className="jb-page is-left">
                 {weekHead}
@@ -819,7 +819,7 @@ export function PlannerView({ tasks, categoryFilter = 'all', dates = [], bills =
             <StickyNotes tasks={hidden.has('task') ? [] : noDateTasks(mine)} onEdit={itemProps.onEdit} dragProps={(t) => dragging(t, drag)} onMore={() => onOpenPage('upcoming')} />
           </div>
         ) : (
-          <div className="jb-sheet">
+          <div className="jb-sheet" data-fits>
             {weekHead}
             <div className="jb-week-line">
               <span className="jb-sub">{facts}</span>
