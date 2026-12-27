@@ -1272,6 +1272,104 @@ await step('The Journal look on Today, the Calendar and Projects (Steps 236 and 
   await nav('Today')
 })
 
+await step('The Heirloom’s Plan pages (Step 244): folders and the ruler, a project’s blueprint, notes on a board, the habit quilt, and it all still works', async () => {
+  const before = await page.evaluate(() => window.premiumPlannerStore.getItem('premium-planner:data'))
+  await page.evaluate(() => {
+    const d = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
+    const plus = (n) => new Date(Date.now() + n * 86400000).toLocaleDateString('en-CA')
+    const at = (n) => new Date(Date.now() + n * 86400000).toISOString()
+    const task = (id, title, projectId, dueDate, done) => ({ ...d.tasks[0], id, title, projectId, dueDate, notes: '', subtasks: [], repeat: null, status: done ? 'completed' : 'not-started', completed: Boolean(done), completedAt: done ? at(-1) : null, createdAt: at(-9), updatedAt: at(-1) })
+    const project = (id, name, targetDate, m = {}) => ({ id, name, color: '#4fc4b8', description: '', targetDate, completed: false, completedAt: null, createdAt: at(-20), updatedAt: at(-1), ...m })
+    d.projects = [project('q1', 'Paint the porch', plus(20)), project('q2', 'Photo boxes', null), project('q3', 'Hall closet', plus(0), { completed: true, completedAt: at(0), completedOn: plus(0) })]
+    d.tasks = [task('qt1', 'Sand the rails', 'q1', plus(-1), true), task('qt2', 'Buy the paint', 'q1', plus(3)), task('qt3', 'First coat', 'q1', plus(9)), task('qt4', 'Sort the boxes', 'q2', plus(-2))]
+    const note = (id, title, body, m = {}) => ({ id, title, body, category: null, day: null, pinned: false, taskId: null, createdAt: at(-3), updatedAt: at(-3), ...m })
+    d.notes = [note('qn1', 'Packing list', 'Boots\nHeadlamp\nMap', { pinned: true }), note('qn2', 'Tire size', '225/60 R17'), note('qn3', 'Gift ideas', 'Gloves')]
+    const log = Object.fromEntries([0, 1, 2, 3, 4].map((n) => [plus(-n), 20]))
+    d.habits = [{ id: 'qh', name: 'Read', target: 20, unit: 'pages', period: 'day', createdAt: at(-60), log }]
+    d.routines = [{ id: 'qr', name: 'Morning reset', timeOfDay: 'morning', days: [0, 1, 2, 3, 4, 5, 6], steps: [{ id: 's1', title: 'Make the bed' }], checks: { [plus(-1)]: ['s1'] }, createdAt: at(-4) }]
+    window.premiumPlannerStore.setItem('premium-planner:data', JSON.stringify(d))
+    localStorage.setItem('premium-planner:journal-look', 'on')
+  })
+  await reloadToToday()
+  await page.locator('html[data-journal]').waitFor()
+  const size = page.viewportSize()
+  /** Both pages side by side at a computer's and a small window's size, nothing across the fold or off the side, no faint words. */
+  const lies = async (name, paper) => {
+    await page.locator(`.main ${paper}`).first().waitFor()
+    for (const width of [size.width, 1000]) {
+      await page.setViewportSize({ width, height: size.height })
+      const at = await page.evaluate(() => {
+        const [l, r] = [...document.querySelectorAll('.main .jm-spread > .jm-page')].map((el) => el.getBoundingClientRect())
+        const main = document.querySelector('.main')
+        return { beside: l.right < r.left && Math.abs(l.top - r.top) < 4, over: main.scrollWidth - main.clientWidth, chapter: main.dataset.chapter }
+      })
+      assert.ok(at.beside, `${name}: two pages side by side at ${width}`)
+      assert.ok(at.over <= 0, `${name}: fits at ${width} (${at.over} over)`)
+      assert.equal(at.chapter, 'plan')
+      assert.deepEqual(await page.evaluate(acrossTheFold), [], `${name}: no paper lies across the fold at ${width}`)
+      assert.deepEqual(await page.evaluate(faintWords), [], `faint words on ${name} at ${width}`)
+    }
+    await page.setViewportSize(size)
+  }
+
+  // Projects: the folders, the road, all of them side by side, what is late and what was finished on time.
+  await goTo('Projects')
+  await lies('Projects', '.jq-projects')
+  assert.equal(await page.getByTestId('project-row').count(), 2)
+  await page.getByTestId('project-road').getByText(/2 tasks left and 20 days to go/).waitFor()
+  assert.equal(await page.getByTestId('projects-side').getByRole('listitem').count(), 2)
+  await page.getByTestId('projects-late').getByText('1 task late, in Photo boxes.').waitFor()
+  await page.getByText('1 of 1').waitFor()
+  await page.getByTestId('project-finished').filter({ hasText: 'Hall closet' }).click()
+  await page.getByTestId('project-blueprint').getByText('Finished').waitFor()
+  await goTo('Projects')
+  await page.getByRole('button', { name: 'Write it down' }).click()
+  await page.getByRole('dialog', { name: 'New project' }).waitFor()
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
+
+  // A project: ticking a step lays a board in the house.
+  await page.getByTestId('projects-side').getByRole('button', { name: /Paint the porch/ }).click()
+  await page.getByTestId('project-blueprint').getByRole('img', { name: '1 of 3 tasks done' }).waitFor()
+  await lies('a project', '.jq-project')
+  await page.getByTestId('blueprint-next').getByText('Buy the paint').waitFor()
+  const steps = page.getByTestId('project-tasks')
+  await steps.getByText('Sand the rails').waitFor() // a few finished steps show from the start
+  await steps.getByRole('button', { name: 'Mark "Buy the paint" as done' }).click()
+  await page.getByTestId('project-blueprint').getByRole('img', { name: '2 of 3 tasks done' }).waitFor()
+  await page.getByTestId('blueprint-next').getByText('First coat').waitFor()
+  assert.equal(await page.getByTestId('stat-project-done').locator('b').textContent(), '2 of 3')
+  await steps.getByRole('button', { name: /Hide 2 finished tasks/ }).click()
+  assert.equal(await steps.getByText('Sand the rails').count(), 0)
+
+  // Notes: each pinned paper shows its lines; pick one, search, and write on the pad.
+  await goTo('Notes')
+  await lies('Notes', '.jq-notes')
+  await page.getByTestId('note-item').first().getByText(/Boots\s+Headlamp\s+Map/).waitFor()
+  await page.getByTestId('note-item').filter({ hasText: 'Tire size' }).click()
+  await page.getByTestId('note-item').filter({ hasText: 'Tire size' }).getByText('Open on the right').waitFor()
+  await page.getByLabel('Note text').fill('225/60 R17, four of them')
+  await page.getByTestId('note-item').filter({ hasText: 'four of them' }).waitFor()
+  await page.getByRole('searchbox', { name: 'Search notes' }).fill('gloves')
+  assert.equal(await page.getByTestId('note-item').count(), 1)
+
+  // Habits, History: the year as a quilt, with the last 12 weeks, the runs and the routines.
+  await goTo('Habits')
+  await page.getByRole('group', { name: 'Habits view' }).getByRole('button', { name: 'History' }).click()
+  await page.getByRole('heading', { level: 1, name: 'A year of habits' }).waitFor()
+  await lies('Habit history', '.jq-history')
+  assert.equal(await page.getByTestId('quilt-row').locator('td').count(), 12)
+  assert.equal(await page.getByTestId('history-row').getByTestId('history-streak').textContent(), '5 days')
+  await page.getByTestId('habit-runs').getByText('5 days').waitFor()
+  await page.getByTestId('routine-kept').getByText(/^1 of [34] days$/).waitFor()
+
+  await page.evaluate((d) => (localStorage.removeItem('premium-planner:journal-look'), window.premiumPlannerStore.setItem('premium-planner:data', d)), before)
+  await reloadToToday()
+  await goTo('Notes')
+  assert.equal(await page.locator('.jm-spread').count(), 0)
+  await nav('Today')
+})
+
 await step('The Heirloom’s Money pages (Steps 237, 243): two drawn pages each, with the same figures, and paying a bill still works', async () => {
   const before = await page.evaluate(() => window.premiumPlannerStore.getItem('premium-planner:data'))
   await page.evaluate(() => {
