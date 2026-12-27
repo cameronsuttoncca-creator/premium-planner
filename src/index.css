@@ -1529,6 +1529,7 @@ input[type='number'] {
   top: 8px;
   right: 6px;
   margin: 0;
+  pointer-events: none; /* it can lie over the day's own button */
 }
 .month-cell.is-full:has(.month-note-mark) .month-more {
   right: 30px;
