@@ -145,5 +145,5 @@ export function bookIndex(projects = []) {
   return [...pages.map(({ label, place, n }) => ({ label, place, n })), ...also].sort((a, b) => a.label.localeCompare(b.label))
 }
 
-/** The only page that may carry on overleaf (Step 250): the moments pegged to a string. */
-export const LEAVES = ['review@timeline']
+/** The pages that may carry on overleaf. None since Step 254, when the timeline became one opening too. */
+export const LEAVES = []

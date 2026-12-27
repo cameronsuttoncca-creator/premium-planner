@@ -68,20 +68,17 @@ export function yearWords(year) {
 
 /* ---------- The string of moments ---------- */
 
-/** The timeline's years, newest first, each cut into strings of `per` moments; the years share the two pages by length. */
+/** The timeline's moments, newest first, `per` to a string: years share a string, and `first` marks where one begins. */
 export function strings(years, per = 3) {
-  const all = years.map((y) => ({ year: y.year, rows: Array.from({ length: Math.ceil(y.events.length / per) }, (_, i) => y.events.slice(i * per, i * per + per)) }))
-  const total = all.reduce((n, y) => n + y.rows.length, 0)
-  const left = []
-  const right = []
-  let used = 0
-  for (const y of all) {
-    const room = Math.ceil(total / 2) - used
-    if (room > 0) left.push({ ...y, rows: y.rows.slice(0, room) })
-    if (y.rows.length > Math.max(0, room)) right.push({ ...y, rows: y.rows.slice(Math.max(0, room)), more: room > 0 })
-    used += y.rows.length
-  }
-  return { left, right }
+  const all = years.flatMap((y) => y.events.map((e, i) => ({ ...e, first: i === 0 })))
+  return Array.from({ length: Math.ceil(all.length / per) }, (_, i) => all.slice(i * per, i * per + per))
+}
+
+const YEAR_MONTH = /^([A-Z][a-z]+) (\d{4}) (?=\S)/
+/** A moment's name on a card that has its date already: "March 2022 Miami" in March 2022 is "Miami". */
+export function nameOn(title, date) {
+  const [start, month, year] = title.match(YEAR_MONTH) ?? []
+  return start && year === date.slice(0, 4) && MONTH_NAMES.indexOf(month) === Number(date.slice(5, 7)) - 1 ? title.slice(start.length) : title
 }
 
 /* ---------- Travels ---------- */

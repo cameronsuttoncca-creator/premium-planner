@@ -198,19 +198,30 @@ export function fitPages(main, at, leaves = false) {
   const always = canFold() && !leaves ? [...main.querySelectorAll('[data-foot]')].filter(shows).map((el) => fold(el, labelOf(el), box(el).left < middle - 34 ? 'left' : 'right')) : []
 
   // ---------- 1. A little smaller ----------
+  shareOut(main, box, frame, (size) => {
+    zoom = size
+    for (const v of views) size === 1 ? v.style.removeProperty('zoom') : v.style.setProperty('zoom', size)
+  })
   let columns = both()
   // (`data-one-size`: what is on one page is picked on the other. Only that other one, named here, says how big the
   // pages are drawn, or everything would change size with every pick.)
   const oneSize = main.querySelector('[data-one-size]')?.dataset.oneSize
   const forSize = () => (oneSize ? columns.filter((c) => c.side === oneSize) : columns)
+  const flows = main.querySelector('[data-flow]') !== null
   const shrink = () => {
     const worst = Math.max(...forSize().map((c) => c.over / Math.max(c.room, 1)))
-    if (worst <= 0 || worst > 0.36) return
+    if (worst <= 0 || (worst > 0.36 && !flows)) return
     for (const size of SMALLER) {
       zoom = size
       for (const v of views) v.style.setProperty('zoom', size)
       columns = both()
-      if (forSize().every((c) => c.over <= 0)) return void marks.push(() => views.forEach((v) => v.style.removeProperty('zoom')))
+      // (The more of a list over two pages shows, the better: it stays small even when its end goes on a note.)
+      if (forSize().every((c) => c.over <= 0) || (flows && size === SMALLER.at(-1))) {
+        marks.push(() => views.forEach((v) => v.style.removeProperty('zoom')))
+        // (The page's own color goes on to its foot.)
+        if (flows) for (const v of views) (style(v, 'min-height', px(frame.height / size)), style(v, 'align-content', 'start'))
+        return
+      }
     }
     zoom = 1
     for (const v of views) v.style.removeProperty('zoom')
@@ -374,6 +385,37 @@ export function fitPages(main, at, leaves = false) {
   return { counts, notes: [...notes, ...always], more, cuts, across }
 }
 
+let asked = { about: '', shares: new Set() }
+/**
+ * `data-flow`: one list that goes on from the left page to the right one, a part of it on each (the timeline). Says how
+ * many of its rows the left page should have, so that nothing in the middle is ever on a note, only its end.
+ */
+function shareOut(main, box, frame, draw) {
+  const [left, right] = main.querySelectorAll('[data-flow]')
+  if (!right) return
+  const foot = frame.height - FOOT - 22
+  let at = 0
+  for (const size of [1, ...SMALLER]) {
+    draw(size)
+    const rows = [...left.children, ...right.children].map((el) => box(el).height)
+    const total = rows.reduce((sum, h) => sum + h, 0)
+    const roomLeft = foot - box(left).top
+    const roomRight = foot - box(right.closest('.jm-page')).top
+    let used = 0
+    at = 0
+    // As much on the left as there is room for, but no more than half when all of it fits.
+    while (at < rows.length && (at === 0 || (used + rows[at] <= roomLeft && !(total - used <= roomRight && used >= total - used)))) used += rows[at++]
+    if (total - used <= roomRight) break
+  }
+  draw(1)
+  // Each share is asked for once for the same rows on the same page: two that each lead to the other would go on for good.
+  const about = [frame.width, frame.height, left.closest('.jm-spread').className, left.textContent.length + right.textContent.length].join()
+  if (asked.about !== about) asked = { about, shares: new Set() }
+  if (at === left.children.length || asked.shares.has(at)) return
+  // (Not heard yet when the page has only just been put up: then it asks to be fitted again.)
+  if (!left.dispatchEvent(new CustomEvent('book:flow', { detail: at, cancelable: true }))) asked.shares.add(at)
+}
+
 /** Show the part of these papers between the edges `from` and `to` (null: to their end), slid so that `top` is at `start`. */
 function trim(els, box, top, { from, to }, start, zoom) {
   const cut = els.map((el) => ({ el, b: box(el) }))
@@ -421,7 +463,7 @@ function noteFor(list, box) {
   const b = box(list.paper)
   const title = labelOf(list.paper) || list.title
   list.paper.dataset.list = title
-  const label = list.says ?? (list.blocks || list.count < 1 || list.rest < 1 ? 'See the rest' : `${list.rest} more${list.of ? ` ${list.rest === 1 ? list.of.replace(/s$/, '') : list.of}` : ''}`)
+  const label = list.says ?? (list.blocks || list.count < 1 || list.rest < 1 ? 'See the rest' : `${list.rest} more${list.of ? ` ${list.rest === 1 ? list.of.replace(/ies$/, 'y').replace(/s$/, '') : list.of}` : ''}`)
   return { el: list.paper, title, label, style: { left: Math.round(b.right), top: Math.round(b.bottom) } }
 }
 

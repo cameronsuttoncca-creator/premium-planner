@@ -1,8 +1,10 @@
 // Step 246: the Year in the Heirloom: a black album whose cards are held by gold corners (901), and the timeline as
 // moments pegged to a string (903). The figures come from YearReview.jsx and LifeTimeline.jsx.
 
+import { useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { spinesOf } from '../lib/journalHouse'
-import { strings } from '../lib/journalLast'
+import { nameOn, strings } from '../lib/journalLast'
 import { whenLabel, whereLabel } from '../lib/travelLog'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { RoundStamp, Spread } from './JournalMoney'
@@ -102,71 +104,90 @@ export function YearAlbum({ data, year, name, six, notes, card, streak, reflecti
 
 const PAPERS = { travel: 'is-kraft', books: 'is-cream', money: 'is-green', goals: '', moments: 'is-cream' }
 
-function Pegged({ e, when, onOpen }) {
-  return (
-    <li>
-      <button type="button" className={`jy-card ${PAPERS[e.group] ?? ''}`} onClick={() => onOpen(e)} data-testid="lt-row">
-        <small>{when(e.date)}</small>
-        <b>{e.title}</b>
-        {e.detail && <span>{e.detail}</span>}
-      </button>
-    </li>
-  )
+/** One list over the two pages: how many of its `rows` lie on the left one. The book says so once it has measured them. */
+const shares = {}
+function useFlow(name, rows) {
+  const [share, setShare] = useState(() => shares[name] ?? Math.ceil(rows.length / 2))
+  const left = useRef(null)
+  const any = rows.length > 0
+  useLayoutEffect(() => {
+    const el = left.current
+    // (Before it is drawn, but not while React is still putting this page up.)
+    const onFlow = (e) => {
+      e.preventDefault() // heard
+      queueMicrotask(() => flushSync(() => setShare((shares[name] = e.detail))))
+    }
+    el?.addEventListener('book:flow', onFlow)
+    el?.dispatchEvent(new CustomEvent('book:back', { bubbles: true })) // it may have been measured already
+    return () => el?.removeEventListener('book:flow', onFlow)
+  }, [name, any])
+  return [left, rows.slice(0, Math.max(share, 1)), rows.slice(Math.max(share, 1))]
 }
 
-/** 903: every moment pegged to a string, newest first; down the left page, then the right. */
+/** 903: every moment pegged to a string, newest first: along the strings of the left page, then of the right. */
 export function MomentString({ years, when, onOpen, controls, empty }) {
-  const small = useNarrowScreen('(max-width: 1240px)')
-  const { left, right } = strings(years, small ? 2 : 3)
-  const side = (list) =>
-    list.map((y) => (
-      <section key={y.year} id={y.more ? undefined : `lt-year-${y.year}`} className="jy-year" aria-label={y.more ? `${y.year}, earlier` : String(y.year)}>
-        <h2>{y.more ? `${y.year}, earlier` : y.year}</h2>
-        {y.rows.map((row) => (
-          <ul key={row[0].id}>
-            {row.map((e) => (
-              <Pegged key={e.id} e={e} when={when} onOpen={onOpen} />
-            ))}
-          </ul>
-        ))}
-      </section>
-    ))
+  const small = useNarrowScreen('(max-width: 1100px)')
+  const wide = !useNarrowScreen('(max-width: 1650px)')
+  const [flow, left, right] = useFlow('string', strings(years, small ? 2 : wide ? 4 : 3))
+  const side = (rows, ref) => (
+    <section ref={ref} className={`jy-run ${wide ? 'is-wide' : small ? 'is-small' : ''}`} data-rows="" aria-label="Moments" data-flow="" data-of="moments" data-note="Your life">
+      {rows.map((row) => (
+        <ul key={row[0].id}>
+          {row.map((e) => (
+            <li key={e.id}>
+              {e.first && <h2>{e.year}</h2>}
+              <button type="button" className={`jy-card ${PAPERS[e.group] ?? ''}`} onClick={() => onOpen(e)} data-testid="lt-row">
+                <small>{`${when(e.date)}${e.date.length > 7 ? ',' : ''} ${e.year}`}</small>
+                <b>{nameOn(e.title, e.date)}</b>
+                {/* (The paper says that it is a trip.) */}
+                {e.detail && <span>{e.detail.replace(/^Trip · /, '')}</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ))}
+    </section>
+  )
   return (
     <Spread
       className="jy-string"
       left={
         <>
           {controls}
-          {empty}
-          {side(left)}
+          {empty || side(left, flow)}
         </>
       }
-      right={side(right)}
+      right={!empty && side(right)}
     />
   )
 }
 
-/** The timeline as a list in the book: the newer half of the years on the left page, the older on the right. */
-export function YearHalves({ years, controls, empty, children }) {
-  const total = years.reduce((n, y) => n + y.events.length + 2, 0)
-  let used = 0
-  const left = []
-  const right = []
-  for (const y of years) {
-    ;(used < total / 2 ? left : right).push(y)
-    used += y.events.length + 2
-  }
+/** The same as a list: a ledger with the years down its margin, from the left page on to the right. */
+export function MomentLedger({ years, row, controls, empty }) {
+  const rows = years.flatMap((y) => y.events.map((e, i) => ({ e, year: y.year, first: i === 0 })))
+  const [flow, left, right] = useFlow('list', rows)
+  const side = (list, ref) => (
+    <section className="jy-ledger" aria-label="Moments" data-of="moments" data-note="Your life">
+      <ol ref={ref} data-flow="">
+        {list.map(({ e, year, first }, i) => (
+          <li key={e.id} className={first ? 'is-first' : i === 0 ? 'is-on' : ''}>
+            <h2>{year}</h2>
+            {row(e)}
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
   return (
     <Spread
       className="jy-lines"
       left={
         <>
           {controls}
-          {empty}
-          {left.length > 0 && children(left)}
+          {empty || side(left, flow)}
         </>
       }
-      right={right.length > 0 && children(right)}
+      right={!empty && side(right)}
     />
   )
 }

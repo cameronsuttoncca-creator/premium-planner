@@ -144,7 +144,7 @@ async function bookPage(n, pg = page) {
   await pg.locator('.hb-turn').waitFor({ state: 'detached' }) // the leaf has turned
 }
 // Nothing scrolls in the Heirloom (Step 247). What doesn't fit is folded into a sticky note at the foot of its page, is
-// in the note on a long list (Step 250), or, for the timeline, is overleaf; this opens or turns to it.
+// in the note on a long list (Step 250); this opens it.
 async function show(which) {
   const what = which.first() // while a note is open, a still picture of the page lies behind it with the same words
   await what.waitFor({ state: 'attached' })
@@ -1039,6 +1039,8 @@ const faintWords = () => {
       // Settings' pockets (Step 246): the front of each is drawn behind its words.
       if (x.matches('.jz-settings .sc-nav-text > span')) layers.push(rgba(getComputedStyle(x.closest('.sc-nav-item'), '::after').backgroundColor))
       if (x.matches('.jz-settings .sc-nav-text > b')) layers.push(rgba(getComputedStyle(x.closest('.sc-nav-item'), '::before').backgroundColor))
+      // … and the one sheet under its title and its settings (Step 254).
+      if (x.matches('.settings-view:has(.jz-settings) > .view-header, .jz-settings > .sc-panes')) layers.push(rgba(getComputedStyle(x.closest('.settings-view').querySelector('.jz-settings'), '::before').backgroundColor))
       const gradient = s.backgroundImage.includes('gradient') && s.backgroundImage.match(/(?:rgba?|color|oklab)\([^)]*\)/)
       if (gradient) layers.push(rgba(gradient[0]))
       // The Heirloom (Step 242): its dark wooden desk is a picture, and a torn paper lies behind the words on it.
@@ -12220,6 +12222,51 @@ await step('The Heirloom (Step 253): cooking covers the whole book, a day of a t
   await main.locator('.sheet-sq').first().click()
   const panel = await main.getByTestId('sheet-panel').boundingBox()
   assert.ok(panel.x > 605, 'a day opens on the right page')
+  assert.deepEqual(wrong, [])
+  await own.close()
+})
+
+await step('The Heirloom (Step 254): the timeline is one opening, in order from the left page to the right, and Settings is one sheet', async () => {
+  const own = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce', serviceWorkers: 'block' })
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  const wrong = []
+  p.on('pageerror', (e) => wrong.push(e.message))
+  const moments = Array.from({ length: 30 }, (_, i) => ({ id: `m${i}`, title: `Test moment ${i + 1}`, date: `${2024 - Math.floor(i / 4)}-${String(12 - (i % 4) * 2).padStart(2, '0')}-10`, kind: 'Home', note: i % 5 ? '' : 'A longer note, so that some of the cards are taller than others are.', createdAt: `${plus(-9)}T08:00:00` }))
+  await p.addInitScript((d) => {
+    localStorage.setItem('premium-planner:journal-look', 'on')
+    if (!localStorage.getItem('premium-planner:data')) localStorage.setItem('premium-planner:data', d)
+  }, JSON.stringify({ version: 48, settings: { name: 'Test', backupAuto: false }, projects: [], tasks: [], moments }))
+  await p.goto(URL)
+  await p.locator('.hb-cover').click()
+  await p.locator('.hb-cover').waitFor({ state: 'detached' })
+  const main = p.locator('.main:not(.is-picture)')
+  await bookPage(903, p)
+  for (const [width, height] of [[1440, 900], [1210, 834], [834, 1210], [1000, 700], [1900, 1050]]) {
+    await p.setViewportSize({ width, height })
+    for (const look of ['String', 'List']) {
+      await main.getByRole('tab', { name: look }).click()
+      await p.waitForTimeout(300)
+      const at = `${look} at ${width}`
+      assert.equal(await p.getByTestId(/^overleaf-/).count(), 0, `there is nothing overleaf: ${at}`)
+      const rows = await main.getByTestId('lt-row').evaluateAll((all) => all.map((el) => ({ n: Number(el.textContent.match(/Test moment (\d+)/)[1]), on: el.checkVisibility(), left: el.getBoundingClientRect().left < innerWidth / 2 - 20, bottom: el.getBoundingClientRect().bottom })))
+      assert.deepEqual(rows.map((r) => r.n), moments.map((_, i) => i + 1), `newest first: ${at}`)
+      const seen = rows.filter((r) => r.on)
+      assert.ok(rows.slice(0, seen.length).every((r) => r.on), `only the oldest are on the note: ${at}`)
+      assert.ok(seen.some((r) => r.left) && seen.some((r) => !r.left), `both pages are used: ${at}`)
+      assert.ok(seen.every((r) => r.bottom < height - 60), `they are on the page: ${at}`)
+      const notes = await p.locator('.app > .hb-note').allTextContents()
+      assert.deepEqual(notes, seen.length === 30 ? [] : [`${30 - seen.length} more moments`], at)
+    }
+  }
+
+  // The settings lie on one sheet, with no box of their own on it.
+  await p.setViewportSize({ width: 1440, height: 900 })
+  await bookPage(990, p)
+  await main.locator('.settings-group-card').first().waitFor()
+  assert.equal(await main.locator('.settings-group-card').first().evaluate((el) => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)')
+  const sheet = await main.locator('.jz-settings').evaluate((el) => Number.parseFloat(getComputedStyle(el, '::before').height))
+  assert.ok(sheet > 500, `the sheet lies under all of it (${sheet})`)
   assert.deepEqual(wrong, [])
   await own.close()
 })
