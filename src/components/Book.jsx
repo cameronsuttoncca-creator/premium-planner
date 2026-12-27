@@ -5,7 +5,7 @@
 // when the look or the window changes. The map of the book is lib/book.js.
 
 import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { CHAPTERS, around, bookPages, chapterOf, findPage, isForward, pageAt, pageNumber } from '../lib/book'
+import { LEAVES, CHAPTERS, around, bookPages, chapterOf, findPage, isForward, pageAt, pageNumber } from '../lib/book'
 import { closePaper, fitPages, openPaper, unfit, unfold, whereIs } from '../lib/fitPages'
 import { turnLeaf } from '../lib/pageBreaks'
 import { markClosed, markOpened, readLast, readRibbons, saveLast, saveRibbons, toggleRibbon, wasOpened } from '../lib/ribbons'
@@ -134,10 +134,11 @@ function PageFitter({ place, at, still, onFit, onShow, onTop }) {
     // A paper lying open on the page is being used: wait until it is put back.
     if (openPaper()) return void (now.current.waiting = true)
     now.current.waiting = false
-    const found = fitPages(main, now.current.at)
-    const said = JSON.stringify([found.counts, found.more, found.inner, found.notes.map((n) => [n.side, n.label])])
-    const same = said === now.current.last && found.notes.every((n, i) => n.el === now.current.notes[i])
-    Object.assign(now.current, { last: said, notes: found.notes.map((n) => n.el) })
+    const found = fitPages(main, now.current.at, LEAVES.includes(now.current.place))
+    const said = JSON.stringify([found.counts, found.more, found.cuts.map((c) => [c.label, c.title, c.style]), found.notes.map((n) => [n.side, n.label])])
+    const papers = [...found.notes, ...found.cuts].map((n) => n.el)
+    const same = said === now.current.last && papers.every((el, i) => el === now.current.papers[i])
+    Object.assign(now.current, { last: said, papers })
     if (!same) onFit({ ...found, place: now.current.place })
   }, [onFit])
   useLayoutEffect(() => {
@@ -172,6 +173,7 @@ function PageFitter({ place, at, still, onFit, onShow, onTop }) {
     main.addEventListener('focusin', show)
     main.addEventListener('book:show', show)
     main.addEventListener('book:top', onTop)
+    main.addEventListener('book:back', fit)
     main.addEventListener('change', onPick)
     main.addEventListener('click', onPick)
     main.addEventListener('load', fit, true)
@@ -187,6 +189,7 @@ function PageFitter({ place, at, still, onFit, onShow, onTop }) {
       main.removeEventListener('focusin', show)
       main.removeEventListener('book:show', show)
       main.removeEventListener('book:top', onTop)
+      main.removeEventListener('book:back', fit)
       main.removeEventListener('change', onPick)
       main.removeEventListener('click', onPick)
       main.removeEventListener('load', fit, true)
@@ -194,7 +197,14 @@ function PageFitter({ place, at, still, onFit, onShow, onTop }) {
       window.removeEventListener('afterprint', fit)
     }
   }, [still, fit, onShow, onTop])
-  useEffect(() => () => unfit(), [])
+  // Another look, or a window the size of a phone: a list that is open goes back to its page first.
+  useEffect(
+    () => () => {
+      document.querySelector('[data-lifted]:popover-open')?.hidePopover()
+      unfit()
+    },
+    [],
+  )
   return null
 }
 
@@ -312,13 +322,13 @@ export function Book({ place, projects, counts, onGo, onNew, newOpen, onSearch, 
   const [said, setSaid] = useState('')
 
   // ---------- The leaves of the page it lies open at ----------
-  const [sheet, setSheet] = useState({ place, left: 0, right: 0, inner: {} })
+  const [sheet, setSheet] = useState({ place, left: 0, right: 0 })
   const [fitted, setFitted] = useState(null)
   const [arriving, setArriving] = useState(null) // the page being turned back into: it opens at its last leaf
   const [turned, setTurned] = useState({ n: 0, way: 1 }) // leaves turned without leaving the page
   if (sheet.place !== place) {
     const from = arriving === place ? Infinity : 0
-    setSheet({ place, left: from, right: from, inner: {} })
+    setSheet({ place, left: from, right: from })
     setArriving(null)
   }
   const fit = fitted?.place === place ? fitted : null
@@ -500,12 +510,9 @@ export function Book({ place, projects, counts, onGo, onNew, newOpen, onSearch, 
           {['left', 'right'].map((side) => (
             <FootNotes key={side} side={side} notes={fit.notes} count={leaves[side]} leaf={leafOf(side)} more={fit.more[side]} onTurn={turnPage} />
           ))}
-          {fit.inner.map((c) => (
-            <button key={c.i} type="button" className="hb-note is-overleaf is-inner" style={c.style} onClick={() => setSheet((s) => ({ ...s, inner: { ...s.inner, [c.i]: (c.leaf + 1) % c.count } }))}>
-              <span>{c.leaf === c.count - 1 ? 'Back to the top' : 'More'}</span>
-              <small>
-                {c.leaf + 1} of {c.count}
-              </small>
+          {fit.cuts.map((c, i) => (
+            <button key={i} type="button" className="hb-note is-on-list" style={c.style} onClick={() => unfold(c.el)} aria-haspopup="dialog" aria-label={[c.label, c.title].filter(Boolean).join(': ')} data-testid="list-note">
+              {c.label}
             </button>
           ))}
         </>

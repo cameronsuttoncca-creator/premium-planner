@@ -130,3 +130,6 @@ export function bookIndex(projects = []) {
   const also = Object.entries(ALSO).map(([label, place]) => ({ label, place, n: pageAt(pages, place).n }))
   return [...pages.map(({ label, place, n }) => ({ label, place, n })), ...also].sort((a, b) => a.label.localeCompare(b.label))
 }
+
+/** The pages that may carry on overleaf (Step 250): the recipes, and the moments pegged to a string. */
+export const LEAVES = ['recipes', 'review@timeline']

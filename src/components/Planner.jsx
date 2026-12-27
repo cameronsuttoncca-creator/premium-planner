@@ -559,6 +559,7 @@ export function PlannerView({ tasks, categoryFilter = 'all', dates = [], bills =
         return (
           <section
             key={key}
+            data-stays
             className={`day-col ${key === today ? 'is-today' : ''} ${key < today ? 'is-past' : ''} ${
               dropKey === key ? 'is-drop' : ''
             }`}

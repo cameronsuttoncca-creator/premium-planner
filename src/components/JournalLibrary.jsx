@@ -185,7 +185,7 @@ export function AllBooksPages({ list, books, y, readingNow, wanted, onOpen, onRe
               </p>
             </section>
           )}
-          <div className="jm-pair">
+          <div className="jm-pair" data-papers>
             {wanted.length > 0 && (
               <section className="jr-kraft" aria-labelledby="jr-wanted">
                 <Tape tone="is-green" />

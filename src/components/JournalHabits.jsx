@@ -46,7 +46,7 @@ function MonthSquares({ habits, target, days, today, selected, onSelect }) {
   if (!habits.length) return <p className="jh-none">No habits yet. Add one with a target, like “Run 3 times per week” or “8 glasses of water per day”.</p>
   return (
     <div className="jh-scroll" ref={box}>
-      <table className="jh-month" data-testid="habit-month">
+      <table className="jh-month" data-least="6" data-of="habits" data-testid="habit-month">
         <thead>
           <tr>
             <th scope="col">
@@ -105,7 +105,7 @@ const H = 190
 function Sleep({ sleep, days, monthName, isNow, onNavigate }) {
   if (!sleep)
     return (
-      <section className="jh-sleep" aria-labelledby="jh-sleep">
+      <section className="jh-sleep" data-across aria-labelledby="jh-sleep">
         <header>
           <h2 id="jh-sleep">Sleep</h2>
         </header>
@@ -126,7 +126,7 @@ function Sleep({ sleep, days, monthName, isNow, onNavigate }) {
   const marks = [1, 5, 10, 15, 20, 25, 30].filter((d) => d <= end && end - d !== 1).concat(end % 5 && end > 1 ? [end] : [])
   const short = sleep.nights.filter((n) => n.hours < 7).length
   return (
-    <section className="jh-sleep" aria-labelledby="jh-sleep" data-testid="jh-sleep">
+    <section className="jh-sleep" data-across aria-labelledby="jh-sleep" data-testid="jh-sleep">
       <header>
         <h2 id="jh-sleep">Sleep</h2>
         <p>
@@ -175,7 +175,7 @@ function Energy({ energy, monthName, today, onNavigate }) {
         </p>
       ) : (
         <>
-          <ol>
+          <ol data-whole>
             {Array.from({ length: energy.lead }, (_, i) => (
               <li key={`lead-${i}`} className="is-lead" aria-hidden="true" />
             ))}
@@ -254,7 +254,7 @@ function Shelf({ books, today, onNavigate }) {
   const shelf = bookShelf(done, goal)
   const step = Math.min(24, 304 / shelf.length)
   return (
-    <section className="jh-books" aria-labelledby="jh-books" data-testid="jh-books">
+    <section className="jh-books" data-across aria-labelledby="jh-books" data-testid="jh-books">
       <div>
         <h2 id="jh-books">
           <button type="button" className="jh-name" onClick={() => onNavigate('books')}>
@@ -281,7 +281,7 @@ export function HabitMonth({ habits, routines, month, target, today, selected, o
     <>
       <MonthSquares key={month} habits={habits} target={target} days={days} today={today} selected={selected} onSelect={onSelect} />
       {panel}
-      <div className="jh-below">
+      <div className="jh-below" data-papers>
         <Sleep sleep={monthSleep(health.entries, month)} days={days} monthName={monthName} isNow={today.startsWith(month)} onNavigate={onNavigate} />
         <Energy energy={monthEnergy(health.entries, month)} monthName={monthName} today={today} onNavigate={onNavigate} />
         <div className="jh-routines">

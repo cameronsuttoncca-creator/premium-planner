@@ -115,7 +115,7 @@ export function Regions({ places, stops, actions, onPlace }) {
     </li>
   );
   return (
-    <div className="places-regions" data-testid="places-states">
+    <div className="places-regions" data-rows data-all="All 50 states" data-testid="places-states">
       {regions.map((r, i) => (
         <section
           key={r.name}
@@ -132,7 +132,7 @@ export function Regions({ places, stops, actions, onPlace }) {
           <div className="place-region-bar" aria-hidden="true">
             <i style={{ width: `${r.percent}%` }} />
           </div>
-          <ul className="place-states" data-testid="place-region-states">
+          <ul className="place-states" data-whole data-testid="place-region-states">
             {US_REGIONS.find((x) => x.name === r.name).states.map((st) => stateButton(st, r.been.includes(st)))}
           </ul>
         </section>

@@ -142,12 +142,12 @@ const IN_FOLDER = 5 // open tasks shown in a folder; the project's own page has 
 /** Step 236: in the Journal look each project is a folder in its own colour. */
 function ProjectFolders({ rows, tasks, today, onOpen, onEditTask, onToggle, onAddTask }) {
   return (
-    <ul className="jp-folders" aria-label="Active projects">
+    <ul className="jp-folders" data-stays data-of="projects" aria-label="Active projects">
       {rows.map((r) => {
         const { id, name, description, color, targetDate } = r.project
         const open = projectOpenGroups(tasks, id, today).flatMap((g) => g.tasks)
         return (
-          <li key={id} className="jp-folder" style={{ '--project': color }} data-testid="project-row">
+          <li key={id} className="jp-folder" data-stays data-of="tasks" style={{ '--project': color }} data-testid="project-row">
             <p className="jp-tab">{!targetDate ? 'No target date' : r.daysLeft < 0 ? `${shortDate(targetDate, today)}, ${countdown(r.daysLeft)}` : `Finish by ${shortDate(targetDate, today)}`}</p>
             <div className="jp-paper">
               <h2 className="nw-card-title">

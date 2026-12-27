@@ -143,8 +143,8 @@ async function bookPage(n, pg = page) {
   await pg.locator('.hb-jump input').press('Enter')
   await pg.locator('.hb-turn').waitFor({ state: 'detached' }) // the leaf has turned
 }
-// Step 247: nothing scrolls in the Heirloom. What doesn't fit is folded into a sticky note at the foot of its page or
-// is overleaf; this opens the note, or turns to the leaf, that something is on.
+// Nothing scrolls in the Heirloom (Step 247). What doesn't fit is folded into a sticky note at the foot of its page, is
+// in the note on a long list (Step 250), or, for Recipes and the timeline, is overleaf; this opens or turns to it.
 async function show(what) {
   await what.waitFor({ state: 'attached' })
   // Asked again until it stays: a page is fitted once more a moment after its size or something on it changes.
@@ -175,7 +175,8 @@ const scrolls = () => {
   const cut = [...main.querySelectorAll('*')].filter((el) => {
     if (!el.matches('button, input, select, img') && ![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) return false
     const r = el.getBoundingClientRect()
-    return r.height > 1 && !held(el) && !el.closest('[aria-hidden="true"], .visually-hidden, svg') && r.bottom > over.bottom + 1
+    // (What is folded away in a closed `details` has a size, though nothing of it is seen.)
+    return r.height > 1 && el.checkVisibility() && !held(el) && !el.closest('[aria-hidden="true"], .visually-hidden, svg') && r.bottom > over.bottom + 1
   })
   return [...long, ...cut].map((el) => String(el.className || el.tagName))
 }
@@ -1132,8 +1133,8 @@ await step('Settings: the Heirloom (Step 235) is on this device only, and leaves
   await card.getByText('The Heirloom').click()
   await page.locator('html[data-journal]').waitFor()
   await openBook() // the app closes into a book; it opens on the same page
-  assert.equal(await card.getByRole('radio', { name: 'The Heirloom' }).isChecked(), true)
-  await page.getByTestId('journal-note').getByText(/this device only/).waitFor()
+  assert.equal(await (await show(card.getByRole('radio', { includeHidden: true, name: 'The Heirloom' }))).isChecked(), true)
+  await show(page.getByTestId('journal-note').getByText(/this device only/))
   assert.equal(await saved(), 'wealth', 'the saved (synced) look is left alone')
   assert.match(await bg(), /wood/, 'the book lies on a desk')
   await reloadToToday()
@@ -1150,7 +1151,7 @@ await step('Settings: the Heirloom (Step 235) is on this device only, and leaves
   await deskAgain()
   await page.locator('html[data-journal]').waitFor()
   await openSettings('You')
-  await page.getByTestId('look-card').getByText('Midnight Gold (dark)').click()
+  await (await show(page.getByTestId('look-card').getByText('Midnight Gold (dark)'))).click()
   assert.deepEqual(await root(), ['navy', false])
   assert.equal(await saved(), 'navy', 'another look is picked as before')
   await page.getByTestId('look-card').getByText('Navy & gold').click()
@@ -1433,7 +1434,7 @@ await step('The Heirloom’s Travels, Air Force, Year and Settings pages (Step 2
 
   // Air Force: gauges, the road, a drawer of cards and the standards.
   await lies(801, '.jf-panel')
-  assert.equal(await page.getByTestId('af-gauges').getByRole('listitem').count(), 4)
+  assert.equal(await page.getByTestId('af-gauges').getByRole('listitem', { includeHidden: true }).count(), 4)
   await lies(803, '.jf-road')
   await show(page.getByRole('img', { includeHidden: true, name: 'Practice AFQT scores 48, 61, goal 75' }))
   await lies(805, '.jf-drawers')
@@ -1683,7 +1684,7 @@ await step('The Heirloom’s Plan pages (Step 244): folders and the ruler, a pro
   await lies('a project', '.jq-project')
   await show(page.getByTestId('blueprint-next').getByText('Buy the paint'))
   const steps = page.getByTestId('project-tasks')
-  await steps.getByText('Sand the rails').waitFor() // a few finished steps show from the start
+  await show(steps.getByText('Sand the rails')) // a few finished steps show from the start
   await steps.getByRole('button', { name: 'Mark "Buy the paint" as done' }).click()
   await page.getByTestId('project-blueprint').getByRole('img', { name: '2 of 3 tasks done' }).waitFor()
   await page.getByTestId('blueprint-next').getByText('First coat').waitFor()
@@ -11869,7 +11870,7 @@ await step('The Heirloom on an 11-inch iPad (Step 247): the arrow keys go from c
   await own.close()
 })
 
-await step('The Heirloom (Step 249): turning a leaf of the Agenda takes all of "Next up" with it, and a page has no empty leaf', async () => {
+await step('The Heirloom (Step 249): all of "Next up" is on the left page of the Agenda, and Health has no empty leaf', async () => {
   const at = `${plus(0)}T08:00:00`
   const task = (id, over) => ({ id, title: `Test errand ${id}`, priority: 'medium', category: 'personal', status: 'not-started', completed: false, createdAt: at, updatedAt: at, ...over })
   const tasks = [task('first', { title: 'Test: pack the bags', priority: 'high', dueDate: plus(3) }), ...Array.from({ length: 30 }, (_, i) => task(`t${i}`, { dueDate: plus(4 + i) }))]
@@ -11891,19 +11892,81 @@ await step('The Heirloom (Step 249): turning a leaf of the Agenda takes all of "
     const middle = await p.evaluate(() => { const r = document.querySelector('.main').getBoundingClientRect(); return r.left + r.width / 2 })
     const b = await card.boundingBox()
     assert.ok(b.x + b.width < middle, `the slip is on the left page (${b.x + b.width} of ${middle})`)
-    await p.getByTestId('overleaf-left').waitFor()
-    assert.ok(await card.evaluate((el) => !el.style.clipPath.includes('50%') && !el.style.clipPath.includes('100%')), 'all of it shows on the first leaf')
-    const side = p.getByTestId('upcoming-waiting')
-    const before = await side.boundingBox()
-    await p.keyboard.press('ArrowRight')
-    await p.waitForFunction(() => document.querySelector('[data-testid="urgent-cards"]').style.clipPath === 'inset(100%)')
-    assert.deepEqual(await side.boundingBox(), before, 'the right page stays')
+    assert.ok(await card.evaluate((el) => !el.style.clipPath), 'all of it shows')
 
     // The chart's table for screen readers doesn't count: the page would have a second leaf with nothing on it.
     await bookPage(701, p)
     await p.locator('.health-sleep').waitFor()
     await p.waitForTimeout(300)
     assert.equal(await p.getByTestId('overleaf-left').count(), 0, 'Health has no empty leaf')
+    await own.close()
+  }
+})
+
+await step('The Heirloom (Step 250): every page is one opening, and a long list opens as a sticky note that scrolls', async () => {
+  const at = `${plus(0)}T08:00:00`
+  const task = (id, over) => ({ id, title: `Test errand ${id}`, priority: 'medium', category: 'personal', status: 'not-started', completed: false, createdAt: at, updatedAt: at, ...over })
+  const tasks = Array.from({ length: 45 }, (_, i) => task(`t${i}`, { dueDate: plus(1 + i) }))
+  const books = Array.from({ length: 30 }, (_, i) => ({ id: `b${i}`, title: `Test book ${i}`, author: 'A. Writer', status: 'finished', finishedOn: plus(-i * 5), rating: 4, notes: '', isbn: '', createdAt: at }))
+  const entries = Array.from({ length: 60 }, (_, n) => ({ date: plus(-n), bedtime: '22:45', wake: '06:15', energy: 4 + (n % 6), notes: 'Test note' }))
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 1210, height: 834 }, { width: 834, height: 1210 }]) {
+    const own = await browser.newContext({ viewport, reducedMotion: 'reduce', serviceWorkers: 'block' })
+    await own.route(/openlibrary/, (route) => route.abort())
+    const p = await own.newPage()
+    p.setDefaultTimeout(8000)
+    const wrong = []
+    p.on('pageerror', (e) => wrong.push(e.message))
+    await p.addInitScript((d) => {
+      localStorage.setItem('premium-planner:journal-look', 'on')
+      if (!localStorage.getItem('premium-planner:data')) localStorage.setItem('premium-planner:data', d)
+    }, JSON.stringify({ version: 48, settings: { name: 'Test', backupAuto: false }, projects: [], tasks, books: { items: books, goals: {} }, health: { entries } }))
+    await p.goto(URL)
+    await p.locator('.hb-cover').click()
+    await p.locator('.hb-cover').waitFor({ state: 'detached' })
+    const size = `${viewport.width}x${viewport.height}`
+    for (const n of [1, 101, 103, 107, 108, 201, 202, 301, 304, 305, 404, 501, 503, 701, 703, 801, 803, 807, 901, 990]) {
+      await bookPage(n, p)
+      await p.waitForFunction(() => !document.querySelector('.main').innerText.trim().startsWith('Loading'))
+      await p.waitForTimeout(60)
+      assert.equal(await p.getByTestId(/^overleaf-/).count(), 0, `page ${n} is one opening at ${size}`)
+      assert.deepEqual(await p.evaluate(scrolls), [], `page ${n} doesn't scroll at ${size}`)
+    }
+
+    // The Agenda: the first tasks show, the note has all of them.
+    await bookPage(107, p)
+    const list = p.getByTestId('countdown-list')
+    const last = list.getByText('Test errand t44', { exact: true })
+    assert.ok(await list.getByText('Test errand t0', { exact: true }).isVisible(), 'the first task is on the page')
+    assert.equal(await last.isVisible(), false, 'the last one is not')
+    const note = p.getByTestId('list-note').first()
+    assert.match(await note.textContent(), /^(All 45|See the rest)$/)
+    const beside = p.locator('.main h1')
+    const before = await beside.boundingBox()
+    await note.click()
+    await p.waitForFunction(() => document.querySelector('.main [data-testid="countdown-list"]').matches(':popover-open'))
+    assert.ok(await list.evaluate((el) => el.scrollHeight > el.clientHeight + 100), 'the note scrolls')
+    await last.scrollIntoViewIfNeeded()
+    assert.ok(await last.isVisible(), 'every task is on it')
+    const b = await list.boundingBox()
+    assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.width <= viewport.width && b.y + b.height <= viewport.height, `the note is on the screen (${JSON.stringify(b)})`)
+    assert.deepEqual(await beside.boundingBox(), before, 'the page behind it stays where it is')
+
+    // Ticking off on the note works, and it stays open.
+    await list.getByRole('button', { name: 'Mark "Test errand t40" as done' }).click()
+    await list.getByText('Test errand t40', { exact: true }).waitFor({ state: 'detached' })
+    assert.ok(await list.evaluate((el) => el.matches(':popover-open')), 'the note stays open')
+    await p.keyboard.press('Escape')
+    await p.waitForFunction(() => !document.querySelector('.main :popover-open'))
+    await p.waitForFunction(() => /^(All 44|See the rest)$/.test(document.querySelector('[data-testid="list-note"]')?.textContent))
+    assert.equal(await last.isVisible(), false, 'back to the first tasks')
+
+    // The cross in its corner closes it too.
+    await note.click()
+    await p.waitForFunction(() => document.querySelector('.main :popover-open'))
+    const open = await list.boundingBox()
+    await p.mouse.click(open.x + open.width - 26, open.y + 26)
+    await p.waitForFunction(() => !document.querySelector('.main :popover-open'))
+    assert.deepEqual(wrong, [])
     await own.close()
   }
 })

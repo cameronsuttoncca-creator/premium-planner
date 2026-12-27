@@ -321,7 +321,7 @@ function AccountsTab({ accounts, onEdit = null, bare = false }) {
       </section>
       )}
 
-      <section className="bl-card of-register" aria-label="All accounts">
+      <section className="bl-card of-register" data-of="accounts" aria-label="All accounts">
         {bare && <h2 className="nw-card-title">Every account</h2>}
         <div className="of-reg-tools">
           <div className="of-chips" role="group" aria-label="Show accounts">

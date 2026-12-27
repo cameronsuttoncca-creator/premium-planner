@@ -213,9 +213,11 @@ function Overview({ bills, today, month, monthName, subs, actions, onEdit, onVie
   const first = next?.first
   const late = first && first.date < today
   const { shown: journal } = useJournalLook()
+  // In the book only the first rows may show (Step 250): what is still to pay, then what was paid last.
+  const listed = journal ? [...rows.filter((r) => r.status !== 'paid'), ...rows.filter((r) => r.status === 'paid').reverse()] : rows
 
   const monthTable = (
-    <section className="bl-tile bl-card bl-table-card" aria-labelledby="bl-month-title" data-testid="bills-this-month">
+    <section className="bl-tile bl-card bl-table-card" data-of="bills" aria-labelledby="bl-month-title" data-testid="bills-this-month">
       <h2 id="bl-month-title">
         {monthName}, by due date
         {rows.length > 0 && (
@@ -243,7 +245,7 @@ function Overview({ bills, today, month, monthName, subs, actions, onEdit, onVie
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
+            {listed.map((r) => (
               <tr key={r.id} className={r.status === 'paid' ? 'is-paid' : undefined} data-testid="month-row">
                 <td className="bl-date">{journal && r.date.slice(0, 7) === today.slice(0, 7) ? Number(r.date.slice(8)) : monthDay(r.date)}</td>
                 <td>

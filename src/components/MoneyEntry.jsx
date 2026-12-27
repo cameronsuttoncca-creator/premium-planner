@@ -1852,7 +1852,7 @@ export function TransactionsView({
                         {signed(d.total)}
                       </span>
                     </h2>
-                    <ul className="txl-list">
+                    <ul className="txl-list" data-of="transactions">
                       {d.items.map((t) => {
                         const sortMe =
                           !t.category && t.type !== "transfer" && t.amount < 0;

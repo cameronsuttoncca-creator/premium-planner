@@ -633,7 +633,7 @@ function StrengthCard({ strength: s, tally }) {
     ['Longest plank', s.plankSeconds ? formatRunTime(s.plankSeconds) : '—'],
   ]
   return (
-    <section className="card health-strength" aria-labelledby="health-strength-title" data-testid="health-strength">
+    <section className="card health-strength" data-all="See the rest" aria-labelledby="health-strength-title" data-testid="health-strength">
       <header className="health-card-head">
         <h2 id="health-strength-title">Strength</h2>
         <span className="health-card-sub">Best in the last 4 weeks</span>
