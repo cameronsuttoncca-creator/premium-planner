@@ -993,6 +993,9 @@ const faintWords = () => {
       if (s.display === 'contents') continue // it paints nothing
       // The paper in Home's first folder on a phone (Step 239).
       if (x.matches('[data-journal] .phone-home > .phone-summary')) layers.push(rgba(getComputedStyle(x, '::before').backgroundColor))
+      // Settings' pockets (Step 246): the front of each is drawn behind its words.
+      if (x.matches('.jz-settings .sc-nav-text > span')) layers.push(rgba(getComputedStyle(x.closest('.sc-nav-item'), '::after').backgroundColor))
+      if (x.matches('.jz-settings .sc-nav-text > b')) layers.push(rgba(getComputedStyle(x.closest('.sc-nav-item'), '::before').backgroundColor))
       const gradient = s.backgroundImage.includes('gradient') && s.backgroundImage.match(/(?:rgba?|color|oklab)\([^)]*\)/)
       if (gradient) layers.push(rgba(gradient[0]))
       // The Heirloom (Step 242): its dark wooden desk is a picture, and a torn paper lies behind the words on it.
@@ -1271,6 +1274,123 @@ await step('The Journal look on Today, the Calendar and Projects (Steps 236 and 
   await goTo('Projects')
   await page.locator('.pj-table').waitFor()
   assert.equal(await page.locator('.jp-folders').count(), 0)
+  await nav('Today')
+})
+
+await step('The Heirloom’s Travels, Air Force, Year and Settings pages (Step 246): the suitcase, the trip journal, the passport, the days, the gauges, the drawers, the album and the wastebasket, and it all still works', async () => {
+  const before = await page.evaluate(() => window.premiumPlannerStore.getItem('premium-planner:data'))
+  await page.evaluate(() => {
+    const d = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
+    const plus = (n) => new Date(Date.now() + n * 86400000).toLocaleDateString('en-CA')
+    const today = plus(0)
+    const year = today.slice(0, 4)
+    const stop = (id, trip, city, state, start, m = {}) => ({ id, trip, destination: city, city, state, country: 'United States', start, end: start, rating: 9, cost: null, with: '', transport: 'Car', stay: '', purpose: '', type: '', highlights: '', notes: '', visitAgain: '', ...m })
+    const did = (id, name, trip, category, rating, favorite) => ({ id, name, trip, trips: [trip], city: '', state: '', country: 'United States', category, date: `${year}-01-01`, rating, favorite, recommend: 'yes', notes: '', venue: '' })
+    const trip = (id, name, m) => ({ id, name, destination: name, status: 'completed', budget: null, finalCost: null, stay: '', transport: '', companions: '', nextStep: '', notes: '', costs: [], excursions: [], ...m })
+    d.travel = {
+      trips: [
+        trip('ht1', 'Utah', { destination: 'Moab, Utah', startDate: plus(30), endDate: plus(33), status: 'booked', budget: 1500, stay: 'Desert Rose Inn', costs: [{ id: 'hc', category: 'Hotel', amount: 610 }], itinerary: { flights: [{ id: 'hf', route: 'CMH → SLC', date: plus(30), depart: '9:40', arrive: '11:55', seat: '14A' }], days: { [plus(30)]: [{ id: 'hi', time: '2:00', text: 'Pick up the car' }] } } }),
+        trip('ht2', 'The coast', { status: 'idea' }),
+        trip('ht3', 'Chicago', { startDate: `${year}-01-01`, endDate: `${year}-01-01`, finalCost: 486 }),
+      ],
+      bucket: [],
+      stops: [stop('hs1', 'Chicago', 'Chicago', 'Illinois', `${year}-01-01`, { highlights: 'Wind, pie and the river.', visitAgain: 'yes' }), stop('hs2', 'Lake cabin', 'Kuttawa', 'Kentucky', '2024-07-03', { rating: 10 })],
+      experiences: [did('hx1', 'River boat tour', 'Chicago', 'Tour', 9, true), did('hx2', 'Rope swing', 'Lake cabin', 'Outdoor Adventure', 8, false)],
+      places: { states: ['Illinois', 'Kentucky'], countries: [{ name: 'United States', continent: 'North America', territory: false }] },
+    }
+    d.airforce = { start: plus(-10), test: plus(60), workoutDays: '135', items: { ch01: { done: plus(-9), minutes: 55 } }, base: { pushups: 28, situps: 35 }, group: 'm0', afqt: 75, scores: [{ id: 'hq1', what: 'afqt', date: plus(-8), value: 48 }, { id: 'hq2', what: 'afqt', date: plus(-2), value: 61 }] }
+    d.books = { items: [{ id: 'hb', title: 'The Martian', author: 'Andy Weir', status: 'finished', finishedOn: today, rating: 5, notes: '', isbn: '', createdAt: `${year}-01-01T12:00:00` }], goals: {} }
+    d.moments = [{ id: 'hm', date: `${year}-01-01`, title: 'Garden beds', kind: 'Home', note: 'Worth it.', createdAt: `${year}-01-01T00:00:00Z`, updatedAt: `${year}-01-01T00:00:00Z` }]
+    d.trash = [{ id: 'htr', kind: 'task', at: new Date().toISOString(), index: 0, items: [{ id: 'hz', title: 'Call the plumber', category: 'personal', priority: 'medium', dueDate: today, completed: false, createdAt: `${today}T00:00:00` }] }]
+    window.premiumPlannerStore.setItem('premium-planner:data', JSON.stringify(d))
+    localStorage.setItem('premium-planner:journal-look', 'on')
+  })
+  await reloadToToday()
+  await page.locator('html[data-journal]').waitFor()
+  const size = page.viewportSize()
+  const data = (f) => page.waitForFunction(`(${f})(JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')))`)
+  /** Turn to a page and look at it at a computer's and a small window's size: its two halves side by side, nothing across the fold or off the side, no faint words. */
+  const lies = async (n, paper, halves = '.jm-spread > .jm-page') => {
+    await bookPage(n)
+    await page.locator(`.main ${paper}`).first().waitFor()
+    for (const width of [size.width, 1000]) {
+      await page.setViewportSize({ width, height: size.height })
+      const at = await page.evaluate((sel) => {
+        const [l, r] = [...document.querySelectorAll(`.main ${sel}`)].map((el) => el.getBoundingClientRect()).sort((a, b) => a.left - b.left)
+        const main = document.querySelector('.main')
+        return { beside: l.right < r.left, over: main.scrollWidth - main.clientWidth }
+      }, halves)
+      assert.ok(at.beside, `${n}: two pages side by side at ${width}`)
+      assert.ok(at.over <= 0, `${n}: fits at ${width} (${at.over} over)`)
+      assert.deepEqual(await page.evaluate(acrossTheFold), [], `${n}: no paper lies across the fold at ${width}`)
+      assert.deepEqual(await page.evaluate(faintWords), [], `faint words on ${n} at ${width}`)
+    }
+    await page.setViewportSize(size)
+  }
+
+  // Trips: the label on the suitcase opens the next trip on 410, and a window still covers the whole book.
+  await lies(401, '.jt-case')
+  await page.getByTestId('trip-card').getByText('$486.00 final cost').waitFor()
+  await page.getByRole('button', { name: 'Edit trip Chicago' }).click()
+  const over = await page.locator('.modal-backdrop').boundingBox()
+  assert.ok(over.x <= 0 && over.width >= size.width && over.height >= size.height, 'the form covers the whole window, not one page')
+  await page.keyboard.press('Escape')
+  await page.locator('.modal-backdrop').waitFor({ state: 'detached' })
+  await page.getByTestId('suitcase').getByRole('button', { name: /Utah/ }).click()
+  await page.locator('.js-receipt').waitFor()
+  await lies(410, '.js-receipt', '.js-spread > *')
+
+  // The journal: turn to another trip, and heart an experience.
+  await lies(402, '.jt-worth')
+  await page.getByTestId('journal-trip').getByText('Wind, pie and the river.').waitFor()
+  await page.getByTestId('journal-trips').getByRole('button', { name: 'Lake cabin' }).click()
+  await page.getByTestId('journal-trip').getByText('Kuttawa').waitFor()
+  await page.getByRole('button', { name: 'Favourite: Rope swing' }).click()
+  await data((d) => d.travel.experiences.find((e) => e.id === 'hx2').favorite)
+
+  // The passport: a state you press gets its stamp.
+  await lies(404, '.jt-visas')
+  assert.equal(await page.getByTestId('travel-stamp').count(), 2)
+  await page.getByTestId('places-states').getByRole('button', { name: 'Ohio', exact: true }).click()
+  await page.getByTestId('travel-stamps').getByRole('button', { name: 'Open Ohio' }).waitFor()
+  await data((d) => d.travel.places.states.includes('Ohio'))
+
+  // Day by day: the boarding pass, four days, and a day opens the trip plan.
+  await lies(412, '.jt-pass')
+  assert.equal(await page.getByTestId('trip-day').count(), 4)
+  await page.getByTestId('trip-day').getByRole('button', { name: 'Plan this day' }).first().click()
+  await page.getByRole('tab', { name: 'Schedule', selected: true }).waitFor()
+
+  // Air Force: gauges, the road, a drawer of cards and the standards.
+  await lies(801, '.jf-panel')
+  assert.equal(await page.getByTestId('af-gauges').getByRole('listitem').count(), 4)
+  await lies(803, '.jf-road')
+  await page.getByRole('img', { name: 'Practice AFQT scores 48, 61, goal 75' }).waitFor()
+  await lies(805, '.jf-drawers')
+  await page.getByTestId('af-deck').first().getByRole('button').click()
+  await page.getByText('Press a drawer to practice that deck.').waitFor()
+  await lies(807, '.jf-taped')
+
+  // The Year: the album and the string of moments.
+  await lies(901, '.yr-six')
+  await page.getByRole('img', { name: 'Books finished: The Martian' }).waitFor()
+  await lies(903, '.jy-card')
+  await page.getByTestId('lt-row').filter({ hasText: 'Garden beds' }).first().waitFor()
+
+  // Settings: the pockets, and taking a task back out of the wastebasket.
+  await lies(990, '.jz-basket', '.jz-settings > *')
+  await page.getByRole('button', { name: 'Put back Call the plumber' }).click()
+  await data((d) => d.tasks.some((t) => t.id === 'hz') && !d.trash?.length)
+  await page.getByTestId('wastebasket').getByText('Nothing in it.').waitFor()
+
+  // In Navy & gold: the pages as they were.
+  await page.evaluate((d) => (localStorage.removeItem('premium-planner:journal-look'), window.premiumPlannerStore.setItem('premium-planner:data', d)), before)
+  await reloadToToday()
+  for (const name of ['Travel', 'Air Force', 'Year in review']) {
+    await goTo(name)
+    await page.locator('.main h1').first().waitFor()
+    assert.equal(await page.locator('.jm-spread, [class*="jt-"], [class*="jf-"], [class*="jy-"]').count(), 0, `${name}: nothing of the Heirloom's`)
+  }
   await nav('Today')
 })
 
@@ -1745,12 +1865,12 @@ await step('The Journal look on the Life pages (Step 238): each chapter on its o
 
   // Every page: its title first, then its papers inside the folder; nothing runs off the side or past the end.
   const papers = {
-    Travel: '.js-receipt',
+    Travel: '[data-testid="suitcase"]',
     'Bucket List': '[data-testid="bucket-row"]',
     Books: '[data-testid="jl-slip"]',
     Recipes: '.jk-book',
     Health: '[data-testid="jl-energy"]',
-    'Air Force': '[data-testid="af-today"]',
+    'Air Force': '[data-testid="af-gauges"]',
     'Year in review': '.yr-six',
   }
   const chapters = { Travel: 'travels', 'Bucket List': 'travels', Books: 'library', Recipes: 'kitchen', Health: 'health', 'Air Force': 'airforce', 'Year in review': 'year' }
@@ -1770,7 +1890,7 @@ await step('The Journal look on the Life pages (Step 238): each chapter on its o
   }
 
   // The parts only this look has, and the pages still doing their work.
-  await goTo('Travel')
+  await bookPage(410)
   const hotel = page.getByRole('checkbox', { name: 'Hotel is booked' })
   await hotel.check()
   await page.waitForFunction(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).travel.trips[0].costs[0].booked)
@@ -1786,8 +1906,7 @@ await step('The Journal look on the Life pages (Step 238): each chapter on its o
   await page.waitForFunction(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).travel.bucket[0].status === 'done')
   await goTo('Health')
   assert.equal(await page.locator('.jl-tally').count(), 1, 'the push-ups are tallied')
-  await goTo('Air Force')
-  await page.locator('.af-tabs').getByText('Overview', { exact: true }).click()
+  await bookPage(803)
   assert.match(await page.getByTestId('jl-trail').getAttribute('aria-label'), /^0 of 17 chapters done; you are at chapter 1$/)
 
   // Back in Navy & gold none of it is there, and the lists are as they were.

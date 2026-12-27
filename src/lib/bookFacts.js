@@ -1,6 +1,7 @@
 // Step 242: the short notes beside each chapter in the book's Contents ("4 left today", "$125 left"), and beside a
 // page on its chapter's opening. Every figure comes from the same rules as the page it points to. Null: nothing to say.
 
+import { dueCards } from './airforce/cards'
 import { billsThisMonth } from './bills'
 import { bookYear } from './books'
 import { daysBetween, fromDateKey } from './dates'
@@ -12,6 +13,7 @@ import { formatMoney } from './money'
 import { countOpenInProject, splitProjects } from './projects'
 import { DAYS, cellLabel } from './recipes'
 import { isOpen } from './tasks'
+import { tripDays } from './travel'
 import { overviewBand } from './wealthOverview'
 
 const whole = (n) => formatMoney(n, { whole: true })
@@ -42,6 +44,9 @@ export function bookFacts(data, today) {
   const test = data.airforce?.start && data.airforce.test >= today ? daysBetween(today, data.airforce.test) : null
   const readText = read.goal ? `${read.done} of ${read.goal} read` : read.done ? `${read.done} read` : null
   const left = money.left ? `${whole(money.left.remaining)} left` : null
+  const logged = new Set((data.travel?.stops ?? []).map((s) => s.trip.toLowerCase())).size
+  const tripLength = trip?.trip ? tripDays(trip.trip) : null
+  const due = data.airforce?.start ? dueCards(data.airforce, today).length : 0
 
   return {
     chapters: {
@@ -65,7 +70,12 @@ export function bookFacts(data, today) {
       dashboard: money.netWorth == null ? null : whole(money.netWorth),
       budget: left,
       bills: bills ? `${whole(bills)} to pay` : null,
-      travel: trip?.trip ? trip.trip.name : null,
+      travel: data.travel?.trips?.length ? count(data.travel.trips.length, 'trip') : null,
+      'travel@journal': logged ? `${count(logged, 'trip')} written up` : null,
+      'travel@places': data.travel?.places?.states?.length ? count(data.travel.places.states.length, 'state') : null,
+      'travel@next': trip?.trip ? trip.trip.name : null,
+      'travel@days': tripLength ? count(tripLength, 'day') : null,
+      'airforce@cards': due ? `${due} to look at` : null,
       books: readText,
       'books@all': data.books?.items?.length ? count(data.books.items.length, 'book') : null,
       recipes: recipes ? count(recipes, 'recipe') : null,

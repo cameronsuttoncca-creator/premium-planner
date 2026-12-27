@@ -10,6 +10,9 @@ import { Modal } from './Modal'
 import { LifeTimelineView } from './LifeTimeline'
 import { BookIcon, CheckIcon, PlaneIcon, WalletIcon, PencilIcon, ChevronIcon } from './Icons'
 import { PageEyebrow } from './PageEyebrow'
+import { useJournalLook } from '../lib/journalLook'
+import { yearWords } from '../lib/journalLast'
+import { YearAlbum } from './JournalYear'
 
 const MONTH_LETTERS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
 const whole = (n) => formatMoney(n, { whole: true })
@@ -235,7 +238,8 @@ function ReflectionEditor({ year, value, onSave, onClose, sheet }) {
   )
 }
 
-export function YearReviewView({ data, now, today, update, updateMoments, deleteMoment, onNavigate }) {
+export function YearReviewView({ data, now, today, update, updateMoments, deleteMoment, onNavigate, page = '', onPage }) {
+  const { shown: journal } = useJournalLook()
   const narrow = useNarrowScreen()
   const years = useMemo(() => reviewYears(data, today), [data, today])
   const [year, setYear] = useState(() => {
@@ -245,7 +249,8 @@ export function YearReviewView({ data, now, today, update, updateMoments, delete
   })
   const [open, setOpen] = useState(null) // phone: the open area's id
   // Step 135: Summary (the year's figures) or Timeline (your life, year by year).
-  const [mode, setMode] = useState('summary')
+  const [modePicked, setMode] = useState('summary')
+  const mode = journal ? page || 'summary' : modePicked
   const [editing, setEditing] = useState(false)
   const saved = data.yearReviews?.[String(year)] ?? null
   const live = useMemo(() => yearReview(data, year, today), [data, year, today])
@@ -374,12 +379,38 @@ export function YearReviewView({ data, now, today, update, updateMoments, delete
     )
   }
 
+  const sixNumbers = (
+    <section className="yr-band" data-testid="yr-band" aria-label="The year in six numbers">
+      <p className="yr-band-k">The year in six numbers</p>
+      <dl className="yr-six">
+        {six.map((s) => (
+          <div key={s.key} data-testid={`yr-six-${s.key}`}>
+            <dd>{sixValue(s)}</dd>
+            <dt>{sixLabel(s)}</dt>
+            {lastYear && <Change value={s.change} kind={s.kind} year={lastYear} light />}
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+  const nothing = !review.now.has && <p className="yr-empty yr-empty-all">Nothing recorded for {year} yet. As you use the app, this page fills itself in.</p>
+  // In the book the year is an album (Step 246).
+  const card = (id) => {
+    const a = list.find((x) => x.id === id)
+    return (
+      <>
+        <h2 id={`yr-h-${a.id}`}>{a.title}</h2>
+        <AreaBody a={a} lastYear={lastYear} />
+      </>
+    )
+  }
+
   return (
     <div className="view yr-view is-wide">
       <header className="nw-head page-head">
         <div>
           <PageEyebrow className="nw-eyebrow" section="Life" page="Year in review" />
-          <h1>Your {year} in review</h1>
+          <h1>{journal ? yearWords(year) : `Your ${year} in review`}</h1>
           <span className="nw-updated" data-testid="yr-subtitle">
             {range}
             {lastYear ? ` · compared with ${lastYear}` : ''}
@@ -392,40 +423,32 @@ export function YearReviewView({ data, now, today, update, updateMoments, delete
           </button>
         </div>
       </header>
-      <div className="yr-tabs">{modeSwitch}</div>
+      {journal ? (
+        <YearAlbum data={data} year={year} name={data.settings?.name} six={sixNumbers} notes={frozenNote || nothing ? <>{frozenNote}{nothing}</> : null} card={card} streak={review.now.planner.longestStreak} reflection={reflection} onEdit={() => setEditing(true)} onNavigate={onPage} />
+      ) : (
+        <>
+          <div className="yr-tabs">{modeSwitch}</div>
+          {sixNumbers}
+          {frozenNote}
+          {nothing}
 
-      <section className="yr-band" data-testid="yr-band" aria-label="The year in six numbers">
-        <p className="yr-band-k">The year in six numbers</p>
-        <dl className="yr-six">
-          {six.map((s) => (
-            <div key={s.key} data-testid={`yr-six-${s.key}`}>
-              <dd>{sixValue(s)}</dd>
-              <dt>{sixLabel(s)}</dt>
-              {lastYear && <Change value={s.change} kind={s.kind} year={lastYear} light />}
-            </div>
-          ))}
-        </dl>
-      </section>
+          <div className="yr-grid">
+            {list.map((a) => (
+              <section key={a.id} className="card yr-card" data-testid={`yr-card-${a.id}`} aria-labelledby={`yr-h-${a.id}`}>
+                {card(a.id)}
+              </section>
+            ))}
+          </div>
 
-      {frozenNote}
-      {!review.now.has && <p className="yr-empty yr-empty-all">Nothing recorded for {year} yet. As you use the app, this page fills itself in.</p>}
-
-      <div className="yr-grid">
-        {list.map((a) => (
-          <section key={a.id} className="card yr-card" data-testid={`yr-card-${a.id}`} aria-labelledby={`yr-h-${a.id}`}>
-            <h2 id={`yr-h-${a.id}`}>{a.title}</h2>
-            <AreaBody a={a} lastYear={lastYear} />
+          <section className="card yr-refl" id="yr-reflection" data-testid="yr-reflection" aria-labelledby="yr-refl-h">
+            <h2 id="yr-refl-h">Your reflection</h2>
+            <ReflectionText value={reflection} />
+            <button type="button" className="button" onClick={() => setEditing(true)}>
+              <PencilIcon size={15} /> {hasReflection(reflection) ? 'Edit reflection' : 'Write your reflection'}
+            </button>
           </section>
-        ))}
-      </div>
-
-      <section className="card yr-refl" id="yr-reflection" data-testid="yr-reflection" aria-labelledby="yr-refl-h">
-        <h2 id="yr-refl-h">Your reflection</h2>
-        <ReflectionText value={reflection} />
-        <button type="button" className="button" onClick={() => setEditing(true)}>
-          <PencilIcon size={15} /> {hasReflection(reflection) ? 'Edit reflection' : 'Write your reflection'}
-        </button>
-      </section>
+        </>
+      )}
       {editor}
     </div>
   )

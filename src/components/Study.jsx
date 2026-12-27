@@ -329,25 +329,24 @@ export function NotesCard({ study, google, onChange, onEdit }) {
   )
 }
 
+const LogLines = ({ items, today, onDelete }) => (
+  <ul className="st-lines">
+    {items.map((x) => (
+      <li key={x.id} data-testid="study-log-line">
+        <span className="st-when">{shortDay(x.date, today)}</span>
+        <span>{subjectName(x.subject)}</span>
+        <b>{minutesText(x.minutes)}</b>
+        {onDelete && <DeleteTwice what={`${minutesText(x.minutes)} of ${subjectName(x.subject)}`} onDelete={() => onDelete(x)} />}
+      </li>
+    ))}
+  </ul>
+)
+
 /** Study time and practice AFQT scores added by hand, next to what the plan counts itself. */
-export function LogCards({ study, today, onChange, open, onOpen }) {
-  const close = () => onOpen(null)
+export function LogCards({ study, today, onOpen }) {
   const [score, before] = scoresOf(study, 'afqt')
   const diff = score && before ? score.value - before.value : null
   const log = logOf(study)
-  const file = open?.kind === 'file' && study.files.find((f) => f.id === open.id)
-  const lines = (items, del) => (
-    <ul className="st-lines">
-      {items.map((x) => (
-        <li key={x.id} data-testid="study-log-line">
-          <span className="st-when">{shortDay(x.date, today)}</span>
-          <span>{subjectName(x.subject)}</span>
-          <b>{minutesText(x.minutes)}</b>
-          {del && <DeleteTwice what={`${minutesText(x.minutes)} of ${subjectName(x.subject)}`} onDelete={() => onChange((s) => without(s, 'log', x.id))} />}
-        </li>
-      ))}
-    </ul>
-  )
   return (
     <>
       <section className="bl-card st-afqt" aria-label="Practice AFQT" data-testid="study-afqt">
@@ -378,7 +377,7 @@ export function LogCards({ study, today, onChange, open, onOpen }) {
           <h2 className="nw-card-title">Extra study time</h2>
           {log.length > 0 && <span className="bl-muted">{minutesText(recentMinutes(study, today))} in 7 days</span>}
         </div>
-        {log.length ? lines(log.slice(0, 4)) : <p className="bl-muted">Assignments count by themselves. Add anything you study on top.</p>}
+        {log.length ? <LogLines items={log.slice(0, 4)} today={today} /> : <p className="bl-muted">Assignments count by themselves. Add anything you study on top.</p>}
         {log.length > 0 && (
           <button type="button" className="text-button" onClick={() => onOpen({ kind: 'history' })}>
             See all and change
@@ -388,13 +387,24 @@ export function LogCards({ study, today, onChange, open, onOpen }) {
           Log study time
         </button>
       </section>
+    </>
+  )
+}
+
+/** The windows those cards and the notes open: { kind: 'log' | 'score' | 'afqt' | 'file' | 'history' }. */
+export function LogDialogs({ study, today, onChange, open, onOpen }) {
+  const close = () => onOpen(null)
+  const log = logOf(study)
+  const file = open?.kind === 'file' && study.files.find((f) => f.id === open.id)
+  return (
+    <>
       {open?.kind === 'log' && <LogForm today={today} onClose={close} onSave={(x) => (onChange((s) => addLog(s, x)), close())} />}
       {open?.kind === 'score' && <ScoreForm what={open.what} today={today} onClose={close} onSave={(x) => (onChange((s) => addScore(s, x)), close())} />}
       {open?.kind === 'afqt' && <AfqtPanel study={study} today={today} onChange={onChange} onClose={close} />}
       {file && <FilePanel file={file} onChange={onChange} onClose={close} />}
       {open?.kind === 'history' && (
         <Modal title="Extra study time" onClose={close} width={480}>
-          {log.length ? lines(log, true) : <p className="bl-muted">Nothing logged yet.</p>}
+          {log.length ? <LogLines items={log} today={today} onDelete={(x) => onChange((s) => without(s, 'log', x.id))} /> : <p className="bl-muted">Nothing logged yet.</p>}
         </Modal>
       )}
     </>

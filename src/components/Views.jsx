@@ -28,6 +28,7 @@ import { downloadFile } from '../lib/download'
 import { KeptCopies } from './KeptCopies'
 import { SettingsGroup, SettingsRow } from './SettingsCard'
 import { SettingsConsole } from './SettingsConsole'
+import { Wastebasket } from './JournalSettings'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { TodayDesk } from './TodayDesk'
 import { JournalToday } from './JournalBook'
@@ -532,7 +533,7 @@ function recipesMessage({ add, update, usePlan }) {
   return `${parts.join(' ')}. Nothing is removed.${usePlan ? ' Your empty meal plan gets the file’s sample week.' : ''}`
 }
 
-export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, onImportTravel, onImportBooks, onImportRecipes, importCopy = null, onUndoImport, categoryActions, syncCard, installCard, workoutCard, moneyGroup, driveBackupRows, syncOn = false, openSection = null, reminders, trashRows }) {
+export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, onImportTravel, onImportBooks, onImportRecipes, importCopy = null, onUndoImport, categoryActions, syncCard, installCard, workoutCard, moneyGroup, driveBackupRows, syncOn = false, openSection = null, reminders, trashRows, onRestoreTrash }) {
   const [nameDraft, setNameDraft] = useState(data.settings.name)
   const journal = useJournalLook()
   const [phoneSize, setPhoneSize] = useState(readPhoneSize)
@@ -921,6 +922,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
       <SettingsConsole
         sections={sections}
         open={openSection}
+        basket={(open) => <Wastebasket data={data} onRestore={onRestoreTrash} onOpen={open} />}
         message={
           message && (
             <div className={`notice tone-${message.tone}`} role="status">

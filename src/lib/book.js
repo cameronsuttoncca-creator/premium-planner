@@ -45,14 +45,18 @@ export const CHAPTERS = [
     id: 'travels', n: 400, title: 'Travels', short: 'Travels', word: 'four', note: 'Where you have been, and where to next.',
     pages: [
       { place: 'travel', n: 401, label: 'Trips' },
+      { place: 'travel@journal', n: 402, label: 'Journal' },
+      { place: 'travel@places', n: 404, label: 'Places' },
       { place: 'bucket', n: 406, label: 'Someday' },
+      { place: 'travel@next', n: 410, label: 'Next trip' },
+      { place: 'travel@days', n: 412, label: 'Day by day' },
     ],
   },
   { id: 'library', n: 500, title: 'The Library', short: 'Library', word: 'five', note: 'Every book, and what stayed with you.', pages: [{ place: 'books', n: 501, label: 'Books' }, { place: 'books@all', n: 503, label: 'All books' }] },
   { id: 'kitchen', n: 600, title: 'The Kitchen', short: 'Kitchen', word: 'six', note: 'What is for supper, and what to buy.', pages: [{ place: 'recipes', n: 601, label: 'Recipes' }, { place: 'recipes@plan', n: 603, label: 'Meal plan' }, { place: 'recipes@grocery', n: 605, label: 'Groceries' }] },
   { id: 'health', n: 700, title: 'Health', short: 'Health', word: 'seven', note: 'Sleep, strength and the long run.', pages: [{ place: 'health', n: 701, label: 'Health' }, { place: 'health@log', n: 703, label: 'Workouts' }] },
-  { id: 'airforce', n: 800, title: 'Air Force', short: 'Air Force', word: 'eight', note: 'Study, train, repeat.', pages: [{ place: 'airforce', n: 801, label: 'Air Force' }] },
-  { id: 'year', n: 900, title: 'The Year', short: 'Year', word: 'nine', note: 'The whole volume, looking back.', pages: [{ place: 'review', n: 901, label: 'Year in review' }] },
+  { id: 'airforce', n: 800, title: 'Air Force', short: 'Air Force', word: 'eight', note: 'Study, train, repeat.', pages: [{ place: 'airforce', n: 801, label: 'Study calendar' }, { place: 'airforce@study', n: 803, label: 'Study' }, { place: 'airforce@cards', n: 805, label: 'Flashcards' }, { place: 'airforce@fitness', n: 807, label: 'Fitness' }] },
+  { id: 'year', n: 900, title: 'The Year', short: 'Year', word: 'nine', note: 'The whole volume, looking back.', pages: [{ place: 'review', n: 901, label: 'Year in review' }, { place: 'review@timeline', n: 903, label: 'Timeline' }] },
 ]
 
 const FRONT = [
@@ -118,7 +122,7 @@ export function chapterIdOf(place) {
 }
 
 // Things people look for by another name than their page's.
-const ALSO = { Accounts: 'networth', Backups: 'settings', Birthdays: 'dates', 'Daily log': 'health@log', Flashcards: 'airforce', Paydays: 'paychecks', Places: 'travel', Routines: 'habits', Savings: 'savings', Sleep: 'health', Subscriptions: 'bills', Tasks: 'today', Timeline: 'review', 'Trip journal': 'travel', Trash: 'settings' }
+const ALSO = { Accounts: 'networth', 'Air Force': 'airforce', Backups: 'settings', Birthdays: 'dates', 'Daily log': 'health@log', Experiences: 'travel@journal', Itinerary: 'travel@days', Paydays: 'paychecks', Routines: 'habits', Savings: 'savings', Sleep: 'health', Subscriptions: 'bills', Tasks: 'today', 'Trip journal': 'travel@journal', Trash: 'settings' }
 
 /** The index at the back of the book: every page and those other names, by the alphabet: [{ label, place, n }]. */
 export function bookIndex(projects = []) {

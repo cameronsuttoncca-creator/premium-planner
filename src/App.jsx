@@ -1,5 +1,6 @@
 // The top-level app: puts the sidebar, the current screen, and pop-ups together.
 
+import { nextTrip } from './lib/travel'
 import { trackerNames } from './lib/paychecks'
 import { withLinkedLogs } from './lib/habitLinks'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -214,6 +215,7 @@ export default function App() {
   const shownView = view.startsWith('project:') && !currentProject ? 'projects' : onlyInBook && !inBook ? 'home' : view
 
   const [bookPage, setBookPage] = useState(null)
+  const [tripPlanOpen, setTripPlanOpen] = useState(false) // Step 246: a trip plan lies on the open Travels page
   const [pageTurn, setPageTurn] = useState(0)
   // Step 122: every page opens at the top.
   useEffect(() => {
@@ -221,6 +223,7 @@ export default function App() {
     window.scrollTo?.(0, 0)
   }, [shownView, pageTurn])
 
+  const scrapAt = (view, page) => view === 'bucket' || (view === 'travel' && ((page === 'next' && nextTrip(data.travel.trips, today)) || tripPlanOpen))
   const openPage = inBook && bookPage?.view === shownView ? bookPage.id : ''
 
   const counts = {
@@ -354,6 +357,10 @@ export default function App() {
     setBookPage({ view: to, id })
     setPageTurn((n) => n + 1)
   }
+  const restoreTrash = (e) => {
+    planner.restoreTrash(e.id)
+    setToast({ text: `“${trashName(e)}” is back` })
+  }
   const openDay = (key) => {
     setCalendarAsk(null)
     setCalendarMode('week')
@@ -386,6 +393,7 @@ export default function App() {
     if (returned.after?.startsWith('airforce')) {
       setAirforceTab(returned.after === 'airforce:study' ? 'study' : 'calendar')
       setView('airforce')
+      if (returned.after === 'airforce:study') setBookPage({ view: 'airforce', id: 'study' })
     }
   }, [returned])
   // Batch 1 (item 15): with money kept in the app, Mark paid opens a panel to check the amount,
@@ -586,7 +594,7 @@ export default function App() {
         )}
         <TabBar view={shownView} counts={counts} searching={Boolean(phoneSearch)} onSelect={selectView} onNew={() => setNewOpen(true)} newOpen={newOpen} />
 
-        <main className={`main ${shownView === 'dashboard' ? 'is-dashboard' : ''} ${navItemOf(shownView) && !currentProject ? 'is-section' : ''} ${shownView === 'planner' ? 'is-onepage' : ''} ${inBook && ['today', 'planner', 'travel', 'bucket', 'budget', 'habits'].includes(shownView) ? 'is-book' : ''} ${inBook && ['travel', 'bucket'].includes(shownView) ? 'is-scrap' : ''} ${inBook && ['budget', 'habits'].includes(shownView) ? `is-${shownView}` : ''} ${shownView === 'home' || onlyInBook ? 'is-own-page' : ''}`} data-section={sectionOf(shownView) ?? undefined} data-chapter={(inBook && chapterIdOf(placeOf(shownView, calendarMode, openPage))) || undefined}>
+        <main className={`main ${shownView === 'dashboard' ? 'is-dashboard' : ''} ${navItemOf(shownView) && !currentProject ? 'is-section' : ''} ${shownView === 'planner' ? 'is-onepage' : ''} ${inBook && (['today', 'planner', 'budget', 'habits'].includes(shownView) || scrapAt(shownView, openPage)) ? 'is-book' : ''} ${inBook && scrapAt(shownView, openPage) ? 'is-scrap' : ''} ${inBook && ['budget', 'habits'].includes(shownView) ? `is-${shownView}` : ''} ${shownView === 'home' || onlyInBook ? 'is-own-page' : ''}`} data-section={sectionOf(shownView) ?? undefined} data-chapter={(inBook && chapterIdOf(placeOf(shownView, calendarMode, openPage))) || undefined}>
           {!phoneSearch && <PageChips view={shownView} onSelect={selectView} />}
           {/* The views that share this page's entry, as tabs at the top of the page (Step 196). */}
           <header className={`desk-bar ${!inBook && pageTabs(shownView).length > 1 ? '' : 'is-empty'}`}>
@@ -906,7 +914,7 @@ export default function App() {
               actions={{ add: planner.addBook, edit: planner.editBook, remove: planner.deleteBook, setGoal: planner.setBookGoal }}
             />
           )}
-          {shownView === 'review' && <YearReviewView data={dataShown} now={now} today={today} update={planner.updateYearReviews} updateMoments={planner.updateMoments} deleteMoment={planner.deleteMoment} onNavigate={selectView} />}
+          {shownView === 'review' && <YearReviewView data={dataShown} now={now} today={today} update={planner.updateYearReviews} updateMoments={planner.updateMoments} deleteMoment={planner.deleteMoment} onNavigate={selectView} page={openPage} onPage={openPlace} />}
           {shownView === 'recipes' && (
             <RecipesView
               key={addKey('recipes')}
@@ -942,10 +950,14 @@ export default function App() {
               actions={{ save: planner.saveHealthDay, remove: planner.deleteHealthDay, setWorkoutDone: planner.setWorkoutDone }}
             />
           )}
-          {shownView === 'airforce' && <AirForceView data={data.airforce} trips={data.travel.trips} today={today} google={google} onChange={planner.updateAirforce} onToast={setToast} startTab={airforceTab} />}
+          {shownView === 'airforce' && <AirForceView data={data.airforce} trips={data.travel.trips} today={today} google={google} onChange={planner.updateAirforce} onToast={setToast} startTab={airforceTab} page={openPage} onPage={openPlace} />}
           {shownView === 'travel' && (
             <TravelView
               key={addKey('travel')}
+              page={openPage}
+              pageTurn={pageTurn}
+              onPage={openPlace}
+              onPlanOpen={setTripPlanOpen}
               startAdding={addReq?.view === 'travel'}
               travel={data.travel}
               transactions={data.budget.transactions}
@@ -1131,14 +1143,12 @@ export default function App() {
               syncCard={<SyncCard sync={sync} now={now} />}
               syncOn={Boolean(sync.enabled)}
               openSection={settingsSection}
+              onRestoreTrash={restoreTrash}
               trashRows={
                 <TrashRows
                   data={data}
                   now={now}
-                  onRestore={(e) => {
-                    planner.restoreTrash(e.id)
-                    setToast({ text: `“${trashName(e)}” is back` })
-                  }}
+                  onRestore={restoreTrash}
                   onEmpty={planner.emptyTrash}
                 />
               }

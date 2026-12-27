@@ -150,7 +150,7 @@ export function CalendarTab({ af, plan, today, narrow, view, setView, ...on }) {
                         <button
                           key={e.id}
                           type="button"
-                          className={`af-entry is-${e.type} ${e.done ? 'is-done' : ''}`}
+                          className={`af-entry is-${e.type} ${e.item?.kind === 'exam' ? 'is-exam' : ''} ${e.done ? 'is-done' : ''}`}
                           style={{ '--af': lookOf(e).color }}
                           data-id={e.id}
                           onClick={() => on.onOpen(e)}
