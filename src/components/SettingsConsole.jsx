@@ -116,7 +116,7 @@ export function SettingsConsole({ sections, open, message, footer, basket }) {
         )}
         <div className="sc-panes">
           {sections.map((s) => (
-            <section key={s.id} className="sc-pane" hidden={s.id !== shown} aria-label={s.title} data-testid={`settings-pane-${s.id}`}>
+            <section key={s.id} className="sc-pane" data-stays data-of="settings" hidden={s.id !== shown} aria-label={s.title} data-testid={`settings-pane-${s.id}`}>
               {narrow && (
                 <button type="button" className="sc-back" data-testid="settings-back" onClick={() => setCurrent(null)}>
                   ‹ All settings

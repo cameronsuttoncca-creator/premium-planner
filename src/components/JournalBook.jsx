@@ -40,7 +40,7 @@ function DayHours({ groups, today, now, time, onEdit }) {
   const beside = layoutDay(day.items.map((i) => ({ id: i.task.id, start: i.start, end: Math.max(i.end, i.start + SHOWN_DURATION) })))
   const hours = Array.from({ length: (to - from) / 60 }, (_, i) => from / 60 + i)
   return (
-    <section className="jb-hours" aria-label="Today's timeline" data-testid="today-ribbon">
+    <section className="jb-hours" data-stays aria-label="Today's timeline" data-testid="today-ribbon">
       <p className="jb-hours-note" data-testid="ribbon-stats">
         {[time.planned > 0 && `${formatDuration(time.planned)} planned`, time.done > 0 && `${formatDuration(time.done)} done`, `${formatDuration(Math.max(0, to - Math.max(nowMinutes, from)))} of day left`].filter(Boolean).join(' · ')}
       </p>

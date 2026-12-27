@@ -120,7 +120,7 @@ export function NotesView({ notes, now, taskIds, initialId, actions, focusTitle:
   }
 
   const list = (
-    <section className="dash-card notes-list-card" aria-label="All notes">
+    <section className="dash-card notes-list-card" data-of="notes" aria-label="All notes">
       <div className="notes-search-row">
         <label className="notes-search">
           <SearchIcon size={15} />

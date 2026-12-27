@@ -145,7 +145,7 @@ export function TripScrapbook({ trip, today, onPlan, onEdit, onChange, children 
   return (
     <section className="js-spread" aria-label={`Next trip: ${trip.name}`} data-testid="trip-card">
       <div className="js-left">
-        <Scrap seed={3} className="js-title">
+        <Scrap seed={3} className="js-title" data-whole data-stays>
           <h1 className={long} data-testid="travel-subtitle">
             <span className="visually-hidden">Next trip: </span>
             {trip.name}
@@ -156,7 +156,7 @@ export function TripScrapbook({ trip, today, onPlan, onEdit, onChange, children 
             <span className={`trip-status is-${trip.status}`}>{TRIP_STATUSES.find((s) => s.id === trip.status)?.label ?? trip.status}</span>
           </p>
         </Scrap>
-        <div className="js-map-row">
+        <div className="js-map-row" data-whole data-stays>
           <Scrap seed={7} className="js-map">
             <DrawnMap />
             <span className="js-pen is-here" title={stay || trip.destination}>{stay || trip.destination.trim() || 'here!'}</span>

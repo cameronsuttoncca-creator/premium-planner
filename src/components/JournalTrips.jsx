@@ -517,7 +517,7 @@ export function PlacesSpread({ travel, next, on }) {
       className="jt-passport"
       left={
         <>
-          <section className="jt-visas" aria-label="Stamps" data-testid="travel-stamps">
+          <section className="jt-visas" data-rows data-of="stamps" aria-label="Stamps" data-testid="travel-stamps">
             {shown.map((p, i) => (
               <Visa key={`${p.kind}${p.name}`} place={p} at={i} onOpen={on.place} />
             ))}
@@ -583,7 +583,7 @@ function Day({ day, at, start, onPlan }) {
   const items = day.items.filter((x) => x.text.trim())
   const n = start ? daysBetween(start, day.key) + 1 : 0
   return (
-    <article className={`jt-day is-${at % 7}`} data-testid="trip-day" data-stays>
+    <article className={`jt-day is-${at % 7}`} data-testid="trip-day" data-stays data-all="The whole day">
       <p>
         <span>{d.toLocaleDateString('en-US', { weekday: 'short' })}</span>
         <b>{d.getDate()}</b>
@@ -621,6 +621,7 @@ export function DaysSpread({ trip, spend, on }) {
   return (
     <Spread
       className="jt-days"
+      data-all="All the days"
       left={
         <>
           {flights.map((f, i) => (

@@ -21,7 +21,7 @@ function WeekSlip({ tiles: t }) {
     ['stat-runs', 'Runs', `${t.running.miles7 || 0} mi`, `${plural(t.running.runs7 || 0, 'run')}${t.running.pace7 ? `, ${formatPace(t.running.pace7)}` : ''}`],
   ]
   return (
-    <section className="jv-slip" aria-labelledby="jv-slip">
+    <section className="jv-slip" data-all="See the rest" aria-labelledby="jv-slip">
       <Clip />
       <h2 id="jv-slip">Last 7 days</h2>
       <dl>
