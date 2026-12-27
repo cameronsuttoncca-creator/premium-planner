@@ -11,7 +11,7 @@ import { heroFacts, travelPanel } from './lifeDash'
 import { remindersFor } from './importantDates'
 import { formatMoney } from './money'
 import { countOpenInProject, splitProjects } from './projects'
-import { DAYS, cellLabel } from './recipes'
+import { DAYS, RECIPE_SECTIONS, cellLabel, inFilter } from './recipes'
 import { isOpen } from './tasks'
 import { tripDays } from './travel'
 import { overviewBand } from './wealthOverview'
@@ -78,7 +78,12 @@ export function bookFacts(data, today) {
       'airforce@cards': due ? `${due} to look at` : null,
       books: readText,
       'books@all': data.books?.items?.length ? count(data.books.items.length, 'book') : null,
-      recipes: recipes ? count(recipes, 'recipe') : null,
+      ...Object.fromEntries(
+        [...RECIPE_SECTIONS.map((s) => s.id), 'favorite'].map((id) => {
+          const n = (data.recipes?.items ?? []).filter((r) => inFilter(r, id)).length
+          return [id === 'breakfast' ? 'recipes' : `recipes@${id}`, n ? count(n, 'recipe') : null]
+        }),
+      ),
       'recipes@plan': supper ? `${supper} tonight` : null,
       'recipes@grocery': toBuy ? `${toBuy} to buy` : null,
       health: health?.value.split(' · ')[0] ?? null,

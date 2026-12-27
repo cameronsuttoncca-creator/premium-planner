@@ -102,7 +102,7 @@ export function SettingsConsole({ sections, open, message, footer, basket }) {
         </header>
       )}
       {message}
-      <div className={`sc-grid ${journal ? 'jm-spread jz-settings' : ''}`}>
+      <div data-one-size="right" className={`sc-grid ${journal ? 'jm-spread jz-settings' : ''}`}>
         {showList && (
           <nav className="sc-nav" aria-label="Settings sections">
             <input type="search" className="sc-find" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a setting" aria-label="Find a setting" />

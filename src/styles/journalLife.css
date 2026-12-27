@@ -1370,26 +1370,9 @@
     }
     & :is(.lt-dot, .lt-ico) {
       &.is-travel { background: #4f6a7d; }
-      &.is-books { background: #6d4a6b; }
       &.is-money { background: #a8742a; }
       &.is-goals { background: #646b36; }
       &.is-moments { background: #a94a37; }
-    }
-    & .lt-spine::before {
-      width: 0;
-      border-left: 2px dashed rgba(255, 250, 225, 0.6);
-      background: none;
-    }
-    & .lt-pill {
-      border-radius: 3px;
-      background: var(--amber);
-      color: var(--text);
-      box-shadow: var(--shadow-paper);
-      font-size: 18px;
-    }
-    & .lt-spine li::after {
-      border: 2px solid var(--on-cloth);
-      background: var(--pencil);
     }
   }
 

@@ -53,7 +53,21 @@ export const CHAPTERS = [
     ],
   },
   { id: 'library', n: 500, title: 'The Library', short: 'Library', word: 'five', note: 'Every book, and what stayed with you.', pages: [{ place: 'books', n: 501, label: 'Books' }, { place: 'books@all', n: 503, label: 'All books' }] },
-  { id: 'kitchen', n: 600, title: 'The Kitchen', short: 'Kitchen', word: 'six', note: 'What is for supper, and what to buy.', pages: [{ place: 'recipes', n: 601, label: 'Recipes' }, { place: 'recipes@plan', n: 603, label: 'Meal plan' }, { place: 'recipes@grocery', n: 605, label: 'Groceries' }] },
+  {
+    id: 'kitchen', n: 600, title: 'The Kitchen', short: 'Kitchen', word: 'six', note: 'What is for supper, and what to buy.',
+    pages: [
+      // A page for every kind of recipe (Step 251).
+      { place: 'recipes', n: 601, label: 'Breakfast' },
+      { place: 'recipes@lunch', n: 603, label: 'Lunch' },
+      { place: 'recipes@dinner', n: 605, label: 'Dinner' },
+      { place: 'recipes@snacks', n: 607, label: 'Snacks' },
+      { place: 'recipes@sides', n: 609, label: 'Sides' },
+      { place: 'recipes@mealprep', n: 611, label: 'Meal prep' },
+      { place: 'recipes@favorite', n: 613, label: 'Favourites' },
+      { place: 'recipes@plan', n: 615, label: 'Meal plan' },
+      { place: 'recipes@grocery', n: 617, label: 'Groceries' },
+    ],
+  },
   { id: 'health', n: 700, title: 'Health', short: 'Health', word: 'seven', note: 'Sleep, strength and the long run.', pages: [{ place: 'health', n: 701, label: 'Health' }, { place: 'health@log', n: 703, label: 'Workouts' }] },
   { id: 'airforce', n: 800, title: 'Air Force', short: 'Air Force', word: 'eight', note: 'Study, train, repeat.', pages: [{ place: 'airforce', n: 801, label: 'Study calendar' }, { place: 'airforce@study', n: 803, label: 'Study' }, { place: 'airforce@cards', n: 805, label: 'Flashcards' }, { place: 'airforce@fitness', n: 807, label: 'Fitness' }] },
   { id: 'year', n: 900, title: 'The Year', short: 'Year', word: 'nine', note: 'The whole volume, looking back.', pages: [{ place: 'review', n: 901, label: 'Year in review' }, { place: 'review@timeline', n: 903, label: 'Timeline' }] },
@@ -122,7 +136,7 @@ export function chapterIdOf(place) {
 }
 
 // Things people look for by another name than their page's.
-const ALSO = { Accounts: 'networth', 'Air Force': 'airforce', Backups: 'settings', Birthdays: 'dates', 'Daily log': 'health@log', Experiences: 'travel@journal', Itinerary: 'travel@days', Paydays: 'paychecks', Routines: 'habits', Savings: 'savings', Sleep: 'health', Subscriptions: 'bills', Tasks: 'today', 'Trip journal': 'travel@journal', Trash: 'settings' }
+const ALSO = { Accounts: 'networth', 'Air Force': 'airforce', Backups: 'settings', Birthdays: 'dates', 'Daily log': 'health@log', Experiences: 'travel@journal', Itinerary: 'travel@days', Paydays: 'paychecks', Recipes: 'recipes', Routines: 'habits', Savings: 'savings', Sleep: 'health', Subscriptions: 'bills', Tasks: 'today', 'Trip journal': 'travel@journal', Trash: 'settings' }
 
 /** The index at the back of the book: every page and those other names, by the alphabet: [{ label, place, n }]. */
 export function bookIndex(projects = []) {
@@ -131,5 +145,5 @@ export function bookIndex(projects = []) {
   return [...pages.map(({ label, place, n }) => ({ label, place, n })), ...also].sort((a, b) => a.label.localeCompare(b.label))
 }
 
-/** The pages that may carry on overleaf (Step 250): the recipes, and the moments pegged to a string. */
-export const LEAVES = ['recipes', 'review@timeline']
+/** The only page that may carry on overleaf (Step 250): the moments pegged to a string. */
+export const LEAVES = ['review@timeline']

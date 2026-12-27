@@ -144,8 +144,9 @@ async function bookPage(n, pg = page) {
   await pg.locator('.hb-turn').waitFor({ state: 'detached' }) // the leaf has turned
 }
 // Nothing scrolls in the Heirloom (Step 247). What doesn't fit is folded into a sticky note at the foot of its page, is
-// in the note on a long list (Step 250), or, for Recipes and the timeline, is overleaf; this opens or turns to it.
-async function show(what) {
+// in the note on a long list (Step 250), or, for the timeline, is overleaf; this opens or turns to it.
+async function show(which) {
+  const what = which.first() // while a note is open, a still picture of the page lies behind it with the same words
   await what.waitFor({ state: 'attached' })
   // Asked again until it stays: a page is fitted once more a moment after its size or something on it changes.
   let calm = 0
@@ -1132,7 +1133,8 @@ await step('Settings: the Heirloom (Step 235) is on this device only, and leaves
   assert.equal(await page.getByTestId('journal-note').count(), 0)
   await card.getByText('The Heirloom').click()
   await page.locator('html[data-journal]').waitFor()
-  await openBook() // the app closes into a book; it opens on the same page
+  await openBook() // the app closes into a book, which opens at its beginning (Step 251)
+  await openSettings('You')
   assert.equal(await (await show(card.getByRole('radio', { includeHidden: true, name: 'The Heirloom' }))).isChecked(), true)
   await show(page.getByTestId('journal-note').getByText(/this device only/))
   assert.equal(await saved(), 'wealth', 'the saved (synced) look is left alone')
@@ -1153,6 +1155,7 @@ await step('Settings: the Heirloom (Step 235) is on this device only, and leaves
   await openSettings('You')
   await (await show(page.getByTestId('look-card').getByText('Midnight Gold (dark)'))).click()
   assert.deepEqual(await root(), ['navy', false])
+  assert.equal(await page.locator('.hb-still').count(), 0, 'no picture of the book is left behind')
   assert.equal(await saved(), 'navy', 'another look is picked as before')
   await page.getByTestId('look-card').getByText('Navy & gold').click()
   assert.deepEqual(await root(), ['wealth', false])
@@ -1168,7 +1171,7 @@ await step('The Heirloom (Step 242): one book with a cover, a contents page, cha
     localStorage.removeItem('premium-planner:ribbons')
   })
   await page.reload()
-  // The cover is shut, and nothing under it can be reached; it opens on the contents.
+  // The cover is shut, and nothing under it can be reached; it opens at the beginning (Step 251), before the contents.
   const cover = page.getByTestId('heirloom-cover')
   await cover.waitFor()
   assert.equal(await page.locator('.main').evaluate((m) => m.inert), true)
@@ -1176,6 +1179,9 @@ await step('The Heirloom (Step 242): one book with a cover, a contents page, cha
   await cover.waitFor({ state: 'detached' })
   assert.equal(await page.locator('.main').evaluate((m) => m.inert), false)
   assert.equal(await page.locator('.sidenav').count(), 0, 'no side menu')
+  await page.locator('.hb-bookplate').waitFor()
+  await page.locator('body').click({ position: { x: 640, y: 4 } })
+  await page.keyboard.press('ArrowRight')
   const contents = page.getByTestId('book-contents')
   await contents.waitFor()
   assert.deepEqual(await page.evaluate(faintWords), [], 'faint words on the contents')
@@ -1556,15 +1562,28 @@ await step('The Heirloom’s Library, Kitchen and Health pages (Step 245): the s
   await (await show(page.getByRole('button', { includeHidden: true, name: 'Start reading Desert Solitaire' }))).click()
   await data((d) => d.books.items.find((b) => b.id === 'hb4').status === 'reading')
 
-  // The Kitchen: tonight's card, ticking the list, and a recipe for twice as many people.
+  // The Kitchen (Step 251): a page for each kind of recipe, with the one that is picked beside the list.
+  assert.deepEqual(await page.locator('.hb-tabs button').count(), 2)
   await goTo('Recipes')
-  await lies('Recipes', '.jk-book', 'kitchen')
-  await page.getByTestId('kitchen-tonight').getByText('Skillet chili').waitFor()
-  await (await show(page.getByTestId('kitchen-groceries').getByRole('checkbox', { includeHidden: true, name: '3 lemons' }))).check()
-  await data((d) => d.recipes.grocery.find((g) => g.id === 'hg1').done)
+  await page.getByText('No breakfast recipes yet.').waitFor()
+  assert.deepEqual(await page.locator('.hb-tabs button').allTextContents(), ['Breakfast', 'Lunch', 'Dinner', 'Snacks', 'Sides', 'Meal prep', 'Favourites', 'Meal plan', 'Groceries'])
+  await turnTo(605)
+  await page.getByRole('heading', { level: 1, name: 'Dinner' }).waitFor()
+  await lies('Dinner', '.jk-one', 'kitchen')
+  const recipePage = page.getByTestId('recipe-page')
+  await recipePage.getByRole('heading', { name: 'Skillet chili' }).waitFor() // on tonight, so it is open
+  await page.getByTestId('recipe-item').filter({ hasText: 'Lemon orzo soup' }).click()
+  await recipePage.getByRole('heading', { name: 'Lemon orzo soup' }).waitFor()
+  assert.deepEqual(await recipePage.getByTestId('recipe-stamp').allTextContents(), ['High protein'])
   await page.getByTestId('recipe-item').filter({ hasText: 'Skillet chili' }).click()
-  await page.getByTestId('recipe-page').waitFor()
-  await lies('a recipe', '.jk-one', 'kitchen')
+  await recipePage.getByRole('heading', { name: 'Skillet chili' }).waitFor()
+  assert.deepEqual(await recipePage.getByTestId('recipe-stamp').allTextContents(), ['High protein', 'Freezer'])
+  // A star puts it on the page of favourites.
+  await recipePage.getByRole('button', { name: 'Add to favourites' }).click()
+  await turnTo(613)
+  await recipePage.getByRole('heading', { name: 'Skillet chili' }).waitFor()
+  assert.equal(await page.getByTestId('recipe-item').count(), 1)
+  await turnTo(605)
   for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'More servings' }).click()
   await show(page.getByTestId('recipe-page').getByText('4 lb ground beef'))
   await page.getByRole('button', { name: 'Add to grocery list' }).click()
@@ -1578,7 +1597,8 @@ await step('The Heirloom’s Library, Kitchen and Health pages (Step 245): the s
   await show(page.getByTestId('recipe-page').getByText('2 lb ground beef'))
 
   // The meal plan on the board, and the list by the parts of the store.
-  await turnTo(603)
+  await turnTo(615)
+  await page.getByTestId('kitchen-tonight').getByText('Skillet chili').waitFor()
   await lies('Meal plan', '.jk-plan', 'kitchen')
   assert.equal(await page.getByTestId('plan-recipes').getByRole('listitem').count(), 1)
   const lunch = page.getByLabel('Tue Lunch', { exact: true })
@@ -1593,7 +1613,7 @@ await step('The Heirloom’s Library, Kitchen and Health pages (Step 245): the s
   assert.ok(over.x <= 0 && over.width >= size.width && over.height >= size.height, 'the question covers the whole window, not one page')
   await page.keyboard.press('Escape')
   await ask.waitFor({ state: 'detached' })
-  await turnTo(605)
+  await turnTo(617)
   await lies('Groceries', '.jk-grocery', 'kitchen')
   await (await show(page.getByTestId('grocery-pane').getByRole('checkbox', { includeHidden: true, name: 'Paper towels' }))).check()
   await data((d) => d.recipes.grocery.find((g) => g.id === 'hg2').done)
@@ -1685,12 +1705,14 @@ await step('The Heirloom’s Plan pages (Step 244): folders and the ruler, a pro
   await show(page.getByTestId('blueprint-next').getByText('Buy the paint'))
   const steps = page.getByTestId('project-tasks')
   await show(steps.getByText('Sand the rails')) // a few finished steps show from the start
-  await steps.getByRole('button', { name: 'Mark "Buy the paint" as done' }).click()
+  await page.keyboard.press('Escape') // (they can be on the list's note, which has only what the page doesn't)
+  await (await show(steps.getByRole('button', { includeHidden: true, name: 'Mark "Buy the paint" as done' }))).click()
   await page.getByTestId('project-blueprint').getByRole('img', { name: '2 of 3 tasks done' }).waitFor()
   await page.getByTestId('blueprint-next').getByText('First coat').waitFor()
   assert.equal(await page.getByTestId('stat-project-done').locator('b').textContent(), '2 of 3')
-  await steps.getByRole('button', { name: /Hide 2 finished tasks/ }).click()
-  assert.equal(await steps.getByText('Sand the rails').count(), 0)
+  await (await show(steps.getByRole('button', { includeHidden: true, name: /Hide 2 finished tasks/ }))).click()
+  await page.waitForFunction(() => ![...document.querySelectorAll('.main:not(.is-picture) [data-testid="project-tasks"] .task-title')].some((el) => el.textContent === 'Sand the rails'))
+  await page.keyboard.press('Escape')
 
   // Notes: each pinned paper shows its lines; pick one, search, and write on the pad.
   await goTo('Notes')
@@ -10124,7 +10146,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   await page.getByTestId('recipe-item').filter({ hasText: 'Test Pepper Chicken' }).click()
   const pg = page.getByTestId('recipe-page')
   await pg.getByRole('heading', { name: 'Test Pepper Chicken' }).waitFor()
-  assert.match(await pg.getByTestId('recipe-facts').innerText(), /^Prep 10 min · Cook 20 min · Total 30 min · Serves 4 · Easy\s*❄ Freezes 3 months$/)
+  assert.match(await pg.getByTestId('recipe-facts').innerText(), /^Prep 10 min · Cook 20 min · Total 30 min · Serves 4 · Easy\s*❄ Freezes 3 months\s*High protein$/)
   assert.deepEqual(await pg.getByTestId('recipe-nutrition').locator('dd').allTextContents(), ['410', '46 g', '6 g', '22 g'])
   assert.equal(await pg.locator('.recipe-ing-heading').textContent(), 'For the chicken')
   assert.equal(await pg.locator('.recipe-steps li').count(), 3)
@@ -10140,7 +10162,8 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   let rec = (await stored()).recipes.items.find((r) => r.name === 'Test Pepper Chicken')
   assert.equal(rec.favorite, true)
   assert.equal(rec.notes, 'Extra lemon')
-  // Filters: favourites, high protein, search by ingredient.
+  // Filters: favourites, search by ingredient. (High protein and Freezer are marks on a recipe, Step 251.)
+  assert.equal(await page.getByRole('group', { name: 'Show recipes' }).getByRole('button', { name: /protein|Freezer/ }).count(), 0)
   await page.getByRole('group', { name: 'Show recipes' }).getByRole('button', { name: /Favourites/ }).click()
   assert.deepEqual(await page.locator('.recipe-item-name').allTextContents(), ['Test Pepper Chicken'])
   await page.getByRole('group', { name: 'Show recipes' }).getByRole('button', { name: /Favourites/ }).click()
@@ -10459,10 +10482,9 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   assert.match(await page.getByTestId('lt-subtitle').innerText(), /moments? from \d{4} to today/)
 
   // A filter chip narrows the list; All brings everything back.
-  await page.getByTestId('lt-chip-books').click()
-  const books = await rows.count()
-  assert.ok(books <= before)
-  for (const t of await rows.allInnerTexts()) assert.match(t, /Book|Finished/)
+  await page.getByTestId('lt-chip-goals').click()
+  assert.ok((await rows.count()) <= before)
+  for (const t of await rows.allInnerTexts()) assert.match(t, /goal|Project|date/)
   await page.getByTestId('lt-chip-all').click()
   assert.equal(await rows.count(), before)
 
@@ -10509,14 +10531,13 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await page.screenshot({ path: `${OUT}/135-life-timeline-spine.png`, fullPage: true })
   await page.getByRole('tab', { name: 'List' }).click()
 
-  // A finished book opens the Books page.
-  await page.getByTestId('lt-chip-books').click()
-  const book = rows.filter({ hasText: /^.*Finished/ }).first()
-  if (await book.count()) {
-    await book.click()
-    await page.getByTestId('books-subtitle').waitFor()
-    await goTo('Year in review')
-    await page.getByRole('tab', { name: 'Timeline' }).click()
+  // Books are not on it (Step 251); a goal or a project opens where it lives.
+  assert.equal(await page.getByTestId('lt-chip-books').count(), 0)
+  assert.equal(await rows.filter({ hasText: /Book by/ }).count(), 0)
+  await page.getByTestId('lt-chip-goals').click()
+  if (await rows.count()) {
+    await rows.first().click()
+    await tl.waitFor({ state: 'detached' })
   }
 
   // Important dates can now be marked as a Milestone.
@@ -11932,21 +11953,27 @@ await step('The Heirloom (Step 250): every page is one opening, and a long list 
       assert.deepEqual(await p.evaluate(scrolls), [], `page ${n} doesn't scroll at ${size}`)
     }
 
-    // The Agenda: the first tasks show, the note has all of them.
+    // The Agenda: the first tasks show, the note has the rest of them (Step 251), and the page lies still under it.
     await bookPage(107, p)
-    const list = p.getByTestId('countdown-list')
+    const list = p.locator('.main:not(.is-picture)').getByTestId('countdown-list')
     const last = list.getByText('Test errand t44', { exact: true })
     assert.ok(await list.getByText('Test errand t0', { exact: true }).isVisible(), 'the first task is on the page')
     assert.equal(await last.isVisible(), false, 'the last one is not')
-    const note = p.getByTestId('list-note').first()
-    assert.match(await note.textContent(), /^(All 45|See the rest)$/)
-    const beside = p.locator('.main h1')
+    const note = p.locator('.hb-note').first()
+    const more = async () => Number(((await note.textContent()) ?? '').match(/^(\d+) more/)?.[1])
+    const rest = await more()
+    assert.ok(rest > 0 && rest < 45, `the note says how many more there are (${await note.textContent()})`)
+    const beside = p.locator('.main h1:not(.hb-still *)')
     const before = await beside.boundingBox()
     await note.click()
     await p.waitForFunction(() => document.querySelector('.main [data-testid="countdown-list"]').matches(':popover-open'))
     assert.ok(await list.evaluate((el) => el.scrollHeight > el.clientHeight + 100), 'the note scrolls')
     await last.scrollIntoViewIfNeeded()
-    assert.ok(await last.isVisible(), 'every task is on it')
+    assert.ok(await last.isVisible(), 'the last task is on it')
+    assert.equal(await list.getByText('Test errand t0', { exact: true }).isVisible(), false, 'what the page shows is not on it again')
+    assert.ok(await p.locator('.hb-still').getByText('Test errand t0', { exact: true }).isVisible(), 'the page still shows its own')
+    const [red, , blue] = (await list.evaluate((el) => getComputedStyle(el).backgroundColor)).match(/[\d.]+/g).map(Number)
+    assert.ok(red - blue < 45, `notebook paper, not yellow (${red}, ${blue})`)
     const b = await list.boundingBox()
     assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.width <= viewport.width && b.y + b.height <= viewport.height, `the note is on the screen (${JSON.stringify(b)})`)
     assert.deepEqual(await beside.boundingBox(), before, 'the page behind it stays where it is')
@@ -11957,7 +11984,7 @@ await step('The Heirloom (Step 250): every page is one opening, and a long list 
     assert.ok(await list.evaluate((el) => el.matches(':popover-open')), 'the note stays open')
     await p.keyboard.press('Escape')
     await p.waitForFunction(() => !document.querySelector('.main :popover-open'))
-    await p.waitForFunction(() => /^(All 44|See the rest)$/.test(document.querySelector('[data-testid="list-note"]')?.textContent))
+    await p.waitForFunction((n) => document.querySelector('.hb-note')?.textContent.startsWith(`${n} more`), rest - 1)
     assert.equal(await last.isVisible(), false, 'back to the first tasks')
 
     // The cross in its corner closes it too.
@@ -11969,6 +11996,102 @@ await step('The Heirloom (Step 250): every page is one opening, and a long list 
     assert.deepEqual(wrong, [])
     await own.close()
   }
+})
+
+await step('The Heirloom (Step 251): notes with only the rest on notebook paper, five paychecks, steady Settings, and the timeline without books or a Spine', async () => {
+  const at = `${plus(0)}T08:00:00`
+  const [year, month] = [Number(plus(0).slice(0, 4)), plus(0).slice(0, 7)]
+  const transactions = Array.from({ length: 95 }, (_, i) => ({ id: `x${i}`, date: plus(0), description: `Test shop ${i}`, amount: -5 - i, category: 'Groceries', type: 'expense', origin: 'manual' }))
+  const line = (name, i) => ({ id: `l${i}`, name, amount: 100 })
+  const checks = [1, 8, 15, 22, 28].map((d, i) => ({ id: `p${i}`, name: `Paycheck ${i + 1}`, projected: 900, actual: null, date: `${month}-${String(d).padStart(2, '0')}`, lines: ['Rent', 'Gas', 'Food', 'Car', 'Fun', 'Phone', 'Trip', 'Gym', 'Gifts'].map(line) }))
+  const own = await browser.newContext({ viewport: { width: 1210, height: 834 }, reducedMotion: 'reduce', serviceWorkers: 'block' })
+  await own.route(/openlibrary/, (route) => route.abort())
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  const wrong = []
+  p.on('pageerror', (e) => wrong.push(e.message))
+  await p.addInitScript((d) => {
+    localStorage.setItem('premium-planner:journal-look', 'on')
+    if (!localStorage.getItem('premium-planner:data')) localStorage.setItem('premium-planner:data', d)
+  }, JSON.stringify({
+    version: 48, settings: { name: 'Test', backupAuto: false }, projects: [], tasks: [],
+    airforce: { start: plus(-10), test: plus(80), workoutDays: '135', items: {} },
+    budget: { transactions }, paychecks: { months: { [month]: { readAt: null, edited: true, planned: true, checks } } },
+    books: { items: [{ id: 'b1', title: 'Test book', author: 'A. Writer', status: 'finished', finishedOn: plus(0), rating: 4, notes: '', isbn: '', createdAt: at }], goals: {} },
+    moments: [{ id: 'm1', date: plus(0), title: 'Test: a new job', kind: 'Work', note: '', createdAt: at }],
+  }))
+  await p.goto(URL)
+  const cover = p.locator('.hb-cover')
+  await cover.click()
+  await cover.waitFor({ state: 'detached' })
+  await p.locator('.hb-bookplate').waitFor()
+  const main = p.locator('.main:not(.is-picture)')
+
+  // Transactions: the button for more is not on the page any more; the note has every one that isn't, and loads them.
+  await bookPage(303, p)
+  const note = p.getByTestId('list-note').first()
+  await note.waitFor()
+  assert.equal(await main.getByRole('button', { name: /^Show more/ }).count(), 0, '"Show more" is a part of the note')
+  await note.click()
+  await p.waitForFunction(() => document.querySelector('.main:not(.is-picture) :popover-open'))
+  await p.waitForFunction(() => {
+    const paper = document.querySelector('.main:not(.is-picture) :popover-open')
+    paper.scrollTop = paper.scrollHeight // the next ones come by themselves near the end
+    return [...paper.querySelectorAll('*')].some((el) => el.childElementCount === 0 && el.textContent === 'Test shop 0')
+  }, null, { polling: 100 })
+  await p.keyboard.press('Escape')
+  await p.waitForFunction(() => !document.querySelector('.main :popover-open') && !document.querySelector('.hb-still'))
+
+  // Paychecks: a month with five of them, there and back.
+  await bookPage(305, p)
+  await main.getByText('Rent', { exact: true }).first().waitFor()
+  await p.waitForTimeout(200)
+  const cards = await p.getByTestId('list-note').count()
+  assert.ok(cards >= 4, `each long paycheck has its note (${cards})`)
+  await main.getByRole('button', { name: /^Next month/ }).first().click()
+  await p.waitForTimeout(250)
+  assert.equal(await p.getByTestId('list-note').count(), 0, 'no note is left behind by the month before')
+  await main.getByRole('button', { name: /^Previous month/ }).first().click()
+  await p.waitForFunction((n) => document.querySelectorAll('[data-testid="list-note"]').length === n, cards)
+
+  // Settings: the pages keep their size whatever is picked.
+  await bookPage(990, p)
+  const items = main.locator('.sc-nav-item')
+  const sizes = new Set()
+  for (let i = 0; i < (await items.count()); i++) {
+    await items.nth(i).click()
+    await p.waitForTimeout(120)
+    sizes.add(await main.locator('.view').first().evaluate((v) => v.style.zoom || '1'))
+  }
+  assert.equal(sizes.size, 1, `one size for every card (${[...sizes]})`)
+
+  // The Air Force calendar: the copy for Google Sheets stays where it is from month to month.
+  await bookPage(801, p)
+  const copy = p.locator('.hb-note', { hasText: 'Copy in Google Sheets' })
+  const place = await copy.boundingBox()
+  for (let i = 0; i < 3; i++) {
+    await main.getByRole('button', { name: /^Next month/ }).first().click()
+    await p.waitForTimeout(150)
+    const now = await copy.boundingBox()
+    assert.ok(Math.abs(now.x - place.x) < 2 && Math.abs(now.y - place.y) < 2, `it stays there (${JSON.stringify([place, now])})`)
+  }
+
+  // The timeline has your moments and no books, on a string or as a list. The year itself keeps its reading.
+  await bookPage(903, p)
+  await main.getByText('Test: a new job').first().waitFor()
+  assert.deepEqual(await main.getByRole('tablist', { name: 'Look' }).getByRole('tab').allTextContents(), ['String', 'List'])
+  assert.equal(await main.getByText('Finished Test book').count(), 0)
+  await bookPage(901, p)
+  await main.getByText(String(year)).first().waitFor()
+  await main.getByText(/books? finished/).first().waitFor({ state: 'attached' })
+
+  // Closed and opened again, it is at its beginning.
+  await p.locator('.hb-foot').getByRole('button', { name: 'Close book' }).click()
+  await cover.click()
+  await cover.waitFor({ state: 'detached' })
+  await p.locator('.hb-bookplate').waitFor()
+  assert.deepEqual(wrong, [])
+  await own.close()
 })
 
 await step('No errors in the browser console', async () => {

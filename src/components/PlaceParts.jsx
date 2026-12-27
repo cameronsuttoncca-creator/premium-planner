@@ -115,7 +115,7 @@ export function Regions({ places, stops, actions, onPlace }) {
     </li>
   );
   return (
-    <div className="places-regions" data-rows data-all="All 50 states" data-testid="places-states">
+    <div className="places-regions" data-rows data-all="The other states" data-testid="places-states">
       {regions.map((r, i) => (
         <section
           key={r.name}

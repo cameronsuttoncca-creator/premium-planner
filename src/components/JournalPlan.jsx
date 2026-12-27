@@ -27,7 +27,7 @@ export function SideBySide({ rows, today, onOpen }) {
     <section className="jq-side" aria-labelledby="jq-side-title" data-testid="projects-side">
       <h2 id="jq-side-title">All of them, side by side</h2>
       <div className="jq-lanes">
-        <div className="jq-months" aria-hidden="true">
+        <div className="jq-months" data-heading aria-hidden="true">
           {plan.months.map((m) => (
             <span key={m.key} style={{ left: `${m.at}%` }}>
               {m.label}

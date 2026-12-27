@@ -166,12 +166,12 @@ export function sortRecipes(items) {
   return [...items].sort((a, b) => SECTION_IDS.indexOf(a.section) - SECTION_IDS.indexOf(b.section) || a.name.localeCompare(b.name))
 }
 
-/** Whether a recipe is in a filter chip: 'all', a section id, 'favorite', 'freezer' or 'protein'. */
+export const isHighProtein = (r) => (r.protein ?? 0) >= HIGH_PROTEIN
+
+/** Whether a recipe is on a page of the cookbook: 'all', a section id or 'favorite'. */
 export function inFilter(r, filter) {
   if (filter === 'all') return true
   if (filter === 'favorite') return r.favorite
-  if (filter === 'freezer') return Boolean(r.freezerLife)
-  if (filter === 'protein') return (r.protein ?? 0) >= HIGH_PROTEIN
   return r.section === filter
 }
 
@@ -187,13 +187,12 @@ export function filterRecipes(items, filter = 'all', query = '') {
 }
 
 export function recipeCounts(items) {
-  const c = { all: items.length, favorite: 0, freezer: 0, protein: 0 }
+  const c = { all: items.length, favorite: 0, freezer: 0 }
   for (const s of SECTION_IDS) c[s] = 0
   for (const r of items) {
     c[r.section] += 1
     if (inFilter(r, 'favorite')) c.favorite += 1
-    if (inFilter(r, 'freezer')) c.freezer += 1
-    if (inFilter(r, 'protein')) c.protein += 1
+    if (r.freezerLife) c.freezer += 1
   }
   return c
 }
