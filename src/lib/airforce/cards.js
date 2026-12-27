@@ -35,6 +35,12 @@ export function dueCards(af, today, deckId = null) {
   return [...due.sort((a, b) => (af.cards[a.id].due < af.cards[b.id].due ? -1 : 1)), ...turns.slice(0, room)].slice(0, ROUND)
 }
 
+/** The cards to practice when you pick a deck: what's due in it, else its first twenty. */
+export function practiceOf(af, today, deck) {
+  const due = dueCards(af, today, deck.id)
+  return due.length ? due : deck.cards.slice(0, 20)
+}
+
 export function answerCard(af, id, knew, today) {
   const box = knew ? Math.min(5, (af.cards[id]?.box ?? 0) + 1) : 0
   return { ...af, cards: { ...af.cards, [id]: { box, due: addDays(today, GAPS[box]) } } }

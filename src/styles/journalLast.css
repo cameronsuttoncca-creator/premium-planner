@@ -1,0 +1,1216 @@
+/* Step 246: the last chapters as they were drawn for the Heirloom: the Air Force's gauges, road, drawers and fitness
+   page (JournalForce.jsx), the trips, the trip journal and the passport (JournalTrips.jsx), the year's album and
+   the string of moments (JournalYear.jsx), and the settings' pockets (JournalSettings.jsx). Built on the two pages of
+   journalMoney.css. */
+
+@media screen and (min-width: 761px) {
+  :root[data-journal] .in-book .main:not(#hb) {
+    --navy: linear-gradient(90deg, transparent 78%, rgba(4, 10, 18, 0.4)), repeating-linear-gradient(60deg, transparent 0 39px, rgba(230, 215, 180, 0.1) 39px 40px), repeating-linear-gradient(-60deg, transparent 0 39px, rgba(230, 215, 180, 0.1) 39px 40px), var(--paper) #33475e;
+    --flat-navy: var(--linen) 0 0 / 300px #3c5470;
+    --lined: repeating-linear-gradient(transparent 0 29px, rgba(94, 120, 150, 0.3) 29px 30px), #fbf4e4 var(--paper);
+    --brown-page: radial-gradient(900px 700px at 50% 25%, rgba(255, 240, 210, 0.26), rgba(70, 38, 14, 0.12)), var(--kraft) 0 0 / 420px #fff2dc;
+
+    & .jm-spread h2 {
+      margin: 0;
+    }
+    & :is(.jf-orders, .jf-study, .jf-cards, .jf-fit) :is(h2, .nw-card-title) {
+      padding-top: 0.22em;
+      font-family: var(--font-hand);
+      font-size: 31px;
+      font-weight: 400;
+      line-height: 1.05;
+    }
+    & :is(.jf-orders, .jf-study, .jf-cards, .jf-fit) :is(.bl-card, .af-practice) {
+      width: auto;
+      margin: 0;
+      padding: 14px 22px 18px;
+      background: var(--plate);
+      background-blend-mode: multiply;
+      box-shadow: var(--lies);
+    }
+    & :is(.jf-orders, .jf-study, .jf-cards, .jf-fit) .bl-card > :is(p, ul, dl, form):not(:first-child) {
+      margin-top: 8px;
+    }
+    /* On these spreads the title is written on the page itself. */
+    & > .view:has(:is(.jf-orders, .jf-study, .jf-cards, .jf-fit)) .page-head {
+      padding: 0 !important;
+      background: none;
+      box-shadow: none;
+    }
+    & > .view:has(:is(.jf-orders, .jf-study, .jf-cards)) .page-head h1 {
+      color: #f8e8c6;
+    }
+    & > .view:has(:is(.jf-orders, .jf-study, .jf-cards, .jf-fit)) .page-tools .button {
+      background: #fbf4e4;
+      color: var(--text);
+    }
+
+    /* ---------- 801: the calendar and the gauges ---------- */
+    & > .view:has(.jf-orders) {
+      --left: var(--navy);
+      --right: var(--flat-navy);
+      --blend: normal, normal, normal, multiply;
+    }
+    & > .view:has(.jf-orders)::after {
+      background-blend-mode: multiply;
+    }
+    & .jf-orders .af-cal {
+      padding: 12px 16px 14px;
+      transform: rotate(-0.3deg);
+    }
+    & .jf-orders .af-cal-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    & .jf-orders .af-grid {
+      background: rgba(255, 253, 246, 0.6);
+    }
+    & .jf-orders .af-cell {
+      min-height: 66px;
+      padding: 3px;
+    }
+    & .jf-orders .af-cell.is-outside {
+      background: rgba(120, 90, 60, 0.12);
+    }
+    & .jf-orders .af-cell.is-today {
+      background: #f4d9a0;
+      box-shadow: inset 0 0 0 2px #a12d1c;
+    }
+    & .jf-orders .af-cell-day em {
+      overflow: hidden;
+      font-size: 13px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    & .jf-orders .af-entry {
+      --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26' fill='%238fa3b5' stroke='%2333475e' stroke-width='1.7'%3E%3Cpath d='M3 5c4-2 7-1 10 1 3-2 6-3 10-1v16c-4-2-7-1-10 1-3-2-6-3-10-1ZM13 6v16'/%3E%3C/svg%3E");
+      display: block;
+      width: 100%;
+      min-height: 24px;
+      padding: 2px 2px 2px 25px;
+      overflow: hidden;
+      border: 0;
+      background: var(--mark) 1px center / 21px no-repeat;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 20px;
+      text-align: left;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    & .jf-orders .af-entry:hover {
+      text-decoration: underline;
+    }
+    & .jf-orders .af-entry.is-workout {
+      --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26' fill='none' stroke='%235d6437' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M2 9v8M6 6v14M20 6v14M24 9v8M6 13h14'/%3E%3C/svg%3E");
+    }
+    & .jf-orders .af-entry.is-exam {
+      --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26' fill='%23c9542c' stroke='%237b2417' stroke-width='1.4'%3E%3Cpath d='m13 2 3.3 7.3 8 .8-6 5.3 1.8 7.8L13 19l-7.1 4.2 1.8-7.8-6-5.3 8-.8Z'/%3E%3C/svg%3E");
+    }
+    & .jf-orders .af-entry.is-done {
+      color: #56603a;
+      text-decoration: line-through;
+      text-decoration-color: rgba(86, 96, 58, 0.6);
+    }
+    & .jf-orders .af-today {
+      --margin: 52px;
+      padding: 10px 22px 12px calc(var(--margin) + 16px);
+      background: linear-gradient(90deg, transparent calc(var(--margin) - 1px), rgba(166, 61, 42, 0.5) 0 var(--margin), transparent 0), #fbf4e4 var(--paper);
+      background-blend-mode: normal, multiply;
+      transform: rotate(0.3deg);
+    }
+    & .jf-panel {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px 14px;
+      margin: 0;
+      padding: 26px 26px 24px;
+      border-radius: 18px;
+      list-style: none;
+      --screw: radial-gradient(circle, #3c3a35 0 1.5px, #a9a397 2px 7px, transparent 8px);
+      background: var(--screw) 10px 10px / 18px 18px no-repeat, var(--screw) calc(100% - 10px) 10px / 18px 18px no-repeat, var(--screw) 10px calc(100% - 10px) / 18px 18px no-repeat, var(--screw) calc(100% - 10px) calc(100% - 10px) / 18px 18px no-repeat, linear-gradient(rgba(255, 255, 255, 0.1), rgba(0, 0, 0, 0.25)), #4b4a45;
+      box-shadow: 0 8px 15px rgba(5, 10, 20, 0.5), inset 0 0 0 3px #77736a;
+    }
+    & .jf-panel li {
+      display: grid;
+      justify-items: center;
+      text-align: center;
+    }
+    & .jf-panel svg {
+      width: min(100%, 196px);
+      height: auto;
+      margin-bottom: 6px;
+      filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.4));
+    }
+    & .jf-panel text {
+      fill: #f6e7c6;
+      font-family: var(--font-serif);
+      text-anchor: middle;
+    }
+    & .jf-dial-n text {
+      font-size: 14px;
+    }
+    & .jf-panel .jf-dial-big {
+      fill: #ffe3a0;
+      font-size: 22px;
+    }
+    & .jf-panel b {
+      color: #f8ecd0;
+      font-size: 17px;
+      font-weight: 600;
+    }
+    & .jf-panel small {
+      color: #e2d8bd;
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+    }
+    & .jf-ahead h2 {
+      font-size: 29px;
+    }
+    & .jf-ahead h3 {
+      margin: 12px 0 2px;
+      font: 19px/1.2 var(--font-serif);
+    }
+    & .jf-points {
+      transform: rotate(-0.8deg);
+    }
+    & .jm-spread .jf-moved {
+      background: var(--card);
+      background-blend-mode: multiply;
+      transform: rotate(0.8deg);
+    }
+
+    /* ---------- 803: the road through the book ---------- */
+    & > .view:has(.jf-study) {
+      --left: var(--navy);
+      --right: linear-gradient(90deg, transparent 57px, rgba(170, 70, 50, 0.5) 57px 58px, transparent 58px), repeating-linear-gradient(transparent 0 33px, rgba(94, 120, 150, 0.28) 33px 34px), #fbf4e4 var(--paper);
+      --blend: normal, normal, normal, multiply;
+    }
+    & > .view:has(.jf-study)::after {
+      background-blend-mode: normal, normal, multiply;
+    }
+    & .jf-road {
+      position: relative;
+      height: calc(var(--rows) * 112px);
+      margin: 0 0 6px !important;
+    }
+    & .jf-line {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      fill: none;
+      stroke: #e9d3a0;
+      stroke-width: 3;
+      stroke-dasharray: 9 8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    & .jf-road ol {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    & .jf-road li {
+      position: absolute;
+      width: 25%;
+      transform: translate(-50%, -18px);
+    }
+    & .jf-road li > :is(button, p) {
+      display: grid;
+      justify-items: center;
+      gap: 4px;
+      width: 100%;
+      margin: 0;
+      padding: 0 4px;
+      border: 0;
+      background: none;
+      color: #f3e8cd;
+      font-size: 14px;
+      line-height: 1.2;
+      text-align: center;
+    }
+    & .jf-road li > button {
+      cursor: pointer;
+    }
+    & .jf-road li > button:hover span {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    & .jf-road li span {
+      display: -webkit-box;
+      max-width: 100%;
+      overflow: hidden;
+      padding: 0 5px;
+      background: #2e4460;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+    }
+    & .jf-road i {
+      display: grid;
+      place-items: center;
+      box-sizing: border-box;
+      width: 36px;
+      height: 36px;
+      border: 2px solid #e9d3a0;
+      border-radius: 50%;
+      background: #33475e;
+      color: #f6e7c6;
+      font: 18px/1 var(--font-serif);
+    }
+    & .jf-road .is-done i {
+      border-color: #fbeccb;
+      background: #e2b568;
+      color: #33251c;
+      font: 700 17px/1 var(--font);
+    }
+    & .jf-road .is-here i {
+      width: 44px;
+      height: 44px;
+      margin-top: -4px;
+      border: 3px solid #fbeccb;
+      background: #b5432f;
+      color: #fff4dc;
+      font-size: 22px;
+    }
+    & .jf-road .is-here span {
+      color: #ffe3a0;
+      font: 25px/1 var(--font-pen);
+    }
+    & .jf-road .is-test i {
+      border-radius: 4px;
+    }
+    & .jf-flag {
+      position: absolute;
+      transform: translate(-3px, -84px);
+    }
+    & .jf-flag b {
+      position: absolute;
+      top: 7px;
+      left: 11px;
+      color: #fff4dc;
+      font-size: 16px;
+    }
+    & .jf-study .af-list li {
+      padding: 9px 0;
+    }
+    & .jf-scores {
+      position: relative;
+      height: 168px;
+      margin: 14px 30px 34px 40px !important;
+    }
+    & .jf-scores svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      fill: none;
+      stroke: #2f4a68;
+      stroke-width: 2.6;
+      stroke-linejoin: round;
+    }
+    & .jf-scores .is-goal {
+      stroke: #a12d1c;
+      stroke-width: 1.8;
+      stroke-dasharray: 7 6;
+    }
+    & .jf-scores em {
+      position: absolute;
+      right: 0;
+      color: #a12d1c;
+      font: 27px/1 var(--font-pen);
+      transform: translateY(-104%) rotate(-2deg);
+    }
+    & .jf-scores b {
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      margin: -6px 0 0 -6px;
+      border-radius: 50%;
+      background: #2f4a68;
+    }
+    & .jf-scores b span {
+      position: absolute;
+      top: 15px;
+      left: 50%;
+      padding: 0 4px;
+      background: #f8f0dc;
+      font-size: 15px;
+      transform: translateX(-50%);
+    }
+    & .jf-scores b:last-child span {
+      top: 12px;
+      padding: 14px 20px 8px;
+      background: var(--circled) center / 100% 100% no-repeat;
+      color: #a12d1c;
+      font: 34px/1 var(--font-hand);
+    }
+    & .jf-clipped,
+    & .jf-taped {
+      position: relative;
+    }
+    & .jf-clipped > .hb-clip {
+      position: absolute;
+      z-index: 1;
+      top: -14px;
+      right: 26px;
+    }
+    & .jf-taped > .hb-tape {
+      z-index: 1;
+      top: -13px;
+      left: 38%;
+    }
+    & .jf-clipped > .bl-card {
+      transform: rotate(-0.7deg);
+    }
+    & .jm-spread :is(.jf-next, .st-notes) {
+      background: var(--card);
+      background-blend-mode: multiply;
+    }
+
+    /* ---------- 805: the card drawer ---------- */
+    & > .view:has(.jf-cards) {
+      --left: linear-gradient(90deg, transparent 75%, rgba(10, 4, 0, 0.45)), linear-gradient(rgba(92, 50, 28, 0.34), rgba(64, 32, 16, 0.44)), var(--wood) 0 0 / 720px #8a5230;
+      --right: var(--grid), #f7f0df var(--paper);
+      --blend: normal, normal, multiply;
+    }
+    & > .view:has(.jf-cards)::after {
+      background-blend-mode: normal, normal, multiply;
+    }
+    & .jf-drawers {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 26px 24px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    & .jf-drawers button {
+      position: relative;
+      display: block;
+      width: 100%;
+      padding: 40px 0 0;
+      border: 0;
+      background: none;
+      color: var(--text);
+      text-align: center;
+      cursor: pointer;
+    }
+    & .jf-in {
+      position: absolute;
+      top: 0;
+      right: 17px;
+      left: 17px;
+      height: 70px;
+      border-radius: 4px 4px 0 0;
+      background: repeating-linear-gradient(#f8eecf 0 7px, #c3b088 7px 8px);
+      box-shadow: 0 -1px 3px rgba(20, 8, 2, 0.35);
+      transition: top 0.18s;
+    }
+    & .jf-drawers button:is(:hover, :focus-visible) .jf-in {
+      top: -9px;
+      height: 79px;
+    }
+    & .jf-front {
+      position: relative;
+      display: block;
+      padding: 20px 24px 18px;
+      border-radius: 5px;
+      background: linear-gradient(rgba(255, 235, 195, 0.22), rgba(20, 6, 0, 0.22)), #7b2a25;
+      box-shadow: 0 6px 10px rgba(20, 8, 2, 0.45);
+    }
+    & .jf-drawers li:nth-child(7n + 2) .jf-front { background-color: #42597a; }
+    & .jf-drawers li:nth-child(7n + 3) .jf-front { background-color: #9a6b1a; }
+    & .jf-drawers li:nth-child(7n + 4) .jf-front { background-color: #45664f; }
+    & .jf-drawers li:nth-child(7n + 5) .jf-front { background-color: #5b4168; }
+    & .jf-drawers li:nth-child(7n + 6) .jf-front { background-color: #6b3f24; }
+    & .jf-drawers li:nth-child(7n) .jf-front { background-color: #5d6437; }
+    & .jf-label {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 54px;
+      padding: 6px 8px;
+      background: #fbf4e4;
+      box-shadow: 0 0 0 4px #c79a4a, 0 2px 4px 3px rgba(20, 8, 2, 0.3);
+    }
+    & .jf-label b {
+      font: 20px/1.1 var(--font-serif);
+      overflow-wrap: anywhere;
+    }
+    & .jf-label small {
+      margin-top: 3px;
+      color: var(--text-muted);
+      font-size: 13.5px;
+      line-height: 1.25;
+    }
+    & .jf-known {
+      display: block;
+      height: 13px;
+      margin-top: 15px;
+      border: 1.3px solid #3b2417;
+      border-radius: 3px;
+      background: #f3e6c6;
+    }
+    & .jf-known i {
+      display: block;
+      height: 100%;
+      background: var(--hatch-green);
+    }
+    & .jf-cards .af-due {
+      padding: 20px 26px 26px;
+      background: repeating-linear-gradient(transparent 0 35px, rgba(90, 120, 150, 0.24) 35px 36px), #fffaf0 var(--paper);
+      background-blend-mode: normal, multiply;
+      box-shadow: var(--lies), 6px 6px 0 #efe0bf, 6px 6px 3px 1px rgba(40, 20, 6, 0.35), 12px 12px 0 #e4d0a4, 12px 12px 3px 1px rgba(40, 20, 6, 0.35);
+      transform: rotate(-0.5deg);
+    }
+    & .jf-cards .af-due > p {
+      font: 20px/1.35 var(--font-serif);
+    }
+    & .jf-cards .af-due > .button {
+      margin-top: 14px;
+    }
+    & .jf-cards .af-practice {
+      margin-right: 12px;
+      box-shadow: var(--lies), 6px 6px 0 #efe0bf, 6px 6px 3px 1px rgba(40, 20, 6, 0.35), 12px 12px 0 #e4d0a4, 12px 12px 3px 1px rgba(40, 20, 6, 0.35);
+    }
+    & .jf-cards .jm-pen {
+      margin: 10px 0 0 6px;
+    }
+
+    /* ---------- 807: fit to serve ---------- */
+    & > .view:has(.jf-fit) {
+      --left: var(--brown-page);
+      --right: var(--grid), #f7f0df var(--paper);
+      --blend: normal, multiply;
+    }
+    & > .view:has(.jf-fit)::after {
+      background-blend-mode: normal, normal, multiply;
+    }
+    & .jf-fit .jm-row {
+      flex-wrap: nowrap;
+      align-items: center;
+    }
+    & .jf-fit .jm-row > .bl-card {
+      flex: 1;
+      min-width: 0;
+      transform: rotate(0.7deg);
+    }
+    & .jf-fit .af-events .af-bar {
+      height: 15px;
+      border: 1.3px solid #6d4a32;
+      border-radius: 3px;
+      background: #fbf1d8;
+    }
+    & .jf-fit .af-events .af-bar i {
+      background: var(--hatch-green);
+      border-radius: 0;
+    }
+    & .jf-fit .af-events li:not(:has(.is-ok)) .af-bar i {
+      background: var(--hatch-red);
+    }
+    & .jf-fit .af-event-top > span {
+      font-size: 17px;
+      font-weight: 600;
+    }
+    & .jf-fit .af-weeks {
+      columns: 2;
+      column-gap: 26px;
+    }
+    & .jf-fit .af-weeks li {
+      break-inside: avoid;
+    }
+    & .jf-fit [data-testid='af-program'] {
+      background: var(--lined);
+      background-blend-mode: normal, multiply;
+    }
+
+    /* ---------- 901: the year's album ---------- */
+    & > .view:has(:is(.jy-album, .jy-string, .jy-lines)) {
+      --left: linear-gradient(90deg, transparent 80%, rgba(0, 0, 0, 0.45)), var(--paper) 0 0 / 520px #2b201b;
+      --right: linear-gradient(-90deg, transparent 86%, rgba(0, 0, 0, 0.35)), var(--paper) 0 0 / 520px #2b201b;
+      --blend: normal, multiply;
+    }
+    & > .view:has(:is(.jy-album, .jy-string, .jy-lines)) .page-head {
+      padding: 0 !important;
+      background: none;
+      box-shadow: none;
+    }
+    & > .view:has(:is(.jy-album, .jy-string, .jy-lines)) .page-head :is(h1, .nw-updated) {
+      color: #f6e3b8;
+    }
+    & > .view:has(:is(.jy-album, .jy-string, .jy-lines)) .page-tools :is(.button-ghost, select) {
+      background-color: #fbf4e4;
+      color: var(--text);
+    }
+    & .jy-album .yr-band {
+      margin: 0;
+      padding: 4px 0 0;
+      background: none;
+      box-shadow: none;
+    }
+    & .jy-album .yr-six {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px 18px;
+    }
+    & .jy-album .yr-six > div {
+      grid-column: auto !important;
+      transform: rotate(-1.2deg);
+    }
+    & .jy-album .yr-six > div:nth-child(even) {
+      transform: rotate(1.4deg);
+    }
+    & .jy-album .yr-six .yr-chg {
+      font-size: 13px;
+    }
+    & .jy-album :is(.yr-frozen, .yr-empty-all) {
+      margin: 0;
+      padding: 10px 16px;
+      background: var(--card);
+      background-blend-mode: multiply;
+      box-shadow: var(--lies);
+      color: var(--text);
+      font-size: 14.5px;
+      line-height: 1.45;
+    }
+    & .jy-two {
+      gap: 30px 26px;
+    }
+    & .jy-mount {
+      position: relative;
+      min-width: 0;
+      padding: 16px 20px 18px;
+      background: var(--plate);
+      background-blend-mode: multiply;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.55);
+      transform: rotate(-0.8deg);
+    }
+    & .jy-two > .jy-mount:nth-child(even) {
+      transform: rotate(0.9deg);
+    }
+    & .jy-mount.yr-card::before,
+    & .jy-mount.yr-card::after {
+      content: none;
+    }
+    & .jy-corners,
+    & .jy-corners::before {
+      position: absolute;
+      inset: -6px;
+      pointer-events: none;
+      background: linear-gradient(var(--from), #c79a4a 0 5px, #f3dca6 5px 6.2px, #c79a4a 6.2px 19px, transparent 19.6px), linear-gradient(var(--to), #a87f35 0 5px, #e7cd8f 5px 6.2px, #a87f35 6.2px 19px, transparent 19.6px);
+    }
+    & .jy-corners {
+      --from: 135deg;
+      --to: 315deg;
+    }
+    & .jy-corners::before {
+      content: '';
+      inset: 0;
+      --from: 225deg;
+      --to: 45deg;
+    }
+    & :is(.jy-mount, .jy-letter, .jy-year) h2,
+    & .jy-mount.yr-card h2 {
+      margin: 0 0 6px;
+      padding-top: 0.22em;
+      font-family: var(--font-hand);
+      font-size: 32px;
+      font-weight: 400;
+      line-height: 1.05;
+    }
+    & .jy-mount .yr-figs {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+      margin: 0 0 10px;
+    }
+    & .jy-mount .yr-figs > div {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0 10px;
+      align-items: baseline;
+      padding: 6px 0;
+      border: 0;
+      border-top: 1px solid var(--ruled);
+    }
+    & .jy-mount .yr-figs dt {
+      order: -1;
+      font-size: 14.5px;
+      text-align: left;
+    }
+    & .jy-mount .yr-figs dd {
+      font-size: 21px;
+      text-align: right;
+    }
+    & .jy-mount .yr-figs .yr-chg {
+      grid-column: 1 / -1;
+      justify-self: end;
+    }
+    & .jy-mount .yr-hi {
+      margin: 8px 0 0;
+      overflow-wrap: anywhere;
+    }
+    & .jy-shelf {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 6px 1px;
+      margin: 4px 0 12px;
+      padding: 0 4px;
+      border-bottom: 6px solid #4a2c18;
+    }
+    & .jy-shelf .jr-spine {
+      flex: none;
+      transform: none;
+    }
+    & .jy-bits {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px 22px;
+      align-items: center;
+    }
+    & .jy-bits .jm-round {
+      border-color: #e2b568;
+      color: #f4cf8a;
+    }
+    & .jy-bits .jm-round b {
+      color: #ffdf9f;
+    }
+    & .jy-ticket {
+      display: flex;
+      flex: 1 1 190px;
+      max-width: 280px;
+      min-width: 0;
+      padding: 9px 12px;
+      border: 0;
+      background: #e6b28b var(--paper);
+      background-blend-mode: multiply;
+      clip-path: polygon(0 0, 100% 0, 100% 38%, 96.5% 44%, 96.5% 56%, 100% 62%, 100% 100%, 0 100%, 0 62%, 3.5% 56%, 3.5% 44%, 0 38%);
+      color: #3f1c14;
+      text-align: left;
+      transform: rotate(-2.4deg);
+      cursor: pointer;
+    }
+    & .jy-ticket.is-1 {
+      background-color: #c8ce9d;
+      transform: rotate(2deg);
+    }
+    & .jy-ticket:hover {
+      filter: brightness(1.06);
+    }
+    & .jy-ticket > span {
+      flex: 1;
+      min-width: 0;
+      padding: 9px 12px;
+      border: 1.5px solid #6b2f28;
+    }
+    & .jy-ticket b {
+      display: block;
+      font: 20px/1.12 var(--font-serif);
+      overflow-wrap: anywhere;
+    }
+    & .jy-ticket small {
+      display: block;
+      margin-top: 3px;
+      font-size: 14px;
+    }
+    & .jy-ticket > i {
+      margin-left: 7px;
+      padding-left: 5px;
+      border-left: 1.5px dashed #6b2f28;
+      font: 16px/1.1 var(--font-serif);
+      text-align: center;
+      writing-mode: vertical-rl;
+    }
+    & .jy-refl {
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+    & .jy-best p {
+      margin: 0;
+      color: var(--blue-pen);
+      font: 27px/1.12 var(--font-pen);
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+    }
+    & .jy-letter {
+      padding: 14px 32px 22px;
+      background: repeating-linear-gradient(transparent 0 33px, rgba(94, 120, 150, 0.32) 33px 34px) 0 14px, #fdf4df var(--paper);
+      background-blend-mode: normal, multiply;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.55);
+      transform: rotate(0.4deg);
+    }
+    & .jy-letter h2 {
+      margin: 0;
+      font-size: 40px;
+      line-height: 59px;
+      padding-top: 9px;
+    }
+    & .jy-letter h3 {
+      margin: 0;
+      font: 19px/34px var(--font-serif);
+      color: var(--text-muted);
+    }
+    & .jy-letter p {
+      margin: 0 0 17px;
+      color: var(--blue-pen);
+      font: 29px/34px var(--font-pen);
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+    }
+    & .jy-letter footer {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 20px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    & .jy-letter footer b {
+      padding-top: 0.2em;
+      font: 38px/1.1 var(--font-hand);
+    }
+    & :is(.jy-best, .jy-letter) p.is-empty {
+      color: var(--text-muted);
+    }
+
+    /* ---------- 903: the moments on a string ---------- */
+    & .jy-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 12px;
+      align-items: center;
+    }
+    & .jy-controls .yr-tabs {
+      margin: 0;
+      padding: 0;
+      background: none;
+      box-shadow: none;
+    }
+    & .jy-controls .lt-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 0;
+    }
+    & .jy-controls .lt-chip {
+      padding-inline: 10px;
+      background: #f3e2ba;
+      color: var(--text);
+    }
+    & .jy-controls .lt-chip.is-on {
+      background: #b5432f;
+      color: #fff6e4;
+    }
+    & .jy-controls .lt-chip.is-on .lt-chip-n {
+      color: inherit;
+    }
+    & .jy-controls .lt-jump {
+      position: static;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 4px;
+      align-items: baseline;
+      width: 100%;
+      max-height: none;
+      margin: 0;
+      padding: 0;
+      background: none;
+      box-shadow: none;
+    }
+    & .jy-controls :is(.lt-jump-k, .lt-jump button) {
+      width: auto;
+      margin: 0;
+      color: #f0e2c0;
+    }
+    & .jy-controls .lt-jump button {
+      display: inline-flex;
+      gap: 5px;
+      padding: 5px 8px;
+      border-radius: 3px;
+      font: 19px/1.2 var(--font-serif);
+      text-decoration: underline;
+      text-decoration-color: rgba(240, 226, 192, 0.5);
+      text-underline-offset: 4px;
+    }
+    & .jy-controls .lt-jump button:hover {
+      background: rgba(255, 240, 210, 0.14);
+    }
+    & .jy-controls .lt-jump button span {
+      display: none;
+    }
+    & :is(.jy-string, .jy-lines) .lt-empty {
+      padding: 16px 20px;
+      background: var(--plate);
+      background-blend-mode: multiply;
+      box-shadow: var(--lies);
+    }
+    & .jy-year h2 {
+      margin: 0;
+      color: #f6e3b8;
+      font-size: 40px;
+    }
+    & .jy-year ul {
+      --string: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 680 40' preserveAspectRatio='none'%3E%3Cpath d='M0 6C180 40 500 40 680 6' fill='none' stroke='%23d9c39a' stroke-width='2.6' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0 18px;
+      margin: 0 -18px;
+      padding: 26px 18px 20px;
+      list-style: none;
+      background: var(--string) 0 0 / 100% 40px no-repeat;
+    }
+    & .jy-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      box-sizing: border-box;
+      width: 100%;
+      min-height: 138px;
+      margin-top: 10px;
+      padding: 24px 15px 13px;
+      border: 0;
+      background: var(--plate);
+      background-blend-mode: multiply;
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.5);
+      color: var(--text);
+      text-align: left;
+      transform: rotate(-1.4deg);
+      transform-origin: 50% -10px;
+      transition: transform 0.18s;
+      cursor: pointer;
+    }
+    & .jy-year li:nth-child(even) .jy-card {
+      margin-top: 17px;
+      transform: rotate(1.3deg);
+    }
+    & .jy-year li:only-child .jy-card {
+      margin-top: 4px;
+    }
+    & .jy-card:is(:hover, :focus-visible) {
+      transform: rotate(0) !important;
+    }
+    & .jy-card::before {
+      content: '';
+      position: absolute;
+      top: -20px;
+      left: calc(50% - 8px);
+      width: 16px;
+      height: 44px;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 44'%3E%3Cpath d='M2 0h12l-2 44H4Z' fill='%23d9ae70'/%3E%3Cpath d='M8 0v44' stroke='%238a5a28' stroke-width='1.5'/%3E%3Cpath d='M1 15h14' stroke='%23b9b3a6' stroke-width='4'/%3E%3C/svg%3E") no-repeat;
+      filter: drop-shadow(1px 2px 1px rgba(0, 0, 0, 0.5));
+    }
+    & .jy-card.is-cream {
+      background: #f5e6bb var(--paper);
+      background-blend-mode: multiply;
+    }
+    & .jy-card.is-green {
+      background: #dde2bd var(--paper);
+      background-blend-mode: multiply;
+    }
+    & .jy-card.is-kraft {
+      background: linear-gradient(rgba(255, 240, 210, 0.35), rgba(255, 240, 210, 0.25)), var(--kraft) 0 0 / 420px #f4ddb8;
+      background-blend-mode: normal, multiply;
+    }
+    & .jy-card small {
+      color: #5a4334;
+      font-size: 14px;
+    }
+    & .jy-card b {
+      padding-top: 0.24em;
+      font: 27px/1.06 var(--font-hand);
+      overflow-wrap: anywhere;
+    }
+    & .jy-card span {
+      margin-top: 5px;
+      color: var(--blue-pen);
+      font: 23px/1.02 var(--font-pen);
+      overflow-wrap: anywhere;
+    }
+    & .jy-lines .lt-year {
+      margin: 0;
+    }
+    & .jy-lines .lt-row {
+      grid-template-columns: 70px auto minmax(0, 1fr) auto;
+    }
+    & .jy-lines .lt-detail {
+      display: none;
+    }
+    & .jy-lines .lt-row small {
+      display: block;
+    }
+
+    /* ---------- 990: a sheet on the marbled paper, and the back pockets ---------- */
+    & > .settings-view:has(.jz-settings) {
+      --left: linear-gradient(90deg, transparent 84%, rgba(20, 6, 0, 0.4)), url('../assets/journal/marble.webp') 0 0 / 760px #8a5a3a;
+      --right: linear-gradient(-90deg, transparent 92%, rgba(20, 6, 0, 0.3)), url('../assets/journal/marble.webp') 0 0 / 760px #8a5a3a;
+      --blend: normal;
+      row-gap: 0;
+      grid-template-rows: auto auto 1fr;
+    }
+    & .sc-grid.jz-settings {
+      display: contents;
+    }
+    & .settings-view:has(.jz-settings) > .notice {
+      grid-row: 1;
+      grid-column: 1;
+      margin: 0 0 14px;
+    }
+    & .settings-view:has(.jz-settings) > .view-header,
+    & .jz-settings > .sc-panes {
+      box-sizing: border-box;
+      grid-column: 1;
+      margin: 0;
+      padding: 18px 34px 0;
+      background: #fbf4e4 var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: 0 2px 7px rgba(30, 12, 2, 0.55);
+    }
+    & .settings-view:has(.jz-settings) > .view-header {
+      grid-row: 2;
+      clip-path: inset(-8px -8px 0 -8px);
+    }
+    & .jz-settings > .sc-panes {
+      grid-row: 3;
+      padding: 0 34px 30px;
+      clip-path: inset(0 -8px -10px -8px);
+    }
+    & .jz-settings .sc-pane-head {
+      margin: 0 0 6px;
+      padding-top: 2px;
+    }
+    & .jz-settings .sc-pane-head h2 {
+      font: 25px/1.2 var(--font-serif);
+    }
+    & .jz-settings :is(.settings-group, .settings-card) {
+      padding: 0;
+      border: 0;
+      background: none;
+      box-shadow: none;
+    }
+    & .jz-settings .setting-row {
+      border: 0;
+      border-top: 1px solid var(--ruled);
+    }
+    & .jz-settings .setting-title {
+      font: 20px/1.25 var(--font-serif);
+    }
+    & .jz-settings > .sc-nav {
+      position: static;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 226px), 1fr));
+      grid-row: 1 / span 3;
+      grid-column: 2;
+      gap: 18px 26px;
+      align-content: start;
+      align-self: start;
+      padding: 0;
+      border: 0;
+      background: none;
+      box-shadow: none;
+    }
+    & .jz-settings .sc-find {
+      grid-column: 1 / -1;
+      height: 46px;
+      margin: 0;
+      padding: 0 18px;
+      border: 1.3px solid #7c5a40;
+      border-radius: 2px;
+      background: #fffaf0;
+      box-shadow: var(--lies);
+      font-size: 16px;
+    }
+    & .jz-settings .sc-none {
+      grid-column: 1 / -1;
+      margin: 0;
+      padding: 14px 18px;
+      background: #fbf4e4;
+      box-shadow: var(--lies);
+    }
+    & .jz-settings .sc-nav-item {
+      --slip: #f3e4c2;
+      position: relative;
+      display: grid;
+      align-content: start;
+      min-height: 124px;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: none;
+      filter: drop-shadow(0 2px 3px rgba(30, 12, 2, 0.55));
+      color: var(--text);
+      isolation: isolate;
+      text-align: left;
+    }
+    & .jz-settings .sc-nav-item:nth-of-type(4n + 2) { --slip: #cfd2a6; }
+    & .jz-settings .sc-nav-item:nth-of-type(4n + 3) { --slip: #e6c68c; }
+    & .jz-settings .sc-nav-item:nth-of-type(4n) { --slip: #dfab87; }
+    & .jz-settings .sc-ico {
+      display: none;
+    }
+    /* The slip in the pocket, then the pocket's front with its notch */
+    & .jz-settings .sc-nav-item::before {
+      content: '';
+      position: absolute;
+      z-index: -2;
+      inset: 8px 14px 30px;
+      background: var(--slip) var(--paper);
+      background-blend-mode: multiply;
+      transition: top 0.18s;
+    }
+    & .jz-settings .sc-nav-item:is(:hover, .is-on)::before {
+      top: 0;
+    }
+    & .jz-settings .sc-nav-item::after {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset: 50px 0 0;
+      background: linear-gradient(rgba(255, 240, 210, 0.35), rgba(255, 240, 210, 0.2)), var(--kraft) 0 0 / 420px #f2d9b2;
+      background-blend-mode: normal, multiply;
+      clip-path: polygon(0 0, 38% 0, 44% 12%, 56% 12%, 62% 0, 100% 0, 100% 100%, 0 100%);
+    }
+    & .jz-settings .sc-nav-text {
+      display: block;
+    }
+    & .jz-settings .sc-nav-text b {
+      display: block;
+      height: 62px;
+      box-sizing: border-box;
+      padding: 14px 30px 0;
+      font: 22px/1.2 var(--font-serif);
+    }
+    & .jz-settings .sc-nav-text > span {
+      display: block;
+      padding: 8px 18px 14px;
+      overflow: visible;
+      color: #3d2a1d;
+      font-size: 15px;
+      line-height: 1.4;
+      white-space: normal;
+    }
+    & .jz-settings .sc-nav-text > .sc-hits {
+      padding-top: 0;
+      color: #6b2f16;
+      font-weight: 600;
+    }
+    & .jz-settings .sc-nav-text > .is-warn {
+      color: #8f2416;
+      font-weight: 600;
+    }
+    & .jz-settings .sc-warn {
+      position: absolute;
+      top: 16px;
+      right: 26px;
+      background: #a12d1c;
+      color: #fff4dc;
+    }
+    & .jz-settings .sc-nav-item.is-on::after {
+      box-shadow: none;
+      background: linear-gradient(rgba(120, 50, 16, 0.2), rgba(120, 50, 16, 0.2)), var(--kraft) 0 0 / 420px #e9c08c;
+      background-blend-mode: normal, multiply;
+    }
+    & .jz-basket {
+      grid-column: 1 / -1;
+      padding: 12px 26px 16px;
+      background: var(--lined);
+      background-blend-mode: normal, multiply;
+      box-shadow: 0 2px 7px rgba(30, 12, 2, 0.55);
+    }
+    & .jz-basket header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 16px;
+      align-items: baseline;
+      justify-content: space-between;
+    }
+    & .jz-basket h2 {
+      padding-top: 0.22em;
+      font: 34px/1.05 var(--font-hand);
+    }
+    & .jz-basket small {
+      color: var(--text-muted);
+      font-size: 14.5px;
+    }
+    & .jz-basket ul {
+      margin: 0 0 6px;
+      padding: 0;
+      list-style: none;
+    }
+    & .jz-basket li {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      gap: 4px 18px;
+      align-items: center;
+      min-height: 42px;
+      border-top: 1px solid var(--ruled);
+      font-size: 15px;
+    }
+    & .jz-basket s {
+      overflow-wrap: anywhere;
+      text-decoration-color: rgba(60, 36, 20, 0.6);
+    }
+    & .jz-basket p {
+      margin: 6px 0;
+    }
+
+    @container (max-width: 560px) {
+      & .jf-orders .af-entry {
+        padding-left: 23px;
+      }
+      & .jy-year ul {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      & .jf-panel {
+        padding: 22px 14px 20px;
+      }
+      & :is(.jf-study, .jf-fit) .jm-pair {
+        gap: 20px 16px;
+      }
+      & :is(.jf-study, .jf-fit) .jm-pair .bl-card {
+        padding-inline: 15px;
+      }
+    }
+    @container (max-width: 500px) {
+      & :is(.jf-study, .jf-fit, .jf-orders) .jm-pair {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      & .jf-fit .af-weeks {
+        columns: 1;
+      }
+      & .jy-two {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      & .jy-album .yr-six {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      & .jy-letter {
+        padding-inline: 22px;
+      }
+      & .jf-drawers {
+        grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+        gap: 20px 16px;
+      }
+      & .jf-front {
+        padding-inline: 14px;
+      }
+      & .jf-orders .af-entry {
+        padding: 0 0 0 22px;
+        font-size: 0;
+      }
+      & .jf-fit .jm-row {
+        flex-wrap: wrap;
+      }
+      & .jf-fit .jm-row > .bl-card {
+        flex: 1 1 100%;
+      }
+    }
+  }
+}

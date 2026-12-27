@@ -354,6 +354,10 @@ export default function App() {
     setBookPage({ view: to, id })
     setPageTurn((n) => n + 1)
   }
+  const restoreTrash = (e) => {
+    planner.restoreTrash(e.id)
+    setToast({ text: `“${trashName(e)}” is back` })
+  }
   const openDay = (key) => {
     setCalendarAsk(null)
     setCalendarMode('week')
@@ -386,6 +390,7 @@ export default function App() {
     if (returned.after?.startsWith('airforce')) {
       setAirforceTab(returned.after === 'airforce:study' ? 'study' : 'calendar')
       setView('airforce')
+      if (returned.after === 'airforce:study') setBookPage({ view: 'airforce', id: 'study' })
     }
   }, [returned])
   // Batch 1 (item 15): with money kept in the app, Mark paid opens a panel to check the amount,
@@ -906,7 +911,7 @@ export default function App() {
               actions={{ add: planner.addBook, edit: planner.editBook, remove: planner.deleteBook, setGoal: planner.setBookGoal }}
             />
           )}
-          {shownView === 'review' && <YearReviewView data={dataShown} now={now} today={today} update={planner.updateYearReviews} updateMoments={planner.updateMoments} deleteMoment={planner.deleteMoment} onNavigate={selectView} />}
+          {shownView === 'review' && <YearReviewView data={dataShown} now={now} today={today} update={planner.updateYearReviews} updateMoments={planner.updateMoments} deleteMoment={planner.deleteMoment} onNavigate={selectView} page={openPage} onPage={openPlace} />}
           {shownView === 'recipes' && (
             <RecipesView
               key={addKey('recipes')}
@@ -942,7 +947,7 @@ export default function App() {
               actions={{ save: planner.saveHealthDay, remove: planner.deleteHealthDay, setWorkoutDone: planner.setWorkoutDone }}
             />
           )}
-          {shownView === 'airforce' && <AirForceView data={data.airforce} trips={data.travel.trips} today={today} google={google} onChange={planner.updateAirforce} onToast={setToast} startTab={airforceTab} />}
+          {shownView === 'airforce' && <AirForceView data={data.airforce} trips={data.travel.trips} today={today} google={google} onChange={planner.updateAirforce} onToast={setToast} startTab={airforceTab} page={openPage} onPage={openPlace} />}
           {shownView === 'travel' && (
             <TravelView
               key={addKey('travel')}
@@ -1131,14 +1136,12 @@ export default function App() {
               syncCard={<SyncCard sync={sync} now={now} />}
               syncOn={Boolean(sync.enabled)}
               openSection={settingsSection}
+              onRestoreTrash={restoreTrash}
               trashRows={
                 <TrashRows
                   data={data}
                   now={now}
-                  onRestore={(e) => {
-                    planner.restoreTrash(e.id)
-                    setToast({ text: `“${trashName(e)}” is back` })
-                  }}
+                  onRestore={restoreTrash}
                   onEmpty={planner.emptyTrash}
                 />
               }

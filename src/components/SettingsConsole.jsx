@@ -5,9 +5,11 @@
 //
 // Every section stays on the page while you're in Settings (the others are hidden), so half-typed text and
 // file pickers keep working when you switch.
+// In the book (Step 246) the open section is a sheet on the left page and the list is a page of kraft pockets.
 import { useEffect, useMemo, useState } from 'react'
 import { useBack } from '../hooks/useBack'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
+import { useJournalLook } from '../lib/journalLook'
 
 const LAST_KEY = 'premium-planner:settings-section'
 
@@ -64,8 +66,10 @@ function SectionButton({ s, on, onClick, narrow }) {
 /**
  * `sections`: [{ id, title, icon, color, state, warn, blurb, settings: [names to search], content }].
  * `open` asks for a section from outside (e.g. the sync status opens "Devices & sync"); `n` makes a repeat ask count.
+ * `basket(open)`: what lies under the pockets in the book.
  */
-export function SettingsConsole({ sections, open, message, footer }) {
+export function SettingsConsole({ sections, open, message, footer, basket }) {
+  const { shown: journal } = useJournalLook()
   const narrow = useNarrowScreen()
   const ids = sections.map((s) => s.id)
   const [current, setCurrent] = useState(() => (open?.id && ids.includes(open.id) ? open.id : narrow ? null : ids.includes(readLast()) ? readLast() : ids[0]))
@@ -98,7 +102,7 @@ export function SettingsConsole({ sections, open, message, footer }) {
         </header>
       )}
       {message}
-      <div className="sc-grid">
+      <div className={`sc-grid ${journal ? 'jm-spread jz-settings' : ''}`}>
         {showList && (
           <nav className="sc-nav" aria-label="Settings sections">
             <input type="search" className="sc-find" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a setting" aria-label="Find a setting" />
@@ -107,6 +111,7 @@ export function SettingsConsole({ sections, open, message, footer }) {
             ))}
             {!list.length && <p className="sc-none">No setting matches “{query.trim()}”.</p>}
             {narrow && footer}
+            {journal && !query.trim() && basket?.(() => pick('trash'))}
           </nav>
         )}
         <div className="sc-panes">
