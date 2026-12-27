@@ -213,11 +213,15 @@ export default function App() {
   // If the open project was deleted, fall back to the Projects page.
   const shownView = view.startsWith('project:') && !currentProject ? 'projects' : onlyInBook && !inBook ? 'home' : view
 
+  const [bookPage, setBookPage] = useState(null)
+  const [pageTurn, setPageTurn] = useState(0)
   // Step 122: every page opens at the top.
   useEffect(() => {
     document.querySelector('.main')?.scrollTo?.(0, 0)
     window.scrollTo?.(0, 0)
-  }, [shownView])
+  }, [shownView, pageTurn])
+
+  const openPage = inBook && bookPage?.view === shownView ? bookPage.id : ''
 
   const counts = {
     today: countTodayRemaining(data.tasks, today),
@@ -282,6 +286,7 @@ export default function App() {
   const [txToOpen, setTxToOpen] = useState(null) // Step 209: { id, n }: the transaction picked in Search
   const selectView = (target) => {
     const [id, tab] = target.split(':')
+    setBookPage(null)
     // "finance:goals" names a part of your money; each has its own page. Plain "finance" is the overview
     // on a computer and your accounts on a phone.
     const moneyPage = { accounts: 'networth', netWorth: 'networth', savings: 'savings', goals: 'savings', debt: 'debt', investments: 'investments' }
@@ -341,7 +346,14 @@ export default function App() {
     setCalendarMode(mode)
   }
   // Step 242: the book opens itself at a place: a view, or one of the Calendar's drawings.
-  const openPlace = (place) => (place.startsWith('planner@') ? openCalendarAs(place.slice(8)) : selectView(place))
+  // Step 245: Books, Recipes and Health are more than one opening each: { view, id: 'all' } is the one it lies at.
+  const openPlace = (place) => {
+    if (place.startsWith('planner@')) return openCalendarAs(place.slice(8))
+    const [to, id = ''] = place.split('@')
+    selectView(to)
+    setBookPage({ view: to, id })
+    setPageTurn((n) => n + 1)
+  }
   const openDay = (key) => {
     setCalendarAsk(null)
     setCalendarMode('week')
@@ -547,7 +559,7 @@ export default function App() {
         )}
         {inBook ? (
           <Book
-            place={placeOf(shownView, calendarMode)}
+            place={placeOf(shownView, calendarMode, openPage)}
             projects={currentProject?.completed ? [...projects.active, currentProject] : projects.active}
             counts={counts}
             name={data.settings.name}
@@ -574,7 +586,7 @@ export default function App() {
         )}
         <TabBar view={shownView} counts={counts} searching={Boolean(phoneSearch)} onSelect={selectView} onNew={() => setNewOpen(true)} newOpen={newOpen} />
 
-        <main className={`main ${shownView === 'dashboard' ? 'is-dashboard' : ''} ${navItemOf(shownView) && !currentProject ? 'is-section' : ''} ${shownView === 'planner' ? 'is-onepage' : ''} ${inBook && ['today', 'planner', 'travel', 'bucket', 'budget', 'habits'].includes(shownView) ? 'is-book' : ''} ${inBook && ['travel', 'bucket'].includes(shownView) ? 'is-scrap' : ''} ${inBook && ['budget', 'habits'].includes(shownView) ? `is-${shownView}` : ''} ${shownView === 'home' || onlyInBook ? 'is-own-page' : ''}`} data-section={sectionOf(shownView) ?? undefined} data-chapter={(inBook && chapterIdOf(placeOf(shownView, calendarMode))) || undefined}>
+        <main className={`main ${shownView === 'dashboard' ? 'is-dashboard' : ''} ${navItemOf(shownView) && !currentProject ? 'is-section' : ''} ${shownView === 'planner' ? 'is-onepage' : ''} ${inBook && ['today', 'planner', 'travel', 'bucket', 'budget', 'habits'].includes(shownView) ? 'is-book' : ''} ${inBook && ['travel', 'bucket'].includes(shownView) ? 'is-scrap' : ''} ${inBook && ['budget', 'habits'].includes(shownView) ? `is-${shownView}` : ''} ${shownView === 'home' || onlyInBook ? 'is-own-page' : ''}`} data-section={sectionOf(shownView) ?? undefined} data-chapter={(inBook && chapterIdOf(placeOf(shownView, calendarMode, openPage))) || undefined}>
           {!phoneSearch && <PageChips view={shownView} onSelect={selectView} />}
           {/* The views that share this page's entry, as tabs at the top of the page (Step 196). */}
           <header className={`desk-bar ${!inBook && pageTabs(shownView).length > 1 ? '' : 'is-empty'}`}>
@@ -886,6 +898,9 @@ export default function App() {
             <BooksView
               key={addKey('books')}
               startAdding={addReq?.view === 'books'}
+              page={openPage}
+              pageTurn={pageTurn}
+              onPage={openPlace}
               books={data.books}
               now={now}
               actions={{ add: planner.addBook, edit: planner.editBook, remove: planner.deleteBook, setGoal: planner.setBookGoal }}
@@ -896,7 +911,11 @@ export default function App() {
             <RecipesView
               key={addKey('recipes')}
               startAdding={addReq?.view === 'recipes'}
+              page={openPage}
+              pageTurn={pageTurn}
+              onPage={openPlace}
               recipes={data.recipes}
+              today={today}
               actions={{
                 add: planner.addRecipe,
                 edit: planner.editRecipe,
@@ -915,8 +934,11 @@ export default function App() {
             <HealthView
               key={addKey('health')}
               startAdding={addReq?.view === 'health'}
+              page={openPage}
+              onPage={openPlace}
               health={data.health}
               now={now}
+              onNavigate={selectView}
               actions={{ save: planner.saveHealthDay, remove: planner.deleteHealthDay, setWorkoutDone: planner.setWorkoutDone }}
             />
           )}

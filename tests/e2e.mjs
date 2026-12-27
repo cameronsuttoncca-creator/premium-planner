@@ -1272,6 +1272,161 @@ await step('The Journal look on Today, the Calendar and Projects (Steps 236 and 
   await nav('Today')
 })
 
+await step('The Heirloom’s Library, Kitchen and Health pages (Step 245): the shelf, a book’s own page, recipe cards, the chalkboard, the tape measure and the clipboard, and it all still works', async () => {
+  const before = await page.evaluate(() => window.premiumPlannerStore.getItem('premium-planner:data'))
+  await page.evaluate(() => {
+    const d = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
+    const plus = (n) => new Date(Date.now() + n * 86400000).toLocaleDateString('en-CA')
+    const today = plus(0)
+    const year = today.slice(0, 4)
+    const book = (id, title, author, status, m = {}) => ({ id, title, author, status, notes: '', isbn: '', createdAt: `${year}-01-01T12:00:00`, ...m })
+    d.books = {
+      items: [
+        book('hb1', 'Monte Cristo', 'A. Dumas', 'reading', { progress: 30, notes: 'Keep a list of names.' }),
+        book('hb2', 'The Martian', 'Andy Weir', 'finished', { finishedOn: today, rating: 5 }),
+        book('hb3', 'Project Hail Mary', 'Andy Weir', 'finished', { finishedOn: `${year}-01-01`, rating: 4 }),
+        book('hb4', 'Desert Solitaire', 'Edward Abbey', 'want'),
+      ],
+      goals: { [year]: 4 },
+    }
+    const recipe = (id, name, section, m = {}) => ({ id, name, section, summary: '', serves: '4', totalMin: 30, prepMin: 10, cookMin: 20, calories: 420, protein: 31, carbs: 30, fat: 12, ingredients: ['1 cup orzo'], steps: ['Cook it.'], swaps: [], storage: '', reheating: '', freezerLife: '', freezerReheat: '', tip: '', notes: '', favorite: false, createdAt: `${year}-01-01T12:00:00`, ...m })
+    const cell = (v) => (v?.startsWith('hr') ? { recipeId: v, text: '' } : { recipeId: null, text: v ?? '' })
+    const row = (...m) => ({ breakfast: cell(m[0]), lunch: cell(m[1]), dinner: cell(m[2]), snack: cell(m[3]) })
+    const week = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
+    d.recipes = {
+      items: [recipe('hr1', 'Skillet chili', 'dinner', { ingredients: ['2 lb ground beef', '2 cans black beans', '1 onion'], steps: ['Brown the beef.', 'Simmer.'], swaps: ['Beef: turkey'], freezerLife: '3 months', tip: 'Double the beans.' }), recipe('hr2', 'Lemon orzo soup', 'dinner')],
+      plan: Object.fromEntries(week.map((w) => [w, row('', '', 'hr1', '')])),
+      grocery: [{ id: 'hg1', text: '3 lemons', aisle: 'produce', done: false, from: ['Lemon orzo soup'] }, { id: 'hg2', text: 'Paper towels', aisle: 'other', done: false, from: [] }],
+    }
+    const day = (n, m) => ({ date: plus(-n), bedtime: '22:45', wake: '06:15', energy: 6, weight: null, runMiles: null, runSeconds: null, pushups: null, situps: null, plankSeconds: null, workoutDone: false, notes: '', ...m })
+    const lift = { title: 'Legs', run: '', exercises: ['Squat 5 × 5', 'Plank 3 × 45 sec'] }
+    d.health = { ...d.health, entries: [day(0, { weight: 178, runMiles: 2.5, runSeconds: 1300, pushups: 28 }), day(1, { bedtime: '00:30', notes: 'up late' }), day(2, { weight: 180 })], workout: { enabled: true, days: Array.from({ length: 7 }, () => lift) } }
+    window.premiumPlannerStore.setItem('premium-planner:data', JSON.stringify(d))
+    localStorage.setItem('premium-planner:journal-look', 'on')
+  })
+  await reloadToToday()
+  await page.locator('html[data-journal]').waitFor()
+  const size = page.viewportSize()
+  const data = (f) => page.waitForFunction(`(${f})(JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')))`)
+  const turnTo = async (n) => {
+    const to = page.locator('.hb-jump input')
+    await to.fill(String(n))
+    await to.press('Enter')
+  }
+  /** Both pages side by side at a computer's and a small window's size, nothing across the fold or off the side, no faint words. */
+  const lies = async (name, paper, chapter) => {
+    await page.locator(`.main ${paper}`).first().waitFor()
+    for (const width of [size.width, 1000]) {
+      await page.setViewportSize({ width, height: size.height })
+      const at = await page.evaluate(() => {
+        const [l, r] = [...document.querySelectorAll('.main .jm-spread > .jm-page')].map((el) => el.getBoundingClientRect())
+        const main = document.querySelector('.main')
+        return { beside: l.right < r.left && Math.abs(l.top - r.top) < 4, over: main.scrollWidth - main.clientWidth, chapter: main.dataset.chapter }
+      })
+      assert.ok(at.beside, `${name}: two pages side by side at ${width}`)
+      assert.ok(at.over <= 0, `${name}: fits at ${width} (${at.over} over)`)
+      assert.equal(at.chapter, chapter)
+      assert.deepEqual(await page.evaluate(acrossTheFold), [], `${name}: no paper lies across the fold at ${width}`)
+      assert.deepEqual(await page.evaluate(faintWords), [], `faint words on ${name} at ${width}`)
+    }
+    await page.setViewportSize(size)
+  }
+
+  // The Library: two spines and two gaps, reading on, and every book on 503.
+  await goTo('Books')
+  await page.getByRole('heading', { level: 1, name: 'Two of four' }).waitFor()
+  await lies('Books', '.jr-reading', 'library')
+  assert.equal(await page.getByTestId('book-shelf').getByRole('button').count(), 2)
+  assert.equal(await page.locator('.jr-gap').count(), 2)
+  await page.getByRole('button', { name: 'Monte Cristo: 5% further' }).click()
+  await page.getByTestId('reading-now').getByText('35%').waitFor()
+  await data((d) => d.books.items.find((b) => b.id === 'hb1').progress === 35)
+  await turnTo(503)
+  await page.getByRole('heading', { level: 1, name: 'Every book' }).waitFor()
+  await lies('All books', '.jr-all', 'library')
+  await page.getByTestId('book-authors').getByText('2 books').waitFor()
+  await page.getByRole('searchbox', { name: 'Search books' }).fill('monte')
+  assert.equal(await page.getByTestId('book-row').count(), 1)
+  await page.locator('.books-table').getByRole('button', { name: /Monte Cristo/ }).click()
+
+  // A book: its notes are written on the page and kept, and the form still opens.
+  await page.getByTestId('book-page').waitFor()
+  await lies('a book', '.jr-one', 'library')
+  await page.getByLabel('Your notes on this book').fill('Half of these people are the same man.')
+  await data((d) => d.books.items.find((b) => b.id === 'hb1').notes === 'Half of these people are the same man.')
+  await page.getByRole('button', { name: 'Edit book' }).click()
+  await page.getByRole('dialog').waitFor()
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
+  await turnTo(501)
+  await page.getByRole('button', { name: 'Start reading Desert Solitaire' }).click()
+  await data((d) => d.books.items.find((b) => b.id === 'hb4').status === 'reading')
+
+  // The Kitchen: tonight's card, ticking the list, and a recipe for twice as many people.
+  await goTo('Recipes')
+  await lies('Recipes', '.jk-book', 'kitchen')
+  await page.getByTestId('kitchen-tonight').getByText('Skillet chili').waitFor()
+  await page.getByTestId('kitchen-groceries').getByRole('checkbox', { name: '3 lemons' }).check()
+  await data((d) => d.recipes.grocery.find((g) => g.id === 'hg1').done)
+  await page.getByTestId('recipe-item').filter({ hasText: 'Skillet chili' }).click()
+  await page.getByTestId('recipe-page').waitFor()
+  await lies('a recipe', '.jk-one', 'kitchen')
+  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'More servings' }).click()
+  await page.getByTestId('recipe-page').getByText('4 lb ground beef').waitFor()
+  await page.getByRole('button', { name: 'Add to grocery list' }).click()
+  await data((d) => d.recipes.grocery.some((g) => g.text === '4 lb ground beef'))
+
+  // Changed in its form, the recipe starts again from what it is written for.
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('dialog').getByLabel('Serves').fill('2')
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await page.getByTestId('recipe-page').getByText('serves 2').waitFor()
+  await page.getByTestId('recipe-page').getByText('2 lb ground beef').waitFor()
+
+  // The meal plan on the board, and the list by the parts of the store.
+  await turnTo(603)
+  await lies('Meal plan', '.jk-plan', 'kitchen')
+  assert.equal(await page.getByTestId('plan-recipes').getByRole('listitem').count(), 1)
+  const lunch = page.getByLabel('Tue Lunch', { exact: true })
+  await lunch.fill('lemon orzo soup')
+  await lunch.press('Enter')
+  await data((d) => d.recipes.plan.tue.lunch.recipeId === 'hr2')
+  await page.getByTestId('plan-recipes').getByText('Tue lunch').waitFor()
+  await page.getByRole('button', { name: 'Clear week' }).click()
+  const ask = page.locator('.modal-backdrop')
+  await ask.waitFor()
+  const over = await ask.boundingBox()
+  assert.ok(over.x <= 0 && over.width >= size.width && over.height >= size.height, 'the question covers the whole window, not one page')
+  await page.keyboard.press('Escape')
+  await ask.waitFor({ state: 'detached' })
+  await turnTo(605)
+  await lies('Groceries', '.jk-grocery', 'kitchen')
+  await page.getByTestId('grocery-pane').getByRole('checkbox', { name: 'Paper towels' }).check()
+  await data((d) => d.recipes.grocery.find((g) => g.id === 'hg2').done)
+
+  // Health: the night circled, the tape at today's weight, and the workout ticked off on its ticket.
+  await goTo('Health')
+  await page.getByText('7h 30m', { exact: true }).first().waitFor()
+  await lies('Health', '.jv-health', 'health')
+  await page.getByRole('region', { name: 'Weight 178 pounds' }).waitFor()
+  await page.getByTestId('workout-tickets').getByRole('button', { name: 'Mark done' }).click()
+  await data((d) => d.health.entries[0].workoutDone)
+  await turnTo(703)
+  await page.getByRole('heading', { level: 1, name: 'Workouts' }).waitFor()
+  await lies('Workouts', '.jv-log', 'health')
+  await page.locator('.jv-sheet').getByText('Squat 5 × 5').waitFor()
+  assert.equal(await page.getByTestId('weekly-miles').getByRole('listitem').count(), 8)
+  await page.locator('.health-table').getByText('up late').waitFor()
+
+  // In Navy & gold: the pages as they were.
+  await page.evaluate((d) => (localStorage.removeItem('premium-planner:journal-look'), window.premiumPlannerStore.setItem('premium-planner:data', d)), before)
+  await reloadToToday()
+  await goTo('Recipes')
+  await page.locator('.recipes-layout').waitFor()
+  assert.equal(await page.locator('.jm-spread').count(), 0)
+  await nav('Today')
+})
+
 await step('The Heirloom’s Plan pages (Step 244): folders and the ruler, a project’s blueprint, notes on a board, the habit quilt, and it all still works', async () => {
   const before = await page.evaluate(() => window.premiumPlannerStore.getItem('premium-planner:data'))
   await page.evaluate(() => {
@@ -1577,7 +1732,7 @@ await step('The Journal look on the Life pages (Step 238): each chapter on its o
       bucket: [{ id: 'jb', title: 'Ride a zip line', category: 'Adventure', priority: 'medium', status: 'not-started' }],
     }
     d.books = { items: [book('jk1', 'Atomic Habits', 'finished', { rating: 5, finishedOn: today }), book('jk2', 'Deep Work', 'want')], goals: { [today.slice(0, 4)]: 12 } }
-    d.recipes = { ...d.recipes, items: [{ id: 'jr', title: 'Lemon chicken and rice', section: 'dinner', summary: '', ingredients: ['1 lb chicken breasts', '1 lemon'], steps: ['Bake until done.'] }] }
+    d.recipes = { ...d.recipes, items: [{ id: 'jr', name: 'Lemon chicken and rice', section: 'dinner', summary: '', ingredients: ['1 lb chicken breasts', '1 lemon'], steps: ['Bake until done.'] }] }
     d.health = { ...d.health, entries: [{ date: today, bedtime: '22:45', wake: '06:15', energy: 6, pushups: 28 }] }
     d.airforce = { start: plus(-2), test: plus(60), workoutDays: '456', items: {}, base: { pushups: 28, situps: 35 }, group: 'm0' }
     window.premiumPlannerStore.setItem('premium-planner:data', JSON.stringify(d))
@@ -1591,7 +1746,7 @@ await step('The Journal look on the Life pages (Step 238): each chapter on its o
     Travel: '.js-receipt',
     'Bucket List': '[data-testid="bucket-row"]',
     Books: '[data-testid="jl-slip"]',
-    Recipes: '.recipes-layout',
+    Recipes: '.jk-book',
     Health: '[data-testid="jl-energy"]',
     'Air Force': '[data-testid="af-today"]',
     'Year in review': '.yr-six',

@@ -1,8 +1,8 @@
 // Step 242: the Heirloom, the whole app as one book (the Journal look on a computer). This file is the book's map:
 // its nine chapters, the page each part of the app is on, and the order the pages turn in.
 // A page's number never changes (your projects count on from 210, by name). Every opening is two pages, so most pages also own the number after theirs.
-// A `place` is where the book lies open: a view ('budget', 'project:abc'), 'plate', 'chapter:money', or one of the
-// Calendar's drawings ('planner@week').
+// A `place` is where the book lies open: a view ('budget', 'project:abc'), 'plate', 'chapter:money', one of the
+// Calendar's drawings ('planner@week'), or a later page of a view that has more than one ('recipes@plan', Step 245).
 
 export const CHAPTERS = [
   {
@@ -48,9 +48,9 @@ export const CHAPTERS = [
       { place: 'bucket', n: 406, label: 'Someday' },
     ],
   },
-  { id: 'library', n: 500, title: 'The Library', short: 'Library', word: 'five', note: 'Every book, and what stayed with you.', pages: [{ place: 'books', n: 501, label: 'Books' }] },
-  { id: 'kitchen', n: 600, title: 'The Kitchen', short: 'Kitchen', word: 'six', note: 'What is for supper, and what to buy.', pages: [{ place: 'recipes', n: 601, label: 'Recipes' }] },
-  { id: 'health', n: 700, title: 'Health', short: 'Health', word: 'seven', note: 'Sleep, strength and the long run.', pages: [{ place: 'health', n: 701, label: 'Health' }] },
+  { id: 'library', n: 500, title: 'The Library', short: 'Library', word: 'five', note: 'Every book, and what stayed with you.', pages: [{ place: 'books', n: 501, label: 'Books' }, { place: 'books@all', n: 503, label: 'All books' }] },
+  { id: 'kitchen', n: 600, title: 'The Kitchen', short: 'Kitchen', word: 'six', note: 'What is for supper, and what to buy.', pages: [{ place: 'recipes', n: 601, label: 'Recipes' }, { place: 'recipes@plan', n: 603, label: 'Meal plan' }, { place: 'recipes@grocery', n: 605, label: 'Groceries' }] },
+  { id: 'health', n: 700, title: 'Health', short: 'Health', word: 'seven', note: 'Sleep, strength and the long run.', pages: [{ place: 'health', n: 701, label: 'Health' }, { place: 'health@log', n: 703, label: 'Workouts' }] },
   { id: 'airforce', n: 800, title: 'Air Force', short: 'Air Force', word: 'eight', note: 'Study, train, repeat.', pages: [{ place: 'airforce', n: 801, label: 'Air Force' }] },
   { id: 'year', n: 900, title: 'The Year', short: 'Year', word: 'nine', note: 'The whole volume, looking back.', pages: [{ place: 'review', n: 901, label: 'Year in review' }] },
 ]
@@ -78,10 +78,10 @@ export function bookPages(projects = []) {
   ]
 }
 
-/** Where the book lies open, from the app's view and the Calendar's drawing: 'planner' + 'week' is 'planner@week'. */
-export function placeOf(view, calendarMode = 'month') {
+/** Where the book lies open, from the app's view, the Calendar's drawing and the page of that view: 'planner' + 'week' is 'planner@week'. */
+export function placeOf(view, calendarMode = 'month', page = '') {
   const id = view.startsWith('project:') || view.startsWith('chapter:') ? view : view.split(':')[0]
-  return id === 'planner' ? `planner@${calendarMode}` : id
+  return id === 'planner' ? `planner@${calendarMode}` : page ? `${id}@${page}` : id
 }
 
 export const pageAt = (pages, place) => pages.find((p) => p.place === place) ?? null
@@ -118,7 +118,7 @@ export function chapterIdOf(place) {
 }
 
 // Things people look for by another name than their page's.
-const ALSO = { Accounts: 'networth', Backups: 'settings', Birthdays: 'dates', Flashcards: 'airforce', Groceries: 'recipes', 'Meal plan': 'recipes', Paydays: 'paychecks', Places: 'travel', Routines: 'habits', Savings: 'savings', Sleep: 'health', Subscriptions: 'bills', Tasks: 'today', Timeline: 'review', 'Trip journal': 'travel', Trash: 'settings', Workouts: 'health' }
+const ALSO = { Accounts: 'networth', Backups: 'settings', Birthdays: 'dates', 'Daily log': 'health@log', Flashcards: 'airforce', Paydays: 'paychecks', Places: 'travel', Routines: 'habits', Savings: 'savings', Sleep: 'health', Subscriptions: 'bills', Tasks: 'today', Timeline: 'review', 'Trip journal': 'travel', Trash: 'settings' }
 
 /** The index at the back of the book: every page and those other names, by the alphabet: [{ label, place, n }]. */
 export function bookIndex(projects = []) {

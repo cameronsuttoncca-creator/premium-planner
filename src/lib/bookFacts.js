@@ -37,6 +37,7 @@ export function bookFacts(data, today) {
   const ahead = remindersFor(data.dates, today).length
   const upcoming = data.tasks.filter((x) => isOpen(x) && x.dueDate > today).length
   const recipes = data.recipes?.items?.length ?? 0
+  const toBuy = (data.recipes?.grocery ?? []).filter((g) => !g.done).length
   const yearLeft = daysBetween(today, `${today.slice(0, 4)}-12-31`)
   const test = data.airforce?.start && data.airforce.test >= today ? daysBetween(today, data.airforce.test) : null
   const readText = read.goal ? `${read.done} of ${read.goal} read` : read.done ? `${read.done} read` : null
@@ -66,7 +67,10 @@ export function bookFacts(data, today) {
       bills: bills ? `${whole(bills)} to pay` : null,
       travel: trip?.trip ? trip.trip.name : null,
       books: readText,
+      'books@all': data.books?.items?.length ? count(data.books.items.length, 'book') : null,
       recipes: recipes ? count(recipes, 'recipe') : null,
+      'recipes@plan': supper ? `${supper} tonight` : null,
+      'recipes@grocery': toBuy ? `${toBuy} to buy` : null,
       health: health?.value.split(' · ')[0] ?? null,
       ...Object.fromEntries(active.map((p) => [`project:${p.id}`, `${countOpenInProject(data.tasks, p.id)} to do`])),
     },
