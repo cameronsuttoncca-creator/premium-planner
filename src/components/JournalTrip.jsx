@@ -103,19 +103,27 @@ function Ruler({ bar }) {
   const filled = (bar.total / whole) * 100
   const over = bar.total > bar.budget
   const usd = (n) => formatMoney(n, { whole: true })
+  const says = `${formatMoney(bar.total)} planned of the ${formatMoney(bar.budget)} budget`
   return (
-    <div className={`js-ruler ${over ? 'is-over' : ''}`} role="img" aria-label={`${formatMoney(bar.total)} planned of the ${formatMoney(bar.budget)} budget`} data-testid="js-ruler" data-note="Trip budget">
-      <i style={{ width: `${filled}%` }} />
-      {rulerMarks(whole).map((n) => {
-        const at = (n / whole) * 100
-        return (
-          <span key={n} className={`${n === 0 ? 'is-first' : ''} ${at < filled - 1 ? 'is-in' : ''}`} style={{ left: `${at}%` }}>
-            {usd(n)}
-          </span>
-        )
-      })}
-      <span className={`is-last ${filled > 99 ? 'is-in' : ''}`}>{usd(whole)}</span>
-      {over && <b style={{ left: `${(bar.budget / whole) * 100}%` }} title={`Budget ${formatMoney(bar.budget)}`} />}
+    <div className="js-budget" data-note="Trip budget">
+      {/* Only on its note, where there is nothing else beside it. */}
+      <div className="js-budget-says" aria-hidden="true">
+        <b>Trip budget</b>
+        <span>{says}</span>
+      </div>
+      <div className={`js-ruler ${over ? 'is-over' : ''}`} role="img" aria-label={says} data-testid="js-ruler">
+        <i style={{ width: `${filled}%` }} />
+        {rulerMarks(whole).map((n) => {
+          const at = (n / whole) * 100
+          return (
+            <span key={n} className={`${n === 0 ? 'is-first' : ''} ${at < filled - 1 ? 'is-in' : ''}`} style={{ left: `${at}%` }}>
+              {usd(n)}
+            </span>
+          )
+        })}
+        <span className={`is-last ${filled > 99 ? 'is-in' : ''}`}>{usd(whole)}</span>
+        {over && <b style={{ left: `${(bar.budget / whole) * 100}%` }} title={`Budget ${formatMoney(bar.budget)}`} />}
+      </div>
     </div>
   )
 }

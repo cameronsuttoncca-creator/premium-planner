@@ -866,7 +866,7 @@
   .main [data-lifted]:popover-open > * {
     flex-shrink: 0;
   }
-  .main [data-lifted]:popover-open:not(#hb)::before {
+  .main :is([data-lifted], [data-bare]):popover-open:not(#hb)::before {
     content: '×' !important; /* pressed as a part of the note itself: lib/shortLists.js */
     position: sticky !important;
     z-index: 5 !important;
@@ -891,8 +891,18 @@
     cursor: pointer;
     pointer-events: auto;
   }
+  /* … and among things side by side on a paper that is a note as a whole it is above them. */
+  .main [data-bare][data-beside]:popover-open:not(#hb) {
+    padding-top: 48px !important;
+  }
+  .main [data-bare][data-beside]:popover-open:not(#hb)::before {
+    position: absolute !important;
+    grid-area: auto; /* measured from the note, not from its first row */
+    inset: 8px 10px auto auto !important;
+    margin: 0 !important;
+  }
   /* Among things that wrap (the stamps) the cross takes the first line. */
-  .main [data-lifted][data-rows]:popover-open:not(#hb)::before {
+  .main :is([data-lifted], [data-bare])[data-rows]:popover-open:not(#hb)::before {
     order: -1;
     align-self: start;
     margin: -12px -16px 0 calc(100% - 20px) !important;
@@ -912,36 +922,40 @@
     display: none !important;
   }
   .main [data-folded]:popover-open:not(#hb) {
-    position: fixed;
-    inset: calc(var(--hb-top) + 24px) auto auto;
+    /* (!important: whatever its own page says about its size and place is for when it lies on that page) */
+    position: fixed !important;
+    inset: calc(var(--hb-top) + 24px) auto auto !important;
     box-sizing: border-box;
-    width: min(max(var(--paper-width) + 40px, 340px) + var(--wider, 0px), 50vw - 72px + var(--wider, 0px));
-    height: fit-content;
-    max-height: calc(100vh - var(--hb-top) - var(--hb-foot) - 56px);
-    margin: auto 0;
-    overflow: auto;
+    width: min(max(var(--paper-width) + 40px, 340px) + var(--wider, 0px), 50vw - 72px + var(--wider, 0px)) !important;
+    min-width: 0 !important;
+    max-width: calc(100vw - 72px) !important;
+    height: fit-content !important;
+    min-height: 0 !important;
+    max-height: calc(100vh - var(--hb-top) - var(--hb-foot) - 56px) !important;
+    margin: 0 !important;
+    overflow: auto !important;
     border: 0;
     box-shadow: 0 16px 40px rgba(30, 14, 4, 0.55);
     color: var(--hb-ink);
     translate: -50% 0;
-    transform: none;
+    rotate: none !important;
+    transform: none !important;
     clip-path: none !important;
     transition: opacity 0.16s, scale 0.16s;
   }
   .main [data-folded='left']:popover-open:not(#hb) {
-    left: calc(var(--hb-side) + var(--hb-spread) / 4);
+    left: calc(var(--hb-side) + var(--hb-spread) / 4) !important;
   }
   .main [data-folded='right']:popover-open:not(#hb) {
-    left: calc(50vw + var(--hb-spread) / 4);
+    left: calc(50vw + var(--hb-spread) / 4) !important;
   }
   .main [data-bare]:popover-open:not(#hb) {
-    padding: 22px 26px 26px max(42px, var(--paper-margin)) !important;
+    padding: 18px 26px 26px max(42px, var(--paper-margin)) !important;
     border-radius: 2px 2px 24px 2px;
     background: var(--notebook) !important;
     background-attachment: local !important;
     background-blend-mode: normal !important;
   }
-  .main [data-bare]:popover-open:not(#hb)::before,
   .main [data-bare]:popover-open:not(#hb)::after,
   .main [data-bare]:popover-open > :is(.hb-scrap-paper, .hb-tape, .hb-clip):not(#hb) {
     display: none !important;

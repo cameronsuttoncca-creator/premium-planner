@@ -963,6 +963,25 @@
       color: #f1cf8a;
       transform: none;
     }
+    /* On its note (the rest of the week) it is pen on paper. */
+    & .jk-board:popover-open :is(.meal-text, .meal-cell input) {
+      color: var(--hb-ink);
+    }
+    & .jk-board:popover-open .meal-cell.is-set input:not(:focus) {
+      color: transparent;
+    }
+    & .jk-board:popover-open .meal-cell input::placeholder {
+      color: rgba(43, 29, 20, 0.62);
+    }
+    & .jk-board:popover-open :is(.meal-plan-row.is-head span, .meal-plan-day, .meal-open) {
+      color: #7c3d19;
+    }
+    & .jk-board:popover-open .meal-plan-row {
+      border-color: rgba(90, 55, 25, 0.4);
+    }
+    & .jk-board:popover-open > p {
+      color: #5b4636;
+    }
     & .jk-board > p {
       margin: 12px 0 0;
       color: #e9e2cd;

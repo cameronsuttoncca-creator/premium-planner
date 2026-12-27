@@ -12094,6 +12094,67 @@ await step('The Heirloom (Step 251): notes with only the rest on notebook paper,
   await own.close()
 })
 
+await step('The Heirloom (Step 252): every note stays in the window, has a cross, and has the whole list on it', async () => {
+  const files = Array.from({ length: 17 }, (_, i) => ({ id: `f${i}`, fileId: `test-file-${i}`, name: `Ch ${String(i + 1).padStart(2, '0')} - Test chapter`, size: 100, subject: null, addedAt: `${plus(0)}T08:00:00` }))
+  const own = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce', serviceWorkers: 'block' })
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  const wrong = []
+  p.on('pageerror', (e) => wrong.push(e.message))
+  await p.addInitScript((d) => {
+    localStorage.setItem('premium-planner:journal-look', 'on')
+    if (!localStorage.getItem('premium-planner:data')) localStorage.setItem('premium-planner:data', d)
+  }, JSON.stringify({
+    version: 48, settings: { name: 'Test', backupAuto: false }, projects: [], tasks: [],
+    airforce: { start: plus(-10), test: plus(80), workoutDays: '135', items: {}, files, scores: [48, 55, 61].map((value, i) => ({ id: `s${i}`, what: 'afqt', date: plus(i * 3 - 9), value })) },
+  }))
+  await p.goto(URL)
+  await p.locator('.hb-cover').click()
+  await p.locator('.hb-cover').waitFor({ state: 'detached' })
+  const main = p.locator('.main:not(.is-picture)')
+  const open = main.locator(':popover-open')
+  const shut = () => p.waitForFunction(() => !document.querySelector('.main :popover-open') && !document.querySelector('.hb-still'))
+
+  // The chapter notes: 8 at first, all 17 between the page and its note, whether the whole paper is on the note (a
+  // small window) or only the rest of the list (a big one).
+  for (const [width, height] of [[1366, 768], [1920, 1080]]) {
+    await p.setViewportSize({ width, height })
+    await bookPage(803, p)
+    await p.waitForTimeout(400)
+    const names = () => main.locator('.st-files li:visible').evaluateAll((rows) => rows.map((r) => r.textContent.slice(0, 5)))
+    const onPage = await names()
+    const note = p.locator('.hb-note').and(p.locator('[title*="Chapter notes"], [aria-label*="Chapter notes"]'))
+    await note.click()
+    await open.waitFor()
+    await p.waitForFunction(() => [...document.querySelectorAll('.main:not(.is-picture) :popover-open li')].some((li) => li.checkVisibility() && li.textContent.startsWith('Ch 17')))
+    const onNote = await names()
+    if (width === 1920) assert.equal(onPage.length, 8, 'all that the app shows at first is on the page')
+    assert.equal(new Set([...onPage, ...onNote]).size, 17, `every chapter can be reached at ${width} (${onPage.length} on the page, ${onNote.length} on the note)`)
+    // The cross in its corner closes it.
+    const b = await open.boundingBox()
+    await p.mouse.click(b.x + b.width - 26, b.y + 26)
+    await shut()
+  }
+
+  // Fitness: the lines that open keep to the width of the note, and the note to the window.
+  for (const [width, height] of [[1366, 768], [1210, 834], [1920, 1080]]) {
+    await p.setViewportSize({ width, height })
+    await bookPage(807, p)
+    await p.waitForTimeout(400)
+    await p.locator('.hb-note').and(p.locator('[title*="What was added"], [aria-label*="What was added"]')).click()
+    await open.waitFor()
+    const before = await open.boundingBox()
+    for (const line of await open.locator('summary:visible').all()) await line.click()
+    const b = await open.boundingBox()
+    assert.ok(Math.abs(b.width - before.width) < 2 && b.x >= 0 && b.x + b.width <= width, `it keeps its width at ${width} (${before.width} to ${b.width}, from ${b.x})`)
+    for (const line of await open.locator('summary:visible').all()) await line.click()
+    await p.keyboard.press('Escape')
+    await shut()
+  }
+  assert.deepEqual(wrong, [])
+  await own.close()
+})
+
 await step('No errors in the browser console', async () => {
   assert.deepEqual(errors, [])
 })
