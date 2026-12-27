@@ -336,9 +336,9 @@ export function fitPages(main, at, leaves = false) {
       else Object.assign(n, fold(n.el, n.label, n.side))
     }
     lengthen(lists.filter((l) => !l.blocks), worst)
-    // (One note for a paper and what lies on it.)
+    // (One note for a paper and what lies on it. A day that still shows says itself that there is more of it.)
     const noted = lists.filter((l) => l.hidden && !l.paper.closest('[data-folded]'))
-    for (const l of noted) if (!cuts.some((c) => c.el === l.paper) && !noted.some((o) => o.paper !== l.paper && o.paper.contains(l.paper))) cuts.push(noteFor(l, box))
+    for (const l of noted) if (!cuts.some((c) => c.el === l.paper) && !noted.some((o) => o.paper !== l.paper && o.paper.contains(l.paper) && !(o.paper.matches('.jm-page') && !l.paper.hasAttribute('data-cut')))) cuts.push(noteFor(l, box))
   } else if (canFold() && !across) for (const side of sides) foldLow(side)
   // A list that ends at the foot of its page: its note goes above the ones there, not over them.
   for (const c of cuts) if ([...notes, ...always].some((n) => n.side === (c.style.left < middle + 20 ? 'left' : 'right'))) c.style.top = Math.min(c.style.top, Math.round(frame.height) - FOOT - 4)

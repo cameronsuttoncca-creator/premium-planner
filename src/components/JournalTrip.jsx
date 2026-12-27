@@ -2,7 +2,7 @@
 // from the trip plan, and each paper opens the plan at its own part. The map is a drawing, not a map of the place.
 
 import { daysBetween, fromDateKey } from '../lib/dates'
-import { firstFlight, hotelDates, planActivities } from '../lib/itinerary'
+import { firstFlight, hotelDates, planActivities, shortTimes } from '../lib/itinerary'
 import { bookedChange, rulerMarks, torn, tripBookings, tripDay } from '../lib/journalTrip'
 import { formatMoney } from '../lib/money'
 import { TRIP_STATUSES, tripCostBar, tripCountdown, tripDays } from '../lib/travel'
@@ -246,7 +246,7 @@ export function TripScrapbook({ trip, today, onPlan, onEdit, onChange, children 
               {first.items.slice(0, ROWS).map((x) => (
                 <li key={x.id}>
                   <span title={x.text}>{x.text}</span>
-                  <em>{x.time}</em>
+                  <em>{shortTimes(x.time)}</em>
                 </li>
               ))}
             </ul>

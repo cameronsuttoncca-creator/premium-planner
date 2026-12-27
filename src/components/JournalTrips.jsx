@@ -4,7 +4,7 @@
 
 import { useState } from 'react'
 import { daysBetween, fromDateKey } from '../lib/dates'
-import { hotelDates, scheduleDays } from '../lib/itinerary'
+import { hotelDates, scheduleDays, shortTimes } from '../lib/itinerary'
 import { dayWords, fromTo, monthOf, passport, twoPages, viewOf } from '../lib/journalLast'
 import { TRIP_STATUSES, placesSummary, travelYear, tripCostBar, tripCountdown } from '../lib/travel'
 import { experienceChips, experienceTrips, filterExperiences, goBack, journal, logFigures, placeOf, whenLabel, whereLabel } from '../lib/travelLog'
@@ -595,7 +595,7 @@ function Day({ day, at, start, onPlan }) {
           <ul>
             {items.map((x) => (
               <li key={x.id}>
-                <b>{x.time}</b>
+                <b>{shortTimes(x.time)}</b>
                 <span>{x.text}</span>
               </li>
             ))}

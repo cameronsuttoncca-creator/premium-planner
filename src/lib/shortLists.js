@@ -53,6 +53,8 @@ export function listsIn(els, { shows, loose, drawnOn }, { blocks = false, stays 
     list.holders.push(holder)
     found.set(paper, list)
   }
+  // (A page of days with its own words for a note: when every day may go on it, two of them are a list too.)
+  const few = (el) => !stays && el.closest('[data-all]') !== null && !el.matches(LISTS)
   const go = (el, root) => {
     if (el.matches(NOT_ROWS)) return false
     const kids = kidsOf(el)
@@ -61,11 +63,11 @@ export function listsIn(els, { shows, loose, drawnOn }, { blocks = false, stays 
     else {
       const kinds = Map.groupBy ? Map.groupBy(kids, kindOf) : kids.reduce((m, k) => m.set(kindOf(k), [...(m.get(kindOf(k)) ?? []), k]), new Map())
       rows = [...kinds.values()].sort((a, b) => b.length - a.length)[0] ?? []
-      if (rows.length < 4 || rows[0].matches('p, label, button, h2, h3')) rows = []
+      if (rows.length < (few(el) ? 2 : 4) || rows[0].matches('p, label, button, h2, h3')) rows = []
     }
     const [first, last] = [rows[0]?.getBoundingClientRect(), rows.at(-1)?.getBoundingClientRect()]
     // (A list of one or two rows counts with the others on its paper: the days of Done.)
-    const down = rows.length > 0 && (el.matches(LISTS) || rows.length > 2) && (rows.length < 3 || last.top > first.top + 20)
+    const down = rows.length > 0 && (el.matches(LISTS) || rows.length > 2 || few(el)) && (rows.length < 3 || last.top > first.top + 20)
     // Rows that are papers themselves (folders, cards) go one by one. Otherwise a list within the rows comes first.
     // (`data-stays`: every one of them stays in sight, a day of a trip, so each gets shorter instead.)
     if (down && isPaper(rows[0]) && !rows[0].matches(stays ? 'tr, td, [data-stays]' : 'tr, td')) return add(el, rows, root), true
@@ -80,9 +82,9 @@ export function listsIn(els, { shows, loose, drawnOn }, { blocks = false, stays 
       return kids.length === 1 && !kids[0].matches(NOT_ROWS) ? open(kids[0]) : kids
     }
     const papers = els.flatMap((el) => (isPaper(el) ? [el] : kidsOf(el).length > 1 ? kidsOf(el) : [el]))
-    for (const p of papers) if (open(p).length > 1 && !p.matches(NOT_ROWS)) found.set(p, { rows: open(p), holders: [] })
+    for (const p of papers) if (open(p).length > 1 && !p.matches(NOT_ROWS) && !p.matches('[data-thing]')) found.set(p, { rows: open(p), holders: [] })
   } else for (const el of els) if (shows(el)) go(el, el)
-  return [...found].filter(([, l]) => blocks || l.rows.length > 2).map(([paper, { rows, holders }]) => shortList(paper, rows, holders, blocks))
+  return [...found].filter(([, l]) => blocks || l.rows.length > 2 || (!stays && l.rows.length > 1 && l.holders.some(few))).map(([paper, { rows, holders }]) => shortList(paper, rows, holders, blocks))
 }
 
 function shortList(paper, rows, holders, blocks) {
