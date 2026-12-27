@@ -1,0 +1,1125 @@
+/* Step 244: the Plan chapter's pages as they were drawn for the Heirloom (JournalPlan.jsx): folders on kraft paper
+   beside a ruler and the projects side by side, a project's blueprint beside its steps, notes pinned to a wooden
+   board beside a legal pad, and a year of habits as a quilt. Built on the two pages of journalMoney.css. */
+
+@media screen and (min-width: 761px) {
+  :root[data-journal] .in-book .main:not(#hb) {
+    & :is(.jq-projects, .jq-project, .jq-notes, .jq-history) h2 {
+      margin: 0;
+      padding-top: 0.22em;
+      font-family: var(--font-hand);
+      font-size: 34px;
+      font-weight: 400;
+      line-height: 1.05;
+    }
+    & .hb-tape.is-blue {
+      background-color: rgba(96, 124, 146, 0.78);
+    }
+    & :is(.is-brown, .is-blue, .is-green, .is-red):is(.jq-lane i, .jq-quilt s, .jq-days i, .jq-spool i) {
+      background: var(--hatch-brown);
+    }
+    & .is-blue:is(.jq-lane i, .jq-quilt s, .jq-days i, .jq-spool i) { background: var(--hatch-blue); }
+    & .is-green:is(.jq-lane i, .jq-quilt s, .jq-days i, .jq-spool i) { background: var(--hatch-green); }
+    & .is-red:is(.jq-lane i, .jq-quilt s, .jq-days i, .jq-spool i) { background: var(--hatch-red); }
+
+    /* ---------- 201: folders on kraft, and the plan on squared paper ---------- */
+    & > .view:has(.jq-projects) {
+      --left: radial-gradient(900px 700px at 40% 25%, rgba(255, 240, 210, 0.3), rgba(70, 38, 14, 0.1)), var(--kraft) 0 0 / 420px #fff2dc;
+      --right: var(--grid), #fbf4e2 var(--paper);
+      --blend: normal, multiply;
+    }
+    & > .view:has(.jq-projects)::after {
+      background-blend-mode: normal, normal, multiply;
+    }
+    & .jq-projects .nw-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0;
+      background: #fbf4e4 var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: var(--lies);
+      transform: rotate(-0.3deg);
+
+      & > div:nth-child(n) {
+        grid-column: auto;
+        padding: 10px 14px 11px;
+        border: 0;
+        background: none;
+        box-shadow: none;
+      }
+      & > div + div {
+        border-left: 1px solid var(--ruled);
+      }
+      & b {
+        font-size: 23px;
+      }
+      & small {
+        overflow-wrap: anywhere;
+      }
+    }
+    & .jq-projects .jp-folders {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 46px 24px;
+      margin: 0;
+      padding: 28px 0 0;
+    }
+    & .jq-projects .jp-folder {
+      transform: rotate(0.7deg);
+    }
+    & .jq-projects .jp-folder:nth-child(3n + 1) {
+      transform: rotate(-0.5deg);
+    }
+    & .jq-projects .jp-folder:nth-child(3n) {
+      transform: rotate(-0.8deg);
+    }
+    & .jq-projects .jp-folder:is(:first-child, :last-child:nth-child(even)) {
+      grid-column: 1 / -1;
+    }
+    & .jq-projects .jp-tab {
+      right: auto;
+      left: 14px;
+      max-width: calc(100% - 28px);
+      box-sizing: border-box;
+    }
+    & .jq-projects .jp-paper {
+      padding-top: 6px;
+    }
+    & .jq-projects .jp-folder .nw-card-title {
+      font-size: 34px;
+      overflow-wrap: anywhere;
+    }
+    & .jq-projects .jp-folder:first-child .nw-card-title {
+      font-size: 40px;
+    }
+    & .jq-finished {
+      display: flex;
+      gap: 12px 18px;
+      align-items: center;
+    }
+    & .jq-finished .hb-scrap {
+      flex: 1 1 260px;
+      max-width: 460px;
+      transform: rotate(0.6deg);
+    }
+    & .jq-finished .hb-scrap-in {
+      padding: 14px 30px 20px;
+    }
+    & .jq-finished ul {
+      margin: 6px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+    & .jq-finished li {
+      border-bottom: 1px solid var(--ruled);
+    }
+    & .jq-finished li button {
+      display: flex;
+      gap: 14px;
+      align-items: baseline;
+      justify-content: space-between;
+      width: 100%;
+      min-height: 32px;
+      padding: 4px 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+    & .jq-finished li button:hover span {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    & .jq-finished li small {
+      flex: none;
+      color: var(--muted);
+      font-size: 13.5px;
+    }
+
+    & .jp-road {
+      margin: 0;
+      padding: 0;
+      background: none;
+      box-shadow: none;
+    }
+    & .jp-road h2 {
+      font-size: 42px;
+    }
+    & .jp-road .jp-pace {
+      margin: 4px 0 12px;
+      font-size: 20px;
+      line-height: 1.4;
+    }
+    & .jp-pace b:first-child {
+      font-weight: 600;
+    }
+    & :is(.jq-projects, .jq-project) .jp-pins {
+      height: 58px;
+    }
+    & :is(.jq-projects, .jq-project) .jp-pin b {
+      color: var(--blue-pen);
+      font: 24px/1 var(--font-pen);
+    }
+    & :is(.jq-projects, .jq-project) .jp-flag {
+      width: 2px;
+      height: 54px;
+    }
+    & :is(.jq-projects, .jq-project) .jp-flag::before {
+      background: #b5432f;
+    }
+    & :is(.jq-projects, .jq-project) .jp-scale {
+      height: 50px;
+    }
+    & :is(.jq-projects, .jq-project) .jp-scale::after {
+      border: 1px solid #9a6a34;
+      background: var(--wood) 0 0 / 420px #f3cf8c;
+      background: linear-gradient(rgba(255, 255, 255, 0.22), transparent 30%), repeating-linear-gradient(2deg, rgba(150, 90, 30, 0.13) 0 1px, transparent 1px 5px), #e9c384;
+      background-blend-mode: normal;
+      box-shadow: var(--lies);
+    }
+
+    & .jq-lanes {
+      position: relative;
+      margin-top: 8px;
+    }
+    & .jq-months {
+      position: absolute;
+      inset: 0 0 0 34%;
+      pointer-events: none;
+    }
+    & .jq-months span {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      padding-left: 5px;
+      border-left: 1px solid rgba(110, 80, 50, 0.4);
+      font: 17px/1.2 var(--font-serif);
+    }
+    & .jq-months > i {
+      position: absolute;
+      z-index: 1;
+      top: 22px;
+      bottom: 0;
+      width: 2.4px;
+      background: #a12d1c;
+    }
+    & .jq-months > i b {
+      position: absolute;
+      bottom: -4px;
+      left: 7px;
+      color: #a12d1c;
+      font: 24px/1 var(--font-pen);
+    }
+    & .jq-months > i b.is-left {
+      right: 7px;
+      left: auto;
+    }
+    & .jq-lanes ul {
+      margin: 0;
+      padding: 32px 0 26px;
+      list-style: none;
+    }
+    & .jq-lanes li {
+      display: grid;
+      grid-template-columns: 34% minmax(0, 1fr);
+      align-items: center;
+      min-height: 50px;
+    }
+    & .jq-lanes li button {
+      display: block;
+      min-width: 0;
+      padding: 4px 12px 4px 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      line-height: 1.25;
+      text-align: left;
+      cursor: pointer;
+    }
+    & .jq-lanes li button :is(b, small) {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    & .jq-lanes li button b {
+      font-size: 15px;
+      font-weight: 600;
+    }
+    & .jq-lanes li button small {
+      color: var(--muted);
+      font-size: 13px;
+    }
+    & .jq-lanes li button:hover b {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    & .jq-lane {
+      position: relative;
+      height: 28px;
+    }
+    & .jq-lane i {
+      position: absolute;
+      inset: 0 auto 0 0;
+      box-sizing: border-box;
+      border: 1.4px solid #33251c;
+      border-radius: 3px;
+    }
+    & .jq-lane i.is-open {
+      border-right: 0;
+      border-radius: 3px 0 0 3px;
+      mask-image: linear-gradient(90deg, #000 55%, transparent);
+    }
+    & .jq-lane i.is-late {
+      outline: 2px solid #a12d1c;
+      outline-offset: 2px;
+    }
+
+    & .jq-new-row {
+      padding-top: 10px;
+    }
+    & .jq-new {
+      position: relative;
+      padding: 16px 22px 16px;
+      background: #fffdf7;
+      box-shadow: var(--lies);
+      transform: rotate(-1.2deg);
+    }
+    & .jq-new .hb-tape {
+      top: -13px;
+      left: 34%;
+    }
+    & .jq-new p {
+      margin: 4px 0 8px;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+
+    /* ---------- 210 and on: the blueprint, and the steps on kraft ---------- */
+    & > .view:has(.jq-project) {
+      --left: repeating-linear-gradient(90deg, rgba(220, 236, 246, 0.13) 0 1px, transparent 1px 24px), repeating-linear-gradient(rgba(220, 236, 246, 0.13) 0 1px, transparent 1px 24px), #35597a var(--paper);
+      --right: radial-gradient(900px 700px at 60% 25%, rgba(255, 240, 210, 0.3), rgba(70, 38, 14, 0.1)), var(--kraft) 0 0 / 420px #fff2dc;
+      --blend: normal, normal, multiply;
+    }
+    & > .view:has(.jq-project)::after {
+      background-blend-mode: normal, multiply;
+    }
+    & > .view:has(.jq-project) > .page-head :is(h1, .nw-updated),
+    & > .view:has(.jq-project) > .pj-back {
+      color: #f3f8fa;
+    }
+    & > .view:has(.jq-project) > .page-head h1 .diamond {
+      display: none;
+    }
+    & .jq-blueprint {
+      position: relative;
+      container-type: inline-size;
+    }
+    & .jq-blueprint svg {
+      display: block;
+      width: 100%;
+    }
+    & .jq-dims {
+      font: 19px var(--font-serif);
+    }
+    & .jq-next {
+      position: absolute;
+      bottom: 47.5%;
+      left: 76.5%;
+      width: 23.5%;
+      margin: 0;
+      color: #ffe9a8;
+      font: 27px/1.02 var(--font-pen);
+      overflow-wrap: break-word;
+      transform: rotate(-2deg);
+    }
+    & .jq-blueprint .jm-round {
+      position: absolute;
+      right: 0;
+      bottom: 14%;
+      border-color: #ffe9a8;
+      color: #ffe9a8;
+    }
+    /* the figures, as small prints laid on the plan */
+    & .jq-project .pj-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 18px;
+      margin: 0;
+      background: none;
+      box-shadow: none;
+
+      & > div:nth-child(n) {
+        grid-column: auto;
+        padding: 12px 13px 13px;
+        border: 0;
+        background: #fffdf7;
+        box-shadow: 0 3px 7px rgba(6, 18, 32, 0.5);
+      }
+      & > div:nth-child(1) { transform: rotate(-2deg); }
+      & > div:nth-child(2) { transform: rotate(1.4deg); }
+      & > div:nth-child(3) { transform: rotate(-1deg); }
+      & > div:nth-child(4) { transform: rotate(2deg); }
+      & b {
+        font-size: 24px;
+        overflow-wrap: anywhere;
+      }
+      & small {
+        display: block;
+        line-height: 1.3;
+        overflow-wrap: anywhere;
+      }
+    }
+
+    & .jq-steps {
+      transform: rotate(-0.3deg);
+    }
+    & .jq-steps > .hb-scrap-in {
+      padding: 18px 34px 28px;
+    }
+    & .jq-steps .hb-tape {
+      top: -28px;
+      left: 38%;
+    }
+    & .jq-steps h2 {
+      font-size: 42px;
+    }
+    & .jq-steps-note {
+      margin: 0 0 6px;
+      color: var(--muted);
+      font-size: 14.5px;
+    }
+    /* each step is a ruled line, its details in small print below the name */
+    & .jq-steps .task-list {
+      gap: 0;
+    }
+    & .jq-steps .task {
+      border: 0;
+      border-bottom: 1px solid var(--ruled);
+      border-radius: 0;
+      background: none;
+      box-shadow: none;
+    }
+    & .jq-steps .task-row {
+      min-height: 44px;
+      padding: 5px 0;
+      border: 0;
+      background: none;
+      box-shadow: none;
+    }
+    & .jq-steps .task-body {
+      flex-direction: column;
+      gap: 1px;
+      align-items: flex-start;
+      justify-content: center;
+    }
+    & .jq-steps .task-title {
+      max-width: 100%;
+      font-size: 16px;
+      white-space: normal;
+    }
+    & .jq-steps .task-meta {
+      flex: none;
+      flex-wrap: wrap;
+      gap: 0 12px;
+      max-width: 100%;
+    }
+    & .jq-steps .pj-closed {
+      margin-top: 10px;
+    }
+    & .jq-project :is([data-testid='project-pace'], [data-testid='project-others']) {
+      padding: 14px 22px 18px;
+      background: #fbf4e4 var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: 0 3px 7px rgba(6, 18, 32, 0.5);
+      transform: rotate(-0.6deg);
+    }
+    & .jq-project .pj-pace {
+      margin: 4px 0 0;
+      font-family: var(--font-serif);
+      font-size: 19px;
+      line-height: 1.4;
+    }
+    & .jq-project [data-testid='project-others'] {
+      width: min(100%, 420px);
+      box-sizing: border-box;
+      background-color: #e9dcc0;
+      box-shadow: var(--lies);
+      transform: rotate(0.7deg);
+    }
+
+    /* ---------- 204: a wooden board of notes, and the legal pad ---------- */
+    & > .view:has(.jq-notes) {
+      --left: linear-gradient(rgba(150, 98, 60, 0.5), rgba(112, 68, 38, 0.5)), var(--wood) 0 0 / 720px #a06a42;
+      --right: linear-gradient(rgba(150, 98, 60, 0.5), rgba(112, 68, 38, 0.5)), var(--wood) 0 0 / 720px #a06a42;
+      --blend: normal, multiply;
+    }
+    & > .view:has(.jq-notes) > .page-head h1 {
+      color: #f8e8c6;
+    }
+    & > .view:has(.jq-notes) > .page-head .nw-updated {
+      color: #f0dcb8;
+    }
+    & > .view:has(.jq-notes) > .page-head .button-primary {
+      background: #f8e2bd;
+      color: #3a1d0c;
+    }
+    & .jq-notes .notes-list-card {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      height: auto;
+      max-height: none;
+      padding: 0;
+      border: 0;
+      overflow: visible;
+      background: none;
+      box-shadow: none;
+    }
+    & .jq-notes .notes-search-row {
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+    & .jq-notes .notes-search {
+      min-height: 40px;
+      margin: 0;
+      border: 0;
+      border-radius: 1px;
+      background: #fbf4e4 var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: var(--lies);
+      color: var(--text);
+    }
+    & .jq-notes .notes-chips {
+      margin: 0;
+      padding: 0;
+    }
+    & .jq-notes .notes-chips .category-chip {
+      border: 0;
+      border-radius: 2px;
+      background: #f1e2c1;
+      box-shadow: var(--lies);
+      color: var(--text);
+    }
+    & .jq-notes .notes-chips .category-chip[aria-pressed='true'] {
+      background: var(--ox);
+      color: #fff3df;
+    }
+    & .jq-notes .notes-chips .category-chip[aria-pressed='true'] .category-chip-count {
+      color: inherit;
+    }
+    & .jq-notes .notes-empty-list {
+      margin: 6px 0 0;
+      padding: 18px 22px;
+      background: #fbf4e4;
+      box-shadow: var(--lies);
+      color: var(--text);
+    }
+    & .jq-notes .notes-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 26px 22px;
+      align-items: start;
+      margin: 0;
+      padding: 12px 0 0;
+      overflow: visible;
+      list-style: none;
+    }
+    & .jq-notes .notes-list li {
+      position: relative;
+      margin: 0;
+      border: 0;
+    }
+    /* the pin */
+    & .jq-notes .notes-list li::before {
+      --pin: #b5432f;
+      content: '';
+      position: absolute;
+      z-index: 1;
+      top: -7px;
+      left: calc(50% - 9px);
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 36% 32%, rgba(255, 255, 255, 0.75) 0 2px, transparent 5px), radial-gradient(circle, var(--pin) 0 5px, color-mix(in srgb, var(--pin) 72%, #000) 5.5px);
+      box-shadow: 2px 5px 4px rgba(20, 8, 2, 0.5);
+      pointer-events: none;
+    }
+    & .jq-notes .notes-list li:nth-child(4n + 2)::before { --pin: #42597a; }
+    & .jq-notes .notes-list li:nth-child(4n + 3)::before { --pin: #6d7540; }
+    & .jq-notes .notes-list li:nth-child(4n)::before { --pin: #b9862a; }
+    & .jq-notes .note-item {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 100%;
+      min-height: 138px;
+      padding: 16px 20px 14px;
+      border: 0;
+      border-radius: 1px;
+      background: repeating-linear-gradient(transparent 0 27px, rgba(74, 92, 130, 0.28) 27px 28px) 0 14px, #fdf8ea;
+      box-shadow: 0 4px 9px rgba(20, 8, 2, 0.5);
+      color: #33251c;
+      text-align: left;
+      transform: rotate(-1.4deg);
+    }
+    & .jq-notes li:nth-child(6n + 2) .note-item {
+      background: var(--grid), #fbf4e2;
+      transform: rotate(1.3deg);
+    }
+    & .jq-notes li:nth-child(6n + 3) .note-item {
+      background: linear-gradient(rgba(255, 255, 255, 0.22), transparent 40%), #c9d3a4;
+      transform: rotate(-1.8deg);
+    }
+    & .jq-notes li:nth-child(6n + 4) .note-item {
+      background: linear-gradient(rgba(255, 240, 212, 0.5), rgba(255, 240, 212, 0.4)), var(--kraft) 0 0 / 420px #fff2dc;
+      background-blend-mode: normal, multiply;
+      transform: rotate(1deg);
+    }
+    & .jq-notes li:nth-child(6n + 5) .note-item {
+      background: #f3e0b4 var(--paper);
+      background-blend-mode: multiply;
+      transform: rotate(0.9deg);
+    }
+    & .jq-notes li:nth-child(6n) .note-item {
+      background: linear-gradient(rgba(255, 255, 255, 0.24), transparent 40%), #f0c9a4;
+      transform: rotate(-1.1deg);
+    }
+    & .jq-notes .note-item.is-selected {
+      outline: 2px solid #f3d987;
+      outline-offset: 3px;
+    }
+    & .jq-notes .note-item:focus-visible {
+      outline: 3px solid #fff3df;
+      outline-offset: 3px;
+    }
+    & .jq-notes .note-item-title {
+      display: -webkit-box;
+      overflow: hidden;
+      padding-top: 0.16em;
+      font-family: var(--font-hand);
+      font-size: 29px;
+      font-weight: 400;
+      line-height: 1.08;
+      overflow-wrap: anywhere;
+      white-space: normal;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+    }
+    & .jq-notes .note-item-title .note-pin-mark {
+      display: none; /* the ribbon on the pad and the word below say it */
+    }
+    & .jq-notes .note-item-preview {
+      display: -webkit-box;
+      overflow: hidden;
+      color: var(--blue-pen);
+      font: 25px/1.08 var(--font-pen);
+      overflow-wrap: anywhere;
+      white-space: pre-line;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 5;
+    }
+    & .jq-notes .note-item-meta {
+      margin-top: auto;
+      padding-top: 4px;
+      color: #5b4636;
+      font-size: 13.5px;
+      line-height: 1.35;
+      white-space: normal;
+    }
+    & .jq-notes .note-item-meta em {
+      display: block;
+      color: #8f2416;
+      font-style: normal;
+      font-weight: 600;
+    }
+
+    & .jq-notes > .jm-page:last-child {
+      position: sticky;
+      top: 0;
+    }
+    & .jq-notes .note-page {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      min-height: calc(100vh - var(--hb-top) - var(--hb-foot) - 170px);
+      height: auto;
+      padding: 62px 30px 20px 26px;
+      border: 0;
+      border-radius: 2px;
+      background: #f8e9a6;
+      box-shadow: 0 5px 12px rgba(20, 8, 2, 0.55);
+      color: #33251c;
+    }
+    /* the pad's leather top */
+    & .jq-notes .note-page::before {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto;
+      height: 46px;
+      border-bottom: 3px solid #e8d38c;
+      background: var(--leather) 0 0 / 420px var(--ox);
+      background-blend-mode: multiply;
+    }
+    & .jq-notes .note-page:has(.note-pinned-tag)::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      right: 34px;
+      width: 20px;
+      height: 78px;
+      background: linear-gradient(90deg, rgba(0, 0, 0, 0.18), transparent 30% 70%, rgba(0, 0, 0, 0.18)), #42597a;
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 86%, 0 100%);
+    }
+    & .jq-notes .note-page.is-empty {
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      text-align: center;
+    }
+    & .jq-notes .note-page-meta {
+      margin: 0;
+      color: #5b4636;
+      font-size: 14px;
+    }
+    & .jq-notes .note-title-input {
+      width: calc(100% - 40px);
+      padding: 0.2em 0 0.05em;
+      border: 0;
+      background: none;
+      color: inherit;
+      font-family: var(--font-hand);
+      font-size: 46px;
+      font-weight: 400;
+      line-height: 1.15;
+    }
+    & .jq-notes .note-fields {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 18px;
+      margin: 0 0 8px;
+      padding: 0;
+      border: 0;
+    }
+    & .jq-notes .note-field {
+      display: flex;
+      flex-direction: row;
+      gap: 6px;
+      align-items: baseline;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: #5b4636;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+    & .jq-notes .note-field :is(select, input) {
+      max-width: 100%;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: #33251c;
+      font-family: var(--font-serif);
+      font-size: 17px;
+    }
+    & .jq-notes .note-field:focus-within {
+      outline: 2px solid var(--gold);
+      outline-offset: 3px;
+    }
+    & .jq-notes .note-day-chip {
+      height: auto;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: #7a3413;
+      font-size: 14px;
+      font-weight: 600;
+      text-align: left;
+      white-space: normal;
+    }
+    & .jq-notes .note-body-input {
+      flex: 1;
+      width: 100%;
+      min-height: 300px;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: repeating-linear-gradient(transparent 0 35px, rgba(74, 92, 130, 0.34) 35px 36px) 0 0 / 100% 36px local;
+      color: #2b2a35;
+      font: 21px/36px var(--font-serif);
+      resize: none;
+    }
+    & .jq-notes .note-body-input:focus-visible {
+      outline: 2px solid rgba(122, 43, 37, 0.45);
+      outline-offset: 4px;
+    }
+    & .jq-notes .note-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 14px 0 0;
+      padding: 0;
+      border: 0;
+    }
+    & .jq-notes .note-actions .note-delete {
+      margin-left: auto;
+    }
+
+    /* ---------- 202: a year of habits ---------- */
+    & > .view:has(.jq-history) {
+      --left: radial-gradient(900px 700px at 40% 25%, rgba(255, 240, 210, 0.3), rgba(70, 38, 14, 0.1)), var(--kraft) 0 0 / 420px #fff2dc;
+      --right: radial-gradient(circle, rgba(110, 80, 50, 0.36) 1px, transparent 1.4px) 0 0 / 22px 22px, #f8f1de var(--paper);
+      --blend: normal, multiply;
+    }
+    & > .view:has(.jq-history) {
+      height: max-content; /* the page row would hold it to one window's height */
+      min-height: 100%;
+    }
+    & > .view:has(.jq-history)::before {
+      inset: 0 50% 0 0;
+    }
+    & > .view:has(.jq-history)::after {
+      inset: 0 0 0 50%;
+    }
+    & .jh-page:has(.jq-history) {
+      padding: 18px var(--edge) 78px;
+    }
+    & .jh-page:has(.jq-history) > .jh-holes,
+    & .jh-page:has(.jq-history) h1::after {
+      display: none;
+    }
+    & .jh-page:has(.jq-history) > .jh-head {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0 var(--fold);
+      align-items: center;
+    }
+    & .jh-page:has(.jq-history) .jh-tools {
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      margin: 0;
+    }
+    & .jq-lead {
+      color: #4a3324;
+      font-size: 15px;
+    }
+    & .jq-none.jq-none {
+      width: auto;
+      padding: 16px 20px;
+      background: #fbf4e4;
+      box-shadow: var(--lies);
+    }
+    & .jq-quilt {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 14px 16px 16px;
+      border: 0;
+      border-spacing: 2px;
+      border-collapse: separate;
+      border-radius: 6px;
+      background: var(--leather) 0 0 / 420px var(--ox);
+      background-blend-mode: multiply;
+      box-shadow: 0 4px 9px rgba(50, 25, 8, 0.45);
+      outline: 1.5px dashed #eccfa0;
+      outline-offset: -8px;
+      table-layout: fixed;
+    }
+    & .jq-quilt th {
+      padding: 0;
+      border: 0;
+      color: #f8e6c4;
+      font: 400 17px/1.3 var(--font-serif);
+      text-align: center;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+    & .jq-quilt :is(thead th:first-child, tbody th) {
+      width: 21%;
+      padding: 0 8px 0 4px;
+      font: 500 15px/1.2 var(--font);
+      text-align: left;
+      overflow-wrap: anywhere;
+    }
+    & .jq-quilt td {
+      padding: 1px;
+      border: 0;
+    }
+    & .jq-quilt td i {
+      position: relative;
+      display: grid;
+      place-items: center;
+      aspect-ratio: 1;
+      background: #fbf4e4;
+    }
+    /* the stitches */
+    & .jq-quilt td i::after {
+      content: '';
+      position: absolute;
+      inset: 2px;
+      border: 1px dashed #fdf3df;
+    }
+    & .jq-quilt td i.is-before {
+      background: rgba(251, 244, 228, 0.13);
+    }
+    & .jq-quilt td i.is-before::after {
+      opacity: 0.35;
+    }
+
+    & .jq-weeks {
+      padding: 12px 20px 14px;
+      background: #fbf4e4 var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: var(--lies);
+      transform: rotate(0.3deg);
+    }
+    & .jq-weeks h2 small {
+      color: var(--muted);
+      font-family: var(--font);
+      font-size: 13.5px;
+    }
+    & .jq-weeks table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    & .jq-weeks :is(th, td) {
+      padding: 7px 8px 7px 0;
+      border: 0;
+      border-top: 1px solid var(--ruled);
+      font-weight: 400;
+      text-align: left;
+      vertical-align: middle;
+    }
+    & .jq-weeks thead th {
+      border: 0;
+      color: var(--muted);
+      font-family: var(--font);
+      font-size: 13px;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+    & .jq-weeks :is(th, td):nth-child(n + 3) {
+      padding-right: 0;
+      padding-left: 8px;
+      text-align: right;
+      white-space: nowrap;
+    }
+    & .jq-weeks tbody th b {
+      display: block;
+      font: 600 15px/1.25 var(--font);
+    }
+    & .jq-weeks tbody th small {
+      color: var(--muted);
+      font-size: 13px;
+    }
+    & .jq-weeks .plx-heat {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 16px));
+      gap: 3px;
+    }
+    & .jq-weeks .plx-heat i {
+      width: auto;
+      height: auto;
+      aspect-ratio: 1;
+    }
+
+    & .jq-routines h2 {
+      font-size: 42px;
+    }
+    & .jq-routines ul {
+      display: grid;
+      gap: 18px;
+      margin: 10px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+    & .jq-routines li {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 3px 16px;
+      align-items: baseline;
+      padding: 12px 22px 16px;
+      background: #fffaf0 var(--paper);
+      background-blend-mode: multiply;
+      box-shadow: var(--lies);
+      transform: rotate(-0.5deg);
+    }
+    & .jq-routines li:nth-child(even) {
+      transform: rotate(0.5deg);
+    }
+    & .jq-routines h3 {
+      margin: 0;
+      padding-top: 0.18em;
+      font: 400 31px/1.05 var(--font-hand);
+      overflow-wrap: anywhere;
+    }
+    & .jq-routines li > b {
+      font: 400 21px/1.2 var(--font-serif);
+    }
+    & .jq-routines li > small {
+      grid-column: 1 / -1;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    & .jq-days {
+      display: flex;
+      grid-column: 1 / -1;
+      flex-wrap: wrap;
+      gap: 3px;
+      margin-top: 6px;
+    }
+    & .jq-days i {
+      width: 17px;
+      height: 17px;
+      box-sizing: border-box;
+      border: 1.3px solid #4a3324;
+      border-radius: 3px 2px 4px 2px;
+    }
+    & .jq-days i.is-empty.is-empty {
+      background: #fffcf5;
+    }
+    & .jq-days i.is-part {
+      opacity: 0.4;
+    }
+
+    & .jq-runs ul {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px 10px;
+      justify-content: space-between;
+      margin: 10px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+    & .jq-runs li {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 104px;
+      line-height: 1.25;
+      text-align: center;
+    }
+    & .jq-runs li > b {
+      font: 400 20px/1.3 var(--font-serif);
+    }
+    & .jq-runs li > span:not(.jq-spool) {
+      font-size: 14.5px;
+    }
+    & .jq-runs li > small {
+      color: #4c5a26;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    & .jq-spool {
+      display: grid;
+      place-items: center;
+      width: 88px;
+      height: 92px;
+      margin-bottom: 6px;
+      background:
+        linear-gradient(#c99a60, #a4733c) center top / 88px 12px no-repeat,
+        linear-gradient(#c99a60, #a4733c) center bottom / 88px 12px no-repeat;
+    }
+    & .jq-spool i {
+      height: 68px;
+      box-sizing: border-box;
+      border: 1.4px solid #33251c;
+      border-radius: 4px;
+      background-size: auto;
+    }
+
+    & .jq-said {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px 26px;
+      align-items: center;
+    }
+    & .jq-said section {
+      flex: 1 1 300px;
+      padding: 12px 26px 22px;
+      background: repeating-linear-gradient(transparent 0 33px, rgba(74, 92, 130, 0.3) 33px 34px) 0 56px, #fdf8ea;
+      box-shadow: var(--lies);
+      transform: rotate(-0.8deg);
+    }
+    & .jq-said p:not(.jm-round) {
+      margin: 6px 0 0;
+      color: var(--blue-pen);
+      font: 27px/34px var(--font-pen);
+    }
+
+    /* ---------- By the page's own width ---------- */
+    @container (max-width: 560px) {
+      & :is(.jq-projects .jp-folders, .jq-new-row) {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      & .jq-projects .nw-strip,
+      & .jq-project .pj-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      & .jq-projects .nw-strip > div:nth-child(3) {
+        border-left: 0;
+      }
+      & .jq-projects .nw-strip > div:nth-child(n + 3) {
+        border-top: 1px solid var(--ruled);
+      }
+      & .jq-next {
+        font-size: 22px;
+      }
+      & .jq-steps > .hb-scrap-in {
+        padding-inline: 22px;
+      }
+      & .jq-quilt :is(thead th:first-child, tbody th) {
+        width: 26%;
+        font-size: 13.5px;
+      }
+      & .jq-weeks :is(th, td):nth-child(2) {
+        display: none; /* the quilt above has the same story; the figures stay */
+      }
+    }
+    @container (max-width: 430px) {
+      & .jq-notes .notes-list {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      & :is(.jq-projects, .jq-project) :is(h2, .jp-road h2) {
+        font-size: 32px;
+      }
+      & .jq-finished {
+        flex-wrap: wrap;
+      }
+      & .jq-arrow {
+        display: none;
+      }
+      & .jq-notes .note-title-input {
+        font-size: 36px;
+      }
+      & .jq-steps .task-row {
+        position: relative;
+      }
+      & .jq-steps .task-actions {
+        position: absolute;
+        right: 0;
+        background: #fbf4e4;
+      }
+      & .jq-steps :is(.task:hover, .task:focus-within) .pj-due {
+        visibility: hidden;
+      }
+      & .jp-pin b {
+        display: none;
+      }
+      & .jq-next {
+        position: static;
+        width: auto;
+        transform: none;
+        margin-top: 8px;
+      }
+      & .jq-quilt {
+        padding-inline: 10px;
+      }
+    }
+  }
+}

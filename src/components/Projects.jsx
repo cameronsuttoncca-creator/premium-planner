@@ -4,6 +4,9 @@ import { useState } from 'react'
 import { formatDueLabel, fromDateKey, todayKey } from '../lib/dates'
 import { PROJECT_COLORS, finishRuler, getProjectGroups, projectOpenGroups, projectPace, projectRow, projectsOverview } from '../lib/projects'
 import { useJournalLook } from '../lib/journalLook'
+import { Tape } from './BookParts'
+import { Spread } from './JournalMoney'
+import { Blueprint, FinishedList, SideBySide, StepsSheet } from './JournalPlan'
 import { TaskItem } from './TaskItem'
 import { CheckIcon, PencilIcon, PlusIcon, RestoreIcon } from './Icons'
 import { Modal } from './Modal'
@@ -136,79 +139,99 @@ function Bar({ done, total }) {
 
 const IN_FOLDER = 5 // open tasks shown in a folder; the project's own page has them all
 
-/** Step 236: in the Journal look each project is a folder in its own colour, and a ruler shows the road to the next finish. */
-function ProjectFolders({ rows, nextFinish, tasks, today, onOpen, onEditTask, onToggle, onAddTask }) {
+/** Step 236: in the Journal look each project is a folder in its own colour. */
+function ProjectFolders({ rows, tasks, today, onOpen, onEditTask, onToggle, onAddTask }) {
+  return (
+    <ul className="jp-folders" aria-label="Active projects">
+      {rows.map((r) => {
+        const { id, name, description, color, targetDate } = r.project
+        const open = projectOpenGroups(tasks, id, today).flatMap((g) => g.tasks)
+        return (
+          <li key={id} className="jp-folder" style={{ '--project': color }} data-testid="project-row">
+            <p className="jp-tab">{!targetDate ? 'No target date' : r.daysLeft < 0 ? `${shortDate(targetDate, today)}, ${countdown(r.daysLeft)}` : `Finish by ${shortDate(targetDate, today)}`}</p>
+            <div className="jp-paper">
+              <h2 className="nw-card-title">
+                <button type="button" onClick={() => onOpen(id)}>
+                  {name}
+                </button>
+              </h2>
+              {description && <p className="jp-about">{description}</p>}
+              <div className="jp-progress">
+                <Bar done={r.done} total={r.total} />
+                <span>
+                  {r.total === 0 ? 'No tasks yet' : `${r.done} of ${r.total} done`}
+                  {r.late > 0 && <em className="pj-late">{r.late} late</em>}
+                </span>
+              </div>
+              {open.length > 0 && (
+                <ul className="jp-tasks">
+                  {open.slice(0, IN_FOLDER).map((t) => (
+                    <li key={t.id}>
+                      <button type="button" className="check" onClick={() => onToggle(t.id)} aria-label={`Mark "${t.title}" as done`}>
+                        <CheckIcon size={13} />
+                      </button>
+                      <button type="button" className="jp-task" onClick={() => onEditTask(t)}>
+                        <span>{t.title}</span>
+                        <small className={t.dueDate && t.dueDate < today ? 'tone-danger' : ''}>{t.dueDate ? formatDueLabel(t.dueDate, today) : 'No date'}</small>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {open.length === 0 && r.total > 0 && <p className="jp-about">Every task is done.</p>}
+              <div className="jp-foot">
+                <button type="button" className="text-button" onClick={() => onAddTask(id)} aria-label={`Add a task to ${name}`}>
+                  <PlusIcon size={14} /> Add task
+                </button>
+                <button type="button" className="text-button" onClick={() => onOpen(id)} aria-label={`Open ${name}`}>
+                  {open.length > IN_FOLDER ? `${open.length - IN_FOLDER} more` : 'Open'}
+                </button>
+              </div>
+            </div>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+/** The Heirloom's right page of Projects: the road to the next finish, all of them side by side, and a slip for a new one. */
+function ProjectsPlan({ o, tasks, today, onOpen, onNew }) {
+  const next = o.nextFinish
   return (
     <>
-      <ul className="jp-folders" aria-label="Active projects">
-        {rows.map((r) => {
-          const { id, name, description, color, targetDate } = r.project
-          const open = projectOpenGroups(tasks, id, today).flatMap((g) => g.tasks)
-          return (
-            <li key={id} className="jp-folder" style={{ '--project': color }} data-testid="project-row">
-              <p className="jp-tab">{!targetDate ? 'No target date' : r.daysLeft < 0 ? `${shortDate(targetDate, today)}, ${countdown(r.daysLeft)}` : `Finish by ${shortDate(targetDate, today)}`}</p>
-              <div className="jp-paper">
-                <h2 className="nw-card-title">
-                  <button type="button" onClick={() => onOpen(id)}>
-                    {name}
-                  </button>
-                </h2>
-                {description && <p className="jp-about">{description}</p>}
-                <div className="jp-progress">
-                  <Bar done={r.done} total={r.total} />
-                  <span>
-                    {r.total === 0 ? 'No tasks yet' : `${r.done} of ${r.total} done`}
-                    {r.late > 0 && <em className="pj-late">{r.late} late</em>}
-                  </span>
-                </div>
-                {open.length > 0 && (
-                  <ul className="jp-tasks">
-                    {open.slice(0, IN_FOLDER).map((t) => (
-                      <li key={t.id}>
-                        <button type="button" className="check" onClick={() => onToggle(t.id)} aria-label={`Mark "${t.title}" as done`}>
-                          <CheckIcon size={13} />
-                        </button>
-                        <button type="button" className="jp-task" onClick={() => onEditTask(t)}>
-                          <span>{t.title}</span>
-                          <small className={t.dueDate && t.dueDate < today ? 'tone-danger' : ''}>{t.dueDate ? formatDueLabel(t.dueDate, today) : 'No date'}</small>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {open.length === 0 && r.total > 0 && <p className="jp-about">Every task is done.</p>}
-                <div className="jp-foot">
-                  <button type="button" className="text-button" onClick={() => onAddTask(id)} aria-label={`Add a task to ${name}`}>
-                    <PlusIcon size={14} /> Add task
-                  </button>
-                  <button type="button" className="text-button" onClick={() => onOpen(id)} aria-label={`Open ${name}`}>
-                    {open.length > IN_FOLDER ? `${open.length - IN_FOLDER} more` : 'Open'}
-                  </button>
-                </div>
-              </div>
-            </li>
-          )
-        })}
-      </ul>
-      {nextFinish && (
-        <section className="bl-card jp-road" aria-label={`Will ${nextFinish.project.name} be done in time?`} data-testid="project-road">
-          <div className="td-list-head">
-            <h2 className="nw-card-title">Will it be done in time?</h2>
-            <span className="td-list-note">{nextFinish.project.name}</span>
-          </div>
+      {next && (
+        <section className="jp-road" aria-label={`Will ${next.project.name} be done in time?`} data-testid="project-road">
+          <h2>Will it be done in time?</h2>
           <p className="jp-pace">
-            <PaceText pace={projectPace(nextFinish.project, tasks, today)} onEditProject={() => onOpen(nextFinish.project.id)} />
+            <b>{next.project.name}:</b> <PaceText pace={projectPace(next.project, tasks, today)} onEditProject={() => onOpen(next.project.id)} />
           </p>
-          <FinishRuler project={nextFinish.project} tasks={tasks} today={today} />
+          <FinishRuler project={next.project} tasks={tasks} today={today} />
         </section>
       )}
+      <SideBySide rows={o.rows} today={today} onOpen={onOpen} />
+      <div className="jm-pair jq-new-row">
+        <section className="jq-new">
+          <Tape tone="is-blue" />
+          <h2>Start a new one</h2>
+          <p>A name, a color and a finish date. It gets its own page in this chapter.</p>
+          <button type="button" className="text-button" onClick={onNew}>
+            Write it down
+          </button>
+        </section>
+        {o.late > 0 && (
+          <p className="jm-sticky" data-testid="projects-late">
+            {plural(o.late, 'task')} late, in {o.lateIn.length > 2 ? `${o.lateIn.length} projects` : o.lateIn.join(' and ')}.
+          </p>
+        )}
+      </div>
     </>
   )
 }
 
 /** Today to the target date as a ruler, with a pin for each open task on its day. The sentence above it says it in words. */
 function FinishRuler({ project, tasks, today }) {
-  const ruler = finishRuler(project, tasks, today)
+  const ruler = finishRuler(project, tasks, today, 1.55)
   if (!ruler) return null
   return (
     <div className="jp-ruler" aria-hidden="true" style={{ '--days': ruler.days }}>
@@ -303,6 +326,33 @@ export function ProjectsView({ projects, tasks, now, onOpen, onNew, onEditTask, 
       </div>
     )
 
+  const glance = (
+    <section className="nw-strip" aria-label="Projects at a glance" data-testid="projects-strip">
+      <div>
+        <span className="nw-label">Tasks done</span>
+        <b>
+          {o.done} of {o.total}
+        </b>
+        <small>across active projects</small>
+      </div>
+      <div>
+        <span className="nw-label">Late</span>
+        <b className={o.late ? 'bl-neg' : ''}>{o.late}</b>
+        <small>{o.late === 0 ? 'nothing late' : o.lateIn.length === 1 ? o.lateIn[0] : `in ${o.lateIn.length} projects`}</small>
+      </div>
+      <div>
+        <span className="nw-label">Next finish</span>
+        <b>{next ? shortDate(next.project.targetDate, today) : '—'}</b>
+        <small>{next ? next.project.name : 'no target dates ahead'}</small>
+      </div>
+      <div>
+        <span className="nw-label">Finished in {today.slice(0, 4)}</span>
+        <b>{o.finishedThisYear.length}</b>
+        <small>{o.finishedThisYear.length ? `${o.finishedThisYear[0].project.name} was last` : 'none yet'}</small>
+      </div>
+    </section>
+  )
+
   return (
     <div className="view projects-view is-wide">
       <header className="page-head nw-head">
@@ -318,35 +368,26 @@ export function ProjectsView({ projects, tasks, now, onOpen, onNew, onEditTask, 
         </div>
       </header>
 
-      <section className="nw-strip" aria-label="Projects at a glance" data-testid="projects-strip">
-        <div>
-          <span className="nw-label">Tasks done</span>
-          <b>
-            {o.done} of {o.total}
-          </b>
-          <small>across active projects</small>
-        </div>
-        <div>
-          <span className="nw-label">Late</span>
-          <b className={o.late ? 'bl-neg' : ''}>{o.late}</b>
-          <small>{o.late === 0 ? 'nothing late' : o.lateIn.length === 1 ? o.lateIn[0] : `in ${o.lateIn.length} projects`}</small>
-        </div>
-        <div>
-          <span className="nw-label">Next finish</span>
-          <b>{next ? shortDate(next.project.targetDate, today) : '—'}</b>
-          <small>{next ? next.project.name : 'no target dates ahead'}</small>
-        </div>
-        <div>
-          <span className="nw-label">Finished in {today.slice(0, 4)}</span>
-          <b>{o.finishedThisYear.length}</b>
-          <small>{o.finishedThisYear.length ? `${o.finishedThisYear[0].project.name} was last` : 'none yet'}</small>
-        </div>
-      </section>
+      {!journal && glance}
 
-      {n === 0 ? (
+      {journal ? (
+        <Spread
+          className="jq-projects"
+          left={
+            <>
+              {glance}
+              {n > 0 ? (
+                <ProjectFolders rows={o.rows} tasks={tasks} today={today} onOpen={onOpen} onEditTask={onEditTask} onToggle={onToggle} onAddTask={onAddTask} />
+              ) : (
+                <p className="jq-none empty-state">No active projects. Press New project to start one, then choose it in any task&apos;s form.</p>
+              )}
+              <FinishedList all={o.finished} thisYear={o.finishedThisYear} today={today} showAll={showDone} onToggle={() => setShowDone((v) => !v)} onOpen={onOpen} />
+            </>
+          }
+          right={<ProjectsPlan o={o} tasks={tasks} today={today} onOpen={onOpen} onNew={onNew} />}
+        />
+      ) : n === 0 ? (
         <p className="empty-state">No active projects. Press New project to start one, then choose it in any task&apos;s form.</p>
-      ) : journal ? (
-        <ProjectFolders rows={o.rows} nextFinish={next} tasks={tasks} today={today} onOpen={onOpen} onEditTask={onEditTask} onToggle={onToggle} onAddTask={onAddTask} />
       ) : (
         <section className="bl-card pj-card" aria-label="Active projects">
           <table className="pj-table">
@@ -408,7 +449,7 @@ export function ProjectsView({ projects, tasks, now, onOpen, onNew, onEditTask, 
           </table>
         </section>
       )}
-      {finished}
+      {!journal && finished}
     </div>
   )
 }
@@ -456,10 +497,13 @@ function PaceText({ pace, onEditProject }) {
 export function ProjectView({ project, tasks, allTasks = tasks, projects = [], now, onAdd, onAll, onOpenProject, onSetDate, onEditProject, onToggleProjectComplete, toolbar, ...itemProps }) {
   const today = todayKey(now)
   const narrow = useNarrowScreen()
-  const [showDone, setShowDone] = useState(false)
+  const journal = useJournalLook().shown
+  const [showDone, setShowDone] = useState(null)
   const [dating, setDating] = useState(null) // the undated task whose quick date box is open
   const groups = projectOpenGroups(tasks, project.id, today)
   const closed = getProjectGroups(tasks, project.id, today)[4].tasks
+  // The book shows a few finished steps, crossed out, from the start.
+  const doneShown = showDone ?? (journal && closed.length > 0 && closed.length <= 6)
   // The figures count every task, even while the list shows one category.
   const row = projectRow(project, allTasks, today)
   const { done, total, late, next, daysLeft } = row
@@ -510,10 +554,10 @@ export function ProjectView({ project, tasks, allTasks = tasks, projects = [], n
       ))}
       {closed.length > 0 && (
         <section className="task-section countdown-group pj-closed" aria-label="Finished tasks">
-          <button type="button" className="text-button" onClick={() => setShowDone((v) => !v)} aria-expanded={showDone}>
-            {showDone ? '▾ Hide' : '▸ Show'} {plural(closed.length, 'finished task')}
+          <button type="button" className="text-button" onClick={() => setShowDone(!doneShown)} aria-expanded={doneShown}>
+            {doneShown ? '▾ Hide' : '▸ Show'} {plural(closed.length, 'finished task')}
           </button>
-          {showDone && (
+          {doneShown && (
             <ul className="task-list">
               {closed.map((t) => (
                 <TaskItem key={t.id} task={t} today={today} {...itemProps} />
@@ -575,6 +619,64 @@ export function ProjectView({ project, tasks, allTasks = tasks, projects = [], n
       </div>
     )
 
+  const glance = (
+    <section className="nw-strip pj-strip" aria-label="Project at a glance">
+      <div data-testid="stat-project-done">
+        <span className="nw-label">Done</span>
+        <b>
+          {done} of {total}
+        </b>
+        <small>{total === 0 ? 'no tasks yet' : `${pct}%`}</small>
+      </div>
+      <div data-testid="stat-project-overdue">
+        <span className="nw-label">Late</span>
+        <b className={late ? 'bl-neg' : ''}>{late}</b>
+        <small>{late === 0 ? 'nothing late' : late === 1 ? lateTasks[0].title : `${lateTasks[0].title} and ${late - 1} more`}</small>
+      </div>
+      <div data-testid="stat-project-next">
+        <span className="nw-label">Next</span>
+        <b>{!next ? '—' : next.dueDate ? shortDate(next.dueDate, today) : 'No date'}</b>
+        <small>{next?.title ?? 'nothing left to do'}</small>
+      </div>
+      <div data-testid="stat-project-target">
+        <span className="nw-label">Target</span>
+        <b className={daysLeft != null && daysLeft < 0 && !project.completed ? 'bl-neg' : ''}>
+          {project.completed ? 'Finished' : daysLeft == null ? '—' : countdown(daysLeft)}
+        </b>
+        <small>{project.targetDate ? shortDate(project.targetDate, today, true) : 'no target date'}</small>
+      </div>
+    </section>
+  )
+  const pace = (
+    <section className="bl-card" data-testid="project-pace">
+      <h2 className="nw-card-title">Will it be done in time?</h2>
+      <p className="pj-pace">
+        <PaceText pace={projectPace(project, allTasks, today)} onEditProject={onEditProject} />
+      </p>
+    </section>
+  )
+  const elsewhere = others.length > 0 && (
+    <section className="bl-card" data-testid="project-others">
+      <div className="pj-others-head">
+        <h2 className="nw-card-title">Other projects</h2>
+        <button type="button" className="text-button" onClick={onAll}>
+          All ›
+        </button>
+      </div>
+      <ul className="pj-others">
+        {others.map((r) => (
+          <li key={r.project.id}>
+            <button type="button" onClick={() => onOpenProject(r.project.id)}>
+              <span className="diamond" style={{ '--project': r.project.color }} aria-hidden="true" />
+              <span>{r.project.name}</span>
+              <small>{r.total === 0 ? 'no tasks yet' : `${r.done} of ${r.total}`}</small>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+
   return (
     <div className="view project-view is-wide compact-tasks pj-desk">
       <button type="button" className="text-button pj-back" onClick={onAll}>
@@ -605,68 +707,39 @@ export function ProjectView({ project, tasks, allTasks = tasks, projects = [], n
         </div>
       </header>
 
-      <section className="nw-strip pj-strip" aria-label="Project at a glance">
-        <div data-testid="stat-project-done">
-          <span className="nw-label">Done</span>
-          <b>
-            {done} of {total}
-          </b>
-          <small>{total === 0 ? 'no tasks yet' : `${pct}%`}</small>
-        </div>
-        <div data-testid="stat-project-overdue">
-          <span className="nw-label">Late</span>
-          <b className={late ? 'bl-neg' : ''}>{late}</b>
-          <small>{late === 0 ? 'nothing late' : late === 1 ? lateTasks[0].title : `${lateTasks[0].title} and ${late - 1} more`}</small>
-        </div>
-        <div data-testid="stat-project-next">
-          <span className="nw-label">Next</span>
-          <b>{!next ? '—' : next.dueDate ? shortDate(next.dueDate, today) : 'No date'}</b>
-          <small>{next?.title ?? 'nothing left to do'}</small>
-        </div>
-        <div data-testid="stat-project-target">
-          <span className="nw-label">Target</span>
-          <b className={daysLeft != null && daysLeft < 0 && !project.completed ? 'bl-neg' : ''}>
-            {project.completed ? 'Finished' : daysLeft == null ? '—' : countdown(daysLeft)}
-          </b>
-          <small>{project.targetDate ? shortDate(project.targetDate, today, true) : 'no target date'}</small>
-        </div>
-      </section>
-      <Bar done={done} total={total} />
-
-      <div className="nw-grid pj-grid">
-        <section className="bl-card up-list" aria-label="Tasks" data-testid="project-tasks">
-          {list}
-        </section>
-        <aside className="nw-side" aria-label={`${project.name} at a glance`}>
-          <section className="bl-card" data-testid="project-pace">
-            <h2 className="nw-card-title">Will it be done in time?</h2>
-            <p className="pj-pace">
-              <PaceText pace={projectPace(project, allTasks, today)} onEditProject={onEditProject} />
-            </p>
-          </section>
-          {others.length > 0 && (
-            <section className="bl-card" data-testid="project-others">
-              <div className="pj-others-head">
-                <h2 className="nw-card-title">Other projects</h2>
-                <button type="button" className="text-button" onClick={onAll}>
-                  All ›
-                </button>
-              </div>
-              <ul className="pj-others">
-                {others.map((r) => (
-                  <li key={r.project.id}>
-                    <button type="button" onClick={() => onOpenProject(r.project.id)}>
-                      <span className="diamond" style={{ '--project': r.project.color }} aria-hidden="true" />
-                      <span>{r.project.name}</span>
-                      <small>{r.total === 0 ? 'no tasks yet' : `${r.done} of ${r.total}`}</small>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+      {journal ? (
+        <Spread
+          className="jq-project"
+          left={
+            <>
+              <Blueprint project={project} done={done} total={total} next={project.completed ? null : next} />
+              {glance}
+              {!project.completed && pace}
+            </>
+          }
+          right={
+            <>
+              <StepsSheet note={total > 0 && `${done} of ${total} done`}>{list}</StepsSheet>
+              {!project.completed && <FinishRuler project={project} tasks={allTasks} today={today} />}
+              {elsewhere}
+            </>
+          }
+        />
+      ) : (
+        <>
+          {glance}
+          <Bar done={done} total={total} />
+          <div className="nw-grid pj-grid">
+            <section className="bl-card up-list" aria-label="Tasks" data-testid="project-tasks">
+              {list}
             </section>
-          )}
-        </aside>
-      </div>
+            <aside className="nw-side" aria-label={`${project.name} at a glance`}>
+              {pace}
+              {elsewhere}
+            </aside>
+          </div>
+        </>
+      )}
     </div>
   )
 }
