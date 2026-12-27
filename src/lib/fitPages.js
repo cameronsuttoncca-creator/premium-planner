@@ -95,7 +95,8 @@ export function fitPages(main, at) {
     return { top: r.top * k - frame.top, bottom: r.bottom * k - frame.top, left: r.left * k, right: r.right * k, width: r.width * k, height: r.height * k }
   }
   const shows = (el) => {
-    if (el.nodeType !== 1 || el.hasAttribute('data-folded')) return false
+    // (`.visually-hidden`: a chart's table for screen readers is as tall as its rows, though nothing of it is seen.)
+    if (el.nodeType !== 1 || el.hasAttribute('data-folded') || el.matches('.visually-hidden')) return false
     const r = el.getBoundingClientRect()
     return r.width > 1 && r.height > 1 && getComputedStyle(el).visibility !== 'hidden'
   }

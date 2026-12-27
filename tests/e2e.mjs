@@ -140,7 +140,7 @@ async function openBook(pg = page) {
 async function bookPage(n, pg = page) {
   await openBook(pg)
   await pg.locator('.hb-jump input').fill(String(n))
-  await pg.locator('.hb-jump button').click()
+  await pg.locator('.hb-jump input').press('Enter')
   await pg.locator('.hb-turn').waitFor({ state: 'detached' }) // the leaf has turned
 }
 // Step 247: nothing scrolls in the Heirloom. What doesn't fit is folded into a sticky note at the foot of its page or
@@ -11867,6 +11867,45 @@ await step('The Heirloom on an 11-inch iPad (Step 247): the arrow keys go from c
   await cover.waitFor()
   assert.deepEqual(wrong, [])
   await own.close()
+})
+
+await step('The Heirloom (Step 249): turning a leaf of the Agenda takes all of "Next up" with it, and a page has no empty leaf', async () => {
+  const at = `${plus(0)}T08:00:00`
+  const task = (id, over) => ({ id, title: `Test errand ${id}`, priority: 'medium', category: 'personal', status: 'not-started', completed: false, createdAt: at, updatedAt: at, ...over })
+  const tasks = [task('first', { title: 'Test: pack the bags', priority: 'high', dueDate: plus(3) }), ...Array.from({ length: 30 }, (_, i) => task(`t${i}`, { dueDate: plus(4 + i) }))]
+  const entries = Array.from({ length: 30 }, (_, n) => ({ date: plus(-n), bedtime: '22:45', wake: '06:15', energy: 4 + (n % 6), notes: '' }))
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 834, height: 1210 }]) {
+    const own = await browser.newContext({ viewport, reducedMotion: 'reduce', serviceWorkers: 'block' })
+    const p = await own.newPage()
+    p.setDefaultTimeout(8000)
+    await p.addInitScript((d) => {
+      localStorage.setItem('premium-planner:journal-look', 'on')
+      localStorage.setItem('premium-planner:data', d)
+    }, JSON.stringify({ version: 48, settings: { name: 'Test', backupAuto: false }, projects: [], tasks, health: { entries } }))
+    await p.goto(URL)
+    await p.locator('.hb-cover').click()
+    await p.locator('.hb-cover').waitFor({ state: 'detached' })
+    await bookPage(107, p)
+    const card = p.getByTestId('urgent-cards')
+    await card.waitFor()
+    const middle = await p.evaluate(() => { const r = document.querySelector('.main').getBoundingClientRect(); return r.left + r.width / 2 })
+    const b = await card.boundingBox()
+    assert.ok(b.x + b.width < middle, `the slip is on the left page (${b.x + b.width} of ${middle})`)
+    await p.getByTestId('overleaf-left').waitFor()
+    assert.ok(await card.evaluate((el) => !el.style.clipPath.includes('50%') && !el.style.clipPath.includes('100%')), 'all of it shows on the first leaf')
+    const side = p.getByTestId('upcoming-waiting')
+    const before = await side.boundingBox()
+    await p.keyboard.press('ArrowRight')
+    await p.waitForFunction(() => document.querySelector('[data-testid="urgent-cards"]').style.clipPath === 'inset(100%)')
+    assert.deepEqual(await side.boundingBox(), before, 'the right page stays')
+
+    // The chart's table for screen readers doesn't count: the page would have a second leaf with nothing on it.
+    await bookPage(701, p)
+    await p.locator('.health-sleep').waitFor()
+    await p.waitForTimeout(300)
+    assert.equal(await p.getByTestId('overleaf-left').count(), 0, 'Health has no empty leaf')
+    await own.close()
+  }
 })
 
 await step('No errors in the browser console', async () => {
