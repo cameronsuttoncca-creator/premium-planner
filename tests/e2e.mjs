@@ -1242,6 +1242,8 @@ await step('The Journal look on Today, the Calendar and Projects (Steps 236 and 
     const d = JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data'))
     const t = (id, title, dueDate, more) => ({ ...d.tasks[0], id, title, dueDate, repeat: null, subtasks: [], completed: false, completedAt: null, status: 'not-started', time: null, duration: null, projectId: null, ...more })
     const plus = (n) => new Date(new Date(`${day}T12:00:00`).getTime() + n * 86400000).toLocaleDateString('en-CA')
+    const made = `${day}T08:00:00`
+    d.dates = [...(d.dates ?? []), { id: 'jl', title: 'Time away', date: `${day.slice(0, 7)}-03`, endDate: `${day.slice(0, 7)}-25`, category: '', remindDays: [], yearly: false, notes: '', done: false, createdAt: made, updatedAt: made }]
     d.projects = [...d.projects, { id: 'jp', name: 'Paint the porch', color: '#4fc4b8', createdAt: `${day}T08:00:00`, targetDate: plus(20) }]
     d.tasks = [...d.tasks, t('j1', 'Buy the paint', plus(4), { projectId: 'jp' }), t('j2', 'Sand the rail', plus(9), { projectId: 'jp' }), t('j3', 'Early walk', day, { time: '08:00', duration: 60 }), t('j4', 'Walk with Sam', day, { time: '08:30', duration: 60 }), t('j5', 'Fix the gate', null, { category: 'household', priority: 'critical' })]
     window.premiumPlannerStore.setItem('premium-planner:data', JSON.stringify(d))
@@ -1278,6 +1280,28 @@ await step('The Journal look on Today, the Calendar and Projects (Steps 236 and 
   const [wed, seam, thu, panel, binder] = [await box('.month-weekday >> nth=3'), await box('.jb-seam'), await box('.month-weekday >> nth=4'), await box('.jb-binder .day-panel'), await box('.jb-binder')]
   assert.ok(wed.right <= seam.x && seam.right <= thu.x, `the rings cover no day (${wed.right}, ${seam.x} to ${seam.right}, ${thu.x})`)
   assert.ok(panel.right <= binder.right && binder.bottom <= (await page.evaluate(() => innerHeight)), 'the day is on the same page')
+  // Something that lasts for weeks (Step 248): each of its bars ends on its own last day, and what else is on a day stays inside it.
+  const size = page.viewportSize()
+  for (const [width, height] of [[1280, 820], [1210, 834], [834, 1210]]) {
+    await page.setViewportSize({ width, height })
+    await page.waitForTimeout(300)
+    const { bars, wrong } = await page.evaluate(() => {
+      const cells = [...document.querySelectorAll('.month-cell')]
+      const bars = [...document.querySelectorAll('.month-bar')]
+      const right = (el) => el.getBoundingClientRect().right
+      const low = (el) => el.getBoundingClientRect().bottom
+      return {
+        bars: bars.length,
+        wrong: [
+          ...bars.filter((b) => Math.abs(right(b) - right(cells[cells.findIndex((c) => c.dataset.day === b.dataset.from) + Number(b.dataset.span) - 1])) > 3).map((b) => `bar from ${b.dataset.from}`),
+          ...cells.filter((c) => [...c.querySelectorAll('.month-items > *, .month-more')].some((el) => low(el) > low(c) + 1)).map((c) => `too much on ${c.dataset.day}`),
+        ],
+      }
+    })
+    assert.ok(bars >= 4, `a bar in each of its weeks (${bars})`)
+    assert.deepEqual(wrong, [], `the month at ${width}`)
+  }
+  await page.setViewportSize(size)
   await page.getByRole('navigation', { name: `Months of ${today.slice(0, 4)}` }).getByRole('button', { name: `January ${today.slice(0, 4)}` }).click()
   await page.getByTestId('planner-summary').filter({ hasText: 'January' }).waitFor()
   await page.locator('.jb-binder').getByRole('button', { name: 'Finances' }).click()

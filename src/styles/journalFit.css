@@ -184,6 +184,14 @@
       grid-template-columns: minmax(0, 1fr) var(--panel);
       padding-bottom: 50px;
     }
+    /* A day of the finances is two lines high: a name, and its amount under it. */
+    & .jb-binder .fc-ev-name {
+      display: block;
+      max-width: 100%;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
     & .jb-month-side {
       justify-content: flex-start; /* so the switch doesn't move when the other calendar is shown */
       padding-top: 8px;
@@ -414,6 +422,7 @@
     /* The month keeps its rings and lies across both pages; the day chosen goes under it, in two columns. */
     & .jb-binder {
       --rings: 40px;
+      --day-right: calc((100cqw - var(--rings) - 4 * var(--day)) / 3); /* the day is under the month, not beside it */
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       grid-template-rows: auto minmax(0, 1fr) clamp(200px, 27vh, 380px);
@@ -442,6 +451,51 @@
     }
     & .jb-binder :is(.day-panel-head, li) {
       break-inside: avoid;
+    }
+    /* The name keeps the line to itself: "This month" goes under the arrows, and the counts make way for it. */
+    & .jb-month-title .jb-arrows {
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      width: 92px;
+    }
+    & .jb-month-title .jb-arrows > .text-button {
+      order: 3;
+      min-height: 0;
+      padding: 0;
+    }
+    & .jb-month-title:has(.jb-arrows > .text-button) .jb-sub,
+    & .jb-month-title .jb-sub [data-testid='summary-planned'] {
+      display: none;
+    }
+    & .jb-binder :is(.month-cell, .fc-day) {
+      min-height: 0; /* its week says how high it is */
+    }
+    /* A day with more than fits shows each thing on one line, as on a wider page. */
+    & .month-cell.is-tight :is(.plan-text, .plx-extra-name, .date-marker-text) {
+      display: block;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    & .month-cell.is-tight .plx-extra :is(button, .plx-still) {
+      display: flex;
+    }
+    & .month-cell.is-tight .plx-extra-end:not(.is-late) {
+      display: none;
+    }
+    & .month-cell.is-full .month-more {
+      right: 1px;
+      letter-spacing: -0.02em;
+    }
+    & .fc-day.is-tight .fc-ev {
+      display: flex;
+      flex-wrap: wrap;
+      height: calc(1.35em + 4px);
+      overflow: hidden;
+    }
+    & .month-more {
+      margin-top: 1px;
+      line-height: 15px;
     }
     & .jb-tools .gcal-button {
       max-width: 92px; /* two lines, so it keeps clear of the weeks */
