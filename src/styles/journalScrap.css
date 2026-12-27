@@ -653,8 +653,22 @@
     }
 
     /* The budget as a ruler: the dark wood is what's planned */
-    & .js-ruler {
+    & .js-budget {
       grid-column: 1 / -1;
+    }
+    & .js-budget:not(:popover-open) > .js-budget-says {
+      display: none;
+    }
+    & .js-budget-says {
+      display: grid;
+      gap: 4px;
+      margin-bottom: 18px;
+      font-size: 15.5px;
+      & b {
+        font: 400 32px/1.1 var(--font-hand);
+      }
+    }
+    & .js-ruler {
       position: relative;
       height: 58px;
       overflow: hidden;

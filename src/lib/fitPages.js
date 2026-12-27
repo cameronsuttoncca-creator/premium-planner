@@ -9,7 +9,7 @@
 // off (`unfit`) gives the page back as it was.
 
 import { leafAt, leafEdges, pageBreaks } from './pageBreaks'
-import { claimMore, listsIn, markRest, openList, widen } from './shortLists'
+import { claimMore, listsIn, markRest, openFolded, openList } from './shortLists'
 
 const SMALLER = [0.97, 0.94, 0.91] // no smaller than this: the words have to stay easy to read
 const SMALLEST = [0.88, 0.84, 0.8, 0.76, 0.72]
@@ -65,10 +65,7 @@ export const closePaper = () => canFold() && openPaper()?.hidePopover()
 export function unfold(el) {
   if (!el?.isConnected || el.matches(':popover-open')) return
   if (el.hasAttribute('data-list')) openList(el)
-  else if (el.hasAttribute('data-folded')) {
-    el.showPopover()
-    widen(el)
-  }
+  else if (el.hasAttribute('data-folded')) openFolded(el)
 }
 
 function fold(el, label, side) {
@@ -343,6 +340,8 @@ export function fitPages(main, at, leaves = false) {
     const noted = lists.filter((l) => l.hidden && !l.paper.closest('[data-folded]'))
     for (const l of noted) if (!cuts.some((c) => c.el === l.paper) && !noted.some((o) => o.paper !== l.paper && o.paper.contains(l.paper))) cuts.push(noteFor(l, box))
   } else if (canFold() && !across) for (const side of sides) foldLow(side)
+  // A list that ends at the foot of its page: its note goes above the ones there, not over them.
+  for (const c of cuts) if ([...notes, ...always].some((n) => n.side === (c.style.left < middle + 20 ? 'left' : 'right'))) c.style.top = Math.min(c.style.top, Math.round(frame.height) - FOOT - 4)
   if (notes.length || cuts.length || zoom !== 1) {
     columns = both()
     if (zoom === 1 && leaves) shrink()

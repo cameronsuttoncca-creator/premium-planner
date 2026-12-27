@@ -1029,7 +1029,7 @@ function PlanPane({ recipes, byId, today, onCook, journal = false, toBuy, back, 
   const across = head && !journal
   const week = (
     <div className={`meal-plan ${across ? 'is-week' : ''}`} role="table" aria-label="This week's meals">
-      <div role="row" className="meal-plan-row is-head">
+      <div role="row" className="meal-plan-row is-head" data-heading>
         <span role="columnheader" />
         {(across ? DAYS : MEALS).map((c) => (
           <span role="columnheader" key={c.id}>

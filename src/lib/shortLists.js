@@ -209,7 +209,7 @@ function markSeen(paper) {
   }
   go(paper)
   for (const el of seen) el.setAttribute('data-seen', '')
-  return () => seen.forEach((el) => el.removeAttribute('data-seen'))
+  return () => [paper, ...paper.querySelectorAll('[data-seen]'), ...seen].forEach((el) => el.removeAttribute('data-seen'))
 }
 
 /** A table that is wider than its note gets a wider note. */
@@ -221,6 +221,77 @@ export function widen(paper) {
     if (e.newState !== 'closed') return
     paper.style.removeProperty('--wider')
     paper.removeEventListener('toggle', back)
+  }
+  paper.addEventListener('toggle', back)
+}
+
+/** Rows that have come into a list that was on the page as a whole: the list shows again, without the rows it had. */
+function showNew(paper, changes) {
+  const added = changes.flatMap((c) => [...c.addedNodes]).filter((n) => n.nodeType === 1 && paper.contains(n))
+  for (const row of added) {
+    let part = row.parentElement.closest('[data-seen]')
+    if (!part || !paper.contains(part)) continue
+    part.removeAttribute('data-seen')
+    for (; part !== row; part = [...part.children].find((k) => k.contains(row)))
+      if (part.matches(LISTS)) for (const k of part.children) if (!added.some((n) => k.contains(n))) k.setAttribute('data-seen', '')
+  }
+}
+
+/** The app keeps very long lists back in parts. On an open note the next part comes by itself as the end gets near. */
+function readAll(paper, main, buttons, onGone) {
+  const pressed = new Map()
+  const readOn = () => {
+    if (paper.scrollHeight - paper.scrollTop - paper.clientHeight > 600) return
+    for (const button of buttons) {
+      const words = wordsOn(button)
+      if (!button.isConnected || !MORE.test(words) || pressed.get(button) === words) continue
+      pressed.set(button, words)
+      button.click()
+    }
+  }
+  const grown = new MutationObserver((changes) => {
+    showNew(paper, changes)
+    if (paper.isConnected) return readOn()
+    // The app has taken the paper away while it was open (nothing says that it is closed then).
+    grown.disconnect()
+    onGone?.()
+  })
+  grown.observe(main, { subtree: true, childList: true, characterData: true })
+  paper.addEventListener('scroll', readOn, { passive: true })
+  readOn()
+  return () => {
+    paper.removeEventListener('scroll', readOn)
+    grown.disconnect()
+  }
+}
+/** So its page is as short as it was. */
+const showFewer = (buttons) => buttons.forEach((b) => b.isConnected && LESS.test(wordsOn(b)) && b.click())
+
+/** The cross in the corner of a note is a part of the note itself. */
+function onCross(e) {
+  const paper = e.currentTarget
+  const b = paper.getBoundingClientRect()
+  if (e.target === paper && e.clientX > b.right - 56 && e.clientY < b.top + 56) paper.hidePopover()
+}
+
+/** Open a paper that is on a note as a whole, with all of the lists on it. */
+export function openFolded(paper) {
+  const buttons = [...paper.querySelectorAll('[data-more]')]
+  paper.showPopover()
+  // Things side by side on it: the cross is in the corner above them, not one of them.
+  const { display, flexDirection, gridTemplateColumns } = getComputedStyle(paper)
+  paper.toggleAttribute('data-beside', (display.includes('flex') && flexDirection.startsWith('row')) || (display.includes('grid') && gridTemplateColumns.includes(' ')))
+  widen(paper)
+  paper.scrollTop = 0
+  const stop = readAll(paper, paper.closest('.main'), buttons)
+  if (paper.hasAttribute('data-bare')) paper.addEventListener('click', onCross)
+  const back = (e) => {
+    if (e.target !== paper || e.newState !== 'closed') return
+    paper.removeEventListener('toggle', back)
+    paper.removeEventListener('click', onCross)
+    paper.removeAttribute('data-beside')
+    stop()
+    showFewer(buttons)
   }
   paper.addEventListener('toggle', back)
 }
@@ -246,46 +317,23 @@ export function openList(paper) {
   paper.showPopover()
   widen(paper)
   paper.scrollTop = 0
-  // The app keeps very long lists back in parts. The next part comes by itself as the end gets near.
-  const button = MORE_OF.get(paper)
-  let pressed = null
-  const readOn = () => {
-    if (!button?.isConnected || !MORE.test(wordsOn(button)) || paper.scrollHeight - paper.scrollTop - paper.clientHeight > 600) return
-    if (pressed === wordsOn(button)) return
-    pressed = wordsOn(button)
-    button.click()
-  }
-  const grown = new MutationObserver(() => {
-    if (paper.isConnected) return readOn()
-    // The app has taken the paper away while it was open (nothing says that it is closed then).
-    grown.disconnect()
-    takeAway()
-  })
-  grown.observe(main, { subtree: true, childList: true, characterData: true })
-  if (button) {
-    paper.addEventListener('scroll', readOn, { passive: true })
-    readOn()
-  }
-  const onPress = (e) => {
-    const b = paper.getBoundingClientRect()
-    if (e.target === paper && e.clientX > b.right - 56 && e.clientY < b.top + 56) paper.hidePopover() // the cross in its corner
-  }
+  const buttons = [MORE_OF.get(paper)].filter(Boolean)
+  const stop = readAll(paper, main, buttons, takeAway)
   const back = (e) => {
     if (e.target !== paper || e.newState !== 'closed') return
     paper.removeEventListener('beforetoggle', back)
-    paper.removeEventListener('click', onPress)
-    paper.removeEventListener('scroll', readOn)
-    grown.disconnect()
+    paper.removeEventListener('click', onCross)
+    stop()
     // Before the next frame is drawn, but after the browser has closed it.
     requestAnimationFrame(() => {
       paper.removeAttribute('popover')
       delete paper.dataset.lifted
       for (const f of undo.reverse()) f()
-      if (button?.isConnected && LESS.test(wordsOn(button))) button.click() // so its page is as short as it was
+      showFewer(buttons)
       paper.dispatchEvent(new CustomEvent('book:back', { bubbles: true }))
       requestAnimationFrame(takeAway) // once the page has been fitted again
     })
   }
   paper.addEventListener('beforetoggle', back)
-  paper.addEventListener('click', onPress)
+  paper.addEventListener('click', onCross)
 }
