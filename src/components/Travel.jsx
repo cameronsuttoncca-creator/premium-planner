@@ -55,6 +55,7 @@ import { fmt, hasSpending, isIdea, label, money, plural, shownPlaces, tripDates,
 import { ContinentsCard, ContinentStamps, Countries, CountryStamps, Regions, StampsCard, WorldContinents } from "./PlaceParts";
 import { IdeaRow, PastRow, SpendingModal, TripRow, TripSpending } from "./TripParts";
 import { TripScrapbook } from "./JournalTrip";
+import { WrittenGoals } from "./JournalInk";
 import { DaysSpread, JournalSpread, NoTrip, PlacesSpread, TripsSpread } from "./JournalTrips";
 import { useJournalLook } from "../lib/journalLook";
 import { journalDraft, loggedCounts } from "../lib/travelLog";
@@ -428,8 +429,9 @@ export function BucketListView({ items, now, actions }) {
   const narrow = useNarrowScreen();
   const [itemForm, setItemForm] = useState(null); // null | {} | { item }
   const [toDelete, setToDelete] = useState(null); // { id, name }
+  const inBook = useJournalLook().shown;
   return (
-    <div className={`view bucket-view ${narrow ? "" : "is-wide"}`}>
+    <div className={`view bucket-view ${narrow ? "" : "is-wide"} ${inBook ? "is-ink" : ""}`}>
       {narrow ? (
         <header className="view-header">
           <div>
@@ -465,6 +467,8 @@ export function BucketListView({ items, now, actions }) {
           onToggle={actions.toggleItem}
           onAdd={(category) => setItemForm(category ? { category } : {})}
         />
+      ) : inBook ? (
+        <WrittenGoals items={items} onEdit={(item) => setItemForm({ item })} onToggle={actions.toggleItem} onAdd={(category) => setItemForm({ category })} />
       ) : (
         <BucketTab
           items={items}

@@ -1,11 +1,10 @@
 // Step 246: the Year in the Heirloom: a black album whose cards are held by gold corners (901), and the timeline as
 // moments pegged to a string (903). The figures come from YearReview.jsx and LifeTimeline.jsx.
 
-import { useLayoutEffect, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
 import { spinesOf } from '../lib/journalHouse'
 import { nameOn, strings } from '../lib/journalLast'
 import { whenLabel, whereLabel } from '../lib/travelLog'
+import { useFlow } from '../hooks/useFlow'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { RoundStamp, Spread } from './JournalMoney'
 
@@ -103,26 +102,6 @@ export function YearAlbum({ data, year, name, six, notes, card, streak, reflecti
 }
 
 const PAPERS = { travel: 'is-kraft', books: 'is-cream', money: 'is-green', goals: '', moments: 'is-cream' }
-
-/** One list over the two pages: how many of its `rows` lie on the left one. The book says so once it has measured them. */
-const shares = {}
-function useFlow(name, rows) {
-  const [share, setShare] = useState(() => shares[name] ?? Math.ceil(rows.length / 2))
-  const left = useRef(null)
-  const any = rows.length > 0
-  useLayoutEffect(() => {
-    const el = left.current
-    // (Before it is drawn, but not while React is still putting this page up.)
-    const onFlow = (e) => {
-      e.preventDefault() // heard
-      queueMicrotask(() => flushSync(() => setShare((shares[name] = e.detail))))
-    }
-    el?.addEventListener('book:flow', onFlow)
-    el?.dispatchEvent(new CustomEvent('book:back', { bubbles: true })) // it may have been measured already
-    return () => el?.removeEventListener('book:flow', onFlow)
-  }, [name, any])
-  return [left, rows.slice(0, Math.max(share, 1)), rows.slice(Math.max(share, 1))]
-}
 
 /** 903: every moment pegged to a string, newest first: along the strings of the left page, then of the right. */
 export function MomentString({ years, when, onOpen, controls, empty }) {

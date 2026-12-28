@@ -37,6 +37,7 @@ import { streak } from '../lib/dashboard'
 import { countdownGroups, daysLeft, noDateTasks, urgentTasks, waitingTasks } from '../lib/upcoming'
 import { getPriority } from '../lib/constants'
 import { ExtraRow, ShowKinds } from './PlanExtras'
+import { WrittenAgenda } from './JournalInk'
 import { AGENDA_DAYS, agendaList } from '../lib/planExtras'
 import { usePlanHidden } from '../hooks/usePlanHidden'
 import { useCategories } from '../hooks/useCategories'
@@ -154,6 +155,7 @@ export function UpcomingView({ tasks, bills = [], paychecks = null, dates = [], 
   const today = todayKey(now)
   const narrow = useNarrowScreen()
   const [hidden, toggleKind] = usePlanHidden()
+  const inBook = useJournalLook().shown
   const categories = useCategories()
   const groups = countdownGroups(tasks, today)
   const urgent = urgentTasks(tasks, today)
@@ -250,8 +252,9 @@ export function UpcomingView({ tasks, bills = [], paychecks = null, dates = [], 
       </span>
     </span>
   )
+  const nextCard = nextUp && !hidden.has('task') ? nextUp : null
   return (
-    <div className="view upcoming-view is-wide compact-tasks up-desk">
+    <div className={`view upcoming-view is-wide compact-tasks ${inBook ? 'is-ink' : 'up-desk'}`}>
       <header className="page-head nw-head">
         <div>
           <p className="nw-eyebrow">Planner · Planning ahead</p>
@@ -269,7 +272,22 @@ export function UpcomingView({ tasks, bills = [], paychecks = null, dates = [], 
         </div>
       </header>
 
-      {nextUp && !hidden.has('task') && (
+      {inBook ? (
+        <WrittenAgenda
+          next={nextCard && { task: nextCard, when: `${dayName(nextCard.dueDate)} · in ${n} ${n === 1 ? 'day' : 'days'}` }}
+          kinds={<ShowKinds hidden={hidden} onToggle={toggleKind} everything />}
+          agenda={agenda}
+          empty={hidden.size ? 'Nothing ahead of the kinds you chose to show.' : 'Tasks with a future due date will show up here.'}
+          foot={others && `Bills, paydays, dates and trips are listed ${AGENDA_DAYS} days ahead.`}
+          today={today}
+          onOpenDay={onOpenDay}
+          onOpenItem={onOpenItem}
+          itemProps={itemProps}
+          side={sideCards}
+        />
+      ) : (
+      <>
+      {nextCard && (
         <section className="upn" aria-label="Next up" data-testid="urgent-cards">
           <div className="upn-inner is-first" data-testid="urgent-card">
             <span className="upn-kicker">Next up · {getPriority(nextUp.priority).label}</span>
@@ -312,6 +330,8 @@ export function UpcomingView({ tasks, bills = [], paychecks = null, dates = [], 
           {sideCards}
         </aside>
       </div>
+      </>
+      )}
     </div>
   )
 }

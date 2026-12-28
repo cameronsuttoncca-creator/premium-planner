@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayWords, fromTo, monthOf, nameOn, needle, passport, scoreChart, strings, studyRoad, twoPages, viewOf, yearWords } from './journalLast'
+import { dayWords, fromTo, monthOf, nameOn, needle, passport, scoreChart, strings, studyRoad, twoPages, viewOf, yearAhead, yearWords } from './journalLast'
 import { newAirforce } from './airforce'
 import { overview } from './airforce/overview'
 import { finishItem, schedule } from './airforce/schedule'
@@ -67,6 +67,16 @@ describe('Travels', () => {
     expect([1, 12, 25, 0, 140].map(dayWords)).toEqual(['Day one', 'Day twelve', 'Day twenty-five', 'Day 0', 'Day 140'])
     expect([monthOf('2026-07'), monthOf('2026-07-06'), monthOf('')]).toEqual(['July 2026', 'July 2026', ''])
     expect(['CMH → SLC', 'Columbus to Denver', 'CMH-SLC', 'Delta 2207', 'A - B - C'].map(fromTo)).toEqual([['CMH', 'SLC'], ['Columbus', 'Denver'], null, null, null])
+  })
+})
+
+describe('the year ahead', () => {
+  it('has twelve months from this one, each day with its dates', () => {
+    const year = yearAhead([{ id: 'a', date: '2026-12-31', endDate: '2027-01-02' }, { id: 'b', date: null }], '2026-12-28')
+    expect(year.map((m) => m.label)).toEqual(['Dec', 'Jan 2027', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov'])
+    expect(year[2].days).toHaveLength(28)
+    expect(year[1].from).toBe(6) // 1 January 2027 is a Friday
+    expect(year.flatMap((m) => m.days).filter((d) => d.items.length).map((d) => d.key)).toEqual(['2026-12-31', '2027-01-01', '2027-01-02'])
   })
 })
 

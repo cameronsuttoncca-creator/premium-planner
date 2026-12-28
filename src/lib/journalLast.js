@@ -134,3 +134,25 @@ export function fromTo(route) {
   const parts = route.split(/\s*(?:→|->|–|—|>)\s*|\s+to\s+|\s+-\s+/i).map((x) => x.trim()).filter(Boolean)
   return parts.length === 2 ? parts : null
 }
+
+/* ---------- The important dates ---------- */
+
+/** The twelve months from this one, each day with the dates that are on it: [{ key, label, name, from, days: [{ key, items }] }]. `from`: the column its 1st is in. */
+export function yearAhead(dates, today) {
+  const [year, month] = today.split('-').map(Number)
+  return Array.from({ length: 12 }, (_, i) => {
+    const y = year + Math.floor((month - 1 + i) / 12)
+    const m = (month - 1 + i) % 12
+    const key = `${y}-${String(m + 1).padStart(2, '0')}`
+    return {
+      key,
+      name: `${MONTH_NAMES[m]} ${y}`,
+      label: MONTH_NAMES[m].slice(0, 3) + (i && !m ? ` ${y}` : ''),
+      from: new Date(y, m, 1).getDay() + 1,
+      days: Array.from({ length: new Date(y, m + 1, 0).getDate() }, (__, d) => {
+        const day = `${key}-${String(d + 1).padStart(2, '0')}`
+        return { key: day, items: dates.filter((x) => x.date && x.date <= day && day <= (x.endDate || x.date)) }
+      }),
+    }
+  })
+}

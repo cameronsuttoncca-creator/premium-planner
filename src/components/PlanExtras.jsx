@@ -32,13 +32,18 @@ function EventBox({ item, onOpen, ...props }) {
 const colorOf = (item) => (item.color ? { '--kind': item.color } : undefined)
 const detailText = (item) => detail(item).filter(Boolean).join(' · ')
 
-/** Tasks · Bills · Paydays · Dates · Trips: press one to hide or show that kind. */
-export function ShowKinds({ hidden, onToggle, kinds = PLAN_KINDS }) {
+/** Tasks · Bills · Paydays · Dates · Trips: press one to hide or show that kind. `everything`: a word that shows them all. */
+export function ShowKinds({ hidden, onToggle, kinds = PLAN_KINDS, everything = false }) {
   return (
     <div className="plx-show" role="group" aria-label="Show" data-testid="plan-show">
       <span className="plx-show-label" aria-hidden="true">
         Show
       </span>
+      {everything && (
+        <button type="button" className="plx-all" aria-pressed={!kinds.some((k) => hidden.has(k.id))} onClick={() => kinds.forEach((k) => hidden.has(k.id) && onToggle(k.id))}>
+          Everything
+        </button>
+      )}
       {kinds.map((k) => (
         <button
           key={k.id}
