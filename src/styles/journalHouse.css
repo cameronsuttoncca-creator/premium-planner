@@ -782,93 +782,203 @@
       font-size: 15px;
     }
 
-    /* 601 to 613: the recipes of one kind on a sheet, and the one that is picked beside it. */
-    & .jk-book .recipe-list-card {
+    /* 601 to 613: a menu of the recipes of one kind (Step 256), and the one that is picked beside it, on its cloth. */
+    & > .view:has(.jk-book) {
+      --left: linear-gradient(90deg, transparent 84%, rgba(60, 34, 14, 0.12)), #f6edd9 var(--paper);
+      --blend: normal, multiply;
+    }
+    & .ji-menu {
+      --ink: #33251c;
+      --ink-soft: #664e3c;
+      --ink-red: #a03524;
+      --ink-pen: #2f4a78;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      color: var(--ink);
+    }
+    & .ji-menu > .page-head {
       display: block;
+      margin: 0;
+      padding: 0;
+      background: none;
+      box-shadow: none;
+      text-align: center;
+    }
+    & .ji-menu > .page-head h1 {
+      margin: 0;
+      font: 48px/1.1 var(--font-hand);
+    }
+    & .ji-menu > .page-head p {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      margin: 8px 0 0;
+      color: var(--ink-soft);
+      font: italic 18px/1.2 var(--font-serif);
+    }
+    & .ji-menu > .page-head p::before,
+    & .ji-menu > .page-head p::after {
+      content: '';
+      flex: 1;
+      border-top: 1px solid var(--ink-soft);
+    }
+    & .ji-menu > .recipe-list-card {
+      display: block;
+      min-height: 0;
       height: auto;
       max-height: none;
       margin: 0;
-      padding: 20px 28px 28px;
+      padding: 0;
       overflow: visible;
       border: 0;
-      background: var(--plate);
-      background-blend-mode: multiply;
-      box-shadow: var(--lies);
-      transform: rotate(-0.25deg);
-    }
-    & .jk-book .recipe-list-card::before {
-      content: none;
-    }
-    & .jk-book .recipe-list-card .notes-search {
-      margin: 0 0 12px;
-    }
-    & .jk-book .recipe-group-title {
-      margin: 14px 0 0;
-      padding-bottom: 2px;
-      border-bottom: 4px double #a3372a;
-    }
-    & .jk-book .recipe-list {
-      padding: 0;
-    }
-    & .jk-book .recipe-list li {
-      border-bottom: 1px solid var(--ruled);
-    }
-    & .jk-book .recipe-item {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto auto;
-      gap: 12px;
-      align-items: baseline;
-      width: 100%;
-      min-height: 42px;
-      margin: 0;
-      padding: 7px 4px 7px 12px;
-      border: 0;
-      border-radius: 0;
       background: none;
       box-shadow: none;
     }
-    & .jk-book .recipe-item.is-selected {
-      background: rgba(163, 52, 38, 0.12);
-      box-shadow: inset 4px 0 0 #a3372a;
+    & .ji-menu > .recipe-list-card:popover-open {
+      padding: 18px 26px 30px 42px;
     }
-    & .jk-book .recipe-item:hover {
-      background: rgba(163, 52, 38, 0.08);
+    & .ji-menu h2 {
+      margin: 10px 0 0;
+      color: var(--ink-red);
+      font: 28px/1.15 var(--font-hand);
     }
-    & .jk-book .recipe-item-name {
-      grid-area: auto;
-      font: 19.5px/1.25 var(--font-serif);
+    & .ji-menu > .recipe-list-card > div:first-child > h2 {
+      margin-top: 0;
+    }
+    & .ji-menu ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    & .ji-menu li > button {
+      display: flex;
+      align-items: first baseline;
+      box-sizing: border-box;
+      width: 100%;
+      min-height: 62px;
+      padding: 6px 0 4px;
+      border: 0;
+      background: none;
+      color: var(--ink);
+      text-align: left;
+      cursor: pointer;
+    }
+    & .ji-dish {
+      flex: 0 1 auto;
+      min-width: 0;
       overflow-wrap: anywhere;
     }
-    & .jk-book .recipe-item-meta {
-      grid-area: auto;
-      font-size: 14.5px;
-      font-variant-numeric: tabular-nums;
+    & .ji-menu .recipe-item-name {
+      position: relative;
+      font: 23px/1.25 var(--font-serif);
+    }
+    & .ji-menu :is(li > button:is(:hover, :focus-visible), .is-selected) .recipe-item-name {
+      color: var(--ink-red);
+    }
+    & .ji-menu .is-selected .recipe-item-name {
+      display: inline-block;
+      margin-right: 9px;
+    }
+    & .ji-menu .is-selected .recipe-item-name::after {
+      content: '';
+      position: absolute;
+      inset: -4px -11px;
+      background: var(--circled) center / 100% 100% no-repeat;
+      pointer-events: none;
+    }
+    & .ji-menu .ji-star {
+      margin-left: 8px;
+      color: var(--ink-red);
+      font-size: 15px;
+    }
+    & .ji-menu .ji-dots {
+      flex: 1 1 14px;
+      min-width: 14px;
+      margin: 0 9px;
+      border-bottom: 1.6px dotted var(--ink-soft);
+      opacity: 0.55;
+      transform: translateY(-4px);
+    }
+    & .ji-menu .ji-when {
+      flex: none;
+      color: var(--ink-soft);
+      font: italic 18px/1.3 var(--font-serif);
+    }
+    & .ji-dish small {
+      display: block;
+      color: var(--ink-pen);
+      font: 20px/1.1 var(--font-pen);
+    }
+    /* Many recipes: a line each, what they are beside the name. */
+    & .ji-menu.is-long li > button {
+      align-items: last baseline;
+      min-height: 0;
+      padding: 7px 0;
+    }
+    & .ji-menu.is-long .recipe-item-name {
+      font-size: 20px;
+    }
+    & .is-long .ji-dish small {
+      display: inline-block;
+      margin-left: 6px;
+      line-height: 1;
+    }
+    & .is-long .ji-dish small:empty {
+      display: none;
+    }
+    & .ji-menu .empty-state {
+      margin: 6px 0 0;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--ink-pen);
+      font: 23px/1.2 var(--font-pen);
+      text-align: left;
+    }
+    & .ji-menu > footer {
+      display: flex;
+      gap: 30px;
+      align-items: baseline;
+      justify-content: space-between;
+    }
+    & .ji-menu > footer > input {
+      flex: 1;
+      box-sizing: border-box;
+      min-width: 0;
+      max-width: 300px;
+      height: auto;
+      min-height: 0;
+      padding: 5px 4px 2px;
+      border: 0;
+      border-bottom: 1.4px solid var(--ink-soft);
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      color: var(--ink-pen);
+      font: 23px/1.15 var(--font-pen);
+    }
+    & .ji-menu > footer > input::placeholder {
+      color: var(--ink-soft);
+      opacity: 1;
+    }
+    & .ji-menu > footer > input:focus-visible {
+      outline: 0;
+      border-bottom: 2.4px solid var(--ink-red);
+    }
+    & .ji-menu > footer > .button {
+      min-height: 0;
+      height: auto;
+      padding: 2px 0 1px;
+      border: 0;
+      background: none;
+      box-shadow: none;
+      color: var(--ink-red);
+      font: 18px/1.25 var(--font-serif);
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 4px;
       white-space: nowrap;
-    }
-    & .jk-book .recipe-item-marks {
-      grid-area: auto;
-      min-width: 34px;
-      text-align: right;
-    }
-    & .jk-book :is(.recipe-protein-mark, .recipe-freezer-mark) {
-      margin-right: 6px;
-      color: #2f5478;
-      font-weight: 700;
-    }
-    & .jk-book .recipe-protein-mark {
-      padding: 0 4px;
-      border: 1.3px solid #a12d1c;
-      border-radius: 3px;
-      color: #a12d1c;
-      font-size: 12px;
-    }
-    & .jk-book .recipe-item-marks .recipe-star {
-      color: #b5432f;
-    }
-    & .jk-book .notes-empty-list {
-      padding: 8px 0;
-      font-size: 15.5px;
-      line-height: 1.5;
     }
 
     /* 615: the week in chalk. */
@@ -1796,15 +1906,6 @@
       }
       & :is(.jr-kraft, .jk-bag, .jv-slip) {
         padding-inline: 16px;
-      }
-      & .jk-book .recipe-item {
-        grid-template-columns: minmax(0, 1fr) auto;
-        gap: 0 12px;
-        padding-block: 6px;
-      }
-      & .jk-book .recipe-item-meta {
-        grid-area: 2 / 1;
-        white-space: normal;
       }
       & .jk-board {
         padding: 12px 12px 12px;

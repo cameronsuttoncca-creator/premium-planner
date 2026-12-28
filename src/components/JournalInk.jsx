@@ -1,12 +1,18 @@
 // Step 255: pages of the Heirloom that are written on the page itself, not on papers lying on it: the Agenda (107), the
-// important dates (108) and the goals (406). The timeline's list (903), the settings (990) and a trip's plan are
+// important dates (108), the goals (406) and, from Step 256, what is done (109), the net worth (306) and the recipes
+// (601 to 613, the left page). The timeline's list (903), the settings (990) and a trip's plan are
 // written the same way by their own files. How it looks: styles/journalInk.css, on a view with `is-ink`.
 
 import { useFlow } from '../hooks/useFlow'
 import { useCategories } from '../hooks/useCategories'
 import { fromDateKey } from '../lib/dates'
 import { dateStatus, reminderWindow } from '../lib/importantDates'
-import { yearAhead } from '../lib/journalLast'
+import { finishNote } from '../lib/journal'
+import { inWords, yearAhead } from '../lib/journalLast'
+import { netWorthStory, STALE_DAYS } from '../lib/financeOverview'
+import { sinceStart } from '../lib/journalMoney'
+import { formatMoney } from '../lib/money'
+import { isHighProtein, minutesText } from '../lib/recipes'
 import { groupBucket } from '../lib/travel'
 import { Spread } from './JournalMoney'
 import { ExtraRow } from './PlanExtras'
@@ -184,5 +190,291 @@ export function WrittenGoals({ items, onEdit, onToggle, onAdd }) {
       left={rows.length ? side(left, flow) : <p className="empty-state">No goals yet. Add experiences, places and milestones you want to reach.</p>}
       right={rows.length > 0 && side(right)}
     />
+  )
+}
+
+/** 109: what is done, crossed off day by day, and a stroke for every task of the last fourteen days. */
+export function WrittenDone({ days, more, empty, bars, busiest, today, itemProps }) {
+  const gap = Math.min(10, 190 / Math.max(1, ...bars.map((b) => b.n)))
+  return (
+    <Spread
+      className="ji-done"
+      left={
+        <section className="co-list" aria-label="Done by day" data-of="tasks" data-note="Done by day">
+          {days.length === 0 && <p className="empty-state">{empty}</p>}
+          {days.map((d, i) => (
+            <div key={d.key} className="ji-day" data-testid="journal-day" data-day={d.key}>
+              <h3 className="ji-date" aria-label={`${longDay(d.key)}, ${d.done} done`}>
+                <b>{Number(d.key.slice(8))}</b>
+                <small>{d.key === today ? 'today' : say(d.key, { weekday: 'short', ...(d.key.slice(0, 7) !== (days[i - 1]?.key ?? today).slice(0, 7) && { month: 'short' }) })}</small>
+              </h3>
+              <ul className="task-list">
+                {d.tasks.map((t) => {
+                  const { time, timing } = finishNote(t)
+                  const late = t.completed && timing?.kind === 'late'
+                  return (
+                    <TaskItem
+                      key={t.id}
+                      task={t}
+                      today={today}
+                      showDate={false}
+                      {...itemProps}
+                      aside={
+                        <span className={`ji-when ${late ? 'is-late' : ''}`} data-testid="finish-note" title={`${t.completed ? 'Finished' : 'Cancelled'} at ${time}`}>
+                          {!t.completed ? 'cancelled' : late ? `${timing.days} ${timing.days === 1 ? 'day' : 'days'} late` : t.dueDate ? 'on time' : ''}
+                        </span>
+                      }
+                    />
+                  )
+                })}
+              </ul>
+            </div>
+          ))}
+          {more}
+        </section>
+      }
+      right={
+        <section aria-label="Tasks done in the last 14 days" data-stays data-testid="done-14">
+          <h2>Last 14 days</h2>
+          <div className="ji-strokes">
+            {bars.map((b) => (
+              <span key={b.key} className={b.key === today ? 'is-today' : ''} title={`${say(b.key, { month: 'short', day: 'numeric' })}: ${b.n} done`}>
+                <span className="visually-hidden">
+                  {say(b.key, { month: 'short', day: 'numeric' })}: {b.n} done
+                </span>
+                {Array.from({ length: b.n }, (_, i) => (
+                  <i key={i} aria-hidden="true" style={{ height: gap }} />
+                ))}
+              </span>
+            ))}
+          </div>
+          <p className="ji-axis" aria-hidden="true">
+            <span>{say(bars[0].key, { month: 'long', day: 'numeric' })}</span>
+            <span>today</span>
+          </p>
+          {busiest && (
+            <p className="ji-pen ji-remark" data-testid="journal-busiest">
+              Busiest this week: {busiest.label}, {busiest.count} crossed off
+            </p>
+          )}
+        </section>
+      }
+    />
+  )
+}
+
+const dollars = (n) => formatMoney(n, { whole: true }).replace('-', '−')
+
+/** The net worth of every month as one line in blue ink; the last one in red. */
+function WorthLine({ history }) {
+  const points = history.filter((h) => h.netWorth != null)
+  if (points.length < 2) return null
+  const W = 540
+  const H = 225
+  const values = points.map((p) => p.netWorth)
+  const lo = Math.min(...values)
+  const hi = Math.max(...values)
+  const x = (i) => 26 + (i / (points.length - 1)) * (W - 60)
+  const y = (v) => 44 + ((hi - v) / (hi - lo || 1)) * (H - 96)
+  const every = Math.ceil(points.length / 7)
+  const last = points.length - 1
+  return (
+    <svg className="ji-worthline" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Net worth by month: ${points.map((p) => `${p.month} ${dollars(p.netWorth)}`).join(', ')}`} data-testid="worth-line">
+      <path className="is-rule" d={[0, 1, 2, 3].map((i) => `M0 ${44 + (i * (H - 96)) / 3}H${W}`).join('')} />
+      <path className="is-floor" d={`M0 ${H - 28}H${W}`} />
+      <path className="is-line" d={points.map((p, i) => `${i ? 'L' : 'M'}${x(i)} ${y(p.netWorth)}`).join('')} />
+      {points.map((p, i) => (
+        <g key={p.month}>
+          {(points.length <= 14 || i === last) && <circle cx={x(i)} cy={y(p.netWorth)} r={i === last ? 5.5 : 4} className={i === last ? 'is-now' : ''} />}
+          {(last - i) % every === 0 && (
+            <text x={x(i)} y={H - 7} textAnchor="middle">
+              {p.month.slice(0, 3)}
+            </text>
+          )}
+        </g>
+      ))}
+      <text className="is-pen" x={W} y={y(points[last].netWorth) - 15} textAnchor="end">
+        {dollars(points[last].netWorth)}
+      </text>
+    </svg>
+  )
+}
+
+/** One side of the books: every account (or, with none, the lines of the spreadsheet), the biggest first. */
+function Accounts({ title, testId, rows, sum, cardOfMonth, onEdit }) {
+  return (
+    <section aria-label={title} data-stays data-of="accounts" data-note={title} data-testid={testId}>
+      <h2>{title}</h2>
+      {rows.length === 0 ? (
+        <p className="empty-state">{testId === 'liabilities-list' ? 'Nothing. Well done.' : 'Nothing listed yet.'}</p>
+      ) : (
+        <ul className="ji-accounts">
+          {[...rows]
+            .sort((a, b) => (b.balance ?? 0) - (a.balance ?? 0))
+            .map((a) => {
+              const stale = a.daysSince != null && a.daysSince > STALE_DAYS
+              const about = [a.name === cardOfMonth && 'card of the month', a.institution && !a.name.includes(a.institution) && a.institution, a.limit != null && `${a.used ?? 0}% of ${dollars(a.limit)} used`].filter(Boolean).join(', ')
+              return (
+                <li key={a.id ?? a.name} data-testid="account-row">
+                  {onEdit ? (
+                    <button type="button" onClick={() => onEdit(a)} aria-label={`Change ${a.name}`}>
+                      {a.name}
+                    </button>
+                  ) : (
+                    <b>{a.name}</b>
+                  )}
+                  <small title={about || undefined}>
+                    {about}
+                    {stale && <em>{about ? ', ' : ''}checked {a.daysSince} days ago</em>}
+                  </small>
+                  <span className="ji-dots" aria-hidden="true" />
+                  <i>{sum && a.balance ? `${Math.round((a.balance / sum) * 100)}%` : ''}</i>
+                  <span className="ji-amount">{a.balance == null ? '—' : formatMoney(a.balance).replace('-', '−')}</span>
+                </li>
+              )
+            })}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+/** 306: every account under what you own and what you owe, and on the right how it went month by month. */
+export function WrittenWorth({ accounts, netWorth, figures: f, today, onEdit, updated }) {
+  const history = netWorth?.history ?? []
+  const sides = accounts
+    ? [accounts.list.filter((a) => a.group !== 'cards' && a.group !== 'loans'), accounts.list.filter((a) => a.group === 'cards' || a.group === 'loans')]
+    : [netWorth?.assetItems, netWorth?.liabilityItems].map((items) => (items ?? []).filter((i) => i.amount).map((i) => ({ name: i.name, balance: i.amount })))
+  const rise = sinceStart(history, f.net, today)
+  const story = (netWorth ? netWorthStory(netWorth) : []).filter((line) => !line.startsWith('Your net worth')) // the title says that
+  return (
+    <Spread
+      className="ji-worth"
+      data-testid="networth-tab"
+      left={
+        <>
+          <Accounts title="What you own" testId="assets-list" rows={sides[0]} sum={f.own} cardOfMonth={accounts?.cardOfMonth} onEdit={onEdit} />
+          <Accounts title="What you owe" testId="liabilities-list" rows={sides[1]} sum={f.owe} cardOfMonth={accounts?.cardOfMonth} onEdit={onEdit} />
+          {f.net != null && (
+            <p className="ji-left" data-stays>
+              {f.net < 0 ? 'Still to pay back' : 'What’s left is yours'}
+              <span className="ji-dots" aria-hidden="true" />
+              <b data-testid="register-total">{formatMoney(f.net).replace('-', '−')}</b>
+            </p>
+          )}
+        </>
+      }
+      right={
+        <>
+          {history.length > 1 && (
+            <section aria-label="Month by month" data-stays data-note="Month by month">
+              <h2>
+                Month by month{' '}
+                {rise && (
+                  <small className="ji-pen">
+                    {rise.change > 0 ? 'up' : 'down'} {dollars(Math.abs(rise.change))} since {rise.since}
+                  </small>
+                )}
+              </h2>
+              <WorthLine history={history} />
+            </section>
+          )}
+          {story.length > 0 && (
+            <section aria-label="What it says" data-stays data-note="What it says" data-testid="networth-story">
+              <h2>What it says</h2>
+              <div data-whole>
+                {story.map((line) => (
+                  <p key={line}>{line}</p>
+                ))}
+              </div>
+            </section>
+          )}
+          {history.length > 0 && (
+            <section aria-label="Month-end history" data-of="months" data-note="Month-end history">
+              <h2>Month ends</h2>
+              <table className="ji-months" data-testid="networth-months">
+                <thead>
+                  <tr>
+                    <th scope="col">Month</th>
+                    <th scope="col">Own</th>
+                    <th scope="col">Owe</th>
+                    <th scope="col">Net worth</th>
+                    <th scope="col">Change</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...history].reverse().map((m) => (
+                    <tr key={m.month}>
+                      <td>{m.month}</td>
+                      <td>{m.assets == null ? '' : dollars(m.assets)}</td>
+                      <td>{m.liabilities == null ? '' : dollars(m.liabilities)}</td>
+                      <td>{m.netWorth == null ? '' : dollars(m.netWorth)}</td>
+                      <td className={m.change < 0 ? 'is-down' : ''}>{m.change == null ? '' : `${m.change < 0 ? '−' : '+'}${dollars(Math.abs(m.change))}`}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          )}
+          {updated && (
+            <p className="ji-pen ji-remark" data-testid="finance-updated">
+              {updated}
+            </p>
+          )}
+        </>
+      }
+    />
+  )
+}
+
+/** 601 to 613, the left page: the recipes of one kind as on a menu, the one that is open ringed. */
+export function RecipeMenu({ title, total, groups, titled, selected, empty, query, onQuery, onOpen, onAdd, flash }) {
+  const shown = groups.reduce((n, g) => n + g.list.length, 0)
+  return (
+    <div className={`ji-menu ${shown > 9 ? 'is-long' : ''}`}>
+      <header className="page-head" data-stays>
+        <h1 data-testid="recipes-headline">{title}</h1>
+        <p data-testid="recipes-subtitle">
+          <span>
+            {query ? `${shown} found` : `${total ? inWords(total) : 'no'} ${total === 1 ? 'recipe' : 'recipes'}`}
+          </span>
+        </p>
+      </header>
+      <section className="recipe-list-card" data-stays data-of="recipes" aria-label={title}>
+        {shown === 0 && <p className="empty-state">{empty}</p>}
+        {groups.map((g) => (
+          <div key={g.id}>
+            {titled && <h2>{g.label}</h2>}
+            <ul>
+              {g.list.map((r) => (
+                <li key={r.id}>
+                  <button type="button" className={r.id === selected?.id ? 'is-selected' : ''} aria-current={r.id === selected?.id ? 'true' : undefined} onClick={() => onOpen(r.id)} data-testid="recipe-item">
+                    <span className="ji-dish">
+                      <span className="recipe-item-name">{r.name}</span>
+                      {r.favorite && (
+                        <span className="ji-star">
+                          <span aria-hidden="true">★</span>
+                          <span className="visually-hidden"> Favourite</span>
+                        </span>
+                      )}{' '}
+                      <small>{[isHighProtein(r) && 'high protein', r.freezerLife && 'freezes well'].filter(Boolean).join(', ')}</small>
+                    </span>
+                    <span className="ji-dots" aria-hidden="true" />
+                    <span className="ji-when">{minutesText(r.totalMin)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </section>
+      <footer data-stays>
+        <input type="search" value={query} onChange={(e) => onQuery(e.target.value)} placeholder="Find a recipe…" aria-label="Search recipes" />
+        <button type="button" className="button" onClick={onAdd}>
+          + Add recipe
+        </button>
+      </footer>
+      {flash}
+    </div>
   )
 }
