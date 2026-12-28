@@ -8719,6 +8719,61 @@ await step('Install: when Chrome offers it, an "Install app" button shows; after
   await card.getByTestId('install-done').getByText('Installed ✓').waitFor()
 })
 
+await step('Add to iPhone or iPad (Step 257): Settings shows the taps, on an iPad that says it is a Mac, on an iPhone and on a computer', async () => {
+  const iPhone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1'
+  const kinds = [
+    { name: 'ipad', viewport: { width: 1210, height: 834 }, platform: 'MacIntel', touch: 5 },
+    { name: 'iphone', viewport: { width: 390, height: 844 }, platform: 'iPhone', touch: 5, userAgent: iPhone },
+    { name: 'computer', viewport: { width: 1280, height: 820 }, platform: 'Win32', touch: 0 },
+    { name: 'added', viewport: { width: 390, height: 844 }, platform: 'iPhone', touch: 5, userAgent: iPhone, added: true },
+  ]
+  for (const k of kinds) {
+    const own = await browser.newContext({ viewport: k.viewport, reducedMotion: 'reduce', serviceWorkers: 'block', ...(k.userAgent ? { userAgent: k.userAgent } : {}) })
+    try {
+      const p = await own.newPage()
+      p.setDefaultTimeout(8000)
+      p.on('pageerror', (e) => errors.push(`${k.name}: ${e.message}`))
+      await p.addInitScript((d) => {
+        Object.defineProperty(navigator, 'platform', { get: () => d.platform })
+        Object.defineProperty(navigator, 'maxTouchPoints', { get: () => d.touch })
+        if (d.added) Object.defineProperty(navigator, 'standalone', { get: () => true })
+      }, k)
+      await p.goto(URL)
+      assert.equal(await p.locator('meta[name="apple-mobile-web-app-title"]').getAttribute('content'), 'Planner')
+      if (k.viewport.width < 760) {
+        await phoneGo(p, 'Settings')
+        await p.getByTestId('settings-section').filter({ hasText: 'Devices & sync' }).click()
+      } else {
+        await p.getByRole('button', { name: 'Settings', exact: true }).first().click()
+        await p.locator('.sc-nav-item').filter({ hasText: 'Devices & sync' }).click()
+      }
+      if (k.added) {
+        // Opened from the home screen: nothing left to add, and what to do when it is empty.
+        await p.getByTestId('install-done').getByText('Turn on “Sync across devices” above', { exact: false }).waitFor()
+        assert.equal(await p.getByTestId('apple-card').count(), 0)
+        continue
+      }
+      // Android's steps are only for other devices.
+      assert.equal(await p.getByTestId('install-steps').count(), k.name === 'computer' ? 1 : 0, k.name)
+      await p.getByTestId('apple-card').getByRole('button', { name: 'Show me how' }).click()
+      const box = p.getByRole('dialog', { name: 'Add to iPhone or iPad' })
+      await box.getByTestId('apple-sync').getByText('Turn on sync first.').waitFor()
+      const steps = box.getByTestId('apple-steps').getByRole('listitem')
+      assert.equal(await steps.count(), 5)
+      await steps.nth(2).getByText('Add to Home Screen').waitFor()
+      // Elsewhere the first step gives the address to open.
+      assert.equal(await steps.nth(0).locator('code').count(), k.name === 'computer' ? 1 : 0, k.name)
+      if (k.name === 'computer') assert.equal(await steps.nth(0).locator('code').textContent(), URL)
+      assert.ok(await box.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `${k.name}: fits across`)
+      await p.screenshot({ path: `${OUT}/257-${k.name}.png` })
+      await box.getByRole('button', { name: 'Done' }).click()
+      await box.waitFor({ state: 'detached' })
+    } finally {
+      await own.close()
+    }
+  }
+})
+
 await step('Install: a newly published version waits, shows "Reload", and switches when pressed', async () => {
   // Pretend a new version was published: change the version inside the built helper file
   // (same length, so the test server keeps serving it correctly), then put it back at the end.

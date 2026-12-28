@@ -282,3 +282,17 @@ export const SyncIcon = (p) => (
   </Icon>
 )
 
+/** Apple's Share button: a box with an arrow going up out of it. */
+export const ShareIcon = (p) => (
+  <Icon {...p}>
+    <path d="M12 15V3M8 6.500 12 2.700l4 3.800M8.500 10H6v11h12V10h-2.500" />
+  </Icon>
+)
+
+/** Apple's "Add to Home Screen": a plus in a rounded square. */
+export const AddSquareIcon = (p) => (
+  <Icon {...p}>
+    <rect x="3.500" y="3.500" width="17" height="17" rx="4" />
+    <path d="M12 8v8M8 12h8" />
+  </Icon>
+)
