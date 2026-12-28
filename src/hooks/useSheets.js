@@ -19,6 +19,7 @@ import {
   parseInvestmentRows,
   parseNetWorthRows,
   parseReportRows,
+  keepFlowsYear,
   parseSavingsRows,
 } from '../lib/finance'
 import {
@@ -119,6 +120,7 @@ export function useSheets(budget, actions, google, { appMode = false } = {}) {
           const rows = await tabRows(token, id, tab)
           if (tab === INCOME_TAB) readPaycheckLog(rows)
           const result = parse(rows)
+          if (field === 'savings' && result.savings) result.savings = keepFlowsYear(budgetRef.current.savings, result.savings)
           if (result.error) problems.push(result.error)
           else if (stableStringify(result[field]) !== stableStringify(budgetRef.current[field])) found[field] = result[field]
         } catch (e) {
@@ -226,8 +228,9 @@ export function useSheets(budget, actions, google, { appMode = false } = {}) {
         const ok = readPaycheckLog(await tabRows(token, sheet.id, INCOME_TAB), { month, force })
         // Step 85.3: also re-read the Savings Tracker, for the Distribution accounts card.
         try {
-          const saved = parseSavingsRows(await tabRows(token, sheet.id, SAVINGS_TAB))
-          if (!saved.error && stableStringify(saved.savings) !== stableStringify(budgetRef.current.savings)) actions.replaceFinance({ savings: saved.savings })
+          const read = parseSavingsRows(await tabRows(token, sheet.id, SAVINGS_TAB))
+          const savings = keepFlowsYear(budgetRef.current.savings, read.savings)
+          if (!read.error && stableStringify(savings) !== stableStringify(budgetRef.current.savings)) actions.replaceFinance({ savings })
         } catch (e) {
           if (e instanceof SignInNeeded) throw e
         }

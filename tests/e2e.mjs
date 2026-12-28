@@ -3036,7 +3036,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByTestId('habits-headline').waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 50)
+  assert.equal((await stored()).version, 51)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -4493,7 +4493,7 @@ await step('Notes (Step 80): write notes, pin, filter by category, search, link 
   assert.equal(await page.getByTestId('note-page').getByLabel('Note title').inputValue(), 'Plumber questions')
   // The month shows a note mark on that day, and the day panel lists the note.
   await goTo('Planner')
-  const cell = page.locator(`.month-cell[data-day="${plus(2)}"]`)
+  const cell = page.locator(`.month-cell[data-day="${plus(2)}"]:not(.is-outside)`)
   if (await cell.count()) {
     await cell.getByTestId('month-note-mark').waitFor()
     await cell.locator('.month-date').click()
@@ -5523,9 +5523,9 @@ await step('Budget (computer): envelopes, bills & fixed costs with a linked bill
   assert.equal(await pageTabOn().textContent(), 'Calendar')
   assert.equal(await page.locator('.fc-mini').count(), 0, 'no second, small month calendar')
   await page.getByTestId('fincal-next').waitFor()
-  assert.match(await page.locator(`[data-testid="fincal-day"][data-day="${key(new Date())}"]`).textContent(), /Test Insurer/)
+  assert.match(await page.locator(`[data-testid="fincal-day"][data-day="${key(new Date())}"]`).textContent(), /Test Insurer|\+\d+ more/) // the 1st of a month can be too full to show it
   const day2 = page.locator(`[data-testid="fincal-day"][data-day="${thisMonthKey}-02"]`)
-  assert.match(await day2.textContent(), /\$380\.00 spent/) // 280 − 10 refund + 110
+  if (new Date().getDate() > 1) assert.match(await day2.textContent(), /\$380\.00 spent/) // 280 − 10 refund + 110
   // Step 219: the switch keeps the month, and the side is remembered.
   await page.getByRole('button', { name: 'Previous month' }).click()
   const shownMonth = await page.getByLabel('Month', { exact: true }).inputValue()
@@ -5692,10 +5692,10 @@ const fakeSheet = {
     ['Vacation', '$250.25', '-$50.00', '$1.15', '-$4.17'],
     ['Total', '$1,750.25'],
     [],
-    // Step 85.2: planned and actual contributions by month (the same every month, so any test date works).
+    // Step 85.2: planned and actual contributions by month (the same every month so far, so any test date works).
     ['  ACTUAL CONTRIBUTIONS BY MONTH (YOUR "ACTUAL DISTRIBUTION")'],
     ['Destination', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Total'],
-    ['Test Fund', ...Array(12).fill('$120'), '$1,440'],
+    ['Test Fund', ...Array.from({ length: 12 }, (_, i) => (i <= new Date().getMonth() ? '$120' : '')), '$1,440'],
     ['Total', ...Array(12).fill('$120')],
     [],
     ['  PLANNED CONTRIBUTIONS BY MONTH (YOUR "PROJECTED DISTRIBUTION")'],
@@ -6428,8 +6428,8 @@ await step('One calendar (Steps 54, 219): Schedule has your Google events (read-
   await page.screenshot({ path: `${OUT}/219-phone-money.png` })
   // The month grid is one tap away; tapping a day lists its money below.
   await page.getByRole('group', { name: 'Show', exact: true }).getByRole('button', { name: 'Month', exact: true }).click()
-  await page.locator(`[data-testid="fincal-day"][data-day="${thisMonthKey}-02"]`).click()
-  assert.match(await page.getByTestId('fincal-daylist').textContent(), /Spent\$[\d,.]+/)
+  await page.locator(`[data-testid="fincal-day"][data-day="${thisMonthKey}-${new Date().getDate() > 1 ? '02' : '01'}"]`).click()
+  assert.match(await page.getByTestId('fincal-daylist').textContent(), new Date().getDate() > 1 ? /Spent\$[\d,.]+/ : /Paycheck.*\$/)
   await noSideways()
   await page.screenshot({ path: `${OUT}/219-phone-money-month.png` })
   // Schedule on a phone: a dot per thing, and the day's events under the month.
@@ -6603,7 +6603,7 @@ await step('Calendar, Finances (Steps 233, 234): shows every task and event Sche
   try {
     const t = (id, title, category, extra = {}) => ({ id, title, category, status: 'todo', completed: false, priority: 'medium', dueDate: plus(0), createdAt: new Date().toISOString(), ...extra })
     await p.addInitScript((d) => localStorage.getItem('premium-planner:data') ?? localStorage.setItem('premium-planner:data', d), JSON.stringify({
-      version: 50,
+      version: 51,
       settings: { name: '', backupAuto: false },
       projects: [],
       categories: [{ id: 'finance', label: 'Finance', color: '#5fd47f' }, { id: 'mine', label: 'Test bills', color: '#ffa25e' }, { id: 'personal', label: 'Personal', color: '#6fa0f0' }],
@@ -7484,13 +7484,14 @@ await step('Goals, debt and investments (Step 104): on App, goals follow account
     await form.getByLabel('Counts money in').selectOption({ label: 'Test Savings ($1,000)' })
     await form.getByLabel('You plan to add each month').fill('100')
     assert.equal(await form.getByTestId('goal-need').count(), 0, 'no date, no "you need" line')
-    await form.getByLabel('By (optional)').fill('2027-12')
+    const inAYear = `${Number(thisMonthKey.slice(0, 4)) + 1}${thisMonthKey.slice(4)}`
+    await form.getByLabel('By (optional)').fill(inAYear)
     await form.getByTestId('goal-need').getByText('$84 a month').waitFor() // $1,000 to go over 12 months
     await form.getByRole('button', { name: 'Add goal' }).click()
     await form.waitFor({ state: 'detached' })
     const savingsId = (await stored()).budget.accounts.list.find((a) => a.name === 'Test Savings').id
     let g = (await plans()).goals.find((x) => x.name === 'Test Rainy Day')
-    assert.deepEqual([g.accountId, g.target, g.targetMonth, g.monthly], [savingsId, 2000, '2027-12', 100])
+    assert.deepEqual([g.accountId, g.target, g.targetMonth, g.monthly], [savingsId, 2000, inAYear, 100])
     // Step 121: switching to Spreadsheet and reading it again keeps the account's id, so the goal stays linked.
     await openSettings('Money')
     await page.getByTestId('money-source').getByText('Spreadsheet', { exact: true }).click()
@@ -7580,11 +7581,11 @@ await step('Goals, debt and investments (Step 104): on App, goals follow account
     const h = (await plans()).holdings.find((x) => x.ticker === 'TSTX')
     assert.equal(h.shares, 3)
 
-    // Which card?: December's card comes from the rotation.
+    // Which card?: this month's card comes from the rotation.
     await nav('Card Guide')
-    await page.getByTestId('rotation').getByLabel('Dec card').selectOption('Test Plain Card')
+    await page.getByTestId('rotation').getByLabel(`${new Date().toLocaleDateString('en-US', { month: 'short' })} card`).selectOption('Test Plain Card')
     await page.getByTestId('cg-headline').getByText('Use the Test Plain Card this month').waitFor()
-    assert.equal((await plans()).rotation['12'], 'Test Plain Card')
+    assert.equal((await plans()).rotation[String(new Date().getMonth() + 1)], 'Test Plain Card')
     // Batch 3 (CW6): on App you type every card's rewards balance in one place.
     await page.getByRole('button', { name: 'Rewards balances' }).click()
     const rw = page.getByTestId('cg-rewards-form')
@@ -7988,8 +7989,10 @@ await step('Budget: the Year view (Steps 55, 168) now lives in the Report: a til
   // A tile for every month: kept, overspent, or nothing yet.
   const tiles = page.getByTestId('year-month')
   assert.equal(await tiles.count(), 12)
-  assert.deepEqual((await tiles.evaluateAll((els) => els.map((e) => e.dataset.state))).slice(0, 4), ['kept', 'kept', 'over', 'empty'])
-  assert.match(await tiles.nth(2).textContent(), /^MarOverspent−\$300\$900 in\$1,200 out$/)
+  // (The month it is now says neither yet, if it has numbers.)
+  const nowIn2027 = new Date().getFullYear() === 2027 ? new Date().getMonth() : -1
+  assert.deepEqual((await tiles.evaluateAll((els) => els.map((e) => e.dataset.state))).slice(0, 4), ['kept', 'kept', 'over', 'empty'].map((x, i) => (i === nowIn2027 && x !== 'empty' ? 'current' : x)))
+  if (nowIn2027 !== 2) assert.match(await tiles.nth(2).textContent(), /^MarOverspent−\$300\$900 in\$1,200 out$/)
   assert.equal(await tiles.nth(3).textContent(), 'AprNothing yet')
   // Where it went is the Report's own table (checked in the Report's Year step).
   assert.equal(await page.getByTestId('year-categories').count(), 0)
@@ -10193,7 +10196,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 50)
+  assert.equal((await stored()).version, 51)
 
   await goTo('Recipes')
   assert.equal(await page.getByTestId('recipes-headline').textContent(), '2 recipes · 2 meals planned this week')
@@ -10444,6 +10447,13 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   const now = new Date()
   const year = now.getFullYear()
   await goTo('Year in review')
+  // Until January 15 it opens on last year, to finish it.
+  const early = now.getMonth() === 0 && now.getDate() <= 15
+  const thisYear = async () => {
+    await page.getByTestId('yr-year').waitFor()
+    if (early) await page.getByTestId('yr-year').selectOption(String(year))
+  }
+  await thisYear()
   await page.getByRole('heading', { name: `Your ${year} in review`, level: 1 }).waitFor()
 
   // The six numbers come from what the app holds: tasks done this year match the saved tasks.
@@ -10481,7 +10491,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   await rf.waitFor({ state: 'detached' })
   await page.getByTestId('yr-refl-read').getByText('Test goal: read more').waitFor()
   const saved = await stored()
-  assert.equal(saved.version, 50)
+  assert.equal(saved.version, 51)
   assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
   // Reopening shows what was saved.
   await page.getByTestId('yr-edit-reflection').click()
@@ -10511,6 +10521,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   try {
     await phoneGo(page, 'Year in review')
     await page.getByTestId('yr-band').waitFor()
+    await thisYear()
     assert.equal(await page.getByTestId('yr-band').locator('[data-testid^="yr-six-"]').count(), 4)
     await page.getByTestId('yr-row-planner').click()
     const sheet = page.getByRole('dialog', { name: `Planner & habits · ${year}` })
@@ -10557,7 +10568,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await dlg.getByRole('button', { name: 'Add moment' }).click()
   await dlg.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 50)
+  assert.equal(saved.version, 51)
   const m = saved.moments.find((x) => x.title === 'Test moment: started a new job')
   assert.ok(m)
   assert.equal(m.date, '2024-03-08')
@@ -10830,6 +10841,7 @@ await step('Balances (Step 210): accounts follow transactions, on a phone and a 
       await form.waitFor({ state: 'detached' })
       // Deleting a transaction puts its money back.
       await go('Transactions')
+      if (new Date().getDate() === 1) await p.getByRole('button', { name: 'Previous month' }).click() // yesterday was in it
       await p.getByTestId('tx-item').filter({ hasText: 'Test Shop' }).click()
       const tx = p.getByRole('dialog')
       await tx.getByRole('button', { name: 'Delete', exact: true }).click()

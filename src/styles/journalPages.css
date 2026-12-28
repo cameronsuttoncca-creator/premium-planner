@@ -92,7 +92,8 @@
       margin: 0 var(--folder-gap) var(--folder-gap);
     }
 
-    & > .view > .empty-state {
+    & > .view > .empty-state,
+    & .txl-grid > .empty-state {
       border: 0;
       background: var(--sheet) var(--paper);
       background-blend-mode: multiply;

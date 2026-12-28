@@ -96,7 +96,10 @@ export function normalizeMoneyPlans(raw) {
   const invest = {}
   for (const [id, x] of Object.entries(raw.invest && typeof raw.invest === 'object' ? raw.invest : {})) {
     if (!x || typeof x !== 'object') continue
-    invest[id] = { contributions: num(x.contributions) != null ? cents(num(x.contributions)) : null, notes: str(x.notes, 200) }
+    const contributions = num(x.contributions) != null ? cents(num(x.contributions)) : null
+    // Step 258: what you put in is for one year. Amounts saved before that was kept were all typed in 2026.
+    const year = Number.isInteger(x.year) ? x.year : 2026
+    invest[id] = { contributions, year: contributions == null ? null : year, notes: str(x.notes, 200) }
   }
   const holdings = (Array.isArray(raw.holdings) ? raw.holdings : [])
     .filter((h) => h && str(h.accountId, 80) && (str(h.ticker, 12) || str(h.name, 80)))
@@ -236,7 +239,7 @@ function firstPlans(budget, today) {
   for (const a of budget?.investments?.accounts ?? []) {
     const acct = byName(accts, a.name)
     if (!acct) continue
-    invest[acct.id] = { contributions: a.contributions ?? null, notes: a.notes ?? null }
+    invest[acct.id] = { contributions: a.contributions ?? null, year: Number((a.updated ?? '').slice(-4)) || yearNow(today), notes: a.notes ?? null }
   }
   ;(budget?.investments?.holdings ?? []).forEach((h, i) => {
     const acct = byName(accts, h.account)
@@ -442,9 +445,12 @@ export function deleteLoan(budget, id, today) {
   return withPlans(budget, { ...plans, debt: { ...plans.debt, loans: plans.debt.loans.filter((l) => l.id !== id) } })
 }
 
-export function setInvestDetails(budget, accountId, fields, today) {
+/** "Put in this year" is saved with this year; leaving it empty keeps an earlier year's amount as that year's. */
+export function setInvestDetails(budget, accountId, { contributions = null, ...fields }, today) {
   const plans = seedMoneyPlans(budget, today)
-  return withPlans(budget, { ...plans, invest: { ...plans.invest, [accountId]: { ...plans.invest[accountId], ...fields } } })
+  const old = plans.invest[accountId]
+  const put = contributions == null && old?.year < yearNow(today) ? {} : { contributions, year: yearNow(today) }
+  return withPlans(budget, { ...plans, invest: { ...plans.invest, [accountId]: { ...old, ...fields, ...put } } })
 }
 
 /** Add (id null) or change a holding. Returns { budget } or { error }. */
@@ -712,8 +718,16 @@ export function debtFrom(budget, plans, today) {
   }
 }
 
+const yearNow = (today) => (today ? Number(today.slice(0, 4)) : new Date().getFullYear())
+
+/** What you put in this year, and what an earlier year came to (Step 258). */
+function putIn(x, year) {
+  if (x?.contributions == null) return { contributions: null }
+  return x.year === year ? { contributions: x.contributions } : { contributions: null, earlier: { year: x.year, amount: x.contributions } }
+}
+
 /** Investment accounts (balances from the check-in) with the holdings you've listed. */
-export function investmentsFrom(budget, plans) {
+export function investmentsFrom(budget, plans, today) {
   const accts = openAccounts(budget).filter((a) => a.group === 'investments')
   const accounts = accts.map((a) => ({
     id: a.id,
@@ -721,7 +735,7 @@ export function investmentsFrom(budget, plans) {
     institution: a.institution ?? null,
     type: a.type ?? null,
     balance: a.balance ?? null,
-    contributions: plans.invest[a.id]?.contributions ?? null,
+    ...putIn(plans.invest[a.id], yearNow(today)),
     updated: a.updatedOn ? `${a.updatedOn.slice(5, 7)}/${a.updatedOn.slice(8, 10)}/${a.updatedOn.slice(0, 4)}` : null,
     notes: plans.invest[a.id]?.notes ?? null,
   }))
@@ -767,7 +781,7 @@ export function appMoneyView(saved, today) {
     netWorth: liveNetWorth(b, today),
     goals: goalsFrom(b, plans, today),
     debt: debtFrom(b, plans, today),
-    investments: investmentsFrom(b, plans),
+    investments: investmentsFrom(b, plans, today),
     overview,
     moneyPlans: plans,
   }
