@@ -220,12 +220,6 @@
     & .co-list .prio-medium {
       display: none;
     }
-    & .co-list .task-row {
-      min-height: 32px;
-    }
-    & .co-list .co-day {
-      margin-top: 8px;
-    }
 
     /* ---------- The Plan ---------- */
     & .nw-strip b {
@@ -277,10 +271,6 @@
     }
     & .of-reg-group th {
       padding-block: 5px;
-    }
-    & .jm-frame .of-reg-row td,
-    & .jm-frame .of-reg tfoot :is(th, td) {
-      padding-block: 4px;
     }
     & .jm-shelf {
       gap: clamp(10px, 1.8vh, 26px) 20px;
@@ -538,18 +528,6 @@
 }
 
 /* What makes a page fit in one opening (Step 250) */
-@media screen and (min-width: 1081px) {
-  :root[data-journal] .in-book .main:not(#hb) {
-    /* Net worth: what you own beside what you owe */
-    & .jm-worth .nw-breakdowns {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 20px;
-    }
-    & .jm-worth .nw-breakdowns .bl-card {
-      padding-inline: 14px;
-    }
-  }
-}
 @media screen and (min-width: 1081px) and (max-width: 1240px) {
   :root[data-journal] .in-book .main:not(#hb) .jh-sleep {
     grid-column: auto; /* beside Energy */

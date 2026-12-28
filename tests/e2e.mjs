@@ -1777,7 +1777,7 @@ await step('The Heirloom’s Money pages (Steps 237, 243): two drawn pages each,
     'Wealth overview': '.jm-roll',
     Transactions: '[data-testid="tx-table"]',
     Bills: '.jm-envelope',
-    'Net worth': '.jm-frame',
+    'Net worth': '.ji-worth',
     Savings: '.jm-jar',
     Debt: '.jm-paying',
     Investments: '.jm-certificate',
@@ -1965,7 +1965,7 @@ await step('The Journal look on the Life pages (Step 238): each chapter on its o
     Travel: '[data-testid="suitcase"]',
     'Bucket List': '[data-testid="bucket-row"]',
     Books: '[data-testid="jl-slip"]',
-    Recipes: '.jk-book',
+    Recipes: '.recipe-list-card',
     Health: '[data-testid="jl-energy"]',
     'Air Force': '[data-testid="af-gauges"]',
     'Year in review': '.yr-six',
@@ -12355,6 +12355,85 @@ await step('The Heirloom (Step 255): pages are written on the page itself, and t
     assert.ok((await notes()).some((n) => /more days?$/.test(n)), 'the later days are on a note')
     await main.getByRole('button', { name: /Back to Travel/ }).click()
   }
+  assert.deepEqual(wrong, [])
+  await own.close()
+})
+
+await step('The Heirloom (Step 256): what is done, the net worth and the recipes are written on the page', async () => {
+  const own = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce', serviceWorkers: 'block' })
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  const wrong = []
+  p.on('pageerror', (e) => wrong.push(e.message))
+  const account = (i, group, balance) => ({ id: `a${i}`, name: `Test account ${i}`, group, balance, updatedOn: plus(i === 2 ? -40 : 0), closed: i === 12 })
+  const recipe = (i, section, more = {}) => ({ id: `r${i}`, name: `Test dish ${i}`, section, totalMin: 30, servings: 2, ingredients: ['1 test onion'], steps: ['Cook it.'], ...more })
+  await p.addInitScript((d) => {
+    localStorage.setItem('premium-planner:journal-look', 'on')
+    if (!localStorage.getItem('premium-planner:data')) localStorage.setItem('premium-planner:data', d)
+  }, JSON.stringify({
+    version: 48, settings: { name: 'Test', backupAuto: false, moneySource: 'app' }, projects: [],
+    tasks: Array.from({ length: 30 }, (_, i) => ({ id: `t${i}`, title: `Test task ${i + 1}`, category: 'personal', priority: 'medium', status: 'completed', completed: true, note: '', amount: null, dueDate: plus(-Math.floor(i / 5) - (i === 1 ? 2 : 0)), createdAt: `${plus(-60)}T08:00:00`, completedAt: `${plus(-Math.floor(i / 5))}T12:00:00` })),
+    budget: {
+      categories: [], plans: {}, transactions: [],
+      accounts: { list: [...[1, 2, 3, 4, 5, 6].map((i) => account(i, i % 2 ? 'cash' : 'investments', 1000 * i)), account(7, 'cards', 250), account(8, 'loans', 4000), account(12, 'cash', 999)] },
+      netWorth: { history: [['Oct', 14000], ['Nov', 15500], ['Dec', 16750]].map(([m, netWorth], i) => ({ month: `${m} 2025`, assets: 21000, liabilities: 21000 - netWorth, netWorth, change: i ? 1500 : null })) },
+    },
+    recipes: { items: [recipe(1, 'dinner', { freezerLife: '3 months' }), recipe(2, 'dinner', { protein: 40, favorite: true }), recipe(3, 'lunch'), ...Array.from({ length: 24 }, (_, i) => recipe(10 + i, 'snacks'))], grocery: [], plan: {} },
+  }))
+  await p.goto(URL)
+  await p.locator('.hb-cover').click()
+  await p.locator('.hb-cover').waitFor({ state: 'detached' })
+  const main = p.locator('.main:not(.is-picture)')
+  const seen = (locator) => locator.evaluateAll((all) => all.filter((el) => el.checkVisibility()).length)
+
+  for (const [width, height] of [[1440, 900], [1210, 834], [834, 1210]]) {
+    await p.setViewportSize({ width, height })
+    // Done: crossed off day by day, and a stroke for each of them.
+    await bookPage(109, p)
+    await main.getByTestId('done-14').waitFor()
+    assert.equal(await main.locator('.ji-strokes > span').count(), 14)
+    assert.equal(await main.locator('.ji-strokes i').count(), 30, 'a stroke for every task')
+    assert.equal(await main.getByTestId('journal-day').first().getByTestId('task').count(), 5)
+    assert.ok((await main.getByTestId('finish-note').allTextContents()).includes('2 days late'))
+    assert.deepEqual(await p.evaluate(faintWords), [], `faint words on Done at ${width}`)
+
+    // Net worth: every open account is on the page, or on the note of its own list.
+    await bookPage(306, p)
+    await main.getByTestId('worth-line').waitFor()
+    assert.equal(await main.getByTestId('assets-list').getByTestId('account-row').count(), 6)
+    assert.equal(await main.getByTestId('liabilities-list').getByTestId('account-row').count(), 2)
+    assert.equal(await seen(main.getByTestId('account-row')), 8, `every account is on the page at ${width}`)
+    assert.equal(await main.getByTestId('register-total').textContent(), '$16,750.00')
+    assert.deepEqual(await p.evaluate(acrossTheFold), [])
+    assert.deepEqual(await p.evaluate(faintWords), [], `faint words on Net worth at ${width}`)
+
+    // The recipes: a menu on the left, the one that is picked beside it.
+    await bookPage(605, p)
+    await main.getByRole('heading', { level: 1, name: 'Dinner' }).waitFor()
+    await main.getByTestId('recipe-item').filter({ hasText: 'Test dish 2' }).click()
+    await main.getByTestId('recipe-page').getByRole('heading', { name: 'Test dish 2' }).waitFor()
+    assert.match(await main.getByTestId('recipe-item').filter({ hasText: 'Test dish 2' }).textContent(), /high protein/)
+    assert.equal(await main.locator('.ji-menu [aria-current]').count(), 1)
+    const find = main.getByLabel('Search recipes')
+    await find.fill('dish 3')
+    await main.getByTestId('recipe-item').filter({ hasText: 'Test dish 3' }).first().waitFor()
+    assert.ok(await find.evaluate((el) => el === document.activeElement), 'you can go on typing')
+    await find.fill('')
+    // A long menu goes on on its note.
+    await bookPage(607, p)
+    await p.waitForTimeout(300)
+    const rows = main.getByTestId('recipe-item')
+    assert.equal(await rows.count(), 24)
+    assert.ok((await seen(rows)) >= 5, `recipes on the page at ${width}`)
+    if ((await seen(rows)) < 24) await p.locator('.hb-note', { hasText: /more recipes/ }).waitFor()
+    assert.equal(await p.locator('[data-testid^="overleaf"]').count(), 0)
+  }
+
+  // An account opens in its form, and what you change is on the page.
+  await bookPage(306, p)
+  await main.getByRole('button', { name: 'Change Test account 3' }).click()
+  await p.getByRole('dialog').waitFor()
+  await p.keyboard.press('Escape')
   assert.deepEqual(wrong, [])
   await own.close()
 })

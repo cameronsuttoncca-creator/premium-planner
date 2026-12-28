@@ -35,7 +35,8 @@ import { dayText, laterRateText, nextDueText } from '../lib/moneyPlans'
 import { AddMoneyForm, DebtControls, DebtForm, GoalForm, HoldingForm, InvestForm } from './MoneyPlans'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
 import { useJournalLook } from '../lib/journalLook'
-import { holdingWords, nearestGoal, payoffTimeline, sinceStart } from '../lib/journalMoney'
+import { holdingWords, nearestGoal, payoffTimeline } from '../lib/journalMoney'
+import { WrittenWorth } from './JournalInk'
 import { Certificate, Jar, RoundStamp, Spread } from './JournalMoney'
 
 const money = (n, opts) => (n == null ? '—' : formatMoney(n, opts))
@@ -68,6 +69,8 @@ export function FinanceView({ budget, sheets, now, onOpenBudget, accountActions 
       ? 'Kept in the app'
       : 'From your spreadsheet'
 
+  const inBook = useJournalLook().shown
+
   const refresh = sheets.connected && (
     <button
       type="button"
@@ -81,7 +84,7 @@ export function FinanceView({ budget, sheets, now, onOpenBudget, accountActions 
 
   return (
     <AppMode.Provider value={sheets.appMode}>
-    <div className={`view finance-view bl-view of-view ${narrow ? '' : 'is-wide is-desk'}`}>
+    <div className={`view finance-view bl-view of-view ${narrow ? '' : 'is-wide is-desk'} ${inBook && page === 'networth' ? 'is-ink' : ''}`}>
       {page === 'networth' && !narrow ? (
         <NetWorthHead accounts={accounts} netWorth={budget.netWorth} budget={budget} today={today} accountActions={accountActions} updated={updated} refresh={refresh} />
       ) : (page === 'savings' || page === 'debt' || page === 'investments') && !narrow ? null : page ? (
@@ -161,7 +164,7 @@ export function FinanceView({ budget, sheets, now, onOpenBudget, accountActions 
               {accounts ? <PhoneAccounts accounts={accounts} onEdit={accountActions ? setEditing : null} total={!budget.netWorth} /> : <Missing what="account" />}
             </>
           ) : (
-            <NetWorthPage accounts={accounts} netWorth={budget.netWorth} onEdit={accountActions ? setEditing : null} today={today} />
+            <NetWorthPage accounts={accounts} netWorth={budget.netWorth} onEdit={accountActions ? setEditing : null} today={today} updated={sheets.appMode && !sheets.connected ? null : updated} />
           )}
         </>
       )}
@@ -578,9 +581,15 @@ function NetWorthHead({ accounts, netWorth, budget, today, accountActions, updat
               </>
             )}
           </h1>
-          <span className="nw-updated" data-testid="finance-updated">
-            {updated}
-          </span>
+          {journal ? (
+            <span className="nw-updated" data-testid="nw-strip">
+              {f.net == null ? 'Add your first account and it is written down here' : `You have ${whole(f.own)} and owe ${whole(f.owe)}${f.change ? `, ${f.change < 0 ? 'down' : 'up'} ${whole(Math.abs(f.change))} since ${f.prev.month}` : ''}`}
+            </span>
+          ) : (
+            <span className="nw-updated" data-testid="finance-updated">
+              {updated}
+            </span>
+          )}
         </div>
         <div className="page-tools nw-head-right">
           {accountActions && <BalancesBar budget={budget} today={today} actions={accountActions} variant="head" />}
@@ -592,8 +601,9 @@ function NetWorthHead({ accounts, netWorth, budget, today, accountActions, updat
   )
 }
 
-function NetWorthPage({ accounts, netWorth, onEdit, today }) {
+function NetWorthPage({ accounts, netWorth, onEdit, today, updated }) {
   const { shown: journal } = useJournalLook()
+  if (journal) return <WrittenWorth accounts={accounts} netWorth={netWorth} figures={netWorthFigures(accounts, netWorth, today)} today={today} onEdit={onEdit} updated={updated} />
   const h = netWorth?.history ?? []
   const story = netWorth ? netWorthStory(netWorth) : []
   const register = accounts ? <AccountsTab accounts={accounts} onEdit={onEdit} bare /> : <Missing what="account" />
@@ -667,34 +677,6 @@ function NetWorthPage({ accounts, netWorth, onEdit, today }) {
       <Breakdown title="What you owe" items={netWorth.liabilityItems} sum={netWorth.liabilities} testId="liabilities-list" tone="owe" />
     </div>
   )
-  if (journal) {
-    const f = netWorthFigures(accounts, netWorth, today)
-    const rise = sinceStart(h, f.net, today)
-    return (
-      <Spread
-        className="jm-worth"
-        data-testid="networth-tab"
-        left={
-          <>
-            <NetWorthStrip f={f} accounts={accounts} />
-            {rise && (
-              <p className="jm-pen">
-                {rise.change > 0 ? 'up' : 'down'} {whole(Math.abs(rise.change))} since {rise.since}
-              </p>
-            )}
-            {chart || <Missing what="net worth" />}
-            {months}
-          </>
-        }
-        right={
-          <>
-            <div className="jm-frame">{register}</div>
-            {breakdowns}
-          </>
-        }
-      />
-    )
-  }
   return (
     <>
       <div className="nw-grid">

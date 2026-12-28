@@ -36,6 +36,7 @@ import { PlusIcon, RecipeIcon, SearchIcon } from './Icons'
 import { Scrap, Tape } from './BookParts'
 import { ConfirmDialog, Modal } from './Modal'
 import { CookbookPages, GroceryPages, PlanPages, RecipeSheet } from './JournalKitchen'
+import { RecipeMenu } from './JournalInk'
 import { GroupTitle, PhoneRow, Rows } from './MoneyPhone'
 import { PageEyebrow } from './PageEyebrow'
 
@@ -136,19 +137,29 @@ export function RecipesView({ recipes, today, startAdding = false, actions, page
     setPicked((was) => ({ ...was, [to]: id }))
     if (to !== kind) onPage(to === 'breakfast' ? 'recipes' : `recipes@${to}`)
   }
+  const emptyWords =
+    items.length === 0
+      ? journal
+        ? 'No recipes yet. Add your own, or load your cookbook in Settings → Your data → Import recipes.'
+        : 'No recipes yet.'
+      : !journal || query
+        ? 'No recipes match.'
+        : kind === 'favorite'
+          ? 'No favourites yet. Press the star on a recipe to keep it here.'
+          : `No ${sectionLabel(kind).toLowerCase()} recipes yet.`
   const list = (
-    <section className={narrow ? 'dash-card recipe-list-card' : 'bl-card recipe-list-card'} data-of="recipes" aria-label={kind ? kindLabel(kind) : 'All recipes'}>
+    <section className={narrow ? 'dash-card recipe-list-card' : 'bl-card recipe-list-card'} data-of="recipes" aria-label="All recipes">
       {!narrow && <label className="notes-search">
         <SearchIcon size={15} />
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search recipes or ingredients" aria-label="Search recipes" />
       </label>}
-      {!narrow && !journal && chips}
+      {!narrow && chips}
       {shown.length === 0 ? (
-        <p className="notes-empty-list">{items.length > 0 ? (journal && !query ? (kind === 'favorite' ? 'No favourites yet. Press the star on a recipe to keep it here.' : `No ${sectionLabel(kind).toLowerCase()} recipes yet.`) : 'No recipes match.') : journal ? 'No recipes yet. Add your own, or load your cookbook in Settings → Your data → Import recipes.' : 'No recipes yet.'}</p>
+        <p className="notes-empty-list">{emptyWords}</p>
       ) : (
         groups.map((g) => (
           <div key={g.id} className="recipe-group">
-            {(!kind || query || kind === 'favorite') && <h2 className="recipe-group-title">{g.label}</h2>}
+            <h2 className="recipe-group-title">{g.label}</h2>
             <ul className="recipe-list">
               {g.list.map((r) => (
                 <li key={r.id}>
@@ -377,16 +388,25 @@ export function RecipesView({ recipes, today, startAdding = false, actions, page
       {narrow && (showList ? phoneSections || list : page)}
       {!narrow && tab !== 'cookbook' && page}
       {kind && (
-        <>
-          {head(
-            kindLabel(kind),
-            plural(ofKind.length, 'recipe'),
-            <button type="button" className="button button-primary" onClick={() => setForm({ recipe: null })}>
-              <PlusIcon size={15} /> Add recipe
-            </button>,
-          )}
-          <CookbookPages list={list}>{page}</CookbookPages>
-        </>
+        <CookbookPages
+          list={
+            <RecipeMenu
+              title={kindLabel(kind)}
+              total={ofKind.length}
+              groups={groups}
+              titled={Boolean(query) || kind === 'favorite'}
+              selected={selected}
+              empty={emptyWords}
+              query={query}
+              onQuery={setQuery}
+              onOpen={openOne}
+              onAdd={() => setForm({ recipe: null })}
+              flash={flashLine}
+            />
+          }
+        >
+          {page}
+        </CookbookPages>
       )}
       {!narrow && !journal && tab === 'cookbook' && (
         <>

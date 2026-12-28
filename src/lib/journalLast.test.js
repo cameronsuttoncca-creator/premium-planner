@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayWords, fromTo, monthOf, nameOn, needle, passport, scoreChart, strings, studyRoad, twoPages, viewOf, yearAhead, yearWords } from './journalLast'
+import { dayWords, fromTo, inWords, monthOf, nameOn, needle, passport, scoreChart, strings, studyRoad, twoPages, viewOf, yearAhead, yearWords } from './journalLast'
 import { newAirforce } from './airforce'
 import { overview } from './airforce/overview'
 import { finishItem, schedule } from './airforce/schedule'
@@ -98,5 +98,11 @@ describe('figures two looks share', () => {
     expect(pastFigures({ ...trip, budget: null }, spend).left).toBe(null)
     expect(pastFigures({ ...trip, finalCost: null }, spend).note).toBe('estimated')
     expect(tripDates(trip)).toBe('Oct 8 – 11, 2026')
+  })
+})
+
+describe('numbers in words', () => {
+  it('writes small ones out', () => {
+    expect([0, 1, 7, 12, 13, 32].map(inWords)).toEqual(['none', 'one', 'seven', 'twelve', '13', '32'])
   })
 })

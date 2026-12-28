@@ -58,6 +58,9 @@ const ONES = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'
 const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety']
 const pair = (n) => (n < 20 ? ONES[n] : [TENS[Math.floor(n / 10)], ONES[n % 10]].filter(Boolean).join('-'))
 
+/** 7 → "seven", 0 → "none"; from thirteen on it stays in figures. */
+export const inWords = (n) => (n === 0 ? 'none' : n > 0 && n < 13 ? pair(n) : String(n))
+
 /** 2026 → "Twenty twenty-six"; a year that doesn't read that way stays in figures. */
 export function yearWords(year) {
   const n = Number(year)

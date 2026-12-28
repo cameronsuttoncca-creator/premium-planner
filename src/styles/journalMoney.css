@@ -668,17 +668,13 @@
       grid-column: 1;
     }
 
-    /* ---------- 306: squared paper, and the accounts in a leather frame ---------- */
-    & > .view:has(.jm-worth) {
-      --left: var(--grid), var(--paper) #fbf4e4;
-      --right: var(--paper) #f3e8cf;
-    }
-    & :is(.jm-worth, .jm-goals, .jm-debt) .nw-strip {
+    /* ---------- The figures at the top of the goals and the debts ---------- */
+    & :is(.jm-goals, .jm-debt) .nw-strip {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(106px, 1fr));
       gap: 14px 12px;
     }
-    & :is(.jm-worth, .jm-goals, .jm-debt) .nw-strip > div:nth-child(n) {
+    & :is(.jm-goals, .jm-debt) .nw-strip > div:nth-child(n) {
       grid-row: auto;
       grid-column: auto;
       height: auto;
@@ -688,40 +684,6 @@
       background: none;
       box-shadow: none;
       clip-path: none;
-    }
-    & .jm-worth > :first-child > :is(.nw-card, .bl-card):nth-child(n) {
-      padding: 0;
-      background: none;
-      box-shadow: none;
-    }
-    & .jm-worth .nw-story p {
-      font-family: var(--font-serif);
-      font-size: 17px;
-    }
-    & .jm-frame {
-      padding: 13px;
-      border-radius: 9px;
-      background: var(--ox) var(--leather) 0 0 / 420px;
-      background-blend-mode: multiply;
-      box-shadow: 0 4px 8px rgba(40, 14, 6, 0.55), inset 0 1px 1px rgba(255, 210, 170, 0.35);
-    }
-    & .jm-frame .of-register {
-      border-radius: 3px;
-      box-shadow: inset 0 1px 5px rgba(50, 20, 8, 0.5);
-    }
-    & .jm-frame .of-reg :is(.of-reg-name, .of-reg-bal) {
-      font-family: var(--font-type);
-      font-size: 16px;
-    }
-    & .jm-frame .of-reg-row td {
-      border-color: rgba(74, 92, 130, 0.36);
-    }
-    & .jm-worth .of-breakdown .networth-amount {
-      font-family: var(--font-type);
-      font-size: 15.5px;
-    }
-    & .jm-worth .nw-breakdowns {
-      grid-template-columns: minmax(0, 1fr);
     }
 
     /* ---------- 307: a jar for every goal ---------- */
@@ -1284,18 +1246,6 @@
     }
 
     /* ---------- A narrow page: what stood side by side goes one under the other ---------- */
-    @container (max-width: 860px) {
-      /* the register folds its bank, type and limit under the account's name */
-      & .jm-frame .of-c-wide {
-        display: none;
-      }
-      & .jm-frame .of-reg-sub {
-        display: block;
-        margin: 2px 0 0 15px;
-        color: var(--text-muted);
-        font-size: 13px;
-      }
-    }
     @container (max-width: 560px) {
       & .jm-envelope {
         grid-template-columns: minmax(0, 1fr) 76px;
