@@ -19847,6 +19847,9 @@ span.of-card-title {
   flex: 1;
   min-width: 0;
 }
+.itin-rows {
+  display: contents; /* the rows keep the spacing of what they are in */
+}
 .itin-line input[aria-label='Amount'] {
   flex: 0 0 110px;
 }

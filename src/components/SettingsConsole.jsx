@@ -5,7 +5,7 @@
 //
 // Every section stays on the page while you're in Settings (the others are hidden), so half-typed text and
 // file pickers keep working when you switch.
-// In the book (Step 246) the open section is a sheet on the left page and the list is a page of kraft pockets.
+// In the book (Step 246) the open section is on the left page (Step 255: written on it) and the list is a page of kraft pockets.
 import { useEffect, useMemo, useState } from 'react'
 import { useBack } from '../hooks/useBack'
 import { useNarrowScreen } from '../hooks/useNarrowScreen'
@@ -92,7 +92,7 @@ export function SettingsConsole({ sections, open, message, footer, basket }) {
   useBack(narrow && Boolean(sec), () => setCurrent(null), { direct: true }) // Step 181
 
   return (
-    <div className={`view settings-view sc ${narrow ? 'is-phone' : 'is-wide'}`} data-testid="settings-console">
+    <div className={`view settings-view sc ${narrow ? 'is-phone' : 'is-wide'} ${journal ? 'is-ink' : ''}`} data-testid="settings-console">
       {(!narrow || !sec) && (
         <header className="view-header">
           <div>

@@ -15,8 +15,10 @@ import {
   lastDay,
   reminderWindow,
 } from '../lib/importantDates'
+import { useJournalLook } from '../lib/journalLook'
 import { useNarrowScreen, wideScreen } from '../hooks/useNarrowScreen'
 import { PlusIcon, RepeatIcon } from './Icons'
+import { WrittenDates } from './JournalInk'
 import { ConfirmDialog, Modal } from './Modal'
 import { GroupTitle, PhoneRow, Rows } from './MoneyPhone'
 
@@ -40,6 +42,17 @@ export function Countdown({ item, today }) {
   )
 }
 
+/** The figures of the page as a sentence, for the book: "One reminder is on Today now. 2 more within a month." */
+function glanceText({ reminding, thisMonth, overdue, needsDate }) {
+  const say = (n, one, many) => (n === 1 ? one : n ? many.replace('#', n) : '')
+  return [
+    say(reminding, '1 is on your Today list now.', '# are on your Today list now.'),
+    say(thisMonth, '1 comes within a month.', '# come within a month.'),
+    say(overdue, '1 is past and still open.', '# are past and still open.'),
+    say(needsDate, '1 still needs a date.', '# still need a date.'),
+  ].filter(Boolean).join(' ')
+}
+
 /** `actions`: { add, edit, remove, done, undo } */
 export function ImportantDatesView({ dates, now, actions, startAdding = false }) {
   const today = todayKey(now)
@@ -47,6 +60,7 @@ export function ImportantDatesView({ dates, now, actions, startAdding = false })
   const [toDelete, setToDelete] = useState(null)
   const [showAll, setShowAll] = useState(false)
   const narrow = useNarrowScreen()
+  const inBook = useJournalLook().shown
   const [kind, setKind] = useState('') // '' = all kinds (computer only)
   const [allDone, setAllDone] = useState(false)
   const kinds = [...new Set(dates.map((d) => d.category).filter(Boolean))].sort((a, b) => a.localeCompare(b))
@@ -58,7 +72,7 @@ export function ImportantDatesView({ dates, now, actions, startAdding = false })
   const glance = datesGlance(shownDates, today)
 
   // Show the first 10 dates across the month headings, then "Show N more".
-  let left = showAll ? Infinity : AGENDA_LIMIT
+  let left = showAll || inBook ? Infinity : AGENDA_LIMIT
   const groups = agendaGroups(shownDates, today)
     .map((g) => {
       const items = g.items.slice(0, Math.max(0, left))
@@ -119,7 +133,7 @@ export function ImportantDatesView({ dates, now, actions, startAdding = false })
   const soon = upcoming.filter((d) => d.date >= today)
 
   return (
-    <div className={`view dates-view ${narrow ? '' : 'is-wide'}`}>
+    <div className={`view dates-view ${narrow ? '' : 'is-wide'} ${inBook ? 'is-ink' : ''}`}>
       {narrow ? (
         <header className="view-header">
           <div>
@@ -144,7 +158,7 @@ export function ImportantDatesView({ dates, now, actions, startAdding = false })
             <h1 data-testid="dates-subtitle">
               {next ? `Next: ${next.title}, ${dateStatus(next, today).label.toLowerCase()}` : dates.length ? 'Nothing coming up' : 'Important dates'}
             </h1>
-            <span className="nw-updated">Renewals, deadlines, birthdays and events, with a reminder before each one</span>
+            <span className="nw-updated">{(inBook && glanceText(glance)) || 'Renewals, deadlines, birthdays and events, with a reminder before each one'}</span>
           </div>
           <div className="page-tools nw-head-right">
             {kinds.length > 1 && (
@@ -177,7 +191,8 @@ export function ImportantDatesView({ dates, now, actions, startAdding = false })
           onDone={(item) => actions.done(item.id)}
         />
       )}
-      {!narrow && (
+      {inBook && <WrittenDates groups={groups} dates={upcoming} today={today} onEdit={edit} onDone={(item) => actions.done(item.id)} needs={needsCard} done={doneCard} />}
+      {!narrow && !inBook && (
       <>
       <section className="nw-strip" aria-label="Important dates at a glance" data-testid="dates-next-card">
         <div data-testid="stat-reminding">

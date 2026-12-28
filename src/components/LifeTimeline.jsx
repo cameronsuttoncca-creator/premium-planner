@@ -9,6 +9,7 @@ import { CheckIcon, DollarIcon, FlagIcon, PlaneIcon, PlusIcon, ChevronIcon } fro
 import { PageEyebrow } from './PageEyebrow'
 import { bringIntoView } from '../lib/fitPages'
 import { useJournalLook } from '../lib/journalLook'
+import { nameOn } from '../lib/journalLast'
 import { MomentLedger, MomentString } from './JournalYear'
 
 const ICONS = { trip: PlaneIcon, check: CheckIcon, money: DollarIcon, flag: FlagIcon }
@@ -137,6 +138,15 @@ export function LifeTimelineView({ data, now, today, narrow, modeSwitch, updateM
       <ChevronIcon size={15} />
     </button>
   )
+  // In the book a moment is written on the page (Step 255): a dot on the line of the years, its name and its date.
+  const written = (e) => (
+    <button type="button" className="ji-moment" onClick={() => open(e)} data-testid="lt-row">
+      <i className={`lt-dot is-${e.group}`} aria-hidden="true" />
+      <b>{nameOn(e.title, e.date)}</b> <small>{e.detail.replace(/^Trip · /, '')}</small>
+      <span className="ji-dots" aria-hidden="true" />
+      <span className="ji-when">{shortWhen(e.date)}</span>
+    </button>
+  )
   const row = (e) => <li key={e.id}>{line(e)}</li>
   const empty = (
     <p className="lt-empty" data-testid="lt-empty">
@@ -235,7 +245,7 @@ export function LifeTimelineView({ data, now, today, narrow, modeSwitch, updateM
   const none = years.length === 0 && empty
 
   return (
-    <div className="view yr-view is-wide lt-view" data-testid="life-timeline">
+    <div className={`view yr-view is-wide lt-view ${journal ? 'is-ink' : ''}`} data-testid="life-timeline">
       <header className="nw-head page-head">
         <div>
           <PageEyebrow className="nw-eyebrow" section="Life" page="Year in review" />
@@ -254,7 +264,7 @@ export function LifeTimelineView({ data, now, today, narrow, modeSwitch, updateM
         look === 'string' ? (
           <MomentString years={years} when={shortWhen} onOpen={open} controls={controls} empty={none} />
         ) : (
-          <MomentLedger years={years} row={line} controls={controls} empty={none} />
+          <MomentLedger years={years} row={written} controls={controls} empty={none} />
         )
       ) : (
         <>

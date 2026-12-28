@@ -430,7 +430,7 @@ await step('Upcoming (Step 78): urgent cards for High / Critical, the Waiting ca
   await page.getByRole('dialog').getByRole('button', { name: 'Save changes' }).click()
   const card = page.getByTestId('urgent-card')
   assert.equal(await card.count(), 1)
-  assert.match(await card.textContent(), /^Next up · HighBook dentist\w+, \w+ \d+ · in 4 days · Health & FitnessDone$/)
+  assert.match(await card.textContent(), /^Next up · HighBook dentist\w+, \w+ \d+(, \d{4})? · in 4 days · Health & FitnessDone$/)
   assert.match(await card.getAttribute('class'), /is-first/)
   // Mark it Waiting: it shows in the Waiting card too, and clicking it opens the task.
   await page.getByRole('button', { name: /(Status of|Change status of) "Book dentist"/ }).click({ force: true })
@@ -1039,8 +1039,8 @@ const faintWords = () => {
       // Settings' pockets (Step 246): the front of each is drawn behind its words.
       if (x.matches('.jz-settings .sc-nav-text > span')) layers.push(rgba(getComputedStyle(x.closest('.sc-nav-item'), '::after').backgroundColor))
       if (x.matches('.jz-settings .sc-nav-text > b')) layers.push(rgba(getComputedStyle(x.closest('.sc-nav-item'), '::before').backgroundColor))
-      // … and the one sheet under its title and its settings (Step 254).
-      if (x.matches('.settings-view:has(.jz-settings) > .view-header, .jz-settings > .sc-panes')) layers.push(rgba(getComputedStyle(x.closest('.settings-view').querySelector('.jz-settings'), '::before').backgroundColor))
+      // … and the page under its title and its settings (Step 255).
+      if (x.matches('.settings-view.is-ink > .view-header, .jz-settings > .sc-panes')) layers.push(rgba(getComputedStyle(x.closest('.settings-view'), '::before').backgroundColor))
       const gradient = s.backgroundImage.includes('gradient') && s.backgroundImage.match(/(?:rgba?|color|oklab)\([^)]*\)/)
       if (gradient) layers.push(rgba(gradient[0]))
       // The Heirloom (Step 242): its dark wooden desk is a picture, and a torn paper lies behind the words on it.
@@ -12260,13 +12260,101 @@ await step('The Heirloom (Step 254): the timeline is one opening, in order from 
     }
   }
 
-  // The settings lie on one sheet, with no box of their own on it.
+  // The settings are written on the left page, with no box of their own on it.
   await p.setViewportSize({ width: 1440, height: 900 })
   await bookPage(990, p)
   await main.locator('.settings-group-card').first().waitFor()
   assert.equal(await main.locator('.settings-group-card').first().evaluate((el) => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)')
-  const sheet = await main.locator('.jz-settings').evaluate((el) => Number.parseFloat(getComputedStyle(el, '::before').height))
-  assert.ok(sheet > 500, `the sheet lies under all of it (${sheet})`)
+  const page990 = await main.locator('.settings-view').evaluate((el) => Number.parseFloat(getComputedStyle(el, '::before').height))
+  assert.ok(page990 > 700, `the paper is the whole page (${page990})`)
+  assert.deepEqual(wrong, [])
+  await own.close()
+})
+
+await step('The Heirloom (Step 255): pages are written on the page itself, and the trip plan keeps its tabs, its form and its itinerary', async () => {
+  const own = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce', serviceWorkers: 'block' })
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  const wrong = []
+  p.on('pageerror', (e) => wrong.push(e.message))
+  const day = (n) => plus(n)
+  const row = { note: '', amount: null, createdAt: `${plus(-9)}T08:00:00` }
+  const trip = {
+    id: 'tp1', name: 'Test Canyon', destination: 'Test City', startDate: day(20), endDate: day(25), status: 'booked', budget: 900, stay: 'Test Inn',
+    costs: Array.from({ length: 9 }, (_, i) => ({ id: `c${i}`, category: `Test cost ${i + 1}`, amount: 40 + i })),
+    excursions: Array.from({ length: 4 }, (_, i) => ({ id: `x${i}`, name: `Test walk ${i + 1}`, listPrice: 10 })),
+    itinerary: {
+      flights: [{ id: 'f1', route: 'AAA to BBB', date: day(20), depart: '9:00' }, { id: 'f2', route: 'BBB to AAA', date: day(25), depart: '15:00' }],
+      days: Object.fromEntries([20, 21, 22, 23, 24, 25].map((n) => [day(n), Array.from({ length: 7 }, (_, i) => ({ id: `i${n}${i}`, time: `${8 + i}:00`, text: `Test thing ${i + 1}` }))])),
+    },
+  }
+  await p.addInitScript((d) => {
+    localStorage.setItem('premium-planner:journal-look', 'on')
+    if (!localStorage.getItem('premium-planner:data')) localStorage.setItem('premium-planner:data', d)
+  }, JSON.stringify({
+    version: 48, settings: { name: 'Test', backupAuto: false }, projects: [],
+    tasks: Array.from({ length: 24 }, (_, i) => ({ ...row, id: `t${i}`, title: `Test task ${i + 1}`, category: 'personal', priority: i ? 'medium' : 'high', status: 'not-started', completed: false, dueDate: i < 20 ? plus(1 + i) : null })),
+    dates: Array.from({ length: 14 }, (_, i) => ({ id: `d${i}`, title: `Test date ${i + 1}`, category: 'Personal', date: plus(3 + i * 20), remindDays: 7, notes: '', done: false, createdAt: `${plus(-9)}T08:00:00` })),
+    travel: { trips: [trip], wishlist: [], bucket: Array.from({ length: 24 }, (_, i) => ({ id: `b${i}`, title: `Test goal ${i + 1}`, category: i % 2 ? 'Places' : 'Milestones', status: 'not-started', priority: 'medium' })) },
+  }))
+  await p.goto(URL)
+  await p.locator('.hb-cover').click()
+  await p.locator('.hb-cover').waitFor({ state: 'detached' })
+  const main = p.locator('.main:not(.is-picture)')
+  const notes = () => p.locator('.app > .hb-note').allTextContents()
+  const bare = (sel) => main.locator(sel).evaluateAll((all) => all.filter((el) => getComputedStyle(el).boxShadow !== 'none' || !/, 0\)$/.test(getComputedStyle(el).backgroundColor)).length)
+
+  for (const [width, height] of [[1440, 900], [1210, 834], [834, 1210]]) {
+    await p.setViewportSize({ width, height })
+    // The Agenda: what's next, the days, and the filters as words.
+    await bookPage(107, p)
+    await main.getByTestId('urgent-card').getByText('Test task 1', { exact: true }).waitFor()
+    assert.equal(await bare('.task, .nodate-card, .waiting-card, .plx-key'), 0, `no boxes on the Agenda at ${width}`)
+    const show = main.getByTestId('plan-show')
+    assert.equal(await show.getByRole('button', { name: 'Everything' }).getAttribute('aria-pressed'), 'true')
+    await show.getByRole('button', { name: 'Tasks' }).click()
+    assert.equal(await main.getByTestId('countdown-list').getByTestId('task').count(), 0)
+    await show.getByRole('button', { name: 'Everything' }).click()
+    assert.equal(await main.getByTestId('countdown-list').getByTestId('task').count(), 20)
+    // Dates: a year of days, the ones with a date on them ringed.
+    await bookPage(108, p)
+    const year = main.getByTestId('dates-year')
+    await year.getByRole('group').first().waitFor()
+    assert.equal(await year.getByRole('group').count(), 12)
+    assert.ok(await year.getByRole('button', { name: /Test date 1$/ }).isVisible(), `the year is on the page at ${width}`)
+    assert.ok((await main.getByTestId('date-row').count()) === 14)
+    // Goals: over both pages, all of them on the page or on the note.
+    await bookPage(406, p)
+    await p.waitForTimeout(300)
+    const goals = await main.getByTestId('bucket-row').evaluateAll((all) => all.map((el) => ({ on: el.checkVisibility(), left: el.getBoundingClientRect().left < innerWidth / 2 - 20 })))
+    assert.equal(goals.length, 24)
+    assert.ok(goals.some((g) => g.on && g.left) && goals.some((g) => g.on && !g.left), `goals on both pages at ${width}`)
+
+    // The trip plan: the tabs, the form and the itinerary are always there, whichever part is open.
+    await bookPage(410, p)
+    await main.locator('.trip-plan-button').first().evaluate((el) => el.click())
+    for (const [tab, field] of [['Trip', 'Destination'], ['Getting there', 'Mode of transportation'], ['Hotel', 'Hotel name'], ['Costs', 'Trip budget'], ['Activities', 'Activity'], ['Schedule', 'Time']]) {
+      await main.getByRole('tab', { name: tab }).click()
+      await p.waitForTimeout(250)
+      const at = `${tab} at ${width}`
+      assert.equal(await main.getByRole('tab').evaluateAll((all) => all.filter((el) => el.checkVisibility()).length), 6, `all the tabs: ${at}`)
+      const form = await main.getByLabel(field, { exact: true }).first().boundingBox()
+      assert.ok(form && form.x + form.width < width / 2, `the form is on the left page: ${at}`)
+      const paper = await main.getByTestId('itin-page').evaluate((el) => ({ x: el.getBoundingClientRect().left, days: [...el.querySelectorAll('.itin-paper-day')].filter((d) => d.checkVisibility()).length }))
+      assert.ok(paper.x > width / 2 && paper.days > 0, `the itinerary is on the right page: ${at}`)
+      assert.ok(await main.getByRole('button', { name: /^(Add (a group|a cost|an activity|a time)|Edit trip)$/ }).last().isVisible(), `what adds one is on the page: ${at}`)
+    }
+    // A time you add opens where it landed.
+    await main.getByRole('button', { name: 'Add a time' }).click()
+    await p.waitForTimeout(500)
+    const last = main.getByTestId('itin-item').last()
+    await last.getByLabel('What').fill('Test stars')
+    assert.ok(await last.isVisible(), 'the new time can be seen and written on')
+    await last.getByRole('button', { name: /^Remove/ }).click()
+    await p.keyboard.press('Escape')
+    assert.ok((await notes()).some((n) => /more days?$/.test(n)), 'the later days are on a note')
+    await main.getByRole('button', { name: /Back to Travel/ }).click()
+  }
   assert.deepEqual(wrong, [])
   await own.close()
 })
