@@ -5210,7 +5210,7 @@ input.habit-amount {
     height: 48px;
     flex: none;
     margin: 0 -16px;
-    padding: 0 8px 0 16px;
+    padding: 0 10px 0 16px; /* the tap area around the × stays inside, or the panel slides sideways */
     background: var(--surface);
   }
 
@@ -17693,6 +17693,64 @@ span.of-card-title {
 
 .setting-steps .muted {
   color: var(--text-faint);
+}
+
+/* Step 257: putting the app on an iPhone or iPad. */
+.apple-first {
+  margin: 0 0 16px;
+  padding: 11px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+.apple-steps {
+  display: grid;
+  gap: 13px;
+  margin: 0 0 22px;
+  padding: 0;
+  list-style: none;
+  counter-reset: tap;
+}
+.apple-steps li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 12px;
+  counter-increment: tap;
+  font-size: 15.5px;
+  line-height: 1.5;
+}
+.apple-steps li::before {
+  content: counter(tap);
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 650;
+}
+.apple-steps svg {
+  margin: 0 2px;
+  vertical-align: -4px;
+}
+.apple-steps small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 13.5px;
+}
+.apple-address {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  align-items: baseline;
+}
+.apple-address code {
+  min-width: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  user-select: all;
 }
 
 /* Look: two pills, the chosen one filled navy. */

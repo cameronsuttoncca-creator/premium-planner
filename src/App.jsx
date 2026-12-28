@@ -1150,7 +1150,7 @@ export default function App() {
                   onEmpty={planner.emptyTrash}
                 />
               }
-              installCard={<InstallCard app={app} />}
+              installCard={<InstallCard app={app} syncOn={Boolean(sync.enabled)} />}
               reminders={reminders}
               workoutCard={
                 <WorkoutSettingsCard

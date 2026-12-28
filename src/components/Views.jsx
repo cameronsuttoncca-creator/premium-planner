@@ -943,7 +943,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
     },
     moneyGroup && { id: 'money', title: 'Money', icon: '$', color: '#2f7d55', state: data.settings.moneySource === 'app' ? 'Kept in the app' : 'Read from spreadsheet', blurb: 'Where your money pages get their numbers.', settings: ['Money comes from', 'Spreadsheet', 'Copy from spreadsheet', 'Switch off spreadsheet', 'What’s in the app'], content: moneyGroup },
     (syncCard || installCard) && {
-      id: 'devices', title: 'Devices & sync', icon: '⟳', color: '#2b5ea8', state: syncOn ? 'Sync on' : 'Sync off', blurb: 'Keep your phone and computer the same, and install the app.', settings: ['Sync across devices', 'Google Drive', 'Sign in', 'Install on this device', 'Home screen'],
+      id: 'devices', title: 'Devices & sync', icon: '⟳', color: '#2b5ea8', state: syncOn ? 'Sync on' : 'Sync off', blurb: 'Keep your phone and computer the same, and install the app.', settings: ['Sync across devices', 'Google Drive', 'Sign in', 'Add to iPhone or iPad', 'Install on this device', 'Home screen'],
       content: (
         <SettingsGroup title="Devices & sync">
           {syncCard}

@@ -31,6 +31,9 @@ export const subscribe = (fn) => {
   return () => listeners.delete(fn)
 }
 
+/** An iPhone or iPad. (An iPad says it is a Mac, but no Mac has a touch screen.) */
+export const onApple = (nav = globalThis.navigator) => /iPhone|iPad|iPod/.test(nav?.userAgent ?? '') || (/Mac/.test(nav?.platform ?? '') && nav.maxTouchPoints > 1)
+
 const runningInstalled = () =>
   globalThis.matchMedia?.('(display-mode: standalone)').matches || globalThis.navigator?.standalone === true
 
