@@ -119,7 +119,7 @@ function PlanCard({ task, today, projectsById, onToggle, onEdit, drag, chip = fa
           {task.time && <span className="plan-time">{formatTimeShort(task.time)}</span>}
           {task.duration && <span className="plan-time is-length">{formatDuration(task.duration)}</span>}
           {overdue && <span className="is-overdue">Overdue</span>}
-          {open && status.showLabel && <span style={{ color: status.color }}>{status.label}</span>}
+          {open && status.showLabel && <span className={`plan-status is-${status.id}`} style={{ color: status.color }}>{status.label}</span>}
           {project && (
             <span className="project-tag" style={{ '--project': project.color }} title={project.name}>
               <span className="diamond" />

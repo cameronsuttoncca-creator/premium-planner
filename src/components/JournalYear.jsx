@@ -61,7 +61,7 @@ export function YearAlbum({ data, year, name, six, notes, card, streak, reflecti
             </h2>
             <div className="jy-shelf" role="img" aria-label={`Books finished: ${spines.map((s) => s.book.title).join(', ')}`}>
               {spines.map(({ book, tone, height, wide }) => (
-                <span key={book.id} className={`jr-spine is-t${tone} is-w${wide}`} style={{ height: height * 0.8 }}>
+                <span key={book.id} className={`jr-spine is-t${tone} is-w${wide}`} style={{ height: `calc(${height}px * var(--spine, 0.8))` }}>
                   <span>{book.title}</span>
                 </span>
               ))}

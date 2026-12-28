@@ -12210,7 +12210,7 @@ await step('The Heirloom (Step 252): every note stays in the window, has a cross
     await p.setViewportSize({ width, height })
     await bookPage(807, p)
     await p.waitForTimeout(400)
-    await p.locator('.hb-note').and(p.locator('[title*="What was added"], [aria-label*="What was added"]')).click()
+    await p.locator('.hb-note').and(p.locator('[title*="Added to the plan"], [aria-label*="Added to the plan"]')).click()
     await open.waitFor()
     const before = await open.boundingBox()
     for (const line of await open.locator('summary:visible').all()) await line.click()
@@ -12501,6 +12501,102 @@ await step('The Heirloom (Step 256): what is done, the net worth and the recipes
   await main.getByRole('button', { name: 'Change Test account 3' }).click()
   await p.getByRole('dialog').waitFor()
   await p.keyboard.press('Escape')
+  assert.deepEqual(wrong, [])
+  await own.close()
+})
+
+await step('The Heirloom (Step 259): on an iPad every tab is there, names and amounts are whole, and nothing runs off its page', async () => {
+  const own = await browser.newContext({ viewport: { width: 1180, height: 820 }, reducedMotion: 'reduce', serviceWorkers: 'block', hasTouch: true })
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  const wrong = []
+  p.on('pageerror', (e) => wrong.push(e.message))
+  const month = plus(0).slice(0, 7)
+  const task = (i, title, more = {}) => ({ id: `t${i}`, title, category: 'health', priority: 'medium', status: 'not_started', completed: false, note: '', amount: null, dueDate: plus(0), createdAt: `${plus(-3)}T08:00:00`, updatedAt: `${plus(-3)}T08:00:00`, ...more })
+  await p.addInitScript((d) => {
+    localStorage.setItem('premium-planner:journal-look', 'on')
+    if (!localStorage.getItem('premium-planner:data')) localStorage.setItem('premium-planner:data', d)
+  }, JSON.stringify({
+    version: 48, settings: { name: 'Test', backupAuto: false, moneySource: 'app' },
+    projects: ['Apply for the test program', 'Digitize the test photos', 'Test fund: three months', 'Plan the test garden', 'Repaint the test room'].map((name, i) => ({ id: `p${i}`, name, color: '#9b87f5', deadline: plus(40 + i), description: '', status: 'active', createdAt: `${plus(-9)}T08:00:00` })),
+    tasks: [task(1, 'Test lunch at the corner bistro downtown', { priority: 'critical' }), task(2, 'Test walk along the river', { dueDate: plus(-4), time: '06:30', duration: 45 }), task(3, 'Test cards to mail', { status: 'waiting' })],
+    budget: {
+      plans: {}, categories: ['Groceries', 'Eating out', 'Household'].map((name, i) => ({ id: `c${i}`, name, group: 'everyday', monthly: 1180 })),
+      transactions: [['Test Corner Bistro', 'Eating out', 1156.4], ['Test Market', 'Groceries', 62.92], ['Test Hardware Store', 'Household', 27.24]].map(([name, category, amount], i) => ({ id: `x${i}`, date: `${month}-01`, name, amount, kind: 'out', category, account: 'Test Everyday Checking' })),
+    },
+    recipes: { items: [{ id: 'r1', name: 'Test blueberry protein pancakes', section: 'breakfast', totalMin: 30, servings: 2, ingredients: ['1 test onion'], steps: ['Cook it.'] }], grocery: [], plan: Object.fromEntries([0, 1, 2].map((i) => [plus(i), { breakfast: { recipeId: 'r1', text: 'Test blueberry protein pancakes' } }])) },
+  }))
+  await p.goto(URL)
+  await p.locator('.hb-cover').click()
+  await p.locator('.hb-cover').waitFor({ state: 'detached' })
+  // The words that go past the sides of the book's pages.
+  const offThePage = () => {
+    const main = document.querySelector('.main:not(.is-picture)')
+    const M = main.getBoundingClientRect()
+    const off = []
+    for (const el of main.querySelectorAll('*')) {
+      if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || el.closest('.visually-hidden, [aria-hidden="true"], .hb-still, svg, option') || getComputedStyle(el).textOverflow === 'ellipsis') continue
+      for (const n of el.childNodes) {
+        if (n.nodeType !== 3 || !n.data.trim()) continue
+        const r = document.createRange()
+        r.selectNodeContents(n)
+        for (const b of r.getClientRects()) if (b.width > 3 && (b.right > M.right + 2 || b.left < M.left - 2)) off.push(n.data.trim().slice(0, 40))
+      }
+    }
+    return off
+  }
+  // A word that is broken in the middle: two of its letters are on different lines.
+  const brokenWords = (selector) => {
+    const broken = []
+    for (const el of document.querySelectorAll(`.main:not(.is-picture) :is(${selector})`)) {
+      if (!el.checkVisibility()) continue
+      const words = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+      while (words.nextNode()) {
+        for (const m of words.currentNode.data.matchAll(/[A-Za-z]{2,}/g)) {
+          const at = [m.index, m.index + m[0].length - 1].map((i) => {
+            const r = document.createRange()
+            r.setStart(words.currentNode, i)
+            r.setEnd(words.currentNode, i + 1)
+            return r.getBoundingClientRect()
+          })
+          if (at[0].width && at[1].width && at[1].top - at[0].bottom > -4) broken.push(m[0])
+        }
+      }
+    }
+    return broken
+  }
+
+  for (const [width, height] of [[1180, 820], [820, 1180]]) {
+    await p.setViewportSize({ width, height })
+    // Every tab of the chapter can be read and pressed, the projects' ones with a shorter name.
+    for (const page of [302, 201]) {
+      await bookPage(page, p)
+      await p.waitForTimeout(300)
+      const top = await p.locator('.hb-top-tools').boundingBox()
+      const tabs = await p.locator('.hb-tabs .section-tab').evaluateAll((all) => all.map((el) => { const b = el.getBoundingClientRect(); return { name: el.textContent, whole: el.classList.contains('is-project') || el.scrollWidth <= el.clientWidth + 1, left: b.left, right: b.right, bottom: b.bottom } }))
+      assert.ok(tabs.length >= 7)
+      for (const t of tabs) assert.ok(t.whole && t.left >= 0 && t.right <= width && (t.right <= top.x + 1 || t.bottom <= top.y + 1 || t.right <= width - 70), `the tab ${t.name} is there at ${width}`)
+      assert.ok(tabs.every((t) => t.right - t.left > 40), `none is too narrow at ${width}`)
+    }
+    for (const page of [101, 103, 302, 303, 304, 305, 311, 615]) {
+      await bookPage(page, p)
+      await p.waitForTimeout(300)
+      assert.deepEqual(await p.evaluate(offThePage), [], `nothing runs off page ${page} at ${width}`)
+      assert.deepEqual(await p.evaluate(acrossTheFold), [], `nothing across the fold on ${page} at ${width}`)
+    }
+    // Whole words on the chalkboard, and a day's box to tick beside the bar that says it is critical.
+    assert.deepEqual(await p.evaluate(brokenWords, '.meal-text'), [], `whole words at ${width}`)
+    await bookPage(101, p)
+    const task1 = p.locator('.main:not(.is-picture) .is-ruled .task.is-critical').first()
+    await task1.waitFor()
+    assert.match(await task1.evaluate((el) => getComputedStyle(el).boxShadow), /-9px 0px 0px -2px/)
+    // The hours go on to the evening whatever the page is short of.
+    assert.ok((await p.locator('.main:not(.is-picture) .jb-hour').evaluateAll((all) => all.filter((el) => el.checkVisibility()).length)) >= 12, `the hours of the whole day at ${width}`)
+  }
+  // The bar of an empty month's note stays on its own page.
+  await bookPage(305, p)
+  const missing = p.locator('.main:not(.is-picture)').getByTestId('pay-dist-missing')
+  if (await missing.isVisible()) assert.ok((await missing.boundingBox()).width < 400)
   assert.deepEqual(wrong, [])
   await own.close()
 })

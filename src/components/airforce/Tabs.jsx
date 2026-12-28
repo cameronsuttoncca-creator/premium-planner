@@ -373,7 +373,7 @@ export function Program({ af, today }) {
 }
 
 export const Added = () => (
-  <section className="bl-card" aria-label="What was changed">
+  <section className="bl-card" aria-label="What was changed" data-note="Added to the plan">
     <h2 className="nw-card-title">What was added to the Air Force’s plan</h2>
     <p className="bl-muted">
       Weeks 1 to 14 follow{' '}

@@ -1,0 +1,675 @@
+/* Step 259: the Heirloom on an 11-inch iPad, sideways (1180 wide) and upright (820 wide), and in windows that small.
+   Nothing cut off, run together or across the fold. Loaded last of the Journal's. (`:not(#hb)` as in journalSpreads.css.) */
+
+/* ---------- Every size of the book ---------- */
+@media screen and (min-width: 761px) {
+  /* The tabs along the top give up their own margins first, then a project's long name is cut short. */
+  :root[data-journal] .in-book .hb-tabs {
+    flex: 0 1 auto;
+  }
+  :root[data-journal] .in-book .hb-tabs .section-tab {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    padding: 0;
+
+    &::before,
+    &::after {
+      content: '';
+      flex: 0 1 auto;
+      width: 17px;
+      min-width: 5px;
+    }
+    & .tab-label {
+      flex: none;
+    }
+    &.is-project {
+      flex-shrink: 4;
+      min-width: 74px;
+    }
+    &.is-project.is-active {
+      flex-shrink: 1;
+      min-width: 150px;
+    }
+    &.is-project .tab-label {
+      flex: 0 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    & .nav-count {
+      flex: none;
+    }
+  }
+  :root[data-journal] .in-book .hb-tabs:has(.is-project) .section-tab:not(.is-project) {
+    flex-shrink: 0;
+  }
+
+  :root[data-journal] .in-book .main:not(#hb) {
+    /* Today: the time it is now is in the margin with the hours, not over the times of what is planned */
+    & .jb-now span {
+      right: auto;
+      bottom: 0;
+      left: -19px;
+      padding: 0 3px;
+      background: #f3e9d2;
+      font-size: 20px;
+      line-height: 18px;
+    }
+    & .jb-now i {
+      display: none; /* (screen readers have the hours of every task) */
+    }
+    /* … and the bar beside what is critical is left of its box to tick */
+    & .is-ruled .task.is-critical {
+      box-shadow: -9px 0 0 -2px var(--critical);
+    }
+    & .is-ruled .task-body {
+      flex-wrap: wrap;
+    }
+    & .is-ruled .task-meta {
+      max-width: 100%;
+    }
+    & .is-ruled .task-title {
+      flex: 1 1 45%;
+      min-width: 45%;
+    }
+
+    /* Habits by the week: the names have the room there is, and the squares still stand in line */
+    & .jb-habits {
+      display: grid;
+      grid-template-columns: fit-content(46%) auto minmax(0, 1fr);
+      column-gap: 14px;
+    }
+    & .jb-habits li {
+      display: grid;
+      grid-template-columns: subgrid;
+      grid-column: 1 / -1;
+    }
+
+    /* The week: beside other marks a category is only the dot of its color */
+    & .jb-cover .plan-meta > .plan-cat:not(:only-child) {
+      font-size: 0;
+    }
+    & .plan-status.is-waiting {
+      color: var(--waiting) !important;
+    }
+
+    /* A project's buttons */
+    & .page-head .button-ghost:not(.is-text) {
+      border-color: color-mix(in srgb, currentColor 55%, transparent);
+    }
+
+    /* Goals that go on from the left page */
+    & .ji-goals [data-goes-on] {
+      position: relative;
+
+      &::before {
+        content: attr(data-goes-on) ', continued';
+        position: absolute;
+        bottom: calc(100% + 2px);
+        left: 0;
+        color: var(--text-muted);
+        font: italic 17px/1.3 var(--font-serif);
+      }
+    }
+
+    /* Books that are read: a longer title takes two lines on its spine */
+    & .jr-spine span {
+      inset: 17px auto 17px 50%;
+      max-width: 30px;
+      font-size: 14.5px;
+      line-height: 15px !important;
+      text-overflow: clip;
+      white-space: normal;
+      text-orientation: sideways; /* (or an apostrophe stands across) */
+      transform: translateX(-50%);
+    }
+    & .jr-shelf {
+      --k: 1;
+    }
+    & .jy-shelf {
+      --spine: 1;
+    }
+
+    /* Paychecks: the other months can be seen to be buttons */
+    & .pay-strip-months button.is-empty:not(.is-on) {
+      background: rgba(255, 250, 238, 0.6);
+      box-shadow: inset 0 0 0 1px rgba(90, 70, 40, 0.34);
+      color: var(--hb-ink);
+    }
+
+    & .pay-dist-missing {
+      max-width: calc((100% - var(--fold)) / 2);
+    }
+
+    /* The road to the test: its names lie softly over the line, without a patch around them */
+    & .jf-road li span {
+      background: radial-gradient(closest-side, #32445a 72%, transparent);
+    }
+
+    /* The long tails of the handwriting (g, y, p) stay off the line under them */
+    & .hb-scrap-in > :is(h1, h2):has(+ .hb-pen) {
+      margin-bottom: 10px;
+    }
+    &:not([data-chapter='health']) .page-head h1:not(:only-child),
+    & .jb-title,
+    & .jt-been h3,
+    & .js-title h1,
+    & .card-title:has(+ .field-hint),
+    & .nw-card-title:has(+ .jp-about) {
+      margin-bottom: 7px;
+    }
+    & .health-card-head h2 {
+      margin-bottom: 4px;
+    }
+    & .jm-payee {
+      padding-bottom: 5px;
+    }
+    & .hb-strip b {
+      padding-bottom: 3px;
+    }
+    & .jg-group th > *,
+    & .jm-yearly h2 {
+      margin-bottom: 6px;
+    }
+
+    /* A trip's name keeps its tails off the dates under it */
+    & .jt-label b {
+      padding-bottom: 0.26em;
+      overflow-wrap: break-word;
+    }
+
+    /* The month of the habits: a streak of many weeks or months */
+    & .jh-month :is(th, td):last-child {
+      width: 76px;
+    }
+  }
+}
+
+/* ---------- The iPad sideways, and narrower ---------- */
+@media screen and (min-width: 761px) and (max-width: 1240px) {
+  :root[data-journal] .in-book .hb-top-tools {
+    padding-left: 10px;
+    gap: 10px;
+  }
+  :root[data-journal] .in-book .main:not(#hb) {
+    /* Transactions: the account goes under the amount, so the shop's name has the room */
+    & .txl-row {
+      grid-template-columns: minmax(0, 1fr) 104px;
+      gap: 0 10px;
+    }
+    & .txl-row .txl-text {
+      grid-row: 1 / 3;
+    }
+    & .txl-row .txl-amount {
+      grid-area: 1 / 2;
+    }
+    & .txl-row .txl-account {
+      grid-area: 2 / 2;
+      font-size: 12px;
+      line-height: 18px;
+      text-align: right;
+    }
+    & .txl-bar .tx-filters {
+      width: 100%;
+      min-width: 0;
+    }
+    & .txl-bar .tx-filters select {
+      flex: 1 1 0;
+      width: auto;
+      min-width: 0;
+    }
+    & .mt-quick-row {
+      flex-wrap: wrap;
+    }
+    & .mt-quick-row .mt-quick-what {
+      flex: 1 1 170px;
+    }
+    & .mt-quick-row select {
+      flex: 1 1 136px;
+    }
+    & .mt-quick-row input[type='date'] {
+      flex: 1 1 128px;
+    }
+    /* The pages of the Days: both of the filters can be read */
+    /* The month: its counts and its marks clear of the rings */
+    & .jb-month-title .jb-sub {
+      column-gap: 9px;
+      margin-right: 16px;
+    }
+    & .jb-month-side .plx-show {
+      column-gap: 5px;
+      padding-left: 8px;
+    }
+
+    /* The filters say what they are about */
+    & .jb-tools:has(> .planner-filter) {
+      column-gap: 6px;
+    }
+    & .jb-tools:has(> .planner-filter) > .filter-bar {
+      flex: 0 0 97px;
+    }
+    & .jb-tools > .planner-filter:is(select) {
+      flex: 0 0 91px;
+    }
+    & .jb-tools:has(> .planner-filter) select {
+      width: 100%;
+      min-width: 0;
+      max-width: none;
+      padding-inline: 7px 17px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2333261d' stroke-width='1.6'/%3E%3C/svg%3E");
+      background-position: right 6px center;
+      background-size: 9px;
+      background-repeat: no-repeat;
+      appearance: none;
+      font-size: 12px;
+      letter-spacing: -0.02em;
+    }
+
+    /* 615: whole words in chalk */
+    & .jk-board .meal-plan-row {
+      grid-template-columns: 36px repeat(4, minmax(0, 1fr));
+      gap: 6px;
+    }
+    & .jk-board .meal-text {
+      padding-left: 2px;
+      font-size: 21.5px;
+      overflow-wrap: break-word;
+    }
+    & .jk-board .meal-cell.is-linked .meal-text {
+      padding-right: 15px;
+    }
+    & .jk-board .meal-open {
+      right: -5px;
+    }
+    & .jk-board .meal-cell input {
+      padding: 0 2px;
+      font-size: 21.5px;
+    }
+
+    & .jh-month :is(th, td):first-child {
+      width: 116px;
+    }
+    & .jh-month :is(th, td):last-child {
+      width: 66px;
+      padding-left: 4px;
+      font-size: 12.5px;
+    }
+    & .jh-month th small {
+      font-size: 11.5px;
+      letter-spacing: -0.01em;
+    }
+  }
+}
+
+/* ---------- The iPad upright ---------- */
+@media screen and (min-width: 761px) and (max-width: 1080px) and (min-height: 900px) {
+  /* Two rows of tabs */
+  :root[data-journal] .app.in-book {
+    --hb-top: 74px;
+  }
+  :root[data-journal] .in-book .hb-tabs {
+    flex-wrap: wrap;
+    align-content: flex-end;
+    gap: 3px 4px;
+    padding-top: 0;
+    overflow: hidden;
+  }
+  :root[data-journal] .in-book .hb-tabs .section-tab {
+    height: 31px;
+    font-size: 13.5px;
+
+    &::before,
+    &::after {
+      width: 13px;
+    }
+    &.is-active {
+      height: 36px;
+    }
+    &.is-project {
+      max-width: 180px;
+    }
+  }
+  :root[data-journal] .in-book .hb-top-tools {
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: flex-end;
+    gap: 4px;
+    padding-bottom: 14px;
+  }
+}
+@media screen and (min-width: 761px) and (max-width: 1080px) {
+  :root[data-journal] .in-book .main:not(#hb) {
+    /* The week: a task keeps its words; its category is the dot of its color */
+    & .jb-cover .plan-body {
+      flex-wrap: wrap;
+      gap: 0 8px;
+    }
+    & .jb-cover .plan-text {
+      flex: 1 1 100px;
+      min-width: 100px;
+    }
+    & .jb-cover .plan-cat {
+      font-size: 0;
+    }
+
+    /* The budget: every sum clear of the next */
+    & .jg-table td {
+      font-size: 12.5px;
+      letter-spacing: -0.01em;
+    }
+    & .jg-table :is(th, td) {
+      padding-right: 4px;
+    }
+    & .jg-table :is(th, td):is(:nth-child(2), :nth-child(3), :nth-child(4)) {
+      width: 19%;
+      padding-left: 2px;
+    }
+    & .jg-name button {
+      font-size: 17px;
+      letter-spacing: -0.01em;
+    }
+    & .jg-table thead th {
+      font-size: 12.5px;
+      letter-spacing: -0.01em;
+    }
+    & .jg-table :is(th, td):nth-child(5) {
+      width: 12%;
+    }
+
+    /* Transactions: the day over its sum, in a narrower margin */
+    & .txl-card[data-testid='tx-table'] {
+      --margin: 82px;
+    }
+    & .txl-day-head {
+      padding-inline: 10px 2px;
+      font-size: 14.5px;
+      white-space: normal;
+    }
+    & .txl-day-head span:last-child {
+      font-size: 12px;
+      letter-spacing: -0.02em;
+    }
+    & .txl-row {
+      grid-template-columns: minmax(0, 1fr) 82px;
+      padding-inline: 12px;
+    }
+
+    /* Bills: how it stands goes under its name, and it all stays on the paper */
+    & .bl-due-table,
+    & .bl-due-table :is(thead, tbody) {
+      display: block;
+    }
+    & .bl-due-table tr {
+      display: grid;
+      grid-template-columns: 34px minmax(0, 1fr) auto 28px;
+      align-items: center;
+      padding-block: 5px;
+      border-bottom: 1px solid var(--rule);
+    }
+    & .bl-due-table :is(th, td) {
+      padding-block: 0;
+      border: 0;
+    }
+    & .bl-due-table :is(th, td):nth-child(3),
+    & .bl-due-table th:nth-child(4) {
+      display: none;
+    }
+    & .bl-due-table td:nth-child(4) {
+      grid-area: 2 / 2;
+      justify-self: start;
+    }
+    & .bl-due-table :is(th, td):nth-child(5) {
+      grid-column: 3;
+    }
+    & .bl-due-table :is(th, td):nth-child(6) {
+      grid-column: 4;
+    }
+    & .bl-due-table td:is(:nth-child(1), :nth-child(5), :nth-child(6)) {
+      grid-row: 1 / 3;
+    }
+    & .bl-due-table .bill-name {
+      text-align: left;
+      white-space: normal;
+    }
+
+    /* Investments */
+    & .in-table {
+      table-layout: auto;
+      width: 100%;
+    }
+    & .in-table :is(th, td) {
+      padding-inline: 3px;
+      font-size: 13px;
+    }
+    & .in-table thead th {
+      font-size: 12px;
+      white-space: normal;
+      vertical-align: bottom;
+    }
+    & .in-table .in-account .sg-name {
+      font-size: 17px;
+    }
+
+    /* Which card for what: what is next best goes under the three that matter */
+    & .cg2-table,
+    & .cg2-table :is(thead, tbody) {
+      display: block;
+    }
+    & .cg2-table tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 52px;
+      align-items: baseline;
+      padding-block: 6px;
+      border-bottom: 1px solid var(--rule);
+    }
+    & .cg2-table :is(th, td) {
+      padding: 0 4px 0 0;
+      border: 0;
+    }
+    & .cg2-table th:nth-child(4) {
+      display: none;
+    }
+    & .cg2-table td:nth-child(4) {
+      grid-column: 1 / -1;
+    }
+
+    /* Every book: all five stars */
+    & .jr-all .books-table :is(th, td):nth-child(2) { width: 80px; }
+    & .jr-all .books-table :is(th, td):nth-child(3) { width: 84px; }
+
+    /* The index, in two columns */
+    & .hb-index ol {
+      columns: 2;
+    }
+    & .hb-index button {
+      min-height: 25px;
+      font-size: 16px;
+    }
+
+    /* Transactions: two filters to a row */
+    & .txl-bar .tx-filters {
+      flex-wrap: wrap;
+    }
+    & .txl-bar .tx-filters select {
+      flex: 0 0 calc(50% - 4px);
+    }
+
+    /* Today */
+    & .is-ruled .chip {
+      font-size: 0;
+    }
+    & .is-ruled .task-title {
+      flex: 1 1 130px;
+    }
+    & .jb-head :is(h2, .text-button) {
+      white-space: nowrap;
+    }
+    & .is-ruled .jb-head h2 {
+      font-size: 27px;
+    }
+    & .jb-habits {
+      column-gap: 10px;
+    }
+    & .jb-squares {
+      gap: 5px;
+    }
+
+    & .bills-list-card .text-button {
+      white-space: nowrap;
+    }
+    & :is(.jk-card, .jk-how) label {
+      gap: 6px;
+      font-size: 14px;
+    }
+    & .jk-how .hb-scrap-in {
+      padding-inline: 14px;
+    }
+    /* … a time that is too long for its day says when it starts, with nothing cut through the middle */
+    & .hour-time {
+      display: block;
+      flex: none;
+      height: 1.3em;
+      white-space: normal;
+    }
+
+    & .jb-tools .button {
+      padding-inline: 8px;
+    }
+
+    /* The hours: every date on the same line, what is planned under it */
+    & .hours-day-head {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-content: start;
+      align-items: center;
+      gap: 0 2px;
+    }
+    & .hours-day-head .day-num {
+      grid-area: 2 / 1;
+    }
+    & .hours-day-head .day-add {
+      grid-area: 1 / 2;
+      margin: 0;
+    }
+    & .hours-planned {
+      grid-area: 3 / 1 / 4 / 3;
+      margin: 0;
+      font-size: 11px;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+
+    /* Paychecks: one under another on each page, so every line fits on its slip */
+    & .pay-cards:has(> :nth-child(3)) {
+      grid-template-columns: minmax(0, 1fr) calc(var(--fold) - 28px) minmax(0, 1fr);
+      & > :nth-child(odd) { grid-column: 1; }
+      & > :nth-child(even) { grid-column: 3; }
+    }
+
+    /* Reports */
+    & .jm-kept-months span {
+      font-size: 12.5px;
+      letter-spacing: -0.03em;
+    }
+
+    /* Trips: the picture over the name, and whole words */
+    & .jt-label {
+      flex-direction: column-reverse;
+      gap: 0;
+      justify-content: flex-end;
+    }
+    & .jt-label .jt-scene {
+      align-self: flex-end;
+      margin-bottom: -46px;
+    }
+    & .jt-label b {
+      max-width: 100%;
+      font-size: 50px;
+    }
+    & .jt-worth li {
+      grid-template-columns: 26px minmax(0, 1fr) 34px;
+    }
+    & .jt-kind {
+      display: flex;
+      grid-area: 2 / 2;
+      gap: 8px;
+      align-items: baseline;
+      max-width: none;
+      font-size: 13.5px;
+      text-align: left;
+    }
+    & .jt-worth b.jm-pen {
+      grid-area: 1 / 3 / 3 / 4;
+    }
+    & .js-ticket b {
+      font-size: 14px;
+      letter-spacing: -0.01em;
+      -webkit-line-clamp: 4;
+      line-clamp: 4;
+    }
+    & .js-ticket-in {
+      padding: 7px 5px;
+    }
+    & .js-ticket i {
+      margin-left: 4px;
+      padding-inline: 2px;
+    }
+
+    /* What to read next: whole words on the covers */
+    & .jr-next ul {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    /* The week's meals */
+    & .jk-board .meal-plan-row {
+      grid-template-columns: 34px repeat(4, minmax(0, 1fr));
+      gap: 4px;
+    }
+    & .jk-board .meal-plan-row.is-head span {
+      font-size: 13.5px;
+    }
+    & .jk-board :is(.meal-text, .meal-cell.is-linked .meal-text, .meal-cell input) {
+      padding-inline: 0;
+      font-size: 15.5px;
+    }
+
+    /* The calendar of the studies: "Rest" under the date */
+    & .af-cell-day:has(.is-quiet) {
+      flex-wrap: wrap;
+      gap: 0;
+    }
+    & .af-cell-day .is-quiet {
+      flex: 1 0 100%;
+      overflow: visible;
+      font-size: 11.5px;
+      text-align: left;
+    }
+    & .jz-settings .sc-nav-text b {
+      font-size: 15px;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+  }
+
+  /* The notes at the foot of a page, four of them on half the width */
+  .hb-feet.is-right {
+    right: calc(var(--hb-side) + 56px);
+    left: calc(50% + 12px);
+  }
+  .hb-feet {
+    gap: 3px;
+  }
+  .hb-feet .hb-note {
+    padding: 8px 5px 0 13px;
+    font-size: 12.5px;
+    letter-spacing: -0.01em;
+  }
+  .hb-note.is-on-list {
+    padding: 7px 9px 0 15px;
+    font-size: 13px;
+    translate: calc(-100% - 6px) calc(-100% + 8px);
+  }
+}

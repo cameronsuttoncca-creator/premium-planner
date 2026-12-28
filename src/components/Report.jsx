@@ -502,7 +502,7 @@ function BudgetCard({ title, budget }) {
   }
   const amounts = (l) => (l.actualText && l.budgetText ? `${l.actualText} of ${l.budgetText}` : l.actualText || l.budgetText)
   return (
-    <section className="bl-card report-section rp-budget" aria-label="Budget, category by category" data-testid="report-section">
+    <section className="bl-card report-section rp-budget" aria-label="Budget, category by category" data-note="Budget by category" data-testid="report-section">
       <h2 className="rp-card-title">Budget, category by category</h2>
       <p className="bl-muted rp-budget-tally" data-testid="budget-tally">
         {tally.join(' · ') || 'No budget lines'}
