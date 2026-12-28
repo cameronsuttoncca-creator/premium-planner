@@ -1509,6 +1509,17 @@ export function TransactionsView({
     .sort()
     .reverse();
 
+  const empty = (
+    <p className="empty-state" data-testid="tx-page-empty">
+      {q || picked
+        ? "Nothing matches."
+        : span === "month"
+          ? `No transactions in ${monthLabel(month)} yet.`
+          : "No transactions yet."}{" "}
+      {narrow ? "Tap" : "Click"} ＋ Transaction to add one.
+    </p>
+  );
+
   return (
     <div
       className={`view tx-page ${narrow ? "" : "is-wide txl-page"}`}
@@ -1827,14 +1838,17 @@ export function TransactionsView({
       )}
 
       {visibleDays.length === 0 ? (
-        <p className="empty-state" data-testid="tx-page-empty">
-          {q || picked
-            ? "Nothing matches."
-            : span === "month"
-              ? `No transactions in ${monthLabel(month)} yet.`
-              : "No transactions yet."}{" "}
-          {narrow ? "Tap" : "Click"} ＋ Transaction to add one.
-        </p>
+        // Alerts look back 30 days, so a new month with nothing in it yet still has them (Step 258).
+        narrow || alerts.length === 0 ? (
+          empty
+        ) : (
+          <div className="txl-grid">
+            {empty}
+            <aside className="txl-side">
+              <ChargeAlerts alerts={alerts} actions={alertActions} openId={onlyShow?.id} />
+            </aside>
+          </div>
+        )
       ) : (
         <div className="tx-days">
           {!narrow && (

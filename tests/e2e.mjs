@@ -3036,7 +3036,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByTestId('habits-headline').waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 50)
+  assert.equal((await stored()).version, 51)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -4493,7 +4493,7 @@ await step('Notes (Step 80): write notes, pin, filter by category, search, link 
   assert.equal(await page.getByTestId('note-page').getByLabel('Note title').inputValue(), 'Plumber questions')
   // The month shows a note mark on that day, and the day panel lists the note.
   await goTo('Planner')
-  const cell = page.locator(`.month-cell[data-day="${plus(2)}"]`)
+  const cell = page.locator(`.month-cell[data-day="${plus(2)}"]:not(.is-outside)`)
   if (await cell.count()) {
     await cell.getByTestId('month-note-mark').waitFor()
     await cell.locator('.month-date').click()
@@ -5523,9 +5523,9 @@ await step('Budget (computer): envelopes, bills & fixed costs with a linked bill
   assert.equal(await pageTabOn().textContent(), 'Calendar')
   assert.equal(await page.locator('.fc-mini').count(), 0, 'no second, small month calendar')
   await page.getByTestId('fincal-next').waitFor()
-  assert.match(await page.locator(`[data-testid="fincal-day"][data-day="${key(new Date())}"]`).textContent(), /Test Insurer/)
+  assert.match(await page.locator(`[data-testid="fincal-day"][data-day="${key(new Date())}"]`).textContent(), /Test Insurer|\+\d+ more/) // the 1st of a month can be too full to show it
   const day2 = page.locator(`[data-testid="fincal-day"][data-day="${thisMonthKey}-02"]`)
-  assert.match(await day2.textContent(), /\$380\.00 spent/) // 280 − 10 refund + 110
+  if (new Date().getDate() > 1) assert.match(await day2.textContent(), /\$380\.00 spent/) // 280 − 10 refund + 110
   // Step 219: the switch keeps the month, and the side is remembered.
   await page.getByRole('button', { name: 'Previous month' }).click()
   const shownMonth = await page.getByLabel('Month', { exact: true }).inputValue()
@@ -5692,10 +5692,10 @@ const fakeSheet = {
     ['Vacation', '$250.25', '-$50.00', '$1.15', '-$4.17'],
     ['Total', '$1,750.25'],
     [],
-    // Step 85.2: planned and actual contributions by month (the same every month, so any test date works).
+    // Step 85.2: planned and actual contributions by month (the same every month so far, so any test date works).
     ['  ACTUAL CONTRIBUTIONS BY MONTH (YOUR "ACTUAL DISTRIBUTION")'],
     ['Destination', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Total'],
-    ['Test Fund', ...Array(12).fill('$120'), '$1,440'],
+    ['Test Fund', ...Array.from({ length: 12 }, (_, i) => (i <= new Date().getMonth() ? '$120' : '')), '$1,440'],
     ['Total', ...Array(12).fill('$120')],
     [],
     ['  PLANNED CONTRIBUTIONS BY MONTH (YOUR "PROJECTED DISTRIBUTION")'],
@@ -6428,8 +6428,8 @@ await step('One calendar (Steps 54, 219): Schedule has your Google events (read-
   await page.screenshot({ path: `${OUT}/219-phone-money.png` })
   // The month grid is one tap away; tapping a day lists its money below.
   await page.getByRole('group', { name: 'Show', exact: true }).getByRole('button', { name: 'Month', exact: true }).click()
-  await page.locator(`[data-testid="fincal-day"][data-day="${thisMonthKey}-02"]`).click()
-  assert.match(await page.getByTestId('fincal-daylist').textContent(), /Spent\$[\d,.]+/)
+  await page.locator(`[data-testid="fincal-day"][data-day="${thisMonthKey}-${new Date().getDate() > 1 ? '02' : '01'}"]`).click()
+  assert.match(await page.getByTestId('fincal-daylist').textContent(), new Date().getDate() > 1 ? /Spent\$[\d,.]+/ : /Paycheck.*\$/)
   await noSideways()
   await page.screenshot({ path: `${OUT}/219-phone-money-month.png` })
   // Schedule on a phone: a dot per thing, and the day's events under the month.
@@ -6603,7 +6603,7 @@ await step('Calendar, Finances (Steps 233, 234): shows every task and event Sche
   try {
     const t = (id, title, category, extra = {}) => ({ id, title, category, status: 'todo', completed: false, priority: 'medium', dueDate: plus(0), createdAt: new Date().toISOString(), ...extra })
     await p.addInitScript((d) => localStorage.getItem('premium-planner:data') ?? localStorage.setItem('premium-planner:data', d), JSON.stringify({
-      version: 50,
+      version: 51,
       settings: { name: '', backupAuto: false },
       projects: [],
       categories: [{ id: 'finance', label: 'Finance', color: '#5fd47f' }, { id: 'mine', label: 'Test bills', color: '#ffa25e' }, { id: 'personal', label: 'Personal', color: '#6fa0f0' }],
@@ -7484,13 +7484,14 @@ await step('Goals, debt and investments (Step 104): on App, goals follow account
     await form.getByLabel('Counts money in').selectOption({ label: 'Test Savings ($1,000)' })
     await form.getByLabel('You plan to add each month').fill('100')
     assert.equal(await form.getByTestId('goal-need').count(), 0, 'no date, no "you need" line')
-    await form.getByLabel('By (optional)').fill('2027-12')
+    const inAYear = `${Number(thisMonthKey.slice(0, 4)) + 1}${thisMonthKey.slice(4)}`
+    await form.getByLabel('By (optional)').fill(inAYear)
     await form.getByTestId('goal-need').getByText('$84 a month').waitFor() // $1,000 to go over 12 months
     await form.getByRole('button', { name: 'Add goal' }).click()
     await form.waitFor({ state: 'detached' })
     const savingsId = (await stored()).budget.accounts.list.find((a) => a.name === 'Test Savings').id
     let g = (await plans()).goals.find((x) => x.name === 'Test Rainy Day')
-    assert.deepEqual([g.accountId, g.target, g.targetMonth, g.monthly], [savingsId, 2000, '2027-12', 100])
+    assert.deepEqual([g.accountId, g.target, g.targetMonth, g.monthly], [savingsId, 2000, inAYear, 100])
     // Step 121: switching to Spreadsheet and reading it again keeps the account's id, so the goal stays linked.
     await openSettings('Money')
     await page.getByTestId('money-source').getByText('Spreadsheet', { exact: true }).click()
@@ -7580,11 +7581,11 @@ await step('Goals, debt and investments (Step 104): on App, goals follow account
     const h = (await plans()).holdings.find((x) => x.ticker === 'TSTX')
     assert.equal(h.shares, 3)
 
-    // Which card?: December's card comes from the rotation.
+    // Which card?: this month's card comes from the rotation.
     await nav('Card Guide')
-    await page.getByTestId('rotation').getByLabel('Dec card').selectOption('Test Plain Card')
+    await page.getByTestId('rotation').getByLabel(`${new Date().toLocaleDateString('en-US', { month: 'short' })} card`).selectOption('Test Plain Card')
     await page.getByTestId('cg-headline').getByText('Use the Test Plain Card this month').waitFor()
-    assert.equal((await plans()).rotation['12'], 'Test Plain Card')
+    assert.equal((await plans()).rotation[String(new Date().getMonth() + 1)], 'Test Plain Card')
     // Batch 3 (CW6): on App you type every card's rewards balance in one place.
     await page.getByRole('button', { name: 'Rewards balances' }).click()
     const rw = page.getByTestId('cg-rewards-form')
@@ -7988,8 +7989,10 @@ await step('Budget: the Year view (Steps 55, 168) now lives in the Report: a til
   // A tile for every month: kept, overspent, or nothing yet.
   const tiles = page.getByTestId('year-month')
   assert.equal(await tiles.count(), 12)
-  assert.deepEqual((await tiles.evaluateAll((els) => els.map((e) => e.dataset.state))).slice(0, 4), ['kept', 'kept', 'over', 'empty'])
-  assert.match(await tiles.nth(2).textContent(), /^MarOverspent−\$300\$900 in\$1,200 out$/)
+  // (The month it is now says neither yet, if it has numbers.)
+  const nowIn2027 = new Date().getFullYear() === 2027 ? new Date().getMonth() : -1
+  assert.deepEqual((await tiles.evaluateAll((els) => els.map((e) => e.dataset.state))).slice(0, 4), ['kept', 'kept', 'over', 'empty'].map((x, i) => (i === nowIn2027 && x !== 'empty' ? 'current' : x)))
+  if (nowIn2027 !== 2) assert.match(await tiles.nth(2).textContent(), /^MarOverspent−\$300\$900 in\$1,200 out$/)
   assert.equal(await tiles.nth(3).textContent(), 'AprNothing yet')
   // Where it went is the Report's own table (checked in the Report's Year step).
   assert.equal(await page.getByTestId('year-categories').count(), 0)
@@ -10193,7 +10196,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 50)
+  assert.equal((await stored()).version, 51)
 
   await goTo('Recipes')
   assert.equal(await page.getByTestId('recipes-headline').textContent(), '2 recipes · 2 meals planned this week')
@@ -10444,6 +10447,13 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   const now = new Date()
   const year = now.getFullYear()
   await goTo('Year in review')
+  // Until January 15 it opens on last year, to finish it.
+  const early = now.getMonth() === 0 && now.getDate() <= 15
+  const thisYear = async () => {
+    await page.getByTestId('yr-year').waitFor()
+    if (early) await page.getByTestId('yr-year').selectOption(String(year))
+  }
+  await thisYear()
   await page.getByRole('heading', { name: `Your ${year} in review`, level: 1 }).waitFor()
 
   // The six numbers come from what the app holds: tasks done this year match the saved tasks.
@@ -10481,7 +10491,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   await rf.waitFor({ state: 'detached' })
   await page.getByTestId('yr-refl-read').getByText('Test goal: read more').waitFor()
   const saved = await stored()
-  assert.equal(saved.version, 50)
+  assert.equal(saved.version, 51)
   assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
   // Reopening shows what was saved.
   await page.getByTestId('yr-edit-reflection').click()
@@ -10511,6 +10521,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   try {
     await phoneGo(page, 'Year in review')
     await page.getByTestId('yr-band').waitFor()
+    await thisYear()
     assert.equal(await page.getByTestId('yr-band').locator('[data-testid^="yr-six-"]').count(), 4)
     await page.getByTestId('yr-row-planner').click()
     const sheet = page.getByRole('dialog', { name: `Planner & habits · ${year}` })
@@ -10557,7 +10568,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await dlg.getByRole('button', { name: 'Add moment' }).click()
   await dlg.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 50)
+  assert.equal(saved.version, 51)
   const m = saved.moments.find((x) => x.title === 'Test moment: started a new job')
   assert.ok(m)
   assert.equal(m.date, '2024-03-08')
@@ -10830,6 +10841,7 @@ await step('Balances (Step 210): accounts follow transactions, on a phone and a 
       await form.waitFor({ state: 'detached' })
       // Deleting a transaction puts its money back.
       await go('Transactions')
+      if (new Date().getDate() === 1) await p.getByRole('button', { name: 'Previous month' }).click() // yesterday was in it
       await p.getByTestId('tx-item').filter({ hasText: 'Test Shop' }).click()
       const tx = p.getByRole('dialog')
       await tx.getByRole('button', { name: 'Delete', exact: true }).click()
@@ -12198,7 +12210,7 @@ await step('The Heirloom (Step 252): every note stays in the window, has a cross
     await p.setViewportSize({ width, height })
     await bookPage(807, p)
     await p.waitForTimeout(400)
-    await p.locator('.hb-note').and(p.locator('[title*="What was added"], [aria-label*="What was added"]')).click()
+    await p.locator('.hb-note').and(p.locator('[title*="Added to the plan"], [aria-label*="Added to the plan"]')).click()
     await open.waitFor()
     const before = await open.boundingBox()
     for (const line of await open.locator('summary:visible').all()) await line.click()
@@ -12489,6 +12501,102 @@ await step('The Heirloom (Step 256): what is done, the net worth and the recipes
   await main.getByRole('button', { name: 'Change Test account 3' }).click()
   await p.getByRole('dialog').waitFor()
   await p.keyboard.press('Escape')
+  assert.deepEqual(wrong, [])
+  await own.close()
+})
+
+await step('The Heirloom (Step 259): on an iPad every tab is there, names and amounts are whole, and nothing runs off its page', async () => {
+  const own = await browser.newContext({ viewport: { width: 1180, height: 820 }, reducedMotion: 'reduce', serviceWorkers: 'block', hasTouch: true })
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  const wrong = []
+  p.on('pageerror', (e) => wrong.push(e.message))
+  const month = plus(0).slice(0, 7)
+  const task = (i, title, more = {}) => ({ id: `t${i}`, title, category: 'health', priority: 'medium', status: 'not_started', completed: false, note: '', amount: null, dueDate: plus(0), createdAt: `${plus(-3)}T08:00:00`, updatedAt: `${plus(-3)}T08:00:00`, ...more })
+  await p.addInitScript((d) => {
+    localStorage.setItem('premium-planner:journal-look', 'on')
+    if (!localStorage.getItem('premium-planner:data')) localStorage.setItem('premium-planner:data', d)
+  }, JSON.stringify({
+    version: 48, settings: { name: 'Test', backupAuto: false, moneySource: 'app' },
+    projects: ['Apply for the test program', 'Digitize the test photos', 'Test fund: three months', 'Plan the test garden', 'Repaint the test room'].map((name, i) => ({ id: `p${i}`, name, color: '#9b87f5', deadline: plus(40 + i), description: '', status: 'active', createdAt: `${plus(-9)}T08:00:00` })),
+    tasks: [task(1, 'Test lunch at the corner bistro downtown', { priority: 'critical' }), task(2, 'Test walk along the river', { dueDate: plus(-4), time: '06:30', duration: 45 }), task(3, 'Test cards to mail', { status: 'waiting' })],
+    budget: {
+      plans: {}, categories: ['Groceries', 'Eating out', 'Household'].map((name, i) => ({ id: `c${i}`, name, group: 'everyday', monthly: 1180 })),
+      transactions: [['Test Corner Bistro', 'Eating out', 1156.4], ['Test Market', 'Groceries', 62.92], ['Test Hardware Store', 'Household', 27.24]].map(([name, category, amount], i) => ({ id: `x${i}`, date: `${month}-01`, name, amount, kind: 'out', category, account: 'Test Everyday Checking' })),
+    },
+    recipes: { items: [{ id: 'r1', name: 'Test blueberry protein pancakes', section: 'breakfast', totalMin: 30, servings: 2, ingredients: ['1 test onion'], steps: ['Cook it.'] }], grocery: [], plan: Object.fromEntries([0, 1, 2].map((i) => [plus(i), { breakfast: { recipeId: 'r1', text: 'Test blueberry protein pancakes' } }])) },
+  }))
+  await p.goto(URL)
+  await p.locator('.hb-cover').click()
+  await p.locator('.hb-cover').waitFor({ state: 'detached' })
+  // The words that go past the sides of the book's pages.
+  const offThePage = () => {
+    const main = document.querySelector('.main:not(.is-picture)')
+    const M = main.getBoundingClientRect()
+    const off = []
+    for (const el of main.querySelectorAll('*')) {
+      if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || el.closest('.visually-hidden, [aria-hidden="true"], .hb-still, svg, option') || getComputedStyle(el).textOverflow === 'ellipsis') continue
+      for (const n of el.childNodes) {
+        if (n.nodeType !== 3 || !n.data.trim()) continue
+        const r = document.createRange()
+        r.selectNodeContents(n)
+        for (const b of r.getClientRects()) if (b.width > 3 && (b.right > M.right + 2 || b.left < M.left - 2)) off.push(n.data.trim().slice(0, 40))
+      }
+    }
+    return off
+  }
+  // A word that is broken in the middle: two of its letters are on different lines.
+  const brokenWords = (selector) => {
+    const broken = []
+    for (const el of document.querySelectorAll(`.main:not(.is-picture) :is(${selector})`)) {
+      if (!el.checkVisibility()) continue
+      const words = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+      while (words.nextNode()) {
+        for (const m of words.currentNode.data.matchAll(/[A-Za-z]{2,}/g)) {
+          const at = [m.index, m.index + m[0].length - 1].map((i) => {
+            const r = document.createRange()
+            r.setStart(words.currentNode, i)
+            r.setEnd(words.currentNode, i + 1)
+            return r.getBoundingClientRect()
+          })
+          if (at[0].width && at[1].width && at[1].top - at[0].bottom > -4) broken.push(m[0])
+        }
+      }
+    }
+    return broken
+  }
+
+  for (const [width, height] of [[1180, 820], [820, 1180]]) {
+    await p.setViewportSize({ width, height })
+    // Every tab of the chapter can be read and pressed, the projects' ones with a shorter name.
+    for (const page of [302, 201]) {
+      await bookPage(page, p)
+      await p.waitForTimeout(300)
+      const top = await p.locator('.hb-top-tools').boundingBox()
+      const tabs = await p.locator('.hb-tabs .section-tab').evaluateAll((all) => all.map((el) => { const b = el.getBoundingClientRect(); return { name: el.textContent, whole: el.classList.contains('is-project') || el.scrollWidth <= el.clientWidth + 1, left: b.left, right: b.right, bottom: b.bottom } }))
+      assert.ok(tabs.length >= 7)
+      for (const t of tabs) assert.ok(t.whole && t.left >= 0 && t.right <= width && (t.right <= top.x + 1 || t.bottom <= top.y + 1 || t.right <= width - 70), `the tab ${t.name} is there at ${width}`)
+      assert.ok(tabs.every((t) => t.right - t.left > 40), `none is too narrow at ${width}`)
+    }
+    for (const page of [101, 103, 302, 303, 304, 305, 311, 615]) {
+      await bookPage(page, p)
+      await p.waitForTimeout(300)
+      assert.deepEqual(await p.evaluate(offThePage), [], `nothing runs off page ${page} at ${width}`)
+      assert.deepEqual(await p.evaluate(acrossTheFold), [], `nothing across the fold on ${page} at ${width}`)
+    }
+    // Whole words on the chalkboard, and a day's box to tick beside the bar that says it is critical.
+    assert.deepEqual(await p.evaluate(brokenWords, '.meal-text'), [], `whole words at ${width}`)
+    await bookPage(101, p)
+    const task1 = p.locator('.main:not(.is-picture) .is-ruled .task.is-critical').first()
+    await task1.waitFor()
+    assert.match(await task1.evaluate((el) => getComputedStyle(el).boxShadow), /-9px 0px 0px -2px/)
+    // The hours go on to the evening whatever the page is short of.
+    assert.ok((await p.locator('.main:not(.is-picture) .jb-hour').evaluateAll((all) => all.filter((el) => el.checkVisibility()).length)) >= 12, `the hours of the whole day at ${width}`)
+  }
+  // The bar of an empty month's note stays on its own page.
+  await bookPage(305, p)
+  const missing = p.locator('.main:not(.is-picture)').getByTestId('pay-dist-missing')
+  if (await missing.isVisible()) assert.ok((await missing.boundingBox()).width < 400)
   assert.deepEqual(wrong, [])
   await own.close()
 })

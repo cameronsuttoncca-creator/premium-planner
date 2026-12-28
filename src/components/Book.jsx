@@ -456,7 +456,7 @@ export function Book({ place, projects, counts, onGo, onNew, newOpen, onSearch, 
         {tabs.length > 1 && (
           <nav className="section-tabs hb-tabs" aria-label={chapter ? `Pages in ${chapter.title}` : 'Pages at the back'}>
             {tabs.map((t) => (
-              <button key={t.place} type="button" className={`section-tab ${t.place === place ? 'is-active' : ''}`} onClick={() => go(t)} aria-current={t.place === place ? 'page' : undefined} title={`Page ${t.n}`}>
+              <button key={t.place} type="button" className={`section-tab ${t.place === place ? 'is-active' : ''} ${t.place.startsWith('project:') ? 'is-project' : ''}`} onClick={() => go(t)} aria-current={t.place === place ? 'page' : undefined} title={t.place.startsWith('project:') ? `${t.label}, page ${t.n}` : `Page ${t.n}`}>
                 <span className="tab-label">{t.label}</span>
                 {counts?.[t.place] > 0 && <span className="nav-count">{counts[t.place]}</span>}
               </button>

@@ -20,6 +20,8 @@ import { TaskItem } from './TaskItem'
 
 const say = (key, options) => fromDateKey(key).toLocaleDateString(undefined, options)
 const longDay = (key) => say(key, { weekday: 'long', month: 'long', day: 'numeric' })
+/** Under a date: its weekday, and with the first of a month the month as well: "Fri, Jan" (not "Jan Fri"). */
+const dayName = (key, before) => `${say(key, { weekday: 'short' })}${key.slice(0, 7) === before.slice(0, 7) ? '' : `, ${say(key, { month: 'short' })}`}`
 const away = (n) => (n === 1 ? 'tomorrow' : `in ${n} days`)
 
 /** 107: what is next, then a day after another with its date in the margin; `side` is the right page. */
@@ -58,7 +60,7 @@ export function WrittenAgenda({ next, kinds, agenda, empty, foot, today, onOpenD
               <div key={d.key} className="ji-day">
                 <button type="button" className="ji-date" onClick={() => onOpenDay?.(d.key)} aria-label={`Open ${longDay(d.key)} in the Calendar`} title="Open this day in the Calendar">
                   <b>{Number(d.key.slice(8))}</b>
-                  <small>{d.key.slice(0, 7) === (days[i - 1]?.key ?? today).slice(0, 7) ? say(d.key, { weekday: 'short' }) : say(d.key, { weekday: 'short', month: 'short' })}</small>
+                  <small>{dayName(d.key, days[i - 1]?.key ?? today)}</small>
                 </button>
                 <ul className="task-list">
                   {[
@@ -154,11 +156,13 @@ export function WrittenGoals({ items, onEdit, onToggle, onAdd }) {
   const [flow, left, right] = useFlow('goals', rows)
   const says = (item) =>
     [item.location, item.status === 'in-progress' && 'in progress', item.status !== 'done' && item.priority === 'high' && 'high priority', item.status === 'done' && item.doneOn && say(item.doneOn, { month: 'short', year: 'numeric' })].filter(Boolean).join(', ')
-  const side = (list, ref) => (
+  // A category too long for the rest of the left page: its name is over the part on the right as well.
+  const goesOn = right?.length > 0 && !right[0].group ? rows.slice(0, left.length).findLast((r) => r.group)?.group.name : undefined
+  const side = (list, ref, on) => (
     <section aria-label="Goals" data-of="goals" data-note="Goals">
-      <ul ref={ref} data-flow="">
+      <ul ref={ref} data-flow="" data-goes-on={on}>
         {list.map(({ item, group }) => (
-          <li key={item.id} className={group ? 'is-first' : ''}>
+          <li key={item.id} className={group ? 'is-first' : ''} data-first={group ? '' : undefined}>
             {group && (
               <header data-testid="bucket-group">
                 <h2>{group.name}</h2>
@@ -188,7 +192,7 @@ export function WrittenGoals({ items, onEdit, onToggle, onAdd }) {
     <Spread
       className="ji-goals"
       left={rows.length ? side(left, flow) : <p className="empty-state">No goals yet. Add experiences, places and milestones you want to reach.</p>}
-      right={rows.length > 0 && side(right)}
+      right={rows.length > 0 && side(right, undefined, goesOn)}
     />
   )
 }
@@ -206,7 +210,7 @@ export function WrittenDone({ days, more, empty, bars, busiest, today, itemProps
             <div key={d.key} className="ji-day" data-testid="journal-day" data-day={d.key}>
               <h3 className="ji-date" aria-label={`${longDay(d.key)}, ${d.done} done`}>
                 <b>{Number(d.key.slice(8))}</b>
-                <small>{d.key === today ? 'today' : say(d.key, { weekday: 'short', ...(d.key.slice(0, 7) !== (days[i - 1]?.key ?? today).slice(0, 7) && { month: 'short' }) })}</small>
+                <small>{d.key === today ? 'today' : dayName(d.key, days[i - 1]?.key ?? today)}</small>
               </h3>
               <ul className="task-list">
                 {d.tasks.map((t) => {

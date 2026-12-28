@@ -158,6 +158,7 @@ describe('worth knowing', () => {
     expect(worthKnowing(b, '2026-12', TODAY)).toBe('Every month since October went over plan. December is the first on track so far, but only $20 is left across Gifts.')
     expect(worthKnowing(sample(), '2026-12', TODAY)).toBe('December is on track so far, but only $20 is left across Gifts.')
     expect(worthKnowing(emptyBudget(), '2026-12', TODAY)).toBeNull()
+    expect(worthKnowing(b, '2027-01', '2027-01-01')).toMatch(/Nothing is spent in January yet\.$/)
   })
 })
 

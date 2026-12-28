@@ -68,7 +68,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 48 = the study plan goes chapter by chapter (Step 227); older work is carried over when the page is used.
 // 49 = a book can have a cover picture you chose (books.items[].cover, Step 231).
 // 50 = your own calendar events and their categories (calendar, Step 232).
-export const SCHEMA_VERSION = 50
+// 51 = what you put into an investment is for one year (moneyPlans.invest[id].year, Step 258).
+export const SCHEMA_VERSION = 51
 
 export function emptyData() {
   return {

@@ -350,6 +350,9 @@ export function fitPages(main, at, leaves = false) {
     // (One note for a paper and what lies on it. A day that still shows says itself that there is more of it.)
     const noted = lists.filter((l) => l.hidden && !l.paper.closest('[data-folded]'))
     for (const l of noted) if (!cuts.some((c) => c.el === l.paper) && !noted.some((o) => o.paper !== l.paper && o.paper.contains(l.paper) && !(o.paper.matches('.jm-page') && !l.paper.hasAttribute('data-cut')))) cuts.push(noteFor(l, box))
+    // Two that would be stuck on top of each other: the one on the paper that holds the other opens both.
+    const doubled = (c) => cuts.some((o) => o !== c && o.el.contains(c.el) && Math.abs(o.style.top - c.style.top) < 44 && Math.abs(o.style.left - c.style.left) < 120)
+    for (const c of cuts.filter(doubled)) cuts.splice(cuts.indexOf(c), 1)
   } else if (canFold() && !across) for (const side of sides) foldLow(side)
   // A list that ends at the foot of its page: its note goes above the ones there, not over them.
   for (const c of cuts) if ([...notes, ...always].some((n) => n.side === (c.style.left < middle + 20 ? 'left' : 'right'))) c.style.top = Math.min(c.style.top, Math.round(frame.height) - FOOT - 4)
@@ -407,6 +410,13 @@ function shareOut(main, box, frame, draw) {
     while (at < rows.length && (at === 0 || (used + rows[at] <= roomLeft && !(total - used <= roomRight && used >= total - used)))) used += rows[at++]
     if (total - used <= roomRight) break
   }
+  // Rather not in the middle of a category (`data-first`: a row with a heading over it): all of it goes on the right
+  // page when there is room.
+  const all = [...left.children, ...right.children]
+  const heights = all.map((el) => box(el).height)
+  let head = at
+  while (head > 0 && head < all.length && !all[head].hasAttribute('data-first')) head--
+  if (head > 0 && heights.slice(head).reduce((sum, h) => sum + h, 0) <= foot - box(right.closest('.jm-page')).top) at = head
   draw(1)
   // Each share is asked for once for the same rows on the same page: two that each lead to the other would go on for good.
   const about = [frame.width, frame.height, left.closest('.jm-spread').className, left.textContent.length + right.textContent.length].join()

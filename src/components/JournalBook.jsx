@@ -44,7 +44,7 @@ function DayHours({ groups, today, now, time, onEdit }) {
       <p className="jb-hours-note" data-testid="ribbon-stats">
         {[time.planned > 0 && `${formatDuration(time.planned)} planned`, time.done > 0 && `${formatDuration(time.done)} done`, `${formatDuration(Math.max(0, to - Math.max(nowMinutes, from)))} of day left`].filter(Boolean).join(' · ')}
       </p>
-      <div className="jb-hours-area" style={{ '--hours': hours.length }}>
+      <div className="jb-hours-area" data-whole style={{ '--hours': hours.length }}>
         {hours.map((h) => (
           <span key={h} className="jb-hour" aria-hidden="true">
             {((h + 11) % 12) + 1}
@@ -70,7 +70,10 @@ function DayHours({ groups, today, now, time, onEdit }) {
           })}
           {nowMinutes >= from && nowMinutes <= to && (
             <div className="jb-now" style={{ '--at': pos(nowMinutes) }} data-testid="ribbon-now">
-              <span>now, {clock(nowMinutes)}</span>
+              <span>
+                <i>now, </i>
+                {clock(nowMinutes)}
+              </span>
             </div>
           )}
         </div>

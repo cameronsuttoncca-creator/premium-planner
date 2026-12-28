@@ -350,6 +350,11 @@ export function InvestForm({ account, onSave, onClose }) {
         <label>
           <span>Put in this year</span>
           <input inputMode="decimal" value={f.contributions} onChange={(e) => setF({ ...f, contributions: digits(e.target.value) })} placeholder="0" autoFocus />
+          {account.earlier && (
+            <small className="field-hint" data-testid="invest-earlier">
+              {account.earlier.year}: {formatMoney(account.earlier.amount)}
+            </small>
+          )}
         </label>
         <label>
           <span>Notes</span>

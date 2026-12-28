@@ -272,7 +272,9 @@ export function worthKnowing(budget, month, today) {
   const nearNames = near.map((r) => r.name)
   const list = nearNames.length <= 2 ? nearNames.join(' and ') : `${nearNames.slice(0, -1).join(', ')} and ${nearNames.at(-1)}`
   const over = m.groups.flatMap((g) => g.rows).filter((r) => r.status === 'over').sort((a, b) => a.remaining - b.remaining)
-  if (m.spent > m.planned) {
+  if (!m.spent && month >= monthOf(today)) {
+    parts.push(`Nothing is spent in ${name(month)} yet.`)
+  } else if (m.spent > m.planned) {
     parts.push(`${name(month)} is $${Math.round(m.spent - m.planned).toLocaleString('en-US')} over plan${over[0] ? `, mostly in ${over[0].name}` : ''}.`)
   } else if (over.length) {
     parts.push(`${listed(over.map((r) => r.name))} ${over.length === 1 ? 'is' : 'are'} over budget, by $${Math.round(-over.reduce((c, r) => c + r.remaining, 0)).toLocaleString('en-US')} in all.`)

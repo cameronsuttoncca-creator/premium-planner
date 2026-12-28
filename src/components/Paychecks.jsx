@@ -107,7 +107,7 @@ function SavingsCard({ dist, mon, note }) {
     </>
   )
   return (
-    <section className="pay-save" data-testid="pay-dist" aria-labelledby="pay-dist-title">
+    <section className="pay-save" data-paper data-across data-fold-first data-testid="pay-dist" aria-labelledby="pay-dist-title">
       <div className="pay-save-head">
         <div>
           <h2 id="pay-dist-title">Savings in {mon}</h2>

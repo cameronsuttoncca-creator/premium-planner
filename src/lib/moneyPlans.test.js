@@ -6,6 +6,7 @@ import {
   normalizeMoneyPlans,
   parseMonthText,
   saveGoal,
+  setInvestDetails,
   saveHolding,
   deleteLoan,
   saveLoan,
@@ -153,6 +154,18 @@ describe('money plans (Step 104)', () => {
     expect(simulatePayoff([{ a: { balance: 100 }, d: { apr: 0 }, pay: 50 }], '2026-12')).toEqual({ months: 2, payoff: [2], interest: [0], totals: [100, 50] })
   })
 
+  it('starts what you put in this year again in a new year, and keeps last year (Step 258)', () => {
+    let b = budgetWith([acct('r', 'Test Roth', 'investments', 3000)])
+    b = setInvestDetails(b, 'r', { contributions: 600, notes: 'Max it' }, '2026-12-28')
+    const shown = (today) => appMoneyView(b, today).investments.accounts[0]
+    expect(shown('2026-12-31')).toMatchObject({ contributions: 600, notes: 'Max it' })
+    expect(shown('2027-01-01')).toMatchObject({ contributions: null, earlier: { year: 2026, amount: 600 }, notes: 'Max it' })
+    b = setInvestDetails(b, 'r', { contributions: null, notes: 'New note' }, '2027-01-02')
+    expect(shown('2027-01-02')).toMatchObject({ earlier: { year: 2026, amount: 600 }, notes: 'New note' })
+    b = setInvestDetails(b, 'r', { contributions: 50, notes: 'New note' }, '2027-01-02')
+    expect(shown('2027-01-02').contributions).toBe(50)
+    expect(normalizeMoneyPlans({ invest: { r: { contributions: 600 } } }).invest.r.year).toBe(2026)
+  })
   it('lists holdings under investment accounts and picks the card of the month from the rotation', () => {
     let b = budgetWith([acct('r', 'Test Roth', 'investments', 3000), acct('c', 'Test Card', 'cards', 10), acct('k', 'Test Closed', 'cards', 0, { closed: true })])
     b = saveHolding(b, null, { accountId: 'r', ticker: 'vti', name: 'Total market', shares: '1.5' }, TODAY).budget
