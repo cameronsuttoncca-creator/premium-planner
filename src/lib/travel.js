@@ -5,7 +5,7 @@
 // trip:    { id, name, destination, startDate, endDate, status, companions, transport, stay, budget,
 //            costs: [{ id, category, amount, notes, booked }],
 //            excursions: [{ id, port, name, listPrice, discount, duration, day, time, booked }],
-//            finalCost, nextStep, notes, itinerary, createdAt, updatedAt }
+//            finalCost, nextStep, notes, itinerary, voyage (day by day, see voyage.js), createdAt, updatedAt }
 // Step 88: the trip plan (the itinerary page) edits all of these except name, status and final
 // cost. Rows can be blank while you type; blank ones are left out wherever they're shown.
 // item:    { id, title, category, priority, status, location, doneOn, notes, createdAt }
@@ -16,6 +16,7 @@ import { normalizeAmount } from './money'
 import { makeId } from './tasks'
 import { normalizeItinerary } from './itinerary'
 import { normalizeTripSpending } from './tripSpending'
+import { normalizeVoyage } from './voyage'
 import { applyLogImport, normalizeExperience, normalizeExperiences, normalizeStop, normalizeStops, planLogImport } from './travelLog'
 
 const MAX_TEXT = 200
@@ -150,6 +151,7 @@ function tripFields(raw) {
     notes: raw_(raw.notes, MAX_NOTES),
     itinerary: normalizeItinerary(raw.itinerary), // Step 86
     spending: normalizeTripSpending(raw.spending), // Step 129: linked transactions
+    voyage: normalizeVoyage(raw.voyage), // Step 261: the trip day by day
   }
 }
 

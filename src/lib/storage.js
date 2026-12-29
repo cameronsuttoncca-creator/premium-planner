@@ -69,7 +69,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 49 = a book can have a cover picture you chose (books.items[].cover, Step 231).
 // 50 = your own calendar events and their categories (calendar, Step 232).
 // 51 = what you put into an investment is for one year (moneyPlans.invest[id].year, Step 258).
-export const SCHEMA_VERSION = 51
+// 52 = a trip day by day: ports and times, spending, packing and a journal (travel.trips[].voyage, Step 261).
+export const SCHEMA_VERSION = 52
 
 export function emptyData() {
   return {

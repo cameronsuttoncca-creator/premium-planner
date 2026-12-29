@@ -33,7 +33,7 @@ const TABS = [
   { id: 'schedule', label: 'Schedule', sections: ['itin-days'], paper: ['Daily schedule'] },
 ]
 
-export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now = new Date(), startTab = TABS[0].id }) {
+export function ItineraryView({ trip, actions, onBack, onEditTrip, onDays, google, now = new Date(), startTab = TABS[0].id }) {
   const narrow = useNarrowScreen()
   const inBook = useJournalLook().shown && !narrow
   const it = trip.itinerary ?? newItinerary(trip, now)
@@ -366,6 +366,11 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now =
           {driveState.busy ? 'Saving…' : 'Save to Drive'}
         </button>
         <p className="itin-phone-links">
+          {onDays && (
+            <button type="button" className="text-button" onClick={onDays}>
+              Day by day
+            </button>
+          )}
           {onEditTrip && (
             <button type="button" className="text-button" onClick={onEditTrip}>
               Edit trip
@@ -406,6 +411,11 @@ export function ItineraryView({ trip, actions, onBack, onEditTrip, google, now =
   )
   const tools = (
     <>
+      {onDays && (
+        <button type="button" className="button button-ghost" onClick={onDays} data-testid="itin-days-open">
+          Day by day
+        </button>
+      )}
       <button type="button" className="button button-gold" onClick={saveToDrive} disabled={driveState.busy} data-testid="itin-drive">
         {driveState.busy ? 'Saving…' : 'Save to Drive'}
       </button>

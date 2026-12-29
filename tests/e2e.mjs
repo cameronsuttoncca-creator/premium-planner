@@ -3036,7 +3036,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByTestId('habits-headline').waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 51)
+  assert.equal((await stored()).version, 52)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -10196,7 +10196,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 51)
+  assert.equal((await stored()).version, 52)
 
   await goTo('Recipes')
   assert.equal(await page.getByTestId('recipes-headline').textContent(), '2 recipes · 2 meals planned this week')
@@ -10491,7 +10491,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   await rf.waitFor({ state: 'detached' })
   await page.getByTestId('yr-refl-read').getByText('Test goal: read more').waitFor()
   const saved = await stored()
-  assert.equal(saved.version, 51)
+  assert.equal(saved.version, 52)
   assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
   // Reopening shows what was saved.
   await page.getByTestId('yr-edit-reflection').click()
@@ -10568,7 +10568,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await dlg.getByRole('button', { name: 'Add moment' }).click()
   await dlg.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 51)
+  assert.equal(saved.version, 52)
   const m = saved.moments.find((x) => x.title === 'Test moment: started a new job')
   assert.ok(m)
   assert.equal(m.date, '2024-03-08')
@@ -12648,6 +12648,218 @@ await step('Blank backups (Step 260): a new device doesn’t back up an empty pl
     await first.own.close()
     await second.own.close()
     Object.assign(fakeBackups, before)
+  }
+})
+
+// A made-up cruise, from Saturday, February 5 to Wednesday, February 9, 2028. The ship keeps Central time.
+const cruise = {
+  id: 'cruise', name: 'Test Cruise', destination: 'Caribbean', startDate: '2028-02-05', endDate: '2028-02-09', status: 'booked', budget: 1000,
+  excursions: [
+    { id: 'x1', name: 'Test snorkel', day: '2028-02-07', time: '9:00 AM', duration: '2.5 hrs', booked: true },
+    { id: 'x2', name: 'Test river boat', day: '2028-02-07', time: '1:00 PM', duration: '3.5 hrs' },
+  ],
+  voyage: {
+    ship: 'Test Ship', money: 200, clock: -360,
+    stops: {
+      '2028-02-05': { place: 'Galveston, Texas', leave: '16:00', aboard: '14:00' },
+      '2028-02-06': { place: 'At sea' },
+      '2028-02-07': { place: 'Harvest Caye, Belize', arrive: '07:00', leave: '17:00' },
+      '2028-02-08': { place: 'Cozumel, Mexico', arrive: '08:00', leave: '17:00' },
+      '2028-02-09': { place: 'Galveston, Texas', arrive: '08:00' },
+    },
+  },
+}
+const onCruise = async (time, options = {}, trip = cruise) => {
+  const own = await browser.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', timezoneId: 'America/Chicago', viewport: { width: 390, height: 844 }, ...options })
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  p.on('pageerror', (e) => errors.push(`day by day: ${e.message}`))
+  await p.clock.install({ time: new Date(time) })
+  await p.addInitScript((d) => {
+    if (!sessionStorage.getItem('seeded')) localStorage.setItem('premium-planner:data', d)
+    sessionStorage.setItem('seeded', '1')
+  }, JSON.stringify({ version: 52, settings: { name: 'Test', backupAuto: false }, tasks: [], projects: [], travel: { trips: [trip] } }))
+  await p.goto(URL)
+  return {
+    own, p,
+    press: (name) => p.getByTestId('trip-days').getByRole('button', { name, exact: typeof name === 'string' }).click(),
+    voyage: async () => (await p.waitForTimeout(350), p.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).travel.trips[0].voyage)),
+    fits: async () => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out sideways'),
+  }
+}
+
+await step('Day by day (Step 261): on the trip a phone opens on today, with when to be back aboard, tours that end too late, the map, spending, packing and a journal', async () => {
+  const { own, p, press, voyage, fits } = await onCruise('2028-02-07T10:48:00-06:00', { geolocation: { latitude: 16.4768, longitude: -88.4055 }, permissions: ['geolocation'] })
+  try {
+    await phoneGo(p, 'Travel')
+    const card = p.getByTestId('aboard-card')
+    await p.getByRole('heading', { name: 'Harvest Caye', level: 1 }).waitFor()
+    assert.match(await card.textContent(), /Be back aboard by4:00 PM5 h 12 min from now\. The ship leaves at 5:00 PM\./)
+    assert.equal(await p.getByTestId('ask-clock').count(), 0, 'the port and the ship agree here')
+    const plan = await p.getByTestId('day-plan').locator('li').allTextContents()
+    assert.equal(plan.length, 3)
+    assert.match(plan[1], /Test river boat.*Runs until about 4:30 PM, after you’re due aboard/)
+    assert.doesNotMatch(plan[0], /Runs until|Ends about/)
+    await fits()
+    await p.screenshot({ path: `${OUT}/261-day.png`, fullPage: true })
+
+    await press('Map')
+    await p.getByTestId('port-map').getByText('Pier to the ship').waitFor()
+    await press('Show where I am')
+    await p.getByTestId('map-me').waitFor()
+    await own.setGeolocation({ latitude: 40, longitude: -100 })
+    await p.getByText('You’re not on this map right now.').waitFor()
+    await press('Zoom in')
+    await fits()
+    await press('‹ Harvest Caye')
+
+    await press('Guide')
+    assert.match(await p.getByTestId('port-guide').textContent(), /Emergency911/)
+    await p.getByLabel('Your notes for this stop').fill('Meet at the marina')
+    await p.goBack() // Android's Back goes up one screen, not out of the trip
+    await p.getByText('Meet at the marina').waitFor()
+
+    await press('Spend')
+    await press(/^Add to/)
+    await p.getByRole('alert').getByText('Type an amount').waitFor()
+    await p.getByRole('textbox', { name: 'Amount' }).fill('31.50')
+    await press('Cash')
+    await p.getByLabel('What it was (optional)').fill('Test lunch')
+    await press(/^Add to/)
+    await p.getByRole('heading', { name: '$31.50 of $200' }).waitFor()
+    await p.getByRole('textbox', { name: 'Amount' }).fill('5')
+    await press(/^Add to/)
+    await press('Remove Food and drink, $5.00')
+    await press('Remove')
+    await fits()
+    await press('‹ Harvest Caye')
+
+    await press('Journal')
+    await p.getByLabel('What happened').fill('Test monkeys were loud.')
+    await press('Loved it')
+    const png = Buffer.from(await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 1600; c.height = 1200; c.getContext('2d').fillRect(0, 0, 900, 900); return c.toDataURL('image/png').split(',')[1] }), 'base64')
+    await p.locator('input[type=file]').setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: png })
+    await p.getByTestId('day-photo').waitFor()
+    await press('‹ Harvest Caye')
+
+    await press(/^Packing/)
+    await press('Start with a cruise list')
+    await p.getByRole('checkbox').first().check()
+    await p.getByLabel('Add something').fill('Test hat')
+    await press('Add')
+    await p.getByRole('checkbox', { name: 'Test hat' }).waitFor()
+    await fits()
+    const v = await voyage()
+    assert.deepEqual(v.spending.map(({ day, amount, kind, paid, what }) => [day, amount, kind, paid, what]), [['2028-02-07', 31.5, 'Food and drink', 'Cash', 'Test lunch']])
+    assert.equal(v.stops['2028-02-07'].notes, 'Meet at the marina')
+    assert.deepEqual([v.journal['2028-02-07'].text, v.journal['2028-02-07'].rating], ['Test monkeys were loud.', 'Loved it'])
+    assert.match(v.journal['2028-02-07'].photo, /^data:image\/.{100,}/)
+    assert.equal(v.packing.filter((x) => x.done).length, 1)
+    await p.reload()
+    await phoneGo(p, 'Travel')
+    await p.getByText(/^1 of \d+ packed/).waitFor()
+
+    // Past the time, then gone.
+    await p.clock.setSystemTime(new Date('2028-02-07T16:10:00-06:00'))
+    await p.clock.runFor(31000)
+    await card.getByText('You’re due aboard now.').waitFor()
+    await p.clock.setSystemTime(new Date('2028-02-07T17:10:00-06:00'))
+    await p.clock.runFor(31000)
+    await card.getByText('The ship left at').waitFor()
+  } finally {
+    await own.close()
+  }
+})
+
+await step('Day by day (Step 261): a port on another clock asks which time the ship shows, and counts the safer one until you say', async () => {
+  const { own, p, press, voyage, fits } = await onCruise('2028-02-08T12:00:00-06:00')
+  try {
+    await phoneGo(p, 'Travel')
+    const left = p.getByTestId('aboard-left')
+    assert.equal(await left.textContent(), '3 h from now, to be safe.')
+    const ask = p.getByTestId('ask-clock')
+    assert.match(await ask.textContent(), /Clocks ashore in Cozumel are an hour ahead of that/)
+    await fits()
+    await p.screenshot({ path: `${OUT}/261-clock.png`, fullPage: true })
+    await ask.getByRole('button', { name: '12:00 PM' }).click()
+    await ask.waitFor({ state: 'detached' })
+    assert.equal(await left.textContent(), '4 h from now.')
+    await press('Set the clock')
+    await press('1 hour later')
+    await press('Done')
+    assert.equal(await left.textContent(), '3 h from now.')
+    assert.equal((await voyage()).clock, -300)
+    await press('The day before')
+    await press('The day before')
+    assert.match(await p.getByTestId('aboard-card').textContent(), /Next portHarvest CayeMonday from 7:00 AM/)
+    await press('Back to today')
+    await p.getByRole('heading', { name: 'Cozumel', level: 1 }).waitFor()
+    await press('‹ Travel')
+    await p.getByTestId('trip-phone-days').click()
+    await p.getByRole('heading', { name: 'Cozumel', level: 1 }).waitFor()
+  } finally {
+    await own.close()
+  }
+})
+
+await step('Day by day (Step 261): before the trip, ports and times are filled in on a computer, in a window over the trip plan', async () => {
+  const { own, p, press, voyage } = await onCruise('2028-01-26T09:00:00-06:00', { viewport: { width: 1280, height: 820 } }, { ...cruise, voyage: undefined })
+  try {
+    await nav('Travel', p)
+    await p.getByRole('button', { name: 'Start trip plan for Test Cruise' }).click()
+    await p.getByTestId('itin-days-open').click()
+    const box = p.getByRole('dialog', { name: 'Test Cruise' })
+    await box.getByText('10 days to go').waitFor()
+    await press(/On a ship\?/)
+    await box.getByLabel('Spending money for the trip').fill('250')
+    const third = box.getByTestId('stop-row').nth(2)
+    await third.getByLabel('Place').fill('Roatán, Honduras')
+    await third.getByLabel('Arrives').fill('08:00')
+    await third.getByLabel('Leaves').fill('17:00')
+    await third.getByText('4:00 PM').waitFor()
+    await p.screenshot({ path: `${OUT}/261-ports.png` })
+    await box.getByRole('button', { name: /^‹/ }).click()
+    await press('The day after')
+    await press('The day after')
+    await box.getByRole('heading', { name: 'Roatán' }).waitFor()
+    assert.match(await box.getByTestId('aboard-card').textContent(), /Be aboard by4:00 PMShip time\. The ship leaves at 5:00 PM\./)
+    await press('Map')
+    await box.getByTestId('port-map').locator('.vg-pin span').first().waitFor()
+    await p.screenshot({ path: `${OUT}/261-computer.png` })
+    const v = await voyage()
+    assert.deepEqual([v.money, v.clock, Object.keys(v.stops)], [250, -360, ['2028-02-07']])
+    await p.keyboard.press('Escape')
+    await box.waitFor({ state: 'detached' })
+  } finally {
+    await own.close()
+  }
+})
+
+await step('Day by day (Step 261): with no signal it still opens, with every port’s map', async () => {
+  const { own, p, press, fits } = await onCruise('2028-02-08T12:00:00-06:00', { serviceWorkers: 'allow' })
+  try {
+    await p.evaluate(() => navigator.serviceWorker.ready)
+    await own.setOffline(true)
+    await p.reload()
+    await phoneGo(p, 'Travel')
+    const seen = async (place) => {
+      await p.getByRole('heading', { name: place, level: 1 }).waitFor()
+      await press('Map')
+      await p.getByTestId('port-map').locator('.vg-pin span').first().waitFor()
+      await fits()
+      await press(`‹ ${place}`)
+    }
+    await seen('Cozumel')
+    await press('The day after')
+    await seen('Galveston')
+    for (const place of ['Costa Maya', 'Roatán', 'Harvest Caye']) {
+      await press(/^Ports and times/)
+      await p.getByTestId('stop-row').last().getByLabel('Place').fill(place)
+      await press(/^‹/)
+      await seen(place)
+    }
+  } finally {
+    await own.close()
   }
 })
 
