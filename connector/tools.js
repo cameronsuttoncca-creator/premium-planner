@@ -8,7 +8,7 @@ import { describeRepeat } from '../src/lib/repeat'
 import { searchWords, simplify } from '../src/lib/search'
 import { compareTasks, isOpen } from '../src/lib/tasks'
 import { formatDuration, formatTime } from '../src/lib/time'
-import { applyNotes } from './notes'
+import { applyNotes } from '../src/lib/claudeNotes'
 
 const MOST_DAYS = 31
 const MOST_FOUND = 25

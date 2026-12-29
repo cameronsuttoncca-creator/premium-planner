@@ -2,6 +2,7 @@
 // plus turning data into a backup file and back.
 
 import { fasterPace, withOldStudies } from './airforce'
+import { normalizeFromClaude } from './claudeNotes'
 import { normalizeReminders } from './reminders'
 import { normalizeTrash } from './trash'
 import { DARK_FROM, DARK_UNTIL, DEFAULT_LOOK, LOOKS, clockTime } from './look'
@@ -73,7 +74,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 52 = a trip day by day: ports and times, spending, packing and a journal (travel.trips[].voyage, Step 261).
 // 53 = the Money Vault: older years of money, and the categories you changed there (moneyVault, Step 262).
 // 54 = the Job matcher's choices on the Air Force page (airforce.jobs, Step 263).
-export const SCHEMA_VERSION = 54
+// 55 = letting Claude use the planner: the switch and what it changed (settings.claude, fromClaude, Step 265).
+export const SCHEMA_VERSION = 55
 
 export function emptyData() {
   return {
@@ -170,6 +172,7 @@ export function normalizeData(raw) {
   const trash = normalizeTrash(raw.trash)
   const calendar = normalizeCalendar(raw.calendar)
   const moneyVault = normalizeVault(raw.moneyVault)
+  const fromClaude = normalizeFromClaude(raw.fromClaude, calendar)
 
   return {
     version: SCHEMA_VERSION,
@@ -194,6 +197,8 @@ export function normalizeData(raw) {
       driveBackupFolder: typeof s.driveBackupFolder === 'string' && s.driveBackupFolder.length < 200 ? s.driveBackupFolder : null,
       // Step 208: reminders while the app is closed. null until first turned on.
       reminders: normalizeReminders(s.reminders),
+      // Step 265: whether Claude may see tasks and calendar items. Only there once it has been switched on.
+      ...(s.claude && typeof s.claude === 'object' ? { claude: { on: s.claude.on === true } } : {}),
     },
     categories,
     projects,
@@ -232,6 +237,7 @@ export function normalizeData(raw) {
     ...(calendar ? { calendar } : {}),
     // Step 262: only there once older years are imported or a category is changed in the Vault.
     ...(moneyVault ? { moneyVault } : {}),
+    ...(fromClaude ? { fromClaude } : {}),
     // Step 214: only there when something is in it.
     ...(trash.length ? { trash } : {}),
   }

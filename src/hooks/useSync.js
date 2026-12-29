@@ -293,5 +293,7 @@ export function useSync(data, replaceAll, google, keepSignIn = false, unsure = f
     keepsSignIn: keepSignIn,
     staysSignedIn: google.stays,
     syncNow: runSync,
+    /** Is everything on this device in Drive? (Step 265: `status` still says so for the few seconds before an upload.) */
+    isSynced: () => fingerprint(dataRef.current) === stateRef.current.lastPrint,
   }
 }

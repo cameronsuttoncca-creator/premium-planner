@@ -2,7 +2,7 @@
 
 Lets any Claude chat look at and change the planner: "add the dentist on Tuesday at 3 and move my reading to Wednesday".
 
-**This is a trial. It isn't published, the app doesn't use it, and it has only ever run with a made-up planner.**
+**This is a trial. The connector itself isn't published, and it has only ever run with a made-up planner.** The planner's side (Settings → Claude, Step 265) is in the app, switched off until you turn it on.
 
 Try it on a computer with `npm run connector:try`. That starts it at `http://localhost:4320/mcp` with a made-up planner and a pretend Google, and forgets everything when stopped. The checks run with `npm test`.
 
@@ -10,7 +10,7 @@ Try it on a computer with `npm run connector:try`. That starts it at `http://loc
 
 1. The planner writes a **window**: a small list of tasks and calendar items for Claude. Titles, days, times and repeats only. No notes, steps, amounts, money items, health, journal or anything else.
 2. Claude reads the window through the connector. When you ask for a change, the connector leaves a **note** beside it. It never writes to the planner's own data.
-3. The next time the planner is opened, it makes the noted changes with its own rules, and remembers how to undo each one.
+3. The next time the planner is opened, it makes the noted changes with its own rules, and remembers how to undo each one. The order is always: make the change, sync it, show it in the window, then throw the note away.
 
 Why notes: Google Drive can't refuse a save that lands on top of another device's. If the connector saved the planner itself, it could cover something you just did. Notes are only ever added, so nothing is covered, and the same note can't be made twice.
 
@@ -28,8 +28,7 @@ You add the connector in Claude's settings once. It shows a page saying what Cla
 
 ## Before it could be used for real
 
-- **The planner's side:** writing the window, making the noted changes, and a page listing what Claude changed with Undo. `fromClaude` needs a place in the saved data and in sync.
-- **The Drive side:** `storeFor` in `server.js` is only a made-up one so far. It would keep the window and the notes in the planner's hidden Drive folder.
+- **Done in Step 265:** the planner's side, and `driveStore.js`, which reads the window and leaves notes in the planner's hidden Drive folder. Both have only been tried with a pretend Drive.
 - **Google's permission covers that whole hidden folder**, including the planner's sync copy. The connector's code doesn't open that file, but Google can't be told to forbid it.
 - **A second Worker in Cloudflare**, with its own secrets, and its address added in Google Cloud. `ALLOW_THIS_COMPUTER` must stay off there.
 - **Speed:** Cloudflare's free plan allows 10 ms of work per request. A crowded month (400 tasks, 80 of them daily) took 7 to 12 ms here.
