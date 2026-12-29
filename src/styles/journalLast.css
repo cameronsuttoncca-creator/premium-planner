@@ -13,14 +13,14 @@
     & .jm-spread h2 {
       margin: 0;
     }
-    & :is(.jf-orders, .jf-study, .jf-cards, .jf-fit) :is(h2, .nw-card-title) {
+    & :is(.jf-orders, .jf-study, .jf-cards, .jf-fit, .jf-jobs) :is(h2, .nw-card-title) {
       padding-top: 0.22em;
       font-family: var(--font-hand);
       font-size: 31px;
       font-weight: 400;
       line-height: 1.05;
     }
-    & :is(.jf-orders, .jf-study, .jf-cards, .jf-fit) :is(.bl-card, .af-practice) {
+    & :is(.jf-orders, .jf-study, .jf-cards, .jf-fit, .jf-jobs) :is(.bl-card, .af-practice) {
       width: auto;
       margin: 0;
       padding: 14px 22px 18px;
@@ -28,19 +28,19 @@
       background-blend-mode: multiply;
       box-shadow: var(--lies);
     }
-    & :is(.jf-orders, .jf-study, .jf-cards, .jf-fit) .bl-card > :is(p, ul, dl, form):not(:first-child) {
+    & :is(.jf-orders, .jf-study, .jf-cards, .jf-fit, .jf-jobs) .bl-card > :is(p, ul, dl, form):not(:first-child) {
       margin-top: 8px;
     }
     /* On these spreads the title is written on the page itself. */
-    & > .view:has(:is(.jf-orders, .jf-study, .jf-cards, .jf-fit)) .page-head {
+    & > .view:has(:is(.jf-orders, .jf-study, .jf-cards, .jf-fit, .jf-jobs)) .page-head {
       padding: 0 !important;
       background: none;
       box-shadow: none;
     }
-    & > .view:has(:is(.jf-orders, .jf-study, .jf-cards)) .page-head h1 {
+    & > .view:has(:is(.jf-orders, .jf-study, .jf-cards, .jf-jobs)) .page-head h1 {
       color: #f8e8c6;
     }
-    & > .view:has(:is(.jf-orders, .jf-study, .jf-cards, .jf-fit)) .page-tools .button {
+    & > .view:has(:is(.jf-orders, .jf-study, .jf-cards, .jf-fit, .jf-jobs)) .page-tools .button {
       background: #fbf4e4;
       color: var(--text);
     }
@@ -529,6 +529,98 @@
     & .jf-fit [data-testid='af-program'] {
       background: var(--lined);
       background-blend-mode: normal, multiply;
+    }
+
+    /* ---------- 809: which job; its right page starts beside the title ---------- */
+    & > .view:has(.jf-jobs) {
+      --left: var(--navy);
+      --right: var(--flat-navy);
+      --blend: normal, normal, normal, multiply;
+    }
+    & > .view:has(.jf-jobs)::after {
+      background-blend-mode: multiply;
+    }
+    & > .view:has(.jf-jobs) > .page-head {
+      grid-template-columns: minmax(0, 1fr);
+      grid-column: 1;
+      grid-row: 1;
+    }
+    & > .view:has(.jf-jobs) .page-tools[hidden] {
+      display: none;
+    }
+    & > .view:has(.jf-jobs) > .jm-spread {
+      display: contents;
+    }
+    & .jf-jobs > .jm-page:first-child {
+      grid-column: 1;
+      gap: 12px;
+    }
+    & .jf-jobs > .jm-page:last-child {
+      grid-row: 1 / span 9;
+      grid-column: 2;
+    }
+    & .jf-jobs :is(.jobs-scores, .jobs-weights, .jobs-list) {
+      gap: 8px;
+    }
+    & .jf-jobs .bl-card > :is(p, ul, ol):not(:first-child) {
+      margin-top: -2px;
+    }
+    & .jf-jobs .jobs-lead {
+      font-size: 16px;
+    }
+    & .jf-jobs .jobs-lines {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px 26px;
+    }
+    & .jf-jobs .jobs-line {
+      grid-template-columns: minmax(0, 1fr) 50px;
+      gap: 0 8px;
+    }
+    & .jf-jobs .jobs-line > input {
+      grid-row: 1;
+      grid-column: 2;
+      width: 50px;
+      height: 32px;
+    }
+    & .jf-jobs .jobs-track {
+      grid-column: 1 / -1;
+      height: 44px;
+    }
+    & .jf-jobs .jobs-track svg {
+      height: 24px;
+    }
+    & .jf-jobs :is(.jobs-buttons, .jobs-check) {
+      min-height: 0;
+    }
+    & .jf-jobs .jobs-sliders {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 2px 26px;
+    }
+    & .jf-jobs .jobs-sliders > div {
+      gap: 0 8px;
+    }
+    & .jf-jobs .jobs-sliders input {
+      height: 17px;
+    }
+    & .jf-jobs :is(.jobs-scores, .jobs-weights) {
+      padding: 6px 20px 10px;
+    }
+    & .jf-jobs .jobs-picked {
+      position: static;
+      order: 0;
+      padding: 6px 12px;
+    }
+    & .jf-jobs .jobs-rows > li {
+      grid-template-columns: 24px 34px minmax(0, 1fr) 46px auto;
+      gap: 2px 8px;
+      padding: 6px 0;
+    }
+    & .jf-jobs .jobs-star {
+      width: 34px;
+      height: 34px;
+    }
+    & .jf-jobs .jobs-match small {
+      display: none;
     }
 
     /* Before there is a plan: the same light title straight on the navy */

@@ -3037,7 +3037,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByTestId('habits-headline').waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 53)
+  assert.equal((await stored()).version, 54)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -10197,7 +10197,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 53)
+  assert.equal((await stored()).version, 54)
 
   await goTo('Recipes')
   assert.equal(await page.getByTestId('recipes-headline').textContent(), '2 recipes · 2 meals planned this week')
@@ -10492,7 +10492,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   await rf.waitFor({ state: 'detached' })
   await page.getByTestId('yr-refl-read').getByText('Test goal: read more').waitFor()
   const saved = await stored()
-  assert.equal(saved.version, 53)
+  assert.equal(saved.version, 54)
   assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
   // Reopening shows what was saved.
   await page.getByTestId('yr-edit-reflection').click()
@@ -10569,7 +10569,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await dlg.getByRole('button', { name: 'Add moment' }).click()
   await dlg.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 53)
+  assert.equal(saved.version, 54)
   const m = saved.moments.find((x) => x.title === 'Test moment: started a new job')
   assert.ok(m)
   assert.equal(m.date, '2024-03-08')
@@ -12015,7 +12015,7 @@ await step('The Heirloom (Step 250): every page is one opening, and a long list 
     await p.locator('.hb-cover').click()
     await p.locator('.hb-cover').waitFor({ state: 'detached' })
     const size = `${viewport.width}x${viewport.height}`
-    for (const n of [1, 101, 103, 107, 108, 201, 202, 301, 304, 305, 404, 501, 503, 701, 703, 801, 803, 807, 901, 990]) {
+    for (const n of [1, 101, 103, 107, 108, 201, 202, 301, 304, 305, 404, 501, 503, 701, 703, 801, 803, 807, 809, 901, 990]) {
       await bookPage(n, p)
       await p.waitForFunction(() => !document.querySelector('.main').innerText.trim().startsWith('Loading'))
       await p.waitForTimeout(60)
@@ -13046,6 +13046,209 @@ await step('Money Vault (Step 262): page 313 of the Heirloom, with nothing to sc
       }
     }
     await p.screenshot({ path: `${OUT}/262-heirloom.png` })
+  } finally {
+    await own.close()
+  }
+})
+
+// The Job matcher (Step 263), with made-up marks and scores.
+const jobsWindow = async (af, options = {}, look = 'schedule') => {
+  const own = await browser.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', viewport: { width: 1280, height: 860 }, ...options })
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  p.on('pageerror', (e) => errors.push(`jobs: ${e.message}`))
+  await p.addInitScript((d) => {
+    if (!sessionStorage.getItem('seeded')) localStorage.setItem('premium-planner:data', d)
+    sessionStorage.setItem('seeded', '1')
+  }, JSON.stringify({ version: 53, settings: { name: 'Test', backupAuto: false, look }, tasks: [], projects: [], ...(af ? { airforce: af } : {}) }))
+  await p.goto(URL)
+  const rows = p.locator('.main:not(.is-picture)').getByTestId('job-row')
+  return {
+    own, p, rows,
+    lead: p.locator('.main:not(.is-picture)').getByTestId('jobs-lead'),
+    row: (code) => p.locator(`.main:not(.is-picture) [data-testid="job-row"][data-code="${code}"]`),
+    saved: async () => (await p.waitForTimeout(600), p.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')).airforce)),
+    fits: async () => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out sideways'),
+  }
+}
+
+await step('Air Force jobs (Step 263): marks, scores and sliders decide what shows, before there is a study plan and after', async () => {
+  const { own, p, rows, lead, row, saved } = await jobsWindow(null)
+  try {
+    await nav('Air Force', p)
+    const tab = (name) => p.locator('.af-tabs').getByRole('button', { name, exact: true })
+    await tab('Jobs').click()
+    await lead.getByText(/^Mark the jobs you want/).waitFor()
+    assert.equal(await rows.count(), 20)
+
+    // Marks from a file: what they need together, and taking them back.
+    const bring = (file) => p.getByTestId('jobs-file').setInputFiles({ name: 'jobs.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) })
+    await bring({ app: 'premium-planner', kind: 'bills' })
+    await p.getByRole('alert').getByText('This is not a file of marked Air Force jobs.').waitFor()
+    await bring({ app: 'premium-planner', kind: 'air-force-jobs', marks: { '1C5X1': 2, '2T3X1': 2, '4N0X1': 1 } })
+    await p.getByTestId('app-toast').getByText('3 jobs marked.').waitFor()
+    await lead.getByText('Mechanical 47 and General 55 would meet the line scores for all 2 of the jobs you marked as a top choice.').waitFor()
+    await p.getByTestId('app-toast').getByRole('button', { name: 'Undo' }).click()
+    await lead.getByText(/^Mark the jobs you want/).waitFor()
+    await bring({ app: 'premium-planner', kind: 'air-force-jobs', marks: { '1C5X1': 2, '2T3X1': 2, '4N0X1': 1 } })
+
+    // Scores: tried, typed and dragged.
+    await p.getByRole('button', { name: 'Try those scores' }).click()
+    await lead.getByText(/including 2 of your 2 top choices/).waitFor()
+    await p.getByLabel('General', { exact: true }).fill('54')
+    await lead.getByText(/including 1 of your 2 top choices/).waitFor()
+    await p.getByLabel('Jobs to show').selectOption('top')
+    await row('1C5X1').getByText('1 more on General').waitFor()
+    await row('2T3X1').getByText('Line scores met').waitFor()
+    await p.getByLabel('General score slider').press('ArrowRight')
+    await row('1C5X1').getByText('Line scores met').waitFor()
+    await p.getByLabel('Mechanical', { exact: true }).fill('140')
+    assert.deepEqual((await saved()).jobs.scores, { M: 99, A: 0, G: 55, E: 0 })
+
+    // What matters: only time away counts, first one way, then the other.
+    await p.getByLabel('Jobs to show').selectOption('all')
+    for (const name of ['Useful in civilian life', 'Civilian pay later', 'A signing bonus']) await p.getByLabel(name).fill('0')
+    await p.getByText('Nothing is counted yet, so the order means nothing.').waitFor()
+    await p.getByLabel('Time away').fill('-4')
+    await p.getByText('Home more: most').waitFor()
+    await p.getByTestId('jobs-firm').getByText(/ is first\. In 400 tests/).waitFor()
+    const home = await rows.first().getAttribute('data-code')
+    await p.getByLabel('Time away').fill('4')
+    await p.waitForFunction((code) => document.querySelector('[data-testid="job-row"]').dataset.code !== code, home)
+    assert.equal((await saved()).jobs.weights.away, 4)
+
+    // One job, its mark, and rules that rule it out.
+    await p.getByLabel('Find a job').fill('battle management')
+    await p.waitForFunction(() => document.querySelectorAll('[data-testid="job-row"]').length === 1)
+    await row('1C5X1').getByRole('button', { name: 'Battle Management Operations', exact: true }).click()
+    const sheet = p.getByRole('dialog', { name: 'Battle Management Operations' })
+    await sheet.getByText('General 55', { exact: true }).waitFor()
+    await sheet.getByRole('button', { name: 'Interested' }).click()
+    await p.keyboard.press('Escape')
+    await row('1C5X1').getByText('Interested').waitFor()
+    await row('1C5X1').getByRole('button', { name: 'Battle Management Operations: top choice' }).click()
+    await p.getByRole('button', { name: 'Filters' }).click()
+    await p.getByLabel('I don’t have a driver’s license').check()
+    await p.getByRole('dialog').getByRole('button', { name: 'Show 1 job' }).click()
+    await row('1C5X1').getByText('Needs a driver’s license').waitFor()
+    await p.getByRole('button', { name: 'Filters (1)' }).click()
+    await p.getByLabel('Hide the jobs these rule out').check()
+    await p.getByRole('button', { name: 'Show 0 jobs' }).click()
+    await p.getByText('No jobs fit.').waitFor()
+    await p.getByRole('button', { name: 'Filters (1)' }).click()
+    await p.getByLabel('I don’t have a driver’s license').uncheck()
+    await p.keyboard.press('Escape')
+    await p.getByLabel('Find a job').fill('')
+
+    // Two side by side.
+    await rows.nth(0).getByRole('button', { name: /^Compare / }).click()
+    await p.getByRole('button', { name: 'Pick one more' }).waitFor()
+    await rows.nth(1).getByRole('button', { name: /^Compare / }).click()
+    await p.getByRole('button', { name: 'Compare 2 jobs' }).click()
+    assert.equal(await p.getByTestId('jobs-side').getByRole('columnheader').count(), 2)
+    await p.keyboard.press('Escape')
+
+    // The recruiter's page prints by itself, on one page.
+    await p.getByLabel('These are my real scores').check()
+    await p.getByRole('button', { name: 'Recruiter page' }).click()
+    await p.getByRole('dialog').getByText(/^My ASVAB line scores: Mechanical 99/).waitFor()
+    await p.getByLabel('Also the jobs I’m interested in (1)').check()
+    await p.evaluate(() => (window.print = () => {}))
+    await p.getByRole('button', { name: 'Print or save as PDF' }).click()
+    await p.emulateMedia({ media: 'print' })
+    assert.ok(await p.locator('.jobs-print').getByText('Aerospace Medical Service').isVisible())
+    assert.equal(await p.locator('#root').isVisible(), false)
+    const pdf = (await p.pdf({ format: 'Letter' })).toString('latin1')
+    assert.equal(pdf.match(/\/Type\s*\/Page\b/g).length, 1, 'one page')
+    await p.evaluate(() => window.dispatchEvent(new Event('afterprint')))
+    await p.emulateMedia({ media: 'screen' })
+    await p.keyboard.press('Escape')
+    assert.ok(await p.locator('#root').isVisible())
+
+    // Making a study plan keeps all of it, and so does opening the planner again.
+    await tab('Set up a plan').click()
+    await p.getByLabel('Fitness test group').selectOption({ label: 'Male, under 25' })
+    await p.getByLabel('Push-ups you can do in 1 minute').fill('10')
+    await p.getByLabel('Sit-ups you can do in 1 minute').fill('10')
+    await p.getByRole('button', { name: 'Make my plan' }).click()
+    await tab('Overview').waitFor()
+    await p.reload()
+    await nav('Air Force', p)
+    await tab('Jobs').click()
+    await lead.getByText(/including 2 of your 2 top choices/).waitFor()
+    const { start, jobs } = await saved()
+    assert.ok(start)
+    assert.deepEqual(jobs.marks, { '1C5X1': 2, '2T3X1': 2, '4N0X1': 1 })
+    assert.equal(jobs.real, true)
+    await p.screenshot({ path: `${OUT}/263-jobs.png` })
+  } finally {
+    await own.close()
+  }
+})
+
+await step('Air Force jobs (Step 263): on a phone with no signal, nothing sideways', async () => {
+  const { own, p, rows, lead, row, fits, saved } = await jobsWindow({ jobs: { marks: { '1C5X1': 2 }, scores: { G: 50 } } }, { viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'allow' })
+  try {
+    await p.evaluate(() => navigator.serviceWorker.ready)
+    await p.reload()
+    await p.waitForFunction(() => navigator.serviceWorker.controller)
+    await own.setOffline(true)
+    await p.reload()
+    await phoneGo(p, 'Air Force')
+    await p.locator('.af-tabs').getByRole('button', { name: 'Jobs' }).click()
+    await lead.getByText(/including 0 of your 1 top choice\./).waitFor()
+    await fits()
+    await p.getByText('What matters to you: set it').click()
+    await p.getByLabel('Tech school').fill('-3')
+    await p.getByText('Shorter: a lot').waitFor()
+    await fits()
+    await p.getByLabel('Jobs to show').selectOption('close')
+    await row('1C5X1').or(rows.first()).first().waitFor()
+    await rows.nth(0).getByRole('button', { name: /^Compare / }).click()
+    await rows.nth(1).getByRole('button', { name: /^Compare / }).click()
+    await p.getByRole('button', { name: 'Compare 2 jobs' }).click()
+    await p.getByTestId('jobs-side').waitFor()
+    await fits()
+    await p.screenshot({ path: `${OUT}/263-phone-compare.png` })
+    await p.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
+    await rows.first().locator('.jobs-name').click()
+    await p.getByTestId('job-details').waitFor()
+    await fits()
+    assert.equal((await saved()).jobs.weights.weeks, -3)
+  } finally {
+    await own.setOffline(false)
+    await own.close()
+  }
+})
+
+await step('Air Force jobs (Step 263): page 809 of the Heirloom holds the scores, the sliders and the list, with nothing to scroll', async () => {
+  const { own, p, rows, lead } = await jobsWindow({ jobs: { marks: { '1C5X1': 2, '2T3X1': 2 }, scores: {} } }, { viewport: { width: 1280, height: 820 } }, 'wealth')
+  try {
+    await p.evaluate(() => localStorage.setItem('premium-planner:journal-look', 'on'))
+    await p.reload()
+    await bookPage(809, p)
+    await p.getByRole('heading', { name: 'Which job?' }).waitFor()
+    const main = p.locator('.main:not(.is-picture)')
+    const still = async (what) => {
+      let found
+      for (let i = 0; i < 20 && (found = await p.evaluate(scrolls)).length; i++) await p.waitForTimeout(100)
+      assert.equal(found.length, 0, `${what}: nothing scrolls (${found.slice(0, 4)})`)
+      assert.ok(await main.getByTestId('jobs-scores').isVisible(), `${what}: the scores are on the page`)
+      assert.ok(await main.getByLabel('Civilian pay later').isVisible(), `${what}: the sliders are on the page`)
+      assert.ok(await rows.nth(3).isVisible(), `${what}: the first jobs are on the page`)
+    }
+    await still('to start with')
+    await main.getByRole('button', { name: 'Try those scores' }).click()
+    await lead.getByText(/including 2 of your 2 top choices/).waitFor()
+    await still('with scores')
+    await rows.nth(0).getByRole('button', { name: /^Compare / }).click()
+    await rows.nth(1).getByRole('button', { name: /^Compare / }).click()
+    await main.getByRole('button', { name: 'Compare 2 jobs' }).click()
+    await p.getByRole('dialog', { name: 'Side by side' }).waitFor()
+    await p.keyboard.press('Escape')
+    await p.setViewportSize({ width: 1600, height: 1000 })
+    await still('in a bigger window')
+    await p.screenshot({ path: `${OUT}/263-heirloom.png` })
   } finally {
     await own.close()
   }
