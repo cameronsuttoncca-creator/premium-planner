@@ -47,6 +47,7 @@ import { useNarrowScreen, wideScreen } from "../hooks/useNarrowScreen";
 import { CloseIcon, PlusIcon } from "./Icons";
 import { ConfirmDialog, Modal } from "./Modal";
 import { ItineraryView } from "./Itinerary";
+import { TripDays } from "./TripDays";
 import { makeId } from "../lib/tasks";
 import { PhoneRow, Rows, GroupTitle } from "./MoneyPhone";
 import { tripSpent, tripSuggestions } from "../lib/tripSpending";
@@ -59,6 +60,7 @@ import { WrittenGoals } from "./JournalInk";
 import { DaysSpread, JournalSpread, NoTrip, PlacesSpread, TripsSpread } from "./JournalTrips";
 import { useJournalLook } from "../lib/journalLook";
 import { journalDraft, loggedCounts } from "../lib/travelLog";
+import { hasStops, isUnderWay } from "../lib/voyage";
 
 const TABS = [
   { id: "trips", label: "Trips" },
@@ -96,8 +98,13 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, startAd
   const [logEdit, setLogEdit] = useState(null); // Step 131: { kind: 'stop' | 'experience', item }
   const [logPlace, setLogPlace] = useState(null); // Step 131: a place page { kind, name }
   const [logOffer, setLogOffer] = useState(null); // Batch 2: a trip just completed, offered to the Journal
+  // Step 261: a trip day by day. On a phone it's a page, and Travel opens on it while you're on a trip with a ship.
+  const [daysId, setDaysId] = useState(() => (narrow && !startAdding && travel.trips.find((t) => t.status === "booked" && hasStops(t) && isUnderWay(t, now))?.id) || null);
+  const daysTrip = daysId && travel.trips.find((t) => t.id === daysId);
+  useBack(narrow && Boolean(daysTrip), () => setDaysId(null));
   const logEls = (
     <>
+      {daysTrip && !narrow && <TripDays trip={daysTrip} now={now} actions={actions} onBack={() => setDaysId(null)} />}
       <LogDialogs travel={travel} edit={logEdit} setEdit={setLogEdit} actions={actions} />
       {logOffer && (
         <TripToLogPanel
@@ -178,10 +185,11 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, startAd
       }}
     />
   );
+  if (daysTrip && narrow) return <TripDays key={daysId} trip={daysTrip} now={now} actions={actions} onBack={() => setDaysId(null)} asPage />;
   if (itineraryTrip)
     return (
       <>
-        <ItineraryView startTab={planTab} trip={itineraryTrip} actions={actions} google={google} now={now} onBack={() => setItineraryId(null)} onEditTrip={() => setTripForm({ trip: itineraryTrip })} />
+        <ItineraryView startTab={planTab} trip={itineraryTrip} actions={actions} google={google} now={now} onBack={() => setItineraryId(null)} onEditTrip={() => setTripForm({ trip: itineraryTrip })} onDays={() => setDaysId(itineraryTrip.id)} />
         {tripFormEl}
         {deleteEl}
         {logEls}
@@ -362,6 +370,7 @@ export function TravelView({ travel, now, actions, onOpenBucket, google, startAd
           next={next}
           spend={spend}
           onPlan={(trip) => setItineraryId(trip.id)}
+          onDays={(trip) => setDaysId(trip.id)}
           onNew={() => setTripForm({})}
           onPlaces={(list = null) => {
             setPlacesStart(list);
@@ -512,7 +521,7 @@ export function BucketListView({ items, now, actions }) {
 // ---------- Phone (Step 99) ----------
 
 /** TR1: the next trip in a rounded navy card, then other trips, Places as three numbers, travel goals. */
-function PhoneTravel({ travel, today, next, spend, onPlan, onNew, onPlaces, onToggleGoal, onOpenBucket, onLog }) {
+function PhoneTravel({ travel, today, next, spend, onPlan, onDays, onNew, onPlaces, onToggleGoal, onOpenBucket, onLog }) {
   const { places } = travel;
   const [spendingFor, setSpendingFor] = useState(null);
   const others = otherTrips(travel.trips, next);
@@ -566,6 +575,9 @@ function PhoneTravel({ travel, today, next, spend, onPlan, onNew, onPlaces, onTo
           )}
           <button type="button" className="phone-gold-button" onClick={() => onPlan(next)}>
             Open trip plan →
+          </button>
+          <button type="button" className="trip-phone-days" onClick={() => onDays(next)} data-testid="trip-phone-days">
+            Day by day
           </button>
         </section>
       ) : (
@@ -1448,13 +1460,17 @@ export function TravelImportDialog({ plan, onCancel, onConfirm }) {
 
 function describeTrip(t) {
   const m = tripMoney(t);
+  const has = (k) => !t.given || t.given.includes(k); // Step 261: a file can carry just part of a trip
+  const days = Object.keys(t.voyage?.stops ?? {}).length;
   return [
-    tripDates(t),
-    label(TRIP_STATUSES, t.status),
+    has("startDate") && tripDates(t),
+    has("status") && label(TRIP_STATUSES, t.status),
     t.budget !== null && `budget ${formatMoney(t.budget)}`,
     (t.costs.length || t.excursions.length) &&
       `estimated ${formatMoney(m.estimated)}`,
     t.finalCost !== null && `final ${formatMoney(t.finalCost)}`,
+    days > 0 && `ports and times for ${plural(days, "day")}`,
+    t.voyage?.packing.length > 0 && `${plural(t.voyage.packing.length, "thing")} to pack`,
   ]
     .filter(Boolean)
     .join(" · ");

@@ -7,6 +7,7 @@
 import { useState } from "react";
 import { formatMoney, parseAmount } from "../lib/money";
 import {
+  STOP_NOTES,
   ANSWERS,
   experienceChips,
   filterExperiences,
@@ -627,7 +628,7 @@ export function StopForm({ stop, tripNames, onSave, onDelete, onClose }) {
         </label>
         <label className="field">
           <span className="field-label">Notes</span>
-          <textarea value={f.notes} onChange={set("notes")} rows={2} maxLength={2000} />
+          <textarea value={f.notes} onChange={set("notes")} rows={2} maxLength={STOP_NOTES} />
         </label>
         {error && (
           <p className="field-error" role="alert">

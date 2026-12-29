@@ -1,0 +1,599 @@
+/* A trip day by day (Step 261). Made to be read outdoors at arm's length: large times, big buttons, one column. */
+.vg {
+  --m-sea: #cfe0e6;
+  --m-land: #f3ead2;
+  --m-edge: #d9cba6;
+  --m-green: #d5dfc0;
+  --m-sand: #fbf3da;
+  --m-water: #a9cbd6;
+  --m-pier: #a99c80;
+  --m-road: #f0cf8a;
+  --m-street: #fff;
+  --m-building: #c4b491;
+  --m-ink: #14213d;
+  --m-halo: #fffdf8;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: var(--text);
+}
+:root:not([data-look='wealth']):not([data-journal]) .vg {
+  --m-sea: #14283d;
+  --m-land: #2c3445;
+  --m-edge: #46516a;
+  --m-green: #2d4239;
+  --m-sand: #4a4a43;
+  --m-water: #1f4358;
+  --m-pier: #8d8670;
+  --m-road: #8a7444;
+  --m-street: #515c73;
+  --m-building: #5a6072;
+  --m-ink: #f3ecdc;
+  --m-halo: #101a2c;
+}
+.vg-page {
+  padding-bottom: 24px;
+}
+.vg > * {
+  margin: 0;
+}
+.vg-top,
+.vg-dayof,
+.vg-head,
+.vg-map-tools,
+.vg-list-end,
+.vg-photo-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.vg-top,
+.vg-head,
+.vg-map-tools {
+  justify-content: space-between;
+}
+.vg-top .text-button {
+  min-height: 44px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.vg-dayof {
+  color: var(--text-muted);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.vg-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 36px;
+  font-weight: 600;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.vg-title + .vg-sub,
+.vg-head + .vg-sub,
+.vg-sub + .vg-sub {
+  margin-top: -10px;
+}
+.vg-sub {
+  color: var(--text-muted);
+}
+.vg-sub.is-over {
+  color: var(--danger);
+  font-weight: 600;
+}
+.vg-head-side {
+  margin: 0;
+  color: var(--text-muted);
+}
+.vg-head-side b {
+  color: var(--text);
+}
+.vg-h {
+  display: flex;
+  justify-content: space-between;
+  margin: 8px 0 0;
+  font-family: var(--font-serif);
+  font-size: 23px;
+  font-weight: 600;
+}
+
+/* When to be aboard */
+.vg-card {
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: var(--band);
+  color: #f3ecdc;
+}
+.vg-card.is-late {
+  background: #8f1d27;
+}
+.vg-card p {
+  margin: 0;
+}
+.vg-big {
+  color: #e2c389;
+  font-family: var(--font-serif);
+  font-size: 50px;
+  font-weight: 600;
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1.1;
+}
+.vg-big.is-words {
+  font-size: 36px;
+}
+.vg-card.is-late .vg-big {
+  color: #fff;
+}
+.vg-dim {
+  color: #c9cfdb;
+}
+.vg-card.is-late .vg-dim {
+  color: #ffe3e0;
+}
+.vg-link {
+  min-height: 32px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.vg-ask {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(243, 236, 220, 0.25);
+}
+.vg-ask > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.vg-card .vg-pill {
+  border-color: rgba(243, 236, 220, 0.5);
+  background: none;
+  color: #f3ecdc;
+}
+
+/* The day's plan */
+.vg-plan,
+.vg-list {
+  padding: 0;
+  list-style: none;
+}
+.vg-plan > li {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr);
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.vg-plan > li:last-child,
+.vg-list > li:last-child {
+  border-bottom: 1px solid var(--border);
+}
+.vg-time {
+  color: var(--gold-text);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.vg-plan b,
+.vg-list b {
+  font-weight: 650;
+}
+.vg-plan .is-past b,
+.vg-plan .is-past .vg-time {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.vg-plan .is-next .vg-time {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+.vg-row-sub {
+  display: block;
+  color: var(--text-muted);
+}
+.vg-warn {
+  margin: 6px 0 0;
+  padding: 8px 11px;
+  border-radius: 8px;
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.vg-warn.is-close {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.vg-notes {
+  padding: 10px 14px;
+  border-left: 3px solid var(--gold, var(--accent));
+  white-space: pre-line;
+}
+.vg-empty {
+  color: var(--text-muted);
+}
+
+/* Buttons */
+.vg-tiles {
+  display: flex;
+  gap: 8px;
+}
+.vg-tiles button {
+  flex: 1;
+  min-height: 54px;
+  padding: 0 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 650;
+}
+.vg-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+}
+.vg-line + .vg-line {
+  margin-top: -14px;
+}
+.vg-line-end {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.vg-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 15px;
+  border: 1px solid var(--border-strong);
+  border-radius: 99px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.vg-pill[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+}
+.vg-round {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+}
+.vg-round:disabled {
+  opacity: 0.4;
+}
+.vg-round + .vg-round {
+  margin-left: 8px;
+}
+.vg-gold {
+  width: 100%;
+  min-height: 50px;
+  border: 0;
+  border-radius: 12px;
+  background: #d4b06a;
+  color: #1a1406;
+  font: inherit;
+  font-weight: 700;
+}
+.vg-gold:disabled {
+  opacity: 0.55;
+}
+.vg :is(button, input, textarea, .vg-pill, .vg-map-frame):focus-visible,
+.vg-pill:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The map */
+.vg-map {
+  margin: 0;
+}
+.vg-map-frame {
+  overflow: auto;
+  max-height: 46vh;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--m-sea);
+  overscroll-behavior: contain;
+}
+.vg-map.is-tall .vg-map-frame {
+  max-height: 62vh;
+}
+.vg-map-sheet {
+  position: relative;
+}
+.vg-map-sheet svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.vg-map-sheet path {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.vg-map-sheet .m-land {
+  fill: var(--m-land);
+  stroke: var(--m-edge);
+}
+.vg-map-sheet .m-green {
+  fill: var(--m-green);
+}
+.vg-map-sheet .m-sand {
+  fill: var(--m-sand);
+}
+.vg-map-sheet .m-water {
+  fill: var(--m-water);
+}
+.vg-map-sheet .m-pier {
+  fill: var(--m-pier);
+}
+.vg-map-sheet .m-pier-line {
+  stroke: var(--m-pier);
+  stroke-width: 2.5;
+}
+.vg-map-sheet .m-path {
+  stroke: var(--m-street);
+  stroke-width: 1;
+}
+.vg-map-sheet .m-street {
+  stroke: var(--m-street);
+  stroke-width: 1.8;
+}
+.vg-map-sheet .m-road {
+  stroke: var(--m-road);
+  stroke-width: 3;
+}
+.vg-map-sheet .m-building {
+  fill: var(--m-building);
+}
+.vg-pins {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vg-pin {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.vg-pin::before {
+  content: '';
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--m-halo);
+  border-radius: 50%;
+  background: var(--m-ink);
+  transform: translate(-50%, -50%);
+}
+.vg-pin.is-ship::before {
+  background: #c23340;
+}
+.vg-pin.is-help::before {
+  border-radius: 2px;
+  background: #1f7a55;
+}
+.vg-pin span {
+  position: absolute;
+  left: 9px;
+  color: var(--m-ink);
+  font: 650 12.5px/1 var(--font);
+  text-shadow: 0 0 2px var(--m-halo), 0 0 2px var(--m-halo), 0 0 3px var(--m-halo), 0 0 4px var(--m-halo);
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+.vg-pin.is-left span {
+  right: 9px;
+  left: auto;
+}
+.vg-me {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #2f6fd0;
+  box-shadow: 0 0 0 9px rgba(47, 111, 208, 0.25);
+  transform: translate(-50%, -50%);
+}
+.vg-map-tools {
+  margin-top: 10px;
+}
+.vg-note {
+  margin: 8px 0 0;
+}
+.vg-credit {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: max(13px, var(--min-text, 13px));
+}
+.vg-credit a {
+  color: inherit;
+}
+
+/* The guide */
+.vg-facts {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+}
+.vg-facts > * {
+  margin: 0;
+  padding: 11px 0;
+  border-top: 1px solid var(--border);
+}
+.vg-facts dt {
+  padding-right: 10px;
+  font-weight: 650;
+}
+
+/* Spending, packing and the ports */
+.vg-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.vg-panel > * {
+  margin: 0;
+}
+.vg-field input,
+.vg-field textarea,
+.vg-times input,
+.vg-write textarea {
+  width: 100%;
+  font-size: 16px;
+}
+.vg-amount > span:first-child,
+.vg-pills > span {
+  display: block;
+  color: var(--text-muted);
+}
+.vg-amount-box {
+  display: flex;
+  align-items: baseline;
+  font-family: var(--font-serif);
+  font-size: 42px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.vg-amount-box input {
+  width: 100%;
+  min-width: 0;
+  padding: 0 0 0 2px;
+  border: 0;
+  border-bottom: 2px solid var(--border-strong);
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: lining-nums;
+}
+.vg-pills > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 6px;
+}
+.vg-list {
+  margin: 6px 0 0;
+}
+.vg-list > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 50px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+}
+.vg-list-end {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.vg-check {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+.vg-check input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  accent-color: var(--accent);
+}
+.vg-check.is-done {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+.vg-stop {
+  gap: 10px;
+}
+.vg-stop legend {
+  float: left;
+  padding: 0;
+  font-weight: 650;
+}
+.vg-times {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  gap: 8px;
+}
+.vg-times input {
+  min-width: 0;
+  padding-right: 4px;
+  padding-left: 6px;
+}
+
+/* The journal */
+.vg-photo {
+  width: 100%;
+  max-height: 60vh;
+  border-radius: 14px;
+  object-fit: cover;
+}
+.vg-write textarea {
+  padding: 14px 16px;
+  border-radius: 14px;
+  font-family: var(--font-serif);
+  font-size: 21px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.trip-phone-days {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 8px;
+  border: 1px solid rgba(243, 236, 220, 0.5);
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 650;
+}
+
+/* The Heirloom on a phone: the day is a sheet of paper in the folder, or its words would be lost on the cloth. */
+:root[data-journal] .vg-page .vg {
+  padding: 12px 14px 18px;
+  border-radius: 4px;
+  background: var(--sheet, var(--surface));
+  box-shadow: var(--lift, none);
+}
+:root[data-journal] .vg-title {
+  font-weight: 400;
+}
