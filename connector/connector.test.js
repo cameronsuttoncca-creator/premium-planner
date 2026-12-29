@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { normalizeData } from '../src/lib/storage'
 import { mergeData } from '../src/lib/syncMerge'
 import { madeUpPlanner, PRIVATE } from './madeUp'
-import { applyNote, applyNotes, makeWindow } from './notes'
+import { applyNote, applyNotes, makeWindow } from '../src/lib/claudeNotes'
 import { handle } from './server'
 import { runTool, todayIn, TOOLS } from './tools'
 

@@ -143,6 +143,8 @@ export function usePlannerData() {
       }),
     [trashing],
   )
+  /** Step 265: the changes Claude asked for, and undoing them. */
+  const changeForClaude = useCallback((fn) => setData(fn), [])
   const restoreTrash = useCallback((id) => setData((d) => restoreFromTrash(d, id, normalizeData)), [])
   const emptyTrash = useCallback((id = null) => setData((d) => emptyTrashOf(d, id)), [])
   // What has been in the trash for 30 days goes when the app opens, and at midnight if it stays open.
@@ -867,6 +869,7 @@ export function usePlannerData() {
     deleteBill,
     justDeleted,
     restoreTrash,
+    changeForClaude,
     emptyTrash,
     deleteMoment,
     payBill,

@@ -566,7 +566,7 @@ function recipesMessage({ add, update, usePlan }) {
   return `${parts.join(' ')}. Nothing is removed.${usePlan ? ' Your empty meal plan gets the file’s sample week.' : ''}`
 }
 
-export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, onImportTravel, onImportVault, onOpenVault, onImportBooks, onImportRecipes, importCopy = null, onUndoImport, categoryActions, syncCard, installCard, workoutCard, moneyGroup, driveBackupRows, syncOn = false, openSection = null, reminders, trashRows, onRestoreTrash }) {
+export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, onImportTravel, onImportVault, onOpenVault, onImportBooks, onImportRecipes, importCopy = null, onUndoImport, categoryActions, syncCard, installCard, workoutCard, moneyGroup, driveBackupRows, syncOn = false, openSection = null, reminders, trashRows, onRestoreTrash, claudeRows, claudeOn = false }) {
   const [nameDraft, setNameDraft] = useState(data.settings.name)
   const journal = useJournalLook()
   const endpaper = useEndpaper()
@@ -966,6 +966,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
         </SettingsGroup>
       ),
     },
+    claudeRows && { id: 'claude', title: 'Claude', icon: '✳', color: '#8a4a2f', state: claudeOn ? 'On' : 'Off', blurb: 'Let Claude see and change your tasks and calendar, and what it changed.', settings: ['Let Claude use the planner', 'What Claude changed', 'Undo a change by Claude', 'Connector', 'AI'], content: claudeRows(setMessage) },
     workoutCard && { id: 'health', title: 'Health', icon: '♥', color: '#a8222d', state: `Workout routine ${data.health?.workout?.enabled ? 'on' : 'off'}`, blurb: 'Your weekly workout plan on the Health page.', settings: ['Workout routine', 'Edit plan', 'Import workout plan'], content: <SettingsGroup title="Health">{workoutCard}</SettingsGroup> },
     {
       id: 'backups', title: 'Backups', icon: '⛁', color: '#a07d3c', state: backupDays == null ? 'No backup yet' : backupDays === 0 ? 'Backed up today' : `Last backup ${backupDays} day${backupDays === 1 ? '' : 's'} ago`, warn: backupDays == null || backupDays > 35 || usedShare > 0.8, blurb: 'Copies of everything in the app, in your Google Drive or as a file.', settings: ['Back up to Google Drive', 'Back up now', 'Restore from Google Drive', 'Storage used', 'Pictures', 'Undo last import', 'Download a backup', 'Restore from a backup'], content: backupRows,

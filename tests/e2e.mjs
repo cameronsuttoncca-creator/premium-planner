@@ -983,7 +983,7 @@ await step('Settings: save name and it appears in the greeting', async () => {
   // Step 120: a list of sections on the left, each with its state; the chosen one opens on the right.
   await page.getByRole('heading', { level: 1, name: 'Settings' }).waitFor()
   const secs = page.getByTestId('settings-section')
-  assert.deepEqual(await secs.locator('b').allTextContents(), ['You', 'Categories', 'Money', 'Devices & sync', 'Health', 'Backups', 'Trash', 'Import'])
+  assert.deepEqual(await secs.locator('b').allTextContents(), ['You', 'Categories', 'Money', 'Devices & sync', 'Claude', 'Health', 'Backups', 'Trash', 'Import'])
   assert.match(await secs.filter({ hasText: 'Backups' }).innerText(), /No backup yet/)
   await secs.filter({ hasText: 'You' }).first().click()
   const you = page.getByTestId('settings-pane-you')
@@ -3037,7 +3037,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByTestId('habits-headline').waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 54)
+  assert.equal((await stored()).version, 55)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -5887,6 +5887,8 @@ const FAKE_GSI = `window.google = { accounts: { oauth2: {
   initTokenClient: (c) => ({ requestAccessToken: () => { window.__askedScopes = c.scope; setTimeout(() => c.callback({ access_token: 'fake-token', expires_in: 3600, scope: c.scope }), 10) } }),
   revoke: (t, cb) => cb && cb(),
 } } }`
+// Step 265: what passes between the planner and Claude's connector. [{ id, name, createdTime, content }]
+const fakeClaude = { files: [], made: 0, asked: 0 }
 async function useFakeGoogle(ctx) {
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, PATCH, DELETE, OPTIONS' }
   const json = (route, body) => route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(body) })
@@ -5904,6 +5906,27 @@ async function useFakeGoogle(ctx) {
       if (new globalThis.URL(req.url()).searchParams.get('singleEvents') === 'false') return json(route, { items: fakeCal.whole.filter((e) => e.cal === id).map(({ cal, ...e }) => e) })
       fakeCal.asked.push(`${id} ${new globalThis.URL(req.url()).searchParams.get('timeMin')}`)
       return json(route, { items: fakeCal.events.filter((e) => e.cal === id).map(({ cal, ...e }) => e) })
+    }
+    // Step 265: the window and the notes, in the same hidden folder as the sync file.
+    if (path === '/drive/v3/files' && decodeURIComponent(req.url()).includes("'claude-'")) {
+      fakeClaude.asked++
+      return json(route, { files: fakeClaude.files.map(({ id, name, createdTime }) => ({ id, name, createdTime })) })
+    }
+    if (req.method() === 'POST' && path === '/upload/drive/v3/files' && (req.postData() ?? '').includes('"name":"claude-')) {
+      const parts = req.postData().split(/--premium-planner-[\w-]+/).map((x) => x.split('\r\n\r\n').slice(1).join('\r\n\r\n').trim())
+      const id = `claude-file-${++fakeClaude.made}`
+      fakeClaude.files.push({ id, name: JSON.parse(parts[1]).name, createdTime: driveStamp(), content: parts[2] })
+      return json(route, { id })
+    }
+    if (path.includes('/claude-file-')) {
+      const file = fakeClaude.files.find((x) => path.endsWith(`/${x.id}`))
+      if (!file) return route.fulfill({ status: 404, headers: cors, body: '{}' })
+      if (req.method() === 'DELETE') {
+        fakeClaude.files = fakeClaude.files.filter((x) => x !== file)
+        return route.fulfill({ status: 204, headers: cors })
+      }
+      if (req.method() === 'PATCH') file.content = req.postData()
+      return route.fulfill({ status: 200, headers: cors, body: req.method() === 'PATCH' ? '{}' : file.content })
     }
     // Step 87: itinerary docs. Kept apart from the sync file's handlers below.
     const qs = new globalThis.URL(req.url()).searchParams
@@ -9740,7 +9763,7 @@ await step('Phone (Step 107): Habits & Routines has an Add routine button on the
 await step('Phone (Step 120): Settings is a list of sections that fits one screen; tapping opens one, ‹ All settings goes back', async () => {
   await phoneGo(mobile, 'Settings')
   const secs = mobile.getByTestId('settings-section')
-  assert.equal(await secs.count(), 8)
+  assert.equal(await secs.count(), 9)
   const last = await secs.last().boundingBox()
   assert.ok(last.y + last.height < (await mobile.evaluate(() => innerHeight)) - 60, 'every section is on the first screen')
   assert.equal(await mobile.getByLabel('Your name').isVisible(), false, 'no section is open at first')
@@ -10197,7 +10220,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 54)
+  assert.equal((await stored()).version, 55)
 
   await goTo('Recipes')
   assert.equal(await page.getByTestId('recipes-headline').textContent(), '2 recipes · 2 meals planned this week')
@@ -10492,7 +10515,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   await rf.waitFor({ state: 'detached' })
   await page.getByTestId('yr-refl-read').getByText('Test goal: read more').waitFor()
   const saved = await stored()
-  assert.equal(saved.version, 54)
+  assert.equal(saved.version, 55)
   assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
   // Reopening shows what was saved.
   await page.getByTestId('yr-edit-reflection').click()
@@ -10569,7 +10592,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await dlg.getByRole('button', { name: 'Add moment' }).click()
   await dlg.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 54)
+  assert.equal(saved.version, 55)
   const m = saved.moments.find((x) => x.title === 'Test moment: started a new job')
   assert.ok(m)
   assert.equal(m.date, '2024-03-08')
@@ -13252,6 +13275,177 @@ await step('Air Force jobs (Step 263): page 809 of the Heirloom holds the scores
   } finally {
     await own.close()
   }
+})
+
+// ---------- Letting Claude use the planner (Step 265) ----------
+// Made-up devices that are already signed in and in step with a pretend Drive.
+const withClaude = async (work, { claude, look = 'schedule', tasks, ...options } = {}) => {
+  const before = { file: fakeDrive.file, files: fakeClaude.files }
+  fakeDrive.file = null
+  fakeClaude.files = []
+  const day = (n) => new Date(Date.UTC(2027, 2, 3 + n)).toISOString().slice(0, 10) // Wednesday, March 3, 2027
+  const stamp = '2027-03-01T12:00:00.000Z'
+  const task = (id, title, dueDate, more = {}) => ({ id, title, dueDate, notes: 'SECRET note', category: 'personal', createdAt: stamp, updatedAt: stamp, ...more })
+  const event = (id, title, date, more = {}) => ({ id, title, date, notes: 'SECRET place', createdAt: stamp, updatedAt: stamp, ...more })
+  const data = {
+    version: 55, settings: { name: 'Test', backupAuto: false, look, ...(claude === undefined ? {} : { claude: { on: claude } }) }, projects: [],
+    tasks: tasks ?? [task('t-read', 'Read two chapters', day(0), { time: '19:00' }), task('t-plants', 'Water the plants', day(0), { repeat: { unit: 'week', interval: 1 } })],
+    calendar: { categories: [], events: [event('e-sam', 'Lunch with Sam', day(2), { time: '12:30' }), event('e-pay', 'Payday SECRET', day(1))], googleOff: true },
+    notes: [{ id: 'n1', title: 'SECRET', body: 'SECRET', createdAt: stamp, updatedAt: stamp }],
+  }
+  const windows = []
+  const device = async (more = {}) => {
+    const own = await browser.newContext({ viewport: { width: 1280, height: 820 }, reducedMotion: 'reduce', serviceWorkers: 'block', timezoneId: 'America/Chicago', ...options, ...more })
+    windows.push(own)
+    await useFakeGoogle(own)
+    await own.addInitScript((d) => {
+      if (sessionStorage.getItem('seeded')) return
+      sessionStorage.setItem('seeded', '1')
+      localStorage.setItem('premium-planner:google', JSON.stringify({ token: 'fake-token', expiresAt: Date.UTC(2027, 2, 4), scopes: ['https://www.googleapis.com/auth/drive.appdata'] }))
+      localStorage.setItem('premium-planner:sync', JSON.stringify({ enabled: true }))
+      localStorage.setItem('premium-planner:data', JSON.stringify(d))
+    }, data)
+    const p = await own.newPage()
+    p.setDefaultTimeout(8000)
+    p.on('pageerror', (e) => errors.push(`claude: ${e.message}`))
+    await p.clock.install({ time: new Date('2027-03-03T10:00:00-06:00') })
+    await p.goto(URL)
+    return p
+  }
+  const note = (id, more) => fakeClaude.files.push({ id: `claude-file-${++fakeClaude.made}`, name: `claude-note-${id}.json`, createdTime: driveStamp(), content: JSON.stringify({ id, at: '2027-03-03T15:00:00.000Z', day: day(0), ...more }) })
+  const names = () => fakeClaude.files.map((f) => f.name).sort()
+  const shown = () => JSON.parse(fakeClaude.files.find((f) => f.name === 'claude-window.json')?.content ?? 'null')
+  const inDrive = () => JSON.parse(fakeDrive.file?.content ?? '{"tasks":[]}')
+  const until = async (p, check, what) => {
+    for (let i = 0; i < 90; i++) {
+      if (check()) return
+      await p.clock.runFor(100)
+      await p.waitForTimeout(50)
+    }
+    throw new Error(`never happened: ${what} (${names()})`)
+  }
+  try {
+    await work({ device, note, names, shown, inDrive, until, day })
+  } finally {
+    for (const own of windows) await own.close()
+    fakeDrive.file = before.file
+    fakeClaude.files = before.files
+  }
+}
+
+await step('Claude (Step 265): shares nothing until it’s switched on; then makes what Claude asked for, lists it with Undo, and switching off takes everything back', async () => {
+  await withClaude(async ({ device, note, names, shown, inDrive, until, day }) => {
+    const p = await device()
+    await until(p, () => inDrive().tasks.length === 2, 'the first upload')
+    const asked = fakeClaude.asked
+    note('early', { do: 'add-task', what: 'Added the task "Too early"', title: 'Too early', date: day(1) })
+    await comeBack(p)
+    await p.clock.runFor(5000)
+    await p.waitForTimeout(300)
+    assert.equal(fakeClaude.asked, asked, 'switched off, it doesn’t even look')
+    assert.deepEqual(names(), ['claude-note-early.json'])
+    fakeClaude.files = []
+
+    await openSettings('Claude', p)
+    const pane = p.getByTestId('settings-pane-claude')
+    await pane.getByText('Off. Nothing is shared with Claude.').waitFor()
+    await pane.getByText('Nothing yet. Every change is listed here, with Undo.').waitFor()
+    await p.screenshot({ path: `${OUT}/265-claude-off.png` })
+    await pane.getByRole('switch', { name: 'Let Claude use the planner' }).click()
+    await until(p, () => shown()?.tasks.length === 2, 'the window')
+    assert.doesNotMatch(JSON.stringify(shown()), /SECRET|amount|"notes"/)
+    assert.deepEqual([shown().zone, shown().calendar.events.map((e) => e.title)], ['America/Chicago', ['Lunch with Sam']])
+
+    note('a1', { do: 'add-event', what: 'Added "Dentist" to the calendar for Tuesday, March 9, 2027 at 3:00 PM', title: 'Dentist', date: day(6), time: '15:00' })
+    note('a2', { do: 'finish', what: 'Finished "Water the plants"', item: 't-plants' })
+    note('a3', { do: 'move', what: 'Moved "Something gone"', item: 't-gone', date: day(3) })
+    await comeBack(p)
+    await p.getByTestId('app-toast').getByText('Changes by Claude: 2 done, 1 not done').waitFor()
+    await until(p, () => names().join() === 'claude-window.json' && shown().fromClaude.length === 3, 'the notes to be tidied away')
+    assert.deepEqual(shown().calendar.events.map((e) => e.title), ['Lunch with Sam', 'Dentist'])
+    assert.deepEqual(inDrive().tasks.filter((t) => t.title === 'Water the plants').map((t) => [t.dueDate, t.completed]), [[day(0), true], [day(7), false]])
+    const rows = pane.getByTestId('claude-change')
+    assert.equal(await rows.count(), 3)
+    await rows.filter({ hasText: 'Not done: Moved "Something gone"' }).getByText('it is no longer in the planner').waitFor()
+    assert.equal(await rows.filter({ hasText: 'Something gone' }).getByRole('button').count(), 0)
+    await p.screenshot({ path: `${OUT}/265-claude-changes.png` })
+    await rows.filter({ hasText: 'plants' }).getByRole('button', { name: /^Undo/ }).click()
+    await rows.filter({ hasText: 'plants' }).getByText('· undone').waitFor()
+    await until(p, () => inDrive().tasks.filter((t) => t.title === 'Water the plants').length === 1 && shown().tasks.every((t) => !t.completed), 'the undo')
+    // And after opening the planner again, everything is still there.
+    await p.reload()
+    await openSettings('Claude', p)
+    assert.equal(await rows.count(), 3)
+    await rows.filter({ hasText: 'Dentist' }).getByRole('button', { name: /^Undo/ }).click()
+    await until(p, () => inDrive().calendar.events.every((e) => e.title !== 'Dentist'), 'undoing after a reload')
+
+    note('late', { do: 'add-task', what: 'Added the task "Too late"', title: 'Too late', date: day(1) })
+    await pane.getByRole('switch', { name: 'Let Claude use the planner' }).click()
+    await until(p, () => names().length === 0, 'an empty folder')
+    assert.ok(inDrive().tasks.every((t) => t.title !== 'Too late'))
+  })
+})
+
+await step('Claude (Step 265): two devices opened together make a change once, and switching off on one stops the other', async () => {
+  await withClaude(async ({ device, note, names, shown, inDrive, until, day }) => {
+    const a = await device()
+    await until(a, () => shown()?.tasks.length === 2, 'the first device')
+    const asked = fakeClaude.asked
+    const b = await device()
+    await until(b, () => fakeClaude.asked > asked, 'the second device')
+    note('a1', { do: 'add-task', what: 'Added the task "Buy stamps"', title: 'Buy stamps', date: day(2) })
+    note('a2', { do: 'finish', what: 'Finished "Water the plants"', item: 't-plants' })
+    await Promise.all([comeBack(a), comeBack(b)])
+    const settled = (d) => d.tasks.filter((t) => t.title === 'Buy stamps').length === 1 && d.tasks.filter((t) => t.title === 'Water the plants').length === 2
+    await until(a, () => names().length === 1 && settled(inDrive()), 'one of each')
+    for (const p of [b, a, b]) {
+      await comeBack(p)
+      await p.clock.runFor(4000)
+      await p.waitForTimeout(300)
+      assert.ok(settled(await p.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')))), 'one of each on both devices')
+    }
+    assert.ok(settled(inDrive()))
+    await openSettings('Claude', b)
+    await b.getByTestId('settings-pane-claude').getByRole('switch').click()
+    await until(b, () => names().length === 0 && inDrive().settings.claude.on === false, 'switched off')
+    await comeBack(a)
+    await a.clock.runFor(4000)
+    await a.waitForTimeout(400)
+    assert.deepEqual(names(), [], 'the first device doesn’t put it back')
+  }, { claude: true })
+})
+
+await step('Claude (Step 265): fits a phone and its page of the Heirloom, and needs sync', async () => {
+  const phone = withClaude(async ({ device, until, shown }) => {
+    const p = await device({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+    await until(p, () => shown(), 'the window')
+    await p.evaluate(() => localStorage.setItem('premium-planner:sync', '{}'))
+    await p.reload()
+    await phoneGo(p, 'Settings')
+    await p.getByTestId('settings-section').filter({ hasText: 'Claude' }).first().click()
+    const pane = p.getByTestId('settings-pane-claude')
+    await pane.getByRole('switch').waitFor() // it's on, so it can still be switched off
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out sideways')
+    await p.screenshot({ path: `${OUT}/265-claude-phone.png` })
+    await pane.getByRole('switch').click()
+    await pane.getByText('Off. Turn on sync first, under Devices & sync.').waitFor()
+    assert.equal(await pane.getByRole('switch').count(), 0)
+  }, { claude: true })
+  await phone
+  await withClaude(async ({ device, until, shown, note, names, day }) => {
+    for (let i = 0; i < 12; i++) note(`m${i}`, { do: 'add-task', what: `Added the task "Made-up task number ${i}" for Friday, March 5, 2027 at 3:00 PM`, title: `Made-up task number ${i}`, date: day(2), time: '15:00' })
+    const p = await device()
+    await p.evaluate(() => localStorage.setItem('premium-planner:journal-look', 'on'))
+    await until(p, () => shown()?.fromClaude.length === 12 && names().length === 1, 'twelve changes')
+    await p.reload()
+    await openBook(p)
+    await openSettings('Claude', p)
+    await p.locator('.main:not(.is-picture)').getByTestId('claude-switch').waitFor()
+    let found
+    for (let i = 0; i < 20 && (found = await p.evaluate(scrolls)).length; i++) await p.waitForTimeout(100)
+    await p.screenshot({ path: `${OUT}/265-heirloom.png` })
+    assert.equal(found.length, 0, `nothing scrolls (${found.slice(0, 4)})`)
+  }, { claude: true, look: 'wealth' })
 })
 
 await step('No errors in the browser console', async () => {

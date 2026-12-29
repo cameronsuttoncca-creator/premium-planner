@@ -809,6 +809,22 @@
   -webkit-line-clamp: 2;
 }
 
+/* ---------- Step 265: Settings → Claude ---------- */
+.claude-can {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-muted);
+  font-size: max(13px, var(--min-text));
+  line-height: 1.45;
+}
+.claude-can b {
+  color: var(--text);
+  font-weight: 600;
+}
+
 /* Step 216: a form or window that couldn't be drawn. */
 .popup-safety {
   position: fixed;

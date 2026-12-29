@@ -5,7 +5,7 @@ import { Buffer } from 'node:buffer'
 import { createServer } from 'node:http'
 import { env as settings } from 'node:process'
 import { madeUpPlanner } from './madeUp'
-import { applyNotes, makeWindow } from './notes'
+import { applyNotes, makeWindow } from '../src/lib/claudeNotes'
 import { handle } from './server'
 import { todayIn } from './tools'
 

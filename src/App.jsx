@@ -6,6 +6,7 @@ import { withLinkedLogs } from './lib/habitLinks'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { billFromFound, chargeAlerts } from './lib/chargeAlerts'
 import { trashName } from './lib/trash'
+import { ClaudeRows } from './components/Claude'
 import { TrashRows } from './components/Trash'
 import { DoubledNotice } from './components/DoubledNotice'
 import { REMINDER_PAGES, takeLaunch, takeOpen } from './lib/launch'
@@ -44,6 +45,7 @@ import { DriveBackupRows, MoneySourceGroup } from './components/MoneySource'
 import { ExtraSafety, PageSafety, PopupSafety } from './components/PageSafety'
 import { downloadFile } from './lib/download'
 import { toBackupText } from './lib/storage'
+import { useClaude } from './hooks/useClaude'
 import { useDriveBackup } from './hooks/useDriveBackup'
 import { datesNow, remindersFor } from './lib/importantDates'
 import { CategoryFilter } from './components/Filters'
@@ -379,6 +381,15 @@ export default function App() {
     const t = setTimeout(() => setToast(null), 6000)
     return () => clearTimeout(t)
   }, [toast])
+  // Step 265: what Claude asked for has just been done. Off unless switched on in Settings → Claude.
+  const claudeNews = useCallback((changes) => {
+    const not = changes.filter((c) => c.state === 'refused').length
+    const [first, ...more] = changes
+    if (!first) return
+    const count = [changes.length - not && `${changes.length - not} done`, not && `${not} not done`].filter(Boolean).join(', ')
+    setToast({ text: more.length ? `Changes by Claude: ${count}` : `Claude: ${not ? 'Not done: ' : ''}${first.what}`, go: 'settings:claude' })
+  }, [])
+  const claude = useClaude(data, google, sync, planner.changeForClaude, planner.updateSettings, claudeNews)
   // Which tab the Air Force page opens on: the calendar, unless Google's page was opened from its notes.
   const [airforceTab, setAirforceTab] = useState('calendar')
   useEffect(() => {
@@ -1158,6 +1169,8 @@ export default function App() {
               }
               installCard={<InstallCard app={app} syncOn={Boolean(sync.enabled)} />}
               reminders={reminders}
+              claudeRows={(onMessage) => <ClaudeRows data={data} claude={claude} now={now} onMessage={onMessage} />}
+              claudeOn={claude.on}
               workoutCard={
                 <WorkoutSettingsCard
                   workout={data.health.workout}
