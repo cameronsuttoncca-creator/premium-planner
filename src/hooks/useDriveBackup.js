@@ -2,11 +2,16 @@
 // "files this app creates" permission the first time; after that
 // a backup is saved by itself once a month when the app opens (only if that permission is already
 // there — it never opens a sign-in window by itself).
+// Step 260: a planner with nothing in it is never backed up, and never restored. A new device signs in
+// before your data reaches it, and its blank backups would take the places of real ones.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { isBlankPlanner } from '../lib/backupHealth'
 import { backupDue, listBackups, readBackup, saveBackup } from '../lib/driveBackup'
 import { FILE_SCOPE, SignInNeeded } from '../lib/googleApi'
 import { parseBackupText, toBackupText } from '../lib/storage'
+
+const NOTHING_HERE = 'There’s nothing in the planner on this device yet, so nothing was backed up. If your planner is on another device, turn on sync first.'
 
 export function useDriveBackup(data, google, onUpdateSettings) {
   const [state, setState] = useState({ busy: false, error: '' })
@@ -48,6 +53,10 @@ export function useDriveBackup(data, google, onUpdateSettings) {
 
   /** Save a backup now (asks for the Drive permission if needed). True when it worked. */
   const backupNow = useCallback(async () => {
+    if (isBlankPlanner(latest.current)) {
+      setState({ busy: false, error: NOTHING_HERE })
+      return false
+    }
     tried.current = true // no automatic backup on top of this one
     setState({ busy: true, error: '' })
     try {
@@ -68,7 +77,14 @@ export function useDriveBackup(data, google, onUpdateSettings) {
   }, [token])
 
   /** One backup's data, checked and cleaned like a backup file. */
-  const read = useCallback(async (id) => parseBackupText(await readBackup(await token(true), id)), [token])
+  const read = useCallback(
+    async (id) => {
+      const data = parseBackupText(await readBackup(await token(true), id))
+      if (isBlankPlanner(data)) throw new Error('This backup is blank, so it wasn’t restored. Pick another one.')
+      return data
+    },
+    [token],
+  )
 
   // Once a month, by itself (Step 207: wherever money comes from; the rest of the planner matters too).
   const auth = google?.auth
@@ -76,7 +92,8 @@ export function useDriveBackup(data, google, onUpdateSettings) {
     const s = data.settings
     if (tried.current || !backupDue(s)) return
     const t = google?.getToken(FILE_SCOPE)
-    if (!t) return
+    // A blank planner waits: once your data arrives, this runs again.
+    if (!t || isBlankPlanner(latest.current)) return
     tried.current = true
     save(t).catch(() => {}) // tried again the next time the app opens
   }, [data.settings, google, auth, save])

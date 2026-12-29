@@ -1,7 +1,7 @@
 {
   "name": "premium-planner",
   "private": true,
-  "version": "0.244.0",
+  "version": "0.245.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,7 +10,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:e2e": "node tests/e2e.mjs",
-    "test:e2e:parts": "node tests/e2e-parts.mjs"
+    "test:e2e:parts": "node tests/e2e-parts.mjs",
+    "night-watch": "node scripts/night-watch.mjs"
   },
   "dependencies": {
     "@fontsource-variable/cormorant-garamond": "5.3.0",
