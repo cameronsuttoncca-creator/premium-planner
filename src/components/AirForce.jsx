@@ -14,6 +14,7 @@ import { useJournalLook } from '../lib/journalLook'
 import { ForceCalendar, ForceCards, ForceFitness, ForceStudy } from './JournalForce'
 import { CalendarTab } from './airforce/Calendar'
 import { CardsTab } from './airforce/Cards'
+import { JobsTab } from './airforce/Jobs'
 import { EntryRow } from './airforce/Parts'
 import { Setup } from './airforce/Settings'
 import { FitnessTab, OverviewTab, StudyTab } from './airforce/Tabs'
@@ -25,7 +26,10 @@ const TABS = [
   { id: 'study', name: 'Study' },
   { id: 'fitness', name: 'Fitness' },
   { id: 'cards', name: 'Flashcards' },
+  { id: 'jobs', name: 'Jobs' },
 ]
+// (The jobs need no plan: they can be compared before one is set up.)
+const BEFORE = [{ id: 'calendar', name: 'Set up a plan' }, TABS.at(-1)]
 const AFTER = 'airforce'
 const NO_PERMISSION = 'Google didn’t give permission to save files. Try again and tick the Drive box.'
 
@@ -36,6 +40,7 @@ const bookTitle = (tab, af, today) =>
     study: af.afqt ? `Road to ${af.afqt}` : 'The study road',
     cards: 'The card drawer',
     fitness: 'Fit to serve',
+    jobs: 'Which job?',
   })[tab] ?? 'Air Force'
 
 /** Saving the plan as a Google Sheet, or updating the one made before. */
@@ -100,7 +105,8 @@ export function AirForceView({ data, trips = [], today, google, onChange, onToas
         <p className="nw-eyebrow">ASVAB and Basic Training</p>
         <h1>{journal ? bookTitle(tab, af, today) : 'Air Force'}</h1>
       </div>
-      <div className="nw-head-right page-tools">
+      {/* (In the book, the jobs start beside the title.) */}
+      <div className="nw-head-right page-tools" hidden={journal && tab === 'jobs'}>
         <button type="button" className="button button-ghost" onClick={() => setOpen({ kind: 'custom' })}>
           Timer
         </button>
@@ -117,10 +123,29 @@ export function AirForceView({ data, trips = [], today, google, onChange, onToas
       </div>
     </header>
   )
+  const tabs = (
+    <nav className="view-switch af-tabs" aria-label="Air Force pages">
+      {(af.start ? TABS : BEFORE).map((t) => (
+        <button key={t.id} type="button" aria-pressed={tab === t.id} onClick={() => setTab(t.id)}>
+          {t.name}
+        </button>
+      ))}
+    </nav>
+  )
+  if (tab === 'jobs')
+    return (
+      <div className="view af-page" data-testid="airforce">
+        {head}
+        {!journal && tabs}
+        <JobsTab saved={af.jobs} onChange={change} onToast={onToast} narrow={narrow} inBook={journal} />
+        {popups()}
+      </div>
+    )
   if (!af.start)
     return (
       <div className="view af-page" data-testid="airforce">
         {head}
+        {!journal && tabs}
         <Setup af={af} today={today} trips={upcoming} onSave={(make) => (change(make), onToast({ text: 'Your plan is ready.' }))} />
         {popups()}
       </div>
@@ -205,13 +230,7 @@ export function AirForceView({ data, trips = [], today, google, onChange, onToas
   return (
     <div className="view af-page" data-testid="airforce">
       {head}
-      <nav className="view-switch af-tabs" aria-label="Air Force pages">
-        {TABS.map((t) => (
-          <button key={t.id} type="button" aria-pressed={tab === t.id} onClick={() => setTab(t.id)}>
-            {t.name}
-          </button>
-        ))}
-      </nav>
+      {tabs}
       {lateNote}
       {unplaced}
       {(tab === 'calendar' || tab === 'overview') && todayCard}

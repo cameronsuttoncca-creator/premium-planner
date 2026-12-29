@@ -12,7 +12,8 @@
 //   workouts: { date: … }, checks: { date: … }, week   workouts done, fitness checks, a week you picked
 //   cards: { id: { box, due } }, myCards: [{ id, front, back }]   flashcards
 //   afqt, scores, log, files, folderId  scores and time added by hand, chapter notes
-//   sheet: { fileId, folderId, link, savedAt } }   the copy in Google Drive
+//   sheet: { fileId, folderId, link, savedAt }   the copy in Google Drive
+//   jobs: { scores, real, marks, weights, part, no, lift } }   the Job matcher (airforce/jobs.js), only there once used
 
 import { isValidDateKey } from './dates'
 import { SUBJECTS, normalizeStudy } from './study'
@@ -101,6 +102,22 @@ const cleanWorkout = (raw) =>
 const cleanCheck = (raw) =>
   some({ pushups: whole(raw.pushups, 0, 500), situps: whole(raw.situps, 0, 500), run: whole(raw.run, 300, 7200), waist: num(raw.waist, 15, 90), height: num(raw.height, 40, 100) })
 
+const JOB = /^\d[A-Z]\dX\d[A-Z]?$/
+/** The Job matcher's choices (Step 263): line scores, marked jobs (2 = top choice, 1 = interested), and what matters. */
+export function cleanJobs(raw) {
+  if (!isObj(raw)) return null
+  const pick = (from, ids, min, max) => some(Object.fromEntries(ids.map((k) => [k, whole(isObj(from) ? from[k] : null, min, max)])))
+  return {
+    scores: pick(raw.scores, ['M', 'A', 'G', 'E', 'cyber'], 0, 99),
+    real: raw.real === true,
+    marks: Object.fromEntries(Object.entries(isObj(raw.marks) ? raw.marks : {}).filter(([code, m]) => JOB.test(code) && (m === 1 || m === 2))),
+    weights: { ...pick(raw.weights, ['useful', 'pay', 'bonus'], 0, 4), ...pick(raw.weights, ['away', 'physical', 'weeks'], -4, 4) },
+    part: ['active', 'guard', 'reserve'].includes(raw.part) ? raw.part : '',
+    no: Array.isArray(raw.no) ? ['color', 'license', 'heights', 'tight'].filter((r) => raw.no.includes(r)) : [],
+    lift: whole(raw.lift, 40, 110),
+  }
+}
+
 /** Check the page's data read from storage or a backup. Null when it was never used. */
 export function normalizeAirforce(raw) {
   if (!isObj(raw)) return null
@@ -114,6 +131,7 @@ export function normalizeAirforce(raw) {
   }
   const cards = {}
   for (const [id, c] of Object.entries(isObj(raw.cards) ? raw.cards : {})) if (isObj(c) && whole(c.box, 0, 5) != null && date(c.due)) cards[id] = { box: whole(c.box, 0, 5), due: c.due }
+  const jobs = cleanJobs(raw.jobs)
   const withIds = (list, clean) => (Array.isArray(list) ? list : []).filter((x) => isObj(x) && typeof x.id === 'string' && x.id).map(clean).filter(Boolean)
   return {
     ...fresh,
@@ -137,6 +155,7 @@ export function normalizeAirforce(raw) {
     afqt: whole(raw.afqt, 1, 99),
     scores: study.scores, log: study.log, files: study.files, folderId: study.folderId,
     sheet: isObj(raw.sheet) && driveId(raw.sheet.fileId) ? { fileId: raw.sheet.fileId, folderId: driveId(raw.sheet.folderId), link: /^https:\/\/docs\.google\.com\//.test(raw.sheet.link) ? raw.sheet.link : `https://docs.google.com/spreadsheets/d/${raw.sheet.fileId}/edit`, savedAt: text(raw.sheet.savedAt, 40) || null } : null,
+    ...(jobs ? { jobs } : {}),
   }
 }
 

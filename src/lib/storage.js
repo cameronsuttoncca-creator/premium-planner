@@ -72,7 +72,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 51 = what you put into an investment is for one year (moneyPlans.invest[id].year, Step 258).
 // 52 = a trip day by day: ports and times, spending, packing and a journal (travel.trips[].voyage, Step 261).
 // 53 = the Money Vault: older years of money, and the categories you changed there (moneyVault, Step 262).
-export const SCHEMA_VERSION = 53
+// 54 = the Job matcher's choices on the Air Force page (airforce.jobs, Step 263).
+export const SCHEMA_VERSION = 54
 
 export function emptyData() {
   return {

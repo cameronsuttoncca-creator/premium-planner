@@ -57,6 +57,13 @@ export const PlaneIcon = (p) => (
   </Icon>
 )
 
+/** A plain star: a top choice. */
+export const StarIcon = (p) => (
+  <Icon {...p}>
+    <path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" />
+  </Icon>
+)
+
 /** A star with wings: the Air Force page. */
 export const WingsIcon = (p) => (
   <Icon {...p}>

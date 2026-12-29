@@ -70,7 +70,7 @@ export const CHAPTERS = [
     ],
   },
   { id: 'health', n: 700, title: 'Health', short: 'Health', word: 'seven', note: 'Sleep, strength and the long run.', pages: [{ place: 'health', n: 701, label: 'Health' }, { place: 'health@log', n: 703, label: 'Workouts' }] },
-  { id: 'airforce', n: 800, title: 'Air Force', short: 'Air Force', word: 'eight', note: 'Study, train, repeat.', pages: [{ place: 'airforce', n: 801, label: 'Study calendar' }, { place: 'airforce@study', n: 803, label: 'Study' }, { place: 'airforce@cards', n: 805, label: 'Flashcards' }, { place: 'airforce@fitness', n: 807, label: 'Fitness' }] },
+  { id: 'airforce', n: 800, title: 'Air Force', short: 'Air Force', word: 'eight', note: 'Study, train, repeat.', pages: [{ place: 'airforce', n: 801, label: 'Study calendar' }, { place: 'airforce@study', n: 803, label: 'Study' }, { place: 'airforce@cards', n: 805, label: 'Flashcards' }, { place: 'airforce@fitness', n: 807, label: 'Fitness' }, { place: 'airforce@jobs', n: 809, label: 'Jobs' }] },
   { id: 'year', n: 900, title: 'The Year', short: 'Year', word: 'nine', note: 'The whole volume, looking back.', pages: [{ place: 'review', n: 901, label: 'Year in review' }, { place: 'review@timeline', n: 903, label: 'Timeline' }] },
 ]
 
