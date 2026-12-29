@@ -12601,6 +12601,56 @@ await step('The Heirloom (Step 259): on an iPad every tab is there, names and am
   await own.close()
 })
 
+await step('Blank backups (Step 260): a new device doesn’t back up an empty planner, by itself or when asked, and never restores one; a planner with something in it still backs itself up', async () => {
+  const before = { folder: fakeBackups.folder, files: fakeBackups.files }
+  Object.assign(fakeBackups, { folder: 'backup-folder-1', files: [] })
+  const device = async (data) => {
+    const own = await browser.newContext({ viewport: { width: 1280, height: 820 }, reducedMotion: 'reduce', serviceWorkers: 'block' })
+    await useFakeGoogle(own)
+    await own.addInitScript((d) => {
+      if (sessionStorage.getItem('seeded')) return
+      sessionStorage.setItem('seeded', '1')
+      localStorage.setItem('premium-planner:google', JSON.stringify({ token: 'fake-token', expiresAt: Date.now() + 3600_000, scopes: ['https://www.googleapis.com/auth/drive.file'] }))
+      if (d) localStorage.setItem('premium-planner:data', JSON.stringify(d))
+    }, data)
+    const p = await own.newPage()
+    p.setDefaultTimeout(8000)
+    p.on('pageerror', (e) => errors.push(`step 260: ${e.message}`))
+    await p.goto(URL)
+    await p.locator('.sidenav-nav').first().waitFor()
+    return { own, p }
+  }
+  const first = await device(null)
+  const second = await device({ version: 51, tasks: [{ id: 't1', title: 'Test task', category: 'personal', createdAt: '2026-01-01T12:00:00' }] })
+  try {
+    // Both are signed in with a backup due. Only the one with a task in it saves one.
+    for (let i = 0; i < 40 && !fakeBackups.files.length; i++) await second.p.waitForTimeout(100)
+    await first.p.waitForTimeout(1000)
+    assert.deepEqual(fakeBackups.files.map((f) => JSON.parse(f.content).tasks.length), [1], 'one backup, of the planner with a task in it')
+    // Asked for on the new device: it says why not.
+    await openSettings('Backups', first.p)
+    const row = first.p.getByTestId('drive-backup')
+    await row.getByRole('button', { name: 'Back up now' }).click()
+    await row.getByText('There’s nothing in the planner on this device yet, so nothing was backed up.').waitFor()
+    await first.p.screenshot({ path: `${OUT}/260-nothing-to-back-up.png` })
+    assert.equal(fakeBackups.files.length, 1)
+    // A blank backup made before this step can't replace what's here.
+    const blank = { app: 'premium-planner', exportedAt: '2026-12-28T03:00:34.000Z', version: 50, settings: {}, tasks: [], projects: JSON.parse(fakeBackups.files[0].content).projects }
+    fakeBackups.files.push({ id: 'blank-1', name: 'Premium Planner backup 2026-12-27.json', createdTime: '2099-01-01T00:00:00Z', content: JSON.stringify(blank) })
+    await openSettings('Backups', second.p)
+    await second.p.getByRole('button', { name: 'Restore from Drive…' }).click()
+    const list = second.p.getByTestId('drive-backup-list')
+    await list.getByRole('button', { name: 'Restore' }).first().click()
+    await list.getByText('This backup is blank, so it wasn’t restored. Pick another one.').waitFor()
+    await list.getByRole('button', { name: 'Restore' }).nth(1).click()
+    await second.p.getByRole('heading', { name: 'Restore this backup?' }).waitFor()
+  } finally {
+    await first.own.close()
+    await second.own.close()
+    Object.assign(fakeBackups, before)
+  }
+})
+
 await step('No errors in the browser console', async () => {
   assert.deepEqual(errors, [])
 })
