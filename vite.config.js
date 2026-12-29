@@ -64,6 +64,6 @@ export default defineConfig({
   plugins: [react(), onlyKnownSites(), offlineHelper()],
   base: './',
   test: {
-    include: ['src/**/*.test.js', 'service/**/*.test.js'],
+    include: ['src/**/*.test.js', 'service/**/*.test.js', 'connector/**/*.test.js'],
   },
 })
