@@ -32,6 +32,7 @@ export function whatsInside(data) {
     dates: data.dates.length,
     notes: data.notes.length,
     transactions: data.budget.transactions.length,
+    'older money rows': data.moneyVault?.past?.rows.length ?? 0,
     books: data.books.items.length,
     recipes: data.recipes.items.length,
     trips: data.travel.trips.length,

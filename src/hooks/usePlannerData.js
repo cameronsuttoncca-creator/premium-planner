@@ -27,6 +27,7 @@ import * as billRules from '../lib/bills'
 import * as dateRules from '../lib/importantDates'
 import * as healthRules from '../lib/health'
 import * as travelRules from '../lib/travel'
+import * as vaultRules from '../lib/moneyVault'
 import * as logRules from '../lib/travelLog'
 import * as noteRules from '../lib/notes'
 import * as bookRules from '../lib/books'
@@ -547,6 +548,10 @@ export function usePlannerData() {
     [withImportCopy],
   )
 
+  /** The Money Vault (Step 262): older years from a file, and a row's category. */
+  const importVault = useCallback((file) => withImportCopy('Older years of money', (d) => ({ ...d, moneyVault: vaultRules.applyVaultImport(d.moneyVault, file) })), [withImportCopy])
+  const setVaultCategory = useCallback((row, category, everyOne) => setData((d) => ({ ...d, moneyVault: vaultRules.setVaultCategory(d.moneyVault, row, category, everyOne) })), [])
+
   /** Import chores (Step 42): a routine's steps and repeating tasks, worked out against the latest data. */
   const importChores = useCallback(
     (file) => withImportCopy('Chores', (d) => ({ ...d, ...applyChoresImport(d, planChoresImport(d, file)) })),
@@ -890,6 +895,8 @@ export function usePlannerData() {
     addVisitedCountry,
     removeVisitedCountry,
     importTravel,
+    importVault,
+    setVaultCategory,
     addStop,
     addTripToLog,
     editStop,
