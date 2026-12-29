@@ -39,6 +39,7 @@ export const CHAPTERS = [
       { place: 'investments', n: 309, label: 'Investments' },
       { place: 'whichcard', n: 310, label: 'Cards' },
       { place: 'report', n: 311, label: 'Reports' },
+      { place: 'vault', n: 313, label: 'Vault' },
     ],
   },
   {
@@ -136,7 +137,7 @@ export function chapterIdOf(place) {
 }
 
 // Things people look for by another name than their page's.
-const ALSO = { Accounts: 'networth', 'Air Force': 'airforce', Backups: 'settings', Birthdays: 'dates', 'Daily log': 'health@log', Experiences: 'travel@journal', Itinerary: 'travel@days', Paydays: 'paychecks', Recipes: 'recipes', Routines: 'habits', Savings: 'savings', Sleep: 'health', Subscriptions: 'bills', Tasks: 'today', 'Trip journal': 'travel@journal', Trash: 'settings' }
+const ALSO = { Accounts: 'networth', 'Air Force': 'airforce', Backups: 'settings', Birthdays: 'dates', 'Daily log': 'health@log', Experiences: 'travel@journal', Itinerary: 'travel@days', 'Older years of money': 'vault', Paydays: 'paychecks', Recipes: 'recipes', Routines: 'habits', Savings: 'savings', Sleep: 'health', Subscriptions: 'bills', Tasks: 'today', 'Trip journal': 'travel@journal', Trash: 'settings' }
 
 /** The index at the back of the book: every page and those other names, by the alphabet: [{ label, place, n }]. */
 export function bookIndex(projects = []) {

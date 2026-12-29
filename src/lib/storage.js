@@ -15,6 +15,7 @@ import { normalizeCategories, resolveDefaultCategory } from './categories'
 import { migrateStudyHabits, normalizeHabit } from './habits'
 import { normalizeRoutine } from './routines'
 import { normalizeBudget } from './budget'
+import { normalizeVault } from './moneyVault'
 import { normalizeBill } from './bills'
 import { normalizeDate } from './importantDates'
 import { normalizeHealth } from './health'
@@ -70,7 +71,8 @@ const PRE_UPGRADE_KEY = 'premium-planner:copy-before-upgrade-v'
 // 50 = your own calendar events and their categories (calendar, Step 232).
 // 51 = what you put into an investment is for one year (moneyPlans.invest[id].year, Step 258).
 // 52 = a trip day by day: ports and times, spending, packing and a journal (travel.trips[].voyage, Step 261).
-export const SCHEMA_VERSION = 52
+// 53 = the Money Vault: older years of money, and the categories you changed there (moneyVault, Step 262).
+export const SCHEMA_VERSION = 53
 
 export function emptyData() {
   return {
@@ -166,6 +168,7 @@ export function normalizeData(raw) {
   const routines = cleanList(raw.routines, normalizeRoutine)
   const trash = normalizeTrash(raw.trash)
   const calendar = normalizeCalendar(raw.calendar)
+  const moneyVault = normalizeVault(raw.moneyVault)
 
   return {
     version: SCHEMA_VERSION,
@@ -226,6 +229,8 @@ export function normalizeData(raw) {
     ...(airforce ? { airforce } : {}),
     // Step 232: only there once used.
     ...(calendar ? { calendar } : {}),
+    // Step 262: only there once older years are imported or a category is changed in the Vault.
+    ...(moneyVault ? { moneyVault } : {}),
     // Step 214: only there when something is in it.
     ...(trash.length ? { trash } : {}),
   }

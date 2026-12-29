@@ -71,7 +71,8 @@
 
     /* A page with nothing on it yet says so on its left page. */
     & > .view > :is(.finance-empty, .empty-state, .pay-empty),
-    & > .view > div > .finance-empty {
+    & > .view > div > .finance-empty,
+    & > .view > .mv-about {
       justify-self: start;
       box-sizing: border-box;
       width: calc(50% - var(--fold) / 2);
@@ -1043,6 +1044,38 @@
     }
     & .jm-cards .mp-rot {
       background: #fffaf0;
+    }
+
+    /* ---------- 313: the Vault, on ledger paper; its right page starts beside the title ---------- */
+    & > .view:has(.jm-vault) {
+      --left: repeating-linear-gradient(transparent 0 27px, rgba(60, 100, 70, 0.16) 27px 28px), var(--paper) #e6ecd6;
+      --right: var(--left);
+    }
+    & > .view:has(.jm-vault) > .page-head {
+      grid-template-columns: minmax(0, 1fr);
+      grid-column: 1;
+      grid-row: 1;
+    }
+    & > .view:has(.jm-vault) > .jm-spread {
+      display: contents;
+    }
+    & .jm-vault > .jm-page:first-child {
+      grid-column: 1;
+    }
+    & .jm-vault > .jm-page:last-child {
+      grid-row: 1 / span 9;
+      grid-column: 2;
+    }
+    & .jm-vault .mv-tries {
+      gap: 6px;
+    }
+    & .jm-vault .mv-tries button {
+      min-height: 34px;
+      padding: 4px 9px;
+      font-size: max(13px, var(--min-text));
+    }
+    & .jm-vault .mv-big {
+      font-size: 34px;
     }
 
     /* ---------- 311: the newspaper, and the year on squared paper ---------- */

@@ -121,6 +121,7 @@ const NAV_ROUTES = {
   Investments: ['Net worth', 'Investments'],
   'Card Guide': ['Cards'],
   'Monthly Report': ['Reports'],
+  'Money Vault': ['Reports', 'Money Vault'],
   Today: ['Today', 'To do'],
   Completed: ['Today', 'Done'],
   Planner: ['Calendar', 'Calendar'],
@@ -131,7 +132,7 @@ const NAV_ROUTES = {
   'Bucket List': ['Travel', 'Someday'],
 }
 // In the Heirloom (Step 242) there is no sidebar: a page is opened by its number.
-const BOOK_NUMBERS = { Home: 1, Dashboard: 1, Today: 101, 'To do': 101, Calendar: 105, Planner: 105, Upcoming: 107, 'Important Dates': 108, Completed: 109, Projects: 201, Habits: 202, 'Habits & Routines': 202, Notes: 204, 'Wealth overview': 301, Overview: 301, Budget: 302, Transactions: 303, Bills: 304, Paychecks: 305, 'Net worth': 306, 'Net worth & accounts': 306, Savings: 307, 'Savings & goals': 307, Debt: 308, Investments: 309, 'Card Guide': 310, 'Monthly Report': 311, Travel: 401, 'Bucket List': 406, Books: 501, Recipes: 601, Health: 701, 'Air Force': 801, 'Year in review': 901, Settings: 990 }
+const BOOK_NUMBERS = { Home: 1, Dashboard: 1, Today: 101, 'To do': 101, Calendar: 105, Planner: 105, Upcoming: 107, 'Important Dates': 108, Completed: 109, Projects: 201, Habits: 202, 'Habits & Routines': 202, Notes: 204, 'Wealth overview': 301, Overview: 301, Budget: 302, Transactions: 303, Bills: 304, Paychecks: 305, 'Net worth': 306, 'Net worth & accounts': 306, Savings: 307, 'Savings & goals': 307, Debt: 308, Investments: 309, 'Card Guide': 310, 'Monthly Report': 311, 'Money Vault': 313, Travel: 401, 'Bucket List': 406, Books: 501, Recipes: 601, Health: 701, 'Air Force': 801, 'Year in review': 901, Settings: 990 }
 async function openBook(pg = page) {
   await pg.locator('.hb-jump').waitFor({ state: 'attached' }) // hidden while the cover is shut
   if (await pg.getByTestId('heirloom-cover').count()) await pg.getByTestId('heirloom-cover').click()
@@ -540,7 +541,7 @@ await step('Delete from inside the edit form', async () => {
 // title, then (for pages kept together) its tab. Settings is the gear on Home.
 const PHONE_PAGE = {
   'Wealth overview': ['Wealth', 'Overview'], Budget: ['Wealth', 'Budget'], Transactions: ['Wealth', 'Transactions'], Bills: ['Wealth', 'Bills'], Paychecks: ['Wealth', 'Bills', 'Paychecks'],
-  'Net worth': ['Wealth', 'Net worth'], Goals: ['Wealth', 'Net worth', 'Goals'], Debt: ['Wealth', 'Net worth', 'Debt'], Investments: ['Wealth', 'Net worth', 'Investments'], 'Card Guide': ['Wealth', 'Cards'], 'Monthly Report': ['Wealth', 'Reports'],
+  'Net worth': ['Wealth', 'Net worth'], Goals: ['Wealth', 'Net worth', 'Goals'], Debt: ['Wealth', 'Net worth', 'Debt'], Investments: ['Wealth', 'Net worth', 'Investments'], 'Card Guide': ['Wealth', 'Cards'], 'Monthly Report': ['Wealth', 'Reports'], 'Money Vault': ['Wealth', 'Reports', 'Money Vault'],
   Today: ['Planner', 'Today'], Completed: ['Planner', 'Today', 'Done'], Planner: ['Calendar', null, 'Calendar'], Upcoming: ['Calendar', null, 'Agenda'], 'Important Dates': ['Calendar', null, 'Dates'],
   Projects: ['Planner', 'Projects'], 'Habits & Routines': ['Planner', 'Habits'], Notes: ['Planner', 'Notes'],
   Travel: ['Life', 'Travel'], 'Bucket List': ['Life', 'Travel', 'Someday'], Books: ['Life', 'Books'], Recipes: ['Life', 'Recipes'], Health: ['Life', 'Health'], 'Air Force': ['Life', 'Air Force'], 'Year in review': ['Life', 'Year'],
@@ -997,7 +998,7 @@ await step('Settings: save name and it appears in the greeting', async () => {
   await page.getByLabel('Find a setting').fill('recipes')
   assert.deepEqual(await secs.locator('b').allTextContents(), ['Import'])
   await secs.click()
-  assert.equal(await page.getByLabel('Kind of file').locator('option').count(), 6)
+  assert.equal(await page.getByLabel('Kind of file').locator('option').count(), 7)
   await page.getByLabel('Find a setting').waitFor()
   await secs.filter({ hasText: 'You' }).click()
   await page.setViewportSize({ width: 1600, height: 900 })
@@ -3036,7 +3037,7 @@ await step('Habits: page opens from the sidebar, empty at first', async () => {
   await page.getByTestId('habits-headline').waitFor()
   await page.getByText('No habits yet.').waitFor()
   await page.getByText('No routines yet.').waitFor()
-  assert.equal((await stored()).version, 52)
+  assert.equal((await stored()).version, 53)
 })
 
 await step('Habits: the form checks the name and target', async () => {
@@ -10196,7 +10197,7 @@ await step('Recipes (Step 91): import, list and page, star and notes, grocery li
   assert.equal(await dialog.locator('.modal-message').textContent(), 'This adds 2 recipes. Nothing is removed. Your empty meal plan gets the file’s sample week.')
   await dialog.getByRole('button', { name: 'Import recipes' }).click()
   await page.getByText('Recipes imported: 2 added, 0 updated.').waitFor()
-  assert.equal((await stored()).version, 52)
+  assert.equal((await stored()).version, 53)
 
   await goTo('Recipes')
   assert.equal(await page.getByTestId('recipes-headline').textContent(), '2 recipes · 2 meals planned this week')
@@ -10491,7 +10492,7 @@ await step('Year in review (Step 134): six numbers from your data, area cards, a
   await rf.waitFor({ state: 'detached' })
   await page.getByTestId('yr-refl-read').getByText('Test goal: read more').waitFor()
   const saved = await stored()
-  assert.equal(saved.version, 52)
+  assert.equal(saved.version, 53)
   assert.equal(saved.yearReviews[String(year)].highlights, 'Test highlight: learned to plan ahead')
   // Reopening shows what was saved.
   await page.getByTestId('yr-edit-reflection').click()
@@ -10568,7 +10569,7 @@ await step('Life timeline (Step 135): moments by year, filters, add/edit/delete 
   await dlg.getByRole('button', { name: 'Add moment' }).click()
   await dlg.waitFor({ state: 'detached' })
   let saved = await stored()
-  assert.equal(saved.version, 52)
+  assert.equal(saved.version, 53)
   const m = saved.moments.find((x) => x.title === 'Test moment: started a new job')
   assert.ok(m)
   assert.equal(m.date, '2024-03-08')
@@ -12578,7 +12579,7 @@ await step('The Heirloom (Step 259): on an iPad every tab is there, names and am
       for (const t of tabs) assert.ok(t.whole && t.left >= 0 && t.right <= width && (t.right <= top.x + 1 || t.bottom <= top.y + 1 || t.right <= width - 70), `the tab ${t.name} is there at ${width}`)
       assert.ok(tabs.every((t) => t.right - t.left > 40), `none is too narrow at ${width}`)
     }
-    for (const page of [101, 103, 302, 303, 304, 305, 311, 615]) {
+    for (const page of [101, 103, 302, 303, 304, 305, 311, 313, 615]) {
       await bookPage(page, p)
       await p.waitForTimeout(300)
       assert.deepEqual(await p.evaluate(offThePage), [], `nothing runs off page ${page} at ${width}`)
@@ -12716,6 +12717,7 @@ await step('Day by day (Step 261): on the trip a phone opens on today, with when
     await press('Guide')
     assert.match(await p.getByTestId('port-guide').textContent(), /Emergency911/)
     await p.getByLabel('Your notes for this stop').fill('Meet at the marina')
+    await p.waitForTimeout(200) // only a script types and goes back before the guide is a step in the browser's history (see Step 181)
     await p.goBack() // Android's Back goes up one screen, not out of the trip
     await p.getByText('Meet at the marina').waitFor()
 
@@ -12858,6 +12860,192 @@ await step('Day by day (Step 261): with no signal it still opens, with every por
       await press(/^‹/)
       await seen(place)
     }
+  } finally {
+    await own.close()
+  }
+})
+
+// The Money Vault (Step 262), with made-up records.
+const oldYears = {
+  app: 'premium-planner', kind: 'money-vault', version: 1, through: '2027-12-31',
+  rows: Array.from({ length: 24 }, (_, i) => `${2026 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`).flatMap((m, i) => [
+    { id: `p${i}`, date: `${m}-01`, name: 'Test Works', category: 'Paychecks', account: 'Test Checking', type: 'in', amount: 2000 },
+    { id: `f${i}`, date: `${m}-09`, name: 'Test Noodle Bar', category: 'Eating out', own: 'Miscellaneous', account: 'Test Card', type: 'out', amount: -(20 + i), notes: 'Lunch with a friend from the made-up office', from: `Made-up workbook, row ${i + 2}` },
+    { id: `r${i}`, date: `${m}-03`, name: 'Test Flats', category: 'Rent and utilities', account: 'Test Checking', type: 'bill', amount: -900, notes: 'Rent' },
+    { id: `t${i}`, date: `${m}-20`, name: `Test Shop ${i % 14}`, category: ['Travel', 'Shopping', 'Gas', 'Health', 'Gifts', 'Groceries and household', 'Haircuts'][i % 7], account: 'Test Card', type: 'out', amount: -(60 + 3 * i) },
+  ]),
+  rules: [{ find: ['test noodle'], name: 'Test Noodle Bar', category: 'Eating out' }],
+  checks: [{ month: '2026-01', ok: true, inTab: 2000, outTab: 980, inRows: 2000, outRows: 980 }, { month: '2026-02', ok: false, inTab: 2000, outTab: 950, inRows: 2000, outRows: 984, note: 'the made-up tab left out one row.' }],
+  notes: ['Made-up records start in January 2026.'],
+}
+const vaultWindow = async (options = {}, look = 'schedule') => {
+  const own = await browser.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', viewport: { width: 1280, height: 820 }, acceptDownloads: true, ...options })
+  const p = await own.newPage()
+  p.setDefaultTimeout(8000)
+  p.on('pageerror', (e) => errors.push(`vault: ${e.message}`))
+  await p.clock.setFixedTime(new Date('2028-02-10T12:00:00'))
+  const row = (id, date, description, amount, category, type = 'expense') => ({ id, date, description, amount, category, account: 'Test Card', type, notes: '' })
+  const data = {
+    version: 52, settings: { name: 'Test', backupAuto: false, look }, tasks: [], projects: [],
+    budget: { transactions: [row('n1', '2028-01-12', 'TEST NOODLE BAR #22', -30, 'Miscellaneous'), row('n2', '2028-01-15', 'Test Works', 2100, 'Paycheck', 'income'), row('n3', '2028-02-02', 'Test Airline', -400, 'Travel')] },
+  }
+  await p.addInitScript((d) => {
+    if (!sessionStorage.getItem('seeded')) localStorage.setItem('premium-planner:data', d)
+    sessionStorage.setItem('seeded', '1')
+  }, JSON.stringify(data))
+  await p.goto(URL)
+  return {
+    own, p,
+    big: p.locator('.main:not(.is-picture)').getByTestId('vault-big'),
+    saved: async () => (await p.waitForTimeout(350), p.evaluate(() => JSON.parse(window.premiumPlannerStore.getItem('premium-planner:data')))),
+    fits: async () => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out sideways'),
+    bring: async (more = {}) => {
+      await p.getByTestId('vault-import-input').setInputFiles({ name: 'older-years-of-money.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...oldYears, ...more })) })
+    },
+    ask: async (q) => {
+      await p.getByTestId('vault-question').fill(q)
+      await p.getByRole('button', { name: 'Ask', exact: true }).click()
+    },
+  }
+}
+
+await step('Money Vault (Step 262): older years come in from a file, questions are answered with their rows, and a category can be changed', async () => {
+  const { own, p, big, saved, fits, bring, ask } = await vaultWindow()
+  try {
+    await nav('Money Vault', p)
+    await p.getByRole('heading', { name: 'Add your older years' }).waitFor()
+    const rowsOf = (d) => d.budget.transactions.map((t) => [t.id, t.date, t.description, t.amount, t.category, t.type])
+    const before = rowsOf(await saved())
+    await p.getByRole('button', { name: 'Import older years' }).click()
+    await bring({ kind: 'travel' })
+    await p.getByText(/not a Premium Planner older years file/).waitFor()
+    await bring()
+    const sure = p.getByRole('dialog', { name: 'Import older years?' })
+    await sure.getByText(/^96 rows, January 1, 2026 to December 20, 2027, go into the Money Vault\./).waitFor()
+    await sure.getByRole('button', { name: 'Import older years' }).click()
+    await p.getByTestId('vault-headline').getByText(/^You kept \$11,\d{3} in 2027\. In 2028, you kept \$1,670\.$/).waitFor()
+    await p.getByRole('heading', { name: '1 of 2 older months match your workbooks to the cent' }).waitFor()
+    await p.getByText('the made-up tab left out one row.').waitFor()
+    assert.deepEqual(rowsOf(await saved()), before, 'the budget and its transactions are left alone')
+
+    // This year's row is known by the older years' name, though the bank writes it differently.
+    await ask('How much did I spend on eating out in 2028?')
+    await big.getByText('$30.00').waitFor()
+    assert.equal(await p.getByTestId('vault-read').textContent(), 'Money spent on eating out, 2028.')
+    assert.match(await p.getByTestId('vault-row').textContent(), /^Test Noodle Bar−\$30\.00January 12, 2028, Test Card\. Filed under Miscellaneous\. Eating out$/)
+    await ask('eating out each year')
+    await big.getByText('$786.00').waitFor()
+    assert.equal(await p.getByTestId('vault-row').count(), 6)
+    await p.getByRole('button', { name: 'Show more (19 left)' }).click()
+    assert.equal(await p.getByTestId('vault-row').count(), 25)
+    await ask('unicorns')
+    await p.getByText('Nothing in your records matches “unicorns”.').waitFor()
+    await fits()
+
+    // A category changed for every row of a name, here only.
+    await ask('eating out in 2028')
+    await p.getByRole('button', { name: /^Category of Test Noodle Bar: Eating out/ }).click()
+    const box = p.getByRole('dialog', { name: 'Change category' })
+    await box.getByLabel('Category in the Vault').selectOption('Gifts')
+    assert.ok(await box.getByLabel('Use it for all 25 rows from Test Noodle Bar, and new ones').isChecked())
+    await box.getByRole('button', { name: 'Save' }).click()
+    await big.getByText('Nothing found').waitFor()
+    await ask('gifts in 2028')
+    await big.getByText('$30.00').waitFor()
+    const now = await saved()
+    assert.deepEqual(now.moneyVault.byName, { 'Test Noodle Bar': 'Gifts' })
+    assert.equal(now.budget.transactions.find((t) => t.id === 'n1').category, 'Miscellaneous')
+
+    // The views, their numbers, and the spreadsheet.
+    const spent = p.getByTestId('vault-view-categories')
+    await spent.getByLabel('Year').selectOption('2027')
+    await spent.getByText('$10,800.00').first().waitFor()
+    const months = p.getByTestId('vault-view-months')
+    await months.getByRole('img').focus()
+    await p.keyboard.press('ArrowRight')
+    assert.match(await p.getByTestId('vault-tip').textContent(), /January 2026In \$2,000\.00Out \$980\.00/)
+    await months.getByText('See the numbers').click()
+    assert.equal(await months.locator('tbody tr').count(), 26)
+    const [file] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Save every row as a spreadsheet' }).click()])
+    assert.equal(file.suggestedFilename(), 'money-vault-2028-02-10.csv')
+    assert.equal(readFileSync(await file.path(), 'utf8').split('\r\n').length, 100)
+    await p.screenshot({ path: `${OUT}/262-computer.png`, fullPage: true })
+
+    // It is all there after a reload, and a second import replaces the first and keeps the changed category.
+    await p.reload()
+    await nav('Money Vault', p)
+    await p.getByRole('button', { name: 'Replace the older years' }).click()
+    await bring({ rows: oldYears.rows.slice(0, 48) })
+    await p.getByText(/They replace the 96 older rows already there/).waitFor()
+    await p.getByRole('dialog').getByRole('button', { name: 'Import older years' }).click()
+    await p.getByText('2026, 2027 and 2028: 51 rows').waitFor()
+    const again = (await saved()).moneyVault
+    assert.deepEqual([again.past.rows.length, again.byName], [48, { 'Test Noodle Bar': 'Gifts' }])
+  } finally {
+    await own.close()
+  }
+})
+
+await step('Money Vault (Step 262): on a phone, one view at a time and nothing sideways, with no signal too', async () => {
+  const { own, p, big, fits, bring, ask } = await vaultWindow({ viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'allow' })
+  try {
+    await p.evaluate(() => navigator.serviceWorker.ready)
+    await phoneGo(p, 'Money Vault')
+    await p.getByRole('button', { name: 'Import older years' }).click()
+    await bring()
+    await p.getByRole('dialog').getByRole('button', { name: 'Import older years' }).click()
+    await p.getByText('2026, 2027 and 2028: 99 rows').waitFor()
+    await p.reload()
+    await p.waitForFunction(() => navigator.serviceWorker.controller)
+    await own.setOffline(true)
+    await p.reload()
+    await phoneGo(p, 'Money Vault')
+    await ask('purchases over $300')
+    await big.getByText('$22,000.00').waitFor()
+    for (const name of ['Kept so far', 'Where it went', 'Who you paid', 'What changed', 'In and out']) {
+      await p.getByRole('group', { name: 'Show', exact: true }).getByRole('button', { name }).click()
+      await p.locator('.mv-view').getByText('See the numbers').waitFor()
+      assert.equal(await p.locator('.mv-view').count(), 1)
+      await fits()
+    }
+    await p.screenshot({ path: `${OUT}/262-phone.png`, fullPage: true })
+  } finally {
+    await own.setOffline(false)
+    await own.close()
+  }
+})
+
+await step('Money Vault (Step 262): page 313 of the Heirloom, with nothing to scroll whatever is asked', async () => {
+  const { own, p, big, bring, ask } = await vaultWindow({}, 'wealth')
+  try {
+    await p.evaluate(() => localStorage.setItem('premium-planner:journal-look', 'on'))
+    await p.reload()
+    await bookPage(313, p)
+    await p.getByRole('heading', { name: 'Money Vault' }).waitFor()
+    await p.locator('.main:not(.is-picture) button', { hasText: 'Import older years' }).first().evaluate((el) => el.click())
+    await bring()
+    await p.getByRole('dialog').getByRole('button', { name: 'Import older years' }).click()
+    await p.getByTestId('vault-view-months').waitFor()
+    const still = async (what) => {
+      let found
+      for (let i = 0; i < 20 && (found = await p.evaluate(scrolls)).length; i++) await p.waitForTimeout(100)
+      assert.equal(found.length, 0, `${what}: nothing scrolls (${found.slice(0, 4)})`)
+    }
+    for (const size of [{ width: 1280, height: 820 }, { width: 1180, height: 820 }]) {
+      await p.setViewportSize(size)
+      for (const [q, answer] of [['eating out per month', '$30.23 a month'], ['purchases over $300', '$22,000.00'], ['What do I spend the most on?', 'Rent and utilities'], ['When did I last go to Test Noodle Bar?', 'January 12, 2028']]) {
+        await ask(q)
+        await big.getByText(answer).waitFor()
+        await still(`${q} at ${size.width}`)
+        assert.ok(await big.isVisible(), 'the answer is on the page, not in a note')
+      }
+      for (const name of ['Kept so far', 'Where it went', 'Who you paid', 'What changed', 'In and out']) {
+        await p.locator('.main:not(.is-picture) .mv-pick').getByRole('button', { name }).click()
+        await still(`${name} at ${size.width}`)
+        assert.ok(await p.locator('.main:not(.is-picture) .mv-view h2').isVisible(), `${name} is on the page`)
+      }
+    }
+    await p.screenshot({ path: `${OUT}/262-heirloom.png` })
   } finally {
     await own.close()
   }

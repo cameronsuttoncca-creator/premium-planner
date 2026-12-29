@@ -19,9 +19,11 @@ import { DatesImportDialog } from './ImportantDates'
 import { parseDatesFile, planDatesImport, remindersFor } from '../lib/importantDates'
 import { parseChoresFile, planChoresImport } from '../lib/chores'
 import { parseTravelFile, planTravelImport } from '../lib/travel'
+import { parseVaultFile } from '../lib/moneyVault'
 import { parseBooksFile, planBooksImport } from '../lib/books'
 import { normalizeRecipes, parseRecipesFile, planRecipesImport } from '../lib/recipes'
 import { TravelImportDialog } from './Travel'
+import { dayName } from '../lib/vaultAsk'
 import { describeRepeat } from '../lib/repeat'
 import { parseBillsFile, planBillsImport } from '../lib/bills'
 import { downloadFile } from '../lib/download'
@@ -564,7 +566,7 @@ function recipesMessage({ add, update, usePlan }) {
   return `${parts.join(' ')}. Nothing is removed.${usePlan ? ' Your empty meal plan gets the file’s sample week.' : ''}`
 }
 
-export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, onImportTravel, onImportBooks, onImportRecipes, importCopy = null, onUndoImport, categoryActions, syncCard, installCard, workoutCard, moneyGroup, driveBackupRows, syncOn = false, openSection = null, reminders, trashRows, onRestoreTrash }) {
+export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBills, onImportDates, onImportChores, onImportTravel, onImportVault, onOpenVault, onImportBooks, onImportRecipes, importCopy = null, onUndoImport, categoryActions, syncCard, installCard, workoutCard, moneyGroup, driveBackupRows, syncOn = false, openSection = null, reminders, trashRows, onRestoreTrash }) {
   const [nameDraft, setNameDraft] = useState(data.settings.name)
   const journal = useJournalLook()
   const endpaper = useEndpaper()
@@ -579,11 +581,13 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
   const choresInput = useRef(null)
   const [choresImport, setChoresImport] = useState(null) // { file, plan }
   const travelInput = useRef(null)
+  const vaultInput = useRef(null)
   const booksInput = useRef(null)
   const [booksImport, setBooksImport] = useState(null) // { file, plan }
   const recipesInput = useRef(null)
   const [recipesImport, setRecipesImport] = useState(null) // { file, plan }
   const [travelImport, setTravelImport] = useState(null) // { file, plan }
+  const [vaultImport, setVaultImport] = useState(null) // { past }
 
   const chooseBillsFile = async (e) => {
     const file = e.target.files?.[0]
@@ -619,6 +623,15 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
     const result = parseTravelFile(await file.text())
     if (result.error) return setMessage({ tone: 'danger', text: result.error })
     setTravelImport({ file: result, plan: planTravelImport(data.travel, result) })
+  }
+
+  const chooseVaultFile = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    const result = parseVaultFile(await file.text())
+    if (result.error) return setMessage({ tone: 'danger', text: result.error })
+    setVaultImport(result)
   }
 
   const chooseBooksFile = async (e) => {
@@ -688,6 +701,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
     ['dates', 'Important dates', 'Birthdays, renewals and deadlines. Same titles are updated; the rest are added.', datesInput],
     ['chores', 'Chores', 'Daily chores become routine steps; weekly and monthly ones become repeating tasks.', choresInput],
     ['travel', 'Travel', 'Trips with budgets and costs, bucket list goals, places you have been, and your Travel Log.', travelInput],
+    ['vault', 'Older years of money', 'Past years for the Money Vault, from a file. They stay apart from your budget and balances.', vaultInput],
     ['books', 'Books', 'Your reading list with status, rating, finish date and notes, plus your yearly goal.', booksInput],
     ['recipes', 'Recipes', 'Recipes with ingredients, steps, nutrition and swaps, plus a sample meal week.', recipesInput],
   ]
@@ -915,6 +929,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
       <input ref={billsInput} type="file" accept="application/json,.json" onChange={chooseBillsFile} hidden data-testid="bills-import-input" />
       <input ref={datesInput} type="file" accept="application/json,.json" onChange={chooseDatesFile} hidden data-testid="dates-import-input" />
       <input ref={choresInput} type="file" accept="application/json,.json" onChange={chooseChoresFile} hidden data-testid="chores-import-input" />
+      <input ref={vaultInput} type="file" accept="application/json,.json" onChange={chooseVaultFile} hidden data-testid="vault-import-input" />
       <input ref={travelInput} type="file" accept="application/json,.json" onChange={chooseTravelFile} hidden data-testid="travel-import-input" />
       <input ref={booksInput} type="file" accept="application/json,.json" onChange={chooseBooksFile} hidden data-testid="books-import-input" />
       <input ref={recipesInput} type="file" accept="application/json,.json" onChange={chooseRecipesFile} hidden data-testid="recipes-import-input" />
@@ -958,7 +973,7 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
     {
       id: 'trash', title: 'Trash', icon: '♲', color: '#6b5a48', state: data.trash?.length ? `${data.trash.length} deleted ${data.trash.length === 1 ? 'thing' : 'things'}` : 'Empty', blurb: 'What you deleted in the last 30 days, on any of your devices.', settings: ['Recently deleted', 'Restore something you deleted', 'Empty trash'], content: trashRows,
     },
-    { id: 'import', title: 'Import', icon: '⇪', color: '#5b6474', state: `${IMPORTS.length} kinds of file`, blurb: 'Bring in a file made for Premium Planner.', settings: ['Import bills', 'Import important dates', 'Import chores', 'Import travel', 'Import books', 'Import recipes'], content: importRows },
+    { id: 'import', title: 'Import', icon: '⇪', color: '#5b6474', state: `${IMPORTS.length} kinds of file`, blurb: 'Bring in a file made for Premium Planner.', settings: ['Import bills', 'Import important dates', 'Import chores', 'Import travel', 'Import older years of money', 'Import books', 'Import recipes'], content: importRows },
   ].filter(Boolean)
 
   return (
@@ -1036,6 +1051,21 @@ export function SettingsView({ data, onUpdateSettings, onReplaceAll, onImportBil
               tone: 'success',
               text: `Travel imported: ${n} ${n === 1 ? 'trip' : 'trips'}, ${bucket.add.length} bucket list ${bucket.add.length === 1 ? 'goal' : 'goals'}, ${places} ${places === 1 ? 'place' : 'places'}${logText}.`,
             })
+          }}
+        />
+      )}
+
+      {vaultImport && (
+        <ConfirmDialog
+          title="Import older years?"
+          message={`${vaultImport.past.rows.length.toLocaleString('en-US')} rows, ${dayName(vaultImport.past.rows.reduce((d, r) => (r.date < d ? r.date : d), '9999'))} to ${dayName(vaultImport.past.rows.reduce((d, r) => (r.date > d ? r.date : d), ''))}, go into the Money Vault.${data.moneyVault?.past ? ` They replace the ${data.moneyVault.past.rows.length.toLocaleString('en-US')} older rows already there.` : ''} Your budget, balances and transactions don’t change.`}
+          confirmLabel="Import older years"
+          danger={false}
+          onCancel={() => setVaultImport(null)}
+          onConfirm={() => {
+            onImportVault(vaultImport)
+            setVaultImport(null)
+            onOpenVault()
           }}
         />
       )}

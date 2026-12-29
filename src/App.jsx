@@ -99,6 +99,7 @@ const TravelView = lazyPage(() => import('./components/Travel'), 'TravelView')
 const BudgetView = lazyPage(() => import('./components/Budget'), 'BudgetView')
 const FinanceView = lazyPage(() => import('./components/Finance'), 'FinanceView')
 const ReportView = lazyPage(() => import('./components/Report'), 'ReportView')
+const VaultView = lazyPage(() => import('./components/Vault'), 'VaultView')
 // A second after the app opens, the other pages are fetched quietly so opening one later is instant.
 if (typeof window !== 'undefined') window.setTimeout(() => LAZY_PAGES.forEach((load) => load()), 1000)
 
@@ -1088,6 +1089,9 @@ export default function App() {
               }}
             />
           )}
+          {shownView === 'vault' && (
+            <VaultView vault={data.moneyVault} transactions={data.budget.transactions} today={today} onImport={() => selectView('settings:import')} onSetCategory={planner.setVaultCategory} />
+          )}
           {shownView === 'completed' && (
             <CompletedView tasks={visibleTasks} now={now} toolbar={toolbar} {...itemProps} />
           )}
@@ -1123,6 +1127,8 @@ export default function App() {
               onImportDates={planner.importDates}
               onImportChores={planner.importChores}
               onImportTravel={planner.importTravel}
+              onImportVault={planner.importVault}
+              onOpenVault={() => selectView('vault')}
               onImportBooks={planner.importBooks}
               onImportRecipes={planner.importRecipes}
               moneyGroup={

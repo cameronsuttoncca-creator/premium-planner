@@ -1,0 +1,356 @@
+/* The Money Vault (Step 262). Money in is the income colour and money out the spending colour, as on the Reports page. */
+.mv {
+  --mv-in: var(--series-income);
+  --mv-out: var(--series-spending);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.mv p,
+.mv h2,
+.mv ul {
+  margin: 0;
+}
+.mv h2 {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.mv.is-wide {
+  max-width: 1180px;
+}
+.mv-top,
+.mv-views {
+  display: grid;
+  gap: 18px;
+  align-items: start;
+}
+
+/* The question and its answer */
+.mv-ask {
+  gap: 12px;
+}
+.mv-ask form {
+  display: flex;
+  gap: 10px;
+}
+.mv-ask form input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  padding: 0 14px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 17px;
+}
+.mv-ask form .button {
+  height: 48px;
+  padding: 0 22px;
+}
+.mv-tries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mv-tries button {
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: max(14px, var(--min-text));
+  text-align: left;
+  cursor: pointer;
+}
+.mv-tries button:hover {
+  background: var(--surface-hover);
+}
+.mv-tries button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+.mv-answer {
+  display: grid;
+  gap: 6px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.mv-read,
+.mv-note,
+.mv-view header p {
+  color: var(--text-muted);
+}
+.mv-big {
+  font-family: var(--font-serif, inherit);
+  font-size: clamp(32px, 4vw, 44px);
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: lining-nums tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* The rows behind it */
+.mv-rows ul {
+  padding: 0;
+  list-style: none;
+}
+.mv-rows li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 14px;
+  align-items: center;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border);
+}
+.mv-rows li b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.mv-row-amount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.mv-row-amount.is-in {
+  color: var(--success);
+}
+.mv-rows li > span {
+  color: var(--text-muted);
+  font-size: max(14px, var(--min-text));
+  overflow-wrap: anywhere;
+}
+.mv-row-kind {
+  align-self: start;
+  max-width: 150px;
+  text-align: right;
+  font-size: max(14px, var(--min-text));
+}
+button.mv-row-kind {
+  min-height: 32px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-family: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.mv-more {
+  margin-top: 12px;
+}
+
+/* Bars and months */
+.mv-bars {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  list-style: none;
+}
+.mv-bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 14px;
+  align-items: baseline;
+}
+.mv-bars b {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.mv-bars .is-marked :is(b, .mv-bar-name) {
+  font-weight: 700;
+}
+.mv-bar-name {
+  overflow-wrap: anywhere;
+}
+.mv-bar-name small {
+  margin-left: 8px;
+  color: var(--text-muted);
+  font-size: max(13px, var(--min-text));
+  font-weight: 400;
+}
+.mv-bar-track {
+  position: relative;
+  grid-column: 1 / -1;
+  height: 10px;
+  background: linear-gradient(var(--border), var(--border)) left center / 100% 1px no-repeat;
+}
+.mv-bar-track i {
+  position: absolute;
+  inset-block: 0;
+  min-width: 2px;
+  border-radius: 2px;
+  background: var(--mv-out);
+}
+.mv-bar-track i.is-in {
+  background: var(--mv-in);
+}
+.mv-bar-track i.is-rest {
+  background: var(--cat-other, var(--text-faint));
+}
+.mv-chart {
+  position: relative;
+  min-width: 0;
+  touch-action: pan-y;
+}
+.mv-chart svg {
+  display: block;
+  overflow: visible;
+}
+.mv-chart rect.is-in,
+.mv-dot.is-in {
+  fill: var(--mv-in);
+}
+.mv-chart rect.is-out,
+.mv-dot.is-out {
+  fill: var(--mv-out);
+}
+.mv-chart-on {
+  fill: var(--surface-2);
+}
+.mv-zero {
+  stroke: var(--text-faint);
+}
+.mv-line {
+  fill: none;
+  stroke: var(--mv-in);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.mv-dot {
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+.mv-key {
+  display: flex;
+  gap: 18px;
+  color: var(--text-muted);
+}
+.mv-key span::before {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  border-radius: 2px;
+  background: var(--mv-in);
+  vertical-align: -1px;
+}
+.mv-key .is-out::before {
+  background: var(--mv-out);
+}
+
+/* The five views */
+.mv-view {
+  gap: 12px;
+}
+.mv-view header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: start;
+}
+.mv-view header p {
+  grid-column: 1 / -1;
+}
+.mv-year {
+  min-height: 40px;
+  padding: 4px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.mv-one {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.mv-numbers summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+.mv-about {
+  gap: 10px;
+}
+.mv-about ul {
+  display: grid;
+  gap: 6px;
+  max-width: 78ch;
+  padding-left: 20px;
+}
+.mv-about .button-row {
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+.mv-form {
+  display: grid;
+  gap: 14px;
+}
+.mv-check {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.mv-check input {
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+}
+
+@media (min-width: 1000px) {
+  .mv:not(:has(.jm-vault)) .mv-top {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+  .mv-views {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mv-views .is-wide {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 760px) {
+  .mv .view-header {
+    margin-bottom: 0;
+  }
+  /* One row to slide along, so the answer is in view under it. */
+  .mv-tries[aria-label] {
+    flex-wrap: nowrap;
+    margin: 0 -18px;
+    padding: 2px 18px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .mv-one > .mv-tries[aria-label] {
+    margin: 0 -16px;
+    padding: 2px 16px;
+  }
+  .mv-tries[aria-label] button {
+    flex: none;
+  }
+  .mv-ask form {
+    flex-wrap: wrap;
+  }
+  .mv-ask form input {
+    flex-basis: 100%;
+  }
+  .mv-ask form .button {
+    flex: 1;
+  }
+  button.mv-row-kind,
+  .mv-year,
+  .mv-numbers summary {
+    min-height: 44px;
+  }
+}
